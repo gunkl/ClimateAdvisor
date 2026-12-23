@@ -228,6 +228,7 @@
           "backup_takeover_delay_seconds": "Vertraging overname",
           "backup_takeover": "Overname door reserve",
           "backup_takeover_margin_f": "Marge voor overname",
+          "switch_back_delay_seconds": "Wachttijd voor terugschakelen",
           "zone_name": "Zonenaam"
         },
         "data_description": {
@@ -243,6 +244,7 @@
           "backup_takeover_delay_seconds": "Hoe lang de gebruikte thermostaat niet moet reageren voordat de andere het overneemt, ook na een herstart. Een korte wifi-onderbreking verandert dan niets. Geldt meteen.",
           "backup_takeover": "Wat er gebeurt als de gebruikte thermostaat niet meer reageert. Meteen: de andere neemt het over zodra de vertraging voorbij is. Alleen bij te koud of te warm: hij neemt het alleen over als de kamer de geldende verwarmings- of koeltemperatuur met de marge overschrijdt. Nooit, alleen melden: je krijgt een melding en de andere blijft uit. Wat je ook kiest, hij neemt het toch over als de kamer je laagste of hoogste veilige temperatuur passeert. Geldt meteen.",
           "backup_takeover_margin_f": "Bij Alleen bij te koud of te warm: hoe ver de kamer voorbij de geldende verwarmings- of koeltemperatuur mag gaan voordat de andere thermostaat het overneemt. Geldt meteen.",
+          "switch_back_delay_seconds": "Nadat de andere thermostaat het heeft overgenomen: hoe lang de eerste zonder onderbreking moet reageren voordat die zijn taak terugkrijgt. Valt die weer uit, dan begint het wachten opnieuw. De andere houdt het huis intussen aangenaam. 0 schakelt meteen terug. Geldt meteen.",
           "zone_name": "De naam van deze zone in het dashboard en de apparatenlijst. Hernoemen verandert de entiteits-ID's niet."
         }
       },

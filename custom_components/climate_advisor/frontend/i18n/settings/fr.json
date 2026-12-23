@@ -409,5 +409,7 @@
   "settings.periods.heat": "Température de chauffage",
   "settings.periods.cool": "Température de climatisation",
   "settings.heating_output_entity.description": "Facultatif, fonction d'essai. Un nombre ou capteur de 0 à 100 indiquant à quelle puissance le chauffage travaille, pour une chaudière ou une pompe à chaleur qui module (par exemple son taux de modulation). Climate Advisor apprend alors la maison à partir de la puissance réelle au lieu de compter chaque minute de chauffage à pleine puissance. Tant que la valeur est illisible, le temps de chauffage est exclu de l'apprentissage. Concerne le thermostat principal et ne change aucune commande ; les prévisions considèrent toujours le chauffage comme entièrement allumé ou éteint. Laissez vide pour un chauffage simplement allumé ou éteint.",
-  "settings.heating_output_entity.label": "Puissance de chauffage, alpha"
+  "settings.heating_output_entity.label": "Puissance de chauffage, alpha",
+  "settings.switch_back_delay_seconds.description": "Une fois que l’autre thermostat a pris le relais : combien de temps le premier doit répondre sans interruption avant de reprendre sa tâche. S’il décroche de nouveau, l’attente recommence. Entre-temps, l’autre garde la maison confortable. 0 = retour immédiat. S’applique tout de suite.",
+  "settings.switch_back_delay_seconds.label": "Attente avant le retour"
 }

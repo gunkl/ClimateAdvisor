@@ -317,3 +317,42 @@ def test_a_single_thermostat_dropping_out_is_still_reported():
         scheduler.advance_by(1)
         scheduler.advance_by(3600)
     assert any(DAIKIN in n and "responding" in n for n in _notices(hass, start)), _notices(hass, start)
+
+
+def test_leaving_during_the_switch_back_wait_hands_the_job_back_at_once():
+    """The backup has the job, the main one answers again and waits; everyone leaves and the backup is completely
+    off: the main one takes over now instead of leaving the house without heating for the rest of the wait."""
+    coord, hass, scheduler = _two(away_strategy_second=FULL, backup_takeover="immediate")
+    _occupancy(coord, scheduler, "home")
+    ae = coord.automation_engine
+    with scheduler.installed():
+        hass.states.async_set(DAIKIN, "unavailable", {})
+        scheduler.advance_by(1)
+        scheduler.advance_by(200)
+        assert ae.source_router.lead == BOILER
+        hass.states.async_set(
+            DAIKIN, "off", {"current_temperature": 58.0, "hvac_modes": SPLIT_MODES, "temperature": 68.0}
+        )
+        scheduler.advance_by(1)
+    assert coord.switch_back.waiting
+    start = len(hass.action_log)
+    _occupancy(coord, scheduler, "vacation")
+    assert ae.climate_entity == DAIKIN
+    assert _starts(hass, DAIKIN, start) and _starts(hass, BOILER, start) == []
+
+
+def test_a_completely_off_thermostat_that_comes_back_is_not_started():
+    coord, hass, scheduler = _two(away_strategy_main=FULL)
+    _occupancy(coord, scheduler, "vacation")
+    start = len(hass.action_log)
+    with scheduler.installed():
+        hass.states.async_set(DAIKIN, "unavailable", {})
+        scheduler.advance_by(1)
+        scheduler.advance_by(900)
+        hass.states.async_set(
+            DAIKIN, "heat", {"current_temperature": 50.0, "hvac_modes": SPLIT_MODES, "temperature": 68.0}
+        )
+        scheduler.advance_by(1)
+        scheduler.advance_by(1800)
+    assert not coord.switch_back.waiting
+    assert _starts(hass, DAIKIN, start) == []

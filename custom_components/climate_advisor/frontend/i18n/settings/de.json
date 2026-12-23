@@ -409,5 +409,7 @@
   "settings.periods.heat": "Heiztemperatur",
   "settings.periods.cool": "Kühltemperatur",
   "settings.heating_output_entity.description": "Optional, Testfunktion. Eine Zahl oder ein Sensor von 0 bis 100, der angibt, wie stark die Heizung arbeitet, für einen Heizkessel oder eine Wärmepumpe mit regelbarer Leistung (zum Beispiel der Modulationsgrad). Climate Advisor lernt das Haus dann aus der tatsächlichen Leistung, statt jede Heizminute als volle Leistung zu zählen. Solange der Wert nicht lesbar ist, bleibt die Heizzeit beim Lernen außen vor. Gilt für das Hauptthermostat und ändert keine Steuerung; Vorhersagen gehen weiterhin von voll an oder aus. Leer lassen, wenn die Heizung nur an oder aus ist.",
-  "settings.heating_output_entity.label": "Heizleistung, Alpha"
+  "settings.heating_output_entity.label": "Heizleistung, Alpha",
+  "settings.switch_back_delay_seconds.description": "Nachdem das andere Thermostat übernommen hat: wie lange das erste ohne Unterbrechung antworten muss, bevor es seine Aufgabe zurückbekommt. Fällt es wieder aus, beginnt die Wartezeit von vorn. Das andere hält das Haus solange angenehm. 0 wechselt sofort zurück. Gilt sofort.",
+  "settings.switch_back_delay_seconds.label": "Wartezeit vor dem Zurückwechseln"
 }

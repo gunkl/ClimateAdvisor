@@ -5608,7 +5608,7 @@ When the thermostat in use (**U**) stops responding (`unavailable`, `unknown` or
 | A command (cycle, setpoint) during the wait | Sent to U; nothing reaches O | same |
 | U back within the wait | Hold and wait end; nothing sent to O, no notice | `test_back_within_the_wait_sends_nothing_to_the_backup` |
 | Wait over, U still out | Hold released, re-route: O takes the job at the carried target; `notify.heat_source_takeover` once per outage | `test_after_the_wait_the_backup_takes_over_and_the_user_is_told_once` |
-| U back after the takeover | Re-route: U takes the job back, O turned off once | `test_after_the_wait_the_backup_takes_over_and_the_user_is_told_once` |
+| U back after the takeover | O keeps the job for the wait before switching back, then U takes it back and O is turned off once ([below](#switching-back-the-wait-and-the-notice)) | `tests/test_source_switch_back_1983.py::test_the_boiler_keeps_heating_until_the_daikin_has_answered_for_ten_minutes` |
 | U unavailable or missing at setup, O off or unavailable | Held from setup; O takes over only if U is still out when the wait ends | `test_a_restart_with_the_thermostat_offline_waits_too` |
 | U unavailable at setup, O already in a mode other than Off | Not held: O keeps running | `test_a_backup_already_running_at_start_is_not_held` |
 | Heat source switched to O, or to Both, during the wait | O runs at once (the hold counts only while O stands in for U) | `test_choosing_the_backup_explicitly_runs_it_at_once` |
@@ -5632,20 +5632,39 @@ The threshold in force is `active_thresholds_for` (the Heat / Cool Threshold sen
 
 | Situation | What happens | Tests |
 |---|---|---|
-| Right away, wait over | O takes over (`notify.heat_source_takeover`); Activity `heat_source_hold` released (`wait_over`) | `tests/test_backup_takeover_policies_1983.py::test_right_away_sends_no_back_notice_but_records_the_return` |
+| Right away, wait over | O takes over (`notify.heat_source_takeover`); Activity `heat_source_hold` released (`wait_over`) | `tests/test_backup_takeover_policies_1983.py::test_right_away_also_says_when_the_daikin_has_its_job_back` |
 | Right away, during the wait | Status: "U not responding — O takes over at {time}"; Next Automation: "O takes over heating and cooling" at the wait's deadline | `tests/test_backup_takeover_policies_1983.py::test_right_away_shows_when_the_boiler_takes_over` |
 | Only if too cold or hot / Never, wait over | O stays held; `notify.heat_source_held` once ("stays off unless the room goes below X"); Activity held; Status `heat_source_held` | `tests/test_backup_takeover_policies_1983.py::test_only_if_too_cold_holds_the_boiler_until_the_room_passes_the_margin_then_latches` |
 | Only if too cold or hot, room past the margin | O takes over at the carried target; `notify.heat_source_takeover_limit` with the room temperature; Activity released (`room_low` / `room_high`) | same; `tests/test_backup_takeover_policies_1983.py::test_the_margin_follows_the_setting` |
 | Never, room past the safe temperature (set, or the Vacation fallback) | O takes over; Activity released (`safety_low` / `safety_high`) | `tests/test_backup_takeover_policies_1983.py::test_never_with_a_lowest_safe_temperature`, `tests/test_backup_takeover_policies_1983.py::test_never_starts_the_boiler_only_below_the_vacation_temperature_when_no_safe_temperature_is_set` |
 | Room past the safe temperature during the wait | Nothing until the wait is over (strict), then O takes over at once | `tests/test_backup_takeover_policies_1983.py::test_the_wait_stays_strict_below_the_safety_limit` |
 | Room recovers after a release | O keeps the job until U is back | `tests/test_backup_takeover_policies_1983.py::test_only_if_too_cold_holds_the_boiler_until_the_room_passes_the_margin_then_latches` |
-| U back after an outage notice | U takes the job back; Activity back; `notify.heat_source_back` only for Only if too cold or hot / Never | same; `tests/test_backup_takeover_policies_1983.py::test_right_away_sends_no_back_notice_but_records_the_return` |
+| U back, O never took over | U takes the job back at once; Activity back; `notify.heat_source_back` | `tests/test_source_switch_back_1983.py::test_no_wait_when_the_boiler_never_took_over` |
 | Job Off (door/window pause, whole-house fan, Off day) | No release, whatever the room | `tests/test_backup_takeover_policies_1983.py::test_an_off_job_never_starts_the_boiler` |
 | Room cannot be read | O stays held; Status `heat_source_held_blind` | `tests/test_backup_takeover_policies_1983.py::test_a_room_that_cannot_be_read_keeps_the_boiler_off_and_status_says_so` |
 | Choice changed to Right away after the wait | O takes over at once (`setting`) | `tests/test_backup_takeover_policies_1983.py::test_changing_never_to_right_away_after_the_wait_lets_the_boiler_take_over_now` |
 | Stricter choice after a takeover | O keeps the job | `tests/test_backup_takeover_policies_1983.py::test_a_stricter_choice_never_stops_a_boiler_that_took_over` |
 | Outage shorter than the wait | Log line only: no notice, no Activity row | `tests/test_backup_takeover_policies_1983.py::test_a_blip_leaves_no_activity_row_and_no_notice` |
 | Another hold reason (#1985's later) past a safety limit | The source is lifted (runs despite its hold) until a missing allowed source is back; Activity lifted | `tests/test_backup_takeover_policies_1983.py::test_another_hold_reason_is_lifted_past_the_safety_limit_until_the_missing_source_is_back` |
+
+### Switching back: the wait and the notice
+
+`switch_back_delay_seconds` (default 600 s, 0-3600 s; `source_switch_back.SwitchBack`): once O has taken over, U must respond without a break that long before it gets the job back. While it waits, U is held in the router (`SourceHold(U, "switch_back", modes=O's hvac_modes)`), set in the same synchronous step as U's return. A wait starts only when O leads, U comes first in the selection, the selection is not Both, O may still run and U would lead without the hold.
+
+| Situation | What happens | Tests |
+|---|---|---|
+| U back, O has the job | O keeps it; commands go to O; after the wait U takes the job, O is turned off once, `notify.heat_source_back` once and Activity back, whatever the Backup takeover choice | `tests/test_source_switch_back_1983.py::test_the_boiler_keeps_heating_until_the_daikin_has_answered_for_ten_minutes` |
+| U comes back already running | U turned off once while O has the job | `tests/test_source_switch_back_1983.py::test_a_daikin_that_comes_back_heating_is_turned_off_while_the_boiler_has_the_job` |
+| U drops during the wait | The wait ends, O keeps the job, no new notice; the next return starts a whole wait | `tests/test_source_switch_back_1983.py::test_a_drop_during_the_wait_starts_it_over_and_is_still_one_outage` |
+| Setting 0 | U takes the job back at once, with the notice | `tests/test_source_switch_back_1983.py::test_zero_switches_back_at_once_with_the_notice` |
+| O drops during the wait | U takes the job at once, with the notice | `tests/test_source_switch_back_1983.py::test_the_boiler_dropping_out_during_the_wait_hands_the_job_over_at_once` |
+| Heat source changed during the wait | The choice applies at once; the notice only when U is part of it | `tests/test_source_switch_back_1983.py::test_picking_a_heat_source_ends_the_wait` |
+| Both | No wait: U joins O | `tests/test_source_switch_back_1983.py::test_with_both_the_returned_daikin_joins_at_once` |
+| A job O cannot do | U takes it at once | `tests/test_source_switch_back_1983.py::test_a_job_the_boiler_cannot_do_goes_to_the_returned_daikin_at_once` |
+| U set to Off while nobody is home when the wait ends | O keeps the job, no notice | `tests/test_source_switch_back_1983.py::test_a_daikin_set_to_off_while_nobody_is_home_gets_no_job_and_no_notice` |
+| Wait changed while it runs | Re-armed for the new wait minus the time already waited | `tests/test_source_switch_back_1983.py::test_a_changed_wait_counts_the_time_already_waited` |
+| Next Automation during the wait | "U takes over heating and cooling" at the wait's end; Status is the normal line | `tests/test_source_switch_back_1983.py::test_next_automation_says_when_it_switches_back` |
+| Restart or reload during the wait | The wait is not saved: the startup re-route gives U the job, no notice | `tests_ha/test_heat_sources_1546.py::test_a_restart_during_the_switch_back_wait_gives_the_boiler_its_job_back` |
 
 ## Fireplace (Issue #1545)
 

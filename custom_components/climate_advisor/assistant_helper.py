@@ -1056,7 +1056,12 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             GuideStep(("second_climate_entity", "second_heating_system", "heat_source")),
             GuideStep(("second_main_sensor_location",), "Optional, with a main sensor away from the thermostats."),
             GuideStep(
-                ("backup_takeover", "backup_takeover_delay_seconds", "backup_takeover_margin_f"),
+                (
+                    "backup_takeover",
+                    "backup_takeover_delay_seconds",
+                    "backup_takeover_margin_f",
+                    "switch_back_delay_seconds",
+                ),
                 "Optional: what happens when the thermostat in use stops responding.",
             ),
         ),

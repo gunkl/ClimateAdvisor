@@ -86,6 +86,9 @@ HOLD_AWAY_OFF = "away_off"
 #: The hold reason of a thermostat set to completely off while nobody is home: held out of every job and never released
 #: or lifted, whatever the room temperature or the Backup takeover choice.
 HOLD_FULL_OFF = "full_off"
+#: Issue #1983: the hold reason of a thermostat that is responding again while the backup that took over still has the
+#: job (the wait before switching back; ``source_switch_back.py``).
+HOLD_SWITCH_BACK = "switch_back"
 #: Issue #1983: the zone's Backup takeover choice -- what happens once the wait is over and the source in use is still
 #: out: the other one takes over (Right away, the default), only past the margin or a safety limit (Only if too cold or
 #: hot), or only past a safety limit (Never, just notify).
@@ -170,6 +173,11 @@ def order_for(selection: str, main: str, second: str) -> tuple[str, str]:
     return (second, main) if selection == HEAT_SOURCE_SECOND else (main, second)
 
 
+def is_first_choice(selection: str, entity: str, main: str, second: str) -> bool:
+    """True when ``entity`` comes first in ``selection``."""
+    return order_for(selection, main, second)[0] == entity
+
+
 @dataclass(frozen=True)
 class SourceHold:
     """ "This source may not run now" (Issue #1983): ``entity`` is held for ``reason`` (a ``HOLD_*`` code).
@@ -199,12 +207,17 @@ def holds_in_force(
     A hold counts unless its entity is ``lifted``. One with ``stands_in_for`` counts only when the selection is not
     Both, that source comes first in ``order_for(selection)`` and it can do ``mode`` by ``known_modes`` (its last-known
     hvac_modes; unknown or empty = can do everything; Off always). One with ``modes`` counts only for a job in them
-    (Issue #1985)."""
+    (Issue #1985). A completely-off thermostat (``HOLD_FULL_OFF``) is never lifted, and a switch-back wait does not
+    count while the other one is completely off."""
     first = order_for(selection, main, second)[0]
     blocked: set[str] = set()
+    holds = tuple(holds)
+    never = {hold.entity for hold in holds if hold.reason == HOLD_FULL_OFF}
     for hold in holds:
         if hold.entity in lifted and hold.reason != HOLD_FULL_OFF:
             continue
+        if hold.reason == HOLD_SWITCH_BACK and never - {hold.entity}:
+            continue  # the backup it waits for is completely off now: nothing keeps the job meanwhile
         if hold.modes is not None and mode not in hold.modes:
             continue
         missing = hold.stands_in_for
@@ -553,6 +566,10 @@ class SourceRouter:
             self._handled.add(entity)
             out.append(entity)
         return out
+
+    def forget_off(self, entity: str) -> None:
+        """``entity`` may have been switched on out of sight (it was not responding): it may be turned off once more."""
+        self._handled.discard(entity)
 
     def adopt_grace_store(self, store: dict[str, datetime]) -> None:
         """Keep the grace deadlines in ``store`` (the coordinator's, kept across a reload of the zone)."""

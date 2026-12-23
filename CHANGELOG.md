@@ -11,6 +11,17 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Developer
 - #1985: `HOLD_FULL_OFF` has no release limit and is never ignored by a takeover; the families only that thermostat could do are unserved with reason `away_off`. `AutomationEngine._refuse_full_off_start` is the last check before a climate command is sent. Older versions read the new values as Away temperatures. Two new scenarios are pending review.
 
+## [1.0.95] — 2026-12-23
+
+### Added
+- **#1983: Wait before switching back.** In a zone with two thermostats, once the backup has taken over, the thermostat that dropped out must respond without a break for 10 minutes before it gets its job back, so flaky Wi-Fi no longer starts and stops the backup. The backup keeps the house comfortable meanwhile. Set it from 0 (at once, as before) to 60 minutes under Configure, Core Settings. There is no wait when you pick a heat source yourself, or when the backup stops responding too.
+
+### Changed
+- **#1983: You are always told when the thermostat is back.** The notification is sent once, when it really gets its job back, now also with **Backup takeover** set to Right away. Dropping out again during the wait sends nothing new.
+
+### Developer
+- #1983: `source_switch_back.SwitchBack` (`coordinator.switch_back`) holds the returned thermostat in the router (`HOLD_SWITCH_BACK`). The wait is in memory only: after a restart the selected thermostat gets its job back.
+
 ## [1.0.94] — 2026-12-23
 
 ### Fixed

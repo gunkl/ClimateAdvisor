@@ -409,5 +409,7 @@
   "settings.periods.heat": "Temperatura di riscaldamento",
   "settings.periods.cool": "Temperatura di raffreddamento",
   "settings.heating_output_entity.description": "Facoltativo, funzione di prova. Un numero o sensore da 0 a 100 che indica con quale potenza lavora il riscaldamento, per una caldaia o pompa di calore che modula (per esempio il livello di modulazione). Climate Advisor impara così la casa dalla potenza reale invece di contare ogni minuto di riscaldamento come piena potenza. Finché non è leggibile, il tempo di riscaldamento resta fuori dall'apprendimento. Vale per il termostato principale e non cambia alcun controllo; le previsioni considerano ancora il riscaldamento tutto acceso o spento. Lascialo vuoto se il riscaldamento è solo acceso o spento.",
-  "settings.heating_output_entity.label": "Potenza di riscaldamento, alfa"
+  "settings.heating_output_entity.label": "Potenza di riscaldamento, alfa",
+  "settings.switch_back_delay_seconds.description": "Dopo che l’altro termostato è subentrato: per quanto tempo il primo deve rispondere senza interruzioni prima di riavere il suo compito. Se si interrompe di nuovo, l’attesa ricomincia. Nel frattempo l’altro mantiene la casa confortevole. Con 0 il ritorno è immediato. Si applica subito.",
+  "settings.switch_back_delay_seconds.label": "Attesa prima del ritorno"
 }

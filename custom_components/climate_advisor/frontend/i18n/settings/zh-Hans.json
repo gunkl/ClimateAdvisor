@@ -409,5 +409,7 @@
   "settings.periods.heat": "制热温度",
   "settings.periods.cool": "制冷温度",
   "settings.heating_output_entity.description": "可选的测试功能。用于可调节功率的锅炉或热泵：选择一个 0 到 100 的数值或传感器，表示供暖的工作强度（例如调制水平）。Climate Advisor 会按实际输出学习房屋，而不是把每一分钟供暖都算作满功率。无法读取时，供暖时间不计入学习。适用于主恒温器，不改变任何控制；预测仍将供暖视为全开或关闭。如果供暖只有开和关，请留空。",
-  "settings.heating_output_entity.label": "供暖输出 测试版"
+  "settings.heating_output_entity.label": "供暖输出 测试版",
+  "settings.switch_back_delay_seconds.description": "另一台温控器接管后，原来那台必须连续响应这么久才能恢复工作。如果再次中断，则重新开始等待。在此期间由另一台保持室内舒适。0 表示立即切换回来。立即生效。",
+  "settings.switch_back_delay_seconds.label": "切换回来前的等待时间"
 }

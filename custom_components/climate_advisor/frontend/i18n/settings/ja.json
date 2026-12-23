@@ -409,5 +409,7 @@
   "settings.periods.heat": "暖房温度",
   "settings.periods.cool": "冷房温度",
   "settings.heating_output_entity.description": "任意の試験機能。出力を調整するボイラーやヒートポンプ向けに、暖房がどれくらいの強さで動いているかを示す 0〜100 の数値またはセンサー（変調レベルなど）を選びます。Climate Advisor は暖房中の時間をすべて最大出力と数える代わりに、実際の出力から家を学習します。読めない間の暖房時間は学習から除外します。メインのサーモスタットに適用され、制御は変わりません。予測では引き続き暖房を全開か停止として扱います。オン・オフだけの暖房では空のままにしてください。",
-  "settings.heating_output_entity.label": "暖房出力 アルファ"
+  "settings.heating_output_entity.label": "暖房出力 アルファ",
+  "settings.switch_back_delay_seconds.description": "もう一方のサーモスタットが引き継いだ後、最初のサーモスタットが途切れずに応答し続けると役割に戻るまでの時間です。再び応答しなくなると、待ち時間は最初からやり直します。その間はもう一方が快適さを保ちます。0 ですぐに戻します。すぐに反映されます。",
+  "settings.switch_back_delay_seconds.label": "元に戻すまでの待ち時間"
 }

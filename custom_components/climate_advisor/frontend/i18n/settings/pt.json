@@ -409,5 +409,7 @@
   "settings.periods.heat": "Temperatura de aquecimento",
   "settings.periods.cool": "Temperatura de arrefecimento",
   "settings.heating_output_entity.description": "Opcional, recurso de teste. Um número ou sensor de 0 a 100 que indica com que potência o aquecimento trabalha, para uma caldeira ou bomba de calor que modula (por exemplo, o nível de modulação). O Climate Advisor aprende então a casa a partir da potência real, em vez de contar cada minuto de aquecimento como potência máxima. Enquanto não puder ser lido, o tempo de aquecimento fica fora da aprendizagem. Aplica-se ao termóstato principal e não altera nenhum controle; as previsões continuam a considerar o aquecimento totalmente ligado ou desligado. Deixe vazio se o aquecimento apenas liga e desliga.",
-  "settings.heating_output_entity.label": "Potência do aquecimento, alfa"
+  "settings.heating_output_entity.label": "Potência do aquecimento, alfa",
+  "settings.switch_back_delay_seconds.description": "Depois de o outro termostato ter assumido: quanto tempo o primeiro tem de responder sem interrupção antes de recuperar a sua tarefa. Se voltar a falhar, a espera recomeça. Entretanto, o outro mantém a casa confortável. 0 volta de imediato. Aplica-se de imediato.",
+  "settings.switch_back_delay_seconds.label": "Espera antes de voltar"
 }

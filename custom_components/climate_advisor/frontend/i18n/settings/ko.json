@@ -409,5 +409,7 @@
   "settings.periods.heat": "난방 온도",
   "settings.periods.cool": "냉방 온도",
   "settings.heating_output_entity.description": "선택 사항인 시험 기능입니다. 출력을 조절하는 보일러나 히트펌프를 위해 난방이 얼마나 세게 작동하는지 나타내는 0~100의 숫자 또는 센서(예: 변조 수준)를 선택합니다. 그러면 Climate Advisor가 난방 시간을 모두 최대 출력으로 세지 않고 실제 출력으로 집을 학습합니다. 값을 읽을 수 없는 동안의 난방 시간은 학습에서 제외됩니다. 메인 온도조절기에 적용되며 제어는 바뀌지 않습니다. 예측은 여전히 난방을 완전히 켜짐 또는 꺼짐으로 봅니다. 켜고 끄기만 하는 난방이면 비워 두세요.",
-  "settings.heating_output_entity.label": "난방 출력 알파"
+  "settings.heating_output_entity.label": "난방 출력 알파",
+  "settings.switch_back_delay_seconds.description": "다른 온도조절기가 이어받은 뒤, 첫 번째 온도조절기가 끊김 없이 이 시간 동안 응답해야 역할을 되찾습니다. 다시 끊기면 처음부터 다시 기다립니다. 그동안 다른 온도조절기가 집을 쾌적하게 유지합니다. 0이면 바로 되돌립니다. 바로 적용됩니다.",
+  "settings.switch_back_delay_seconds.label": "되돌리기 전 대기 시간"
 }

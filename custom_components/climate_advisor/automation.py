@@ -23342,6 +23342,13 @@ class AutomationEngine:
         for _svc, _data in _fanout:  # Both: the other sources in use get the same command
             await self._send_source_extra(_svc, _data, blocking=blocking)
 
+    def _full_off_refuses_blower(self, entity: str, what: str) -> bool:
+        """True when ``entity`` is completely off now, so its blower is not started for ``what`` (Issue #1985)."""
+        if entity not in self.full_off_now():
+            return False
+        _LOGGER.info("%s not started: %s is completely off while nobody is home", what, entity)
+        return True
+
     def _refuse_full_off_start(self, domain: str, service: str, data: dict[str, Any]) -> bool:
         """The last line for a thermostat set to completely off (Issue #1985): True (nothing is sent) for a command
         that would start it, a mode other than Off or a temperature. The paths above refuse earlier
@@ -26357,8 +26364,7 @@ class AutomationEngine:
         selected: never moved to the lead nor copied to the other source.
         """
         target = self._fireplace_blower_thermostat()
-        if on and target in self.full_off_now():
-            _LOGGER.info("Fireplace circulation not started: %s is completely off while nobody is home", target)
+        if on and self._full_off_refuses_blower(target, "Fireplace circulation"):
             return False
         cs = self.hass.states.get(target)
         modes = list(cs.attributes.get("fan_modes") or []) if cs is not None else []
@@ -26426,8 +26432,7 @@ class AutomationEngine:
         whole-house fan. Refused (False) when the thermostat offers no usable on value or no value that leaves the
         blower idle, and in observe-only. The command's echo is Climate Advisor's own (the fan command stamp), never an
         occupant's blower press."""
-        if on and entity in self.full_off_now():
-            _LOGGER.info("Blower balancing not started: %s is completely off while nobody is home", entity)
+        if on and self._full_off_refuses_blower(entity, "Blower balancing"):
             return False
         cs = self.hass.states.get(entity)
         modes = list(cs.attributes.get("fan_modes") or []) if cs is not None else []

@@ -20,6 +20,7 @@ import threading
 from collections.abc import Callable, Coroutine, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
+from functools import cached_property
 from pathlib import Path
 from time import monotonic as _monotonic
 from time import perf_counter as _perf_counter
@@ -1729,7 +1730,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._unsub_bed_timer: Any | None = None
         self._pending_schedule_times: dict[str, str] = {}
         self.awake = AwakeScheduleLive(self)  # Issue #2008
-        self.switch_back = SwitchBack(self)  # Issue #1983
         self._held_schedule_at: dict[str, str] = {}  # when each held change was held (saved with it, Issue #890)
         self._restored_held_schedule_times: Any = None  # the stored waiting changes, applied by async_setup
         self._unsub_dw_listeners: list[Any] = []
@@ -3186,6 +3186,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             int(grace_s),
             self._zone_log_id(),
         )
+
+    @cached_property
+    def switch_back(self) -> SwitchBack:
+        """The wait before a returned thermostat gets its job back (Issue #1983; built on first use)."""
+        return SwitchBack(self)
 
     # ---- Issue #1983: the backup takeover (the strict wait) -------------------------------------------------------
 

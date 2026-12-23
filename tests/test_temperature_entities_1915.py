@@ -168,7 +168,6 @@ def test_the_entry_update_listener_applies_the_temperatures():
     coord.apply_heat_source = MagicMock()
     coord.apply_fireplace_blower_circulation = MagicMock()
     coord.apply_fireplace_heat_hold = MagicMock()
-    coord.switch_back = MagicMock()  # Issue #1983
     entry = MagicMock()
     entry.runtime_data = coord
     entry.data = {**_CFG, "sleep_heat": 62.0}

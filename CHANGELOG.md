@@ -3,6 +3,24 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.89] — 2026-12-23
+
+### Added
+- **#2009: New Heating system choice, Single room heater.** For one heater without ducts, such as a gas wall heater, a pellet stove with a thermostat or an electric heater. The Rooms card no longer suggests turning a valve you don't have: it says rooms away from the heater are normally cooler and points to each room's **Target offset**. Blower features are left out, and an air conditioner in the same zone works as before. Climate Advisor learns how the heater's warmth builds up and fades, like it does for radiators. Changing from Radiators keeps what was learned. Homes on another Heating system don't change. A stove you light by hand can't be controlled.
+
+### Developer
+- #2009: `heating_system` value `room_heater` (`EMITTER_HEATING_SYSTEMS`; `VALVE_HEATING_SYSTEMS` is the valve wording's list). In such a zone the Rooms payload's heating `advice` is `cooler_is_normal` / `warmer_is_normal` instead of `open_more` / `close_a_bit`, and they are not ranked in `suggestions`. An older version reads the value as forced air. Model comparison: `tools/sim_harness/room_heater_sweep.py`.
+
+## [1.0.88] — 2026-12-23
+
+### Added
+- **#1987 (alpha): Climate Advisor can learn from how hard your heating really works.** A modulating boiler or heat pump that runs for hours at a third of its power was learned as if it ran flat out. Choose an entity that reads its output from 0 to 100 as **Heating Output** (Configure, Core) and the nightly learning counts heating by the real output. Time it cannot be read, and heating recorded before you chose it, is left out. It applies to the main thermostat and changes no control; forecasts still picture the heating as on or off, which is why it is marked alpha. Without the setting, nothing changes.
+
+## [1.0.87] — 2026-12-23
+
+### Added
+- **#1987: New Heating demand sensor, 0 to 100 %.** For heating that turns up and down (a heat pump's water temperature, a positional valve, a staged heater), each zone that can heat gets a sensor that says how much of its full output the heating should give right now to hold the temperature in force. Your own automation can follow it; Climate Advisor never sends it to a device. It learns your house by itself, checks itself every night against the last heating days, and stays empty, with the reason, until it is accurate enough. The [settings guide](docs/configuration-options.md#heating-demand-issue-1987) has an example for a water temperature.
+
 ## [1.0.86] — 2026-12-23
 
 ### Added

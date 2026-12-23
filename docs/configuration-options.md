@@ -32,14 +32,60 @@ The wizard asks for these, in order. Each setting is explained in the Configure 
 | **Weather Service** `weather_entity` | The weather entity whose forecast drives the day type and the plan. Change it if you switch weather integrations. A daily forecast is used when the service has one; otherwise its twice-daily forecast (the National Weather Service), otherwise its hourly forecast. A service with none of these gets a warning here and a Repairs notice, and each day is then planned from the current outdoor temperature. The notice's fix step shows this setting so you can choose another service and save it there. | None (required) | A `weather` entity with a daily, twice-daily or hourly forecast |
 | **Thermostat** `climate_entity` | The thermostat this zone controls. Each thermostat can belong to only one zone. | None (required) | A `climate` entity |
 | **Temperature Unit** `temp_unit` | The unit for every temperature you see and type in Climate Advisor. Changing it needs a reload; Climate Advisor prompts you. Your settings are kept and shown in the new unit. | Fahrenheit | Fahrenheit (°F), Celsius (°C) |
-| **Heating system** `heating_system` | What heats your home (asked on the first setup screen, and shown under Equipment in the dashboard Settings panel and under Core in the integration's Configure dialog; the same setting): forced air, radiators, or underfloor heating. For radiators and underfloor, Climate Advisor learns a model of your system in the background and shows how it compares in the Debug tab, and the Radiator / underfloor model becomes available as the prediction engine (see Prediction engine below). Nothing switches to it automatically: the zone keeps using the Standard model (v4) until you choose it. | Forced air | Forced air, Radiators, Underfloor |
+| **Heating system** `heating_system` | What heats your home (asked on the first setup screen, and shown under Equipment in the dashboard Settings panel and under Core in the integration's Configure dialog; the same setting): forced air, radiators, underfloor heating, or a single room heater ([one heater without ducts](#one-heater-without-ducts-issue-2009)). For all but forced air, Climate Advisor learns a model of your system in the background and shows how it compares in the Debug tab, and the Radiator / underfloor model becomes available as the prediction engine (see Prediction engine below). Nothing switches to it automatically: the zone keeps using the Standard model (v4) until you choose it. | Forced air | Forced air, Radiators, Underfloor, Single room heater |
+| **Heating Output, alpha** `heating_output_entity` | Early test feature (Issue #1987), for a boiler or heat pump that adjusts its power: a number from 0 to 100 that says how hard the heating works. See [Heating output](#heating-output-alpha-issue-1987). | Blank: heating counts as full power | A `number`, `input_number` or `sensor` |
 | **Notification Service** `notify_service` | Where push notifications go, for example `notify.mobile_app_yourphone`. | `notify.notify` | A notify service, written `notify.<name>` |
 | **Extra thermostat** `second_climate_entity` | A second thermostat that heats or cools the same space, for example a heat-pump split next to a boiler with radiators (Issue #1546). Climate Advisor then adds a **Heat source** selector to the zone. Clearing it removes the selector. Adding or removing it asks for a reload. A thermostat can belong to only one zone, as either thermostat. | None | A `climate` entity, other than the Thermostat |
-| **Extra heating system** `second_heating_system` | What the extra thermostat heats with. Shown once an extra thermostat is saved. The Heating system above stays the main thermostat's. | Forced air | Forced air, Radiators, Underfloor |
+| **Extra heating system** `second_heating_system` | What the extra thermostat heats with. Shown once an extra thermostat is saved. The Heating system above stays the main thermostat's. | Forced air | Forced air, Radiators, Underfloor, Single room heater |
 | **Heat source** `heat_source` | Which thermostat heats and cools: the main one, the extra one, or both. Shown once an extra thermostat is saved; the same value as the Heat source entity (see below). A change here applies at once, with no reload. | Main | Main thermostat, Second thermostat, Both |
 | **Backup takeover delay** `backup_takeover_delay_seconds` | How long the thermostat in use must stay unresponsive before the other one takes over (Issue #1983), also after a restart, so a short Wi-Fi drop changes nothing. Shown once an extra thermostat is saved and removed with it. A change applies at once: a wait already running uses the new delay minus the time already waited. | 2 minutes | 1 to 60 minutes |
 | **Backup takeover** `backup_takeover` | What happens once that wait is over and the thermostat in use is still not responding (Issue #1983). **Right away**: the other one takes over. **Only if too cold or hot**: it stays off unless the room goes past the heating or cooling temperature in force (the Heat / Cool Threshold sensors' numbers) by the margin below; then it takes over. **Never, just notify**: it stays off unless the room passes the lowest or highest safe temperature (blank: the vacation temperatures in force). With every choice it takes over past those safe temperatures. You get one notification when it is held, one when it takes over (with the room temperature), and, with the last two choices, one when the thermostat in use is back. Once it has taken over it keeps the job until then, even if the room recovers. While the job is off (an open door or window, the whole-house fan, an Off day) it is not started, as on a zone whose thermostat works. Shown once an extra thermostat is saved and removed with it; applies at once (a change to Right away after the wait lets the other one take over now; a stricter choice never stops one that already took over). | Right away | Right away, Only if too cold or hot, Never, just notify |
 | **Backup takeover margin** `backup_takeover_margin_f` | Used with **Only if too cold or hot**: how far past the heating or cooling temperature in force the room may go before the other thermostat takes over (Issue #1983). It never waits past the lowest or highest safe temperature. Shown in your unit, stored in °F. Applies at once. | 4°F (2.2°C) | 1–10°F (0.6–5.6°C) |
+
+### One heater without ducts (Issue #2009)
+
+Choose **Single room heater** as the Heating system when one heater without ducts warms the zone: a gas wall heater, a pellet stove with a thermostat, or an electric heater. It warms its own room first, and the other rooms get their share through open doors.
+
+- **Cooler rooms are treated as normal.** While heating, the Rooms card says a room away from the heater is normally cooler, and one near it warmer, instead of suggesting a register or valve you do not have. Set each room's **Target offset** (for example 3 °F lower in the bedrooms) so it is judged against what you expect. The measured gaps stay on the card.
+- **No blower features.** Blower balancing and the fireplace's blower option are left out, as with radiators.
+- **Cooling works as before.** An air conditioner in the same zone keeps its register advice.
+- **Learning.** Climate Advisor learns how the heater's warmth builds up and fades, in the background. The zone keeps using the Standard model (v4) until you choose the Radiator / underfloor model as its Prediction engine. In simulated homes that model was a little closer for pellet and other heavy stoves (about 0.1 °F over the next hour) and no better for quick electric heaters.
+- **Changing from Radiators** keeps everything learned and your chosen prediction engine.
+
+**What it needs:** a thermostat entity that turns the heater on and off. For a heater on a smart plug, create one with Home Assistant's **Generic thermostat** helper; use only a plug rated for the heater, and a heater its maker allows to be switched that way. To count the far rooms too, use an average of several rooms as the [indoor temperature](#main-sensor-location-issue-1838).
+
+**What it can't do:** light a stove you feed or light by hand, or heat one far room on its own.
+
+### Heating output, alpha (Issue #1987)
+
+A modulating boiler or an inverter heat pump can run for hours at a third of its power. The thermostat only says
+"heating", so Climate Advisor counts that as full power and learns a heater that is far too weak. If your equipment
+reports how hard it works (often called modulation level, compressor load or relative power), choose that entity as
+**Heating Output**. It must read 0 to 100, where 100 is the most the equipment can give; if yours reports watts or a
+frequency, make a template sensor that turns it into a percentage. Leave the setting blank for heating that is simply on
+or off.
+
+What changes:
+
+- The Standard model (v4) and the Radiator / underfloor model count heating time by the real output in their nightly
+  learning. In simulated modulating homes this cut the error in the heating the house is thought to need from about 40
+  percentage points to under 5 in most cases.
+- While the entity cannot be read, heating time is left out of the learning. It is never counted as full power.
+- Heating recorded before you chose the entity is left out too, so the model relearns your heating over the next week or
+  so. Until a new model is usable, the one in use is kept.
+- The [Heating demand](#heating-demand-issue-1987) sensor can then learn a modulating home. Without the real output it
+  stays empty there.
+- It applies to the main thermostat. An extra thermostat's heating still counts as full power.
+- Climate Advisor only reads the entity. No heating or cooling control changes.
+
+Why it is an early test feature:
+
+- Forecasts still picture the heating as fully on or off. The average heat is right, but the forecast line swings more
+  than a steadily running device does, and run lengths are counted as minutes at full power.
+- The older v3 rates are not scaled. They measure how fast the room warmed as the heating really ran, so they describe
+  its usual output, not its full power.
+- A forced-air home held at one temperature day and night gives little to learn from: the output and the room hardly
+  move. The learned house can then be well off. A night setback helps a lot.
 
 ### Two thermostats in one zone: the Heat source selector (Issue #1546)
 
@@ -636,7 +682,7 @@ A change to a toggle takes effect after it has held for about a minute, so a swi
 
 | Setting | What it does | Default | Values |
 |---|---|---|---|
-| **Wake-up Time** `wake_time` | When the household gets up. Climate Advisor starts heating or cooling early so the house is at comfort temperature by then. Also a `Wake-up time` entity that automations can set (see below); set a new time at least 2 hours before the bedtime that is currently set. | 06:30 | A time of day |
+| **Wake-up Time** `wake_time` | When the household gets up. The comfort temperatures apply from this time; Climate Advisor does not heat or cool ahead of it, so set it a little earlier if you want the house comfortable when you get up. Also a `Wake-up time` entity that automations can set (see below); set a new time at least 2 hours before the bedtime that is currently set. | 06:30 | A time of day |
 | **Bedtime** `sleep_time` | When the household goes to bed. The sleep temperatures apply from here until wake-up. Also a `Bedtime` entity that automations can set (see below); set a new time at least 2 hours before the bedtime that is currently set. | 22:30 | A time of day |
 | **Daily Briefing Time** `briefing_time` | When the daily briefing (today's forecast, the plan and what to do with windows) is built and sent. | 06:00 | A time of day |
 
@@ -644,7 +690,7 @@ A change to a toggle takes effect after it has held for about a minute, so a swi
 
 Each zone's device has a **Wake-up time** and a **Bedtime** entity (type `time`, in the device's Configuration section). They show the two Settings values and can be set from an automation, a dashboard or a voice assistant, for a Workday sensor, a school calendar or shift work. They are not new settings: the entity and the Settings page are the same two values, so a change in either shows in the other and it is kept across restarts. Times are your local clock time.
 
-- **What follows a change.** Climate Advisor plans from the new time from its next planning step: the wake-up and bedtime timers move (the old time stops firing and the new one fires once), the early turn-down before bedtime, the pre-heat before wake-up, the overnight pre-cool, the briefing and the chart's sleep band all use it.
+- **What follows a change.** Climate Advisor plans from the new time from its next planning step: the wake-up and bedtime timers move (the old time stops firing and the new one fires once), the early turn-down before bedtime, the overnight pre-cool, the briefing and the chart's sleep band all use it.
 - **Set new times at least 2 hours before the bedtime that is currently set** (20:30 for the default 22:30; earlier is always fine). On a radiator or underfloor home the early turn-down can start up to 90 minutes before bedtime, and it works from the bedtime that is set at that moment. The overnight pre-cool follows a change made before it starts. The daily briefing (06:00 by default) describes today's times, so set those the evening before.
 - **A late change is allowed at any time.** What a step has already decided stays decided (an early turn-down that has started, a pre-cool that has started), and the log says so. A wake-up time moved to a time already passed today applies from tomorrow. A change that would put the house back to sleep or wake it right now (a wake-up time moved later today, before bedtime, while you are up, a bedtime moved to a time that already passed today) waits: the entity and Settings show it at once, and it applies after the next bedtime or wake-up. A waiting change is saved, so if Climate Advisor restarts or reloads meanwhile it keeps waiting and applies at the same bedtime or wake-up. If that bedtime or wake-up came while Home Assistant was down, the new time applies as soon as Climate Advisor starts; if you set the time again while it was down, the latest time applies as soon as it starts. A restart with no change waiting behaves as it always did. Saving only the Wake-up time and/or Bedtime in Settings applies at once and does not ask for a reload; changing any other Schedule setting (such as the briefing time) still does.
 
@@ -694,6 +740,39 @@ automation:
 ```
 
 The entity id above is what a zone titled "Living Room" gets; check yours under Settings, Devices, Climate Advisor. The values are in the zone's unit (°F here).
+
+#### Different temperatures through the day
+
+For several time slots while you are home, different on each weekday if you like, use one Home Assistant [Schedule helper](https://www.home-assistant.io/integrations/schedule/) and one automation:
+
+1. Under Settings, Devices & services, Helpers, create a **Schedule** helper, here `schedule.day_temperatures`. Draw a block for each time slot on the 7-day view, as many a day as you need.
+2. Open each block and, under its additional data, enter that slot's temperature, for example `heat: 70`.
+3. Add this automation. `68` is your normal comfortable heating temperature, used outside the blocks.
+
+```yaml
+automation:
+  - alias: Different temperatures through the day
+    triggers:
+      - trigger: state
+        entity_id: schedule.day_temperatures
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: state
+        entity_id: schedule.day_temperatures
+        state: ["on", "off"]
+    actions:
+      - action: number.set_value
+        target:
+          entity_id: number.living_room_comfortable_heating_temperature
+        data:
+          value: "{{ state_attr('schedule.day_temperatures', 'heat') | default(68, true) }}"
+```
+
+- For cooling, add `cool: 74` to the blocks and a second action for `number.living_room_comfortable_cooling_temperature`. Keep heat below cool in every slot: an impossible pair is refused.
+- Slots change the temperature while you are home and awake. From bedtime to wake-up the sleep temperatures apply, and while you are out the Away or Vacation ones.
+- Each slot's temperature applies from its start time. To have the house warm by 6:00, start the slot a little earlier.
+- Turn off the thermostat's own schedule (for example in the ecobee app). Otherwise it changes the temperature too, and Climate Advisor takes that for a manual change.
 
 ## TOU Scheduler
 
@@ -771,8 +850,8 @@ Learning only ever gives advice: suggestions never change your settings on their
 
 | Setting | What it does | Default | Values |
 |---|---|---|---|
-| **Prediction engine** `primary_engine` | The engine that predicts the indoor temperature. It times pre-heating and pre-cooling and sets the plan and the chart. While it is still learning, Climate Advisor uses its default plan. See [prediction engines](prediction-engines-spec.md). | Standard model (v4) | Standard model (v4), v3; Radiator / underfloor model when the heating system is radiators or underfloor |
-| **Comparison engine** `shadow_engine` | An optional second engine, drawn as a comparison line on the chart only. It must differ from the prediction engine. | None | None, v3, Standard model (v4); Radiator / underfloor model when the heating system is radiators or underfloor |
+| **Prediction engine** `primary_engine` | The engine that predicts the indoor temperature. It times pre-heating and pre-cooling and sets the plan and the chart. While it is still learning, Climate Advisor uses its default plan. See [prediction engines](prediction-engines-spec.md). | Standard model (v4) | Standard model (v4), v3; Radiator / underfloor model when the heating system is radiators, underfloor or a single room heater |
+| **Comparison engine** `shadow_engine` | An optional second engine, drawn as a comparison line on the chart only. It must differ from the prediction engine. | None | None, v3, Standard model (v4); Radiator / underfloor model when the heating system is radiators, underfloor or a single room heater |
 | **Enable Learning & Suggestions** `learning_enabled` | Learns from your manual adjustments and suggests improvements over time, and learns how your house heats and cools (every thermal model: v3, the standard model v4, the heating and cooling cycle model and the radiator model). Off stops all of that: the models keep the values they have and keep predicting, and no refit runs (since 1.0.9 this includes the standard model v4 and the radiator model, which used to keep refitting every night). The two adaptive settings below need it. To pause only the thermal learning for a while, use the Thermal learning switch below. | On | On, Off |
 | **Adaptive Bedtime Setback** `adaptive_setback_enabled` | Sets how far the temperature may drop (or rise) overnight from how fast your house recovers, so it is back on target by morning. | On | On, Off |
 | **Weather Forecast Bias Correction** `weather_bias_enabled` | Corrects tomorrow's forecast for your location, from how far off past forecasts were. | On | On, Off |
@@ -781,7 +860,7 @@ Learning only ever gives advice: suggestions never change your settings on their
 | **Heat/Cool Switch Interval** `comfort_mode_switch_min_interval_s` | The shortest wait between routine switches from heating to cooling or back. A real breach (the room actually past a comfort edge) switches at once. | 600 seconds (10 minutes) | 60–1800 seconds, in steps of 30 |
 | **Prefer savings over comfort** `aggressive_savings` | Favors saving energy: wider temperature swings are allowed before heating or cooling runs. | Off | On, Off |
 | **Humid Overcool** `humid_overcool_enabled` | On a muggy day, lets the AC run a little longer to dry the air (Issue #1694). While the thermostat reports cooling and the house's dew point is 60 °F (15.6 °C) or more, the thermostat is set 1 °F below your cool temperature, 2 °F after 30 minutes if it is still at 60 °F or more, for at most 60 lowered minutes per humid spell (back-to-back runs share them, renewed once the dew point has fallen to 58 °F); it lets go when the dew point falls to 58 °F, the run ends (the lowered value is kept through the 45-minute coast after the run) or the 60 minutes are up; switching automation off puts your setting back at once. Your comfort temperatures and the chart's band do not change; the room ends about 1 °F cooler, inside your comfort range, and never within 4 °F of the floor of the comfort range in force. Never in the sleep window, with a window open, away, paused, during a fan session, a time-of-use bank, a pre-cool or your own change. A thermostat that never reports when it is cooling cannot use it (the Status page says so). The trigger, depth and limit are fixed, not settings. While it is off, a house that ran the AC for 4 h or more with the dew point at 60 °F or more in the last two weeks gets a learning suggestion to turn it on (Issue #1695); the suggestion is advice and never turns it on. | Off | On, Off |
-| **Radiant overshoot control, alpha** `emitter_overshoot_control` | Early test feature for radiator and underfloor zones (Issue #1956). When the heat stored in the radiators or floor would carry the room more than 0.5 °F (0.3 °C) past your temperature, the thermostat is set 1 °F (0.6 °C) lower (never more than 1 °F under the comfort floor) so the heating stops sooner; your setting returns once the room has peaked, has fallen 0.5 °F under it, or after 4 hours. The heating must have run 10 minutes (underfloor 15). With it on, the bedtime early stop also runs on a zone whose main engine is not the radiator model. Never in the sleep window, with a window open, away, paused or during your own change. Target Temperature, Heat Threshold and the heating group demand show the lowered value while it acts (attribute `coast_adjusted`), also with automation off, so your own automations can follow it. Needs Heating system radiators or underfloor. | Off | On, Off |
+| **Radiant overshoot control, alpha** `emitter_overshoot_control` | Early test feature for radiator, underfloor and single room heater zones (Issue #1956). When the heat stored in the radiators or floor would carry the room more than 0.5 °F (0.3 °C) past your temperature, the thermostat is set 1 °F (0.6 °C) lower (never more than 1 °F under the comfort floor) so the heating stops sooner; your setting returns once the room has peaked, has fallen 0.5 °F under it, or after 4 hours. The heating must have run 10 minutes (underfloor 15). With it on, the bedtime early stop also runs on a zone whose main engine is not the radiator model. Never in the sleep window, with a window open, away, paused or during your own change. Target Temperature, Heat Threshold and the heating group demand show the lowered value while it acts (attribute `coast_adjusted`), also with automation off, so your own automations can follow it. Needs Heating system radiators, underfloor or single room heater. | Off | On, Off |
 | **Hot Day Overshoot Tolerance** `comfort_deadband_hot_f` | On a hot day, right after cooling ran: how far below the comfort band the house may drift before heating is switched on. Cooling is never delayed. A *difference*. | 5°F (about 2.8°C) | 2–8°F (1.1–4.5°C) |
 | **Warm Day Overshoot Tolerance** `comfort_deadband_warm_f` | The same for a warm day: how far below the band before heating is switched on after cooling ran. | 2°F (about 1.1°C) | 1–5°F (0.5–2.8°C) |
 | **Mild Day Overshoot Tolerance** `comfort_deadband_mild_f` | On a mild day, in both directions: how far past either edge before the opposite mode is switched on after the other one ran. | 2°F (about 1.1°C) | 1–5°F (0.5–2.8°C) |
@@ -791,6 +870,68 @@ Learning only ever gives advice: suggestions never change your settings on their
 | **Energy Rate** `energy_rate` | What one kilowatt-hour costs you, in your currency. With the two power settings it lets the dashboard estimate each day's cost. Leave all three blank to show no cost. | Blank | 0.0001–10 per kWh |
 | **Heating Power** `heat_power_kw` | The average electrical power your heating draws while it runs (nameplate or a smart plug). For the cost estimate only. | Blank | 0.1–50 kW |
 | **Cooling Power** `cool_power_kw` | The average electrical power your cooling draws while it runs. For the cost estimate only. | Blank | 0.1–50 kW |
+
+### Heating demand (Issue #1987)
+
+For heating that can be turned up and down, not only on and off: a heat pump or boiler with an adjustable water
+temperature, a positional valve, a staged heater. `sensor.<zone>_heating_demand` says how much of its full output the
+heating should give right now, from 0 to 100 %, to hold the temperature in force (the Heat Threshold: pre-heat, setback,
+time-of-use, Away and the safe temperatures included). It is information only: Climate Advisor never sends it to a
+device. A zone that can only cool does not have it.
+
+The number is what your house loses at that temperature with today's outdoor temperature and the usual sun, as a share of
+what your heating can give, plus 20 points for each °F (36 for each °C) the room is below the target, and less when it is
+above.
+
+It calibrates itself. Climate Advisor relearns the house every night and then checks the last heating days: how much
+output the house needed against how much the heating gave. The sensor is empty (unknown) until that check passes.
+Attributes:
+
+| Attribute | Meaning |
+|---|---|
+| `learning` | true while the sensor is empty because it is still learning |
+| `reason` | `learned`, or why there is no new number: see below |
+| `recent_error` | The usual error of a whole day in the last heating days, in points; above 6 the sensor stays empty |
+
+| Reason | What it means |
+|---|---|
+| `house_not_learned` | No usable model of your house yet |
+| `standard_model_off` | Forced air only: the Standard model is neither the prediction engine nor the comparison engine |
+| `few_heating_days` | Fewer than 3 whole days with heating (doors and windows shut) in the last 30. Also each autumn until it is cold again |
+| `output_not_learned` | Climate Advisor cannot tell what your heating's full output is, often because it modulates and only reports "heating". If it reports its real output, choose that as [Heating Output](#heating-output-alpha-issue-1987); a night setback helps too |
+| `error_too_large` | The check of the last heating days was off by more than 6 points |
+| `temperature_unknown` | No indoor or outdoor temperature right now |
+| `heating_off` | The season setting or an outdoor lockout keeps heating off: the sensor shows 0 |
+| `held_window_open`, `held_fireplace` | A door or window is open, or a fire burns: the last number is kept (empty after a restart) |
+
+**Example: a water temperature from the demand.** The two numbers are your device's own: here 86 °F (30 °C) is the lowest
+useful water temperature and 122 °F (50 °C) the highest the floor or radiators may get. Never remove the device's own
+limits. While the sensor is empty the automation does nothing, so the device keeps its last setting or its own curve.
+
+```yaml
+automation:
+  - alias: "Water temperature follows the heating demand"
+    triggers:
+      - trigger: state
+        entity_id: sensor.home_heating_demand
+        for: "00:05:00"
+    conditions:
+      - condition: template
+        value_template: "{{ is_number(states('sensor.home_heating_demand')) }}"
+    actions:
+      - variables:
+          lowest: 30
+          highest: 50
+          demand: "{{ states('sensor.home_heating_demand') | float }}"
+      - action: number.set_value
+        target:
+          entity_id: number.heat_pump_water_temperature
+        data:
+          value: "{{ (lowest + (highest - lowest) * demand / 100) | round(0) }}"
+```
+
+If your device turns itself off below a certain output, let your automation turn it off at a low demand (for example
+under 10 %) instead of holding the lowest temperature.
 
 ### Thermal learning switch (Issue #1545)
 

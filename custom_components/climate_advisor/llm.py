@@ -56,8 +56,12 @@ from .const import (
     DEFAULT_HEATING_SYSTEM,
     DOMAIN,
     EMITTER_HEATING_SYSTEMS,
+    HEATING_SYSTEM_ROOM_HEATER,
+    VALVE_HEATING_SYSTEMS,
 )
 from .fan_mode_resolver import resolve_fan_mode_command
+from .heating_demand import REASON_HEATING_OFF as HEATING_DEMAND_OFF
+from .heating_demand_live import heating_demand_now
 from .indoor_temp import forced_air_thermostats
 from .learning_exclusion import (
     REASON_FIREPLACE,
@@ -662,6 +666,13 @@ def _feature_states(
         out["bedroom_sensor_in_charge"] = data.get("sleep_indoor_sensor_active") is True
     if config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) in EMITTER_HEATING_SYSTEMS:
         out["radiant_overshoot_control"] = _radiant_overshoot(coordinator, config)
+    demand = heating_demand_now(coordinator)  # Issue #1987
+    if demand.reason != HEATING_DEMAND_OFF:
+        out["heating_demand"] = {
+            "percent": demand.percent,
+            "why": _entity_text(texts, "sensor.heating_demand.state_attributes.reason.state", demand.reason),
+            "recent_error_points": demand.error_pts,
+        }
     if (runs := _radiator_runs(coordinator)) is not None:
         out["radiator_runs"] = runs
     if (limited := _tou_bank_limited(coordinator)) is not None:
@@ -935,6 +946,8 @@ def _learning(coordinator: Any, data: Mapping[str, Any]) -> dict[str, Any]:
 _ADVICE_KEYS = {
     room_balance.ADVICE_OPEN_MORE: "dashboard.rooms.advice.open_more",
     room_balance.ADVICE_CLOSE_A_BIT: "dashboard.rooms.advice.close_a_bit",
+    room_balance.ADVICE_COOLER_NORMAL: "dashboard.rooms.advice.cooler_is_normal",
+    room_balance.ADVICE_WARMER_NORMAL: "dashboard.rooms.advice.warmer_is_normal",
     room_balance.ADVICE_BALANCED: "dashboard.rooms.advice.balanced",
 }
 _VALVE_ADVICE_KEYS = {
@@ -942,7 +955,6 @@ _VALVE_ADVICE_KEYS = {
     room_balance.ADVICE_CLOSE_A_BIT: "dashboard.rooms.advice.close_a_bit_valve",
 }
 _CAUTION_KEYS = {"overheat": "dashboard.rooms.caution.overheat", "overcool": "dashboard.rooms.caution.overcool"}
-_VALVE_SYSTEMS = ("radiators", "underfloor")
 
 
 def _delta_text(value: float, unit: str) -> str:
@@ -960,7 +972,7 @@ def register_advice(payload: Mapping[str, Any]) -> dict[str, Any] | None:
     if not rooms:
         return None
     unit = str(payload.get("unit", "fahrenheit"))
-    valve = payload.get("heating_system") in _VALVE_SYSTEMS
+    valve = payload.get("heating_system") in VALVE_HEATING_SYSTEMS
     suggestions = [s for s in payload.get("suggestions") or [] if isinstance(s, Mapping)]
     rank = {(s.get("room_id"), s.get("season")): i for i, s in enumerate(suggestions)}
     out: list[tuple[int, dict[str, Any]]] = []  # (suggestion rank, item): the ranked suggestions first, in order
@@ -975,7 +987,7 @@ def register_advice(payload: Mapping[str, Any]) -> dict[str, Any] | None:
             key = keys.get(code) or _ADVICE_KEYS.get(code)
             item: dict[str, Any] = {"room": str(room.get("name", "")), "season": season}
             item["advice"] = i18n.render_en(i18n.Msg(key if key else "dashboard.rooms.still_learning"))
-            if code in room_balance.ACTION_ADVICE:
+            if code in room_balance.GAP_ADVICE:
                 gap = d7.get("gap")
                 if isinstance(gap, (int, float)) and round(gap, 1) != 0:
                     dir_ = "below" if gap < 0 else "above"
@@ -991,8 +1003,11 @@ def register_advice(payload: Mapping[str, Any]) -> dict[str, Any] | None:
                     item["change_first"] = True
             out.append((rank.get((room.get("id"), season), len(rank)), item))
     out.sort(key=lambda ranked: ranked[0])
-    note = "dashboard.rooms.advice_note_valve" if valve else "dashboard.rooms.advice_note"
-    return {"rooms": [item for _rank, item in out], "note": i18n.render_en(i18n.Msg(note))}
+    notes = [i18n.Msg("dashboard.rooms.advice_note_valve" if valve else "dashboard.rooms.advice_note")]
+    if payload.get("heating_system") == HEATING_SYSTEM_ROOM_HEATER:  # Issue #2009, the same choice as the card
+        cooling = any(isinstance(r.get(room_balance.SEASON_COOLING), Mapping) for r in rooms)
+        notes = [i18n.Msg("dashboard.rooms.advice_note_one_heater"), *(notes if cooling else [])]
+    return {"rooms": [item for _rank, item in out], "note": " ".join(i18n.render_en(n) for n in notes)}
 
 
 async def _register_advice(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any] | None:

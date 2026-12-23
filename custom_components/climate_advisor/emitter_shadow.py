@@ -45,7 +45,7 @@ FIT_HORIZON_H = 12
 
 
 def tau_bounds(heating_system: str | None) -> tuple[float, float]:
-    """The ``tau_e`` bounds: underfloor (and storage) may be slow (up to 8 h), radiators up to 3 h."""
+    """The ``tau_e`` bounds: underfloor (and storage) may be slow (up to 8 h), radiators and room heaters up to 3 h."""
     if heating_system == HEATING_SYSTEM_UNDERFLOOR:
         return predictor_emitter.TAU_E_BOUNDS_SLOW
     return predictor_emitter.TAU_E_BOUNDS
@@ -162,6 +162,7 @@ def run_fit(
         tau_starts=tau_starts(heating_system),
     )
     out = predictor_emitter.to_dict(model)
+    v4_shadow.add_heating_demand_check(out, samples, tz)
     diag = predictor_emitter.emitter_diagnostics(model)
     line = (
         f"confidence={diag['confidence']} tau_e={diag['tau_e_h']}h cost_cut={diag['cost_cut']} "

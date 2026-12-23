@@ -313,7 +313,8 @@ class TestSerialisation:
     def test_round_trip_and_older_files(self, live_like):
         _rows_, model_dict, _plain = live_like
         m = p4.from_dict(model_dict)
-        assert p4.to_dict(m) == model_dict
+        # the Heating demand check (#1987) is stored beside the model by the fit job, not part of it
+        assert p4.to_dict(m) == {k: v for k, v in model_dict.items() if k != "heating_demand_check"}
         old = {k: v for k, v in model_dict.items() if k != "display_nodes"}
         assert p4.from_dict(old).display_nodes == {}  # a model written before #1422 reads with none
 

@@ -54,6 +54,8 @@ _SHADOW_MODULES = {
 }
 # The DISPLAY registry (Issue #1230): the primary/shadow engines feed the chart, the Next 24 hours path, the tiles.
 _DISPLAY_MODULES = {"prediction_engines.py"}
+# Issue #1987: the Heating demand sensor (a published number; nothing decides from it, checked below).
+_HEATING_DEMAND_MODULES = {"heating_demand.py", "heating_demand_live.py"}
 _ADVISORY_MODULES = {"night_strategy.py"}  # advise only (DP-7): see test_advisory_modules_command_nothing
 _DATA_MODULES = {"const.py", "api.py"}  # fields/constants/endpoint only; checked below
 _RUNNER_MODULES = {"process_offload.py"}  # job names in JOBS only; checked below (Issue #1722)
@@ -193,6 +195,7 @@ def test_no_module_outside_the_shadow_wiring_mentions_v4() -> None:
             | _ADVISORY_MODULES
             | _DATA_MODULES
             | _DISPLAY_MODULES
+            | _HEATING_DEMAND_MODULES
             | _RUNNER_MODULES
             | _SOURCE_LEARNING_MODULES
             | {"coordinator.py"}
@@ -201,6 +204,18 @@ def test_no_module_outside_the_shadow_wiring_mentions_v4() -> None:
         for node, name, where in _references(_tree(path)):
             offenders.append(f"{path.name}:{getattr(node, 'lineno', '?')} {name} in {'.'.join(where) or '<module>'}")
     assert offenders == [], "decision-path code references v4:\n" + "\n".join(offenders)
+
+
+def test_nothing_decides_from_the_heating_demand() -> None:
+    """Issue #1987: only the sensor, the assistant and the nightly fit (its check) read the Heating demand modules."""
+    readers = {
+        path.name
+        for path in _PKG.glob("*.py")
+        for node in ast.walk(_tree(path))
+        if isinstance(node, ast.ImportFrom)
+        and ((node.module or "").startswith("heating_demand") or any(a.name == "heating_demand" for a in node.names))
+    }
+    assert readers == {"sensor.py", "llm.py", "v4_shadow.py", "heating_demand_live.py"}
 
 
 def test_the_worker_runner_names_v4_only_in_its_job_allowlist() -> None:
@@ -408,6 +423,7 @@ _SELECTION_MODULES = {
     "config_flow.py",
     "coordinator.py",
     "assistant_helper.py",
+    "heating_demand_live.py",  # Issue #1987: a published sensor; nothing decides from it
 }
 # Coordinator methods that may read it. Display (chart payloads, the accuracy tiles' input, the Next 24 hours path),
 # orchestration of v4 itself (is v4 the primary or shadow? then fit/predict/archive it), and (Issue #1230 R6b) the

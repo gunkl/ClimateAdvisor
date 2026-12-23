@@ -73,7 +73,7 @@ The temperature thresholds between day types can be changed under **Configure �
 Under **Configure → Learning & Behavior** you choose the engine that plans for each zone:
 
 - Standard model (v4), for forced-air and heat-pump homes. It refits a model of your house every night.
-- Radiator / underfloor model, offered when the zone's heating system (under **Configure → Core Settings**) is set to radiators or underfloor heating.
+- Radiator / underfloor model, offered when the zone's heating system (under **Configure → Core Settings**) is set to radiators, underfloor heating or a single room heater.
 - v3, the older engine.
 
 You can also pick a second engine as a comparison line on the chart; it never controls anything. Until the chosen engine has learned enough about your house, Climate Advisor uses its default plan and says so on the chart. See [prediction-engines-spec](docs/prediction-engines-spec.md).
@@ -156,7 +156,7 @@ If you turned off your thermostat's own schedule for Climate Advisor, turn it ba
 
 The setup wizard asks for:
 
-1. The weather entity, the thermostat (`climate` entity), what heats your home (forced air, radiators or underfloor) and a notification service for the briefing.
+1. The weather entity, the thermostat (`climate` entity), what heats your home (forced air, radiators, underfloor or a single room heater) and a notification service for the briefing.
 2. °F or °C.
 3. Your comfort, away and sleep temperatures for heating and cooling. If a combination would make heating and cooling fight, a warning appears; press Submit again to keep it anyway.
 4. Where indoor and outdoor temperatures come from: the weather service (outdoor only), a sensor, an input number, or the thermostat (indoor only).
@@ -222,7 +222,7 @@ Up to two thermostats per zone. Registers, dampers and radiator valves are never
 
 ## Entities
 
-Each zone creates 21 sensors, 1 binary sensor, 2 switches, 2 time entities and 8 number entities on a device named after the zone, plus two sensors per room you add. A zone with a room set to steer (other than the bedroom sensor) adds 2 sensors and 3 binary sensors, a zone with two thermostats adds the Heat source entity, and the blower, ventilator and whole-house fan recommendations below each add a binary sensor where they apply. Entity IDs come from the zone name, for example `sensor.living_room_day_type`. Some sensors are diagnostic and are left out of auto-generated dashboards, and Trend and the room comfort delta sensors are disabled by default.
+Each zone creates 22 sensors, 1 binary sensor, 2 switches, 2 time entities and 8 number entities on a device named after the zone, plus two sensors per room you add. A zone with a room set to steer (other than the bedroom sensor) adds 2 sensors and 3 binary sensors, a zone with two thermostats adds the Heat source entity, and the blower, ventilator and whole-house fan recommendations below each add a binary sensor where they apply. Entity IDs come from the zone name, for example `sensor.living_room_day_type`. Some sensors are diagnostic and are left out of auto-generated dashboards, and Trend and the room comfort delta sensors are disabled by default.
 
 | Entity | What it shows |
 |---|---|
@@ -234,6 +234,7 @@ Each zone creates 21 sensors, 1 binary sensor, 2 switches, 2 time entities and 8
 | Status | What Climate Advisor is doing now, such as active, ventilating, paused for an open window, or a grace period after your change |
 | Target Temperature | The temperature the house is aiming for now (the thermostat's own setpoint) |
 | Heat Threshold, Cool Threshold | The range Climate Advisor holds right now: it heats below one and cools above the other. The `context` attribute says which range (comfort, sleep, away, ...) is in force |
+| Heating demand | 0 to 100 %: how much of its full output the heating should give now, for a heat pump, boiler or valve that turns up and down. Your automation follows it; it learns by itself and is empty until it is accurate. See [Heating demand](docs/configuration-options.md#heating-demand-issue-1987). Not for cool-only zones |
 | Comfort Score | How much of the time the house stayed in range |
 | Occupancy Mode | Home, away, vacation or guest |
 | Last Action Time, Last Action Reason | The last thermostat change and why |

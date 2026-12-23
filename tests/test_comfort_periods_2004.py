@@ -387,7 +387,7 @@ SAVED_READS = {
     "coordinator.py:_compute_target_band_schedule": "only the fallback for unset sleep temperatures",
     "coordinator.py:_tick_bedtime_windows_notice": "only the fallback for an unset sleep temperature",
     "coordinator.py:_timeline_snapshot": "the plan's day-level cooling limit; its band comes from band_at",
-    "coordinator.py:_walk_forward_regime": "a whole-day regime",
+    "coordinator.py:_walk_forward_regime": "the base the hourly ceiling is counted from; each hour reads its own",
     "coordinator.py:get_chart_data": "the day-level window forecast",
     "scheduler.py:schedule_limit_warnings": "a warning about the saved settings",
 }

@@ -1835,8 +1835,8 @@ def _guide_index() -> tuple[dict[str, _GuideWords], dict[str, float], float]:
             for part in parts:
                 weights.update(dict.fromkeys(_asked_words(part), weight))
         phrases = tuple(frozenset(w) for part in (*names, *guide.questions) if (w := _asked_words(part)))
-        said = tuple(" ".join(w) for name in names if len(w := _words(name)) > 1)
-        index[gid] = _GuideWords(weights, phrases, said)
+        long_names = tuple(" ".join(said_as) for name in names if len(said_as := _words(name)) > 1)
+        index[gid] = _GuideWords(weights, phrases, long_names)
     total = len(index)
     said = Counter(word for words in index.values() for word in words.weights)
     rarity = {word: math.log(1 + total / n) for word, n in said.items()}

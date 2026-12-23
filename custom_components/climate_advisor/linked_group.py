@@ -167,6 +167,7 @@ class LinkedGroup:
     turn: Turn | None = None
     turn_ended: datetime | None = None
     turns_day: str | None = None
+    turn_wants: frozenset[str] | None = None
     turns_today: int = 0
     last_turn: dict[str, datetime] = field(default_factory=dict)
 
@@ -340,6 +341,8 @@ class LinkedGroup:
                 need = view.need_f(family)
                 members = turns.get(family, frozenset())
                 if view.zone not in members or family not in view.can or need is None or need <= 0:
+                    continue
+                if self.turn_wants is not None and view.zone not in self.turn_wants:
                     continue
                 others = [v for v in views if v.zone != view.zone and v.zone in members and family in v.can]
                 close = all((n := v.need_f(family)) is not None and n <= TURN_OTHERS_CLOSE_F for v in others)

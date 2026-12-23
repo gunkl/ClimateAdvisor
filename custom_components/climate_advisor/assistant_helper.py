@@ -1303,8 +1303,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "high-cost period set to Lower or Off."
             ),
             GuideStep(
-                note="A linked zone that leaves heating or cooling to another zone waits off its target, never past its "
-                "lowest or highest safe temperature."
+                note="A linked zone that leaves heating or cooling to another zone waits off its target, never past "
+                "its lowest or highest safe temperature."
             ),
             GuideStep(note="Guest mode counts as home."),
         ),

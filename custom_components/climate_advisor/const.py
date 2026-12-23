@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.94"
+VERSION = "1.0.95"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -422,6 +422,11 @@ CONF_BACKUP_TAKEOVER_DELAY = "backup_takeover_delay_seconds"
 DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS = 120
 MIN_BACKUP_TAKEOVER_DELAY_SECONDS = 60
 MAX_BACKUP_TAKEOVER_DELAY_SECONDS = 3600
+# Issue #1983: once the backup has taken over, how long the thermostat that dropped out must respond without a break
+# before it gets its job back (0: at once). Options only, shown with a second thermostat; stored in seconds.
+CONF_SWITCH_BACK_DELAY = "switch_back_delay_seconds"
+DEFAULT_SWITCH_BACK_DELAY_SECONDS = 600
+MAX_SWITCH_BACK_DELAY_SECONDS = 3600
 # Issue #1983: what happens once the wait is over (``source_router.BACKUP_TAKEOVER_OPTIONS``: Right away, Only if too
 # cold or hot, Never, just notify) and, for Only if too cold or hot, how far past the heating / cooling temperature in
 # force the room may go (a °F difference, shown in the zone's unit). Options only, shown with a second thermostat.
@@ -1386,6 +1391,18 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         "category": "core",
         "display_transform": "seconds_to_minutes",
         "default": DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS,
+    },
+    CONF_SWITCH_BACK_DELAY: {
+        "label": "Wait before switching back",
+        "time_unit": "min",
+        "description": (
+            "After the other thermostat has taken over: how long the first one must respond without a break before it"
+            " gets its job back. If it drops out again, the wait starts over. The other one keeps the house comfortable"
+            " meanwhile. 0 switches back at once. Applies at once."
+        ),
+        "category": "core",
+        "display_transform": "seconds_to_minutes",
+        "default": DEFAULT_SWITCH_BACK_DELAY_SECONDS,
     },
     "hvac_season": {
         "label": "Heating and cooling allowed",

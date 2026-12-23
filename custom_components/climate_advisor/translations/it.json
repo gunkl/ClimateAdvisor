@@ -228,6 +228,7 @@
           "backup_takeover_delay_seconds": "Ritardo del subentro",
           "backup_takeover": "Subentro di riserva",
           "backup_takeover_margin_f": "Margine del subentro",
+          "switch_back_delay_seconds": "Attesa prima del ritorno",
           "zone_name": "Nome della zona"
         },
         "data_description": {
@@ -243,6 +244,7 @@
           "backup_takeover_delay_seconds": "Per quanto tempo il termostato in uso deve restare senza risposta prima che subentri l’altro, anche dopo un riavvio. Così una breve caduta del Wi-Fi non cambia nulla. Si applica subito.",
           "backup_takeover": "Cosa succede quando il termostato in uso smette di rispondere. Subito: l’altro subentra appena è passato il ritardo. Solo se fa troppo freddo o caldo: subentra solo se la stanza supera del margine la temperatura di riscaldamento o raffrescamento in vigore. Mai, avvisa soltanto: ricevi un avviso e l’altro resta spento. Qualunque cosa scegli, subentra comunque se la stanza supera la tua temperatura sicura più bassa o più alta. Si applica subito.",
           "backup_takeover_margin_f": "Con Solo se fa troppo freddo o caldo: di quanto la stanza può superare la temperatura di riscaldamento o raffrescamento in vigore prima che subentri l’altro termostato. Si applica subito.",
+          "switch_back_delay_seconds": "Dopo che l’altro termostato è subentrato: per quanto tempo il primo deve rispondere senza interruzioni prima di riavere il suo compito. Se si interrompe di nuovo, l’attesa ricomincia. Nel frattempo l’altro mantiene la casa confortevole. Con 0 il ritorno è immediato. Si applica subito.",
           "zone_name": "Il nome mostrato per questa zona nella dashboard e nell’elenco dei dispositivi. Rinominare non cambia gli ID delle entità."
         }
       },

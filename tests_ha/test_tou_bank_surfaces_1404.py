@@ -13,18 +13,23 @@ real briefing builder. Explicit asserts only (no snapshot entry is added).
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import datetime
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import pytest
 
 from custom_components.climate_advisor.api import ClimateAdvisorStatusView
+from tools.tz_unit_matrix import ha_time_zone_name
 
-pytestmark = pytest.mark.house
+pytestmark = [pytest.mark.house, pytest.mark.tz_sensitive, pytest.mark.unit_sensitive]
+
+# The recorded / scheduled hours are Home Assistant's local clock, so the test's clock is too (Issue #1970)
+_TZ = ZoneInfo(ha_time_zone_name() or "UTC")
 
 _PEAK = {"id": "peak1", "name": "Afternoon Peak", "days": ["all"], "start": "15:00", "end": "19:00", "cost_tag": "high"}
 _HOT = {
-    "start": datetime(2026, 7, 15, 13, 50, tzinfo=UTC),
+    "start": datetime(2026, 7, 15, 13, 50, tzinfo=_TZ),
     "initial_indoor_f": 75.0,
     "outdoor_f": 92.0,
     "high_f": 96.0,
@@ -54,7 +59,7 @@ async def _banked_house(make_house, units: str = "us"):
     house = await make_house(**_HOT, units=units, ca_config=dict(_CONFIG))
     # The bank window opens 45 minutes before the 15:00 period (no learned rate yet: the default lead), at 14:15;
     # the 5-minute bank check tells the thermostat the bank target within five minutes of that.
-    await house.advance_to(datetime(2026, 7, 15, 14, 25, tzinfo=UTC))
+    await house.advance_to(datetime(2026, 7, 15, 14, 25, tzinfo=_TZ))
     coord = house.coordinator
     assert coord._current_classification is not None and coord._current_classification.hvac_mode == "cool"
     return house, coord
@@ -92,7 +97,7 @@ async def test_status_payload_and_briefing_quote_the_bank(make_house):
 async def test_after_the_bank_the_schedule_band_returns(make_house):
     """Control: once the high-cost period starts the bank is over and every surface is back on the schedule band."""
     house, coord = await _banked_house(make_house)
-    await house.advance_to(datetime(2026, 7, 15, 15, 31, tzinfo=UTC))
+    await house.advance_to(datetime(2026, 7, 15, 15, 31, tzinfo=_TZ))
     body = await _status(house.hass, house.ca_entry.entry_id)
     assert body["current_hold"] is None
     assert (body["ca_target_heat"], body["ca_target_cool"]) == (66.0, 78.0)
@@ -114,7 +119,7 @@ async def test_a_schedule_limit_holds_the_pre_cool_short_and_every_surface_says_
     activity record says the pre-cool was limited by the schedule."""
     config = {**_CONFIG, "schedules": [{**_PEAK, "precool_min": 71.6}]}
     house = await make_house(**_HOT, units="metric", ca_config=config)
-    await house.advance_to(datetime(2026, 7, 15, 14, 25, tzinfo=UTC))
+    await house.advance_to(datetime(2026, 7, 15, 14, 25, tzinfo=_TZ))
     coord = house.coordinator
     assert house.thermostat.setpoint_f == pytest.approx(71.6, abs=0.5)
     body = await _status(house.hass, house.ca_entry.entry_id)

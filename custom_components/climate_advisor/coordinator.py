@@ -3475,9 +3475,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             state = self.hass.states.get(entity)
             if state is None or is_unavailable_state(state.state):
                 continue
-            value = state.attributes.get("current_temperature") if state.attributes else None
-            if isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(float(value)):
-                return float(value)
+            # Issue #1983: the thermostat reports in the zone's unit; the release limits are internal F
+            value_f, _reason = read_attribute_temp_f(state, "current_temperature", self._zone_unit())
+            if value_f is not None:
+                return value_f
         return None
 
     def _outage_side(self, other: str) -> str:

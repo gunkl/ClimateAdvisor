@@ -17,8 +17,9 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -28,8 +29,12 @@ from custom_components.climate_advisor.timeline_surfaces import (
     next_automation,
     timeline_windows,
 )
+from tools.tz_unit_matrix import ha_time_zone_name
 
-pytestmark = pytest.mark.house
+pytestmark = [pytest.mark.house, pytest.mark.tz_sensitive]
+
+# The recorded / scheduled hours are Home Assistant's local clock, so the test's clock is too (Issue #1970)
+_TZ = ZoneInfo(ha_time_zone_name() or "UTC")
 
 _DATA = json.loads((Path(__file__).parent / "data" / "zone1_variant_days.json").read_text(encoding="utf-8"))
 _DAYS = {d["date"]: d for d in _DATA["days"]}
@@ -121,7 +126,7 @@ async def test_every_surface_agrees_with_the_timeline_on_a_recorded_zone_1_day(m
     y, m, d = (int(x) for x in day.split("-"))
     hourly = {h["h"]: h for h in rec["hourly"]}
     edges = [(tuple(int(x) for x in t.split(":")), kind) for t, kind in rec["occupant_window_edges"]]
-    start = datetime(y, m, d, 5, 45, tzinfo=UTC)
+    start = datetime(y, m, d, 5, 45, tzinfo=_TZ)
     first = hourly[5]
     house = await make_house(
         fan="whf",
@@ -167,7 +172,7 @@ async def test_every_surface_agrees_with_the_timeline_on_a_recorded_zone_1_day(m
                 await house.open("window")
             else:
                 await house.close_contact("window")
-        target = datetime(y, m, d, hour, slot % 60, tzinfo=UTC)
+        target = datetime(y, m, d, hour, slot % 60, tzinfo=_TZ)
         from homeassistant.util import dt as dt_util
 
         now = dt_util.now()

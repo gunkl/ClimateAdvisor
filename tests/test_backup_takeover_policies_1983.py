@@ -502,3 +502,22 @@ def test_the_debug_view():
     assert debug["policy"] == "never" and debug["waits"] == [DAIKIN]
     assert debug["holds"][0]["entity"] == BOILER and debug["holds"][0]["for"] == DAIKIN
     assert debug["outage"]["state"] == "confirming"
+
+
+@pytest.mark.unit_sensitive
+def test_a_celsius_thermostats_reading_is_converted_before_the_release_limit():
+    """Issue #1983: on a Celsius install the boiler's current_temperature is in degrees C. A room at 18 C (64.4 F)
+    is above the vacation floor and keeps the boiler off; 13 C (55.4 F) is below it and starts it. Before the fix
+    18 was read as 18 F and the boiler started at once with Never, just notify."""
+    coord, hass, scheduler, _ = _zone("never", temp_unit="celsius")
+    floor_f = safety_limits(coord.config).low_f
+    assert (13.0 * 1.8 + 32.0) < floor_f < (18.0 * 1.8 + 32.0)  # precondition: the two readings straddle the floor
+    with scheduler.installed():
+        _drop_and_wait(hass, scheduler)
+        _boiler_reads(hass, scheduler, 18.0)
+        scheduler.advance_by(5)
+        assert coord.automation_engine.climate_entity == DAIKIN
+        _boiler_reads(hass, scheduler, 13.0)
+        scheduler.advance_by(5)
+    assert coord.automation_engine.climate_entity == BOILER
+    assert _hold_events(coord)[-1]["cause"] == "safety_low"

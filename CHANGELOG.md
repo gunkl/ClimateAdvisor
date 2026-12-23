@@ -3,6 +3,14 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.100] — 2026-12-23
+
+### Fixed
+- **#2004: The chart ignored a comfort period's cooling temperature in the hours ahead.** On a mild day, its target line could leave out air conditioning planned during a cooler period, or draw it during a warmer one when none would run. It now uses the temperature in force at each hour. Only the chart was wrong; the thermostat was set correctly.
+
+### Developer
+- The display check reads the engine's cooling limit with the comfort period in force, as the engine does. It used the saved temperature, so it reported every cooling period as wrong.
+
 ## [1.0.95] — 2026-12-23
 
 ### Added

@@ -131,6 +131,9 @@
   "notify.entity.comfort_period": "Horário do período de conforto",
   "notify.entity_consequence_comfort_period": "O Climate Advisor não consegue saber se está ligado, por isso aplicam-se as suas temperaturas de conforto normais até voltar a responder.",
   "notify.entity.heating_output_entity": "Entidade «potência do aquecimento»",
+  "notify.linked_main_stands_in": "{zone} não responde. {main} aquece toda a casa até a zona voltar.",
+  "notify.linked_rooms_stand_in": "{zone} não responde. As divisões ligadas aquecem-se sozinhas até a zona voltar.",
+  "notify.linked_heating_back": "{zone} voltou a responder. A casa é aquecida como escolheu.",
   "notify.arrival_expired": "Ninguém chegou até às {time}, por isso a casa volta às temperaturas de {occupancy, select, vacation {Férias} other {Ausente}}.",
   "notify.title.arrival_expired": "Ninguém chegou"
 }

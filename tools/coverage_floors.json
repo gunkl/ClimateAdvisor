@@ -92,6 +92,8 @@
     "learning_exclusion.py": 100.0,
     "lifecycle_dispatcher.py": 100.0,
     "lifecycle_events.py": 100.0,
+    "linked_group.py": 95.0,
+    "linked_group_live.py": 85.0,
     "linked_zones.py": 98.5,
     "linked_zones_live.py": 94.0,
     "llm.py": 96.8,

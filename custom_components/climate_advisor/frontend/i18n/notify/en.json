@@ -131,6 +131,9 @@
   "notify.entity.comfort_period": "Comfort period schedule",
   "notify.entity_consequence_comfort_period": "Climate Advisor can't tell whether it is on, so your normal comfort temperatures apply until it reports again.",
   "notify.entity.heating_output_entity": "Heating output entity",
+  "notify.linked_main_stands_in": "{zone} is not responding. {main} heats the whole house until it is back.",
+  "notify.linked_rooms_stand_in": "{zone} is not responding. The linked rooms heat themselves until it is back.",
+  "notify.linked_heating_back": "{zone} is responding again. The house is heated the way you chose.",
   "notify.arrival_expired": "Nobody arrived by {time}, so the house is back to its {occupancy, select, vacation {Vacation} other {Away}} temperatures.",
   "notify.title.arrival_expired": "Nobody arrived"
 }

@@ -101,12 +101,16 @@
         "data": {
           "linked_main_zone": "Hauptzone",
           "linked_follow_occupancy": "Zuhause/Abwesend übernehmen",
-          "linked_follow_high_cost": "Teure Zeiten übernehmen"
+          "linked_follow_high_cost": "Teure Zeiten übernehmen",
+          "linked_heating_order": "Heizreihenfolge",
+          "linked_cooling_order": "Kühlreihenfolge"
         },
         "data_description": {
           "linked_main_zone": "Die Zone, die diesen Raum mitheizt oder mitkühlt. Der Raum behält eigene Temperaturen, Zeiten und eigenes Lernen und lernt sein eigenes Gerät getrennt von der Wärme der Hauptzone.",
           "linked_follow_occupancy": "Ein: Dieser Raum nutzt die Schalter der Hauptzone für Zuhause/Abwesend, Urlaub und Gäste. Hat die Hauptzone keine, gelten weiter die eigenen des Raums.",
-          "linked_follow_high_cost": "Ein: Dieser Raum nutzt die Tarif-Zeitpläne (TOU) der Hauptzone. Hat die Hauptzone keine, gelten weiter die eigenen des Raums."
+          "linked_follow_high_cost": "Ein: Dieser Raum nutzt die Tarif-Zeitpläne (TOU) der Hauptzone. Hat die Hauptzone keine, gelten weiter die eigenen des Raums.",
+          "linked_heating_order": "Wer zuerst heizt, wenn dieser Raum und die Hauptzone Wärme brauchen. Wer wartet, bleibt etwas unter seiner Zieltemperatur und heizt mit, wenn es nach einer Stunde noch zu kühl ist. Gilt nur, solange die Heizung des Hauses in der Hauptzone auf Jede Zone nach eigener Reihenfolge steht. Gilt sofort.",
+          "linked_cooling_order": "Wer zuerst kühlt, wenn dieser Raum und die Hauptzone Kühlung brauchen. Wer wartet, bleibt etwas über seiner Zieltemperatur und kühlt mit, wenn es nach einer Stunde noch zu warm ist. Gilt sofort."
         }
       },
       "occupancy": {
@@ -220,6 +224,7 @@
           "scheduler": "Tarif-Zeitplaner (TOU)",
           "comfort_periods": "Komfortzeiten",
           "linked_zone": "Verknüpfte Zonen",
+          "linked_house": "Heizung des Hauses",
           "notifications": "Benachrichtigungen",
           "advanced": "Lernen & Verhalten",
           "classification_thresholds": "Schwellenwerte für Tagestypen",
@@ -607,12 +612,34 @@
         "data": {
           "linked_main_zone": "Hauptzone",
           "linked_follow_occupancy": "Zuhause/Abwesend übernehmen",
-          "linked_follow_high_cost": "Teure Zeiten übernehmen"
+          "linked_follow_high_cost": "Teure Zeiten übernehmen",
+          "linked_heating_order": "Heizreihenfolge",
+          "linked_cooling_order": "Kühlreihenfolge"
         },
         "data_description": {
           "linked_main_zone": "Die Zone, die diesen Raum mitheizt oder mitkühlt. Der Raum behält eigene Temperaturen, Zeiten und eigenes Lernen und lernt sein eigenes Gerät getrennt von der Wärme der Hauptzone.",
           "linked_follow_occupancy": "Ein: Dieser Raum nutzt die Schalter der Hauptzone für Zuhause/Abwesend, Urlaub und Gäste. Hat die Hauptzone keine, gelten weiter die eigenen des Raums.",
-          "linked_follow_high_cost": "Ein: Dieser Raum nutzt die Tarif-Zeitpläne (TOU) der Hauptzone. Hat die Hauptzone keine, gelten weiter die eigenen des Raums."
+          "linked_follow_high_cost": "Ein: Dieser Raum nutzt die Tarif-Zeitpläne (TOU) der Hauptzone. Hat die Hauptzone keine, gelten weiter die eigenen des Raums.",
+          "linked_heating_order": "Wer zuerst heizt, wenn dieser Raum und die Hauptzone Wärme brauchen. Wer wartet, bleibt etwas unter seiner Zieltemperatur und heizt mit, wenn es nach einer Stunde noch zu kühl ist. Gilt nur, solange die Heizung des Hauses in der Hauptzone auf Jede Zone nach eigener Reihenfolge steht. Gilt sofort.",
+          "linked_cooling_order": "Wer zuerst kühlt, wenn dieser Raum und die Hauptzone Kühlung brauchen. Wer wartet, bleibt etwas über seiner Zieltemperatur und kühlt mit, wenn es nach einer Stunde noch zu warm ist. Gilt sofort."
+        }
+      },
+      "linked_house": {
+        "title": "Heizung des Hauses",
+        "description": "Für eine Hauptzone mit verknüpften Räumen: was das Haus heizt. Antwortet dieses Gerät nicht mehr, übernimmt das andere so, wie unten bei der Ersatzübernahme eingestellt.",
+        "data": {
+          "linked_house_heating": "Heizung des Hauses",
+          "backup_takeover_delay_seconds": "Verzögerung der Übernahme",
+          "backup_takeover": "Ersatzübernahme",
+          "backup_takeover_margin_f": "Abstand der Übernahme",
+          "switch_back_delay_seconds": "Wartezeit vor dem Zurückwechseln"
+        },
+        "data_description": {
+          "linked_house_heating": "Jede Zone nach eigener Reihenfolge: Jede Zone heizt für sich; wer zuerst heizt, wird in jedem Raum eingestellt. Hauptzone heizt das Haus: Die eigenen Heizungen der Räume bleiben aus. Räume heizen selbst: Die Hauptanlage bleibt aus, daher werden Bereiche ohne eigene Heizung kühler. In jedem Fall heizt eine Zone weiter bei ihrer niedrigsten sicheren Temperatur. Die Kühlung ändert sich nicht. Gilt sofort.",
+          "backup_takeover_delay_seconds": "Wie lange das Thermostat in Betrieb nicht antworten muss, bevor das andere übernimmt, auch nach einem Neustart. Ein kurzer WLAN-Ausfall ändert dann nichts. Gilt sofort.",
+          "backup_takeover": "Was passiert, wenn das Thermostat in Betrieb nicht mehr antwortet. Sofort: Das andere übernimmt, sobald die Verzögerung vorbei ist. Nur wenn zu kalt oder zu warm: Es übernimmt nur, wenn der Raum die geltende Heiz- oder Kühltemperatur um den Abstand überschreitet. Nie, nur benachrichtigen: Du bekommst eine Nachricht und das andere bleibt aus. Egal was du wählst, es übernimmt trotzdem, wenn der Raum deine niedrigste oder höchste sichere Temperatur überschreitet. Gilt sofort.",
+          "backup_takeover_margin_f": "Bei Nur wenn zu kalt oder zu warm: wie weit der Raum über die geltende Heiz- oder Kühltemperatur hinausgehen darf, bevor das andere Thermostat übernimmt. Gilt sofort.",
+          "switch_back_delay_seconds": "Nachdem das andere Thermostat übernommen hat: wie lange das erste ohne Unterbrechung antworten muss, bevor es seine Aufgabe zurückbekommt. Fällt es wieder aus, beginnt die Wartezeit von vorn. Das andere hält das Haus solange angenehm. 0 wechselt sofort zurück. Gilt sofort."
         }
       },
       "notifications": {
@@ -824,8 +851,8 @@
       "room_fireplace_duplicate": "Ein anderer Raum hat bereits den Kamin. Nur ein Raum kann ihn haben.",
       "away_off_safety_heat_blank_warning": "Ein Thermostat steht auf Aus, solange niemand zu Hause ist, und die niedrigste sichere Temperatur ist leer, daher wird es auf der Urlaubs-Heiztemperatur gehalten. Legen Sie eine niedrigste sichere Temperatur fest, um mehr zu sparen. Sende erneut ab, um das beizubehalten.",
       "away_off_safety_cool_blank_warning": "Ein Thermostat steht auf Aus, solange niemand zu Hause ist, und die höchste sichere Temperatur ist leer, daher wird es auf der Urlaubs-Kühltemperatur gehalten. Legen Sie eine höchste sichere Temperatur fest, um mehr zu sparen. Sende erneut ab, um das beizubehalten.",
-      "schedule_on_arrival_choose": "Wähle, was passiert, wenn während dieses Zeitraums jemand nach Hause kommt, und sende erneut ab.",
-      "away_full_off_warning": "Komplett aus: Climate Advisor startet dieses Thermostat nicht, solange niemand zu Hause ist, auch nicht als Ersatz oder jenseits einer sicheren Temperatur. Im Winter können Leitungen einfrieren, im Sommer kann das Haus überhitzen. Sende erneut ab, um das beizubehalten."
+      "away_full_off_warning": "Komplett aus: Climate Advisor startet dieses Thermostat nicht, solange niemand zu Hause ist, auch nicht als Ersatz oder jenseits einer sicheren Temperatur. Im Winter können Leitungen einfrieren, im Sommer kann das Haus überhitzen. Sende erneut ab, um das beizubehalten.",
+      "schedule_on_arrival_choose": "Wähle, was passiert, wenn während dieses Zeitraums jemand nach Hause kommt, und sende erneut ab."
     }
   },
   "issues": {
@@ -1267,6 +1294,30 @@
           "second": "Zweites",
           "both": "Beide"
         }
+      },
+      "linked_house_heating": {
+        "name": "Heizung des Hauses",
+        "state": {
+          "each_zone": "Jede Zone nach eigener Reihenfolge",
+          "main_zone": "Hauptzone heizt das Haus",
+          "rooms": "Räume heizen selbst"
+        }
+      },
+      "linked_heating_order": {
+        "name": "Heizreihenfolge",
+        "state": {
+          "together": "Gemeinsam",
+          "room_first": "Dieser Raum zuerst",
+          "main_first": "Hauptzone zuerst"
+        }
+      },
+      "linked_cooling_order": {
+        "name": "Kühlreihenfolge",
+        "state": {
+          "together": "Gemeinsam",
+          "room_first": "Dieser Raum zuerst",
+          "main_first": "Hauptzone zuerst"
+        }
       }
     }
   },
@@ -1423,6 +1474,20 @@
         "off_away_vacation": "Aus bei Abwesenheit oder Urlaub",
         "full_off_vacation": "Komplett aus im Urlaub (kein Schutz)",
         "full_off_away_vacation": "Komplett aus bei Abwesenheit oder Urlaub (kein Schutz)"
+      }
+    },
+    "linked_house_heating": {
+      "options": {
+        "each_zone": "Jede Zone nach eigener Reihenfolge",
+        "main_zone": "Hauptzone heizt das Haus",
+        "rooms": "Räume heizen selbst"
+      }
+    },
+    "linked_order": {
+      "options": {
+        "together": "Gemeinsam",
+        "room_first": "Dieser Raum zuerst",
+        "main_first": "Hauptzone zuerst"
       }
     },
     "schedule_on_arrival": {

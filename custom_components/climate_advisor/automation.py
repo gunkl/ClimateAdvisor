@@ -407,6 +407,7 @@ from .safety_hold import (
     FAMILY_MODES,
     HOLD_AWAY_OFF,
     HOLD_FULL_OFF,
+    HOLD_LINKED,
     HOLD_PEAK_OFF,
     SafetyHold,
     away_off_hold,
@@ -1151,6 +1152,8 @@ BAND_CONTEXT_TOU_PEAK_LOWER = "tou_peak_lower"
 # Issue #1984 (part C): a band held at the lowest (heating day) or highest (cooling day) safe temperature for a
 # high-cost period whose schedule says "Off" (``safety_hold.HOLD_PEAK_OFF``). A one-way name, like the one above.
 BAND_CONTEXT_TOU_PEAK_OFF = "tou_peak_off"
+# Issue #1986: a band moved because another linked zone heats or cools (``linked_group.py``). A one-way name too.
+BAND_CONTEXT_LINKED_ZONE = "linked_zone"
 # Issues #2004 / #2008: a home / guest band already at the coming comfort temperature, ahead of a schedule's set time
 # ("Start early"). A one-way name too.
 BAND_CONTEXT_EARLY_START = "early_start"
@@ -1166,6 +1169,7 @@ BAND_CONTEXTS: tuple[str, ...] = (
     BAND_CONTEXT_SAFETY_HOLD,
     BAND_CONTEXT_TOU_PEAK_LOWER,
     BAND_CONTEXT_TOU_PEAK_OFF,
+    BAND_CONTEXT_LINKED_ZONE,
     BAND_CONTEXT_EARLY_START,
     BAND_CONTEXT_ARRIVAL,
 )
@@ -1479,18 +1483,19 @@ def select_comfort_band(
                 ),
                 config,
             )
+        _linked_only = safety_hold.reasons == (HOLD_LINKED,)
         return clamp_band_to_safety(
             ComfortBand(
                 floor=floor,
                 ceiling=ceiling,
                 active=active,
                 reason=_R(
-                    "reason_band_safety_hold",
+                    "reason_band_linked_zone" if _linked_only else "reason_band_safety_hold",
                     floor=_band_num(floor, _unit),
                     ceiling=_band_num(ceiling, _unit),
                     active=edge_w(active),
                 ),
-                context=BAND_CONTEXT_SAFETY_HOLD,
+                context=BAND_CONTEXT_LINKED_ZONE if _linked_only else BAND_CONTEXT_SAFETY_HOLD,
             ),
             config,
         )
@@ -1915,6 +1920,8 @@ class CurrentHold:
     # Issue #1545: a fireplace burns and someone is home: ``band`` is the fire hold (the Away range, heating its
     # active edge). Never together with a bank (banks are blocked while the fire burns).
     fireplace: bool = False
+    # Issue #1986: what the zone does for the zones it is linked with, as (message key, parameters)
+    linked: tuple[str, dict[str, Any]] | None = None
     # Issue #1985: the edges held at the safety limits now (``AutomationEngine.safety_hold_now``), so every surface
     # that quotes the hold reads one answer; None: no hold.
     safety_hold: SafetyHold | None = None
@@ -1949,6 +1956,8 @@ def hold_band_label_msg(band: ComfortBand, occupancy_mode: str) -> i18n.Msg:
     ctx = getattr(band, "context", "")
     if ctx == BAND_CONTEXT_SAFETY_HOLD:
         return i18n.Msg("status.hold.band_safety")  # Issue #1985
+    if ctx == BAND_CONTEXT_LINKED_ZONE:
+        return i18n.Msg("status.hold.band_linked")  # Issue #1986
     if ctx in TOU_PEAK_BAND_CONTEXTS:
         return i18n.Msg("status.hold.band_tou_peak")  # Issue #1984: the band lowered for a high-cost period
     if ctx == BAND_CONTEXT_VACATION or (ctx == BAND_CONTEXT_TOU_EXPANSION and occupancy_mode == OCCUPANCY_VACATION):
@@ -2031,6 +2040,15 @@ def hold_sentence_msg(hold: CurrentHold | None, unit: str, *, lowercase: bool = 
     )
 
 
+def linked_sentence_msg(note: tuple[str, dict[str, Any]], *, lowercase: bool = False) -> i18n.Msg:
+    """What a zone does for the zones it is linked with (Issue #1986). Only one sentence starts with a common word;
+    the others start with a zone's name and need no mid-sentence variant."""
+    key, params = note
+    if lowercase and key == "status.hold.linked_rooms_heat":
+        key = "status.hold.linked_rooms_heat_lc"
+    return i18n.Msg(key, **params)
+
+
 def safety_hold_sentence_msg(hold: CurrentHold | None, unit: str, *, lowercase: bool = False) -> i18n.Msg | None:
     """The sentence every surface quotes while a thermostat set to Off while nobody is home is held at the safety
     limits instead (Issue #1985), or None: 'Heating held at the safety minimum, 50°F, while nobody is home' (cooling,
@@ -2042,6 +2060,8 @@ def safety_hold_sentence_msg(hold: CurrentHold | None, unit: str, *, lowercase: 
     if hold is None or hold.bank is not None or hold.fireplace:
         return None
     held = hold.safety_hold
+    if hold.linked is not None and (held is None or held.reasons in ((), (HOLD_LINKED,))):
+        return linked_sentence_msg(hold.linked, lowercase=lowercase)
     if held is None or not held.any:
         return None
     band = hold.band
@@ -3226,17 +3246,39 @@ class AutomationEngine:
         }
         return away_off_hold(off, carriers, full)
 
-    def safety_hold_now(self, now: datetime | None = None) -> SafetyHold | None:
+    def safety_hold_now(self, now: datetime | None = None, *, include_linked: bool = True) -> SafetyHold | None:
         """The edges held at the zone's safety limits right now (Issue #1985; section S of the #1985 plan): the
         "When away" hold merged with #1984's high-cost period set to Off (``_peak_off_hold``). None: no hold (every
-        band byte-identical). Read-only; never raises."""
+        band byte-identical). Read-only; never raises.
+
+        Issue #1986: and with what the zone does for the zones it is linked with (``set_linked_hold``);
+        ``include_linked=False`` is the zone's own answer, which the linked zones' decision is made from."""
         occ = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
         try:
             away = self._away_off_hold_for(occ, planned=False)  # the away hold follows the live occupancy
         except Exception:  # noqa: BLE001 - a display / band read must never break
             _LOGGER.debug("Away off: hold read failed", exc_info=True)
             away = None
-        return merge_holds((away, self._peak_off_hold(now, occ)))
+        linked = self._linked_hold if include_linked else None
+        return merge_holds((away, self._peak_off_hold(now, occ), linked))
+
+    #: Issue #1986: what this zone does for the zones it is linked with now, and for the hours ahead (only the
+    #: house-wide heating choice lasts). Set by ``set_linked_hold``; None for an unlinked zone, always.
+    _linked_hold: SafetyHold | None = None
+    _linked_hold_ahead: SafetyHold | None = None
+
+    def set_linked_hold(self, hold: SafetyHold | None, ahead: SafetyHold | None = None) -> bool:
+        """Take over the linked zones' decision for this zone (``linked_group_live``); True when it changed."""
+        if (hold, ahead) == (self._linked_hold, self._linked_hold_ahead):
+            return False
+        self._linked_hold, self._linked_hold_ahead = hold, ahead
+        return True
+
+    def _linked_hold_at(self, at: datetime | None) -> SafetyHold | None:
+        """The linked zones' hold for the instant ``at``: the live one up to half an hour from now."""
+        if self._linked_hold is self._linked_hold_ahead or at is None:
+            return self._linked_hold
+        return self._linked_hold if seconds_since(at, now=dt_util.now()) >= -1800 else self._linked_hold_ahead
 
     def planned_safety_hold(self, occupancy_mode: str, at: datetime | None = None) -> SafetyHold | None:
         """The same answer for a future instant ``at`` in ``occupancy_mode`` (the plan, the chart, the band after a
@@ -3247,7 +3289,7 @@ class AutomationEngine:
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Away off: planned hold read failed", exc_info=True)
             away = None
-        return merge_holds((away, self._peak_off_hold(at, occupancy_mode)))
+        return merge_holds((away, self._peak_off_hold(at, occupancy_mode), self._linked_hold_at(at)))
 
     def _peak_off_hold(self, at: datetime | None = None, occupancy_mode: str | None = None) -> SafetyHold | None:
         """The hold of a high-cost period set to Off in force at ``at`` (default now; Issue #1984, part C;
@@ -7279,6 +7321,7 @@ class AutomationEngine:
                 in_sleep_window=self.stop_early_active(dt_util.now()) or _in_sleep_window(dt_util.now(), self.config),
                 aggressive_savings=bool(self.config.get("aggressive_savings", False)),
                 tou_peak=self._active_tou_peak(),  # Issue #1984: a "Lower" (or "Off") high-cost period in force
+                safety_hold=self._linked_hold,  # Issue #1986: left to a linked zone
                 at=dt_util.now(),
             )
             # Issue #1371: an overnight pre-cool in force is kept, not overwritten by the plain sleep band.
@@ -11110,7 +11153,7 @@ class AutomationEngine:
             return band
         return held
 
-    def _resolved_comfort_band(self, c: DayClassification) -> ComfortBand:
+    def _resolved_comfort_band(self, c: DayClassification, *, own: bool = False) -> ComfortBand:
         """The comfort band in force right now for ``c`` (Issue #1073, S6): the SAME
         ``select_comfort_band()`` inputs ``apply_classification()`` feeds ``_apply_comfort_band()``
         (occupancy, sleep window, aggressive savings) plus, since Issue #1080, the TOU away/vacation
@@ -11119,7 +11162,9 @@ class AutomationEngine:
         skipped by a resolver fault (graceful degradation).
 
         Issue #1371: a held overnight pre-cool replaces the sleep band here too, so restores and every reader see
-        the band ``apply_classification()`` keeps armed."""
+        the band ``apply_classification()`` keeps armed.
+
+        ``own`` (Issue #1986): without what the zone does for the zones it is linked with."""
         try:
             band = resolve_active_band(
                 c,
@@ -11130,7 +11175,8 @@ class AutomationEngine:
                 # read-only readers (status, incidents, override matching) must resolve it too.
                 tou_expansion_f=self._active_tou_av_window().expansion_f,
                 stopped_early=self.stop_early_active(dt_util.now()) is True,
-                safety_hold=_engine_safety_hold(self),  # Issue #1985: the edges held at the safety limits
+                # Issue #1985: the edges held at the safety limits
+                safety_hold=self.safety_hold_now(include_linked=False) if own else _engine_safety_hold(self),
                 tou_peak=self._active_tou_peak(),  # Issue #1984: a restore goes to the period's band
             )
             held = self._hold_pre_cool_band(band)
@@ -16355,6 +16401,7 @@ class AutomationEngine:
             in_sleep_window=True,
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
             tou_peak=self._active_tou_peak(),  # Issue #1984: bedtime inside a "Lower" (or "Off") high-cost period
+            safety_hold=self._linked_hold,  # Issue #1986: left to a linked zone
             at=dt_util.now(),
         )
 
@@ -16613,6 +16660,7 @@ class AutomationEngine:
             occupancy_mode=self._occupancy_mode,
             in_sleep_window=True,
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
+            safety_hold=self._linked_hold,  # Issue #1986: left to a linked zone
         )
         _pre_cool_band = ComfortBand(
             floor=_sleep_band.floor,
@@ -16836,6 +16884,7 @@ class AutomationEngine:
             in_sleep_window=False,
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
             tou_peak=self._active_tou_peak(),  # Issue #1984: wake-up inside a "Lower" (or "Off") high-cost period
+            safety_hold=self._linked_hold,  # Issue #1986: left to a linked zone
             at=dt_util.now(),
         )
         # Issue #591 (found via further investigation of wakeup_preserves_whf_manual_override):

@@ -621,6 +621,7 @@
   "activity.reason_tou_peak_lower": "période de pointe : {mode, select, cool {climatisation relevée} other {chauffage abaissé}} de {by} [{floor}/{ceiling}]",
   "activity.reason_tou_peak_off": "période de pointe : {mode, select, cool {climatisation coupée} other {chauffage coupé}} à la température sûre [{floor}/{ceiling}]",
   "activity.tou_peak_floor_reached": "Heures de pointe : la pièce a atteint la {mode, select, cool {température maximale sûre, {limit} ; le thermostat refroidit à partir de là} other {température minimale sûre, {limit} ; le thermostat chauffe à partir de là}}{has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.reason_band_linked_zone": "plage des zones liées [{floor}/{ceiling}] (actif={active})",
   "activity.early_start": "{mode, select, cool {Climatisation démarrée} other {Chauffage démarré}} en avance, pour être prêt à {time}{learning, select, yes { (avance fixe : ce logement n’est pas encore assez bien connu)} other {}}",
   "activity.arrival_window_set": "Arrivée prévue entre {from} et {until}",
   "activity.arrival_preheat_started": "Début de la préparation pour une arrivée entre {from} et {until}{mode, select, heat { (chauffage)} cool { (climatisation)} other {}}",

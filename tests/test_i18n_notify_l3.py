@@ -40,6 +40,7 @@ _NOTIFY_FILES = (
     "invariant_watchdog.py",
     "entity_health.py",
     "whf_safety_decision.py",
+    "linked_group_live.py",
     "arrival_window_live.py",  # Issue #1981
 )
 

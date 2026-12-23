@@ -701,7 +701,9 @@ def test_select_created_only_with_a_second_thermostat_and_stale_one_removed(monk
     from custom_components.climate_advisor import select as select_platform
 
     registry = MagicMock()
-    registry.async_get_entity_id.return_value = "select.living_room_heat_source"
+    registry.async_get_entity_id.side_effect = lambda _platform, _domain, unique_id: (
+        "select.living_room_heat_source" if unique_id.endswith("_heat_source") else None
+    )
     monkeypatch.setattr(select_platform.er, "async_get", lambda hass: registry)
     added: list = []
     asyncio.run(select_platform.async_setup_entry(MagicMock(), _entry({"climate_entity": MAIN}), added.extend))

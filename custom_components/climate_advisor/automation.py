@@ -21953,7 +21953,8 @@ class AutomationEngine:
 
         # STANDING_BY or ESCALATE — both logged a breach-predicted INFO line first. Every earlier outcome returned
         # above; these two always carry the readings and the breach numbers the others leave None.
-        _ceiling_cg = cast(float, _ceiling_cg)
+        # Issue #1983: the setpoint this guard sends stays under the highest safe temperature, like every band's edge.
+        _ceiling_cg = clamp_to_safety(cast(float, _ceiling_cg), cast(float, _ceiling_cg), self.config)[1]
         _indoor_cg = cast(float, _indoor_cg)
         _outdoor = cast(float, _outdoor)
         _breach_ts = cast(datetime, outcome_obj.breach_ts)

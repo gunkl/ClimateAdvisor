@@ -110,6 +110,14 @@ def test_redaction_reaches_nested_values_and_scrub_removes_secret_text_anywhere(
     assert ah.scrub(payload, []) is payload
 
 
+def test_scrub_can_use_stand_ins_and_whole_words():
+    names = {"Den": "room_1", "Den nap": "period_1"}
+    assert ah.scrub(["Den nap in Den, Denver", {"Den": 1}], names, whole_words=True) == [
+        "period_1 in room_1, Denver",
+        {"room_1": 1},
+    ]
+
+
 def test_explain_setting_never_returns_a_secret_value():
     config = {key: f"value-{key}-1864" for key in SECRET_KEYS}
     config["temp_unit"] = "fahrenheit"

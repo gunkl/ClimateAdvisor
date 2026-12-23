@@ -166,7 +166,7 @@ def days_from_stored(raw: Any) -> Days | None:
     """A stored week (lists after a trip through JSON) as the hashable form, or None when it is not one."""
     try:
         days = tuple(tuple((int(s), int(e)) for s, e in day) for day in raw)
-    except TypeError, ValueError:
+    except TypeError, ValueError, OverflowError:
         return None
     return days if len(days) == 7 else None
 

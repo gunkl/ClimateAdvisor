@@ -48,7 +48,7 @@ class StatePersistence:
                 )
                 return {}
             return data
-        except (json.JSONDecodeError, OSError) as err:
+        except (ValueError, OSError, RecursionError) as err:  # ValueError: not JSON, or not UTF-8
             _LOGGER.warning("Failed to load state file, starting fresh: %s", err)
             return {}
 

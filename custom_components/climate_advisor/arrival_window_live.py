@@ -17,6 +17,7 @@ this module knows the household:
 from __future__ import annotations
 
 import logging
+import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -38,6 +39,7 @@ from .const import (
     CONF_ARRIVAL_GRACE_MINUTES,
     CONF_HEATING_SYSTEM,
     DEFAULT_ARRIVAL_GRACE_MINUTES,
+    MAX_ARRIVAL_GRACE_MINUTES,
     OCCUPANCY_AWAY,
     OCCUPANCY_HOME,
     OCCUPANCY_VACATION,
@@ -67,6 +69,11 @@ _BEFORE = timedelta(minutes=1)
 _KEEP_RUNNING = timedelta(hours=1)  # a later estimate this close: stopping and starting again saves nothing
 _LATE_SLACK = timedelta(minutes=15)  # the time to warm up has a margin in it: a little over is still on time
 _MAX_REACH_MINUTES = 24 * 60.0
+
+
+def _aware(at: datetime) -> datetime:
+    """A time without a zone is the home's own."""
+    return at if at.tzinfo is not None else at.replace(tzinfo=dt_util.get_default_time_zone())
 
 
 @dataclass(frozen=True)
@@ -99,9 +106,12 @@ class ArrivalWindowLive:
     def grace(self) -> timedelta:
         raw = self._coord.config.get(CONF_ARRIVAL_GRACE_MINUTES, DEFAULT_ARRIVAL_GRACE_MINUTES)
         try:
-            return timedelta(minutes=max(0.0, float(raw)))
+            minutes = float(raw)
         except TypeError, ValueError:
-            return timedelta(minutes=DEFAULT_ARRIVAL_GRACE_MINUTES)
+            minutes = math.nan
+        if not math.isfinite(minutes):
+            minutes = DEFAULT_ARRIVAL_GRACE_MINUTES
+        return timedelta(minutes=min(MAX_ARRIVAL_GRACE_MINUTES, max(0.0, minutes)))
 
     @property
     def until(self) -> datetime | None:
@@ -184,7 +194,9 @@ class ArrivalWindowLive:
     # ---- life cycle ----
 
     def restore(self, raw: Any) -> None:
-        self.window = window_from_state(raw)
+        self.window = window_from_state(raw, dt_util.now())
+        if raw and self.window is None:
+            _LOGGER.warning("The saved arrival window cannot be used and is dropped: %s", raw)
 
     def to_state(self) -> dict[str, str] | None:
         """Saved with the zone; a followed window is the main zone's to save."""
@@ -206,9 +218,11 @@ class ArrivalWindowLive:
 
     async def async_set(self, earliest: datetime, latest: datetime) -> None:
         """Take a new window (it replaces the one there was); ``ArrivalWindowError`` when it makes no sense."""
-        window = new_window(dt_util.as_utc(earliest), dt_util.as_utc(latest), dt_util.utcnow())
+        window = new_window(_aware(earliest), _aware(latest), dt_util.now())
         self._followed = False
         await self._async_take(window)
+        if self.window is None:
+            raise RuntimeError("the arrival window could not be planned")
         for room in tuple(self._followers):
             await room._async_follow(window)
 
@@ -283,6 +297,15 @@ class ArrivalWindowLive:
     # ---- the decision ----
 
     def resolve(self, running: ArrivalWindow | None = None) -> None:
+        """``_resolve``, never raising: the zone's heating and cooling never wait for an arrival that cannot be planned.
+        Such a window is logged and forgotten."""
+        try:
+            self._resolve(running)
+        except Exception:
+            _LOGGER.exception("The arrival window %s cannot be planned and is dropped", self.window)
+            self._forget()
+
+    def _resolve(self, running: ArrivalWindow | None) -> None:
         """Plan again from the room, the forecast and the prices now. Nothing is written to the thermostat here.
 
         ``running``: the window the house was already getting ready for when a new one came (a new estimate of the same

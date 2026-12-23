@@ -1594,7 +1594,7 @@
         },
         "latest": {
           "name": "En geç varış",
-          "description": "En erken varıştan en fazla 12 saat sonra."
+          "description": "En erken varıştan en fazla 12 saat sonra ve en fazla 360 gün sonrası."
         },
         "entry_id": {
           "name": "Bölge",
@@ -1646,6 +1646,9 @@
     },
     "arrival_window_wide": {
       "message": "Varış aralığı en fazla 12 saat olabilir. Hiçbir şey değiştirilmedi."
+    },
+    "arrival_window_far": {
+      "message": "Varış aralığı en fazla 360 gün sonrası olabilir. Hiçbir şey değiştirilmedi."
     }
   }
 }

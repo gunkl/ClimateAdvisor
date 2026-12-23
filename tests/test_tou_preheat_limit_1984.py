@@ -343,3 +343,58 @@ class TestAssistantAndSettingsTab:
 def test_schedule_dataclass_still_takes_its_required_fields_only():
     s = Schedule(id="x", name="x", days=("mon",), start="16:00", end="21:00", cost_tag=COST_TAG_HIGH)
     assert s.preheat_max is None and s.precool_min is None
+
+
+# ── The lowest / highest safe temperatures (Issue #1983) bound the bank too ──────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("mode", "indoor", "cfg", "target"),
+    [
+        ("heat", 68.0, {"comfort_heat": 68.0, "comfort_cool": 78.0, "safety_cool": 74.0}, 74.0),
+        ("cool", 74.0, {"comfort_heat": 66.0, "comfort_cool": 76.0, "safety_heat": 70.0}, 70.0),
+    ],
+)
+def test_a_home_bank_stays_inside_the_safe_temperatures(mode, indoor, cfg, target):
+    free = _home(_sched(), mode, indoor, **{k: v for k, v in cfg.items() if not k.startswith("safety")})
+    res = _home(_sched(), mode, indoor, **cfg)
+    assert res.target == target != free.target
+    assert res.precondition_start >= free.precondition_start  # a smaller step never starts earlier
+    assert not res.limited  # that names the schedule's own limit
+    # the tighter of the two limits counts
+    own = {"preheat_max": 72.0} if mode == "heat" else {"precool_min": 73.0}
+    both = _home(_sched(**own), mode, indoor, **cfg)
+    assert both.target == next(iter(own.values())) and both.limited
+
+
+@pytest.mark.parametrize(
+    ("mode", "cfg"), [("heat", {"safety_heat": 78.0}), ("cool", {"safety_cool": 68.0}), ("heat", {"safety_cool": 69.0})]
+)
+def test_no_home_bank_when_the_safe_temperatures_leave_nothing(mode, cfg):
+    res = _home(_sched(), mode, now=_at(16, 30), **cfg)
+    assert res.phase is TOUPhase.NONE and res.target is None and not res.limited
+
+
+@pytest.mark.parametrize("unit", ["fahrenheit", "celsius"])
+@pytest.mark.parametrize("occ", [OCCUPANCY_AWAY, OCCUPANCY_VACATION])
+@pytest.mark.parametrize(
+    ("mode", "cfg", "low", "high"),
+    [
+        ("cool", {"setback_cool": 86.0, "safety_cool": 80.0}, 0.0, 80.0),  # from the edge the thermostat is held at
+        ("heat", {"setback_heat": 50.0, "safety_heat": 58.0}, 58.0, 99.0),
+        ("heat", {"setback_heat": 60.0, "vacation_heat": 60.0, "safety_cool": 62.0}, 60.0, 62.0),
+        ("cool", {"setback_cool": 80.0, "vacation_cool": 80.0, "safety_heat": 78.5}, 78.5, 80.0),
+    ],
+)
+def test_an_empty_house_bank_stays_inside_the_safe_temperatures(unit, occ, mode, cfg, low, high):
+    res = _away(_sched(), mode=mode, unit=unit, occ=occ, **cfg)
+    assert low < res.target < high or res.target in (low, high)
+    assert low <= res.target <= high
+    free = _away(_sched(), mode=mode, unit=unit, occ=occ, **{k: v for k, v in cfg.items() if "safety" not in k})
+    assert res.target != free.target and not res.limited
+
+
+@pytest.mark.parametrize(("mode", "cfg"), [("heat", {"safety_cool": 60.0}), ("cool", {"safety_heat": 80.0})])
+def test_no_empty_house_bank_when_the_safe_temperatures_leave_nothing(mode, cfg):
+    res = _away(_sched(), mode=mode, **cfg)
+    assert res.phase is TOUPhase.NONE and res.target is None and not res.limited

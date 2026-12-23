@@ -1594,7 +1594,7 @@
         },
         "latest": {
           "name": "Najpóźniejszy przyjazd",
-          "description": "Najwyżej 12 godzin po najwcześniejszym przyjeździe."
+          "description": "Najwyżej 12 godzin po najwcześniejszym przyjeździe i najwyżej za 360 dni."
         },
         "entry_id": {
           "name": "Strefa",
@@ -1646,6 +1646,9 @@
     },
     "arrival_window_wide": {
       "message": "Okno przyjazdu może trwać najwyżej 12 godzin. Nic nie zmieniono."
+    },
+    "arrival_window_far": {
+      "message": "Okno przyjazdu może przypadać najwyżej za 360 dni. Nic nie zmieniono."
     }
   }
 }

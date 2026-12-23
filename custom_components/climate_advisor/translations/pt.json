@@ -1594,7 +1594,7 @@
         },
         "latest": {
           "name": "Chegada mais tardia",
-          "description": "No máximo 12 horas depois da chegada mais cedo."
+          "description": "No máximo 12 horas depois da chegada mais cedo e com no máximo 360 dias de antecedência."
         },
         "entry_id": {
           "name": "Zona",
@@ -1646,6 +1646,9 @@
     },
     "arrival_window_wide": {
       "message": "Uma janela de chegada pode ter no máximo 12 horas. Nada foi alterado."
+    },
+    "arrival_window_far": {
+      "message": "Uma janela de chegada pode ser definida com no máximo 360 dias de antecedência. Nada foi alterado."
     }
   }
 }

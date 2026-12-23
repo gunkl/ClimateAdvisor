@@ -90,5 +90,8 @@ class PeakArrival:
             return
         self.empty = raw.get("empty") is True
         value = raw.get("arrived_at")
-        at = parse(value) if isinstance(value, str) else None
+        try:
+            at = parse(value) if isinstance(value, str) else None
+        except ValueError:  # written like a date, but no such day
+            at = None
         self.arrived_at = at if at is not None and at.tzinfo is not None else None

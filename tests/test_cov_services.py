@@ -124,6 +124,15 @@ class TestArrivalWindow:
             _call(fake_hass, "set_arrival_window", self._window(entry_id, 20))
         assert exc_info.value.translation_key == "arrival_window_wide" and coord.arrival.window is None
 
+    def test_a_window_too_far_ahead_is_refused(self, zone):
+        coord, entry_id, fake_hass = zone
+        _, service_validation_error = _errors()
+        far = dt_util.utcnow() + timedelta(days=361)
+        window = {"entry_id": entry_id, "earliest": far, "latest": far + timedelta(hours=1)}
+        with pytest.raises(service_validation_error) as exc_info:
+            _call(fake_hass, "set_arrival_window", window)
+        assert exc_info.value.translation_key == "arrival_window_far" and coord.arrival.window is None
+
     @pytest.mark.parametrize("service", ["set_arrival_window", "clear_arrival_window"])
     def test_a_failure_is_reported(self, zone, service):
         coord, entry_id, fake_hass = zone

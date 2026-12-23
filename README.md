@@ -203,7 +203,7 @@ To use [Home Assistant's assistant](#ask-home-assistants-assistant) with Climate
 - tick **Device control** to ask what a zone is doing and why ("why is the heating off?"). It covers the zones whose thermostat you expose to the assistant. Works on Home Assistant 2026.10 and later.
 - tick **Home Assistant** (administrators, on Home Assistant versions that offer it) to also ask what Climate Advisor does, whether it is set up right, what is not configured yet, and what a setting does. The assistant lists missing or unavailable entities, a weather service without a forecast, settings that contradict each other, radiator and underfloor settings on a zone heated another way, and open Repairs notices, each with what to do.
 
-The assistant only reads. You change settings yourself, in Climate Advisor's settings or from the Repairs notice. It sees setting values, entity names, room names, temperatures and what the zone is doing, including whether it is on its night temperatures; never your GitHub token or other keys, your exact location or any log.
+The assistant only reads. You change settings yourself, in Climate Advisor's settings or from the Repairs notice. It sees setting values, entity names, room names, temperatures and what the zone is doing, including whether it is on its night temperatures, whether somebody is home and when you're expected back; never your GitHub token or other keys, your exact location or any log.
 
 ### Privacy
 

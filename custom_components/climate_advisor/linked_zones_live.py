@@ -9,7 +9,7 @@ they use their own settings too.
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -19,6 +19,7 @@ from homeassistant.helpers import issue_registry as ir
 from . import zone_registry
 from .const import DOMAIN, ISSUE_LINKED_MAIN_REMOVED
 from .linked_zones import LINK_KEYS, follows_occupancy, linked_rooms, main_zone_choices, main_zone_id, running_settings
+from .temperature_settings import usable_settings
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,9 +44,11 @@ def main_entry(hass: HomeAssistant, data: Mapping[str, Any]) -> ConfigEntry | No
 
 
 def settings_for(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
-    """The settings a zone runs with (``linked_zones.running_settings``)."""
+    """The settings a zone runs with (``linked_zones.running_settings``), without unusable numbers."""
     main = main_entry(hass, entry.data)
-    return running_settings(entry.data, main.data if main is not None and main.entry_id != entry.entry_id else None)
+    return usable_settings(
+        running_settings(entry.data, main.data if main is not None and main.entry_id != entry.entry_id else None)
+    )
 
 
 def decide_anew(hass: HomeAssistant, data: Mapping[str, Any], entry_id: str, why: str) -> None:
@@ -60,9 +63,9 @@ def room_ids(hass: HomeAssistant, main_id: str) -> list[str]:
     return linked_rooms(_zones(hass), main_id)
 
 
-def room_titles(hass: HomeAssistant, main_id: str) -> list[str]:
-    """The names of the room zones linked to a main zone."""
-    rooms = linked_rooms(_zones(hass), main_id)
+def room_titles(hass: HomeAssistant, main_id: str, hidden: Collection[str] = ()) -> list[str]:
+    """The names of the room zones linked to a main zone, without the ``hidden`` ones (entry ids)."""
+    rooms = {room for room in linked_rooms(_zones(hass), main_id) if room not in hidden}
     return [e.title for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id in rooms]
 
 

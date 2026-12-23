@@ -638,3 +638,66 @@ def test_which_main_zones_window_a_room_follows():
     follow_arrival(hass, house)  # an ordinary zone
     assert main.arrival.window is not None
     follow_arrival(hass, _entry("gone", None))  # a zone that is not running
+
+
+@pytest.mark.parametrize("grace", [None, "x", float("nan"), float("inf"), 1e300])
+def test_a_grace_that_is_not_a_usable_number_never_stops_the_zone(grace):
+    zone = Zone({"arrival_grace_minutes": grace})
+    zone.set(9 * H, 11 * H)
+    assert timedelta(0) < zone.arrival.grace <= timedelta(minutes=120)
+    assert zone.arrival.window is not None
+
+
+def test_a_window_too_far_ahead_is_refused_and_the_one_there_stays():
+    zone = Zone()
+    zone.set(9 * H, 11 * H)
+    before = zone.arrival.window
+    with pytest.raises(ArrivalWindowError):
+        zone.set(timedelta(days=400), timedelta(days=400) + H)
+    assert zone.arrival.window == before
+
+
+def test_a_window_that_cannot_be_planned_is_forgotten_and_the_update_goes_on(monkeypatch, caplog):
+    zone = Zone()
+    zone.set(9 * H, 11 * H)
+    monkeypatch.setattr(zone.arrival, "_arm", lambda *_a: 1 / 0)
+    with zone.clock.installed():
+        zone.c._resolve_target_band_schedule()
+    assert zone.arrival.window is None and ARRIVAL_KEY not in zone.c.config
+    assert "cannot be planned" in caplog.text
+    assert zone.band().floor == 60.0
+
+
+def test_an_action_whose_window_cannot_be_planned_says_so(monkeypatch):
+    zone = Zone()
+    monkeypatch.setattr(zone.arrival, "_arm", lambda *_a: 1 / 0)
+    with pytest.raises(RuntimeError):
+        zone.set(9 * H, 11 * H)
+    assert zone.arrival.window is None
+
+
+def test_an_early_start_that_cannot_be_planned_leaves_the_normal_band(monkeypatch, caplog):
+    zone = Zone(occupancy="home")
+    monkeypatch.setattr(type(zone.c.early), "asked_for", property(lambda _s: 1 / 0))
+    with zone.clock.installed():
+        zone.c._resolve_target_band_schedule()
+    assert EARLY_KEY not in zone.c.config and "early start cannot be planned" in caplog.text
+    assert zone.band().floor == 68.0
+
+
+def test_a_saved_window_too_far_ahead_is_dropped_with_a_log_line(caplog):
+    zone = Zone()
+    far = START + timedelta(days=361)
+    with zone.clock.installed():
+        zone.arrival.restore({"earliest": far.isoformat(), "latest": (far + H).isoformat()})
+    assert zone.arrival.window is None and "dropped" in caplog.text
+
+
+def test_a_room_that_follows_a_main_zone_gets_the_same_limit():
+    main, room = Zone(), Zone()
+    room.arrival.follow(main.arrival)
+    with pytest.raises(ArrivalWindowError):
+        main.set(timedelta(days=400), timedelta(days=400) + H)
+    assert room.arrival.window is None
+    with pytest.raises(ArrivalWindowError):
+        room.set(timedelta(days=400), timedelta(days=400) + H)

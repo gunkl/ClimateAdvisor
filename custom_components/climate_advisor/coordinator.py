@@ -17,7 +17,7 @@ import logging
 import math
 import statistics
 import threading
-from collections.abc import Callable, Coroutine, Iterable, Mapping, Sequence
+from collections.abc import Callable, Coroutine, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from functools import cached_property
@@ -1640,6 +1640,15 @@ def _zone_source_router(coord: Any) -> SourceRouter | None:
     """``coord``'s engine source router (None: one thermostat, or no engine yet; Issue #1546)."""
     router = getattr(getattr(coord, "automation_engine", None), "source_router", None)
     return router if isinstance(router, SourceRouter) else None
+
+
+@contextlib.contextmanager
+def _restored_part(name: str) -> Iterator[None]:
+    """One part of the saved state: when it cannot be read it is dropped and logged, and the zone loads the rest."""
+    try:
+        yield
+    except Exception:  # noqa: BLE001 - a damaged file never stops a zone from loading
+        _LOGGER.warning("Saved state: the %s cannot be read and is dropped", name, exc_info=True)
 
 
 class ClimateAdvisorCoordinator(DataUpdateCoordinator):
@@ -5209,7 +5218,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._tick_thermal_learning(dt_util.now())  # Issue #1545: end of the after-heat tail, the 7-day reminder
         self._tick_recal_notice(dt_util.now())  # Issue #1880: delete the recalibration notice after a quiet week
         try:  # Issue #1880: the install-wide "Ambiguous zone selection" notice, deleted after a quiet week
-            from .zone_registry import expire_ambiguous_issue  # noqa: PLC0415 - local, like the other zone_registry uses here
+            from .zone_registry import (
+                expire_ambiguous_issue,  # noqa: PLC0415 - local, like the other zone_registry uses here
+            )
 
             expire_ambiguous_issue(self.hass)
         except Exception:  # noqa: BLE001 - a notice must never break thermal sampling
@@ -5454,14 +5465,19 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             await self.async_load_investigation_reports()
 
         # Issue #890: read with .get so a state file from before this key (or a downgrade round trip) loads as before.
-        self._restored_held_schedule_times = (state or {}).get(HELD_KEY)
-        if self.awake is not None:
-            self.awake.restore((state or {}).get(AWAKE_STATE_KEY))  # Issue #2008
-        self._peak_arrivals().restore((state or {}).get(PEAK_ARRIVAL_STATE_KEY), dt_util.parse_datetime)  # #1984
-        if self.early is not None:
-            self.early.restore((state or {}).get(EARLY_STATE_KEY))
-        if self.arrival is not None:
-            self.arrival.restore((state or {}).get(ARRIVAL_STATE_KEY))
+        with _restored_part("waiting schedule times"):
+            self._restored_held_schedule_times = (state or {}).get(HELD_KEY)
+        with _restored_part("awake schedule"):
+            if self.awake is not None:
+                self.awake.restore((state or {}).get(AWAKE_STATE_KEY))  # Issue #2008
+        with _restored_part("high-cost period arrival"):
+            self._peak_arrivals().restore((state or {}).get(PEAK_ARRIVAL_STATE_KEY), dt_util.parse_datetime)  # #1984
+        with _restored_part("early start"):
+            if self.early is not None:
+                self.early.restore((state or {}).get(EARLY_STATE_KEY))
+        with _restored_part("arrival window"):
+            if self.arrival is not None:
+                self.arrival.restore((state or {}).get(ARRIVAL_STATE_KEY))
 
         if not state:
             _LOGGER.debug("No persisted state found — starting fresh")
@@ -5476,47 +5492,53 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # If the state is from yesterday, recover the DailyRecord to learning
         # The "does this thermostat report heating/cooling" watch, kept for the same climate entity
         # only; restored BEFORE yesterday's record is recovered so its cost knows whether the thermostat reports runs.
-        _watch = state.get("hvac_action_report")
-        if isinstance(_watch, dict) and _watch.get("entity") == self.config.get("climate_entity"):
-            self._hvac_report_watch = {
-                "entity": _watch.get("entity"),
-                "unreported_s": float(_watch.get("unreported_s") or 0.0),
-                "ever_reported": bool(_watch.get("ever_reported", False)),
-            }
+        with _restored_part("heating and cooling reports"):
+            _watch = state.get("hvac_action_report")
+            if isinstance(_watch, dict) and _watch.get("entity") == self.config.get("climate_entity"):
+                self._hvac_report_watch = {
+                    "entity": _watch.get("entity"),
+                    "unreported_s": float(_watch.get("unreported_s") or 0.0),
+                    "ever_reported": bool(_watch.get("ever_reported", False)),
+                }
         # Issues #1566-#1568: what each thermostat's fan modes were observed to do, kept across restarts and releases
         # (never re-learned from scratch). Loaded into the same store the engine's provider reads.
-        if isinstance(state.get("thermostat_profiles"), dict):
-            if not isinstance(getattr(self, "_thermostat_profiles", None), ThermostatProfileStore):
-                self._thermostat_profiles = ThermostatProfileStore()
-            self._thermostat_profiles.load(state["thermostat_profiles"])
-        self._restore_companion_proven(state.get("companion_proven"))  # Issue #1775
-        self._restore_room_comfort(state.get("room_comfort"))  # Issue #1587: carries its own day; today's only
-        if state_date == yesterday_str and state.get("today_record"):
-            try:
-                rec_data = state["today_record"]
-                # Normalize suggestion_sent for backward compat
-                sent = rec_data.get("suggestion_sent")
-                if sent is None:
-                    rec_data["suggestion_sent"] = []
-                elif isinstance(sent, str):
-                    rec_data["suggestion_sent"] = [sent]
-                recovered = DailyRecord(**rec_data)
-                self._apply_estimated_cost(recovered)
-                self.learning.record_day(recovered)
-                await self._executor_job(self.learning.save_state)
-                _LOGGER.info("Recovered yesterday's record during startup")
-            except (TypeError, KeyError) as err:
-                _LOGGER.warning("Failed to recover yesterday's record: %s", err)
+        with _restored_part("thermostat profiles"):
+            if isinstance(state.get("thermostat_profiles"), dict):
+                if not isinstance(getattr(self, "_thermostat_profiles", None), ThermostatProfileStore):
+                    self._thermostat_profiles = ThermostatProfileStore()
+                self._thermostat_profiles.load(state["thermostat_profiles"])
+        with _restored_part("companion fan"):
+            self._restore_companion_proven(state.get("companion_proven"))  # Issue #1775
+        with _restored_part("room comfort"):
+            self._restore_room_comfort(state.get("room_comfort"))  # Issue #1587: carries its own day; today's only
+        with _restored_part("record of yesterday"):
+            if state_date == yesterday_str and state.get("today_record"):
+                try:
+                    rec_data = state["today_record"]
+                    # Normalize suggestion_sent for backward compat
+                    sent = rec_data.get("suggestion_sent")
+                    if sent is None:
+                        rec_data["suggestion_sent"] = []
+                    elif isinstance(sent, str):
+                        rec_data["suggestion_sent"] = [sent]
+                    recovered = DailyRecord(**rec_data)
+                    self._apply_estimated_cost(recovered)
+                    self.learning.record_day(recovered)
+                    await self._executor_job(self.learning.save_state)
+                    _LOGGER.info("Recovered yesterday's record during startup")
+                except (TypeError, KeyError) as err:
+                    _LOGGER.warning("Failed to recover yesterday's record: %s", err)
 
         # Restore AI stats regardless of date boundary — monthly budget and cumulative
         # counters must persist across reboots. Daily counters self-correct via
         # _reset_daily_counters_if_needed() inside restore_persistent_stats().
         # Issue #1336: the client is shared by every zone, so only the first zone's saved stats are applied (every
         # zone saves the same install-wide counters).
-        if self.claude_client and not getattr(self.claude_client, "stats_restored", False):
-            ai_stats = state.get("ai_stats")
-            if ai_stats and isinstance(ai_stats, dict):
-                self.claude_client.restore_persistent_stats(ai_stats)
+        with _restored_part("AI counters"):
+            if self.claude_client and not getattr(self.claude_client, "stats_restored", False):
+                ai_stats = state.get("ai_stats")
+                if ai_stats and isinstance(ai_stats, dict):
+                    self.claude_client.restore_persistent_stats(ai_stats)
 
         # Coordinator health (Issue #480): restore regardless of date boundary, same
         # reasoning as ai_stats above — a failure recorded just before an overnight
@@ -5525,21 +5547,23 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # function gates on.
         # Issue #1128: per-promise counters live across days (the "two quiet weeks" evidence).
         # Issue #1490: only the last 30 days are kept; pre-#1490 lifetime totals are discarded here.
-        self._promise_stats = sanitize_promise_stats(
-            state.get("promise_stats"), {p.key for p in PROMISES}, dt_util.now()
-        )
+        with _restored_part("promise counters"):
+            self._promise_stats = sanitize_promise_stats(
+                state.get("promise_stats"), {p.key for p in PROMISES}, dt_util.now()
+            )
         # Issue #1181: restored regardless of date, like the health fields below -- a sensor that has been
         # dark since yesterday still holds whatever it last read.
-        _persisted_readings = state.get("sensor_last_real_reading")
-        if isinstance(_persisted_readings, dict):
-            self._sensor_last_readings().update(
-                {str(k): v for k, v in _persisted_readings.items() if v in ("open", "closed")}
-            )
+        with _restored_part("sensor readings"):
+            _persisted_readings = state.get("sensor_last_real_reading")
+            if isinstance(_persisted_readings, dict):
+                self._sensor_last_readings().update(
+                    {str(k): v for k, v in _persisted_readings.items() if v in ("open", "closed")}
+                )
         self.last_update_error = state.get("last_update_error")
         self.last_update_error_time = state.get("last_update_error_time")
         try:
             self.consecutive_failure_count = int(state.get("consecutive_failure_count", 0) or 0)
-        except TypeError, ValueError:
+        except TypeError, ValueError, OverflowError:
             self.consecutive_failure_count = 0
 
         # Issue #1349: observe-only (the Automation switch) is the occupant's own setting, not
@@ -5555,8 +5579,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         # Issue #1545: the Thermal learning switch and its after-heat tail are the occupant's own setting, restored
         # regardless of date like the flag above (an overnight outage must not turn learning back on early).
-        self._thermal_learning = ThermalLearningPause.from_state(state.get(THERMAL_LEARNING_STATE_KEY))
-        self._restore_recal_notice(state.get(RECAL_NOTICE_STATE_KEY))  # Issue #1880, regardless of date
+        with _restored_part("thermal learning pause"):
+            self._thermal_learning = ThermalLearningPause.from_state(state.get(THERMAL_LEARNING_STATE_KEY))
+        with _restored_part("recalibration notice"):
+            self._restore_recal_notice(state.get(RECAL_NOTICE_STATE_KEY))  # Issue #1880, regardless of date
         if self._thermal_learning.enabled:
             self._clear_thermal_learning_reminder()  # a notice left by an earlier run is stale
         else:
@@ -5569,28 +5595,33 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1545: the fireplace session (the lockout, its learning tail, the blower and the notices) is restored
         # regardless of date (a fire burning across midnight, or an outage, must not drop the lockout or re-notify);
         # the live signal is read again at setup and wins.
-        self._fireplace = FireplaceSession.from_state(state.get(FIREPLACE_STATE_KEY))
-        if self._fireplace_entity() is None:
-            self._fireplace_reset_session()  # the fireplace was removed from the options: nothing else to restore
-        elif self._fireplace_session().blower_on and not self._fireplace_blower_enabled():
-            # Issue #1882: the blower option was turned off while Home Assistant was down (or before the restart): the
-            # restored circulation is released, its blower-off is sent by the first step (retried until it is sent).
-            self._fireplace_session().blower_on = False
-            self._fireplace_session().blower_off_pending = True
-            _LOGGER.info("Fireplace blower option is off: the restored circulation is released (blower-off sent next)")
-        self._fireplace_push_engine()
-        if self._fireplace_session().active or self._fireplace_session().off_at is not None:
-            _LOGGER.info(
-                "Fireplace session restored: active=%s tail_from=%s blower=%s (state saved %s)",
-                self._fireplace_session().active,
-                self._fireplace_session().off_at,
-                self._fireplace_session().blower_on,
-                state.get("last_saved"),
-            )
+        with _restored_part("fireplace"):
+            self._fireplace = FireplaceSession.from_state(state.get(FIREPLACE_STATE_KEY))
+            if self._fireplace_entity() is None:
+                self._fireplace_reset_session()  # the fireplace was removed from the options: nothing else to restore
+            elif self._fireplace_session().blower_on and not self._fireplace_blower_enabled():
+                # Issue #1882: the blower option was turned off while Home Assistant was down (or before the restart):
+                # the restored circulation is released, its blower-off is sent by the first step (retried until
+                # it is sent).
+                self._fireplace_session().blower_on = False
+                self._fireplace_session().blower_off_pending = True
+                _LOGGER.info(
+                    "Fireplace blower option is off: the restored circulation is released (blower-off sent next)"
+                )
+            self._fireplace_push_engine()
+            if self._fireplace_session().active or self._fireplace_session().off_at is not None:
+                _LOGGER.info(
+                    "Fireplace session restored: active=%s tail_from=%s blower=%s (state saved %s)",
+                    self._fireplace_session().active,
+                    self._fireplace_session().off_at,
+                    self._fireplace_session().blower_on,
+                    state.get("last_saved"),
+                )
 
         # Issue #1587 step 4: the blower balancing learning (verdicts, trial counts, a blower-off still owed), whatever
         # the date
-        self._blower_balance_live().restore(state.get(BLOWER_BALANCE_STATE_KEY))
+        with _restored_part("blower balancing"):
+            self._blower_balance_live().restore(state.get(BLOWER_BALANCE_STATE_KEY))
 
         # Issue #1015: nothing is converted on restore — history is stored in internal °F.
         # What is wrong are samples taken while the configured unit disagreed with the
@@ -5606,8 +5637,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if unit_changed:
             _hist_dropped = state.get("temp_history", {})
             _hist_dropped = _hist_dropped if isinstance(_hist_dropped, dict) else {}
-            _dropped_outdoor = len(_hist_dropped.get("outdoor", []) or [])
-            _dropped_indoor = len(_hist_dropped.get("indoor", []) or [])
+            _dropped_outdoor, _dropped_indoor = (
+                len(rows) if isinstance(rows := _hist_dropped.get(key), list) else 0 for key in ("outdoor", "indoor")
+            )
             _raw_arch = state.get("pred_archive")
             _dropped_arch = len(_raw_arch) if isinstance(_raw_arch, dict) else 0
             _dropped_cls = bool(state.get("classification"))
@@ -5633,30 +5665,33 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Issue #1337: the kept forecast. Not under another unit: the daily list is in the provider's unit.
         kept = None if unit_changed else state.get("kept_forecast")
-        if isinstance(kept, dict):
-            daily = kept.get("daily")
-            hourly = kept.get("hourly")
-            if isinstance(daily, list):
-                # Issue #1860: past days are dropped, so a forecast saved weeks ago is never matched again.
-                self._daily_forecast_full = forecast_source.unexpired_daily_forecast(daily, dt_util.now().date())
-            if isinstance(hourly, list):
-                self._hourly_forecast_temps = _unexpired_hourly_forecast(
-                    [e for e in hourly if isinstance(e, dict)], dt_util.now()
-                )
+        with _restored_part("kept forecast"):
+            if isinstance(kept, dict):
+                daily = kept.get("daily")
+                hourly = kept.get("hourly")
+                if isinstance(daily, list):
+                    # Issue #1860: past days are dropped, so a forecast saved weeks ago is never matched again.
+                    self._daily_forecast_full = forecast_source.unexpired_daily_forecast(daily, dt_util.now().date())
+                if isinstance(hourly, list):
+                    self._hourly_forecast_temps = _unexpired_hourly_forecast(
+                        [e for e in hourly if isinstance(e, dict)], dt_util.now()
+                    )
 
         # Restore the event log ring buffer (Issue #1357: any restart). Issue #1362: BEFORE the engine's
         # restore_state() below, which re-arms a fan-off grace and emits grace_started; restoring the log
         # afterwards replaced the buffer and dropped that row.
         saved_log = state.get("event_log")
-        if isinstance(saved_log, list):
-            self._event_log = _prune_event_log(saved_log, dt_util.now())
+        with _restored_part("event log"):
+            if isinstance(saved_log, list):
+                self._event_log = _prune_event_log(saved_log, dt_util.now())
 
         # Automation state. restore_state() does not restore _natural_vent_active or the classification
         # (its own documented clean-slate design); the fan-activity hints it keeps feed
         # reconcile_fan_on_startup().
         auto_state = state.get("automation_state", {})
-        if auto_state:
-            decide_sync(self, self.automation_engine.restore_state, auto_state)
+        with _restored_part("automation state"):
+            if auto_state:
+                decide_sync(self, self.automation_engine.restore_state, auto_state)
 
         # Grace state is cleared by restore_state() (clean-slate design, Issue #282).
         # The coordinator does not reschedule grace timers on restart.
@@ -5676,21 +5711,23 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._solar_phase_backfill = bool(state.get("solar_phase_backfill", False))
         self._solar_phase_ac_backfill = bool(state.get("solar_phase_ac_backfill", False))  # Issue #312
         # Periodic daily re-fit tracker (Issue #310)
-        _fit_date_str = state.get("last_solar_phase_fit_date")
-        self._last_solar_phase_fit_date = date.fromisoformat(_fit_date_str) if _fit_date_str else None
+        with _restored_part("solar fit date"):
+            _fit_date_str = state.get("last_solar_phase_fit_date")
+            self._last_solar_phase_fit_date = date.fromisoformat(_fit_date_str) if _fit_date_str else None
 
         # Prediction archive (Issue #1359): time-stamped (epoch keys) and self-expiring, so restored on any
         # restart. Entries older than the 7-day expiry used in the update cycle are dropped.
         raw_archive = None if unit_changed else state.get("pred_archive")
-        if isinstance(raw_archive, dict):
-            restored: dict[int, float] = {}
-            for k, v in raw_archive.items():
-                try:
-                    restored[int(k)] = float(v)
-                except ValueError, TypeError:
-                    continue
-            _archive_expire_cutoff = int((dt_util.now() - timedelta(days=7)).timestamp())
-            self._pred_archive = {k: v for k, v in restored.items() if k >= _archive_expire_cutoff}
+        with _restored_part("prediction archive"):
+            if isinstance(raw_archive, dict):
+                restored: dict[int, float] = {}
+                for k, v in raw_archive.items():
+                    try:
+                        restored[int(k)] = float(v)
+                    except ValueError, TypeError:
+                        continue
+                _archive_expire_cutoff = int((dt_util.now() - timedelta(days=7)).timestamp())
+                self._pred_archive = {k: v for k, v in restored.items() if k >= _archive_expire_cutoff}
 
         # Issue #1015: emitted after the event-log restore above (which replaces the
         # in-memory buffer) so the event survives into the persisted log.
@@ -5712,58 +5749,60 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Classification
         cls_data = None if unit_changed else state.get("classification")
-        if cls_data:
-            try:
-                _cfg = getattr(self, "config", None) or {}
-                wot = cls_data.get("window_open_time")
-                wct = cls_data.get("window_close_time")
-                self._current_classification = DayClassification(
-                    day_type=cls_data["day_type"],
-                    trend_direction=cls_data["trend_direction"],
-                    trend_magnitude=cls_data.get("trend_magnitude", 0),
-                    today_high=cls_data["today_high"],
-                    today_low=cls_data["today_low"],
-                    tomorrow_high=cls_data["tomorrow_high"],
-                    tomorrow_low=cls_data["tomorrow_low"],
-                    hvac_mode=cls_data.get("hvac_mode", ""),
-                    pre_condition=cls_data.get("pre_condition", False),
-                    pre_condition_target=cls_data.get("pre_condition_target"),
-                    windows_recommended=cls_data.get("windows_recommended", False),
-                    window_open_time=(time.fromisoformat(wot) if wot else None),
-                    window_close_time=(time.fromisoformat(wct) if wct else None),
-                    setback_modifier=cls_data.get("setback_modifier", 0.0),
-                    low_is_estimated=bool(cls_data.get("low_is_estimated", False)),
-                    tomorrow_low_is_estimated=bool(cls_data.get("tomorrow_low_is_estimated", False)),
-                    comfort_heat=float(_cfg.get("comfort_heat", DEFAULT_COMFORT_HEAT)),
-                    comfort_cool=float(_cfg.get("comfort_cool", DEFAULT_COMFORT_COOL)),
-                )
-                # Issue #1211: the constructor's ``__post_init__`` recomputes ``windows_recommended`` from the
-                # forecast, which would resurrect a flag the live outdoor gate had cleared (the exemption
-                # briefly back on after a restart, mid open window). Put the persisted values back.
-                self._current_classification.windows_recommended = bool(cls_data.get("windows_recommended", False))
-                self._current_classification.forecast_windows_recommended = bool(
-                    cls_data.get("forecast_windows_recommended", self._current_classification.windows_recommended)
-                )
-                # Issue #1211: the windows hysteresis seed (``_classify_kwargs``) needs the time the restored
-                # classification was fetched, or the first post-restart classification has no seed and a forecast
-                # sitting on the threshold can flip the recommendation. Same day only: this restore already runs
-                # only for today's persisted state, and a stamp from another date is dropped, so yesterday's
-                # answer never seeds today.
-                _fetched_raw = state.get("classification_fetched_at")
-                if isinstance(_fetched_raw, str):
-                    _fetched = datetime.fromisoformat(_fetched_raw)
-                    # A stamp whose timezone-awareness differs from ``dt_util.now()`` (hand-edited state) would
-                    # make the briefing's ``dt_util.now() - _fetched_at`` raise, so it is dropped like a stale one.
-                    _now = dt_util.now()
-                    if (_fetched.tzinfo is None) == (_now.tzinfo is None) and _fetched.date() == _now.date():
-                        self._classification_fetched_at = _fetched
-            except (KeyError, ValueError, TypeError) as err:
-                _LOGGER.warning("Failed to restore classification: %s", err)
+        with _restored_part("classification"):
+            if cls_data:
+                try:
+                    _cfg = getattr(self, "config", None) or {}
+                    wot = cls_data.get("window_open_time")
+                    wct = cls_data.get("window_close_time")
+                    self._current_classification = DayClassification(
+                        day_type=cls_data["day_type"],
+                        trend_direction=cls_data["trend_direction"],
+                        trend_magnitude=cls_data.get("trend_magnitude", 0),
+                        today_high=cls_data["today_high"],
+                        today_low=cls_data["today_low"],
+                        tomorrow_high=cls_data["tomorrow_high"],
+                        tomorrow_low=cls_data["tomorrow_low"],
+                        hvac_mode=cls_data.get("hvac_mode", ""),
+                        pre_condition=cls_data.get("pre_condition", False),
+                        pre_condition_target=cls_data.get("pre_condition_target"),
+                        windows_recommended=cls_data.get("windows_recommended", False),
+                        window_open_time=(time.fromisoformat(wot) if wot else None),
+                        window_close_time=(time.fromisoformat(wct) if wct else None),
+                        setback_modifier=cls_data.get("setback_modifier", 0.0),
+                        low_is_estimated=bool(cls_data.get("low_is_estimated", False)),
+                        tomorrow_low_is_estimated=bool(cls_data.get("tomorrow_low_is_estimated", False)),
+                        comfort_heat=float(_cfg.get("comfort_heat", DEFAULT_COMFORT_HEAT)),
+                        comfort_cool=float(_cfg.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+                    )
+                    # Issue #1211: the constructor's ``__post_init__`` recomputes ``windows_recommended`` from the
+                    # forecast, which would resurrect a flag the live outdoor gate had cleared (the exemption
+                    # briefly back on after a restart, mid open window). Put the persisted values back.
+                    self._current_classification.windows_recommended = bool(cls_data.get("windows_recommended", False))
+                    self._current_classification.forecast_windows_recommended = bool(
+                        cls_data.get("forecast_windows_recommended", self._current_classification.windows_recommended)
+                    )
+                    # Issue #1211: the windows hysteresis seed (``_classify_kwargs``) needs the time the restored
+                    # classification was fetched, or the first post-restart classification has no seed and a forecast
+                    # sitting on the threshold can flip the recommendation. Same day only: this restore already runs
+                    # only for today's persisted state, and a stamp from another date is dropped, so yesterday's
+                    # answer never seeds today.
+                    _fetched_raw = state.get("classification_fetched_at")
+                    if isinstance(_fetched_raw, str):
+                        _fetched = datetime.fromisoformat(_fetched_raw)
+                        # A stamp whose timezone-awareness differs from ``dt_util.now()`` (hand-edited state) would
+                        # make the briefing's ``dt_util.now() - _fetched_at`` raise, so it is dropped like a stale one.
+                        _now = dt_util.now()
+                        if (_fetched.tzinfo is None) == (_now.tzinfo is None) and _fetched.date() == _now.date():
+                            self._classification_fetched_at = _fetched
+                except (KeyError, ValueError, TypeError) as err:
+                    _LOGGER.warning("Failed to restore classification: %s", err)
 
         # Temperature history
-        temp_hist = {} if unit_changed else state.get("temp_history", {})
-        self._outdoor_temp_history = [(ts, t) for ts, t in temp_hist.get("outdoor", [])]
-        self._indoor_temp_history = [(ts, t) for ts, t in temp_hist.get("indoor", [])]
+        with _restored_part("temperature history"):
+            temp_hist = {} if unit_changed else state.get("temp_history", {})
+            self._outdoor_temp_history = [(ts, t) for ts, t in temp_hist.get("outdoor", [])]
+            self._indoor_temp_history = [(ts, t) for ts, t in temp_hist.get("indoor", [])]
         # Issue #540: soft-start's peak/count are computed from this restored buffer into the facts passed
         # in at each decision (Issue #1443, no engine mirror), so its minimum-sample guard sees the full
         # buffer immediately after a same-day restart (this restore path only runs when the
@@ -5771,53 +5810,56 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Today's record
         record_data = state.get("today_record")
-        if record_data:
-            try:
-                # Normalize suggestion_sent for backward compat (was str|None, now list)
-                sent = record_data.get("suggestion_sent")
-                if sent is None:
-                    record_data["suggestion_sent"] = []
-                elif isinstance(sent, str):
-                    record_data["suggestion_sent"] = [sent]
-                self._today_record = DailyRecord(**record_data)
-            except (TypeError, KeyError) as err:
-                _LOGGER.warning("Failed to restore today's record: %s", err)
+        with _restored_part("record of today"):
+            if record_data:
+                try:
+                    # Normalize suggestion_sent for backward compat (was str|None, now list)
+                    sent = record_data.get("suggestion_sent")
+                    if sent is None:
+                        record_data["suggestion_sent"] = []
+                    elif isinstance(sent, str):
+                        record_data["suggestion_sent"] = [sent]
+                    self._today_record = DailyRecord(**record_data)
+                except (TypeError, KeyError) as err:
+                    _LOGGER.warning("Failed to restore today's record: %s", err)
 
         # Briefing state
-        briefing = state.get("briefing_state", {})
-        self._briefing_sent_today = briefing.get("sent_today", False)
-        # Issue #1341: the stored English plus (new in this version) the message it was rendered from, so the text
-        # re-renders in the current language. A state saved before this has no message: it shows its stored English.
-        self._last_briefing = _restore_briefing_text(briefing.get("last_text", ""), briefing.get("last_msg"))
-        self._last_briefing_short = _restore_briefing_text(
-            briefing.get("last_text_short", ""), briefing.get("last_msg_short")
-        )
-        self._briefing_day_type = briefing.get("briefing_day_type")
-        self._briefing_today_high = briefing.get("briefing_today_high")
-        self._briefing_windows_recommended = briefing.get("briefing_windows_recommended")
-        # Issue #1692: missing (a state saved before 0.9.76) = written while not blocking
-        self._briefing_humid_blocking = bool(briefing.get("briefing_humid_blocking", False))
-        # Issue #1867: missing (a state saved before 1.0.29) = written while not blocking
-        self._briefing_outdoor_air_blocking = bool(briefing.get("briefing_outdoor_air_blocking", False))
-        _restored_nat_vent_cutoff = briefing.get("briefing_nat_vent_cutoff")
-        try:
-            self._briefing_nat_vent_cutoff = (
-                datetime.fromisoformat(_restored_nat_vent_cutoff) if _restored_nat_vent_cutoff else None
+        with _restored_part("briefing"):
+            briefing = state.get("briefing_state", {})
+            self._briefing_sent_today = briefing.get("sent_today", False)
+            # Issue #1341: the stored English plus (new in this version) the message it was rendered from, so the text
+            # re-renders in the current language. A state saved before this has no message: it shows its stored English.
+            self._last_briefing = _restore_briefing_text(briefing.get("last_text", ""), briefing.get("last_msg"))
+            self._last_briefing_short = _restore_briefing_text(
+                briefing.get("last_text_short", ""), briefing.get("last_msg_short")
             )
-        except TypeError, ValueError:
-            self._briefing_nat_vent_cutoff = None
-        self._briefing_nat_vent_cutoff_reason = briefing.get("briefing_nat_vent_cutoff_reason")
-        _restored_evening_open_time = briefing.get("briefing_evening_open_time")
-        try:
-            self._briefing_evening_open_time = (
-                datetime.fromisoformat(_restored_evening_open_time) if _restored_evening_open_time else None
-            )
-        except TypeError, ValueError:
-            self._briefing_evening_open_time = None
+            self._briefing_day_type = briefing.get("briefing_day_type")
+            self._briefing_today_high = briefing.get("briefing_today_high")
+            self._briefing_windows_recommended = briefing.get("briefing_windows_recommended")
+            # Issue #1692: missing (a state saved before 0.9.76) = written while not blocking
+            self._briefing_humid_blocking = bool(briefing.get("briefing_humid_blocking", False))
+            # Issue #1867: missing (a state saved before 1.0.29) = written while not blocking
+            self._briefing_outdoor_air_blocking = bool(briefing.get("briefing_outdoor_air_blocking", False))
+            _restored_nat_vent_cutoff = briefing.get("briefing_nat_vent_cutoff")
+            try:
+                self._briefing_nat_vent_cutoff = (
+                    datetime.fromisoformat(_restored_nat_vent_cutoff) if _restored_nat_vent_cutoff else None
+                )
+            except TypeError, ValueError:
+                self._briefing_nat_vent_cutoff = None
+            self._briefing_nat_vent_cutoff_reason = briefing.get("briefing_nat_vent_cutoff_reason")
+            _restored_evening_open_time = briefing.get("briefing_evening_open_time")
+            try:
+                self._briefing_evening_open_time = (
+                    datetime.fromisoformat(_restored_evening_open_time) if _restored_evening_open_time else None
+                )
+            except TypeError, ValueError:
+                self._briefing_evening_open_time = None
 
         # Occupancy state (same-day only; async_setup() then lets the live toggles win, Issue #1354) —
         # sync to engine so guards are active from startup (Issue #85)
-        self._occupancy_mode = state.get("occupancy_mode", OCCUPANCY_HOME)
+        _saved_mode = state.get("occupancy_mode")
+        self._occupancy_mode = _saved_mode if isinstance(_saved_mode, str) else OCCUPANCY_HOME
         self._occupancy_mode_restored = "occupancy_mode" in state  # Issue #1739: seeds unavailable toggles at startup
         self.automation_engine.set_occupancy_mode(self._occupancy_mode)
         away_since = state.get("occupancy_away_since")

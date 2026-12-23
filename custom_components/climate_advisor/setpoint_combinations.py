@@ -29,6 +29,7 @@ Two band thresholds:
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -128,9 +129,10 @@ def _num(value: Any) -> float | None:
     if value is None or value == "":
         return None
     try:
-        return float(value)
+        number = float(value)
     except TypeError, ValueError:
         return None
+    return number if math.isfinite(number) else None
 
 
 def vacation_edges(config: Mapping[str, Any]) -> tuple[float, float]:

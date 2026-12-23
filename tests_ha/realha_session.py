@@ -59,7 +59,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 from homeassistant.util.async_ import get_scheduled_timer_handles
@@ -295,7 +295,7 @@ class RealHASession:
         contacts = self._contact_ids()
 
         # --- Climate Advisor's view of the house: scenario config over harness defaults, entity ids remapped
-        ca_config = {k: v for k, v in cfg.items() if k not in ("climate_entity",)}
+        ca_config = {k: v for k, v in cfg.items() if k not in ("climate_entity", "sim_schedules")}
         for key in _SEED_ONLY_KEYS:
             ca_config.setdefault(key, ...)  # a FakeHass scenario never had these; production's own default applies
         if not cfg.get("fan_entity"):
@@ -428,7 +428,25 @@ class RealHASession:
             self._cancel_coalesce_recheck()
             self._cancel_coalesce_recheck = None
 
+    def _seed_schedule_helpers(self) -> None:
+        """The schedule helpers a scenario defines (``build_coordinator.seed_schedule_helpers``): the scenario turns
+        them on and off itself, and ``schedule.get_schedule`` answers with their week."""
+        plans = self.config.get("sim_schedules")
+        if not plans:
+            return
+        for entity_id in plans:
+            self.hass.states.async_set(entity_id, "off")
+
+        async def _get_schedule(call: ServiceCall) -> dict[str, Any]:
+            asked = call.data["entity_id"]
+            return {e: plans[e] for e in ([asked] if isinstance(asked, str) else asked) if e in plans}
+
+        self.hass.services.async_register(
+            "schedule", "get_schedule", _get_schedule, supports_response=SupportsResponse.ONLY
+        )
+
     async def _add_devices(self, house: House) -> None:
+        self._seed_schedule_helpers()
         """Called by build_house between the sim and Climate Advisor set-up: the scenario's fan and notify service."""
         sim = self.hass.data["ca_dev_thermostat_sim"][house.sim_entry.entry_id]["thermostat_entity"]
         # HA's climate entity reports whole degrees in F by default (72.5 -> 72), which several goldens' half-degree

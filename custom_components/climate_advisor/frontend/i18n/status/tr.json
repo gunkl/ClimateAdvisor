@@ -315,5 +315,6 @@
   "status.hold.linked_opposite": "{zone} için {family, select, cool {soğutma} other {ısıtma}} daha gerekli, bu yüzden bu bölge ona karşı çalışmak yerine bekliyor",
   "status.hold.linked_first": "{zone} {family, select, cool {önce soğutur; bu bölge hedefinden biraz daha sıcak bekler} other {önce ısıtır; bu bölge hedefinden biraz daha serin bekler}}",
   "status.hold.linked_standing_in_main": "{zone} yanıt vermiyor, bu yüzden tüm evi bu bölge ısıtıyor",
-  "status.hold.linked_standing_in_room": "{zone} yanıt vermiyor, bu yüzden bu oda kendini ısıtıyor"
+  "status.hold.linked_standing_in_room": "{zone} yanıt vermiyor, bu yüzden bu oda kendini ısıtıyor",
+  "status.auto.early_start": "erken başlıyor — {time} saatinde {temp} için {mode, select, cool {soğutma} other {ısıtma}}{learning, select, yes { (şimdilik sabit süre: bu ev henüz yeterince öğrenilmedi)} other {}}"
 }

@@ -311,6 +311,25 @@ class TestSymmetry:
             safety_hold=SafetyHold(reasons=("linked",), back_heat_f=1.0),
         )
         seen.add(waits.context)
+        # Issues #2004 / #2008: a running "Start early" at home labels its band early_start.
+        from datetime import UTC, datetime, timedelta  # noqa: PLC0415
+
+        from custom_components.climate_advisor import early_start as es  # noqa: PLC0415
+        from custom_components.climate_advisor.comfort_periods import EARLY_KEY  # noqa: PLC0415
+
+        at = datetime(2026, 1, 13, 5, 30, tzinfo=UTC)
+        target = es.EarlyTarget(es.SOURCE_WAKE, at + timedelta(minutes=30), _CONFIG["comfort_heat"] + 2.0, 90.0)
+        start = es.EarlyStart(es.STATE_RUNNING, target, mode=es.MODE_HEAT, start_at=at)
+        band = select_comfort_band(
+            c,
+            {**_CONFIG, EARLY_KEY: es.EarlyStarts((start,), lambda: at)},
+            occupancy_mode="home",
+            in_sleep_window=False,
+            aggressive_savings=False,
+            at=at,
+        )
+        assert band.context in BAND_CONTEXTS and band.floor == target.floor, band
+        seen.add(band.context)
         # Issue #1984 (part B): a "Lower" high-cost period at home labels its band tou_peak_lower.
         from custom_components.climate_advisor.engine_inputs import DURING_LOWER, TouPeak  # noqa: PLC0415
 

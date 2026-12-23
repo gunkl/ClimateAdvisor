@@ -519,12 +519,14 @@
           "wake_time": "Heure du réveil",
           "sleep_time": "Heure du coucher",
           "awake_schedule_entity": "Planning d’éveil",
+          "awake_start_early": "Démarrer en avance pour le réveil",
           "briefing_time": "Heure du bilan quotidien"
         },
         "data_description": {
           "wake_time": "L’heure à laquelle votre foyer se réveille habituellement. À cette heure, Climate Advisor passe à votre température de confort.",
           "sleep_time": "L’heure à laquelle votre foyer se couche habituellement. À cette heure, Climate Advisor passe à votre température d’absence/de nuit.",
           "awake_schedule_entity": "Facultatif. Un planning Home Assistant activé tant que votre foyer est éveillé, pour que chaque jour ait ses propres heures : le début d’un bloc est l’heure du réveil de ce jour et sa fin est l’heure du coucher. Pour un coucher après minuit, prolongez le bloc sur le jour suivant. Les trous de moins de 3 heures sont ignorés. Un jour sans bloc utilise l’heure du réveil et l’heure du coucher.",
+          "awake_start_early": "Désactivé : le chauffage ou la climatisation démarre à l’heure du réveil. Activé : il démarre en avance, pour que la maison soit à votre température de confort au réveil. Fonctionne uniquement avec un Planning d’éveil.",
           "briefing_time": "Quand envoyer la notification du bilan climatique quotidien avec les prévisions du jour et le plan de chauffage/climatisation."
         }
       },
@@ -586,6 +588,7 @@
           "period_entity": "Planning ou entité marche/arrêt",
           "period_heat": "Température de chauffage",
           "period_cool": "Température de climatisation",
+          "period_start_early": "Démarrer en avance",
           "period_position": "Place dans la liste",
           "delete_period": "Supprimer cette période"
         },
@@ -594,6 +597,7 @@
           "period_entity": "La période s'applique tant que ceci est activé. Avec un planning, le programme affiche aussi les périodes à venir. Si l'entité est illisible, vos températures de confort habituelles s'appliquent.",
           "period_heat": "La température de confort en chauffage pendant cette période. Doit être inférieure à celle de climatisation.",
           "period_cool": "La température de confort en climatisation pendant cette période.",
+          "period_start_early": "Désactivé : le chauffage ou la climatisation démarre au début de la période. Activé : il démarre en avance, pour que la maison soit déjà à ces températures. Fonctionne uniquement avec un planning.",
           "period_position": "1 est la première. Si deux périodes sont actives en même temps, la première s'applique.",
           "delete_period": "Activez et validez pour supprimer cette période."
         }
@@ -795,6 +799,7 @@
       "schedule_days_required": "Sélectionnez au moins un jour",
       "schedule_start_end_equal": "L’heure de début et l’heure de fin doivent être différentes",
       "period_heat_not_below_cool": "La température de chauffage doit être inférieure à la température de climatisation.",
+      "period_start_early_needs_schedule": "« Démarrer en avance » nécessite un planning, car seul un planning montre ses heures à l’avance.",
       "shadow_same_as_primary": "Le moteur de comparaison doit être différent du moteur de prévision. Choisissez un autre moteur ou Aucun.",
       "unknown_engine": "Ce moteur de prévision n’est pas disponible.",
       "github_repo_invalid": "Le dépôt doit être au format propriétaire/dépôt (p. ex. monutilisateur/MonDepot).",

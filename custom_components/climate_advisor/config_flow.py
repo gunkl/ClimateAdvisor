@@ -44,6 +44,7 @@ from .const import (
     CONF_AUTOMATION_GRACE_NOTIFY,
     CONF_AUTOMATION_GRACE_PERIOD,
     CONF_AWAKE_SCHEDULE_ENTITY,
+    CONF_AWAKE_START_EARLY,
     CONF_AWAY_STRATEGY_MAIN,
     CONF_AWAY_STRATEGY_SECOND,
     CONF_BACKUP_TAKEOVER,
@@ -703,6 +704,7 @@ LIVE_SETTING_KEYS: frozenset[str] = frozenset(
     {
         *SCHEDULE_TIME_KEYS,
         CONF_AWAKE_SCHEDULE_ENTITY,  # Issue #2008
+        CONF_AWAKE_START_EARLY,
         CONF_HEAT_SOURCE,
         CONF_BACKUP_TAKEOVER,  # Issue #1983
         CONF_BACKUP_TAKEOVER_DELAY,  # Issue #1983
@@ -2978,6 +2980,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         CONF_AWAKE_SCHEDULE_ENTITY,
                         description={"suggested_value": current.get(CONF_AWAKE_SCHEDULE_ENTITY)},
                     ): _entity_selector(self.hass, ["schedule"], keep=current.get(CONF_AWAKE_SCHEDULE_ENTITY)),
+                    vol.Optional(
+                        CONF_AWAKE_START_EARLY, default=current.get(CONF_AWAKE_START_EARLY, False)
+                    ): selector.BooleanSelector(),
                     vol.Required(
                         "briefing_time",
                         default=current.get("briefing_time", "06:00:00"),
@@ -3347,8 +3352,11 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                 self._schedule_limit_f(user_input[f"period_{side}"], stored[side], shown[side], unit)
                 for side in ("heat", "cool")
             )
+            start_early = bool(user_input.get("period_start_early"))
             if heat is None or cool is None or heat >= cool:
                 errors["period_heat"] = "period_heat_not_below_cool"
+            elif start_early and not user_input["period_entity"].startswith("schedule."):
+                errors["period_start_early"] = "period_start_early_needs_schedule"
             else:
                 warnings = {
                     f"period_{field.removeprefix('comfort_')}": key
@@ -3371,6 +3379,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     "heat": heat,
                     "cool": cool,
                 }
+                if start_early or "start_early" in (existing or {}):
+                    record["start_early"] = start_early
                 if existing is not None or len(periods) < MAX_COMFORT_PERIODS:
                     periods = placed(periods, record, int(user_input.get("period_position") or last_place))
                     await self._commit_section({CONF_COMFORT_PERIODS: periods})
@@ -3382,6 +3392,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             "period_entity": (existing or {}).get("entity"),
             "period_heat": shown["heat"],
             "period_cool": shown["cool"],
+            "period_start_early": (existing or {}).get("start_early", False),
             "period_position": index + 1 if index is not None else last_place,
         }
 
@@ -3404,6 +3415,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             ): selector.EntitySelector(selector.EntitySelectorConfig(domain=["schedule", *CONDITION_ENTITY_DOMAINS])),
             vol.Required("period_heat", default=values["period_heat"]): _temp_box("comfort_heat"),
             vol.Required("period_cool", default=values["period_cool"]): _temp_box("comfort_cool"),
+            vol.Optional(
+                "period_start_early", default=values.get("period_start_early", False)
+            ): selector.BooleanSelector(),
         }
         if last_place > 1:
             schema[vol.Optional("period_position", default=values.get("period_position") or last_place)] = (

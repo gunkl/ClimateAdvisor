@@ -519,12 +519,14 @@
           "wake_time": "Godzina pobudki",
           "sleep_time": "Pora snu",
           "awake_schedule_entity": "Harmonogram czuwania",
+          "awake_start_early": "Zacznij wcześniej przed pobudką",
           "briefing_time": "Godzina codziennego podsumowania"
         },
         "data_description": {
           "wake_time": "Kiedy domownicy zwykle wstają. Climate Advisor przełącza się o tej porze na temperaturę komfortu.",
           "sleep_time": "Kiedy domownicy zwykle idą spać. Climate Advisor przełącza się o tej porze na temperaturę nieobecności/snu.",
           "awake_schedule_entity": "Opcjonalne. Harmonogram Home Assistant, który jest włączony, gdy domownicy nie śpią, dzięki czemu każdy dzień może mieć własne godziny: początek bloku to godzina pobudki tego dnia, a jego koniec to pora snu. Jeśli pora snu wypada po północy, kontynuuj blok następnego dnia. Przerwy krótsze niż 3 godziny są pomijane. Dzień bez bloku używa godziny pobudki i pory snu.",
+          "awake_start_early": "Wyłączone: ogrzewanie lub chłodzenie zaczyna się o godzinie pobudki. Włączone: zaczyna się wcześniej, aby dom miał temperaturę komfortu, gdy wstajesz. Działa tylko, gdy ustawiono „Harmonogram czuwania”.",
           "briefing_time": "Kiedy dostarczać codzienne powiadomienie z prognozą pogody i planem HVAC."
         }
       },
@@ -586,6 +588,7 @@
           "period_entity": "Harmonogram lub encja wł./wył.",
           "period_heat": "Temperatura ogrzewania",
           "period_cool": "Temperatura chłodzenia",
+          "period_start_early": "Zacznij wcześniej",
           "period_position": "Miejsce na liście",
           "delete_period": "Usuń ten okres"
         },
@@ -594,6 +597,7 @@
           "period_entity": "Okres obowiązuje, gdy to jest włączone. Z pomocnikiem „harmonogram” plan pokazuje też nadchodzące okresy. Jeśli nie można tego odczytać, obowiązują Twoje zwykłe temperatury komfortu.",
           "period_heat": "Komfortowa temperatura ogrzewania w tym okresie. Musi być niższa od temperatury chłodzenia.",
           "period_cool": "Komfortowa temperatura chłodzenia w tym okresie.",
+          "period_start_early": "Wyłączone: ogrzewanie lub chłodzenie zaczyna się z początkiem okresu. Włączone: zaczyna się wcześniej, aby dom miał już wtedy te temperatury. Działa tylko z pomocnikiem „harmonogram”.",
           "period_position": "1 to pierwsze miejsce. Gdy dwa okresy są włączone naraz, obowiązuje pierwszy.",
           "delete_period": "Włącz i zatwierdź, aby usunąć ten okres."
         }
@@ -795,6 +799,7 @@
       "schedule_days_required": "Wybierz co najmniej jeden dzień",
       "schedule_start_end_equal": "Godzina początku i końca muszą być różne",
       "period_heat_not_below_cool": "Temperatura ogrzewania musi być niższa od temperatury chłodzenia.",
+      "period_start_early_needs_schedule": "„Zacznij wcześniej” wymaga pomocnika „harmonogram”, bo tylko harmonogram pokazuje swoje godziny z wyprzedzeniem.",
       "shadow_same_as_primary": "Silnik porównawczy musi różnić się od silnika prognoz. Wybierz inny silnik lub Brak.",
       "unknown_engine": "Ten silnik prognoz jest niedostępny.",
       "github_repo_invalid": "Repozytorium musi mieć format owner/repo (np. myuser/MyRepo).",

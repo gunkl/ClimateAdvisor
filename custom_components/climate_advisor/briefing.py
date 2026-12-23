@@ -24,6 +24,7 @@ from . import i18n
 from . import zone_capability as zc
 from .automation import (
     BAND_CONTEXT_COMFORT,
+    BAND_CONTEXT_EARLY_START,
     BAND_CONTEXT_PREFER_SAVINGS,
     TOU_PEAK_BAND_CONTEXTS,
     ComfortBand,
@@ -74,8 +75,12 @@ from .timeline_surfaces import TimelineWindows, operations_msgs, timeline_window
 
 _LOGGER = logging.getLogger(__name__)
 
-# The awake band as it is, or as a high-cost period (#1984) or a comfort period (#2004) moves it
-_AWAKE_BAND_CONTEXTS = TOU_PEAK_BAND_CONTEXTS | {BAND_CONTEXT_COMFORT, BAND_CONTEXT_PREFER_SAVINGS}
+# The awake band as it is, or as a high-cost period (#1984), a comfort period (#2004) or Start early moves it
+_AWAKE_BAND_CONTEXTS = TOU_PEAK_BAND_CONTEXTS | {
+    BAND_CONTEXT_COMFORT,
+    BAND_CONTEXT_PREFER_SAVINGS,
+    BAND_CONTEXT_EARLY_START,
+}
 
 _DAY_TYPE_NAMES = (DAY_TYPE_HOT, DAY_TYPE_WARM, DAY_TYPE_MILD, DAY_TYPE_COOL, DAY_TYPE_COLD)
 

@@ -620,5 +620,6 @@
   "activity.reason_tou_peak_lower": "periodo a tariffa alta: {mode, select, cool {raffrescamento alzato} other {riscaldamento abbassato}} di {by} [{floor}/{ceiling}]",
   "activity.reason_tou_peak_off": "periodo a tariffa alta: {mode, select, cool {raffrescamento spento} other {riscaldamento spento}} fino alla temperatura sicura [{floor}/{ceiling}]",
   "activity.tou_peak_floor_reached": "Tariffa alta: la stanza ha raggiunto la {mode, select, cool {temperatura massima sicura, {limit}; da qui raffresca il termostato} other {temperatura minima sicura, {limit}; da qui scalda il termostato}}{has_schedule, select, yes { ({schedule_id})} other {}}",
-  "activity.reason_band_linked_zone": "intervallo delle zone collegate [{floor}/{ceiling}] (attivo={active})"
+  "activity.reason_band_linked_zone": "intervallo delle zone collegate [{floor}/{ceiling}] (attivo={active})",
+  "activity.early_start": "{mode, select, cool {Raffrescamento avviato} other {Riscaldamento avviato}} prima, per essere pronti entro le {time}{learning, select, yes { (anticipo fisso: questa casa non è ancora conosciuta abbastanza)} other {}}"
 }

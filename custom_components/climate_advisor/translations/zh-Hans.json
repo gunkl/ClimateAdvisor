@@ -519,12 +519,14 @@
           "wake_time": "起床时间",
           "sleep_time": "就寝时间",
           "awake_schedule_entity": "清醒时间表",
+          "awake_start_early": "起床前提前开始",
           "briefing_time": "每日简报时间"
         },
         "data_description": {
           "wake_time": "家人通常起床的时间。Climate Advisor 会在此时间切换到舒适温度。",
           "sleep_time": "家人通常上床睡觉的时间。Climate Advisor 会在此时间切换到离家/睡眠温度。",
           "awake_schedule_entity": "可选。一个在家人清醒时开启的 Home Assistant 时间表，让每一天都有自己的时间：时间段的开始是当天的起床时间，结束是就寝时间。如果在午夜后就寝，请在第二天接着画这个时间段。少于 3 小时的间隔会被忽略。没有时间段的日子使用起床时间和就寝时间。",
+          "awake_start_early": "关闭：在起床时间开始供暖或制冷。开启：提前开始，让您起床时家里已达到舒适温度。仅在设置了清醒时间表时有效。",
           "briefing_time": "发送每日气候简报通知的时间，简报包含当天的天气预报和空调计划。"
         }
       },
@@ -586,6 +588,7 @@
           "period_entity": "日程或开/关实体",
           "period_heat": "制热温度",
           "period_cool": "制冷温度",
+          "period_start_early": "提前开始",
           "period_position": "在列表中的位置",
           "delete_period": "删除此时段"
         },
@@ -594,6 +597,7 @@
           "period_entity": "此项开启期间，该时段生效。使用日程辅助元素时，计划还会显示即将到来的时段。如果无法读取，则使用您平时的舒适温度。",
           "period_heat": "此时段的舒适制热温度。必须低于制冷温度。",
           "period_cool": "此时段的舒适制冷温度。",
+          "period_start_early": "关闭：时段开始时才开始供暖或制冷。开启：提前开始，让家里届时已达到这些温度。仅适用于日程辅助元素。",
           "period_position": "1 为第一位。两个时段同时开启时，以第一个为准。",
           "delete_period": "开启并提交即可删除此时段。"
         }
@@ -795,6 +799,7 @@
       "schedule_days_required": "请至少选择一天",
       "schedule_start_end_equal": "开始时间和结束时间必须不同",
       "period_heat_not_below_cool": "制热温度必须低于制冷温度。",
+      "period_start_early_needs_schedule": "“提前开始”需要日程辅助元素，因为只有日程才能提前显示时间。",
       "shadow_same_as_primary": "对比引擎必须与预测引擎不同。请选择另一个引擎或“无”。",
       "unknown_engine": "该预测引擎不可用。",
       "github_repo_invalid": "仓库必须为 owner/repo 格式（例如 myuser/MyRepo）。",

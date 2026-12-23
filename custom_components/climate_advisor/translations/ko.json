@@ -519,12 +519,14 @@
           "wake_time": "기상 시간",
           "sleep_time": "취침 시간",
           "awake_schedule_entity": "깨어 있는 시간 일정",
+          "awake_start_early": "기상 전에 일찍 시작",
           "briefing_time": "일일 브리핑 시간"
         },
         "data_description": {
           "wake_time": "가족이 보통 일어나는 시간입니다. Climate Advisor는 이 시간에 쾌적 온도로 전환합니다.",
           "sleep_time": "가족이 보통 잠자리에 드는 시간입니다. Climate Advisor는 이 시간에 외출/취침 온도로 전환합니다.",
           "awake_schedule_entity": "선택 사항. 가족이 깨어 있는 동안 켜져 있는 Home Assistant 일정입니다. 요일마다 시간을 다르게 정할 수 있습니다. 블록의 시작이 그날의 기상 시간이고 끝이 취침 시간입니다. 자정 이후에 잠자리에 들면 다음 날에 블록을 이어서 그리세요. 3시간 미만의 빈 시간은 무시됩니다. 블록이 없는 날에는 기상 시간과 취침 시간 설정을 사용합니다.",
+          "awake_start_early": "끔: 난방 또는 냉방이 기상 시간에 시작됩니다. 켬: 일어날 때 집이 쾌적 온도가 되도록 미리 시작합니다. 깨어 있는 시간 일정이 있을 때만 작동합니다.",
           "briefing_time": "그날의 일기 예보와 냉난방 계획이 담긴 일일 기후 브리핑 알림을 보낼 시간입니다."
         }
       },
@@ -586,6 +588,7 @@
           "period_entity": "일정 또는 켜기/끄기 구성요소",
           "period_heat": "난방 온도",
           "period_cool": "냉방 온도",
+          "period_start_early": "일찍 시작",
           "period_position": "목록 순서",
           "delete_period": "이 시간대 삭제"
         },
@@ -594,6 +597,7 @@
           "period_entity": "이것이 켜져 있는 동안 시간대가 적용됩니다. 일정 도우미를 쓰면 계획에 다가오는 시간대도 표시됩니다. 읽을 수 없으면 평소 쾌적 온도가 적용됩니다.",
           "period_heat": "이 시간대의 쾌적 난방 온도입니다. 냉방 온도보다 낮아야 합니다.",
           "period_cool": "이 시간대의 쾌적 냉방 온도입니다.",
+          "period_start_early": "끔: 난방 또는 냉방이 시간대가 시작될 때 시작됩니다. 켬: 그때 집이 이미 이 온도가 되도록 미리 시작합니다. 일정 도우미에서만 작동합니다.",
           "period_position": "1이 첫 번째입니다. 두 시간대가 동시에 켜져 있으면 첫 번째가 적용됩니다.",
           "delete_period": "켜고 제출하면 이 시간대를 삭제합니다."
         }
@@ -795,6 +799,7 @@
       "schedule_days_required": "하루 이상 선택하세요",
       "schedule_start_end_equal": "시작 시간과 종료 시간은 달라야 합니다",
       "period_heat_not_below_cool": "난방 온도는 냉방 온도보다 낮아야 합니다.",
+      "period_start_early_needs_schedule": "'일찍 시작'에는 일정 도우미가 필요합니다. 일정만 앞으로의 시각을 보여 주기 때문입니다.",
       "shadow_same_as_primary": "비교 엔진은 예측 엔진과 달라야 합니다. 다른 엔진을 선택하거나 ‘없음’을 선택하세요.",
       "unknown_engine": "해당 예측 엔진은 사용할 수 없습니다.",
       "github_repo_invalid": "저장소는 owner/repo 형식이어야 합니다 (예: myuser/MyRepo).",

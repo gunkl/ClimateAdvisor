@@ -12,11 +12,14 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor.chart_setback import SetbackHours, setback_band
 from custom_components.climate_advisor.operation_timeline import build_timeline
 from custom_components.climate_advisor.safety_hold import HOLD_AWAY_OFF, HOLD_PEAK_OFF, SafetyHold
 from tests.timeline_fixtures import make_snapshot
+from tools.sim_harness import surfaces
+from tools.sim_harness.celsius_replay import celsius_variant
 from tools.sim_harness.surfaces import run_scenario_surfaces
 
 GOLDEN = Path(__file__).resolve().parents[1] / "tools" / "simulations" / "golden"
@@ -153,3 +156,38 @@ def test_every_surface_agrees_with_the_thermostat(name):
     assert not run.error
     assert run.compared.get("chart_band") and run.compared.get("briefing")
     assert [(d.surface, d.detail) for d in run.divergences] == []
+
+
+def _early(*, cooling: bool = False, **config) -> dict:
+    sc = _scenario("comfort_period_starts_early_2004", **config)
+    if not cooling:
+        return sc
+    sc["config"]["comfort_periods"][0].update(heat=68.0, cool=73.0)
+    for e in sc["events"]:
+        if e.get("type") == "classification":
+            e.update(day_type="hot", hvac_mode="cool")
+        if "outdoor_f" in e:
+            e.update(outdoor_f=95.0, indoor_f=76.0)
+    return sc
+
+
+@pytest.mark.parametrize("unit", ["fahrenheit", "celsius"])
+@pytest.mark.parametrize(("cooling", "row"), [(False, ("Heat", 71.0)), (True, ("Cool", 73.0))])
+def test_the_briefing_quotes_the_early_start_while_it_runs(cooling, row, unit, monkeypatch):
+    """Issues #2004 / #2008: heating or cooling runs ahead of a period, so the briefing gives that temperature."""
+    read, quoted = surfaces.read_briefing, set()
+
+    def spy(session):
+        shown = read(session)
+        start = session.coordinator.early.running
+        if shown is not None and start is not None and dt_util.now() < start.target.ready_at:
+            edge = shown.lower if shown.lower is not None else shown.upper
+            quoted.add(("Heat" if shown.lower is not None else "Cool", round(edge, 1)))
+        return shown
+
+    monkeypatch.setattr(surfaces, "read_briefing", spy)
+    scenario = _early(cooling=cooling)
+    run = run_scenario_surfaces(celsius_variant(scenario) if unit == "celsius" else scenario, "early")
+    assert not run.error and run.divergences == []  # Status, cards, chart and thermostat give it too
+    ((family, edge),) = quoted  # one temperature all the way, in whole degrees of the unit
+    assert family == row[0] and abs(edge - row[1]) < 1.0

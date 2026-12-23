@@ -616,6 +616,8 @@ MAX_HUMID_AIR_GUARD_CEILING_F = 70.0
 CONF_OUTDOOR_AIR_BLOCK_ENTITY = "outdoor_air_block_entity"
 # Issue #2008: a schedule helper that is on while the household is awake; each day then has its own times.
 CONF_AWAKE_SCHEDULE_ENTITY = "awake_schedule_entity"
+# "Start early": be at the comfort temperature by that wake-up instead of starting then. Off by default.
+CONF_AWAKE_START_EARLY = "awake_start_early"
 # Issue #1914: mechanical ventilation (ERV / HRV) as an input. Any on/off entity; Climate Advisor never commands it.
 CONF_VENTILATION_ENTITY = "ventilation_entity"  # on while the ventilator runs (heat recovery)
 CONF_VENTILATION_OUTDOOR_AIR_ENTITY = "ventilation_outdoor_air_entity"  # on in bypass / fresh-air mode (no recovery)
@@ -1986,6 +1988,14 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "schedule",
     },
+    CONF_AWAKE_START_EARLY: {
+        "label": "Start Early for Wake-up",
+        "description": (
+            "Off: heating or cooling starts at the wake-up time. On: it starts ahead, so the house is at your "
+            "comfort temperature when you wake up. Works only with an Awake Schedule."
+        ),
+        "category": "schedule",
+    },
     "sleep_heat": {
         "label": "Sleep Heating Temperature",
         "description": (
@@ -3119,6 +3129,7 @@ _METADATA_DEFAULTS: dict[str, Any] = {
     "outdoor_temp_source": TEMP_SOURCE_WEATHER_SERVICE,
     "indoor_temp_source": TEMP_SOURCE_CLIMATE_FALLBACK,
     "sensor_polarity_inverted": False,
+    CONF_AWAKE_START_EARLY: False,
     "manual_grace_notify": False,
     "automation_grace_notify": True,
     "fan_mode": DEFAULT_FAN_MODE,

@@ -402,10 +402,14 @@ class ExplainSettingTool(Tool):
     description = (
         "Explain a Climate Advisor setting in plain words: what it does, its default, its current value in each zone "
         "(per room or schedule for room and time-of-use settings), where to change it and a link to its documentation. "
-        "Give a feature instead (for example fireplace, rooms, room steering, whole-house fan, ventilator, two "
-        "thermostats, bedroom sensor, time of use) to get how to set it up: what it does, what it needs and the steps "
-        "in order, each with its settings. Part of a setting's name lists the settings that match. Without a setting, "
-        "say what Climate Advisor does and list every setting and feature. Changes nothing."
+        "For anything someone wants to set up or change, give the feature's name instead to get how: what it does, "
+        "what it needs and the steps in order, each with its settings. Features include comfort periods (different "
+        "temperatures through the day or week), awake schedule (wake-up and bedtime per day), temperatures (with the "
+        "lowest and highest safe temperature), occupancy (away, vacation, off while nobody is home), time of use, two "
+        "thermostats (and backup heat), heating demand, single room heater, rooms, room steering, blower balancing, "
+        "schedule card, fireplace, whole-house fan, ventilator and bedroom sensor. The person's own question works "
+        "too; when nothing matches, the closest features are listed. Part of a setting's name lists the settings that "
+        "match. Without a setting, say what Climate Advisor does and list every setting and feature. Changes nothing."
     )
     annotations = READ_ONLY
     integration = DOMAIN
@@ -431,10 +435,7 @@ class ExplainSettingTool(Tool):
             return ToolResult(data={"about": list(ah.ABOUT), "settings": listed, "features": features})
         found = ah.resolve_query(str(query), texts)
         if found.kind == "none":
-            return _error(
-                f"Climate Advisor has no setting or feature matching {query!r}. Call this tool without a setting to "
-                "list them."
-            )
+            return ToolResult(data=ah.no_match_answer(str(query), found.closest))
         zone = args.get("zone")
         entries = _pick_zones(hass, zone)
         if entries is None:
@@ -712,6 +713,13 @@ def _feature_states(
         }
     if (linked := _linked(hass, entry)) is not None:
         out["linked_zones"] = linked
+    if (early := getattr(coordinator, "early", None)) is not None and (start := early.running) is not None:
+        out["starting_early"] = {
+            "mode": start.mode,
+            "target": display_temp(start.goal, str(config.get("temp_unit", "fahrenheit"))),
+            "ready_by": start.target.ready_at.isoformat(timespec="minutes"),
+            "home_learned_well_enough": not start.learning,
+        }
     out["safety_limits"] = _safety_limits(config)
     if (away_off := _away_off(coordinator, config, texts, second)) is not None:
         out["away_off"] = away_off
@@ -1111,8 +1119,9 @@ class DescribeZoneTool(Tool):
         "Describe what a Climate Advisor zone is doing now and why: its status, heating or cooling mode, the "
         "temperature it is aiming for, the indoor and outdoor temperature, the day type, occupancy, any pause, "
         "hold or manual override with its reason, whether it runs the furnace blower to even out the rooms, today's "
-        "plan and short briefing, tomorrow's forecast, the live state of each feature the zone uses (fireplace, "
-        "room steering, outdoor air blocks, heat source, ventilator, bedroom sensor, learning) and, for a zone with "
+        "plan and short briefing, tomorrow's forecast, the live state of each feature the zone uses (comfort "
+        "period, high-cost period, off while away, safe temperatures, fireplace, room steering, outdoor air blocks, "
+        "heat source and backup, heating demand, ventilator, bedroom sensor, learning) and, for a zone with "
         "rooms, the Rooms card's register (or valve) advice per room. Changes nothing."
     )
     annotations = READ_ONLY

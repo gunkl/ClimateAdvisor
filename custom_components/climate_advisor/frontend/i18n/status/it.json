@@ -315,5 +315,6 @@
   "status.hold.linked_opposite": "{zone} ha più bisogno di {family, select, cool {fresco} other {calore}}, quindi questa zona aspetta invece di lavorarle contro",
   "status.hold.linked_first": "{zone} {family, select, cool {raffresca per prima; questa zona aspetta, un po'' più calda del suo obiettivo} other {riscalda per prima; questa zona aspetta, un po'' più fresca del suo obiettivo}}",
   "status.hold.linked_standing_in_main": "{zone} non risponde, quindi questa zona riscalda tutta la casa",
-  "status.hold.linked_standing_in_room": "{zone} non risponde, quindi questa stanza si riscalda da sola"
+  "status.hold.linked_standing_in_room": "{zone} non risponde, quindi questa stanza si riscalda da sola",
+  "status.auto.early_start": "avvio anticipato — {mode, select, cool {raffrescamento} other {riscaldamento}} per raggiungere {temp} entro le {time}{learning, select, yes { (anticipo fisso per ora: questa casa non è ancora conosciuta abbastanza)} other {}}"
 }

@@ -1312,7 +1312,7 @@ def mask_sides(inputs: Sequence[Any], *, can_heat: bool, can_cool: bool) -> list
 
 
 # ``automation.BAND_CONTEXT_*`` of the bands the engine arms for an occupied home (no engine import here)
-_ARMED_CONTEXTS = frozenset({"comfort", "prefer_savings", "sleep"})
+_ARMED_CONTEXTS = frozenset({"comfort", "prefer_savings", "sleep", "early_start"})
 
 
 class OverrideHold(NamedTuple):
@@ -1347,7 +1347,8 @@ def with_armed_band(
 
     * while ``hold`` is in force: the occupant's setpoint (the other side not armed);
     * a step whose band (``band_at``: ``automation.band_resolver_for``, the engine's own ``select_comfort_band``) is the
-      comfort, prefer-savings or sleep band: its floor as the heat setpoint, its ceiling as the cool setpoint, unless
+      comfort, prefer-savings, early-start or sleep band: its floor as the heat setpoint, its ceiling as the cool
+      setpoint, unless
       the schedule carries a ceiling below every armed ceiling in the horizon (a pre-cool / TOU overlay the engine
       commands on top of the band, as ``operation_timeline.build_segments`` keeps it; the schedule's ramps run
       between two armed ceilings and never get there);

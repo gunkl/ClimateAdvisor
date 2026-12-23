@@ -188,6 +188,8 @@ STEP_DOC_SECTIONS: Final[dict[str, str]] = {
     "options.scheduler_edit": "tou-scheduler",
     "options.comfort_periods": "comfort-periods",
     "options.comfort_periods_edit": "comfort-periods",
+    "options.linked_zone": "linked-zones",
+    "config.linked_zone": "linked-zones",
     "options.notifications": "notifications",
     "options.advanced": "learning--behavior",
     "options.classification_thresholds": "day-type-thresholds",
@@ -204,6 +206,7 @@ CATEGORY_DOC_SECTIONS: Final[dict[str, str]] = {
     "schedule": "schedule",
     "advanced": "learning--behavior",
     "occupancy": "occupancy",
+    "linked": "linked-zones",
     "notifications": "notifications",
     "ai_settings": "ai-settings",
 }
@@ -1309,6 +1312,43 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Does a comfort period still count during peak hours?",
         ),
     ),
+    "linked_zones": FeatureGuide(
+        title="Linked zones",
+        summary="A room with its own heating or cooling, inside a home another zone also serves, keeps its own zone "
+        "and is linked to that main zone. It learns its own device apart from the main zone's warmth, and can use the "
+        "main zone's home/away and high-cost hours.",
+        needs=(
+            "Two Climate Advisor zones: the main one, and one for the room with its own thermostat and temperature.",
+        ),
+        steps=(
+            GuideStep(
+                ("linked_main_zone",),
+                "On the room's zone (not the main one), open Linked Zones and choose the main zone. Up to 5 rooms per "
+                "main zone; a room cannot be a main zone itself.",
+            ),
+            GuideStep(
+                ("linked_follow_occupancy", "linked_follow_high_cost"),
+                "Choose whether the room uses the main zone's home/away toggles and high-cost hours. Both start on.",
+            ),
+        ),
+        doc="docs/configuration-options.md#linked-zones",
+        aliases=(
+            "linked zone",
+            "link zones",
+            "link a room to a zone",
+            "main zone",
+            "subzone",
+            "room with its own heater",
+            "room with its own heat pump",
+            "room with its own mini split",
+        ),
+        questions=(
+            "The bedroom has its own mini split besides the furnace, how do I set that up?",
+            "How do I connect my office zone to the whole house zone?",
+            "Can one room with its own heater use the same home and away switches as the rest of the house?",
+            "My room has its own air conditioner and the central system cools it too",
+        ),
+    ),
     "comfort_periods": FeatureGuide(
         title="Comfort periods",
         summary="Other comfort temperatures at set times of the day or week, taken from a Home Assistant schedule. "
@@ -2052,6 +2092,7 @@ def guide_answer(
 REPAIR_COVERAGE: Final[dict[str, str]] = {
     "weather_entity_not_found": "open notice listed; the weather service is also reported as missing",
     "weather_no_forecast": "open notice listed; the weather service's forecasts are also checked",
+    "linked_main_removed": "open notice listed",
     "reload_needed": "open notice listed (saved settings not applied until Climate Advisor reloads)",
     "zone_resolution_ambiguous": "open notice listed under the whole install",
     "ai_settings_unified": "open notice listed under the whole install",

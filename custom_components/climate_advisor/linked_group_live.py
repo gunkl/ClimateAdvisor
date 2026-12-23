@@ -68,7 +68,7 @@ def _undisturbed(coordinator: ClimateAdvisorCoordinator, now: datetime) -> bool:
     """Whether a zone may take turns at all now: not asleep, no high-cost period or pre-heat, no early start."""
     if not nobody_home(coordinator) and _in_sleep_window(now, coordinator.config):
         return False
-    if coordinator._tou_bank_owns_setpoint() or coordinator._tou_peak_now().active:
+    if coordinator._tou_bank_owns_setpoint() or coordinator._tou_peak_now().adjusts:
         return False
     return coordinator.early is None or coordinator.early.running is None
 

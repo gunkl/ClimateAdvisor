@@ -31,10 +31,12 @@ from custom_components.climate_advisor.linked_group import (
     ZoneView,
     normalize_house,
     normalize_order,
+    turn_members,
 )
 
 T0 = datetime(2026, 1, 6, 10, 0, tzinfo=UTC)
 BOTH = frozenset({"heat", "cool"})
+ALL = turn_members("main", {"room": BOTH})
 
 
 def _zone(name: str, reading: float | None, can: frozenset[str] = BOTH, **kw: object) -> ZoneView:
@@ -47,7 +49,7 @@ def _decide(group: LinkedGroup, views: list[ZoneView], link: Link | None = None,
 
 
 def test_a_zone_without_a_link_is_never_changed():
-    shares = LinkedGroup().decide([_zone("main", 60), _zone("other", 85)], {}, now=T0, home=True, turns_allowed=True)
+    shares = LinkedGroup().decide([_zone("main", 60), _zone("other", 85)], {}, now=T0, home=True, turns=ALL)
     assert shares == {"main": NO_SHARE, "other": NO_SHARE}
 
 
@@ -116,9 +118,9 @@ def test_no_zone_waits_when_the_main_zone_is_gone():
 
 def test_a_turn_starts_only_on_a_real_need_and_holds_the_others_back():
     group = LinkedGroup()
-    quiet = _decide(group, [_zone("main", 71), _zone("room", 71)], turns_allowed=True, home=False)
+    quiet = _decide(group, [_zone("main", 71), _zone("room", 71)], turns=ALL, home=False)
     assert not any(s.any for s in quiet.values())
-    shares = _decide(group, [_zone("main", 71), _zone("room", 69.5)], turns_allowed=True, home=False)
+    shares = _decide(group, [_zone("main", 71), _zone("room", 69.5)], turns=ALL, home=False)
     assert shares["main"].back_heat_f == TURN_HOLD_BACK_F
     assert shares["main"].why == WHY_TURN
     assert not shares["room"].any
@@ -127,7 +129,7 @@ def test_a_turn_starts_only_on_a_real_need_and_holds_the_others_back():
 def test_no_turn_when_not_allowed_or_when_another_zone_is_already_cold():
     views = [_zone("main", 71), _zone("room", 69.5)]
     assert not _decide(LinkedGroup(), views)["main"].any
-    assert not _decide(LinkedGroup(), [_zone("main", 69), _zone("room", 69.5)], turns_allowed=True)["main"].any
+    assert not _decide(LinkedGroup(), [_zone("main", 69), _zone("room", 69.5)], turns=ALL)["main"].any
 
 
 @pytest.mark.parametrize(
@@ -135,17 +137,30 @@ def test_no_turn_when_not_allowed_or_when_another_zone_is_already_cold():
 )
 def test_a_turn_ends_when_another_zone_gets_cold_the_time_is_up_or_it_may_no_longer_run(main, minutes, allowed):
     group = LinkedGroup()
-    _decide(group, [_zone("main", 71), _zone("room", 69.5)], turns_allowed=True)
+    _decide(group, [_zone("main", 71), _zone("room", 69.5)], turns=ALL)
     views = [_zone("main", main), _zone("room", 69.5)]
-    shares = _decide(group, views, at=T0 + timedelta(minutes=minutes), turns_allowed=allowed)
+    shares = _decide(group, views, at=T0 + timedelta(minutes=minutes), turns=ALL if allowed else {})
     assert not shares["main"].any
+
+
+def test_only_the_zones_that_take_part_wait_and_the_main_zone_takes_part_with_any_room():
+    assert turn_members("main", {"room": frozenset()}) == {"heat": frozenset(), "cool": frozenset()}
+    turns = turn_members("main", {"room": frozenset({"heat"}), "office": frozenset()})
+    assert turns == {"heat": frozenset({"main", "room"}), "cool": frozenset()}
+    group, links = LinkedGroup(), {"room": Link("main"), "office": Link("main")}
+    views = [_zone("main", 71), _zone("office", 66), _zone("room", 69.5)]  # a cold office does not stop the others
+    shares = group.decide(views, links, now=T0, home=True, turns=turns)
+    assert group.turn is not None and group.turn.zone == "room"
+    assert shares["main"].why == WHY_TURN and not shares["office"].any
+    group.decide(views, links, now=T0, home=True, turns={"heat": frozenset({"main", "office"})})
+    assert group.turn is None  # the room's own learning finished, or someone came home
 
 
 def test_turns_alternate_and_stop_at_the_daily_limit():
     group, started = LinkedGroup(), []
     for step in range(12 * 12):
         views = [_zone("main", 69.8), _zone("room", 69.8)]
-        _decide(group, views, at=T0 + timedelta(minutes=5 * step), turns_allowed=True)
+        _decide(group, views, at=T0 + timedelta(minutes=5 * step), turns=ALL)
         if group.turn is not None and (not started or started[-1][1] != group.turn.since):
             started.append((group.turn.zone, group.turn.since))
     assert [z for z, _ in started] == ["main", "room"] * (TURN_MAX_HOME_PER_DAY // 2)

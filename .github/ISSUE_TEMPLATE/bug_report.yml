@@ -79,6 +79,7 @@ body:
       description: |
         Drag files here. Diagnostics: Settings → Devices & Services → Climate Advisor → ⋮ → Download diagnostics (or the dashboard's Debug tab). Logs: Debug tab → Download logs.
         For a harness reproduction, give the command, seed or scenario.
+        **Never attach `secrets.yaml` or anything from the `.storage` folder: those files can hold passwords and keys.** Nobody on this project needs them, whoever asks.
   - type: textarea
     id: hypothesis
     attributes:

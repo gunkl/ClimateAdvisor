@@ -21,7 +21,7 @@ body:
     id: approach
     attributes:
       label: Proposed approach
-      description: Optional. How you would build it, and what it would touch.
+      description: Optional. How you would build it, and what it would touch. Never attach `secrets.yaml` or anything from the `.storage` folder, because those files can hold passwords and keys.
   - type: dropdown
     id: implement
     attributes:

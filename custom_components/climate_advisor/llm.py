@@ -84,7 +84,13 @@ from .rooms import BEDROOM_SENSOR_STEER_ID, fire_room, stored_rooms
 from .safety_hold import AWAY_STRATEGY_SETBACK, away_strategy
 from .schedule_times import CONF_WAKE_TIME, DEFAULT_SCHEDULE_TIMES, normalize_schedule_time, schedule_time
 from .scheduler import DURING_OFF, schedule_from_dict, schedule_limit_warnings
-from .setpoint_combinations import AWAY_STRATEGY_FIELDS, SAFETY_FIELDS, SETPOINT_FIELDS, safety_limits
+from .setpoint_combinations import (
+    AWAY_STRATEGY_FIELDS,
+    SAFETY_FIELDS,
+    SETPOINT_FIELDS,
+    away_full_off_warnings,
+    safety_limits,
+)
 from .source_router import normalize_backup_takeover, second_source_of
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta, display_temp
 from .ventilation import ventilation_configured, ventilation_fractions
@@ -229,6 +235,10 @@ def _setting_problems(hass: HomeAssistant, entry: ConfigEntry, texts: Mapping[st
         k: config[k] for k in (*SETPOINT_FIELDS, *SAFETY_FIELDS, *AWAY_STRATEGY_FIELDS) if config.get(k) is not None
     }
     findings.update(config_flow._setpoint_warnings(hass, climate_id, values_f))
+    has_second = bool(config.get("second_climate_entity"))
+    findings.update(
+        {f: k for f, k in away_full_off_warnings(config).items() if has_second or f != "away_strategy_second"}
+    )
     fan_errors, fan_warnings = config_flow._whf_setup_findings(hass, config, entry.entry_id, fan_feedback_asked=True)
     findings.update(fan_warnings)
     findings.update(fan_errors)
@@ -792,6 +802,13 @@ def _away_off(
     }
     if extra is not None:
         out["extra"] = _word(extra)
+    if view and view.get("full_off"):
+        # completely off: never started; ``unprotected``: what nothing in the zone can do now
+        roles = view["roles"]
+        out["never_started"] = [r for r, e in zip(roles, view["sources_off"], strict=False) if e in view["full_off"]]
+        out["unprotected"] = [
+            {"heat": "freezing", "cool": "overheating"}[f] for f in view["unprotected"] if f in ("heat", "cool")
+        ]
     return out
 
 

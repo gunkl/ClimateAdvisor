@@ -72,7 +72,8 @@ def _flow(entry: dict):
 
 
 def test_the_off_choices_match_safety_hold():
-    assert set(sc.AWAY_OFF_STRATEGIES) == set(sh.AWAY_STRATEGY_OPTIONS) - {sh.AWAY_STRATEGY_SETBACK}
+    offs = (*sc.AWAY_OFF_STRATEGIES, *sc.AWAY_FULL_OFF_STRATEGIES)
+    assert set(offs) == set(sh.AWAY_STRATEGY_OPTIONS) - {sh.AWAY_STRATEGY_SETBACK}
 
 
 @pytest.mark.parametrize("key", sc.AWAY_STRATEGY_FIELDS)

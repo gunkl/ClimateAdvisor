@@ -317,7 +317,11 @@
     "status.zone_lockout.cool_outdoor": "cb9691751a53",
     "status.zone_lockout.cool_season": "6e71e77f35f6",
     "status.zone_lockout.heat_outdoor": "3baa34b04ffb",
-    "status.zone_lockout.heat_season": "0ab55cbca0bb"
+    "status.zone_lockout.heat_season": "0ab55cbca0bb",
+    "status.hold.full_off_all_lc": "772f95516f6f",
+    "status.hold.full_off_others_lc": "edd400deb53f",
+    "status.hold.full_off_outage_lc": "dfc78e24e4a3",
+    "status.hold.full_off_sources_lc": "5d93cd0cd852"
   },
   "de": {
     "status.action_reason": "9f4e5b3d8a6b",
@@ -637,7 +641,11 @@
     "status.zone_lockout.cool_outdoor": "cb9691751a53",
     "status.zone_lockout.cool_season": "6e71e77f35f6",
     "status.zone_lockout.heat_outdoor": "3baa34b04ffb",
-    "status.zone_lockout.heat_season": "0ab55cbca0bb"
+    "status.zone_lockout.heat_season": "0ab55cbca0bb",
+    "status.hold.full_off_all_lc": "772f95516f6f",
+    "status.hold.full_off_others_lc": "edd400deb53f",
+    "status.hold.full_off_outage_lc": "dfc78e24e4a3",
+    "status.hold.full_off_sources_lc": "5d93cd0cd852"
   },
   "es": {
     "status.action_reason": "9f4e5b3d8a6b",
@@ -957,7 +965,11 @@
     "status.zone_lockout.cool_outdoor": "cb9691751a53",
     "status.zone_lockout.cool_season": "6e71e77f35f6",
     "status.zone_lockout.heat_outdoor": "3baa34b04ffb",
-    "status.zone_lockout.heat_season": "0ab55cbca0bb"
+    "status.zone_lockout.heat_season": "0ab55cbca0bb",
+    "status.hold.full_off_all_lc": "772f95516f6f",
+    "status.hold.full_off_others_lc": "edd400deb53f",
+    "status.hold.full_off_outage_lc": "dfc78e24e4a3",
+    "status.hold.full_off_sources_lc": "5d93cd0cd852"
   },
   "fr": {
     "status.action_reason": "9f4e5b3d8a6b",
@@ -1277,7 +1289,11 @@
     "status.zone_lockout.cool_outdoor": "cb9691751a53",
     "status.zone_lockout.cool_season": "6e71e77f35f6",
     "status.zone_lockout.heat_outdoor": "3baa34b04ffb",
-    "status.zone_lockout.heat_season": "0ab55cbca0bb"
+    "status.zone_lockout.heat_season": "0ab55cbca0bb",
+    "status.hold.full_off_all_lc": "772f95516f6f",
+    "status.hold.full_off_others_lc": "edd400deb53f",
+    "status.hold.full_off_outage_lc": "dfc78e24e4a3",
+    "status.hold.full_off_sources_lc": "5d93cd0cd852"
   },
   "hi": {
     "status.action_reason": "9f4e5b3d8a6b",
@@ -1597,7 +1613,11 @@
     "status.zone_lockout.cool_outdoor": "cb9691751a53",
     "status.zone_lockout.cool_season": "6e71e77f35f6",
     "status.zone_lockout.heat_outdoor": "3baa34b04ffb",
-    "status.zone_lockout.heat_season": "0ab55cbca0bb"
+    "status.zone_lockout.heat_season": "0ab55cbca0bb",
+    "status.hold.full_off_all_lc": "772f95516f6f",
+    "status.hold.full_off_others_lc": "edd400deb53f",
+    "status.hold.full_off_outage_lc": "dfc78e24e4a3",
+    "status.hold.full_off_sources_lc": "5d93cd0cd852"
   },
   "it": {
     "status.action_reason": "9f4e5b3d8a6b",
@@ -1917,7 +1937,11 @@
     "status.zone_lockout.cool_outdoor": "cb9691751a53",
     "status.zone_lockout.cool_season": "6e71e77f35f6",
     "status.zone_lockout.heat_outdoor": "3baa34b04ffb",
-    "status.zone_lockout.heat_season": "0ab55cbca0bb"
+    "status.zone_lockout.heat_season": "0ab55cbca0bb",
+    "status.hold.full_off_all_lc": "772f95516f6f",
+    "status.hold.full_off_others_lc": "edd400deb53f",
+    "status.hold.full_off_outage_lc": "dfc78e24e4a3",
+    "status.hold.full_off_sources_lc": "5d93cd0cd852"
   },
   "ja": {
     "status.action_reason": "9f4e5b3d8a6b",
@@ -2237,7 +2261,11 @@
     "status.zone_lockout.cool_outdoor": "cb9691751a53",
     "status.zone_lockout.cool_season": "6e71e77f35f6",
     "status.zone_lockout.heat_outdoor": "3baa34b04ffb",
-    "status.zone_lockout.heat_season": "0ab55cbca0bb"
+    "status.zone_lockout.heat_season": "0ab55cbca0bb",
+    "status.hold.full_off_all_lc": "772f95516f6f",
+    "status.hold.full_off_others_lc": "edd400deb53f",
+    "status.hold.full_off_outage_lc": "dfc78e24e4a3",
+    "status.hold.full_off_sources_lc": "5d93cd0cd852"
   },
   "ko": {
     "status.action_reason": "9f4e5b3d8a6b",
@@ -2557,7 +2585,11 @@
     "status.zone_lockout.cool_outdoor": "cb9691751a53",
     "status.zone_lockout.cool_season": "6e71e77f35f6",
     "status.zone_lockout.heat_outdoor": "3baa34b04ffb",
-    "status.zone_lockout.heat_season": "0ab55cbca0bb"
+    "status.zone_lockout.heat_season": "0ab55cbca0bb",
+    "status.hold.full_off_all_lc": "772f95516f6f",
+    "status.hold.full_off_others_lc": "edd400deb53f",
+    "status.hold.full_off_outage_lc": "dfc78e24e4a3",
+    "status.hold.full_off_sources_lc": "5d93cd0cd852"
   },
   "nl": {
     "status.action_reason": "9f4e5b3d8a6b",
@@ -2877,7 +2909,11 @@
     "status.zone_lockout.cool_outdoor": "cb9691751a53",
     "status.zone_lockout.cool_season": "6e71e77f35f6",
     "status.zone_lockout.heat_outdoor": "3baa34b04ffb",
-    "status.zone_lockout.heat_season": "0ab55cbca0bb"
+    "status.zone_lockout.heat_season": "0ab55cbca0bb",
+    "status.hold.full_off_all_lc": "772f95516f6f",
+    "status.hold.full_off_others_lc": "edd400deb53f",
+    "status.hold.full_off_outage_lc": "dfc78e24e4a3",
+    "status.hold.full_off_sources_lc": "5d93cd0cd852"
   },
   "pl": {
     "status.action_reason": "9f4e5b3d8a6b",
@@ -3197,7 +3233,11 @@
     "status.zone_lockout.cool_outdoor": "cb9691751a53",
     "status.zone_lockout.cool_season": "6e71e77f35f6",
     "status.zone_lockout.heat_outdoor": "3baa34b04ffb",
-    "status.zone_lockout.heat_season": "0ab55cbca0bb"
+    "status.zone_lockout.heat_season": "0ab55cbca0bb",
+    "status.hold.full_off_all_lc": "772f95516f6f",
+    "status.hold.full_off_others_lc": "edd400deb53f",
+    "status.hold.full_off_outage_lc": "dfc78e24e4a3",
+    "status.hold.full_off_sources_lc": "5d93cd0cd852"
   },
   "pt": {
     "status.action_reason": "9f4e5b3d8a6b",
@@ -3517,7 +3557,11 @@
     "status.zone_lockout.cool_outdoor": "cb9691751a53",
     "status.zone_lockout.cool_season": "6e71e77f35f6",
     "status.zone_lockout.heat_outdoor": "3baa34b04ffb",
-    "status.zone_lockout.heat_season": "0ab55cbca0bb"
+    "status.zone_lockout.heat_season": "0ab55cbca0bb",
+    "status.hold.full_off_all_lc": "772f95516f6f",
+    "status.hold.full_off_others_lc": "edd400deb53f",
+    "status.hold.full_off_outage_lc": "dfc78e24e4a3",
+    "status.hold.full_off_sources_lc": "5d93cd0cd852"
   },
   "ru": {
     "status.action_reason": "9f4e5b3d8a6b",
@@ -3837,7 +3881,11 @@
     "status.zone_lockout.cool_outdoor": "cb9691751a53",
     "status.zone_lockout.cool_season": "6e71e77f35f6",
     "status.zone_lockout.heat_outdoor": "3baa34b04ffb",
-    "status.zone_lockout.heat_season": "0ab55cbca0bb"
+    "status.zone_lockout.heat_season": "0ab55cbca0bb",
+    "status.hold.full_off_all_lc": "772f95516f6f",
+    "status.hold.full_off_others_lc": "edd400deb53f",
+    "status.hold.full_off_outage_lc": "dfc78e24e4a3",
+    "status.hold.full_off_sources_lc": "5d93cd0cd852"
   },
   "tr": {
     "status.action_reason": "9f4e5b3d8a6b",
@@ -4157,7 +4205,11 @@
     "status.zone_lockout.cool_outdoor": "cb9691751a53",
     "status.zone_lockout.cool_season": "6e71e77f35f6",
     "status.zone_lockout.heat_outdoor": "3baa34b04ffb",
-    "status.zone_lockout.heat_season": "0ab55cbca0bb"
+    "status.zone_lockout.heat_season": "0ab55cbca0bb",
+    "status.hold.full_off_all_lc": "772f95516f6f",
+    "status.hold.full_off_others_lc": "edd400deb53f",
+    "status.hold.full_off_outage_lc": "dfc78e24e4a3",
+    "status.hold.full_off_sources_lc": "5d93cd0cd852"
   },
   "uk": {
     "status.action_reason": "9f4e5b3d8a6b",
@@ -4477,7 +4529,11 @@
     "status.zone_lockout.cool_outdoor": "cb9691751a53",
     "status.zone_lockout.cool_season": "6e71e77f35f6",
     "status.zone_lockout.heat_outdoor": "3baa34b04ffb",
-    "status.zone_lockout.heat_season": "0ab55cbca0bb"
+    "status.zone_lockout.heat_season": "0ab55cbca0bb",
+    "status.hold.full_off_all_lc": "772f95516f6f",
+    "status.hold.full_off_others_lc": "edd400deb53f",
+    "status.hold.full_off_outage_lc": "dfc78e24e4a3",
+    "status.hold.full_off_sources_lc": "5d93cd0cd852"
   },
   "zh-Hans": {
     "status.action_reason": "9f4e5b3d8a6b",
@@ -4797,7 +4853,11 @@
     "status.zone_lockout.cool_outdoor": "cb9691751a53",
     "status.zone_lockout.cool_season": "6e71e77f35f6",
     "status.zone_lockout.heat_outdoor": "3baa34b04ffb",
-    "status.zone_lockout.heat_season": "0ab55cbca0bb"
+    "status.zone_lockout.heat_season": "0ab55cbca0bb",
+    "status.hold.full_off_all_lc": "772f95516f6f",
+    "status.hold.full_off_others_lc": "edd400deb53f",
+    "status.hold.full_off_outage_lc": "dfc78e24e4a3",
+    "status.hold.full_off_sources_lc": "5d93cd0cd852"
   },
   "zh-Hant": {
     "status.action_reason": "9f4e5b3d8a6b",
@@ -5117,6 +5177,10 @@
     "status.zone_lockout.cool_outdoor": "cb9691751a53",
     "status.zone_lockout.cool_season": "6e71e77f35f6",
     "status.zone_lockout.heat_outdoor": "3baa34b04ffb",
-    "status.zone_lockout.heat_season": "0ab55cbca0bb"
+    "status.zone_lockout.heat_season": "0ab55cbca0bb",
+    "status.hold.full_off_all_lc": "772f95516f6f",
+    "status.hold.full_off_others_lc": "edd400deb53f",
+    "status.hold.full_off_outage_lc": "dfc78e24e4a3",
+    "status.hold.full_off_sources_lc": "5d93cd0cd852"
   }
 }

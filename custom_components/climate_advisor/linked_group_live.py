@@ -132,8 +132,12 @@ class LinkedGroupRunner:
         name = self.name
         zone = str(coordinator._entry_id)
         if zone in self.standing_in and self.takeover.missing:
-            key = "main" if zone == self._main._entry_id else "room"
-            return f"status.hold.linked_standing_in_{key}", {"zone": name(self.takeover.missing)}
+            key = (
+                "status.hold.linked_standing_in_main"
+                if zone == self._main._entry_id
+                else "status.hold.linked_standing_in_room"
+            )
+            return key, {"zone": name(self.takeover.missing)}
         share = self.shares.get(zone, lg.NO_SHARE)
         if share.why == lg.WHY_HOUSE:
             unit = coordinator._zone_unit()
@@ -183,7 +187,7 @@ class LinkedGroupRunner:
             running=_ACTIONS.get(str(coordinator._read_chart_hvac_action())),
             safe_low_f=limits.low_f,
             safe_high_f=limits.high_f,
-            equipment=self.families(coordinator),
+            equipment=self.families(coordinator) - engine.full_off_families(),
             available=answers,
         )
 

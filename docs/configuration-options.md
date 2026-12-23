@@ -674,6 +674,12 @@ A change to a toggle takes effect after it has held for about a minute, so a swi
 
 - **One thermostat**: set to Off, it cannot be truly off (nothing else heats), so its band becomes the safe temperatures: heating only below the lowest safe temperature, cooling only above the highest. Status reads "Heating held at the lowest safe temperature, … while nobody is home".
 - **Two thermostats**: the one set to Off is turned off while the other can do the job, and the other keeps the Away (or Vacation) temperatures. If the other stops responding, the one set to Off starts only once the room passes a safe temperature, whatever the Backup takeover choice, and is released again when the other is back. A notification says so.
+- **Completely off (no protection)** is a separate choice, never the default. Climate Advisor turns that thermostat off and never starts it while nobody is home: not past a safe temperature, not as a backup, not before high-cost hours, and not for its own blower. **Pipes can freeze in winter, and the house can overheat in summer.** Saving it asks you to confirm, and Status says what is left without protection.
+  - It ends when someone is home (or has guests), or when an arrival window begins to get the house ready.
+  - The other thermostat, if you have one, carries on as you set it. If it stops responding, nothing takes over; a notification says so.
+  - With one thermostat, or both completely off, nothing heats or cools at all. A whole-house fan is separate equipment and carries on as usual.
+  - If you turn the thermostat on yourself, that is respected like any manual change, then it is turned off again.
+  - Older versions of Climate Advisor do not know this choice and use the Away temperatures.
 - **Both set to Off**: both are held at the safe temperatures (the main thermostat heats and cools).
 - **Open door or window**: heating still turns off, even below the lowest safe temperature (as today).
 - **Time-of-use savings windows** never pre-heat or pre-cool a thermostat set to Off.
@@ -911,7 +917,7 @@ A main zone with linked rooms has its own page, **House Heating**. It decides fo
 - **Main zone heats the house:** the rooms' own heaters stay off.
 - **Rooms heat themselves:** each room heats to its own target on its own schedule, and the main equipment stays off. **Spaces without their own heater get cooler.** In our simulated homes at 34 °F (1 °C) outside they were on average about 3 °F (2 °C) below target with doors open and 7 °F (4 °C) with doors shut.
 
-While the main zone or the rooms heat the house, each room's Heating Order is kept but not used. Whatever you choose, every zone still heats at its lowest safe temperature.
+While the main zone or the rooms heat the house, each room's Heating Order is kept but not used. Whatever you choose, every zone still heats at its lowest safe temperature. The one exception is a thermostat you set to **Completely off (no protection)** while nobody is home: no House Heating choice and no missing room heater starts it, and the rooms heat themselves instead of waiting for it.
 
 **When the chosen equipment stops responding,** the other takes over, using the [Backup takeover](#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546) settings on the same page: how long to wait, whether to take over right away, only when it gets too cold, or never, and how long to wait before switching back. One room's device that is offline is enough: the main zone then heats the whole house. You get a notice, and Status says which zone is not responding.
 

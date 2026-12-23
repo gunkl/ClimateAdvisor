@@ -843,7 +843,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 ("away_strategy_main", "away_strategy_second"),
                 note="Optional. A thermostat set to Off is held at the lowest and highest safe temperatures "
                 "(Temperature Setpoints); left blank, the Vacation temperatures are used instead. An open door or "
-                "window still turns heating off, even below the lowest safe temperature.",
+                "window still turns heating off, even below the lowest safe temperature. Completely off is a separate "
+                "choice, never the default: that thermostat never starts while nobody is home, not even as a backup, "
+                "so nothing protects against frozen pipes in winter or an overheated house in summer.",
             ),
         ),
         doc="docs/configuration-options.md#occupancy",
@@ -856,6 +858,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Nobody is here for a week",
             "Friends are staying for the weekend",
             "Turn the thermostat off on vacation",
+            "Keep the boiler from ever starting while we are away",
+            "Could the pipes freeze while nobody is home?",
             "Save energy when the house is empty",
         ),
     ),
@@ -1250,7 +1254,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 ),
                 "Optional: when the thermostat in use stops responding, how long to wait (2 minutes unless you change "
                 "it) and what then: the other one takes over right away, only when it gets too cold or hot, or never. "
-                "Past a safe temperature it always takes over. "
+                "Past a safe temperature it always takes over, unless it is set to completely off while nobody is "
+                "home. "
                 "When the first one responds again, it gets its job back after responding without a break for 10 "
                 "minutes unless you change it (0: at once).",
             ),
@@ -2156,6 +2161,7 @@ SETUP_WARNING_COVERAGE: Final[dict[str, str]] = {
     # Issue #1985: a thermostat set to Off while nobody is home with a safe temperature blank
     "away_off_safety_heat_blank_warning": "saved setpoints and When away choices re-checked (setpoint_combinations)",
     "away_off_safety_cool_blank_warning": "saved setpoints and When away choices re-checked (setpoint_combinations)",
+    "away_full_off_warning": "saved When away choices re-checked (setpoint_combinations.away_full_off_warnings)",
     "weather_no_forecast_warning": "the weather service's forecasts are checked (forecast_source)",
     "whf_no_sensors_warning": "the whole-house fan safety checks are re-run on the saved settings",
     "whf_command_only_warning": "the whole-house fan safety checks are re-run on the saved settings",

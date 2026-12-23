@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.105"
+VERSION = "1.0.109"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -1346,7 +1346,9 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             "or highest safe temperature instead, so the house stays protected even if Wi-Fi or Home Assistant is "
             "down. An open door or window still turns heating off, even below the lowest safe temperature. The "
             "safe temperatures are set under Temperature Setpoints; a blank one uses the Vacation temperature. "
-            "Applies at once."
+            "Applies at once. Completely off: never started while nobody is home, not even as a backup or past a "
+            "safe temperature, so pipes can freeze in winter and the house can overheat in summer. It ends when "
+            "someone is home or an arrival window begins."
         ),
         "category": "occupancy",
         "default": "setback",

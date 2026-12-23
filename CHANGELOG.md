@@ -3,15 +3,26 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.105] — 2026-12-23
+## [1.0.109] — 2026-12-23
 
 ### Added
 - **#1986: Choose what heats a house with linked zones.** The main zone gets one new selector, **House Heating** (also under Configure): each zone heats by its own order (as now), the main zone's equipment heats the house and the rooms' own devices stay off, or the rooms heat themselves. With **Rooms heat themselves**, spaces without their own device get cooler (simulated on a 34 °F day: about 3 °F below target with doors open, 7 °F with doors shut), and the main equipment still starts at the lowest safe temperature. If a room's device stops responding, the main equipment heats the whole house after your **Backup takeover** wait, and Status and a notification say why. Heating only.
 - **#1986: Heating Order and Cooling Order.** Each linked room gets a selector for who goes first: together (the default), the main zone first, or this room first. The one that goes second waits 1 °F (0.6 °C) short of its target, and joins in when the first can't keep up. Automations and dashboards can change all three selectors.
 - **#1986: Linked zones never heat and cool against each other.** When one needs heating and another cooling, the zone furthest from its target goes first. The other waits, never past its lowest or highest safe temperature.
 
+### Fixed
+- **#1986: A linked room's forecast no longer counts on heating the main zone won't give.** While the main zone was completely off, held at a safe temperature, or on Away temperatures the house was still above, the room's forecast still expected the main zone's usual heating or cooling.
+
 ### Developer
 - #1986: `linked_group.py` decides (pure), `linked_group_live.py` runs it in the main zone's coordinator and hands each engine a `SafetyHold` (`HOLD_LINKED`; band context `linked_zone`). The regular check, bedtime, wake-up and pre-cooling writes all take it, and so do the forecast and the chart. New scenario event `linked_share`; three pending scenarios.
+
+## [1.0.105] — 2026-12-23
+
+### Added
+- **#1985: A thermostat can be completely off while nobody is home.** Under **When away** in Configure > Occupancy, each thermostat has two more choices: **Completely off on vacation** and **Completely off when away or on vacation**. That thermostat is turned off and never started while nobody is home: not past a safe temperature, not as a backup, and not before high-cost hours. **Nothing protects the house then: pipes can freeze in winter, and it can overheat in summer.** You are asked to confirm, and Status says what is left without protection. It ends when someone is home. It is never the default, and the existing choices work as before.
+
+### Developer
+- #1985: `HOLD_FULL_OFF` has no release limit and is never ignored by a takeover; the families only that thermostat could do are unserved with reason `away_off`. `AutomationEngine._refuse_full_off_start` is the last check before a climate command is sent. Older versions read the new values as Away temperatures. Two new scenarios are pending review.
 
 ## [1.0.104] — 2026-12-23
 

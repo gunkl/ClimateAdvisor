@@ -101,12 +101,16 @@
         "data": {
           "linked_main_zone": "메인 구역",
           "linked_follow_occupancy": "재실/외출 따르기",
-          "linked_follow_high_cost": "피크 시간대 따르기"
+          "linked_follow_high_cost": "피크 시간대 따르기",
+          "linked_heating_order": "난방 순서",
+          "linked_cooling_order": "냉방 순서"
         },
         "data_description": {
           "linked_main_zone": "이 방도 함께 난방하거나 냉방하는 구역입니다. 방은 자체 온도, 일정, 학습을 유지하며, 자체 기기의 효과를 메인 구역의 열과 따로 학습합니다.",
           "linked_follow_occupancy": "켜짐: 이 방은 메인 구역의 재실/외출, 휴가, 손님 토글을 사용합니다. 메인 구역에 없으면 방 자체의 토글을 계속 사용합니다.",
-          "linked_follow_high_cost": "켜짐: 이 방은 메인 구역의 TOU 일정을 사용합니다. 메인 구역에 없으면 방 자체의 일정을 계속 사용합니다."
+          "linked_follow_high_cost": "켜짐: 이 방은 메인 구역의 TOU 일정을 사용합니다. 메인 구역에 없으면 방 자체의 일정을 계속 사용합니다.",
+          "linked_heating_order": "이 방과 주 구역이 모두 난방이 필요할 때 누가 먼저 난방할지 정합니다. 기다리는 쪽은 목표보다 조금 서늘하게 유지되며, 한 시간 뒤에도 서늘하면 함께 난방합니다. 주 구역의 집 난방이 구역별 순서대로일 때만 사용됩니다. 바로 적용됩니다.",
+          "linked_cooling_order": "이 방과 주 구역이 모두 냉방이 필요할 때 누가 먼저 냉방할지 정합니다. 기다리는 쪽은 목표보다 조금 따뜻하게 유지되며, 한 시간 뒤에도 따뜻하면 함께 냉방합니다. 바로 적용됩니다."
         }
       },
       "occupancy": {
@@ -220,6 +224,7 @@
           "scheduler": "TOU 스케줄러",
           "comfort_periods": "쾌적 시간대",
           "linked_zone": "연결된 구역",
+          "linked_house": "집 난방",
           "notifications": "알림",
           "advanced": "학습 및 동작",
           "classification_thresholds": "날씨 유형 임계값",
@@ -607,12 +612,34 @@
         "data": {
           "linked_main_zone": "메인 구역",
           "linked_follow_occupancy": "재실/외출 따르기",
-          "linked_follow_high_cost": "피크 시간대 따르기"
+          "linked_follow_high_cost": "피크 시간대 따르기",
+          "linked_heating_order": "난방 순서",
+          "linked_cooling_order": "냉방 순서"
         },
         "data_description": {
           "linked_main_zone": "이 방도 함께 난방하거나 냉방하는 구역입니다. 방은 자체 온도, 일정, 학습을 유지하며, 자체 기기의 효과를 메인 구역의 열과 따로 학습합니다.",
           "linked_follow_occupancy": "켜짐: 이 방은 메인 구역의 재실/외출, 휴가, 손님 토글을 사용합니다. 메인 구역에 없으면 방 자체의 토글을 계속 사용합니다.",
-          "linked_follow_high_cost": "켜짐: 이 방은 메인 구역의 TOU 일정을 사용합니다. 메인 구역에 없으면 방 자체의 일정을 계속 사용합니다."
+          "linked_follow_high_cost": "켜짐: 이 방은 메인 구역의 TOU 일정을 사용합니다. 메인 구역에 없으면 방 자체의 일정을 계속 사용합니다.",
+          "linked_heating_order": "이 방과 주 구역이 모두 난방이 필요할 때 누가 먼저 난방할지 정합니다. 기다리는 쪽은 목표보다 조금 서늘하게 유지되며, 한 시간 뒤에도 서늘하면 함께 난방합니다. 주 구역의 집 난방이 구역별 순서대로일 때만 사용됩니다. 바로 적용됩니다.",
+          "linked_cooling_order": "이 방과 주 구역이 모두 냉방이 필요할 때 누가 먼저 냉방할지 정합니다. 기다리는 쪽은 목표보다 조금 따뜻하게 유지되며, 한 시간 뒤에도 따뜻하면 함께 냉방합니다. 바로 적용됩니다."
+        }
+      },
+      "linked_house": {
+        "title": "집 난방",
+        "description": "연결된 방이 있는 주 구역용: 무엇으로 집을 난방할지 정합니다. 그 기기가 응답하지 않으면 아래 백업 설정에 따라 다른 기기가 대신합니다.",
+        "data": {
+          "linked_house_heating": "집 난방",
+          "backup_takeover_delay_seconds": "예비 전환 대기 시간",
+          "backup_takeover": "예비 전환",
+          "backup_takeover_margin_f": "예비 전환 여유 폭",
+          "switch_back_delay_seconds": "되돌리기 전 대기 시간"
+        },
+        "data_description": {
+          "linked_house_heating": "구역별 순서대로: 각 구역이 스스로 난방하고, 누가 먼저인지는 방마다 정합니다. 주 구역이 집을 난방: 방의 자체 난방기는 꺼져 있습니다. 방이 스스로 난방: 주 기기가 꺼져 있어 자체 난방기가 없는 공간은 더 서늘해집니다. 무엇을 선택하든 구역은 최저 안전 온도에서는 난방합니다. 냉방은 바뀌지 않습니다. 바로 적용됩니다.",
+          "backup_takeover_delay_seconds": "사용 중인 온도조절기가 이 시간 동안 계속 응답하지 않아야 다른 온도조절기가 이어받습니다. 재시작 후에도 같습니다. 짧은 Wi-Fi 끊김으로는 아무것도 바뀌지 않습니다. 바로 적용됩니다.",
+          "backup_takeover": "사용 중인 온도조절기가 응답하지 않을 때의 동작입니다. 바로: 대기 시간이 지나면 다른 온도조절기가 이어받습니다. 너무 춥거나 더울 때만: 방이 현재 난방 또는 냉방 온도를 여유 폭 이상 벗어날 때만 이어받습니다. 안 함, 알림만: 알림을 받고 다른 온도조절기는 꺼진 채로 있습니다. 무엇을 고르든 방이 최저 또는 최고 안전 온도를 넘으면 이어받습니다. 바로 적용됩니다.",
+          "backup_takeover_margin_f": "'너무 춥거나 더울 때만'에서 사용: 다른 온도조절기가 이어받기 전에 방이 현재 난방 또는 냉방 온도를 얼마나 벗어나도 되는지. 바로 적용됩니다.",
+          "switch_back_delay_seconds": "다른 온도조절기가 이어받은 뒤, 첫 번째 온도조절기가 끊김 없이 이 시간 동안 응답해야 역할을 되찾습니다. 다시 끊기면 처음부터 다시 기다립니다. 그동안 다른 온도조절기가 집을 쾌적하게 유지합니다. 0이면 바로 되돌립니다. 바로 적용됩니다."
         }
       },
       "notifications": {
@@ -824,8 +851,8 @@
       "room_fireplace_duplicate": "다른 방에 이미 벽난로가 있습니다. 벽난로는 한 방에만 있을 수 있습니다.",
       "away_off_safety_heat_blank_warning": "외출 중 꺼짐으로 설정된 온도조절기가 있고 최저 안전 온도가 비어 있어 대신 휴가 난방 온도로 유지됩니다. 더 절약하려면 최저 안전 온도를 설정하세요. 그대로 사용하려면 다시 제출하세요.",
       "away_off_safety_cool_blank_warning": "외출 중 꺼짐으로 설정된 온도조절기가 있고 최고 안전 온도가 비어 있어 대신 휴가 냉방 온도로 유지됩니다. 더 절약하려면 최고 안전 온도를 설정하세요. 그대로 사용하려면 다시 제출하세요.",
-      "schedule_on_arrival_choose": "이 기간 중에 누군가 집에 오면 어떻게 할지 선택한 후 다시 제출하세요.",
-      "away_full_off_warning": "완전히 꺼짐: 집에 아무도 없는 동안 Climate Advisor는 이 온도조절기를 예비용으로도, 안전 온도를 벗어나도 켜지 않습니다. 겨울에는 배관이 얼고 여름에는 집이 과열될 수 있습니다. 그대로 사용하려면 다시 제출하세요."
+      "away_full_off_warning": "완전히 꺼짐: 집에 아무도 없는 동안 Climate Advisor는 이 온도조절기를 예비용으로도, 안전 온도를 벗어나도 켜지 않습니다. 겨울에는 배관이 얼고 여름에는 집이 과열될 수 있습니다. 그대로 사용하려면 다시 제출하세요.",
+      "schedule_on_arrival_choose": "이 기간 중에 누군가 집에 오면 어떻게 할지 선택한 후 다시 제출하세요."
     }
   },
   "issues": {
@@ -1267,6 +1294,30 @@
           "second": "두 번째",
           "both": "둘 다"
         }
+      },
+      "linked_house_heating": {
+        "name": "집 난방",
+        "state": {
+          "each_zone": "구역별 순서대로",
+          "main_zone": "주 구역이 집을 난방",
+          "rooms": "방이 스스로 난방"
+        }
+      },
+      "linked_heating_order": {
+        "name": "난방 순서",
+        "state": {
+          "together": "함께",
+          "room_first": "이 방 먼저",
+          "main_first": "주 구역 먼저"
+        }
+      },
+      "linked_cooling_order": {
+        "name": "냉방 순서",
+        "state": {
+          "together": "함께",
+          "room_first": "이 방 먼저",
+          "main_first": "주 구역 먼저"
+        }
       }
     }
   },
@@ -1423,6 +1474,20 @@
         "off_away_vacation": "외출·휴가 중 꺼짐",
         "full_off_vacation": "휴가 중 완전히 꺼짐(보호 없음)",
         "full_off_away_vacation": "외출·휴가 중 완전히 꺼짐(보호 없음)"
+      }
+    },
+    "linked_house_heating": {
+      "options": {
+        "each_zone": "구역별 순서대로",
+        "main_zone": "주 구역이 집을 난방",
+        "rooms": "방이 스스로 난방"
+      }
+    },
+    "linked_order": {
+      "options": {
+        "together": "함께",
+        "room_first": "이 방 먼저",
+        "main_first": "주 구역 먼저"
       }
     },
     "schedule_on_arrival": {

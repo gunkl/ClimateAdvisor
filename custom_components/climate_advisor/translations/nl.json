@@ -101,12 +101,16 @@
         "data": {
           "linked_main_zone": "Hoofdzone",
           "linked_follow_occupancy": "Thuis/weg volgen",
-          "linked_follow_high_cost": "Piekuren volgen"
+          "linked_follow_high_cost": "Piekuren volgen",
+          "linked_heating_order": "Verwarmingsvolgorde",
+          "linked_cooling_order": "Koelvolgorde"
         },
         "data_description": {
           "linked_main_zone": "De zone die deze kamer ook verwarmt of koelt. De kamer houdt eigen temperaturen, tijden en leergegevens, en leert het eigen apparaat los van de warmte van de hoofdzone.",
           "linked_follow_occupancy": "Aan: deze kamer gebruikt de schakelaars van de hoofdzone voor thuis/weg, vakantie en gasten. Heeft de hoofdzone die niet, dan blijven die van de kamer in gebruik.",
-          "linked_follow_high_cost": "Aan: deze kamer gebruikt de tariefschema's van de hoofdzone. Heeft de hoofdzone die niet, dan blijven die van de kamer in gebruik."
+          "linked_follow_high_cost": "Aan: deze kamer gebruikt de tariefschema's van de hoofdzone. Heeft de hoofdzone die niet, dan blijven die van de kamer in gebruik.",
+          "linked_heating_order": "Wie eerst verwarmt als deze kamer en de hoofdzone allebei warmte nodig hebben. Wie wacht, blijft iets koeler dan het doel en doet mee als het na een uur nog koel is. Alleen gebruikt zolang Huisverwarming in de hoofdzone op Elke zone in eigen volgorde staat. Geldt meteen.",
+          "linked_cooling_order": "Wie eerst koelt als deze kamer en de hoofdzone allebei koeling nodig hebben. Wie wacht, blijft iets warmer dan het doel en doet mee als het na een uur nog warm is. Geldt meteen."
         }
       },
       "occupancy": {
@@ -220,6 +224,7 @@
           "scheduler": "Tariefplanner (TOU)",
           "comfort_periods": "Comfortperiodes",
           "linked_zone": "Gekoppelde zones",
+          "linked_house": "Huisverwarming",
           "notifications": "Notificaties",
           "advanced": "Leren en gedrag",
           "classification_thresholds": "Drempels voor dagtypen",
@@ -607,12 +612,34 @@
         "data": {
           "linked_main_zone": "Hoofdzone",
           "linked_follow_occupancy": "Thuis/weg volgen",
-          "linked_follow_high_cost": "Piekuren volgen"
+          "linked_follow_high_cost": "Piekuren volgen",
+          "linked_heating_order": "Verwarmingsvolgorde",
+          "linked_cooling_order": "Koelvolgorde"
         },
         "data_description": {
           "linked_main_zone": "De zone die deze kamer ook verwarmt of koelt. De kamer houdt eigen temperaturen, tijden en leergegevens, en leert het eigen apparaat los van de warmte van de hoofdzone.",
           "linked_follow_occupancy": "Aan: deze kamer gebruikt de schakelaars van de hoofdzone voor thuis/weg, vakantie en gasten. Heeft de hoofdzone die niet, dan blijven die van de kamer in gebruik.",
-          "linked_follow_high_cost": "Aan: deze kamer gebruikt de tariefschema's van de hoofdzone. Heeft de hoofdzone die niet, dan blijven die van de kamer in gebruik."
+          "linked_follow_high_cost": "Aan: deze kamer gebruikt de tariefschema's van de hoofdzone. Heeft de hoofdzone die niet, dan blijven die van de kamer in gebruik.",
+          "linked_heating_order": "Wie eerst verwarmt als deze kamer en de hoofdzone allebei warmte nodig hebben. Wie wacht, blijft iets koeler dan het doel en doet mee als het na een uur nog koel is. Alleen gebruikt zolang Huisverwarming in de hoofdzone op Elke zone in eigen volgorde staat. Geldt meteen.",
+          "linked_cooling_order": "Wie eerst koelt als deze kamer en de hoofdzone allebei koeling nodig hebben. Wie wacht, blijft iets warmer dan het doel en doet mee als het na een uur nog warm is. Geldt meteen."
+        }
+      },
+      "linked_house": {
+        "title": "Huisverwarming",
+        "description": "Voor een hoofdzone met gekoppelde kamers: wat het huis verwarmt. Reageert dat apparaat niet meer, dan neemt het andere het over zoals hieronder bij de back-up is ingesteld.",
+        "data": {
+          "linked_house_heating": "Huisverwarming",
+          "backup_takeover_delay_seconds": "Vertraging overname",
+          "backup_takeover": "Overname door reserve",
+          "backup_takeover_margin_f": "Marge voor overname",
+          "switch_back_delay_seconds": "Wachttijd voor terugschakelen"
+        },
+        "data_description": {
+          "linked_house_heating": "Elke zone in eigen volgorde: elke zone verwarmt zichzelf en wie eerst gaat, stel je per kamer in. Hoofdzone verwarmt het huis: de eigen verwarming van de kamers blijft uit. Kamers verwarmen zichzelf: de hoofdinstallatie blijft uit, dus ruimtes zonder eigen verwarming worden koeler. Wat je ook kiest, een zone verwarmt nog steeds bij de laagste veilige temperatuur. Koeling verandert niet. Geldt meteen.",
+          "backup_takeover_delay_seconds": "Hoe lang de gebruikte thermostaat niet moet reageren voordat de andere het overneemt, ook na een herstart. Een korte wifi-onderbreking verandert dan niets. Geldt meteen.",
+          "backup_takeover": "Wat er gebeurt als de gebruikte thermostaat niet meer reageert. Meteen: de andere neemt het over zodra de vertraging voorbij is. Alleen bij te koud of te warm: hij neemt het alleen over als de kamer de geldende verwarmings- of koeltemperatuur met de marge overschrijdt. Nooit, alleen melden: je krijgt een melding en de andere blijft uit. Wat je ook kiest, hij neemt het toch over als de kamer je laagste of hoogste veilige temperatuur passeert. Geldt meteen.",
+          "backup_takeover_margin_f": "Bij Alleen bij te koud of te warm: hoe ver de kamer voorbij de geldende verwarmings- of koeltemperatuur mag gaan voordat de andere thermostaat het overneemt. Geldt meteen.",
+          "switch_back_delay_seconds": "Nadat de andere thermostaat het heeft overgenomen: hoe lang de eerste zonder onderbreking moet reageren voordat die zijn taak terugkrijgt. Valt die weer uit, dan begint het wachten opnieuw. De andere houdt het huis intussen aangenaam. 0 schakelt meteen terug. Geldt meteen."
         }
       },
       "notifications": {
@@ -824,8 +851,8 @@
       "room_fireplace_duplicate": "Een andere kamer heeft de open haard al. Maar één kamer kan hem hebben.",
       "away_off_safety_heat_blank_warning": "Een thermostaat staat op Uit zolang er niemand thuis is en de laagste veilige temperatuur is leeg, dus hij wordt op de vakantie-verwarmingstemperatuur gehouden. Stel een laagste veilige temperatuur in om meer te besparen. Verstuur opnieuw om dit te behouden.",
       "away_off_safety_cool_blank_warning": "Een thermostaat staat op Uit zolang er niemand thuis is en de hoogste veilige temperatuur is leeg, dus hij wordt op de vakantie-koeltemperatuur gehouden. Stel een hoogste veilige temperatuur in om meer te besparen. Verstuur opnieuw om dit te behouden.",
-      "schedule_on_arrival_choose": "Kies wat er gebeurt als iemand tijdens deze periode thuiskomt en verstuur opnieuw.",
-      "away_full_off_warning": "Helemaal uit: Climate Advisor start deze thermostaat niet zolang er niemand thuis is, ook niet als reserve of voorbij een veilige temperatuur. In de winter kunnen leidingen bevriezen en in de zomer kan het huis oververhit raken. Verstuur opnieuw om dit te behouden."
+      "away_full_off_warning": "Helemaal uit: Climate Advisor start deze thermostaat niet zolang er niemand thuis is, ook niet als reserve of voorbij een veilige temperatuur. In de winter kunnen leidingen bevriezen en in de zomer kan het huis oververhit raken. Verstuur opnieuw om dit te behouden.",
+      "schedule_on_arrival_choose": "Kies wat er gebeurt als iemand tijdens deze periode thuiskomt en verstuur opnieuw."
     }
   },
   "issues": {
@@ -1267,6 +1294,30 @@
           "second": "Tweede",
           "both": "Beide"
         }
+      },
+      "linked_house_heating": {
+        "name": "Huisverwarming",
+        "state": {
+          "each_zone": "Elke zone in eigen volgorde",
+          "main_zone": "Hoofdzone verwarmt het huis",
+          "rooms": "Kamers verwarmen zichzelf"
+        }
+      },
+      "linked_heating_order": {
+        "name": "Verwarmingsvolgorde",
+        "state": {
+          "together": "Samen",
+          "room_first": "Deze kamer eerst",
+          "main_first": "Hoofdzone eerst"
+        }
+      },
+      "linked_cooling_order": {
+        "name": "Koelvolgorde",
+        "state": {
+          "together": "Samen",
+          "room_first": "Deze kamer eerst",
+          "main_first": "Hoofdzone eerst"
+        }
       }
     }
   },
@@ -1423,6 +1474,20 @@
         "off_away_vacation": "Uit bij afwezigheid of vakantie",
         "full_off_vacation": "Helemaal uit op vakantie (geen bescherming)",
         "full_off_away_vacation": "Helemaal uit bij afwezigheid of vakantie (geen bescherming)"
+      }
+    },
+    "linked_house_heating": {
+      "options": {
+        "each_zone": "Elke zone in eigen volgorde",
+        "main_zone": "Hoofdzone verwarmt het huis",
+        "rooms": "Kamers verwarmen zichzelf"
+      }
+    },
+    "linked_order": {
+      "options": {
+        "together": "Samen",
+        "room_first": "Deze kamer eerst",
+        "main_first": "Hoofdzone eerst"
       }
     },
     "schedule_on_arrival": {

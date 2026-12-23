@@ -5,11 +5,40 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 ## [1.0.112] — 2026-12-23
 
+### Added
+- **#1981: Come home to a comfortable house.** Tell Climate Advisor when somebody is expected, with the new action **Set arrival window** (an earliest and a latest time), from a dashboard button, an automation or a script. While everyone is away the house warms up or cools down so it is comfortable at the earliest time, starting at most 4 hours ahead. Somebody arriving ends the window. If nobody has come 15 minutes after the latest time (**Arrival Window Grace**, per zone), the Away or Vacation temperatures come back and you get one notification. The Status tab, the plan, the chart and the Activity list show it. A new estimate from the same trip moves the window without a pause in the heating, so an "I'm heading home" button can use a live travel time. Nothing changes until you set a window.
+
+### Developer
+- #1981: `arrival_window.py` (pure) and `arrival_window_live.py` (`coordinator.arrival`); band context `arrival`; the lead time is `early_start.resolve_early_start`'s. Services `set_arrival_window` / `clear_arrival_window` return the window. New state key `arrival_window`, setting `arrival_grace_minutes`. The simulator gains an `arrival_window` event; its occupancy events now also reach `coordinator.arrival`.
+
+## [1.0.112] — 2026-12-23
+
 ### Changed
 - **#1981: A new home is ready for an arrival far more often.** Until Climate Advisor knows your home, it now starts earlier the more degrees there are to make up, still at most 4 hours ahead. In simulated homes with 8 °F (4.4 °C) to make up, those comfortable in time rose from 42 to 88 % with forced air, 62 to 96 % with radiators and 67 to 92 % with underfloor heating. Many are ready about an hour early. Until your home is learned, Status and the action's answer call the times estimates.
 
 ### Developer
 - #1981: `early_start.arrival_lead_minutes()` and `resolve_early_start(for_arrival=True)`; Start early keeps its fixed lead (a 2-3 °F night step gains nothing in simulation). `describe()` gains `home_learned_well_enough`.
+
+## [1.0.110] — 2026-12-23
+
+### Fixed
+- **#1378: The chart shows tonight's pre-cool, not the next night's.** On some hot nights the chart's upper edge was about 2 °F away from the temperature your thermostat was holding. It could show a pre-cool on a night that had none, or leave out one that was running. The predicted temperature line uses the same band. The thermostat itself was right.
+
+### Developer
+- `_compute_target_band_schedule` takes the pre-cool in force (`pre_cool_held`) and the instant a planned one starts (`pre_cool_from`). The `chart_band` / `generated` row in `surface_divergences.json` is gone: it named #1089, but tolerated this fault.
+
+## [1.0.109] — 2026-12-23
+
+### Added
+- **#1986: Choose what heats a house with linked zones.** The main zone gets one new selector, **House Heating** (also under Configure): each zone heats by its own order (as now), the main zone's equipment heats the house and the rooms' own devices stay off, or the rooms heat themselves. With **Rooms heat themselves**, spaces without their own device get cooler (simulated on a 34 °F day: about 3 °F below target with doors open, 7 °F with doors shut), and the main equipment still starts at the lowest safe temperature. If a room's device stops responding, the main equipment heats the whole house after your **Backup takeover** wait, and Status and a notification say why. Heating only.
+- **#1986: Heating Order and Cooling Order.** Each linked room gets a selector for who goes first: together (the default), the main zone first, or this room first. The one that goes second waits 1 °F (0.6 °C) short of its target, and joins in when the first can't keep up. Automations and dashboards can change all three selectors.
+- **#1986: Linked zones never heat and cool against each other.** When one needs heating and another cooling, the zone furthest from its target goes first. The other waits, never past its lowest or highest safe temperature.
+
+### Fixed
+- **#1986: A linked room's forecast no longer counts on heating the main zone won't give.** While the main zone was completely off, held at a safe temperature, or on Away temperatures the house was still above, the room's forecast still expected the main zone's usual heating or cooling.
+
+### Developer
+- #1986: `linked_group.py` decides (pure), `linked_group_live.py` runs it in the main zone's coordinator and hands each engine a `SafetyHold` (`HOLD_LINKED`; band context `linked_zone`). The regular check, bedtime, wake-up and pre-cooling writes all take it, and so do the forecast and the chart. New scenario event `linked_share`; three pending scenarios.
 
 ## [1.0.108] — 2026-12-23
 

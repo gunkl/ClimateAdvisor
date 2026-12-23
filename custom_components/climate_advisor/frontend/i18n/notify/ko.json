@@ -131,6 +131,9 @@
   "notify.entity.comfort_period": "쾌적 시간대 일정",
   "notify.entity_consequence_comfort_period": "Climate Advisor가 켜져 있는지 알 수 없으므로 다시 응답할 때까지 평소 쾌적 온도가 적용됩니다.",
   "notify.entity.heating_output_entity": "'난방 출력' 엔티티",
+  "notify.linked_main_stands_in": "{zone}이(가) 응답하지 않습니다. 돌아올 때까지 {main}이(가) 집 전체를 난방합니다.",
+  "notify.linked_rooms_stand_in": "{zone}이(가) 응답하지 않습니다. 돌아올 때까지 연결된 방이 스스로 난방합니다.",
+  "notify.linked_heating_back": "{zone}이(가) 다시 응답합니다. 집은 선택한 방식대로 난방됩니다.",
   "notify.arrival_expired": "{time}까지 아무도 도착하지 않아 집이 {occupancy, select, vacation {휴가} other {외출}} 온도로 돌아갔습니다.",
   "notify.title.arrival_expired": "아무도 도착하지 않음"
 }

@@ -56,6 +56,7 @@ from . import (
     forecast_source,
     heating_output,  # Issue #1987
     i18n,
+    linked_group_live,  # Issue #1986
     linked_zones,  # Issue #1986
     log_capture,
     prediction_engines,
@@ -107,6 +108,7 @@ from .automation import (
     hold_sentence_msg,
     hvac_outcome_label,
     indoor_resolver_kwargs,
+    linked_sentence_msg,
     pre_cool_sleep_window_config,
     pre_cool_waking_date,
     resolve_active_band,
@@ -128,7 +130,7 @@ from .blower_learning import STATE_KEY as BLOWER_BALANCE_STATE_KEY
 from .blower_learning import WouldHelp
 from .briefing import BriefingHumidity, BriefingText, generate_briefing
 from .chart_log import ChartStateLog
-from .chart_setback import SetbackHours, setback_band
+from .chart_setback import SetbackHours, linked_band, setback_band
 from .classifier import DayClassification, ForecastSnapshot, classify_day
 from .comfort_family_decision import (
     COMFORT_MIN_ARMING_MARGIN_F,
@@ -220,6 +222,7 @@ from .const import (
     CONF_HOME_TOGGLE,
     CONF_HOME_TOGGLE_INVERT,
     CONF_INDOOR_HUMIDITY_ENTITY,
+    CONF_LINKED_HOUSE_HEATING,
     CONF_MANUAL_GRACE_PERIOD,
     CONF_NAT_VENT_HYSTERESIS_F,
     CONF_NATURAL_VENT_DELTA,
@@ -562,6 +565,9 @@ from .learning_exclusion import (
 )
 from .learning_exclusion import STATE_KEY as THERMAL_LEARNING_STATE_KEY
 from .learning_exclusion import resolve as resolve_learning_exclusion
+from .linked_group import normalize_house, normalize_order
+from .linked_group_live import LinkedGroupRunner
+from .linked_zones import LINKED_CHOICE_KEYS
 from .nat_vent_cycling import NatVentBand, compute_nat_vent_target, nat_vent_band
 from .nat_vent_exit import NatVentExitInputs, NatVentExitReason, decide_nat_vent_exit
 from .nat_vent_gate import (
@@ -3106,6 +3112,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         A mode or setpoint change the user makes by hand on it gets the zone's manual-change grace: Climate Advisor
         leaves that source alone (never turns it off) until the grace ends. Its own writes coming back are ignored.
         """
+        self._linked_thermostat_changed(event)  # Issue #1986
         new_state = event.data.get("new_state")
         old_state = event.data.get("old_state")
         router = self._source_router()
@@ -8562,6 +8569,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # a source not in use that still runs is turned off once, the source(s) in use take the job over.
             await self._async_reroute_heat_sources("start")
         self._startup_coalesce_active = False
+        self.check_linked_zones("start")  # Issue #1986
         _LOGGER.info("Startup coalescing complete — startup grace period ended")
         self.hass.async_create_task(self.async_request_refresh())
         return hvac_commanded
@@ -12081,6 +12089,75 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a chart row must never break thermal sampling
             _LOGGER.debug("heating output tick failed", exc_info=True)
 
+    @cached_property
+    def linked_group(self) -> LinkedGroupRunner:
+        """The shared decision of a main zone and its rooms (Issue #1986); idle in a zone without rooms."""
+        return LinkedGroupRunner(self)
+
+    #: Set by the select platform: adds or removes the house-wide heating selector (Issue #1986).
+    linked_rooms_listener: Callable[[], None] | None = None
+
+    def linked_rooms_changed(self) -> None:
+        """A room was linked to this zone or is no longer (Issue #1986)."""
+        if self.linked_rooms_listener is not None:
+            self.linked_rooms_listener()
+
+    def check_linked_zones(self, why: str) -> None:
+        """Decide anew what the linked zones do for each other (Issue #1986). Nothing for an unlinked zone.
+
+        A room whose main zone has not been running for two checks in a row is on its own until it is back (a reload of
+        the main zone is over sooner)."""
+        runner = linked_group_live.runner_for(self)
+        if runner is not None:
+            self._linked_main_gone = 0
+            runner.check(why)
+            return
+        self._linked_main_gone = getattr(self, "_linked_main_gone", 0) + 1
+        if self._linked_main_gone >= 2 and self.automation_engine.set_linked_hold(None):
+            self.linked_hold_changed()
+
+    def _linked_thermostat_changed(self, event: Event) -> None:
+        """A thermostat of a linked zone started, stopped, dropped out or is back: the linked zones decide anew."""
+        old, new = event.data.get("old_state"), event.data.get("new_state")
+        seen = [(s.state, s.attributes.get("hvac_action")) if s is not None else None for s in (old, new)]
+        if seen[0] != seen[1]:
+            self.check_linked_zones("thermostat changed")
+
+    def linked_hold_changed(self) -> None:
+        """What this zone does for the others changed: write its band now (Issue #1986)."""
+        self._spawn(self._async_linked_hold_changed())
+        self.async_update_listeners()
+
+    async def _async_linked_hold_changed(self) -> None:
+        if self._current_classification is None or self._suppress_during_startup_coalescing("linked zones"):
+            return  # the first write takes the band of the moment
+        await self._reapply_classification_after_tou_change()
+
+    def linked_setting(self, key: str) -> str:
+        """A linked zones choice as stored, normalized (``CONF_LINKED_HOUSE_HEATING`` or an order)."""
+        normalize = normalize_house if key == CONF_LINKED_HOUSE_HEATING else normalize_order
+        return normalize(self.config.get(key))
+
+    async def async_set_linked_setting(self, key: str, option: str) -> None:
+        """Save a linked zones choice for good (its selector) and apply it at once. Never reloads."""
+        entry = self.hass.config_entries.async_get_entry(self._entry_id) if self._entry_id else None
+        if entry is not None:
+            self.hass.config_entries.async_update_entry(entry, data={**entry.data, key: option})
+        self.apply_linked_settings({**self.config, key: option})
+
+    def apply_linked_settings(self, data: Mapping[str, Any]) -> bool:
+        """Make changed linked zones choices take effect at once (no reload); False when nothing changed."""
+        changed = [k for k in LINKED_CHOICE_KEYS if data.get(k) != self.config.get(k)]
+        for key in changed:
+            if key in data:
+                self.config[key] = data[key]
+            else:
+                self.config.pop(key, None)
+        if changed:
+            self.check_linked_zones("choice changed")
+            self.async_update_listeners()
+        return bool(changed)
+
     def _linked_main(self) -> Any:
         """The main zone this room zone is linked to (Issue #1986) when it is loaded, else None (ordinary zones too)."""
         main_id = linked_zones.main_zone_id(getattr(self, "config", None))
@@ -12112,6 +12189,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a chart row must never break thermal sampling
             _LOGGER.debug("linked zone tick failed", exc_info=True)
 
+    def families_now(self) -> frozenset[str]:
+        """The jobs (``heat`` / ``cool``) this zone's equipment may do now (Issue #1986): not one that is completely
+        off, locked out, or that somebody turned off by hand."""
+        engine = self.automation_engine
+        if engine._manual_override_active and self._current_hvac_mode() == "off":
+            return frozenset()
+        capability = decide_sync(self, engine._zone_capability)
+        return frozenset(f for f, side in (("heat", capability.heat), ("cool", capability.cool)) if side.available)
+
     def _neighbour_forecast(self, now: datetime) -> linked_zones.NeighbourForecast | None:
         """What a linked room zone's main zone is expected to do (Issue #1986); None for any other zone."""
         try:
@@ -12123,6 +12209,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 reading_f=main._get_indoor_temp_with_provenance().primary_value,
                 path=main.control_predicted_indoor(),
                 rows=self._chart_log.raw_entries(),
+                band=main._target_band_schedule,
+                can=main.families_now(),
             )
         except Exception:  # noqa: BLE001 - the forecast then leaves the main zone out
             _LOGGER.debug("linked zone forecast failed", exc_info=True)
@@ -17227,6 +17315,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     family="heat" if fire else self._armed_family(now),
                     fireplace=fire,
                     safety_hold=self._engine_safety_hold_now(now),  # Issue #1985
+                    linked=self._linked_note(),  # Issue #1986
                 )
             res = self._tou_phase_resolution
             away = occ in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
@@ -17256,6 +17345,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             safety_hold=self._engine_planned_safety_hold(occ, at),
             tou_peak=self._tou_peak_now(at),
         )
+
+    def _linked_note(self) -> tuple[str, dict[str, Any]] | None:
+        """What this zone does for the zones it is linked with (Issue #1986), for ``CurrentHold.linked``."""
+        runner = linked_group_live.runner_for(self)
+        return runner.note(self) if runner is not None else None
+
+    def _linked_status(self) -> CodedText | None:
+        """The Status line while this zone holds back for a linked zone, or heats in its place (Issue #1986)."""
+        note = self._linked_note()
+        return CodedText("linked_zones", linked_sentence_msg(note, lowercase=True)) if note is not None else None
 
     def _engine_safety_hold_now(self, now: datetime | None = None) -> SafetyHold | None:
         """The engine's ``safety_hold_now`` (Issue #1985), None for an engine without it (a test stub)."""
@@ -17533,6 +17632,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         resolution says banking has not started yet and the window start has passed."""
         await self._async_stop_heating_early_check()
         await self._async_overshoot_limit_check()
+        self.check_linked_zones("5-minute check")  # Issue #1986
         await self._async_tou_peak_backstop()  # Issue #1984: a missed period edge is caught within 5 minutes
         resolution = getattr(self, "_tou_phase_resolution", None)
         if resolution is None or resolution.schedule_id is None:
@@ -17723,6 +17823,21 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             decided=self._pre_cool_decision(),
         )
 
+    def _held_pre_cool_span(self, now: datetime) -> tuple[datetime, datetime, float] | None:
+        """``(since, coming wake-up, ceiling)`` of the pre-cool the thermostat is holding now, or None.
+
+        Once tonight's trigger has fired, ``_compute_pre_cool_trigger_time()`` answers for the NEXT night. The rest of
+        tonight is therefore drawn from what the engine holds, never from that next night's forecast.
+        """
+        engine = getattr(self, "automation_engine", None)
+        in_force = getattr(engine, "_pre_cool_band_in_force_now", None)  # a pure read: the chart builds off the loop
+        band = in_force() if in_force is not None else None
+        since = getattr(engine, "_pre_cool_band_since", None)
+        if not isinstance(band, ComfortBand) or not isinstance(since, datetime):
+            return None
+        wake = next_schedule_event(self.config, CONF_WAKE_TIME, dt_util.as_local(now))
+        return (since, wake, band.ceiling) if wake is not None else None
+
     def _build_target_band_for(
         self,
         now: datetime,
@@ -17766,8 +17881,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1378: eligibility is judged for the trigger's own night (after midnight that night wakes into
         # TODAY, not the classification's tomorrow), the same way the scheduler and the handler judge it.
         _pc_trigger_time = self._compute_pre_cool_trigger_time() if self._current_classification else None
-        if _pc_trigger_time is not None and not _zone_service_of(self).cool:
-            _pc_trigger_time = None  # Issue #1544: no pre-cool dip drawn in a zone that cannot cool now
+        _pc_held = self._held_pre_cool_span(now)
+        if not _zone_service_of(self).cool:
+            _pc_trigger_time = _pc_held = None  # Issue #1544: no pre-cool dip drawn in a zone that cannot cool now
         if _pc_trigger_time is not None:
             _pc_modifier = self._pre_cool_modifier_for_night(_pc_trigger_time)
             if _pc_modifier is not None:
@@ -17775,7 +17891,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 _pc_trigger_h = _pc_local.hour + _pc_local.minute / 60.0
                 _pc_target = compute_pre_cool_target(self.config, _pc_modifier)
 
-        return list(
+        band = list(
             _compute_target_band_schedule(
                 _band_timestamps,
                 self.config,
@@ -17785,11 +17901,18 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 classification=self._current_classification,
                 pre_cool_trigger_h=_pc_trigger_h,
                 pre_cool_target=_pc_target,
+                pre_cool_from=_pc_trigger_time,
+                pre_cool_held=_pc_held,
                 tou_precondition_window=self._tou_precondition_window_tuple() if with_tou_window else None,
                 restore_hold=self._occupancy_restore_held_cache,
                 tou_peaks=self._tou_peak_windows(now, timedelta(hours=48)) if with_tou_peaks else (),  # Issue #1984
             )
         )
+        # Issue #1986: the hours this zone leaves its heating or cooling to a linked zone (forecast and chart alike)
+        ae = getattr(self, "automation_engine", None)
+        if ae is None or not isinstance(getattr(ae, "_linked_hold", None), SafetyHold):
+            return band
+        return linked_band(band, now, ae._linked_hold, ae._linked_hold_ahead, self.config)
 
     def _chart_display_band(
         self,
@@ -19567,6 +19690,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1128: evidence first, before any early return below (sync, no I/O, never raises).
         if not recheck:
             self._record_promise_reading()
+            self._linked_thermostat_changed(event)  # Issue #1986
         new_state = event.data.get("new_state")
         old_state = event.data.get("old_state")
         if not new_state or not old_state:
@@ -21579,10 +21703,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         return self.automation_engine.zone_hvac_action()
 
     def _promise_tou_peak_adjusted(self) -> bool | None:
-        """Issue #1984: whether a "Lower" (or, part C, "Off") high-cost period changes the band in force now, for the
-        comfort-kept promise (None: no engine or classification)."""
+        """Issue #1984: whether a "Lower" (or, part C, "Off") high-cost period, or a zone this one is linked with
+        (Issue #1986), changes the band in force now, for the comfort-kept promise (None: no engine or
+        classification)."""
         if getattr(self, "automation_engine", None) is None or getattr(self, "_current_classification", None) is None:
             return None
+        # Issue #1986: heating or cooling left to a linked zone is the occupant's choice too, held at the safe limits
+        linked = getattr(self.automation_engine, "_linked_hold", None)
+        if isinstance(linked, SafetyHold) and (linked.heat or linked.cool):
+            return True
         mode = getattr(self._current_classification, "hvac_mode", None)
         return mode in ("heat", "cool") and (
             self._tou_peak_lowered_edge(mode) is not None or self._tou_peak_off_edge(mode) is not None
@@ -26492,6 +26621,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             else:
                 _ends = self._format_tou_ends(_tou.schedule_start)
                 return _status("tou_precondition", mode=_tou.mode, ends=msg_of(_ends) or "")
+        _linked = self._linked_status()
+        if _linked is not None:
+            return _linked
         if self.early is not None and (_early := self.early.status_params()) is not None:
             return _status("early_start", **_early)
         if self.arrival is not None and (_arrival := self.arrival.status_params()) is not None:
@@ -28876,6 +29008,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1102: release always runs, even if a save above raised.
             if self.awake is not None:
                 self.awake.unload()  # Issue #2008
+            self.linked_group.stop()  # Issue #1986
             if self.early is not None:
                 self.early.unload()
             if self.arrival is not None:
@@ -29552,6 +29685,8 @@ def _compute_target_band_schedule(
     tou_precondition_window: tuple[datetime, datetime, float, str] | None = None,
     restore_hold: bool = False,
     tou_peaks: tuple[TouPeak, ...] = (),
+    pre_cool_from: datetime | None = None,
+    pre_cool_held: tuple[datetime, datetime, float] | None = None,
 ) -> list[dict]:
     """Compute the dynamic target band (lower/upper) for each hourly timestamp.
 
@@ -29601,6 +29736,10 @@ def _compute_target_band_schedule(
     timestamp inside one gets the engine's own adjustment (``automation.apply_tou_peak``, the same call
     ``select_comfort_band()`` makes), before the safety clamp: the band the thermostat holds during the period, so the
     prediction curve and the Comfort Score (which read this band) follow the savings the occupant chose.
+
+    ``pre_cool_trigger_h`` is a clock time, so on its own it matches every night. ``pre_cool_from`` is the instant of
+    that trigger: no earlier hour gets the dip. ``pre_cool_held`` (``(since, wake, ceiling)``) is the pre-cool the
+    thermostat holds now, drawn for the rest of tonight whatever the next night will do.
     """
     comfort_heat = float(config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
     comfort_cool = float(config.get("comfort_cool", DEFAULT_COMFORT_COOL))
@@ -29641,6 +29780,18 @@ def _compute_target_band_schedule(
     now_date = now.date() if hasattr(now, "date") else None
     plan = sleep_plan(config)  # Issue #2008: each date's own wake-up and bedtime
 
+    def _pre_cool_ceiling(at: datetime, past_trigger_clock: bool) -> float | None:
+        """The pre-cool ceiling in force or planned at ``at`` (a sleep-band hour), else None."""
+
+        def _like(edge: datetime) -> datetime:
+            return edge if at.tzinfo is not None else dt_util.as_local(edge).replace(tzinfo=None)
+
+        if pre_cool_held is not None and _like(pre_cool_held[0]) <= at < _like(pre_cool_held[1]):
+            return pre_cool_held[2]
+        if pre_cool_target is None or not past_trigger_clock:
+            return None
+        return pre_cool_target if pre_cool_from is None or at >= _like(pre_cool_from) else None
+
     result = []
     for ts in hourly_timestamps:
         if ts is None:
@@ -29661,8 +29812,11 @@ def _compute_target_band_schedule(
             awake_heat, awake_cool = awake_comfort_edges(config, aggressive_savings=_savings, at=ts)
             lower = sleep_heat + share * (awake_heat - sleep_heat)
             upper = sleep_cool + share * (awake_cool - sleep_cool)
-            if pre_cool_trigger_h is not None and pre_cool_target is not None and share == 0.0:
-                upper = pre_cool_target if plan.in_sleep_past(ts, pre_cool_trigger_h) else upper
+            if share == 0.0:
+                dip = _pre_cool_ceiling(
+                    ts, pre_cool_trigger_h is not None and plan.in_sleep_past(ts, pre_cool_trigger_h)
+                )
+                upper = dip if dip is not None else upper
         else:
             # Home/guest schedule (or future days when away)
             h = ts.hour + ts.minute / 60.0
@@ -29673,10 +29827,8 @@ def _compute_target_band_schedule(
             if h_n < wake_h:
                 # Pre-wake: sleep band; apply pre-cool ceiling from trigger time onward
                 lower = sleep_heat
-                if pre_cool_trigger_h is not None and pre_cool_target is not None and h_n >= pre_cool_trigger_h:
-                    upper = pre_cool_target
-                else:
-                    upper = sleep_cool
+                dip = _pre_cool_ceiling(ts, pre_cool_trigger_h is not None and h_n >= pre_cool_trigger_h)
+                upper = dip if dip is not None else sleep_cool
             elif h_n < wake_h + wake_ramp_h:
                 # Wake ramp: interpolate toward comfort
                 frac = (h_n - wake_h) / wake_ramp_h
@@ -29694,10 +29846,8 @@ def _compute_target_band_schedule(
             else:
                 # Post-sleep: sleep band; apply pre-cool ceiling from trigger time onward
                 lower = sleep_heat
-                if pre_cool_trigger_h is not None and pre_cool_target is not None and h_n >= pre_cool_trigger_h:
-                    upper = pre_cool_target
-                else:
-                    upper = sleep_cool
+                dip = _pre_cool_ceiling(ts, pre_cool_trigger_h is not None and h_n >= pre_cool_trigger_h)
+                upper = dip if dip is not None else sleep_cool
 
         # Issues #2004 / #2008: a planned or running "Start early", as select_comfort_band() applies it.
         if not (restore_hold and ts <= now):

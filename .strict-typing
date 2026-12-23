@@ -91,6 +91,8 @@ custom_components.climate_advisor.learning
 custom_components.climate_advisor.learning_exclusion
 custom_components.climate_advisor.lifecycle_dispatcher
 custom_components.climate_advisor.lifecycle_events
+custom_components.climate_advisor.linked_group
+custom_components.climate_advisor.linked_group_live
 custom_components.climate_advisor.linked_zones
 custom_components.climate_advisor.linked_zones_live
 custom_components.climate_advisor.llm

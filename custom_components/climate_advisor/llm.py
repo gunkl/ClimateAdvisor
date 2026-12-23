@@ -44,6 +44,7 @@ from . import (
 from . import assistant_helper as ah
 from . import emitter_limiter as el
 from .arrival_window_live import ArrivalWindowLive
+from .automation import linked_sentence_msg
 from .blower_learning import WOULD_HELP_KEY
 from .comfort_periods import active_period, stored_periods
 from .const import (
@@ -54,6 +55,9 @@ from .const import (
     CONF_EMITTER_OVERSHOOT_CONTROL,
     CONF_FIREPLACE_ROOM_SENSOR,
     CONF_HEATING_SYSTEM,
+    CONF_LINKED_COOLING_ORDER,
+    CONF_LINKED_HEATING_ORDER,
+    CONF_LINKED_HOUSE_HEATING,
     CONF_LINKED_MAIN_ZONE,
     CONF_SECOND_CLIMATE_ENTITY,
     DEFAULT_EMITTER_OVERSHOOT_CONTROL,
@@ -74,6 +78,7 @@ from .learning_exclusion import (
     REASON_RECAL,
     REASON_SECOND_SOURCE,
 )
+from .linked_group import normalize_house, normalize_order
 from .linked_zones import follows_high_cost, follows_occupancy, main_zone_id
 from .room_steering_live import STEERING_REASONS
 from .rooms import BEDROOM_SENSOR_STEER_ID, fire_room, stored_rooms
@@ -747,16 +752,30 @@ def _with_main_name(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
 
 def _linked(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any] | None:
     """The zones this one is linked with (Issue #1986): its rooms, or its main zone and what it uses from there."""
+    out: dict[str, Any]
     if rooms := linked_zones_live.room_titles(hass, entry.entry_id):
-        return {"rooms": rooms}
-    main = linked_zones_live.main_entry(hass, entry.data)
-    if main is None:
-        return None
-    return {
-        "main_zone": main.title,
-        "uses_main_zone_home_away": follows_occupancy(entry.data, main.data),
-        "uses_main_zone_high_cost_hours": follows_high_cost(entry.data, main.data),
-    }
+        out = {"rooms": rooms, "house_heating": _linked_choice(entry.data, CONF_LINKED_HOUSE_HEATING)}
+    else:
+        main = linked_zones_live.main_entry(hass, entry.data)
+        if main is None:
+            return None
+        out = {
+            "main_zone": main.title,
+            "uses_main_zone_home_away": follows_occupancy(entry.data, main.data),
+            "uses_main_zone_high_cost_hours": follows_high_cost(entry.data, main.data),
+            "heating_order": _linked_choice(entry.data, CONF_LINKED_HEATING_ORDER),
+            "cooling_order": _linked_choice(entry.data, CONF_LINKED_COOLING_ORDER),
+        }
+    note = _read(zone_registry.get_coordinator(hass, entry.entry_id), "_linked_note")
+    if note is not None:
+        out["right_now"] = i18n.render_en(linked_sentence_msg(note))
+    return out
+
+
+def _linked_choice(data: Mapping[str, Any], key: str) -> str:
+    """A linked zones choice in the words of the settings page (English)."""
+    normalize = normalize_house if key == CONF_LINKED_HOUSE_HEATING else normalize_order
+    return i18n.render_en(i18n.Msg(f"settings.enum.{key}.{normalize(data.get(key))}"))
 
 
 def _away_off(

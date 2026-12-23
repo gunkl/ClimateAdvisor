@@ -309,6 +309,10 @@ CONF_GUEST_TOGGLE_INVERT = "guest_toggle_invert"
 CONF_LINKED_MAIN_ZONE = "linked_main_zone"  # the main zone's config entry id
 CONF_LINKED_FOLLOW_OCCUPANCY = "linked_follow_occupancy"  # default on: use the main zone's home / away / vacation
 CONF_LINKED_FOLLOW_HIGH_COST = "linked_follow_high_cost"  # default on: use the main zone's TOU schedules
+CONF_LINKED_HEATING_ORDER = "linked_heating_order"  # who heats first: linked_group.ORDERS (default together)
+CONF_LINKED_COOLING_ORDER = "linked_cooling_order"  # who cools first, the same options
+# On the main zone: which system heats the house, linked_group.HOUSE_OPTIONS (default each_zone).
+CONF_LINKED_HOUSE_HEATING = "linked_house_heating"
 
 # Occupancy mode values
 OCCUPANCY_HOME = "home"
@@ -1949,6 +1953,36 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "linked",
         "default": True,
+    },
+    CONF_LINKED_HEATING_ORDER: {
+        "label": "Heating Order",
+        "description": (
+            "Who heats first when this room and the main zone both need heat. The one that waits stays a "
+            "little cooler than its target, and joins in if it is still cool after an hour. Only used while "
+            "House Heating on the main zone is Each zone by its own order. Applies at once."
+        ),
+        "category": "linked",
+        "default": "together",
+    },
+    CONF_LINKED_COOLING_ORDER: {
+        "label": "Cooling Order",
+        "description": (
+            "Who cools first when this room and the main zone both need cooling. The one that waits stays a "
+            "little warmer than its target, and joins in if it is still warm after an hour. Applies at once."
+        ),
+        "category": "linked",
+        "default": "together",
+    },
+    CONF_LINKED_HOUSE_HEATING: {
+        "label": "House Heating",
+        "description": (
+            "Each zone by its own order: every zone heats for itself, and who goes first is set on each room. "
+            "Main zone heats the house: the rooms' own heaters stay off. Rooms heat themselves: the main "
+            "equipment stays off, so spaces without their own heater get cooler. Whatever you choose, a zone "
+            "still heats at its lowest safe temperature. Cooling does not change. Applies at once."
+        ),
+        "category": "linked",
+        "default": "each_zone",
     },
     CONF_AWAKE_SCHEDULE_ENTITY: {  # Issue #2008
         "label": "Awake Schedule",

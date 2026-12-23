@@ -59,6 +59,8 @@ async def test_a_linked_room_follows_its_main_zone_and_survives_losing_it(make_h
             "linked_main_zone": main.entry_id,
             "linked_follow_occupancy": True,
             "linked_follow_high_cost": True,
+            "linked_heating_order": "together",
+            "linked_cooling_order": "together",
         }
         live = room.runtime_data
         assert live.config["home_toggle_entity"] == "input_boolean.house"
@@ -68,7 +70,10 @@ async def test_a_linked_room_follows_its_main_zone_and_survives_losing_it(make_h
         assert room.data["home_toggle_entity"] == "input_boolean.bedroom"  # the room's own setting is kept
         assert "linked_zone" not in (await hass.config_entries.options.async_init(main.entry_id))["menu_options"]
         assert _describe(hass, room)["linked_zones"]["main_zone"] == main.title
-        assert _describe(hass, main)["linked_zones"] == {"rooms": ["Bedroom"]}
+        assert _describe(hass, main)["linked_zones"] == {
+            "rooms": ["Bedroom"],
+            "house_heating": "Each zone by its own order",
+        }
 
         # the main zone's toggle changes: the running room takes it over without its own reload
         hass.states.async_set("input_boolean.other", "on")

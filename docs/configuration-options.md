@@ -921,22 +921,6 @@ Other comfort temperatures at set times, for example a warmer morning or a day w
 - **Your settings are not touched.** The comfortable heating and cooling temperature entities and the Temperature Setpoints page keep showing your normal temperatures. A change to those applies outside the periods.
 - **Everything else works from the period's temperatures while it is on:** Prefer savings, time-of-use pre-heating and pre-cooling, room offsets, window cooling, the fireplace hold and the lowest and highest safe temperatures. The daily briefing's summary shows your normal temperatures and, below them, each period left today with its own temperatures and times.
 
-## Linked Zones
-
-For a room with its own heating or cooling, such as a bedroom with a mini-split, inside a home that another zone also heats or cools (Issue #1986). Give the room its own zone, then link that zone to the main one. Shown when there is another zone to link to. With no link, nothing changes.
-
-| Setting | What it does | Default | Values |
-|---|---|---|---|
-| **Main Zone** `linked_main_zone` | The zone that also heats or cools this room. Leave it blank for an ordinary zone. | Blank | One of your other zones |
-| **Follow Home and Away** `linked_follow_occupancy` | This room uses the main zone's Home/Away, Vacation and Guest toggles, so you set them up once. | On | On, Off |
-| **Follow High-Cost Hours** `linked_follow_high_cost` | This room uses the main zone's TOU schedules. | On | On, Off |
-
-- **Set it on the room, not on the main zone.** A main zone can have up to 5 rooms. A room can't be a main zone, and a main zone can't be a room.
-- **Each zone stays its own zone.** The room keeps its own temperatures, wake-up time and bedtime, comfort periods and learning. A zone with the bedroom's device can heat at night while the main zone rests.
-- **An [arrival window](#arrival-window) set on the main zone** applies to its rooms too, while they follow its Home and Away. Each room works out its own start time.
-- **It learns its own device.** The room records what the main zone does, so its forecast can tell its own heating from the warmth that comes from the rest of the house. This needs a few weeks with the link on.
-- **What it follows changes with the main zone.** Change the main zone's toggles or schedules and reload that zone; its rooms take them over. Your room's own toggles and schedules are kept, and come back when you turn a choice off or unlink the room. If the main zone has no toggles, or no schedules, the room's own stay in use.
-- **If the main zone is deleted,** its rooms become ordinary zones with their own settings, and a Repairs notice says so. While it is disabled, its rooms use their own settings too.
 ### Start early
 
 Heating or cooling normally starts at the time you set. With **Start early** on, it starts ahead, so the house is ready at that time. It is off by default and chosen per schedule: once for the Awake Schedule and once for each comfort period that uses a schedule helper. An on/off entity shows no times ahead, so it can't start early.
@@ -963,6 +947,44 @@ Cooling uses 45 minutes in every home. These figures come from simulated homes, 
 - **Heating or cooling is locked out** (outdoor temperature, season or equipment).
 
 Until it starts, your sleep temperatures hold. Once started, it stays on until the set time. Next Automation, the plan, the chart and the step list in the briefing show when it will start; Status says so while it runs.
+
+## Linked Zones
+
+For a room with its own heating or cooling, such as a bedroom with a mini-split, inside a home that another zone also heats or cools (Issue #1986). Give the room its own zone, then link that zone to the main one. Shown when there is another zone to link to. With no link, nothing changes.
+
+| Setting | What it does | Default | Values |
+|---|---|---|---|
+| **Main Zone** `linked_main_zone` | The zone that also heats or cools this room. Leave it blank for an ordinary zone. | Blank | One of your other zones |
+| **Follow Home and Away** `linked_follow_occupancy` | This room uses the main zone's Home/Away, Vacation and Guest toggles, so you set them up once. | On | On, Off |
+| **Follow High-Cost Hours** `linked_follow_high_cost` | This room uses the main zone's TOU schedules. | On | On, Off |
+| **Heating Order** `linked_heating_order` | Who heats first when this room and the main zone both need heat. The one that waits stays about 1 °F (0.6 °C) cooler than its target. | Together | Together, This room first, Main zone first |
+| **Cooling Order** `linked_cooling_order` | The same for cooling: the one that waits stays about 1 °F (0.6 °C) warmer. | Together | Together, This room first, Main zone first |
+| **House Heating** `linked_house_heating` | On the main zone: what heats the whole house. | Each zone by its own order | Each zone by its own order, Main zone heats the house, Rooms heat themselves |
+
+- **Set it on the room, not on the main zone.** A main zone can have up to 5 rooms. A room can't be a main zone, and a main zone can't be a room.
+- **Each zone stays its own zone.** The room keeps its own temperatures, wake-up time and bedtime, comfort periods and learning. A zone with the bedroom's device can heat at night while the main zone rests.
+- **It learns its own device.** The room records what the main zone does, so its forecast can tell its own heating from the warmth that comes from the rest of the house. This needs a few weeks with the link on.
+- **They never heat and cool against each other.** When one linked zone needs heat and another needs cooling, the one furthest from its target goes first and the other waits. A zone never waits past its lowest or highest safe temperature.
+- **"First" means the other one waits a little off its target.** It stays about 1 °F (0.6 °C) cooler (heating) or warmer (cooling), and joins in if it is still off target after an hour. Nobody waits for a zone that can't heat or cool right now: its thermostat is not responding, its Automation switch is off, you changed the thermostat yourself, or a door or window is open.
+- **The choices apply at once and are also entities.** The room's device has the *Heating order* and *Cooling order* selectors, each only when both the room's device and the main one can do that job. The main zone's device has *House heating* while it has linked rooms. Your automations can set them.
+
+### Following the main zone
+
+- **An [arrival window](#arrival-window) set on the main zone** applies to its rooms too, while they follow its Home and Away. Each room works out its own start time.
+- **What it follows changes with the main zone.** Change the main zone's toggles or schedules and reload that zone; its rooms take them over. Your room's own toggles and schedules are kept, and come back when you turn a choice off or unlink the room. If the main zone has no toggles, or no schedules, the room's own stay in use.
+- **If the main zone is deleted,** its rooms become ordinary zones with their own settings, and a Repairs notice says so. While it is disabled, its rooms use their own settings too.
+
+## House Heating
+
+A main zone with linked rooms has its own page, **House Heating**. It decides for heating only; cooling always follows each room's Cooling Order.
+
+- **Each zone by its own order:** every zone heats for itself, and each room's Heating Order applies.
+- **Main zone heats the house:** the rooms' own heaters stay off.
+- **Rooms heat themselves:** each room heats to its own target on its own schedule, and the main equipment stays off. **Spaces without their own heater get cooler.** In our simulated homes at 34 °F (1 °C) outside they were on average about 3 °F (2 °C) below target with doors open and 7 °F (4 °C) with doors shut.
+
+While the main zone or the rooms heat the house, each room's Heating Order is kept but not used. Whatever you choose, every zone still heats at its lowest safe temperature. The one exception is a thermostat you set to **Completely off (no protection)** while nobody is home: no House Heating choice and no missing room heater starts it, and the rooms heat themselves instead of waiting for it.
+
+**When the chosen equipment stops responding,** the other takes over, using the [Backup takeover](#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546) settings on the same page: how long to wait, whether to take over right away, only when it gets too cold, or never, and how long to wait before switching back. One room's device that is offline is enough: the main zone then heats the whole house. You get a notice, and Status says which zone is not responding.
 
 ## Notifications
 

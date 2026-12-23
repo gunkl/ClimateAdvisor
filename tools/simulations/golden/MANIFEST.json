@@ -1157,5 +1157,20 @@
     "sha256": "d15a64e6a71545f385ee293caa4f0b96475d8459e120f9241e7b3c69d1bdafd7",
     "signed": "2026-12-23",
     "issue": 1985
+  },
+  "linked_house_heating_takeover_1986": {
+    "sha256": "c20184652ad5d5180ec5c629ac8ce70c7a9942b796bc67f6e61c5fa1cde6762f",
+    "signed": "2026-12-23",
+    "issue": 1986
+  },
+  "linked_room_waits_its_turn_1986": {
+    "sha256": "28b87c207c54354069612f5e597d69beb296f879ed8ff0734eacfcc3c9a6ad38",
+    "signed": "2026-12-23",
+    "issue": 1986
+  },
+  "linked_zone_no_cooling_against_heating_1986": {
+    "sha256": "46c39ffd48a3c8d9123c0d8fcf364b1b2bef87fa075baacaad8292a8cffecfba",
+    "signed": "2026-12-23",
+    "issue": 1986
   }
 }

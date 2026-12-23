@@ -16,8 +16,16 @@ const LAUNCH = process.env.CA_CHROME ? { executablePath: process.env.CA_CHROME, 
 const FE = path.join(__dirname, '..', 'custom_components', 'climate_advisor', 'frontend');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 const ORIGIN = 'http://ca.test';
+// Issue #1984: what coming home during a high-cost period does; a Normal period has no such choice.
+const PEAK = { days: ['mon'], start: '17:00', end: '20:00', cost_tag: 'high' };
+const SCHEDULES = [
+  { ...PEAK, id: 'a', name: 'Normal' },
+  { ...PEAK, id: 'b', name: 'Off', during_period: 'off', on_arrival: 'comfort' },
+  { ...PEAK, id: 'c', name: 'Lower', during_period: 'lower', lower_by: 4 },
+];
+const ARRIVAL = { en: ['—', 'Go to comfort', 'Stay with the plan'], de: ['—', 'Auf Komfort gehen', 'Beim Plan bleiben'] };
 const EXTRA = {
-  changed: {}, schedules: [], rooms: [], github: { configured: false }, reload_needed: false,
+  changed: {}, schedules: SCHEDULES, rooms: [], github: { configured: false }, reload_needed: false,
   comfort_periods: [
     { name: 'Working from home on weekdays', entity: 'schedule.home_office', heat: 71, cool: 76, unit: 'fahrenheit' },
     { name: 'Kids home', entity: 'input_boolean.kids_home_from_school', heat: 70, cool: 76, unit: 'fahrenheit' },
@@ -57,6 +65,8 @@ function fail(msg) { console.error('FAIL ' + msg); process.exit(1); }
     });
     if (got.text.length !== 8 || !got.text[3].startsWith('76')) fail('expected two periods with their name, entity, heating and cooling: ' + JSON.stringify(got));
     if (got.over || got.content > got.shown) fail('a value is cut off on a phone: ' + JSON.stringify(got));
+    const arrival = await page.$$eval('#set-tou-body tbody tr', (rows) => rows.map((row) => row.lastElementChild.innerText));
+    if (JSON.stringify(arrival) !== JSON.stringify(ARRIVAL[locale])) fail('If someone comes home: ' + JSON.stringify(arrival));
     console.log('OK the Comfort Periods section fits a phone: ' + got.title);
     await page.locator('#set-periods').screenshot({ path: path.join(process.env.SHOT_DIR || require('os').tmpdir(), 'periods_' + locale + '.png') });
     await page.close();

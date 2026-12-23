@@ -3,7 +3,7 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.96] — 2026-12-23
+## [1.0.101] — 2026-12-23
 
 ### Changed
 - **#1943: Home Assistant's assistant finds the right help when you ask in your own words.** Questions such as "Can it be warmer in the morning?", "Turn off the heating while we are away" or "Don't heat during peak hours" used to get "no setting or feature matching". They now get the steps for the feature they are about. When it isn't clear, the assistant sees the closest features instead of an error, and something Climate Advisor doesn't do gets no answer made up for it.
@@ -12,6 +12,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 ### Developer
 - #1943: Every feature guide has at least three example `questions`, and `tests/test_assistant_plain_questions_1943.py` fails when one of them finds another guide first. `assistant_helper.rank_guides` ranks the guides for a plain question; `no_match_answer` replaces the error. `tools/assistant_coverage.py` lists the questions for the release-time assistant job.
+
+## [1.0.100] — 2026-12-23
+
+### Fixed
+- **#2004: The chart ignored a comfort period's cooling temperature in the hours ahead.** On a mild day, its target line could leave out air conditioning planned during a cooler period, or draw it during a warmer one when none would run. It now uses the temperature in force at each hour. Only the chart was wrong; the thermostat was set correctly.
+
+### Developer
+- The display check reads the engine's cooling limit with the comfort period in force, as the engine does. It used the saved temperature, so it reported every cooling period as wrong.
 
 ## [1.0.95] — 2026-12-23
 

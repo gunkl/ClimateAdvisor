@@ -8,6 +8,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Developer
 - #1986: Groundwork for linked zones; nothing changes for any zone yet. A room zone linked to a main zone will record that zone's temperature and heating on its chart rows (`near_f`, `near_u`) and learn its own heater apart from the warmth that comes from there (v4 terms `c_n`, `q_n`; `linked_zones.py`). There is no setting to link zones until the next step. An unlinked zone's fit is identical to 1.0.66, 1.0.74 and 1.0.93 on the same history.
 
+## [1.0.101] — 2026-12-23
+
+### Changed
+- **#1943: Home Assistant's assistant finds the right help when you ask in your own words.** Questions such as "Can it be warmer in the morning?", "Turn off the heating while we are away" or "Don't heat during peak hours" used to get "no setting or feature matching". They now get the steps for the feature they are about. When it isn't clear, the assistant sees the closest features instead of an error, and something Climate Advisor doesn't do gets no answer made up for it.
+- #1943: The assistant can explain which temperature applies when several features are on, for example a comfort period while you are away. Its explanations of the safe temperatures, comfort periods, the awake schedule, Off while nobody is home, high-cost periods and the backup thermostat are more complete.
+- #1943: "What have I not configured?" now also mentions a schedule for your wake-up times and bedtimes.
+
+### Developer
+- #1943: Every feature guide has at least three example `questions`, and `tests/test_assistant_plain_questions_1943.py` fails when one of them finds another guide first. `assistant_helper.rank_guides` ranks the guides for a plain question; `no_match_answer` replaces the error. `tools/assistant_coverage.py` lists the questions for the release-time assistant job.
+
 ## [1.0.100] — 2026-12-23
 
 ### Fixed

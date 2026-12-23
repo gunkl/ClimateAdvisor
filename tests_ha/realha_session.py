@@ -139,6 +139,7 @@ _MODE_BY_TYPE = {
     "occupancy_vacation": "direct-callback",
     "occupancy_change": "direct-callback",
     "occupancy_change_with_override": "direct-callback",
+    "arrival_window": "real-lifecycle",
 }
 
 
@@ -776,6 +777,17 @@ class RealHASession:
                 )
                 await handler()
             return "direct-callback"
+
+        if etype == "arrival_window":
+            # Issue #1981: the real action (run_production calls what it calls); no times clears the window.
+            times = {key: f"{event[key]}+00:00" for key in ("earliest", "latest") if event.get(key)}
+            await hass.services.async_call(
+                "climate_advisor",
+                "set_arrival_window" if times else "clear_arrival_window",
+                {"entry_id": coordinator.config_entry.entry_id, **times},
+                blocking=True,
+            )
+            return "real-lifecycle"
 
         if etype in ("bedtime", "wakeup"):
             return await self._scheduled_event(event, etype)

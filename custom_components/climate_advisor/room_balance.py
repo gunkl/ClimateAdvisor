@@ -87,8 +87,15 @@ ADVICE_OPEN_MORE = "open_more"
 ADVICE_CLOSE_A_BIT = "close_a_bit"
 ADVICE_BALANCED = "balanced"
 ADVICE_LEARNING = "learning"
+# Issue #2009: one heater without ducts has nothing to turn per room, so a room off its target while heating is
+# explained (farther rooms stay cooler, the heater's own room gets warmer), never sent to a register or valve.
+ADVICE_COOLER_NORMAL = "cooler_is_normal"
+ADVICE_WARMER_NORMAL = "warmer_is_normal"
+_ONE_HEATER_ADVICE = {"open_more": ADVICE_COOLER_NORMAL, "close_a_bit": ADVICE_WARMER_NORMAL}
 # The advice that asks for a change (the ranked suggestions are made of these; never "fully close").
 ACTION_ADVICE = frozenset({ADVICE_OPEN_MORE, ADVICE_CLOSE_A_BIT})
+# The advice shown with the size of the room's gap.
+GAP_ADVICE = ACTION_ADVICE | {ADVICE_COOLER_NORMAL, ADVICE_WARMER_NORMAL}
 
 REGIME_SHORT = "short"
 REGIME_LONG = "long"
@@ -227,11 +234,14 @@ def _season_of(row: Mapping[str, Any]) -> str | None:
     return action if action in SEASONS else None
 
 
-def _season_block(seasons: Mapping[str, _Season], season: str, unit: str, between_d7: _Season) -> dict[str, Any] | None:
+def _season_block(
+    seasons: Mapping[str, _Season], season: str, unit: str, between_d7: _Season, *, one_heater: bool = False
+) -> dict[str, Any] | None:
     """One season's numbers for the payload, or None when the room was never observed in it.
 
     ``hours`` and ``offset``: while the system ran, compared with the main sensor. ``advice`` (Issue #1930): from the
-    7-day between-runs gap ``between_d7``; ``caution`` from the offset (``caution_for``).
+    7-day between-runs gap ``between_d7``; ``caution`` from the offset (``caution_for``). ``one_heater`` (Issue #2009):
+    the heating advice only explains the gap; cooling is unchanged (its air may well come through ducts).
     """
     total = seasons.get(season)
     if total is None or total.seconds <= 0:
@@ -239,6 +249,8 @@ def _season_block(seasons: Mapping[str, _Season], season: str, unit: str, betwee
     mean_f = total.weighted_offset_f / total.seconds
     gap_f = between_d7.weighted_offset_f / between_d7.seconds if between_d7.seconds > 0 else None
     advice = between_advice(season, between_d7.seconds, gap_f, unit)
+    if one_heater and season == SEASON_HEATING:
+        advice = _ONE_HEATER_ADVICE.get(advice, advice)
     return {
         "hours": round(total.seconds / 3600, 1),
         "offset": display_delta(mean_f, unit),
@@ -568,6 +580,7 @@ def build_room_balance(
     now: datetime,
     zone_hvac_action: str | None,
     fire_room_id: str | None = None,
+    one_heater: bool = False,
 ) -> dict[str, Any]:
     """The Rooms panel's payload for one zone, in the zone's display unit.
 
@@ -668,7 +681,9 @@ def build_room_balance(
                 "target": _target_block(reading, unit),
                 "in_use": reading.in_use if reading is not None else None,
                 "minutes_outside_target": reading.minutes_outside_target if reading is not None else None,
-                SEASON_HEATING: _season_block(seasons[room_id], SEASON_HEATING, unit, day.between_7d),
+                SEASON_HEATING: _season_block(
+                    seasons[room_id], SEASON_HEATING, unit, day.between_7d, one_heater=one_heater
+                ),
                 SEASON_COOLING: _season_block(seasons[room_id], SEASON_COOLING, unit, day.between_7d),
                 # Issue #1930: the room's last 24 hours against its own target, its 24-hour average, how far it sits
                 # from its target between runs (24 hours and 7 days), and when it steered.

@@ -117,7 +117,13 @@ async def test_a_zone_with_no_rooms_answers_an_empty_list(make_house, hass_clien
 
 @pytest.mark.parametrize(
     ("heating_system", "expected"),
-    [(None, "forced_air"), ("forced_air", "forced_air"), ("radiators", "radiators"), ("underfloor", "underfloor")],
+    [
+        (None, "forced_air"),
+        ("forced_air", "forced_air"),
+        ("radiators", "radiators"),
+        ("underfloor", "underfloor"),
+        ("room_heater", "room_heater"),
+    ],
 )
 async def test_the_payload_names_the_zones_heating_system(
     make_house, hass_client, hass_admin_user, heating_system, expected

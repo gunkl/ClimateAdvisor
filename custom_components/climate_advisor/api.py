@@ -88,6 +88,7 @@ from .const import (
     DEFAULT_HEATING_SYSTEM,
     EVENT_LOG_CAP,
     GITHUB_API_BASE,
+    HEATING_SYSTEM_ROOM_HEATER,
     TEMP_SOURCE_CLIMATE_FALLBACK,
     TEMP_SOURCE_INPUT_NUMBER,
     TEMP_SOURCE_SENSOR,
@@ -2145,7 +2146,9 @@ async def async_rooms_payload(hass: HomeAssistant, coordinator: Any) -> dict[str
         # Walks the chart log's last week (a few hundred rows); a short pure-Python pass.
         rows = room_balance.window_rows(window_fn, raw_fn, inputs["now"])
         return {
-            **room_balance.build_room_balance(rows=rows, **inputs),
+            **room_balance.build_room_balance(
+                rows=rows, one_heater=heating_system == HEATING_SYSTEM_ROOM_HEATER, **inputs
+            ),
             "heating_system": heating_system,
             "bedroom_room_id": bedroom_id,
             "wake_time": wake_time,
@@ -2170,7 +2173,8 @@ class ClimateAdvisorRoomsView(HomeAssistantView):
     service, Issue #1930): ``room_balance.build_room_balance``: temperatures and offsets in the
     display unit (``unit``), per room its live demand ``state``, ``temperature``, and per season (``heating`` and
     ``cooling``, each ``null`` until the room has been observed in it) the observed ``hours``, the mean ``offset`` from
-    the main sensor, the ``advice`` code (``learning``, ``open_more``, ``close_a_bit``, ``balanced``; since Issue #1930
+    the main sensor, the ``advice`` code (``learning``, ``open_more``, ``close_a_bit``, ``balanced``; heating with one
+    heater without ducts (Issue #2009) says ``cooler_is_normal`` / ``warmer_is_normal`` instead; since Issue #1930
     from the 7-day between-runs gap) and ``caution``, plus a small
     ``trend`` series, the room's ``settings`` (Issue #1587, read-only), its own ``target``, ``in_use`` and
     ``minutes_outside_target`` (Issue #1587, step 2), its ``strip``, ``avg_24h``, ``between_runs`` and ``steered``

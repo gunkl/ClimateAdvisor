@@ -500,7 +500,8 @@
           "guest_toggle_invert": "Invertir el interruptor de invitados",
           "welcome_home_debounce_seconds": "Periodo de calma de «Bienvenido a casa»",
           "away_strategy_main": "Termostato principal en ausencia",
-          "away_strategy_second": "Termostato adicional en ausencia"
+          "away_strategy_second": "Termostato adicional en ausencia",
+          "arrival_grace_minutes": "Margen de la ventana de llegada"
         },
         "data_description": {
           "home_toggle_entity": "Una entidad (input_boolean, switch, etc.) que indica si hay alguien en casa. ON = en casa, OFF = fuera.",
@@ -511,7 +512,8 @@
           "guest_toggle_invert": "Actívalo si tu interruptor informa ON cuando NO hay invitados.",
           "welcome_home_debounce_seconds": "Tiempo mínimo entre notificaciones de «Bienvenido a casa». Si sales y vuelves dentro de este margen, la notificación se suprime. Pon 0 para notificar siempre.",
           "away_strategy_main": "Qué hace el termostato principal mientras no hay nadie. Temperaturas de ausencia: como antes. Apagado: se apaga en ausencia (o solo en vacaciones); si ningún otro termostato puede calentar o enfriar, se mantiene en su temperatura mínima o máxima segura, para que la casa siga protegida aunque fallen el Wi-Fi o Home Assistant. Una puerta o ventana abierta sigue apagando la calefacción, incluso por debajo de la temperatura mínima segura. Las temperaturas seguras se configuran en Consignas de temperatura; si una está vacía, se usa la temperatura de vacaciones. Se aplica al momento. Totalmente apagado: nunca arranca mientras no hay nadie, ni como respaldo ni al pasar una temperatura segura, así que las tuberías pueden congelarse en invierno y la casa puede sobrecalentarse en verano. Termina cuando hay alguien en casa o empieza una ventana de llegada.",
-          "away_strategy_second": "Lo mismo para el termostato adicional. Ejemplo: la caldera en Apagado y la bomba de calor con las temperaturas de ausencia; si la bomba de calor deja de responder, la caldera solo arranca por debajo de la temperatura mínima segura. Se aplica al momento."
+          "away_strategy_second": "Lo mismo para el termostato adicional. Ejemplo: la caldera en Apagado y la bomba de calor con las temperaturas de ausencia; si la bomba de calor deja de responder, la caldera solo arranca por debajo de la temperatura mínima segura. Se aplica al momento.",
+          "arrival_grace_minutes": "Minutos que la casa sigue confortable cuando termina una ventana de llegada sin nadie en casa. Después vuelve a las temperaturas de Fuera o Vacaciones. Una ventana de llegada se define con la acción «Definir ventana de llegada». Se aplica al momento."
         }
       },
       "schedule": {
@@ -556,7 +558,8 @@
           "preheat_max": "Precalentar como máximo a",
           "precool_min": "Preenfriar como mínimo a",
           "during_period": "Durante el periodo",
-          "lower_by_f": "Reducir en"
+          "lower_by_f": "Reducir en",
+          "on_arrival": "Si alguien llega a casa"
         },
         "data_description": {
           "name": "Un nombre corto para este horario de tarifa por franjas (p. ej., \"Punta de verano\").",
@@ -569,7 +572,8 @@
           "preheat_max": "Opcional. En días de calefacción, Climate Advisor precalienta antes de este periodo, hasta el máximo de tu rango de confort. Indica una temperatura para detenerse antes. Igual o por debajo de tu temperatura de calefacción de confort no hay precalentamiento. Déjalo en blanco para no poner límite.",
           "precool_min": "Opcional. En días de refrigeración, Climate Advisor preenfría antes de este periodo, hasta el mínimo de tu rango de confort. Indica una temperatura para detenerse antes. Igual o por encima de tu temperatura de refrigeración de confort no hay preenfriamiento. Déjalo en blanco para no poner límite.",
           "during_period": "Qué ocurre durante este periodo de tarifa alta. Normal: su rango de confort de siempre. Reducir: la calefacción se ajusta más baja (la refrigeración más alta) en la cantidad de abajo durante todo el periodo, nunca más allá de su temperatura segura mínima (máxima); el rango normal vuelve al terminar el periodo. Apagado: la calefacción queda apagada hasta su temperatura segura mínima (la refrigeración hasta la máxima; si no están definidas, las temperaturas de vacaciones), donde el propio termostato calienta o enfría, hasta que termina el periodo.",
-          "lower_by_f": "Solo se usa si Durante el periodo es Reducir: cuánto más baja se ajusta la calefacción (o más alta la refrigeración) durante este periodo. Por defecto 2,2 °C (4 °F)."
+          "lower_by_f": "Solo se usa si Durante el periodo es Reducir: cuánto más baja se ajusta la calefacción (o más alta la refrigeración) durante este periodo. Por defecto 2,2 °C (4 °F).",
+          "on_arrival": "Qué pasa cuando alguien llega a la casa vacía durante este periodo. Seguir con el plan: Reducir o Apagado continúa hasta que termina el periodo. Volver al confort: las temperaturas habituales vuelven enseguida (de noche, las de sueño) hasta que termina el periodo."
         }
       },
       "comfort_periods": {
@@ -851,7 +855,8 @@
       "room_fireplace_duplicate": "Otra habitación ya tiene la chimenea. Solo una habitación puede tenerla.",
       "away_off_safety_heat_blank_warning": "Un termostato está en Apagado mientras no hay nadie y la temperatura mínima segura está vacía, así que se mantiene en la temperatura de calefacción de vacaciones. Configure una temperatura mínima segura para ahorrar más. Envía de nuevo para conservarla.",
       "away_off_safety_cool_blank_warning": "Un termostato está en Apagado mientras no hay nadie y la temperatura máxima segura está vacía, así que se mantiene en la temperatura de refrigeración de vacaciones. Configure una temperatura máxima segura para ahorrar más. Envía de nuevo para conservarla.",
-      "away_full_off_warning": "Totalmente apagado: Climate Advisor no arrancará este termostato mientras no haya nadie, ni siquiera como respaldo ni al pasar una temperatura segura. Las tuberías pueden congelarse en invierno y la casa puede sobrecalentarse en verano. Envía de nuevo para conservarlo."
+      "away_full_off_warning": "Totalmente apagado: Climate Advisor no arrancará este termostato mientras no haya nadie, ni siquiera como respaldo ni al pasar una temperatura segura. Las tuberías pueden congelarse en invierno y la casa puede sobrecalentarse en verano. Envía de nuevo para conservarlo.",
+      "schedule_on_arrival_choose": "Elige qué pasa si alguien llega a casa durante este periodo y envía de nuevo."
     }
   },
   "issues": {
@@ -1488,6 +1493,12 @@
         "room_first": "Esta habitación primero",
         "main_first": "Zona principal primero"
       }
+    },
+    "schedule_on_arrival": {
+      "options": {
+        "stay": "Seguir con el plan",
+        "comfort": "Volver al confort"
+      }
     }
   },
   "services": {
@@ -1572,6 +1583,34 @@
           "description": "La zona de Climate Advisor (entrada de configuración) a la que se aplica esta llamada. Obligatorio: con más de una zona configurada, el registro de servicios de HA no tiene otra forma de saber a qué zona va dirigida la llamada."
         }
       }
+    },
+    "set_arrival_window": {
+      "name": "Definir ventana de llegada",
+      "description": "Indica a una zona cuándo se espera a alguien en casa. Mientras no hay nadie, calienta o enfría para que la casa esté confortable a la hora más temprana. Si nadie ha llegado poco después de la más tardía, vuelven las temperaturas de Fuera o Vacaciones. Una ventana nueva sustituye a la anterior.",
+      "fields": {
+        "earliest": {
+          "name": "Llegada más temprana",
+          "description": "La casa está confortable a partir de esta hora. Una hora ya pasada significa desde ahora."
+        },
+        "latest": {
+          "name": "Llegada más tardía",
+          "description": "Como máximo 12 horas después de la llegada más temprana."
+        },
+        "entry_id": {
+          "name": "Zona",
+          "description": "La zona de Climate Advisor (entrada de configuración) a la que se aplica esta llamada. Obligatorio: con más de una zona configurada, el registro de servicios de HA no tiene otra forma de saber a qué zona va dirigida la llamada."
+        }
+      }
+    },
+    "clear_arrival_window": {
+      "name": "Borrar ventana de llegada",
+      "description": "Olvida la ventana de llegada de una zona. Si no hay nadie en casa, las temperaturas de Fuera o Vacaciones vuelven al momento.",
+      "fields": {
+        "entry_id": {
+          "name": "Zona",
+          "description": "La zona de Climate Advisor (entrada de configuración) a la que se aplica esta llamada. Obligatorio: con más de una zona configurada, el registro de servicios de HA no tiene otra forma de saber a qué zona va dirigida la llamada."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1598,6 +1637,15 @@
     },
     "set_by_awake_schedule": {
       "message": "El horario despierto {schedule} fija esta hora. Cámbiala allí, o vacía «Horario despierto» en los ajustes de esta zona (Configurar > Horario) para fijar la hora aquí."
+    },
+    "arrival_window_order": {
+      "message": "La hora de llegada más tardía debe ser posterior a la más temprana. No se cambió nada."
+    },
+    "arrival_window_past": {
+      "message": "Esta ventana de llegada ya ha terminado. No se cambió nada."
+    },
+    "arrival_window_wide": {
+      "message": "Una ventana de llegada puede durar 12 horas como máximo. No se cambió nada."
     }
   }
 }

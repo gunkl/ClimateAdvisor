@@ -403,6 +403,9 @@
   "settings.tou_during.lower": "Absenken",
   "settings.tou_lower_by": "Absenken um",
   "settings.tou_during.off": "Aus",
+  "settings.tou_on_arrival": "Wenn jemand nach Hause kommt",
+  "settings.tou_arrival.stay": "Beim Plan bleiben",
+  "settings.tou_arrival.comfort": "Auf Komfort gehen",
   "settings.awake_schedule_entity.description": "Optional. Ein Home-Assistant-Zeitplan, der eingeschaltet ist, solange dein Haushalt wach ist. So kann jeder Tag eigene Zeiten haben: Der Beginn eines Blocks ist die Aufstehzeit dieses Tages, sein Ende die Schlafenszeit. Liegt die Schlafenszeit nach Mitternacht, setze den Block am nächsten Tag fort. Lücken unter 3 Stunden werden ignoriert. Ein Tag ohne Block verwendet Aufstehzeit und Schlafenszeit.",
   "settings.awake_schedule_entity.label": "Wachzeitplan",
   "settings.periods.entity": "Zeitplan oder Ein/Aus-Entität",
@@ -440,5 +443,7 @@
   "settings.enum.linked_cooling_order.room_first": "Dieser Raum zuerst",
   "settings.enum.linked_cooling_order.main_first": "Hauptzone zuerst",
   "settings.linked_turns_when_home.label": "Abwechseln bei Anwesenheit",
-  "settings.linked_turns_when_home.description": "Um jedes Gerät einzeln zu lernen, wechseln sich dieser Raum und die Hauptzone manchmal ab: Eines läuft etwa eine Stunde allein, wenn es ohnehin laufen muss. Aus: nur wenn niemand zu Hause ist, was in einem Zuhause, das tagsüber kaum auskühlt, selten hilft. Ein: auch wenn du zu Hause und wach bist, bis zu 4-mal am Tag. Es lernt schneller, und die wartende Zone kann etwas kühler oder wärmer als ihre Zieltemperatur werden."
+  "settings.linked_turns_when_home.description": "Um jedes Gerät einzeln zu lernen, wechseln sich dieser Raum und die Hauptzone manchmal ab: Eines läuft etwa eine Stunde allein, wenn es ohnehin laufen muss. Aus: nur wenn niemand zu Hause ist, was in einem Zuhause, das tagsüber kaum auskühlt, selten hilft. Ein: auch wenn du zu Hause und wach bist, bis zu 4-mal am Tag. Es lernt schneller, und die wartende Zone kann etwas kühler oder wärmer als ihre Zieltemperatur werden.",
+  "settings.arrival_grace_minutes.label": "Nachlauf des Ankunftsfensters",
+  "settings.arrival_grace_minutes.description": "Minuten, die das Haus nach dem Ende eines Ankunftsfensters angenehm bleibt, wenn niemand zu Hause ist. Danach gelten wieder die Temperaturen für Abwesend oder Urlaub."
 }

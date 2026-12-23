@@ -70,6 +70,9 @@ from . import source_learning as srcl
 from . import ventilation as vent_input  # Issue #1914
 from . import zone_capability as zc
 from .ai_settings_sync import is_ai_configured
+from .arrival_window import STATE_KEY as ARRIVAL_STATE_KEY
+from .arrival_window import arrival_span
+from .arrival_window_live import ArrivalWindowLive
 from .automation import (
     BAND_CONTEXT_TOU_PEAK_LOWER,
     BAND_CONTEXT_TOU_PEAK_OFF,
@@ -91,6 +94,7 @@ from .automation import (
     _refuse_if_shut_down,
     active_thresholds_for,
     apply_tou_peak,
+    arrival_edges,
     awake_comfort_edges,
     band_resolver_for,
     claim_close_windows_notice,
@@ -575,6 +579,7 @@ from .nat_vent_gate import (
 )
 from .nat_vent_lifecycle import NatVentLifecycleState
 from .nat_vent_plan import (
+    ComfortEdges,
     compute_nat_vent_plan,
     nat_vent_ceiling_breach_reached,
     resolve_window_pair,
@@ -593,6 +598,8 @@ from .operation_timeline import (
 from .operation_timeline import detail_dict as timeline_detail_dict
 from .operation_timeline import to_dict as timeline_to_dict
 from .override_confirm_split import ca_expected_mode
+from .peak_arrival import STATE_KEY as PEAK_ARRIVAL_STATE_KEY
+from .peak_arrival import PeakArrival
 from .prediction_accuracy import RANGES as CHART_RANGE_DAYS
 from .prediction_accuracy import build_chart_v4, ca_swap_epochs, load_backtest
 from .promise_journal import (
@@ -642,9 +649,7 @@ from .scheduler import (
     Schedule,
     TOUPhase,
     filter_schedules,
-    peak_at,
     peak_edges,
-    peak_windows,
     resolve_active_schedules,
     resolve_tou_away_vacation_phase,
     resolve_tou_phase,
@@ -1235,11 +1240,13 @@ _AUTO_STATUS_KEYS: Final[dict[str, str]] = {
     "resumed_door_window": "status.auto.resumed_door_window",
     "grace_period": "status.auto.grace_period",
     "tou_precondition": "status.auto.tou_precondition",
+    "arrival": "status.auto.arrival",  # Issue #1981
     "early_start": "status.auto.early_start",  # Issues #2004 / #2008
     "tou_high_cost": "status.auto.tou_high_cost",
     "tou_high_cost_idle": "status.auto.tou_high_cost_idle",
     "tou_high_cost_lower": "status.auto.tou_high_cost_lower",  # Issue #1984
     "tou_high_cost_off": "status.auto.tou_high_cost_off",  # Issue #1984 (part C)
+    "tou_high_cost_arrival": "status.auto.tou_high_cost_arrival",  # Issue #1984: someone came home
     "active_vacation": "status.auto.active_vacation",
     "active_away": "status.auto.active_away",
     "active_guest": "status.auto.active_guest",
@@ -1659,6 +1666,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     # #1230 R5c: heat/cool also accumulate into a per-mode field so the optional daily cost estimate can use
     # each mode's own power rating. hvac_runtime_minutes stays the combined total.
+    arrival: ArrivalWindowLive | None = None  # Issue #1981; class default as below
     early: EarlyStartLive | None = None  # Issues #2004 / #2008: "Start early"; class default as below
     awake: AwakeScheduleLive | None = None  # Issue #2008; class default for partially built coordinators in tests
     _RUNTIME_MODE_FIELD: dict[str, str] = {
@@ -1745,6 +1753,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._pending_schedule_times: dict[str, str] = {}
         self.awake = AwakeScheduleLive(self)  # Issue #2008
         self.early = EarlyStartLive(self)
+        self.arrival = ArrivalWindowLive(self)
         self._held_schedule_at: dict[str, str] = {}  # when each held change was held (saved with it, Issue #890)
         self._restored_held_schedule_times: Any = None  # the stored waiting changes, applied by async_setup
         self._unsub_dw_listeners: list[Any] = []
@@ -3844,7 +3853,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """The Status line while a thermostat is set to Off with nobody home (Issue #1985), else None: the outage
         line (the thermostat in use is out, the Off one starts only past a safe temperature), the hold line (an edge
         held at a safe temperature), or the sources line (which thermostats are off and which keep the band)."""
-        ae = self.automation_engine
+        ae: Any = getattr(self, "automation_engine", None)  # absent while the coordinator is being built
         view_fn = getattr(ae, "away_off_view", None)
         view = view_fn() if callable(view_fn) else None
         if not isinstance(view, dict):
@@ -4568,6 +4577,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _restored_engine_mode = self.automation_engine._occupancy_mode
         self._seed_unresolved_toggles_from_restored_mode()  # Issue #1739
         self._occupancy_mode = self._compute_occupancy_mode()
+        # Issue #1984: a change of occupancy while Home Assistant was off counts from now
+        if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
+            self._peak_arrivals().left()
+        else:
+            self._peak_arrivals().arrived(dt_util.now())
         # Issue #1354: the live toggles win over a restored mode (the engine is single, no shadow engine to sync).
         # A restore from another day no longer carries the mode, and a same-day one may be stale.
         self.automation_engine.set_occupancy_mode(self._occupancy_mode)
@@ -5443,8 +5457,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._restored_held_schedule_times = (state or {}).get(HELD_KEY)
         if self.awake is not None:
             self.awake.restore((state or {}).get(AWAKE_STATE_KEY))  # Issue #2008
+        self._peak_arrivals().restore((state or {}).get(PEAK_ARRIVAL_STATE_KEY), dt_util.parse_datetime)  # #1984
         if self.early is not None:
             self.early.restore((state or {}).get(EARLY_STATE_KEY))
+        if self.arrival is not None:
+            self.arrival.restore((state or {}).get(ARRIVAL_STATE_KEY))
 
         if not state:
             _LOGGER.debug("No persisted state found — starting fresh")
@@ -5972,7 +5989,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ),
             # Issue #2008: additive too, and written only while an awake schedule is in use.
             **({AWAKE_STATE_KEY: in_use} if self.awake is not None and (in_use := self.awake.to_state()) else {}),
+            # Issue #1984: additive, and written only while the house is empty or an arrival is remembered.
+            **({PEAK_ARRIVAL_STATE_KEY: arrival} if (arrival := self._peak_arrivals().to_state()) else {}),
             **({EARLY_STATE_KEY: begun} if self.early is not None and (begun := self.early.to_state()) else {}),
+            **({ARRIVAL_STATE_KEY: w} if self.arrival is not None and (w := self.arrival.to_state()) else {}),
             "vent_window_k_backfill_v2": self._vent_window_k_backfill_v2,
             "vent_fan_k_backfill_v2": self._vent_fan_k_backfill_v2,
             "vent_k_relearn_1505": getattr(self, "_vent_k_relearn_1505", False),
@@ -7130,9 +7150,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if was_present and not is_present:
             # Leaving home
             self._occupancy_away_since = now
+            # Issue #1984: until the away timer sets the house back, an arrival's usual temperatures stay
+            self._peak_arrivals().left(now + timedelta(minutes=OCCUPANCY_SETBACK_MINUTES))
         elif not was_present and is_present:
             # Cancel pending away setback timer
             self._cancel_occupancy_away_timer()
+            self._peak_arrivals().arrived(now)  # Issue #1984: before any band is resolved for the new occupancy
             # Returning home
             if self._occupancy_away_since and self._today_record:
                 elapsed = seconds_since(self._occupancy_away_since, now=now) / 60.0
@@ -7147,6 +7170,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #85: sync occupancy mode to engine immediately so guards
         # take effect even before the delayed away timer fires
         self.automation_engine.set_occupancy_mode(new_mode)
+        if self.arrival is not None:
+            self.arrival.occupancy_changed(old_mode, new_mode)  # Issue #1981
         self._emit_occupancy_mode_changed(old_mode, new_mode, trigger_entity)  # Issue #1826 (observability)
         if was_present and not is_present:
             await self._fireplace_everyone_left()  # Issue #1545: everyone left with the fireplace on
@@ -7180,6 +7205,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 async def _apply_away_setback() -> None:
                     await self._run_occupancy_handler(OCCUPANCY_AWAY)
                     self._append_occupancy_chart_row("occupancy_setback")  # Issue #1425: the band changes here
+                    self._push_occupancy_card_status()
 
                 @callback
                 def _occupancy_away_timer_expired(_now: Any) -> None:
@@ -7209,6 +7235,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1425: a chart row at the change itself, so the Away strip and the band start and end when you left
         # and came home, not at the next 30-minute poll.
         self._append_occupancy_chart_row("occupancy_change")
+        self._push_occupancy_card_status()
         await self._async_save_state()
 
     # ── End occupancy methods ──────────────────────────────────────
@@ -8046,6 +8073,41 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("time-of-use bank card refresh failed", exc_info=True)
             return
         self.async_update_listeners()
+
+    def _push_occupancy_card_status(self) -> None:
+        """Re-render what depends on who is home after the occupancy (or its "When away" choice) changed, Issue #1985.
+
+        Display only (the ``_push_tou_bank_card_status`` pattern): the thermostat was already told, and the day is not
+        planned again. Without it Status, "For you" and the assistant kept the old line until the next 30-minute
+        cycle ("completely off while nobody is home" after coming home). Never raises.
+        """
+        if not getattr(self, "data", None) or not self.automation_engine:
+            return
+        try:
+            ae = self.automation_engine
+            fan = self._compute_fan_status()
+            state = self.hass.states.get(self._control_climate_entity())
+            target, _ = self._compute_effective_target_now(
+                hvac_mode=state.state if state is not None else None,
+                target_temp=read_state_temp_f(state, "temperature", self.config.get("temp_unit", "fahrenheit")),
+                fan_status=fan,
+            )
+            self.data.update(
+                {
+                    ATTR_OCCUPANCY_MODE: self._occupancy_mode,
+                    ATTR_LAST_ACTION_TIME: ae._last_action_time,
+                    ATTR_LAST_ACTION_REASON: ae._last_action_reason,
+                    ATTR_FAN_STATUS: fan,
+                    ATTR_WHF_STATUS: self._append_indoor_blind_suffix(self._compute_whf_status(), card="whf"),
+                    ATTR_HVAC_FAN_STATUS: self._append_indoor_blind_suffix(
+                        self._compute_hvac_fan_status(), card="hvac"
+                    ),
+                    ATTR_EFFECTIVE_TARGET_TEMP: target,
+                }
+            )
+        except Exception:  # noqa: BLE001 - a card refresh must never break an occupancy change
+            _LOGGER.debug("occupancy card refresh failed", exc_info=True)
+        self._push_tou_bank_card_status()
 
     def _apply_outdoor_temp(self, value: float | None, *, record_history: bool) -> None:
         """Propagate a newly-read outdoor temperature to every downstream consumer.
@@ -10311,6 +10373,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.warning("When away: re-plan failed", exc_info=True)
         if self._source_router() is not None:
             await self._async_reroute_heat_sources("when away changed")
+        self._append_occupancy_chart_row(None)  # the chart's band starts or ends here
+        self._push_occupancy_card_status()
 
     def apply_fireplace_heat_hold(self, raw: Any) -> bool:
         """Make a changed heat-hold option take effect at once (Issue #1892, no reload); False when unchanged.
@@ -14024,6 +14088,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             sleep_plan=sleep_plan(self.config),  # Issue #2008: each date's own times
             fan_mode=self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED),
             comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+            comfort_cool_at=lambda at: float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL, at=at)),
             nat_vent_delta=float(self.config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA)),
             nat_vent_hysteresis_f=float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F)),
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
@@ -14064,6 +14129,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ),
             comfort_periods=self.comfort_period_windows(now, timedelta(hours=48)),  # Issue #2004
             early_starts=self.early.planned_steps() if self.early is not None else (),
+            arrival=self.arrival.times() if self.arrival is not None else None,
             ceiling_breach=ceiling_breach if isinstance(ceiling_breach, datetime) else None,
             nat_vent_predicted_start=_nv_predicted[0],
             nat_vent_predicted_fan_starts_at=_nv_predicted[1],  # Issue #1876: the start would begin idle
@@ -16911,6 +16977,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 outdoor_at=self._outdoor_forecast_at,
                 house_stepper=_stepper,
             )
+        if arrival_span(self.config) is not None:
+            self._tou_phase_resolution = None  # Issue #1981: the empty house is kept as if somebody were home
         self._sync_tou_away_vacation_state()
         self._maybe_emit_tou_active_window_event()
         self._note_tou_bank_limit(self._tou_phase_resolution)
@@ -16972,10 +17040,23 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if not schedules:
             return TOU_PEAK_NONE
         try:
-            return peak_at(schedules, at if at is not None else dt_util.now())
+            return self._peak_arrivals().peak_at(schedules, at if at is not None else dt_util.now())
         except Exception:  # noqa: BLE001 - a bad schedule never breaks a decision: the band as usual
             _LOGGER.debug("TOU period reader failed", exc_info=True)
             return TOU_PEAK_NONE
+
+    def _peak_arrivals(self) -> PeakArrival:
+        """Whether someone came home during a high-cost period (Issue #1984; created on first use)."""
+        arrivals = self.__dict__.setdefault("_peak_arrival", PeakArrival())
+        return arrivals if isinstance(arrivals, PeakArrival) else PeakArrival()
+
+    def _tou_peak_relaxed(self) -> TouPeak | None:
+        """The high-cost period in force that is back to the usual temperatures because someone came home (Issue #1984),
+        or None: what Status and the assistant say. Never raises."""
+        try:
+            return self._peak_arrivals().relaxed_peak(getattr(self, "_tou_kept_schedules", None) or (), dt_util.now())
+        except Exception:  # noqa: BLE001
+            return None
 
     def _tou_peak_windows(self, now: datetime, horizon: timedelta) -> tuple[TouPeak, ...]:
         """The non-Normal high-cost periods under way or starting within ``horizon`` (Issue #1984): the plan's steps
@@ -16984,7 +17065,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if not schedules:
             return ()
         try:
-            return peak_windows(schedules, now, horizon)
+            return self._peak_arrivals().windows(schedules, now, horizon)
         except Exception:  # noqa: BLE001
             _LOGGER.debug("TOU period windows unavailable", exc_info=True)
             return ()
@@ -17438,8 +17519,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             OCCUPANCY_VACATION: ae.handle_occupancy_vacation,
         }.get(mode, ae.handle_occupancy_home)
         ae._occupancy_bank_write = self._occupancy_bank_write
+        if mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):  # Issue #1984: the schedule's own choice is back
+            self._peak_arrivals().left()
+        else:
+            self._peak_arrivals().arrived(dt_util.now())
         with ae.occupancy_change():  # scoped to this task (a context variable), not engine-wide
             await handler()
+        # Issue #1984: home again before the setback was ever applied, the restore above has nothing to write; a period
+        # an arrival relaxed still goes to the usual temperatures now. No change of the period's band: nothing is sent.
+        if self._tou_peak_relaxed() is not None:
+            await self._async_tou_peak_check(source="arrival")
         # Issue #1985: a thermostat set to Off while nobody is home (or back from Off) is re-routed now, also when the
         # handler's write was deferred (a door open, an override pending); no change of holds: nothing is sent.
         _sync = getattr(ae, "sync_away_off_holds", None)
@@ -17773,6 +17862,21 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             decided=self._pre_cool_decision(),
         )
 
+    def _held_pre_cool_span(self, now: datetime) -> tuple[datetime, datetime, float] | None:
+        """``(since, coming wake-up, ceiling)`` of the pre-cool the thermostat is holding now, or None.
+
+        Once tonight's trigger has fired, ``_compute_pre_cool_trigger_time()`` answers for the NEXT night. The rest of
+        tonight is therefore drawn from what the engine holds, never from that next night's forecast.
+        """
+        engine = getattr(self, "automation_engine", None)
+        in_force = getattr(engine, "_pre_cool_band_in_force_now", None)  # a pure read: the chart builds off the loop
+        band = in_force() if in_force is not None else None
+        since = getattr(engine, "_pre_cool_band_since", None)
+        if not isinstance(band, ComfortBand) or not isinstance(since, datetime):
+            return None
+        wake = next_schedule_event(self.config, CONF_WAKE_TIME, dt_util.as_local(now))
+        return (since, wake, band.ceiling) if wake is not None else None
+
     def _build_target_band_for(
         self,
         now: datetime,
@@ -17816,8 +17920,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1378: eligibility is judged for the trigger's own night (after midnight that night wakes into
         # TODAY, not the classification's tomorrow), the same way the scheduler and the handler judge it.
         _pc_trigger_time = self._compute_pre_cool_trigger_time() if self._current_classification else None
-        if _pc_trigger_time is not None and not _zone_service_of(self).cool:
-            _pc_trigger_time = None  # Issue #1544: no pre-cool dip drawn in a zone that cannot cool now
+        _pc_held = self._held_pre_cool_span(now)
+        if not _zone_service_of(self).cool:
+            _pc_trigger_time = _pc_held = None  # Issue #1544: no pre-cool dip drawn in a zone that cannot cool now
         if _pc_trigger_time is not None:
             _pc_modifier = self._pre_cool_modifier_for_night(_pc_trigger_time)
             if _pc_modifier is not None:
@@ -17835,6 +17940,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 classification=self._current_classification,
                 pre_cool_trigger_h=_pc_trigger_h,
                 pre_cool_target=_pc_target,
+                pre_cool_from=_pc_trigger_time,
+                pre_cool_held=_pc_held,
                 tou_precondition_window=self._tou_precondition_window_tuple() if with_tou_window else None,
                 restore_hold=self._occupancy_restore_held_cache,
                 tou_peaks=self._tou_peak_windows(now, timedelta(hours=48)) if with_tou_peaks else (),  # Issue #1984
@@ -17866,20 +17973,40 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """
         if raw_band is None:
             raw_band = self._build_target_band_for(now, thermal_model, hourly_forecast_override)
-        return self._chart_fireplace_band(
-            self._chart_widened_band(
-                self._chart_bank_band(
+        return self._chart_kept_band(
+            self._chart_fireplace_band(
+                self._chart_widened_band(
+                    self._chart_bank_band(
+                        now,
+                        thermal_model,
+                        hourly_forecast_override,
+                        self._chart_away_pending_band(now, thermal_model, hourly_forecast_override, raw_band),
+                    ),
                     now,
                     thermal_model,
                     hourly_forecast_override,
-                    self._chart_away_pending_band(now, thermal_model, hourly_forecast_override, raw_band),
                 ),
                 now,
-                thermal_model,
-                hourly_forecast_override,
             ),
             now,
         )
+
+    def _chart_kept_band(self, band: list[dict], now: datetime) -> list[dict]:
+        """The band without the hours in which every thermostat is completely off (Issue #1985), DISPLAY ONLY: nothing
+        keeps a band then. Hours from an arrival window on keep theirs."""
+        off = getattr(getattr(self, "automation_engine", None), "nothing_runs_away", None)
+        occ = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
+        if not band or not callable(off) or occ not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
+            return band
+        now_ts = _band_entry_at(band, now).get("ts")
+
+        def _kept(e: dict) -> bool:
+            if e.get("ts") == now_ts:
+                return off(occ) is not True
+            at = dt_util.parse_datetime(str(e.get("ts")))
+            return at is None or off(occ, dt_util.as_local(at)) is not True
+
+        return [e for e in band if _kept(e)]
 
     def _chart_fireplace_band(self, band: list[dict], now: datetime) -> list[dict]:
         """While the fireplace hold applies, the hour in force now is drawn as the hold (Issue #1545), DISPLAY ONLY.
@@ -18077,6 +18204,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._occupancy_restore_held()  # refresh the loop-side cache the executor path reads
         if self.early is not None:
             self.early.resolve()  # Issues #2004 / #2008: the band below shows what starts early
+        if self.arrival is not None:
+            self.arrival.resolve()  # Issue #1981
         # Issue #1230 R6b: the setback depth in the band is sized with the PRIMARY engine's rates.
         self._target_band_schedule = self._build_target_band_for(
             dt_util.now(),
@@ -18116,11 +18245,19 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _conf = _rates.get("confidence_k_passive", _rates.get("confidence", "none"))
         # Issue #1093: the plan's AC-handoff time measures against the ceiling the thermostat is armed
         # with (Prefer savings widens it) -- the engine's single source, not comfort_cool + a margin here.
-        # Issue #2004: a whole-day plan, so it measures against the normal comfort temperatures, not those of a period
-        # that happens to be on now. The live guard and the window advice do read the period.
-        _, _armed_ceiling = awake_comfort_edges(
-            saved_config(self.config), aggressive_savings=bool(self.config.get("aggressive_savings", False))
-        )
+        # Issue #2004: each hour is measured against the comfort temperatures in force in it (a comfort period's while
+        # it applies), as the live fan and the ceiling guard are.
+        _savings = bool(self.config.get("aggressive_savings", False))
+        _, _armed_ceiling = awake_comfort_edges(saved_config(self.config), aggressive_savings=_savings)
+
+        def _comfort_at(ts: datetime) -> ComfortEdges:
+            at = dt_util.as_local(ts)
+            return ComfortEdges(
+                heat=float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT, at=at)),
+                cool=float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL, at=at)),
+                ceiling=awake_comfort_edges(self.config, aggressive_savings=_savings, at=at)[1],
+            )
+
         if c.day_type == DAY_TYPE_HOT:
             # Issue #876: HOT's own open-time field is window_opportunity_morning_start
             # (window_open_time is always None for HOT — see classifier.py) and the
@@ -18137,6 +18274,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 k_active_cool=_k_cool,
                 k_passive=_k_passive,
                 confidence_k_passive=_conf,
+                comfort_at=_comfort_at,
             )
         else:
             _comfort_heat_raw = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
@@ -18154,6 +18292,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 k_active_cool=_k_cool,
                 k_passive=_k_passive,
                 confidence_k_passive=_conf,
+                comfort_at=_comfort_at,
             )
         self._nat_vent_plan = self._stabilize_nat_vent_cutoff_reason(raw_plan)
 
@@ -18328,7 +18467,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             engine = getattr(self, "automation_engine", None)
             thermal_model = self.control_thermal_model(self._thermal_model if engine else None)
             display = self._chart_display_band(now, thermal_model, raw_band=list(schedule))
-            if not display:
+            if not display or self._chart_band_off():
                 return None, None
             chosen = _band_entry_at(display, now)
             return chosen.get("lower"), chosen.get("upper")
@@ -18336,11 +18475,19 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("chart_log: hold band unavailable", exc_info=True)
             return None, None
 
-    def _read_chart_hold(self) -> dict[str, float]:
-        """chart_log's ``hold_lower``/``hold_upper`` for this row (Issue #1406), or {} when the chart draws the band
+    def _chart_band_off(self) -> bool:
+        """Every thermostat is completely off now (Issue #1985): the chart draws no band."""
+        off = getattr(getattr(self, "automation_engine", None), "nothing_runs_away", None)
+        return callable(off) and off(getattr(self, "_occupancy_mode", OCCUPANCY_HOME)) is True
+
+    def _read_chart_hold(self) -> dict[str, Any]:
+        """``band_off`` while every thermostat is completely off (Issue #1985: no band is drawn), else
+        chart_log's ``hold_lower``/``hold_upper`` for this row (Issue #1406), or {} when the chart draws the band
         schedule itself (``lower``/``upper``), so ordinary rows stay as small as before. See
         ``_chart_hold_lower_upper_now()``. Equal within 0.05 F (the display band rounds a bank hour to 1 dp) counts as
         the same band; the pair is stored to 2 dp (at most ~42 bytes a row, the chart-log size budget)."""
+        if self._chart_band_off():
+            return {"band_off": True}
         lower, upper = self._target_band_lower_upper_now()
         hold_lower, hold_upper = self._chart_hold_lower_upper_now()
         if lower is None or upper is None or hold_lower is None or hold_upper is None:
@@ -25033,6 +25180,22 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         obs["status"] = "committing"
         self._spawn(self._commit_observation(obs_type, force_grade="low"))
 
+    def _away_exception_action(self) -> tuple[str, i18n.Msg] | None:
+        """ "For you" while nobody is home and the house is not on its Away or Vacation temperatures, else None: every
+        thermostat completely off (Issue #1985: it is not "holding steady"), or an arrival being prepared (#1981)."""
+        if self._occupancy_mode not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
+            return None
+        off = self._away_off_status()
+        if off is not None and off.msg is not None and off.code == "away_full_off":
+            return off.code, i18n.Msg("status.next_action.tou_hold", hold=off.msg)
+        if off is not None and off.msg is not None and off.code == "away_full_off_outage":
+            return off.code, off.msg  # not "nothing needs you": a thermostat stopped responding
+        arrival = getattr(self, "arrival", None)
+        ready = arrival.status_params() if arrival is not None else None
+        if ready is None:
+            return None
+        return "arrival", i18n.Msg("status.next_action.tou_hold", hold=i18n.Msg(_AUTO_STATUS_KEYS["arrival"], **ready))
+
     def _compute_next_action(
         self,
         c: DayClassification | None,
@@ -25131,6 +25294,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if _bank_msg is not None:
             _code = "fireplace_hold" if getattr(_bank_hold, "fireplace", False) else "tou_hold"  # Issue #1545
             return _decide(_code, i18n.Msg("status.next_action.tou_hold", hold=_bank_msg))
+
+        # Nobody home, but the house is not simply on its Away or Vacation temperatures: say what Status says.
+        _not_steady = self._away_exception_action()
+        if _not_steady is not None:
+            return _decide(*_not_steady)
 
         # Occupancy guards (Issue #527): these answer "what should I do" with "nothing —
         # you're not here," which is legitimate comfort-relevant guidance, not automation
@@ -26546,6 +26714,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return _linked
         if self.early is not None and (_early := self.early.status_params()) is not None:
             return _status("early_start", **_early)
+        if self.arrival is not None and (_arrival := self.arrival.status_params()) is not None:
+            return _status("arrival", **_arrival)
         # Investigation D / Phase 3d: the active cost_period window itself (not just the
         # PRECONDITIONING lead-time before it) — previously invisible on the Status card
         # entirely, including the case David actually hit (a configured schedule covering
@@ -26578,6 +26748,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                         mode=_mode,
                         temp=i18n.Temp(_held_at, self.config.get("temp_unit", "fahrenheit")),
                     )
+                if self._tou_peak_relaxed() is not None:  # Issue #1984: "Go to comfort" after an arrival
+                    return _status("tou_high_cost_arrival", ends=msg_of(_ends) or "")
                 return _status("tou_high_cost", ends=msg_of(_ends) or "")
             return _status("tou_high_cost_idle", ends=msg_of(_ends) or "")
         if self._occupancy_mode == OCCUPANCY_VACATION:
@@ -28309,6 +28481,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             },
             "state_log": log_entries,
             "target_band": _conv_band,
+            # Issue #1985: hours with every thermostat completely off have no band; the chart breaks its line there
+            "band_off": False if is_historical else self._chart_band_off(),
             "predicted_setpoint": _derive_predicted_setpoint(_conv_band, _hvac_mode),
             "historical_setpoint": [
                 {"ts": e["ts"], "setpoint": _conv(e["setpoint"])} for e in _extract_historical_setpoint(log_entries)
@@ -28927,6 +29101,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self.linked_group.stop()  # Issue #1986
             if self.early is not None:
                 self.early.unload()
+            if self.arrival is not None:
+                self.arrival.shutdown()
             self._perf_stop()  # Issue #1730: the loop-lag probe's reference (the last zone cancels it)
             self._v4_cancel_fit()  # Issue #1230 R1: a running fit's result is dropped; the executor thread just ends
             # Cancel any pending occupancy away setback timer
@@ -29599,6 +29775,8 @@ def _compute_target_band_schedule(
     tou_precondition_window: tuple[datetime, datetime, float, str] | None = None,
     restore_hold: bool = False,
     tou_peaks: tuple[TouPeak, ...] = (),
+    pre_cool_from: datetime | None = None,
+    pre_cool_held: tuple[datetime, datetime, float] | None = None,
 ) -> list[dict]:
     """Compute the dynamic target band (lower/upper) for each hourly timestamp.
 
@@ -29648,6 +29826,10 @@ def _compute_target_band_schedule(
     timestamp inside one gets the engine's own adjustment (``automation.apply_tou_peak``, the same call
     ``select_comfort_band()`` makes), before the safety clamp: the band the thermostat holds during the period, so the
     prediction curve and the Comfort Score (which read this band) follow the savings the occupant chose.
+
+    ``pre_cool_trigger_h`` is a clock time, so on its own it matches every night. ``pre_cool_from`` is the instant of
+    that trigger: no earlier hour gets the dip. ``pre_cool_held`` (``(since, wake, ceiling)``) is the pre-cool the
+    thermostat holds now, drawn for the rest of tonight whatever the next night will do.
     """
     comfort_heat = float(config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
     comfort_cool = float(config.get("comfort_cool", DEFAULT_COMFORT_COOL))
@@ -29688,6 +29870,18 @@ def _compute_target_band_schedule(
     now_date = now.date() if hasattr(now, "date") else None
     plan = sleep_plan(config)  # Issue #2008: each date's own wake-up and bedtime
 
+    def _pre_cool_ceiling(at: datetime, past_trigger_clock: bool) -> float | None:
+        """The pre-cool ceiling in force or planned at ``at`` (a sleep-band hour), else None."""
+
+        def _like(edge: datetime) -> datetime:
+            return edge if at.tzinfo is not None else dt_util.as_local(edge).replace(tzinfo=None)
+
+        if pre_cool_held is not None and _like(pre_cool_held[0]) <= at < _like(pre_cool_held[1]):
+            return pre_cool_held[2]
+        if pre_cool_target is None or not past_trigger_clock:
+            return None
+        return pre_cool_target if pre_cool_from is None or at >= _like(pre_cool_from) else None
+
     result = []
     for ts in hourly_timestamps:
         if ts is None:
@@ -29695,7 +29889,10 @@ def _compute_target_band_schedule(
         ts_date = ts.date() if hasattr(ts, "date") else None
 
         # I5: vacation applies setback to ALL days (not just today); away only applies to today
-        if occupancy_mode == OCCUPANCY_VACATION:
+        arriving = arrival_span(config, ts) if occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION) else None
+        if arriving is not None:  # Issue #1981: kept as if somebody were home
+            lower, upper = arrival_edges(config, arriving, ts)
+        elif occupancy_mode == OCCUPANCY_VACATION:
             lower, upper = vacation_edges(config)  # Issue #1347: same resolver as the engine
         elif ts_date == now_date and (occupancy_mode == OCCUPANCY_AWAY or (restore_hold and ts <= now)):
             lower = setback_heat
@@ -29705,8 +29902,11 @@ def _compute_target_band_schedule(
             awake_heat, awake_cool = awake_comfort_edges(config, aggressive_savings=_savings, at=ts)
             lower = sleep_heat + share * (awake_heat - sleep_heat)
             upper = sleep_cool + share * (awake_cool - sleep_cool)
-            if pre_cool_trigger_h is not None and pre_cool_target is not None and share == 0.0:
-                upper = pre_cool_target if plan.in_sleep_past(ts, pre_cool_trigger_h) else upper
+            if share == 0.0:
+                dip = _pre_cool_ceiling(
+                    ts, pre_cool_trigger_h is not None and plan.in_sleep_past(ts, pre_cool_trigger_h)
+                )
+                upper = dip if dip is not None else upper
         else:
             # Home/guest schedule (or future days when away)
             h = ts.hour + ts.minute / 60.0
@@ -29717,10 +29917,8 @@ def _compute_target_band_schedule(
             if h_n < wake_h:
                 # Pre-wake: sleep band; apply pre-cool ceiling from trigger time onward
                 lower = sleep_heat
-                if pre_cool_trigger_h is not None and pre_cool_target is not None and h_n >= pre_cool_trigger_h:
-                    upper = pre_cool_target
-                else:
-                    upper = sleep_cool
+                dip = _pre_cool_ceiling(ts, pre_cool_trigger_h is not None and h_n >= pre_cool_trigger_h)
+                upper = dip if dip is not None else sleep_cool
             elif h_n < wake_h + wake_ramp_h:
                 # Wake ramp: interpolate toward comfort
                 frac = (h_n - wake_h) / wake_ramp_h
@@ -29738,10 +29936,8 @@ def _compute_target_band_schedule(
             else:
                 # Post-sleep: sleep band; apply pre-cool ceiling from trigger time onward
                 lower = sleep_heat
-                if pre_cool_trigger_h is not None and pre_cool_target is not None and h_n >= pre_cool_trigger_h:
-                    upper = pre_cool_target
-                else:
-                    upper = sleep_cool
+                dip = _pre_cool_ceiling(ts, pre_cool_trigger_h is not None and h_n >= pre_cool_trigger_h)
+                upper = dip if dip is not None else sleep_cool
 
         # Issues #2004 / #2008: a planned or running "Start early", as select_comfort_band() applies it.
         if not (restore_hold and ts <= now):
@@ -29751,6 +29947,7 @@ def _compute_target_band_schedule(
         for _peak in tou_peaks:
             if _peak.covers(ts):
                 _occ = occupancy_mode if occupancy_mode == OCCUPANCY_VACATION or ts_date == now_date else OCCUPANCY_HOME
+                _occ = _occ if arriving is None else OCCUPANCY_HOME
                 _peak_band = apply_tou_peak(
                     ComfortBand(floor=lower, ceiling=upper, active="floor", reason=""),
                     _peak,
@@ -31120,7 +31317,9 @@ def _extract_historical_target_band(log_entries: list[dict]) -> list[dict]:
         ts = e.get("ts")
         if not ts:
             continue
-        if e.get("hold_lower") is not None and e.get("hold_upper") is not None:
+        if e.get("band_off"):  # Issue #1985: every thermostat was completely off, no band was drawn
+            result.append({"ts": ts, "lower": None, "upper": None})
+        elif e.get("hold_lower") is not None and e.get("hold_upper") is not None:
             result.append({"ts": ts, "lower": e["hold_lower"], "upper": e["hold_upper"]})
         else:
             result.append({"ts": ts, "lower": e.get("lower"), "upper": e.get("upper")})

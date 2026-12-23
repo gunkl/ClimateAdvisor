@@ -79,3 +79,11 @@ def test_every_answer_is_valid_json_and_made_up(tmp_path: Path) -> None:
     assert status["version"] == manifest["version"], "the version shown is the manifest's"
     rooms = json.loads((tmp_path / "rooms.json").read_text(encoding="utf-8"))
     assert sorted(r["name"] for r in rooms["rooms"]) == ["Bedroom", "Kitchen", "Living room", "Office"]
+    week = json.loads((tmp_path / "settings_extra.json").read_text(encoding="utf-8"))["schedule_week"]
+    assert [p["name"] for p in week["periods"]] == ["Movie night", "Weekend morning", "Home office"]
+    assert len(week["days"]) == 7 and week["untimed"] == []
+    shown = [b["what"] for day in week["days"] for b in day["blocks"]]
+    assert "sleep" in shown and {0, 1, 2} <= set(shown), "the nights and every period are drawn"
+    # the charts' comfort range is the normal one, so nothing may be scheduled inside them (up to Friday 4 PM)
+    assert all(b["what"] == "sleep" for b in week["days"][0]["blocks"])
+    assert all(b["what"] == "sleep" or b["from"] >= 16 * 60 for b in week["days"][1]["blocks"])

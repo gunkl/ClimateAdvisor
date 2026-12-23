@@ -1,0 +1,168 @@
+{
+  "name": "tou_arrival_go_to_comfort_heat_period_lower_1984",
+  "description": "Issue #1984: a 14:10-17:10 period set to Lower (by 4 F) with Go to comfort. Coming home from Vacation at 15:40 brings 68 F back instead of 64 F.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 76,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 64,
+    "sleep_cool": 72,
+    "sleep_time": "22:30",
+    "wake_time": "06:30",
+    "primary_engine": "v3",
+    "thermostat_reports_hvac_action": true,
+    "schedules": [
+      {
+        "id": "peak1",
+        "name": "Afternoon Peak",
+        "days": [
+          "all"
+        ],
+        "start": "14:10",
+        "end": "17:10",
+        "cost_tag": "high",
+        "preheat_max": 68.0,
+        "during_period": "lower",
+        "on_arrival": "comfort"
+      }
+    ],
+    "safety_heat": 60.8,
+    "safety_cool": 86.0
+  },
+  "thermal_model": {
+    "confidence": "high",
+    "confidence_k_passive": "high",
+    "k_passive": -0.05,
+    "k_active_cool": -5.0,
+    "k_active_heat": 5.0
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "capture_next_action": true,
+  "events": [
+    {
+      "time": "2026-01-13T12:00:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T12:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T12:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:05:00",
+      "type": "occupancy_vacation"
+    },
+    {
+      "time": "2026-01-13T13:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T14:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T14:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T15:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T15:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T15:40:00",
+      "type": "occupancy_home"
+    },
+    {
+      "time": "2026-01-13T16:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T16:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T17:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T17:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-13T15:41:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "Vacation ends during the period: the usual 68 F, not the lowered 64 F."
+    },
+    {
+      "at": "2026-01-13T17:15:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "Nothing changes when the period ends."
+    }
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Go to comfort also lifts a Lower period, coming back from Vacation",
+    "observed_behavior": "68 F from 15:40.",
+    "expected_behavior": "Occupant view: back from vacation, the house goes to my usual temperature.",
+    "effectiveness": "Fails without the arrival choice (64 F until 17:10).",
+    "alignment": "docs/configuration-options.md (If someone comes home).",
+    "user_outcome": "If this regressed, coming back from vacation would leave the house 4 F cooler than chosen."
+  },
+  "source": "synthetic: Issue #1984",
+  "issue": 1984
+}

@@ -403,6 +403,9 @@
   "settings.tou_during.lower": "調低",
   "settings.tou_lower_by": "調低幅度",
   "settings.tou_during.off": "關閉",
+  "settings.tou_on_arrival": "如果有人回家",
+  "settings.tou_arrival.stay": "依計畫繼續",
+  "settings.tou_arrival.comfort": "恢復舒適溫度",
   "settings.awake_schedule_entity.description": "選填。一個在家人清醒時開啟的 Home Assistant 排程，讓每一天都有自己的時間：時段的開始是當天的起床時間，結束是就寢時間。如果在午夜後就寢，請在隔天接續這個時段。少於 3 小時的間隔會被忽略。沒有時段的日子使用起床時間和就寢時間。",
   "settings.awake_schedule_entity.label": "清醒時間排程",
   "settings.periods.entity": "排程或開/關實體",
@@ -440,5 +443,7 @@
   "settings.enum.linked_cooling_order.room_first": "此房間優先",
   "settings.enum.linked_cooling_order.main_first": "主要區域優先",
   "settings.linked_turns_when_home.label": "在家時輪流運作",
-  "settings.linked_turns_when_home.description": "為了單獨學習每台設備，此房間和主要區域有時會輪流運作：在本來就需要運作時，其中一台單獨運作約一小時。關閉：僅在家中沒人時進行；如果家裡白天幾乎不降溫，這很少有幫助。開啟：您在家且醒著時也進行，每天最多 4 次。學習更快，等待的區域可能比目標略涼或略熱。"
+  "settings.linked_turns_when_home.description": "為了單獨學習每台設備，此房間和主要區域有時會輪流運作：在本來就需要運作時，其中一台單獨運作約一小時。關閉：僅在家中沒人時進行；如果家裡白天幾乎不降溫，這很少有幫助。開啟：您在家且醒著時也進行，每天最多 4 次。學習更快，等待的區域可能比目標略涼或略熱。",
+  "settings.arrival_grace_minutes.label": "到家時段寬限時間",
+  "settings.arrival_grace_minutes.description": "到家時段結束且無人在家時，家裡繼續保持舒適的分鐘數。之後恢復離家或度假溫度。"
 }

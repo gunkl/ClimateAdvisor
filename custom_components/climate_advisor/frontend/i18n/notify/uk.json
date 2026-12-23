@@ -133,5 +133,7 @@
   "notify.entity.heating_output_entity": "Сутність «потужність опалення»",
   "notify.linked_main_stands_in": "{zone} не відповідає. {main} опалює весь будинок, доки зв’язок не повернеться.",
   "notify.linked_rooms_stand_in": "{zone} не відповідає. Пов’язані кімнати гріють себе самі, доки зв’язок не повернеться.",
-  "notify.linked_heating_back": "{zone} знову відповідає. Будинок опалюється так, як ви вибрали."
+  "notify.linked_heating_back": "{zone} знову відповідає. Будинок опалюється так, як ви вибрали.",
+  "notify.arrival_expired": "До {time} ніхто не приїхав, тому в домі знову температури режиму {occupancy, select, vacation {«Відпустка»} other {«Не вдома»}}.",
+  "notify.title.arrival_expired": "Ніхто не приїхав"
 }

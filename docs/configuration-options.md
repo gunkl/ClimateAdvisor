@@ -669,6 +669,7 @@ A change to a toggle takes effect after it has held for about a minute, so a swi
 | **Welcome Home Quiet Period** `welcome_home_debounce_seconds` | The shortest time between two "welcome home" notifications. Coming back within this window sends none. 0 always notifies. Configure only. | 60 minutes | 0–480 minutes, in steps of 5 |
 | **Main thermostat when away** `away_strategy_main` | What the main thermostat does while nobody is home (Issue #1985). **Away temperatures**: as before. **Off on vacation** / **Off when away or on vacation**: the thermostat is turned off, 15 minutes after everyone leaves (at once for Vacation). If no other thermostat can heat (or cool) right now, it is kept at your lowest (or highest) safe temperature instead of truly off, so the house stays protected even if Wi-Fi or Home Assistant goes down. An open door or window still turns heating off, even below the lowest safe temperature. The safe temperatures are set under Temperature Setpoints; left blank, the Vacation heating (cooling) temperature is used instead and the form warns (saved on a second submit). Applies at once. | Away temperatures | Away temperatures, Off on vacation, Off when away or on vacation |
 | **Extra thermostat when away** `away_strategy_second` | The same for the extra thermostat (only with an extra thermostat). Example: the boiler Off and the heat pump keeping the Away temperatures; if the heat pump stops responding, the boiler starts only below the lowest safe temperature and stops once the room is back above it. | Away temperatures | Away temperatures, Off on vacation, Off when away or on vacation |
+| **Arrival Window Grace** `arrival_grace_minutes` | How long the house stays comfortable after an [arrival window](#arrival-window) ends with nobody home. Then the Away or Vacation temperatures come back. Applies at once. | 15 minutes | 0–120 minutes, in steps of 5 |
 
 ### Off while nobody is home, held at the safe temperatures (Issue #1985)
 
@@ -685,6 +686,68 @@ A change to a toggle takes effect after it has held for about a minute, so a swi
 - **Time-of-use savings windows** never pre-heat or pre-cool a thermostat set to Off.
 - The safe temperatures are the lowest / highest safe temperatures you set. A blank one uses the Vacation heating (cooling) temperature in force, so the house is still protected; the Occupancy and Temperature Setpoints pages warn about it (submit again to keep it), because a lower (higher) safe temperature saves more.
 - A household promise for this ("the house never sits far below the safety minimum while nobody is home") is deferred by the owner until the related decisions settle.
+
+### Arrival window
+
+Tell Climate Advisor when somebody is expected home, and the empty house is comfortable by then. A button, an automation, a script or the assistant sets it with the action `climate_advisor.set_arrival_window`. There is nothing to turn on, and no new entity.
+
+```yaml
+action: climate_advisor.set_arrival_window
+data:
+  entry_id: YOUR_ZONE   # pick the zone in the action editor
+  earliest: "{{ now() + timedelta(minutes=45) }}"
+  latest: "{{ now() + timedelta(hours=2) }}"
+```
+
+| When | What the house does |
+|---|---|
+| Before the earliest time | Starts heating or cooling ahead, at most 4 hours, to be comfortable at the earliest time. |
+| Between the earliest and latest time | Holds your comfort temperatures (sleep temperatures at night). |
+| Somebody comes home, early or late | The window is over; normal Home operation. |
+| Nobody has come after the latest time plus **Arrival Window Grace** | Goes back to Away or Vacation, and sends one notification. |
+
+**Good to know:**
+
+- **The window can be at most 12 hours wide.** A wider one is refused with a message. It can be any time ahead, and Status shows it on the Occupancy card.
+- **Set while somebody is home,** it is kept, and used once the house is empty.
+- **One window per zone.** A new one replaces the old one. `climate_advisor.clear_arrival_window` removes it.
+- **It survives a restart.**
+- **A thermostat set to Off while away** comes back on for the arrival.
+- **It waits, like any heating or cooling,** for an open door or window and for a thermostat change made by hand while nobody is home.
+- **High-cost periods:** if the window opens during a period set to **Lower** or **Off**, the house is made comfortable before the period starts, and then follows that period's own setting while it is empty.
+- **How far ahead** it starts comes from the same calculation as [Start early](#start-early), between 30 minutes and 4 hours.
+- **Until your home is learned well enough,** the times are estimates, and Status and the action's answer (`home_learned_well_enough: false`) say so. Climate Advisor then starts earlier the more degrees there are to make up:
+
+  | Heating or cooling | Starts ahead by | 5 °F (2.8 °C) to make up | 8 °F (4.4 °C) to make up |
+  |---|---|---|---|
+  | Forced air | 15 minutes per °F (27 per °C), at least 45 minutes | 1 h 15 min | 2 h |
+  | Radiators, single room heater | 1 hour plus 20 minutes per °F (36 per °C), at least 2 hours | 2 h 40 min | 3 h 40 min |
+  | Underfloor | 2 hours plus 20 minutes per °F (36 per °C), at least 3 hours | 3 h 40 min | 4 h |
+  | Cooling, any home | 18 minutes per °F (32 per °C), at least 45 minutes | 1 h 30 min | 2 h 24 min |
+
+  In simulated homes with 8 °F to make up, about nine in ten were comfortable in time. Many were ready about an hour early, and small heating, poor insulation or a very cold day can still be late. From a much colder safe temperature, 4 hours is often not enough.
+
+**An "I'm heading home" button.** Put this script on a dashboard button, or run it from an automation or a voice assistant. It works with any travel-time sensor in minutes, such as Waze or Google:
+
+```yaml
+script:
+  heading_home:
+    alias: I'm heading home
+    mode: restart
+    sequence:
+      - variables:
+          # 45 minutes when the travel time is not known
+          minutes: "{{ states('sensor.travel_time_home') | float(45) }}"
+      - action: climate_advisor.set_arrival_window
+        data:
+          entry_id: YOUR_ZONE
+          earliest: "{{ now() + timedelta(minutes=minutes) }}"
+          latest: "{{ now() + timedelta(minutes=minutes + 60) }}"
+```
+
+- **Run it again when the travel time changes:** the window moves and the heating or cooling goes on without a pause. It rests again only when the new arrival is more than an hour later and there is time to start again.
+- **Pressed late,** it starts at once. Status, and the action's answer (`comfortable_at`), say when the house will really be comfortable.
+- **Pressed before leaving, or in the first 15 minutes after,** it is kept and used once the house counts as empty.
 
 ## Schedule
 
@@ -832,6 +895,7 @@ Time-of-use schedules mark when electricity is expensive. Before a high-cost per
 | **Pre-cool no lower than** `precool_min` | On cooling days, the pre-cool before this period stops at this temperature instead of the bottom of your comfort range. At or above your Comfort cooling temperature there is no pre-cool (the form warns; submit again to keep it). While away it limits the pre-cool below the Away or Vacation cooling temperature the same way. | Blank (no limit) | A temperature in the zone's unit |
 | **During the period** `during_period` | What happens during this high-cost period. Normal: your comfort range as usual. Lower: at home, heating is set lower (cooling higher) by "Lower by" for the whole period, never past your lowest (highest) safe temperature; the normal range comes back when the period ends. Off: heating stays off down to your lowest safe temperature on a heating day (cooling up to your highest on a cooling day; when they are not set, the Vacation temperatures): the thermostat is set to heat (cool) there, so it guards that temperature itself even if Wi-Fi or Home Assistant is down. Off also applies while you are away, only when the safe temperature is further out than the Away or Vacation temperature. The normal range comes back on time when the period ends. | Normal | Normal, Lower, Off |
 | **Lower by** `lower_by_f` | Used only when During the period is Lower: how much lower heating is set (or higher cooling) during this period. | 2.2 °C (4 °F) | 0.6–5.6 °C (1–10 °F) |
+| **If someone comes home** `on_arrival` | Shown when During the period is Lower or Off. What happens when Away or Vacation ends during this period, however short the absence was. Stay with the plan: Lower or Off continues until the period ends. Go to comfort: your usual temperatures come back right away (the sleep temperatures at night) until the period ends, and Status says why. If everyone leaves again, the Away or Vacation temperatures and Lower or Off apply again. Coming home before the period starts changes nothing. | Stay with the plan | Stay with the plan, Go to comfort |
 | **Delete this schedule** `delete_schedule` | Turn on and submit to delete the schedule you are editing. Shown only when editing. | Off | On, Off |
 
 ## Comfort Periods
@@ -916,6 +980,7 @@ When the main zone and a room always heat together, Climate Advisor can't tell w
 
 ### Following the main zone
 
+- **An [arrival window](#arrival-window) set on the main zone** applies to its rooms too, while they follow its Home and Away. Each room works out its own start time.
 - **What it follows changes with the main zone.** Change the main zone's toggles or schedules and reload that zone; its rooms take them over. Your room's own toggles and schedules are kept, and come back when you turn a choice off or unlink the room. If the main zone has no toggles, or no schedules, the room's own stay in use.
 - **If the main zone is deleted,** its rooms become ordinary zones with their own settings, and a Repairs notice says so. While it is disabled, its rooms use their own settings too.
 

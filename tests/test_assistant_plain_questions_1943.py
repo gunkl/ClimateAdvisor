@@ -270,6 +270,26 @@ UNRELATED = (
     "arm the alarm system",
     "how do I bake bread",
 )
+# arriving, coming home, linked rooms, heating off while away -> the guides that answer it; not copied into a guide
+ARRIVALS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("How do I tell it when we'll be home?", ("occupancy",)),
+    ("Why is the bedroom colder tonight?", ("what_comes_first", "rooms")),
+    ("We land at 6 tonight, can the house be warm by then?", ("occupancy",)),
+    ("I'll be back around 5, how do I let the heating know?", ("occupancy",)),
+    ("Can I tell it what time we're expected home?", ("occupancy",)),
+    ("Our flight is late, how do I change when we arrive?", ("occupancy",)),
+    ("Heat the house before we get back from our trip", ("occupancy",)),
+    ("What if we get home later than planned?", ("occupancy",)),
+    ("What does it do when the first person gets home?", ("occupancy",)),
+    ("We come home while electricity is expensive, will it warm up?", ("time_of_use", "occupancy")),
+    ("Does the bedroom get ready too when we are due back?", ("linked_zones", "occupancy")),
+    ("Which room gets heat first?", ("linked_zones",)),
+    ("Can the kitchen heater take turns with the main one?", ("linked_zones",)),
+    ("Can I switch the boiler off completely when nobody is home?", ("occupancy",)),
+    ("Is it safe to leave the heating off while we're gone?", ("occupancy", "temperatures")),
+    ("Will the backup heater start if heating is off while we're away?", ("occupancy", "two_thermostats")),
+    ("Why is the living room warmer than usual tonight?", ("what_comes_first", "rooms")),
+)
 _ASKED = [(question, guide) for guide, questions in ASKED.items() for question in questions]
 
 
@@ -306,6 +326,24 @@ def test_questions_the_guides_have_not_seen_find_their_guide():
     lost = [(q, g) for q, g in _ASKED if not _offers(q, g)]
     assert len(first) >= 0.7 * len(_ASKED), f"only {len(first)} of {len(_ASKED)} find their guide first"
     assert len(lost) <= 0.1 * len(_ASKED), f"not even offered as a closest feature: {lost}"
+
+
+def test_arrivals_in_everyday_words_find_their_guide():
+    lost = [q for q, guides in ARRIVALS if not any(_offers(q, g) for g in guides)]
+    assert not lost, f"not even offered: {lost}"
+    first = [q for q, guides in ARRIVALS if any(_finds(q, g) for g in guides)]
+    assert len(first) >= 0.8 * len(ARRIVALS), f"only {len(first)} of {len(ARRIVALS)} find their guide first"
+    assert _finds("How do I tell it when we'll be home?", "occupancy")
+    assert _finds("Why is the bedroom colder tonight?", "what_comes_first")
+
+
+@pytest.mark.parametrize("question", ["When does my flight land?", "When will my package arrive?", "Is anyone home?"])
+def test_an_arrival_that_is_not_the_household_coming_home_gets_no_feature(question):
+    assert ah.resolve_query(question, TEXTS).kind == "none"
+
+
+def test_coming_back_on_is_not_coming_home():
+    assert "occupancy" not in ah.resolve_query("When does it come back on?", TEXTS).items
 
 
 def test_a_question_about_something_else_gets_no_feature():

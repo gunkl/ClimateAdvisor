@@ -321,5 +321,9 @@
   "status.hold.linked_turn": "{zone} {family, select, cool {raffresca} other {riscalda}} da sola per circa un’ora per imparare cosa fa ogni apparecchio; questa zona aspetta",
   "status.hold.linked_standing_in_main": "{zone} non risponde, quindi questa zona riscalda tutta la casa",
   "status.hold.linked_standing_in_room": "{zone} non risponde, quindi questa stanza si riscalda da sola",
-  "status.auto.early_start": "avvio anticipato — {mode, select, cool {raffrescamento} other {riscaldamento}} per raggiungere {temp} entro le {time}{learning, select, yes { (anticipo fisso per ora: questa casa non è ancora conosciuta abbastanza)} other {}}"
+  "status.auto.early_start": "avvio anticipato — {mode, select, cool {raffrescamento} other {riscaldamento}} per raggiungere {temp} entro le {time}{learning, select, yes { (anticipo fisso per ora: questa casa non è ancora conosciuta abbastanza)} other {}}",
+  "status.auto.tou_high_cost_arrival": "periodo a tariffa alta attivo{ends} — temperature abituali, perché qualcuno è tornato a casa",
+  "status.auto.arrival": "pronta per un arrivo tra le {from} e le {until} — {mode, select, heat {riscalda fino alla temperatura di comfort} cool {raffresca fino alla temperatura di comfort} other {mantiene la temperatura di comfort}}{late, select, yes {, confortevole dalle {comfortable} circa} other {}}{learning, select, yes { (orari stimati: questa casa non è ancora conosciuta abbastanza)} other {}}",
+  "status.arrival_set": "Arrivo previsto il {date}, dalle {from} alle {until}",
+  "status.arrival_preparing": "In preparazione per un arrivo, dalle {from} alle {until}"
 }

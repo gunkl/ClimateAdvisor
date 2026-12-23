@@ -90,3 +90,31 @@ get_schedule_week:
       selector:
         config_entry:
           integration: climate_advisor
+
+set_arrival_window:
+  fields:
+    entry_id:
+      required: true
+      example: "01JABCDEFGHJKMNPQRSTVWXYZ"
+      selector:
+        config_entry:
+          integration: climate_advisor
+    earliest:
+      required: true
+      example: "2026-12-24 17:00:00"
+      selector:
+        datetime:
+    latest:
+      required: true
+      example: "2026-12-24 19:00:00"
+      selector:
+        datetime:
+
+clear_arrival_window:
+  fields:
+    entry_id:
+      required: true
+      example: "01JABCDEFGHJKMNPQRSTVWXYZ"
+      selector:
+        config_entry:
+          integration: climate_advisor

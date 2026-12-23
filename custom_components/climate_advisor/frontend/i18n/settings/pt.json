@@ -403,6 +403,9 @@
   "settings.tou_during.lower": "Reduzir",
   "settings.tou_lower_by": "Reduzir em",
   "settings.tou_during.off": "Desligado",
+  "settings.tou_on_arrival": "Se alguém chegar a casa",
+  "settings.tou_arrival.stay": "Manter o plano",
+  "settings.tou_arrival.comfort": "Voltar ao conforto",
   "settings.awake_schedule_entity.description": "Opcional. Um horário do Home Assistant que está ligado enquanto a sua casa está acordada, para que cada dia possa ter as suas próprias horas: o início de um bloco é a hora de acordar desse dia e o fim é a hora de deitar. Se se deitar depois da meia-noite, continue o bloco no dia seguinte. Os intervalos inferiores a 3 horas são ignorados. Um dia sem bloco usa a hora de acordar e a hora de deitar.",
   "settings.awake_schedule_entity.label": "Horário acordado",
   "settings.periods.entity": "Horário ou entidade ligar/desligar",
@@ -440,5 +443,7 @@
   "settings.enum.linked_cooling_order.room_first": "Esta divisão primeiro",
   "settings.enum.linked_cooling_order.main_first": "Zona principal primeiro",
   "settings.linked_turns_when_home.label": "Alternar em casa",
-  "settings.linked_turns_when_home.description": "Para aprender cada equipamento em separado, esta divisão e a zona principal alternam por vezes: um funciona sozinho durante cerca de uma hora quando já precisa de funcionar. Desligado: só quando não está ninguém em casa, o que raramente ajuda se a casa quase não arrefece durante o dia. Ligado: também quando está em casa e acordado, até 4 vezes por dia. Aprende mais depressa, e a zona que espera pode ficar um pouco mais fria ou mais quente do que o objetivo."
+  "settings.linked_turns_when_home.description": "Para aprender cada equipamento em separado, esta divisão e a zona principal alternam por vezes: um funciona sozinho durante cerca de uma hora quando já precisa de funcionar. Desligado: só quando não está ninguém em casa, o que raramente ajuda se a casa quase não arrefece durante o dia. Ligado: também quando está em casa e acordado, até 4 vezes por dia. Aprende mais depressa, e a zona que espera pode ficar um pouco mais fria ou mais quente do que o objetivo.",
+  "settings.arrival_grace_minutes.label": "Margem da janela de chegada",
+  "settings.arrival_grace_minutes.description": "Minutos em que a casa continua confortável depois de uma janela de chegada terminar sem ninguém em casa. Depois volta às temperaturas de Ausente ou Férias."
 }

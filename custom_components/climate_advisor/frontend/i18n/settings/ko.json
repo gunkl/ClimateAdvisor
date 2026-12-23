@@ -403,6 +403,9 @@
   "settings.tou_during.lower": "낮춤",
   "settings.tou_lower_by": "낮출 폭",
   "settings.tou_during.off": "끔",
+  "settings.tou_on_arrival": "누군가 집에 오면",
+  "settings.tou_arrival.stay": "계획 유지",
+  "settings.tou_arrival.comfort": "쾌적 온도로 전환",
   "settings.awake_schedule_entity.description": "선택 사항. 가족이 깨어 있는 동안 켜져 있는 Home Assistant 일정입니다. 요일마다 시간을 다르게 정할 수 있습니다. 블록의 시작이 그날의 기상 시간이고 끝이 취침 시간입니다. 자정 이후에 잠자리에 들면 다음 날에 블록을 이어서 그리세요. 3시간 미만의 빈 시간은 무시됩니다. 블록이 없는 날에는 기상 시간과 취침 시간 설정을 사용합니다.",
   "settings.awake_schedule_entity.label": "깨어 있는 시간 일정",
   "settings.periods.entity": "일정 또는 켜기/끄기 구성요소",
@@ -440,5 +443,7 @@
   "settings.enum.linked_cooling_order.room_first": "이 방 먼저",
   "settings.enum.linked_cooling_order.main_first": "주 구역 먼저",
   "settings.linked_turns_when_home.label": "재실 중 번갈아 작동",
-  "settings.linked_turns_when_home.description": "각 기기를 따로 학습하기 위해 이 방과 메인 구역이 가끔 번갈아 작동합니다. 어차피 작동해야 할 때 한쪽만 약 한 시간 동안 작동합니다. 끔: 집에 아무도 없을 때만 하며, 낮에 거의 식지 않는 집에서는 도움이 되는 일이 드뭅니다. 켬: 집에 있고 깨어 있을 때도 하루 최대 4회 합니다. 더 빨리 학습하며, 기다리는 구역은 목표보다 조금 서늘하거나 따뜻해질 수 있습니다."
+  "settings.linked_turns_when_home.description": "각 기기를 따로 학습하기 위해 이 방과 메인 구역이 가끔 번갈아 작동합니다. 어차피 작동해야 할 때 한쪽만 약 한 시간 동안 작동합니다. 끔: 집에 아무도 없을 때만 하며, 낮에 거의 식지 않는 집에서는 도움이 되는 일이 드뭅니다. 켬: 집에 있고 깨어 있을 때도 하루 최대 4회 합니다. 더 빨리 학습하며, 기다리는 구역은 목표보다 조금 서늘하거나 따뜻해질 수 있습니다.",
+  "settings.arrival_grace_minutes.label": "도착 시간대 여유",
+  "settings.arrival_grace_minutes.description": "집에 아무도 없이 도착 시간대가 끝난 뒤 집을 쾌적하게 유지하는 시간(분)입니다. 그 후 외출 또는 휴가 온도로 돌아갑니다."
 }

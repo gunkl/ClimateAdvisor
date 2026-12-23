@@ -172,10 +172,16 @@ def test_unload_cancelling_everything_does_not_hang_and_returns_every_slot(procs
 
 def test_a_timed_out_worker_gives_its_slot_back(procs) -> None:
     async def go() -> None:
-        slow_a, slow_b = _run(timeout_s=0.05), _run(timeout_s=0.05)
-        waiter = _run()
+        # The event loop's clock is moved by hand, so no timeout can pass before the test wants it to, however slow the
+        # machine is; the timeout itself is still the real one.
+        loop = asyncio.get_running_loop()
+        real_time, moved = loop.time, 0.0
+        loop.time = lambda: real_time() + moved
+        slow_a, slow_b = _run(timeout_s=1000.0), _run(timeout_s=1000.0)
+        waiter = _run(timeout_s=100000.0)
         await _settle()
-        assert len(procs) == 2
+        assert len(procs) == 2  # both slots taken: the third job waits
+        moved = 1001.0
         for t in (slow_a, slow_b):
             with pytest.raises(po.ProcessJobError, match="timed out"):
                 await t

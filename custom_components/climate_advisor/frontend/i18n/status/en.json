@@ -321,5 +321,9 @@
   "status.hold.linked_turn": "{zone} {family, select, cool {cools} other {heats}} alone for about an hour to learn what each device does; this zone waits",
   "status.hold.linked_standing_in_main": "{zone} is not responding, so this zone heats the whole house",
   "status.hold.linked_standing_in_room": "{zone} is not responding, so this room heats itself",
-  "status.auto.early_start": "starting early — {mode, select, cool {cooling} other {heating}} to reach {temp} by {time}{learning, select, yes { (a fixed lead for now: this home is not learned well enough yet)} other {}}"
+  "status.auto.early_start": "starting early — {mode, select, cool {cooling} other {heating}} to reach {temp} by {time}{learning, select, yes { (a fixed lead for now: this home is not learned well enough yet)} other {}}",
+  "status.auto.tou_high_cost_arrival": "TOU high-cost period active{ends} — usual temperatures, because someone came home",
+  "status.auto.arrival": "ready for an arrival between {from} and {until} — {mode, select, heat {heating to the comfort temperature} cool {cooling to the comfort temperature} other {holding the comfort temperature}}{late, select, yes {, comfortable from about {comfortable}} other {}}{learning, select, yes { (the times are estimates: this home is not learned well enough yet)} other {}}",
+  "status.arrival_set": "Arrival expected {date}, {from} to {until}",
+  "status.arrival_preparing": "Getting ready for an arrival, {from} to {until}"
 }

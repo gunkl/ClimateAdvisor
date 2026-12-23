@@ -43,6 +43,7 @@ from . import (
 )
 from . import assistant_helper as ah
 from . import emitter_limiter as el
+from .arrival_window_live import ArrivalWindowLive
 from .automation import linked_sentence_msg
 from .blower_learning import WOULD_HELP_KEY
 from .comfort_periods import active_period, stored_periods
@@ -670,6 +671,10 @@ def _feature_states(
         out["fireplace"] = fireplace
     if (steering := _steering(coordinator, config)) is not None:
         out["steering"] = steering
+    arrival = getattr(coordinator, "arrival", None)
+    window = arrival.describe() if isinstance(arrival, ArrivalWindowLive) else None
+    if window is not None:
+        out["arrival_window"] = {k: v for k, v in window.items() if k != "target_f"}
     blocks = _read(coordinator, "outdoor_air_blocks")
     if isinstance(blocks, list) and blocks:
         reason_path = "binary_sensor.windows_recommended.state_attributes.reason.state"
@@ -697,6 +702,8 @@ def _feature_states(
             out["heat_source"]["outage"] = outage
     if ventilation_configured(config):
         out["ventilator"] = _ventilator(hass, coordinator, config, texts)
+    if (night := _night_temperatures(coordinator, config)) is not None:
+        out["night_temperatures"] = night
     if config.get("sleep_indoor_temp_entity"):
         out["bedroom_sensor_in_charge"] = data.get("sleep_indoor_sensor_active") is True
     if config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) in EMITTER_HEATING_SYSTEMS:
@@ -736,6 +743,19 @@ def _feature_states(
         out["away_off"] = away_off
     out["learning"] = _learning(coordinator, data)
     return out
+
+
+def _night_temperatures(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
+    """``assistant_helper.night_temperatures`` for the band the thermostat commands use (``coordinator.current_hold``)
+    and whether Climate Advisor is setting it now; None before today's plan exists."""
+    hold = _read(coordinator, "current_hold")
+    if hold is None:
+        return None
+    writes = _read(getattr(coordinator, "automation_engine", None), "tou_bank_gates_pass") is True
+    enabled = bool(getattr(coordinator, "_automation_enabled", True))
+    return ah.night_temperatures(
+        hold.band, in_control=writes and enabled, unit=str(config.get("temp_unit", FAHRENHEIT))
+    )
 
 
 def _with_main_name(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
@@ -877,8 +897,16 @@ def _safety_limits(config: Mapping[str, Any]) -> dict[str, Any]:
 def _tou_period(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
     """Issue #1984 (parts B and C): while a high-cost period whose schedule says Lower (or Off) changes the band, what
     it does (``during``), until when, and the heating (cooling) temperature it holds (the zone's unit; for Off the safe
-    temperature heating or cooling is off to). None otherwise."""
+    temperature heating or cooling is off to). When someone came home during it and the schedule says "Go to comfort",
+    that the usual temperatures are back, and why. None otherwise."""
     try:
+        came_home = coordinator._tou_peak_relaxed()
+        if came_home is not None:  # "Go to comfort": back to the usual temperatures until the period ends
+            return {
+                "during": came_home.during,
+                "until": came_home.end.isoformat() if came_home.end is not None else None,
+                "usual_temperatures_because": "someone_came_home",
+            }
         peak = coordinator._tou_peak_now()
         if not getattr(peak, "adjusts", False):
             return None
@@ -1139,9 +1167,9 @@ class DescribeZoneTool(Tool):
         "temperature it is aiming for, the indoor and outdoor temperature, the day type, occupancy, any pause, "
         "hold or manual override with its reason, whether it runs the furnace blower to even out the rooms, today's "
         "plan and short briefing, tomorrow's forecast, the live state of each feature the zone uses (comfort "
-        "period, high-cost period, off while away, safe temperatures, fireplace, room steering, outdoor air blocks, "
-        "heat source and backup, heating demand, ventilator, bedroom sensor, learning) and, for a zone with "
-        "rooms, the Rooms card's register (or valve) advice per room. Changes nothing."
+        "period, night temperatures, high-cost period, off while away, safe temperatures, fireplace, room steering, "
+        "outdoor air blocks, heat source and backup, heating demand, ventilator, bedroom sensor, learning) and, for a "
+        "zone with rooms, the Rooms card's register (or valve) advice per room. Changes nothing."
     )
     annotations = READ_ONLY
     integration = DOMAIN

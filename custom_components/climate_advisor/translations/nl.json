@@ -500,7 +500,8 @@
           "guest_toggle_invert": "Gastschakelaar omkeren",
           "welcome_home_debounce_seconds": "Rustperiode ‘Welkom thuis’",
           "away_strategy_main": "Hoofdthermostaat bij afwezigheid",
-          "away_strategy_second": "Extra thermostaat bij afwezigheid"
+          "away_strategy_second": "Extra thermostaat bij afwezigheid",
+          "arrival_grace_minutes": "Uitloop van het aankomstvenster"
         },
         "data_description": {
           "home_toggle_entity": "Een entiteit (input_boolean, switch, enz.) die aangeeft of er iemand thuis is. AAN = thuis, UIT = weg.",
@@ -511,7 +512,8 @@
           "guest_toggle_invert": "Schakel in als je schakelaar AAN meldt als er GEEN gasten zijn.",
           "welcome_home_debounce_seconds": "Minimale tijd tussen ‘Welkom thuis’-notificaties. Als je vertrekt en binnen dit venster terugkeert, wordt de notificatie onderdrukt. Stel in op 0 om altijd te melden.",
           "away_strategy_main": "Wat de hoofdthermostaat doet zolang er niemand thuis is. Afwezigheidstemperaturen: zoals voorheen. Uit: uitgezet bij afwezigheid (of alleen op vakantie); kan geen andere thermostaat verwarmen of koelen, dan blijft hij op uw laagste of hoogste veilige temperatuur, zodat het huis beschermd blijft, ook zonder wifi of Home Assistant. Een open deur of raam zet de verwarming nog steeds uit, ook onder de laagste veilige temperatuur. De veilige temperaturen stelt u in bij Temperatuurinstellingen; is er een leeg, dan geldt de vakantietemperatuur. Geldt meteen. Helemaal uit: start nooit zolang er niemand thuis is, ook niet als reserve of voorbij een veilige temperatuur, dus in de winter kunnen leidingen bevriezen en in de zomer kan het huis oververhit raken. Het eindigt als er iemand thuis is of een aankomstvenster begint.",
-          "away_strategy_second": "Hetzelfde voor de extra thermostaat. Voorbeeld: de ketel op Uit, de warmtepomp houdt de afwezigheidstemperaturen; reageert de warmtepomp niet meer, dan start de ketel alleen onder de laagste veilige temperatuur. Geldt meteen."
+          "away_strategy_second": "Hetzelfde voor de extra thermostaat. Voorbeeld: de ketel op Uit, de warmtepomp houdt de afwezigheidstemperaturen; reageert de warmtepomp niet meer, dan start de ketel alleen onder de laagste veilige temperatuur. Geldt meteen.",
+          "arrival_grace_minutes": "Minuten dat het huis comfortabel blijft nadat een aankomstvenster eindigt zonder dat er iemand thuis is. Daarna gelden weer de temperaturen voor Afwezig of Vakantie. Een aankomstvenster stel je in met de actie ‘Aankomstvenster instellen’. Geldt meteen."
         }
       },
       "schedule": {
@@ -556,7 +558,8 @@
           "preheat_max": "Voorverwarmen tot maximaal",
           "precool_min": "Voorkoelen tot minimaal",
           "during_period": "Tijdens de periode",
-          "lower_by_f": "Verlagen met"
+          "lower_by_f": "Verlagen met",
+          "on_arrival": "Als iemand thuiskomt"
         },
         "data_description": {
           "name": "Een korte naam voor dit tijdgebonden tariefschema (bijv. ‘Zomerpiek’).",
@@ -569,7 +572,8 @@
           "preheat_max": "Optioneel. Op verwarmingsdagen verwarmt Climate Advisor vóór deze periode voor, tot de bovenkant van je comfortbereik. Stel een temperatuur in om eerder te stoppen. Op of onder je comfortverwarmingstemperatuur wordt niet voorverwarmd. Laat leeg voor geen limiet.",
           "precool_min": "Optioneel. Op koeldagen koelt Climate Advisor vóór deze periode voor, tot de onderkant van je comfortbereik. Stel een temperatuur in om eerder te stoppen. Op of boven je comfortkoeltemperatuur wordt niet voorgekoeld. Laat leeg voor geen limiet.",
           "during_period": "Wat er gebeurt tijdens deze periode met hoog tarief. Normaal: uw gewone comfortbereik. Verlagen: de verwarming wordt de hele periode met de waarde hieronder lager gezet (de koeling hoger), nooit voorbij uw laagste (hoogste) veilige temperatuur; aan het einde van de periode komt het normale bereik terug. Uit: de verwarming blijft uit tot uw laagste veilige temperatuur (de koeling tot de hoogste; als die niet zijn ingesteld, de vakantietemperaturen), waar de thermostaat zelf verwarmt of koelt, tot de periode eindigt.",
-          "lower_by_f": "Alleen gebruikt als Tijdens de periode Verlagen is: hoeveel lager de verwarming (of hoger de koeling) wordt gezet tijdens deze periode. Standaard 2,2 °C (4 °F)."
+          "lower_by_f": "Alleen gebruikt als Tijdens de periode Verlagen is: hoeveel lager de verwarming (of hoger de koeling) wordt gezet tijdens deze periode. Standaard 2,2 °C (4 °F).",
+          "on_arrival": "Wat er gebeurt als iemand tijdens deze periode in het lege huis thuiskomt. Bij het plan blijven: Verlagen of Uit gaat door tot de periode eindigt. Naar comfort gaan: je gewone temperaturen komen meteen terug (’s nachts de slaaptemperaturen), tot de periode eindigt."
         }
       },
       "comfort_periods": {
@@ -851,7 +855,8 @@
       "room_fireplace_duplicate": "Een andere kamer heeft de open haard al. Maar één kamer kan hem hebben.",
       "away_off_safety_heat_blank_warning": "Een thermostaat staat op Uit zolang er niemand thuis is en de laagste veilige temperatuur is leeg, dus hij wordt op de vakantie-verwarmingstemperatuur gehouden. Stel een laagste veilige temperatuur in om meer te besparen. Verstuur opnieuw om dit te behouden.",
       "away_off_safety_cool_blank_warning": "Een thermostaat staat op Uit zolang er niemand thuis is en de hoogste veilige temperatuur is leeg, dus hij wordt op de vakantie-koeltemperatuur gehouden. Stel een hoogste veilige temperatuur in om meer te besparen. Verstuur opnieuw om dit te behouden.",
-      "away_full_off_warning": "Helemaal uit: Climate Advisor start deze thermostaat niet zolang er niemand thuis is, ook niet als reserve of voorbij een veilige temperatuur. In de winter kunnen leidingen bevriezen en in de zomer kan het huis oververhit raken. Verstuur opnieuw om dit te behouden."
+      "away_full_off_warning": "Helemaal uit: Climate Advisor start deze thermostaat niet zolang er niemand thuis is, ook niet als reserve of voorbij een veilige temperatuur. In de winter kunnen leidingen bevriezen en in de zomer kan het huis oververhit raken. Verstuur opnieuw om dit te behouden.",
+      "schedule_on_arrival_choose": "Kies wat er gebeurt als iemand tijdens deze periode thuiskomt en verstuur opnieuw."
     }
   },
   "issues": {
@@ -1488,6 +1493,12 @@
         "room_first": "Deze kamer eerst",
         "main_first": "Hoofdzone eerst"
       }
+    },
+    "schedule_on_arrival": {
+      "options": {
+        "stay": "Bij het plan blijven",
+        "comfort": "Naar comfort gaan"
+      }
     }
   },
   "services": {
@@ -1572,6 +1583,34 @@
           "description": "De Climate Advisor-zone (configuratie-item) waarop deze aanroep van toepassing is. Vereist: met meer dan één geconfigureerde zone kan het serviceregister van HA anders niet weten voor welke zone een aanroep bedoeld is."
         }
       }
+    },
+    "set_arrival_window": {
+      "name": "Aankomstvenster instellen",
+      "description": "Vertelt een zone wanneer er iemand thuis wordt verwacht. Zolang er niemand is, verwarmt of koelt ze zo dat het huis op de vroegste tijd comfortabel is. Is er kort na de laatste tijd niemand aangekomen, dan gelden weer de temperaturen voor Afwezig of Vakantie. Een nieuw venster vervangt het vorige.",
+      "fields": {
+        "earliest": {
+          "name": "Vroegste aankomst",
+          "description": "Vanaf deze tijd is het huis comfortabel. Een tijd die al voorbij is, betekent vanaf nu."
+        },
+        "latest": {
+          "name": "Laatste aankomst",
+          "description": "Hoogstens 12 uur na de vroegste aankomst."
+        },
+        "entry_id": {
+          "name": "Zone",
+          "description": "De Climate Advisor-zone (configuratie-item) waarop deze aanroep van toepassing is. Vereist: met meer dan één geconfigureerde zone kan het serviceregister van HA anders niet weten voor welke zone een aanroep bedoeld is."
+        }
+      }
+    },
+    "clear_arrival_window": {
+      "name": "Aankomstvenster wissen",
+      "description": "Vergeet het aankomstvenster van een zone. Is er niemand thuis, dan gelden de temperaturen voor Afwezig of Vakantie meteen weer.",
+      "fields": {
+        "entry_id": {
+          "name": "Zone",
+          "description": "De Climate Advisor-zone (configuratie-item) waarop deze aanroep van toepassing is. Vereist: met meer dan één geconfigureerde zone kan het serviceregister van HA anders niet weten voor welke zone een aanroep bedoeld is."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1598,6 +1637,15 @@
     },
     "set_by_awake_schedule": {
       "message": "Het wakker-schema {schedule} bepaalt deze tijd. Wijzig hem daar, of maak ‘Wakker-schema’ leeg in de instellingen van deze zone (Configureren > Schema) om de tijd hier in te stellen."
+    },
+    "arrival_window_order": {
+      "message": "De laatste aankomsttijd moet na de vroegste liggen. Er is niets gewijzigd."
+    },
+    "arrival_window_past": {
+      "message": "Dit aankomstvenster is al voorbij. Er is niets gewijzigd."
+    },
+    "arrival_window_wide": {
+      "message": "Een aankomstvenster mag hoogstens 12 uur duren. Er is niets gewijzigd."
     }
   }
 }

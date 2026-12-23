@@ -140,14 +140,19 @@ def _bucket_indoor_sensors(
     return {k: (round(sum(v) / len(v), 2) if v else None) for k, v in vals.items()}
 
 
-def _bucket_hold(group: list[dict[str, Any]]) -> dict[str, float]:
+def _bucket_hold(group: list[dict[str, Any]]) -> dict[str, Any]:
     """The bucket's ``hold_lower``/``hold_upper`` (Issue #1406), or {} when no row in it carried them.
 
     Same rule as ``lower``/``upper`` (the mean of the rows, 1 dp), with each row contributing the band the chart drew
     for it: its hold when it has one, else its ``lower``/``upper`` (on those rows the hold IS the band schedule). So an
     hour or a day that is part bank and part not averages the drawn band, never the hold rows alone. Buckets without
     any hold row get no keys (the ``comfort_target`` precedent), and the chart draws their ``lower``/``upper``.
+    Rows with ``band_off`` (Issue #1985, nothing drawn) are left out; a bucket of only such rows is ``band_off`` too.
     """
+    drawn = [e for e in group if not e.get("band_off")]
+    if not drawn:
+        return {"band_off": True} if group else {}
+    group = drawn
     if not any(e.get("hold_lower") is not None and e.get("hold_upper") is not None for e in group):
         return {}
     out: dict[str, float] = {}
@@ -327,6 +332,7 @@ class ChartStateLog:
         band_sensor: str | None = None,
         hold_lower: float | None = None,
         hold_upper: float | None = None,
+        band_off: bool | None = None,
         windows_planned: bool | None = None,
         humidity: float | None = None,
         feelslike: float | None = None,
@@ -401,6 +407,7 @@ class ChartStateLog:
             when True, so ordinary rows stay as small as before; absent means "no override".
         band_sensor: entity id of the sensor Climate Advisor was reading for comfort on this row, i.e. the sensor the
             Target Band applied to (the bedroom sensor in the sleep window; Issue #1230 R2). Written when known.
+        band_off: Issue #1985, True while every thermostat was completely off, so the chart drew no band.
         hold_lower/hold_upper: the band the chart DREW at this instant when it differs from ``lower``/``upper``
             (Issue #1406): a time-of-use bank drawn as the hold the thermostat is told (an Away cool bank to 77 F in a
             60-80 F band: 60-77, where ``lower``/``upper`` keep the band schedule's 77-80), the schedule band while a
@@ -481,6 +488,8 @@ class ChartStateLog:
         if hold_lower is not None and hold_upper is not None:
             entry["hold_lower"] = hold_lower
             entry["hold_upper"] = hold_upper
+        if band_off:
+            entry["band_off"] = True
         if windows_planned is not None:
             entry["windows_planned"] = bool(windows_planned)
         for key, val in (

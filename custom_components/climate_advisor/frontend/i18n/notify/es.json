@@ -133,5 +133,7 @@
   "notify.entity.heating_output_entity": "Entidad «potencia de calefacción»",
   "notify.linked_main_stands_in": "{zone} no responde. {main} calienta toda la casa hasta que vuelva.",
   "notify.linked_rooms_stand_in": "{zone} no responde. Las habitaciones vinculadas se calientan solas hasta que vuelva.",
-  "notify.linked_heating_back": "{zone} vuelve a responder. La casa se calienta de nuevo como elegiste."
+  "notify.linked_heating_back": "{zone} vuelve a responder. La casa se calienta de nuevo como elegiste.",
+  "notify.arrival_expired": "Nadie llegó antes de las {time}, así que la casa vuelve a sus temperaturas de {occupancy, select, vacation {Vacaciones} other {Fuera}}.",
+  "notify.title.arrival_expired": "No llegó nadie"
 }

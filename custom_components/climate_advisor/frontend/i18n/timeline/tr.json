@@ -221,5 +221,11 @@
   "timeline.step_short.pre_heat_start.early": "{ready} saatinde {target} sıcaklığa ulaşmak için ısıtmaya erken başlar.",
   "timeline.step_short.pre_cool_start.early": "{ready} saatinde {target} sıcaklığa ulaşmak için soğutmaya erken başlar.",
   "timeline.next_automation.preheat_start.early": "Zamanında {temp} için erken ısıtma",
-  "timeline.next_automation.precool_start.early": "Zamanında {temp} için erken soğutma"
+  "timeline.next_automation.precool_start.early": "Zamanında {temp} için erken soğutma",
+  "timeline.step.setpoint_change.arrival_start": "{t}: CA evi {ready} itibarıyla beklenen varışa hazırlar, {floor} ile {ceiling} arası.",
+  "timeline.step.setpoint_change.arrival_end": "{t}: kimse gelmediyse CA {floor} ile {ceiling} arasına döner.",
+  "timeline.step_short.setpoint_change.arrival_start": "Evi {ready} itibarıyla beklenen varışa hazırlar, {floor} ile {ceiling} arası.",
+  "timeline.step_short.setpoint_change.arrival_end": "Kimse gelmediyse: {floor} ile {ceiling} arasına döner.",
+  "timeline.next_automation.arrival_start": "Evi varışa hazırla",
+  "timeline.next_automation.arrival_end": "Kimse gelmezse Dışarıda sıcaklıklarına dön"
 }

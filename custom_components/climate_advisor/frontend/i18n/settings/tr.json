@@ -403,6 +403,9 @@
   "settings.tou_during.lower": "Düşür",
   "settings.tou_lower_by": "Düşürme miktarı",
   "settings.tou_during.off": "Kapalı",
+  "settings.tou_on_arrival": "Biri eve gelirse",
+  "settings.tou_arrival.stay": "Planda kal",
+  "settings.tou_arrival.comfort": "Konfora geç",
   "settings.awake_schedule_entity.description": "İsteğe bağlı. Haneniz uyanıkken açık olan bir Home Assistant programı; böylece her günün kendi saatleri olabilir: bir bloğun başlangıcı o günün uyanma saati, bitişi ise yatma saatidir. Gece yarısından sonra yatıyorsanız bloğu ertesi güne devam ettirin. 3 saatten kısa boşluklar yok sayılır. Bloğu olmayan bir gün, uyanma saatini ve yatma saatini kullanır.",
   "settings.awake_schedule_entity.label": "Uyanık olma programı",
   "settings.periods.entity": "Zamanlama veya açık/kapalı varlığı",
@@ -440,5 +443,7 @@
   "settings.enum.linked_cooling_order.room_first": "Önce bu oda",
   "settings.enum.linked_cooling_order.main_first": "Önce ana bölge",
   "settings.linked_turns_when_home.label": "Evdeyken sırayla çalış",
-  "settings.linked_turns_when_home.description": "Her cihazı tek başına öğrenmek için bu oda ve ana bölge bazen sırayla çalışır: biri, zaten çalışması gerektiğinde yaklaşık bir saat tek başına çalışır. Kapalı: yalnızca evde kimse yokken; gündüz neredeyse hiç soğumayan bir evde bu nadiren işe yarar. Açık: siz evde ve uyanıkken de, günde en fazla 4 kez. Daha hızlı öğrenir ve bekleyen bölge hedefinden biraz daha serin veya sıcak olabilir."
+  "settings.linked_turns_when_home.description": "Her cihazı tek başına öğrenmek için bu oda ve ana bölge bazen sırayla çalışır: biri, zaten çalışması gerektiğinde yaklaşık bir saat tek başına çalışır. Kapalı: yalnızca evde kimse yokken; gündüz neredeyse hiç soğumayan bir evde bu nadiren işe yarar. Açık: siz evde ve uyanıkken de, günde en fazla 4 kez. Daha hızlı öğrenir ve bekleyen bölge hedefinden biraz daha serin veya sıcak olabilir.",
+  "settings.arrival_grace_minutes.label": "Varış aralığı ek süresi",
+  "settings.arrival_grace_minutes.description": "Varış aralığı evde kimse yokken bittikten sonra evin kaç dakika konforlu tutulacağı. Ardından Dışarıda veya Tatil sıcaklıklarına dönülür."
 }

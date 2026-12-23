@@ -400,6 +400,7 @@ SCHEDULE_FIELDS: Final[tuple[str, ...]] = (
     "precool_min",
     "during_period",
     "lower_by_f",
+    "on_arrival",
 )
 # Settings stored per comfort period (``entry.data["comfort_periods"]``, Issue #2004): form field -> stored value.
 PERIOD_FIELD_VALUES: Final[dict[str, Callable[[comfort_periods.ComfortPeriod, int], Any]]] = {
@@ -420,6 +421,7 @@ _SCHEDULE_DELTA_KEYS: Final = frozenset({"lower_by_f"})
 _SCHEDULE_IMPLIED_DEFAULTS: Final[dict[str, Any]] = {
     "during_period": "normal",
     "lower_by_f": TOU_LOWER_BY_DEFAULT_F,
+    "on_arrival": "stay",
 }
 
 
@@ -847,10 +849,30 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "choice, never the default: that thermostat never starts while nobody is home, not even as a backup, "
                 "so nothing protects against frozen pipes in winter or an overheated house in summer.",
             ),
+            # Issue #1981
+            GuideStep(
+                ("arrival_grace_minutes",),
+                note="Optional. To come home to a comfortable house, let a button or automation call the action "
+                "climate_advisor.set_arrival_window with the earliest and latest arrival. The house is comfortable "
+                "at the earliest time, and goes back to away this many minutes after the latest if nobody came.",
+            ),
         ),
         doc="docs/configuration-options.md#occupancy",
-        aliases=("away mode", "home", "vacation", "guest", "occupancy", "presence"),
+        aliases=(
+            "away mode",
+            "arrival",
+            "coming home",
+            "get home",
+            "heading home",
+            "before i get home",
+            "home",
+            "vacation",
+            "guest",
+            "occupancy",
+            "presence",
+        ),
         entities=("sensor.occupancy_mode",),
+        services=("set_arrival_window", "clear_arrival_window"),
         questions=(
             "Turn off the heating while we are away",
             "What happens when everyone leaves the house?",
@@ -861,6 +883,10 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Keep the boiler from ever starting while we are away",
             "Could the pipes freeze while nobody is home?",
             "Save energy when the house is empty",
+            "Warm the house up before I get home",
+            "I'm heading home, have it comfortable when I arrive",
+            "Expect me between 5 and 7 tonight",
+            "Is it safe to switch the heating off completely while nobody is home?",
         ),
     ),
     "doors_windows": FeatureGuide(
@@ -1296,11 +1322,17 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             ),
             GuideStep(
                 note="A high-cost period set to Lower applies while someone is home, awake or asleep, and lowers "
-                "whatever applies then, a comfort period included. Set to Off, it also applies while you are away."
+                "whatever applies then, a comfort period included. Set to Off, it also applies while you are away. If "
+                "its schedule says Go to comfort, it stops applying once someone comes home during it."
             ),
             GuideStep(
                 note="Rooms and the bedroom sensor move the thermostat only while someone is home, so that the room, "
                 "not the hallway, reaches the temperature that applies."
+            ),
+            GuideStep(
+                note="It is cooler (or warmer) at night because the sleep temperatures apply from bedtime to wake-up "
+                "time. An overnight pre-cool or a high-cost period set to Lower can move them further. The bedroom "
+                "sensor only decides which room is measured. Asking what a zone is doing says whether they apply now."
             ),
             GuideStep(
                 note="With Start early on, the temperature of the next wake-up or comfort period applies ahead of its "
@@ -1312,6 +1344,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "its lowest or highest safe temperature."
             ),
             GuideStep(note="Guest mode counts as home."),
+            GuideStep(
+                note="While an arrival is expected (climate_advisor.set_arrival_window), the empty house gets the "
+                "temperatures for someone home, from the warm-up until somebody arrives or the window is over. A "
+                "high-cost period set to Lower or Off still applies."
+            ),
         ),
         doc="docs/configuration-options.md#temperature-setpoints",
         aliases=("which temperature applies", "priority", "comes first", "conflict", "overlap", "several features"),
@@ -1320,6 +1357,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Which setting comes first at night?",
             "Two features want a different temperature, which one applies?",
             "Does a comfort period still count during peak hours?",
+            "Why is it cooler right now?",
+            "Why is this room colder or warmer than usual tonight?",
+            "Is the house warm for my arrival even though it is on away?",
         ),
     ),
     "linked_zones": FeatureGuide(
@@ -1391,6 +1431,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "My room has its own air conditioner and the central system cools it too",
             "Can the bedroom unit heat first and the furnace only help when it is not enough?",
             "I want only the units in the rooms to heat, not the boiler",
+            "Does the linked room get ready for our arrival too?",
+            "Which heater goes first, the one in the bedroom or the main one?",
             "Why does one zone wait while the other one is cooling?",
             "How can the bedroom heater be learned faster next to the main heating?",
         ),
@@ -1450,10 +1492,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "its pre-heat or pre-cool may go.",
             ),
             GuideStep(
-                ("during_period", "lower_by_f"),
+                ("during_period", "lower_by_f", "on_arrival"),
                 "Optional, per schedule, during the period: Normal, Lower (heating set lower, cooling higher, by the "
                 "amount you choose) or Off (heating or cooling off until the house reaches a safe temperature). The "
-                "normal range comes back when the period ends.",
+                "normal range comes back when the period ends. For Lower and Off, also choose what happens if someone "
+                "comes home during it: stay with the plan, or go to comfort (your usual temperatures).",
             ),
             GuideStep(("default_tou_lead_minutes",), "Optional: how long before a period to start."),
         ),
@@ -1466,6 +1509,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Use less electricity in the high-cost hours",
             "Limit how far it pre-heats",
             "What does it do while the price is high?",
+            "Warm the house again when I get home during peak hours",
+            "I came home and the heating is still lowered for the expensive hours",
         ),
     ),
     "notifications": FeatureGuide(
@@ -1875,6 +1920,7 @@ _SAME: Final[dict[str, str]] = {_root_word: name for name, group in {
     "heating": ("heat", "heating", "furnace", "heated"),
     "away": ("away", "leave", "leaving", "left", "nobody", "everyone", "gone", "absent"),
     "vacation": ("vacation", "holiday", "trip"),
+    "arrive": ("arrive", "arrival", "arriving", "land", "landing"),
     "weekend": ("weekend", "saturday", "sunday", "friday", "weekday", "monday"),
     "bedtime": ("bedtime", "bed"),
     "sleep": ("sleep", "sleeping", "asleep"),
@@ -1900,6 +1946,12 @@ _SAME: Final[dict[str, str]] = {_root_word: name for name, group in {
     "test": ("test", "trial"),
 }.items() for _root_word in group}
 # fmt: on
+# Coming home, as people say it. "Home" and "back" alone say nothing (_FILLER: "someone is home", "turn it back on"),
+# so the whole phrase is read as an arrival.
+_COMING_HOME: Final = re.compile(
+    r"\b(?:(?:be|get|gets|getting|got|come|comes|coming|came|head|heading|return|returning|due|expected|way)\s+"
+    r"(?:back\s+home|home|back(?!\s+(?:on|to|up|off|in)\b))|return(?:ing)?\s+from)\b"
+)
 # How much a guide says about a word, by where it says it.
 _IN_NAME: Final = 1.0
 _IN_QUESTION: Final = 0.9
@@ -1927,6 +1979,7 @@ def _root(word: str) -> str:
 def _asked_words(text: str) -> set[str]:
     """The words of ``text`` that say what it is about, as _root gives them."""
     joined = re.sub(r"\bpre-(?=heat|cool)", "pre", text.casefold().replace("\u2019", "'"))
+    joined = _COMING_HOME.sub("arrive", joined)
     return {_root(w) for w in re.findall(r"[^\W_]+", joined) if len(w) > 1 and w not in _FILLER}
 
 
@@ -2213,6 +2266,7 @@ SETUP_WARNING_EXCLUSIONS: Final[dict[str, str]] = {
     "period_start_early_needs_schedule": _BLOCKS_SAVE,
     "schedule_days_required": _BLOCKS_SAVE,
     "schedule_start_end_equal": _BLOCKS_SAVE,
+    "schedule_on_arrival_choose": _BLOCKS_SAVE,
     "shadow_same_as_primary": _BLOCKS_SAVE,
     "thresholds_must_be_ascending": _BLOCKS_SAVE,
     "unknown_engine": _BLOCKS_SAVE,
@@ -2254,6 +2308,17 @@ def entity_problem(config_key: str, entity_id: str, name: str, criticality: str,
     return problem(
         "entity", summary, todo, setting=config_key, entity_id=entity_id, status=status, importance=criticality
     )
+
+
+def night_temperatures(band: Any, *, in_control: bool, unit: str) -> dict[str, Any]:
+    """describe_zone's ``night_temperatures``: whether the thermostat is held to the zone's night (sleep) temperatures
+    now, and to which ones. ``band``: the band the thermostat commands use, never the clock. ``in_control``: Climate
+    Advisor is setting that band (not with its Automation switch off, a manual change, an open door or window or a fan
+    session). ``heat`` / ``cool`` are the range held, so they include an overnight pre-cool or a Lower high-cost
+    period; left out when night temperatures do not apply. Shares no bedtime or wake-up time."""
+    if not (in_control and getattr(band, "night", False) is True):
+        return {"apply_now": False}
+    return {"apply_now": True, "heat": display_temp(band.floor, unit), "cool": display_temp(band.ceiling, unit)}
 
 
 # --------------------------------------------------------------------------------------------------------------------

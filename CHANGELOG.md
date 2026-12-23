@@ -3,6 +3,42 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.113] — 2026-12-23
+
+### Fixed
+- **#1985: Status follows who is home right away.** After you left, came home, or turned Vacation or Guest on or off, Status, "For you" and Home Assistant's assistant could keep the old line for up to 30 minutes, for example "completely off while nobody is home" after the heating was back on. They now change with the thermostat, and so does a changed "When away" choice. The thermostat gets no extra commands.
+- **#1985: "For you" and the Away banner no longer reassure you while everything is off.** With the heating and cooling completely off, "For you" says so and names what is left without protection, instead of "The house is holding steady". If the other thermostat stops responding, it says that. The banner no longer claims Away temperatures are in use, and neither does it or "For you" while the house gets ready for an arrival.
+- **#1985: The chart shows no target band while everything is completely off.** It returns when you come home, and is drawn from an expected arrival on.
+- **#1943: Home Assistant's assistant understands more ways of saying you're coming home.** "How do I tell it when we'll be home?" now finds the help for expected arrivals, and "Why is the bedroom colder tonight?" explains which temperature applies.
+
+### Developer
+- #1985: `_push_occupancy_card_status` re-renders the occupancy-dependent fields after a confirmed change, the away timer and a new "When away" choice (display only, no cycle). Chart rows gain an optional `band_off` (older versions ignore it and draw the band), and `chart_data` a `band_off` flag. `lower` / `upper`, the forecast and the comfort score are unchanged.
+- `tests/test_worker_cap_1730.py`: the timed-out worker test moves the event loop's clock itself, so a slow machine can't fail it.
+
+## [1.0.112] — 2026-12-23
+
+### Changed
+- **#1981: A new home is ready for an arrival far more often.** Until Climate Advisor knows your home, it now starts earlier the more degrees there are to make up, still at most 4 hours ahead. In simulated homes with 8 °F (4.4 °C) to make up, those comfortable in time rose from 42 to 88 % with forced air, 62 to 96 % with radiators and 67 to 92 % with underfloor heating. Many are ready about an hour early. Until your home is learned, Status and the action's answer call the times estimates.
+
+### Developer
+- #1981: `early_start.arrival_lead_minutes()` and `resolve_early_start(for_arrival=True)`; Start early keeps its fixed lead (a 2-3 °F night step gains nothing in simulation). `describe()` gains `home_learned_well_enough`.
+
+## [1.0.111] — 2026-12-23
+
+### Added
+- **#1943: Ask Home Assistant's assistant "Why is it cooler right now?" at night.** It now sees whether a zone is on its night temperatures and which ones they are, in your unit. The answer comes from what the thermostat is told, not from the clock, so it is right with an awake schedule, an overnight pre-cool, Start early, an expected arrival, while you are away and after a change by hand. Your bedtimes and sleep history are not shared.
+
+### Developer
+- #1943: describe_zone `night_temperatures` (`apply_now`, `heat`, `cool`) from `ComfortBand.night`, which `select_comfort_band` sets (display only, not compared), and `assistant_helper.night_temperatures`.
+
+## [1.0.110] — 2026-12-23
+
+### Fixed
+- **#1378: The chart shows tonight's pre-cool, not the next night's.** On some hot nights the chart's upper edge was about 2 °F away from the temperature your thermostat was holding. It could show a pre-cool on a night that had none, or leave out one that was running. The predicted temperature line uses the same band. The thermostat itself was right.
+
+### Developer
+- `_compute_target_band_schedule` takes the pre-cool in force (`pre_cool_held`) and the instant a planned one starts (`pre_cool_from`). The `chart_band` / `generated` row in `surface_divergences.json` is gone: it named #1089, but tolerated this fault.
+
 ## [1.0.109] — 2026-12-23
 
 ### Added
@@ -15,6 +51,30 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 ### Developer
 - #1986: `linked_group.py` decides (pure), `linked_group_live.py` runs it in the main zone's coordinator and hands each engine a `SafetyHold` (`HOLD_LINKED`; band context `linked_zone`). The regular check, bedtime, wake-up and pre-cooling writes all take it, and so do the forecast and the chart. New scenario event `linked_share`; three pending scenarios.
+
+## [1.0.108] — 2026-12-23
+
+### Added
+- **#1981: Come home to a comfortable house.** Tell Climate Advisor when somebody is expected, with the new action **Set arrival window** (an earliest and a latest time), from a dashboard button, an automation or a script. While everyone is away the house warms up or cools down so it is comfortable at the earliest time, starting at most 4 hours ahead. Somebody arriving ends the window. If nobody has come 15 minutes after the latest time (**Arrival Window Grace**, per zone), the Away or Vacation temperatures come back and you get one notification. The Status tab, the plan, the chart and the Activity list show it. A new estimate from the same trip moves the window without a pause in the heating, so an "I'm heading home" button can use a live travel time. Nothing changes until you set a window.
+
+### Developer
+- #1981: `arrival_window.py` (pure) and `arrival_window_live.py` (`coordinator.arrival`); band context `arrival`; the lead time is `early_start.resolve_early_start`'s. Services `set_arrival_window` / `clear_arrival_window` return the window. New state key `arrival_window`, setting `arrival_grace_minutes`. The simulator gains an `arrival_window` event; its occupancy events now also reach `coordinator.arrival`.
+
+## [1.0.107] — 2026-12-23
+
+### Fixed
+- **#2004: During a comfort period with its own cooling temperature, the plan gives the right window and fan times.** The plan, Next Automation and the briefing still used your normal cooling temperature for when to close the windows, when air conditioning takes over and when to reopen them. In a 76 °F home with a 73 °F period, the plan could say 2 PM when air conditioning would take over at 10 AM. The thermostat and the fan themselves already followed the period.
+
+## [1.0.106] — 2026-12-23
+
+### Added
+- **#1984: Choose what happens when someone comes home during a high-cost period.** A time-of-use schedule set to Lower or Off during its period now has **If someone comes home**. **Stay with the plan** (the default, as before) keeps Lower or Off until the period ends. **Go to comfort** brings your usual temperatures back as soon as Away or Vacation ends, until the period ends, with the sleep temperatures at night. Status says why. If everyone leaves again, the Away or Vacation temperatures and your Lower or Off choice return.
+
+### Fixed
+- **#1984: The daily briefing's description of the day fits a high-cost period.** Read during a period set to Lower or Off, it could still say "I'll hold 68°F through the day". It now adds that the lower temperature applies until the period ends.
+
+### Developer
+- #1984: `peak_arrival.PeakArrival` remembers the last arrival (saved in the zone state) and answers `_tou_peak_now` / `_tou_peak_windows`, so every surface reads the same period. The schedule field `on_arrival` is stored only when it is not the default.
 
 ## [1.0.105] — 2026-12-23
 

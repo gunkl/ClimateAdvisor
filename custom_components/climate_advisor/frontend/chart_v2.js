@@ -1495,10 +1495,13 @@
     // Issue #1406: a row carrying hold_lower/hold_upper is drawn as that hold (a past time-of-use bank as what the
     // thermostat held, the same band the live chart drew); older rows and ordinary rows keep lower/upper.
     const _histHold = e => e.hold_lower != null && e.hold_upper != null;
-    const histBandUpper = log.map(e => ({ x: _parseTs(e.ts), y: _histHold(e) ? e.hold_upper : e.upper })).filter(p => p.y != null && p.x <= nowMs);
-    const histBandLower = log.map(e => ({ x: _parseTs(e.ts), y: _histHold(e) ? e.hold_lower : e.lower })).filter(p => p.y != null && p.x <= nowMs);
+    const histBandUpper = log.map(e => ({ x: _parseTs(e.ts), y: e.band_off ? null : _histHold(e) ? e.hold_upper : e.upper, off: !!e.band_off })).filter(p => (p.y != null || p.off) && p.x <= nowMs);
+    const histBandLower = log.map(e => ({ x: _parseTs(e.ts), y: e.band_off ? null : _histHold(e) ? e.hold_lower : e.lower, off: !!e.band_off })).filter(p => (p.y != null || p.off) && p.x <= nowMs);
     const futBandUpper = (chartData.target_band || []).map(e => ({ x: _parseTs(e.ts), y: e.upper })).filter(p => p.x > nowMs);
     const futBandLower = (chartData.target_band || []).map(e => ({ x: _parseTs(e.ts), y: e.lower })).filter(p => p.x > nowMs);
+    // Issue #1985: with every thermostat completely off no band is kept: null points break the line (and its fill), in the
+    // past rows and from now until the next hour that has one (an arrival).
+    if (chartData.band_off) { histBandUpper.push({ x: nowMs, y: null }); histBandLower.push({ x: nowMs, y: null }); }
     const bandUpper = [..._stepHeld(histBandUpper), ...futBandUpper].sort((a, b) => a.x - b.x);
     const bandLower = [..._stepHeld(histBandLower), ...futBandLower].sort((a, b) => a.x - b.x);
     if (bandUpper.length > 0 || bandLower.length > 0) {

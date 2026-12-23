@@ -403,6 +403,9 @@
   "settings.tou_during.lower": "Reducir",
   "settings.tou_lower_by": "Reducir en",
   "settings.tou_during.off": "Apagado",
+  "settings.tou_on_arrival": "Si alguien llega a casa",
+  "settings.tou_arrival.stay": "Seguir con el plan",
+  "settings.tou_arrival.comfort": "Volver al confort",
   "settings.awake_schedule_entity.description": "Opcional. Un horario de Home Assistant que está activado mientras tu hogar está despierto, para que cada día tenga sus propias horas: el inicio de un bloque es la hora de despertarse de ese día y su final es la hora de dormir. Si la hora de dormir es después de medianoche, continúa el bloque en el día siguiente. Los huecos de menos de 3 horas se ignoran. Un día sin bloque usa la hora de despertarse y la hora de dormir.",
   "settings.awake_schedule_entity.label": "Horario despierto",
   "settings.periods.entity": "Horario o entidad de encendido/apagado",
@@ -440,5 +443,7 @@
   "settings.enum.linked_cooling_order.room_first": "Esta habitación primero",
   "settings.enum.linked_cooling_order.main_first": "Zona principal primero",
   "settings.linked_turns_when_home.label": "Turnarse en casa",
-  "settings.linked_turns_when_home.description": "Para aprender cada equipo por separado, esta habitación y la zona principal a veces se turnan: uno funciona solo durante cerca de una hora cuando de todos modos tiene que funcionar. Desactivado: solo cuando no hay nadie en casa, lo que rara vez ayuda si la casa apenas se enfría durante el día. Activado: también cuando estás en casa y despierto, hasta 4 veces al día. Aprende más rápido, y la zona que espera puede quedar un poco más fría o más cálida que su objetivo."
+  "settings.linked_turns_when_home.description": "Para aprender cada equipo por separado, esta habitación y la zona principal a veces se turnan: uno funciona solo durante cerca de una hora cuando de todos modos tiene que funcionar. Desactivado: solo cuando no hay nadie en casa, lo que rara vez ayuda si la casa apenas se enfría durante el día. Activado: también cuando estás en casa y despierto, hasta 4 veces al día. Aprende más rápido, y la zona que espera puede quedar un poco más fría o más cálida que su objetivo.",
+  "settings.arrival_grace_minutes.label": "Margen de la ventana de llegada",
+  "settings.arrival_grace_minutes.description": "Minutos que la casa sigue confortable cuando termina una ventana de llegada sin nadie en casa. Después vuelve a las temperaturas de Fuera o Vacaciones."
 }

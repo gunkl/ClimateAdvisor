@@ -403,6 +403,9 @@
   "settings.tou_during.lower": "Réduit",
   "settings.tou_lower_by": "Réduire de",
   "settings.tou_during.off": "Arrêt",
+  "settings.tou_on_arrival": "Si quelqu’un rentre",
+  "settings.tou_arrival.stay": "Garder le plan",
+  "settings.tou_arrival.comfort": "Revenir au confort",
   "settings.awake_schedule_entity.description": "Facultatif. Un planning Home Assistant activé tant que votre foyer est éveillé, pour que chaque jour ait ses propres heures : le début d’un bloc est l’heure du réveil de ce jour et sa fin est l’heure du coucher. Pour un coucher après minuit, prolongez le bloc sur le jour suivant. Les trous de moins de 3 heures sont ignorés. Un jour sans bloc utilise l’heure du réveil et l’heure du coucher.",
   "settings.awake_schedule_entity.label": "Planning d’éveil",
   "settings.periods.entity": "Planning ou entité marche/arrêt",
@@ -440,5 +443,7 @@
   "settings.enum.linked_cooling_order.room_first": "Cette pièce d’abord",
   "settings.enum.linked_cooling_order.main_first": "Zone principale d’abord",
   "settings.linked_turns_when_home.label": "Alterner en présence",
-  "settings.linked_turns_when_home.description": "Pour apprendre chaque appareil séparément, cette pièce et la zone principale alternent parfois : l’un fonctionne seul pendant environ une heure quand il doit fonctionner de toute façon. Désactivé : seulement quand personne n’est à la maison, ce qui aide rarement si la maison se refroidit peu en journée. Activé : aussi quand vous êtes à la maison et éveillé, jusqu’à 4 fois par jour. L’apprentissage est plus rapide, et la zone qui attend peut devenir un peu plus fraîche ou plus chaude que sa cible."
+  "settings.linked_turns_when_home.description": "Pour apprendre chaque appareil séparément, cette pièce et la zone principale alternent parfois : l’un fonctionne seul pendant environ une heure quand il doit fonctionner de toute façon. Désactivé : seulement quand personne n’est à la maison, ce qui aide rarement si la maison se refroidit peu en journée. Activé : aussi quand vous êtes à la maison et éveillé, jusqu’à 4 fois par jour. L’apprentissage est plus rapide, et la zone qui attend peut devenir un peu plus fraîche ou plus chaude que sa cible.",
+  "settings.arrival_grace_minutes.label": "Marge de la fenêtre d’arrivée",
+  "settings.arrival_grace_minutes.description": "Minutes pendant lesquelles la maison reste confortable après la fin d’une fenêtre d’arrivée sans personne à la maison. Elle revient ensuite aux températures Absent ou Vacances."
 }

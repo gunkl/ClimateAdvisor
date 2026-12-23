@@ -8,6 +8,17 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Developer
 - #1986: Groundwork for linked zones; nothing changes for any zone yet. A room zone linked to a main zone will record that zone's temperature and heating on its chart rows (`near_f`, `near_u`) and learn its own heater apart from the warmth that comes from there (v4 terms `c_n`, `q_n`; `linked_zones.py`). There is no setting to link zones until the next step. An unlinked zone's fit is identical to 1.0.66, 1.0.74 and 1.0.93 on the same history.
 
+## [1.0.95] — 2026-12-23
+
+### Added
+- **#1983: Wait before switching back.** In a zone with two thermostats, once the backup has taken over, the thermostat that dropped out must respond without a break for 10 minutes before it gets its job back, so flaky Wi-Fi no longer starts and stops the backup. The backup keeps the house comfortable meanwhile. Set it from 0 (at once, as before) to 60 minutes under Configure, Core Settings. There is no wait when you pick a heat source yourself, or when the backup stops responding too.
+
+### Changed
+- **#1983: You are always told when the thermostat is back.** The notification is sent once, when it really gets its job back, now also with **Backup takeover** set to Right away. Dropping out again during the wait sends nothing new.
+
+### Developer
+- #1983: `source_switch_back.SwitchBack` (`coordinator.switch_back`) holds the returned thermostat in the router (`HOLD_SWITCH_BACK`). The wait is in memory only: after a restart the selected thermostat gets its job back.
+
 ## [1.0.94] — 2026-12-23
 
 ### Fixed

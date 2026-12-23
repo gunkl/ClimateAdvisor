@@ -127,7 +127,7 @@
         },
         "data_description": {
           "zone_name": "Un nombre corto para esta zona (p. ej., \"Dormitorio\"). Se muestra en Ajustes → Dispositivos y servicios y en el selector de zona del panel. Se sugiere a partir del nombre de tu entidad de clima; edítalo como quieras.",
-          "wake_time": "La hora a la que tu hogar suele despertarse. Climate Advisor empieza a calentar o enfriar hasta tu temperatura de confort antes de esa hora.",
+          "wake_time": "La hora a la que tu hogar suele despertarse. A esa hora, Climate Advisor cambia a tu temperatura de confort.",
           "sleep_time": "La hora a la que tu hogar suele irse a dormir. A esa hora, Climate Advisor cambia a tu temperatura de ausencia/sueño.",
           "briefing_time": "Cuándo enviar la notificación del resumen climático diario con la previsión del día y el plan de climatización.",
           "briefing_notifications_enabled": "Envía el resumen diario programado como notificación push para esta zona. Solo la primera zona está activada por defecto, para que un hogar con varias zonas no envíe una copia por zona. Podrás cambiarlo más tarde en Notificaciones."
@@ -496,11 +496,13 @@
         "data": {
           "wake_time": "Hora de despertarse",
           "sleep_time": "Hora de dormir",
+          "awake_schedule_entity": "Horario despierto",
           "briefing_time": "Hora del resumen diario"
         },
         "data_description": {
-          "wake_time": "La hora a la que tu hogar suele despertarse. Climate Advisor empieza a calentar o enfriar hasta tu temperatura de confort antes de esa hora.",
+          "wake_time": "La hora a la que tu hogar suele despertarse. A esa hora, Climate Advisor cambia a tu temperatura de confort.",
           "sleep_time": "La hora a la que tu hogar suele irse a dormir. A esa hora, Climate Advisor cambia a tu temperatura de ausencia/sueño.",
+          "awake_schedule_entity": "Opcional. Un horario de Home Assistant que está activado mientras tu hogar está despierto, para que cada día tenga sus propias horas: el inicio de un bloque es la hora de despertarse de ese día y su final es la hora de dormir. Si la hora de dormir es después de medianoche, continúa el bloque en el día siguiente. Los huecos de menos de 3 horas se ignoran. Un día sin bloque usa la hora de despertarse y la hora de dormir.",
           "briefing_time": "Cuándo enviar la notificación del resumen climático diario con la previsión del día y el plan de climatización."
         }
       },
@@ -1471,6 +1473,9 @@
     },
     "temperature_setting_heat_not_below_cool": {
       "message": "La temperatura de calefacción ({heat}) debe ser inferior a la temperatura de refrigeración ({cool}) del mismo ajuste. No se ha cambiado nada."
+    },
+    "set_by_awake_schedule": {
+      "message": "El horario despierto {schedule} fija esta hora. Cámbiala allí, o vacía «Horario despierto» en los ajustes de esta zona (Configurar > Horario) para fijar la hora aquí."
     }
   }
 }

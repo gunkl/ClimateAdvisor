@@ -35,6 +35,7 @@ from enum import StrEnum
 from typing import Any, Protocol, cast
 
 from . import i18n
+from .awake_schedule import SleepPlan
 from .const import (
     DEFAULT_NATURAL_VENT_DELTA,
     FAN_MODE_DISABLED,
@@ -828,6 +829,7 @@ class TimelineSnapshot:
     # configuration
     wake_time: time | None = None
     sleep_time: time | None = None
+    sleep_plan: SleepPlan | None = None  # Issue #2008: with an awake schedule, each date's own times (else None)
     fan_mode: str = "disabled"  # whole_house_fan | hvac_fan | disabled (never "both": Issue #1175)
     # Issue #1505: the nat-vent gate's settings, so the plan simulation runs the fan in a window hour exactly when the
     # live gate would (``decide_nat_vent_gate``); None = the segment's ceiling stands in for the comfort ceiling.
@@ -1216,8 +1218,10 @@ def _interp(points: Sequence[tuple[float, float]], t: float, keys: Sequence[floa
     return v0 if t1 <= t0 else v0 + (v1 - v0) * (t - t0) / (t1 - t0)
 
 
-def asleep_at(at: datetime, wake: time | None, sleep: time | None) -> bool:
+def asleep_at(at: datetime, wake: time | None, sleep: time | None, plan: SleepPlan | None = None) -> bool:
     """In the sleep window (automation._in_sleep_window, Issue #1376): wraps midnight unless sleep < wake."""
+    if plan is not None:
+        return plan.in_sleep(at)
     if wake is None or sleep is None:
         return False
     t = at.time().replace(second=0, microsecond=0)
@@ -1268,7 +1272,7 @@ def build_segments(snap: TimelineSnapshot, end: datetime) -> list[Segment]:
     day = start.date() - timedelta(days=1)
     while day <= end.date():
         for t in (snap.wake_time, snap.sleep_time):
-            if t is not None:
+            if t is not None and snap.sleep_plan is None:
                 cut = datetime.combine(day, t, tzinfo=start.tzinfo)
                 if start < cut < end:
                     cuts.add(cut)
@@ -1276,6 +1280,8 @@ def build_segments(snap: TimelineSnapshot, end: datetime) -> list[Segment]:
         if start < mid < end:
             cuts.add(mid)  # day-mode boundary
         day += timedelta(days=1)
+    if snap.sleep_plan is not None:
+        cuts.update(at for at in snap.sleep_plan.events(start, end) if start < at < end)
     if snap.pre_cool_trigger is not None and start < snap.pre_cool_trigger < end:
         cuts.add(snap.pre_cool_trigger)
     if snap.tou_precondition_start is not None and start < snap.tou_precondition_start < end:
@@ -1297,7 +1303,7 @@ def build_segments(snap: TimelineSnapshot, end: datetime) -> list[Segment]:
         seg_end = ordered[i + 1] if i + 1 < len(ordered) else end
         occ = _occupancy_for(snap, cut)
         band = snap.band_at(cut, occ)
-        asleep = asleep_at(cut, snap.wake_time, snap.sleep_time)
+        asleep = asleep_at(cut, snap.wake_time, snap.sleep_time, snap.sleep_plan)
         floor, ceiling = band.floor, band.ceiling
         overlay = None
         if (
@@ -2123,7 +2129,7 @@ def _clip_to_awake(snap: TimelineSnapshot, a: datetime, b: datetime) -> tuple[da
     """A window period never runs into the sleep window (nobody is awake to close it): end it at bedtime."""
     if snap.sleep_time is None:
         return a, b, "planned_end"
-    if asleep_at(a, snap.wake_time, snap.sleep_time):
+    if asleep_at(a, snap.wake_time, snap.sleep_time, snap.sleep_plan):
         wake = _next_wake(snap, a)  # a span that starts before the occupant is up starts when they are
         if wake is None or wake >= b:
             return None
@@ -2131,6 +2137,8 @@ def _clip_to_awake(snap: TimelineSnapshot, a: datetime, b: datetime) -> tuple[da
     bed = datetime.combine(a.date(), snap.sleep_time, tzinfo=a.tzinfo)
     if bed <= a:
         bed += timedelta(days=1)
+    if snap.sleep_plan is not None:
+        bed = snap.sleep_plan.next_bed(a) or b
     if b > bed:
         return (a, bed, "bedtime") if bed - a >= timedelta(minutes=WINDOW_MIN_SPAN_MIN) else None
     return a, b, "planned_end"
@@ -2640,7 +2648,7 @@ def build_timeline(
                 "context": seg.context,
                 "mode": seg.mode,
             }
-            if snap.wake_time is not None and minute == snap.wake_time and not seg.asleep:
+            if _starts_at(snap, seg.start, snap.wake_time, wake=True) and not seg.asleep:
                 if snap.sleep_sensor_label:
                     facts["sensor"] = snap.primary_sensor_label
                     add(
@@ -2662,7 +2670,7 @@ def build_timeline(
                         target_f=facts["setpoint"],
                         mode=seg.mode,
                     )
-            elif snap.sleep_time is not None and minute == snap.sleep_time and seg.asleep:
+            elif _starts_at(snap, seg.start, snap.sleep_time, wake=False) and seg.asleep:
                 if snap.sleep_sensor_label:
                     facts.update({"sensor": snap.sleep_sensor_label, "wake": _next_wake(snap, seg.start)})
                     add(
@@ -2689,6 +2697,8 @@ def build_timeline(
             at = seg.start
             if minute == time(0, 0) and snap.wake_time is not None:
                 at = datetime.combine(seg.start.date(), snap.wake_time, tzinfo=seg.start.tzinfo)
+                if snap.sleep_plan is not None:
+                    at = _next_wake(snap, seg.start) or seg.start
             if at > now:
                 add(
                     at,
@@ -3028,7 +3038,16 @@ def _regen_text(reasons: Sequence[str]) -> str | None:
     return ",".join(shown) if shown else None
 
 
+def _starts_at(snap: TimelineSnapshot, at: datetime, fixed: time | None, *, wake: bool) -> bool:
+    """``at`` is a wake-up (``wake``) or bedtime: the fixed time, or with an awake schedule that date's own."""
+    if snap.sleep_plan is not None:
+        return at == (snap.sleep_plan.last_wake(at) if wake else snap.sleep_plan.last_bed(at))
+    return fixed is not None and at.time().replace(second=0, microsecond=0) == fixed
+
+
 def _next_wake(snap: TimelineSnapshot, after: datetime) -> datetime | None:
+    if snap.sleep_plan is not None:
+        return snap.sleep_plan.next_wake(after)
     if snap.wake_time is None:
         return None
     cand = datetime.combine(after.date(), snap.wake_time, tzinfo=after.tzinfo)

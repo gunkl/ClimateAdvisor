@@ -399,6 +399,8 @@
   "settings.tou_during.lower": "خفض",
   "settings.tou_lower_by": "الخفض بمقدار",
   "settings.tou_during.off": "إيقاف",
+  "settings.awake_schedule_entity.description": "اختياري. جدول في Home Assistant يكون مشغّلًا ما دامت أسرتك مستيقظة، بحيث يكون لكل يوم أوقاته الخاصة: بداية الفترة هي وقت الاستيقاظ في ذلك اليوم ونهايتها هي وقت النوم. إذا كان وقت النوم بعد منتصف الليل، فأكمل الفترة في اليوم التالي. يتم تجاهل الفجوات التي تقل عن 3 ساعات. واليوم الذي لا يحتوي على فترة يستخدم وقت الاستيقاظ ووقت النوم.",
+  "settings.awake_schedule_entity.label": "جدول الاستيقاظ",
   "settings.periods.entity": "جدول أو كيان تشغيل/إيقاف",
   "settings.periods.heat": "درجة حرارة التدفئة",
   "settings.periods.cool": "درجة حرارة التبريد",

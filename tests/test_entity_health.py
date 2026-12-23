@@ -313,6 +313,7 @@ class TestRegistryShape:
             "vacation_toggle_entity",
             "guest_toggle_entity",
             "outdoor_air_block_entity",  # Issue #1867
+            "awake_schedule_entity",  # Issue #2008
             "ventilation_entity",  # Issue #1914
             "ventilation_outdoor_air_entity",
             "ventilation_level_entity",

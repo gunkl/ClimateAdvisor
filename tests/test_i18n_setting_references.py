@@ -33,6 +33,7 @@ LANGS = json.loads((PKG / "frontend" / "i18n" / "index.json").read_text(encoding
 MENU_AI = "ha:options.step.init.menu_options.ai_settings"
 MENU_CORE = "ha:options.step.init.menu_options.core"
 MENU_SENSORS = "ha:options.step.init.menu_options.sensors"
+MENU_SCHEDULE = "ha:options.step.init.menu_options.schedule"
 MENU_GITHUB = "ha:options.step.init.menu_options.github_settings"
 MENU_LEARNING = "ha:options.step.init.menu_options.advanced"
 FIELD_FAN = "ha:options.step.sensors.data.fan_entity"
@@ -57,6 +58,10 @@ REFERENCES: dict[str, list[str]] = {
     "ha:issues.ai_settings_unified.description": [MENU_AI],
     "ha:issues.builtin_claude_removed.description": [MENU_AI],
     "ha:issues.weather_no_forecast.fix_flow.step.init.description": [MENU_CORE],  # Issues #1860, #1864
+    "ha:exceptions.set_by_awake_schedule.message": [
+        MENU_SCHEDULE,
+        "ha:options.step.schedule.data.awake_schedule_entity",
+    ],  # Issue #2008
     "ha:config.step.unit.description": [MENU_CORE],
     "ha:config.step.unit.data_description.temp_unit": [MENU_CORE],
     "ha:config.error.whf_command_only_warning": [MENU_SENSORS],

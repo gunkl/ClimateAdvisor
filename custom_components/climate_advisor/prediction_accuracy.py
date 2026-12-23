@@ -42,6 +42,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from . import hvac_season, i18n
+from .awake_schedule import plan_from_token
 from .chart_log import epoch_range
 from .const import (
     ENGINE_V3,
@@ -821,6 +822,9 @@ def _hhmm(value: Any) -> tuple[int, int] | None:
 
 def _sleep_boundaries(lo: float, hi: float, tz: tzinfo, sleep_time: Any, wake_time: Any) -> list[float]:
     """Epochs of every bedtime and wake time in ``[lo, hi]`` (local clock; an empty window has none)."""
+    plan = plan_from_token(sleep_time)
+    if plan is not None:  # Issue #2008: each date's own times
+        return [t.timestamp() for t in plan.events(datetime.fromtimestamp(lo, tz), datetime.fromtimestamp(hi, tz))]
     st, wt = _hhmm(sleep_time), _hhmm(wake_time)
     if st is None or wt is None or st == wt:
         return []

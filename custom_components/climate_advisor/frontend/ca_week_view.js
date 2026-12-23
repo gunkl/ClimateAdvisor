@@ -16,6 +16,7 @@
   var root = typeof window !== 'undefined' ? window : this;
   var NARROW = 560; // px: below this a week column has no room for a name
   var HEIGHT = { week: 264, day: 360 };
+  var VIEWS = ['list', 'day', 'week'];
   var LABEL = 15; // px: a block shorter than one line of text shows its colour only
   var COLORS = ['--c3', '--c5', '--c4', '--c1', '--c2']; // blue and orange last: they read as cooling and heating
 
@@ -78,13 +79,13 @@
 
   // The calendar's markup for one view ('day' or 'week').
   function html(w, view, day, narrow) {
-    var big = view === 'day', all = w.days.map(function (_d, n) { return n; });
+    var big = view === 'day', kind = big ? 'day' : 'week', all = w.days.map(function (_d, n) { return n; });
     var hours = '<div class="wk-h" aria-hidden="true">' + [3, 6, 9, 12, 15, 18, 21].map(function (h) {
       return '<span style="top:' + h / 0.24 + '%">' + esc(clock(h * 60)) + '</span>';
     }).join('') + '</div>';
     var name = function (n) { return n || big || narrow ? dayName(w.days[n].date, 'short') : t('dashboard.week.today'); };
-    return '<div class="wk-days ' + view + '">' + all.map(function (n) { return dayButton(w, n, big ? day : null, name(n)); }).join('') + '</div>' +
-      '<div class="wk-cal ' + view + '">' + hours + (big ? [day] : all).map(function (n) { return column(w, n, big); }).join('') + '</div>' +
+    return '<div class="wk-days ' + kind + '">' + all.map(function (n) { return dayButton(w, n, big ? day : null, name(n)); }).join('') + '</div>' +
+      '<div class="wk-cal ' + kind + '">' + hours + (big ? [day] : all).map(function (n) { return column(w, n, big); }).join('') + '</div>' +
       '<div class="wk-foot">' + untimed(w) + '<div>' + esc(t('dashboard.week.other', { temps: pair(w, w.other) })) +
       ' <a href="/config/helpers" target="_top">' + esc(t('dashboard.week.edit')) + '</a></div></div>';
   }
@@ -176,7 +177,7 @@
     }
     seg.addEventListener('click', function (e) {
       var b = e.target.closest('[data-view]');
-      if (b) show(b.getAttribute('data-view'));
+      if (b) show(VIEWS[VIEWS.indexOf(b.getAttribute('data-view'))]);
     });
     body.addEventListener('click', function (e) {
       var b = e.target.closest('[data-day]');

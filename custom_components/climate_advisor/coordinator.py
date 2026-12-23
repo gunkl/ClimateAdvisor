@@ -6338,6 +6338,35 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return ()
         return tuple((a, b, p.name or p.entity) for a, b, p in live.windows(now, now + ahead))
 
+    def apply_main_zone_settings(self, settings: Mapping[str, Any]) -> bool:
+        """Take the home/away toggles and TOU schedules a linked room zone runs with from ``settings`` (Issue #1986).
+
+        Called when the main zone was loaded again, disabled or deleted; False when nothing changed. The toggles are
+        watched anew and the occupancy moves at once if they say so (the main zone's change was confirmed there)."""
+        changed = [k for k in linked_zones.FOLLOWED_KEYS if self.config.get(k) != settings.get(k)]
+        if linked_zones.main_zone_id(settings) is None:  # the main zone was deleted
+            for key in linked_zones.LINK_KEYS:
+                self.config.pop(key, None)
+        if not changed:
+            return False
+        for key in changed:
+            if key in settings:
+                self.config[key] = settings[key]
+            else:
+                self.config.pop(key, None)
+        _LOGGER.info("Main zone's settings changed: %s now in use here (zone=%s)", changed, self._zone_log_id())
+        self._cancel_occupancy_toggle_confirm()
+        self._unsubscribe_occupancy_listeners()
+        self._subscribe_occupancy_listeners()
+        self._unsubscribe_tou_condition_listeners()
+        self._subscribe_tou_condition_listeners()
+        self._spawn(self._async_main_zone_settings_changed())
+        return True
+
+    async def _async_main_zone_settings_changed(self) -> None:
+        await self._apply_confirmed_occupancy_change("main_zone")
+        await self.async_request_refresh()
+
     def _subscribe_tou_condition_listeners(self) -> None:
         """Issue #1565: listen to every TOU schedule's enable entity (schedules change only through a reload)."""
         schedules = self._stored_schedules(self.config.get("schedules") or [])

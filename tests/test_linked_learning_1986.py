@@ -221,3 +221,20 @@ class TestExpectedMainZone:
             and lz.main_zone_id({lz.LINK_MAIN: ""}) is None
         )
         assert lz.main_zone_id({lz.LINK_MAIN: "abc"}) == "abc"
+
+
+def test_a_forecast_skips_points_it_cannot_use_and_reads_nothing_without_a_path() -> None:
+    now = T0 + timedelta(hours=12)
+    later = now + timedelta(hours=1)
+    path = [
+        {"ts": later.isoformat(), "temp": 70.0},
+        {"ts": later.isoformat(), "temp": None},  # no temperature
+        {"ts": (now - timedelta(hours=1)).isoformat(), "temp": 50.0},  # already past
+        {"ts": later.replace(tzinfo=None).isoformat(), "temp": 90.0},  # no time zone
+        {"ts": "not a time", "temp": 90.0},
+    ]
+    near = lz.forecast(now=now, reading_f=68.0, path=path, rows=[])
+    assert near is not None
+    assert list(near.path) == [(now.timestamp(), 68.0), (later.timestamp(), 70.0)]
+    assert lz.forecast(now=now, reading_f=None, path=path[1:], rows=[]) is None
+    assert lz.NeighbourForecast(now=now).temp_at(now.timestamp()) is None

@@ -8099,7 +8099,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     ATTR_LAST_ACTION_REASON: ae._last_action_reason,
                     ATTR_FAN_STATUS: fan,
                     ATTR_WHF_STATUS: self._append_indoor_blind_suffix(self._compute_whf_status(), card="whf"),
-                    ATTR_HVAC_FAN_STATUS: self._append_indoor_blind_suffix(self._compute_hvac_fan_status(), card="hvac"),
+                    ATTR_HVAC_FAN_STATUS: self._append_indoor_blind_suffix(
+                        self._compute_hvac_fan_status(), card="hvac"
+                    ),
                     ATTR_EFFECTIVE_TARGET_TEMP: target,
                 }
             )

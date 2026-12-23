@@ -3,6 +3,17 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.112] — 2026-12-23
+
+### Fixed
+- **#1985: Status follows who is home right away.** After you left, came home, or turned Vacation or Guest on or off, Status, "For you" and Home Assistant's assistant could keep the old line for up to 30 minutes, for example "completely off while nobody is home" after the heating was back on. They now change with the thermostat, and so does a changed "When away" choice. The thermostat gets no extra commands.
+- **#1985: "For you" and the Away banner no longer reassure you while everything is off.** With the heating and cooling completely off, "For you" says so and names what is left without protection, instead of "The house is holding steady". If the other thermostat stops responding, it says that. The banner no longer claims Away temperatures are in use.
+- **#1985: The chart shows no target band while everything is completely off.** It returns when you come home, and is drawn from an expected arrival on.
+- **#1943: Home Assistant's assistant understands more ways of saying you're coming home.** "How do I tell it when we'll be home?" now finds the help for expected arrivals, and "Why is the bedroom colder tonight?" explains which temperature applies.
+
+### Developer
+- #1985: `_push_occupancy_card_status` re-renders the occupancy-dependent fields after a confirmed change, the away timer and a new "When away" choice (display only, no cycle). Chart rows gain an optional `band_off` (older versions ignore it and draw the band), and `chart_data` a `band_off` flag. `lower` / `upper`, the forecast and the comfort score are unchanged.
+
 ## [1.0.111] — 2026-12-23
 
 ### Added

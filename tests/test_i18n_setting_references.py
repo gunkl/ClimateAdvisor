@@ -31,6 +31,7 @@ LANGS = json.loads((PKG / "frontend" / "i18n" / "index.json").read_text(encoding
 # Label sources. "ha:<dotted path>" is translations/<lang>.json; "fe:<key>" is frontend/i18n/<area>/<lang>.json.
 # A trailing "|head" keeps the part before the first colon (a control label such as "Past v4 lines: predicted").
 MENU_AI = "ha:options.step.init.menu_options.ai_settings"
+MENU_LINKED = "ha:options.step.init.menu_options.linked_zone"
 MENU_CORE = "ha:options.step.init.menu_options.core"
 MENU_SENSORS = "ha:options.step.init.menu_options.sensors"
 MENU_SCHEDULE = "ha:options.step.init.menu_options.schedule"
@@ -58,6 +59,7 @@ REFERENCES: dict[str, list[str]] = {
     "ha:issues.ai_settings_unified.description": [MENU_AI],
     "ha:issues.builtin_claude_removed.description": [MENU_AI],
     "ha:issues.weather_no_forecast.fix_flow.step.init.description": [MENU_CORE],  # Issues #1860, #1864
+    "ha:issues.linked_main_removed.description": [MENU_LINKED],  # Issue #1986
     "ha:exceptions.set_by_awake_schedule.message": [
         MENU_SCHEDULE,
         "ha:options.step.schedule.data.awake_schedule_entity",

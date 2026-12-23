@@ -95,6 +95,20 @@
           "fan_entity": "O ventilador, interruptor ou auxiliar liga/desliga que o Climate Advisor liga e desliga (só no modo ventilador da casa toda). Use um auxiliar para acionar qualquer ventilador pela sua própria automação."
         }
       },
+      "linked_zone": {
+        "title": "Zonas ligadas",
+        "description": "Para uma divisão com aquecimento ou arrefecimento próprio numa casa servida também por outra zona. Ligue-a a essa zona principal (até 5 divisões por zona principal). Deixe «Zona principal» em branco para uma zona normal.",
+        "data": {
+          "linked_main_zone": "Zona principal",
+          "linked_follow_occupancy": "Seguir em casa/ausente",
+          "linked_follow_high_cost": "Seguir as horas de ponta"
+        },
+        "data_description": {
+          "linked_main_zone": "A zona que também aquece ou arrefece esta divisão. A divisão mantém as suas temperaturas, horário e aprendizagem, e aprende o seu próprio equipamento à parte do calor da zona principal.",
+          "linked_follow_occupancy": "Ligado: esta divisão usa as alternâncias de presença, férias e convidados da zona principal. Se a zona principal não tiver nenhuma, continuam em uso as da divisão.",
+          "linked_follow_high_cost": "Ligado: esta divisão usa os horários de tarifas da zona principal. Se a zona principal não tiver nenhum, continuam em uso os da divisão."
+        }
+      },
       "occupancy": {
         "title": "Deteção de presença",
         "description": "Configure as entidades de alternância que indicam ao Climate Advisor quem está em casa. Todos os campos são opcionais — deixe em branco se não usar essa funcionalidade.",
@@ -205,6 +219,7 @@
           "schedule": "Horário",
           "scheduler": "Agendador de tarifas",
           "comfort_periods": "Períodos de conforto",
+          "linked_zone": "Zonas ligadas",
           "notifications": "Notificações",
           "advanced": "Aprendizagem e comportamento",
           "classification_thresholds": "Limites por tipo de dia",
@@ -582,6 +597,20 @@
           "delete_period": "Ative e envie para eliminar este período."
         }
       },
+      "linked_zone": {
+        "title": "Zonas ligadas",
+        "description": "Para uma divisão com aquecimento ou arrefecimento próprio numa casa servida também por outra zona. Ligue-a a essa zona principal (até 5 divisões por zona principal). Deixe «Zona principal» em branco para uma zona normal.",
+        "data": {
+          "linked_main_zone": "Zona principal",
+          "linked_follow_occupancy": "Seguir em casa/ausente",
+          "linked_follow_high_cost": "Seguir as horas de ponta"
+        },
+        "data_description": {
+          "linked_main_zone": "A zona que também aquece ou arrefece esta divisão. A divisão mantém as suas temperaturas, horário e aprendizagem, e aprende o seu próprio equipamento à parte do calor da zona principal.",
+          "linked_follow_occupancy": "Ligado: esta divisão usa as alternâncias de presença, férias e convidados da zona principal. Se a zona principal não tiver nenhuma, continuam em uso as da divisão.",
+          "linked_follow_high_cost": "Ligado: esta divisão usa os horários de tarifas da zona principal. Se a zona principal não tiver nenhum, continuam em uso os da divisão."
+        }
+      },
       "notifications": {
         "title": "Preferências de notificação",
         "description": "Escolha as notificações que recebe e em que canais. As notificações push vão para a aplicação móvel; as notificações por email seguem pelo serviço send_email. Os avisos de segurança (por exemplo, a ventoinha da casa a funcionar com o aquecimento ou o ar condicionado) são sempre enviados e não têm interruptor.",
@@ -831,6 +860,10 @@
           "weather_no_forecast_warning": "Este serviço meteorológico não dá previsão diária, de duas vezes por dia nem horária, por isso o Climate Advisor planearia cada dia a partir da temperatura exterior atual. Envie novamente para o manter, ou escolha outro serviço meteorológico."
         }
       }
+    },
+    "linked_main_removed": {
+      "title": "Uma zona principal foi removida",
+      "description": "{zone} estava ligada a {main}, que foi eliminada. {zone} volta a ser uma zona normal e usa as suas próprias definições de presença e horas de ponta. Para a ligar a outra zona, abra Configurar e depois Zonas ligadas."
     },
     "reload_needed": {
       "title": "É necessário recarregar para aplicar as alterações.",

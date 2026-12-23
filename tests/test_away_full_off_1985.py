@@ -398,3 +398,9 @@ def test_a_linked_room_zone_sees_no_heating_from_a_completely_off_main_zone():
     # reading its main zone commands nothing, on either side
     assert (len(main_hass.action_log), len(room_hass.action_log)) == before
     assert main.automation_engine.full_off_now() == frozenset({DAIKIN})
+
+
+def test_a_linked_room_zone_keeps_its_own_when_away_choice():
+    from custom_components.climate_advisor import linked_zones as lz
+
+    assert not {"away_strategy_main", "away_strategy_second"} & set(lz.FOLLOWED_KEYS)

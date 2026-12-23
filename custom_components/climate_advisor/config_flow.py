@@ -20,6 +20,8 @@ from homeassistant.helpers import selector, translation
 from . import (
     ai_settings_sync,
     forecast_source,
+    linked_zones,
+    linked_zones_live,
     prediction_engines,
     reauth,
     room_steering,
@@ -93,6 +95,9 @@ from .const import (
     CONF_HVAC_FAN_RESTRICT_MODE,
     CONF_HVAC_SEASON,
     CONF_INDOOR_HUMIDITY_ENTITY,
+    CONF_LINKED_FOLLOW_HIGH_COST,
+    CONF_LINKED_FOLLOW_OCCUPANCY,
+    CONF_LINKED_MAIN_ZONE,
     CONF_MAIN_SENSOR_LOCATION,
     CONF_MANUAL_GRACE_NOTIFY,
     CONF_MANUAL_GRACE_PERIOD,
@@ -424,6 +429,7 @@ OPTIONS_MENU_OPTIONS = [
     "schedule",
     "scheduler",
     "comfort_periods",
+    "linked_zone",
     "notifications",
     "advanced",
     "classification_thresholds",
@@ -714,6 +720,33 @@ def _backup_delay_minutes(stored: Any) -> int:
     except TypeError, ValueError:
         seconds = float(DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS)
     return int(min(60, max(1, round(seconds / 60))))
+
+
+def linked_section(user_input: Mapping[str, Any]) -> dict[str, Any]:
+    """What the linked zone form saves (Issue #1986): nothing at all without a main zone."""
+    return dict(user_input) if linked_zones.main_zone_id(user_input) else {}
+
+
+def _linked_schema(choices: list[tuple[str, str]], current: Mapping[str, Any]) -> vol.Schema:
+    """The linked zone form: the main zone (blank: an ordinary zone) and what to take from it."""
+    return vol.Schema(
+        {
+            vol.Optional(
+                CONF_LINKED_MAIN_ZONE, description={"suggested_value": linked_zones.main_zone_id(current)}
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[selector.SelectOptionDict(value=zone, label=title) for zone, title in choices],
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Optional(
+                CONF_LINKED_FOLLOW_OCCUPANCY, default=current.get(CONF_LINKED_FOLLOW_OCCUPANCY, True)
+            ): selector.BooleanSelector(),
+            vol.Optional(
+                CONF_LINKED_FOLLOW_HIGH_COST, default=current.get(CONF_LINKED_FOLLOW_HIGH_COST, True)
+            ): selector.BooleanSelector(),
+        }
+    )
 
 
 def _switch_back_minutes(stored: Any) -> int:
@@ -1323,6 +1356,8 @@ class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors = dict(warnings)
             elif not errors:
                 self._data.update(user_input)
+                if linked_zones_live.main_choices(self.hass, None):
+                    return await self.async_step_linked_zone()
                 return await self.async_step_occupancy()
 
         return self.async_show_form(
@@ -1354,6 +1389,19 @@ class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 }
             ),
         )
+
+    async def async_step_linked_zone(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
+        """This zone as a room of a main zone (Issue #1986); only asked when there is a zone to link to."""
+        if user_input is not None:
+            for key in linked_zones.LINK_KEYS:
+                self._data.pop(key, None)
+            self._data.update(linked_section(user_input))
+            main = linked_zones_live.main_entry(self.hass, self._data)
+            if linked_zones.follows_occupancy(self._data, main.data if main else None):
+                return await self.async_step_schedule()  # the main zone's toggles are used: nothing to ask
+            return await self.async_step_occupancy()
+        choices = linked_zones_live.main_choices(self.hass, None)
+        return self.async_show_form(step_id="linked_zone", data_schema=_linked_schema(choices, {}))
 
     async def async_step_occupancy(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
         """Handle the occupancy awareness step."""
@@ -1556,8 +1604,25 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         """Show the options menu."""
         return self.async_show_menu(
             step_id="init",
-            menu_options=OPTIONS_MENU_OPTIONS,
+            menu_options=[o for o in OPTIONS_MENU_OPTIONS if o != "linked_zone" or self._can_link()],
         )
+
+    # ---- Linked zones (Issue #1986) ----
+
+    def _can_link(self) -> bool:
+        """Whether this zone is linked, or there is a zone it can be linked to (a home with one zone never sees it)."""
+        return bool(
+            linked_zones.main_zone_id(self.config_entry.data)
+            or linked_zones_live.main_choices(self.hass, self.config_entry.entry_id)
+        )
+
+    async def async_step_linked_zone(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
+        """This zone as a room of a main zone."""
+        if user_input is not None:
+            await self._commit_section(linked_section(user_input), clearable_keys=linked_zones.LINK_KEYS)
+            return await self.async_step_init()
+        choices = linked_zones_live.main_choices(self.hass, self.config_entry.entry_id)
+        return self.async_show_form(step_id="linked_zone", data_schema=_linked_schema(choices, self.config_entry.data))
 
     # ---- Core Settings ----
 

@@ -3853,7 +3853,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """The Status line while a thermostat is set to Off with nobody home (Issue #1985), else None: the outage
         line (the thermostat in use is out, the Off one starts only past a safe temperature), the hold line (an edge
         held at a safe temperature), or the sources line (which thermostats are off and which keep the band)."""
-        ae = self.automation_engine
+        ae: Any = getattr(self, "automation_engine", None)  # absent while the coordinator is being built
         view_fn = getattr(ae, "away_off_view", None)
         view = view_fn() if callable(view_fn) else None
         if not isinstance(view, dict):
@@ -7205,6 +7205,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 async def _apply_away_setback() -> None:
                     await self._run_occupancy_handler(OCCUPANCY_AWAY)
                     self._append_occupancy_chart_row("occupancy_setback")  # Issue #1425: the band changes here
+                    self._push_occupancy_card_status()
 
                 @callback
                 def _occupancy_away_timer_expired(_now: Any) -> None:
@@ -7234,6 +7235,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1425: a chart row at the change itself, so the Away strip and the band start and end when you left
         # and came home, not at the next 30-minute poll.
         self._append_occupancy_chart_row("occupancy_change")
+        self._push_occupancy_card_status()
         await self._async_save_state()
 
     # ── End occupancy methods ──────────────────────────────────────
@@ -8071,6 +8073,41 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("time-of-use bank card refresh failed", exc_info=True)
             return
         self.async_update_listeners()
+
+    def _push_occupancy_card_status(self) -> None:
+        """Re-render what depends on who is home after the occupancy (or its "When away" choice) changed, Issue #1985.
+
+        Display only (the ``_push_tou_bank_card_status`` pattern): the thermostat was already told, and the day is not
+        planned again. Without it Status, "For you" and the assistant kept the old line until the next 30-minute
+        cycle ("completely off while nobody is home" after coming home). Never raises.
+        """
+        if not getattr(self, "data", None) or not self.automation_engine:
+            return
+        try:
+            ae = self.automation_engine
+            fan = self._compute_fan_status()
+            state = self.hass.states.get(self._control_climate_entity())
+            target, _ = self._compute_effective_target_now(
+                hvac_mode=state.state if state is not None else None,
+                target_temp=read_state_temp_f(state, "temperature", self.config.get("temp_unit", "fahrenheit")),
+                fan_status=fan,
+            )
+            self.data.update(
+                {
+                    ATTR_OCCUPANCY_MODE: self._occupancy_mode,
+                    ATTR_LAST_ACTION_TIME: ae._last_action_time,
+                    ATTR_LAST_ACTION_REASON: ae._last_action_reason,
+                    ATTR_FAN_STATUS: fan,
+                    ATTR_WHF_STATUS: self._append_indoor_blind_suffix(self._compute_whf_status(), card="whf"),
+                    ATTR_HVAC_FAN_STATUS: self._append_indoor_blind_suffix(
+                        self._compute_hvac_fan_status(), card="hvac"
+                    ),
+                    ATTR_EFFECTIVE_TARGET_TEMP: target,
+                }
+            )
+        except Exception:  # noqa: BLE001 - a card refresh must never break an occupancy change
+            _LOGGER.debug("occupancy card refresh failed", exc_info=True)
+        self._push_tou_bank_card_status()
 
     def _apply_outdoor_temp(self, value: float | None, *, record_history: bool) -> None:
         """Propagate a newly-read outdoor temperature to every downstream consumer.
@@ -10336,6 +10373,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.warning("When away: re-plan failed", exc_info=True)
         if self._source_router() is not None:
             await self._async_reroute_heat_sources("when away changed")
+        self._append_occupancy_chart_row(None)  # the chart's band starts or ends here
+        self._push_occupancy_card_status()
 
     def apply_fireplace_heat_hold(self, raw: Any) -> bool:
         """Make a changed heat-hold option take effect at once (Issue #1892, no reload); False when unchanged.
@@ -17934,20 +17973,40 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """
         if raw_band is None:
             raw_band = self._build_target_band_for(now, thermal_model, hourly_forecast_override)
-        return self._chart_fireplace_band(
-            self._chart_widened_band(
-                self._chart_bank_band(
+        return self._chart_kept_band(
+            self._chart_fireplace_band(
+                self._chart_widened_band(
+                    self._chart_bank_band(
+                        now,
+                        thermal_model,
+                        hourly_forecast_override,
+                        self._chart_away_pending_band(now, thermal_model, hourly_forecast_override, raw_band),
+                    ),
                     now,
                     thermal_model,
                     hourly_forecast_override,
-                    self._chart_away_pending_band(now, thermal_model, hourly_forecast_override, raw_band),
                 ),
                 now,
-                thermal_model,
-                hourly_forecast_override,
             ),
             now,
         )
+
+    def _chart_kept_band(self, band: list[dict], now: datetime) -> list[dict]:
+        """The band without the hours in which every thermostat is completely off (Issue #1985), DISPLAY ONLY: nothing
+        keeps a band then. Hours from an arrival window on keep theirs."""
+        off = getattr(getattr(self, "automation_engine", None), "nothing_runs_away", None)
+        occ = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
+        if not band or not callable(off) or occ not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
+            return band
+        now_ts = _band_entry_at(band, now).get("ts")
+
+        def _kept(e: dict) -> bool:
+            if e.get("ts") == now_ts:
+                return off(occ) is not True
+            at = dt_util.parse_datetime(str(e.get("ts")))
+            return at is None or off(occ, dt_util.as_local(at)) is not True
+
+        return [e for e in band if _kept(e)]
 
     def _chart_fireplace_band(self, band: list[dict], now: datetime) -> list[dict]:
         """While the fireplace hold applies, the hour in force now is drawn as the hold (Issue #1545), DISPLAY ONLY.
@@ -18408,7 +18467,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             engine = getattr(self, "automation_engine", None)
             thermal_model = self.control_thermal_model(self._thermal_model if engine else None)
             display = self._chart_display_band(now, thermal_model, raw_band=list(schedule))
-            if not display:
+            if not display or self._chart_band_off():
                 return None, None
             chosen = _band_entry_at(display, now)
             return chosen.get("lower"), chosen.get("upper")
@@ -18416,11 +18475,19 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("chart_log: hold band unavailable", exc_info=True)
             return None, None
 
-    def _read_chart_hold(self) -> dict[str, float]:
-        """chart_log's ``hold_lower``/``hold_upper`` for this row (Issue #1406), or {} when the chart draws the band
+    def _chart_band_off(self) -> bool:
+        """Every thermostat is completely off now (Issue #1985): the chart draws no band."""
+        off = getattr(getattr(self, "automation_engine", None), "nothing_runs_away", None)
+        return callable(off) and off(getattr(self, "_occupancy_mode", OCCUPANCY_HOME)) is True
+
+    def _read_chart_hold(self) -> dict[str, Any]:
+        """``band_off`` while every thermostat is completely off (Issue #1985: no band is drawn), else
+        chart_log's ``hold_lower``/``hold_upper`` for this row (Issue #1406), or {} when the chart draws the band
         schedule itself (``lower``/``upper``), so ordinary rows stay as small as before. See
         ``_chart_hold_lower_upper_now()``. Equal within 0.05 F (the display band rounds a bank hour to 1 dp) counts as
         the same band; the pair is stored to 2 dp (at most ~42 bytes a row, the chart-log size budget)."""
+        if self._chart_band_off():
+            return {"band_off": True}
         lower, upper = self._target_band_lower_upper_now()
         hold_lower, hold_upper = self._chart_hold_lower_upper_now()
         if lower is None or upper is None or hold_lower is None or hold_upper is None:
@@ -25113,6 +25180,22 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         obs["status"] = "committing"
         self._spawn(self._commit_observation(obs_type, force_grade="low"))
 
+    def _away_exception_action(self) -> tuple[str, i18n.Msg] | None:
+        """ "For you" while nobody is home and the house is not on its Away or Vacation temperatures, else None: every
+        thermostat completely off (Issue #1985: it is not "holding steady"), or an arrival being prepared (#1981)."""
+        if self._occupancy_mode not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
+            return None
+        off = self._away_off_status()
+        if off is not None and off.msg is not None and off.code == "away_full_off":
+            return off.code, i18n.Msg("status.next_action.tou_hold", hold=off.msg)
+        if off is not None and off.msg is not None and off.code == "away_full_off_outage":
+            return off.code, off.msg  # not "nothing needs you": a thermostat stopped responding
+        arrival = getattr(self, "arrival", None)
+        ready = arrival.status_params() if arrival is not None else None
+        if ready is None:
+            return None
+        return "arrival", i18n.Msg("status.next_action.tou_hold", hold=i18n.Msg(_AUTO_STATUS_KEYS["arrival"], **ready))
+
     def _compute_next_action(
         self,
         c: DayClassification | None,
@@ -25211,6 +25294,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if _bank_msg is not None:
             _code = "fireplace_hold" if getattr(_bank_hold, "fireplace", False) else "tou_hold"  # Issue #1545
             return _decide(_code, i18n.Msg("status.next_action.tou_hold", hold=_bank_msg))
+
+        # Nobody home, but the house is not simply on its Away or Vacation temperatures: say what Status says.
+        _not_steady = self._away_exception_action()
+        if _not_steady is not None:
+            return _decide(*_not_steady)
 
         # Occupancy guards (Issue #527): these answer "what should I do" with "nothing —
         # you're not here," which is legitimate comfort-relevant guidance, not automation
@@ -28393,6 +28481,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             },
             "state_log": log_entries,
             "target_band": _conv_band,
+            # Issue #1985: hours with every thermostat completely off have no band; the chart breaks its line there
+            "band_off": False if is_historical else self._chart_band_off(),
             "predicted_setpoint": _derive_predicted_setpoint(_conv_band, _hvac_mode),
             "historical_setpoint": [
                 {"ts": e["ts"], "setpoint": _conv(e["setpoint"])} for e in _extract_historical_setpoint(log_entries)
@@ -31227,7 +31317,9 @@ def _extract_historical_target_band(log_entries: list[dict]) -> list[dict]:
         ts = e.get("ts")
         if not ts:
             continue
-        if e.get("hold_lower") is not None and e.get("hold_upper") is not None:
+        if e.get("band_off"):  # Issue #1985: every thermostat was completely off, no band was drawn
+            result.append({"ts": ts, "lower": None, "upper": None})
+        elif e.get("hold_lower") is not None and e.get("hold_upper") is not None:
             result.append({"ts": ts, "lower": e["hold_lower"], "upper": e["hold_upper"]})
         else:
             result.append({"ts": ts, "lower": e.get("lower"), "upper": e.get("upper")})

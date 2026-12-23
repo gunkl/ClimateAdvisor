@@ -92,6 +92,8 @@ def test_the_empty_house_gets_ready_and_goes_back_when_nobody_comes():
     assert (zone.band().floor, zone.band().context) == (68.0, "arrival")
     with zone.clock.installed():
         assert zone.c._compute_automation_status().code == "arrival"
+        said = zone.c._compute_next_action(zone.c._current_classification, ae=zone.c.automation_engine)
+        assert said.code == "arrival" and "ready for an arrival" in said  # not "the house is coasting"
     assert zone.c._build_state_dict()["arrival_window"]["started_at"]
     assert ARRIVAL_KEY not in saved_config(zone.c.config)
 

@@ -3170,6 +3170,19 @@ class AutomationEngine:
             _LOGGER.warning("Completely off: read failed", exc_info=True)
             return frozenset()
 
+    def nothing_runs_away(self, occupancy_mode: str, at: datetime | None = None) -> bool:
+        """Whether every thermostat of the zone is completely off (Issue #1985), so no band is kept: now, or with ``at``
+        at that future instant if nobody comes home before. Never raises."""
+        try:
+            router = self.source_router
+            sources = set(router.sources) if router is not None else {self.main_climate_entity}
+            return sources <= self._full_off_set(occupancy_mode) and self._away_off_in_force(
+                occupancy_mode, planned=at is not None, at=at
+            )
+        except Exception:  # noqa: BLE001 - a display read must never break a surface
+            _LOGGER.debug("Completely off: zone read failed", exc_info=True)
+            return False
+
     def full_off_families(self) -> frozenset[str]:
         """The families (heat / cool) the zone loses while its completely-off thermostats are off (Issue #1985)."""
         full = self.full_off_now()

@@ -13,7 +13,7 @@ Widening last drew 55 F where the thermostat held 58 F. No Home Assistant import
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
 from .const import OCCUPANCY_AWAY, OCCUPANCY_VACATION
@@ -44,6 +44,27 @@ class SetbackHours:
 
 def _within(start: datetime | None, at: datetime, end: datetime | None) -> bool:
     return start is not None and end is not None and start <= at < end
+
+
+def linked_band(
+    band: list[dict], now: datetime, live: SafetyHold | None, ahead: SafetyHold | None, config: dict
+) -> list[dict]:
+    """``band`` as the thermostat holds it while a linked zone heats or cools in this zone's place (Issue #1986).
+
+    The hour in force follows ``live``; later hours ``ahead``, None when it is not known to last. Unlike the Away hours
+    below this is part of the band schedule itself, so the forecast knows this zone's own equipment stays off."""
+    limits = safety_limits(config)
+    out: list[dict] = []
+    for e in band:
+        ts = datetime.fromisoformat(str(e.get("ts")))
+        hold = live if ts <= now < ts + timedelta(hours=1) else ahead if ts > now else None
+        if hold is None or not hold.any or e.get("lower") is None or e.get("upper") is None:
+            out.append(e)
+            continue
+        lower, upper = held_edges(float(e["lower"]), float(e["upper"]), hold, (limits.low_f, limits.high_f))
+        lower, upper = clamp_to_safety(lower, upper, config)
+        out.append({**e, "lower": round(lower, 1), "upper": round(upper, 1)})
+    return out
 
 
 def setback_band(band: list[dict], hours: SetbackHours, plain: Callable[[], list[dict]]) -> list[dict]:
@@ -88,7 +109,8 @@ def setback_band(band: list[dict], hours: SetbackHours, plain: Callable[[], list
             upper += widen
         elif hours.day_mode == "heat":
             lower -= widen
-        if held:
+        if hold is not None and held:
+            hold = replace(hold, back_heat_f=0.0, back_cool_f=0.0)  # Issue #1986: ``linked_band`` already moved it
             limits = safety_limits(hours.config)
             lower, upper = held_edges(lower, upper, hold, (limits.low_f, limits.high_f))
         lower, upper = clamp_to_safety(lower, upper, hours.config)

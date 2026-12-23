@@ -621,5 +621,12 @@
   "activity.reason_tou_peak_lower": "період високого тарифу: {mode, select, cool {охолодження піднято} other {опалення знижено}} на {by} [{floor}/{ceiling}]",
   "activity.reason_tou_peak_off": "період високого тарифу: {mode, select, cool {охолодження вимкнено} other {опалення вимкнено}} до безпечної температури [{floor}/{ceiling}]",
   "activity.tou_peak_floor_reached": "Високий тариф: кімната досягла {mode, select, cool {найвищої безпечної температури, {limit}; далі охолоджує термостат} other {найнижчої безпечної температури, {limit}; далі гріє термостат}}{has_schedule, select, yes { ({schedule_id})} other {}}",
-  "activity.early_start": "{mode, select, cool {Охолодження} other {Опалення}} розпочато заздалегідь, щоб встигнути до {time}{learning, select, yes { (фіксований запас: цей дім ще недостатньо вивчено)} other {}}"
+  "activity.reason_band_linked_zone": "діапазон пов’язаних зон [{floor}/{ceiling}] (активний={active})",
+  "activity.early_start": "{mode, select, cool {Охолодження} other {Опалення}} розпочато заздалегідь, щоб встигнути до {time}{learning, select, yes { (фіксований запас: цей дім ще недостатньо вивчено)} other {}}",
+  "activity.arrival_window_set": "Приїзд очікується між {from} і {until}",
+  "activity.arrival_preheat_started": "Почалася підготовка до приїзду між {from} і {until}{mode, select, heat { (опалення)} cool { (охолодження)} other {}}",
+  "activity.arrival_window_expired": "До {until} ніхто не приїхав: знову температури режиму {occupancy, select, vacation {«Відпустка»} other {«Не вдома»}}",
+  "activity.arrival_window_cleared": "Вікно приїзду завершено: {reason, select, arrived {хтось удома} other {його видалено}}",
+  "activity.arrival_band": "Комфортні температури до очікуваного приїзду",
+  "activity.reason_arrival_band": "очікується приїзд"
 }

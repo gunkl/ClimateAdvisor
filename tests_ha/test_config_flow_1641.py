@@ -234,12 +234,12 @@ def no_ai_limit_reader(monkeypatch):
 async def test_every_settings_section_opens_and_saves_its_shown_values(make_house, no_ai_limit_reader) -> None:
     house = await make_house(units="us", profile="scripted", initial_indoor_f=72.0)
     hass, entry_id = house.hass, house.ca_entry.entry_id
-    from custom_components.climate_advisor.config_flow import OPTIONS_MENU_OPTIONS
+    from custom_components.climate_advisor.config_flow import LINKED_MENU, OPTIONS_MENU_OPTIONS
 
     before = dict(house.ca_entry.data)
     for step in OPTIONS_MENU_OPTIONS:
-        if step == "linked_zone":
-            continue  # only offered next to another zone (test_linked_zones_1986.py)
+        if step in LINKED_MENU:
+            continue  # only offered next to another zone (test_linked_zones_1986.py, test_linked_order_1986.py)
         result = await _open(hass, entry_id, step)
         _form(result, step)
         if step == "scheduler":

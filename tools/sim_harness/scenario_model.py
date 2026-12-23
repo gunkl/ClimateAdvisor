@@ -558,7 +558,11 @@ def sync_coordinator_occupancy(coordinator: Any, mode: str) -> None:
     """
     if coordinator is None or not hasattr(coordinator, "_occupancy_mode"):
         return
+    old = coordinator._occupancy_mode
     coordinator._occupancy_mode = mode
+    # Issue #1981: production ends the arrival window here too. Additive: does nothing without a window.
+    if getattr(coordinator, "arrival", None) is not None:
+        coordinator.arrival.occupancy_changed(old, mode)
     if hasattr(coordinator, "_timeline_shadow_run"):
         coordinator._timeline_shadow_run("occupancy")
 

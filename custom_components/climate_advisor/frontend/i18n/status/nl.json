@@ -312,5 +312,17 @@
   "status.hold.peak_off_heat_lc": "verwarming uit tijdens het hoge tarief, tot de laagste veilige temperatuur, {heat}",
   "status.hold.peak_off_cool": "Koeling uit tijdens het hoge tarief, tot de hoogste veilige temperatuur, {cool}",
   "status.hold.peak_off_cool_lc": "koeling uit tijdens het hoge tarief, tot de hoogste veilige temperatuur, {cool}",
-  "status.auto.early_start": "eerder gestart — {mode, select, cool {koelen} other {verwarmen}} om {temp} te bereiken om {time}{learning, select, yes { (voorlopig een vaste tijd: dit huis is nog niet goed genoeg geleerd)} other {}}"
+  "status.hold.band_linked": "bereik van gekoppelde zones",
+  "status.hold.linked_rooms_heat": "Kamers verwarmen zichzelf; deze zone verwarmt alleen bij de laagste veilige temperatuur, {temp}",
+  "status.hold.linked_rooms_heat_lc": "kamers verwarmen zichzelf; deze zone verwarmt alleen bij de laagste veilige temperatuur, {temp}",
+  "status.hold.linked_main_heats": "{zone} verwarmt het huis; deze zone verwarmt alleen bij de laagste veilige temperatuur, {temp}",
+  "status.hold.linked_opposite": "{zone} heeft {family, select, cool {koeling} other {warmte}} harder nodig, dus deze zone wacht in plaats van ertegenin te werken",
+  "status.hold.linked_first": "{zone} {family, select, cool {koelt eerst; deze zone wacht, iets warmer dan het doel} other {verwarmt eerst; deze zone wacht, iets koeler dan het doel}}",
+  "status.hold.linked_standing_in_main": "{zone} reageert niet, dus deze zone verwarmt het hele huis",
+  "status.hold.linked_standing_in_room": "{zone} reageert niet, dus deze kamer verwarmt zichzelf",
+  "status.auto.early_start": "eerder gestart — {mode, select, cool {koelen} other {verwarmen}} om {temp} te bereiken om {time}{learning, select, yes { (voorlopig een vaste tijd: dit huis is nog niet goed genoeg geleerd)} other {}}",
+  "status.auto.tou_high_cost_arrival": "periode met hoog tarief actief{ends} — gewone temperaturen, omdat er iemand is thuisgekomen",
+  "status.auto.arrival": "klaar voor een aankomst tussen {from} en {until} — {mode, select, heat {verwarmt naar de comforttemperatuur} cool {koelt naar de comforttemperatuur} other {houdt de comforttemperatuur vast}}{late, select, yes {, comfortabel vanaf ongeveer {comfortable}} other {}}",
+  "status.arrival_set": "Aankomst verwacht op {date}, {from} tot {until}",
+  "status.arrival_preparing": "Bereidt zich voor op een aankomst, {from} tot {until}"
 }

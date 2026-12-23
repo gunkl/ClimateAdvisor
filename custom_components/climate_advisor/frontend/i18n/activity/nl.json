@@ -621,5 +621,12 @@
   "activity.reason_tou_peak_lower": "periode met hoog tarief: {mode, select, cool {koeling verhoogd} other {verwarming verlaagd}} met {by} [{floor}/{ceiling}]",
   "activity.reason_tou_peak_off": "periode met hoog tarief: {mode, select, cool {koeling uit} other {verwarming uit}} tot de veilige temperatuur [{floor}/{ceiling}]",
   "activity.tou_peak_floor_reached": "Hoog tarief: de ruimte heeft de {mode, select, cool {hoogste veilige temperatuur, {limit}, bereikt; de thermostaat koelt vanaf hier} other {laagste veilige temperatuur, {limit}, bereikt; de thermostaat verwarmt vanaf hier}}{has_schedule, select, yes { ({schedule_id})} other {}}",
-  "activity.early_start": "Eerder begonnen met {mode, select, cool {koelen} other {verwarmen}}, om klaar te zijn om {time}{learning, select, yes { (vaste tijd: dit huis is nog niet goed genoeg geleerd)} other {}}"
+  "activity.reason_band_linked_zone": "bereik van gekoppelde zones [{floor}/{ceiling}] (actief={active})",
+  "activity.early_start": "Eerder begonnen met {mode, select, cool {koelen} other {verwarmen}}, om klaar te zijn om {time}{learning, select, yes { (vaste tijd: dit huis is nog niet goed genoeg geleerd)} other {}}",
+  "activity.arrival_window_set": "Aankomst verwacht tussen {from} en {until}",
+  "activity.arrival_preheat_started": "Begonnen met voorbereiden op een aankomst tussen {from} en {until}{mode, select, heat { (verwarmen)} cool { (koelen)} other {}}",
+  "activity.arrival_window_expired": "Niemand is voor {until} aangekomen: terug naar de temperaturen voor {occupancy, select, vacation {Vakantie} other {Afwezig}}",
+  "activity.arrival_window_cleared": "Aankomstvenster beëindigd: {reason, select, arrived {er is iemand thuis} other {het is gewist}}",
+  "activity.arrival_band": "Comforttemperaturen voor een verwachte aankomst",
+  "activity.reason_arrival_band": "er wordt een aankomst verwacht"
 }

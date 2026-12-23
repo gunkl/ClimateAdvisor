@@ -101,12 +101,16 @@
         "data": {
           "linked_main_zone": "主要區域",
           "linked_follow_occupancy": "跟隨在家/離家",
-          "linked_follow_high_cost": "跟隨尖峰時段"
+          "linked_follow_high_cost": "跟隨尖峰時段",
+          "linked_heating_order": "供暖順序",
+          "linked_cooling_order": "製冷順序"
         },
         "data_description": {
           "linked_main_zone": "同時為這個房間供暖或製冷的區域。房間保有自己的溫度、時間表與學習，並將自身設備的效果與主要區域的熱量分開學習。",
           "linked_follow_occupancy": "開啟：此房間使用主要區域的在家/離家、度假與訪客開關。若主要區域沒有設定，則繼續使用房間自己的開關。",
-          "linked_follow_high_cost": "開啟：此房間使用主要區域的時間電價排程。若主要區域沒有設定，則繼續使用房間自己的排程。"
+          "linked_follow_high_cost": "開啟：此房間使用主要區域的時間電價排程。若主要區域沒有設定，則繼續使用房間自己的排程。",
+          "linked_heating_order": "當此房間和主要區域都需要供暖時，誰先供暖。等待的一方會比目標略涼，一小時後仍偏涼則一起供暖。僅在主要區域的全屋暖氣為「各區域依自己的順序」時使用。立即生效。",
+          "linked_cooling_order": "當此房間和主要區域都需要製冷時，誰先製冷。等待的一方會比目標略熱，一小時後仍偏熱則一起製冷。立即生效。"
         }
       },
       "occupancy": {
@@ -220,6 +224,7 @@
           "scheduler": "時間電價排程",
           "comfort_periods": "舒適時段",
           "linked_zone": "連結區域",
+          "linked_house": "全屋暖氣",
           "notifications": "通知",
           "advanced": "學習與行為",
           "classification_thresholds": "當日類型臨界值",
@@ -493,7 +498,8 @@
           "guest_toggle_invert": "反轉訪客開關",
           "welcome_home_debounce_seconds": "歡迎回家通知靜默時間",
           "away_strategy_main": "離家時主溫控器",
-          "away_strategy_second": "離家時附加溫控器"
+          "away_strategy_second": "離家時附加溫控器",
+          "arrival_grace_minutes": "到家時段寬限時間"
         },
         "data_description": {
           "home_toggle_entity": "表示是否有人在家的實體（input_boolean、switch 等）。開啟 = 在家，關閉 = 離家。",
@@ -504,7 +510,8 @@
           "guest_toggle_invert": "若您的開關在「沒有」訪客時回報「開啟」，請啟用此選項。",
           "welcome_home_debounce_seconds": "兩次歡迎回家通知之間的最短時間。若您在此時間內離開又回來，就不會傳送通知。設為 0 則每次都通知。",
           "away_strategy_main": "家中無人時主溫控器的做法。離家溫度：與以前相同。關閉：離家時（或僅度假時）關閉；如果沒有其他溫控器能開暖氣或冷氣，則改為維持在您的最低或最高安全溫度，即使 Wi-Fi 或 Home Assistant 停止運作，房屋也受到保護。門窗開啟時仍會關閉暖氣，即使低於最低安全溫度。安全溫度在溫度設定點中設定；留空時使用度假溫度。立即生效。完全關閉：家中無人期間絕不啟動，即使作為備用或超出安全溫度也不會，因此冬季水管可能結凍，夏季房屋可能過熱。有人在家或抵達時段開始時結束。",
-          "away_strategy_second": "附加溫控器同樣如此。例如：鍋爐關閉，熱泵維持離家溫度；如果熱泵無回應，鍋爐只在低於最低安全溫度時啟動。立即生效。"
+          "away_strategy_second": "附加溫控器同樣如此。例如：鍋爐關閉，熱泵維持離家溫度；如果熱泵無回應，鍋爐只在低於最低安全溫度時啟動。立即生效。",
+          "arrival_grace_minutes": "到家時段結束且無人在家時，家裡繼續保持舒適的分鐘數。之後恢復離家或度假溫度。到家時段透過動作「設定到家時段」設定。立即生效。"
         }
       },
       "schedule": {
@@ -549,7 +556,8 @@
           "precool_min": "預冷不低於",
           "delete_schedule": "刪除此排程",
           "during_period": "時段內",
-          "lower_by_f": "調低幅度"
+          "lower_by_f": "調低幅度",
+          "on_arrival": "如果有人回家"
         },
         "data_description": {
           "name": "此時間電價排程的簡短名稱（例如「夏季尖峰」）。",
@@ -562,7 +570,8 @@
           "precool_min": "選填。在需要冷氣的日子，Climate Advisor 會在此時段前預冷到舒適溫度範圍的下限。設定溫度即可在此停止。等於或高於您的舒適冷氣溫度時不預冷。留空表示不限制。",
           "delete_schedule": "開啟後傳送，即可刪除此排程。",
           "during_period": "這個高價時段內的做法。正常：平常的舒適範圍。調低：整個時段內把暖氣調低（冷氣調高）下面的幅度，絕不越過最低（最高）安全溫度；時段結束後恢復正常範圍。關閉：時段結束前暖氣保持關閉，直到最低安全溫度（冷氣直到最高安全溫度；未設定時為度假溫度），到這個溫度時由溫控器自己加熱或冷卻。",
-          "lower_by_f": "僅在「時段內」為「調低」時使用：這個時段內暖氣調低（或冷氣調高）的幅度。預設 2.2 °C（4 °F）。"
+          "lower_by_f": "僅在「時段內」為「調低」時使用：這個時段內暖氣調低（或冷氣調高）的幅度。預設 2.2 °C（4 °F）。",
+          "on_arrival": "此時段內有人回到空無一人的家時怎麼做。依計畫繼續：「調低」或「關閉」持續到時段結束。恢復舒適溫度：立即恢復平時的溫度（夜間為睡眠溫度），直到時段結束。"
         }
       },
       "comfort_periods": {
@@ -603,12 +612,34 @@
         "data": {
           "linked_main_zone": "主要區域",
           "linked_follow_occupancy": "跟隨在家/離家",
-          "linked_follow_high_cost": "跟隨尖峰時段"
+          "linked_follow_high_cost": "跟隨尖峰時段",
+          "linked_heating_order": "供暖順序",
+          "linked_cooling_order": "製冷順序"
         },
         "data_description": {
           "linked_main_zone": "同時為這個房間供暖或製冷的區域。房間保有自己的溫度、時間表與學習，並將自身設備的效果與主要區域的熱量分開學習。",
           "linked_follow_occupancy": "開啟：此房間使用主要區域的在家/離家、度假與訪客開關。若主要區域沒有設定，則繼續使用房間自己的開關。",
-          "linked_follow_high_cost": "開啟：此房間使用主要區域的時間電價排程。若主要區域沒有設定，則繼續使用房間自己的排程。"
+          "linked_follow_high_cost": "開啟：此房間使用主要區域的時間電價排程。若主要區域沒有設定，則繼續使用房間自己的排程。",
+          "linked_heating_order": "當此房間和主要區域都需要供暖時，誰先供暖。等待的一方會比目標略涼，一小時後仍偏涼則一起供暖。僅在主要區域的全屋暖氣為「各區域依自己的順序」時使用。立即生效。",
+          "linked_cooling_order": "當此房間和主要區域都需要製冷時，誰先製冷。等待的一方會比目標略熱，一小時後仍偏熱則一起製冷。立即生效。"
+        }
+      },
+      "linked_house": {
+        "title": "全屋暖氣",
+        "description": "適用於有連結房間的主要區域：由什麼為住宅供暖。若該設備停止回應，另一台會依下方的備援接手設定接手。",
+        "data": {
+          "linked_house_heating": "全屋暖氣",
+          "backup_takeover_delay_seconds": "備用接手延遲",
+          "backup_takeover": "備用接手",
+          "backup_takeover_margin_f": "備用接手餘裕",
+          "switch_back_delay_seconds": "切換回來前的等待時間"
+        },
+        "data_description": {
+          "linked_house_heating": "各區域依自己的順序：每個區域各自供暖，誰先供暖在每個房間中設定。主要區域為全屋供暖：房間自己的暖氣設備保持關閉。各房間自行供暖：主要設備保持關閉，因此沒有自己暖氣設備的空間會較涼。無論如何選擇，區域在最低安全溫度時仍會供暖。冷氣不受影響。立即生效。",
+          "backup_takeover_delay_seconds": "正在使用的溫控器持續無回應這麼久後，另一台才接手，重新啟動後也一樣。短暫的 Wi-Fi 中斷不會改變任何事。立即生效。",
+          "backup_takeover": "正在使用的溫控器無回應時怎麼做。立即：延遲過後另一台接手。僅在過冷或過熱時：僅當房間超出目前暖氣或冷氣溫度達到餘裕時才接手。從不，僅通知：你會收到通知，另一台保持關閉。無論選哪項，房間越過你設定的最低或最高安全溫度時仍會接手。立即生效。",
+          "backup_takeover_margin_f": "用於「僅在過冷或過熱時」：在另一台溫控器接手之前，房間可以超出目前暖氣或冷氣溫度多少。立即生效。",
+          "switch_back_delay_seconds": "另一台溫控器接手後，原來那台必須持續回應這麼久才能恢復工作。如果再次中斷，則重新開始等待。在此期間由另一台保持室內舒適。0 表示立即切換回來。立即生效。"
         }
       },
       "notifications": {
@@ -820,7 +851,8 @@
       "room_fireplace_duplicate": "另一個房間已經有壁爐。只能有一個房間有壁爐。",
       "away_off_safety_heat_blank_warning": "有一台溫控器設為離家時關閉，且最低安全溫度為空，因此改為維持在度假暖氣溫度。設定最低安全溫度可節省更多。若要保留此設定，請再次傳送。",
       "away_off_safety_cool_blank_warning": "有一台溫控器設為離家時關閉，且最高安全溫度為空，因此改為維持在度假冷氣溫度。設定最高安全溫度可節省更多。若要保留此設定，請再次傳送。",
-      "away_full_off_warning": "完全關閉：家中無人期間，Climate Advisor 不會啟動此溫控器，即使作為備用或超出安全溫度也不會。冬季水管可能結凍，夏季房屋可能過熱。若要保留此設定，請再次傳送。"
+      "away_full_off_warning": "完全關閉：家中無人期間，Climate Advisor 不會啟動此溫控器，即使作為備用或超出安全溫度也不會。冬季水管可能結凍，夏季房屋可能過熱。若要保留此設定，請再次傳送。",
+      "schedule_on_arrival_choose": "請選擇此時段內有人回家時怎麼做，然後再次傳送。"
     }
   },
   "issues": {
@@ -1262,6 +1294,30 @@
           "second": "第二個",
           "both": "兩者"
         }
+      },
+      "linked_house_heating": {
+        "name": "全屋暖氣",
+        "state": {
+          "each_zone": "各區域依自己的順序",
+          "main_zone": "主要區域為全屋供暖",
+          "rooms": "各房間自行供暖"
+        }
+      },
+      "linked_heating_order": {
+        "name": "供暖順序",
+        "state": {
+          "together": "同時",
+          "room_first": "此房間優先",
+          "main_first": "主要區域優先"
+        }
+      },
+      "linked_cooling_order": {
+        "name": "製冷順序",
+        "state": {
+          "together": "同時",
+          "room_first": "此房間優先",
+          "main_first": "主要區域優先"
+        }
       }
     }
   },
@@ -1419,6 +1475,26 @@
         "full_off_vacation": "度假時完全關閉（無保護）",
         "full_off_away_vacation": "離家或度假時完全關閉（無保護）"
       }
+    },
+    "linked_house_heating": {
+      "options": {
+        "each_zone": "各區域依自己的順序",
+        "main_zone": "主要區域為全屋供暖",
+        "rooms": "各房間自行供暖"
+      }
+    },
+    "linked_order": {
+      "options": {
+        "together": "同時",
+        "room_first": "此房間優先",
+        "main_first": "主要區域優先"
+      }
+    },
+    "schedule_on_arrival": {
+      "options": {
+        "stay": "依計畫繼續",
+        "comfort": "恢復舒適溫度"
+      }
     }
   },
   "services": {
@@ -1503,6 +1579,34 @@
           "description": "此呼叫要套用的 Climate Advisor 區域（設定項目）。必填，因為設定了多個區域時，Home Assistant 的服務機制沒有其他方式可以得知呼叫是針對哪個區域。"
         }
       }
+    },
+    "set_arrival_window": {
+      "name": "設定到家時段",
+      "description": "告訴區域預計什麼時候有人到家。無人在家時，它會供暖或製冷，讓家裡在最早時間達到舒適。如果最晚時間過後不久仍無人到家，則恢復離家或度假溫度。新時段會取代之前的時段。",
+      "fields": {
+        "earliest": {
+          "name": "最早到家",
+          "description": "從這個時間起家裡舒適。已經過去的時間表示從現在開始。"
+        },
+        "latest": {
+          "name": "最晚到家",
+          "description": "最多比最早到家晚 12 小時。"
+        },
+        "entry_id": {
+          "name": "區域",
+          "description": "此呼叫要套用的 Climate Advisor 區域（設定項目）。必填，因為設定了多個區域時，Home Assistant 的服務機制沒有其他方式可以得知呼叫是針對哪個區域。"
+        }
+      }
+    },
+    "clear_arrival_window": {
+      "name": "清除到家時段",
+      "description": "清除區域的到家時段。如果無人在家，立即恢復離家或度假溫度。",
+      "fields": {
+        "entry_id": {
+          "name": "區域",
+          "description": "此呼叫要套用的 Climate Advisor 區域（設定項目）。必填，因為設定了多個區域時，Home Assistant 的服務機制沒有其他方式可以得知呼叫是針對哪個區域。"
+        }
+      }
     }
   },
   "exceptions": {
@@ -1529,6 +1633,15 @@
     },
     "set_by_awake_schedule": {
       "message": "此時間由清醒時間排程 {schedule} 決定。請在該排程中變更，或在此區域的設定（設定 > 每日排程）中清空「清醒時間排程」，再於此處設定時間。"
+    },
+    "arrival_window_order": {
+      "message": "最晚到家時間必須晚於最早時間。未做任何變更。"
+    },
+    "arrival_window_past": {
+      "message": "這個到家時段已經過去。未做任何變更。"
+    },
+    "arrival_window_wide": {
+      "message": "到家時段最長 12 小時。未做任何變更。"
     }
   }
 }

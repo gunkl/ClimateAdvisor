@@ -101,12 +101,16 @@
         "data": {
           "linked_main_zone": "Zona principale",
           "linked_follow_occupancy": "Segui casa/fuori",
-          "linked_follow_high_cost": "Segui le ore di punta"
+          "linked_follow_high_cost": "Segui le ore di punta",
+          "linked_heating_order": "Ordine di riscaldamento",
+          "linked_cooling_order": "Ordine di raffrescamento"
         },
         "data_description": {
           "linked_main_zone": "La zona che riscalda o raffresca anche questa stanza. La stanza mantiene temperature, orari e apprendimento propri e impara il proprio apparecchio separatamente dal calore della zona principale.",
           "linked_follow_occupancy": "Attivo: questa stanza usa gli interruttori casa/fuori, vacanza e ospiti della zona principale. Se la zona principale non ne ha, restano in uso quelli della stanza.",
-          "linked_follow_high_cost": "Attivo: questa stanza usa le fasce orarie della zona principale. Se la zona principale non ne ha, restano in uso quelle della stanza."
+          "linked_follow_high_cost": "Attivo: questa stanza usa le fasce orarie della zona principale. Se la zona principale non ne ha, restano in uso quelle della stanza.",
+          "linked_heating_order": "Chi riscalda per primo quando questa stanza e la zona principale hanno bisogno di calore. Chi aspetta resta un po' più fresco del suo obiettivo e interviene se dopo un'ora è ancora fresco. Usato solo se Riscaldamento della casa, nella zona principale, è su Ogni zona secondo il suo ordine. Ha effetto subito.",
+          "linked_cooling_order": "Chi raffresca per primo quando questa stanza e la zona principale hanno bisogno di fresco. Chi aspetta resta un po' più caldo del suo obiettivo e interviene se dopo un'ora è ancora caldo. Ha effetto subito."
         }
       },
       "occupancy": {
@@ -220,6 +224,7 @@
           "scheduler": "Pianificatore tariffe a fasce orarie",
           "comfort_periods": "Periodi di comfort",
           "linked_zone": "Zone collegate",
+          "linked_house": "Riscaldamento della casa",
           "notifications": "Notifiche",
           "advanced": "Apprendimento e comportamento",
           "classification_thresholds": "Soglie dei tipi di giornata",
@@ -493,7 +498,8 @@
           "guest_toggle_invert": "Inverti l’interruttore ospiti",
           "welcome_home_debounce_seconds": "Periodo di quiete per «Bentornato a casa»",
           "away_strategy_main": "Termostato principale in assenza",
-          "away_strategy_second": "Termostato aggiuntivo in assenza"
+          "away_strategy_second": "Termostato aggiuntivo in assenza",
+          "arrival_grace_minutes": "Margine della finestra di arrivo"
         },
         "data_description": {
           "home_toggle_entity": "Un’entità (input_boolean, switch, ecc.) che indica se qualcuno è in casa. ON = in casa, OFF = fuori.",
@@ -504,7 +510,8 @@
           "guest_toggle_invert": "Attiva se il tuo interruttore riporta ON quando NON ci sono ospiti.",
           "welcome_home_debounce_seconds": "Tempo minimo tra due notifiche «Bentornato a casa». Se esci e rientri entro questo periodo, la notifica viene soppressa. Impostare 0 per notificare sempre.",
           "away_strategy_main": "Cosa fa il termostato principale quando non c’è nessuno. Temperature di assenza: come prima. Spento: spento in assenza (o solo in vacanza); se nessun altro termostato può riscaldare o raffrescare, viene invece mantenuto alla temperatura minima o massima sicura, così la casa resta protetta anche senza Wi-Fi o Home Assistant. Una porta o finestra aperta spegne comunque il riscaldamento, anche sotto la temperatura minima sicura. Le temperature sicure si impostano in Temperature impostate; se una è vuota, si usa la temperatura di vacanza. Si applica subito. Completamente spento: non parte mai finché non c’è nessuno, nemmeno come riserva o oltre una temperatura sicura, quindi in inverno le tubature possono congelare e in estate la casa può surriscaldarsi. Termina quando qualcuno è in casa o inizia una finestra di arrivo.",
-          "away_strategy_second": "Lo stesso per il termostato aggiuntivo. Esempio: la caldaia su Spento, la pompa di calore alle temperature di assenza; se la pompa di calore smette di rispondere, la caldaia parte solo sotto la temperatura minima sicura. Si applica subito."
+          "away_strategy_second": "Lo stesso per il termostato aggiuntivo. Esempio: la caldaia su Spento, la pompa di calore alle temperature di assenza; se la pompa di calore smette di rispondere, la caldaia parte solo sotto la temperatura minima sicura. Si applica subito.",
+          "arrival_grace_minutes": "Minuti in cui la casa resta confortevole dopo la fine di una finestra di arrivo senza nessuno in casa. Poi torna alle temperature Fuori casa o Vacanza. Una finestra di arrivo si imposta con l’azione «Imposta finestra di arrivo». Vale subito."
         }
       },
       "schedule": {
@@ -549,7 +556,8 @@
           "preheat_max": "Preriscaldare al massimo a",
           "precool_min": "Preraffreddare al minimo a",
           "during_period": "Durante il periodo",
-          "lower_by_f": "Abbassa di"
+          "lower_by_f": "Abbassa di",
+          "on_arrival": "Se qualcuno torna a casa"
         },
         "data_description": {
           "name": "Un nome breve per questo programma a fasce orarie (ad es. \"Picco estivo\").",
@@ -562,7 +570,8 @@
           "preheat_max": "Facoltativo. Nei giorni di riscaldamento Climate Advisor preriscalda prima di questo periodo, fino al limite superiore del tuo intervallo di comfort. Imposta una temperatura per fermarti prima. Se è pari o inferiore alla tua temperatura di riscaldamento comfort, non c’è preriscaldamento. Lascia vuoto per nessun limite.",
           "precool_min": "Facoltativo. Nei giorni di raffrescamento Climate Advisor preraffredda prima di questo periodo, fino al limite inferiore del tuo intervallo di comfort. Imposta una temperatura per fermarti prima. Se è pari o superiore alla tua temperatura di raffrescamento comfort, non c’è preraffreddamento. Lascia vuoto per nessun limite.",
           "during_period": "Cosa succede durante questo periodo a tariffa alta. Normale: il solito intervallo di comfort. Abbassa: il riscaldamento viene impostato più basso (il raffrescamento più alto) del valore qui sotto per tutto il periodo, mai oltre la temperatura di sicurezza minima (massima); l'intervallo normale torna alla fine del periodo. Spento: il riscaldamento resta spento fino alla temperatura minima sicura (il raffrescamento fino alla massima; se non impostate, le temperature di vacanza), dove è il termostato stesso a scaldare o raffreddare, fino alla fine del periodo.",
-          "lower_by_f": "Usato solo se Durante il periodo è Abbassa: di quanto il riscaldamento viene abbassato (o il raffrescamento alzato) in questo periodo. Predefinito 2,2 °C (4 °F)."
+          "lower_by_f": "Usato solo se Durante il periodo è Abbassa: di quanto il riscaldamento viene abbassato (o il raffrescamento alzato) in questo periodo. Predefinito 2,2 °C (4 °F).",
+          "on_arrival": "Cosa succede quando qualcuno torna nella casa vuota durante questo periodo. Segui il piano: Abbassa o Spento continua fino alla fine del periodo. Torna al comfort: le temperature abituali tornano subito (di notte quelle del sonno), fino alla fine del periodo."
         }
       },
       "comfort_periods": {
@@ -603,12 +612,34 @@
         "data": {
           "linked_main_zone": "Zona principale",
           "linked_follow_occupancy": "Segui casa/fuori",
-          "linked_follow_high_cost": "Segui le ore di punta"
+          "linked_follow_high_cost": "Segui le ore di punta",
+          "linked_heating_order": "Ordine di riscaldamento",
+          "linked_cooling_order": "Ordine di raffrescamento"
         },
         "data_description": {
           "linked_main_zone": "La zona che riscalda o raffresca anche questa stanza. La stanza mantiene temperature, orari e apprendimento propri e impara il proprio apparecchio separatamente dal calore della zona principale.",
           "linked_follow_occupancy": "Attivo: questa stanza usa gli interruttori casa/fuori, vacanza e ospiti della zona principale. Se la zona principale non ne ha, restano in uso quelli della stanza.",
-          "linked_follow_high_cost": "Attivo: questa stanza usa le fasce orarie della zona principale. Se la zona principale non ne ha, restano in uso quelle della stanza."
+          "linked_follow_high_cost": "Attivo: questa stanza usa le fasce orarie della zona principale. Se la zona principale non ne ha, restano in uso quelle della stanza.",
+          "linked_heating_order": "Chi riscalda per primo quando questa stanza e la zona principale hanno bisogno di calore. Chi aspetta resta un po' più fresco del suo obiettivo e interviene se dopo un'ora è ancora fresco. Usato solo se Riscaldamento della casa, nella zona principale, è su Ogni zona secondo il suo ordine. Ha effetto subito.",
+          "linked_cooling_order": "Chi raffresca per primo quando questa stanza e la zona principale hanno bisogno di fresco. Chi aspetta resta un po' più caldo del suo obiettivo e interviene se dopo un'ora è ancora caldo. Ha effetto subito."
+        }
+      },
+      "linked_house": {
+        "title": "Riscaldamento della casa",
+        "description": "Per una zona principale con stanze collegate: cosa riscalda la casa. Se quell'impianto non risponde più, l'altro subentra come indicato sotto nel subentro di riserva.",
+        "data": {
+          "linked_house_heating": "Riscaldamento della casa",
+          "backup_takeover_delay_seconds": "Ritardo del subentro",
+          "backup_takeover": "Subentro di riserva",
+          "backup_takeover_margin_f": "Margine del subentro",
+          "switch_back_delay_seconds": "Attesa prima del ritorno"
+        },
+        "data_description": {
+          "linked_house_heating": "Ogni zona secondo il suo ordine: ogni zona riscalda per sé e chi va per primo si sceglie in ogni stanza. La zona principale riscalda la casa: i riscaldatori delle stanze restano spenti. Le stanze si riscaldano da sole: l'impianto principale resta spento, quindi gli spazi senza un proprio riscaldatore sono più freddi. Qualunque sia la scelta, una zona riscalda comunque alla sua temperatura minima sicura. Il raffrescamento non cambia. Ha effetto subito.",
+          "backup_takeover_delay_seconds": "Per quanto tempo il termostato in uso deve restare senza risposta prima che subentri l’altro, anche dopo un riavvio. Così una breve caduta del Wi-Fi non cambia nulla. Si applica subito.",
+          "backup_takeover": "Cosa succede quando il termostato in uso smette di rispondere. Subito: l’altro subentra appena è passato il ritardo. Solo se fa troppo freddo o caldo: subentra solo se la stanza supera del margine la temperatura di riscaldamento o raffrescamento in vigore. Mai, avvisa soltanto: ricevi un avviso e l’altro resta spento. Qualunque cosa scegli, subentra comunque se la stanza supera la tua temperatura sicura più bassa o più alta. Si applica subito.",
+          "backup_takeover_margin_f": "Con Solo se fa troppo freddo o caldo: di quanto la stanza può superare la temperatura di riscaldamento o raffrescamento in vigore prima che subentri l’altro termostato. Si applica subito.",
+          "switch_back_delay_seconds": "Dopo che l’altro termostato è subentrato: per quanto tempo il primo deve rispondere senza interruzioni prima di riavere il suo compito. Se si interrompe di nuovo, l’attesa ricomincia. Nel frattempo l’altro mantiene la casa confortevole. Con 0 il ritorno è immediato. Si applica subito."
         }
       },
       "notifications": {
@@ -820,7 +851,8 @@
       "room_fireplace_duplicate": "Un'altra stanza ha già il camino. Solo una stanza può averlo.",
       "away_off_safety_heat_blank_warning": "Un termostato è su Spento quando non c’è nessuno e la temperatura minima sicura è vuota, quindi viene mantenuto alla temperatura di riscaldamento per le vacanze. Imposta una temperatura minima sicura per risparmiare di più. Invia di nuovo per mantenerla.",
       "away_off_safety_cool_blank_warning": "Un termostato è su Spento quando non c’è nessuno e la temperatura massima sicura è vuota, quindi viene mantenuto alla temperatura di raffrescamento per le vacanze. Imposta una temperatura massima sicura per risparmiare di più. Invia di nuovo per mantenerla.",
-      "away_full_off_warning": "Completamente spento: Climate Advisor non avvierà questo termostato finché non c’è nessuno, nemmeno come riserva o oltre una temperatura sicura. In inverno le tubature possono congelare e in estate la casa può surriscaldarsi. Invia di nuovo per mantenerlo."
+      "away_full_off_warning": "Completamente spento: Climate Advisor non avvierà questo termostato finché non c’è nessuno, nemmeno come riserva o oltre una temperatura sicura. In inverno le tubature possono congelare e in estate la casa può surriscaldarsi. Invia di nuovo per mantenerlo.",
+      "schedule_on_arrival_choose": "Scegli cosa succede se qualcuno torna a casa durante questo periodo, poi invia di nuovo."
     }
   },
   "issues": {
@@ -1262,6 +1294,30 @@
           "second": "Secondo",
           "both": "Entrambi"
         }
+      },
+      "linked_house_heating": {
+        "name": "Riscaldamento della casa",
+        "state": {
+          "each_zone": "Ogni zona secondo il suo ordine",
+          "main_zone": "La zona principale riscalda la casa",
+          "rooms": "Le stanze si riscaldano da sole"
+        }
+      },
+      "linked_heating_order": {
+        "name": "Ordine di riscaldamento",
+        "state": {
+          "together": "Insieme",
+          "room_first": "Prima questa stanza",
+          "main_first": "Prima la zona principale"
+        }
+      },
+      "linked_cooling_order": {
+        "name": "Ordine di raffrescamento",
+        "state": {
+          "together": "Insieme",
+          "room_first": "Prima questa stanza",
+          "main_first": "Prima la zona principale"
+        }
       }
     }
   },
@@ -1419,6 +1475,26 @@
         "full_off_vacation": "Completamente spento in vacanza (nessuna protezione)",
         "full_off_away_vacation": "Completamente spento in assenza o vacanza (nessuna protezione)"
       }
+    },
+    "linked_house_heating": {
+      "options": {
+        "each_zone": "Ogni zona secondo il suo ordine",
+        "main_zone": "La zona principale riscalda la casa",
+        "rooms": "Le stanze si riscaldano da sole"
+      }
+    },
+    "linked_order": {
+      "options": {
+        "together": "Insieme",
+        "room_first": "Prima questa stanza",
+        "main_first": "Prima la zona principale"
+      }
+    },
+    "schedule_on_arrival": {
+      "options": {
+        "stay": "Segui il piano",
+        "comfort": "Torna al comfort"
+      }
     }
   },
   "services": {
@@ -1503,6 +1579,34 @@
           "description": "La zona di Climate Advisor (voce di configurazione) a cui si applica questa chiamata. Obbligatorio: con più di una zona configurata, il registro dei servizi di HA non ha altro modo di sapere a quale zona è destinata la chiamata."
         }
       }
+    },
+    "set_arrival_window": {
+      "name": "Imposta finestra di arrivo",
+      "description": "Indica a una zona quando qualcuno è atteso a casa. Finché non c’è nessuno, riscalda o raffresca in modo che la casa sia confortevole all’ora più presto. Se poco dopo l’ora più tardi non è arrivato nessuno, tornano le temperature Fuori casa o Vacanza. Una nuova finestra sostituisce la precedente.",
+      "fields": {
+        "earliest": {
+          "name": "Arrivo più presto",
+          "description": "La casa è confortevole da quest’ora. Un’ora già passata significa da subito."
+        },
+        "latest": {
+          "name": "Arrivo più tardi",
+          "description": "Al massimo 12 ore dopo l’arrivo più presto."
+        },
+        "entry_id": {
+          "name": "Zona",
+          "description": "La zona di Climate Advisor (voce di configurazione) a cui si applica questa chiamata. Obbligatorio: con più di una zona configurata, il registro dei servizi di HA non ha altro modo di sapere a quale zona è destinata la chiamata."
+        }
+      }
+    },
+    "clear_arrival_window": {
+      "name": "Cancella finestra di arrivo",
+      "description": "Dimentica la finestra di arrivo di una zona. Se non c’è nessuno in casa, le temperature Fuori casa o Vacanza tornano subito.",
+      "fields": {
+        "entry_id": {
+          "name": "Zona",
+          "description": "La zona di Climate Advisor (voce di configurazione) a cui si applica questa chiamata. Obbligatorio: con più di una zona configurata, il registro dei servizi di HA non ha altro modo di sapere a quale zona è destinata la chiamata."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1529,6 +1633,15 @@
     },
     "set_by_awake_schedule": {
       "message": "Questo orario è deciso dalla pianificazione delle ore di veglia {schedule}. Modificalo lì, oppure svuota «Pianificazione delle ore di veglia» nelle impostazioni di questa zona (Configura > Programma) per impostarlo qui."
+    },
+    "arrival_window_order": {
+      "message": "L’ora di arrivo più tardi deve essere dopo quella più presto. Non è stato cambiato nulla."
+    },
+    "arrival_window_past": {
+      "message": "Questa finestra di arrivo è già finita. Non è stato cambiato nulla."
+    },
+    "arrival_window_wide": {
+      "message": "Una finestra di arrivo può durare al massimo 12 ore. Non è stato cambiato nulla."
     }
   }
 }

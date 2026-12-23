@@ -590,7 +590,9 @@ _SOURCES = (
     "dashboard_api.py",
     "remote_offset.py",
     "status_text.py",
+    "arrival_window_live.py",  # Issue #1981
     "prediction_accuracy.py",
+    "linked_group_live.py",
 )
 
 

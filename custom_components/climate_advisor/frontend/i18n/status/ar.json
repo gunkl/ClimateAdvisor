@@ -312,5 +312,17 @@
   "status.hold.peak_off_heat_lc": "التدفئة متوقفة خلال فترة الذروة حتى أدنى درجة حرارة آمنة، {heat}",
   "status.hold.peak_off_cool": "التبريد متوقف خلال فترة الذروة حتى أعلى درجة حرارة آمنة، {cool}",
   "status.hold.peak_off_cool_lc": "التبريد متوقف خلال فترة الذروة حتى أعلى درجة حرارة آمنة، {cool}",
-  "status.auto.early_start": "بدء مبكر — {mode, select, cool {التبريد} other {التدفئة}} للوصول إلى {temp} بحلول {time}{learning, select, yes { (مدة ثابتة حاليًا: لم يُتعلَّم هذا المنزل جيدًا بما يكفي بعد)} other {}}"
+  "status.hold.band_linked": "نطاق المناطق المرتبطة",
+  "status.hold.linked_rooms_heat": "الغرف تدفئ نفسها؛ هذه المنطقة تدفئ فقط عند أدنى درجة حرارة آمنة لها، {temp}",
+  "status.hold.linked_rooms_heat_lc": "الغرف تدفئ نفسها؛ هذه المنطقة تدفئ فقط عند أدنى درجة حرارة آمنة لها، {temp}",
+  "status.hold.linked_main_heats": "{zone} تدفئ المنزل؛ هذه المنطقة تدفئ فقط عند أدنى درجة حرارة آمنة لها، {temp}",
+  "status.hold.linked_opposite": "{zone} أحوج إلى {family, select, cool {التبريد} other {التدفئة}}، لذلك تنتظر هذه المنطقة بدل أن تعمل ضدها",
+  "status.hold.linked_first": "{zone} {family, select, cool {تبرّد أولًا؛ تنتظر هذه المنطقة وهي أدفأ قليلًا من هدفها} other {تدفئ أولًا؛ تنتظر هذه المنطقة وهي أبرد قليلًا من هدفها}}",
+  "status.hold.linked_standing_in_main": "{zone} لا تستجيب، لذلك تدفئ هذه المنطقة المنزل كله",
+  "status.hold.linked_standing_in_room": "{zone} لا تستجيب، لذلك تدفئ هذه الغرفة نفسها",
+  "status.auto.early_start": "بدء مبكر — {mode, select, cool {التبريد} other {التدفئة}} للوصول إلى {temp} بحلول {time}{learning, select, yes { (مدة ثابتة حاليًا: لم يُتعلَّم هذا المنزل جيدًا بما يكفي بعد)} other {}}",
+  "status.auto.tou_high_cost_arrival": "فترة الذروة نشطة{ends} — درجات الحرارة المعتادة لأن أحدًا عاد إلى المنزل",
+  "status.auto.arrival": "جاهز لوصول متوقع بين {from} و{until} — {mode, select, heat {تدفئة إلى درجة حرارة الراحة} cool {تبريد إلى درجة حرارة الراحة} other {الحفاظ على درجة حرارة الراحة}}{late, select, yes {، مريح ابتداءً من نحو {comfortable}} other {}}",
+  "status.arrival_set": "وصول متوقع في {date}، من {from} إلى {until}",
+  "status.arrival_preparing": "الاستعداد لوصول متوقع، من {from} إلى {until}"
 }

@@ -9,15 +9,6 @@
       "signature": [
         "awake/text"
       ]
-    },
-    {
-      "surface": "chart_band",
-      "context": "generated",
-      "issue": 1089,
-      "evidence": "Known and documented (#1089, closed): at night the chart draws the adaptive compute_bedtime_setback() sleep temperature while the engine arms the raw configured sleep_heat/sleep_cool, so they differ when a sleep temperature is outside the setback limits. E.g. day_seed 101000000 05:00: comfort_cool=sleep_cool=80 F, chart ceiling 78 F, thermostat armed at 80 F. Replay: python tools/simulate.py --generate-day 101000000",
-      "signature": [
-        "sleep/high"
-      ]
     }
   ]
 }

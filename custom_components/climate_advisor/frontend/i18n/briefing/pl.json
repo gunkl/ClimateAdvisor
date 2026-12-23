@@ -148,5 +148,6 @@
   "briefing.warm.pre_cool": "Dziś wieczorem schłodzę dom do {target}, gdy śpisz, aby zgromadzić chłód przed jutrzejszym upałem — dzięki temu dom dłużej wytrzyma, zanim włączy się klimatyzacja.",
   "briefing.warm.windows_open_morning": "Okna są otwarte, by wpuścić chłodne poranne powietrze — przewiew zapewnia komfort bez klimatyzacji.",
   "briefing.tldr.windows_close_before_bed": "  {room, select, house {Okna: Zamknąć przed snem — do rana dom spadłby do ok. {temp}} other {Okna: Zamknąć przed snem — do rana sypialnia spadłaby do ok. {temp}}}",
-  "briefing.with_comfort_periods": "{body}\n\nPodczas okresu komfortu wymienionego powyżej będę utrzymywać jego temperatury."
+  "briefing.with_comfort_periods": "{body}\n\nPodczas okresu komfortu wymienionego powyżej będę utrzymywać jego temperatury.",
+  "briefing.with_high_cost_period": "{body}\n\nDo końca okresu wysokiej taryfy będę utrzymywać temperaturę podaną powyżej."
 }

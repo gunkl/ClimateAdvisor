@@ -323,6 +323,7 @@ DISPLAY_CALLERS = {
     "_away_off_status",  # Issue #1985: the Status sentence for a thermostat set to Off while nobody is home
     "_full_off_status",  # Issue #1985: the same line while a thermostat is completely off
     "_tldr_msg",
+    "_awake_held_band",  # Issue #1984: the briefing text's temperature during a high-cost or comfort period
 }
 
 

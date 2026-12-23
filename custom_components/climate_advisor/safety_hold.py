@@ -47,6 +47,7 @@ __all__ = [
     "DEFAULT_AWAY_STRATEGY",
     "FAMILY_MODES",
     "HOLD_AWAY_OFF",
+    "HOLD_LINKED",
     "HOLD_FULL_OFF",
     "HOLD_PEAK_OFF",
     "SafetyHold",
@@ -65,7 +66,10 @@ __all__ = [
 
 #: Issue #1984: the hold reason of the peak-hours Off (``_peak_off_hold``); reasons are listed in this order.
 HOLD_PEAK_OFF = "peak_off"
-_REASON_ORDER = (HOLD_AWAY_OFF, HOLD_PEAK_OFF)
+#: Issue #1986: another linked zone heats or cools, so this one holds at the safe temperature or a little short of its
+#: target (``linked_group.py``).
+HOLD_LINKED = "linked"
+_REASON_ORDER = (HOLD_AWAY_OFF, HOLD_PEAK_OFF, HOLD_LINKED)
 
 #: The "When away" choice of one thermostat (``away_strategy_main`` / ``away_strategy_second``).
 AWAY_STRATEGY_SETBACK = "setback"  # Away and Vacation temperatures (today's behaviour, the default)
@@ -97,12 +101,14 @@ class SafetyHold:
 
     heat: bool = False  # the floor is held at the lowest safe temperature
     cool: bool = False  # the ceiling is held at the highest safe temperature
-    reasons: tuple[str, ...] = ()  # HOLD_AWAY_OFF / HOLD_PEAK_OFF, in that order
+    reasons: tuple[str, ...] = ()  # HOLD_AWAY_OFF / HOLD_PEAK_OFF / HOLD_LINKED, in that order
+    back_heat_f: float = 0.0  # Issue #1986: the floor this much lower, never past the lowest safe temperature
+    back_cool_f: float = 0.0  # the ceiling this much higher, never past the highest safe temperature
 
     @property
     def any(self) -> bool:
-        """True when at least one edge is held."""
-        return self.heat or self.cool
+        """True when at least one edge is held or moved."""
+        return self.heat or self.cool or self.back_heat_f > 0 or self.back_cool_f > 0
 
     @property
     def edges(self) -> str | None:
@@ -123,7 +129,13 @@ class SafetyHold:
         ordered = tuple(r for r in _REASON_ORDER if r in reasons) + tuple(
             sorted(r for r in reasons if r not in _REASON_ORDER)
         )
-        return SafetyHold(heat=self.heat or other.heat, cool=self.cool or other.cool, reasons=ordered)
+        return SafetyHold(
+            heat=self.heat or other.heat,
+            cool=self.cool or other.cool,
+            reasons=ordered,
+            back_heat_f=max(self.back_heat_f, other.back_heat_f),
+            back_cool_f=max(self.back_cool_f, other.back_cool_f),
+        )
 
 
 def peak_off_hold(day_mode: str | None) -> SafetyHold | None:
@@ -161,16 +173,20 @@ def held_edges(
     low, high = float(limits_f[0]), float(limits_f[1])
     if hold.heat:
         floor = min(floor, low)
+    elif hold.back_heat_f > 0:
+        floor = min(floor, max(low, floor - hold.back_heat_f))
     if hold.cool:
         ceiling = max(ceiling, high)
+    elif hold.back_cool_f > 0:
+        ceiling = max(ceiling, min(high, ceiling + hold.back_cool_f))
     return floor, ceiling
 
 
 def held_active_edge(hold: SafetyHold | None, day_mode: str | None, fallback: str) -> str:
     """The edge the single setpoint arms under a hold: the ceiling on a cooling day (``day_mode == "cool"``), else the
     floor, so on a heating or mild day the thermostat already sits in heat at the lowest safe temperature and guards
-    it by itself during an outage. Without a hold: ``fallback``."""
-    if hold is None or not hold.any:
+    it by itself during an outage. Without an edge held at a safe temperature: ``fallback``."""
+    if hold is None or not (hold.heat or hold.cool):
         return fallback
     return "ceiling" if day_mode == "cool" else "floor"
 

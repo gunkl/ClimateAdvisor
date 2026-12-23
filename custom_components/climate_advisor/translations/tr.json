@@ -101,12 +101,16 @@
         "data": {
           "linked_main_zone": "Ana bölge",
           "linked_follow_occupancy": "Evde/dışarıda durumunu izle",
-          "linked_follow_high_cost": "Puant saatleri izle"
+          "linked_follow_high_cost": "Puant saatleri izle",
+          "linked_heating_order": "Isıtma sırası",
+          "linked_cooling_order": "Soğutma sırası"
         },
         "data_description": {
           "linked_main_zone": "Bu odayı da ısıtan veya soğutan bölge. Oda kendi sıcaklıklarını, saatlerini ve öğrenmesini korur; kendi cihazını ana bölgenin ısısından ayrı olarak öğrenir.",
           "linked_follow_occupancy": "Açık: bu oda ana bölgenin evde/dışarıda, tatil ve misafir anahtarlarını kullanır. Ana bölgede yoksa odanınkiler kullanılmaya devam eder.",
-          "linked_follow_high_cost": "Açık: bu oda ana bölgenin tarife zamanlamalarını kullanır. Ana bölgede yoksa odanınkiler kullanılmaya devam eder."
+          "linked_follow_high_cost": "Açık: bu oda ana bölgenin tarife zamanlamalarını kullanır. Ana bölgede yoksa odanınkiler kullanılmaya devam eder.",
+          "linked_heating_order": "Hem bu oda hem ana bölge ısı istediğinde önce kimin ısıtacağı. Bekleyen, hedefinden biraz daha serin kalır ve bir saat sonra hâlâ serinse devreye girer. Yalnızca ana bölgedeki Ev ısıtması Her bölge kendi sırasıyla iken kullanılır. Hemen uygulanır.",
+          "linked_cooling_order": "Hem bu oda hem ana bölge soğutma istediğinde önce kimin soğutacağı. Bekleyen, hedefinden biraz daha sıcak kalır ve bir saat sonra hâlâ sıcaksa devreye girer. Hemen uygulanır."
         }
       },
       "occupancy": {
@@ -220,6 +224,7 @@
           "scheduler": "Tarife zamanlayıcı",
           "comfort_periods": "Konfor dönemleri",
           "linked_zone": "Bağlı bölgeler",
+          "linked_house": "Ev ısıtması",
           "notifications": "Bildirimler",
           "advanced": "Öğrenme ve davranış",
           "classification_thresholds": "Gün tipi eşikleri",
@@ -493,7 +498,8 @@
           "guest_toggle_invert": "Misafir anahtarını ters çevir",
           "welcome_home_debounce_seconds": "Eve hoş geldiniz sessiz süresi",
           "away_strategy_main": "Evde yokken ana termostat",
-          "away_strategy_second": "Evde yokken ek termostat"
+          "away_strategy_second": "Evde yokken ek termostat",
+          "arrival_grace_minutes": "Varış aralığı ek süresi"
         },
         "data_description": {
           "home_toggle_entity": "Evde birinin olup olmadığını bildiren bir varlık (input_boolean, switch vb.). AÇIK = evde, KAPALI = dışarıda.",
@@ -504,7 +510,8 @@
           "guest_toggle_invert": "Anahtarınız misafir YOKKEN AÇIK bildiriyorsa bunu açın.",
           "welcome_home_debounce_seconds": "Eve hoş geldiniz bildirimleri arasındaki asgari süre. Bu süre içinde çıkıp dönerseniz bildirim bastırılır. Her zaman bildirmek için 0 yapın.",
           "away_strategy_main": "Evde kimse yokken ana termostatın ne yaptığı. Evde yokken sıcaklıkları: eskisi gibi. Kapalı: evde yokken (ya da yalnızca tatilde) kapatılır; başka hiçbir termostat ısıtamıyor veya soğutamıyorsa bunun yerine en düşük ya da en yüksek güvenli sıcaklığınızda tutulur, böylece Wi-Fi veya Home Assistant çalışmasa da ev korunur. Açık bir kapı veya pencere, en düşük güvenli sıcaklığın altında bile ısıtmayı yine kapatır. Güvenli sıcaklıklar Sıcaklık Ayarları'nda belirlenir; boş olan için tatil sıcaklığı kullanılır. Hemen uygulanır. Tamamen kapalı: evde kimse yokken yedek olarak veya güvenli bir sıcaklık aşıldığında bile asla çalıştırılmaz; bu yüzden kışın borular donabilir, yazın ev aşırı ısınabilir. Biri eve geldiğinde veya bir varış aralığı başladığında sona erer.",
-          "away_strategy_second": "Ek termostat için de aynısı. Örnek: kazan Kapalı, ısı pompası evde yokken sıcaklıklarını koruyor; ısı pompası yanıt vermezse kazan yalnızca en düşük güvenli sıcaklığın altında çalışır. Hemen uygulanır."
+          "away_strategy_second": "Ek termostat için de aynısı. Örnek: kazan Kapalı, ısı pompası evde yokken sıcaklıklarını koruyor; ısı pompası yanıt vermezse kazan yalnızca en düşük güvenli sıcaklığın altında çalışır. Hemen uygulanır.",
+          "arrival_grace_minutes": "Varış aralığı evde kimse yokken bittikten sonra evin kaç dakika konforlu tutulacağı. Ardından Dışarıda veya Tatil sıcaklıklarına dönülür. Varış aralığı “Varış aralığını ayarla” eylemiyle ayarlanır. Hemen geçerli olur."
         }
       },
       "schedule": {
@@ -549,7 +556,8 @@
           "preheat_max": "Ön ısıtma en fazla",
           "precool_min": "Ön soğutma en az",
           "during_period": "Dönem boyunca",
-          "lower_by_f": "Düşürme miktarı"
+          "lower_by_f": "Düşürme miktarı",
+          "on_arrival": "Biri eve gelirse"
         },
         "data_description": {
           "name": "Bu zamana göre tarife zamanlaması için kısa bir ad (ör. \"Yaz puantı\").",
@@ -562,7 +570,8 @@
           "preheat_max": "İsteğe bağlı. Isıtma günlerinde Climate Advisor bu dönemden önce konfor aralığınızın üst sınırına kadar ön ısıtma yapar. Daha önce durmak için bir sıcaklık belirleyin. Konfor ısıtma sıcaklığınıza eşit veya daha düşükse ön ısıtma yapılmaz. Sınır olmaması için boş bırakın.",
           "precool_min": "İsteğe bağlı. Soğutma günlerinde Climate Advisor bu dönemden önce konfor aralığınızın alt sınırına kadar ön soğutma yapar. Daha önce durmak için bir sıcaklık belirleyin. Konfor soğutma sıcaklığınıza eşit veya daha yüksekse ön soğutma yapılmaz. Sınır olmaması için boş bırakın.",
           "during_period": "Bu yüksek tarifeli dönemde ne olacağı. Normal: her zamanki konfor aralığınız. Düşür: ısıtma tüm dönem boyunca aşağıdaki değer kadar düşük (soğutma yüksek) ayarlanır, en düşük (en yüksek) güvenli sıcaklığınızı asla geçmez; dönem bitince normal aralık geri gelir. Kapalı: dönem bitene kadar ısıtma en düşük güvenli sıcaklığınıza kadar kapalı kalır (soğutma en yükseğe kadar; ayarlanmamışsa tatil sıcaklıkları), o noktada termostatın kendisi ısıtır veya soğutur.",
-          "lower_by_f": "Yalnızca Dönem boyunca Düşür ise kullanılır: bu dönemde ısıtmanın ne kadar düşük (veya soğutmanın ne kadar yüksek) ayarlanacağı. Varsayılan 2,2 °C (4 °F)."
+          "lower_by_f": "Yalnızca Dönem boyunca Düşür ise kullanılır: bu dönemde ısıtmanın ne kadar düşük (veya soğutmanın ne kadar yüksek) ayarlanacağı. Varsayılan 2,2 °C (4 °F).",
+          "on_arrival": "Bu dönemde biri boş eve geldiğinde ne olacağı. Planda kal: Düşür veya Kapalı, dönem bitene kadar sürer. Konfora geç: her zamanki sıcaklıklar hemen geri gelir (gece uyku sıcaklıkları) ve dönem bitene kadar geçerli olur."
         }
       },
       "comfort_periods": {
@@ -603,12 +612,34 @@
         "data": {
           "linked_main_zone": "Ana bölge",
           "linked_follow_occupancy": "Evde/dışarıda durumunu izle",
-          "linked_follow_high_cost": "Puant saatleri izle"
+          "linked_follow_high_cost": "Puant saatleri izle",
+          "linked_heating_order": "Isıtma sırası",
+          "linked_cooling_order": "Soğutma sırası"
         },
         "data_description": {
           "linked_main_zone": "Bu odayı da ısıtan veya soğutan bölge. Oda kendi sıcaklıklarını, saatlerini ve öğrenmesini korur; kendi cihazını ana bölgenin ısısından ayrı olarak öğrenir.",
           "linked_follow_occupancy": "Açık: bu oda ana bölgenin evde/dışarıda, tatil ve misafir anahtarlarını kullanır. Ana bölgede yoksa odanınkiler kullanılmaya devam eder.",
-          "linked_follow_high_cost": "Açık: bu oda ana bölgenin tarife zamanlamalarını kullanır. Ana bölgede yoksa odanınkiler kullanılmaya devam eder."
+          "linked_follow_high_cost": "Açık: bu oda ana bölgenin tarife zamanlamalarını kullanır. Ana bölgede yoksa odanınkiler kullanılmaya devam eder.",
+          "linked_heating_order": "Hem bu oda hem ana bölge ısı istediğinde önce kimin ısıtacağı. Bekleyen, hedefinden biraz daha serin kalır ve bir saat sonra hâlâ serinse devreye girer. Yalnızca ana bölgedeki Ev ısıtması Her bölge kendi sırasıyla iken kullanılır. Hemen uygulanır.",
+          "linked_cooling_order": "Hem bu oda hem ana bölge soğutma istediğinde önce kimin soğutacağı. Bekleyen, hedefinden biraz daha sıcak kalır ve bir saat sonra hâlâ sıcaksa devreye girer. Hemen uygulanır."
+        }
+      },
+      "linked_house": {
+        "title": "Ev ısıtması",
+        "description": "Bağlı odaları olan bir ana bölge için: evi neyin ısıttığı. Bu cihaz yanıt vermeyi keserse diğeri, aşağıdaki yedek devralma ayarına göre görevi üstlenir.",
+        "data": {
+          "linked_house_heating": "Ev ısıtması",
+          "backup_takeover_delay_seconds": "Yedeğe geçiş gecikmesi",
+          "backup_takeover": "Yedeğin devralması",
+          "backup_takeover_margin_f": "Devralma payı",
+          "switch_back_delay_seconds": "Geri dönmeden önceki bekleme"
+        },
+        "data_description": {
+          "linked_house_heating": "Her bölge kendi sırasıyla: her bölge kendini ısıtır, kimin önce ısıtacağı her odada ayarlanır. Evi ana bölge ısıtır: odaların kendi ısıtıcıları kapalı kalır. Odalar kendini ısıtır: ana cihaz kapalı kalır, bu yüzden kendi ısıtıcısı olmayan yerler daha serin olur. Ne seçerseniz seçin, bir bölge en düşük güvenli sıcaklığında yine ısıtır. Soğutma değişmez. Hemen uygulanır.",
+          "backup_takeover_delay_seconds": "Kullanılan termostat, diğeri devralmadan önce bu kadar süre yanıt vermemelidir; yeniden başlatmadan sonra da. Böylece kısa bir Wi-Fi kesintisi hiçbir şeyi değiştirmez. Hemen uygulanır.",
+          "backup_takeover": "Kullanılan termostat yanıt vermeyi bıraktığında ne olacağı. Hemen: gecikme geçince diğeri devralır. Yalnızca çok soğuk veya sıcaksa: yalnızca oda geçerli ısıtma veya soğutma sıcaklığını pay kadar aşarsa devralır. Asla, yalnızca bildir: bir bildirim alırsınız ve diğeri kapalı kalır. Ne seçerseniz seçin, oda en düşük veya en yüksek güvenli sıcaklığınızı geçerse yine devralır. Hemen uygulanır.",
+          "backup_takeover_margin_f": "Yalnızca çok soğuk veya sıcaksa ile: diğer termostat devralmadan önce odanın geçerli ısıtma veya soğutma sıcaklığını ne kadar aşabileceği. Hemen uygulanır.",
+          "switch_back_delay_seconds": "Diğer termostat devraldıktan sonra: ilk termostatın görevini geri alması için kesintisiz ne kadar yanıt vermesi gerektiği. Yeniden kesilirse bekleme baştan başlar. Bu sırada diğeri evi konforlu tutar. 0 hemen geri döner. Hemen uygulanır."
         }
       },
       "notifications": {
@@ -820,7 +851,8 @@
       "room_fireplace_duplicate": "Başka bir odada zaten şömine var. Şömine yalnızca bir odada olabilir.",
       "away_off_safety_heat_blank_warning": "Bir termostat evde kimse yokken Kapalı olarak ayarlı ve en düşük güvenli sıcaklık boş, bu yüzden bunun yerine tatil ısıtma sıcaklığında tutuluyor. Daha fazla tasarruf için en düşük güvenli sıcaklığı ayarlayın. Korumak için yeniden gönderin.",
       "away_off_safety_cool_blank_warning": "Bir termostat evde kimse yokken Kapalı olarak ayarlı ve en yüksek güvenli sıcaklık boş, bu yüzden bunun yerine tatil soğutma sıcaklığında tutuluyor. Daha fazla tasarruf için en yüksek güvenli sıcaklığı ayarlayın. Korumak için yeniden gönderin.",
-      "away_full_off_warning": "Tamamen kapalı: Climate Advisor evde kimse yokken bu termostatı yedek olarak veya güvenli bir sıcaklık aşıldığında bile çalıştırmaz. Kışın borular donabilir, yazın ev aşırı ısınabilir. Korumak için yeniden gönderin."
+      "away_full_off_warning": "Tamamen kapalı: Climate Advisor evde kimse yokken bu termostatı yedek olarak veya güvenli bir sıcaklık aşıldığında bile çalıştırmaz. Kışın borular donabilir, yazın ev aşırı ısınabilir. Korumak için yeniden gönderin.",
+      "schedule_on_arrival_choose": "Bu dönemde biri eve gelirse ne olacağını seçin, sonra yeniden gönderin."
     }
   },
   "issues": {
@@ -1262,6 +1294,30 @@
           "second": "İkinci",
           "both": "İkisi"
         }
+      },
+      "linked_house_heating": {
+        "name": "Ev ısıtması",
+        "state": {
+          "each_zone": "Her bölge kendi sırasıyla",
+          "main_zone": "Evi ana bölge ısıtır",
+          "rooms": "Odalar kendini ısıtır"
+        }
+      },
+      "linked_heating_order": {
+        "name": "Isıtma sırası",
+        "state": {
+          "together": "Birlikte",
+          "room_first": "Önce bu oda",
+          "main_first": "Önce ana bölge"
+        }
+      },
+      "linked_cooling_order": {
+        "name": "Soğutma sırası",
+        "state": {
+          "together": "Birlikte",
+          "room_first": "Önce bu oda",
+          "main_first": "Önce ana bölge"
+        }
       }
     }
   },
@@ -1419,6 +1475,26 @@
         "full_off_vacation": "Tatilde tamamen kapalı (koruma yok)",
         "full_off_away_vacation": "Evde yokken veya tatilde tamamen kapalı (koruma yok)"
       }
+    },
+    "linked_house_heating": {
+      "options": {
+        "each_zone": "Her bölge kendi sırasıyla",
+        "main_zone": "Evi ana bölge ısıtır",
+        "rooms": "Odalar kendini ısıtır"
+      }
+    },
+    "linked_order": {
+      "options": {
+        "together": "Birlikte",
+        "room_first": "Önce bu oda",
+        "main_first": "Önce ana bölge"
+      }
+    },
+    "schedule_on_arrival": {
+      "options": {
+        "stay": "Planda kal",
+        "comfort": "Konfora geç"
+      }
     }
   },
   "services": {
@@ -1503,6 +1579,34 @@
           "description": "Bu çağrının geçerli olduğu Climate Advisor bölgesi (yapılandırma girdisi). Zorunludur; birden fazla bölge yapılandırıldığında HA'nın hizmet kaydının bir çağrının hangi bölge için olduğunu bilmenin başka yolu yoktur."
         }
       }
+    },
+    "set_arrival_window": {
+      "name": "Varış aralığını ayarla",
+      "description": "Bir bölgeye, birinin eve ne zaman geleceğini bildirir. Evde kimse yokken, ev en erken saatte konforlu olacak şekilde ısıtır veya soğutur. En geç saatten kısa süre sonra kimse gelmediyse Dışarıda veya Tatil sıcaklıkları geri gelir. Yeni aralık öncekinin yerini alır.",
+      "fields": {
+        "earliest": {
+          "name": "En erken varış",
+          "description": "Ev bu saatten itibaren konforludur. Geçmiş bir saat, şu andan itibaren demektir."
+        },
+        "latest": {
+          "name": "En geç varış",
+          "description": "En erken varıştan en fazla 12 saat sonra."
+        },
+        "entry_id": {
+          "name": "Bölge",
+          "description": "Bu çağrının geçerli olduğu Climate Advisor bölgesi (yapılandırma girdisi). Zorunludur; birden fazla bölge yapılandırıldığında HA'nın hizmet kaydının bir çağrının hangi bölge için olduğunu bilmenin başka yolu yoktur."
+        }
+      }
+    },
+    "clear_arrival_window": {
+      "name": "Varış aralığını sil",
+      "description": "Bir bölgenin varış aralığını siler. Evde kimse yoksa Dışarıda veya Tatil sıcaklıkları hemen geri gelir.",
+      "fields": {
+        "entry_id": {
+          "name": "Bölge",
+          "description": "Bu çağrının geçerli olduğu Climate Advisor bölgesi (yapılandırma girdisi). Zorunludur; birden fazla bölge yapılandırıldığında HA'nın hizmet kaydının bir çağrının hangi bölge için olduğunu bilmenin başka yolu yoktur."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1529,6 +1633,15 @@
     },
     "set_by_awake_schedule": {
       "message": "Bu saati uyanık olma programı {schedule} belirliyor. Saati orada değiştirin veya burada ayarlamak için bu bölgenin ayarlarında (Yapılandır > Zamanlama) 'Uyanık olma programı' alanını boşaltın."
+    },
+    "arrival_window_order": {
+      "message": "En geç varış saati en erken saatten sonra olmalıdır. Hiçbir şey değiştirilmedi."
+    },
+    "arrival_window_past": {
+      "message": "Bu varış aralığı çoktan bitti. Hiçbir şey değiştirilmedi."
+    },
+    "arrival_window_wide": {
+      "message": "Varış aralığı en fazla 12 saat olabilir. Hiçbir şey değiştirilmedi."
     }
   }
 }

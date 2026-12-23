@@ -221,5 +221,11 @@
   "timeline.step_short.pre_heat_start.early": "Beginnt früher zu heizen, um bis {ready} {target} zu erreichen.",
   "timeline.step_short.pre_cool_start.early": "Beginnt früher zu kühlen, um bis {ready} {target} zu erreichen.",
   "timeline.next_automation.preheat_start.early": "Früher heizen, um rechtzeitig {temp} zu erreichen",
-  "timeline.next_automation.precool_start.early": "Früher kühlen, um rechtzeitig {temp} zu erreichen"
+  "timeline.next_automation.precool_start.early": "Früher kühlen, um rechtzeitig {temp} zu erreichen",
+  "timeline.step.setpoint_change.arrival_start": "{t}: CA bereitet das Haus auf eine Ankunft ab {ready} vor, {floor} bis {ceiling}.",
+  "timeline.step.setpoint_change.arrival_end": "{t}: Ist niemand angekommen, kehrt CA zu {floor} bis {ceiling} zurück.",
+  "timeline.step_short.setpoint_change.arrival_start": "Bereitet das Haus auf eine Ankunft ab {ready} vor, {floor} bis {ceiling}.",
+  "timeline.step_short.setpoint_change.arrival_end": "Ist niemand angekommen: zurück zu {floor} bis {ceiling}.",
+  "timeline.next_automation.arrival_start": "Haus auf die Ankunft vorbereiten",
+  "timeline.next_automation.arrival_end": "Zurück zu den Abwesend-Temperaturen, falls niemand ankommt"
 }

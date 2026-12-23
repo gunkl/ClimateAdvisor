@@ -312,5 +312,17 @@
   "status.hold.peak_off_heat_lc": "yüksek tarifeli dönemde ısıtma en düşük güvenli sıcaklığa, {heat}, kadar kapalı",
   "status.hold.peak_off_cool": "Yüksek tarifeli dönemde soğutma en yüksek güvenli sıcaklığa, {cool}, kadar kapalı",
   "status.hold.peak_off_cool_lc": "yüksek tarifeli dönemde soğutma en yüksek güvenli sıcaklığa, {cool}, kadar kapalı",
-  "status.auto.early_start": "erken başlıyor — {time} saatinde {temp} için {mode, select, cool {soğutma} other {ısıtma}}{learning, select, yes { (şimdilik sabit süre: bu ev henüz yeterince öğrenilmedi)} other {}}"
+  "status.hold.band_linked": "bağlı bölgeler aralığı",
+  "status.hold.linked_rooms_heat": "Odalar kendini ısıtır; bu bölge yalnızca en düşük güvenli sıcaklığında, {temp}, ısıtır",
+  "status.hold.linked_rooms_heat_lc": "odalar kendini ısıtır; bu bölge yalnızca en düşük güvenli sıcaklığında, {temp}, ısıtır",
+  "status.hold.linked_main_heats": "Evi {zone} ısıtır; bu bölge yalnızca en düşük güvenli sıcaklığında, {temp}, ısıtır",
+  "status.hold.linked_opposite": "{zone} için {family, select, cool {soğutma} other {ısıtma}} daha gerekli, bu yüzden bu bölge ona karşı çalışmak yerine bekliyor",
+  "status.hold.linked_first": "{zone} {family, select, cool {önce soğutur; bu bölge hedefinden biraz daha sıcak bekler} other {önce ısıtır; bu bölge hedefinden biraz daha serin bekler}}",
+  "status.hold.linked_standing_in_main": "{zone} yanıt vermiyor, bu yüzden tüm evi bu bölge ısıtıyor",
+  "status.hold.linked_standing_in_room": "{zone} yanıt vermiyor, bu yüzden bu oda kendini ısıtıyor",
+  "status.auto.early_start": "erken başlıyor — {time} saatinde {temp} için {mode, select, cool {soğutma} other {ısıtma}}{learning, select, yes { (şimdilik sabit süre: bu ev henüz yeterince öğrenilmedi)} other {}}",
+  "status.auto.tou_high_cost_arrival": "yüksek tarifeli dönem etkin{ends} — biri eve geldiği için her zamanki sıcaklıklar",
+  "status.auto.arrival": "{from} ile {until} arasındaki varışa hazır — {mode, select, heat {konfor sıcaklığına ısıtılıyor} cool {konfor sıcaklığına soğutuluyor} other {konfor sıcaklığı korunuyor}}{late, select, yes {, yaklaşık {comfortable} itibarıyla konforlu} other {}}",
+  "status.arrival_set": "Beklenen varış: {date}, {from} – {until}",
+  "status.arrival_preparing": "Varışa hazırlanıyor, {from} – {until}"
 }

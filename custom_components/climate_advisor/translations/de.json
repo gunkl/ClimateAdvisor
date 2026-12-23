@@ -127,7 +127,7 @@
         },
         "data_description": {
           "zone_name": "Ein kurzer Name für diese Zone (z. B. „Schlafzimmer“). Wird unter Einstellungen → Geräte & Dienste und in der Zonenauswahl des Dashboards angezeigt. Vorschlag aus dem Namen deiner Klima-Entität — ändere ihn nach Belieben.",
-          "wake_time": "Wann dein Haushalt normalerweise aufsteht. Climate Advisor beginnt vor dieser Zeit mit dem Heizen oder Kühlen auf deine Komforttemperatur.",
+          "wake_time": "Wann dein Haushalt normalerweise aufsteht. Climate Advisor wechselt zu diesem Zeitpunkt auf deine Komforttemperatur.",
           "sleep_time": "Wann dein Haushalt normalerweise schlafen geht. Climate Advisor wechselt zu diesem Zeitpunkt auf deine Abwesenheits-/Schlaftemperatur.",
           "briefing_time": "Wann die tägliche Klima-Benachrichtigung mit der Wettervorhersage und dem Heizungs-/Kühlplan zugestellt wird.",
           "briefing_notifications_enabled": "Das geplante Tagesbriefing als Push-Benachrichtigung für diese Zone senden. Nur die erste Zone ist standardmäßig aktiv, damit ein Haushalt mit mehreren Zonen nicht pro Zone eine Kopie erhält. Du kannst das später unter Benachrichtigungen ändern."
@@ -496,11 +496,13 @@
         "data": {
           "wake_time": "Aufstehzeit",
           "sleep_time": "Schlafenszeit",
+          "awake_schedule_entity": "Wachzeitplan",
           "briefing_time": "Zeit für das Tagesbriefing"
         },
         "data_description": {
-          "wake_time": "Wann dein Haushalt normalerweise aufsteht. Climate Advisor beginnt vor dieser Zeit mit dem Heizen oder Kühlen auf deine Komforttemperatur.",
+          "wake_time": "Wann dein Haushalt normalerweise aufsteht. Climate Advisor wechselt zu diesem Zeitpunkt auf deine Komforttemperatur.",
           "sleep_time": "Wann dein Haushalt normalerweise schlafen geht. Climate Advisor wechselt zu diesem Zeitpunkt auf deine Abwesenheits-/Schlaftemperatur.",
+          "awake_schedule_entity": "Optional. Ein Home-Assistant-Zeitplan, der eingeschaltet ist, solange dein Haushalt wach ist. So kann jeder Tag eigene Zeiten haben: Der Beginn eines Blocks ist die Aufstehzeit dieses Tages, sein Ende die Schlafenszeit. Liegt die Schlafenszeit nach Mitternacht, setze den Block am nächsten Tag fort. Lücken unter 3 Stunden werden ignoriert. Ein Tag ohne Block verwendet Aufstehzeit und Schlafenszeit.",
           "briefing_time": "Wann die tägliche Klima-Benachrichtigung mit der Wettervorhersage und dem Heizungs-/Kühlplan zugestellt wird."
         }
       },
@@ -1471,6 +1473,9 @@
     },
     "temperature_setting_heat_not_below_cool": {
       "message": "Die Heiztemperatur ({heat}) muss niedriger sein als die Kühltemperatur ({cool}) derselben Einstellung. Es wurde nichts geändert."
+    },
+    "set_by_awake_schedule": {
+      "message": "Der Wachzeitplan {schedule} legt diese Zeit fest. Ändere sie dort oder leere „Wachzeitplan“ in den Einstellungen dieser Zone (Konfigurieren > Zeitplan), um die Zeit hier einzustellen."
     }
   }
 }

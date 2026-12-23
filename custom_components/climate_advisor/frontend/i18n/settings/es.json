@@ -399,6 +399,8 @@
   "settings.tou_during.lower": "Reducir",
   "settings.tou_lower_by": "Reducir en",
   "settings.tou_during.off": "Apagado",
+  "settings.awake_schedule_entity.description": "Opcional. Un horario de Home Assistant que está activado mientras tu hogar está despierto, para que cada día tenga sus propias horas: el inicio de un bloque es la hora de despertarse de ese día y su final es la hora de dormir. Si la hora de dormir es después de medianoche, continúa el bloque en el día siguiente. Los huecos de menos de 3 horas se ignoran. Un día sin bloque usa la hora de despertarse y la hora de dormir.",
+  "settings.awake_schedule_entity.label": "Horario despierto",
   "settings.periods.entity": "Horario o entidad de encendido/apagado",
   "settings.periods.heat": "Temperatura de calefacción",
   "settings.periods.cool": "Temperatura de refrigeración",

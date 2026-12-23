@@ -127,7 +127,7 @@
         },
         "data_description": {
           "zone_name": "Krótka nazwa tej strefy (np. „Sypialnia”). Wyświetlana w Ustawienia → Urządzenia i usługi oraz w wyborze strefy na pulpicie. Proponowana na podstawie nazwy encji klimatu — zmień ją według uznania.",
-          "wake_time": "Kiedy domownicy zwykle wstają. Climate Advisor zaczyna ogrzewać lub chłodzić do temperatury komfortu przed tą godziną.",
+          "wake_time": "Kiedy domownicy zwykle wstają. Climate Advisor przełącza się o tej porze na temperaturę komfortu.",
           "sleep_time": "Kiedy domownicy zwykle idą spać. Climate Advisor przełącza się o tej porze na temperaturę nieobecności/snu.",
           "briefing_time": "Kiedy dostarczać codzienne powiadomienie z prognozą pogody i planem HVAC.",
           "briefing_notifications_enabled": "Wysyłaj zaplanowane codzienne podsumowanie jako powiadomienie push dla tej strefy. Domyślnie włączona jest tylko pierwsza strefa, aby dom z wieloma strefami nie dostawał jednej kopii na strefę. Możesz to później zmienić w Powiadomieniach."
@@ -496,11 +496,13 @@
         "data": {
           "wake_time": "Godzina pobudki",
           "sleep_time": "Pora snu",
+          "awake_schedule_entity": "Harmonogram czuwania",
           "briefing_time": "Godzina codziennego podsumowania"
         },
         "data_description": {
-          "wake_time": "Kiedy domownicy zwykle wstają. Climate Advisor zaczyna ogrzewać lub chłodzić do temperatury komfortu przed tą godziną.",
+          "wake_time": "Kiedy domownicy zwykle wstają. Climate Advisor przełącza się o tej porze na temperaturę komfortu.",
           "sleep_time": "Kiedy domownicy zwykle idą spać. Climate Advisor przełącza się o tej porze na temperaturę nieobecności/snu.",
+          "awake_schedule_entity": "Opcjonalne. Harmonogram Home Assistant, który jest włączony, gdy domownicy nie śpią, dzięki czemu każdy dzień może mieć własne godziny: początek bloku to godzina pobudki tego dnia, a jego koniec to pora snu. Jeśli pora snu wypada po północy, kontynuuj blok następnego dnia. Przerwy krótsze niż 3 godziny są pomijane. Dzień bez bloku używa godziny pobudki i pory snu.",
           "briefing_time": "Kiedy dostarczać codzienne powiadomienie z prognozą pogody i planem HVAC."
         }
       },
@@ -1471,6 +1473,9 @@
     },
     "temperature_setting_heat_not_below_cool": {
       "message": "Temperatura ogrzewania ({heat}) musi być niższa niż temperatura chłodzenia ({cool}) tego samego ustawienia. Nic nie zostało zmienione."
+    },
+    "set_by_awake_schedule": {
+      "message": "Tę godzinę ustala harmonogram czuwania {schedule}. Zmień ją tam albo wyczyść „Harmonogram czuwania” w ustawieniach tej strefy (Konfiguruj > Harmonogram), aby ustawić godzinę tutaj."
     }
   }
 }

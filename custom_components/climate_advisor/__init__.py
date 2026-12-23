@@ -964,6 +964,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEntr
 async def _async_apply_schedule_times(hass: HomeAssistant, entry: ClimateAdvisorConfigEntry) -> None:
     """Apply a saved wake-up time / bedtime to the running zone (Issue #890); no reload, ever."""
     coordinator = entry.runtime_data
+    if coordinator.awake is not None:
+        coordinator.awake.apply_setting(entry.data)  # Issue #2008: before the normal times behind it
     for key in SCHEDULE_TIME_KEYS:
         value = entry.data.get(key)
         if value:

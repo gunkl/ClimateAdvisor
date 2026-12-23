@@ -112,6 +112,7 @@
     "override_orphaned_grace.py": 100.0,
     "override_supersession.py": 100.0,
     "own_write_echo.py": 100.0,
+    "peak_arrival.py": 99.0,
     "prediction_accuracy.py": 96.8,
     "prediction_engines.py": 100.0,
     "predictor_emitter.py": 96.1,

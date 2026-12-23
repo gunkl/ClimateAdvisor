@@ -591,6 +591,7 @@ _SOURCES = (
     "remote_offset.py",
     "status_text.py",
     "prediction_accuracy.py",
+    "linked_group_live.py",
 )
 
 

@@ -2014,7 +2014,9 @@ def linked_sentence_msg(note: tuple[str, dict[str, Any]], *, lowercase: bool = F
     """What a zone does for the zones it is linked with (Issue #1986). Only one sentence starts with a common word;
     the others start with a zone's name and need no mid-sentence variant."""
     key, params = note
-    return i18n.Msg(f"{key}_lc" if lowercase and key == "status.hold.linked_rooms_heat" else key, **params)
+    if lowercase and key == "status.hold.linked_rooms_heat":
+        key = "status.hold.linked_rooms_heat_lc"
+    return i18n.Msg(key, **params)
 
 
 def safety_hold_sentence_msg(hold: CurrentHold | None, unit: str, *, lowercase: bool = False) -> i18n.Msg | None:

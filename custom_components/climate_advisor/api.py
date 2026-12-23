@@ -1107,9 +1107,9 @@ class ClimateAdvisorLearningView(HomeAssistantView):
                     "today_live": coordinator.analysis_today_live()
                     if hasattr(coordinator, "analysis_today_live")
                     else {},
-                    # Estimated cost needs a positive energy rate (Settings > Advanced); None = not set
-                    # Issue #1986: a linked room's device is not learned yet and turns run only while nobody is home
+                    # Issue #1986: a linked room's device is not learned yet and is tested only while nobody is home
                     "linked_turns_hint": _linked_turns_hint(coordinator),
+                    # Estimated cost needs a positive energy rate (Settings > Advanced); None = not set
                     "cost_configured": bool((coordinator.config.get(CONF_ENERGY_RATE) or 0) > 0),
                 }
             )

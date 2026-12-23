@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from custom_components.climate_advisor import api
 from custom_components.climate_advisor import linked_group_live as live
 from custom_components.climate_advisor.comfort_periods import LIVE_KEY, LivePeriods
 from custom_components.climate_advisor.linked_zones import TURN_LEARNED_ALONE_H, alone_hours, still_to_learn
@@ -171,3 +172,17 @@ def test_no_hint_while_one_system_heats_the_house_or_on_a_cooling_day():
     assert hint(_zone("main"))
     assert not hint(_zone("main"), "cool")
     assert not hint(_zone("main", config={"linked_house_heating": "main_zone"}))
+
+
+def test_the_learning_data_carries_the_hint_for_a_room_only_and_survives_an_error(caplog):
+    runner = SimpleNamespace(learning_hint=lambda _c: True)
+    main = SimpleNamespace(config={}, linked_group=runner)
+    room = SimpleNamespace(config={"linked_main_zone": "main"}, _linked_main=lambda: main)
+    assert api._linked_turns_hint(room) == 4, "tests a day while home"
+    assert api._linked_turns_hint(main) is None, "the switch is on the room"
+    runner.learning_hint = lambda _c: False
+    assert api._linked_turns_hint(room) is None
+    runner.learning_hint = None  # raises when called
+    with caplog.at_level("DEBUG"):
+        assert api._linked_turns_hint(room) is None
+    assert "hint unavailable" in caplog.text

@@ -3,13 +3,21 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.98] — 2026-12-23
+## [1.0.99] — 2026-12-23
 
 ### Added
-- **#1981: Come home to a comfortable house.** Tell Climate Advisor when somebody is expected, with the new action **Set arrival window** (an earliest and a latest time), from a dashboard button, an automation or a script. While everyone is away the house warms up or cools down so it is comfortable at the earliest time, starting at most 4 hours ahead. Somebody arriving ends the window. If nobody has come 15 minutes after the latest time (**Arrival Window Grace**, per zone), the Away or Vacation temperatures come back and you get one notification. The Status tab, the plan, the chart and the Activity list show it. Nothing changes until you set a window.
+- **#1981: Come home to a comfortable house.** Tell Climate Advisor when somebody is expected, with the new action **Set arrival window** (an earliest and a latest time), from a dashboard button, an automation or a script. While everyone is away the house warms up or cools down so it is comfortable at the earliest time, starting at most 4 hours ahead. Somebody arriving ends the window. If nobody has come 15 minutes after the latest time (**Arrival Window Grace**, per zone), the Away or Vacation temperatures come back and you get one notification. The Status tab, the plan, the chart and the Activity list show it. A new estimate from the same trip moves the window without a pause in the heating, so an "I'm heading home" button can use a live travel time. Nothing changes until you set a window.
 
 ### Developer
 - #1981: `arrival_window.py` (pure) and `arrival_window_live.py` (`coordinator.arrival`); band context `arrival`; the lead time is `early_start.resolve_early_start`'s. Services `set_arrival_window` / `clear_arrival_window` return the window. New state key `arrival_window`, setting `arrival_grace_minutes`. The simulator gains an `arrival_window` event; its occupancy events now also reach `coordinator.arrival`.
+
+## [1.0.97] — 2026-12-23
+
+### Added
+- **#2004, #2008: Start early.** Each schedule can now have the house ready at its set time instead of starting then. Turn on **Start Early for Wake-up** for your Awake Schedule, or **Start early** on a comfort period that uses a Schedule helper. Climate Advisor works out how far ahead to start from the room, the forecast and what it has learned; until it knows your home well enough it uses a fixed time (45 minutes, or 2 to 3 hours for heating with radiators, a room heater or underfloor) and says so. It never starts early while you are away, while your own thermostat change holds, with a window open, or during a high-cost period set to Lower or Off. Off by default: nothing changes until you turn it on.
+
+### Developer
+- `early_start.py` (pure) and `early_start_live.EarlyStartLive` (`coordinator.early`). The simulator can run Schedule helpers (`sim_schedules`). Four new golden scenarios, signed with the owner's approval of 2026-12-23.
 
 ## [1.0.95] — 2026-12-23
 
@@ -23,11 +31,13 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 ## [1.0.94] — 2026-12-23
 
-### Added
-- **#2004, #2008: Start early.** Each schedule can now have the house ready at its set time instead of starting then. Turn on **Start Early for Wake-up** for your Awake Schedule, or **Start early** on a comfort period that uses a Schedule helper. Climate Advisor works out how far ahead to start from the room, the forecast and what it has learned; until it knows your home well enough it uses a fixed time (45 minutes, or 2 to 3 hours for heating with radiators, a room heater or underfloor) and says so. It never starts early while you are away, while your own thermostat change holds, with a window open, or during a high-cost period set to Lower or Off. Off by default: nothing changes until you turn it on.
+### Fixed
+- **#1984, #2004: The daily briefing gave the wrong temperature during a high-cost or comfort period.** Read or refreshed during one, its HVAC Mode line still showed your normal comfort temperature, for example "Heat at 68°F" while the thermostat was held at 64°F. It now shows the temperature being held.
+- **#1983, #1984, #1985: The chart and plan were wrong for some high-cost hours and for Off while nobody is home.** The chart could draw 55°F where the thermostat was kept at your lowest safe temperature of 58°F, or draw the Away temperatures while heating was off. The plan's high-cost steps now give the temperatures really held, and leave out a step that changes nothing. Only what was shown was wrong; the thermostat was set correctly.
 
 ### Developer
-- `early_start.py` (pure) and `early_start_live.EarlyStartLive` (`coordinator.early`). The simulator can run Schedule helpers (`sim_schedules`). Four new golden scenarios, signed with the owner's approval of 2026-12-23.
+- `chart_setback.setback_band` draws the Away and Vacation hours in the engine's order: widen, hold, then the safe temperatures.
+- Signed 16 scenarios for #1983, #1984, #1985 and #2004 (211 signed in total).
 
 ## [1.0.93] — 2026-12-23
 

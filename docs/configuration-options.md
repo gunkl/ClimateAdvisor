@@ -792,6 +792,68 @@ Learning only ever gives advice: suggestions never change your settings on their
 | **Heating Power** `heat_power_kw` | The average electrical power your heating draws while it runs (nameplate or a smart plug). For the cost estimate only. | Blank | 0.1–50 kW |
 | **Cooling Power** `cool_power_kw` | The average electrical power your cooling draws while it runs. For the cost estimate only. | Blank | 0.1–50 kW |
 
+### Heating demand (Issue #1987)
+
+For heating that can be turned up and down, not only on and off: a heat pump or boiler with an adjustable water
+temperature, a positional valve, a staged heater. `sensor.<zone>_heating_demand` says how much of its full output the
+heating should give right now, from 0 to 100 %, to hold the temperature in force (the Heat Threshold: pre-heat, setback,
+time-of-use, Away and the safe temperatures included). It is information only: Climate Advisor never sends it to a
+device. A zone that can only cool does not have it.
+
+The number is what your house loses at that temperature with today's outdoor temperature and the usual sun, as a share of
+what your heating can give, plus 20 points for each °F (36 for each °C) the room is below the target, and less when it is
+above.
+
+It calibrates itself. Climate Advisor relearns the house every night and then checks the last heating days: how much
+output the house needed against how much the heating gave. The sensor is empty (unknown) until that check passes.
+Attributes:
+
+| Attribute | Meaning |
+|---|---|
+| `learning` | true while the sensor is empty because it is still learning |
+| `reason` | `learned`, or why there is no new number: see below |
+| `recent_error` | The usual error of a whole day in the last heating days, in points; above 6 the sensor stays empty |
+
+| Reason | What it means |
+|---|---|
+| `house_not_learned` | No usable model of your house yet |
+| `standard_model_off` | Forced air only: the Standard model is neither the prediction engine nor the comparison engine |
+| `few_heating_days` | Fewer than 3 whole days with heating (doors and windows shut) in the last 30. Also each autumn until it is cold again |
+| `output_not_learned` | Climate Advisor cannot tell what your heating's full output is, often because it modulates and only reports "heating" |
+| `error_too_large` | The check of the last heating days was off by more than 6 points |
+| `temperature_unknown` | No indoor or outdoor temperature right now |
+| `heating_off` | The season setting or an outdoor lockout keeps heating off: the sensor shows 0 |
+| `held_window_open`, `held_fireplace` | A door or window is open, or a fire burns: the last number is kept (empty after a restart) |
+
+**Example: a water temperature from the demand.** The two numbers are your device's own: here 86 °F (30 °C) is the lowest
+useful water temperature and 122 °F (50 °C) the highest the floor or radiators may get. Never remove the device's own
+limits. While the sensor is empty the automation does nothing, so the device keeps its last setting or its own curve.
+
+```yaml
+automation:
+  - alias: "Water temperature follows the heating demand"
+    triggers:
+      - trigger: state
+        entity_id: sensor.home_heating_demand
+        for: "00:05:00"
+    conditions:
+      - condition: template
+        value_template: "{{ is_number(states('sensor.home_heating_demand')) }}"
+    actions:
+      - variables:
+          lowest: 30
+          highest: 50
+          demand: "{{ states('sensor.home_heating_demand') | float }}"
+      - action: number.set_value
+        target:
+          entity_id: number.heat_pump_water_temperature
+        data:
+          value: "{{ (lowest + (highest - lowest) * demand / 100) | round(0) }}"
+```
+
+If your device turns itself off below a certain output, let your automation turn it off at a low demand (for example
+under 10 %) instead of holding the lowest temperature.
+
 ### Thermal learning switch (Issue #1545)
 
 Each zone's device has a **Thermal learning** switch (on by default; it is an entity, not an option, so there is no new setting). Turn it off while another heat source warms the house (a heat pump, a wood stove, a fireplace) so its heat is not learned as your furnace's.

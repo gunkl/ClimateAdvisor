@@ -1084,6 +1084,32 @@
       "cool_threshold": {
         "name": "冷氣臨界溫度"
       },
+      "heating_demand": {
+        "name": "暖氣需求",
+        "state_attributes": {
+          "learning": {
+            "name": "仍在學習"
+          },
+          "reason": {
+            "name": "原因",
+            "state": {
+              "learned": "已學習",
+              "standard_model_off": "標準模型已關閉",
+              "house_not_learned": "仍在學習您的房屋",
+              "output_not_learned": "尚未測得暖氣輸出能力",
+              "few_heating_days": "開暖氣的天數還不夠",
+              "error_too_large": "近期誤差過大",
+              "temperature_unknown": "溫度未知",
+              "heating_off": "暖氣已關閉",
+              "held_window_open": "窗戶開啟：保留上次的值",
+              "held_fireplace": "爐火燃燒中：保留上次的值"
+            }
+          },
+          "recent_error": {
+            "name": "近期誤差"
+          }
+        }
+      },
       "room_comfort_demand": {
         "name": "{room} 舒適需求",
         "state": {

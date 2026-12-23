@@ -1084,6 +1084,32 @@
       "cool_threshold": {
         "name": "Поріг охолодження"
       },
+      "heating_demand": {
+        "name": "Потреба в обігріві",
+        "state_attributes": {
+          "learning": {
+            "name": "Ще навчається"
+          },
+          "reason": {
+            "name": "Причина",
+            "state": {
+              "learned": "Вивчено",
+              "standard_model_off": "Стандартну модель вимкнено",
+              "house_not_learned": "Ще вивчає ваш дім",
+              "output_not_learned": "Потужність обігріву ще не виміряно",
+              "few_heating_days": "Поки що мало днів з обігрівом",
+              "error_too_large": "Нещодавня похибка завелика",
+              "temperature_unknown": "Температура невідома",
+              "heating_off": "Обігрів вимкнено",
+              "held_window_open": "Вікно відчинено: збережено останнє значення",
+              "held_fireplace": "Горить вогонь: збережено останнє значення"
+            }
+          },
+          "recent_error": {
+            "name": "Нещодавня похибка"
+          }
+        }
+      },
       "room_comfort_demand": {
         "name": "{room} потреба в комфорті",
         "state": {

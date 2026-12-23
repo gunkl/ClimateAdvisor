@@ -1060,6 +1060,23 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "stored heat",
         ),
     ),
+    "heating_demand": FeatureGuide(
+        title="Heating demand (0-100 %) for heating that turns up and down",
+        summary="A sensor that says how much of its full output the heating should give now to hold the temperature in "
+        "force. Your own automation can map it to a water temperature, a valve opening or a stage. It is information "
+        "only, learns by itself and is empty until it is accurate enough.",
+        needs=("Heating Climate Advisor has watched for a few heating days.",),
+        steps=(
+            GuideStep(
+                note="Wait until the zone's Heating demand sensor shows a number; its reason attribute says what "
+                "is still missing."
+            ),
+            GuideStep(note="Use it in your own automation, and keep your device's own lowest and highest settings."),
+        ),
+        doc="docs/configuration-options.md#heating-demand-issue-1987",
+        aliases=("heating demand", "modulating", "heat pump output", "flow temperature", "water temperature", "valve"),
+        entities=("sensor.heating_demand",),
+    ),
     "comfort_tuning": FeatureGuide(
         title="Fine-tuning heating and cooling",
         summary="Advanced tolerances: how far past a comfort edge the house may go before switching between heating "

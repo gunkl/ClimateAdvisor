@@ -103,14 +103,16 @@
           "linked_follow_occupancy": "Używaj obecności ze strefy głównej",
           "linked_follow_high_cost": "Używaj godzin szczytu ze strefy głównej",
           "linked_heating_order": "Kolejność ogrzewania",
-          "linked_cooling_order": "Kolejność chłodzenia"
+          "linked_cooling_order": "Kolejność chłodzenia",
+          "linked_turns_when_home": "Testuj każde ogrzewanie osobno, gdy ktoś jest w domu"
         },
         "data_description": {
           "linked_main_zone": "Strefa, która też ogrzewa lub chłodzi to pomieszczenie. Pomieszczenie zachowuje własne temperatury, godziny i uczenie, a swoje urządzenie poznaje niezależnie od ciepła ze strefy głównej.",
           "linked_follow_occupancy": "Wł.: to pomieszczenie używa przełączników obecności, wakacji i gości strefy głównej. Jeśli strefa główna ich nie ma, działają nadal własne.",
           "linked_follow_high_cost": "Wł.: to pomieszczenie używa harmonogramów taryf strefy głównej. Jeśli strefa główna ich nie ma, działają nadal własne.",
           "linked_heating_order": "Kto grzeje pierwszy, gdy ten pokój i strefa główna potrzebują ciepła. Kto czeka, pozostaje nieco chłodniejszy od celu i dołącza, jeśli po godzinie nadal jest chłodno. Używane tylko, gdy Ogrzewanie domu w strefie głównej to Każda strefa według swojej kolejności. Działa od razu.",
-          "linked_cooling_order": "Kto chłodzi pierwszy, gdy ten pokój i strefa główna potrzebują chłodu. Kto czeka, pozostaje nieco cieplejszy od celu i dołącza, jeśli po godzinie nadal jest ciepło. Działa od razu."
+          "linked_cooling_order": "Kto chłodzi pierwszy, gdy ten pokój i strefa główna potrzebują chłodu. Kto czeka, pozostaje nieco cieplejszy od celu i dołącza, jeśli po godzinie nadal jest ciepło. Działa od razu.",
+          "linked_turns_when_home": "Climate Advisor czasem testuje każde urządzenie grzewcze lub chłodzące osobno przez około godzinę, aby poznać działanie każdego z nich, a druga strefa w tym czasie czeka. Wył.: tylko gdy nikogo nie ma w domu, czyli w zwykłe dni zazwyczaj wcale. Wł.: także gdy jesteś w domu i nie śpisz, do 4 razy dziennie. Taka nauka może trwać bardzo długo i pomaga tylko w niektórych domach, głównie z pompą ciepła przy łagodnej pogodzie. W strefie głównej może być nieco częściej zbyt chłodno."
         }
       },
       "occupancy": {
@@ -614,14 +616,16 @@
           "linked_follow_occupancy": "Używaj obecności ze strefy głównej",
           "linked_follow_high_cost": "Używaj godzin szczytu ze strefy głównej",
           "linked_heating_order": "Kolejność ogrzewania",
-          "linked_cooling_order": "Kolejność chłodzenia"
+          "linked_cooling_order": "Kolejność chłodzenia",
+          "linked_turns_when_home": "Testuj każde ogrzewanie osobno, gdy ktoś jest w domu"
         },
         "data_description": {
           "linked_main_zone": "Strefa, która też ogrzewa lub chłodzi to pomieszczenie. Pomieszczenie zachowuje własne temperatury, godziny i uczenie, a swoje urządzenie poznaje niezależnie od ciepła ze strefy głównej.",
           "linked_follow_occupancy": "Wł.: to pomieszczenie używa przełączników obecności, wakacji i gości strefy głównej. Jeśli strefa główna ich nie ma, działają nadal własne.",
           "linked_follow_high_cost": "Wł.: to pomieszczenie używa harmonogramów taryf strefy głównej. Jeśli strefa główna ich nie ma, działają nadal własne.",
           "linked_heating_order": "Kto grzeje pierwszy, gdy ten pokój i strefa główna potrzebują ciepła. Kto czeka, pozostaje nieco chłodniejszy od celu i dołącza, jeśli po godzinie nadal jest chłodno. Używane tylko, gdy Ogrzewanie domu w strefie głównej to Każda strefa według swojej kolejności. Działa od razu.",
-          "linked_cooling_order": "Kto chłodzi pierwszy, gdy ten pokój i strefa główna potrzebują chłodu. Kto czeka, pozostaje nieco cieplejszy od celu i dołącza, jeśli po godzinie nadal jest ciepło. Działa od razu."
+          "linked_cooling_order": "Kto chłodzi pierwszy, gdy ten pokój i strefa główna potrzebują chłodu. Kto czeka, pozostaje nieco cieplejszy od celu i dołącza, jeśli po godzinie nadal jest ciepło. Działa od razu.",
+          "linked_turns_when_home": "Climate Advisor czasem testuje każde urządzenie grzewcze lub chłodzące osobno przez około godzinę, aby poznać działanie każdego z nich, a druga strefa w tym czasie czeka. Wył.: tylko gdy nikogo nie ma w domu, czyli w zwykłe dni zazwyczaj wcale. Wł.: także gdy jesteś w domu i nie śpisz, do 4 razy dziennie. Taka nauka może trwać bardzo długo i pomaga tylko w niektórych domach, głównie z pompą ciepła przy łagodnej pogodzie. W strefie głównej może być nieco częściej zbyt chłodno."
         }
       },
       "linked_house": {

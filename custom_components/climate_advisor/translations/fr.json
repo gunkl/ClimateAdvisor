@@ -103,14 +103,16 @@
           "linked_follow_occupancy": "Suivre la présence",
           "linked_follow_high_cost": "Suivre les heures de pointe",
           "linked_heating_order": "Ordre de chauffage",
-          "linked_cooling_order": "Ordre de refroidissement"
+          "linked_cooling_order": "Ordre de refroidissement",
+          "linked_turns_when_home": "Tester chaque chauffage seul en présence"
         },
         "data_description": {
           "linked_main_zone": "La zone qui chauffe ou refroidit aussi cette pièce. La pièce garde ses températures, son horaire et son apprentissage, et apprend son propre appareil séparément de la chaleur de la zone principale.",
           "linked_follow_occupancy": "Activé : cette pièce utilise les interrupteurs présence, vacances et invités de la zone principale. Si la zone principale n’en a pas, ceux de la pièce restent utilisés.",
           "linked_follow_high_cost": "Activé : cette pièce utilise les plages tarifaires de la zone principale. Si la zone principale n’en a pas, celles de la pièce restent utilisées.",
           "linked_heating_order": "Qui chauffe en premier quand cette pièce et la zone principale ont besoin de chaleur. Celle qui attend reste un peu plus fraîche que sa cible, et s’y met si elle est encore fraîche après une heure. Utilisé seulement si Chauffage de la maison, dans la zone principale, est sur Chaque zone selon son ordre. S’applique tout de suite.",
-          "linked_cooling_order": "Qui refroidit en premier quand cette pièce et la zone principale ont besoin de fraîcheur. Celle qui attend reste un peu plus chaude que sa cible, et s’y met si elle est encore chaude après une heure. S’applique tout de suite."
+          "linked_cooling_order": "Qui refroidit en premier quand cette pièce et la zone principale ont besoin de fraîcheur. Celle qui attend reste un peu plus chaude que sa cible, et s’y met si elle est encore chaude après une heure. S’applique tout de suite.",
+          "linked_turns_when_home": "Climate Advisor teste parfois chaque appareil de chauffage ou de climatisation seul pendant environ une heure, pour apprendre l’effet de chacun, pendant que l’autre zone attend. Désactivé : seulement quand personne n’est à la maison, donc le plus souvent aucun test les jours ordinaires. Activé : aussi quand vous êtes à la maison et éveillé, jusqu’à 4 fois par jour. Apprendre ainsi peut prendre très longtemps et n’aide que certaines maisons, surtout avec une pompe à chaleur par temps doux. La zone principale peut être trop fraîche un peu plus souvent."
         }
       },
       "occupancy": {
@@ -614,14 +616,16 @@
           "linked_follow_occupancy": "Suivre la présence",
           "linked_follow_high_cost": "Suivre les heures de pointe",
           "linked_heating_order": "Ordre de chauffage",
-          "linked_cooling_order": "Ordre de refroidissement"
+          "linked_cooling_order": "Ordre de refroidissement",
+          "linked_turns_when_home": "Tester chaque chauffage seul en présence"
         },
         "data_description": {
           "linked_main_zone": "La zone qui chauffe ou refroidit aussi cette pièce. La pièce garde ses températures, son horaire et son apprentissage, et apprend son propre appareil séparément de la chaleur de la zone principale.",
           "linked_follow_occupancy": "Activé : cette pièce utilise les interrupteurs présence, vacances et invités de la zone principale. Si la zone principale n’en a pas, ceux de la pièce restent utilisés.",
           "linked_follow_high_cost": "Activé : cette pièce utilise les plages tarifaires de la zone principale. Si la zone principale n’en a pas, celles de la pièce restent utilisées.",
           "linked_heating_order": "Qui chauffe en premier quand cette pièce et la zone principale ont besoin de chaleur. Celle qui attend reste un peu plus fraîche que sa cible, et s’y met si elle est encore fraîche après une heure. Utilisé seulement si Chauffage de la maison, dans la zone principale, est sur Chaque zone selon son ordre. S’applique tout de suite.",
-          "linked_cooling_order": "Qui refroidit en premier quand cette pièce et la zone principale ont besoin de fraîcheur. Celle qui attend reste un peu plus chaude que sa cible, et s’y met si elle est encore chaude après une heure. S’applique tout de suite."
+          "linked_cooling_order": "Qui refroidit en premier quand cette pièce et la zone principale ont besoin de fraîcheur. Celle qui attend reste un peu plus chaude que sa cible, et s’y met si elle est encore chaude après une heure. S’applique tout de suite.",
+          "linked_turns_when_home": "Climate Advisor teste parfois chaque appareil de chauffage ou de climatisation seul pendant environ une heure, pour apprendre l’effet de chacun, pendant que l’autre zone attend. Désactivé : seulement quand personne n’est à la maison, donc le plus souvent aucun test les jours ordinaires. Activé : aussi quand vous êtes à la maison et éveillé, jusqu’à 4 fois par jour. Apprendre ainsi peut prendre très longtemps et n’aide que certaines maisons, surtout avec une pompe à chaleur par temps doux. La zone principale peut être trop fraîche un peu plus souvent."
         }
       },
       "linked_house": {

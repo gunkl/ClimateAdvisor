@@ -959,6 +959,7 @@ For a room with its own heating or cooling, such as a bedroom with a mini-split,
 | **Follow High-Cost Hours** `linked_follow_high_cost` | This room uses the main zone's TOU schedules. | On | On, Off |
 | **Heating Order** `linked_heating_order` | Who heats first when this room and the main zone both need heat. The one that waits stays about 1 °F (0.6 °C) cooler than its target. | Together | Together, This room first, Main zone first |
 | **Cooling Order** `linked_cooling_order` | The same for cooling: the one that waits stays about 1 °F (0.6 °C) warmer. | Together | Together, This room first, Main zone first |
+| **Test Each Heater While Home** `linked_turns_when_home` | Lets the separate tests below also run while you are home and awake. It may take a very long time to learn this way, and it only helps in some homes. | Off | On, Off |
 | **House Heating** `linked_house_heating` | On the main zone: what heats the whole house. | Each zone by its own order | Each zone by its own order, Main zone heats the house, Rooms heat themselves |
 
 - **Set it on the room, not on the main zone.** A main zone can have up to 5 rooms. A room can't be a main zone, and a main zone can't be a room.
@@ -967,6 +968,25 @@ For a room with its own heating or cooling, such as a bedroom with a mini-split,
 - **They never heat and cool against each other.** When one linked zone needs heat and another needs cooling, the one furthest from its target goes first and the other waits. A zone never waits past its lowest or highest safe temperature.
 - **"First" means the other one waits a little off its target.** It stays about 1 °F (0.6 °C) cooler (heating) or warmer (cooling), and joins in if it is still off target after an hour. Nobody waits for a zone that can't heat or cool right now: its thermostat is not responding, its Automation switch is off, you changed the thermostat yourself, or a door or window is open.
 - **The choices apply at once and are also entities.** The room's device has the *Heating order* and *Cooling order* selectors, each only when both the room's device and the main one can do that job. The main zone's device has *House heating* while it has linked rooms. Your automations can set them.
+
+### Testing each heater on its own
+
+When the main zone and a room always heat together, Climate Advisor can't easily tell what each device does. So it sometimes tests one heater (or cooler) on its own for about an hour, or an hour and a half with radiators or underfloor heating, while the other zone waits.
+
+**Learning this way may take a very long time, and it only helps in specific situations.** This is what simulated homes showed, 12 of each type over four weeks of heating:
+
+| | Tests | What they helped | The cost |
+|---|---|---|---|
+| **Only while nobody is home** (the default) | Usually none on ordinary days, because an empty house rarely needs heat before you are back. Up to about one a day during a week away in cold weather. | Nothing measurable | None measured |
+| **Also while you are home** (the switch) | About 1 to 2 a day | Mostly heat pump homes in mild weather: at 48 °F (9 °C) outside, forecasts for the room 3 hours ahead were off by 0.95 °F (0.5 °C) instead of 1.14 °F (0.6 °C). Homes with ducts gained a little. Homes with a boiler gained nothing measurable. | The main zone was more than 1 °F (0.6 °C) too cool slightly more often, by 0.5 to 4 percentage points of the time you are home |
+
+Cooling was not simulated. Without any tests, linked zones still learn from watching each other, which takes a few weeks.
+
+- **Only when heat or cooling is needed anyway.** A test starts when a zone needs to run and the others are close to their targets. It ends early when a waiting zone gets more than 1 °F (0.6 °C) off its target while you are home, or 1.5 °F (0.8 °C) while nobody is. A waiting zone never goes past its lowest or highest safe temperature.
+- **Never when something else matters more.** No tests during sleep hours at home, high-cost hours, pre-heating or pre-cooling, a comfort period, an early start, or while the house gets ready for an arrival. A zone with an open window, a change you made yourself, or a thermostat that is completely off takes no part. There are no heating tests while *House Heating* lets only one side heat.
+- **At most 4 a day while you are home,** and 6 while nobody is.
+- **Only the device that still needs it.** Each one is done after 10 hours of running on its own in the last 60 days, separately for heating and cooling. Hours it happened to run alone count too.
+- **The Analysis tab says so** under *Your house* on heating days, while the room is not learned, the switch is off, and the home has no radiators or underfloor heating.
 
 ### Following the main zone
 

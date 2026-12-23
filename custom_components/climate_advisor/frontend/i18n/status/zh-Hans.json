@@ -318,6 +318,7 @@
   "status.hold.linked_main_heats": "{zone} 为全屋供暖；此区域仅在最低安全温度 {temp} 时供暖",
   "status.hold.linked_opposite": "{zone} 更需要{family, select, cool {制冷} other {供暖}}，因此此区域等待，而不是与其对抗",
   "status.hold.linked_first": "{zone} {family, select, cool {先制冷；此区域等待，比目标略热} other {先供暖；此区域等待，比目标略凉}}",
+  "status.hold.linked_turn": "{zone} 单独{family, select, cool {制冷} other {供暖}}约一小时，以了解每台设备的效果；此区域等待",
   "status.hold.linked_standing_in_main": "{zone} 没有响应，因此由此区域为全屋供暖",
   "status.hold.linked_standing_in_room": "{zone} 没有响应，因此此房间自行供暖",
   "status.auto.early_start": "提前开始 — {mode, select, cool {制冷} other {供暖}}，以便在 {time} 前达到 {temp}{learning, select, yes {（暂用固定时长：还不够了解这个家）} other {}}",

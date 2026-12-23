@@ -1219,5 +1219,6 @@
   "dashboard.week.on_off": "{period} sigue una entidad de encendido/apagado, así que sus horas no se conocen de antemano.",
   "dashboard.week.empty": "{period} aún no tiene horas: su horario está vacío.",
   "dashboard.week.unreadable": "{period}: ahora mismo no se puede leer su horario.",
-  "dashboard.week.unreadable_effect": "Se aplican tus temperaturas de confort normales hasta que se pueda leer de nuevo."
+  "dashboard.week.unreadable_effect": "Se aplican tus temperaturas de confort normales hasta que se pueda leer de nuevo.",
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor aún no sabe qué hace el calefactor propio de esta habitación. Solo prueba cada calefactor por separado cuando no hay nadie en casa, algo poco frecuente, así que aprender así puede llevar muchísimo tiempo. «Probar cada calefactor por separado en casa», en Configuración, permite además hasta {count, number} pruebas al día cuando estás en casa y despierto. Ayuda sobre todo a las bombas de calor con tiempo suave, y la zona principal puede quedar demasiado fría con algo más de frecuencia."
 }

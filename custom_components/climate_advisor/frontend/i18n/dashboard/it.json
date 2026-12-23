@@ -1219,5 +1219,6 @@
   "dashboard.week.on_off": "{period} segue un’entità on/off, quindi i suoi orari non sono noti in anticipo.",
   "dashboard.week.empty": "{period} non ha ancora orari: la sua pianificazione è vuota.",
   "dashboard.week.unreadable": "{period}: al momento la sua pianificazione non è leggibile.",
-  "dashboard.week.unreadable_effect": "Valgono le normali temperature di comfort finché non torna leggibile."
+  "dashboard.week.unreadable_effect": "Valgono le normali temperature di comfort finché non torna leggibile.",
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor non sa ancora che effetto ha il riscaldatore di questa stanza. Prova ogni riscaldatore da solo solo quando non c’è nessuno in casa, cosa rara, quindi imparare così può richiedere moltissimo tempo. “Prova ogni riscaldatore da solo in casa” nelle Impostazioni permette anche fino a {count, number} prove al giorno quando sei in casa e sveglio. Aiuta soprattutto le pompe di calore con clima mite, e la zona principale può essere troppo fresca un po’ più spesso."
 }

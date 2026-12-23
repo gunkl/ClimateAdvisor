@@ -1219,5 +1219,6 @@
   "dashboard.week.on_off": "{period} 跟随开/关实体，因此无法提前知道时间。",
   "dashboard.week.empty": "{period} 还没有时间：其日程为空。",
   "dashboard.week.unreadable": "{period}：目前无法读取其日程。",
-  "dashboard.week.unreadable_effect": "在能重新读取之前，将使用您平时的舒适温度。"
+  "dashboard.week.unreadable_effect": "在能重新读取之前，将使用您平时的舒适温度。",
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor 还不知道此房间自己的供暖设备有什么效果。它只在家中没人时单独测试每台供暖设备，而这种机会很少，因此这种学习方式可能需要很长时间。在设置中打开“在家时单独测试每台供暖设备”后，您在家且醒着时也会测试，每天最多 {count, number} 次。这主要对天气温和时的热泵有帮助，主区域偏冷的时候可能会略多一些。"
 }

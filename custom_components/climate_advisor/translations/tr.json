@@ -103,14 +103,16 @@
           "linked_follow_occupancy": "Evde/dışarıda durumunu izle",
           "linked_follow_high_cost": "Puant saatleri izle",
           "linked_heating_order": "Isıtma sırası",
-          "linked_cooling_order": "Soğutma sırası"
+          "linked_cooling_order": "Soğutma sırası",
+          "linked_turns_when_home": "Evdeyken her ısıtıcıyı ayrı test et"
         },
         "data_description": {
           "linked_main_zone": "Bu odayı da ısıtan veya soğutan bölge. Oda kendi sıcaklıklarını, saatlerini ve öğrenmesini korur; kendi cihazını ana bölgenin ısısından ayrı olarak öğrenir.",
           "linked_follow_occupancy": "Açık: bu oda ana bölgenin evde/dışarıda, tatil ve misafir anahtarlarını kullanır. Ana bölgede yoksa odanınkiler kullanılmaya devam eder.",
           "linked_follow_high_cost": "Açık: bu oda ana bölgenin tarife zamanlamalarını kullanır. Ana bölgede yoksa odanınkiler kullanılmaya devam eder.",
           "linked_heating_order": "Hem bu oda hem ana bölge ısı istediğinde önce kimin ısıtacağı. Bekleyen, hedefinden biraz daha serin kalır ve bir saat sonra hâlâ serinse devreye girer. Yalnızca ana bölgedeki Ev ısıtması Her bölge kendi sırasıyla iken kullanılır. Hemen uygulanır.",
-          "linked_cooling_order": "Hem bu oda hem ana bölge soğutma istediğinde önce kimin soğutacağı. Bekleyen, hedefinden biraz daha sıcak kalır ve bir saat sonra hâlâ sıcaksa devreye girer. Hemen uygulanır."
+          "linked_cooling_order": "Hem bu oda hem ana bölge soğutma istediğinde önce kimin soğutacağı. Bekleyen, hedefinden biraz daha sıcak kalır ve bir saat sonra hâlâ sıcaksa devreye girer. Hemen uygulanır.",
+          "linked_turns_when_home": "Climate Advisor, her birinin etkisini öğrenmek için bazen her ısıtma veya soğutma cihazını yaklaşık bir saat ayrı ayrı test eder; diğer bölge bu sırada bekler. Kapalı: yalnızca evde kimse yokken; sıradan günlerde bu genellikle hiç test olmaması demektir. Açık: siz evde ve uyanıkken de, günde en fazla 4 kez. Bu yolla öğrenmek çok uzun sürebilir ve yalnızca bazı evlerde, çoğunlukla ılıman havada ısı pompalarında işe yarar. Ana bölge biraz daha sık fazla serin olabilir."
         }
       },
       "occupancy": {
@@ -614,14 +616,16 @@
           "linked_follow_occupancy": "Evde/dışarıda durumunu izle",
           "linked_follow_high_cost": "Puant saatleri izle",
           "linked_heating_order": "Isıtma sırası",
-          "linked_cooling_order": "Soğutma sırası"
+          "linked_cooling_order": "Soğutma sırası",
+          "linked_turns_when_home": "Evdeyken her ısıtıcıyı ayrı test et"
         },
         "data_description": {
           "linked_main_zone": "Bu odayı da ısıtan veya soğutan bölge. Oda kendi sıcaklıklarını, saatlerini ve öğrenmesini korur; kendi cihazını ana bölgenin ısısından ayrı olarak öğrenir.",
           "linked_follow_occupancy": "Açık: bu oda ana bölgenin evde/dışarıda, tatil ve misafir anahtarlarını kullanır. Ana bölgede yoksa odanınkiler kullanılmaya devam eder.",
           "linked_follow_high_cost": "Açık: bu oda ana bölgenin tarife zamanlamalarını kullanır. Ana bölgede yoksa odanınkiler kullanılmaya devam eder.",
           "linked_heating_order": "Hem bu oda hem ana bölge ısı istediğinde önce kimin ısıtacağı. Bekleyen, hedefinden biraz daha serin kalır ve bir saat sonra hâlâ serinse devreye girer. Yalnızca ana bölgedeki Ev ısıtması Her bölge kendi sırasıyla iken kullanılır. Hemen uygulanır.",
-          "linked_cooling_order": "Hem bu oda hem ana bölge soğutma istediğinde önce kimin soğutacağı. Bekleyen, hedefinden biraz daha sıcak kalır ve bir saat sonra hâlâ sıcaksa devreye girer. Hemen uygulanır."
+          "linked_cooling_order": "Hem bu oda hem ana bölge soğutma istediğinde önce kimin soğutacağı. Bekleyen, hedefinden biraz daha sıcak kalır ve bir saat sonra hâlâ sıcaksa devreye girer. Hemen uygulanır.",
+          "linked_turns_when_home": "Climate Advisor, her birinin etkisini öğrenmek için bazen her ısıtma veya soğutma cihazını yaklaşık bir saat ayrı ayrı test eder; diğer bölge bu sırada bekler. Kapalı: yalnızca evde kimse yokken; sıradan günlerde bu genellikle hiç test olmaması demektir. Açık: siz evde ve uyanıkken de, günde en fazla 4 kez. Bu yolla öğrenmek çok uzun sürebilir ve yalnızca bazı evlerde, çoğunlukla ılıman havada ısı pompalarında işe yarar. Ana bölge biraz daha sık fazla serin olabilir."
         }
       },
       "linked_house": {

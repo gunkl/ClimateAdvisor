@@ -80,7 +80,7 @@
   }
 
   function renderAll() {
-    renderKpis(); renderDays(); renderModel(); renderControl(); renderPromises(); renderAccSummary(); renderSuggestions(); renderAiLine(); loadHistory();
+    renderKpis(); renderDays(); renderModel(); renderLinkedHint(); renderControl(); renderPromises(); renderAccSummary(); renderSuggestions(); renderAiLine(); loadHistory();
   }
   // a row of the More detail card: its one-line summary (plain text)
   function setSum(id, text) { var el = $(id); if (el) el.textContent = text || ''; }
@@ -375,6 +375,14 @@
       if (lines.length) html += '<details class="sub-d"><summary>' + esc(T('model.outcomes_by_type', { n: tot })) + '</summary><div class="small" style="display:grid;gap:4px;margin-top:6px">' + lines.join('') + '</div></details>';
     }
     host.innerHTML = html;
+  }
+
+  // Issue #1986: under the closed "Your house" row, so it is seen without opening it: a linked room's own device is not
+  // learned yet (gone once it is, or once tests while home are on).
+  function renderLinkedHint() {
+    var el = $('an-linked-hint'), n = D.learning && D.learning.linked_turns_hint;
+    el.hidden = !n;
+    el.textContent = n ? T('model.linked_turns_hint', { count: n }) : '';
   }
 
   // ---------- how it ran (control quality) and the short look-ahead bars ----------

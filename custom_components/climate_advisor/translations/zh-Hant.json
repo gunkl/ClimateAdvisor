@@ -103,14 +103,16 @@
           "linked_follow_occupancy": "跟隨在家/離家",
           "linked_follow_high_cost": "跟隨尖峰時段",
           "linked_heating_order": "供暖順序",
-          "linked_cooling_order": "製冷順序"
+          "linked_cooling_order": "製冷順序",
+          "linked_turns_when_home": "在家時單獨測試每台供暖設備"
         },
         "data_description": {
           "linked_main_zone": "同時為這個房間供暖或製冷的區域。房間保有自己的溫度、時間表與學習，並將自身設備的效果與主要區域的熱量分開學習。",
           "linked_follow_occupancy": "開啟：此房間使用主要區域的在家/離家、度假與訪客開關。若主要區域沒有設定，則繼續使用房間自己的開關。",
           "linked_follow_high_cost": "開啟：此房間使用主要區域的時間電價排程。若主要區域沒有設定，則繼續使用房間自己的排程。",
           "linked_heating_order": "當此房間和主要區域都需要供暖時，誰先供暖。等待的一方會比目標略涼，一小時後仍偏涼則一起供暖。僅在主要區域的全屋暖氣為「各區域依自己的順序」時使用。立即生效。",
-          "linked_cooling_order": "當此房間和主要區域都需要製冷時，誰先製冷。等待的一方會比目標略熱，一小時後仍偏熱則一起製冷。立即生效。"
+          "linked_cooling_order": "當此房間和主要區域都需要製冷時，誰先製冷。等待的一方會比目標略熱，一小時後仍偏熱則一起製冷。立即生效。",
+          "linked_turns_when_home": "為了了解每台設備的效果，Climate Advisor 有時會單獨測試每台供暖或製冷設備約一小時，另一個區域在此期間等待。關閉：僅在家中沒人時進行，平常日子通常沒有測試。開啟：您在家且醒著時也進行，每天最多 4 次。這種學習方式可能需要很長時間，而且只對部分家庭有幫助，主要是天氣溫和時的熱泵。主要區域偏冷的時候可能會略多一些。"
         }
       },
       "occupancy": {
@@ -614,14 +616,16 @@
           "linked_follow_occupancy": "跟隨在家/離家",
           "linked_follow_high_cost": "跟隨尖峰時段",
           "linked_heating_order": "供暖順序",
-          "linked_cooling_order": "製冷順序"
+          "linked_cooling_order": "製冷順序",
+          "linked_turns_when_home": "在家時單獨測試每台供暖設備"
         },
         "data_description": {
           "linked_main_zone": "同時為這個房間供暖或製冷的區域。房間保有自己的溫度、時間表與學習，並將自身設備的效果與主要區域的熱量分開學習。",
           "linked_follow_occupancy": "開啟：此房間使用主要區域的在家/離家、度假與訪客開關。若主要區域沒有設定，則繼續使用房間自己的開關。",
           "linked_follow_high_cost": "開啟：此房間使用主要區域的時間電價排程。若主要區域沒有設定，則繼續使用房間自己的排程。",
           "linked_heating_order": "當此房間和主要區域都需要供暖時，誰先供暖。等待的一方會比目標略涼，一小時後仍偏涼則一起供暖。僅在主要區域的全屋暖氣為「各區域依自己的順序」時使用。立即生效。",
-          "linked_cooling_order": "當此房間和主要區域都需要製冷時，誰先製冷。等待的一方會比目標略熱，一小時後仍偏熱則一起製冷。立即生效。"
+          "linked_cooling_order": "當此房間和主要區域都需要製冷時，誰先製冷。等待的一方會比目標略熱，一小時後仍偏熱則一起製冷。立即生效。",
+          "linked_turns_when_home": "為了了解每台設備的效果，Climate Advisor 有時會單獨測試每台供暖或製冷設備約一小時，另一個區域在此期間等待。關閉：僅在家中沒人時進行，平常日子通常沒有測試。開啟：您在家且醒著時也進行，每天最多 4 次。這種學習方式可能需要很長時間，而且只對部分家庭有幫助，主要是天氣溫和時的熱泵。主要區域偏冷的時候可能會略多一些。"
         }
       },
       "linked_house": {

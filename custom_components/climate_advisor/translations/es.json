@@ -103,14 +103,16 @@
           "linked_follow_occupancy": "Seguir en casa/fuera",
           "linked_follow_high_cost": "Seguir las horas caras",
           "linked_heating_order": "Orden de calefacción",
-          "linked_cooling_order": "Orden de refrigeración"
+          "linked_cooling_order": "Orden de refrigeración",
+          "linked_turns_when_home": "Probar cada calefactor por separado en casa"
         },
         "data_description": {
           "linked_main_zone": "La zona que también calienta o enfría esta habitación. La habitación conserva sus temperaturas, su horario y su aprendizaje, y aprende su propio equipo aparte del calor de la zona principal.",
           "linked_follow_occupancy": "Activado: esta habitación usa los interruptores de en casa/fuera, vacaciones e invitados de la zona principal. Si la zona principal no tiene, se siguen usando los propios.",
           "linked_follow_high_cost": "Activado: esta habitación usa los horarios de tarifas de la zona principal. Si la zona principal no tiene, se siguen usando los propios.",
           "linked_heating_order": "Quién calienta primero cuando esta habitación y la zona principal necesitan calor. La que espera queda un poco más fría que su objetivo y se suma si sigue fría tras una hora. Solo se usa mientras Calefacción de la casa, en la zona principal, esté en Cada zona según su orden. Se aplica al instante.",
-          "linked_cooling_order": "Quién enfría primero cuando esta habitación y la zona principal necesitan frío. La que espera queda un poco más cálida que su objetivo y se suma si sigue cálida tras una hora. Se aplica al instante."
+          "linked_cooling_order": "Quién enfría primero cuando esta habitación y la zona principal necesitan frío. La que espera queda un poco más cálida que su objetivo y se suma si sigue cálida tras una hora. Se aplica al instante.",
+          "linked_turns_when_home": "Climate Advisor a veces prueba cada equipo de calefacción o refrigeración por separado durante cerca de una hora, para aprender qué hace cada uno, mientras la otra zona espera. Desactivado: solo cuando no hay nadie en casa, lo que en días normales suele significar ninguna prueba. Activado: también cuando estás en casa y despierto, hasta 4 veces al día. Aprender así puede llevar muchísimo tiempo y solo ayuda en algunas casas, sobre todo con bombas de calor y tiempo suave. La zona principal puede quedar demasiado fría con algo más de frecuencia."
         }
       },
       "occupancy": {
@@ -614,14 +616,16 @@
           "linked_follow_occupancy": "Seguir en casa/fuera",
           "linked_follow_high_cost": "Seguir las horas caras",
           "linked_heating_order": "Orden de calefacción",
-          "linked_cooling_order": "Orden de refrigeración"
+          "linked_cooling_order": "Orden de refrigeración",
+          "linked_turns_when_home": "Probar cada calefactor por separado en casa"
         },
         "data_description": {
           "linked_main_zone": "La zona que también calienta o enfría esta habitación. La habitación conserva sus temperaturas, su horario y su aprendizaje, y aprende su propio equipo aparte del calor de la zona principal.",
           "linked_follow_occupancy": "Activado: esta habitación usa los interruptores de en casa/fuera, vacaciones e invitados de la zona principal. Si la zona principal no tiene, se siguen usando los propios.",
           "linked_follow_high_cost": "Activado: esta habitación usa los horarios de tarifas de la zona principal. Si la zona principal no tiene, se siguen usando los propios.",
           "linked_heating_order": "Quién calienta primero cuando esta habitación y la zona principal necesitan calor. La que espera queda un poco más fría que su objetivo y se suma si sigue fría tras una hora. Solo se usa mientras Calefacción de la casa, en la zona principal, esté en Cada zona según su orden. Se aplica al instante.",
-          "linked_cooling_order": "Quién enfría primero cuando esta habitación y la zona principal necesitan frío. La que espera queda un poco más cálida que su objetivo y se suma si sigue cálida tras una hora. Se aplica al instante."
+          "linked_cooling_order": "Quién enfría primero cuando esta habitación y la zona principal necesitan frío. La que espera queda un poco más cálida que su objetivo y se suma si sigue cálida tras una hora. Se aplica al instante.",
+          "linked_turns_when_home": "Climate Advisor a veces prueba cada equipo de calefacción o refrigeración por separado durante cerca de una hora, para aprender qué hace cada uno, mientras la otra zona espera. Desactivado: solo cuando no hay nadie en casa, lo que en días normales suele significar ninguna prueba. Activado: también cuando estás en casa y despierto, hasta 4 veces al día. Aprender así puede llevar muchísimo tiempo y solo ayuda en algunas casas, sobre todo con bombas de calor y tiempo suave. La zona principal puede quedar demasiado fría con algo más de frecuencia."
         }
       },
       "linked_house": {

@@ -103,6 +103,7 @@ from .const import (
     CONF_LINKED_HEATING_ORDER,
     CONF_LINKED_HOUSE_HEATING,
     CONF_LINKED_MAIN_ZONE,
+    CONF_LINKED_TURNS_WHEN_HOME,
     CONF_MAIN_SENSOR_LOCATION,
     CONF_MANUAL_GRACE_NOTIFY,
     CONF_MANUAL_GRACE_PERIOD,
@@ -764,6 +765,9 @@ def _linked_schema(choices: list[tuple[str, str]], current: Mapping[str, Any]) -
             ): selector.BooleanSelector(),
             **_linked_choice_field(current, CONF_LINKED_HEATING_ORDER),
             **_linked_choice_field(current, CONF_LINKED_COOLING_ORDER),
+            vol.Optional(
+                CONF_LINKED_TURNS_WHEN_HOME, default=current.get(CONF_LINKED_TURNS_WHEN_HOME, False)
+            ): selector.BooleanSelector(),
         }
     )
 

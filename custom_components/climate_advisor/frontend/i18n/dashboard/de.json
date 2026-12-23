@@ -1219,5 +1219,6 @@
   "dashboard.week.on_off": "{period} folgt einer Ein/Aus-Entität, daher sind die Zeiten nicht im Voraus bekannt.",
   "dashboard.week.empty": "{period} hat noch keine Zeiten: Der Zeitplan ist leer.",
   "dashboard.week.unreadable": "{period}: Der Zeitplan kann gerade nicht gelesen werden.",
-  "dashboard.week.unreadable_effect": "Bis er wieder gelesen werden kann, gelten Ihre normalen Komforttemperaturen."
+  "dashboard.week.unreadable_effect": "Bis er wieder gelesen werden kann, gelten Ihre normalen Komforttemperaturen.",
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor weiß noch nicht, was das eigene Heizgerät dieses Raums bewirkt. Einzeln getestet wird jedes Heizgerät nur, wenn niemand zu Hause ist, und das kommt selten vor; auf diese Weise zu lernen kann sehr lange dauern. „Heizgeräte einzeln testen, wenn jemand da ist“ in den Einstellungen erlaubt bis zu {count, number} Tests am Tag auch, wenn du zu Hause und wach bist. Das hilft vor allem Wärmepumpen bei mildem Wetter, und die Hauptzone kann etwas häufiger zu kühl sein."
 }

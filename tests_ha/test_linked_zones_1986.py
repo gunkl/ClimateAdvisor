@@ -61,6 +61,7 @@ async def test_a_linked_room_follows_its_main_zone_and_survives_losing_it(make_h
             "linked_follow_high_cost": True,
             "linked_heating_order": "together",
             "linked_cooling_order": "together",
+            "linked_turns_when_home": False,
         }
         live = room.runtime_data
         assert live.config["home_toggle_entity"] == "input_boolean.house"

@@ -442,6 +442,8 @@
   "settings.enum.linked_cooling_order.together": "同時",
   "settings.enum.linked_cooling_order.room_first": "この部屋が先",
   "settings.enum.linked_cooling_order.main_first": "メインゾーンが先",
+  "settings.linked_turns_when_home.label": "在宅中も暖房機器を個別にテスト",
+  "settings.linked_turns_when_home.description": "Climate Advisorは、各機器の働きを学習するため、暖房・冷房機器をときどき約1時間ずつ個別にテストします。その間、もう一方のゾーンは待ちます。オフ：留守のときだけ。普段の日はたいていテストが行われません。オン：在宅中で起きているときも、1日最大4回。この方法での学習には非常に長い時間がかかることがあり、役に立つのは一部の家だけで、主に穏やかな気候のヒートポンプです。メインゾーンが寒すぎる時間が少し増えることがあります。",
   "settings.arrival_grace_minutes.label": "帰宅時間帯の猶予",
   "settings.arrival_grace_minutes.description": "誰も在宅しないまま帰宅時間帯が終わった後、家を快適に保つ分数です。その後は不在またはバケーションの温度に戻ります。"
 }

@@ -1219,5 +1219,6 @@
   "dashboard.week.on_off": "{period} segue uma entidade ligar/desligar, por isso os horários não são conhecidos com antecedência.",
   "dashboard.week.empty": "{period} ainda não tem horários: a programação está vazia.",
   "dashboard.week.unreadable": "{period}: a programação não pode ser lida neste momento.",
-  "dashboard.week.unreadable_effect": "Aplicam-se as temperaturas de conforto normais até voltar a ser possível lê-la."
+  "dashboard.week.unreadable_effect": "Aplicam-se as temperaturas de conforto normais até voltar a ser possível lê-la.",
+  "dashboard.analysis.model.linked_turns_hint": "O Climate Advisor ainda não sabe o que faz o aquecedor próprio desta divisão. Só testa cada aquecedor em separado quando não está ninguém em casa, o que é raro, por isso aprender assim pode demorar muitíssimo tempo. “Testar cada aquecedor em separado em casa”, nas Definições, permite também até {count, number} testes por dia quando está em casa e acordado. Ajuda sobretudo as bombas de calor com tempo ameno, e a zona principal pode ficar demasiado fria com um pouco mais de frequência."
 }

@@ -442,6 +442,8 @@
   "settings.enum.linked_cooling_order.together": "함께",
   "settings.enum.linked_cooling_order.room_first": "이 방 먼저",
   "settings.enum.linked_cooling_order.main_first": "주 구역 먼저",
+  "settings.linked_turns_when_home.label": "재실 중에도 난방 기기를 따로 테스트",
+  "settings.linked_turns_when_home.description": "Climate Advisor는 각 기기의 효과를 학습하기 위해 가끔 난방 또는 냉방 기기를 약 한 시간씩 따로 테스트하며, 그동안 다른 구역은 기다립니다. 끔: 집에 아무도 없을 때만 하므로 평소에는 테스트가 거의 없습니다. 켬: 집에 있고 깨어 있을 때도 하루 최대 4회 합니다. 이 방식의 학습은 매우 오래 걸릴 수 있고 일부 집에서만 도움이 되며, 주로 온화한 날씨의 히트펌프입니다. 메인 구역이 너무 서늘한 때가 조금 더 잦아질 수 있습니다.",
   "settings.arrival_grace_minutes.label": "도착 시간대 여유",
   "settings.arrival_grace_minutes.description": "집에 아무도 없이 도착 시간대가 끝난 뒤 집을 쾌적하게 유지하는 시간(분)입니다. 그 후 외출 또는 휴가 온도로 돌아갑니다."
 }

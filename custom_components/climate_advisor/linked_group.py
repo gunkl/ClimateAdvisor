@@ -1,15 +1,16 @@
 """Linked zones: a main zone and the zones of rooms that have their own heating or cooling (Issue #1986).
 
 Occupant view: a home with one main system and, say, a heat pump in two rooms has a zone for each. Linking a room's zone
-to the main zone makes them work as one home: they never heat and cool against each other, and one of them can be told
-to go first (heating and cooling chosen separately; the other then waits a little below its own target and steps in
-when the first cannot keep up). Each zone keeps its own temperatures, schedule and learning. A zone without a link
-is never touched by this module.
+to the main zone makes them work as one home: they never heat and cool against each other, one of them can be told to
+go first (heating and cooling chosen separately; the other then waits a little below its own target and steps in when
+the first cannot keep up), and, to learn each device on its own, they can take turns at heat or cooling that is needed
+anyway. Each zone keeps its own temperatures, schedule and learning. A zone without a link is never touched by this
+module.
 
 What this module holds (pure: no Home Assistant, no clock, no logging):
 
 * :class:`ZoneView`: what one zone looks like now; built by the coordinator, one per linked zone.
-* :class:`LinkedGroup`: the group's memory (which direction leads, who stepped in) and
+* :class:`LinkedGroup`: the group's memory (which direction leads, who stepped in, whose turn it is) and
   :meth:`LinkedGroup.decide`, which answers for every zone: is one family blocked, and how far does it stand back.
 
 Rules, in this order:
@@ -18,13 +19,17 @@ Rules, in this order:
    order. ``HOUSE_MAIN``: the main zone heats, the rooms' heating is blocked. ``HOUSE_ROOMS``: each room heats itself,
    the main zone's heating is blocked. A blocked zone still heats at its lowest safe temperature. When a device that
    should heat is unavailable, :class:`HouseTakeover` says who may stand in, by the main zone's Backup takeover choice.
-   The heating orders do not apply meanwhile; cooling always follows rules 1 and 2.
+   The heating orders do not apply meanwhile; cooling always follows rules 1 to 3.
 1. **Never against each other.** When one zone needs heat while another needs cooling, the zone furthest from its
    target goes first and the opposite family is blocked in the others. The direction changes only when the other side is
    clearly worse off (``SWITCH_MARGIN_F``) and the present one has had ``DIRECTION_MIN_S``.
 2. **Who goes first** (``Link.heating`` / ``Link.cooling``). The zone that waits holds ``STAND_BACK_F`` short of its
    target. After ``STEP_IN_AFTER_S`` still more than ``STEP_IN_BELOW_F`` short of it, it steps in and runs to its own
    target. It never waits for a zone that cannot do the job now.
+3. **Taking turns** (for the user: testing each device on its own). One zone runs alone for a bounded time while the
+   others hold back, only when that zone needs to run anyway and the others are close to their targets. It ends at once
+   when another zone gets too far from its target. Only the zones the caller names take part (``turns``): away by
+   default, at home when the room allows it.
 
 Temperatures are internal degrees F.
 """
@@ -34,7 +39,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from .source_router import BACKUP_TAKEOVER_IMMEDIATE, HOLD_TAKEOVER, LimitInputs, release_limit
@@ -57,6 +62,7 @@ HOUSE_OPTIONS: tuple[str, ...] = (HOUSE_EACH, HOUSE_MAIN, HOUSE_ROOMS)
 WHY_HOUSE = "house"  # the house-wide heating choice says another system heats
 WHY_OPPOSITE = "opposite"  # another linked zone needs the opposite and is further from its target
 WHY_ORDER = "order"  # the other zone goes first
+WHY_TURN = "turn"  # another zone has its turn to run alone
 
 # Two-way tunables, chosen from simulated homes (Issue #1986)
 SWITCH_MARGIN_F = 1.0
@@ -64,6 +70,15 @@ DIRECTION_MIN_S = 1800.0
 STAND_BACK_F = 1.0
 STEP_IN_BELOW_F = 0.5
 STEP_IN_AFTER_S = 3600.0
+TURN_HOLD_BACK_F = 3.0
+TURN_LENGTH_S = 3600.0
+TURN_LENGTH_SLOW_S = 5400.0  # radiators and underfloor need longer to show what they do
+TURN_GAP_S = 3600.0
+TURN_MAX_AWAY_PER_DAY = 6
+TURN_MAX_HOME_PER_DAY = 4
+TURN_OTHERS_CLOSE_F = 0.6
+TURN_CUT_AWAY_F = 1.5
+TURN_CUT_HOME_F = 1.0
 
 
 @dataclass(frozen=True)
@@ -132,6 +147,16 @@ NO_SHARE = Share()
 
 
 @dataclass
+class Turn:
+    """One zone running alone."""
+
+    zone: str
+    family: str
+    since: datetime
+    length_s: float
+
+
+@dataclass
 class LinkedGroup:
     """The memory of one main zone and its room zones. In memory only: after a restart every zone starts afresh."""
 
@@ -140,6 +165,11 @@ class LinkedGroup:
     leader: str | None = None
     behind_since: dict[tuple[str, str], datetime] = field(default_factory=dict)
     stepped_in: set[tuple[str, str]] = field(default_factory=set)
+    turn: Turn | None = None
+    turn_ended: datetime | None = None
+    turns_day: str | None = None
+    turns_today: int = 0
+    last_turn: dict[str, datetime] = field(default_factory=dict)
 
     def decide(
         self,
@@ -147,13 +177,19 @@ class LinkedGroup:
         links: Mapping[str, Link],
         *,
         now: datetime,
+        home: bool,
+        turns: Mapping[str, frozenset[str]] | None = None,
+        turn_wants: Mapping[str, frozenset[str]] | None = None,
         house: str = HOUSE_EACH,
         standing_in: frozenset[str] = frozenset(),
     ) -> dict[str, Share]:
         """Each zone's share now. ``views``: the main zone and its room zones; ``links``: the room zones' links.
 
-        ``house`` / ``standing_in``: the house-wide heating choice and the zones that heat anyway for an unavailable
-        one (``HouseTakeover``).
+        ``home``: whether anyone is home. ``turns``: for heating and cooling, the zones that may take turns now
+        (:func:`turn_members`);
+        ``turn_wants``: those of them whose own device still needs time alone (None: all).
+        ``house`` / ``standing_in``: the house-wide heating choice and the zones that heat anyway for an
+        unavailable one (``HouseTakeover``).
         """
         shares = {v.zone: NO_SHARE for v in views}
         if len(views) < 2 or not links:
@@ -186,20 +222,27 @@ class LinkedGroup:
                         other=self.leader,
                         house=shares[view.zone].house,
                     )
-        if heats is not None:  # one system heats: no heating order, cooling as always
+        if heats is not None:  # one system heats: no heating order and no heating turn, cooling as always
             views = [replace(v, can=v.can - {FAMILY_HEAT}) for v in views]
         by_zone = {v.zone: v for v in views}
+        turns = turns if turns is not None and self.direction is None else {}
+        self._take_turns(views, now=now, home=home, turns=turns, wants=turn_wants)
         for view in views:
             mine = shares[view.zone]
             if mine.why == WHY_OPPOSITE:
                 continue
-            more = self._wait(view, by_zone, links, now)
+            if self.turn is not None and view.zone in turns.get(self.turn.family, ()):
+                if view.zone == self.turn.zone or self.turn.family not in view.can:
+                    continue
+                more = _back(self.turn.family, TURN_HOLD_BACK_F, WHY_TURN, self.turn.zone)
+            else:
+                more = self._wait(view, by_zone, links, now)
             if more.any:
                 shares[view.zone] = replace(more, blocked=mine.blocked, house=mine.house)
         return shares
 
     def _reset(self) -> None:
-        self.direction = self.direction_since = self.leader = None
+        self.direction = self.direction_since = self.leader = self.turn = None
         self.behind_since.clear()
         self.stepped_in.clear()
 
@@ -268,6 +311,63 @@ class LinkedGroup:
             self.stepped_in.add(key)
             return None
         return first
+
+    def _take_turns(
+        self,
+        views: Sequence[ZoneView],
+        *,
+        now: datetime,
+        home: bool,
+        turns: Mapping[str, frozenset[str]],
+        wants: Mapping[str, frozenset[str]] | None,
+    ) -> None:
+        """Rule 3: end the running turn when it is over, else start one when it costs nobody comfort."""
+        day = now.date().isoformat()
+        if day != self.turns_day:
+            self.turns_day, self.turns_today = day, 0
+        if self.turn is not None:
+            limit = TURN_CUT_HOME_F if home else TURN_CUT_AWAY_F
+            family = self.turn.family
+            members = turns.get(family, frozenset())
+            allowed = self.turn.zone in members and len(members) > 1
+            others_far = any(
+                (n := v.need_f(family)) is not None and n > limit
+                for v in views
+                if v.zone != self.turn.zone and v.zone in members and family in v.can
+            )
+            alone = next((v for v in views if v.zone == self.turn.zone), None)
+            over = seconds_since(self.turn.since, now=now) >= self.turn.length_s
+            if not allowed or others_far or over or family not in _can(alone):
+                self.turn, self.turn_ended = None, now
+            return
+        most = TURN_MAX_HOME_PER_DAY if home else TURN_MAX_AWAY_PER_DAY
+        if not any(turns.values()) or self.turns_today >= most:
+            return
+        if self.turn_ended is not None and seconds_since(self.turn_ended, now=now) < TURN_GAP_S:
+            return
+        for view in sorted(views, key=lambda v: self.last_turn.get(v.zone, now - timedelta(days=3650))):
+            for family in FAMILIES:
+                need = view.need_f(family)
+                members = turns.get(family, frozenset())
+                if view.zone not in members or family not in view.can or need is None or need <= 0:
+                    continue
+                if wants is not None and view.zone not in wants.get(family, ()):
+                    continue
+                others = [v for v in views if v.zone != view.zone and v.zone in members and family in v.can]
+                close = all((n := v.need_f(family)) is not None and n <= TURN_OTHERS_CLOSE_F for v in others)
+                if others and close:
+                    length = TURN_LENGTH_SLOW_S if view.slow else TURN_LENGTH_S
+                    self.turn = Turn(view.zone, family, now, length)
+                    self.last_turn[view.zone] = now
+                    self.turns_today += 1
+                    return
+
+
+def turn_members(main: str, rooms: Mapping[str, Iterable[str]]) -> dict[str, frozenset[str]]:
+    """The zones that may take turns, for heating and for cooling. ``rooms``: the rooms that take part now, with the
+    jobs each still has to learn. The main zone takes part whenever a room does."""
+    out = {f: frozenset(room for room, families in rooms.items() if f in families) for f in FAMILIES}
+    return {f: zones | {main} if zones else zones for f, zones in out.items()}
 
 
 def house_heaters(views: Sequence[ZoneView], links: Mapping[str, Link], house: str) -> frozenset[str] | None:

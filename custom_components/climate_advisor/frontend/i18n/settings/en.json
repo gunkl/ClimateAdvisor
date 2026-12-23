@@ -442,6 +442,8 @@
   "settings.enum.linked_cooling_order.together": "Together",
   "settings.enum.linked_cooling_order.room_first": "This room first",
   "settings.enum.linked_cooling_order.main_first": "Main zone first",
+  "settings.linked_turns_when_home.label": "Test Each Heater While Home",
+  "settings.linked_turns_when_home.description": "Climate Advisor sometimes tests each heater or cooler on its own for about an hour, to learn what each one does, while the other zone waits. Off: only while nobody is home, which on ordinary days usually means no tests. On: also while you are home and awake, up to 4 times a day. Learning this way may take a very long time and only helps in some homes, mostly heat pumps in mild weather. The main zone may be too cool slightly more often.",
   "settings.arrival_grace_minutes.label": "Arrival Window Grace",
   "settings.arrival_grace_minutes.description": "Minutes to keep the house comfortable after an arrival window ends with nobody home. Then it goes back to the Away or Vacation temperatures."
 }

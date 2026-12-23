@@ -59,6 +59,7 @@ from .const import (
     CONF_LINKED_HEATING_ORDER,
     CONF_LINKED_HOUSE_HEATING,
     CONF_LINKED_MAIN_ZONE,
+    CONF_LINKED_TURNS_WHEN_HOME,
     CONF_SECOND_CLIMATE_ENTITY,
     DEFAULT_EMITTER_OVERSHOOT_CONTROL,
     DEFAULT_HEATING_SYSTEM,
@@ -780,6 +781,7 @@ def _linked(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any] | None:
             "uses_main_zone_high_cost_hours": follows_high_cost(entry.data, main.data),
             "heating_order": _linked_choice(entry.data, CONF_LINKED_HEATING_ORDER),
             "cooling_order": _linked_choice(entry.data, CONF_LINKED_COOLING_ORDER),
+            "tests_each_heater_while_home": entry.data.get(CONF_LINKED_TURNS_WHEN_HOME) is True,
         }
     note = _read(zone_registry.get_coordinator(hass, entry.entry_id), "_linked_note")
     if note is not None:

@@ -442,6 +442,8 @@
   "settings.enum.linked_cooling_order.together": "Gemeinsam",
   "settings.enum.linked_cooling_order.room_first": "Dieser Raum zuerst",
   "settings.enum.linked_cooling_order.main_first": "Hauptzone zuerst",
+  "settings.linked_turns_when_home.label": "Heizgeräte einzeln testen, wenn jemand da ist",
+  "settings.linked_turns_when_home.description": "Climate Advisor testet manchmal jedes Heiz- oder Kühlgerät etwa eine Stunde lang einzeln, um zu lernen, was jedes bewirkt; die andere Zone wartet so lange. Aus: nur wenn niemand zu Hause ist, an gewöhnlichen Tagen also meist gar nicht. Ein: auch wenn du zu Hause und wach bist, bis zu 4-mal am Tag. Auf diese Weise zu lernen kann sehr lange dauern und hilft nur in manchen Häusern, vor allem mit Wärmepumpen bei mildem Wetter. Die Hauptzone kann etwas häufiger zu kühl sein.",
   "settings.arrival_grace_minutes.label": "Nachlauf des Ankunftsfensters",
   "settings.arrival_grace_minutes.description": "Minuten, die das Haus nach dem Ende eines Ankunftsfensters angenehm bleibt, wenn niemand zu Hause ist. Danach gelten wieder die Temperaturen für Abwesend oder Urlaub."
 }

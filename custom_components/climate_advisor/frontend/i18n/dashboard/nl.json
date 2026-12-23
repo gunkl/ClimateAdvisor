@@ -1219,5 +1219,6 @@
   "dashboard.week.on_off": "{period} volgt een aan/uit-entiteit, dus de tijden zijn niet vooraf bekend.",
   "dashboard.week.empty": "{period} heeft nog geen tijden: het schema is leeg.",
   "dashboard.week.unreadable": "{period}: het schema kan nu niet worden gelezen.",
-  "dashboard.week.unreadable_effect": "Je normale comforttemperaturen gelden tot het weer gelezen kan worden."
+  "dashboard.week.unreadable_effect": "Je normale comforttemperaturen gelden tot het weer gelezen kan worden.",
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor weet nog niet wat het eigen verwarmingstoestel van deze kamer doet. Elk toestel wordt alleen apart getest als er niemand thuis is, en dat komt zelden voor; zo leren kan heel lang duren. Met “Elk verwarmingstoestel apart testen als je thuis bent” bij Instellingen mag het ook als je thuis en wakker bent, tot {count, number} tests per dag. Dat helpt vooral warmtepompen in zacht weer, en de hoofdzone kan iets vaker te koel zijn."
 }

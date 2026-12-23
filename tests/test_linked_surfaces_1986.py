@@ -26,6 +26,7 @@ NAMES = (
     "linked_house_heating_takeover_1986",
     "linked_room_waits_its_turn_1986",
     "linked_zone_no_cooling_against_heating_1986",
+    "linked_zone_waits_while_another_runs_alone_1986",
 )
 
 

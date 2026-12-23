@@ -22,6 +22,7 @@ from . import (
     cooldown,
     emitter_limiter,
     i18n,
+    linked_group_live,
     log_capture,
     prediction_accuracy,
     room_balance,
@@ -105,6 +106,8 @@ from .engine_inputs import decide, decide_sync
 from .humidity_facts import humid_overcool_enabled
 from .indoor_temp import settings_row_applies
 from .learning import SUGGESTION_KEYS
+from .linked_group import TURN_MAX_HOME_PER_DAY
+from .linked_zones import main_zone_id
 from .remote_offset import RemoteOffsetState, remote_offset_view_for
 from .rooms import bedroom_room_id, stored_rooms
 from .schedule_times import (
@@ -1036,6 +1039,18 @@ class ClimateAdvisorAutomationStateView(HomeAssistantView):
             return self.json(coordinator.get_debug_state())
 
 
+def _linked_turns_hint(coordinator: Any) -> int | None:
+    """How many tests a day "Test Each Heater While Home" allows, for a linked room that is not learned yet and may
+    gain from it (Issue #1986); None when there is nothing to say."""
+    try:
+        runner = linked_group_live.runner_for(coordinator)
+        is_room = main_zone_id(coordinator.config) is not None
+        return TURN_MAX_HOME_PER_DAY if is_room and runner is not None and runner.learning_hint(coordinator) else None
+    except Exception:  # noqa: BLE001 - a hint must never break the learning payload
+        _LOGGER.debug("linked turns hint unavailable", exc_info=True)
+        return None
+
+
 class ClimateAdvisorLearningView(HomeAssistantView):
     """Return learning engine state and today's record."""
 
@@ -1092,6 +1107,8 @@ class ClimateAdvisorLearningView(HomeAssistantView):
                     "today_live": coordinator.analysis_today_live()
                     if hasattr(coordinator, "analysis_today_live")
                     else {},
+                    # Issue #1986: a linked room's device is not learned yet and is tested only while nobody is home
+                    "linked_turns_hint": _linked_turns_hint(coordinator),
                     # Estimated cost needs a positive energy rate (Settings > Advanced); None = not set
                     "cost_configured": bool((coordinator.config.get(CONF_ENERGY_RATE) or 0) > 0),
                 }

@@ -318,6 +318,7 @@
   "status.hold.linked_main_heats": "{zone} heats the house; this zone heats only at its lowest safe temperature, {temp}",
   "status.hold.linked_opposite": "{zone} needs {family, select, cool {cooling} other {heating}} more, so this zone waits instead of working against it",
   "status.hold.linked_first": "{zone} {family, select, cool {cools first; this zone waits, a little warmer than its target} other {heats first; this zone waits, a little cooler than its target}}",
+  "status.hold.linked_turn": "{zone} {family, select, cool {cools} other {heats}} alone for about an hour to learn what each device does; this zone waits",
   "status.hold.linked_standing_in_main": "{zone} is not responding, so this zone heats the whole house",
   "status.hold.linked_standing_in_room": "{zone} is not responding, so this room heats itself",
   "status.auto.early_start": "starting early — {mode, select, cool {cooling} other {heating}} to reach {temp} by {time}{learning, select, yes { (a fixed lead for now: this home is not learned well enough yet)} other {}}",

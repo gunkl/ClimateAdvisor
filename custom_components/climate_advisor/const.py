@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.113"
+VERSION = "1.0.114"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -311,6 +311,7 @@ CONF_LINKED_FOLLOW_OCCUPANCY = "linked_follow_occupancy"  # default on: use the 
 CONF_LINKED_FOLLOW_HIGH_COST = "linked_follow_high_cost"  # default on: use the main zone's TOU schedules
 CONF_LINKED_HEATING_ORDER = "linked_heating_order"  # who heats first: linked_group.ORDERS (default together)
 CONF_LINKED_COOLING_ORDER = "linked_cooling_order"  # who cools first, the same options
+CONF_LINKED_TURNS_WHEN_HOME = "linked_turns_when_home"  # default off: separate tests only while nobody is home
 # On the main zone: which system heats the house, linked_group.HOUSE_OPTIONS (default each_zone).
 CONF_LINKED_HOUSE_HEATING = "linked_house_heating"
 
@@ -1972,6 +1973,18 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "linked",
         "default": "together",
+    },
+    CONF_LINKED_TURNS_WHEN_HOME: {
+        "label": "Test Each Heater While Home",
+        "description": (
+            "Climate Advisor sometimes tests each heater or cooler on its own for about an hour, to learn what "
+            "each one does, while the other zone waits. Off: only while nobody is home, which on ordinary days "
+            "usually means no tests. On: also while you are home and awake, up to 4 times a day. Learning this "
+            "way may take a very long time and only helps in some homes, mostly heat pumps in mild weather. The"
+            " main zone may be too cool slightly more often."
+        ),
+        "category": "linked",
+        "default": False,
     },
     CONF_LINKED_HOUSE_HEATING: {
         "label": "House Heating",

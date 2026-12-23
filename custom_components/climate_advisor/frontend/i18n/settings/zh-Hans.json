@@ -442,6 +442,8 @@
   "settings.enum.linked_cooling_order.together": "同时",
   "settings.enum.linked_cooling_order.room_first": "此房间优先",
   "settings.enum.linked_cooling_order.main_first": "主区域优先",
+  "settings.linked_turns_when_home.label": "在家时单独测试每台供暖设备",
+  "settings.linked_turns_when_home.description": "为了了解每台设备的效果，Climate Advisor 有时会单独测试每台供暖或制冷设备约一小时，另一个区域在此期间等待。关闭：仅在家中没人时进行，平常日子通常没有测试。打开：您在家且醒着时也进行，每天最多 4 次。这种学习方式可能需要很长时间，并且只对部分家庭有帮助，主要是天气温和时的热泵。主区域偏冷的时候可能会略多一些。",
   "settings.arrival_grace_minutes.label": "到家时段宽限时间",
   "settings.arrival_grace_minutes.description": "到家时段结束且无人在家时，家里继续保持舒适的分钟数。之后恢复离家或度假温度。"
 }

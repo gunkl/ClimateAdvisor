@@ -1219,5 +1219,6 @@
   "dashboard.week.on_off": "{period} suit une entité marche/arrêt, ses horaires ne sont donc pas connus à l’avance.",
   "dashboard.week.empty": "{period} n’a pas encore d’horaires : son planning est vide.",
   "dashboard.week.unreadable": "{period} : son planning est illisible pour le moment.",
-  "dashboard.week.unreadable_effect": "Vos températures de confort habituelles s’appliquent jusqu’à ce qu’il soit de nouveau lisible."
+  "dashboard.week.unreadable_effect": "Vos températures de confort habituelles s’appliquent jusqu’à ce qu’il soit de nouveau lisible.",
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor ne sait pas encore ce que fait le chauffage propre à cette pièce. Il ne teste chaque chauffage seul que lorsque personne n’est à la maison, ce qui est rare : apprendre ainsi peut prendre très longtemps. « Tester chaque chauffage seul en présence » dans Paramètres permet aussi jusqu’à {count, number} tests par jour quand vous êtes à la maison et éveillé. Cela aide surtout les pompes à chaleur par temps doux, et la zone principale peut être trop fraîche un peu plus souvent."
 }

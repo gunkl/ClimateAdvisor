@@ -318,6 +318,7 @@
   "status.hold.linked_main_heats": "{zone} verwarmt het huis; deze zone verwarmt alleen bij de laagste veilige temperatuur, {temp}",
   "status.hold.linked_opposite": "{zone} heeft {family, select, cool {koeling} other {warmte}} harder nodig, dus deze zone wacht in plaats van ertegenin te werken",
   "status.hold.linked_first": "{zone} {family, select, cool {koelt eerst; deze zone wacht, iets warmer dan het doel} other {verwarmt eerst; deze zone wacht, iets koeler dan het doel}}",
+  "status.hold.linked_turn": "{zone} {family, select, cool {koelt} other {verwarmt}} ongeveer een uur alleen om te leren wat elk apparaat doet; deze zone wacht",
   "status.hold.linked_standing_in_main": "{zone} reageert niet, dus deze zone verwarmt het hele huis",
   "status.hold.linked_standing_in_room": "{zone} reageert niet, dus deze kamer verwarmt zichzelf",
   "status.auto.early_start": "eerder gestart — {mode, select, cool {koelen} other {verwarmen}} om {temp} te bereiken om {time}{learning, select, yes { (voorlopig een vaste tijd: dit huis is nog niet goed genoeg geleerd)} other {}}",

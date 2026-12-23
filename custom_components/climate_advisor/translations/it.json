@@ -103,14 +103,16 @@
           "linked_follow_occupancy": "Segui casa/fuori",
           "linked_follow_high_cost": "Segui le ore di punta",
           "linked_heating_order": "Ordine di riscaldamento",
-          "linked_cooling_order": "Ordine di raffrescamento"
+          "linked_cooling_order": "Ordine di raffrescamento",
+          "linked_turns_when_home": "Prova ogni riscaldatore da solo in casa"
         },
         "data_description": {
           "linked_main_zone": "La zona che riscalda o raffresca anche questa stanza. La stanza mantiene temperature, orari e apprendimento propri e impara il proprio apparecchio separatamente dal calore della zona principale.",
           "linked_follow_occupancy": "Attivo: questa stanza usa gli interruttori casa/fuori, vacanza e ospiti della zona principale. Se la zona principale non ne ha, restano in uso quelli della stanza.",
           "linked_follow_high_cost": "Attivo: questa stanza usa le fasce orarie della zona principale. Se la zona principale non ne ha, restano in uso quelle della stanza.",
           "linked_heating_order": "Chi riscalda per primo quando questa stanza e la zona principale hanno bisogno di calore. Chi aspetta resta un po' più fresco del suo obiettivo e interviene se dopo un'ora è ancora fresco. Usato solo se Riscaldamento della casa, nella zona principale, è su Ogni zona secondo il suo ordine. Ha effetto subito.",
-          "linked_cooling_order": "Chi raffresca per primo quando questa stanza e la zona principale hanno bisogno di fresco. Chi aspetta resta un po' più caldo del suo obiettivo e interviene se dopo un'ora è ancora caldo. Ha effetto subito."
+          "linked_cooling_order": "Chi raffresca per primo quando questa stanza e la zona principale hanno bisogno di fresco. Chi aspetta resta un po' più caldo del suo obiettivo e interviene se dopo un'ora è ancora caldo. Ha effetto subito.",
+          "linked_turns_when_home": "A volte Climate Advisor prova ogni apparecchio di riscaldamento o raffrescamento da solo per circa un’ora, per imparare che effetto ha ciascuno, mentre l’altra zona aspetta. Disattivato: solo quando non c’è nessuno in casa, cioè di solito nessuna prova nei giorni normali. Attivato: anche quando sei in casa e sveglio, fino a 4 volte al giorno. Imparare così può richiedere moltissimo tempo e aiuta solo in alcune case, soprattutto con pompe di calore e clima mite. La zona principale può essere troppo fresca un po’ più spesso."
         }
       },
       "occupancy": {
@@ -614,14 +616,16 @@
           "linked_follow_occupancy": "Segui casa/fuori",
           "linked_follow_high_cost": "Segui le ore di punta",
           "linked_heating_order": "Ordine di riscaldamento",
-          "linked_cooling_order": "Ordine di raffrescamento"
+          "linked_cooling_order": "Ordine di raffrescamento",
+          "linked_turns_when_home": "Prova ogni riscaldatore da solo in casa"
         },
         "data_description": {
           "linked_main_zone": "La zona che riscalda o raffresca anche questa stanza. La stanza mantiene temperature, orari e apprendimento propri e impara il proprio apparecchio separatamente dal calore della zona principale.",
           "linked_follow_occupancy": "Attivo: questa stanza usa gli interruttori casa/fuori, vacanza e ospiti della zona principale. Se la zona principale non ne ha, restano in uso quelli della stanza.",
           "linked_follow_high_cost": "Attivo: questa stanza usa le fasce orarie della zona principale. Se la zona principale non ne ha, restano in uso quelle della stanza.",
           "linked_heating_order": "Chi riscalda per primo quando questa stanza e la zona principale hanno bisogno di calore. Chi aspetta resta un po' più fresco del suo obiettivo e interviene se dopo un'ora è ancora fresco. Usato solo se Riscaldamento della casa, nella zona principale, è su Ogni zona secondo il suo ordine. Ha effetto subito.",
-          "linked_cooling_order": "Chi raffresca per primo quando questa stanza e la zona principale hanno bisogno di fresco. Chi aspetta resta un po' più caldo del suo obiettivo e interviene se dopo un'ora è ancora caldo. Ha effetto subito."
+          "linked_cooling_order": "Chi raffresca per primo quando questa stanza e la zona principale hanno bisogno di fresco. Chi aspetta resta un po' più caldo del suo obiettivo e interviene se dopo un'ora è ancora caldo. Ha effetto subito.",
+          "linked_turns_when_home": "A volte Climate Advisor prova ogni apparecchio di riscaldamento o raffrescamento da solo per circa un’ora, per imparare che effetto ha ciascuno, mentre l’altra zona aspetta. Disattivato: solo quando non c’è nessuno in casa, cioè di solito nessuna prova nei giorni normali. Attivato: anche quando sei in casa e sveglio, fino a 4 volte al giorno. Imparare così può richiedere moltissimo tempo e aiuta solo in alcune case, soprattutto con pompe di calore e clima mite. La zona principale può essere troppo fresca un po’ più spesso."
         }
       },
       "linked_house": {

@@ -36,6 +36,7 @@ from .const import (
     CONF_LINKED_HEATING_ORDER,
     CONF_LINKED_HOUSE_HEATING,
     CONF_LINKED_MAIN_ZONE,
+    CONF_LINKED_TURNS_WHEN_HOME,
     CONF_VACATION_TOGGLE,
     CONF_VACATION_TOGGLE_INVERT,
 )
@@ -49,6 +50,7 @@ LINK_KEYS: tuple[str, ...] = (
     CONF_LINKED_FOLLOW_HIGH_COST,
     CONF_LINKED_HEATING_ORDER,
     CONF_LINKED_COOLING_ORDER,
+    CONF_LINKED_TURNS_WHEN_HOME,
 )
 #: The choices that apply at once (a selector or Settings): a room's two orders, a main zone's house-wide choice.
 LINKED_CHOICE_KEYS: tuple[str, ...] = (
@@ -74,6 +76,10 @@ ROW_TEMP = "near_f"
 ROW_DUTY = "near_u"
 ROW_MIN_CHANGE_F = 0.5  # a move this large between two chart rows writes one
 _ROW_MIN_CHANGE_DUTY = 0.1
+
+#: A room is learned apart from its main zone once the history holds this many hours of each one running alone
+TURN_LEARNED_ALONE_H = 10.0
+TURN_LEARN_DAYS = 60  # over this many days: the seasons change what is worth knowing
 
 USUAL_DAYS = 7  # the main zone's usual running, by hour of day, over this many days
 _USUAL_MAX_ROW_S = 1800.0  # a row speaks for at most this long
@@ -176,6 +182,40 @@ def needs_row(last_row: Mapping[str, Any] | None, columns: Mapping[str, float | 
     if before is None or after is None:
         return (before is None) != (after is None)
     return abs(after - before) >= ROW_MIN_CHANGE_F
+
+
+def alone_hours(rows: Iterable[Mapping[str, Any]], now: datetime) -> dict[str, tuple[float, float]]:
+    """For heating and for cooling: the hours the room ran while its main zone did not, and the other way round.
+
+    From a room zone's chart rows of the last ``TURN_LEARN_DAYS``. Rows from before the link hold no main zone and do
+    not count."""
+    since = now - timedelta(days=TURN_LEARN_DAYS)
+    seconds = {"heat": [0.0, 0.0], "cool": [0.0, 0.0]}
+    last: tuple[datetime, str, float] | None = None
+    for row in rows:
+        try:
+            ts = datetime.fromisoformat(str(row.get("ts")))
+        except ValueError:
+            continue
+        if ts.tzinfo is None or ts < since or ts > now:
+            continue
+        if last is not None:
+            held = min(_USUAL_MAX_ROW_S, max(0.0, (ts - last[0]).total_seconds()))
+            for family, action, sign in (("heat", "heating", 1.0), ("cool", "cooling", -1.0)):
+                own, near = last[1] == action, last[2] * sign > 0
+                if own != near:
+                    seconds[family][0 if own else 1] += held
+        duty = _num(row.get(ROW_DUTY))
+        last = None if duty is None else (ts, str(row.get("hvac") or ""), duty)
+    return {family: (own / 3600.0, near / 3600.0) for family, (own, near) in seconds.items()}
+
+
+def still_to_learn(rows: Iterable[Mapping[str, Any]], now: datetime) -> tuple[frozenset[str], frozenset[str]]:
+    """``(the room's device, the main zone's)``: the jobs (``heat`` / ``cool``) each has not yet been seen doing alone
+    for long enough to tell the two apart (Issue #1986)."""
+    hours = alone_hours(rows, now)
+    own, near = (frozenset(f for f, h in hours.items() if h[side] < TURN_LEARNED_ALONE_H) for side in (0, 1))
+    return own, near
 
 
 def usual_duty_by_hour(rows: Iterable[Mapping[str, Any]], now: datetime) -> tuple[float, ...]:

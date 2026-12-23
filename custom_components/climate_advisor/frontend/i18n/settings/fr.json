@@ -442,6 +442,8 @@
   "settings.enum.linked_cooling_order.together": "Ensemble",
   "settings.enum.linked_cooling_order.room_first": "Cette pièce d’abord",
   "settings.enum.linked_cooling_order.main_first": "Zone principale d’abord",
+  "settings.linked_turns_when_home.label": "Tester chaque chauffage seul en présence",
+  "settings.linked_turns_when_home.description": "Climate Advisor teste parfois chaque appareil de chauffage ou de climatisation seul pendant environ une heure, pour apprendre l’effet de chacun, pendant que l’autre zone attend. Désactivé : seulement quand personne n’est à la maison, donc le plus souvent aucun test les jours ordinaires. Activé : aussi quand vous êtes à la maison et éveillé, jusqu’à 4 fois par jour. Apprendre ainsi peut prendre très longtemps et n’aide que certaines maisons, surtout avec une pompe à chaleur par temps doux. La zone principale peut être trop fraîche un peu plus souvent.",
   "settings.arrival_grace_minutes.label": "Marge de la fenêtre d’arrivée",
   "settings.arrival_grace_minutes.description": "Minutes pendant lesquelles la maison reste confortable après la fin d’une fenêtre d’arrivée sans personne à la maison. Elle revient ensuite aux températures Absent ou Vacances."
 }

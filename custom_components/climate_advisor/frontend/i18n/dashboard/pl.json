@@ -1219,5 +1219,6 @@
   "dashboard.week.on_off": "{period} zależy od encji wł./wył., więc godziny nie są znane z wyprzedzeniem.",
   "dashboard.week.empty": "{period} nie ma jeszcze godzin: harmonogram jest pusty.",
   "dashboard.week.unreadable": "{period}: harmonogramu nie można teraz odczytać.",
-  "dashboard.week.unreadable_effect": "Do czasu ponownego odczytu obowiązują zwykłe temperatury komfortu."
+  "dashboard.week.unreadable_effect": "Do czasu ponownego odczytu obowiązują zwykłe temperatury komfortu.",
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor nie wie jeszcze, co daje własne ogrzewanie tego pokoju. Każde ogrzewanie testuje osobno tylko wtedy, gdy nikogo nie ma w domu, a to zdarza się rzadko, więc taka nauka może trwać bardzo długo. „Testuj każde ogrzewanie osobno, gdy ktoś jest w domu” w Ustawieniach pozwala też na testy, gdy jesteś w domu i nie śpisz: do {count, number} dziennie. Pomaga to głównie pompom ciepła przy łagodnej pogodzie, a w strefie głównej może być nieco częściej zbyt chłodno."
 }

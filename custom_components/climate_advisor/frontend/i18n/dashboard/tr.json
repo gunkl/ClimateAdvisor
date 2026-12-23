@@ -1219,5 +1219,6 @@
   "dashboard.week.on_off": "{period} bir açık/kapalı varlığını izler, bu yüzden saatleri önceden bilinmez.",
   "dashboard.week.empty": "{period} için henüz saat yok: zamanlaması boş.",
   "dashboard.week.unreadable": "{period}: zamanlaması şu anda okunamıyor.",
-  "dashboard.week.unreadable_effect": "Yeniden okunabilene kadar normal konfor sıcaklıklarınız geçerlidir."
+  "dashboard.week.unreadable_effect": "Yeniden okunabilene kadar normal konfor sıcaklıklarınız geçerlidir.",
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor bu odanın kendi ısıtıcısının etkisini henüz bilmiyor. Her ısıtıcıyı yalnızca evde kimse yokken ayrı test eder ve bu nadiren olur; bu yolla öğrenmek çok uzun sürebilir. Ayarlar''daki “Evdeyken her ısıtıcıyı ayrı test et”, siz evde ve uyanıkken de günde en fazla {count, number} teste izin verir. Bu çoğunlukla ılıman havada ısı pompalarına yarar ve ana bölge biraz daha sık fazla serin olabilir."
 }

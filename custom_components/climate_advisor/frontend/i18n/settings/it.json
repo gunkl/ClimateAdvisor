@@ -442,6 +442,8 @@
   "settings.enum.linked_cooling_order.together": "Insieme",
   "settings.enum.linked_cooling_order.room_first": "Prima questa stanza",
   "settings.enum.linked_cooling_order.main_first": "Prima la zona principale",
+  "settings.linked_turns_when_home.label": "Prova ogni riscaldatore da solo in casa",
+  "settings.linked_turns_when_home.description": "A volte Climate Advisor prova ogni apparecchio di riscaldamento o raffrescamento da solo per circa un’ora, per imparare che effetto ha ciascuno, mentre l’altra zona aspetta. Disattivato: solo quando non c’è nessuno in casa, cioè di solito nessuna prova nei giorni normali. Attivato: anche quando sei in casa e sveglio, fino a 4 volte al giorno. Imparare così può richiedere moltissimo tempo e aiuta solo in alcune case, soprattutto con pompe di calore e clima mite. La zona principale può essere troppo fresca un po’ più spesso.",
   "settings.arrival_grace_minutes.label": "Margine della finestra di arrivo",
   "settings.arrival_grace_minutes.description": "Minuti in cui la casa resta confortevole dopo la fine di una finestra di arrivo senza nessuno in casa. Poi torna alle temperature Fuori casa o Vacanza."
 }

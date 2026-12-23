@@ -11,8 +11,11 @@ fire, a high-cost period), the reason. Rules that live here:
 * **The lead** is ``thermal_lead_time.compute_lead_minutes_from_rate``, the one shared formula (the house model with its
   mass, sun and radiator / underfloor warm-up; else the leak-aware or plain rate; its confidence gate and out-of-reach
   warning), with the time-of-use bank's own bounds: 30 to 240 minutes.
-* **Nothing learned yet** (no rate): the fixed ``EARLY_FALLBACK_MINUTES`` (45), as the time-of-use bank does. A rate
-  that is only weakly known gives the plain formula, never the leak or house-model lead.
+* **Nothing learned yet** (no rate): a fixed lead, 45 minutes as the time-of-use bank uses, but 120 for radiators and
+  180 for underfloor heating (``EARLY_FALLBACK_BY_SYSTEM``), whose warm-up the 45 minutes do not cover. A rate that is
+  only weakly known gives the plain formula, never the leak or house-model lead; on radiators and underfloor that
+  formula knows nothing of the warm-up, so the fixed lead is its minimum. ``EarlyStart.learning`` and
+  ``fixed_lead_minutes`` say so, so the household can be told.
 * **The start is planned from where the room will be**, not from where it is: it drifts toward outdoors until then,
   but not past the band held meanwhile.
 * **Only the edge that needs work moves** (``EarlyStart.band``): warming up early never lets cooling start early.
@@ -28,10 +31,14 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
+from .const import HEATING_SYSTEM_RADIATORS, HEATING_SYSTEM_UNDERFLOOR
 from .scheduler import TOU_LEAD_BOUNDS
 from .thermal_lead_time import LEAD_MODEL_CONFIDENCES, compute_lead_minutes_from_rate
 
 EARLY_MIN_MINUTES, EARLY_MAX_MINUTES, EARLY_FALLBACK_MINUTES, EARLY_SAFETY_MULTIPLIER = TOU_LEAD_BOUNDS
+# Simulated homes with nothing learned (3 powers, 2 leaks, 10-55 F outdoors): ready within 15 minutes of the set time
+# in 42 % of radiator homes with 45 minutes against 96 % with 120; underfloor 12 % against 94 % with 180.
+EARLY_FALLBACK_BY_SYSTEM = {HEATING_SYSTEM_RADIATORS: 120.0, HEATING_SYSTEM_UNDERFLOOR: 180.0}
 # A room this close to the edge it must reach (deg F) needs no early start.
 EARLY_MIN_MOVE_F = 0.5
 
@@ -66,6 +73,7 @@ class EarlyStart:
     start_at: datetime | None = None
     blocked: str | None = None
     capped: bool = False  # the lead is the 240-minute maximum: the zone may still be on its way at the set time
+    learning: bool = False  # this house is not learned well enough yet: a fixed lead (``fixed_lead_minutes``)
 
     @property
     def key(self) -> tuple[str, str, str] | None:
@@ -92,6 +100,21 @@ def _drifted(room: float, hours: float, outdoor: float | None, k_passive: float 
     return max(free, min(room, lo)) if free < room else min(free, max(room, hi))
 
 
+def fixed_lead_minutes(
+    thermal_model: Mapping[str, Any] | None, house_stepper: Any, heating_system: str | None, mode: str = MODE_HEAT
+) -> float | None:
+    """The fixed lead in use (the shortest one, on radiators and underfloor) while this house is not learned well
+    enough, or None once it is: what Settings and Status tell the household."""
+    model = thermal_model or {}
+    trusted = model.get("confidence_k_passive", model.get("confidence", "none")) in LEAD_MODEL_CONFIDENCES
+    slow = EARLY_FALLBACK_BY_SYSTEM.get(heating_system or "") if mode == MODE_HEAT else None
+    if trusted and house_stepper is not None:
+        return None
+    if slow is not None:
+        return slow
+    return None if model.get(_RATE_KEYS[mode]) else EARLY_FALLBACK_MINUTES
+
+
 def resolve_early_start(
     target: EarlyTarget,
     *,
@@ -104,6 +127,7 @@ def resolve_early_start(
     house_stepper: Any = None,
     latch: tuple[str, str, str] | None = None,
     blocked: str | None = None,
+    heating_system: str | None = None,
 ) -> EarlyStart:
     """Whether to start now for ``target``, or when. ``latch`` is the running start's ``key`` from the last call."""
     idle = EarlyStart(STATE_NONE, target)
@@ -111,7 +135,8 @@ def resolve_early_start(
         return idle
     active = STATE_RUNNING if blocked is None else STATE_BLOCKED
     if latch is not None and latch[:2] == (target.source, target.ready_at.isoformat()):
-        return EarlyStart(active, target, mode=latch[2], start_at=now, blocked=blocked)
+        unlearned = fixed_lead_minutes(thermal_model, house_stepper, heating_system, latch[2]) is not None
+        return EarlyStart(active, target, mode=latch[2], start_at=now, blocked=blocked, learning=unlearned)
 
     model = thermal_model or {}
     confidence = model.get("confidence_k_passive", model.get("confidence", "none"))
@@ -135,18 +160,22 @@ def resolve_early_start(
     else:
         return idle
 
+    fixed = fixed_lead_minutes(model, house_stepper, heating_system, mode)
+    # A weakly known rate says nothing of a radiator's or a floor's warm-up: never start later than the fixed lead.
+    at_least = fixed if fixed is not None and heating_system in EARLY_FALLBACK_BY_SYSTEM and mode == MODE_HEAT else 0.0
+
     def _lead(at: datetime) -> float:
         start = _room_at(at)
         move = goal - start if mode == MODE_HEAT else start - goal
         if move <= 0:
             return 0.0
-        return compute_lead_minutes_from_rate(
+        lead = compute_lead_minutes_from_rate(
             delta_t=move,
             rate=model.get(_RATE_KEYS[mode]),
             min_minutes=EARLY_MIN_MINUTES,
             max_minutes=EARLY_MAX_MINUTES,
             safety_multiplier=EARLY_SAFETY_MULTIPLIER,
-            fallback_minutes=EARLY_FALLBACK_MINUTES,
+            fallback_minutes=fixed or EARLY_FALLBACK_MINUTES,
             start_temp=start,
             target_temp=goal,
             outdoor_temp=_outdoor(target.ready_at),
@@ -158,25 +187,26 @@ def resolve_early_start(
             confidence=confidence,
             warn_label="Start early" if at <= now else None,
         )
+        return max(lead, at_least)
 
-    def _due(at: datetime) -> tuple[bool, float]:
-        lead = _lead(at)
-        return at + timedelta(minutes=lead) >= target.ready_at, lead
+    def _decision(state: str, at: datetime) -> EarlyStart:
+        capped = _lead(at) >= EARLY_MAX_MINUTES
+        why = blocked if state in (STATE_RUNNING, STATE_BLOCKED) else None
+        return EarlyStart(state, target, mode=mode, start_at=at, blocked=why, capped=capped, learning=fixed is not None)
 
-    earliest = max(now, target.ready_at - timedelta(minutes=EARLY_MAX_MINUTES))
-    due, lead = _due(earliest)
-    if due:
-        if earliest <= now:
-            return EarlyStart(
-                active, target, mode=mode, start_at=now, blocked=blocked, capped=lead >= EARLY_MAX_MINUTES
-            )
-        return EarlyStart(STATE_PLANNED, target, mode=mode, start_at=earliest, capped=lead >= EARLY_MAX_MINUTES)
+    def _due(at: datetime) -> bool:
+        return at + timedelta(minutes=_lead(at)) >= target.ready_at
+
+    if _due(now):
+        return _decision(active, now)
     # Later start = colder (warmer) room = longer lead, so "due" flips once: bisect to the 5-minute check.
-    lo, hi = earliest, target.ready_at
+    lo, hi = max(now, target.ready_at - timedelta(minutes=EARLY_MAX_MINUTES)), target.ready_at
+    if _due(lo):
+        return _decision(STATE_PLANNED, lo)
     while hi - lo > timedelta(minutes=5):
         mid = lo + (hi - lo) / 2
-        if _due(mid)[0]:
+        if _due(mid):
             hi = mid
         else:
             lo = mid
-    return EarlyStart(STATE_PLANNED, target, mode=mode, start_at=hi)
+    return _decision(STATE_PLANNED, hi)

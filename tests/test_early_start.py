@@ -105,6 +105,29 @@ class TestTheDecision:
         assert _ask(WAKE - timedelta(minutes=EARLY_FALLBACK_MINUTES + 6), model=None).state == "planned"
         assert _ask(WAKE - timedelta(minutes=EARLY_FALLBACK_MINUTES), model=None).state == "running"
 
+    @pytest.mark.parametrize(
+        ("system", "home", "lead"), [("radiators", RADIATORS, 120), ("underfloor", UNDERFLOOR, 180)]
+    )
+    def test_slow_heating_gets_a_longer_fixed_lead_until_learned(self, system, home, lead):
+        """45 minutes would leave a radiator or underfloor home cold at the set time for its first weeks."""
+        plan = _ask(WAKE - timedelta(hours=6), model=None, heating_system=system)
+        assert plan.learning
+        assert timedelta(0) <= plan.start_at - (WAKE - timedelta(minutes=lead)) <= timedelta(minutes=5)
+        got = simulate(home, outdoor=40.0, learned=False, heating_system=system, **NIGHT)
+        assert got.at_time >= 67.0
+        assert got.at_time > simulate(home, outdoor=40.0, learned=False, **NIGHT).at_time + 1.0
+
+    def test_a_weakly_known_rate_never_shortens_the_slow_lead(self):
+        weak = {**MODEL, "heating_rate_f_per_hour": 9.0, "confidence_k_passive": "low"}
+        assert _ask(WAKE - timedelta(minutes=115), model=weak, heating_system="radiators").learning
+        assert _ask(WAKE - timedelta(minutes=115), model=weak).state == "planned"
+
+    def test_a_learned_house_is_not_called_learning(self):
+        got = _ask(WAKE - timedelta(hours=6), house_stepper=stepper_for(RADIATORS), heating_system="radiators")
+        assert not got.learning
+        assert not _ask(WAKE - timedelta(hours=6)).learning
+        assert _ask(WAKE - timedelta(hours=6), model=None).learning
+
     def test_a_house_that_cannot_make_it_starts_at_the_longest_lead_and_says_so(self):
         got = _ask(WAKE - timedelta(minutes=EARLY_MAX_MINUTES), model={**MODEL, "heating_rate_f_per_hour": 0.5})
         assert got.state == "running" and got.capped

@@ -73,6 +73,7 @@ def simulate(
     swing: float = 0.5,
     latched: bool = True,
     blocked: Callable[[datetime], str | None] = lambda _at: None,
+    heating_system: str | None = None,
 ) -> Result:
     outdoor_at = outdoor if callable(outdoor) else (lambda _at: outdoor)
     model = {
@@ -104,6 +105,7 @@ def simulate(
                 house_stepper=stepper if learned else None,
                 latch=latch if latched else None,
                 blocked=blocked(now),
+                heating_system=heating_system,
             )
             latch = got.key
             states.append((now, got))

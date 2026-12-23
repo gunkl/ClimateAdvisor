@@ -96,7 +96,8 @@ await check('linked zones (#1986): how to learn faster shows only while the serv
     const b = await boot('nd_analysis.js', { learning, engines: ENGINES(), event_log: { events: [] }, chart_data: {} }, 'celsius');
     b.mods.analysis.refresh();
     await new Promise((r) => setTimeout(r, 20));
-    return b.els['an-linked-hint'];
+    const el = b.els['an-linked-hint'];
+    return { hidden: el.hidden, textContent: el.textContent };
   };
   const shown = await hint({ linked_turns_hint: 4 });
   assert.equal(shown.hidden, false);

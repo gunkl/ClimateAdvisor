@@ -184,7 +184,7 @@ async def test_explain_setting_never_sends_a_secret(make_house) -> None:
     assert heat["doc"].endswith("#temperature-setpoints") and heat["help"] and heat["explanation"]
     by_label = (await _call(hass, tools[EXPLAIN], setting=heat["label"].upper())).data
     assert by_label["setting"] == "comfort_heat"
-    assert (await _call(hass, tools[EXPLAIN], setting="no_such_setting")).error is True
+    assert "no_match" in (await _call(hass, tools[EXPLAIN], setting="no_such_setting")).data
     everything = [
         (await _call(hass, tools[CHECK])).data,
         (await _call(hass, tools[DESCRIBE])).data,

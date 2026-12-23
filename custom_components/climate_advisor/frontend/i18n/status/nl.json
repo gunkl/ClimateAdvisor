@@ -307,5 +307,6 @@
   "status.hold.peak_off_heat": "Verwarming uit tijdens het hoge tarief, tot de laagste veilige temperatuur, {heat}",
   "status.hold.peak_off_heat_lc": "verwarming uit tijdens het hoge tarief, tot de laagste veilige temperatuur, {heat}",
   "status.hold.peak_off_cool": "Koeling uit tijdens het hoge tarief, tot de hoogste veilige temperatuur, {cool}",
-  "status.hold.peak_off_cool_lc": "koeling uit tijdens het hoge tarief, tot de hoogste veilige temperatuur, {cool}"
+  "status.hold.peak_off_cool_lc": "koeling uit tijdens het hoge tarief, tot de hoogste veilige temperatuur, {cool}",
+  "status.auto.tou_high_cost_arrival": "periode met hoog tarief actief{ends} — gewone temperaturen, omdat er iemand is thuisgekomen"
 }

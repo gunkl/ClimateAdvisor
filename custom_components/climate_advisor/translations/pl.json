@@ -530,7 +530,8 @@
           "preheat_max": "Ogrzewaj wstępnie maks. do",
           "precool_min": "Chłodź wstępnie min. do",
           "during_period": "W trakcie okresu",
-          "lower_by_f": "Obniż o"
+          "lower_by_f": "Obniż o",
+          "on_arrival": "Jeśli ktoś wróci do domu"
         },
         "data_description": {
           "name": "Krótka nazwa tego harmonogramu taryfy strefowej (np. „Letni szczyt”).",
@@ -543,7 +544,8 @@
           "preheat_max": "Opcjonalne. W dni grzania Climate Advisor wstępnie ogrzewa przed tym okresem, aż do górnej granicy Twojego zakresu komfortu. Ustaw temperaturę, aby zatrzymać się niżej. Na poziomie lub poniżej Twojej temperatury komfortowego grzania nie ma wstępnego ogrzewania. Zostaw puste, aby nie było limitu.",
           "precool_min": "Opcjonalne. W dni chłodzenia Climate Advisor wstępnie chłodzi przed tym okresem, aż do dolnej granicy Twojego zakresu komfortu. Ustaw temperaturę, aby zatrzymać się wyżej. Na poziomie lub powyżej Twojej temperatury komfortowego chłodzenia nie ma wstępnego chłodzenia. Zostaw puste, aby nie było limitu.",
           "during_period": "Co dzieje się w tym okresie wysokiej taryfy. Normalnie: zwykły zakres komfortu. Obniż: ogrzewanie jest ustawiane niżej (chłodzenie wyżej) o wartość poniżej przez cały okres, nigdy poza najniższą (najwyższą) bezpieczną temperaturę; po zakończeniu okresu wraca normalny zakres. Wyłączone: ogrzewanie pozostaje wyłączone aż do najniższej bezpiecznej temperatury (chłodzenie do najwyższej; gdy nie są ustawione, temperatury urlopowe), przy której termostat sam grzeje lub chłodzi, do końca okresu.",
-          "lower_by_f": "Używane tylko, gdy W trakcie okresu to Obniż: o ile niżej ustawiane jest ogrzewanie (lub wyżej chłodzenie) w tym okresie. Domyślnie 2,2 °C (4 °F)."
+          "lower_by_f": "Używane tylko, gdy W trakcie okresu to Obniż: o ile niżej ustawiane jest ogrzewanie (lub wyżej chłodzenie) w tym okresie. Domyślnie 2,2 °C (4 °F).",
+          "on_arrival": "Co się dzieje, gdy w tym okresie ktoś wraca do pustego domu. Trzymaj się planu: Obniż lub Wyłączone obowiązuje do końca okresu. Wróć do komfortu: zwykłe temperatury wracają od razu (w nocy temperatury snu) i obowiązują do końca okresu."
         }
       },
       "comfort_periods": {
@@ -783,7 +785,8 @@
       "room_sleep_duplicate": "Inny pokój już steruje ogrzewaniem i chłodzeniem w czasie snu. Tylko jeden pokój może być czujnikiem sypialni.",
       "room_fireplace_duplicate": "Inny pokój ma już kominek. Tylko jeden pokój może go mieć.",
       "away_off_safety_heat_blank_warning": "Termostat jest ustawiony na Wyłączony, gdy nikogo nie ma w domu, a najniższa bezpieczna temperatura jest pusta, więc jest utrzymywany na urlopowej temperaturze ogrzewania. Ustaw najniższą bezpieczną temperaturę, aby oszczędzać więcej. Zatwierdź ponownie, aby to zachować.",
-      "away_off_safety_cool_blank_warning": "Termostat jest ustawiony na Wyłączony, gdy nikogo nie ma w domu, a najwyższa bezpieczna temperatura jest pusta, więc jest utrzymywany na urlopowej temperaturze chłodzenia. Ustaw najwyższą bezpieczną temperaturę, aby oszczędzać więcej. Zatwierdź ponownie, aby to zachować."
+      "away_off_safety_cool_blank_warning": "Termostat jest ustawiony na Wyłączony, gdy nikogo nie ma w domu, a najwyższa bezpieczna temperatura jest pusta, więc jest utrzymywany na urlopowej temperaturze chłodzenia. Ustaw najwyższą bezpieczną temperaturę, aby oszczędzać więcej. Zatwierdź ponownie, aby to zachować.",
+      "schedule_on_arrival_choose": "Wybierz, co ma się stać, jeśli ktoś wróci do domu w tym okresie, i zatwierdź ponownie."
     }
   },
   "issues": {
@@ -1375,6 +1378,12 @@
         "setback": "Temperatury nieobecności",
         "off_vacation": "Wyłączony na urlopie",
         "off_away_vacation": "Wyłączony pod nieobecność lub na urlopie"
+      }
+    },
+    "schedule_on_arrival": {
+      "options": {
+        "stay": "Trzymaj się planu",
+        "comfort": "Wróć do komfortu"
       }
     }
   },

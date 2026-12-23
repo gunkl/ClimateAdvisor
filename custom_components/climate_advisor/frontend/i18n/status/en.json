@@ -307,5 +307,6 @@
   "status.hold.peak_off_heat": "Heating off for the high-cost period, down to the lowest safe temperature, {heat}",
   "status.hold.peak_off_heat_lc": "heating off for the high-cost period, down to the lowest safe temperature, {heat}",
   "status.hold.peak_off_cool": "Cooling off for the high-cost period, up to the highest safe temperature, {cool}",
-  "status.hold.peak_off_cool_lc": "cooling off for the high-cost period, up to the highest safe temperature, {cool}"
+  "status.hold.peak_off_cool_lc": "cooling off for the high-cost period, up to the highest safe temperature, {cool}",
+  "status.auto.tou_high_cost_arrival": "TOU high-cost period active{ends} — usual temperatures, because someone came home"
 }

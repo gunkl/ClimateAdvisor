@@ -307,5 +307,6 @@
   "status.hold.peak_off_heat": "Heizung während des Hochtarifs aus, bis zur niedrigsten sicheren Temperatur {heat}",
   "status.hold.peak_off_heat_lc": "Heizung während des Hochtarifs aus, bis zur niedrigsten sicheren Temperatur {heat}",
   "status.hold.peak_off_cool": "Kühlung während des Hochtarifs aus, bis zur höchsten sicheren Temperatur {cool}",
-  "status.hold.peak_off_cool_lc": "Kühlung während des Hochtarifs aus, bis zur höchsten sicheren Temperatur {cool}"
+  "status.hold.peak_off_cool_lc": "Kühlung während des Hochtarifs aus, bis zur höchsten sicheren Temperatur {cool}",
+  "status.auto.tou_high_cost_arrival": "Hochtarifzeitraum aktiv{ends} — übliche Temperaturen, weil jemand nach Hause gekommen ist"
 }

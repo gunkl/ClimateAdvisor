@@ -1,0 +1,186 @@
+{
+  "name": "tou_arrival_go_to_comfort_heat_period_off_1984",
+  "description": "Issue #1984: a cold day, the house empty from 13:05 (Away 60 F, held at the 60.8 F lowest safe temperature), a 14:10-17:10 high-cost period set to Off with 'If someone comes home: Go to comfort'. Someone comes home at 15:40: heating goes back to 68 F right away and stays there; nothing changes at 17:10.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 76,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 64,
+    "sleep_cool": 72,
+    "sleep_time": "22:30",
+    "wake_time": "06:30",
+    "primary_engine": "v3",
+    "thermostat_reports_hvac_action": true,
+    "schedules": [
+      {
+        "id": "peak1",
+        "name": "Afternoon Peak",
+        "days": [
+          "all"
+        ],
+        "start": "14:10",
+        "end": "17:10",
+        "cost_tag": "high",
+        "preheat_max": 68.0,
+        "during_period": "off",
+        "on_arrival": "comfort"
+      }
+    ],
+    "safety_heat": 60.8,
+    "safety_cool": 86.0
+  },
+  "thermal_model": {
+    "confidence": "high",
+    "confidence_k_passive": "high",
+    "k_passive": -0.05,
+    "k_active_cool": -5.0,
+    "k_active_heat": 5.0
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "capture_next_action": true,
+  "events": [
+    {
+      "time": "2026-01-13T12:00:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T12:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T12:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:05:00",
+      "type": "occupancy_away"
+    },
+    {
+      "time": "2026-01-13T13:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T14:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T14:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T15:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T15:10:00",
+      "type": "temp_update",
+      "indoor_f": 62.5,
+      "outdoor_f": 28.0
+    },
+    {
+      "time": "2026-01-13T15:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T15:40:00",
+      "type": "occupancy_home"
+    },
+    {
+      "time": "2026-01-13T16:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T16:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T17:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T17:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-13T15:39:00",
+      "expect": "commanded_setpoint_at",
+      "value": 60.8,
+      "reason": "Empty house: the lowest safe temperature, 60.8 F (warmer than Away 60 F)."
+    },
+    {
+      "at": "2026-01-13T15:41:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "Coming home brings the usual 68 F back at once, inside the high-cost period."
+    },
+    {
+      "at": "2026-01-13T16:35:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "It stays at 68 F through the 30-minute cycles until the period ends."
+    },
+    {
+      "at": "2026-01-13T17:15:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "The end of the period changes nothing: the usual temperature was already back."
+    }
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Coming home during an Off period set to Go to comfort brings the usual temperature back at once",
+    "observed_behavior": "60.8 F while empty, 68 F from 15:40 on.",
+    "expected_behavior": "Occupant view: I walk in at 15:40 and heating comes on for me, although electricity is expensive.",
+    "effectiveness": "Fails without the arrival choice: the setpoint goes to 60.8 F at 15:40 and 68 F only at 17:10.",
+    "alignment": "docs/scheduler-spec.md (Coming home during the period); docs/configuration-options.md (If someone comes home).",
+    "user_outcome": "If this regressed, someone who asked for comfort on arrival would sit in a cooling house until the period ends."
+  },
+  "source": "synthetic: Issue #1984",
+  "issue": 1984
+}

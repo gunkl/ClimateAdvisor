@@ -307,5 +307,6 @@
   "status.hold.peak_off_heat": "高料金時間帯のため、暖房は最低安全温度 {heat} までオフです",
   "status.hold.peak_off_heat_lc": "高料金時間帯のため、暖房は最低安全温度 {heat} までオフです",
   "status.hold.peak_off_cool": "高料金時間帯のため、冷房は最高安全温度 {cool} までオフです",
-  "status.hold.peak_off_cool_lc": "高料金時間帯のため、冷房は最高安全温度 {cool} までオフです"
+  "status.hold.peak_off_cool_lc": "高料金時間帯のため、冷房は最高安全温度 {cool} までオフです",
+  "status.auto.tou_high_cost_arrival": "高料金時間帯{ends} — 帰宅したため普段の温度"
 }

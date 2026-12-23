@@ -530,7 +530,8 @@
           "preheat_max": "Preriscaldare al massimo a",
           "precool_min": "Preraffreddare al minimo a",
           "during_period": "Durante il periodo",
-          "lower_by_f": "Abbassa di"
+          "lower_by_f": "Abbassa di",
+          "on_arrival": "Se qualcuno torna a casa"
         },
         "data_description": {
           "name": "Un nome breve per questo programma a fasce orarie (ad es. \"Picco estivo\").",
@@ -543,7 +544,8 @@
           "preheat_max": "Facoltativo. Nei giorni di riscaldamento Climate Advisor preriscalda prima di questo periodo, fino al limite superiore del tuo intervallo di comfort. Imposta una temperatura per fermarti prima. Se è pari o inferiore alla tua temperatura di riscaldamento comfort, non c’è preriscaldamento. Lascia vuoto per nessun limite.",
           "precool_min": "Facoltativo. Nei giorni di raffrescamento Climate Advisor preraffredda prima di questo periodo, fino al limite inferiore del tuo intervallo di comfort. Imposta una temperatura per fermarti prima. Se è pari o superiore alla tua temperatura di raffrescamento comfort, non c’è preraffreddamento. Lascia vuoto per nessun limite.",
           "during_period": "Cosa succede durante questo periodo a tariffa alta. Normale: il solito intervallo di comfort. Abbassa: il riscaldamento viene impostato più basso (il raffrescamento più alto) del valore qui sotto per tutto il periodo, mai oltre la temperatura di sicurezza minima (massima); l'intervallo normale torna alla fine del periodo. Spento: il riscaldamento resta spento fino alla temperatura minima sicura (il raffrescamento fino alla massima; se non impostate, le temperature di vacanza), dove è il termostato stesso a scaldare o raffreddare, fino alla fine del periodo.",
-          "lower_by_f": "Usato solo se Durante il periodo è Abbassa: di quanto il riscaldamento viene abbassato (o il raffrescamento alzato) in questo periodo. Predefinito 2,2 °C (4 °F)."
+          "lower_by_f": "Usato solo se Durante il periodo è Abbassa: di quanto il riscaldamento viene abbassato (o il raffrescamento alzato) in questo periodo. Predefinito 2,2 °C (4 °F).",
+          "on_arrival": "Cosa succede quando qualcuno torna nella casa vuota durante questo periodo. Segui il piano: Abbassa o Spento continua fino alla fine del periodo. Torna al comfort: le temperature abituali tornano subito (di notte quelle del sonno), fino alla fine del periodo."
         }
       },
       "comfort_periods": {
@@ -783,7 +785,8 @@
       "room_sleep_duplicate": "Un’altra stanza guida già riscaldamento e raffrescamento durante il sonno. Solo una stanza può essere il sensore della camera da letto.",
       "room_fireplace_duplicate": "Un'altra stanza ha già il camino. Solo una stanza può averlo.",
       "away_off_safety_heat_blank_warning": "Un termostato è su Spento quando non c’è nessuno e la temperatura minima sicura è vuota, quindi viene mantenuto alla temperatura di riscaldamento per le vacanze. Imposta una temperatura minima sicura per risparmiare di più. Invia di nuovo per mantenerla.",
-      "away_off_safety_cool_blank_warning": "Un termostato è su Spento quando non c’è nessuno e la temperatura massima sicura è vuota, quindi viene mantenuto alla temperatura di raffrescamento per le vacanze. Imposta una temperatura massima sicura per risparmiare di più. Invia di nuovo per mantenerla."
+      "away_off_safety_cool_blank_warning": "Un termostato è su Spento quando non c’è nessuno e la temperatura massima sicura è vuota, quindi viene mantenuto alla temperatura di raffrescamento per le vacanze. Imposta una temperatura massima sicura per risparmiare di più. Invia di nuovo per mantenerla.",
+      "schedule_on_arrival_choose": "Scegli cosa succede se qualcuno torna a casa durante questo periodo, poi invia di nuovo."
     }
   },
   "issues": {
@@ -1375,6 +1378,12 @@
         "setback": "Temperature di assenza",
         "off_vacation": "Spento in vacanza",
         "off_away_vacation": "Spento in assenza o vacanza"
+      }
+    },
+    "schedule_on_arrival": {
+      "options": {
+        "stay": "Segui il piano",
+        "comfort": "Torna al comfort"
       }
     }
   },

@@ -307,5 +307,6 @@
   "status.hold.peak_off_heat": "高价时段内供暖关闭，直到最低安全温度 {heat}",
   "status.hold.peak_off_heat_lc": "高价时段内供暖关闭，直到最低安全温度 {heat}",
   "status.hold.peak_off_cool": "高价时段内制冷关闭，直到最高安全温度 {cool}",
-  "status.hold.peak_off_cool_lc": "高价时段内制冷关闭，直到最高安全温度 {cool}"
+  "status.hold.peak_off_cool_lc": "高价时段内制冷关闭，直到最高安全温度 {cool}",
+  "status.auto.tou_high_cost_arrival": "高价时段进行中{ends} — 有人回家，使用平时的温度"
 }

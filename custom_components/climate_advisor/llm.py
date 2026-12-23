@@ -795,8 +795,16 @@ def _safety_limits(config: Mapping[str, Any]) -> dict[str, Any]:
 def _tou_period(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
     """Issue #1984 (parts B and C): while a high-cost period whose schedule says Lower (or Off) changes the band, what
     it does (``during``), until when, and the heating (cooling) temperature it holds (the zone's unit; for Off the safe
-    temperature heating or cooling is off to). None otherwise."""
+    temperature heating or cooling is off to). When someone came home during it and the schedule says "Go to comfort",
+    that the usual temperatures are back, and why. None otherwise."""
     try:
+        came_home = coordinator._tou_peak_relaxed()
+        if came_home is not None:  # "Go to comfort": back to the usual temperatures until the period ends
+            return {
+                "during": came_home.during,
+                "until": came_home.end.isoformat() if came_home.end is not None else None,
+                "usual_temperatures_because": "someone_came_home",
+            }
         peak = coordinator._tou_peak_now()
         if not getattr(peak, "adjusts", False):
             return None

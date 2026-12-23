@@ -307,5 +307,6 @@
   "status.hold.peak_off_heat": "Yüksek tarifeli dönemde ısıtma en düşük güvenli sıcaklığa, {heat}, kadar kapalı",
   "status.hold.peak_off_heat_lc": "yüksek tarifeli dönemde ısıtma en düşük güvenli sıcaklığa, {heat}, kadar kapalı",
   "status.hold.peak_off_cool": "Yüksek tarifeli dönemde soğutma en yüksek güvenli sıcaklığa, {cool}, kadar kapalı",
-  "status.hold.peak_off_cool_lc": "yüksek tarifeli dönemde soğutma en yüksek güvenli sıcaklığa, {cool}, kadar kapalı"
+  "status.hold.peak_off_cool_lc": "yüksek tarifeli dönemde soğutma en yüksek güvenli sıcaklığa, {cool}, kadar kapalı",
+  "status.auto.tou_high_cost_arrival": "yüksek tarifeli dönem etkin{ends} — biri eve geldiği için her zamanki sıcaklıklar"
 }

@@ -215,12 +215,16 @@ from .scheduler import (
     APPLIES_TO_VALUES,
     CONDITION_ENTITY_DOMAINS,
     COST_TAG_HIGH,
+    DURING_LOWER,
     DURING_NORMAL,
+    DURING_OFF,
     DURING_PERIOD_VALUES,
     LOWER_BY_DEFAULT_F,
     LOWER_BY_MAX_F,
     LOWER_BY_MIN_F,
     MAX_SCHEDULES,
+    ON_ARRIVAL_STAY,
+    ON_ARRIVAL_VALUES,
     SCHEDULE_FIELDS,
     SCHEDULE_TEMP_FIELDS,
     WEEKDAY_ABBREVS,
@@ -2951,6 +2955,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         # Issue #1984 (part B): "Lower by", a °F difference shown in the zone's unit.
         stored_lower_by = float(existing_parsed.lower_by_f) if existing_parsed is not None else LOWER_BY_DEFAULT_F
 
+        during_typed = user_input.get("during_period") if user_input is not None else None
+        asks_arrival = during_typed in (DURING_LOWER, DURING_OFF)
+
         if user_input is not None:
             if existing is not None and user_input.get("delete_schedule"):
                 schedules = [s for s in schedules if s["id"] != editing_id]
@@ -2969,6 +2976,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             # near-24-hour-active window this validation exists to prevent.
             if start_raw is not None and end_raw is not None and _parse_hhmm(start_raw) == _parse_hhmm(end_raw):
                 errors["end"] = "schedule_start_end_equal"
+            if not errors and asks_arrival and "on_arrival" not in user_input:
+                # Issue #1984: the choice belongs to Lower and Off, so it appears once one of them is chosen.
+                errors["on_arrival"] = "schedule_on_arrival_choose"
             if not errors:
                 # Issues #1558/#1565: one field list (scheduler.SCHEDULE_FIELDS). The form's fields are written from
                 # the input -- an optional field left blank or at its default is dropped, so clearing the enable entity
@@ -2998,12 +3008,16 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     },
                     # Issue #1984 (part B): what happens during the period, and its "Lower by" (a °F difference,
                     # no-drift: a value left as shown keeps the stored °F). Default values are dropped when stored.
-                    "during_period": user_input.get("during_period") or DURING_NORMAL,
+                    "during_period": during_typed or DURING_NORMAL,
                     "lower_by_f": (
                         _delta_to_fahrenheit(user_input["lower_by_f"], stored_lower_by, _LOWER_BY_BOUNDS_F, unit)
                         if user_input.get("lower_by_f") is not None
                         else stored_lower_by
                     ),
+                    # Issue #1984: only a Lower or Off period has a choice for an arrival during it.
+                    "on_arrival": (user_input.get("on_arrival") or ON_ARRIVAL_STAY)
+                    if asks_arrival
+                    else ON_ARRIVAL_STAY,
                 }
                 parsed = schedule_from_dict(new_schedule)
                 warnings = schedule_limit_warnings(parsed, dict(self.config_entry.data)) if parsed is not None else {}
@@ -3115,6 +3129,20 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                 mode=selector.NumberSelectorMode.BOX,
             )
         )
+        # Issue #1984: "If someone comes home during this period", shown only for a Lower or Off period.
+        if during_default in (DURING_LOWER, DURING_OFF):
+            arrival_default = defaults.get("on_arrival", (existing or {}).get("on_arrival"))
+            schema_dict[
+                vol.Optional(
+                    "on_arrival", default=arrival_default if arrival_default in ON_ARRIVAL_VALUES else ON_ARRIVAL_STAY
+                )
+            ] = selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=list(ON_ARRIVAL_VALUES),
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                    translation_key="schedule_on_arrival",  # labels: strings.json selector.schedule_on_arrival
+                )
+            )
         if existing is not None:
             schema_dict[vol.Optional("delete_schedule", default=False)] = selector.BooleanSelector()
 

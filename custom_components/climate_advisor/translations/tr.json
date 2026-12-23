@@ -530,7 +530,8 @@
           "preheat_max": "Ön ısıtma en fazla",
           "precool_min": "Ön soğutma en az",
           "during_period": "Dönem boyunca",
-          "lower_by_f": "Düşürme miktarı"
+          "lower_by_f": "Düşürme miktarı",
+          "on_arrival": "Biri eve gelirse"
         },
         "data_description": {
           "name": "Bu zamana göre tarife zamanlaması için kısa bir ad (ör. \"Yaz puantı\").",
@@ -543,7 +544,8 @@
           "preheat_max": "İsteğe bağlı. Isıtma günlerinde Climate Advisor bu dönemden önce konfor aralığınızın üst sınırına kadar ön ısıtma yapar. Daha önce durmak için bir sıcaklık belirleyin. Konfor ısıtma sıcaklığınıza eşit veya daha düşükse ön ısıtma yapılmaz. Sınır olmaması için boş bırakın.",
           "precool_min": "İsteğe bağlı. Soğutma günlerinde Climate Advisor bu dönemden önce konfor aralığınızın alt sınırına kadar ön soğutma yapar. Daha önce durmak için bir sıcaklık belirleyin. Konfor soğutma sıcaklığınıza eşit veya daha yüksekse ön soğutma yapılmaz. Sınır olmaması için boş bırakın.",
           "during_period": "Bu yüksek tarifeli dönemde ne olacağı. Normal: her zamanki konfor aralığınız. Düşür: ısıtma tüm dönem boyunca aşağıdaki değer kadar düşük (soğutma yüksek) ayarlanır, en düşük (en yüksek) güvenli sıcaklığınızı asla geçmez; dönem bitince normal aralık geri gelir. Kapalı: dönem bitene kadar ısıtma en düşük güvenli sıcaklığınıza kadar kapalı kalır (soğutma en yükseğe kadar; ayarlanmamışsa tatil sıcaklıkları), o noktada termostatın kendisi ısıtır veya soğutur.",
-          "lower_by_f": "Yalnızca Dönem boyunca Düşür ise kullanılır: bu dönemde ısıtmanın ne kadar düşük (veya soğutmanın ne kadar yüksek) ayarlanacağı. Varsayılan 2,2 °C (4 °F)."
+          "lower_by_f": "Yalnızca Dönem boyunca Düşür ise kullanılır: bu dönemde ısıtmanın ne kadar düşük (veya soğutmanın ne kadar yüksek) ayarlanacağı. Varsayılan 2,2 °C (4 °F).",
+          "on_arrival": "Bu dönemde biri boş eve geldiğinde ne olacağı. Planda kal: Düşür veya Kapalı, dönem bitene kadar sürer. Konfora geç: her zamanki sıcaklıklar hemen geri gelir (gece uyku sıcaklıkları) ve dönem bitene kadar geçerli olur."
         }
       },
       "comfort_periods": {
@@ -783,7 +785,8 @@
       "room_sleep_duplicate": "Başka bir oda uykuda ısıtmayı ve soğutmayı zaten yönlendiriyor. Yalnızca bir oda yatak odası sensörü olabilir.",
       "room_fireplace_duplicate": "Başka bir odada zaten şömine var. Şömine yalnızca bir odada olabilir.",
       "away_off_safety_heat_blank_warning": "Bir termostat evde kimse yokken Kapalı olarak ayarlı ve en düşük güvenli sıcaklık boş, bu yüzden bunun yerine tatil ısıtma sıcaklığında tutuluyor. Daha fazla tasarruf için en düşük güvenli sıcaklığı ayarlayın. Korumak için yeniden gönderin.",
-      "away_off_safety_cool_blank_warning": "Bir termostat evde kimse yokken Kapalı olarak ayarlı ve en yüksek güvenli sıcaklık boş, bu yüzden bunun yerine tatil soğutma sıcaklığında tutuluyor. Daha fazla tasarruf için en yüksek güvenli sıcaklığı ayarlayın. Korumak için yeniden gönderin."
+      "away_off_safety_cool_blank_warning": "Bir termostat evde kimse yokken Kapalı olarak ayarlı ve en yüksek güvenli sıcaklık boş, bu yüzden bunun yerine tatil soğutma sıcaklığında tutuluyor. Daha fazla tasarruf için en yüksek güvenli sıcaklığı ayarlayın. Korumak için yeniden gönderin.",
+      "schedule_on_arrival_choose": "Bu dönemde biri eve gelirse ne olacağını seçin, sonra yeniden gönderin."
     }
   },
   "issues": {
@@ -1375,6 +1378,12 @@
         "setback": "Evde yokken sıcaklıkları",
         "off_vacation": "Tatilde kapalı",
         "off_away_vacation": "Evde yokken veya tatilde kapalı"
+      }
+    },
+    "schedule_on_arrival": {
+      "options": {
+        "stay": "Planda kal",
+        "comfort": "Konfora geç"
       }
     }
   },

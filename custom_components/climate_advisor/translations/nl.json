@@ -530,7 +530,8 @@
           "preheat_max": "Voorverwarmen tot maximaal",
           "precool_min": "Voorkoelen tot minimaal",
           "during_period": "Tijdens de periode",
-          "lower_by_f": "Verlagen met"
+          "lower_by_f": "Verlagen met",
+          "on_arrival": "Als iemand thuiskomt"
         },
         "data_description": {
           "name": "Een korte naam voor dit tijdgebonden tariefschema (bijv. ‘Zomerpiek’).",
@@ -543,7 +544,8 @@
           "preheat_max": "Optioneel. Op verwarmingsdagen verwarmt Climate Advisor vóór deze periode voor, tot de bovenkant van je comfortbereik. Stel een temperatuur in om eerder te stoppen. Op of onder je comfortverwarmingstemperatuur wordt niet voorverwarmd. Laat leeg voor geen limiet.",
           "precool_min": "Optioneel. Op koeldagen koelt Climate Advisor vóór deze periode voor, tot de onderkant van je comfortbereik. Stel een temperatuur in om eerder te stoppen. Op of boven je comfortkoeltemperatuur wordt niet voorgekoeld. Laat leeg voor geen limiet.",
           "during_period": "Wat er gebeurt tijdens deze periode met hoog tarief. Normaal: uw gewone comfortbereik. Verlagen: de verwarming wordt de hele periode met de waarde hieronder lager gezet (de koeling hoger), nooit voorbij uw laagste (hoogste) veilige temperatuur; aan het einde van de periode komt het normale bereik terug. Uit: de verwarming blijft uit tot uw laagste veilige temperatuur (de koeling tot de hoogste; als die niet zijn ingesteld, de vakantietemperaturen), waar de thermostaat zelf verwarmt of koelt, tot de periode eindigt.",
-          "lower_by_f": "Alleen gebruikt als Tijdens de periode Verlagen is: hoeveel lager de verwarming (of hoger de koeling) wordt gezet tijdens deze periode. Standaard 2,2 °C (4 °F)."
+          "lower_by_f": "Alleen gebruikt als Tijdens de periode Verlagen is: hoeveel lager de verwarming (of hoger de koeling) wordt gezet tijdens deze periode. Standaard 2,2 °C (4 °F).",
+          "on_arrival": "Wat er gebeurt als iemand tijdens deze periode in het lege huis thuiskomt. Bij het plan blijven: Verlagen of Uit gaat door tot de periode eindigt. Naar comfort gaan: je gewone temperaturen komen meteen terug (’s nachts de slaaptemperaturen), tot de periode eindigt."
         }
       },
       "comfort_periods": {
@@ -783,7 +785,8 @@
       "room_sleep_duplicate": "Een andere kamer stuurt al verwarmen en koelen tijdens het slapen. Maar één kamer kan de slaapkamersensor zijn.",
       "room_fireplace_duplicate": "Een andere kamer heeft de open haard al. Maar één kamer kan hem hebben.",
       "away_off_safety_heat_blank_warning": "Een thermostaat staat op Uit zolang er niemand thuis is en de laagste veilige temperatuur is leeg, dus hij wordt op de vakantie-verwarmingstemperatuur gehouden. Stel een laagste veilige temperatuur in om meer te besparen. Verstuur opnieuw om dit te behouden.",
-      "away_off_safety_cool_blank_warning": "Een thermostaat staat op Uit zolang er niemand thuis is en de hoogste veilige temperatuur is leeg, dus hij wordt op de vakantie-koeltemperatuur gehouden. Stel een hoogste veilige temperatuur in om meer te besparen. Verstuur opnieuw om dit te behouden."
+      "away_off_safety_cool_blank_warning": "Een thermostaat staat op Uit zolang er niemand thuis is en de hoogste veilige temperatuur is leeg, dus hij wordt op de vakantie-koeltemperatuur gehouden. Stel een hoogste veilige temperatuur in om meer te besparen. Verstuur opnieuw om dit te behouden.",
+      "schedule_on_arrival_choose": "Kies wat er gebeurt als iemand tijdens deze periode thuiskomt en verstuur opnieuw."
     }
   },
   "issues": {
@@ -1375,6 +1378,12 @@
         "setback": "Afwezigheidstemperaturen",
         "off_vacation": "Uit op vakantie",
         "off_away_vacation": "Uit bij afwezigheid of vakantie"
+      }
+    },
+    "schedule_on_arrival": {
+      "options": {
+        "stay": "Bij het plan blijven",
+        "comfort": "Naar comfort gaan"
       }
     }
   },

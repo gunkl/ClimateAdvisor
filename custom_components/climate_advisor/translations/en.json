@@ -530,7 +530,8 @@
           "precool_min": "Pre-cool no lower than",
           "delete_schedule": "Delete this schedule",
           "during_period": "During the period",
-          "lower_by_f": "Lower by"
+          "lower_by_f": "Lower by",
+          "on_arrival": "If someone comes home"
         },
         "data_description": {
           "name": "A short name for this time-of-use schedule (e.g. \"Summer Peak\").",
@@ -543,7 +544,8 @@
           "precool_min": "Optional. On cooling days Climate Advisor pre-cools before this period, down to the bottom of your comfort range. Set a temperature to stop higher. At or above your comfort cooling temperature there is no pre-cool. Leave blank for no limit.",
           "delete_schedule": "Turn on and submit to delete this schedule.",
           "during_period": "What happens during this High-cost period. Normal: your comfort range as usual. Lower: heating is set lower (cooling higher) by the amount below for the whole period, never past your lowest (highest) safe temperature; the normal range comes back when the period ends. Off: heating stays off down to your lowest safe temperature (cooling up to your highest; when they are not set, the Vacation temperatures), where the thermostat itself heats or cools, until the period ends.",
-          "lower_by_f": "Used only when During the period is Lower: how much lower heating is set (or higher cooling) during this period. Default 2.2 °C (4 °F)."
+          "lower_by_f": "Used only when During the period is Lower: how much lower heating is set (or higher cooling) during this period. Default 2.2 °C (4 °F).",
+          "on_arrival": "What happens when someone comes home to an empty house during this period. Stay with the plan: Lower or Off continues until the period ends. Go to comfort: your usual temperatures come back right away (the sleep temperatures at night), until the period ends."
         }
       },
       "comfort_periods": {
@@ -783,7 +785,8 @@
       "room_sleep_duplicate": "Another room already steers heating and cooling during sleep. Only one room can be the bedroom sensor.",
       "room_fireplace_duplicate": "Another room already has the fireplace. Only one room can have it.",
       "away_off_safety_heat_blank_warning": "A thermostat is set to Off while nobody is home and Lowest Safe Temperature is blank, so it is held at the Vacation heating temperature instead. Set a lowest safe temperature to save more. Submit again to keep this.",
-      "away_off_safety_cool_blank_warning": "A thermostat is set to Off while nobody is home and Highest Safe Temperature is blank, so it is held at the Vacation cooling temperature instead. Set a highest safe temperature to save more. Submit again to keep this."
+      "away_off_safety_cool_blank_warning": "A thermostat is set to Off while nobody is home and Highest Safe Temperature is blank, so it is held at the Vacation cooling temperature instead. Set a highest safe temperature to save more. Submit again to keep this.",
+      "schedule_on_arrival_choose": "Choose what happens if someone comes home during this period, then submit again."
     }
   },
   "issues": {
@@ -1375,6 +1378,12 @@
         "setback": "Away temperatures",
         "off_vacation": "Off on vacation",
         "off_away_vacation": "Off when away or on vacation"
+      }
+    },
+    "schedule_on_arrival": {
+      "options": {
+        "stay": "Stay with the plan",
+        "comfort": "Go to comfort"
       }
     }
   },

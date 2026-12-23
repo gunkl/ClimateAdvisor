@@ -187,6 +187,7 @@ _NOT_SETTINGS = {
     "precool_min",
     # Issue #1984 (part B): a schedule's "during the period" choice and its "Lower by" (inside "schedules")
     "during_period",
+    "on_arrival",
     "lower_by_f",
     # Issue #2004: fields of one comfort period (inside "comfort_periods"), not zone settings
     "period_manage",

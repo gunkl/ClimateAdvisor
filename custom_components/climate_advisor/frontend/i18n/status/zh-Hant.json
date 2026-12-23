@@ -307,5 +307,6 @@
   "status.hold.peak_off_heat": "高價時段內暖氣關閉，直到最低安全溫度 {heat}",
   "status.hold.peak_off_heat_lc": "高價時段內暖氣關閉，直到最低安全溫度 {heat}",
   "status.hold.peak_off_cool": "高價時段內冷氣關閉，直到最高安全溫度 {cool}",
-  "status.hold.peak_off_cool_lc": "高價時段內冷氣關閉，直到最高安全溫度 {cool}"
+  "status.hold.peak_off_cool_lc": "高價時段內冷氣關閉，直到最高安全溫度 {cool}",
+  "status.auto.tou_high_cost_arrival": "高價時段進行中{ends} — 有人回家，使用平時的溫度"
 }

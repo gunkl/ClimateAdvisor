@@ -1219,7 +1219,5 @@
   "dashboard.week.on_off": "{period} folgt einer Ein/Aus-Entität, daher sind die Zeiten nicht im Voraus bekannt.",
   "dashboard.week.empty": "{period} hat noch keine Zeiten: Der Zeitplan ist leer.",
   "dashboard.week.unreadable": "{period}: Der Zeitplan kann gerade nicht gelesen werden.",
-  "dashboard.week.unreadable_effect": "Bis er wieder gelesen werden kann, gelten Ihre normalen Komforttemperaturen.",
-  "dashboard.status.arrival_set": "Ankunft erwartet: {date}, {from} bis {until}",
-  "dashboard.status.arrival_preparing": "Bereitet sich auf eine Ankunft vor, {from} bis {until}"
+  "dashboard.week.unreadable_effect": "Bis er wieder gelesen werden kann, gelten Ihre normalen Komforttemperaturen."
 }

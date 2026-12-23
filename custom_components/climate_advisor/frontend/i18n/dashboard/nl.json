@@ -1219,7 +1219,5 @@
   "dashboard.week.on_off": "{period} volgt een aan/uit-entiteit, dus de tijden zijn niet vooraf bekend.",
   "dashboard.week.empty": "{period} heeft nog geen tijden: het schema is leeg.",
   "dashboard.week.unreadable": "{period}: het schema kan nu niet worden gelezen.",
-  "dashboard.week.unreadable_effect": "Je normale comforttemperaturen gelden tot het weer gelezen kan worden.",
-  "dashboard.status.arrival_set": "Aankomst verwacht op {date}, {from} tot {until}",
-  "dashboard.status.arrival_preparing": "Bereidt zich voor op een aankomst, {from} tot {until}"
+  "dashboard.week.unreadable_effect": "Je normale comforttemperaturen gelden tot het weer gelezen kan worden."
 }

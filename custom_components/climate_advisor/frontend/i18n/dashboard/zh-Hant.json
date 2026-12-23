@@ -1219,7 +1219,5 @@
   "dashboard.week.on_off": "{period} 跟隨開/關實體，因此無法預先知道時間。",
   "dashboard.week.empty": "{period} 還沒有時間：其排程是空的。",
   "dashboard.week.unreadable": "{period}：目前無法讀取其排程。",
-  "dashboard.week.unreadable_effect": "在能重新讀取之前，會使用您平時的舒適溫度。",
-  "dashboard.status.arrival_set": "預計到家：{date}，{from} 至 {until}",
-  "dashboard.status.arrival_preparing": "正在為到家做準備，{from} 至 {until}"
+  "dashboard.week.unreadable_effect": "在能重新讀取之前，會使用您平時的舒適溫度。"
 }

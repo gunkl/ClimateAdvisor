@@ -3,7 +3,7 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.94] — 2026-12-23
+## [1.0.98] — 2026-12-23
 
 ### Added
 - **#1981: Come home to a comfortable house.** Tell Climate Advisor when somebody is expected, with the new action **Set arrival window** (an earliest and a latest time), from a dashboard button, an automation or a script. While everyone is away the house warms up or cools down so it is comfortable at the earliest time, starting at most 4 hours ahead. Somebody arriving ends the window. If nobody has come 15 minutes after the latest time (**Arrival Window Grace**, per zone), the Away or Vacation temperatures come back and you get one notification. The Status tab, the plan, the chart and the Activity list show it. Nothing changes until you set a window.

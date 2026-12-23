@@ -1219,7 +1219,5 @@
   "dashboard.week.on_off": "{period} segue un’entità on/off, quindi i suoi orari non sono noti in anticipo.",
   "dashboard.week.empty": "{period} non ha ancora orari: la sua pianificazione è vuota.",
   "dashboard.week.unreadable": "{period}: al momento la sua pianificazione non è leggibile.",
-  "dashboard.week.unreadable_effect": "Valgono le normali temperature di comfort finché non torna leggibile.",
-  "dashboard.status.arrival_set": "Arrivo previsto il {date}, dalle {from} alle {until}",
-  "dashboard.status.arrival_preparing": "In preparazione per un arrivo, dalle {from} alle {until}"
+  "dashboard.week.unreadable_effect": "Valgono le normali temperature di comfort finché non torna leggibile."
 }

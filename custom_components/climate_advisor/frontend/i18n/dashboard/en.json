@@ -1219,7 +1219,5 @@
   "dashboard.week.on_off": "{period} follows an on/off entity, so its times aren’t known ahead.",
   "dashboard.week.empty": "{period} has no times yet: its schedule is empty.",
   "dashboard.week.unreadable": "{period}: its schedule can’t be read right now.",
-  "dashboard.week.unreadable_effect": "Your normal comfort temperatures apply until it can be read again.",
-  "dashboard.status.arrival_set": "Arrival expected {date}, {from} to {until}",
-  "dashboard.status.arrival_preparing": "Getting ready for an arrival, {from} to {until}"
+  "dashboard.week.unreadable_effect": "Your normal comfort temperatures apply until it can be read again."
 }

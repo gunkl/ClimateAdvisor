@@ -225,7 +225,7 @@
   "timeline.step.setpoint_change.arrival_start": "{t}: CA gets the house ready for an arrival from {ready} on, {floor} to {ceiling}.",
   "timeline.step.setpoint_change.arrival_end": "{t}: if nobody has arrived, CA goes back to {floor} to {ceiling}.",
   "timeline.step_short.setpoint_change.arrival_start": "Gets the house ready for an arrival from {ready} on, {floor} to {ceiling}.",
-  "timeline.step_short.setpoint_change.arrival_end": "If nobody has arrived: goes back to {floor} to {ceiling}.",
+  "timeline.step_short.setpoint_change.arrival_end": "If nobody has arrived, CA goes back to {floor} to {ceiling}.",
   "timeline.next_automation.arrival_start": "Get the house ready for the arrival",
   "timeline.next_automation.arrival_end": "Back to the Away temperatures if nobody has arrived"
 }

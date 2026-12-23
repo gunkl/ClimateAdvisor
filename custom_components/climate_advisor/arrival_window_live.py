@@ -57,6 +57,7 @@ from .early_start import (
 from .thermal_lead_time import compute_lead_minutes_from_rate
 
 if TYPE_CHECKING:
+    from .classifier import DayClassification
     from .coordinator import ClimateAdvisorCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -168,7 +169,7 @@ class ArrivalWindowLive:
             return None
         opens, ends = dt_util.as_local(window.earliest), dt_util.as_local(window.latest)
         msg = i18n.Msg(
-            "dashboard.status.arrival_preparing" if self.preparing else "dashboard.status.arrival_set",
+            "status.arrival_preparing" if self.preparing else "status.arrival_set",
             **({} if self.preparing else {"date": i18n.Date(opens)}),
             **{"from": i18n.Time(opens), "until": i18n.Time(ends)},
         )
@@ -201,9 +202,9 @@ class ArrivalWindowLive:
         window = new_window(dt_util.as_utc(earliest), dt_util.as_utc(latest), dt_util.utcnow())
         was_preparing = self.preparing
         if self.window is not None:
-            self._emit("arrival_window_cleared", reason="replaced")
+            self._emit_event("arrival_window_cleared", reason="replaced")
         self.window = window
-        self._emit("arrival_window_set")
+        self._emit_event("arrival_window_set")
         self.resolve()
         await self._async_changed(write=was_preparing or self.preparing)
 
@@ -212,7 +213,8 @@ class ArrivalWindowLive:
         if self.window is None:
             return False
         was_preparing = self.preparing
-        self._forget("arrival_window_cleared", reason="service")
+        self._emit_event("arrival_window_cleared", reason="service")
+        self._forget()
         await self._async_changed(write=was_preparing)
         return True
 
@@ -221,7 +223,8 @@ class ArrivalWindowLive:
         if self.window is None:
             return
         if old in EMPTY_MODES and new not in EMPTY_MODES:
-            self._forget("arrival_window_cleared", reason="arrived")
+            self._emit_event("arrival_window_cleared", reason="arrived")
+            self._forget()
             return
         self.resolve()
 
@@ -243,15 +246,14 @@ class ArrivalWindowLive:
         if c._occupancy_mode not in EMPTY_MODES or c.automation_engine is None:  # noqa: SLF001 - this zone's own state
             self._arm(until)
             return
-        if c._current_classification is None or (  # noqa: SLF001
-            window.started_at is None and window.earliest > now + HORIZON
-        ):
+        day = c._current_classification  # noqa: SLF001
+        if day is None or (window.started_at is None and window.earliest > now + HORIZON):
             self._arm(min(until, max(window.earliest - HORIZON, now + timedelta(minutes=5))))
             return
-        self.plan = plan = self._plan(window, now)
+        self.plan = plan = self._plan(window, now, day)
         if window.started_at is None and plan.start_at <= now:
             self.window = window = replace(window, started_at=now)
-            self._emit("arrival_preheat_started")
+            self._emit_event("arrival_preheat_started")
             c._spawn(c._async_save_state())  # noqa: SLF001 - a restart goes on from here
         started = window.started_at is not None
         c.config[ARRIVAL_KEY] = ArrivalSpan(
@@ -259,18 +261,18 @@ class ArrivalWindowLive:
         )
         self._arm(until if started else plan.start_at)
 
-    def _plan(self, window: ArrivalWindow, now: datetime) -> ArrivalPlan:
+    def _plan(self, window: ArrivalWindow, now: datetime, day: DayClassification) -> ArrivalPlan:
         c = self._coord
         opening = dt_util.as_local(max(window.earliest, now))
         peaks = [
-            p
+            (dt_util.as_utc(p.start), dt_util.as_utc(p.end))
             for p in c._tou_peak_windows(dt_util.as_local(now), HORIZON)  # noqa: SLF001 - in time order
             if p.start is not None and p.end is not None
         ]
-        ahead = next((p for p in peaks if now < p.start <= window.earliest < p.end), None)
-        ready_at = dt_util.as_utc(ahead.start) if ahead is not None else window.earliest
+        ahead = next((start for start, end in peaks if now < start <= window.earliest < end), None)
+        ready_at = ahead if ahead is not None else window.earliest
         band = band_resolver_for(
-            c._current_classification,  # noqa: SLF001
+            day,
             c.config,
             hold_at=c._hold_at(),  # noqa: SLF001
             peak_at=c._tou_peak_now if ahead is None else None,  # noqa: SLF001 - ready before it: the usual band
@@ -297,9 +299,9 @@ class ArrivalWindowLive:
             short = MODE_HEAT if room < goal.floor - 1.0 else MODE_COOL if room > goal.ceiling + 1.0 else None
             return ArrivalPlan(ready_at, ready_at, short if short and self._can(short, now) else None)
         start = found.start_at
-        for peak in peaks:
-            if peak.start <= start < peak.end:
-                start = dt_util.as_utc(peak.end)
+        for peak_start, peak_end in peaks:
+            if peak_start <= start < peak_end:
+                start = peak_end
         begun = window.started_at or min(start, ready_at)
         # The fixed time of a home that is not learned yet counts from the start; a learned one is worked out again now.
         base = begun if found.learning else max(begun, now)
@@ -356,8 +358,7 @@ class ArrivalWindowLive:
 
     # ---- the end ----
 
-    def _forget(self, event: str, **payload: Any) -> None:
-        self._emit(event, **payload)
+    def _forget(self) -> None:
         self.window = self.plan = None
         self._coord.config.pop(ARRIVAL_KEY, None)
         self.unload()
@@ -367,7 +368,8 @@ class ArrivalWindowLive:
         """The grace is over and nobody arrived: Away or Vacation again, and one notice."""
         c, window = self._coord, self.window
         mode = c._occupancy_mode  # noqa: SLF001
-        self._forget("arrival_window_expired", occupancy=mode)
+        self._emit_event("arrival_window_expired", occupancy=mode)
+        self._forget()
         if window is None or mode not in EMPTY_MODES or c.automation_engine is None:
             return
         c._spawn(  # noqa: SLF001
@@ -378,7 +380,7 @@ class ArrivalWindowLive:
             )
         )
 
-    def _emit(self, event: str, **payload: Any) -> None:
+    def _emit_event(self, event: str, **payload: Any) -> None:
         window = self.window
         if window is None:
             return

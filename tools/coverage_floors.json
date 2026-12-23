@@ -10,6 +10,8 @@
     "ai_skills_context.py": 98.7,
     "ai_skills_investigator.py": 99.1,
     "api.py": 100.0,
+    "arrival_window.py": 100.0,
+    "arrival_window_live.py": 95.0,
     "assistant_helper.py": 99.3,
     "automation.py": 96.7,
     "awake_schedule.py": 99.5,

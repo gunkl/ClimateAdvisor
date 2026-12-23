@@ -1219,7 +1219,5 @@
   "dashboard.week.on_off": "{period} はオン/オフのエンティティに従うため、時刻は事前にわかりません。",
   "dashboard.week.empty": "{period} にはまだ時刻がありません。スケジュールが空です。",
   "dashboard.week.unreadable": "{period}: 現在スケジュールを読み取れません。",
-  "dashboard.week.unreadable_effect": "再び読み取れるようになるまで、通常の快適温度が適用されます。",
-  "dashboard.status.arrival_set": "帰宅予定：{date} {from}〜{until}",
-  "dashboard.status.arrival_preparing": "帰宅に向けて準備中、{from}〜{until}"
+  "dashboard.week.unreadable_effect": "再び読み取れるようになるまで、通常の快適温度が適用されます。"
 }

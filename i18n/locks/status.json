@@ -1,6 +1,8 @@
 {
   "ar": {
     "status.action_reason": "9f4e5b3d8a6b",
+    "status.arrival_preparing": "597a02ba79d1",
+    "status.arrival_set": "409d8e2b7bd1",
     "status.auto.active": "2bb6b986c5d6",
     "status.auto.active_away": "31bc57ea83e9",
     "status.auto.active_guest": "e381710bbc9b",
@@ -314,6 +316,8 @@
   },
   "de": {
     "status.action_reason": "9f4e5b3d8a6b",
+    "status.arrival_preparing": "597a02ba79d1",
+    "status.arrival_set": "409d8e2b7bd1",
     "status.auto.active": "2bb6b986c5d6",
     "status.auto.active_away": "31bc57ea83e9",
     "status.auto.active_guest": "e381710bbc9b",
@@ -627,6 +631,8 @@
   },
   "es": {
     "status.action_reason": "9f4e5b3d8a6b",
+    "status.arrival_preparing": "597a02ba79d1",
+    "status.arrival_set": "409d8e2b7bd1",
     "status.auto.active": "2bb6b986c5d6",
     "status.auto.active_away": "31bc57ea83e9",
     "status.auto.active_guest": "e381710bbc9b",
@@ -940,6 +946,8 @@
   },
   "fr": {
     "status.action_reason": "9f4e5b3d8a6b",
+    "status.arrival_preparing": "597a02ba79d1",
+    "status.arrival_set": "409d8e2b7bd1",
     "status.auto.active": "2bb6b986c5d6",
     "status.auto.active_away": "31bc57ea83e9",
     "status.auto.active_guest": "e381710bbc9b",
@@ -1253,6 +1261,8 @@
   },
   "hi": {
     "status.action_reason": "9f4e5b3d8a6b",
+    "status.arrival_preparing": "597a02ba79d1",
+    "status.arrival_set": "409d8e2b7bd1",
     "status.auto.active": "2bb6b986c5d6",
     "status.auto.active_away": "31bc57ea83e9",
     "status.auto.active_guest": "e381710bbc9b",
@@ -1566,6 +1576,8 @@
   },
   "it": {
     "status.action_reason": "9f4e5b3d8a6b",
+    "status.arrival_preparing": "597a02ba79d1",
+    "status.arrival_set": "409d8e2b7bd1",
     "status.auto.active": "2bb6b986c5d6",
     "status.auto.active_away": "31bc57ea83e9",
     "status.auto.active_guest": "e381710bbc9b",
@@ -1879,6 +1891,8 @@
   },
   "ja": {
     "status.action_reason": "9f4e5b3d8a6b",
+    "status.arrival_preparing": "597a02ba79d1",
+    "status.arrival_set": "409d8e2b7bd1",
     "status.auto.active": "2bb6b986c5d6",
     "status.auto.active_away": "31bc57ea83e9",
     "status.auto.active_guest": "e381710bbc9b",
@@ -2192,6 +2206,8 @@
   },
   "ko": {
     "status.action_reason": "9f4e5b3d8a6b",
+    "status.arrival_preparing": "597a02ba79d1",
+    "status.arrival_set": "409d8e2b7bd1",
     "status.auto.active": "2bb6b986c5d6",
     "status.auto.active_away": "31bc57ea83e9",
     "status.auto.active_guest": "e381710bbc9b",
@@ -2505,6 +2521,8 @@
   },
   "nl": {
     "status.action_reason": "9f4e5b3d8a6b",
+    "status.arrival_preparing": "597a02ba79d1",
+    "status.arrival_set": "409d8e2b7bd1",
     "status.auto.active": "2bb6b986c5d6",
     "status.auto.active_away": "31bc57ea83e9",
     "status.auto.active_guest": "e381710bbc9b",
@@ -2818,6 +2836,8 @@
   },
   "pl": {
     "status.action_reason": "9f4e5b3d8a6b",
+    "status.arrival_preparing": "597a02ba79d1",
+    "status.arrival_set": "409d8e2b7bd1",
     "status.auto.active": "2bb6b986c5d6",
     "status.auto.active_away": "31bc57ea83e9",
     "status.auto.active_guest": "e381710bbc9b",
@@ -3131,6 +3151,8 @@
   },
   "pt": {
     "status.action_reason": "9f4e5b3d8a6b",
+    "status.arrival_preparing": "597a02ba79d1",
+    "status.arrival_set": "409d8e2b7bd1",
     "status.auto.active": "2bb6b986c5d6",
     "status.auto.active_away": "31bc57ea83e9",
     "status.auto.active_guest": "e381710bbc9b",
@@ -3444,6 +3466,8 @@
   },
   "ru": {
     "status.action_reason": "9f4e5b3d8a6b",
+    "status.arrival_preparing": "597a02ba79d1",
+    "status.arrival_set": "409d8e2b7bd1",
     "status.auto.active": "2bb6b986c5d6",
     "status.auto.active_away": "31bc57ea83e9",
     "status.auto.active_guest": "e381710bbc9b",
@@ -3757,6 +3781,8 @@
   },
   "tr": {
     "status.action_reason": "9f4e5b3d8a6b",
+    "status.arrival_preparing": "597a02ba79d1",
+    "status.arrival_set": "409d8e2b7bd1",
     "status.auto.active": "2bb6b986c5d6",
     "status.auto.active_away": "31bc57ea83e9",
     "status.auto.active_guest": "e381710bbc9b",
@@ -4070,6 +4096,8 @@
   },
   "uk": {
     "status.action_reason": "9f4e5b3d8a6b",
+    "status.arrival_preparing": "597a02ba79d1",
+    "status.arrival_set": "409d8e2b7bd1",
     "status.auto.active": "2bb6b986c5d6",
     "status.auto.active_away": "31bc57ea83e9",
     "status.auto.active_guest": "e381710bbc9b",
@@ -4383,6 +4411,8 @@
   },
   "zh-Hans": {
     "status.action_reason": "9f4e5b3d8a6b",
+    "status.arrival_preparing": "597a02ba79d1",
+    "status.arrival_set": "409d8e2b7bd1",
     "status.auto.active": "2bb6b986c5d6",
     "status.auto.active_away": "31bc57ea83e9",
     "status.auto.active_guest": "e381710bbc9b",
@@ -4696,6 +4726,8 @@
   },
   "zh-Hant": {
     "status.action_reason": "9f4e5b3d8a6b",
+    "status.arrival_preparing": "597a02ba79d1",
+    "status.arrival_set": "409d8e2b7bd1",
     "status.auto.active": "2bb6b986c5d6",
     "status.auto.active_away": "31bc57ea83e9",
     "status.auto.active_guest": "e381710bbc9b",

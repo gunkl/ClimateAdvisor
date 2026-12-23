@@ -31,6 +31,7 @@ from homeassistant.helpers.service import async_register_admin_service
 
 from . import cooldown, log_capture, zone_registry
 from .arrival_window import ArrivalWindowError
+from .arrival_window_live import ArrivalWindowLive
 from .const import DOMAIN
 from .coordinator import ClimateAdvisorCoordinator
 from .learning import SUGGESTION_KEYS
@@ -102,6 +103,13 @@ def _resolve_zone_coordinator(hass: HomeAssistant, call: ServiceCall) -> Climate
             translation_placeholders={"entry_id": str(entry_id)},
         )
     return coordinator
+
+
+def _arrival(coordinator: ClimateAdvisorCoordinator) -> ArrivalWindowLive:
+    """The zone's arrival window (Issue #1981); every running zone has one."""
+    if coordinator.arrival is None:
+        raise RuntimeError("the zone has no arrival window")
+    return coordinator.arrival
 
 
 async def async_accept_suggestion(
@@ -263,19 +271,19 @@ def async_setup_services(hass: HomeAssistant) -> None:
         zone_coordinator = _resolve_zone_coordinator(hass, call)
         with log_capture.zone_scope(zone_coordinator.zone_label):
             try:
-                await zone_coordinator.arrival.async_set(call.data["earliest"], call.data["latest"])
+                await _arrival(zone_coordinator).async_set(call.data["earliest"], call.data["latest"])
             except ArrivalWindowError as err:
                 raise ServiceValidationError(translation_domain=DOMAIN, translation_key=err.code) from err
             except Exception as err:
                 raise _failed("set_arrival_window", err) from err
-            return {"arrival_window": zone_coordinator.arrival.describe()}
+            return {"arrival_window": _arrival(zone_coordinator).describe()}
 
     async def handle_clear_arrival_window(call: ServiceCall) -> ServiceResponse:
         """Forget the arrival window; ``cleared`` is False when there was none."""
         zone_coordinator = _resolve_zone_coordinator(hass, call)
         with log_capture.zone_scope(zone_coordinator.zone_label):
             try:
-                return {"cleared": await zone_coordinator.arrival.async_clear()}
+                return {"cleared": await _arrival(zone_coordinator).async_clear()}
             except Exception as err:
                 raise _failed("clear_arrival_window", err) from err
 

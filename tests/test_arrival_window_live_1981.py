@@ -257,6 +257,25 @@ def test_a_home_that_cannot_be_ready_in_four_hours_says_when_it_will_be():
     assert zone.arrival.status_params()["late"] == "yes"
 
 
+def test_the_grace_applies_at_once_and_an_unreadable_one_is_the_default():
+    zone = Zone({"arrival_grace_minutes": "?"})
+    assert zone.arrival.until is None and zone.arrival.describe() is None and zone.arrival.view("en") is None
+    assert zone.arrival.grace == timedelta(minutes=15)
+    zone.set(6 * H, 8 * H)
+    with zone.clock.installed():
+        zone.arrival.apply_setting({"arrival_grace_minutes": 45})
+        zone.arrival.apply_setting({"arrival_grace_minutes": 45})
+        zone.arrival.resolve()
+    assert zone.arrival.until == START + 8 * H + timedelta(minutes=45)
+
+
+def test_a_room_still_cold_after_the_opening_says_it_is_heating():
+    zone = Zone()
+    zone.set(timedelta(minutes=20), 6 * H)
+    zone.to(H)
+    assert zone.arrival.status_params()["mode"] == "heat"
+
+
 def test_the_chart_draws_the_arrival_hours():
     zone = Zone()
     zone.set(6 * H, 8 * H)

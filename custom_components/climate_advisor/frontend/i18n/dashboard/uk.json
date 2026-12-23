@@ -1219,7 +1219,5 @@
   "dashboard.week.on_off": "{period}: залежить від сутності увімк./вимк., тому час наперед невідомий.",
   "dashboard.week.empty": "{period}: часу ще немає, розклад порожній.",
   "dashboard.week.unreadable": "{period}: розклад зараз не читається.",
-  "dashboard.week.unreadable_effect": "Доки його не можна прочитати, діють звичайні комфортні температури.",
-  "dashboard.status.arrival_set": "Приїзд очікується {date}, з {from} до {until}",
-  "dashboard.status.arrival_preparing": "Підготовка до приїзду, з {from} до {until}"
+  "dashboard.week.unreadable_effect": "Доки його не можна прочитати, діють звичайні комфортні температури."
 }

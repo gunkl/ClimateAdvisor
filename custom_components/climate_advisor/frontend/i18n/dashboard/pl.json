@@ -1219,7 +1219,5 @@
   "dashboard.week.on_off": "{period} zależy od encji wł./wył., więc godziny nie są znane z wyprzedzeniem.",
   "dashboard.week.empty": "{period} nie ma jeszcze godzin: harmonogram jest pusty.",
   "dashboard.week.unreadable": "{period}: harmonogramu nie można teraz odczytać.",
-  "dashboard.week.unreadable_effect": "Do czasu ponownego odczytu obowiązują zwykłe temperatury komfortu.",
-  "dashboard.status.arrival_set": "Przyjazd spodziewany {date}, od {from} do {until}",
-  "dashboard.status.arrival_preparing": "Przygotowanie na przyjazd, od {from} do {until}"
+  "dashboard.week.unreadable_effect": "Do czasu ponownego odczytu obowiązują zwykłe temperatury komfortu."
 }

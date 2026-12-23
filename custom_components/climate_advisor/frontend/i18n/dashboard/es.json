@@ -1219,7 +1219,5 @@
   "dashboard.week.on_off": "{period} sigue una entidad de encendido/apagado, así que sus horas no se conocen de antemano.",
   "dashboard.week.empty": "{period} aún no tiene horas: su horario está vacío.",
   "dashboard.week.unreadable": "{period}: ahora mismo no se puede leer su horario.",
-  "dashboard.week.unreadable_effect": "Se aplican tus temperaturas de confort normales hasta que se pueda leer de nuevo.",
-  "dashboard.status.arrival_set": "Llegada prevista el {date}, de {from} a {until}",
-  "dashboard.status.arrival_preparing": "Preparándose para una llegada, de {from} a {until}"
+  "dashboard.week.unreadable_effect": "Se aplican tus temperaturas de confort normales hasta que se pueda leer de nuevo."
 }

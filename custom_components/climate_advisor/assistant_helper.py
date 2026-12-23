@@ -768,6 +768,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         doc="docs/configuration-options.md#occupancy",
         aliases=("away mode", "arrival", "coming home", "home", "vacation", "guest", "occupancy", "presence"),
         entities=("sensor.occupancy_mode",),
+        services=("set_arrival_window", "clear_arrival_window"),
     ),
     "doors_windows": FeatureGuide(
         title="Pause when a door or window is open",

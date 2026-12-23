@@ -309,5 +309,7 @@
   "status.hold.peak_off_cool": "Raffrescamento spento durante la tariffa alta, fino alla temperatura massima sicura, {cool}",
   "status.hold.peak_off_cool_lc": "raffrescamento spento durante la tariffa alta, fino alla temperatura massima sicura, {cool}",
   "status.auto.early_start": "avvio anticipato — {mode, select, cool {raffrescamento} other {riscaldamento}} per raggiungere {temp} entro le {time}{learning, select, yes { (anticipo fisso per ora: questa casa non è ancora conosciuta abbastanza)} other {}}",
-  "status.auto.arrival": "pronta per un arrivo tra le {from} e le {until} — {mode, select, heat {riscalda fino alla temperatura di comfort} cool {raffresca fino alla temperatura di comfort} other {mantiene la temperatura di comfort}}{late, select, yes {, confortevole dalle {comfortable} circa} other {}}"
+  "status.auto.arrival": "pronta per un arrivo tra le {from} e le {until} — {mode, select, heat {riscalda fino alla temperatura di comfort} cool {raffresca fino alla temperatura di comfort} other {mantiene la temperatura di comfort}}{late, select, yes {, confortevole dalle {comfortable} circa} other {}}",
+  "status.arrival_set": "Arrivo previsto il {date}, dalle {from} alle {until}",
+  "status.arrival_preparing": "In preparazione per un arrivo, dalle {from} alle {until}"
 }

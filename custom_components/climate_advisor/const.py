@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.93"
+VERSION = "1.0.98"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -1918,7 +1918,6 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             "to the Away or Vacation temperatures."
         ),
         "category": "occupancy",
-        "unit": "minutes",
     },
     CONF_AWAKE_START_EARLY: {
         "label": "Start Early for Wake-up",

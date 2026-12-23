@@ -309,5 +309,7 @@
   "status.hold.peak_off_cool": "Koeling uit tijdens het hoge tarief, tot de hoogste veilige temperatuur, {cool}",
   "status.hold.peak_off_cool_lc": "koeling uit tijdens het hoge tarief, tot de hoogste veilige temperatuur, {cool}",
   "status.auto.early_start": "eerder gestart — {mode, select, cool {koelen} other {verwarmen}} om {temp} te bereiken om {time}{learning, select, yes { (voorlopig een vaste tijd: dit huis is nog niet goed genoeg geleerd)} other {}}",
-  "status.auto.arrival": "klaar voor een aankomst tussen {from} en {until} — {mode, select, heat {verwarmt naar de comforttemperatuur} cool {koelt naar de comforttemperatuur} other {houdt de comforttemperatuur vast}}{late, select, yes {, comfortabel vanaf ongeveer {comfortable}} other {}}"
+  "status.auto.arrival": "klaar voor een aankomst tussen {from} en {until} — {mode, select, heat {verwarmt naar de comforttemperatuur} cool {koelt naar de comforttemperatuur} other {houdt de comforttemperatuur vast}}{late, select, yes {, comfortabel vanaf ongeveer {comfortable}} other {}}",
+  "status.arrival_set": "Aankomst verwacht op {date}, {from} tot {until}",
+  "status.arrival_preparing": "Bereidt zich voor op een aankomst, {from} tot {until}"
 }

@@ -133,5 +133,7 @@
   "notify.entity.heating_output_entity": "كيان «قدرة التدفئة»",
   "notify.linked_main_stands_in": "{zone} لا تستجيب. تدفئ {main} المنزل كله حتى تعود.",
   "notify.linked_rooms_stand_in": "{zone} لا تستجيب. تدفئ الغرف المرتبطة نفسها حتى تعود.",
-  "notify.linked_heating_back": "{zone} تستجيب من جديد. يُدفّأ المنزل بالطريقة التي اخترتها."
+  "notify.linked_heating_back": "{zone} تستجيب من جديد. يُدفّأ المنزل بالطريقة التي اخترتها.",
+  "notify.arrival_expired": "لم يصل أحد بحلول {time}، لذلك عاد المنزل إلى درجات حرارة وضع {occupancy, select, vacation {الإجازة} other {خارج المنزل}}.",
+  "notify.title.arrival_expired": "لم يصل أحد"
 }

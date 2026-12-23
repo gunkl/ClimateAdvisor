@@ -441,5 +441,7 @@
   "settings.enum.linked_heating_order.main_first": "Main zone first",
   "settings.enum.linked_cooling_order.together": "Together",
   "settings.enum.linked_cooling_order.room_first": "This room first",
-  "settings.enum.linked_cooling_order.main_first": "Main zone first"
+  "settings.enum.linked_cooling_order.main_first": "Main zone first",
+  "settings.arrival_grace_minutes.label": "Arrival Window Grace",
+  "settings.arrival_grace_minutes.description": "Minutes to keep the house comfortable after an arrival window ends with nobody home. Then it goes back to the Away or Vacation temperatures."
 }

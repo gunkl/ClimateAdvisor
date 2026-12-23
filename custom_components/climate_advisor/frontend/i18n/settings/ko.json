@@ -441,5 +441,7 @@
   "settings.enum.linked_heating_order.main_first": "주 구역 먼저",
   "settings.enum.linked_cooling_order.together": "함께",
   "settings.enum.linked_cooling_order.room_first": "이 방 먼저",
-  "settings.enum.linked_cooling_order.main_first": "주 구역 먼저"
+  "settings.enum.linked_cooling_order.main_first": "주 구역 먼저",
+  "settings.arrival_grace_minutes.label": "도착 시간대 여유",
+  "settings.arrival_grace_minutes.description": "집에 아무도 없이 도착 시간대가 끝난 뒤 집을 쾌적하게 유지하는 시간(분)입니다. 그 후 외출 또는 휴가 온도로 돌아갑니다."
 }

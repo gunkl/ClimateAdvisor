@@ -441,5 +441,7 @@
   "settings.enum.linked_heating_order.main_first": "Сначала основная зона",
   "settings.enum.linked_cooling_order.together": "Вместе",
   "settings.enum.linked_cooling_order.room_first": "Сначала эта комната",
-  "settings.enum.linked_cooling_order.main_first": "Сначала основная зона"
+  "settings.enum.linked_cooling_order.main_first": "Сначала основная зона",
+  "settings.arrival_grace_minutes.label": "Запас после окна приезда",
+  "settings.arrival_grace_minutes.description": "Сколько минут в доме остаётся комфортно после окончания окна приезда, если никого нет дома. Затем возвращаются температуры режима «Не дома» или «Отпуск»."
 }

@@ -441,5 +441,7 @@
   "settings.enum.linked_heating_order.main_first": "Najpierw strefa główna",
   "settings.enum.linked_cooling_order.together": "Razem",
   "settings.enum.linked_cooling_order.room_first": "Najpierw ten pokój",
-  "settings.enum.linked_cooling_order.main_first": "Najpierw strefa główna"
+  "settings.enum.linked_cooling_order.main_first": "Najpierw strefa główna",
+  "settings.arrival_grace_minutes.label": "Zapas po oknie przyjazdu",
+  "settings.arrival_grace_minutes.description": "Ile minut dom pozostaje komfortowy po zakończeniu okna przyjazdu, gdy nikogo nie ma w domu. Potem wracają temperatury trybu Poza domem lub Wakacje."
 }

@@ -321,5 +321,8 @@
   "status.hold.linked_standing_in_main": "{zone} no responde, así que esta zona calienta toda la casa",
   "status.hold.linked_standing_in_room": "{zone} no responde, así que esta habitación se calienta sola",
   "status.auto.early_start": "empezando antes — {mode, select, cool {refrigeración} other {calefacción}} para llegar a {temp} a las {time}{learning, select, yes { (antelación fija por ahora: esta casa aún no se conoce bien)} other {}}",
-  "status.auto.tou_high_cost_arrival": "periodo de tarifa alta activo{ends} — temperaturas habituales porque alguien ha llegado a casa"
+  "status.auto.tou_high_cost_arrival": "periodo de tarifa alta activo{ends} — temperaturas habituales porque alguien ha llegado a casa",
+  "status.auto.arrival": "lista para una llegada entre las {from} y las {until} — {mode, select, heat {calentando a la temperatura de confort} cool {enfriando a la temperatura de confort} other {manteniendo la temperatura de confort}}{late, select, yes {, confortable desde las {comfortable} aproximadamente} other {}}",
+  "status.arrival_set": "Llegada prevista el {date}, de {from} a {until}",
+  "status.arrival_preparing": "Preparándose para una llegada, de {from} a {until}"
 }

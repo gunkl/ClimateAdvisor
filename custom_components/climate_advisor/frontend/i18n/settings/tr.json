@@ -441,5 +441,7 @@
   "settings.enum.linked_heating_order.main_first": "Önce ana bölge",
   "settings.enum.linked_cooling_order.together": "Birlikte",
   "settings.enum.linked_cooling_order.room_first": "Önce bu oda",
-  "settings.enum.linked_cooling_order.main_first": "Önce ana bölge"
+  "settings.enum.linked_cooling_order.main_first": "Önce ana bölge",
+  "settings.arrival_grace_minutes.label": "Varış aralığı ek süresi",
+  "settings.arrival_grace_minutes.description": "Varış aralığı evde kimse yokken bittikten sonra evin kaç dakika konforlu tutulacağı. Ardından Dışarıda veya Tatil sıcaklıklarına dönülür."
 }

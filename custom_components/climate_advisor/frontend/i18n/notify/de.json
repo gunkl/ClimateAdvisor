@@ -133,5 +133,7 @@
   "notify.entity.heating_output_entity": "Entität „Heizleistung“",
   "notify.linked_main_stands_in": "{zone} antwortet nicht. {main} heizt das ganze Haus, bis die Zone wieder antwortet.",
   "notify.linked_rooms_stand_in": "{zone} antwortet nicht. Die verknüpften Räume heizen selbst, bis die Zone wieder antwortet.",
-  "notify.linked_heating_back": "{zone} antwortet wieder. Das Haus wird wieder so geheizt, wie du es gewählt hast."
+  "notify.linked_heating_back": "{zone} antwortet wieder. Das Haus wird wieder so geheizt, wie du es gewählt hast.",
+  "notify.arrival_expired": "Bis {time} ist niemand angekommen, daher gelten im Haus wieder die Temperaturen für {occupancy, select, vacation {Urlaub} other {Abwesend}}.",
+  "notify.title.arrival_expired": "Niemand angekommen"
 }

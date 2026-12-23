@@ -892,6 +892,8 @@ class ClimateAdvisorStatusView(HomeAssistantView):
                 "humid_air_guard": humid_air_view(ae, unit, _lang),
                 # Issue #1867: the "Outdoor air not suitable" line while the zone's entity is on (None otherwise)
                 "outdoor_air_block": outdoor_air_view(ae, _lang),
+                # Issue #1981: the arrival window's line on the Occupancy card (None without one)
+                "arrival_window": coordinator.arrival.view(_lang) if coordinator.arrival is not None else None,
                 # Issue #1870: the reading cards' live values (indoor sensors, the weather service's figure for now)
                 **live_readings_view(coordinator, unit),
                 "nat_vent_active": _nat_vent_active,

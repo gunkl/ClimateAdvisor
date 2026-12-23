@@ -589,6 +589,10 @@ def _map_event_to_outcome(
     if event_type == "early_start":
         return None
 
+    # Issue #1981: the arrival window's life; the band write is the outcome. Purely additive: only a window emits them.
+    if event_type.startswith("arrival_"):
+        return None
+
     # Issue #1984 (part C): the room reached the safe temperature during a high-cost period set to Off. An observation
     # (no command), asserted through ``event_emitted`` like tou_bank_limited. Purely additive: only Off periods emit it.
     if event_type == "tou_peak_floor_reached":

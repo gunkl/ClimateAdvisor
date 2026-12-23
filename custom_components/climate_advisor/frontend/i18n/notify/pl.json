@@ -133,5 +133,7 @@
   "notify.entity.heating_output_entity": "Encja „moc ogrzewania”",
   "notify.linked_main_stands_in": "{zone} nie odpowiada. {main} ogrzewa cały dom, dopóki strefa nie wróci.",
   "notify.linked_rooms_stand_in": "{zone} nie odpowiada. Powiązane pokoje ogrzewają się same, dopóki strefa nie wróci.",
-  "notify.linked_heating_back": "{zone} znów odpowiada. Dom jest ogrzewany zgodnie z Twoim wyborem."
+  "notify.linked_heating_back": "{zone} znów odpowiada. Dom jest ogrzewany zgodnie z Twoim wyborem.",
+  "notify.arrival_expired": "Nikt nie przyjechał do {time}, więc w domu znów obowiązują temperatury trybu {occupancy, select, vacation {Wakacje} other {Poza domem}}.",
+  "notify.title.arrival_expired": "Nikt nie przyjechał"
 }

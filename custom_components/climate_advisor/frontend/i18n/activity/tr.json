@@ -622,5 +622,11 @@
   "activity.reason_tou_peak_off": "yüksek tarifeli dönem: güvenli sıcaklığa kadar {mode, select, cool {soğutma kapalı} other {ısıtma kapalı}} [{floor}/{ceiling}]",
   "activity.tou_peak_floor_reached": "Yüksek tarife: oda {mode, select, cool {en yüksek güvenli sıcaklığa, {limit}, ulaştı; buradan sonra termostat soğutur} other {en düşük güvenli sıcaklığa, {limit}, ulaştı; buradan sonra termostat ısıtır}}{has_schedule, select, yes { ({schedule_id})} other {}}",
   "activity.reason_band_linked_zone": "bağlı bölgeler aralığı [{floor}/{ceiling}] (etkin={active})",
-  "activity.early_start": "{time} saatine hazır olmak için {mode, select, cool {soğutma} other {ısıtma}} erken başladı{learning, select, yes { (sabit süre: bu ev henüz yeterince öğrenilmedi)} other {}}"
+  "activity.early_start": "{time} saatine hazır olmak için {mode, select, cool {soğutma} other {ısıtma}} erken başladı{learning, select, yes { (sabit süre: bu ev henüz yeterince öğrenilmedi)} other {}}",
+  "activity.arrival_window_set": "{from} ile {until} arasında varış bekleniyor",
+  "activity.arrival_preheat_started": "{from} ile {until} arasındaki varış için hazırlık başladı{mode, select, heat { (ısıtma)} cool { (soğutma)} other {}}",
+  "activity.arrival_window_expired": "{until} saatine kadar kimse gelmedi: {occupancy, select, vacation {Tatil} other {Dışarıda}} sıcaklıklarına dönüldü",
+  "activity.arrival_window_cleared": "Varış aralığı bitti: {reason, select, arrived {evde biri var} other {silindi}}",
+  "activity.arrival_band": "Beklenen varış için konfor sıcaklıkları",
+  "activity.reason_arrival_band": "varış bekleniyor"
 }

@@ -221,5 +221,11 @@
   "timeline.step_short.pre_heat_start.early": "{ready} तक {target} पर पहुँचने के लिए पहले हीटिंग शुरू करता है।",
   "timeline.step_short.pre_cool_start.early": "{ready} तक {target} पर पहुँचने के लिए पहले कूलिंग शुरू करता है।",
   "timeline.next_automation.preheat_start.early": "समय पर {temp} के लिए पहले हीटिंग",
-  "timeline.next_automation.precool_start.early": "समय पर {temp} के लिए पहले कूलिंग"
+  "timeline.next_automation.precool_start.early": "समय पर {temp} के लिए पहले कूलिंग",
+  "timeline.step.setpoint_change.arrival_start": "{t}: CA {ready} से अपेक्षित आगमन के लिए घर तैयार करता है, {floor} से {ceiling}।",
+  "timeline.step.setpoint_change.arrival_end": "{t}: यदि कोई नहीं आया, तो CA {floor} से {ceiling} पर लौट आता है।",
+  "timeline.step_short.setpoint_change.arrival_start": "{ready} से अपेक्षित आगमन के लिए घर तैयार करता है, {floor} से {ceiling}।",
+  "timeline.step_short.setpoint_change.arrival_end": "यदि कोई नहीं आया: {floor} से {ceiling} पर वापसी।",
+  "timeline.next_automation.arrival_start": "आगमन के लिए घर तैयार करना",
+  "timeline.next_automation.arrival_end": "कोई न आए तो बाहर के तापमान पर लौटना"
 }

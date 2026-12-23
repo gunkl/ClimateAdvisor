@@ -133,5 +133,7 @@
   "notify.entity.heating_output_entity": "“供暖输出”实体",
   "notify.linked_main_stands_in": "{zone} 没有响应。在其恢复之前，由 {main} 为全屋供暖。",
   "notify.linked_rooms_stand_in": "{zone} 没有响应。在其恢复之前，关联的房间自行供暖。",
-  "notify.linked_heating_back": "{zone} 已恢复响应。住宅重新按您选择的方式供暖。"
+  "notify.linked_heating_back": "{zone} 已恢复响应。住宅重新按您选择的方式供暖。",
+  "notify.arrival_expired": "到 {time} 无人到家，因此家里已恢复{occupancy, select, vacation {度假} other {离家}}温度。",
+  "notify.title.arrival_expired": "无人到家"
 }

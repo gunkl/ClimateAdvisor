@@ -441,5 +441,7 @@
   "settings.enum.linked_heating_order.main_first": "Prima la zona principale",
   "settings.enum.linked_cooling_order.together": "Insieme",
   "settings.enum.linked_cooling_order.room_first": "Prima questa stanza",
-  "settings.enum.linked_cooling_order.main_first": "Prima la zona principale"
+  "settings.enum.linked_cooling_order.main_first": "Prima la zona principale",
+  "settings.arrival_grace_minutes.label": "Margine della finestra di arrivo",
+  "settings.arrival_grace_minutes.description": "Minuti in cui la casa resta confortevole dopo la fine di una finestra di arrivo senza nessuno in casa. Poi torna alle temperature Fuori casa o Vacanza."
 }

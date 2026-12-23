@@ -616,6 +616,10 @@ MAX_HUMID_AIR_GUARD_CEILING_F = 70.0
 CONF_OUTDOOR_AIR_BLOCK_ENTITY = "outdoor_air_block_entity"
 # Issue #2008: a schedule helper that is on while the household is awake; each day then has its own times.
 CONF_AWAKE_SCHEDULE_ENTITY = "awake_schedule_entity"
+# Issue #1981: how long after an arrival window's end the house waits before it goes back to Away or Vacation.
+CONF_ARRIVAL_GRACE_MINUTES = "arrival_grace_minutes"
+DEFAULT_ARRIVAL_GRACE_MINUTES = 15
+MAX_ARRIVAL_GRACE_MINUTES = 120
 # "Start early": be at the comfort temperature by that wake-up instead of starting then. Off by default.
 CONF_AWAKE_START_EARLY = "awake_start_early"
 # Issue #1914: mechanical ventilation (ERV / HRV) as an input. Any on/off entity; Climate Advisor never commands it.
@@ -1990,6 +1994,14 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "schedule",
     },
+    CONF_ARRIVAL_GRACE_MINUTES: {
+        "label": "Arrival Window Grace",
+        "description": (
+            "Minutes to keep the house comfortable after an arrival window ends with nobody home. Then it goes back "
+            "to the Away or Vacation temperatures."
+        ),
+        "category": "occupancy",
+    },
     CONF_AWAKE_START_EARLY: {
         "label": "Start Early for Wake-up",
         "description": (
@@ -3132,6 +3144,7 @@ _METADATA_DEFAULTS: dict[str, Any] = {
     "indoor_temp_source": TEMP_SOURCE_CLIMATE_FALLBACK,
     "sensor_polarity_inverted": False,
     CONF_AWAKE_START_EARLY: False,
+    CONF_ARRIVAL_GRACE_MINUTES: DEFAULT_ARRIVAL_GRACE_MINUTES,
     "manual_grace_notify": False,
     "automation_grace_notify": True,
     "fan_mode": DEFAULT_FAN_MODE,

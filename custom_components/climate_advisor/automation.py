@@ -25,6 +25,7 @@ from homeassistant.util import dt as dt_util
 
 from . import emitter_limiter as el
 from . import i18n, room_steering, room_targets
+from .arrival_window import ArrivalSpan, arrival_span
 from .classifier import DayClassification
 from .code_words import band_w, day_w, edge_w, family_w, mode_w, occupancy_w, trend_w
 from .comfort_periods import comfort_setting, early_edges, saved_config
@@ -1156,6 +1157,8 @@ BAND_CONTEXT_LINKED_ZONE = "linked_zone"
 # Issues #2004 / #2008: a home / guest band already at the coming comfort temperature, ahead of a schedule's set time
 # ("Start early"). A one-way name too.
 BAND_CONTEXT_EARLY_START = "early_start"
+# Issue #1981: nobody is home yet, but the house is at its occupied temperatures for an arrival window. One-way too.
+BAND_CONTEXT_ARRIVAL = "arrival"
 BAND_CONTEXTS: tuple[str, ...] = (
     BAND_CONTEXT_COMFORT,
     BAND_CONTEXT_PREFER_SAVINGS,
@@ -1168,6 +1171,7 @@ BAND_CONTEXTS: tuple[str, ...] = (
     BAND_CONTEXT_TOU_PEAK_OFF,
     BAND_CONTEXT_LINKED_ZONE,
     BAND_CONTEXT_EARLY_START,
+    BAND_CONTEXT_ARRIVAL,
 )
 # Issue #1984: the contexts of a band a high-cost period changed (Lower, Off).
 TOU_PEAK_BAND_CONTEXTS: frozenset[str] = frozenset({BAND_CONTEXT_TOU_PEAK_LOWER, BAND_CONTEXT_TOU_PEAK_OFF})
@@ -1206,6 +1210,18 @@ def awake_comfort_edges(config: dict, *, aggressive_savings: bool, at: datetime 
     comfort_heat = float(comfort_setting(config, "comfort_heat", DEFAULT_COMFORT_HEAT, at=at))
     comfort_cool = float(comfort_setting(config, "comfort_cool", DEFAULT_COMFORT_COOL, at=at))
     return comfort_heat - margin, comfort_cool + margin
+
+
+def arrival_edges(config: dict, span: ArrivalSpan, at: datetime) -> tuple[float, float]:
+    """The occupied ``(floor, ceiling)`` an arrival window keeps at ``at`` (Issue #1981), as the chart draws it: the
+    edges ``select_comfort_band`` arms, before the high-cost periods and the safety clamp."""
+    when = dt_util.as_local(span.band_time(at))
+    if _in_sleep_window(when, config):
+        return (
+            float(config.get(CONF_SLEEP_HEAT, DEFAULT_SLEEP_HEAT)),
+            float(config.get(CONF_SLEEP_COOL, DEFAULT_SLEEP_COOL)),
+        )
+    return awake_comfort_edges(config, aggressive_savings=bool(config.get("aggressive_savings", False)), at=when)
 
 
 def tou_peak_off_hold(
@@ -1377,7 +1393,16 @@ def select_comfort_band(
     (``resolve_active_band`` checks ``TouPeak.covers``). Part C: a period set to Off becomes a safety hold of the
     day's edge (``tou_peak_off_hold``, any occupancy, only when it moves the edge), merged with ``safety_hold`` and
     applied by the same branch; a hold that is only the period's is labelled ``tou_peak_off``.
+
+    Arrival window (Issue #1981): Away or Vacation at an instant (``at``) the zone's arrival span covers reads as home,
+    with the band of the window's opening until it opens. ``tou_peak`` still counts at the instant itself.
     """
+    arrival = (
+        arrival_span(config, at) if at is not None and occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION) else None
+    )
+    if arrival is not None and at is not None:
+        at = dt_util.as_local(arrival.band_time(at))
+        occupancy_mode, in_sleep_window, tou_expansion_f = OCCUPANCY_HOME, _in_sleep_window(at, config), 0.0
     setback_heat = float(config.get("setback_heat", DEFAULT_SETBACK_HEAT))
     setback_cool = float(config.get("setback_cool", DEFAULT_SETBACK_COOL))
     sleep_heat = float(config.get(CONF_SLEEP_HEAT, DEFAULT_SLEEP_HEAT))
@@ -1422,6 +1447,8 @@ def select_comfort_band(
     # from the same branch that picked the edges, so the label can never disagree with them.
     if ctx in ("away", "vacation") and tou_expansion_f and classification.hvac_mode in ("cool", "heat"):
         context = BAND_CONTEXT_TOU_EXPANSION
+    elif arrival is not None:
+        context = BAND_CONTEXT_ARRIVAL
     elif early:
         context = BAND_CONTEXT_EARLY_START
     elif ctx == "comfort" and aggressive_savings:
@@ -3077,9 +3104,12 @@ class AutomationEngine:
 
     # ---- Issue #1985: a thermostat set to Off while nobody is home ("When away"), held at the safety limits -------
 
-    def _away_off_in_force(self, occupancy_mode: str, *, planned: bool = False) -> bool:
+    def _away_off_in_force(self, occupancy_mode: str, *, planned: bool = False, at: datetime | None = None) -> bool:
         """Whether the "When away" choices apply for ``occupancy_mode``: Away once the away timer has expired, Vacation
-        at once (``planned``: a future instant, the timer is not waited for); never at home or with guests."""
+        at once (``planned``: a future instant, the timer is not waited for); never at home or with guests, nor while
+        the house gets ready for an arrival window (Issue #1981; ``at``: the instant asked about, default now)."""
+        if arrival_span(getattr(self, "config", None) or {}, at) is not None:
+            return False
         if occupancy_mode == OCCUPANCY_VACATION:
             return True
         if occupancy_mode != OCCUPANCY_AWAY:
@@ -3180,10 +3210,12 @@ class AutomationEngine:
             )
         return changed
 
-    def _away_off_hold_for(self, occupancy_mode: str, *, planned: bool) -> SafetyHold | None:
+    def _away_off_hold_for(
+        self, occupancy_mode: str, *, planned: bool, at: datetime | None = None
+    ) -> SafetyHold | None:
         """The edges held at the safety limits for ``occupancy_mode`` (``safety_hold.away_off_hold``): a family whose
         every carrier is set to Off. One thermostat set to Off: both edges. None when nothing is held."""
-        if not self._away_off_in_force(occupancy_mode, planned=planned):
+        if not self._away_off_in_force(occupancy_mode, planned=planned, at=at):
             return None
         off = self._away_off_set(occupancy_mode)
         if not off:
@@ -3253,7 +3285,7 @@ class AutomationEngine:
         time-of-use bank), from the settings and today's thermostats (the away timer is not waited for). Read-only;
         never raises."""
         try:
-            away = self._away_off_hold_for(occupancy_mode, planned=True)
+            away = self._away_off_hold_for(occupancy_mode, planned=True, at=at)
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Away off: planned hold read failed", exc_info=True)
             away = None
@@ -22224,6 +22256,8 @@ class AutomationEngine:
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
             tou_expansion_f=_tou_expansion,
             safety_hold=_engine_safety_hold(self),  # Issue #1985: a thermostat set to Off while nobody is home
+            tou_peak=self._active_tou_peak(),  # Issue #1981: counts only while getting ready for an arrival window
+            at=dt_util.now(),
         )
 
         # Issue #899: completed-vs-stopped-early observability — one log site, reached
@@ -22262,7 +22296,10 @@ class AutomationEngine:
         _bank_write = await self._bank_takes_occupancy_write(mode)
         if _bank_write is None:
             await self._apply_comfort_band(
-                _band, reason=_R("reason_occupancy_setback_band", mode=occupancy_w(str(mode)))
+                _band,
+                reason=_R("reason_arrival_band")
+                if _band.context == BAND_CONTEXT_ARRIVAL
+                else _R("reason_occupancy_setback_band", mode=occupancy_w(str(mode))),
             )
         # Issue #1267: the row is emitted AFTER the write and states what the thermostat was sent (``outcome``, plus
         # ``held_reason`` when nothing was written: WHF session, blower hold, open window, no capable mode). The event
@@ -22308,6 +22345,8 @@ class AutomationEngine:
                 "indoor_f": self._get_indoor_temp_f(),
                 **_write_fields,
             }
+            if _band.context == BAND_CONTEXT_ARRIVAL:
+                _payload["arrival"] = True  # Issue #1981: comfort for somebody on their way, not a setback
             if _off_roles or _held_edges:
                 _payload["sources_off"] = list(_off_roles)
                 _payload["safety_hold"] = _held_edges

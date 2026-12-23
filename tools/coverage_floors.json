@@ -154,6 +154,7 @@
     "v4_shadow.py": 100.0,
     "ventilation.py": 100.0,
     "ventilation_signal.py": 100.0,
+    "week_schedule.py": 98.0,
     "whf_safety_decision.py": 100.0,
     "whf_signal.py": 100.0,
     "window_span.py": 100.0,

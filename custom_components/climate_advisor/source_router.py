@@ -83,6 +83,9 @@ HOLD_TAKEOVER = "takeover"
 #: Issue #1985: the hold reason of a thermostat set to Off while nobody is home ("When away": Off on vacation / Off
 #: when away or on vacation; ``safety_hold.py``).
 HOLD_AWAY_OFF = "away_off"
+#: The hold reason of a thermostat set to completely off while nobody is home: held out of every job and never released
+#: or lifted, whatever the room temperature or the Backup takeover choice.
+HOLD_FULL_OFF = "full_off"
 #: Issue #1983: the zone's Backup takeover choice -- what happens once the wait is over and the source in use is still
 #: out: the other one takes over (Right away, the default), only past the margin or a safety limit (Only if too cold or
 #: hot), or only past a safety limit (Never, just notify).
@@ -200,7 +203,7 @@ def holds_in_force(
     first = order_for(selection, main, second)[0]
     blocked: set[str] = set()
     for hold in holds:
-        if hold.entity in lifted:
+        if hold.entity in lifted and hold.reason != HOLD_FULL_OFF:
             continue
         if hold.modes is not None and mode not in hold.modes:
             continue
@@ -328,9 +331,15 @@ def _away_off_row(_policy: str, job: str, t: LimitInputs) -> ReleaseLimit | None
     return _safety_row(BACKUP_TAKEOVER_NEVER, job, t)
 
 
+def _full_off_row(_policy: str, _job: str, _t: LimitInputs) -> ReleaseLimit | None:
+    """A thermostat set to completely off while nobody is home (``HOLD_FULL_OFF``): never, whatever the room does."""
+    return None
+
+
 RELEASE_LIMITS: dict[str, Callable[[str, str, LimitInputs], ReleaseLimit | None]] = {
     HOLD_TAKEOVER: _takeover_row,
     HOLD_AWAY_OFF: _away_off_row,
+    HOLD_FULL_OFF: _full_off_row,
 }
 
 

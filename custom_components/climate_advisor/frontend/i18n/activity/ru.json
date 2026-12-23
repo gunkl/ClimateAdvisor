@@ -615,6 +615,7 @@
   "activity.heat_source_hold_back": "{source} снова отвечает и вернулся к своей работе",
   "activity.heat_source_hold_lifted": "{other} запустился несмотря на блокировку{why, select, low { (комната {room}, ниже {limit})} high { (комната {room}, выше {limit})} other {}}",
   "activity.occupancy_setback_sources_off": "{label}; {sources, select, main {основной термостат} second {дополнительный термостат} other {оба термостата}} выключен",
+  "activity.occupancy_setback_full_off": "{label}; {sources, select, main {основной термостат} second {дополнительный термостат} other {оба термостата}} полностью выключен",
   "activity.occupancy_setback_safety_hold": "{band}, в пределах безопасных температур",
   "activity.reason_band_safety_hold": "диапазон безопасных температур [{floor}/{ceiling}] (никого дома, активный={active})",
   "activity.reason_tou_peak_lower": "период высокого тарифа: {mode, select, cool {охлаждение повышено} other {отопление снижено}} на {by} [{floor}/{ceiling}]",

@@ -486,7 +486,7 @@
           "guest_toggle_entity": "Un’entità che indica la presenza di ospiti. Ha la precedenza sulle modalità vacanza e assenza: viene mantenuta la temperatura di comfort.",
           "guest_toggle_invert": "Attiva se il tuo interruttore riporta ON quando NON ci sono ospiti.",
           "welcome_home_debounce_seconds": "Tempo minimo tra due notifiche «Bentornato a casa». Se esci e rientri entro questo periodo, la notifica viene soppressa. Impostare 0 per notificare sempre.",
-          "away_strategy_main": "Cosa fa il termostato principale quando non c’è nessuno. Temperature di assenza: come prima. Spento: spento in assenza (o solo in vacanza); se nessun altro termostato può riscaldare o raffrescare, viene invece mantenuto alla temperatura minima o massima sicura, così la casa resta protetta anche senza Wi-Fi o Home Assistant. Una porta o finestra aperta spegne comunque il riscaldamento, anche sotto la temperatura minima sicura. Le temperature sicure si impostano in Temperature impostate; se una è vuota, si usa la temperatura di vacanza. Si applica subito.",
+          "away_strategy_main": "Cosa fa il termostato principale quando non c’è nessuno. Temperature di assenza: come prima. Spento: spento in assenza (o solo in vacanza); se nessun altro termostato può riscaldare o raffrescare, viene invece mantenuto alla temperatura minima o massima sicura, così la casa resta protetta anche senza Wi-Fi o Home Assistant. Una porta o finestra aperta spegne comunque il riscaldamento, anche sotto la temperatura minima sicura. Le temperature sicure si impostano in Temperature impostate; se una è vuota, si usa la temperatura di vacanza. Si applica subito. Completamente spento: non parte mai finché non c’è nessuno, nemmeno come riserva o oltre una temperatura sicura, quindi in inverno le tubature possono congelare e in estate la casa può surriscaldarsi. Termina quando qualcuno è in casa o inizia una finestra di arrivo.",
           "away_strategy_second": "Lo stesso per il termostato aggiuntivo. Esempio: la caldaia su Spento, la pompa di calore alle temperature di assenza; se la pompa di calore smette di rispondere, la caldaia parte solo sotto la temperatura minima sicura. Si applica subito."
         }
       },
@@ -783,7 +783,8 @@
       "room_sleep_duplicate": "Un’altra stanza guida già riscaldamento e raffrescamento durante il sonno. Solo una stanza può essere il sensore della camera da letto.",
       "room_fireplace_duplicate": "Un'altra stanza ha già il camino. Solo una stanza può averlo.",
       "away_off_safety_heat_blank_warning": "Un termostato è su Spento quando non c’è nessuno e la temperatura minima sicura è vuota, quindi viene mantenuto alla temperatura di riscaldamento per le vacanze. Imposta una temperatura minima sicura per risparmiare di più. Invia di nuovo per mantenerla.",
-      "away_off_safety_cool_blank_warning": "Un termostato è su Spento quando non c’è nessuno e la temperatura massima sicura è vuota, quindi viene mantenuto alla temperatura di raffrescamento per le vacanze. Imposta una temperatura massima sicura per risparmiare di più. Invia di nuovo per mantenerla."
+      "away_off_safety_cool_blank_warning": "Un termostato è su Spento quando non c’è nessuno e la temperatura massima sicura è vuota, quindi viene mantenuto alla temperatura di raffrescamento per le vacanze. Imposta una temperatura massima sicura per risparmiare di più. Invia di nuovo per mantenerla.",
+      "away_full_off_warning": "Completamente spento: Climate Advisor non avvierà questo termostato finché non c’è nessuno, nemmeno come riserva o oltre una temperatura sicura. In inverno le tubature possono congelare e in estate la casa può surriscaldarsi. Invia di nuovo per mantenerlo."
     }
   },
   "issues": {
@@ -1374,7 +1375,9 @@
       "options": {
         "setback": "Temperature di assenza",
         "off_vacation": "Spento in vacanza",
-        "off_away_vacation": "Spento in assenza o vacanza"
+        "off_away_vacation": "Spento in assenza o vacanza",
+        "full_off_vacation": "Completamente spento in vacanza (nessuna protezione)",
+        "full_off_away_vacation": "Completamente spento in assenza o vacanza (nessuna protezione)"
       }
     }
   },

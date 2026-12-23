@@ -846,7 +846,7 @@ Other comfort temperatures at set times, for example a warmer morning or a day w
 - **Your change at the thermostat stays.** When a period starts or ends during a manual change, the change keeps its grace period, as at bedtime and wake-up. Afterwards the temperatures in force by then apply.
 - **If the schedule can't be read** (deleted, renamed or unavailable), your normal comfort temperatures apply and Climate Advisor tells you which entity is missing.
 - **Your settings are not touched.** The comfortable heating and cooling temperature entities and the Temperature Setpoints page keep showing your normal temperatures. A change to those applies outside the periods.
-- **Everything else works from the period's temperatures while it is on:** Prefer savings, time-of-use pre-heating and pre-cooling, room offsets, window cooling, the fireplace hold and the lowest and highest safe temperatures. The daily summary at the top of the briefing describes your normal temperatures; its step list shows the periods.
+- **Everything else works from the period's temperatures while it is on:** Prefer savings, time-of-use pre-heating and pre-cooling, room offsets, window cooling, the fireplace hold and the lowest and highest safe temperatures. The daily briefing's summary shows your normal temperatures and, below them, each period left today with its own temperatures and times.
 
 ## Notifications
 

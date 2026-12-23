@@ -106,6 +106,7 @@
   "briefing.tldr.hvac_heat_advisory": "  HVAC मोड: {target} पर हीट ({reason, select, outdoor_lockout {कूलिंग लॉक} season {केवल हीटिंग की अनुमति} other {कूलिंग नहीं}})",
   "briefing.tldr.hvac_off_advisory": "  HVAC मोड: बंद (न हीटिंग न कूलिंग उपलब्ध)",
   "briefing.tldr.hvac_vacation_band": "  HVAC मोड: छुट्टी की सीमा {band}",
+  "briefing.tldr.comfort_period": "  आराम अवधि {name}: {band}, {when, select, now {अभी चालू} until {{end} तक} other {{start} से {end}}}",
   "briefing.tldr.occupancy_away": "  उपस्थिति: बाहर — बचत लागू",
   "briefing.tldr.occupancy_guest": "  उपस्थिति: मेहमान — आराम बरकरार",
   "briefing.tldr.occupancy_vacation": "  उपस्थिति: छुट्टी — छुट्टी तापमान लागू",
@@ -146,5 +147,6 @@
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "आज रात आपके सोते समय घर को {target} तक ठंडा किया जाएगा ताकि कल की गर्मी से पहले ठंडक जमा हो जाए — इससे AC को चालू होने की ज़रूरत पड़ने से पहले घर ज़्यादा देर तक ठंडा रहता है।",
   "briefing.warm.windows_open_morning": "सुबह की ठंडी हवा के लिए खिड़कियाँ खुली हैं — आर-पार की हवा AC के बिना भी आराम बनाए रखती है।",
-  "briefing.tldr.windows_close_before_bed": "  {room, select, house {खिड़कियाँ: सोने से पहले बंद करें — सुबह तक घर लगभग {temp} तक ठंडा हो जाएगा} other {खिड़कियाँ: सोने से पहले बंद करें — सुबह तक शयनकक्ष लगभग {temp} तक ठंडा हो जाएगा}}"
+  "briefing.tldr.windows_close_before_bed": "  {room, select, house {खिड़कियाँ: सोने से पहले बंद करें — सुबह तक घर लगभग {temp} तक ठंडा हो जाएगा} other {खिड़कियाँ: सोने से पहले बंद करें — सुबह तक शयनकक्ष लगभग {temp} तक ठंडा हो जाएगा}}",
+  "briefing.with_comfort_periods": "{body}\n\nऊपर दी गई किसी आराम अवधि के दौरान मैं उसी के तापमान बनाए रखूँगा।"
 }

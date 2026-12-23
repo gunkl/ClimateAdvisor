@@ -389,6 +389,23 @@ def test_a_window_opening_in_a_high_cost_period_is_warm_before_it(choice, inside
     assert zone.band().floor == inside
 
 
+@pytest.mark.parametrize(("choice", "floor"), [({"on_arrival": "comfort"}, 68.0), ({}, 64.0)])
+def test_coming_home_inside_a_high_cost_period_follows_that_periods_own_choice(choice, floor):
+    """Issue #1984: warm by 16:00, "Lower" while the house is still empty; at the arrival "If someone comes home" says
+    whether the usual temperatures come back."""
+    zone = Zone({"schedules": [PEAK | {"during_period": "lower", "lower_by_f": 4.0} | choice]})
+    zone.set(9 * H, 11 * H)
+    zone.to(8 * H - timedelta(minutes=5))
+    assert zone.arrival.preparing and zone.band().floor == 68.0
+    zone.to(9 * H + timedelta(minutes=5))
+    assert zone.band().floor == 64.0  # nobody is home yet
+    with zone.clock.installed():
+        zone.c._compute_occupancy_mode = lambda: "home"
+        asyncio.run(zone.c._apply_confirmed_occupancy_change("input_boolean.home"))
+    assert zone.arrival.window is None and ARRIVAL_KEY not in zone.c.config
+    assert zone.band().floor == floor
+
+
 def test_a_high_cost_period_set_to_off_keeps_the_safe_temperature_while_empty():
     zone = Zone({"schedules": [PEAK | {"during_period": "off"}], "safety_heat": 52.0, "safety_cool": 90.0})
     zone.set(9 * H, 11 * H)

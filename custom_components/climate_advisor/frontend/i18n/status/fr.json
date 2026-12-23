@@ -312,6 +312,7 @@
   "status.hold.peak_off_heat_lc": "chauffage coupé pendant les heures de pointe, jusqu’à la température minimale sûre, {heat}",
   "status.hold.peak_off_cool": "Climatisation coupée pendant les heures de pointe, jusqu’à la température maximale sûre, {cool}",
   "status.hold.peak_off_cool_lc": "climatisation coupée pendant les heures de pointe, jusqu’à la température maximale sûre, {cool}",
+  "status.auto.tou_high_cost_arrival": "heures de pointe en cours{ends} — températures habituelles, car quelqu’un est rentré",
   "status.auto.early_start": "démarrage en avance — {mode, select, cool {climatisation} other {chauffage}} pour atteindre {temp} à {time}{learning, select, yes { (avance fixe pour l’instant : ce logement n’est pas encore assez bien connu)} other {}}",
   "status.auto.arrival": "prêt pour une arrivée entre {from} et {until} — {mode, select, heat {chauffe jusqu’à la température de confort} cool {refroidit jusqu’à la température de confort} other {maintient la température de confort}}{late, select, yes {, confortable à partir de {comfortable} environ} other {}}",
   "status.arrival_set": "Arrivée prévue le {date}, de {from} à {until}",

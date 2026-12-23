@@ -1112,5 +1112,50 @@
     "sha256": "5368484318e1d87f011f814a8df7cb4ca505d8557f59e6c499eb38a7bd0fc590",
     "signed": "2026-12-23",
     "issue": 1981
+  },
+  "tou_arrival_go_to_comfort_heat_period_lower_1984": {
+    "sha256": "0796941c2a751095f78b178bb63854f845079995bff27a1566aef814f6c11056",
+    "signed": "2026-12-23",
+    "issue": 1984
+  },
+  "tou_arrival_go_to_comfort_heat_period_off_1984": {
+    "sha256": "ef0a0f99778b966eb92e92e1852f6b3f1c44ac68e9cecc629d2d27ce6a2e0bdd",
+    "signed": "2026-12-23",
+    "issue": 1984
+  },
+  "tou_arrival_go_to_comfort_then_bedtime_1984": {
+    "sha256": "f5ef00d308c367471fe25c592a4a12b49d960e97c12c38d2207e3ca9a25b6fd9",
+    "signed": "2026-12-23",
+    "issue": 1984
+  },
+  "tou_arrival_go_to_comfort_with_comfort_period_1984": {
+    "sha256": "154e064233d5d3535984c04c93a07c943ecfd0c879b9dc654d99d9af7c5a5d76",
+    "signed": "2026-12-23",
+    "issue": 1984
+  },
+  "tou_arrival_leaving_again_returns_to_away_1984": {
+    "sha256": "50cdd9c49abb4d20c618930b4f380b1f361521dda1fda2deeb8a11b231f443fe",
+    "signed": "2026-12-23",
+    "issue": 1984
+  },
+  "tou_arrival_stay_with_the_plan_heat_period_off_1984": {
+    "sha256": "31abcba23bd2d5717a9f7983fd1709cee25bff87e78d05fc6f5358938c822c56",
+    "signed": "2026-12-23",
+    "issue": 1984
+  },
+  "tou_arrival_then_manual_change_returns_to_comfort_1984": {
+    "sha256": "76bc0786da37123379e49981423054d48074083adcb9cd50dcc1ae93cff4062d",
+    "signed": "2026-12-23",
+    "issue": 1984
+  },
+  "full_off_single_cold_day_1985": {
+    "sha256": "a34f75e735dcf5cb6d18d1a78661f24959faf057c954e6cdc5c016f024827e73",
+    "signed": "2026-12-23",
+    "issue": 1985
+  },
+  "full_off_home_again_1985": {
+    "sha256": "d15a64e6a71545f385ee293caa4f0b96475d8459e120f9241e7b3c69d1bdafd7",
+    "signed": "2026-12-23",
+    "issue": 1985
   }
 }

@@ -312,6 +312,7 @@
   "status.hold.peak_off_heat_lc": "التدفئة متوقفة خلال فترة الذروة حتى أدنى درجة حرارة آمنة، {heat}",
   "status.hold.peak_off_cool": "التبريد متوقف خلال فترة الذروة حتى أعلى درجة حرارة آمنة، {cool}",
   "status.hold.peak_off_cool_lc": "التبريد متوقف خلال فترة الذروة حتى أعلى درجة حرارة آمنة، {cool}",
+  "status.auto.tou_high_cost_arrival": "فترة الذروة نشطة{ends} — درجات الحرارة المعتادة لأن أحدًا عاد إلى المنزل",
   "status.auto.early_start": "بدء مبكر — {mode, select, cool {التبريد} other {التدفئة}} للوصول إلى {temp} بحلول {time}{learning, select, yes { (مدة ثابتة حاليًا: لم يُتعلَّم هذا المنزل جيدًا بما يكفي بعد)} other {}}",
   "status.auto.arrival": "جاهز لوصول متوقع بين {from} و{until} — {mode, select, heat {تدفئة إلى درجة حرارة الراحة} cool {تبريد إلى درجة حرارة الراحة} other {الحفاظ على درجة حرارة الراحة}}{late, select, yes {، مريح ابتداءً من نحو {comfortable}} other {}}",
   "status.arrival_set": "وصول متوقع في {date}، من {from} إلى {until}",

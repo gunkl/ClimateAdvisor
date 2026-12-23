@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from typing import Any
 
@@ -340,6 +341,15 @@ def _outdoor_at(predicted_outdoor: list[dict] | None, when: datetime) -> float |
     return best[1] if best else None
 
 
+@dataclass(frozen=True)
+class ComfortEdges:
+    """The comfort temperatures in force at one hour: heat, cool, and the ceiling the thermostat is armed with."""
+
+    heat: float
+    cool: float
+    ceiling: float
+
+
 def compute_nat_vent_plan(
     predicted_indoor: list[dict] | None,
     predicted_outdoor: list[dict] | None,
@@ -353,6 +363,7 @@ def compute_nat_vent_plan(
     k_passive: float | None = None,
     house_stepper: Any = None,
     confidence_k_passive: str | None = None,
+    comfort_at: Callable[[datetime], ComfortEdges] | None = None,
 ) -> dict:
     """Derive warm/mild-day timing events from ODE predicted curves.
 
@@ -375,6 +386,9 @@ def compute_nat_vent_plan(
             Automation card name the same handoff the guard uses. ``None`` (default) means
             ``comfort_cool``. Outdoor-vs-``comfort_cool`` comparisons (``evening_open_time``'s
             reopen gate) are NOT the guard's handoff and keep ``comfort_cool``.
+        comfort_at: optional (Issue #2004) -- the comfort temperatures in force at an hour (a comfort period's while
+            it applies). With it every scan judges each hour by that hour's own temperatures, as the live fan and the
+            ceiling guard do; ``None`` = ``comfort_heat_raw`` / ``comfort_cool`` / ``ceiling`` at every hour.
         comfort_heat_raw, sleep_heat, in_sleep_window_fn: optional (Issue #535) — when
             all three are provided, nat_vent_cutoff also scans for the comfort-floor
             crossing the real activation gate (decide_nat_vent_gate() in
@@ -485,6 +499,11 @@ def compute_nat_vent_plan(
 
     _breach_ceiling = comfort_cool if ceiling is None else ceiling
 
+    def _edges(ts: datetime) -> ComfortEdges:
+        if comfort_at is not None:
+            return comfort_at(ts)
+        return ComfortEdges(heat=comfort_heat_raw or 0.0, cool=comfort_cool, ceiling=_breach_ceiling)
+
     # Issue #528: each crossing is found via find_temperature_crossing(), which aligns
     # the two curves by matching ISO timestamp — not list position — so a mismatch in
     # how/when the two curves were built (different "now" filter boundaries, one cached
@@ -526,7 +545,7 @@ def compute_nat_vent_plan(
             predicted_indoor,
             predicted_outdoor,
             lambda ts, _o, i: (
-                _after_open(ts) and i <= resolve_comfort_heat(comfort_heat_raw, sleep_heat, in_sleep_window_fn(ts))
+                _after_open(ts) and i <= resolve_comfort_heat(_edges(ts).heat, sleep_heat, in_sleep_window_fn(ts))
             ),
         )
 
@@ -563,7 +582,9 @@ def compute_nat_vent_plan(
             ts = datetime.fromisoformat(ts_str)
         except ValueError, TypeError:
             continue
-        if float(i_temp) > _breach_ceiling:
+        ceiling_then = _edges(ts).ceiling
+        if float(i_temp) > ceiling_then:
+            _breach_ceiling = ceiling_then
             result["ceiling_breach_time"] = ts
             break
 
@@ -603,7 +624,7 @@ def compute_nat_vent_plan(
         # any_nat_vent_window above — no fourth hand-rolled loop) so the reopen scan
         # can be bounded to start no earlier than it.
         outdoor_ceiling_breach_time = find_temperature_crossing(
-            predicted_indoor, predicted_outdoor, lambda _ts, o, _i: nat_vent_ceiling_breach_reached(o, comfort_cool)
+            predicted_indoor, predicted_outdoor, lambda ts, o, _i: nat_vent_ceiling_breach_reached(o, _edges(ts).cool)
         )
         if outdoor_ceiling_breach_time is not None:
             reopen_scan_after = max(result["nat_vent_cutoff"], outdoor_ceiling_breach_time)
@@ -621,7 +642,7 @@ def compute_nat_vent_plan(
             result["evening_open_time"] = find_temperature_crossing(
                 predicted_indoor,
                 predicted_outdoor,
-                lambda _ts, o, _i: _nat_vent_reopen_reached(o, comfort_cool),
+                lambda ts, o, _i: _nat_vent_reopen_reached(o, _edges(ts).cool),
                 after=reopen_scan_after,
             )
         # else: outdoor never genuinely breached comfort_cool anywhere in the

@@ -403,17 +403,5 @@
   "settings.periods.heat": "暖氣溫度",
   "settings.periods.cool": "冷氣溫度",
   "settings.heating_output_entity.description": "選填的測試功能。適用於可調節功率的鍋爐或熱泵：選擇一個 0 到 100 的數值或感測器，表示暖氣的運轉強度（例如調變程度）。Climate Advisor 會依實際輸出學習房屋，而不是把每一分鐘暖氣都算作全功率。無法讀取時，暖氣時間不計入學習。適用於主恆溫器，不改變任何控制；預測仍將暖氣視為全開或關閉。如果暖氣只有開和關，請留空。",
-  "settings.heating_output_entity.label": "暖氣輸出 測試版",
-  "settings.week.today": "今天，現在 {time}",
-  "settings.week.awake": "清醒時段 {times}",
-  "settings.week.all_day": "全天",
-  "settings.week.temps": "暖氣 {heat}，冷氣 {cool}",
-  "settings.week.taken_by": "{period} {times}：{winner} 優先",
-  "settings.week.taken_by_sleep": "{period} {times}：睡眠時段優先",
-  "settings.week.on_off": "{period} 跟隨開/關實體，因此無法預先知道時間。",
-  "settings.week.empty": "{period} 還沒有時間：其排程是空的。",
-  "settings.week.unreadable": "{period}：目前無法讀取其排程。",
-  "settings.week.unreadable_effect": "在能重新讀取之前，會使用您平時的舒適溫度。",
-  "settings.week.foot": "舒適時段在有人在家且醒著時生效。時間在 Home Assistant 中編輯。",
-  "settings.week.open_helpers": "在 Home Assistant 中開啟輔助工具"
+  "settings.heating_output_entity.label": "暖氣輸出 測試版"
 }

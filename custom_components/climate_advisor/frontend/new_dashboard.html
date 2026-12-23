@@ -290,26 +290,6 @@
   .more > details > summary .sum { color: var(--ink2); font-size: 13px; min-width: 0; }
   .more > details > summary .sum b { color: var(--ink); font-weight: 600; }
   .more > details > .body { padding-block: 8px 2px; padding-inline: 24px 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-  /* Issues #2004/#2008: the 7-day schedule list on the Settings tab. The bar is decoration: every time is in the text. */
-  .wk { list-style: none; margin: 0; padding: 0; }
-  .wk-day, .wk-axis { display: grid; grid-template-columns: 130px minmax(180px, 1fr) minmax(260px, 1.2fr); gap: 4px 16px; align-items: start; }
-  .wk-day { border-top: 1px solid var(--rule); padding: 8px 0; font-size: 13px; }
-  .wk-day.today .wk-name { font-weight: 700; }
-  .wk-axis { font-size: 11px; color: var(--muted); }
-  .wk-axis > div { grid-column: 2; display: flex; justify-content: space-between; }
-  .wk-axis span { width: 0; display: flex; justify-content: center; white-space: nowrap; }
-  .wk-axis span:first-child { justify-content: flex-start; }
-  .wk-axis span:last-child { justify-content: flex-end; }
-  .wk-bar { position: relative; height: 14px; margin-top: 2px; border-radius: 4px; background: var(--chip); }
-  .wk-bar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
-  .wk-bar i.sleep { background: var(--muted); opacity: .38; }
-  .wk-bar b { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-inline-start: -1px; background: var(--ink); box-shadow: 0 0 0 1px var(--panel); }
-  .wk-sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-inline-end: 6px; }
-  .wk-list { list-style: none; margin: 0; padding: 0; line-height: 1.5; }
-  @media (max-width: 760px) {
-    .wk-day, .wk-axis { grid-template-columns: minmax(0, 1fr); }
-    .wk-axis > div { grid-column: 1; }
-  }
   .sub-h { font-size: 13px; font-weight: 600; margin: 4px 0 0; }
   .plain-list { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; font-size: 13px; max-width: 760px; }
   .plain-list > div { padding: 6px 0; border-top: 1px solid var(--rule); }
@@ -612,10 +592,6 @@
     </div>
     <div class="row" id="set-jump" aria-label="Jump to a group" data-i18n-attr="aria-label:dashboard.core.settings_jump_label"></div>
     <div id="set-groups" class="cols"><div class="empty" data-i18n="dashboard.core.settings_loading">Loading settings...</div></div>
-    <section class="card" id="set-week" aria-labelledby="set-week-h" hidden>
-      <h2 id="set-week-h" data-i18n="dashboard.core.settings_week">Next 7 days</h2>
-      <div id="set-week-body"></div>
-    </section>
     <section class="card" id="set-periods" aria-labelledby="set-periods-h" hidden>
       <h2 id="set-periods-h" data-i18n="dashboard.core.settings_periods">Comfort Periods</h2>
       <div id="set-periods-body"></div>

@@ -90,6 +90,7 @@
     "resend_briefing": { "service": "mdi:email-fast-outline" },
     "dump_diagnostics": { "service": "mdi:stethoscope" },
     "reset_learning_data": { "service": "mdi:restore-alert" },
-    "get_rooms": { "service": "mdi:floor-plan" }
+    "get_rooms": { "service": "mdi:floor-plan" },
+    "get_schedule_week": { "service": "mdi:calendar-week" }
   }
 }

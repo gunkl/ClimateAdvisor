@@ -1198,6 +1198,5 @@
   "dashboard.status.steer_reason_starting": "À espera da próxima definição de aquecimento ou arrefecimento",
   "dashboard.status.steer_reason_fireplace_room": "A divisão da lareira fica de fora enquanto o fogo arde",
   "dashboard.status.outdoor_forecast": "Previsão {forecast}{has_corrected, select, yes { · corrigida {corrected}} other {}}",
-  "dashboard.core.settings_periods": "Períodos de conforto",
-  "dashboard.core.settings_week": "Próximos 7 dias"
+  "dashboard.core.settings_periods": "Períodos de conforto"
 }

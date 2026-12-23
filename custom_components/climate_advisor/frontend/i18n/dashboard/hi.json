@@ -1198,6 +1198,5 @@
   "dashboard.status.steer_reason_starting": "अगली हीटिंग या कूलिंग सेटिंग की प्रतीक्षा",
   "dashboard.status.steer_reason_fireplace_room": "आग जलने तक फ़ायरप्लेस वाला कमरा छोड़ दिया गया है",
   "dashboard.status.outdoor_forecast": "पूर्वानुमान {forecast}{has_corrected, select, yes { · सुधारा गया {corrected}} other {}}",
-  "dashboard.core.settings_periods": "आराम अवधियाँ",
-  "dashboard.core.settings_week": "अगले 7 दिन"
+  "dashboard.core.settings_periods": "आराम अवधियाँ"
 }

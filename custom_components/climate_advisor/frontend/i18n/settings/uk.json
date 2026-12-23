@@ -403,17 +403,5 @@
   "settings.periods.heat": "Температура обігріву",
   "settings.periods.cool": "Температура охолодження",
   "settings.heating_output_entity.description": "Необов’язково, тестова функція. Число або датчик від 0 до 100, що показує, наскільки сильно працює опалення, для котла чи теплового насоса, який змінює потужність (наприклад, рівень модуляції). Climate Advisor тоді вивчає будинок за реальною потужністю, а не рахує кожну хвилину опалення як повну потужність. Поки значення не читається, час опалення не враховується в навчанні. Стосується основного термостата й не змінює керування; прогнози й далі вважають опалення повністю ввімкненим або вимкненим. Залиште порожнім, якщо опалення лише вмикається та вимикається.",
-  "settings.heating_output_entity.label": "Потужність опалення, альфа",
-  "settings.week.today": "Сьогодні, зараз {time}",
-  "settings.week.awake": "Не сплять {times}",
-  "settings.week.all_day": "увесь день",
-  "settings.week.temps": "опалення {heat}, охолодження {cool}",
-  "settings.week.taken_by": "{period} {times}: пріоритет має «{winner}»",
-  "settings.week.taken_by_sleep": "{period} {times}: пріоритет мають години сну",
-  "settings.week.on_off": "{period}: залежить від сутності увімк./вимк., тому час наперед невідомий.",
-  "settings.week.empty": "{period}: часу ще немає, розклад порожній.",
-  "settings.week.unreadable": "{period}: розклад зараз не читається.",
-  "settings.week.unreadable_effect": "Доки його не можна прочитати, діють звичайні комфортні температури.",
-  "settings.week.foot": "Періоди комфорту діють, коли хтось удома й не спить. Час змінюється в Home Assistant.",
-  "settings.week.open_helpers": "Відкрити помічники в Home Assistant"
+  "settings.heating_output_entity.label": "Потужність опалення, альфа"
 }

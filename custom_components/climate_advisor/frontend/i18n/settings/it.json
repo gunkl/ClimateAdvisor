@@ -403,17 +403,5 @@
   "settings.periods.heat": "Temperatura di riscaldamento",
   "settings.periods.cool": "Temperatura di raffreddamento",
   "settings.heating_output_entity.description": "Facoltativo, funzione di prova. Un numero o sensore da 0 a 100 che indica con quale potenza lavora il riscaldamento, per una caldaia o pompa di calore che modula (per esempio il livello di modulazione). Climate Advisor impara così la casa dalla potenza reale invece di contare ogni minuto di riscaldamento come piena potenza. Finché non è leggibile, il tempo di riscaldamento resta fuori dall'apprendimento. Vale per il termostato principale e non cambia alcun controllo; le previsioni considerano ancora il riscaldamento tutto acceso o spento. Lascialo vuoto se il riscaldamento è solo acceso o spento.",
-  "settings.heating_output_entity.label": "Potenza di riscaldamento, alfa",
-  "settings.week.today": "Oggi, ora {time}",
-  "settings.week.awake": "Svegli {times}",
-  "settings.week.all_day": "tutto il giorno",
-  "settings.week.temps": "riscaldamento {heat}, raffrescamento {cool}",
-  "settings.week.taken_by": "{period} {times}: {winner} ha la precedenza",
-  "settings.week.taken_by_sleep": "{period} {times}: le ore di sonno hanno la precedenza",
-  "settings.week.on_off": "{period} segue un’entità on/off, quindi i suoi orari non sono noti in anticipo.",
-  "settings.week.empty": "{period} non ha ancora orari: la sua pianificazione è vuota.",
-  "settings.week.unreadable": "{period}: al momento la sua pianificazione non è leggibile.",
-  "settings.week.unreadable_effect": "Valgono le normali temperature di comfort finché non torna leggibile.",
-  "settings.week.foot": "I periodi di comfort valgono quando qualcuno è in casa e sveglio. Gli orari si modificano in Home Assistant.",
-  "settings.week.open_helpers": "Apri gli aiutanti in Home Assistant"
+  "settings.heating_output_entity.label": "Potenza di riscaldamento, alfa"
 }

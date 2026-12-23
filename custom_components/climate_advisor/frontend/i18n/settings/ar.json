@@ -403,17 +403,5 @@
   "settings.periods.heat": "درجة حرارة التدفئة",
   "settings.periods.cool": "درجة حرارة التبريد",
   "settings.heating_output_entity.description": "اختياري، ميزة تجريبية. رقم أو مستشعر من 0 إلى 100 يبيّن مدى قوة عمل التدفئة، لغلاية أو مضخة حرارية تعدّل قدرتها (مثل مستوى التعديل). عندها يتعلم Climate Advisor المنزل من القدرة الفعلية بدلًا من احتساب كل دقيقة تدفئة كقدرة كاملة. وما دامت القيمة غير قابلة للقراءة يُستبعد وقت التدفئة من التعلم. ينطبق على الثرموستات الرئيسي ولا يغيّر أي تحكم؛ وتظل التوقعات تعتبر التدفئة مشغّلة بالكامل أو متوقفة. اتركه فارغًا إذا كانت التدفئة تعمل أو تتوقف فقط.",
-  "settings.heating_output_entity.label": "قدرة التدفئة، ألفا",
-  "settings.week.today": "اليوم، الآن {time}",
-  "settings.week.awake": "مستيقظ {times}",
-  "settings.week.all_day": "طوال اليوم",
-  "settings.week.temps": "التدفئة {heat}، التبريد {cool}",
-  "settings.week.taken_by": "{period} {times}: الأولوية لـ {winner}",
-  "settings.week.taken_by_sleep": "{period} {times}: الأولوية لساعات النوم",
-  "settings.week.on_off": "{period} تتبع كيان تشغيل/إيقاف، لذا لا تُعرف أوقاتها مسبقًا.",
-  "settings.week.empty": "{period} بلا أوقات بعد: جدولها فارغ.",
-  "settings.week.unreadable": "{period}: لا يمكن قراءة جدولها الآن.",
-  "settings.week.unreadable_effect": "تُطبَّق درجات حرارة الراحة المعتادة إلى أن تصبح قراءته ممكنة من جديد.",
-  "settings.week.foot": "تُطبَّق فترات الراحة عندما يكون أحد في المنزل ومستيقظًا. تُعدَّل الأوقات في Home Assistant.",
-  "settings.week.open_helpers": "فتح الأدوات المساعدة في Home Assistant"
+  "settings.heating_output_entity.label": "قدرة التدفئة، ألفا"
 }

@@ -403,17 +403,5 @@
   "settings.periods.heat": "Temperatura ogrzewania",
   "settings.periods.cool": "Temperatura chłodzenia",
   "settings.heating_output_entity.description": "Opcjonalnie, funkcja testowa. Liczba lub czujnik od 0 do 100 pokazujący, z jaką mocą pracuje ogrzewanie, dla kotła lub pompy ciepła z regulacją mocy (na przykład poziom modulacji). Climate Advisor uczy się wtedy domu na podstawie rzeczywistej mocy, zamiast liczyć każdą minutę grzania jako pełną moc. Gdy wartości nie da się odczytać, czas grzania jest pomijany w nauce. Dotyczy głównego termostatu i nie zmienia sterowania; prognozy nadal zakładają ogrzewanie całkiem włączone lub wyłączone. Pozostaw puste, jeśli ogrzewanie tylko się włącza i wyłącza.",
-  "settings.heating_output_entity.label": "Moc ogrzewania, alfa",
-  "settings.week.today": "Dziś, teraz {time}",
-  "settings.week.awake": "Pora czuwania {times}",
-  "settings.week.all_day": "cały dzień",
-  "settings.week.temps": "ogrzewanie {heat}, chłodzenie {cool}",
-  "settings.week.taken_by": "{period} {times}: pierwszeństwo ma {winner}",
-  "settings.week.taken_by_sleep": "{period} {times}: pierwszeństwo mają godziny snu",
-  "settings.week.on_off": "{period} zależy od encji wł./wył., więc godziny nie są znane z wyprzedzeniem.",
-  "settings.week.empty": "{period} nie ma jeszcze godzin: harmonogram jest pusty.",
-  "settings.week.unreadable": "{period}: harmonogramu nie można teraz odczytać.",
-  "settings.week.unreadable_effect": "Do czasu ponownego odczytu obowiązują zwykłe temperatury komfortu.",
-  "settings.week.foot": "Okresy komfortu obowiązują, gdy ktoś jest w domu i nie śpi. Godziny edytuje się w Home Assistant.",
-  "settings.week.open_helpers": "Otwórz pomocników w Home Assistant"
+  "settings.heating_output_entity.label": "Moc ogrzewania, alfa"
 }

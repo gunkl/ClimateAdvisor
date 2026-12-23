@@ -3,7 +3,7 @@
    Assistant's own options flow to change anything. No write path exists here. */
 (function () {
   'use strict';
-  var $ = ND.$, esc = ND.esc, C = null, X = null, AI = null, loaded = false, cfgErr = null, loadedAt = 0;
+  var $ = ND.$, esc = ND.esc, C = null, X = null, AI = null, loaded = false, cfgErr = null;
   var DESC_KEY = 'climate_advisor_nd_show_desc';
 
   // Issue #1341: catalog text (settings.*). T() renders through CAI18N; every result is escaped (esc) or set with
@@ -123,7 +123,7 @@
     var nChanged = X && X.changed ? Object.keys(X.changed).length : null;
     $('set-count').textContent = nChanged != null ? T('count_changed', { shown: total, total: C.length, changed: nChanged }) : T('count', { shown: total, total: C.length });
     $('set-changed').disabled = !X;
-    renderTou(); renderWeek(); renderPeriods(); renderIntegrations();
+    renderTou(); renderPeriods(); renderIntegrations();
   }
 
   // Issue #1911: each room's own settings (the stored list `rooms`, sent read-only by settings_extra with every field
@@ -206,55 +206,6 @@
     }).join('') + '</tbody></table></div>' : '<div class="empty">' + esc(T('tou.none')) + '</div>';
   }
 
-  // Issues #2004/#2008: the next 7 days, today first: awake hours and the comfort periods that apply, in the zone's own
-  // clock times as the server sends them. A list of days, so it reads the same on a phone. Hidden without a schedule.
-  function weekTimes(p) { return p.all_day ? T('week.all_day') : touClock(p.start) + '–' + touClock(p.end); }
-  function weekMinute() { return X.schedule_week.minute + Math.floor((Date.now() - loadedAt) / 60000); }
-  function weekColor(i) { return 'var(--c' + [3, 5, 4, 1, 2][i % 5] + ')'; } // blue and orange last: they read as cooling and heating
-  function weekSwatch(i) { return '<span class="wk-sw" aria-hidden="true" style="background:' + weekColor(i) + '"></span>'; }
-  function weekDate(iso_) {
-    var d = new Date(iso_ + 'T12:00:00Z');
-    return new Intl.DateTimeFormat(CAI18N.lang, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(d);
-  }
-  function weekClock(m) { return touClock(('0' + Math.floor(m / 60) % 24).slice(-2) + ':' + ('0' + m % 60).slice(-2)); }
-  function weekBar(day, minute) {
-    var side = 'inset-inline-start:', pct = function (m) { return (m / 14.4).toFixed(2) + '%'; };
-    return '<div class="wk-bar" aria-hidden="true">' + day.strip.map(function (s) {
-      var asleep = s.what === 'sleep';
-      return '<i' + (asleep ? ' class="sleep"' : '') + ' style="' + side + pct(s.from) + ';width:' + pct(s.to - s.from) + (asleep ? '' : ';background:' + weekColor(s.what)) + '"></i>';
-    }).join('') + (minute == null ? '' : '<b style="' + side + pct(minute) + '"></b>') + '</div>';
-  }
-  function renderWeek() {
-    var w = X && X.schedule_week, list = (X && X.comfort_periods) || [];
-    $('set-week').hidden = !w;
-    if (!w) { $('set-week-body').innerHTML = ''; return; }
-    var nameOf = function (i) { var p = list[i] || {}; return p.name || p.entity || T('tou.unnamed'); };
-    var now = Math.min(weekMinute(), 1439);
-    $('set-week-body').innerHTML = '<div class="wk-axis" aria-hidden="true"><div>' + [0, 360, 720, 1080, 1440].map(function (m) { return '<span>' + esc(weekClock(m)) + '</span>'; }).join('') + '</div></div><ol class="wk">' + w.days.map(function (d, n) {
-      var today = n === 0;
-      return '<li class="wk-day' + (today ? ' today' : '') + '"' + (today ? ' aria-current="date"' : '') + '><div class="wk-name">' + esc(weekDate(d.date)) +
-        (today ? '<div class="sub">' + esc(T('week.today', { time: weekClock(now) })) + '</div>' : '') + '</div>' + weekBar(d, today ? now : null) +
-        '<ul class="wk-list">' + (d.awake.length ? '<li class="sub">' + esc(T('week.awake', { times: CAI18N.fmt.list(d.awake.map(weekTimes)) })) + '</li>' : '') +
-        d.periods.map(function (p) {
-          var t = list[p.period] || {};
-          return '<li>' + weekSwatch(p.period) + '<strong><bdi>' + esc(nameOf(p.period)) + '</bdi></strong> <bdi>' + esc(weekTimes(p)) + '</bdi> · ' +
-            esc(T('week.temps', { heat: withUnit(t.heat, t.unit), cool: withUnit(t.cool, t.unit) })) + '</li>';
-        }).join('') +
-        d.taken.map(function (p) {
-          return '<li class="sub">' + esc(p.by === 'sleep' ? T('week.taken_by_sleep', { period: iso(nameOf(p.period)), times: iso(weekTimes(p)) }) :
-            T('week.taken_by', { period: iso(nameOf(p.period)), times: iso(weekTimes(p)), winner: iso(nameOf(p.by)) })) + '</li>';
-        }).join('') + '</ul></li>';
-    }).join('') + '</ol>' + w.untimed.map(function (u) {
-      var who = { period: iso(nameOf(u.period)) }, text = u.reason === 'on_off' ? T('week.on_off', who) : u.reason === 'empty' ? T('week.empty', who) : T('week.unreadable', who);
-      return '<div class="sub" style="margin-top:4px">' + esc(text) + (u.reason === 'unreadable' ? ' ' + ND.warnIcon(T('week.unreadable_effect')) : '') + '</div>';
-    }).join('') + '<div class="sub" style="margin-top:8px">' + esc(T('week.foot')) + ' <a href="/config/helpers" target="_blank" rel="noopener">' + esc(T('week.open_helpers')) + '</a></div>';
-  }
-  // The current time moves on while the tab stays open; past midnight the days themselves are out of date.
-  function tickWeek() {
-    if (ND.active !== 'settings' || document.hidden || !X || !X.schedule_week) return;
-    if (weekMinute() >= 1440) load(); else if (!$('set-week-body').contains(document.activeElement)) renderWeek();
-  }
-
   // Issue #2004: comfort periods in priority order, temperatures already in the zone's unit. Hidden without any.
   function renderPeriods() {
     var list = (X && X.comfort_periods) || [];
@@ -292,7 +243,7 @@
     var r = await Promise.allSettled([ND.api('config'), ND.api('settings_extra'), ND.api('ai_status')]);
     C = r[0].status === 'fulfilled' ? (r[0].value.settings || []) : null; cfgErr = r[0].status === 'rejected' ? r[0].reason.message : null;
     X = r[1].status === 'fulfilled' ? r[1].value : null; AI = r[2].status === 'fulfilled' ? r[2].value : null;
-    loaded = true; loadedAt = Date.now(); render();
+    loaded = true; render();
   }
 
   function init() {
@@ -300,7 +251,6 @@
     $('set-search').addEventListener('input', render);
     $('set-desc').addEventListener('change', function () { ND.ls.set(DESC_KEY, this.checked ? '1' : '0'); render(); });
     $('set-changed').addEventListener('change', render);
-    setInterval(tickWeek, 60000);
   }
   ND.register('settings', { show: function () { load(); }, refresh: load });
   ND.on('init', init);

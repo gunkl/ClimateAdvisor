@@ -1198,6 +1198,5 @@
   "dashboard.status.steer_reason_starting": "Oczekiwanie na następne ustawienie ogrzewania lub chłodzenia",
   "dashboard.status.steer_reason_fireplace_room": "Pokój z kominkiem jest pomijany, gdy pali się ogień",
   "dashboard.status.outdoor_forecast": "Prognoza {forecast}{has_corrected, select, yes { · po korekcie {corrected}} other {}}",
-  "dashboard.core.settings_periods": "Okresy komfortu",
-  "dashboard.core.settings_week": "Najbliższe 7 dni"
+  "dashboard.core.settings_periods": "Okresy komfortu"
 }

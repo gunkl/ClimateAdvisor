@@ -19,17 +19,15 @@ from typing import Any
 
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
-from homeassistant.util import dt as dt_util
 
 from . import log_capture
 from .api import _ambiguous_zone_payload, _error_body, _get_coordinator
-from .automation import _in_sleep_window
-from .comfort_periods import live_periods, stored_periods
+from .comfort_periods import stored_periods
 from .const import CONF_GITHUB_REPO, CONF_GITHUB_TOKEN, CONFIG_METADATA, DOMAIN
 from .room_steering import CONF_SCHEDULE_END, CONF_SCHEDULE_START, WHEN_SCHEDULE, parse_clock, room_drives, room_when
 from .room_targets import room_settings_view
 from .rooms import room_has_fireplace, stored_rooms
-from .schedule_week import build_schedule_week
+from .schedule_week import zone_schedule_week
 from .scheduler import DURING_LOWER, SCHEDULE_TEMP_FIELDS, schedule_from_dict, schedule_to_dict
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta, display_temp
 
@@ -132,11 +130,10 @@ def build_settings_extra(config: dict[str, Any]) -> dict[str, Any]:
             schedules.append(row)
 
     repo = config.get(CONF_GITHUB_REPO) or ""
-    live = live_periods(config)
     return {
         "changed": changed,
         "schedules": schedules,
-        # Issue #2004: the comfort periods in priority order, and the next 7 days with each day's awake hours.
+        # Issue #2004: the comfort periods in priority order, and the 7-day calendar.
         "comfort_periods": [
             {
                 "name": p.name,
@@ -147,9 +144,7 @@ def build_settings_extra(config: dict[str, Any]) -> dict[str, Any]:
             }
             for p in stored_periods(config)
         ],
-        "schedule_week": build_schedule_week(
-            config, live, live.clock() if live is not None else dt_util.now(), lambda at: _in_sleep_window(at, config)
-        ),
+        "schedule_week": zone_schedule_week(config),
         "rooms": [room_settings_entry(room, unit) for room in stored_rooms(config)],
         "github": {
             "repo": repo,

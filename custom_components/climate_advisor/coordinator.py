@@ -56,6 +56,7 @@ from . import (
     forecast_source,
     heating_output,  # Issue #1987
     i18n,
+    linked_zones,  # Issue #1986
     log_capture,
     prediction_engines,
     process_offload,
@@ -133,7 +134,7 @@ from .comfort_family_decision import (
     decide_comfort_family,
 )
 from .comfort_period_runtime import ComfortPeriodWatch
-from .comfort_periods import comfort_setting, live_periods, saved_config
+from .comfort_periods import comfort_setting, early_edges, live_periods, saved_config
 from .comfort_stall_decision import StallReason, decide_comfort_stall, stall_margins
 from .confirmed_transition import is_confirmed, resolve_candidate_since
 from .const import (
@@ -434,6 +435,8 @@ from .const import (
 )
 from .cycle_recorder import CUT_LEARNING_EXCLUDED, CycleRecorder
 from .cycle_store import CycleStore
+from .early_start_live import STATE_KEY as EARLY_STATE_KEY
+from .early_start_live import EarlyStartLive
 from .emitter_archive import EmitterArchive, EmitterModelStore
 from .engine_inputs import (
     TOU_AV_INACTIVE,
@@ -888,6 +891,8 @@ _CHART_LOG_STATE_LOG_STRIPPED_KEYS: Final[tuple[str, ...]] = (
     "vent_on",
     "vent_bypass",
     "heat_out",  # Issue #1987: read by the nightly fits from the raw rows only
+    "near_f",  # Issue #1986: a linked room zone's main zone, read by the fits and the forecast from the raw rows only
+    "near_u",
 )
 
 # The occupancy toggles a zone can configure (home / vacation / guest): the listeners and the chart capability block.
@@ -1225,6 +1230,7 @@ _AUTO_STATUS_KEYS: Final[dict[str, str]] = {
     "resumed_door_window": "status.auto.resumed_door_window",
     "grace_period": "status.auto.grace_period",
     "tou_precondition": "status.auto.tou_precondition",
+    "early_start": "status.auto.early_start",  # Issues #2004 / #2008
     "tou_high_cost": "status.auto.tou_high_cost",
     "tou_high_cost_idle": "status.auto.tou_high_cost_idle",
     "tou_high_cost_lower": "status.auto.tou_high_cost_lower",  # Issue #1984
@@ -1648,6 +1654,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     # #1230 R5c: heat/cool also accumulate into a per-mode field so the optional daily cost estimate can use
     # each mode's own power rating. hvac_runtime_minutes stays the combined total.
+    early: EarlyStartLive | None = None  # Issues #2004 / #2008: "Start early"; class default as below
     awake: AwakeScheduleLive | None = None  # Issue #2008; class default for partially built coordinators in tests
     _RUNTIME_MODE_FIELD: dict[str, str] = {
         "heat": "hvac_heat_runtime_minutes",
@@ -1732,6 +1739,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._unsub_bed_timer: Any | None = None
         self._pending_schedule_times: dict[str, str] = {}
         self.awake = AwakeScheduleLive(self)  # Issue #2008
+        self.early = EarlyStartLive(self)
         self._held_schedule_at: dict[str, str] = {}  # when each held change was held (saved with it, Issue #890)
         self._restored_held_schedule_times: Any = None  # the stored waiting changes, applied by async_setup
         self._unsub_dw_listeners: list[Any] = []
@@ -5091,6 +5099,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:
             _LOGGER.warning("Blind-fan recovery check failed on thermal tick; sampling continues", exc_info=True)
         self._tick_heating_output()  # Issue #1987 (never raises)
+        self._tick_neighbour()  # Issue #1986 (never raises)
         self._cycle_tick()  # Issue #1512: coast windows that elapsed, outdoor, flags
         self._source_observe(dt_util.now())  # Issue #1546 (part 2): which source runs (never raises)
         self._tick_thermal_learning(dt_util.now())  # Issue #1545: end of the after-heat tail, the 7-day reminder
@@ -5344,6 +5353,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._restored_held_schedule_times = (state or {}).get(HELD_KEY)
         if self.awake is not None:
             self.awake.restore((state or {}).get(AWAKE_STATE_KEY))  # Issue #2008
+        if self.early is not None:
+            self.early.restore((state or {}).get(EARLY_STATE_KEY))
 
         if not state:
             _LOGGER.debug("No persisted state found — starting fresh")
@@ -5871,6 +5882,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ),
             # Issue #2008: additive too, and written only while an awake schedule is in use.
             **({AWAKE_STATE_KEY: in_use} if self.awake is not None and (in_use := self.awake.to_state()) else {}),
+            **({EARLY_STATE_KEY: begun} if self.early is not None and (begun := self.early.to_state()) else {}),
             "vent_window_k_backfill_v2": self._vent_window_k_backfill_v2,
             "vent_fan_k_backfill_v2": self._vent_fan_k_backfill_v2,
             "vent_k_relearn_1505": getattr(self, "_vent_k_relearn_1505", False),
@@ -11932,6 +11944,53 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a chart row must never break thermal sampling
             _LOGGER.debug("heating output tick failed", exc_info=True)
 
+    def _linked_main(self) -> Any:
+        """The main zone this room zone is linked to (Issue #1986) when it is loaded, else None (ordinary zones too)."""
+        main_id = linked_zones.main_zone_id(getattr(self, "config", None))
+        if main_id is None or main_id == getattr(self, "_entry_id", None):
+            return None
+        from .zone_registry import get_coordinator  # noqa: PLC0415 - local, like the other zone_registry uses here
+
+        return get_coordinator(self.hass, main_id)
+
+    def _read_chart_neighbour(self) -> dict[str, float | None]:
+        """``near_f`` / ``near_u`` for a linked room zone's chart row (Issue #1986); nothing for any other zone."""
+        main = self._linked_main()
+        if main is None:
+            return {}
+        return linked_zones.row_columns(
+            main._get_indoor_temp_with_provenance().primary_value,
+            main._read_chart_hvac_action(),
+            main._read_chart_heating_output().get("heat_out"),
+        )
+
+    def _tick_neighbour(self) -> None:
+        """5-minute tick (Issue #1986): a chart row when the main zone moved since the last one. Never raises."""
+        try:
+            columns = self._read_chart_neighbour()
+            if columns and linked_zones.needs_row(self._chart_log.last_entry(), columns):
+                self._spawn(
+                    _append_thermostat_chart_row(self, self._read_chart_hvac_action(), event="linked_zone_change")
+                )
+        except Exception:  # noqa: BLE001 - a chart row must never break thermal sampling
+            _LOGGER.debug("linked zone tick failed", exc_info=True)
+
+    def _neighbour_forecast(self, now: datetime) -> linked_zones.NeighbourForecast | None:
+        """What a linked room zone's main zone is expected to do (Issue #1986); None for any other zone."""
+        try:
+            main = self._linked_main()
+            if main is None:
+                return None
+            return linked_zones.forecast(
+                now=now,
+                reading_f=main._get_indoor_temp_with_provenance().primary_value,
+                path=main.control_predicted_indoor(),
+                rows=self._chart_log.raw_entries(),
+            )
+        except Exception:  # noqa: BLE001 - the forecast then leaves the main zone out
+            _LOGGER.debug("linked zone forecast failed", exc_info=True)
+            return None
+
     def _zone_log_id(self) -> str:
         """Zone identifier for log lines: the config entry id, else the climate entity (Issue #1233)."""
         return self.zone_label or self.config.get("climate_entity") or "unknown"
@@ -13805,6 +13864,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 if p.start is not None and p.end is not None
             ),
             comfort_periods=self.comfort_period_windows(now, timedelta(hours=48)),  # Issue #2004
+            early_starts=self.early.planned_steps() if self.early is not None else (),
             ceiling_breach=ceiling_breach if isinstance(ceiling_breach, datetime) else None,
             nat_vent_predicted_start=_nv_predicted[0],
             nat_vent_predicted_fan_starts_at=_nv_predicted[1],  # Issue #1876: the start would begin idle
@@ -14658,6 +14718,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 if vent_input.ventilation_configured(getattr(self, "config", None))
                 else ()
             ),
+            neighbour=self._neighbour_forecast(now),  # Issue #1986: None for a zone without a link
         )
 
         # Hidden thermal-mass node: step it for the time since it was last advanced, or re-seed after a long gap.
@@ -15160,7 +15221,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """The primary engine's own house model for lead times (Issue #1517): an engine-neutral ``HouseStepper``, or
         None on a v3 zone or while the primary is still learning (the leak-aware formula then applies). Never raises."""
         if _zone_source_router(self) is None:
-            return prediction_engines.control_stepper(self, self.config)
+            main = self._neighbour_forecast(dt_util.now())  # Issue #1986: None for a zone without a link
+            if main is None:
+                return prediction_engines.control_stepper(self, self.config)
+            return prediction_engines.control_stepper(self, self.config, near=main.at_hour)
         # Issue #1546 (part 2): the shared house with the planning sources' own gains and after-heat
         try:
             planned = self._planning_gains(prediction_engines.control_state(self, self.config))
@@ -17795,6 +17859,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         chart request arrives, not the last 30-min cycle's snapshot.
         """
         self._occupancy_restore_held()  # refresh the loop-side cache the executor path reads
+        if self.early is not None:
+            self.early.resolve()  # Issues #2004 / #2008: the band below shows what starts early
         # Issue #1230 R6b: the setback depth in the band is sized with the PRIMARY engine's rates.
         self._target_band_schedule = self._build_target_band_for(
             dt_util.now(),
@@ -26258,6 +26324,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             else:
                 _ends = self._format_tou_ends(_tou.schedule_start)
                 return _status("tou_precondition", mode=_tou.mode, ends=msg_of(_ends) or "")
+        if self.early is not None and (_early := self.early.status_params()) is not None:
+            return _status("early_start", **_early)
         # Investigation D / Phase 3d: the active cost_period window itself (not just the
         # PRECONDITIONING lead-time before it) — previously invisible on the Status card
         # entirely, including the case David actually hit (a configured schedule covering
@@ -26377,6 +26445,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             out.update(self._read_chart_windows_planned())
             out.update(self._read_chart_ventilation())  # Issue #1914
             out.update(self._read_chart_heating_output())  # Issue #1987
+            out.update(self._read_chart_neighbour())  # Issue #1986
             reading = self._get_indoor_temp_with_provenance()
             source = reading.source_entity
             if isinstance(source, str) and source:
@@ -28635,6 +28704,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1102: release always runs, even if a save above raised.
             if self.awake is not None:
                 self.awake.unload()  # Issue #2008
+            if self.early is not None:
+                self.early.unload()
             self._perf_stop()  # Issue #1730: the loop-lag probe's reference (the last zone cancels it)
             self._v4_cancel_fit()  # Issue #1230 R1: a running fit's result is dropped; the executor thread just ends
             # Cancel any pending occupancy away setback timer
@@ -29450,6 +29521,10 @@ def _compute_target_band_schedule(
                     upper = pre_cool_target
                 else:
                     upper = sleep_cool
+
+        # Issues #2004 / #2008: a planned or running "Start early", as select_comfort_band() applies it.
+        if not (restore_hold and ts <= now):
+            lower, upper = early_edges(config, ts, lower, upper, ramp=timedelta(hours=wake_ramp_h))
 
         # Issue #1984 (part B): a Lower / Off high-cost period covering this hour, as select_comfort_band() applies it.
         for _peak in tou_peaks:

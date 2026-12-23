@@ -307,5 +307,6 @@
   "status.hold.peak_off_heat": "Chauffage coupé pendant les heures de pointe, jusqu’à la température minimale sûre, {heat}",
   "status.hold.peak_off_heat_lc": "chauffage coupé pendant les heures de pointe, jusqu’à la température minimale sûre, {heat}",
   "status.hold.peak_off_cool": "Climatisation coupée pendant les heures de pointe, jusqu’à la température maximale sûre, {cool}",
-  "status.hold.peak_off_cool_lc": "climatisation coupée pendant les heures de pointe, jusqu’à la température maximale sûre, {cool}"
+  "status.hold.peak_off_cool_lc": "climatisation coupée pendant les heures de pointe, jusqu’à la température maximale sûre, {cool}",
+  "status.auto.early_start": "démarrage en avance — {mode, select, cool {climatisation} other {chauffage}} pour atteindre {temp} à {time}{learning, select, yes { (avance fixe pour l’instant : ce logement n’est pas encore assez bien connu)} other {}}"
 }

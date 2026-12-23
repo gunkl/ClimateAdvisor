@@ -290,6 +290,17 @@ SENTENCES: dict[str, Sentence] = dict(
             "only for a cool-mode TOU precondition in the future",
             "lead time is the scheduler's own, not recomputed",
         ),
+        *(
+            _s(
+                f"pre_{mode}_start.early",
+                f"{{t}}: CA starts {mode}ing early, to reach {{target}} by {{ready}}.",
+                {"t": "time", "target": "temp", "ready": "time"},
+                "early_start_live.EarlyStartLive.planned_steps",
+                "only for a schedule with Start early on, while the start is ahead",
+                "lead time is early_start's own, not recomputed",
+            )
+            for mode in ("cool", "heat")
+        ),
         _s(
             "pre_heat_start.tou",
             "{t}: CA pre-heats to {target} ahead of the high-cost period at {start}.",
@@ -885,6 +896,8 @@ class TimelineSnapshot:
     tou_peaks: Sequence[tuple[datetime, datetime]] = ()
     # Issue #2004: the comfort periods ahead, as (start, end, name). Their band comes from ``band_at`` too.
     comfort_periods: Sequence[tuple[datetime, datetime, str]] = ()
+    # Issues #2004 / #2008: the planned early starts, as (start, ready by, mode, temperature); their band: ``band_at``.
+    early_starts: Sequence[tuple[datetime, datetime, str, float]] = ()
     ceiling_breach: datetime | None = (
         None  # R3b: nat_vent_plan ceiling_breach_time (AC switches on to hold the ceiling)
     )
@@ -1303,6 +1316,7 @@ def build_segments(snap: TimelineSnapshot, end: datetime) -> list[Segment]:
                 cuts.add(cut)
     for period_start, period_end, _name in snap.comfort_periods:  # Issue #2004: on time too
         cuts.update(cut for cut in (period_start, period_end) if start < cut < end)
+    cuts.update(early[0] for early in snap.early_starts if start < early[0] < end)
     ordered = sorted(cuts)
     segments: list[Segment] = []
     for i, cut in enumerate(ordered):
@@ -2779,6 +2793,18 @@ def build_timeline(
             target_f=snap.tou_target,
             mode=snap.tou_mode,
         )
+
+    for early_at, ready_at, early_mode, early_target in snap.early_starts:
+        if early_at > now:
+            add(
+                early_at,
+                StepKind.PRECOOL_START if early_mode == "cool" else StepKind.PREHEAT_START,
+                f"pre_{early_mode}_start.early",
+                "medium",
+                {"t": early_at, "target": early_target, "ready": ready_at},
+                target_f=early_target,
+                mode=early_mode,
+            )
 
     # R3b: the three automation-executed actions Next Automation lists that earlier kinds do not cover.
     fan = {"whole_house_fan": "whole-house fan", "hvac_fan": "HVAC fan"}.get(snap.fan_mode)

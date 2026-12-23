@@ -215,5 +215,11 @@
   "timeline.step_short.setpoint_change.comfort_period_start": "आराम अवधि {name} शुरू होती है: घर को {floor} और {ceiling} के बीच रखता है।",
   "timeline.step_short.setpoint_change.comfort_period_end": "आराम अवधि {name} समाप्त होती है: {floor} से {ceiling} पर लौट आता है।",
   "timeline.next_automation.comfort_period_start": "आराम अवधि {name} शुरू — {floor} से {ceiling}",
-  "timeline.next_automation.comfort_period_end": "आराम अवधि {name} समाप्त — वापस {floor} से {ceiling}"
+  "timeline.next_automation.comfort_period_end": "आराम अवधि {name} समाप्त — वापस {floor} से {ceiling}",
+  "timeline.step.pre_heat_start.early": "{t}: CA {ready} तक {target} पर पहुँचने के लिए पहले हीटिंग शुरू करता है।",
+  "timeline.step.pre_cool_start.early": "{t}: CA {ready} तक {target} पर पहुँचने के लिए पहले कूलिंग शुरू करता है।",
+  "timeline.step_short.pre_heat_start.early": "{ready} तक {target} पर पहुँचने के लिए पहले हीटिंग शुरू करता है।",
+  "timeline.step_short.pre_cool_start.early": "{ready} तक {target} पर पहुँचने के लिए पहले कूलिंग शुरू करता है।",
+  "timeline.next_automation.preheat_start.early": "समय पर {temp} के लिए पहले हीटिंग",
+  "timeline.next_automation.precool_start.early": "समय पर {temp} के लिए पहले कूलिंग"
 }

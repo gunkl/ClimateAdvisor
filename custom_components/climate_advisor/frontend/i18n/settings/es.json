@@ -406,6 +406,10 @@
   "settings.periods.cool": "Temperatura de refrigeración",
   "settings.heating_output_entity.description": "Opcional, función de prueba. Un número o sensor de 0 a 100 que indica con qué potencia trabaja la calefacción, para una caldera o bomba de calor que modula (por ejemplo, su nivel de modulación). Climate Advisor aprende entonces la casa a partir de la potencia real en lugar de contar cada minuto de calefacción como plena potencia. Mientras no se pueda leer, el tiempo de calefacción queda fuera del aprendizaje. Se aplica al termostato principal y no cambia ningún control; las previsiones siguen considerando la calefacción encendida del todo o apagada. Déjelo vacío si la calefacción solo se enciende y se apaga.",
   "settings.heating_output_entity.label": "Potencia de calefacción, alfa",
+  "settings.awake_start_early.label": "Empezar antes para el despertar",
+  "settings.awake_start_early.description": "Desactivado: la calefacción o la refrigeración empieza a la hora de despertarse. Activado: empieza antes, para que la casa esté a tu temperatura de confort cuando te despiertes. Solo funciona con un Horario despierto.",
+  "settings.periods.start_early": "Empezar antes",
+  "settings.start_early.learning": "Climate Advisor aún no conoce bien esta casa, así que «Empezar antes» usa {minutes} minutos fijos para la calefacción. Hasta entonces, la casa puede estar lista demasiado pronto o demasiado tarde.",
   "settings.switch_back_delay_seconds.description": "Cuando el otro termostato ya ha tomado el relevo: cuánto tiempo debe responder el primero sin interrupción antes de recuperar su tarea. Si vuelve a fallar, la espera empieza de nuevo. Mientras tanto, el otro mantiene la casa confortable. Con 0 vuelve al momento. Se aplica al momento.",
   "settings.switch_back_delay_seconds.label": "Espera antes de volver"
 }

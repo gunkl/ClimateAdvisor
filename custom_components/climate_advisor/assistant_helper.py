@@ -1230,10 +1230,17 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             GuideStep(("second_climate_entity", "second_heating_system", "heat_source")),
             GuideStep(("second_main_sensor_location",), "Optional, with a main sensor away from the thermostats."),
             GuideStep(
-                ("backup_takeover", "backup_takeover_delay_seconds", "backup_takeover_margin_f"),
+                (
+                    "backup_takeover",
+                    "backup_takeover_delay_seconds",
+                    "backup_takeover_margin_f",
+                    "switch_back_delay_seconds",
+                ),
                 "Optional: when the thermostat in use stops responding, how long to wait (2 minutes unless you change "
                 "it) and what then: the other one takes over right away, only when it gets too cold or hot, or never. "
-                "Past a safe temperature it always takes over.",
+                "Past a safe temperature it always takes over. "
+                "When the first one responds again, it gets its job back after responding without a break for 10 "
+                "minutes unless you change it (0: at once).",
             ),
         ),
         doc="docs/configuration-options.md#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546",
@@ -1254,6 +1261,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "What happens when one thermostat goes offline?",
             "Start the backup heat only when it gets cold",
             "Wait longer before the backup takes over",
+            "When does it go back to the main thermostat?",
             "Which system heats the house?",
             "Turn off one of the thermostats when we are away",
         ),

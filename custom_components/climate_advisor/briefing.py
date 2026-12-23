@@ -1163,7 +1163,7 @@ def _tldr_msg(
         )
 
     periods = _periods_msg(facts, now or dt_util.now(), temp_unit)
-    if periods is not None:  # Issue #2004: the row above is the normal temperature; these are the hours it is not held
+    if periods is not None:  # Issue #2004: the row above is what is held now; these are the hours that differ
         hvac_row = i18n.Msg("briefing.lines", first=hvac_row, rest=periods)
 
     # --- Windows row ---

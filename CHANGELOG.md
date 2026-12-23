@@ -11,6 +11,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Fixed
 - **#2008: The help text for Wake-up Time was wrong.** It said Climate Advisor starts warming or cooling before this time. The comfort temperature starts at the wake-up time, as it always has.
 
+## [1.0.89] — 2026-12-23
+
+### Added
 - **#2009: New Heating system choice, Single room heater.** For one heater without ducts, such as a gas wall heater, a pellet stove with a thermostat or an electric heater. The Rooms card no longer suggests turning a valve you don't have: it says rooms away from the heater are normally cooler and points to each room's **Target offset**. Blower features are left out, and an air conditioner in the same zone works as before. Climate Advisor learns how the heater's warmth builds up and fades, like it does for radiators. Changing from Radiators keeps what was learned. Homes on another Heating system don't change. A stove you light by hand can't be controlled.
 
 ### Developer

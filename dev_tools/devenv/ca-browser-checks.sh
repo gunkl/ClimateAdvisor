@@ -9,3 +9,4 @@ export CA_CHROME="$(command -v google-chrome)" NODE_PATH="$pw/node_modules"
 node tests/rooms_tooltip_1930.cjs
 node tests/page_versions_1934.cjs
 node tests/status_card_links_1939.cjs
+node tests/settings_periods_2004.cjs

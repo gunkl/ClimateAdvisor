@@ -3,6 +3,14 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.111] — 2026-12-23
+
+### Added
+- **#1943: Ask Home Assistant's assistant "Why is it cooler right now?" at night.** It now sees whether a zone is on its night temperatures and which ones they are, in your unit. The answer comes from what the thermostat is told, not from the clock, so it is right with an awake schedule, an overnight pre-cool, Start early, an expected arrival, while you are away and after a change by hand. Your bedtimes and sleep history are not shared.
+
+### Developer
+- #1943: describe_zone `night_temperatures` (`apply_now`, `heat`, `cool`) from `ComfortBand.night`, which `select_comfort_band` sets (display only, not compared), and `assistant_helper.night_temperatures`.
+
 ## [1.0.110] — 2026-12-23
 
 ### Fixed

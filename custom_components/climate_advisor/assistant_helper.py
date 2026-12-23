@@ -1329,6 +1329,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "not the hallway, reaches the temperature that applies."
             ),
             GuideStep(
+                note="It is cooler (or warmer) at night because the sleep temperatures apply from bedtime to wake-up "
+                "time. An overnight pre-cool or a high-cost period set to Lower can move them further. The bedroom "
+                "sensor only decides which room is measured. Asking what a zone is doing says whether they apply now."
+            ),
+            GuideStep(
                 note="With Start early on, the temperature of the next wake-up or comfort period applies ahead of its "
                 "time, also in the sleep hours. Never while Away or on Vacation, and it waits for the end of a "
                 "high-cost period set to Lower or Off."
@@ -1351,6 +1356,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Which setting comes first at night?",
             "Two features want a different temperature, which one applies?",
             "Does a comfort period still count during peak hours?",
+            "Why is it cooler right now?",
             "Is the house warm for my arrival even though it is on away?",
         ),
     ),
@@ -2283,6 +2289,17 @@ def entity_problem(config_key: str, entity_id: str, name: str, criticality: str,
     return problem(
         "entity", summary, todo, setting=config_key, entity_id=entity_id, status=status, importance=criticality
     )
+
+
+def night_temperatures(band: Any, *, in_control: bool, unit: str) -> dict[str, Any]:
+    """describe_zone's ``night_temperatures``: whether the thermostat is held to the zone's night (sleep) temperatures
+    now, and to which ones. ``band``: the band the thermostat commands use, never the clock. ``in_control``: Climate
+    Advisor is setting that band (not with its Automation switch off, a manual change, an open door or window or a fan
+    session). ``heat`` / ``cool`` are the range held, so they include an overnight pre-cool or a Lower high-cost
+    period; left out when night temperatures do not apply. Shares no bedtime or wake-up time."""
+    if not (in_control and getattr(band, "night", False) is True):
+        return {"apply_now": False}
+    return {"apply_now": True, "heat": display_temp(band.floor, unit), "cool": display_temp(band.ceiling, unit)}
 
 
 # --------------------------------------------------------------------------------------------------------------------

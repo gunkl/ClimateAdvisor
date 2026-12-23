@@ -49,7 +49,6 @@ from .early_start import (
     MODE_COOL,
     MODE_HEAT,
     STATE_NONE,
-    EarlyStart,
     EarlyTarget,
     fixed_lead_minutes,
     resolve_early_start,
@@ -65,6 +64,7 @@ _LOGGER = logging.getLogger(__name__)
 EMPTY_MODES = (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
 HORIZON = timedelta(hours=24)  # a start is worked out once the window is this near; the forecast reaches no further
 _BEFORE = timedelta(minutes=1)
+_KEEP_RUNNING = timedelta(hours=1)  # a later estimate this close: stopping and starting again saves nothing
 _LATE_SLACK = timedelta(minutes=15)  # the time to warm up has a margin in it: a little over is still on time
 _MAX_REACH_MINUTES = 24 * 60.0
 
@@ -89,6 +89,8 @@ class ArrivalWindowLive:
         self.window: ArrivalWindow | None = None
         self.plan: ArrivalPlan | None = None
         self._cancel: Callable[[], None] | None = None
+        self._followers: list[ArrivalWindowLive] = []
+        self._followed = False  # the window came from the main zone (``follow``)
 
     # ---- what the rest of Climate Advisor asks ----
 
@@ -181,7 +183,8 @@ class ArrivalWindowLive:
         self.window = window_from_state(raw)
 
     def to_state(self) -> dict[str, str] | None:
-        return self.window.to_state() if self.window is not None else None
+        """Saved with the zone; a followed window is the main zone's to save."""
+        return self.window.to_state() if self.window is not None and not self._followed else None
 
     def apply_setting(self, data: Mapping[str, Any]) -> None:
         """The grace was saved: it applies at once, without a reload."""
@@ -200,13 +203,17 @@ class ArrivalWindowLive:
     async def async_set(self, earliest: datetime, latest: datetime) -> None:
         """Take a new window (it replaces the one there was); ``ArrivalWindowError`` when it makes no sense."""
         window = new_window(dt_util.as_utc(earliest), dt_util.as_utc(latest), dt_util.utcnow())
-        was_preparing = self.preparing
-        if self.window is not None:
-            self._emit_event("arrival_window_cleared", reason="replaced")
+        self._followed = False
+        await self._async_take(window)
+        for room in tuple(self._followers):
+            await room._async_follow(window)
+
+    async def _async_take(self, window: ArrivalWindow) -> None:
+        running = self.window if self.preparing else None
         self.window = window
         self._emit_event("arrival_window_set")
-        self.resolve()
-        await self._async_changed(write=was_preparing or self.preparing)
+        self.resolve(running)
+        await self._async_changed(write=(running is not None) != self.preparing)
 
     async def async_clear(self) -> bool:
         """Forget the window; the house goes back to Away or Vacation. False when there was none."""
@@ -216,7 +223,33 @@ class ArrivalWindowLive:
         self._emit_event("arrival_window_cleared", reason="service")
         self._forget()
         await self._async_changed(write=was_preparing)
+        for room in tuple(self._followers):
+            await room._async_follow(None)
         return True
+
+    # ---- a room zone that is home and away with its main zone (Issue #1986) ----
+
+    def follow(self, main: ArrivalWindowLive) -> Callable[[], None]:
+        """Use ``main``'s window here from now on: a window set or cleared there is set or cleared here, and the one
+        there already is taken over at the next cycle. Each zone keeps its own lead time, temperatures and grace; only
+        the main zone sends the notice. An arrival ends each window through that zone's own occupancy. Returns the
+        function that stops it."""
+        main._followers.append(self)
+        if self.window is None and main.window is not None:
+            self.window, self._followed = replace(main.window, started_at=None), True
+
+        def _stop() -> None:
+            if self in main._followers:
+                main._followers.remove(self)
+
+        return _stop
+
+    async def _async_follow(self, window: ArrivalWindow | None) -> None:
+        if window is not None:
+            self._followed = True
+            await self._async_take(replace(window, started_at=None))
+        elif self._followed:
+            await self.async_clear()
 
     def occupancy_changed(self, old: str, new: str) -> None:
         """Somebody arrived: the window has done its work. Away to Vacation (or back) keeps it."""
@@ -230,8 +263,12 @@ class ArrivalWindowLive:
 
     # ---- the decision ----
 
-    def resolve(self) -> None:
-        """Plan again from the room, the forecast and the prices now. Nothing is written to the thermostat here."""
+    def resolve(self, running: ArrivalWindow | None = None) -> None:
+        """Plan again from the room, the forecast and the prices now. Nothing is written to the thermostat here.
+
+        ``running``: the window the house was already getting ready for when a new one came (a new estimate of the same
+        trip). It goes on without a pause, unless the new window opens and has to start more than ``_KEEP_RUNNING``
+        later."""
         c = self._coord
         c.config.pop(ARRIVAL_KEY, None)  # the bands read below are the ones without this window
         self.plan = None
@@ -251,7 +288,14 @@ class ArrivalWindowLive:
             self._arm(min(until, max(window.earliest - HORIZON, now + timedelta(minutes=5))))
             return
         self.plan = plan = self._plan(window, now, day)
-        if window.started_at is None and plan.start_at <= now:
+        if (
+            window.started_at is None
+            and running is not None
+            and (window.earliest <= running.earliest + _KEEP_RUNNING or plan.start_at <= now + _KEEP_RUNNING)
+        ):
+            self.window = window = replace(window, started_at=running.started_at)
+            self.plan = plan = self._plan(window, now, day)
+        elif window.started_at is None and plan.start_at <= now:
             self.window = window = replace(window, started_at=now)
             self._emit_event("arrival_preheat_started")
             c._spawn(c._async_save_state())  # noqa: SLF001 - a restart goes on from here
@@ -296,24 +340,25 @@ class ArrivalWindowLive:
             room = c._get_indoor_temp()  # noqa: SLF001
             if now < ready_at or room is None:
                 return ArrivalPlan(ready_at, ready_at)
+            # The window is open: say so while the room is still short of it, and when it gets there.
             short = MODE_HEAT if room < goal.floor - 1.0 else MODE_COOL if room > goal.ceiling + 1.0 else None
-            return ArrivalPlan(ready_at, ready_at, short if short and self._can(short, now) else None)
+            if short is None or not self._can(short, now):
+                return ArrivalPlan(ready_at, ready_at)
+            edge = goal.floor if short == MODE_HEAT else goal.ceiling
+            learning = fixed_lead_minutes(model, stepper, system, short) is not None
+            late = self._late(short, edge, ready_at, window.started_at or now, now, learning)
+            return ArrivalPlan(ready_at, ready_at, short, edge, learning, late)
         start = found.start_at
         for peak_start, peak_end in peaks:
             if peak_start <= start < peak_end:
                 start = peak_end
         begun = window.started_at or min(start, ready_at)
-        # The fixed time of a home that is not learned yet counts from the start; a learned one is worked out again now.
-        base = begun if found.learning else max(begun, now)
-        behind = found.capped or start > ready_at or found.start_at <= now
-        return ArrivalPlan(
-            begun,
-            ready_at,
-            found.mode,
-            found.goal,
-            found.learning,
-            self._late(found, base, model, stepper, system) if behind else None,
-        )
+        late = None
+        if found.mode is not None and found.goal is not None and (found.capped or start > ready_at or start <= now):
+            late = self._late(
+                found.mode, found.goal, ready_at, max(begun, start) if start > now else begun, now, found.learning
+            )
+        return ArrivalPlan(begun, ready_at, found.mode, found.goal, found.learning, late)
 
     def _can(self, mode: str | None, now: datetime) -> bool:
         """Whether the zone can heat (cool) for the arrival. Asked as if getting ready had begun: a thermostat set to
@@ -326,51 +371,54 @@ class ArrivalWindowLive:
             c.config.pop(ARRIVAL_KEY, None)
 
     def _late(
-        self, found: EarlyStart, start: datetime, model: Any, stepper: Any, system: str | None
+        self, mode: str, goal: float, ready_at: datetime, since: datetime, now: datetime, learning: bool
     ) -> datetime | None:
-        """When the house is comfortable, if that is after the time it should be ready."""
+        """When the house is comfortable, if that is noticeably after the time it should be ready. The fixed time of a
+        home that is not learned yet counts from the start (``since``); a learned one is worked out again now."""
         c = self._coord
         room = c._get_indoor_temp()  # noqa: SLF001
-        if room is None or found.mode is None:
+        if room is None:
             return None
-        cooling = found.mode == MODE_COOL
+        model, stepper = c.control_thermal_model(c._thermal_model) or {}, c.control_house_stepper()  # noqa: SLF001
+        cooling = mode == MODE_COOL
+        fixed = fixed_lead_minutes(model, stepper, c.config.get(CONF_HEATING_SYSTEM), mode)
         minutes = compute_lead_minutes_from_rate(
-            delta_t=(room - found.goal) if cooling else (found.goal - room),
-            rate=(model or {}).get("cooling_rate_f_per_hour" if cooling else "heating_rate_f_per_hour"),
+            delta_t=(room - goal) if cooling else (goal - room),
+            rate=model.get("cooling_rate_f_per_hour" if cooling else "heating_rate_f_per_hour"),
             min_minutes=EARLY_MIN_MINUTES,
             max_minutes=_MAX_REACH_MINUTES,
             safety_multiplier=EARLY_SAFETY_MULTIPLIER,
-            fallback_minutes=fixed_lead_minutes(model, stepper, system, found.mode or MODE_HEAT)
-            or EARLY_FALLBACK_MINUTES,
+            fallback_minutes=fixed or EARLY_FALLBACK_MINUTES,
             start_temp=room,
-            target_temp=found.goal,
-            outdoor_temp=c._outdoor_forecast_at(found.target.ready_at),  # noqa: SLF001
-            k_passive=(model or {}).get("k_passive"),
+            target_temp=goal,
+            outdoor_temp=c._outdoor_forecast_at(ready_at),  # noqa: SLF001
+            k_passive=model.get("k_passive"),
             cooling=cooling,
             house_stepper=stepper,
             outdoor_at=c._outdoor_forecast_at,  # noqa: SLF001
-            event_ts=found.target.ready_at,
-            confidence=(model or {}).get("confidence_k_passive", (model or {}).get("confidence", "none")),
+            event_ts=ready_at,
+            confidence=model.get("confidence_k_passive", model.get("confidence", "none")),
             warn_label=None,
         )
-        at = start + timedelta(minutes=minutes)
-        return at if at > found.target.ready_at + _LATE_SLACK else None
+        at = (since if learning else max(since, now)) + timedelta(minutes=minutes)
+        return at if at > max(now, ready_at + _LATE_SLACK) else None
 
     # ---- the end ----
 
     def _forget(self) -> None:
         self.window = self.plan = None
+        self._followed = False
         self._coord.config.pop(ARRIVAL_KEY, None)
         self.unload()
         self._coord._spawn(self._coord._async_save_state())  # noqa: SLF001
 
     def _expire(self) -> None:
         """The grace is over and nobody arrived: Away or Vacation again, and one notice."""
-        c, window = self._coord, self.window
+        c, window, followed = self._coord, self.window, self._followed
         mode = c._occupancy_mode  # noqa: SLF001
         self._emit_event("arrival_window_expired", occupancy=mode)
         self._forget()
-        if window is None or mode not in EMPTY_MODES or c.automation_engine is None:
+        if window is None or followed or mode not in EMPTY_MODES or c.automation_engine is None:
             return
         c._spawn(  # noqa: SLF001
             c.automation_engine._notify(  # noqa: SLF001
@@ -412,10 +460,17 @@ class ArrivalWindowLive:
             write
             and mode in EMPTY_MODES
             and c.automation_engine is not None
+            and c._occupancy_away_timer_cancel is None  # noqa: SLF001 - just left: the end of that delay writes it
             and not c._suppress_during_startup_coalescing("arrival window")  # noqa: SLF001
             and not c.automation_engine._manual_override_active  # noqa: SLF001 - a manual change keeps its time
         ):
             c._resolve_tou_schedule_state()  # noqa: SLF001 - a bank for the empty house starts or stops with it
             await c._run_occupancy_handler(mode)  # noqa: SLF001
         await c._async_save_state()  # noqa: SLF001
+        if self.preparing and not write:
+            # Only the times moved: the plan and the cards follow without a cycle, which would send the same temperature
+            # to the thermostat again.
+            c._timeline_shadow_run("arrival")  # noqa: SLF001
+            c._push_tou_bank_card_status()  # noqa: SLF001
+            return
         c._spawn(c.async_request_refresh())  # noqa: SLF001

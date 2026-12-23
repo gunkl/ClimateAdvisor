@@ -709,13 +709,16 @@ data:
 - **High-cost periods:** if the window opens during a period set to **Lower** or **Off**, the house is made comfortable before the period starts, and then follows that period's own setting while it is empty.
 - **How far ahead** it starts comes from the same calculation as [Start early](#start-early), with the same fixed times until your home is learned. From a deep Away temperature those fixed times are often too short: in simulated homes, about half were comfortable at the earliest time before learning, and more than nine in ten after. Status says when it expects to be late.
 
-**An "I'm heading home" button.** Put this script on a dashboard button. With a travel-time sensor such as Waze it uses the real drive time:
+**An "I'm heading home" button.** Put this script on a dashboard button, or run it from an automation or a voice assistant. It works with any travel-time sensor in minutes, such as Waze or Google:
 
 ```yaml
 script:
   heading_home:
+    alias: I'm heading home
+    mode: restart
     sequence:
       - variables:
+          # 45 minutes when the travel time is not known
           minutes: "{{ states('sensor.travel_time_home') | float(45) }}"
       - action: climate_advisor.set_arrival_window
         data:
@@ -723,6 +726,10 @@ script:
           earliest: "{{ now() + timedelta(minutes=minutes) }}"
           latest: "{{ now() + timedelta(minutes=minutes + 60) }}"
 ```
+
+- **Run it again when the travel time changes:** the window moves and the heating or cooling goes on without a pause. It rests again only when the new arrival is more than an hour later and there is time to start again.
+- **Pressed late,** it starts at once. Status, and the action's answer (`comfortable_at`), say when the house will really be comfortable.
+- **Pressed before leaving, or in the first 15 minutes after,** it is kept and used once the house counts as empty.
 
 ## Schedule
 

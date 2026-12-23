@@ -624,7 +624,7 @@
   "activity.arrival_window_set": "Ankunft zwischen {from} und {until} erwartet",
   "activity.arrival_preheat_started": "Vorbereitung auf eine Ankunft zwischen {from} und {until} begonnen{mode, select, heat { (Heizen)} cool { (Kühlen)} other {}}",
   "activity.arrival_window_expired": "Bis {until} ist niemand angekommen: zurück zu den Temperaturen für {occupancy, select, vacation {Urlaub} other {Abwesend}}",
-  "activity.arrival_window_cleared": "Ankunftsfenster beendet: {reason, select, arrived {jemand ist zu Hause} replaced {ein neues wurde gesetzt} other {es wurde gelöscht}}",
+  "activity.arrival_window_cleared": "Ankunftsfenster beendet: {reason, select, arrived {jemand ist zu Hause} other {es wurde gelöscht}}",
   "activity.arrival_band": "Komforttemperaturen für eine erwartete Ankunft",
   "activity.reason_arrival_band": "eine Ankunft wird erwartet"
 }

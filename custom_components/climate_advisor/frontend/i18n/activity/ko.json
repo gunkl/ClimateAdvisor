@@ -624,7 +624,7 @@
   "activity.arrival_window_set": "{from}~{until}에 도착 예정",
   "activity.arrival_preheat_started": "{from}~{until} 도착 준비 시작{mode, select, heat { (난방)} cool { (냉방)} other {}}",
   "activity.arrival_window_expired": "{until}까지 아무도 도착하지 않음: {occupancy, select, vacation {휴가} other {외출}} 온도로 복귀",
-  "activity.arrival_window_cleared": "도착 시간대 종료: {reason, select, arrived {집에 사람이 있음} replaced {새로 설정됨} other {삭제됨}}",
+  "activity.arrival_window_cleared": "도착 시간대 종료: {reason, select, arrived {집에 사람이 있음} other {삭제됨}}",
   "activity.arrival_band": "도착 예정에 맞춘 쾌적 온도",
   "activity.reason_arrival_band": "도착 예정이 있음"
 }

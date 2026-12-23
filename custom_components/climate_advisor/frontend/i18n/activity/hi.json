@@ -624,7 +624,7 @@
   "activity.arrival_window_set": "{from} और {until} के बीच आगमन अपेक्षित",
   "activity.arrival_preheat_started": "{from} और {until} के बीच आगमन की तैयारी शुरू हुई{mode, select, heat { (हीटिंग)} cool { (कूलिंग)} other {}}",
   "activity.arrival_window_expired": "{until} तक कोई नहीं आया: {occupancy, select, vacation {छुट्टी} other {बाहर}} के तापमान फिर लागू",
-  "activity.arrival_window_cleared": "आगमन अवधि समाप्त: {reason, select, arrived {कोई घर पर है} replaced {नई अवधि तय की गई} other {इसे हटाया गया}}",
+  "activity.arrival_window_cleared": "आगमन अवधि समाप्त: {reason, select, arrived {कोई घर पर है} other {इसे हटाया गया}}",
   "activity.arrival_band": "अपेक्षित आगमन के लिए आराम के तापमान",
   "activity.reason_arrival_band": "आगमन अपेक्षित है"
 }

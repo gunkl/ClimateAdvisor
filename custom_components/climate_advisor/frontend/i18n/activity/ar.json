@@ -624,7 +624,7 @@
   "activity.arrival_window_set": "وصول متوقع بين {from} و{until}",
   "activity.arrival_preheat_started": "بدأ الاستعداد لوصول متوقع بين {from} و{until}{mode, select, heat { (تدفئة)} cool { (تبريد)} other {}}",
   "activity.arrival_window_expired": "لم يصل أحد بحلول {until}: العودة إلى درجات حرارة وضع {occupancy, select, vacation {الإجازة} other {خارج المنزل}}",
-  "activity.arrival_window_cleared": "انتهت فترة الوصول: {reason, select, arrived {يوجد شخص في المنزل} replaced {حُددت فترة جديدة} other {تم مسحها}}",
+  "activity.arrival_window_cleared": "انتهت فترة الوصول: {reason, select, arrived {يوجد شخص في المنزل} other {تم مسحها}}",
   "activity.arrival_band": "درجات حرارة الراحة لوصول متوقع",
   "activity.reason_arrival_band": "يوجد وصول متوقع"
 }

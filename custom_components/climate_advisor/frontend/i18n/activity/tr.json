@@ -624,7 +624,7 @@
   "activity.arrival_window_set": "{from} ile {until} arasında varış bekleniyor",
   "activity.arrival_preheat_started": "{from} ile {until} arasındaki varış için hazırlık başladı{mode, select, heat { (ısıtma)} cool { (soğutma)} other {}}",
   "activity.arrival_window_expired": "{until} saatine kadar kimse gelmedi: {occupancy, select, vacation {Tatil} other {Dışarıda}} sıcaklıklarına dönüldü",
-  "activity.arrival_window_cleared": "Varış aralığı bitti: {reason, select, arrived {evde biri var} replaced {yenisi ayarlandı} other {silindi}}",
+  "activity.arrival_window_cleared": "Varış aralığı bitti: {reason, select, arrived {evde biri var} other {silindi}}",
   "activity.arrival_band": "Beklenen varış için konfor sıcaklıkları",
   "activity.reason_arrival_band": "varış bekleniyor"
 }

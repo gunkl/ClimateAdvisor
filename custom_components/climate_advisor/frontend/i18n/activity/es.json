@@ -624,7 +624,7 @@
   "activity.arrival_window_set": "Llegada prevista entre las {from} y las {until}",
   "activity.arrival_preheat_started": "Empezó a prepararse para una llegada entre las {from} y las {until}{mode, select, heat { (calefacción)} cool { (refrigeración)} other {}}",
   "activity.arrival_window_expired": "Nadie llegó antes de las {until}: vuelven las temperaturas de {occupancy, select, vacation {Vacaciones} other {Fuera}}",
-  "activity.arrival_window_cleared": "Ventana de llegada terminada: {reason, select, arrived {hay alguien en casa} replaced {se definió una nueva} other {se borró}}",
+  "activity.arrival_window_cleared": "Ventana de llegada terminada: {reason, select, arrived {hay alguien en casa} other {se borró}}",
   "activity.arrival_band": "Temperaturas de confort para una llegada prevista",
   "activity.reason_arrival_band": "se espera una llegada"
 }

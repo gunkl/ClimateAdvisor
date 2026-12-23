@@ -624,7 +624,7 @@
   "activity.arrival_window_set": "預計 {from} 至 {until} 到家",
   "activity.arrival_preheat_started": "開始為 {from} 至 {until} 的到家做準備{mode, select, heat {（供暖）} cool {（製冷）} other {}}",
   "activity.arrival_window_expired": "到 {until} 無人到家：恢復{occupancy, select, vacation {度假} other {離家}}溫度",
-  "activity.arrival_window_cleared": "到家時段結束：{reason, select, arrived {有人在家} replaced {已設定新的時段} other {已清除}}",
+  "activity.arrival_window_cleared": "到家時段結束：{reason, select, arrived {有人在家} other {已清除}}",
   "activity.arrival_band": "為預計到家準備的舒適溫度",
   "activity.reason_arrival_band": "預計有人到家"
 }

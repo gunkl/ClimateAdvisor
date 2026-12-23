@@ -624,7 +624,7 @@
   "activity.arrival_window_set": "Przyjazd spodziewany między {from} a {until}",
   "activity.arrival_preheat_started": "Rozpoczęto przygotowania na przyjazd między {from} a {until}{mode, select, heat { (ogrzewanie)} cool { (chłodzenie)} other {}}",
   "activity.arrival_window_expired": "Nikt nie przyjechał do {until}: powrót do temperatur trybu {occupancy, select, vacation {Wakacje} other {Poza domem}}",
-  "activity.arrival_window_cleared": "Okno przyjazdu zakończone: {reason, select, arrived {ktoś jest w domu} replaced {ustawiono nowe} other {zostało usunięte}}",
+  "activity.arrival_window_cleared": "Okno przyjazdu zakończone: {reason, select, arrived {ktoś jest w domu} other {zostało usunięte}}",
   "activity.arrival_band": "Temperatury komfortu na spodziewany przyjazd",
   "activity.reason_arrival_band": "spodziewany jest przyjazd"
 }

@@ -85,3 +85,55 @@ async def test_coming_home_ends_it_and_bad_windows_are_refused(make_house):
     assert house.coordinator._occupancy_mode == "home" and house.coordinator.arrival.window is None
     assert round(house.thermostat.setpoint_f) == 68
     assert (await _call(house, "clear_arrival_window"))["cleared"] is False
+
+
+def _setpoint_commands(house):
+    return [c for c in house.calls if c.domain == "climate" and c.service in ("set_temperature", "set_hvac_mode")]
+
+
+async def test_the_heading_home_button_pressed_again_with_a_new_estimate(make_house):
+    """The travel time changes on the way: the window moves, the heating goes on and nothing is sent twice."""
+    house = await _house(make_house, "us")
+    coord, now = house.coordinator, dt_util.now()
+    first = await _call(
+        house, "set_arrival_window", earliest=now + timedelta(minutes=20), latest=now + timedelta(minutes=80)
+    )
+    window = first["arrival_window"]
+    assert window["state"] == "preparing" and window["comfortable_at"] is not None  # 20 minutes is too short
+    await house.advance(minutes=5)
+    assert round(house.thermostat.setpoint_f) == 68
+    commands = len(_setpoint_commands(house))
+    for minutes in (35, 25, 50):
+        again = dt_util.now()
+        moved = await _call(
+            house,
+            "set_arrival_window",
+            earliest=again + timedelta(minutes=minutes),
+            latest=again + timedelta(minutes=minutes + 60),
+        )
+        assert moved["arrival_window"]["state"] == "preparing"
+        assert moved["arrival_window"]["start"] == window["start"]
+        assert coord.data["automation_status"].code == "arrival"
+        for _ in range(5):
+            await house.advance(minutes=1)
+            assert round(house.thermostat.setpoint_f) == 68 and house.thermostat.mode == "heat"
+    assert len(_setpoint_commands(house)) == commands
+    assert not coord.automation_engine._manual_override_active
+
+
+async def test_the_button_pressed_at_home_or_just_after_leaving(make_house):
+    house = await _house(make_house, "us")
+    house.hass.states.async_set("input_boolean.home", "on")
+    await house.advance(minutes=10)
+    now = dt_util.now()
+    await _call(house, "set_arrival_window", earliest=now + timedelta(minutes=30), latest=now + timedelta(minutes=90))
+    assert house.coordinator.arrival.window is not None and not house.coordinator.arrival.preparing
+    house.hass.states.async_set("input_boolean.home", "off")
+    for _ in range(30):  # through the 15-minute away delay and past it
+        await house.advance(minutes=1)
+        assert round(house.thermostat.setpoint_f) in (61, 68)
+    assert house.coordinator._occupancy_mode == "away"
+    await house.advance(minutes=5)
+    assert house.coordinator.arrival.preparing and round(house.thermostat.setpoint_f) == 68
+    await house.advance(minutes=80)
+    assert house.coordinator.arrival.window is None and round(house.thermostat.setpoint_f) == 61

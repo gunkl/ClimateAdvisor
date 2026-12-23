@@ -158,7 +158,125 @@ def test_a_new_window_replaces_the_old_and_a_bad_one_changes_nothing():
     assert zone.arrival.window == kept
     zone.set(7 * H, 8 * H)
     assert zone.arrival.window.earliest == START + 7 * H
-    assert zone.events() == ["arrival_window_set", "arrival_window_cleared", "arrival_window_set"]
+    assert zone.events() == ["arrival_window_set", "arrival_window_set"]
+
+
+NEARLY = 2 * H - timedelta(minutes=15)  # a window at 2 h is being prepared for by now
+
+
+class Writes:
+    """The occupancy handler runs (each can write to the thermostat) and the notices sent."""
+
+    def __init__(self, zone):
+        self.runs, self.sent = [], []
+        handler = zone.c._run_occupancy_handler
+
+        async def _run(mode, *args, **kwargs):
+            self.runs.append(mode)
+            return await handler(mode, *args, **kwargs)
+
+        async def _notify(message, *_args, **_kwargs):
+            if "entity_health" not in str(getattr(message, "key", message)):  # this bare zone has no weather entity
+                self.sent.append(getattr(message, "key", message))
+
+        zone.c._run_occupancy_handler = _run
+        zone.c.automation_engine._notify = _notify
+
+
+@pytest.mark.parametrize("indoor", [61.0, 67.5])
+@pytest.mark.parametrize("move", [-10, 5, 25, 55])
+def test_a_new_estimate_of_the_same_trip_moves_the_window_without_a_pause(indoor, move):
+    zone = Zone(indoor=61.0)
+    writes = Writes(zone)
+    zone.set(2 * H, 3 * H)
+    zone.to(NEARLY)
+    assert zone.arrival.preparing and writes.runs == ["away"]
+    began = zone.arrival.window.started_at
+    zone.c._get_indoor_temp = lambda: indoor
+    zone.set(2 * H + timedelta(minutes=move), 3 * H + timedelta(minutes=move))
+    assert zone.arrival.preparing and zone.arrival.window.started_at == began
+    assert zone.arrival.window.earliest == START + 2 * H + timedelta(minutes=move)
+    zone.to(NEARLY + timedelta(minutes=20))
+    assert zone.arrival.preparing and zone.band().floor == 68.0
+    assert writes.runs == ["away"] and writes.sent == []
+    assert zone.events().count("arrival_preheat_started") == 1
+
+
+def test_a_much_later_estimate_lets_the_house_rest_and_starts_again_in_time():
+    zone = Zone()
+    writes = Writes(zone)
+    zone.set(2 * H, 3 * H)
+    zone.to(NEARLY)
+    zone.set(12 * H, 13 * H)
+    assert not zone.arrival.preparing and zone.band().floor == 60.0 and writes.runs == ["away", "away"]
+    zone.to(12 * H - timedelta(minutes=1))
+    assert zone.arrival.preparing and zone.band().floor == 68.0 and writes.sent == []
+
+
+@pytest.mark.parametrize("opens", [timedelta(minutes=5), timedelta(0), -timedelta(minutes=40)])
+def test_a_window_that_opens_now_starts_at_once_and_says_when_it_is_really_ready(opens):
+    zone = Zone()
+    zone.set(opens, 3 * H)
+    answer = zone.arrival.describe()
+    assert answer["state"] == "preparing" and answer["mode"] == "heat" and zone.band().floor == 68.0
+    ready = datetime.fromisoformat(answer["comfortable_at"])
+    assert START + timedelta(minutes=20) < ready < START + 12 * H
+    status = zone.arrival.status_params()
+    assert status["late"] == "yes" and zone.arrival.window.started_at == START
+
+
+def test_inside_the_away_delay_the_window_writes_nothing_itself():
+    zone = Zone(indoor=68.0)
+    writes = Writes(zone)
+    zone.c._occupancy_away_timer_cancel = lambda: None
+    zone.set(timedelta(0), 2 * H)
+    assert zone.arrival.preparing and writes.runs == []
+    zone.set(20 * H, 21 * H)
+    assert not zone.arrival.preparing and writes.runs == []
+
+
+def test_a_new_estimate_with_the_thermostat_off_while_away_does_not_turn_it_off_again():
+    zone = Zone({"away_strategy_main": "off_away_vacation", "safety_heat": 50.0, "safety_cool": 90.0})
+    zone.set(2 * H, 3 * H)
+    assert zone.band().floor == 50.0
+    zone.to(NEARLY)
+    assert zone.arrival.preparing and zone.band().floor == 68.0
+    zone.set(2 * H + timedelta(minutes=20), 3 * H)
+    assert zone.arrival.preparing and zone.band().floor == 68.0
+
+
+def test_a_linked_room_follows_its_main_zones_window():
+    main, room = Zone(), Zone({"comfort_heat": 66.0})
+    sent = Writes(room).sent
+    main.set(2 * H, 3 * H)
+    stop = room.arrival.follow(main.arrival)
+    with room.clock.installed():
+        room.arrival.resolve()
+    assert room.arrival.window.latest == START + 3 * H and room.arrival.plan.goal == 66.0
+    assert room.arrival.to_state() is None and main.arrival.to_state() is not None
+    main.set(4 * H, 5 * H)
+    assert room.arrival.window.earliest == START + 4 * H
+    with main.clock.installed():
+        asyncio.run(main.arrival.async_clear())
+    assert room.arrival.window is None
+    main.set(H, 2 * H)
+    room.to(3 * H)
+    assert room.arrival.window is None and not [
+        k for k in sent if "arrival" in str(k)
+    ]  # over here too, and the main zone tells it
+    stop()
+    main.set(4 * H, 5 * H)
+    assert room.arrival.window is None
+
+
+def test_a_linked_rooms_own_window_is_not_cleared_with_the_main_one():
+    main, room = Zone(), Zone()
+    room.arrival.follow(main.arrival)
+    room.set(4 * H, 5 * H)
+    with main.clock.installed():
+        assert asyncio.run(main.arrival.async_clear()) is False
+        asyncio.run(room.arrival._async_follow(None))
+    assert room.arrival.window is not None and room.arrival.to_state() is not None
 
 
 def test_clearing_brings_the_away_temperatures_back():

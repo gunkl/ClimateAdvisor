@@ -624,7 +624,7 @@
   "activity.arrival_window_set": "Приезд ожидается между {from} и {until}",
   "activity.arrival_preheat_started": "Началась подготовка к приезду между {from} и {until}{mode, select, heat { (отопление)} cool { (охлаждение)} other {}}",
   "activity.arrival_window_expired": "До {until} никто не приехал: снова температуры режима {occupancy, select, vacation {«Отпуск»} other {«Не дома»}}",
-  "activity.arrival_window_cleared": "Окно приезда завершено: {reason, select, arrived {кто-то дома} replaced {задано новое} other {оно удалено}}",
+  "activity.arrival_window_cleared": "Окно приезда завершено: {reason, select, arrived {кто-то дома} other {оно удалено}}",
   "activity.arrival_band": "Комфортные температуры к ожидаемому приезду",
   "activity.reason_arrival_band": "ожидается приезд"
 }

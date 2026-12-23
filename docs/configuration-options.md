@@ -685,6 +685,7 @@ A change to a toggle takes effect after it has held for about a minute, so a swi
 | **Wake-up Time** `wake_time` | When the household gets up. The comfort temperatures apply from this time; Climate Advisor does not heat or cool ahead of it, so set it a little earlier if you want the house comfortable when you get up. Also a `Wake-up time` entity that automations can set (see below); set a new time at least 2 hours before the bedtime that is currently set. | 06:30 | A time of day |
 | **Bedtime** `sleep_time` | When the household goes to bed. The sleep temperatures apply from here until wake-up. Also a `Bedtime` entity that automations can set (see below); set a new time at least 2 hours before the bedtime that is currently set. | 22:30 | A time of day |
 | **Awake Schedule** `awake_schedule_entity` | Gives each day its own wake-up time and bedtime, from a Home Assistant schedule that is on while the household is awake ([details](#different-times-per-day-with-a-schedule-issue-2008)). | Blank (the same times every day) | A Schedule helper |
+| **Start Early for Wake-up** `awake_start_early` | On: heating or cooling starts ahead, so the house is at your comfort temperature at the wake-up time ([details](#start-early)). Works only with an Awake Schedule. | Off (starts at the wake-up time) | On, Off |
 | **Daily Briefing Time** `briefing_time` | When the daily briefing (today's forecast, the plan and what to do with windows) is built and sent. | 06:00 | A time of day |
 
 ### Different times per day with a schedule (Issue #2008)
@@ -704,7 +705,7 @@ For later weekends, shift work or any week where days differ:
 - **Bedtime after midnight:** let the block run to the end of the day and continue it from 0:00 on the next day. Climate Advisor joins the two.
 - **Gaps under 3 hours are ignored.** A longer gap is a night, also by day (a night shift).
 - **A day without a block** uses the normal Wake-up Time and Bedtime. A late evening that ends the next morning, before the normal wake-up time, does not count as that day's block.
-- **The comfort temperatures start at the wake-up time**, never ahead of it.
+- **The comfort temperatures start at the wake-up time.** To have the house comfortable by then, turn on **Start Early for Wake-up** ([Start early](#start-early)).
 - **The Wake-up time and Bedtime entities** show the coming times while a schedule is in use. Setting them is refused with a message; change the schedule instead. The two times in Settings stay your normal times.
 - **Editing the schedule** never repeats or skips a wake-up or bedtime: a change that would put the house to sleep or wake it right now applies from the next wake-up or bedtime, also across a restart.
 - **If the schedule cannot be read** for 5 minutes (deleted, disabled), the normal times apply until it can, and the entity-problem notice says so.
@@ -836,15 +837,43 @@ Other comfort temperatures at set times, for example a warmer morning or a day w
 | **Schedule or on/off entity** `period_entity` | The period applies while this is on. A schedule helper also lets the plan show the periods ahead; any other on/off entity has no times to show. | None | A `schedule`, `binary_sensor`, `input_boolean` or `switch` |
 | **Heating temperature** `period_heat` | Replaces your comfortable heating temperature during the period. Must be below the cooling temperature. | Your comfortable heating temperature | A temperature in the zone's unit |
 | **Cooling temperature** `period_cool` | Replaces your comfortable cooling temperature during the period. | Your comfortable cooling temperature | A temperature in the zone's unit |
+| **Start early** `period_start_early` | On: heating or cooling starts ahead, so the house is at these temperatures when the period starts ([details](#start-early)). Needs a schedule helper. | Off (starts with the period) | On, Off |
 | **Place in the list** `period_position` | When two periods are on at once, the first in the list applies. | Last | 1 up to the number of periods |
 | **Delete this period** `delete_period` | Turn on and submit to delete the period you are editing. Shown only when editing. | Off | On, Off |
 
 - **When it applies.** While somebody is home (or Guest mode is on) and the house is awake. Away, Vacation and the hours between bedtime and wake-up come first.
-- **On time.** A period starts and ends when its schedule does. There is no early heating: to have the house warm by 6:00, start the schedule a little earlier.
+- **On time.** A period starts and ends when its schedule does. To have the house warm by then, turn on **Start early** for that period.
 - **Your change at the thermostat stays.** When a period starts or ends during a manual change, the change keeps its grace period, as at bedtime and wake-up. Afterwards the temperatures in force by then apply.
 - **If the schedule can't be read** (deleted, renamed or unavailable), your normal comfort temperatures apply and Climate Advisor tells you which entity is missing.
 - **Your settings are not touched.** The comfortable heating and cooling temperature entities and the Temperature Setpoints page keep showing your normal temperatures. A change to those applies outside the periods.
 - **Everything else works from the period's temperatures while it is on:** Prefer savings, time-of-use pre-heating and pre-cooling, room offsets, window cooling, the fireplace hold and the lowest and highest safe temperatures. The daily summary at the top of the briefing describes your normal temperatures; its step list shows the periods.
+
+### Start early
+
+Heating or cooling normally starts at the time you set. With **Start early** on, it starts ahead, so the house is ready at that time. It is off by default and chosen per schedule: once for the Awake Schedule and once for each comfort period that uses a schedule helper. An on/off entity shows no times ahead, so it can't start early.
+
+**How far ahead.** Climate Advisor works it out from the room temperature, the forecast and what it has learned about your home, between 30 minutes and 4 hours. A small change it expects to happen by itself gets no early start.
+
+**Until your home is learned well enough**, heating uses a fixed time, and Settings and Status say so:
+
+| Heating | Fixed time | What to expect until then |
+|---|---|---|
+| Forced air | 45 minutes | Usually ready on time |
+| Radiators | 2 hours | Usually ready, often almost an hour early |
+| A single room heater | 2 hours | Often ready; a slow stove or a small heater can still be late |
+| Underfloor | 3 hours | Often an hour early; a very slow floor or a cold morning can still be late |
+
+Cooling uses 45 minutes in every home. These figures come from simulated homes, not measurements.
+
+**When it does not start early:**
+
+- **Away or Vacation:** nothing is planned or started.
+- **You changed the thermostat, a door or window is open, a fan is cooling with outdoor air, or the fireplace holds heating:** it waits. If that ends before the set time, it starts then.
+- **A high-cost period set to Lower or Off:** it waits for the end of that period. If the set time is inside the period, the house goes to the period's own temperature.
+- **A night with an overnight pre-cool:** the pre-cool keeps the night, and the comfort temperatures start at the wake-up time.
+- **Heating or cooling is locked out** (outdoor temperature, season or equipment).
+
+Until it starts, your sleep temperatures hold. Once started, it stays on until the set time. Next Automation, the plan, the chart and the step list in the briefing show when it will start; Status says so while it runs.
 
 ## Notifications
 

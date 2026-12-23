@@ -15,7 +15,7 @@ Nothing here writes anything, and no secret leaves the server: the GitHub token 
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
@@ -29,6 +29,9 @@ from .room_targets import room_settings_view
 from .rooms import room_has_fireplace, stored_rooms
 from .scheduler import DURING_LOWER, SCHEDULE_TEMP_FIELDS, schedule_from_dict, schedule_to_dict
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta, display_temp
+
+if TYPE_CHECKING:
+    from .early_start_live import EarlyStartLive
 
 API_SETTINGS_EXTRA = "/api/climate_advisor/settings_extra"
 
@@ -92,8 +95,8 @@ def room_settings_entry(room: dict[str, Any], unit: str) -> dict[str, Any]:
     }
 
 
-def build_settings_extra(config: dict[str, Any]) -> dict[str, Any]:
-    """Pure builder (unit-testable without a coordinator)."""
+def build_settings_extra(config: dict[str, Any], early: EarlyStartLive | None = None) -> dict[str, Any]:
+    """Pure builder (unit-testable without a coordinator). ``early``: the zone's "Start early" schedules."""
     unit = config.get("temp_unit", FAHRENHEIT)
     changed: dict[str, Any] = {}
     for key, meta in CONFIG_METADATA.items():
@@ -140,10 +143,13 @@ def build_settings_extra(config: dict[str, Any]) -> dict[str, Any]:
                 "entity": p.entity,
                 "heat": display_temp(p.heat, unit),
                 "cool": display_temp(p.cool, unit),
+                "start_early": p.start_early,
                 "unit": UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT]),
             }
             for p in stored_periods(config)
         ],
+        # The fixed minutes "Start early" uses while this home is not learned well enough yet (None: learned, or off).
+        "start_early_fixed_minutes": early.learning_lead() if early is not None and early.asked_for else None,
         "comfort_period_week": [
             {"start": a.isoformat(), "end": b.isoformat(), "name": p.name, "entity": p.entity}
             for a, b, p in (live.week_ahead() if live is not None else ())
@@ -184,7 +190,7 @@ class ClimateAdvisorSettingsExtraView(HomeAssistantView):
         if not coordinator:
             return self.json(_error_body(hass, "not_loaded"), status_code=503)
         with log_capture.zone_scope(coordinator.zone_label):
-            payload = build_settings_extra(coordinator.config)
+            payload = build_settings_extra(coordinator.config, coordinator.early)
             payload["reload_needed"] = _reload_needed(hass, getattr(coordinator, "_entry_id", ""))
             return self.json(payload)
 

@@ -57,6 +57,8 @@ NEXT_AUTOMATION_LABEL_KEYS: dict[str, str] = {
         "precool_start.weather",
         "precool_start.tou",
         "preheat_start.tou",
+        "precool_start.early",  # Issues #2004 / #2008: "Start early"
+        "preheat_start.early",
         "natvent_start.predicted",
         "natvent_start.predicted_idle",
         "ceiling_guard",
@@ -464,6 +466,8 @@ def _label_key(step: TimelineStep) -> str | None:
             if step.mode == "cool"
             else "sleep_band.check"
         )
+    if step.reason in ("pre_cool_start.early", "pre_heat_start.early"):
+        return "precool_start.early" if k == StepKind.PRECOOL_START else "preheat_start.early"
     if k == StepKind.PRECOOL_START:
         return "precool_start.tou" if step.reason == "pre_cool_start.tou" else "precool_start.weather"
     if k == StepKind.PREHEAT_START:
@@ -503,6 +507,8 @@ _TEMP_LABELS = frozenset(
         "tou_peak_end.cool",
         "tou_peak_off_start.heat",
         "tou_peak_off_start.cool",
+        "precool_start.early",
+        "preheat_start.early",
         "natvent_start.predicted_idle",  # Issue #1876: "fan starts at {temp}" = the cycling on-point (target_f)
     }
 )

@@ -44,6 +44,7 @@ from .thermal_lead_time import LEAD_MODEL_CONFIDENCES, compute_lead_minutes_from
 EARLY_MIN_MINUTES, EARLY_MAX_MINUTES, EARLY_FALLBACK_MINUTES, EARLY_SAFETY_MULTIPLIER = TOU_LEAD_BOUNDS
 MODE_HEAT = "heat"
 MODE_COOL = "cool"
+SOURCE_WAKE = "wake"  # ``EarlyTarget.source`` of a wake-up; a comfort period's is its id
 
 # Simulated homes with nothing learned (3 powers, 2 leaks, 10-55 F outdoors): ready within 15 minutes of the set time
 # in 42 % of radiator homes with 45 minutes against 96 % with 120; underfloor 12 % against 94 % with 180.
@@ -103,13 +104,54 @@ class EarlyStart:
             return None
         return (self.target.source, self.target.ready_at.isoformat(), self.mode)
 
+    @property
+    def goal(self) -> float:
+        """The temperature it works toward."""
+        return self.target.ceiling if self.mode == MODE_COOL else self.target.floor
+
     def band(self, held_floor: float, held_ceiling: float) -> tuple[float, float]:
         """The band to hold now: the held one, with the one edge that needs work moved while running."""
-        if self.state != STATE_RUNNING:
-            return held_floor, held_ceiling
+        return self.moved(held_floor, held_ceiling) if self.state == STATE_RUNNING else (held_floor, held_ceiling)
+
+    def moved(self, held_floor: float, held_ceiling: float) -> tuple[float, float]:
+        """The held band with the one edge that needs work moved to the target."""
         if self.mode == MODE_HEAT:
             return max(held_floor, self.target.floor), max(held_ceiling, self.target.ceiling)
         return min(held_floor, self.target.floor), min(held_ceiling, self.target.ceiling)
+
+
+@dataclass(frozen=True)
+class EarlyStarts:
+    """A zone's early starts, planned and running: what the band, the plan and the chart read (``edges``)."""
+
+    starts: tuple[EarlyStart, ...]
+    clock: Callable[[], datetime]
+    done: EarlyStart | None = None  # the last one that ended at a wake-up, for the chart's morning ramp
+
+    @property
+    def running(self) -> EarlyStart | None:
+        return next((s for s in self.starts if s.state == STATE_RUNNING), None)
+
+    @property
+    def planned(self) -> tuple[EarlyStart, ...]:
+        return tuple(s for s in self.starts if s.state == STATE_PLANNED)
+
+    def edges(
+        self, at: datetime, floor: float, ceiling: float, *, ramp: timedelta = timedelta(0)
+    ) -> tuple[float, float]:
+        """The band at ``at``: moved from a start until its set time. A planned one counts only for instants ahead, so
+        the thermostat follows the decision to start, not the clock. ``ramp``: how long after a wake-up the chart
+        still draws the band opening; a zone warmed up early is drawn open from the wake-up on."""
+        now = self.clock()
+        for start in (*self.starts, *((self.done,) if self.done is not None and ramp else ())):
+            if start.start_at is None or start.state not in (STATE_PLANNED, STATE_RUNNING):
+                continue
+            if start.state == STATE_PLANNED and at <= now:
+                continue
+            until = start.target.ready_at + (ramp if start.target.source == SOURCE_WAKE else timedelta(0))
+            if start.start_at <= at < until:
+                floor, ceiling = start.moved(floor, ceiling)
+        return floor, ceiling
 
 
 def _drifted(room: float, hours: float, outdoor: float | None, k_passive: float | None, lo: float, hi: float) -> float:

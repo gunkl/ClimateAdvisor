@@ -497,12 +497,14 @@
           "wake_time": "Hora de acordar",
           "sleep_time": "Hora de deitar",
           "awake_schedule_entity": "Horário acordado",
+          "awake_start_early": "Começar mais cedo para acordar",
           "briefing_time": "Hora do resumo diário"
         },
         "data_description": {
           "wake_time": "Quando a sua casa costuma acordar. O Climate Advisor passa para a temperatura de conforto a esta hora.",
           "sleep_time": "Quando a sua casa costuma ir dormir. O Climate Advisor passa para a temperatura de ausência/sono a esta hora.",
           "awake_schedule_entity": "Opcional. Um horário do Home Assistant que está ligado enquanto a sua casa está acordada, para que cada dia possa ter as suas próprias horas: o início de um bloco é a hora de acordar desse dia e o fim é a hora de deitar. Se se deitar depois da meia-noite, continue o bloco no dia seguinte. Os intervalos inferiores a 3 horas são ignorados. Um dia sem bloco usa a hora de acordar e a hora de deitar.",
+          "awake_start_early": "Desligado: o aquecimento ou arrefecimento começa à hora de acordar. Ligado: começa antes, para a casa estar à sua temperatura de conforto quando acorda. Só funciona com um Horário acordado.",
           "briefing_time": "Quando enviar a notificação do resumo climático diário com a previsão do dia e o plano do AVAC."
         }
       },
@@ -564,6 +566,7 @@
           "period_entity": "Horário ou entidade ligar/desligar",
           "period_heat": "Temperatura de aquecimento",
           "period_cool": "Temperatura de arrefecimento",
+          "period_start_early": "Começar mais cedo",
           "period_position": "Lugar na lista",
           "delete_period": "Eliminar este período"
         },
@@ -572,6 +575,7 @@
           "period_entity": "O período aplica-se enquanto isto estiver ligado. Com um auxiliar de horário, o plano também mostra os próximos períodos. Se não puder ser lido, aplicam-se as suas temperaturas de conforto normais.",
           "period_heat": "A temperatura de conforto em aquecimento durante este período. Tem de ser inferior à de arrefecimento.",
           "period_cool": "A temperatura de conforto em arrefecimento durante este período.",
+          "period_start_early": "Desligado: o aquecimento ou arrefecimento começa quando o período começa. Ligado: começa antes, para a casa já estar a estas temperaturas nessa altura. Só funciona com um auxiliar de horário.",
           "period_position": "1 é o primeiro. Se dois períodos estiverem ligados ao mesmo tempo, aplica-se o primeiro.",
           "delete_period": "Ative e envie para eliminar este período."
         }
@@ -737,6 +741,7 @@
       "schedule_days_required": "Selecione pelo menos um dia",
       "schedule_start_end_equal": "A hora de início e a de fim têm de ser diferentes",
       "period_heat_not_below_cool": "A temperatura de aquecimento tem de ser inferior à de arrefecimento.",
+      "period_start_early_needs_schedule": "«Começar mais cedo» precisa de um auxiliar de horário, porque só um horário mostra as suas horas com antecedência.",
       "shadow_same_as_primary": "O motor de comparação tem de ser diferente do motor de previsão. Escolha outro motor ou Nenhum.",
       "unknown_engine": "Esse motor de previsão não está disponível.",
       "github_repo_invalid": "O repositório tem de estar no formato owner/repo (por exemplo, myuser/MyRepo).",

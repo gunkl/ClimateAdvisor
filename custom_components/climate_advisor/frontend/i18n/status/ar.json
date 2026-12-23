@@ -307,5 +307,6 @@
   "status.hold.peak_off_heat": "التدفئة متوقفة خلال فترة الذروة حتى أدنى درجة حرارة آمنة، {heat}",
   "status.hold.peak_off_heat_lc": "التدفئة متوقفة خلال فترة الذروة حتى أدنى درجة حرارة آمنة، {heat}",
   "status.hold.peak_off_cool": "التبريد متوقف خلال فترة الذروة حتى أعلى درجة حرارة آمنة، {cool}",
-  "status.hold.peak_off_cool_lc": "التبريد متوقف خلال فترة الذروة حتى أعلى درجة حرارة آمنة، {cool}"
+  "status.hold.peak_off_cool_lc": "التبريد متوقف خلال فترة الذروة حتى أعلى درجة حرارة آمنة، {cool}",
+  "status.auto.early_start": "بدء مبكر — {mode, select, cool {التبريد} other {التدفئة}} للوصول إلى {temp} بحلول {time}{learning, select, yes { (مدة ثابتة حاليًا: لم يُتعلَّم هذا المنزل جيدًا بما يكفي بعد)} other {}}"
 }

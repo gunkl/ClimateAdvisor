@@ -5,8 +5,8 @@
   "briefing.advisory.hot_close": "عندما تتجاوز الحرارة في الخارج {threshold}، أغلق المنزل لبقية اليوم ({already, select, yes {الآن} other {نحو {time}}}) لإبقاء الحر في الخارج.",
   "briefing.advisory.hot_lead": "تتوقع النشرة اليوم عظمى قرب {high}. {why}، لذا لا شيء هنا سيبرّد المنزل — إبقاء الحر في الخارج يعتمد على النوافذ والستائر.",
   "briefing.advisory.mild_close": "أغلق {already, select, yes {الآن} other {قبل {time}}} لتحتفظ بدفء النهار. {why}، لذا لن يعمل شيء إذا برد المنزل الليلة.",
-  "briefing.advisory.no_cooling": "{reason, select, outdoor_lockout {التبريد متوقف ما دام الجو باردًا في الخارج (قفل درجة الحرارة الخارجية لديك)} season {التبريد متوقف (سمحت بالتدفئة فقط)} other {لا توجد معدات تبريد هنا}}",
-  "briefing.advisory.no_heating": "{reason, select, outdoor_lockout {التدفئة متوقفة ما دام الجو دافئًا في الخارج (قفل درجة الحرارة الخارجية لديك)} season {التدفئة متوقفة (سمحت بالتبريد فقط)} other {لا توجد معدات تدفئة هنا}}",
+  "briefing.advisory.no_cooling": "{reason, select, away_off {التبريد متوقف تمامًا ما دام لا أحد في المنزل (إعدادك)} outdoor_lockout {التبريد متوقف ما دام الجو باردًا في الخارج (قفل درجة الحرارة الخارجية لديك)} season {التبريد متوقف (سمحت بالتدفئة فقط)} other {لا توجد معدات تبريد هنا}}",
+  "briefing.advisory.no_heating": "{reason, select, away_off {التدفئة متوقفة تمامًا ما دام لا أحد في المنزل (إعدادك)} outdoor_lockout {التدفئة متوقفة ما دام الجو دافئًا في الخارج (قفل درجة الحرارة الخارجية لديك)} season {التدفئة متوقفة (سمحت بالتبريد فقط)} other {لا توجد معدات تدفئة هنا}}",
   "briefing.advisory.reopen": "عندما يعود الهواء في الخارج أبرد من الداخل (نحو {time})، افتح النوافذ لإخراج الحرارة.",
   "briefing.advisory.tonight_cooling": "نظرة على الغد — غدًا أبرد عند {high}.",
   "briefing.advisory.warm_no_cooling": "{why}: إذا تجاوز المنزل {ceiling} بعد الظهر، فأسدل الستائر في الجهة المشمسة وافتح النوافذ عندما يبرد الجو في الخارج.",
@@ -101,9 +101,9 @@
   "briefing.tldr.hvac_comfort_band": "  وضع التدفئة والتبريد: نطاق الراحة {band}",
   "briefing.tldr.hvac_comfort_band_windows": "  وضع التدفئة والتبريد: نطاق الراحة {band} (يوم النوافذ)",
   "briefing.tldr.hvac_cool": "  وضع التدفئة والتبريد: تبريد عند {target}",
-  "briefing.tldr.hvac_cool_advisory": "  وضع التدفئة والتبريد: تبريد عند {target} ({reason, select, outdoor_lockout {التدفئة مقفلة} season {التبريد فقط مسموح به} other {بلا تدفئة}})",
+  "briefing.tldr.hvac_cool_advisory": "  وضع التدفئة والتبريد: تبريد عند {target} ({reason, select, away_off {التدفئة متوقفة تمامًا} outdoor_lockout {التدفئة مقفلة} season {التبريد فقط مسموح به} other {بلا تدفئة}})",
   "briefing.tldr.hvac_heat": "  وضع التدفئة والتبريد: تدفئة عند {target}",
-  "briefing.tldr.hvac_heat_advisory": "  وضع التدفئة والتبريد: تدفئة عند {target} ({reason, select, outdoor_lockout {التبريد مقفل} season {التدفئة فقط مسموح بها} other {بلا تبريد}})",
+  "briefing.tldr.hvac_heat_advisory": "  وضع التدفئة والتبريد: تدفئة عند {target} ({reason, select, away_off {التبريد متوقف تمامًا} outdoor_lockout {التبريد مقفل} season {التدفئة فقط مسموح بها} other {بلا تبريد}})",
   "briefing.tldr.hvac_off_advisory": "  وضع التدفئة والتبريد: متوقف (لا تدفئة ولا تبريد متاح)",
   "briefing.tldr.hvac_vacation_band": "  وضع التدفئة والتبريد: نطاق الإجازة {band}",
   "briefing.tldr.comfort_period": "  فترة الراحة {name}: {band}، {when, select, now {مفعّلة الآن} until {حتى {end}} other {من {start} إلى {end}}}",
@@ -148,5 +148,6 @@
   "briefing.warm.pre_cool": "الليلة سأبرّد المنزل إلى {target} أثناء نومك لتخزين البرودة قبل حرّ الغد — فيظل المنزل باردًا لفترة أطول قبل أن يحتاج المكيّف إلى العمل.",
   "briefing.warm.windows_open_morning": "النوافذ مفتوحة لالتقاط هواء الصباح البارد — التهوية المتقاطعة تُبقي الأجواء مريحة دون المكيّف.",
   "briefing.tldr.windows_close_before_bed": "  {room, select, house {النوافذ: أغلقها قبل النوم — ستنخفض حرارة المنزل إلى نحو {temp} بحلول الصباح} other {النوافذ: أغلقها قبل النوم — ستنخفض حرارة غرفة النوم إلى نحو {temp} بحلول الصباح}}",
-  "briefing.with_comfort_periods": "{body}\n\nخلال أي فترة راحة مذكورة أعلاه، سأحافظ على درجات حرارتها بدلًا من ذلك."
+  "briefing.with_comfort_periods": "{body}\n\nخلال أي فترة راحة مذكورة أعلاه، سأحافظ على درجات حرارتها بدلًا من ذلك.",
+  "briefing.with_high_cost_period": "{body}\n\nحتى نهاية فترة الذروة، سأحافظ على درجة الحرارة الموضحة أعلاه بدلًا من ذلك."
 }

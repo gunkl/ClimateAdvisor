@@ -17,8 +17,9 @@ The wizard asks for these, in order. Each setting is explained in the Configure 
 3. **Setpoints:** comfort, away and sleep temperatures ([Temperature Setpoints](#temperature-setpoints)). The vacation temperatures are only in Configure.
 4. **Temperature sources:** indoor and outdoor source. If you pick a sensor or an input helper, the next screen asks which entity ([Temperature Sources](#temperature-sources)).
 5. **Doors/windows and fan:** sensors, polarity, fan mode, fan entity ([Sensors & Fan](#sensors--fan)). Timing and fan-feedback settings are only in Configure.
-6. **Occupancy:** home/away, vacation and guest toggles ([Occupancy](#occupancy)).
-7. **Schedule:** Zone Name, wake-up time, bedtime, briefing time and Daily Briefing Notifications ([Schedule](#schedule), [Notifications](#notifications)).
+6. **Linked zones:** only when you already have a zone: whether this one is a room of it ([Linked Zones](#linked-zones)). If the room uses that zone's home/away, the next step is skipped.
+7. **Occupancy:** home/away, vacation and guest toggles ([Occupancy](#occupancy)).
+8. **Schedule:** Zone Name, wake-up time, bedtime, briefing time and Daily Briefing Notifications ([Schedule](#schedule), [Notifications](#notifications)).
 
 **Change zone setup** (**⋮ → Reconfigure** on the zone) changes only the Weather Service, Thermostat and Notification Service. The zone keeps its learning and settings, including its Heating system (change that in Core Settings).
 
@@ -41,6 +42,7 @@ The wizard asks for these, in order. Each setting is explained in the Configure 
 | **Backup takeover delay** `backup_takeover_delay_seconds` | How long the thermostat in use must stay unresponsive before the other one takes over (Issue #1983), also after a restart, so a short Wi-Fi drop changes nothing. Shown once an extra thermostat is saved and removed with it. A change applies at once: a wait already running uses the new delay minus the time already waited. | 2 minutes | 1 to 60 minutes |
 | **Backup takeover** `backup_takeover` | What happens once that wait is over and the thermostat in use is still not responding (Issue #1983). **Right away**: the other one takes over. **Only if too cold or hot**: it stays off unless the room goes past the heating or cooling temperature in force (the Heat / Cool Threshold sensors' numbers) by the margin below; then it takes over. **Never, just notify**: it stays off unless the room passes the lowest or highest safe temperature (blank: the vacation temperatures in force). With every choice it takes over past those safe temperatures. You get one notification when it is held, one when it takes over (with the room temperature), and, with the last two choices, one when the thermostat in use is back. Once it has taken over it keeps the job until then, even if the room recovers. While the job is off (an open door or window, the whole-house fan, an Off day) it is not started, as on a zone whose thermostat works. Shown once an extra thermostat is saved and removed with it; applies at once (a change to Right away after the wait lets the other one take over now; a stricter choice never stops one that already took over). | Right away | Right away, Only if too cold or hot, Never, just notify |
 | **Backup takeover margin** `backup_takeover_margin_f` | Used with **Only if too cold or hot**: how far past the heating or cooling temperature in force the room may go before the other thermostat takes over (Issue #1983). It never waits past the lowest or highest safe temperature. Shown in your unit, stored in °F. Applies at once. | 4°F (2.2°C) | 1–10°F (0.6–5.6°C) |
+| **Wait before switching back** `switch_back_delay_seconds` | Once the other thermostat has taken over: how long the first one must respond without a break before it gets its job back (Issue #1983), so flaky Wi-Fi does not start and stop the backup. If it drops out again, the wait starts over. 0 switches back at once. Shown once an extra thermostat is saved and removed with it. A change applies at once: a wait already running keeps the time already waited. | 10 minutes | 0 to 60 minutes |
 
 ### One heater without ducts (Issue #2009)
 
@@ -99,7 +101,7 @@ What happens:
 - **Changing the selection** turns the thermostat you leave off and gives the new one the current mode and setpoint at once.
 - **Changing a thermostat by hand** gets the same grace as today (Manual override grace period). During the grace Climate Advisor leaves that thermostat alone, also with **Both** (it gets neither the mode nor the setpoint). When the grace ends, Climate Advisor takes it back: a thermostat that should be off is turned off, and with **Both** it gets the current mode and setpoint again. An open door or window, the whole-house fan or an Off day count, so the thermostat follows them.
 - **After a restart or a reload** (for example after saving the Heat source together with another setting), the selection applies again: the selected thermostat takes over the current job and a thermostat that should be off is turned off once.
-- If the thermostat in use **stops responding**, the other one takes over only after it has stayed unresponsive for the whole **Backup takeover delay** (2 minutes unless you change it, Issue #1983), also when Home Assistant starts while it is offline. During that wait the other thermostat stays off, whatever Climate Advisor would command meanwhile: commands keep going to the thermostat in use, which ignores them while it is offline, exactly as a zone with one thermostat would. So a short Wi-Fi drop changes nothing and sends no notification. The wait is the same even if the room gets cold meanwhile (at most 60 minutes). When the wait is over, what happens next is the **Backup takeover** setting: with **Right away** (the default) the other thermostat takes the job with the current target, and you get a notification (entity health notifications); with **Only if too cold or hot** or **Never, just notify** it stays off, you get a notification saying at what room temperature it would start, and it takes over (with another notification) only once the room passes that temperature. The Status card says which, and with Right away the Next Automation card shows when the other thermostat takes over. If no room temperature can be read (for example the indoor reading is the silent thermostat's own and the other one reports none), it stays off and Status says so. When the thermostat is back, Climate Advisor returns to the selected one and turns the other off. If the other thermostat was already heating or cooling when Home Assistant started, it keeps running. An explicit choice is never held back: picking the other thermostat (or Both) with the Heat source selector makes it run at once.
+- If the thermostat in use **stops responding**, the other one takes over only after it has stayed unresponsive for the whole **Backup takeover delay** (2 minutes unless you change it, Issue #1983), also when Home Assistant starts while it is offline. During that wait the other thermostat stays off, whatever Climate Advisor would command meanwhile: commands keep going to the thermostat in use, which ignores them while it is offline, exactly as a zone with one thermostat would. So a short Wi-Fi drop changes nothing and sends no notification. The wait is the same even if the room gets cold meanwhile (at most 60 minutes). When the wait is over, what happens next is the **Backup takeover** setting: with **Right away** (the default) the other thermostat takes the job with the current target, and you get a notification (entity health notifications); with **Only if too cold or hot** or **Never, just notify** it stays off, you get a notification saying at what room temperature it would start, and it takes over (with another notification) only once the room passes that temperature. The Status card says which, and with Right away the Next Automation card shows when the other thermostat takes over. If no room temperature can be read (for example the indoor reading is the silent thermostat's own and the other one reports none), it stays off and Status says so. When the thermostat is back after the other one took over, the other one keeps the job until the first has responded without a break for **Wait before switching back** (10 minutes unless you change it); a thermostat that comes back already running is turned off meanwhile, so only one runs. Then Climate Advisor returns to the selected one, turns the other off and sends one notification that it is back. Dropping out again during the wait starts it over and sends nothing new. The Next Automation card shows when it switches back. There is no wait when you pick another choice with the Heat source selector, when the other thermostat stops responding too, when only the first one can do the job (for example cooling), or when the other one never took over. The wait does not survive a restart or a reload of the zone: Climate Advisor then switches back at once. If the other thermostat was already heating or cooling when Home Assistant started, it keeps running. An explicit choice is never held back: picking the other thermostat (or Both) with the Heat source selector makes it run at once.
 - A main sensor away from the thermostats steers the thermostat in use, and with **Both** each running one, on its own setting ([Main sensor location](#main-sensor-location-issue-1838)).
 - **The thermostat's fan** (Fan mode "HVAC fan" or "Both") runs on a forced-air thermostat: the one in use when it is forced air, else the one whose Heating system or Extra heating system is Forced air, whichever thermostat heats or cools. With neither set to Forced air, it runs on the thermostat in use. Climate Advisor turns the fan off on the same thermostat it turned it on, also after the job or the selection changed.
 - **Learning (Issue #1546, part 2).** Each thermostat learns how fast it heats and cools your house from the time it runs on its own; what the house itself does (how fast it loses heat, the sun, the wind) is learned once and shared. The time both run together teaches Climate Advisor how the two work as a team. Radiators and underfloor heating keep warming the room for a while after they stop, and that warmth counts toward them, also right after you switch to the other thermostat. A thermostat you switch on by hand teaches itself, whatever the selection. A thermostat that reports `auto` instead of heating or idle counts as running while the last mode it got (from Climate Advisor or from you) was Heat or Cool. The main thermostat keeps everything it learned so far; the extra thermostat starts learning when you add it, and starts afresh if you pick a different extra thermostat. Time Climate Advisor did not see (Home Assistant stopped, an older version running, or the extra thermostat removed for a while) is left out of the extra thermostat's learning.
@@ -667,16 +669,75 @@ A change to a toggle takes effect after it has held for about a minute, so a swi
 | **Welcome Home Quiet Period** `welcome_home_debounce_seconds` | The shortest time between two "welcome home" notifications. Coming back within this window sends none. 0 always notifies. Configure only. | 60 minutes | 0–480 minutes, in steps of 5 |
 | **Main thermostat when away** `away_strategy_main` | What the main thermostat does while nobody is home (Issue #1985). **Away temperatures**: as before. **Off on vacation** / **Off when away or on vacation**: the thermostat is turned off, 15 minutes after everyone leaves (at once for Vacation). If no other thermostat can heat (or cool) right now, it is kept at your lowest (or highest) safe temperature instead of truly off, so the house stays protected even if Wi-Fi or Home Assistant goes down. An open door or window still turns heating off, even below the lowest safe temperature. The safe temperatures are set under Temperature Setpoints; left blank, the Vacation heating (cooling) temperature is used instead and the form warns (saved on a second submit). Applies at once. | Away temperatures | Away temperatures, Off on vacation, Off when away or on vacation |
 | **Extra thermostat when away** `away_strategy_second` | The same for the extra thermostat (only with an extra thermostat). Example: the boiler Off and the heat pump keeping the Away temperatures; if the heat pump stops responding, the boiler starts only below the lowest safe temperature and stops once the room is back above it. | Away temperatures | Away temperatures, Off on vacation, Off when away or on vacation |
+| **Arrival Window Grace** `arrival_grace_minutes` | How long the house stays comfortable after an [arrival window](#arrival-window) ends with nobody home. Then the Away or Vacation temperatures come back. Applies at once. | 15 minutes | 0–120 minutes, in steps of 5 |
 
 ### Off while nobody is home, held at the safe temperatures (Issue #1985)
 
 - **One thermostat**: set to Off, it cannot be truly off (nothing else heats), so its band becomes the safe temperatures: heating only below the lowest safe temperature, cooling only above the highest. Status reads "Heating held at the lowest safe temperature, … while nobody is home".
 - **Two thermostats**: the one set to Off is turned off while the other can do the job, and the other keeps the Away (or Vacation) temperatures. If the other stops responding, the one set to Off starts only once the room passes a safe temperature, whatever the Backup takeover choice, and is released again when the other is back. A notification says so.
+- **Completely off (no protection)** is a separate choice, never the default. Climate Advisor turns that thermostat off and never starts it while nobody is home: not past a safe temperature, not as a backup, not before high-cost hours, and not for its own blower. **Pipes can freeze in winter, and the house can overheat in summer.** Saving it asks you to confirm, and Status says what is left without protection.
+  - It ends when someone is home (or has guests), or when an arrival window begins to get the house ready.
+  - The other thermostat, if you have one, carries on as you set it. If it stops responding, nothing takes over; a notification says so.
+  - With one thermostat, or both completely off, nothing heats or cools at all. A whole-house fan is separate equipment and carries on as usual.
+  - If you turn the thermostat on yourself, that is respected like any manual change, then it is turned off again.
+  - Older versions of Climate Advisor do not know this choice and use the Away temperatures.
 - **Both set to Off**: both are held at the safe temperatures (the main thermostat heats and cools).
 - **Open door or window**: heating still turns off, even below the lowest safe temperature (as today).
 - **Time-of-use savings windows** never pre-heat or pre-cool a thermostat set to Off.
 - The safe temperatures are the lowest / highest safe temperatures you set. A blank one uses the Vacation heating (cooling) temperature in force, so the house is still protected; the Occupancy and Temperature Setpoints pages warn about it (submit again to keep it), because a lower (higher) safe temperature saves more.
 - A household promise for this ("the house never sits far below the safety minimum while nobody is home") is deferred by the owner until the related decisions settle.
+
+### Arrival window
+
+Tell Climate Advisor when somebody is expected home, and the empty house is comfortable by then. A button, an automation, a script or the assistant sets it with the action `climate_advisor.set_arrival_window`. There is nothing to turn on, and no new entity.
+
+```yaml
+action: climate_advisor.set_arrival_window
+data:
+  entry_id: YOUR_ZONE   # pick the zone in the action editor
+  earliest: "{{ now() + timedelta(minutes=45) }}"
+  latest: "{{ now() + timedelta(hours=2) }}"
+```
+
+| When | What the house does |
+|---|---|
+| Before the earliest time | Starts heating or cooling ahead, at most 4 hours, to be comfortable at the earliest time. |
+| Between the earliest and latest time | Holds your comfort temperatures (sleep temperatures at night). |
+| Somebody comes home, early or late | The window is over; normal Home operation. |
+| Nobody has come after the latest time plus **Arrival Window Grace** | Goes back to Away or Vacation, and sends one notification. |
+
+**Good to know:**
+
+- **The window can be at most 12 hours wide.** A wider one is refused with a message. It can be any time ahead, and Status shows it on the Occupancy card.
+- **Set while somebody is home,** it is kept, and used once the house is empty.
+- **One window per zone.** A new one replaces the old one. `climate_advisor.clear_arrival_window` removes it.
+- **It survives a restart.**
+- **A thermostat set to Off while away** comes back on for the arrival.
+- **It waits, like any heating or cooling,** for an open door or window and for a thermostat change made by hand while nobody is home.
+- **High-cost periods:** if the window opens during a period set to **Lower** or **Off**, the house is made comfortable before the period starts, and then follows that period's own setting while it is empty.
+- **How far ahead** it starts comes from the same calculation as [Start early](#start-early), with the same fixed times until your home is learned. From a deep Away temperature those fixed times are often too short: in simulated homes, about half were comfortable at the earliest time before learning, and more than nine in ten after. Status says when it expects to be late.
+
+**An "I'm heading home" button.** Put this script on a dashboard button, or run it from an automation or a voice assistant. It works with any travel-time sensor in minutes, such as Waze or Google:
+
+```yaml
+script:
+  heading_home:
+    alias: I'm heading home
+    mode: restart
+    sequence:
+      - variables:
+          # 45 minutes when the travel time is not known
+          minutes: "{{ states('sensor.travel_time_home') | float(45) }}"
+      - action: climate_advisor.set_arrival_window
+        data:
+          entry_id: YOUR_ZONE
+          earliest: "{{ now() + timedelta(minutes=minutes) }}"
+          latest: "{{ now() + timedelta(minutes=minutes + 60) }}"
+```
+
+- **Run it again when the travel time changes:** the window moves and the heating or cooling goes on without a pause. It rests again only when the new arrival is more than an hour later and there is time to start again.
+- **Pressed late,** it starts at once. Status, and the action's answer (`comfortable_at`), say when the house will really be comfortable.
+- **Pressed before leaving, or in the first 15 minutes after,** it is kept and used once the house counts as empty.
 
 ## Schedule
 
@@ -685,6 +746,7 @@ A change to a toggle takes effect after it has held for about a minute, so a swi
 | **Wake-up Time** `wake_time` | When the household gets up. The comfort temperatures apply from this time; Climate Advisor does not heat or cool ahead of it, so set it a little earlier if you want the house comfortable when you get up. Also a `Wake-up time` entity that automations can set (see below); set a new time at least 2 hours before the bedtime that is currently set. | 06:30 | A time of day |
 | **Bedtime** `sleep_time` | When the household goes to bed. The sleep temperatures apply from here until wake-up. Also a `Bedtime` entity that automations can set (see below); set a new time at least 2 hours before the bedtime that is currently set. | 22:30 | A time of day |
 | **Awake Schedule** `awake_schedule_entity` | Gives each day its own wake-up time and bedtime, from a Home Assistant schedule that is on while the household is awake ([details](#different-times-per-day-with-a-schedule-issue-2008)). | Blank (the same times every day) | A Schedule helper |
+| **Start Early for Wake-up** `awake_start_early` | On: heating or cooling starts ahead, so the house is at your comfort temperature at the wake-up time ([details](#start-early)). Works only with an Awake Schedule. | Off (starts at the wake-up time) | On, Off |
 | **Daily Briefing Time** `briefing_time` | When the daily briefing (today's forecast, the plan and what to do with windows) is built and sent. | 06:00 | A time of day |
 
 ### Different times per day with a schedule (Issue #2008)
@@ -704,7 +766,7 @@ For later weekends, shift work or any week where days differ:
 - **Bedtime after midnight:** let the block run to the end of the day and continue it from 0:00 on the next day. Climate Advisor joins the two.
 - **Gaps under 3 hours are ignored.** A longer gap is a night, also by day (a night shift).
 - **A day without a block** uses the normal Wake-up Time and Bedtime. A late evening that ends the next morning, before the normal wake-up time, does not count as that day's block.
-- **The comfort temperatures start at the wake-up time**, never ahead of it.
+- **The comfort temperatures start at the wake-up time.** To have the house comfortable by then, turn on **Start Early for Wake-up** ([Start early](#start-early)).
 - **The Wake-up time and Bedtime entities** show the coming times while a schedule is in use. Setting them is refused with a message; change the schedule instead. The two times in Settings stay your normal times.
 - **Editing the schedule** never repeats or skips a wake-up or bedtime: a change that would put the house to sleep or wake it right now applies from the next wake-up or bedtime, also across a restart.
 - **If the schedule cannot be read** for 5 minutes (deleted, disabled), the normal times apply until it can, and the entity-problem notice says so.
@@ -823,6 +885,7 @@ Time-of-use schedules mark when electricity is expensive. Before a high-cost per
 | **Pre-cool no lower than** `precool_min` | On cooling days, the pre-cool before this period stops at this temperature instead of the bottom of your comfort range. At or above your Comfort cooling temperature there is no pre-cool (the form warns; submit again to keep it). While away it limits the pre-cool below the Away or Vacation cooling temperature the same way. | Blank (no limit) | A temperature in the zone's unit |
 | **During the period** `during_period` | What happens during this high-cost period. Normal: your comfort range as usual. Lower: at home, heating is set lower (cooling higher) by "Lower by" for the whole period, never past your lowest (highest) safe temperature; the normal range comes back when the period ends. Off: heating stays off down to your lowest safe temperature on a heating day (cooling up to your highest on a cooling day; when they are not set, the Vacation temperatures): the thermostat is set to heat (cool) there, so it guards that temperature itself even if Wi-Fi or Home Assistant is down. Off also applies while you are away, only when the safe temperature is further out than the Away or Vacation temperature. The normal range comes back on time when the period ends. | Normal | Normal, Lower, Off |
 | **Lower by** `lower_by_f` | Used only when During the period is Lower: how much lower heating is set (or higher cooling) during this period. | 2.2 °C (4 °F) | 0.6–5.6 °C (1–10 °F) |
+| **If someone comes home** `on_arrival` | Shown when During the period is Lower or Off. What happens when Away or Vacation ends during this period, however short the absence was. Stay with the plan: Lower or Off continues until the period ends. Go to comfort: your usual temperatures come back right away (the sleep temperatures at night) until the period ends, and Status says why. If everyone leaves again, the Away or Vacation temperatures and Lower or Off apply again. Coming home before the period starts changes nothing. | Stay with the plan | Stay with the plan, Go to comfort |
 | **Delete this schedule** `delete_schedule` | Turn on and submit to delete the schedule you are editing. Shown only when editing. | Off | On, Off |
 
 ## Comfort Periods
@@ -836,16 +899,82 @@ Other comfort temperatures at set times, for example a warmer morning or a day w
 | **Schedule or on/off entity** `period_entity` | The period applies while this is on. A schedule helper also lets the plan show the periods ahead; any other on/off entity has no times to show. | None | A `schedule`, `binary_sensor`, `input_boolean` or `switch` |
 | **Heating temperature** `period_heat` | Replaces your comfortable heating temperature during the period. Must be below the cooling temperature. | Your comfortable heating temperature | A temperature in the zone's unit |
 | **Cooling temperature** `period_cool` | Replaces your comfortable cooling temperature during the period. | Your comfortable cooling temperature | A temperature in the zone's unit |
+| **Start early** `period_start_early` | On: heating or cooling starts ahead, so the house is at these temperatures when the period starts ([details](#start-early)). Needs a schedule helper. | Off (starts with the period) | On, Off |
 | **Place in the list** `period_position` | When two periods are on at once, the first in the list applies. | Last | 1 up to the number of periods |
 | **Delete this period** `delete_period` | Turn on and submit to delete the period you are editing. Shown only when editing. | Off | On, Off |
 
 - **See the week.** On the dashboard's Status tab, the **Next 24 hours** card gets **Day** and **Week** views when a period uses a schedule helper or the zone has an Awake Schedule: when each period applies, its temperatures, and each night. Hover, tap or tab to a block for the details, including what comes first when two overlap. It is read-only, with a link to Home Assistant's helpers, where the times are edited. A period on a plain on/off entity has no times to draw, so it is named below the calendar. The same calendar is a card for any dashboard: [Schedule card](../README.md#schedule-card-for-any-dashboard).
 - **When it applies.** While somebody is home (or Guest mode is on) and the house is awake. Away, Vacation and the hours between bedtime and wake-up come first.
-- **On time.** A period starts and ends when its schedule does. There is no early heating: to have the house warm by 6:00, start the schedule a little earlier.
+- **On time.** A period starts and ends when its schedule does. To have the house warm by then, turn on **Start early** for that period.
 - **Your change at the thermostat stays.** When a period starts or ends during a manual change, the change keeps its grace period, as at bedtime and wake-up. Afterwards the temperatures in force by then apply.
 - **If the schedule can't be read** (deleted, renamed or unavailable), your normal comfort temperatures apply and Climate Advisor tells you which entity is missing.
 - **Your settings are not touched.** The comfortable heating and cooling temperature entities and the Temperature Setpoints page keep showing your normal temperatures. A change to those applies outside the periods.
 - **Everything else works from the period's temperatures while it is on:** Prefer savings, time-of-use pre-heating and pre-cooling, room offsets, window cooling, the fireplace hold and the lowest and highest safe temperatures. The daily briefing's summary shows your normal temperatures and, below them, each period left today with its own temperatures and times.
+
+### Start early
+
+Heating or cooling normally starts at the time you set. With **Start early** on, it starts ahead, so the house is ready at that time. It is off by default and chosen per schedule: once for the Awake Schedule and once for each comfort period that uses a schedule helper. An on/off entity shows no times ahead, so it can't start early.
+
+**How far ahead.** Climate Advisor works it out from the room temperature, the forecast and what it has learned about your home, between 30 minutes and 4 hours. A small change it expects to happen by itself gets no early start.
+
+**Until your home is learned well enough**, heating uses a fixed time, and Settings and Status say so:
+
+| Heating | Fixed time | What to expect until then |
+|---|---|---|
+| Forced air | 45 minutes | Usually ready on time |
+| Radiators | 2 hours | Usually ready, often almost an hour early |
+| A single room heater | 2 hours | Often ready; a slow stove or a small heater can still be late |
+| Underfloor | 3 hours | Often an hour early; a very slow floor or a cold morning can still be late |
+
+Cooling uses 45 minutes in every home. These figures come from simulated homes, not measurements.
+
+**When it does not start early:**
+
+- **Away or Vacation:** nothing is planned or started.
+- **You changed the thermostat, a door or window is open, a fan is cooling with outdoor air, or the fireplace holds heating:** it waits. If that ends before the set time, it starts then.
+- **A high-cost period set to Lower or Off:** it waits for the end of that period. If the set time is inside the period, the house goes to the period's own temperature.
+- **A night with an overnight pre-cool:** the pre-cool keeps the night, and the comfort temperatures start at the wake-up time.
+- **Heating or cooling is locked out** (outdoor temperature, season or equipment).
+
+Until it starts, your sleep temperatures hold. Once started, it stays on until the set time. Next Automation, the plan, the chart and the step list in the briefing show when it will start; Status says so while it runs.
+
+## Linked Zones
+
+For a room with its own heating or cooling, such as a bedroom with a mini-split, inside a home that another zone also heats or cools (Issue #1986). Give the room its own zone, then link that zone to the main one. Shown when there is another zone to link to. With no link, nothing changes.
+
+| Setting | What it does | Default | Values |
+|---|---|---|---|
+| **Main Zone** `linked_main_zone` | The zone that also heats or cools this room. Leave it blank for an ordinary zone. | Blank | One of your other zones |
+| **Follow Home and Away** `linked_follow_occupancy` | This room uses the main zone's Home/Away, Vacation and Guest toggles, so you set them up once. | On | On, Off |
+| **Follow High-Cost Hours** `linked_follow_high_cost` | This room uses the main zone's TOU schedules. | On | On, Off |
+| **Heating Order** `linked_heating_order` | Who heats first when this room and the main zone both need heat. The one that waits stays about 1 °F (0.6 °C) cooler than its target. | Together | Together, This room first, Main zone first |
+| **Cooling Order** `linked_cooling_order` | The same for cooling: the one that waits stays about 1 °F (0.6 °C) warmer. | Together | Together, This room first, Main zone first |
+| **House Heating** `linked_house_heating` | On the main zone: what heats the whole house. | Each zone by its own order | Each zone by its own order, Main zone heats the house, Rooms heat themselves |
+
+- **Set it on the room, not on the main zone.** A main zone can have up to 5 rooms. A room can't be a main zone, and a main zone can't be a room.
+- **Each zone stays its own zone.** The room keeps its own temperatures, wake-up time and bedtime, comfort periods and learning. A zone with the bedroom's device can heat at night while the main zone rests.
+- **It learns its own device.** The room records what the main zone does, so its forecast can tell its own heating from the warmth that comes from the rest of the house. This needs a few weeks with the link on.
+- **They never heat and cool against each other.** When one linked zone needs heat and another needs cooling, the one furthest from its target goes first and the other waits. A zone never waits past its lowest or highest safe temperature.
+- **"First" means the other one waits a little off its target.** It stays about 1 °F (0.6 °C) cooler (heating) or warmer (cooling), and joins in if it is still off target after an hour. Nobody waits for a zone that can't heat or cool right now: its thermostat is not responding, its Automation switch is off, you changed the thermostat yourself, or a door or window is open.
+- **The choices apply at once and are also entities.** The room's device has the *Heating order* and *Cooling order* selectors, each only when both the room's device and the main one can do that job. The main zone's device has *House heating* while it has linked rooms. Your automations can set them.
+
+### Following the main zone
+
+- **An [arrival window](#arrival-window) set on the main zone** applies to its rooms too, while they follow its Home and Away. Each room works out its own start time.
+- **What it follows changes with the main zone.** Change the main zone's toggles or schedules and reload that zone; its rooms take them over. Your room's own toggles and schedules are kept, and come back when you turn a choice off or unlink the room. If the main zone has no toggles, or no schedules, the room's own stay in use.
+- **If the main zone is deleted,** its rooms become ordinary zones with their own settings, and a Repairs notice says so. While it is disabled, its rooms use their own settings too.
+
+## House Heating
+
+A main zone with linked rooms has its own page, **House Heating**. It decides for heating only; cooling always follows each room's Cooling Order.
+
+- **Each zone by its own order:** every zone heats for itself, and each room's Heating Order applies.
+- **Main zone heats the house:** the rooms' own heaters stay off.
+- **Rooms heat themselves:** each room heats to its own target on its own schedule, and the main equipment stays off. **Spaces without their own heater get cooler.** In our simulated homes at 34 °F (1 °C) outside they were on average about 3 °F (2 °C) below target with doors open and 7 °F (4 °C) with doors shut.
+
+While the main zone or the rooms heat the house, each room's Heating Order is kept but not used. Whatever you choose, every zone still heats at its lowest safe temperature. The one exception is a thermostat you set to **Completely off (no protection)** while nobody is home: no House Heating choice and no missing room heater starts it, and the rooms heat themselves instead of waiting for it.
+
+**When the chosen equipment stops responding,** the other takes over, using the [Backup takeover](#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546) settings on the same page: how long to wait, whether to take over right away, only when it gets too cold, or never, and how long to wait before switching back. One room's device that is offline is enough: the main zone then heats the whole house. You get a notice, and Status says which zone is not responding.
 
 ## Notifications
 

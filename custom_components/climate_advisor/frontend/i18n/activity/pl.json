@@ -615,9 +615,18 @@
   "activity.heat_source_hold_back": "{source} znów odpowiada i wraca do swojego zadania",
   "activity.heat_source_hold_lifted": "{other} uruchomił się mimo blokady{why, select, low { (pokój {room}, poniżej {limit})} high { (pokój {room}, powyżej {limit})} other {}}",
   "activity.occupancy_setback_sources_off": "{label}; {sources, select, main {główny termostat} second {dodatkowy termostat} other {oba termostaty}} wyłączony",
+  "activity.occupancy_setback_full_off": "{label}; {sources, select, main {główny termostat} second {dodatkowy termostat} other {oba termostaty}} całkowicie wyłączony",
   "activity.occupancy_setback_safety_hold": "{band}, utrzymane na bezpiecznych temperaturach",
   "activity.reason_band_safety_hold": "zakres bezpiecznych temperatur [{floor}/{ceiling}] (nikogo w domu, aktywny={active})",
   "activity.reason_tou_peak_lower": "okres wysokiej taryfy: {mode, select, cool {chłodzenie podniesione} other {ogrzewanie obniżone}} o {by} [{floor}/{ceiling}]",
   "activity.reason_tou_peak_off": "okres wysokiej taryfy: {mode, select, cool {chłodzenie wyłączone} other {ogrzewanie wyłączone}} do bezpiecznej temperatury [{floor}/{ceiling}]",
-  "activity.tou_peak_floor_reached": "Wysoka taryfa: pomieszczenie osiągnęło {mode, select, cool {najwyższą bezpieczną temperaturę, {limit}; od teraz chłodzi termostat} other {najniższą bezpieczną temperaturę, {limit}; od teraz grzeje termostat}}{has_schedule, select, yes { ({schedule_id})} other {}}"
+  "activity.tou_peak_floor_reached": "Wysoka taryfa: pomieszczenie osiągnęło {mode, select, cool {najwyższą bezpieczną temperaturę, {limit}; od teraz chłodzi termostat} other {najniższą bezpieczną temperaturę, {limit}; od teraz grzeje termostat}}{has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.reason_band_linked_zone": "zakres stref powiązanych [{floor}/{ceiling}] (aktywne={active})",
+  "activity.early_start": "{mode, select, cool {Chłodzenie} other {Ogrzewanie}} rozpoczęte wcześniej, aby zdążyć do {time}{learning, select, yes { (stałe wyprzedzenie: ten dom nie jest jeszcze dobrze poznany)} other {}}",
+  "activity.arrival_window_set": "Przyjazd spodziewany między {from} a {until}",
+  "activity.arrival_preheat_started": "Rozpoczęto przygotowania na przyjazd między {from} a {until}{mode, select, heat { (ogrzewanie)} cool { (chłodzenie)} other {}}",
+  "activity.arrival_window_expired": "Nikt nie przyjechał do {until}: powrót do temperatur trybu {occupancy, select, vacation {Wakacje} other {Poza domem}}",
+  "activity.arrival_window_cleared": "Okno przyjazdu zakończone: {reason, select, arrived {ktoś jest w domu} other {zostało usunięte}}",
+  "activity.arrival_band": "Temperatury komfortu na spodziewany przyjazd",
+  "activity.reason_arrival_band": "spodziewany jest przyjazd"
 }

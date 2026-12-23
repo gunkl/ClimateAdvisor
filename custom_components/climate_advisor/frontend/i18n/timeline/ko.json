@@ -215,5 +215,17 @@
   "timeline.step_short.setpoint_change.comfort_period_start": "쾌적 시간대 {name} 시작: 집을 {floor}~{ceiling}로 유지합니다.",
   "timeline.step_short.setpoint_change.comfort_period_end": "쾌적 시간대 {name} 종료: {floor}~{ceiling}로 돌아갑니다.",
   "timeline.next_automation.comfort_period_start": "쾌적 시간대 {name} 시작 — {floor}~{ceiling}",
-  "timeline.next_automation.comfort_period_end": "쾌적 시간대 {name} 종료 — 다시 {floor}~{ceiling}"
+  "timeline.next_automation.comfort_period_end": "쾌적 시간대 {name} 종료 — 다시 {floor}~{ceiling}",
+  "timeline.step.pre_heat_start.early": "{t}: CA가 {ready}까지 {target}에 도달하도록 난방을 일찍 시작합니다.",
+  "timeline.step.pre_cool_start.early": "{t}: CA가 {ready}까지 {target}에 도달하도록 냉방을 일찍 시작합니다.",
+  "timeline.step_short.pre_heat_start.early": "{ready}까지 {target}에 도달하도록 난방을 일찍 시작합니다.",
+  "timeline.step_short.pre_cool_start.early": "{ready}까지 {target}에 도달하도록 냉방을 일찍 시작합니다.",
+  "timeline.next_automation.preheat_start.early": "제시간에 {temp} 도달을 위한 이른 난방",
+  "timeline.next_automation.precool_start.early": "제시간에 {temp} 도달을 위한 이른 냉방",
+  "timeline.step.setpoint_change.arrival_start": "{t}: CA가 {ready} 이후 도착에 맞춰 집을 준비합니다({floor}~{ceiling}).",
+  "timeline.step.setpoint_change.arrival_end": "{t}: 아무도 도착하지 않으면 CA가 {floor}~{ceiling}(으)로 돌아갑니다.",
+  "timeline.step_short.setpoint_change.arrival_start": "{ready} 이후 도착에 맞춰 집을 준비합니다({floor}~{ceiling}).",
+  "timeline.step_short.setpoint_change.arrival_end": "아무도 도착하지 않으면 {floor}~{ceiling}(으)로 돌아갑니다.",
+  "timeline.next_automation.arrival_start": "도착에 맞춰 집 준비",
+  "timeline.next_automation.arrival_end": "아무도 도착하지 않으면 외출 온도로 복귀"
 }

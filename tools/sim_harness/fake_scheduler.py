@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import heapq
 import inspect
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import patch
@@ -64,6 +64,15 @@ class _ScheduledCallback:
 
     def __le__(self, other: _ScheduledCallback) -> bool:
         return self.fire_at <= other.fire_at
+
+
+@contextmanager
+def _patch_each(targets: tuple[str, ...], side_effect: Any) -> Any:
+    """One ``with`` item that patches several names (Python allows only 20 nested ones)."""
+    with ExitStack() as stack:
+        for target in targets:
+            stack.enter_context(patch(target, side_effect=side_effect))
+        yield
 
 
 class FakeScheduler:
@@ -434,6 +443,16 @@ class FakeScheduler:
             patch(
                 "custom_components.climate_advisor.comfort_period_runtime.async_track_state_change_event",
                 side_effect=_fake_async_track_state_change_event,
+            ),
+            # When an early start is due (Issues #2004 / #2008), the awake schedule's own wake-ups and bedtimes, and
+            # when the empty house starts getting ready for an arrival or gives up on it (Issue #1981).
+            _patch_each(
+                (
+                    "custom_components.climate_advisor.early_start_live.async_track_point_in_time",
+                    "custom_components.climate_advisor.awake_schedule_live.async_track_point_in_time",
+                    "custom_components.climate_advisor.arrival_window_live.async_track_point_in_time",
+                ),
+                _fake_async_track_point_in_time,
             ),
             patch(
                 "custom_components.climate_advisor.coordinator.callback",

@@ -125,9 +125,15 @@
   "notify.title.bedtime_close_windows": "Climate Advisor — feche as janelas antes de dormir",
   "notify.heat_source_away_off_held": "{source} não responde. {other} está em Desligado enquanto não há ninguém em casa e só arranca se a divisão passar {side, select, heat {desça abaixo de {low}} cool {suba acima de {high}} other {desça abaixo de {low} ou suba acima de {high}}}.",
   "notify.heat_source_away_off_lifted": "A divisão passou {limit}, por isso {other}, em Desligado enquanto não há ninguém em casa, agora {side, select, cool {arrefece} other {aquece}} para a manter até {source} voltar a responder.",
+  "notify.heat_source_full_off_held": "{source} não responde. {other} está totalmente desligado enquanto não há ninguém em casa, por isso nada aquece ou arrefece esta zona até {source} voltar a responder ou haver alguém em casa. Os canos podem congelar no inverno.",
   "notify.entity.awake_schedule_entity": "Horário acordado",
   "notify.entity_consequence_awake_schedule": "Até o Climate Advisor o conseguir ler, aplicam-se a sua hora de acordar e a sua hora de deitar normais.",
   "notify.entity.comfort_period": "Horário do período de conforto",
   "notify.entity_consequence_comfort_period": "O Climate Advisor não consegue saber se está ligado, por isso aplicam-se as suas temperaturas de conforto normais até voltar a responder.",
-  "notify.entity.heating_output_entity": "Entidade «potência do aquecimento»"
+  "notify.entity.heating_output_entity": "Entidade «potência do aquecimento»",
+  "notify.linked_main_stands_in": "{zone} não responde. {main} aquece toda a casa até a zona voltar.",
+  "notify.linked_rooms_stand_in": "{zone} não responde. As divisões ligadas aquecem-se sozinhas até a zona voltar.",
+  "notify.linked_heating_back": "{zone} voltou a responder. A casa é aquecida como escolheu.",
+  "notify.arrival_expired": "Ninguém chegou até às {time}, por isso a casa volta às temperaturas de {occupancy, select, vacation {Férias} other {Ausente}}.",
+  "notify.title.arrival_expired": "Ninguém chegou"
 }

@@ -125,9 +125,15 @@
   "notify.title.bedtime_close_windows": "Climate Advisor — zamknij okna przed snem",
   "notify.heat_source_away_off_held": "{source} nie odpowiada. {other} ma ustawione Wyłączony, gdy nikogo nie ma w domu, i włączy się tylko, jeśli temperatura w pomieszczeniu spadnie lub wzrośnie {side, select, heat {spadnie poniżej {low}} cool {wzrośnie powyżej {high}} other {spadnie poniżej {low} lub wzrośnie powyżej {high}}}.",
   "notify.heat_source_away_off_lifted": "Temperatura w pomieszczeniu przekroczyła {limit}, więc {other}, ustawiony na Wyłączony, gdy nikogo nie ma w domu, teraz {side, select, cool {chłodzi} other {grzeje}}, aby ją utrzymać, dopóki {source} znów nie odpowie.",
+  "notify.heat_source_full_off_held": "{source} nie odpowiada. {other} jest całkowicie wyłączony, gdy nikogo nie ma w domu, więc nic nie grzeje ani nie chłodzi tej strefy, dopóki {source} znów nie odpowie lub ktoś nie wróci do domu. Zimą rury mogą zamarznąć.",
   "notify.entity.awake_schedule_entity": "Harmonogram czuwania",
   "notify.entity_consequence_awake_schedule": "Dopóki Climate Advisor nie może go odczytać, obowiązują zwykła godzina pobudki i pora snu.",
   "notify.entity.comfort_period": "Harmonogram okresu komfortu",
   "notify.entity_consequence_comfort_period": "Climate Advisor nie wie, czy jest włączony, więc do czasu ponownego odczytu obowiązują Twoje zwykłe temperatury komfortu.",
-  "notify.entity.heating_output_entity": "Encja „moc ogrzewania”"
+  "notify.entity.heating_output_entity": "Encja „moc ogrzewania”",
+  "notify.linked_main_stands_in": "{zone} nie odpowiada. {main} ogrzewa cały dom, dopóki strefa nie wróci.",
+  "notify.linked_rooms_stand_in": "{zone} nie odpowiada. Powiązane pokoje ogrzewają się same, dopóki strefa nie wróci.",
+  "notify.linked_heating_back": "{zone} znów odpowiada. Dom jest ogrzewany zgodnie z Twoim wyborem.",
+  "notify.arrival_expired": "Nikt nie przyjechał do {time}, więc w domu znów obowiązują temperatury trybu {occupancy, select, vacation {Wakacje} other {Poza domem}}.",
+  "notify.title.arrival_expired": "Nikt nie przyjechał"
 }

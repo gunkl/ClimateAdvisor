@@ -95,6 +95,24 @@
           "fan_entity": "Le ventilateur, l’interrupteur ou l’entrée booléenne que Climate Advisor allume et éteint (uniquement en mode ventilateur de toute la maison). Une entrée booléenne permet à votre propre automatisation de piloter n’importe quel ventilateur."
         }
       },
+      "linked_zone": {
+        "title": "Zones liées",
+        "description": "Pour une pièce qui a son propre chauffage ou sa propre climatisation dans un logement desservi aussi par une autre zone. Liez-la à cette zone principale (5 pièces au plus par zone principale). Laissez « Zone principale » vide pour une zone ordinaire.",
+        "data": {
+          "linked_main_zone": "Zone principale",
+          "linked_follow_occupancy": "Suivre la présence",
+          "linked_follow_high_cost": "Suivre les heures de pointe",
+          "linked_heating_order": "Ordre de chauffage",
+          "linked_cooling_order": "Ordre de refroidissement"
+        },
+        "data_description": {
+          "linked_main_zone": "La zone qui chauffe ou refroidit aussi cette pièce. La pièce garde ses températures, son horaire et son apprentissage, et apprend son propre appareil séparément de la chaleur de la zone principale.",
+          "linked_follow_occupancy": "Activé : cette pièce utilise les interrupteurs présence, vacances et invités de la zone principale. Si la zone principale n’en a pas, ceux de la pièce restent utilisés.",
+          "linked_follow_high_cost": "Activé : cette pièce utilise les plages tarifaires de la zone principale. Si la zone principale n’en a pas, celles de la pièce restent utilisées.",
+          "linked_heating_order": "Qui chauffe en premier quand cette pièce et la zone principale ont besoin de chaleur. Celle qui attend reste un peu plus fraîche que sa cible, et s’y met si elle est encore fraîche après une heure. Utilisé seulement si Chauffage de la maison, dans la zone principale, est sur Chaque zone selon son ordre. S’applique tout de suite.",
+          "linked_cooling_order": "Qui refroidit en premier quand cette pièce et la zone principale ont besoin de fraîcheur. Celle qui attend reste un peu plus chaude que sa cible, et s’y met si elle est encore chaude après une heure. S’applique tout de suite."
+        }
+      },
       "occupancy": {
         "title": "Détection de présence",
         "description": "Configurez les entités à bascule qui indiquent à Climate Advisor qui est à la maison. Tous les champs sont facultatifs ; laissez-les vides si vous n’utilisez pas cette fonction.",
@@ -205,6 +223,8 @@
           "schedule": "Planification",
           "scheduler": "Planificateur heures pleines/creuses",
           "comfort_periods": "Périodes de confort",
+          "linked_zone": "Zones liées",
+          "linked_house": "Chauffage de la maison",
           "notifications": "Notifications",
           "advanced": "Apprentissage et comportement",
           "classification_thresholds": "Seuils des types de journée",
@@ -228,6 +248,7 @@
           "backup_takeover_delay_seconds": "Délai avant relève",
           "backup_takeover": "Relève de secours",
           "backup_takeover_margin_f": "Marge de relève",
+          "switch_back_delay_seconds": "Attente avant le retour",
           "zone_name": "Nom de la zone"
         },
         "data_description": {
@@ -243,6 +264,7 @@
           "backup_takeover_delay_seconds": "Combien de temps le thermostat utilisé doit rester sans réponse avant que l’autre prenne le relais, y compris après un redémarrage. Une courte coupure Wi-Fi ne change alors rien. S’applique tout de suite.",
           "backup_takeover": "Ce qui se passe quand le thermostat utilisé ne répond plus. Tout de suite : l’autre prend le relais une fois le délai écoulé. Seulement s’il fait trop froid ou trop chaud : il prend le relais seulement si la pièce dépasse de la marge la température de chauffage ou de refroidissement en vigueur. Jamais, juste prévenir : vous recevez une notification et l’autre reste éteint. Quel que soit votre choix, il prend quand même le relais si la pièce dépasse votre température minimale ou maximale sûre. S’applique tout de suite.",
           "backup_takeover_margin_f": "Avec Seulement s’il fait trop froid ou trop chaud : de combien la pièce peut dépasser la température de chauffage ou de refroidissement en vigueur avant que l’autre thermostat prenne le relais. S’applique tout de suite.",
+          "switch_back_delay_seconds": "Une fois que l’autre thermostat a pris le relais : combien de temps le premier doit répondre sans interruption avant de reprendre sa tâche. S’il décroche de nouveau, l’attente recommence. Entre-temps, l’autre garde la maison confortable. 0 = retour immédiat. S’applique tout de suite.",
           "zone_name": "Le nom affiché pour cette zone dans le tableau de bord et la liste des appareils. Renommer ne modifie pas les identifiants d’entité."
         }
       },
@@ -476,7 +498,8 @@
           "guest_toggle_invert": "Inverser l’interrupteur d’invités",
           "welcome_home_debounce_seconds": "Délai de calme avant « Bienvenue à la maison »",
           "away_strategy_main": "Thermostat principal en absence",
-          "away_strategy_second": "Thermostat supplémentaire en absence"
+          "away_strategy_second": "Thermostat supplémentaire en absence",
+          "arrival_grace_minutes": "Marge de la fenêtre d’arrivée"
         },
         "data_description": {
           "home_toggle_entity": "Une entité (input_boolean, switch, etc.) qui indique si quelqu’un est à la maison. ON = à la maison, OFF = absent.",
@@ -486,8 +509,9 @@
           "guest_toggle_entity": "Une entité qui indique la présence d’invités. Prévaut sur les modes vacances et absence ; la température de confort est maintenue.",
           "guest_toggle_invert": "À activer si votre interrupteur indique ON lorsque vous n’avez PAS d’invités.",
           "welcome_home_debounce_seconds": "Délai minimal entre deux notifications « Bienvenue à la maison ». Si vous partez et revenez dans ce délai, la notification est supprimée. Mettez 0 pour toujours notifier.",
-          "away_strategy_main": "Ce que fait le thermostat principal quand personne n’est là. Températures d’absence : comme avant. Arrêt : éteint en absence (ou seulement en vacances) ; si aucun autre thermostat ne peut chauffer ou refroidir, il est maintenu à votre température minimale ou maximale sûre, pour que la maison reste protégée même sans Wi-Fi ni Home Assistant. Une porte ou une fenêtre ouverte coupe toujours le chauffage, même sous la température minimale sûre. Les températures sûres se règlent dans Consignes de température ; si l’une est vide, la température de vacances est utilisée. S’applique tout de suite.",
-          "away_strategy_second": "La même chose pour le thermostat supplémentaire. Exemple : la chaudière sur Arrêt, la pompe à chaleur aux températures d’absence ; si la pompe à chaleur ne répond plus, la chaudière ne démarre que sous la température minimale sûre. S’applique tout de suite."
+          "away_strategy_main": "Ce que fait le thermostat principal quand personne n’est là. Températures d’absence : comme avant. Arrêt : éteint en absence (ou seulement en vacances) ; si aucun autre thermostat ne peut chauffer ou refroidir, il est maintenu à votre température minimale ou maximale sûre, pour que la maison reste protégée même sans Wi-Fi ni Home Assistant. Une porte ou une fenêtre ouverte coupe toujours le chauffage, même sous la température minimale sûre. Les températures sûres se règlent dans Consignes de température ; si l’une est vide, la température de vacances est utilisée. S’applique tout de suite. Arrêt complet : jamais démarré tant que personne n’est là, même en secours ou au-delà d’une température sûre ; les canalisations peuvent donc geler en hiver et la maison surchauffer en été. Il prend fin quand quelqu’un est là ou qu’une fenêtre d’arrivée commence.",
+          "away_strategy_second": "La même chose pour le thermostat supplémentaire. Exemple : la chaudière sur Arrêt, la pompe à chaleur aux températures d’absence ; si la pompe à chaleur ne répond plus, la chaudière ne démarre que sous la température minimale sûre. S’applique tout de suite.",
+          "arrival_grace_minutes": "Minutes pendant lesquelles la maison reste confortable après la fin d’une fenêtre d’arrivée sans personne à la maison. Elle revient ensuite aux températures Absent ou Vacances. Une fenêtre d’arrivée se définit avec l’action « Définir une fenêtre d’arrivée ». S’applique aussitôt."
         }
       },
       "schedule": {
@@ -497,12 +521,14 @@
           "wake_time": "Heure du réveil",
           "sleep_time": "Heure du coucher",
           "awake_schedule_entity": "Planning d’éveil",
+          "awake_start_early": "Démarrer en avance pour le réveil",
           "briefing_time": "Heure du bilan quotidien"
         },
         "data_description": {
           "wake_time": "L’heure à laquelle votre foyer se réveille habituellement. À cette heure, Climate Advisor passe à votre température de confort.",
           "sleep_time": "L’heure à laquelle votre foyer se couche habituellement. À cette heure, Climate Advisor passe à votre température d’absence/de nuit.",
           "awake_schedule_entity": "Facultatif. Un planning Home Assistant activé tant que votre foyer est éveillé, pour que chaque jour ait ses propres heures : le début d’un bloc est l’heure du réveil de ce jour et sa fin est l’heure du coucher. Pour un coucher après minuit, prolongez le bloc sur le jour suivant. Les trous de moins de 3 heures sont ignorés. Un jour sans bloc utilise l’heure du réveil et l’heure du coucher.",
+          "awake_start_early": "Désactivé : le chauffage ou la climatisation démarre à l’heure du réveil. Activé : il démarre en avance, pour que la maison soit à votre température de confort au réveil. Fonctionne uniquement avec un Planning d’éveil.",
           "briefing_time": "Quand envoyer la notification du bilan climatique quotidien avec les prévisions du jour et le plan de chauffage/climatisation."
         }
       },
@@ -530,7 +556,8 @@
           "preheat_max": "Préchauffer au plus à",
           "precool_min": "Prérefroidir au moins à",
           "during_period": "Pendant la période",
-          "lower_by_f": "Réduire de"
+          "lower_by_f": "Réduire de",
+          "on_arrival": "Si quelqu’un rentre"
         },
         "data_description": {
           "name": "Un nom court pour ce planning tarifaire (p. ex. \"Pointe d’été\").",
@@ -543,7 +570,8 @@
           "preheat_max": "Facultatif. Les jours de chauffage, Climate Advisor préchauffe avant cette période, jusqu’au haut de votre plage de confort. Indiquez une température pour s’arrêter plus bas. À votre température de chauffage confort ou en dessous, il n’y a pas de préchauffage. Laissez vide pour aucune limite.",
           "precool_min": "Facultatif. Les jours de climatisation, Climate Advisor prérefroidit avant cette période, jusqu’au bas de votre plage de confort. Indiquez une température pour s’arrêter plus haut. À votre température de refroidissement confort ou au-dessus, il n’y a pas de prérefroidissement. Laissez vide pour aucune limite.",
           "during_period": "Ce qui se passe pendant cette période de pointe. Normal : votre plage de confort habituelle. Réduit : le chauffage est réglé plus bas (la climatisation plus haut) de la valeur ci-dessous pendant toute la période, jamais au-delà de votre température de sécurité minimale (maximale) ; la plage normale revient à la fin de la période. Arrêt : le chauffage reste coupé jusqu’à votre température de sécurité minimale (la climatisation jusqu’à la maximale ; si elles ne sont pas définies, les températures de vacances), où le thermostat lui-même chauffe ou refroidit, jusqu’à la fin de la période.",
-          "lower_by_f": "Utilisé seulement si Pendant la période vaut Réduit : de combien le chauffage est abaissé (ou la climatisation relevée) pendant cette période. Par défaut 2,2 °C (4 °F)."
+          "lower_by_f": "Utilisé seulement si Pendant la période vaut Réduit : de combien le chauffage est abaissé (ou la climatisation relevée) pendant cette période. Par défaut 2,2 °C (4 °F).",
+          "on_arrival": "Ce qui se passe quand quelqu’un rentre dans la maison vide pendant cette période. Garder le plan : Réduit ou Arrêt continue jusqu’à la fin de la période. Revenir au confort : vos températures habituelles reviennent tout de suite (celles de sommeil la nuit), jusqu’à la fin de la période."
         }
       },
       "comfort_periods": {
@@ -564,6 +592,7 @@
           "period_entity": "Planning ou entité marche/arrêt",
           "period_heat": "Température de chauffage",
           "period_cool": "Température de climatisation",
+          "period_start_early": "Démarrer en avance",
           "period_position": "Place dans la liste",
           "delete_period": "Supprimer cette période"
         },
@@ -572,8 +601,45 @@
           "period_entity": "La période s'applique tant que ceci est activé. Avec un planning, le programme affiche aussi les périodes à venir. Si l'entité est illisible, vos températures de confort habituelles s'appliquent.",
           "period_heat": "La température de confort en chauffage pendant cette période. Doit être inférieure à celle de climatisation.",
           "period_cool": "La température de confort en climatisation pendant cette période.",
+          "period_start_early": "Désactivé : le chauffage ou la climatisation démarre au début de la période. Activé : il démarre en avance, pour que la maison soit déjà à ces températures. Fonctionne uniquement avec un planning.",
           "period_position": "1 est la première. Si deux périodes sont actives en même temps, la première s'applique.",
           "delete_period": "Activez et validez pour supprimer cette période."
+        }
+      },
+      "linked_zone": {
+        "title": "Zones liées",
+        "description": "Pour une pièce qui a son propre chauffage ou sa propre climatisation dans un logement desservi aussi par une autre zone. Liez-la à cette zone principale (5 pièces au plus par zone principale). Laissez « Zone principale » vide pour une zone ordinaire.",
+        "data": {
+          "linked_main_zone": "Zone principale",
+          "linked_follow_occupancy": "Suivre la présence",
+          "linked_follow_high_cost": "Suivre les heures de pointe",
+          "linked_heating_order": "Ordre de chauffage",
+          "linked_cooling_order": "Ordre de refroidissement"
+        },
+        "data_description": {
+          "linked_main_zone": "La zone qui chauffe ou refroidit aussi cette pièce. La pièce garde ses températures, son horaire et son apprentissage, et apprend son propre appareil séparément de la chaleur de la zone principale.",
+          "linked_follow_occupancy": "Activé : cette pièce utilise les interrupteurs présence, vacances et invités de la zone principale. Si la zone principale n’en a pas, ceux de la pièce restent utilisés.",
+          "linked_follow_high_cost": "Activé : cette pièce utilise les plages tarifaires de la zone principale. Si la zone principale n’en a pas, celles de la pièce restent utilisées.",
+          "linked_heating_order": "Qui chauffe en premier quand cette pièce et la zone principale ont besoin de chaleur. Celle qui attend reste un peu plus fraîche que sa cible, et s’y met si elle est encore fraîche après une heure. Utilisé seulement si Chauffage de la maison, dans la zone principale, est sur Chaque zone selon son ordre. S’applique tout de suite.",
+          "linked_cooling_order": "Qui refroidit en premier quand cette pièce et la zone principale ont besoin de fraîcheur. Celle qui attend reste un peu plus chaude que sa cible, et s’y met si elle est encore chaude après une heure. S’applique tout de suite."
+        }
+      },
+      "linked_house": {
+        "title": "Chauffage de la maison",
+        "description": "Pour une zone principale avec des pièces liées : ce qui chauffe la maison. Si cet équipement ne répond plus, l’autre prend le relais selon le réglage de relève de secours ci-dessous.",
+        "data": {
+          "linked_house_heating": "Chauffage de la maison",
+          "backup_takeover_delay_seconds": "Délai avant relève",
+          "backup_takeover": "Relève de secours",
+          "backup_takeover_margin_f": "Marge de relève",
+          "switch_back_delay_seconds": "Attente avant le retour"
+        },
+        "data_description": {
+          "linked_house_heating": "Chaque zone selon son ordre : chaque zone chauffe pour elle-même, et la priorité se règle dans chaque pièce. La zone principale chauffe la maison : les chauffages propres aux pièces restent éteints. Les pièces se chauffent elles-mêmes : l’équipement principal reste éteint, donc les espaces sans chauffage propre sont plus froids. Quel que soit votre choix, une zone chauffe toujours à sa température minimale sûre. Le refroidissement ne change pas. S’applique tout de suite.",
+          "backup_takeover_delay_seconds": "Combien de temps le thermostat utilisé doit rester sans réponse avant que l’autre prenne le relais, y compris après un redémarrage. Une courte coupure Wi-Fi ne change alors rien. S’applique tout de suite.",
+          "backup_takeover": "Ce qui se passe quand le thermostat utilisé ne répond plus. Tout de suite : l’autre prend le relais une fois le délai écoulé. Seulement s’il fait trop froid ou trop chaud : il prend le relais seulement si la pièce dépasse de la marge la température de chauffage ou de refroidissement en vigueur. Jamais, juste prévenir : vous recevez une notification et l’autre reste éteint. Quel que soit votre choix, il prend quand même le relais si la pièce dépasse votre température minimale ou maximale sûre. S’applique tout de suite.",
+          "backup_takeover_margin_f": "Avec Seulement s’il fait trop froid ou trop chaud : de combien la pièce peut dépasser la température de chauffage ou de refroidissement en vigueur avant que l’autre thermostat prenne le relais. S’applique tout de suite.",
+          "switch_back_delay_seconds": "Une fois que l’autre thermostat a pris le relais : combien de temps le premier doit répondre sans interruption avant de reprendre sa tâche. S’il décroche de nouveau, l’attente recommence. Entre-temps, l’autre garde la maison confortable. 0 = retour immédiat. S’applique tout de suite."
         }
       },
       "notifications": {
@@ -737,6 +803,7 @@
       "schedule_days_required": "Sélectionnez au moins un jour",
       "schedule_start_end_equal": "L’heure de début et l’heure de fin doivent être différentes",
       "period_heat_not_below_cool": "La température de chauffage doit être inférieure à la température de climatisation.",
+      "period_start_early_needs_schedule": "« Démarrer en avance » nécessite un planning, car seul un planning montre ses heures à l’avance.",
       "shadow_same_as_primary": "Le moteur de comparaison doit être différent du moteur de prévision. Choisissez un autre moteur ou Aucun.",
       "unknown_engine": "Ce moteur de prévision n’est pas disponible.",
       "github_repo_invalid": "Le dépôt doit être au format propriétaire/dépôt (p. ex. monutilisateur/MonDepot).",
@@ -783,7 +850,9 @@
       "room_sleep_duplicate": "Une autre pièce pilote déjà le chauffage et la climatisation pendant le sommeil. Une seule pièce peut être le capteur de la chambre.",
       "room_fireplace_duplicate": "Une autre pièce contient déjà la cheminée. Une seule pièce peut l'avoir.",
       "away_off_safety_heat_blank_warning": "Un thermostat est réglé sur Arrêt quand personne n’est là et la température minimale sûre est vide : il est donc maintenu à la température de chauffage de vacances. Réglez une température minimale sûre pour économiser davantage. Validez à nouveau pour conserver ce choix.",
-      "away_off_safety_cool_blank_warning": "Un thermostat est réglé sur Arrêt quand personne n’est là et la température maximale sûre est vide : il est donc maintenu à la température de climatisation de vacances. Réglez une température maximale sûre pour économiser davantage. Validez à nouveau pour conserver ce choix."
+      "away_off_safety_cool_blank_warning": "Un thermostat est réglé sur Arrêt quand personne n’est là et la température maximale sûre est vide : il est donc maintenu à la température de climatisation de vacances. Réglez une température maximale sûre pour économiser davantage. Validez à nouveau pour conserver ce choix.",
+      "away_full_off_warning": "Arrêt complet : Climate Advisor ne démarrera pas ce thermostat tant que personne n’est là, même en secours ou au-delà d’une température sûre. Les canalisations peuvent geler en hiver et la maison peut surchauffer en été. Validez à nouveau pour conserver ce choix.",
+      "schedule_on_arrival_choose": "Choisissez ce qui se passe si quelqu’un rentre pendant cette période, puis validez à nouveau."
     }
   },
   "issues": {
@@ -823,6 +892,10 @@
           "weather_no_forecast_warning": "Ce service météo ne fournit aucune prévision quotidienne, biquotidienne ou horaire : Climate Advisor planifierait donc chaque journée à partir de la température extérieure actuelle. Validez à nouveau pour le conserver, ou choisissez un autre service météo."
         }
       }
+    },
+    "linked_main_removed": {
+      "title": "Une zone principale a été supprimée",
+      "description": "{zone} était liée à {main}, qui a été supprimée. {zone} redevient une zone ordinaire et utilise ses propres réglages de présence et d’heures de pointe. Pour la lier à une autre zone, ouvrez Configurer, puis Zones liées."
     },
     "reload_needed": {
       "title": "Rechargement nécessaire pour appliquer les modifications.",
@@ -1221,6 +1294,30 @@
           "second": "Second",
           "both": "Les deux"
         }
+      },
+      "linked_house_heating": {
+        "name": "Chauffage de la maison",
+        "state": {
+          "each_zone": "Chaque zone selon son ordre",
+          "main_zone": "La zone principale chauffe la maison",
+          "rooms": "Les pièces se chauffent elles-mêmes"
+        }
+      },
+      "linked_heating_order": {
+        "name": "Ordre de chauffage",
+        "state": {
+          "together": "Ensemble",
+          "room_first": "Cette pièce d’abord",
+          "main_first": "Zone principale d’abord"
+        }
+      },
+      "linked_cooling_order": {
+        "name": "Ordre de refroidissement",
+        "state": {
+          "together": "Ensemble",
+          "room_first": "Cette pièce d’abord",
+          "main_first": "Zone principale d’abord"
+        }
       }
     }
   },
@@ -1374,7 +1471,29 @@
       "options": {
         "setback": "Températures d’absence",
         "off_vacation": "Arrêt en vacances",
-        "off_away_vacation": "Arrêt en absence ou en vacances"
+        "off_away_vacation": "Arrêt en absence ou en vacances",
+        "full_off_vacation": "Arrêt complet en vacances (sans protection)",
+        "full_off_away_vacation": "Arrêt complet en absence ou en vacances (sans protection)"
+      }
+    },
+    "linked_house_heating": {
+      "options": {
+        "each_zone": "Chaque zone selon son ordre",
+        "main_zone": "La zone principale chauffe la maison",
+        "rooms": "Les pièces se chauffent elles-mêmes"
+      }
+    },
+    "linked_order": {
+      "options": {
+        "together": "Ensemble",
+        "room_first": "Cette pièce d’abord",
+        "main_first": "Zone principale d’abord"
+      }
+    },
+    "schedule_on_arrival": {
+      "options": {
+        "stay": "Garder le plan",
+        "comfort": "Revenir au confort"
       }
     }
   },
@@ -1460,6 +1579,34 @@
           "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné."
         }
       }
+    },
+    "set_arrival_window": {
+      "name": "Définir une fenêtre d’arrivée",
+      "description": "Indique à une zone quand quelqu’un est attendu à la maison. Tant qu’il n’y a personne, elle chauffe ou refroidit pour que la maison soit confortable à l’heure au plus tôt. Si personne n’est arrivé peu après l’heure au plus tard, les températures Absent ou Vacances reviennent. Une nouvelle fenêtre remplace la précédente.",
+      "fields": {
+        "earliest": {
+          "name": "Arrivée au plus tôt",
+          "description": "La maison est confortable à partir de cette heure. Une heure déjà passée signifie dès maintenant."
+        },
+        "latest": {
+          "name": "Arrivée au plus tard",
+          "description": "Au maximum 12 heures après l’arrivée au plus tôt."
+        },
+        "entry_id": {
+          "name": "Zone",
+          "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné."
+        }
+      }
+    },
+    "clear_arrival_window": {
+      "name": "Effacer la fenêtre d’arrivée",
+      "description": "Oublie la fenêtre d’arrivée d’une zone. Si personne n’est à la maison, les températures Absent ou Vacances reviennent aussitôt.",
+      "fields": {
+        "entry_id": {
+          "name": "Zone",
+          "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1486,6 +1633,15 @@
     },
     "set_by_awake_schedule": {
       "message": "Le planning d’éveil {schedule} fixe cette heure. Modifiez-la dans ce planning, ou videz « Planning d’éveil » dans les paramètres de cette zone (Configurer > Planification) pour régler l’heure ici."
+    },
+    "arrival_window_order": {
+      "message": "L’heure d’arrivée au plus tard doit être après l’heure au plus tôt. Rien n’a été modifié."
+    },
+    "arrival_window_past": {
+      "message": "Cette fenêtre d’arrivée est déjà passée. Rien n’a été modifié."
+    },
+    "arrival_window_wide": {
+      "message": "Une fenêtre d’arrivée peut durer 12 heures au maximum. Rien n’a été modifié."
     }
   }
 }

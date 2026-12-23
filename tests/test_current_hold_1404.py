@@ -299,6 +299,7 @@ DISPLAY_NAMES = {
     "_active_tou_bank",
     "_chart_display_band",
     "_chart_bank_band",
+    "_chart_widened_band",  # Issue #1984: the hour in force follows the live hold
 }
 # The functions allowed to read the display resolver (all display: cards, payloads, briefing, chart, the bank-refresh).
 DISPLAY_CALLERS = {
@@ -320,7 +321,9 @@ DISPLAY_CALLERS = {
     "_current_hold_payload",
     "generate_briefing_msg",  # Issue #1341: the Msg builder (generate_briefing renders it)
     "_away_off_status",  # Issue #1985: the Status sentence for a thermostat set to Off while nobody is home
+    "_full_off_status",  # Issue #1985: the same line while a thermostat is completely off
     "_tldr_msg",
+    "_awake_held_band",  # Issue #1984: the briefing text's temperature during a high-cost or comfort period
 }
 
 
@@ -363,7 +366,7 @@ def _chart_coord(*, owns: bool = True) -> ClimateAdvisorCoordinator:
     if not owns:
         coord.automation_engine._paused_by_door = True
 
-    def build(self, now, thermal_model, hourly_forecast_override=None, *, with_tou_window=True):
+    def build(self, now, thermal_model, hourly_forecast_override=None, *, with_tou_window=True, with_tou_peaks=True):
         out = []
         for h in range(11, 18):
             ts = datetime(2026, 7, 13, h, 0, tzinfo=HA_TZ)

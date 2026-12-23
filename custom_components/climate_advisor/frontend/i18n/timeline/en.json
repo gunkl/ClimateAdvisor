@@ -215,5 +215,17 @@
   "timeline.step_short.setpoint_change.comfort_period_start": "Comfort period {name} starts: keeps the house between {floor} and {ceiling}.",
   "timeline.step_short.setpoint_change.comfort_period_end": "Comfort period {name} ends: goes back to {floor} to {ceiling}.",
   "timeline.next_automation.comfort_period_start": "Comfort period {name} starts — {floor} to {ceiling}",
-  "timeline.next_automation.comfort_period_end": "Comfort period {name} ends — back to {floor} to {ceiling}"
+  "timeline.next_automation.comfort_period_end": "Comfort period {name} ends — back to {floor} to {ceiling}",
+  "timeline.step.pre_heat_start.early": "{t}: CA starts heating early, to reach {target} by {ready}.",
+  "timeline.step.pre_cool_start.early": "{t}: CA starts cooling early, to reach {target} by {ready}.",
+  "timeline.step_short.pre_heat_start.early": "Starts heating early, to reach {target} by {ready}.",
+  "timeline.step_short.pre_cool_start.early": "Starts cooling early, to reach {target} by {ready}.",
+  "timeline.next_automation.preheat_start.early": "Start heating early to reach {temp} on time",
+  "timeline.next_automation.precool_start.early": "Start cooling early to reach {temp} on time",
+  "timeline.step.setpoint_change.arrival_start": "{t}: CA gets the house ready for an arrival from {ready} on, {floor} to {ceiling}.",
+  "timeline.step.setpoint_change.arrival_end": "{t}: if nobody has arrived, CA goes back to {floor} to {ceiling}.",
+  "timeline.step_short.setpoint_change.arrival_start": "Gets the house ready for an arrival from {ready} on, {floor} to {ceiling}.",
+  "timeline.step_short.setpoint_change.arrival_end": "If nobody has arrived, CA goes back to {floor} to {ceiling}.",
+  "timeline.next_automation.arrival_start": "Get the house ready for the arrival",
+  "timeline.next_automation.arrival_end": "Back to the Away temperatures if nobody has arrived"
 }

@@ -125,9 +125,15 @@
   "notify.title.bedtime_close_windows": "Climate Advisor — yatmadan önce pencereleri kapatın",
   "notify.heat_source_away_off_held": "{source} yanıt vermiyor. {other} evde kimse yokken Kapalı olarak ayarlı ve yalnızca oda {side, select, heat {{low} altına düşmedikçe} cool {{high} üstüne çıkmadıkça} other {{low} altına düşmedikçe veya {high} üstüne çıkmadıkça}} giderse çalışır.",
   "notify.heat_source_away_off_lifted": "Oda {limit} değerini geçti; bu yüzden evde kimse yokken Kapalı olarak ayarlı {other}, {source} yeniden yanıt verene kadar onu korumak için şimdi {side, select, cool {soğutuyor} other {ısıtıyor}}.",
+  "notify.heat_source_full_off_held": "{source} yanıt vermiyor. {other} evde kimse yokken tamamen kapalı; bu yüzden {source} yeniden yanıt verene veya biri eve gelene kadar bu bölge ısıtılmaz ve soğutulmaz. Kışın borular donabilir.",
   "notify.entity.awake_schedule_entity": "Uyanık olma programı",
   "notify.entity_consequence_awake_schedule": "Climate Advisor onu okuyabilene kadar normal uyanma ve yatma saatleriniz geçerlidir.",
   "notify.entity.comfort_period": "Konfor dönemi zamanlaması",
   "notify.entity_consequence_comfort_period": "Climate Advisor bunun açık olup olmadığını anlayamıyor; bu yüzden yeniden bildirene kadar normal konfor sıcaklıklarınız geçerli.",
-  "notify.entity.heating_output_entity": "'Isıtma gücü' varlığı"
+  "notify.entity.heating_output_entity": "'Isıtma gücü' varlığı",
+  "notify.linked_main_stands_in": "{zone} yanıt vermiyor. Geri gelene kadar tüm evi {main} ısıtıyor.",
+  "notify.linked_rooms_stand_in": "{zone} yanıt vermiyor. Geri gelene kadar bağlı odalar kendini ısıtıyor.",
+  "notify.linked_heating_back": "{zone} yeniden yanıt veriyor. Ev, seçtiğiniz şekilde ısıtılıyor.",
+  "notify.arrival_expired": "{time} saatine kadar kimse gelmedi, bu yüzden ev yeniden {occupancy, select, vacation {Tatil} other {Dışarıda}} sıcaklıklarında.",
+  "notify.title.arrival_expired": "Kimse gelmedi"
 }

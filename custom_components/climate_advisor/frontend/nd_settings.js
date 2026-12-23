@@ -15,12 +15,13 @@
   function numText(v) { return CAI18N.fmt.number(Number(v), { maximumFractionDigits: 6, useGrouping: false }); }
 
   var G = [
-    ['comfort', ['comfort_heat', 'comfort_cool', 'sleep_heat', 'sleep_cool', 'setback_heat', 'setback_cool', 'safety_heat', 'safety_cool', 'wake_time', 'sleep_time', 'awake_schedule_entity', 'cool_lockout_outdoor_temp', 'heat_lockout_outdoor_temp', 'hvac_season']],
-    ['equipment', ['climate_entity', 'weather_entity', 'temp_unit', 'heating_system', 'heating_output_entity', 'second_climate_entity', 'second_heating_system', 'heat_source', 'backup_takeover_delay_seconds', 'backup_takeover', 'backup_takeover_margin_f', 'fan_mode', 'fan_entity', 'fan_remote_entity', 'fan_state_entity', 'fan_state_feedback', 'hvac_fan_restrict_mode', 'fan_min_runtime_per_hour', 'nat_vent_soft_start_enabled', 'humid_air_guard_enabled', 'humid_air_guard_ceiling_f', 'outdoor_air_block_entity', 'ventilation_entity', 'ventilation_outdoor_air_entity', 'ventilation_level_entity']],
+    ['comfort', ['comfort_heat', 'comfort_cool', 'sleep_heat', 'sleep_cool', 'setback_heat', 'setback_cool', 'safety_heat', 'safety_cool', 'wake_time', 'sleep_time', 'awake_schedule_entity', 'awake_start_early', 'cool_lockout_outdoor_temp', 'heat_lockout_outdoor_temp', 'hvac_season']],
+    ['equipment', ['climate_entity', 'weather_entity', 'temp_unit', 'heating_system', 'heating_output_entity', 'second_climate_entity', 'second_heating_system', 'heat_source', 'backup_takeover_delay_seconds', 'backup_takeover', 'backup_takeover_margin_f', 'switch_back_delay_seconds', 'fan_mode', 'fan_entity', 'fan_remote_entity', 'fan_state_entity', 'fan_state_feedback', 'hvac_fan_restrict_mode', 'fan_min_runtime_per_hour', 'nat_vent_soft_start_enabled', 'humid_air_guard_enabled', 'humid_air_guard_ceiling_f', 'outdoor_air_block_entity', 'ventilation_entity', 'ventilation_outdoor_air_entity', 'ventilation_level_entity']],
     ['sensors', ['indoor_temp_source', 'main_sensor_location', 'second_main_sensor_location', 'outdoor_temp_source', 'thermostat_companion_sensor', 'thermostat_recalibration_guard', 'sleep_indoor_temp_entity', 'indoor_humidity_entity', 'sleep_indoor_humidity_entity', 'outdoor_humidity_entity', 'door_window_sensors', 'sensor_polarity_inverted', 'fireplace_entity', 'fireplace_room_sensor', 'fireplace_off_when_away', 'fireplace_blower_circulation', 'fireplace_heat_hold']],
     // Issue #1911: the zone's room settings, followed in the same card by each room's own settings (renderRooms)
     ['rooms', ['room_idle_margin_f', 'blower_balance_learning', 'blower_balance_runs', 'blower_balance_start_spread_f', 'blower_trials_when_home']],
-    ['occupancy', ['home_toggle_entity', 'home_toggle_invert', 'vacation_toggle_entity', 'vacation_toggle_invert', 'vacation_heat', 'vacation_cool', 'guest_toggle_entity', 'guest_toggle_invert', 'away_strategy_main', 'away_strategy_second']],
+    ['occupancy', ['home_toggle_entity', 'home_toggle_invert', 'vacation_toggle_entity', 'vacation_toggle_invert', 'vacation_heat', 'vacation_cool', 'guest_toggle_entity', 'guest_toggle_invert', 'away_strategy_main', 'away_strategy_second', 'arrival_grace_minutes']],
+    ['linked', ['linked_main_zone', 'linked_follow_occupancy', 'linked_follow_high_cost', 'linked_heating_order', 'linked_cooling_order', 'linked_house_heating']], // Issue #1986: a linked room, or a main zone with rooms
     ['timing', ['sensor_debounce_seconds', 'welcome_home_debounce_seconds', 'override_confirm_seconds', 'manual_grace_seconds', 'automation_grace_seconds', 'comfort_mode_switch_min_interval_s', 'comfort_family_recency_window_min']],
     ['notify', ['briefing_time', 'briefing_notifications_enabled', 'notify_service', 'push_briefing', 'email_briefing', 'push_door_window_pause', 'email_door_window_pause', 'push_occupancy_home', 'email_occupancy_home', 'push_entity_health', 'email_entity_health', 'manual_grace_notify', 'automation_grace_notify', 'push_grace_expired', 'email_grace_expired', 'push_grace_repause', 'email_grace_repause', 'push_fireplace', 'email_fireplace', 'push_hvac_output_stall', 'push_override_self_resolved', 'email_override_self_resolved', 'push_indoor_blind_fan', 'email_indoor_blind_fan']],
     ['learning', ['primary_engine', 'shadow_engine', 'emitter_overshoot_control', 'learning_enabled', 'weather_bias_enabled', 'adaptive_setback_enabled', 'max_setback_depth_f', 'default_tou_lead_minutes']],
@@ -114,6 +115,7 @@
           return '<div style="border-top:1px solid var(--rule);padding:6px 0"><div style="display:flex;justify-content:space-between;gap:12px;font-size:13px"><span>' + esc(labelOf(s)) +
             (def ? ' <span class="badge changed">' + esc(T('badge_changed')) + '</span>' : '') + '</span><span class="num" style="font-weight:600;text-align:end;word-break:break-word"><bdi>' + esc(fmt(s)) + '</bdi></span></div>' +
             (def ? '<div class="sub" style="text-align:end">' + esc(def) + '</div>' : '') +
+            (s.key === 'awake_start_early' && s.value ? learningHint() : '') +
             (engNote ? '<div class="sub" style="text-align:end">' + esc(engNote) + '</div>' : '') +
             (showDesc && descOf(s) ? '<div class="sub" style="margin-top:2px;line-height:1.4">' + esc(descOf(s)) + '</div>' : '') + '</div>';
         }).join('') +
@@ -197,7 +199,7 @@
     sec.hidden = !X;
     if (!X) return;
     var list = X.schedules || [];
-    $('set-tou-body').innerHTML = list.length ? '<div class="scroll-x"><table style="min-width:880px"><thead><tr><th>' + esc(T('tou.name')) + '</th><th>' + esc(T('tou.days')) + '</th><th>' + esc(T('tou.window')) + '</th><th>' + esc(T('tou.cost')) + '</th><th>' + esc(CAI18N.t('settings.tou_applies_to')) + '</th><th>' + esc(CAI18N.t('settings.tou_condition')) + '</th><th>' + esc(CAI18N.t('settings.tou_preheat_max')) + '</th><th>' + esc(CAI18N.t('settings.tou_precool_min')) + '</th><th>' + esc(CAI18N.t('settings.tou_during_period')) + '</th><th>' + esc(CAI18N.t('settings.tou_lower_by')) + '</th></tr></thead><tbody>' + list.map(function (s) {
+    $('set-tou-body').innerHTML = list.length ? '<div class="scroll-x"><table style="min-width:1000px"><thead><tr><th>' + esc(T('tou.name')) + '</th><th>' + esc(T('tou.days')) + '</th><th>' + esc(T('tou.window')) + '</th><th>' + esc(T('tou.cost')) + '</th><th>' + esc(CAI18N.t('settings.tou_applies_to')) + '</th><th>' + esc(CAI18N.t('settings.tou_condition')) + '</th><th>' + esc(CAI18N.t('settings.tou_preheat_max')) + '</th><th>' + esc(CAI18N.t('settings.tou_precool_min')) + '</th><th>' + esc(CAI18N.t('settings.tou_during_period')) + '</th><th>' + esc(CAI18N.t('settings.tou_lower_by')) + '</th><th>' + esc(CAI18N.t('settings.tou_on_arrival')) + '</th></tr></thead><tbody>' + list.map(function (s) {
       return '<tr><td><bdi>' + esc(s.name || T('tou.unnamed')) + '</bdi></td><td>' + esc(touDays(s.days || [])) + '</td><td class="num"><bdi>' + esc(touClock(s.start)) + '–' + esc(touClock(s.end)) +
         '</bdi></td><td>' + esc(s.cost_tag === 'high' ? T('tou.cost_high') : s.cost_tag === 'low' ? T('tou.cost_low') : s.cost_tag || '') +
         // Issues #1558/#1565: which days it pre-conditions on, and the entity that enables it (blank = always)
@@ -206,8 +208,16 @@
         // Issue #1984: the schedule's pre-heat / pre-cool limits, already in the zone's unit (blank = no limit)
         '<td class="num">' + esc(s.preheat_max != null ? withUnit(s.preheat_max, s.unit) : '—') + '</td><td class="num">' + esc(s.precool_min != null ? withUnit(s.precool_min, s.unit) : '—') + '</td>' +
         // Issue #1984 (part B): what happens during the period, and a Lower period's amount (already in the zone's unit)
-        '<td>' + esc(s.during_period === 'lower' ? CAI18N.t('settings.tou_during.lower') : s.during_period === 'off' ? CAI18N.t('settings.tou_during.off') : CAI18N.t('settings.tou_during.normal')) + '</td><td class="num">' + esc(s.lower_by != null ? withUnit(s.lower_by, s.unit) : '—') + '</td></tr>';
+        '<td>' + esc(s.during_period === 'lower' ? CAI18N.t('settings.tou_during.lower') : s.during_period === 'off' ? CAI18N.t('settings.tou_during.off') : CAI18N.t('settings.tou_during.normal')) + '</td><td class="num">' + esc(s.lower_by != null ? withUnit(s.lower_by, s.unit) : '—') + '</td>' +
+        // Issue #1984: what coming home during a Lower / Off period does (a Normal one has no choice)
+        '<td>' + esc(s.during_period !== 'lower' && s.during_period !== 'off' ? '—' : s.on_arrival === 'comfort' ? CAI18N.t('settings.tou_arrival.comfort') : CAI18N.t('settings.tou_arrival.stay')) + '</td></tr>';
     }).join('') + '</tbody></table></div>' : '<div class="empty">' + esc(T('tou.none')) + '</div>';
+  }
+
+  // "Start early" with a home that is not learned well enough yet: which fixed lead it uses until then.
+  function learningHint() {
+    var m = X && X.start_early_fixed_minutes;
+    return m ? '<div class="sub">' + esc(T('start_early.learning', { minutes: m })) + '</div>' : '';
   }
 
   // Issue #2004: comfort periods in priority order, temperatures already in the zone's unit. Hidden without any.
@@ -216,9 +226,10 @@
     $('set-periods').hidden = !list.length;
     $('set-periods-body').innerHTML = list.map(function (p) {
       return block(p.name || T('tou.unnamed'), [
-        [T('periods.entity'), p.entity], [T('periods.heat'), withUnit(p.heat, p.unit)], [T('periods.cool'), withUnit(p.cool, p.unit)]
+        [T('periods.entity'), p.entity], [T('periods.heat'), withUnit(p.heat, p.unit)], [T('periods.cool'), withUnit(p.cool, p.unit)],
+        [T('periods.start_early'), T(p.start_early ? 'value.on' : 'value.off')]
       ]);
-    }).join('');
+    }).join('') + (list.some(function (p) { return p.start_early; }) ? learningHint() : '');
   }
 
   var AI_STATUS = { active: 1, disabled: 1, circuit_open: 1, inactive: 1, error: 1 };

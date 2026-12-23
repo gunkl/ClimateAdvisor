@@ -125,9 +125,15 @@
   "notify.title.bedtime_close_windows": "Climate Advisor — Fenster vor dem Schlafengehen schließen",
   "notify.heat_source_away_off_held": "{source} antwortet nicht. {other} steht auf Aus, solange niemand zu Hause ist, und startet nur, wenn der Raum {side, select, heat {fällt unter {low}} cool {steigt über {high}} other {fällt unter {low} oder steigt über {high}}} geht.",
   "notify.heat_source_away_off_lifted": "Der Raum hat {limit} überschritten, daher {side, select, cool {kühlt} other {heizt}} {other}, das auf Aus steht, solange niemand zu Hause ist, jetzt, um sie zu halten, bis {source} wieder antwortet.",
+  "notify.heat_source_full_off_held": "{source} antwortet nicht. {other} ist komplett aus, solange niemand zu Hause ist. Diese Zone wird also weder geheizt noch gekühlt, bis {source} wieder antwortet oder jemand zu Hause ist. Im Winter können Leitungen einfrieren.",
   "notify.entity.awake_schedule_entity": "Wachzeitplan",
   "notify.entity_consequence_awake_schedule": "Bis Climate Advisor ihn lesen kann, gelten deine normale Aufstehzeit und Schlafenszeit.",
   "notify.entity.comfort_period": "Zeitplan der Komfortzeit",
   "notify.entity_consequence_comfort_period": "Climate Advisor kann nicht erkennen, ob er an ist. Deshalb gelten deine normalen Komforttemperaturen, bis er sich wieder meldet.",
-  "notify.entity.heating_output_entity": "Entität „Heizleistung“"
+  "notify.entity.heating_output_entity": "Entität „Heizleistung“",
+  "notify.linked_main_stands_in": "{zone} antwortet nicht. {main} heizt das ganze Haus, bis die Zone wieder antwortet.",
+  "notify.linked_rooms_stand_in": "{zone} antwortet nicht. Die verknüpften Räume heizen selbst, bis die Zone wieder antwortet.",
+  "notify.linked_heating_back": "{zone} antwortet wieder. Das Haus wird wieder so geheizt, wie du es gewählt hast.",
+  "notify.arrival_expired": "Bis {time} ist niemand angekommen, daher gelten im Haus wieder die Temperaturen für {occupancy, select, vacation {Urlaub} other {Abwesend}}.",
+  "notify.title.arrival_expired": "Niemand angekommen"
 }

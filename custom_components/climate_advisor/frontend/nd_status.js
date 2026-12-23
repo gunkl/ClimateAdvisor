@@ -416,7 +416,8 @@
       hasContacts ? esc(cap(ND.text(d, 'contact_status') || ND.t('common.unknown'))) : esc(t('no_sensors')), fanLines(d), '', GO.events()));
     // Occupancy with the comfort score
     cards.push(tile('status-card-occupancy', t('card_occupancy'), esc(word('occupancy', d.occupancy_mode || 'home', true)),
-      '<div class="n">' + ND.iso(t('comfort_score', { score: Math.round((d.compliance_score || 0) * 100) / 100 })) + '</div>', '', GO.days()));
+      '<div class="n">' + ND.iso(t('comfort_score', { score: Math.round((d.compliance_score || 0) * 100) / 100 })) + '</div>' +
+      (d.arrival_window && d.arrival_window.text ? '<div class="n" id="status-arrival">' + esc(ND.text(d.arrival_window, 'text')) + '</div>' : ''), '', GO.days()));
     ND.setHtml(grid, cards.join(''));
   }
 

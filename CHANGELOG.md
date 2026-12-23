@@ -3,6 +3,119 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.110] — 2026-12-23
+
+### Fixed
+- **#1378: The chart shows tonight's pre-cool, not the next night's.** On some hot nights the chart's upper edge was about 2 °F away from the temperature your thermostat was holding. It could show a pre-cool on a night that had none, or leave out one that was running. The predicted temperature line uses the same band. The thermostat itself was right.
+
+### Developer
+- `_compute_target_band_schedule` takes the pre-cool in force (`pre_cool_held`) and the instant a planned one starts (`pre_cool_from`). The `chart_band` / `generated` row in `surface_divergences.json` is gone: it named #1089, but tolerated this fault.
+
+## [1.0.109] — 2026-12-23
+
+### Added
+- **#1986: Choose what heats a house with linked zones.** The main zone gets one new selector, **House Heating** (also under Configure): each zone heats by its own order (as now), the main zone's equipment heats the house and the rooms' own devices stay off, or the rooms heat themselves. With **Rooms heat themselves**, spaces without their own device get cooler (simulated on a 34 °F day: about 3 °F below target with doors open, 7 °F with doors shut), and the main equipment still starts at the lowest safe temperature. If a room's device stops responding, the main equipment heats the whole house after your **Backup takeover** wait, and Status and a notification say why. Heating only.
+- **#1986: Heating Order and Cooling Order.** Each linked room gets a selector for who goes first: together (the default), the main zone first, or this room first. The one that goes second waits 1 °F (0.6 °C) short of its target, and joins in when the first can't keep up. Automations and dashboards can change all three selectors.
+- **#1986: Linked zones never heat and cool against each other.** When one needs heating and another cooling, the zone furthest from its target goes first. The other waits, never past its lowest or highest safe temperature.
+
+### Fixed
+- **#1986: A linked room's forecast no longer counts on heating the main zone won't give.** While the main zone was completely off, held at a safe temperature, or on Away temperatures the house was still above, the room's forecast still expected the main zone's usual heating or cooling.
+
+### Developer
+- #1986: `linked_group.py` decides (pure), `linked_group_live.py` runs it in the main zone's coordinator and hands each engine a `SafetyHold` (`HOLD_LINKED`; band context `linked_zone`). The regular check, bedtime, wake-up and pre-cooling writes all take it, and so do the forecast and the chart. New scenario event `linked_share`; three pending scenarios.
+
+## [1.0.108] — 2026-12-23
+
+### Added
+- **#1981: Come home to a comfortable house.** Tell Climate Advisor when somebody is expected, with the new action **Set arrival window** (an earliest and a latest time), from a dashboard button, an automation or a script. While everyone is away the house warms up or cools down so it is comfortable at the earliest time, starting at most 4 hours ahead. Somebody arriving ends the window. If nobody has come 15 minutes after the latest time (**Arrival Window Grace**, per zone), the Away or Vacation temperatures come back and you get one notification. The Status tab, the plan, the chart and the Activity list show it. A new estimate from the same trip moves the window without a pause in the heating, so an "I'm heading home" button can use a live travel time. Nothing changes until you set a window.
+
+### Developer
+- #1981: `arrival_window.py` (pure) and `arrival_window_live.py` (`coordinator.arrival`); band context `arrival`; the lead time is `early_start.resolve_early_start`'s. Services `set_arrival_window` / `clear_arrival_window` return the window. New state key `arrival_window`, setting `arrival_grace_minutes`. The simulator gains an `arrival_window` event; its occupancy events now also reach `coordinator.arrival`.
+
+## [1.0.107] — 2026-12-23
+
+### Fixed
+- **#2004: During a comfort period with its own cooling temperature, the plan gives the right window and fan times.** The plan, Next Automation and the briefing still used your normal cooling temperature for when to close the windows, when air conditioning takes over and when to reopen them. In a 76 °F home with a 73 °F period, the plan could say 2 PM when air conditioning would take over at 10 AM. The thermostat and the fan themselves already followed the period.
+
+## [1.0.106] — 2026-12-23
+
+### Added
+- **#1984: Choose what happens when someone comes home during a high-cost period.** A time-of-use schedule set to Lower or Off during its period now has **If someone comes home**. **Stay with the plan** (the default, as before) keeps Lower or Off until the period ends. **Go to comfort** brings your usual temperatures back as soon as Away or Vacation ends, until the period ends, with the sleep temperatures at night. Status says why. If everyone leaves again, the Away or Vacation temperatures and your Lower or Off choice return.
+
+### Fixed
+- **#1984: The daily briefing's description of the day fits a high-cost period.** Read during a period set to Lower or Off, it could still say "I'll hold 68°F through the day". It now adds that the lower temperature applies until the period ends.
+
+### Developer
+- #1984: `peak_arrival.PeakArrival` remembers the last arrival (saved in the zone state) and answers `_tou_peak_now` / `_tou_peak_windows`, so every surface reads the same period. The schedule field `on_arrival` is stored only when it is not the default.
+
+## [1.0.105] — 2026-12-23
+
+### Added
+- **#1985: A thermostat can be completely off while nobody is home.** Under **When away** in Configure > Occupancy, each thermostat has two more choices: **Completely off on vacation** and **Completely off when away or on vacation**. That thermostat is turned off and never started while nobody is home: not past a safe temperature, not as a backup, and not before high-cost hours. **Nothing protects the house then: pipes can freeze in winter, and it can overheat in summer.** You are asked to confirm, and Status says what is left without protection. It ends when someone is home. It is never the default, and the existing choices work as before.
+
+### Developer
+- #1985: `HOLD_FULL_OFF` has no release limit and is never ignored by a takeover; the families only that thermostat could do are unserved with reason `away_off`. `AutomationEngine._refuse_full_off_start` is the last check before a climate command is sent. Older versions read the new values as Away temperatures. Two new scenarios are pending review.
+
+## [1.0.104] — 2026-12-23
+
+### Added
+- **#1986: Linked zones.** A room with its own heating or cooling, set up as its own zone, can be linked to the main zone that also serves it (Configure, then **Linked Zones**; also in setup). Up to 5 rooms per main zone. The room then learns its own device apart from the main zone's warmth, and uses the main zone's home/away and high-cost hours unless you turn that off. It keeps its own temperatures, schedule and learning. If the main zone is deleted, the room becomes an ordinary zone again and a notice says so. Zones you don't link stay as they are.
+
+### Developer
+- #1986: A room zone's running settings are its own plus the main zone's toggles and `schedules` (`linked_zones.running_settings`), never saved; `linked_zones_live.py` hands them over when the main zone loads, unloads or is deleted.
+
+## [1.0.103] — 2026-12-23
+
+### Developer
+- #1986: Groundwork for linked zones; nothing changes for any zone yet. A room zone linked to a main zone will record that zone's temperature and heating on its chart rows (`near_f`, `near_u`) and learn its own heater apart from the warmth that comes from there (v4 terms `c_n`, `q_n`; `linked_zones.py`). There is no setting to link zones until the next step. An unlinked zone's fit is identical to 1.0.66, 1.0.74 and 1.0.93 on the same history.
+
+## [1.0.102] — 2026-12-23
+
+### Added
+- **#2004, #2008: Start early.** Each schedule can now have the house ready at its set time instead of starting then. Turn on **Start Early for Wake-up** for your Awake Schedule, or **Start early** on a comfort period that uses a Schedule helper. Climate Advisor works out how far ahead to start from the room, the forecast and what it has learned; until it knows your home well enough it uses a fixed time (45 minutes, or 2 to 3 hours for heating with radiators, a room heater or underfloor) and says so. It never starts early while you are away, while your own thermostat change holds, with a window open, or during a high-cost period set to Lower or Off. Off by default: nothing changes until you turn it on.
+
+### Developer
+- `early_start.py` (pure) and `early_start_live.EarlyStartLive` (`coordinator.early`). The simulator can run Schedule helpers (`sim_schedules`). Four new golden scenarios, signed with the owner's approval of 2026-12-23.
+
+## [1.0.101] — 2026-12-23
+
+### Changed
+- **#1943: Home Assistant's assistant finds the right help when you ask in your own words.** Questions such as "Can it be warmer in the morning?", "Turn off the heating while we are away" or "Don't heat during peak hours" used to get "no setting or feature matching". They now get the steps for the feature they are about. When it isn't clear, the assistant sees the closest features instead of an error, and something Climate Advisor doesn't do gets no answer made up for it.
+- #1943: The assistant can explain which temperature applies when several features are on, for example a comfort period while you are away. Its explanations of the safe temperatures, comfort periods, the awake schedule, Off while nobody is home, high-cost periods and the backup thermostat are more complete.
+- #1943: "What have I not configured?" now also mentions a schedule for your wake-up times and bedtimes.
+
+### Developer
+- #1943: Every feature guide has at least three example `questions`, and `tests/test_assistant_plain_questions_1943.py` fails when one of them finds another guide first. `assistant_helper.rank_guides` ranks the guides for a plain question; `no_match_answer` replaces the error. `tools/assistant_coverage.py` lists the questions for the release-time assistant job.
+
+## [1.0.100] — 2026-12-23
+
+### Fixed
+- **#2004: The chart ignored a comfort period's cooling temperature in the hours ahead.** On a mild day, its target line could leave out air conditioning planned during a cooler period, or draw it during a warmer one when none would run. It now uses the temperature in force at each hour. Only the chart was wrong; the thermostat was set correctly.
+
+### Developer
+- The display check reads the engine's cooling limit with the comfort period in force, as the engine does. It used the saved temperature, so it reported every cooling period as wrong.
+
+## [1.0.95] — 2026-12-23
+
+### Added
+- **#1983: Wait before switching back.** In a zone with two thermostats, once the backup has taken over, the thermostat that dropped out must respond without a break for 10 minutes before it gets its job back, so flaky Wi-Fi no longer starts and stops the backup. The backup keeps the house comfortable meanwhile. Set it from 0 (at once, as before) to 60 minutes under Configure, Core Settings. There is no wait when you pick a heat source yourself, or when the backup stops responding too.
+
+### Changed
+- **#1983: You are always told when the thermostat is back.** The notification is sent once, when it really gets its job back, now also with **Backup takeover** set to Right away. Dropping out again during the wait sends nothing new.
+
+### Developer
+- #1983: `source_switch_back.SwitchBack` (`coordinator.switch_back`) holds the returned thermostat in the router (`HOLD_SWITCH_BACK`). The wait is in memory only: after a restart the selected thermostat gets its job back.
+
+## [1.0.94] — 2026-12-23
+
+### Fixed
+- **#1984, #2004: The daily briefing gave the wrong temperature during a high-cost or comfort period.** Read or refreshed during one, its HVAC Mode line still showed your normal comfort temperature, for example "Heat at 68°F" while the thermostat was held at 64°F. It now shows the temperature being held.
+- **#1983, #1984, #1985: The chart and plan were wrong for some high-cost hours and for Off while nobody is home.** The chart could draw 55°F where the thermostat was kept at your lowest safe temperature of 58°F, or draw the Away temperatures while heating was off. The plan's high-cost steps now give the temperatures really held, and leave out a step that changes nothing. Only what was shown was wrong; the thermostat was set correctly.
+
+### Developer
+- `chart_setback.setback_band` draws the Away and Vacation hours in the engine's order: widen, hold, then the safe temperatures.
+- Signed 16 scenarios for #1983, #1984, #1985 and #2004 (211 signed in total).
+
 ## [1.0.93] — 2026-12-23
 
 ### Fixed

@@ -22,7 +22,12 @@ from homeassistant.util import dt as dt_util
 
 from . import i18n
 from . import zone_capability as zc
+from .arrival_window import ARRIVAL_KEY
 from .automation import (
+    BAND_CONTEXT_COMFORT,
+    BAND_CONTEXT_EARLY_START,
+    BAND_CONTEXT_PREFER_SAVINGS,
+    TOU_PEAK_BAND_CONTEXTS,
     ComfortBand,
     _in_sleep_window,
     awake_comfort_edges,
@@ -34,7 +39,7 @@ from .automation import (
     select_comfort_band,
 )
 from .classifier import DayClassification
-from .comfort_periods import LIVE_KEY, ComfortPeriod, LivePeriods
+from .comfort_periods import LIVE_KEY, ComfortPeriod, LivePeriods, comfort_setting
 from .const import (
     CONF_SAFETY_COOL,
     CONF_SAFETY_HEAT,
@@ -63,12 +68,20 @@ from .nat_vent_plan import (
     resolve_window_pair,
     resolve_with_fallback,
 )
+from .safety_hold import HOLD_LINKED
 from .schedule_times import CONF_SLEEP_TIME, schedule_time
 from .setpoint_combinations import clamp_to_safety
 from .temperature import FAHRENHEIT, format_temp, free_cooling_direction_ok, from_fahrenheit
 from .timeline_surfaces import TimelineWindows, operations_msgs, timeline_windows
 
 _LOGGER = logging.getLogger(__name__)
+
+# The awake band as it is, or as a high-cost period (#1984), a comfort period (#2004) or Start early moves it
+_AWAKE_BAND_CONTEXTS = TOU_PEAK_BAND_CONTEXTS | {
+    BAND_CONTEXT_COMFORT,
+    BAND_CONTEXT_PREFER_SAVINGS,
+    BAND_CONTEXT_EARLY_START,
+}
 
 _DAY_TYPE_NAMES = (DAY_TYPE_HOT, DAY_TYPE_WARM, DAY_TYPE_MILD, DAY_TYPE_COOL, DAY_TYPE_COLD)
 
@@ -203,6 +216,7 @@ class _BriefingFacts:
     outdoor_air_blocked: bool = False
     # Issue #1876: the bedtime window advice holds: the bedroom by morning with the windows open (internal F)
     bedtime_close_f: float | None = None
+    asleep_now: bool = False  # Issue #1984: written in the sleep window, when the hold is not the awake band
     bedtime_room: str = "bedroom"  # Issue #1876 A-F6: "bedroom" with a sleep sensor configured, else "house"
     periods: tuple[_PeriodFact, ...] = ()  # Issue #2004: what is left of today's comfort periods
     # Issue #1488: the families this zone serves (``AutomationEngine.zone_service()``); the side it cannot serve is
@@ -353,6 +367,7 @@ def _gather_briefing_facts(
     awake_edges: tuple[float, float] | None = None,
     windows: TimelineWindows | None = None,
     safety_hold: Any | None = None,
+    comfort_periods: LivePeriods | None = None,
 ) -> _BriefingFacts:
     """Gather the briefing's facts once (Issue #1231). ``config`` is the TLDR-shape dict built by
     ``generate_briefing()`` (comfort/setback/sleep_time/wake_time/aggressive_savings)."""
@@ -365,7 +380,16 @@ def _gather_briefing_facts(
     # Issue #1369: also the optional separate vacation setpoints (#1347), so the vacation band is the one
     # vacation_edges() resolves for the engine rather than always away -/+ 3.
     # Issue #1985: and the safe temperatures, for a band held at them while nobody is home (``safety_hold``).
-    for key in ("sleep_heat", "sleep_cool", CONF_VACATION_HEAT, CONF_VACATION_COOL, CONF_SAFETY_HEAT, CONF_SAFETY_COOL):
+    # Issue #1981: and an arrival the empty house is being kept ready for.
+    for key in (
+        "sleep_heat",
+        "sleep_cool",
+        CONF_VACATION_HEAT,
+        CONF_VACATION_COOL,
+        CONF_SAFETY_HEAT,
+        CONF_SAFETY_COOL,
+        ARRIVAL_KEY,
+    ):
         if runtime_config and key in runtime_config:
             band_cfg[key] = runtime_config[key]
     band = select_comfort_band(
@@ -374,7 +398,9 @@ def _gather_briefing_facts(
         occupancy_mode=occupancy_mode,
         in_sleep_window=False,
         aggressive_savings=savings,
-        safety_hold=safety_hold if unoccupied else None,  # Issue #1985: the band the thermostat is held at
+        # Issue #1985: the band the thermostat is held at (#1986: also at home while a linked zone's system heats)
+        safety_hold=safety_hold if unoccupied or HOLD_LINKED in getattr(safety_hold, "reasons", ()) else None,
+        at=now if unoccupied else None,
     )
     vacation_deeper = occupancy_mode == "vacation" and _vacation_band_is_deeper(c, band, config)
     awake_heat, awake_cool = (
@@ -489,7 +515,11 @@ def _gather_briefing_facts(
         hot_evening_open=hot_evening_open,
         pre_cool_target=pre_cool_target,
         hot_pre_cool_target=hot_pre_cool_target,
-        economizer_threshold=config["comfort_cool"] + ECONOMIZER_TEMP_DELTA,
+        # Issue #2004: the comfort temperature in force when the windows close, a comfort period's while it applies
+        economizer_threshold=comfort_setting(
+            {**config, LIVE_KEY: comfort_periods}, "comfort_cool", at=close.at if close is not None else now
+        )
+        + ECONOMIZER_TEMP_DELTA,
         vacation_deeper=vacation_deeper,
         open_at=open_at,
         window_veto=window_veto,
@@ -766,10 +796,15 @@ def generate_briefing_msg(
         now=now,
         awake_edges=(awake_heat, awake_cool),
         windows=timeline_windows(timeline, (now or dt_util.now()).date()) if timeline is not None else None,
+        comfort_periods=comfort_periods,
         safety_hold=getattr(current_hold, "safety_hold", None),
     )
     if current_hold is not None and hasattr(current_hold, "band"):
-        facts = replace(facts, current_hold=current_hold)
+        facts = replace(
+            facts,
+            current_hold=current_hold,
+            asleep_now=_in_sleep_window_fn is not None and _in_sleep_window_fn(now or dt_util.now()),
+        )
     if humidity is not None and humidity.blocking is not None and humidity.outdoor_dp_f is not None:
         facts = replace(facts, humid_dp=humidity.outdoor_dp_f)  # Issue #1692: the Windows row says why
     if outdoor_air_blocked:
@@ -830,6 +865,10 @@ def generate_briefing_msg(
 
     if body is not None and periods and not facts.unoccupied:
         body = i18n.Msg("briefing.with_comfort_periods", body=body)
+    _awake_hold = _awake_held_band(facts)
+    if body is not None and _awake_hold is not None and _awake_hold.context in TOU_PEAK_BAND_CONTEXTS:
+        # Issue #1984: the day's plan quotes the usual temperature ("I'll hold 68 through the day"); Lower / Off is held
+        body = i18n.Msg("briefing.with_high_cost_period", body=body)
 
     _LOGGER.debug("Dispatched %s day plan", c.day_type)
 
@@ -938,6 +977,16 @@ def _band_msg(floor: float, ceiling: float, temp_unit: str) -> i18n.Msg:
         lo=int(f"{from_fahrenheit(floor, temp_unit):.0f}"),
         hi=i18n.Temp(ceiling, temp_unit),
     )
+
+
+def _awake_held_band(facts: _BriefingFacts) -> ComfortBand | None:
+    """The awake band the thermostat holds now, at home. Issue #1984 / #2004: a high-cost period set to Lower or Off,
+    or a comfort period, moves it for its hours. None when nobody is home, while asleep (the text is about the awake
+    band), and under a pre-heat / pre-cool or a fireplace hold (their own lines say so)."""
+    hold = facts.current_hold
+    if hold is None or facts.unoccupied or facts.asleep_now or getattr(hold, "bank", None) is not None:
+        return None
+    return hold.band if getattr(hold.band, "context", "") in _AWAKE_BAND_CONTEXTS else None
 
 
 def _held_band_msg(facts: _BriefingFacts, floor: float, ceiling: float, temp_unit: str) -> i18n.Msg:
@@ -1108,8 +1157,10 @@ def _tldr_msg(
     if _hold is not None and _bank is None:
         if facts.unoccupied:
             _band = _hold.band
-        elif c.hvac_mode in ("heat", "cool") and getattr(_hold, "family", None) in ("heat", "cool"):
-            _day_mode = _hold.family
+        else:
+            if c.hvac_mode in ("heat", "cool") and getattr(_hold, "family", None) in ("heat", "cool"):
+                _day_mode = _hold.family
+            _band = _awake_held_band(facts) or _band
     if _bank is not None:
         # Issue #1404: a time-of-use bank owns the thermostat: the row quotes what it is told and what follows.
         hvac_row = i18n.Msg(
@@ -1146,7 +1197,7 @@ def _tldr_msg(
         )
 
     periods = _periods_msg(facts, now or dt_util.now(), temp_unit)
-    if periods is not None:  # Issue #2004: the row above is the normal temperature; these are the hours it is not held
+    if periods is not None:  # Issue #2004: the row above is what is held now; these are the hours that differ
         hvac_row = i18n.Msg("briefing.lines", first=hvac_row, rest=periods)
 
     # --- Windows row ---

@@ -615,9 +615,18 @@
   "activity.heat_source_hold_back": "{source} is responding again and has its job back",
   "activity.heat_source_hold_lifted": "{other} started despite its hold{why, select, low { (room {room}, below {limit})} high { (room {room}, above {limit})} other {}}",
   "activity.occupancy_setback_sources_off": "{label}; {sources, select, main {main thermostat} second {extra thermostat} other {both thermostats}} off",
+  "activity.occupancy_setback_full_off": "{label}; {sources, select, main {main thermostat} second {extra thermostat} other {both thermostats}} completely off",
   "activity.occupancy_setback_safety_hold": "{band}, held at the safe temperatures",
   "activity.reason_band_safety_hold": "safe temperatures band [{floor}/{ceiling}] (nobody home, active={active})",
   "activity.reason_tou_peak_lower": "high-cost period: {mode, select, cool {cooling raised} other {heating lowered}} by {by} [{floor}/{ceiling}]",
   "activity.reason_tou_peak_off": "high-cost period: {mode, select, cool {cooling off} other {heating off}} at the safe temperature [{floor}/{ceiling}]",
-  "activity.tou_peak_floor_reached": "High-cost period: the room reached the {mode, select, cool {highest safe temperature, {limit}; the thermostat cools from here} other {lowest safe temperature, {limit}; the thermostat heats from here}}{has_schedule, select, yes { ({schedule_id})} other {}}"
+  "activity.tou_peak_floor_reached": "High-cost period: the room reached the {mode, select, cool {highest safe temperature, {limit}; the thermostat cools from here} other {lowest safe temperature, {limit}; the thermostat heats from here}}{has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.reason_band_linked_zone": "linked zone band [{floor}/{ceiling}] (active={active})",
+  "activity.early_start": "Started {mode, select, cool {cooling} other {heating}} early, to be ready by {time}{learning, select, yes { (fixed lead: this home is not learned well enough yet)} other {}}",
+  "activity.arrival_window_set": "Arrival expected between {from} and {until}",
+  "activity.arrival_preheat_started": "Started getting ready for an arrival between {from} and {until}{mode, select, heat { (heating)} cool { (cooling)} other {}}",
+  "activity.arrival_window_expired": "Nobody arrived by {until}: back to the {occupancy, select, vacation {Vacation} other {Away}} temperatures",
+  "activity.arrival_window_cleared": "Arrival window ended: {reason, select, arrived {somebody is home} other {it was cleared}}",
+  "activity.arrival_band": "Comfort temperatures for an expected arrival",
+  "activity.reason_arrival_band": "an arrival is expected"
 }

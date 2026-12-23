@@ -95,6 +95,24 @@
           "fan_entity": "Climate Advisor 开关的风扇、开关或开关辅助元素(仅用于全屋风扇模式)。使用辅助元素,可以通过您自己的自动化运行任何风扇。"
         }
       },
+      "linked_zone": {
+        "title": "关联区域",
+        "description": "适用于住宅中有独立供暖或制冷、同时也由另一个区域服务的房间。将它关联到那个主区域（每个主区域最多 5 个房间）。普通区域请将“主区域”留空。",
+        "data": {
+          "linked_main_zone": "主区域",
+          "linked_follow_occupancy": "跟随在家/外出",
+          "linked_follow_high_cost": "跟随高峰时段",
+          "linked_heating_order": "供暖顺序",
+          "linked_cooling_order": "制冷顺序"
+        },
+        "data_description": {
+          "linked_main_zone": "同时为这个房间供暖或制冷的区域。房间保留自己的温度、时间表和学习，并将自身设备的效果与主区域的热量分开学习。",
+          "linked_follow_occupancy": "开启：此房间使用主区域的在家/外出、度假和访客开关。如果主区域没有设置，则继续使用房间自己的开关。",
+          "linked_follow_high_cost": "开启：此房间使用主区域的分时电价计划。如果主区域没有设置，则继续使用房间自己的计划。",
+          "linked_heating_order": "当此房间和主区域都需要供暖时，谁先供暖。等待的一方会比目标略凉，一小时后仍偏凉则一起供暖。仅当主区域的全屋供暖为“各区域按自己的顺序”时使用。立即生效。",
+          "linked_cooling_order": "当此房间和主区域都需要制冷时，谁先制冷。等待的一方会比目标略热，一小时后仍偏热则一起制冷。立即生效。"
+        }
+      },
       "occupancy": {
         "title": "在家状态感知",
         "description": "配置告诉 Climate Advisor 谁在家的开关实体。所有字段均为可选——不使用的功能请留空。",
@@ -205,6 +223,8 @@
           "schedule": "计划表",
           "scheduler": "分时电价调度器",
           "comfort_periods": "舒适时段",
+          "linked_zone": "关联区域",
+          "linked_house": "全屋供暖",
           "notifications": "通知",
           "advanced": "学习与行为",
           "classification_thresholds": "日类型阈值",
@@ -228,6 +248,7 @@
           "backup_takeover_delay_seconds": "备用接管延迟",
           "backup_takeover": "备用接管",
           "backup_takeover_margin_f": "备用接管余量",
+          "switch_back_delay_seconds": "切换回来前的等待时间",
           "zone_name": "区域名称"
         },
         "data_description": {
@@ -243,6 +264,7 @@
           "backup_takeover_delay_seconds": "正在使用的温控器持续无响应这么久后，另一台才接管，重启后也一样。短暂的 Wi-Fi 中断不会改变任何东西。立即生效。",
           "backup_takeover": "正在使用的温控器无响应时怎么做。立即：延迟过后另一台接管。仅在过冷或过热时：仅当房间超出当前供暖或制冷温度达到余量时才接管。从不，仅通知：你会收到通知，另一台保持关闭。无论选哪项，房间越过你设定的最低或最高安全温度时仍会接管。立即生效。",
           "backup_takeover_margin_f": "用于“仅在过冷或过热时”：在另一台温控器接管之前，房间可以超出当前供暖或制冷温度多少。立即生效。",
+          "switch_back_delay_seconds": "另一台温控器接管后，原来那台必须连续响应这么久才能恢复工作。如果再次中断，则重新开始等待。在此期间由另一台保持室内舒适。0 表示立即切换回来。立即生效。",
           "zone_name": "此区域在仪表板和设备列表中显示的名称。重命名不会更改实体 ID。"
         }
       },
@@ -476,7 +498,8 @@
           "guest_toggle_invert": "反转访客开关",
           "welcome_home_debounce_seconds": "欢迎回家静默期",
           "away_strategy_main": "离家时主温控器",
-          "away_strategy_second": "离家时附加温控器"
+          "away_strategy_second": "离家时附加温控器",
+          "arrival_grace_minutes": "到家时段宽限时间"
         },
         "data_description": {
           "home_toggle_entity": "表示是否有人在家的实体（input_boolean、开关等）。开 = 在家，关 = 离家。",
@@ -486,8 +509,9 @@
           "guest_toggle_entity": "表示有访客在家的实体。优先于度假和离家模式，并保持舒适温度。",
           "guest_toggle_invert": "如果您的开关在没有访客时报告“开”，请启用此项。",
           "welcome_home_debounce_seconds": "两次欢迎回家通知之间的最短间隔。如果您在此时间内离开又返回，则不会发送通知。设为 0 则始终通知。",
-          "away_strategy_main": "家中无人时主温控器的做法。离家温度：与以前相同。关闭：离家时（或仅度假时）关闭；如果没有其他温控器能供暖或制冷，则改为保持在您的最低或最高安全温度，即使 Wi-Fi 或 Home Assistant 停止工作，房屋也受到保护。门窗打开时仍会关闭供暖，即使低于最低安全温度。安全温度在温度设定点中设置；留空时使用度假温度。立即生效。",
-          "away_strategy_second": "附加温控器同样如此。例如：锅炉关闭，热泵保持离家温度；如果热泵无响应，锅炉只在低于最低安全温度时启动。立即生效。"
+          "away_strategy_main": "家中无人时主温控器的做法。离家温度：与以前相同。关闭：离家时（或仅度假时）关闭；如果没有其他温控器能供暖或制冷，则改为保持在您的最低或最高安全温度，即使 Wi-Fi 或 Home Assistant 停止工作，房屋也受到保护。门窗打开时仍会关闭供暖，即使低于最低安全温度。安全温度在温度设定点中设置；留空时使用度假温度。立即生效。完全关闭：家中无人期间绝不启动，即使作为备用或超出安全温度也不会，因此冬季水管可能冻结，夏季房屋可能过热。有人在家或到达时段开始时结束。",
+          "away_strategy_second": "附加温控器同样如此。例如：锅炉关闭，热泵保持离家温度；如果热泵无响应，锅炉只在低于最低安全温度时启动。立即生效。",
+          "arrival_grace_minutes": "到家时段结束且无人在家时，家里继续保持舒适的分钟数。之后恢复离家或度假温度。到家时段通过动作“设置到家时段”设置。立即生效。"
         }
       },
       "schedule": {
@@ -497,12 +521,14 @@
           "wake_time": "起床时间",
           "sleep_time": "就寝时间",
           "awake_schedule_entity": "清醒时间表",
+          "awake_start_early": "起床前提前开始",
           "briefing_time": "每日简报时间"
         },
         "data_description": {
           "wake_time": "家人通常起床的时间。Climate Advisor 会在此时间切换到舒适温度。",
           "sleep_time": "家人通常上床睡觉的时间。Climate Advisor 会在此时间切换到离家/睡眠温度。",
           "awake_schedule_entity": "可选。一个在家人清醒时开启的 Home Assistant 时间表，让每一天都有自己的时间：时间段的开始是当天的起床时间，结束是就寝时间。如果在午夜后就寝，请在第二天接着画这个时间段。少于 3 小时的间隔会被忽略。没有时间段的日子使用起床时间和就寝时间。",
+          "awake_start_early": "关闭：在起床时间开始供暖或制冷。开启：提前开始，让您起床时家里已达到舒适温度。仅在设置了清醒时间表时有效。",
           "briefing_time": "发送每日气候简报通知的时间，简报包含当天的天气预报和空调计划。"
         }
       },
@@ -530,7 +556,8 @@
           "preheat_max": "预热不高于",
           "precool_min": "预冷不低于",
           "during_period": "时段内",
-          "lower_by_f": "调低幅度"
+          "lower_by_f": "调低幅度",
+          "on_arrival": "如果有人回家"
         },
         "data_description": {
           "name": "此分时电价计划的简短名称（例如“夏季高峰”）。",
@@ -543,7 +570,8 @@
           "preheat_max": "可选。在制热的日子，Climate Advisor 会在此时段之前预热到舒适范围的上限。设置一个温度即可在此停止。等于或低于您的舒适制热温度时不预热。留空表示不限制。",
           "precool_min": "可选。在制冷的日子，Climate Advisor 会在此时段之前预冷到舒适范围的下限。设置一个温度即可在此停止。等于或高于您的舒适制冷温度时不预冷。留空表示不限制。",
           "during_period": "这个高价时段内的做法。正常：平常的舒适范围。调低：整个时段内把供暖调低（制冷调高）下面的幅度，绝不越过最低（最高）安全温度；时段结束后恢复正常范围。关闭：时段结束前供暖保持关闭，直到最低安全温度（制冷直到最高安全温度；未设置时为度假温度），到这个温度时由温控器自己供暖或制冷。",
-          "lower_by_f": "仅在“时段内”为“调低”时使用：这个时段内供暖调低（或制冷调高）的幅度。默认 2.2 °C（4 °F）。"
+          "lower_by_f": "仅在“时段内”为“调低”时使用：这个时段内供暖调低（或制冷调高）的幅度。默认 2.2 °C（4 °F）。",
+          "on_arrival": "此时段内有人回到空无一人的家时怎么做。按计划继续：“调低”或“关闭”持续到时段结束。恢复舒适温度：立即恢复平时的温度（夜间为睡眠温度），直到时段结束。"
         }
       },
       "comfort_periods": {
@@ -564,6 +592,7 @@
           "period_entity": "日程或开/关实体",
           "period_heat": "制热温度",
           "period_cool": "制冷温度",
+          "period_start_early": "提前开始",
           "period_position": "在列表中的位置",
           "delete_period": "删除此时段"
         },
@@ -572,8 +601,45 @@
           "period_entity": "此项开启期间，该时段生效。使用日程辅助元素时，计划还会显示即将到来的时段。如果无法读取，则使用您平时的舒适温度。",
           "period_heat": "此时段的舒适制热温度。必须低于制冷温度。",
           "period_cool": "此时段的舒适制冷温度。",
+          "period_start_early": "关闭：时段开始时才开始供暖或制冷。开启：提前开始，让家里届时已达到这些温度。仅适用于日程辅助元素。",
           "period_position": "1 为第一位。两个时段同时开启时，以第一个为准。",
           "delete_period": "开启并提交即可删除此时段。"
+        }
+      },
+      "linked_zone": {
+        "title": "关联区域",
+        "description": "适用于住宅中有独立供暖或制冷、同时也由另一个区域服务的房间。将它关联到那个主区域（每个主区域最多 5 个房间）。普通区域请将“主区域”留空。",
+        "data": {
+          "linked_main_zone": "主区域",
+          "linked_follow_occupancy": "跟随在家/外出",
+          "linked_follow_high_cost": "跟随高峰时段",
+          "linked_heating_order": "供暖顺序",
+          "linked_cooling_order": "制冷顺序"
+        },
+        "data_description": {
+          "linked_main_zone": "同时为这个房间供暖或制冷的区域。房间保留自己的温度、时间表和学习，并将自身设备的效果与主区域的热量分开学习。",
+          "linked_follow_occupancy": "开启：此房间使用主区域的在家/外出、度假和访客开关。如果主区域没有设置，则继续使用房间自己的开关。",
+          "linked_follow_high_cost": "开启：此房间使用主区域的分时电价计划。如果主区域没有设置，则继续使用房间自己的计划。",
+          "linked_heating_order": "当此房间和主区域都需要供暖时，谁先供暖。等待的一方会比目标略凉，一小时后仍偏凉则一起供暖。仅当主区域的全屋供暖为“各区域按自己的顺序”时使用。立即生效。",
+          "linked_cooling_order": "当此房间和主区域都需要制冷时，谁先制冷。等待的一方会比目标略热，一小时后仍偏热则一起制冷。立即生效。"
+        }
+      },
+      "linked_house": {
+        "title": "全屋供暖",
+        "description": "适用于有关联房间的主区域：由什么为住宅供暖。如果该设备停止响应，另一台会按下方的备用接管设置接手。",
+        "data": {
+          "linked_house_heating": "全屋供暖",
+          "backup_takeover_delay_seconds": "备用接管延迟",
+          "backup_takeover": "备用接管",
+          "backup_takeover_margin_f": "备用接管余量",
+          "switch_back_delay_seconds": "切换回来前的等待时间"
+        },
+        "data_description": {
+          "linked_house_heating": "各区域按自己的顺序：每个区域各自供暖，谁先供暖在每个房间中设置。主区域为全屋供暖：房间自己的取暖设备保持关闭。各房间自行供暖：主设备保持关闭，因此没有自己取暖设备的空间会更凉。无论如何选择，区域在最低安全温度时仍会供暖。制冷不受影响。立即生效。",
+          "backup_takeover_delay_seconds": "正在使用的温控器持续无响应这么久后，另一台才接管，重启后也一样。短暂的 Wi-Fi 中断不会改变任何东西。立即生效。",
+          "backup_takeover": "正在使用的温控器无响应时怎么做。立即：延迟过后另一台接管。仅在过冷或过热时：仅当房间超出当前供暖或制冷温度达到余量时才接管。从不，仅通知：你会收到通知，另一台保持关闭。无论选哪项，房间越过你设定的最低或最高安全温度时仍会接管。立即生效。",
+          "backup_takeover_margin_f": "用于“仅在过冷或过热时”：在另一台温控器接管之前，房间可以超出当前供暖或制冷温度多少。立即生效。",
+          "switch_back_delay_seconds": "另一台温控器接管后，原来那台必须连续响应这么久才能恢复工作。如果再次中断，则重新开始等待。在此期间由另一台保持室内舒适。0 表示立即切换回来。立即生效。"
         }
       },
       "notifications": {
@@ -737,6 +803,7 @@
       "schedule_days_required": "请至少选择一天",
       "schedule_start_end_equal": "开始时间和结束时间必须不同",
       "period_heat_not_below_cool": "制热温度必须低于制冷温度。",
+      "period_start_early_needs_schedule": "“提前开始”需要日程辅助元素，因为只有日程才能提前显示时间。",
       "shadow_same_as_primary": "对比引擎必须与预测引擎不同。请选择另一个引擎或“无”。",
       "unknown_engine": "该预测引擎不可用。",
       "github_repo_invalid": "仓库必须为 owner/repo 格式（例如 myuser/MyRepo）。",
@@ -783,7 +850,9 @@
       "room_sleep_duplicate": "已有另一个房间在睡眠期间调节制热和制冷。只有一个房间可以作为卧室传感器。",
       "room_fireplace_duplicate": "另一个房间已经有壁炉。只能有一个房间有壁炉。",
       "away_off_safety_heat_blank_warning": "有一台温控器设为离家时关闭，且最低安全温度为空，因此改为保持在度假供暖温度。设置最低安全温度可节省更多。再次提交可保留此设置。",
-      "away_off_safety_cool_blank_warning": "有一台温控器设为离家时关闭，且最高安全温度为空，因此改为保持在度假制冷温度。设置最高安全温度可节省更多。再次提交可保留此设置。"
+      "away_off_safety_cool_blank_warning": "有一台温控器设为离家时关闭，且最高安全温度为空，因此改为保持在度假制冷温度。设置最高安全温度可节省更多。再次提交可保留此设置。",
+      "away_full_off_warning": "完全关闭：家中无人期间，Climate Advisor 不会启动此温控器，即使作为备用或超出安全温度也不会。冬季水管可能冻结，夏季房屋可能过热。再次提交可保留此设置。",
+      "schedule_on_arrival_choose": "请选择此时段内有人回家时怎么做，然后再次提交。"
     }
   },
   "issues": {
@@ -823,6 +892,10 @@
           "weather_no_forecast_warning": "此天气服务不提供每日、每日两次或逐小时预报，因此 Climate Advisor 将根据当前室外温度安排每一天。再次提交可保留此服务，或选择其他天气服务。"
         }
       }
+    },
+    "linked_main_removed": {
+      "title": "主区域已删除",
+      "description": "{zone} 曾关联到 {main}，而后者已被删除。{zone} 恢复为普通区域，使用自己的在家状态和高峰时段设置。要关联到其他区域，请打开“配置”，然后选择“关联区域”。"
     },
     "reload_needed": {
       "title": "需要重新加载以应用配置更改。",
@@ -1221,6 +1294,30 @@
           "second": "第二个",
           "both": "两者"
         }
+      },
+      "linked_house_heating": {
+        "name": "全屋供暖",
+        "state": {
+          "each_zone": "各区域按自己的顺序",
+          "main_zone": "主区域为全屋供暖",
+          "rooms": "各房间自行供暖"
+        }
+      },
+      "linked_heating_order": {
+        "name": "供暖顺序",
+        "state": {
+          "together": "同时",
+          "room_first": "此房间优先",
+          "main_first": "主区域优先"
+        }
+      },
+      "linked_cooling_order": {
+        "name": "制冷顺序",
+        "state": {
+          "together": "同时",
+          "room_first": "此房间优先",
+          "main_first": "主区域优先"
+        }
       }
     }
   },
@@ -1374,7 +1471,29 @@
       "options": {
         "setback": "离家温度",
         "off_vacation": "度假时关闭",
-        "off_away_vacation": "离家或度假时关闭"
+        "off_away_vacation": "离家或度假时关闭",
+        "full_off_vacation": "度假时完全关闭（无保护）",
+        "full_off_away_vacation": "离家或度假时完全关闭（无保护）"
+      }
+    },
+    "linked_house_heating": {
+      "options": {
+        "each_zone": "各区域按自己的顺序",
+        "main_zone": "主区域为全屋供暖",
+        "rooms": "各房间自行供暖"
+      }
+    },
+    "linked_order": {
+      "options": {
+        "together": "同时",
+        "room_first": "此房间优先",
+        "main_first": "主区域优先"
+      }
+    },
+    "schedule_on_arrival": {
+      "options": {
+        "stay": "按计划继续",
+        "comfort": "恢复舒适温度"
       }
     }
   },
@@ -1460,6 +1579,34 @@
           "description": "此调用适用的 Climate Advisor 区域（配置条目）。必填：配置了多个区域时，HA 的服务注册表没有其他方式知道调用针对哪个区域。"
         }
       }
+    },
+    "set_arrival_window": {
+      "name": "设置到家时段",
+      "description": "告诉区域预计什么时候有人到家。无人在家时，它会供暖或制冷，让家里在最早时间达到舒适。如果最晚时间过后不久仍无人到家，则恢复离家或度假温度。新时段会替换之前的时段。",
+      "fields": {
+        "earliest": {
+          "name": "最早到家",
+          "description": "从这个时间起家里舒适。已经过去的时间表示从现在开始。"
+        },
+        "latest": {
+          "name": "最晚到家",
+          "description": "最多比最早到家晚 12 小时。"
+        },
+        "entry_id": {
+          "name": "区域",
+          "description": "此调用适用的 Climate Advisor 区域（配置条目）。必填：配置了多个区域时，HA 的服务注册表没有其他方式知道调用针对哪个区域。"
+        }
+      }
+    },
+    "clear_arrival_window": {
+      "name": "清除到家时段",
+      "description": "清除区域的到家时段。如果无人在家，立即恢复离家或度假温度。",
+      "fields": {
+        "entry_id": {
+          "name": "区域",
+          "description": "此调用适用的 Climate Advisor 区域（配置条目）。必填：配置了多个区域时，HA 的服务注册表没有其他方式知道调用针对哪个区域。"
+        }
+      }
     }
   },
   "exceptions": {
@@ -1486,6 +1633,15 @@
     },
     "set_by_awake_schedule": {
       "message": "此时间由清醒时间表 {schedule} 决定。请在该时间表中更改，或在此区域的设置（配置 > 计划表）中清空“清醒时间表”，然后在这里设置时间。"
+    },
+    "arrival_window_order": {
+      "message": "最晚到家时间必须晚于最早时间。未做任何更改。"
+    },
+    "arrival_window_past": {
+      "message": "这个到家时段已经过去。未做任何更改。"
+    },
+    "arrival_window_wide": {
+      "message": "到家时段最长 12 小时。未做任何更改。"
     }
   }
 }

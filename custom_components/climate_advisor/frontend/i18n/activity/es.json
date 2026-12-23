@@ -615,9 +615,18 @@
   "activity.heat_source_hold_back": "{source} vuelve a responder y recupera su función",
   "activity.heat_source_hold_lifted": "{other} arrancó pese a su bloqueo{why, select, low { (habitación a {room}, por debajo de {limit})} high { (habitación a {room}, por encima de {limit})} other {}}",
   "activity.occupancy_setback_sources_off": "{label}; {sources, select, main {termostato principal} second {termostato adicional} other {ambos termostatos}} apagado",
+  "activity.occupancy_setback_full_off": "{label}; {sources, select, main {termostato principal} second {termostato adicional} other {ambos termostatos}} totalmente apagado",
   "activity.occupancy_setback_safety_hold": "{band}, mantenido en las temperaturas seguras",
   "activity.reason_band_safety_hold": "rango de temperaturas seguras [{floor}/{ceiling}] (nadie en casa, activo={active})",
   "activity.reason_tou_peak_lower": "periodo de tarifa alta: {mode, select, cool {refrigeración subida} other {calefacción bajada}} en {by} [{floor}/{ceiling}]",
   "activity.reason_tou_peak_off": "periodo de tarifa alta: {mode, select, cool {refrigeración apagada} other {calefacción apagada}} a la temperatura segura [{floor}/{ceiling}]",
-  "activity.tou_peak_floor_reached": "Tarifa alta: la habitación llegó a la {mode, select, cool {temperatura máxima segura, {limit}; el termostato enfría desde aquí} other {temperatura mínima segura, {limit}; el termostato calienta desde aquí}}{has_schedule, select, yes { ({schedule_id})} other {}}"
+  "activity.tou_peak_floor_reached": "Tarifa alta: la habitación llegó a la {mode, select, cool {temperatura máxima segura, {limit}; el termostato enfría desde aquí} other {temperatura mínima segura, {limit}; el termostato calienta desde aquí}}{has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.reason_band_linked_zone": "rango de zonas vinculadas [{floor}/{ceiling}] (activo={active})",
+  "activity.early_start": "{mode, select, cool {Refrigeración iniciada} other {Calefacción iniciada}} antes, para estar lista a las {time}{learning, select, yes { (antelación fija: esta casa aún no se conoce bien)} other {}}",
+  "activity.arrival_window_set": "Llegada prevista entre las {from} y las {until}",
+  "activity.arrival_preheat_started": "Empezó a prepararse para una llegada entre las {from} y las {until}{mode, select, heat { (calefacción)} cool { (refrigeración)} other {}}",
+  "activity.arrival_window_expired": "Nadie llegó antes de las {until}: vuelven las temperaturas de {occupancy, select, vacation {Vacaciones} other {Fuera}}",
+  "activity.arrival_window_cleared": "Ventana de llegada terminada: {reason, select, arrived {hay alguien en casa} other {se borró}}",
+  "activity.arrival_band": "Temperaturas de confort para una llegada prevista",
+  "activity.reason_arrival_band": "se espera una llegada"
 }

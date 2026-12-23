@@ -95,6 +95,24 @@
           "fan_entity": "Der Ventilator, Schalter oder Ein/Aus-Helfer, den Climate Advisor ein- und ausschaltet (nur für den Hausventilator-Modus). Mit einem Helfer kann Ihre eigene Automation jeden Ventilator steuern."
         }
       },
+      "linked_zone": {
+        "title": "Verknüpfte Zonen",
+        "description": "Für einen Raum mit eigener Heizung oder Kühlung in einem Zuhause, das auch eine andere Zone versorgt. Verknüpfe ihn mit dieser Hauptzone (bis zu 5 Räume je Hauptzone). Lass „Hauptzone“ für eine normale Zone leer.",
+        "data": {
+          "linked_main_zone": "Hauptzone",
+          "linked_follow_occupancy": "Zuhause/Abwesend übernehmen",
+          "linked_follow_high_cost": "Teure Zeiten übernehmen",
+          "linked_heating_order": "Heizreihenfolge",
+          "linked_cooling_order": "Kühlreihenfolge"
+        },
+        "data_description": {
+          "linked_main_zone": "Die Zone, die diesen Raum mitheizt oder mitkühlt. Der Raum behält eigene Temperaturen, Zeiten und eigenes Lernen und lernt sein eigenes Gerät getrennt von der Wärme der Hauptzone.",
+          "linked_follow_occupancy": "Ein: Dieser Raum nutzt die Schalter der Hauptzone für Zuhause/Abwesend, Urlaub und Gäste. Hat die Hauptzone keine, gelten weiter die eigenen des Raums.",
+          "linked_follow_high_cost": "Ein: Dieser Raum nutzt die Tarif-Zeitpläne (TOU) der Hauptzone. Hat die Hauptzone keine, gelten weiter die eigenen des Raums.",
+          "linked_heating_order": "Wer zuerst heizt, wenn dieser Raum und die Hauptzone Wärme brauchen. Wer wartet, bleibt etwas unter seiner Zieltemperatur und heizt mit, wenn es nach einer Stunde noch zu kühl ist. Gilt nur, solange die Heizung des Hauses in der Hauptzone auf Jede Zone nach eigener Reihenfolge steht. Gilt sofort.",
+          "linked_cooling_order": "Wer zuerst kühlt, wenn dieser Raum und die Hauptzone Kühlung brauchen. Wer wartet, bleibt etwas über seiner Zieltemperatur und kühlt mit, wenn es nach einer Stunde noch zu warm ist. Gilt sofort."
+        }
+      },
       "occupancy": {
         "title": "Anwesenheitserkennung",
         "description": "Richte Schalter-Entitäten ein, die Climate Advisor mitteilen, wer zu Hause ist. Alle Felder sind optional — lass sie leer, wenn du die Funktion nicht nutzt.",
@@ -205,6 +223,8 @@
           "schedule": "Zeitplan",
           "scheduler": "Tarif-Zeitplaner (TOU)",
           "comfort_periods": "Komfortzeiten",
+          "linked_zone": "Verknüpfte Zonen",
+          "linked_house": "Heizung des Hauses",
           "notifications": "Benachrichtigungen",
           "advanced": "Lernen & Verhalten",
           "classification_thresholds": "Schwellenwerte für Tagestypen",
@@ -228,6 +248,7 @@
           "backup_takeover_delay_seconds": "Verzögerung der Übernahme",
           "backup_takeover": "Ersatzübernahme",
           "backup_takeover_margin_f": "Abstand der Übernahme",
+          "switch_back_delay_seconds": "Wartezeit vor dem Zurückwechseln",
           "zone_name": "Zonenname"
         },
         "data_description": {
@@ -243,6 +264,7 @@
           "backup_takeover_delay_seconds": "Wie lange das Thermostat in Betrieb nicht antworten muss, bevor das andere übernimmt, auch nach einem Neustart. Ein kurzer WLAN-Ausfall ändert dann nichts. Gilt sofort.",
           "backup_takeover": "Was passiert, wenn das Thermostat in Betrieb nicht mehr antwortet. Sofort: Das andere übernimmt, sobald die Verzögerung vorbei ist. Nur wenn zu kalt oder zu warm: Es übernimmt nur, wenn der Raum die geltende Heiz- oder Kühltemperatur um den Abstand überschreitet. Nie, nur benachrichtigen: Du bekommst eine Nachricht und das andere bleibt aus. Egal was du wählst, es übernimmt trotzdem, wenn der Raum deine niedrigste oder höchste sichere Temperatur überschreitet. Gilt sofort.",
           "backup_takeover_margin_f": "Bei Nur wenn zu kalt oder zu warm: wie weit der Raum über die geltende Heiz- oder Kühltemperatur hinausgehen darf, bevor das andere Thermostat übernimmt. Gilt sofort.",
+          "switch_back_delay_seconds": "Nachdem das andere Thermostat übernommen hat: wie lange das erste ohne Unterbrechung antworten muss, bevor es seine Aufgabe zurückbekommt. Fällt es wieder aus, beginnt die Wartezeit von vorn. Das andere hält das Haus solange angenehm. 0 wechselt sofort zurück. Gilt sofort.",
           "zone_name": "Der Name dieser Zone im Dashboard und in der Geräteliste. Eine Umbenennung ändert die Entitäts-IDs nicht."
         }
       },
@@ -476,7 +498,8 @@
           "guest_toggle_invert": "Gastschalter umkehren",
           "welcome_home_debounce_seconds": "Ruhezeit für „Willkommen zuhause“",
           "away_strategy_main": "Hauptthermostat bei Abwesenheit",
-          "away_strategy_second": "Zusatzthermostat bei Abwesenheit"
+          "away_strategy_second": "Zusatzthermostat bei Abwesenheit",
+          "arrival_grace_minutes": "Nachlauf des Ankunftsfensters"
         },
         "data_description": {
           "home_toggle_entity": "Eine Entität (input_boolean, switch usw.), die anzeigt, ob jemand zu Hause ist. EIN = zu Hause, AUS = abwesend.",
@@ -486,8 +509,9 @@
           "guest_toggle_entity": "Eine Entität, die anzeigt, dass Gäste da sind. Hat Vorrang vor Urlaubs- und Abwesenheitsmodus — die Komforttemperatur wird gehalten.",
           "guest_toggle_invert": "Aktiviere dies, wenn dein Schalter EIN meldet, wenn KEINE Gäste da sind.",
           "welcome_home_debounce_seconds": "Mindestabstand zwischen „Willkommen zuhause“-Benachrichtigungen. Gehst du und kommst innerhalb dieser Zeit zurück, wird die Benachrichtigung unterdrückt. Mit 0 wird immer benachrichtigt.",
-          "away_strategy_main": "Was das Hauptthermostat tut, solange niemand zu Hause ist. Abwesenheitstemperaturen: wie bisher. Aus: bei Abwesenheit ausgeschaltet (oder nur im Urlaub); kann kein anderes Thermostat heizen oder kühlen, wird es stattdessen auf Ihrer niedrigsten oder höchsten sicheren Temperatur gehalten, damit das Haus auch ohne WLAN oder Home Assistant geschützt bleibt. Eine offene Tür oder ein offenes Fenster schaltet die Heizung weiterhin ab, auch unter der niedrigsten sicheren Temperatur. Die sicheren Temperaturen stellen Sie unter Temperatur-Sollwerte ein; ist eine leer, gilt die Urlaubstemperatur. Gilt sofort.",
-          "away_strategy_second": "Dasselbe für das zusätzliche Thermostat. Beispiel: der Kessel auf Aus, die Wärmepumpe hält die Abwesenheitstemperaturen; antwortet die Wärmepumpe nicht mehr, startet der Kessel nur unter der niedrigsten sicheren Temperatur. Gilt sofort."
+          "away_strategy_main": "Was das Hauptthermostat tut, solange niemand zu Hause ist. Abwesenheitstemperaturen: wie bisher. Aus: bei Abwesenheit ausgeschaltet (oder nur im Urlaub); kann kein anderes Thermostat heizen oder kühlen, wird es stattdessen auf Ihrer niedrigsten oder höchsten sicheren Temperatur gehalten, damit das Haus auch ohne WLAN oder Home Assistant geschützt bleibt. Eine offene Tür oder ein offenes Fenster schaltet die Heizung weiterhin ab, auch unter der niedrigsten sicheren Temperatur. Die sicheren Temperaturen stellen Sie unter Temperatur-Sollwerte ein; ist eine leer, gilt die Urlaubstemperatur. Gilt sofort. Komplett aus: startet nie, solange niemand zu Hause ist, auch nicht als Ersatz oder jenseits einer sicheren Temperatur; im Winter können also Leitungen einfrieren und im Sommer kann das Haus überhitzen. Es endet, wenn jemand zu Hause ist oder ein Ankunftsfenster beginnt.",
+          "away_strategy_second": "Dasselbe für das zusätzliche Thermostat. Beispiel: der Kessel auf Aus, die Wärmepumpe hält die Abwesenheitstemperaturen; antwortet die Wärmepumpe nicht mehr, startet der Kessel nur unter der niedrigsten sicheren Temperatur. Gilt sofort.",
+          "arrival_grace_minutes": "Minuten, die das Haus nach dem Ende eines Ankunftsfensters angenehm bleibt, wenn niemand zu Hause ist. Danach gelten wieder die Temperaturen für Abwesend oder Urlaub. Ein Ankunftsfenster wird mit der Aktion „Ankunftsfenster setzen“ gesetzt. Gilt sofort."
         }
       },
       "schedule": {
@@ -497,12 +521,14 @@
           "wake_time": "Aufstehzeit",
           "sleep_time": "Schlafenszeit",
           "awake_schedule_entity": "Wachzeitplan",
+          "awake_start_early": "Früher starten zum Aufstehen",
           "briefing_time": "Zeit für das Tagesbriefing"
         },
         "data_description": {
           "wake_time": "Wann dein Haushalt normalerweise aufsteht. Climate Advisor wechselt zu diesem Zeitpunkt auf deine Komforttemperatur.",
           "sleep_time": "Wann dein Haushalt normalerweise schlafen geht. Climate Advisor wechselt zu diesem Zeitpunkt auf deine Abwesenheits-/Schlaftemperatur.",
           "awake_schedule_entity": "Optional. Ein Home-Assistant-Zeitplan, der eingeschaltet ist, solange dein Haushalt wach ist. So kann jeder Tag eigene Zeiten haben: Der Beginn eines Blocks ist die Aufstehzeit dieses Tages, sein Ende die Schlafenszeit. Liegt die Schlafenszeit nach Mitternacht, setze den Block am nächsten Tag fort. Lücken unter 3 Stunden werden ignoriert. Ein Tag ohne Block verwendet Aufstehzeit und Schlafenszeit.",
+          "awake_start_early": "Aus: Heizen oder Kühlen beginnt zur Aufstehzeit. Ein: Es beginnt vorher, sodass das Haus beim Aufstehen deine Komforttemperatur hat. Funktioniert nur mit einem Wachzeitplan.",
           "briefing_time": "Wann die tägliche Klima-Benachrichtigung mit der Wettervorhersage und dem Heizungs-/Kühlplan zugestellt wird."
         }
       },
@@ -530,7 +556,8 @@
           "preheat_max": "Vorheizen höchstens auf",
           "precool_min": "Vorkühlen mindestens auf",
           "during_period": "Während des Zeitraums",
-          "lower_by_f": "Absenken um"
+          "lower_by_f": "Absenken um",
+          "on_arrival": "Wenn jemand nach Hause kommt"
         },
         "data_description": {
           "name": "Ein kurzer Name für diesen Tarifplan (z. B. „Sommerspitze“).",
@@ -543,7 +570,8 @@
           "preheat_max": "Optional. An Heiztagen heizt Climate Advisor vor diesem Zeitraum vor, bis zum oberen Ende deines Komfortbereichs. Gib eine Temperatur an, um früher aufzuhören. Liegt sie bei oder unter deiner Komfort-Heiztemperatur, wird nicht vorgeheizt. Leer lassen für keine Grenze.",
           "precool_min": "Optional. An Kühltagen kühlt Climate Advisor vor diesem Zeitraum vor, bis zum unteren Ende deines Komfortbereichs. Gib eine Temperatur an, um früher aufzuhören. Liegt sie bei oder über deiner Komfort-Kühltemperatur, wird nicht vorgekühlt. Leer lassen für keine Grenze.",
           "during_period": "Was während dieses Hochtarifzeitraums passiert. Normal: Ihr üblicher Komfortbereich. Absenken: Die Heizung wird für den ganzen Zeitraum um den Wert unten niedriger (die Kühlung höher) eingestellt, nie über Ihre niedrigste (höchste) sichere Temperatur hinaus; am Ende des Zeitraums gilt wieder der normale Bereich. Aus: Die Heizung bleibt bis zu Ihrer niedrigsten sicheren Temperatur aus (die Kühlung bis zur höchsten; wenn nicht festgelegt, die Urlaubstemperaturen), dort heizt oder kühlt das Thermostat selbst, bis der Zeitraum endet.",
-          "lower_by_f": "Nur bei Während des Zeitraums = Absenken: um wie viel die Heizung niedriger (oder die Kühlung höher) eingestellt wird. Standard 2,2 °C (4 °F)."
+          "lower_by_f": "Nur bei Während des Zeitraums = Absenken: um wie viel die Heizung niedriger (oder die Kühlung höher) eingestellt wird. Standard 2,2 °C (4 °F).",
+          "on_arrival": "Was passiert, wenn während dieses Zeitraums jemand in das leere Haus zurückkommt. Beim Plan bleiben: Absenken oder Aus gilt bis zum Ende des Zeitraums weiter. Auf Komfort gehen: Die üblichen Temperaturen gelten sofort wieder (nachts die Schlaftemperaturen), bis der Zeitraum endet."
         }
       },
       "comfort_periods": {
@@ -564,6 +592,7 @@
           "period_entity": "Zeitplan oder Ein/Aus-Entität",
           "period_heat": "Heiztemperatur",
           "period_cool": "Kühltemperatur",
+          "period_start_early": "Früher starten",
           "period_position": "Platz in der Liste",
           "delete_period": "Diese Komfortzeit löschen"
         },
@@ -572,8 +601,45 @@
           "period_entity": "Die Komfortzeit gilt, solange dies an ist. Mit einem Zeitplan-Helfer zeigt der Plan auch die kommenden Komfortzeiten. Kann sie nicht gelesen werden, gelten deine normalen Komforttemperaturen.",
           "period_heat": "Die Komforttemperatur beim Heizen in dieser Zeit. Muss unter der Kühltemperatur liegen.",
           "period_cool": "Die Komforttemperatur beim Kühlen in dieser Zeit.",
+          "period_start_early": "Aus: Heizen oder Kühlen beginnt mit der Komfortzeit. Ein: Es beginnt vorher, sodass das Haus dann schon diese Temperaturen hat. Funktioniert nur mit einem Zeitplan-Helfer.",
           "period_position": "1 steht an erster Stelle. Sind zwei Komfortzeiten gleichzeitig an, gilt die erste.",
           "delete_period": "Aktivieren und absenden, um diese Komfortzeit zu löschen."
+        }
+      },
+      "linked_zone": {
+        "title": "Verknüpfte Zonen",
+        "description": "Für einen Raum mit eigener Heizung oder Kühlung in einem Zuhause, das auch eine andere Zone versorgt. Verknüpfe ihn mit dieser Hauptzone (bis zu 5 Räume je Hauptzone). Lass „Hauptzone“ für eine normale Zone leer.",
+        "data": {
+          "linked_main_zone": "Hauptzone",
+          "linked_follow_occupancy": "Zuhause/Abwesend übernehmen",
+          "linked_follow_high_cost": "Teure Zeiten übernehmen",
+          "linked_heating_order": "Heizreihenfolge",
+          "linked_cooling_order": "Kühlreihenfolge"
+        },
+        "data_description": {
+          "linked_main_zone": "Die Zone, die diesen Raum mitheizt oder mitkühlt. Der Raum behält eigene Temperaturen, Zeiten und eigenes Lernen und lernt sein eigenes Gerät getrennt von der Wärme der Hauptzone.",
+          "linked_follow_occupancy": "Ein: Dieser Raum nutzt die Schalter der Hauptzone für Zuhause/Abwesend, Urlaub und Gäste. Hat die Hauptzone keine, gelten weiter die eigenen des Raums.",
+          "linked_follow_high_cost": "Ein: Dieser Raum nutzt die Tarif-Zeitpläne (TOU) der Hauptzone. Hat die Hauptzone keine, gelten weiter die eigenen des Raums.",
+          "linked_heating_order": "Wer zuerst heizt, wenn dieser Raum und die Hauptzone Wärme brauchen. Wer wartet, bleibt etwas unter seiner Zieltemperatur und heizt mit, wenn es nach einer Stunde noch zu kühl ist. Gilt nur, solange die Heizung des Hauses in der Hauptzone auf Jede Zone nach eigener Reihenfolge steht. Gilt sofort.",
+          "linked_cooling_order": "Wer zuerst kühlt, wenn dieser Raum und die Hauptzone Kühlung brauchen. Wer wartet, bleibt etwas über seiner Zieltemperatur und kühlt mit, wenn es nach einer Stunde noch zu warm ist. Gilt sofort."
+        }
+      },
+      "linked_house": {
+        "title": "Heizung des Hauses",
+        "description": "Für eine Hauptzone mit verknüpften Räumen: was das Haus heizt. Antwortet dieses Gerät nicht mehr, übernimmt das andere so, wie unten bei der Ersatzübernahme eingestellt.",
+        "data": {
+          "linked_house_heating": "Heizung des Hauses",
+          "backup_takeover_delay_seconds": "Verzögerung der Übernahme",
+          "backup_takeover": "Ersatzübernahme",
+          "backup_takeover_margin_f": "Abstand der Übernahme",
+          "switch_back_delay_seconds": "Wartezeit vor dem Zurückwechseln"
+        },
+        "data_description": {
+          "linked_house_heating": "Jede Zone nach eigener Reihenfolge: Jede Zone heizt für sich; wer zuerst heizt, wird in jedem Raum eingestellt. Hauptzone heizt das Haus: Die eigenen Heizungen der Räume bleiben aus. Räume heizen selbst: Die Hauptanlage bleibt aus, daher werden Bereiche ohne eigene Heizung kühler. In jedem Fall heizt eine Zone weiter bei ihrer niedrigsten sicheren Temperatur. Die Kühlung ändert sich nicht. Gilt sofort.",
+          "backup_takeover_delay_seconds": "Wie lange das Thermostat in Betrieb nicht antworten muss, bevor das andere übernimmt, auch nach einem Neustart. Ein kurzer WLAN-Ausfall ändert dann nichts. Gilt sofort.",
+          "backup_takeover": "Was passiert, wenn das Thermostat in Betrieb nicht mehr antwortet. Sofort: Das andere übernimmt, sobald die Verzögerung vorbei ist. Nur wenn zu kalt oder zu warm: Es übernimmt nur, wenn der Raum die geltende Heiz- oder Kühltemperatur um den Abstand überschreitet. Nie, nur benachrichtigen: Du bekommst eine Nachricht und das andere bleibt aus. Egal was du wählst, es übernimmt trotzdem, wenn der Raum deine niedrigste oder höchste sichere Temperatur überschreitet. Gilt sofort.",
+          "backup_takeover_margin_f": "Bei Nur wenn zu kalt oder zu warm: wie weit der Raum über die geltende Heiz- oder Kühltemperatur hinausgehen darf, bevor das andere Thermostat übernimmt. Gilt sofort.",
+          "switch_back_delay_seconds": "Nachdem das andere Thermostat übernommen hat: wie lange das erste ohne Unterbrechung antworten muss, bevor es seine Aufgabe zurückbekommt. Fällt es wieder aus, beginnt die Wartezeit von vorn. Das andere hält das Haus solange angenehm. 0 wechselt sofort zurück. Gilt sofort."
         }
       },
       "notifications": {
@@ -737,6 +803,7 @@
       "schedule_days_required": "Wähle mindestens einen Tag aus",
       "schedule_start_end_equal": "Start- und Endzeit müssen sich unterscheiden",
       "period_heat_not_below_cool": "Die Heiztemperatur muss unter der Kühltemperatur liegen.",
+      "period_start_early_needs_schedule": "„Früher starten“ braucht einen Zeitplan-Helfer, denn nur ein Zeitplan zeigt seine Zeiten im Voraus.",
       "shadow_same_as_primary": "Die Vergleichs-Engine muss sich von der Vorhersage-Engine unterscheiden. Wähle eine andere Engine oder „Keine“.",
       "unknown_engine": "Diese Vorhersage-Engine ist nicht verfügbar.",
       "github_repo_invalid": "Das Repository muss im Format owner/repo angegeben werden (z. B. myuser/MyRepo).",
@@ -783,7 +850,9 @@
       "room_sleep_duplicate": "Ein anderer Raum steuert bereits Heizen und Kühlen während des Schlafs. Nur ein Raum kann der Schlafzimmersensor sein.",
       "room_fireplace_duplicate": "Ein anderer Raum hat bereits den Kamin. Nur ein Raum kann ihn haben.",
       "away_off_safety_heat_blank_warning": "Ein Thermostat steht auf Aus, solange niemand zu Hause ist, und die niedrigste sichere Temperatur ist leer, daher wird es auf der Urlaubs-Heiztemperatur gehalten. Legen Sie eine niedrigste sichere Temperatur fest, um mehr zu sparen. Sende erneut ab, um das beizubehalten.",
-      "away_off_safety_cool_blank_warning": "Ein Thermostat steht auf Aus, solange niemand zu Hause ist, und die höchste sichere Temperatur ist leer, daher wird es auf der Urlaubs-Kühltemperatur gehalten. Legen Sie eine höchste sichere Temperatur fest, um mehr zu sparen. Sende erneut ab, um das beizubehalten."
+      "away_off_safety_cool_blank_warning": "Ein Thermostat steht auf Aus, solange niemand zu Hause ist, und die höchste sichere Temperatur ist leer, daher wird es auf der Urlaubs-Kühltemperatur gehalten. Legen Sie eine höchste sichere Temperatur fest, um mehr zu sparen. Sende erneut ab, um das beizubehalten.",
+      "away_full_off_warning": "Komplett aus: Climate Advisor startet dieses Thermostat nicht, solange niemand zu Hause ist, auch nicht als Ersatz oder jenseits einer sicheren Temperatur. Im Winter können Leitungen einfrieren, im Sommer kann das Haus überhitzen. Sende erneut ab, um das beizubehalten.",
+      "schedule_on_arrival_choose": "Wähle, was passiert, wenn während dieses Zeitraums jemand nach Hause kommt, und sende erneut ab."
     }
   },
   "issues": {
@@ -823,6 +892,10 @@
           "weather_no_forecast_warning": "Dieser Wetterdienst liefert keine tägliche, zweimal tägliche oder stündliche Vorhersage. Climate Advisor würde jeden Tag daher nach der aktuellen Außentemperatur planen. Sende erneut ab, um ihn beizubehalten, oder wähle einen anderen Wetterdienst."
         }
       }
+    },
+    "linked_main_removed": {
+      "title": "Eine Hauptzone wurde entfernt",
+      "description": "{zone} war mit {main} verknüpft; diese Zone wurde gelöscht. {zone} ist wieder eine normale Zone und nutzt die eigenen Einstellungen für Anwesenheit und teure Zeiten. Um sie mit einer anderen Zone zu verknüpfen, öffne „Konfigurieren“ und dann „Verknüpfte Zonen“."
     },
     "reload_needed": {
       "title": "Neuladen nötig, um Konfigurationsänderungen zu übernehmen.",
@@ -1221,6 +1294,30 @@
           "second": "Zweites",
           "both": "Beide"
         }
+      },
+      "linked_house_heating": {
+        "name": "Heizung des Hauses",
+        "state": {
+          "each_zone": "Jede Zone nach eigener Reihenfolge",
+          "main_zone": "Hauptzone heizt das Haus",
+          "rooms": "Räume heizen selbst"
+        }
+      },
+      "linked_heating_order": {
+        "name": "Heizreihenfolge",
+        "state": {
+          "together": "Gemeinsam",
+          "room_first": "Dieser Raum zuerst",
+          "main_first": "Hauptzone zuerst"
+        }
+      },
+      "linked_cooling_order": {
+        "name": "Kühlreihenfolge",
+        "state": {
+          "together": "Gemeinsam",
+          "room_first": "Dieser Raum zuerst",
+          "main_first": "Hauptzone zuerst"
+        }
       }
     }
   },
@@ -1374,7 +1471,29 @@
       "options": {
         "setback": "Abwesenheitstemperaturen",
         "off_vacation": "Aus im Urlaub",
-        "off_away_vacation": "Aus bei Abwesenheit oder Urlaub"
+        "off_away_vacation": "Aus bei Abwesenheit oder Urlaub",
+        "full_off_vacation": "Komplett aus im Urlaub (kein Schutz)",
+        "full_off_away_vacation": "Komplett aus bei Abwesenheit oder Urlaub (kein Schutz)"
+      }
+    },
+    "linked_house_heating": {
+      "options": {
+        "each_zone": "Jede Zone nach eigener Reihenfolge",
+        "main_zone": "Hauptzone heizt das Haus",
+        "rooms": "Räume heizen selbst"
+      }
+    },
+    "linked_order": {
+      "options": {
+        "together": "Gemeinsam",
+        "room_first": "Dieser Raum zuerst",
+        "main_first": "Hauptzone zuerst"
+      }
+    },
+    "schedule_on_arrival": {
+      "options": {
+        "stay": "Beim Plan bleiben",
+        "comfort": "Auf Komfort gehen"
       }
     }
   },
@@ -1460,6 +1579,34 @@
           "description": "Die Climate-Advisor-Zone (Konfigurationseintrag), für die dieser Aufruf gilt. Erforderlich: bei mehr als einer konfigurierten Zone kann die Dienstregistrierung von HA sonst nicht erkennen, für welche Zone ein Aufruf gedacht ist."
         }
       }
+    },
+    "set_arrival_window": {
+      "name": "Ankunftsfenster setzen",
+      "description": "Teilt einer Zone mit, wann jemand zu Hause erwartet wird. Solange niemand da ist, heizt oder kühlt sie so, dass das Haus zur frühesten Zeit angenehm ist. Ist kurz nach der spätesten Zeit niemand angekommen, gelten wieder die Temperaturen für Abwesend oder Urlaub. Ein neues Fenster ersetzt das vorherige.",
+      "fields": {
+        "earliest": {
+          "name": "Früheste Ankunft",
+          "description": "Ab dieser Zeit ist das Haus angenehm. Eine bereits vergangene Zeit bedeutet: ab sofort."
+        },
+        "latest": {
+          "name": "Späteste Ankunft",
+          "description": "Höchstens 12 Stunden nach der frühesten Ankunft."
+        },
+        "entry_id": {
+          "name": "Zone",
+          "description": "Die Climate-Advisor-Zone (Konfigurationseintrag), für die dieser Aufruf gilt. Erforderlich: bei mehr als einer konfigurierten Zone kann die Dienstregistrierung von HA sonst nicht erkennen, für welche Zone ein Aufruf gedacht ist."
+        }
+      }
+    },
+    "clear_arrival_window": {
+      "name": "Ankunftsfenster löschen",
+      "description": "Verwirft das Ankunftsfenster einer Zone. Ist niemand zu Hause, gelten sofort wieder die Temperaturen für Abwesend oder Urlaub.",
+      "fields": {
+        "entry_id": {
+          "name": "Zone",
+          "description": "Die Climate-Advisor-Zone (Konfigurationseintrag), für die dieser Aufruf gilt. Erforderlich: bei mehr als einer konfigurierten Zone kann die Dienstregistrierung von HA sonst nicht erkennen, für welche Zone ein Aufruf gedacht ist."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1486,6 +1633,15 @@
     },
     "set_by_awake_schedule": {
       "message": "Der Wachzeitplan {schedule} legt diese Zeit fest. Ändere sie dort oder leere „Wachzeitplan“ in den Einstellungen dieser Zone (Konfigurieren > Zeitplan), um die Zeit hier einzustellen."
+    },
+    "arrival_window_order": {
+      "message": "Die späteste Ankunftszeit muss nach der frühesten liegen. Es wurde nichts geändert."
+    },
+    "arrival_window_past": {
+      "message": "Dieses Ankunftsfenster ist schon vorbei. Es wurde nichts geändert."
+    },
+    "arrival_window_wide": {
+      "message": "Ein Ankunftsfenster darf höchstens 12 Stunden lang sein. Es wurde nichts geändert."
     }
   }
 }

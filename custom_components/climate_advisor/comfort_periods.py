@@ -21,20 +21,28 @@ from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 from typing import Any
 
+from .arrival_window import ARRIVAL_KEY
+
 CONF_COMFORT_PERIODS = "comfort_periods"
 LIVE_KEY = "_comfort_periods_live"  # runtime only, never stored
+EARLY_KEY = "_early_start_live"  # runtime only: the zone's ``early_start.EarlyStarts`` while one is planned or running
+_RUNTIME_KEYS = frozenset({LIVE_KEY, EARLY_KEY, ARRIVAL_KEY})
 MAX_COMFORT_PERIODS = 5  # the same cap as the time-of-use schedules
 
 
 @dataclass(frozen=True)
 class ComfortPeriod:
-    """One stored period: its on/off entity and the two temperatures in °F. Unknown stored fields are ignored."""
+    """One stored period: its on/off entity and the two temperatures in °F. Unknown stored fields are ignored.
+
+    ``start_early``: heating or cooling starts ahead, so the zone is at these temperatures when the period starts
+    (``early_start``). Off by default; it needs a schedule helper, whose times are known ahead."""
 
     id: str
     name: str
     entity: str
     heat: float
     cool: float
+    start_early: bool = False
 
     def value(self, key: str) -> float:
         return self.heat if key == "comfort_heat" else self.cool
@@ -51,7 +59,7 @@ def period_from_dict(raw: Any) -> ComfortPeriod | None:
         return None
     if not pid or not isinstance(entity, str) or not entity or not heat < cool:
         return None
-    return ComfortPeriod(pid, str(raw.get("name") or ""), entity, heat, cool)
+    return ComfortPeriod(pid, str(raw.get("name") or ""), entity, heat, cool, raw.get("start_early") is True)
 
 
 def stored_periods(config: Mapping[str, Any]) -> tuple[ComfortPeriod, ...]:
@@ -173,4 +181,12 @@ def comfort_setting(config: Mapping[str, Any], key: str, default: Any = None, *,
 
 def saved_config(config: Mapping[str, Any]) -> dict[str, Any]:
     """A copy of the config without the runtime readings, for anything that stores or prints it."""
-    return {k: v for k, v in config.items() if k != LIVE_KEY}
+    return {k: v for k, v in config.items() if k not in _RUNTIME_KEYS}
+
+
+def early_edges(
+    config: Mapping[str, Any], at: datetime, floor: float, ceiling: float, *, ramp: timedelta = timedelta(0)
+) -> tuple[float, float]:
+    """The home band ``floor`` / ``ceiling`` at ``at``, with the edge an early start moves (``EarlyStarts.edges``)."""
+    starts = config.get(EARLY_KEY)
+    return (floor, ceiling) if starts is None else starts.edges(at, floor, ceiling, ramp=ramp)

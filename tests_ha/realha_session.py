@@ -59,7 +59,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 from homeassistant.util.async_ import get_scheduled_timer_handles
@@ -133,12 +133,14 @@ _MODE_BY_TYPE = {
     "nat_vent_temperature_check": "direct-callback",
     "activate_fan_min_runtime": "direct-callback",
     "automation_toggle": "direct-callback",
+    "linked_share": "direct-callback",
     "classification": "direct-callback",
     "occupancy_away": "direct-callback",
     "occupancy_home": "direct-callback",
     "occupancy_vacation": "direct-callback",
     "occupancy_change": "direct-callback",
     "occupancy_change_with_override": "direct-callback",
+    "arrival_window": "real-lifecycle",
 }
 
 
@@ -294,7 +296,7 @@ class RealHASession:
         contacts = self._contact_ids()
 
         # --- Climate Advisor's view of the house: scenario config over harness defaults, entity ids remapped
-        ca_config = {k: v for k, v in cfg.items() if k not in ("climate_entity",)}
+        ca_config = {k: v for k, v in cfg.items() if k not in ("climate_entity", "sim_schedules")}
         for key in _SEED_ONLY_KEYS:
             ca_config.setdefault(key, ...)  # a FakeHass scenario never had these; production's own default applies
         if not cfg.get("fan_entity"):
@@ -427,7 +429,25 @@ class RealHASession:
             self._cancel_coalesce_recheck()
             self._cancel_coalesce_recheck = None
 
+    def _seed_schedule_helpers(self) -> None:
+        """The schedule helpers a scenario defines (``build_coordinator.seed_schedule_helpers``): the scenario turns
+        them on and off itself, and ``schedule.get_schedule`` answers with their week."""
+        plans = self.config.get("sim_schedules")
+        if not plans:
+            return
+        for entity_id in plans:
+            self.hass.states.async_set(entity_id, "off")
+
+        async def _get_schedule(call: ServiceCall) -> dict[str, Any]:
+            asked = call.data["entity_id"]
+            return {e: plans[e] for e in ([asked] if isinstance(asked, str) else asked) if e in plans}
+
+        self.hass.services.async_register(
+            "schedule", "get_schedule", _get_schedule, supports_response=SupportsResponse.ONLY
+        )
+
     async def _add_devices(self, house: House) -> None:
+        self._seed_schedule_helpers()
         """Called by build_house between the sim and Climate Advisor set-up: the scenario's fan and notify service."""
         sim = self.hass.data["ca_dev_thermostat_sim"][house.sim_entry.entry_id]["thermostat_entity"]
         # HA's climate entity reports whole degrees in F by default (72.5 -> 72), which several goldens' half-degree
@@ -777,6 +797,17 @@ class RealHASession:
                 await handler()
             return "direct-callback"
 
+        if etype == "arrival_window":
+            # Issue #1981: the real action (run_production calls what it calls); no times clears the window.
+            times = {key: f"{event[key]}+00:00" for key in ("earliest", "latest") if event.get(key)}
+            await hass.services.async_call(
+                "climate_advisor",
+                "set_arrival_window" if times else "clear_arrival_window",
+                {"entry_id": coordinator.config_entry.entry_id, **times},
+                blocking=True,
+            )
+            return "real-lifecycle"
+
         if etype in ("bedtime", "wakeup"):
             return await self._scheduled_event(event, etype)
         if etype == "pre_cool":
@@ -865,6 +896,13 @@ class RealHASession:
             from custom_components.climate_advisor.coordinator import switch_automation  # noqa: PLC0415
 
             await switch_automation(coordinator, bool(event.get("enabled", False)))
+            await self._drain()
+            return "direct-callback"
+
+        if etype == "linked_share":
+            from tools.sim_harness.linked_share import apply_linked_share  # noqa: PLC0415
+
+            apply_linked_share(coordinator, event)  # Issue #1986: what the linked zones decided for this zone
             await self._drain()
             return "direct-callback"
 

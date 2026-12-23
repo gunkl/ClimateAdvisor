@@ -215,5 +215,17 @@
   "timeline.step_short.setpoint_change.comfort_period_start": "舒適時段「{name}」開始：將室內保持在 {floor} 至 {ceiling}。",
   "timeline.step_short.setpoint_change.comfort_period_end": "舒適時段「{name}」結束：回到 {floor} 至 {ceiling}。",
   "timeline.next_automation.comfort_period_start": "舒適時段「{name}」開始 — {floor} 至 {ceiling}",
-  "timeline.next_automation.comfort_period_end": "舒適時段「{name}」結束 — 回到 {floor} 至 {ceiling}"
+  "timeline.next_automation.comfort_period_end": "舒適時段「{name}」結束 — 回到 {floor} 至 {ceiling}",
+  "timeline.step.pre_heat_start.early": "{t}：CA 提早開始供暖，以便在 {ready} 前達到 {target}。",
+  "timeline.step.pre_cool_start.early": "{t}：CA 提早開始製冷，以便在 {ready} 前達到 {target}。",
+  "timeline.step_short.pre_heat_start.early": "提早開始供暖，以便在 {ready} 前達到 {target}。",
+  "timeline.step_short.pre_cool_start.early": "提早開始製冷，以便在 {ready} 前達到 {target}。",
+  "timeline.next_automation.preheat_start.early": "提早供暖，準時達到 {temp}",
+  "timeline.next_automation.precool_start.early": "提早製冷，準時達到 {temp}",
+  "timeline.step.setpoint_change.arrival_start": "{t}：CA 為 {ready} 起的到家做好準備，{floor} 至 {ceiling}。",
+  "timeline.step.setpoint_change.arrival_end": "{t}：如果無人到家，CA 恢復 {floor} 至 {ceiling}。",
+  "timeline.step_short.setpoint_change.arrival_start": "為 {ready} 起的到家做好準備，{floor} 至 {ceiling}。",
+  "timeline.step_short.setpoint_change.arrival_end": "如果無人到家：恢復 {floor} 至 {ceiling}。",
+  "timeline.next_automation.arrival_start": "為到家做好準備",
+  "timeline.next_automation.arrival_end": "無人到家則恢復離家溫度"
 }

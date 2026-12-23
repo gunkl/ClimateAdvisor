@@ -57,9 +57,13 @@ NEXT_AUTOMATION_LABEL_KEYS: dict[str, str] = {
         "precool_start.weather",
         "precool_start.tou",
         "preheat_start.tou",
+        "precool_start.early",  # Issues #2004 / #2008: "Start early"
+        "preheat_start.early",
         "natvent_start.predicted",
         "natvent_start.predicted_idle",
         "ceiling_guard",
+        "arrival_start",  # Issue #1981
+        "arrival_end",
         "comfort_period_start",  # Issue #2004
         "comfort_period_end",
         "tou_bank_end",  # Issue #1404: the end of a time-of-use bank (its high-cost period starts)
@@ -464,6 +468,8 @@ def _label_key(step: TimelineStep) -> str | None:
             if step.mode == "cool"
             else "sleep_band.check"
         )
+    if step.reason in ("pre_cool_start.early", "pre_heat_start.early"):
+        return "precool_start.early" if k == StepKind.PRECOOL_START else "preheat_start.early"
     if k == StepKind.PRECOOL_START:
         return "precool_start.tou" if step.reason == "pre_cool_start.tou" else "precool_start.weather"
     if k == StepKind.PREHEAT_START:
@@ -473,6 +479,8 @@ def _label_key(step: TimelineStep) -> str | None:
         return step.reason if step.reason in ("natvent_start.predicted", "natvent_start.predicted_idle") else None
     if k == StepKind.CEILING_GUARD:
         return "ceiling_guard"
+    if k == StepKind.SETPOINT_CHANGE and step.reason.startswith("setpoint_change.arrival_"):
+        return step.reason.removeprefix("setpoint_change.")  # Issue #1981
     if k == StepKind.SETPOINT_CHANGE and step.reason.startswith("setpoint_change.comfort_period_"):
         return step.reason.removeprefix("setpoint_change.")  # Issue #2004
     if k == StepKind.SETPOINT_CHANGE and step.reason == "setpoint_change.tou_expansion_start":
@@ -503,6 +511,8 @@ _TEMP_LABELS = frozenset(
         "tou_peak_end.cool",
         "tou_peak_off_start.heat",
         "tou_peak_off_start.cool",
+        "precool_start.early",
+        "preheat_start.early",
         "natvent_start.predicted_idle",  # Issue #1876: "fan starts at {temp}" = the cycling on-point (target_f)
     }
 )

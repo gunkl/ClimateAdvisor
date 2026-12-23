@@ -115,6 +115,7 @@ TIMELINE_TRIGGER_EVENTS = frozenset(
         "sensor_closed_resume",
         "dashboard_resume",
         "re_paused",
+        "arrival_window_set",  # Issue #1981: a new estimate moves the planned times without a cycle
     }
 )
 
@@ -290,6 +291,17 @@ SENTENCES: dict[str, Sentence] = dict(
             "only for a cool-mode TOU precondition in the future",
             "lead time is the scheduler's own, not recomputed",
         ),
+        *(
+            _s(
+                f"pre_{mode}_start.early",
+                f"{{t}}: CA starts {mode}ing early, to reach {{target}} by {{ready}}.",
+                {"t": "time", "target": "temp", "ready": "time"},
+                "early_start_live.EarlyStartLive.planned_steps",
+                "only for a schedule with Start early on, while the start is ahead",
+                "lead time is early_start's own, not recomputed",
+            )
+            for mode in ("cool", "heat")
+        ),
         _s(
             "pre_heat_start.tou",
             "{t}: CA pre-heats to {target} ahead of the high-cost period at {start}.",
@@ -329,6 +341,22 @@ SENTENCES: dict[str, Sentence] = dict(
             "away/vacation TOU window (scheduler resolution) + the day's direction",
             "only while away or on vacation, with a future window and a non-zero expansion",
             "the widening is select_comfort_band(tou_expansion_f), the same call the engine makes at the window start",
+        ),
+        _s(
+            "setpoint_change.arrival_start",
+            "{t}: CA gets the house ready for an arrival from {ready} on, {floor} to {ceiling}.",
+            {"t": "time", "ready": "time", "floor": "temp", "ceiling": "temp"},
+            "arrival_window_live.ArrivalWindowLive.times + the band then",
+            "only while nobody is home and an arrival window is set, while the start is ahead",
+            "the start is early_start's own, not recomputed",
+        ),
+        _s(
+            "setpoint_change.arrival_end",
+            "{t}: if nobody has arrived, CA goes back to {floor} to {ceiling}.",
+            {"t": "time", "floor": "temp", "ceiling": "temp"},
+            "the arrival window's end plus the grace + the band then",
+            "only while nobody is home and an arrival window is set",
+            "the end is the window's own",
         ),
         _s(
             "setpoint_change.tou_expansion_end",
@@ -834,6 +862,9 @@ class TimelineSnapshot:
     # Issue #1505: the nat-vent gate's settings, so the plan simulation runs the fan in a window hour exactly when the
     # live gate would (``decide_nat_vent_gate``); None = the segment's ceiling stands in for the comfort ceiling.
     comfort_cool: float | None = None
+    # Issue #2004: the comfort ceiling in force at an instant (a comfort period's while it applies), which the live fan
+    # reads; None = ``comfort_cool`` at every hour.
+    comfort_cool_at: Callable[[datetime], float] | None = None
     nat_vent_delta: float = DEFAULT_NATURAL_VENT_DELTA
     nat_vent_hysteresis_f: float = NAT_VENT_HYSTERESIS_F
     aggressive_savings: bool = False
@@ -874,11 +905,18 @@ class TimelineSnapshot:
     tou_av_start: datetime | None = None
     tou_av_end: datetime | None = None
     tou_av_expansion_f: float | None = None
+    # The engine's own (floor, ceiling) at the window's start: widened, then held (Off) and bounded by the safe
+    # temperatures. None: the setback plus the expansion.
+    tou_av_band: tuple[float, float] | None = None
     # Issue #1984 (part B): the "Lower" high-cost periods ahead, as (start, end). The band during them comes from
     # ``band_at`` (the engine's resolver reads the period); these only cut the segments and name the steps.
     tou_peaks: Sequence[tuple[datetime, datetime]] = ()
     # Issue #2004: the comfort periods ahead, as (start, end, name). Their band comes from ``band_at`` too.
     comfort_periods: Sequence[tuple[datetime, datetime, str]] = ()
+    # Issues #2004 / #2008: the planned early starts, as (start, ready by, mode, temperature); their band: ``band_at``.
+    early_starts: Sequence[tuple[datetime, datetime, str, float]] = ()
+    # Issue #1981: (starts getting ready, window opens, back to Away) of an arrival window; its band: ``band_at``.
+    arrival: tuple[datetime, datetime, datetime] | None = None
     ceiling_breach: datetime | None = (
         None  # R3b: nat_vent_plan ceiling_breach_time (AC switches on to hold the ceiling)
     )
@@ -1297,6 +1335,8 @@ def build_segments(snap: TimelineSnapshot, end: datetime) -> list[Segment]:
                 cuts.add(cut)
     for period_start, period_end, _name in snap.comfort_periods:  # Issue #2004: on time too
         cuts.update(cut for cut in (period_start, period_end) if start < cut < end)
+    cuts.update(early[0] for early in snap.early_starts if start < early[0] < end)
+    cuts.update(cut for cut in snap.arrival or () if start < cut < end)  # Issue #1981
     ordered = sorted(cuts)
     segments: list[Segment] = []
     for i, cut in enumerate(ordered):
@@ -1454,7 +1494,10 @@ def _forecast_at(snap: TimelineSnapshot, at_epoch: float) -> tuple[float | None,
 
 def _segment_band(snap: TimelineSnapshot, seg: Segment) -> tuple[NatVentBand, float]:
     """The segment's band in force through the one ``nat_vent_band`` (its floor, ramps included, its sleep state)."""
-    comfort_cool = snap.comfort_cool if snap.comfort_cool is not None else seg.ceiling
+    if snap.comfort_cool_at is not None:
+        comfort_cool = snap.comfort_cool_at(seg.start)
+    else:
+        comfort_cool = snap.comfort_cool if snap.comfort_cool is not None else seg.ceiling
     band = nat_vent_band(
         comfort_heat_raw=seg.floor,
         comfort_cool=comfort_cool,
@@ -1954,7 +1997,7 @@ def zone_masked(snap: TimelineSnapshot) -> TimelineSnapshot:
         raw = snap.day_modes.get(snap.tou_av_start.date())
         widened = "heat" if raw == "heat" else "cool"  # the edge build_timeline widens: the floor only on a heat day
         if not service.serves(widened):
-            changes.update(tou_av_start=None, tou_av_end=None, tou_av_expansion_f=None)
+            changes.update(tou_av_start=None, tou_av_end=None, tou_av_expansion_f=None, tou_av_band=None)
     return replace(snap, **changes)
 
 
@@ -2771,6 +2814,31 @@ def build_timeline(
             mode=snap.tou_mode,
         )
 
+    for early_at, ready_at, early_mode, early_target in snap.early_starts:
+        if early_at > now:
+            add(
+                early_at,
+                StepKind.PRECOOL_START if early_mode == "cool" else StepKind.PREHEAT_START,
+                f"pre_{early_mode}_start.early",
+                "medium",
+                {"t": early_at, "target": early_target, "ready": ready_at},
+                target_f=early_target,
+                mode=early_mode,
+            )
+
+    if snap.arrival is not None:  # Issue #1981: nobody is home, but somebody is expected
+        for at, edge in ((snap.arrival[0], "start"), (snap.arrival[2], "end")):
+            aseg = index.at(at) if now < at < end else None
+            if aseg is not None:
+                add(
+                    at,
+                    StepKind.SETPOINT_CHANGE,
+                    f"setpoint_change.arrival_{edge}",
+                    "medium",
+                    {"t": at, "ready": snap.arrival[1], "floor": aseg.floor, "ceiling": aseg.ceiling},
+                    mode=aseg.mode,
+                )
+
     # R3b: the three automation-executed actions Next Automation lists that earlier kinds do not cover.
     fan = {"whole_house_fan": "whole-house fan", "hvac_fan": "HVAC fan"}.get(snap.fan_mode)
     if (
@@ -2783,11 +2851,20 @@ def build_timeline(
     ):
         # Issue #1404 (mirror): inside the widened period the start is behind but the return at its end is still ahead,
         # so the plan keeps that step (it used to drop both once the period began).
-        aseg = index.at(max(snap.tou_av_start, now))
+        # Issue #1984: the band after the period is read at its end: a period set to Off holds the band during it.
+        aseg = index.at(snap.tou_av_end) or index.at(max(snap.tou_av_start, now))
+        day_mode, widen_ceiling, tou_edge = "", True, None
         if aseg is not None:
             day_mode = snap.day_modes.get(snap.tou_av_start.date(), aseg.mode)
             widen_ceiling = day_mode != "heat"
-            tou_edge = aseg.ceiling + snap.tou_av_expansion_f if widen_ceiling else aseg.floor - snap.tou_av_expansion_f
+            setback_edge = aseg.ceiling if widen_ceiling else aseg.floor
+            if snap.tou_av_band is not None:
+                tou_edge = snap.tou_av_band[1 if widen_ceiling else 0]
+            else:
+                tou_edge = setback_edge + (snap.tou_av_expansion_f if widen_ceiling else -snap.tou_av_expansion_f)
+            if abs(tou_edge - setback_edge) < 0.05:
+                tou_edge = None  # held at a safe temperature before, during and after: nothing changes, no step
+        if aseg is not None and tou_edge is not None:
             label = "vacation" if snap.occupancy_mode == OCCUPANCY_VACATION else "away"
             if snap.tou_av_start > now:
                 add(
@@ -2826,7 +2903,7 @@ def build_timeline(
         if (
             pseg is None
             or pseg.context not in ("tou_peak_lower", "tou_peak_off")
-            or pseg.occupancy not in ("home", "guest")
+            or (pseg.occupancy not in ("home", "guest") and not _arriving(snap, max(peak_start, now)))
         ):
             continue
         side = "ceiling" if pseg.mode == "cool" else "floor"
@@ -3388,6 +3465,8 @@ _LIVE_REASONS = frozenset(
         "natvent_start.predicted_idle",
         "setpoint_change.tou_expansion_start",
         "setpoint_change.tou_expansion_end",
+        "setpoint_change.arrival_start",  # Issue #1981: follows the live window
+        "setpoint_change.arrival_end",
         "setpoint_change.comfort_period_start",  # Issue #2004: follows the live schedule
         "setpoint_change.comfort_period_end",
         "setpoint_change.tou_peak_heat_start",  # Issue #1984: the period follows the live schedule reader
@@ -3398,6 +3477,11 @@ _LIVE_REASONS = frozenset(
         "setpoint_change.tou_peak_off_cool_start",
     }
 )
+
+
+def _arriving(snap: TimelineSnapshot, at: datetime) -> bool:
+    """Whether an arrival window (Issue #1981) keeps the empty house as if somebody were home at ``at``."""
+    return snap.arrival is not None and snap.arrival[0] <= at < snap.arrival[2]
 
 
 def _is_live(step: TimelineStep) -> bool:

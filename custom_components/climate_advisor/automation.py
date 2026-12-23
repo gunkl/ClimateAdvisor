@@ -25,9 +25,10 @@ from homeassistant.util import dt as dt_util
 
 from . import emitter_limiter as el
 from . import i18n, room_steering, room_targets
+from .arrival_window import ArrivalSpan, arrival_span
 from .classifier import DayClassification
 from .code_words import band_w, day_w, edge_w, family_w, mode_w, occupancy_w, trend_w
-from .comfort_periods import comfort_setting, saved_config
+from .comfort_periods import comfort_setting, early_edges, saved_config
 from .const import (
     CEILING_ESCALATION_SAVINGS_MARGIN_F,
     CLIMATE_FEATURE_TARGET_TEMP_RANGE,
@@ -405,16 +406,20 @@ from .rooms import BEDROOM_SENSOR_STEER_ID, bedroom_room_id, stored_rooms
 from .safety_hold import (
     FAMILY_MODES,
     HOLD_AWAY_OFF,
+    HOLD_FULL_OFF,
+    HOLD_LINKED,
     HOLD_PEAK_OFF,
     SafetyHold,
     away_off_hold,
     away_off_source_modes,
     away_off_sources,
+    full_off_sources,
     held_active_edge,
     held_edges,
     merge_holds,
     peak_off_hold,
 )
+from .safety_hold import full_off_families as families_lost_to_full_off
 from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, next_schedule_event, schedule_time, sleep_plan
 from .setpoint_combinations import MIN_HEAT_COOL_GAP_F, clamp_to_safety, safety_limits, vacation_edges
 from .setpoint_verify_decision import (
@@ -1147,6 +1152,13 @@ BAND_CONTEXT_TOU_PEAK_LOWER = "tou_peak_lower"
 # Issue #1984 (part C): a band held at the lowest (heating day) or highest (cooling day) safe temperature for a
 # high-cost period whose schedule says "Off" (``safety_hold.HOLD_PEAK_OFF``). A one-way name, like the one above.
 BAND_CONTEXT_TOU_PEAK_OFF = "tou_peak_off"
+# Issue #1986: a band moved because another linked zone heats or cools (``linked_group.py``). A one-way name too.
+BAND_CONTEXT_LINKED_ZONE = "linked_zone"
+# Issues #2004 / #2008: a home / guest band already at the coming comfort temperature, ahead of a schedule's set time
+# ("Start early"). A one-way name too.
+BAND_CONTEXT_EARLY_START = "early_start"
+# Issue #1981: nobody is home yet, but the house is at its occupied temperatures for an arrival window. One-way too.
+BAND_CONTEXT_ARRIVAL = "arrival"
 BAND_CONTEXTS: tuple[str, ...] = (
     BAND_CONTEXT_COMFORT,
     BAND_CONTEXT_PREFER_SAVINGS,
@@ -1157,6 +1169,9 @@ BAND_CONTEXTS: tuple[str, ...] = (
     BAND_CONTEXT_SAFETY_HOLD,
     BAND_CONTEXT_TOU_PEAK_LOWER,
     BAND_CONTEXT_TOU_PEAK_OFF,
+    BAND_CONTEXT_LINKED_ZONE,
+    BAND_CONTEXT_EARLY_START,
+    BAND_CONTEXT_ARRIVAL,
 )
 # Issue #1984: the contexts of a band a high-cost period changed (Lower, Off).
 TOU_PEAK_BAND_CONTEXTS: frozenset[str] = frozenset({BAND_CONTEXT_TOU_PEAK_LOWER, BAND_CONTEXT_TOU_PEAK_OFF})
@@ -1195,6 +1210,18 @@ def awake_comfort_edges(config: dict, *, aggressive_savings: bool, at: datetime 
     comfort_heat = float(comfort_setting(config, "comfort_heat", DEFAULT_COMFORT_HEAT, at=at))
     comfort_cool = float(comfort_setting(config, "comfort_cool", DEFAULT_COMFORT_COOL, at=at))
     return comfort_heat - margin, comfort_cool + margin
+
+
+def arrival_edges(config: dict, span: ArrivalSpan, at: datetime) -> tuple[float, float]:
+    """The occupied ``(floor, ceiling)`` an arrival window keeps at ``at`` (Issue #1981), as the chart draws it: the
+    edges ``select_comfort_band`` arms, before the high-cost periods and the safety clamp."""
+    when = dt_util.as_local(span.band_time(at))
+    if _in_sleep_window(when, config):
+        return (
+            float(config.get(CONF_SLEEP_HEAT, DEFAULT_SLEEP_HEAT)),
+            float(config.get(CONF_SLEEP_COOL, DEFAULT_SLEEP_COOL)),
+        )
+    return awake_comfort_edges(config, aggressive_savings=bool(config.get("aggressive_savings", False)), at=when)
 
 
 def tou_peak_off_hold(
@@ -1317,7 +1344,8 @@ def select_comfort_band(
 ) -> ComfortBand:
     """Compute the comfort band for the current plan — pure, no HA state access.
 
-    ``at`` (Issue #2004, default now): the instant asked about, for the comfort period in force then.
+    ``at`` (Issue #2004, default now): the instant asked about, for the comfort period in force then. An early start
+    (``early_start``) moves the band only when ``at`` is given: a band asked about without an instant is a comparison.
 
     Derives ``[floor, ceiling]`` and the active edge from the classification, occupancy,
     sleep-window state, and savings posture. **No capability mapping** — that is the
@@ -1365,7 +1393,16 @@ def select_comfort_band(
     (``resolve_active_band`` checks ``TouPeak.covers``). Part C: a period set to Off becomes a safety hold of the
     day's edge (``tou_peak_off_hold``, any occupancy, only when it moves the edge), merged with ``safety_hold`` and
     applied by the same branch; a hold that is only the period's is labelled ``tou_peak_off``.
+
+    Arrival window (Issue #1981): Away or Vacation at an instant (``at``) the zone's arrival span covers reads as home,
+    with the band of the window's opening until it opens. ``tou_peak`` still counts at the instant itself.
     """
+    arrival = (
+        arrival_span(config, at) if at is not None and occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION) else None
+    )
+    if arrival is not None and at is not None:
+        at = dt_util.as_local(arrival.band_time(at))
+        occupancy_mode, in_sleep_window, tou_expansion_f = OCCUPANCY_HOME, _in_sleep_window(at, config), 0.0
     setback_heat = float(config.get("setback_heat", DEFAULT_SETBACK_HEAT))
     setback_cool = float(config.get("setback_cool", DEFAULT_SETBACK_COOL))
     sleep_heat = float(config.get(CONF_SLEEP_HEAT, DEFAULT_SLEEP_HEAT))
@@ -1389,6 +1426,14 @@ def select_comfort_band(
         floor, ceiling = awake_comfort_edges(config, aggressive_savings=aggressive_savings, at=at)
         ctx = "comfort"
 
+    early = False
+    if at is not None and occupancy_mode not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
+        _moved = early_edges(config, at, floor, ceiling)
+        if _moved != (floor, ceiling):
+            early = True
+            active = "floor" if _moved[0] > floor else "ceiling"
+            floor, ceiling = _moved
+
     # Issue #899: TOU away/vacation window expansion — widens only the edge matching the
     # day's anticipated HVAC direction, and only for away/vacation (tou_expansion_f is
     # always 0.0 for every other caller/occupancy mode, so this is a no-op elsewhere).
@@ -1402,6 +1447,10 @@ def select_comfort_band(
     # from the same branch that picked the edges, so the label can never disagree with them.
     if ctx in ("away", "vacation") and tou_expansion_f and classification.hvac_mode in ("cool", "heat"):
         context = BAND_CONTEXT_TOU_EXPANSION
+    elif arrival is not None:
+        context = BAND_CONTEXT_ARRIVAL
+    elif early:
+        context = BAND_CONTEXT_EARLY_START
     elif ctx == "comfort" and aggressive_savings:
         context = BAND_CONTEXT_PREFER_SAVINGS
     else:
@@ -1434,18 +1483,19 @@ def select_comfort_band(
                 ),
                 config,
             )
+        _linked_only = safety_hold.reasons == (HOLD_LINKED,)
         return clamp_band_to_safety(
             ComfortBand(
                 floor=floor,
                 ceiling=ceiling,
                 active=active,
                 reason=_R(
-                    "reason_band_safety_hold",
+                    "reason_band_linked_zone" if _linked_only else "reason_band_safety_hold",
                     floor=_band_num(floor, _unit),
                     ceiling=_band_num(ceiling, _unit),
                     active=edge_w(active),
                 ),
-                context=BAND_CONTEXT_SAFETY_HOLD,
+                context=BAND_CONTEXT_LINKED_ZONE if _linked_only else BAND_CONTEXT_SAFETY_HOLD,
             ),
             config,
         )
@@ -1870,6 +1920,8 @@ class CurrentHold:
     # Issue #1545: a fireplace burns and someone is home: ``band`` is the fire hold (the Away range, heating its
     # active edge). Never together with a bank (banks are blocked while the fire burns).
     fireplace: bool = False
+    # Issue #1986: what the zone does for the zones it is linked with, as (message key, parameters)
+    linked: tuple[str, dict[str, Any]] | None = None
     # Issue #1985: the edges held at the safety limits now (``AutomationEngine.safety_hold_now``), so every surface
     # that quotes the hold reads one answer; None: no hold.
     safety_hold: SafetyHold | None = None
@@ -1904,6 +1956,8 @@ def hold_band_label_msg(band: ComfortBand, occupancy_mode: str) -> i18n.Msg:
     ctx = getattr(band, "context", "")
     if ctx == BAND_CONTEXT_SAFETY_HOLD:
         return i18n.Msg("status.hold.band_safety")  # Issue #1985
+    if ctx == BAND_CONTEXT_LINKED_ZONE:
+        return i18n.Msg("status.hold.band_linked")  # Issue #1986
     if ctx in TOU_PEAK_BAND_CONTEXTS:
         return i18n.Msg("status.hold.band_tou_peak")  # Issue #1984: the band lowered for a high-cost period
     if ctx == BAND_CONTEXT_VACATION or (ctx == BAND_CONTEXT_TOU_EXPANSION and occupancy_mode == OCCUPANCY_VACATION):
@@ -1986,6 +2040,15 @@ def hold_sentence_msg(hold: CurrentHold | None, unit: str, *, lowercase: bool = 
     )
 
 
+def linked_sentence_msg(note: tuple[str, dict[str, Any]], *, lowercase: bool = False) -> i18n.Msg:
+    """What a zone does for the zones it is linked with (Issue #1986). Only one sentence starts with a common word;
+    the others start with a zone's name and need no mid-sentence variant."""
+    key, params = note
+    if lowercase and key == "status.hold.linked_rooms_heat":
+        key = "status.hold.linked_rooms_heat_lc"
+    return i18n.Msg(key, **params)
+
+
 def safety_hold_sentence_msg(hold: CurrentHold | None, unit: str, *, lowercase: bool = False) -> i18n.Msg | None:
     """The sentence every surface quotes while a thermostat set to Off while nobody is home is held at the safety
     limits instead (Issue #1985), or None: 'Heating held at the safety minimum, 50°F, while nobody is home' (cooling,
@@ -1997,6 +2060,8 @@ def safety_hold_sentence_msg(hold: CurrentHold | None, unit: str, *, lowercase: 
     if hold is None or hold.bank is not None or hold.fireplace:
         return None
     held = hold.safety_hold
+    if hold.linked is not None and (held is None or held.reasons in ((), (HOLD_LINKED,))):
+        return linked_sentence_msg(hold.linked, lowercase=lowercase)
     if held is None or not held.any:
         return None
     band = hold.band
@@ -3039,9 +3104,12 @@ class AutomationEngine:
 
     # ---- Issue #1985: a thermostat set to Off while nobody is home ("When away"), held at the safety limits -------
 
-    def _away_off_in_force(self, occupancy_mode: str, *, planned: bool = False) -> bool:
+    def _away_off_in_force(self, occupancy_mode: str, *, planned: bool = False, at: datetime | None = None) -> bool:
         """Whether the "When away" choices apply for ``occupancy_mode``: Away once the away timer has expired, Vacation
-        at once (``planned``: a future instant, the timer is not waited for); never at home or with guests."""
+        at once (``planned``: a future instant, the timer is not waited for); never at home or with guests, nor while
+        the house gets ready for an arrival window (Issue #1981; ``at``: the instant asked about, default now)."""
+        if arrival_span(getattr(self, "config", None) or {}, at) is not None:
+            return False
         if occupancy_mode == OCCUPANCY_VACATION:
             return True
         if occupancy_mode != OCCUPANCY_AWAY:
@@ -3059,6 +3127,37 @@ class AutomationEngine:
         except AttributeError:
             return frozenset()
         return away_off_sources(config, occupancy_mode, main=main, second=router.second if router is not None else None)
+
+    def _full_off_set(self, occupancy_mode: str) -> frozenset[str]:
+        """The thermostats set to completely off for ``occupancy_mode`` (entity ids; Issue #1985)."""
+        config = getattr(self, "config", None)
+        if not isinstance(config, dict):
+            return frozenset()
+        router = self.source_router
+        try:
+            main = self.main_climate_entity
+        except AttributeError:
+            return frozenset()
+        return full_off_sources(config, occupancy_mode, main=main, second=router.second if router is not None else None)
+
+    def full_off_now(self) -> frozenset[str]:
+        """The thermostats completely off right now (entity ids): Climate Advisor never starts one. Empty at home,
+        with guests, before the away timer ends and while the house gets ready for an arrival. Never raises."""
+        try:
+            occ = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
+            full = self._full_off_set(occ)
+            return full if full and self._away_off_in_force(occ) else frozenset()
+        except Exception:  # noqa: BLE001 - a policy read must never break a command
+            _LOGGER.warning("Completely off: read failed", exc_info=True)
+            return frozenset()
+
+    def full_off_families(self) -> frozenset[str]:
+        """The families (heat / cool) the zone loses while its completely-off thermostats are off (Issue #1985)."""
+        full = self.full_off_now()
+        if not full:
+            return frozenset()
+        router = self.source_router
+        return families_lost_to_full_off(full, self._capability_views(router) if router is not None else {})
 
     def _capability_views(self, router: SourceRouter) -> dict[str, SourceView]:
         """Both thermostats with the modes they can do: an unavailable one keeps the modes it reported last."""
@@ -3079,10 +3178,11 @@ class AutomationEngine:
         off = self._away_off_set(occupancy_mode)
         if not off:
             return {}
-        return away_off_source_modes(off, self._capability_views(router))
+        return away_off_source_modes(off, self._capability_views(router), self._full_off_set(occupancy_mode))
 
     def sync_away_off_holds(self) -> bool:
-        """Set or clear the router's ``HOLD_AWAY_OFF`` holds from the occupancy and the "When away" choices now
+        """Set or clear the router's ``HOLD_AWAY_OFF`` (Off) and ``HOLD_FULL_OFF`` (completely off) holds from the
+        occupancy and the "When away" choices now
         (Issue #1985). True when a hold changed (the next plan turns the held source off once, ``off_targets``)."""
         router = self.source_router
         if router is None:
@@ -3094,11 +3194,13 @@ class AutomationEngine:
             return False
         changed = False
         now = dt_util.now()
+        full = self.full_off_now()
         for entity in router.sources:
-            if entity in want:
-                changed |= router.set_hold(SourceHold(entity, HOLD_AWAY_OFF, since=now, modes=want[entity]))
-            else:
-                changed |= router.clear_hold(entity, HOLD_AWAY_OFF)
+            for reason in (HOLD_AWAY_OFF, HOLD_FULL_OFF):
+                if entity in want and (entity in full) is (reason == HOLD_FULL_OFF):
+                    changed |= router.set_hold(SourceHold(entity, reason, since=now, modes=want[entity]))
+                else:
+                    changed |= router.clear_hold(entity, reason)
         if changed:
             _LOGGER.info(
                 "Away off: thermostats held off while nobody is home %s (occupancy=%s, zone=%s)",
@@ -3108,24 +3210,32 @@ class AutomationEngine:
             )
         return changed
 
-    def _away_off_hold_for(self, occupancy_mode: str, *, planned: bool) -> SafetyHold | None:
+    def _away_off_hold_for(
+        self, occupancy_mode: str, *, planned: bool, at: datetime | None = None
+    ) -> SafetyHold | None:
         """The edges held at the safety limits for ``occupancy_mode`` (``safety_hold.away_off_hold``): a family whose
         every carrier is set to Off. One thermostat set to Off: both edges. None when nothing is held."""
-        if not self._away_off_in_force(occupancy_mode, planned=planned):
+        if not self._away_off_in_force(occupancy_mode, planned=planned, at=at):
             return None
         off = self._away_off_set(occupancy_mode)
         if not off:
             return None
         router = self.source_router
+        full = self._full_off_set(occupancy_mode)
+        if off <= full:
+            return None  # completely off: nothing is held at a safe temperature
         if router is None:
             return SafetyHold(heat=True, cool=True, reasons=(HOLD_AWAY_OFF,))
         if getattr(self, "hass", None) is None:
             return None
         views = self._source_views(router)
         caps = self._capability_views(router)
-        holds = [SourceHold(e, HOLD_AWAY_OFF, modes=m) for e, m in away_off_source_modes(off, caps).items()]
+        holds = [
+            SourceHold(e, HOLD_FULL_OFF if e in full else HOLD_AWAY_OFF, modes=m)
+            for e, m in away_off_source_modes(off, caps, full).items()
+        ]
         if not planned:
-            holds += [h for h in router.holds() if h.reason != HOLD_AWAY_OFF]
+            holds += [h for h in router.holds() if h.reason not in (HOLD_AWAY_OFF, HOLD_FULL_OFF)]
         lifted = router.lifted() if not planned else frozenset()
         selection = self.heat_source_selection()
         carriers = {
@@ -3134,30 +3244,52 @@ class AutomationEngine:
             ).active
             for family in FAMILY_MODES
         }
-        return away_off_hold(off, carriers)
+        return away_off_hold(off, carriers, full)
 
-    def safety_hold_now(self, now: datetime | None = None) -> SafetyHold | None:
+    def safety_hold_now(self, now: datetime | None = None, *, include_linked: bool = True) -> SafetyHold | None:
         """The edges held at the zone's safety limits right now (Issue #1985; section S of the #1985 plan): the
         "When away" hold merged with #1984's high-cost period set to Off (``_peak_off_hold``). None: no hold (every
-        band byte-identical). Read-only; never raises."""
+        band byte-identical). Read-only; never raises.
+
+        Issue #1986: and with what the zone does for the zones it is linked with (``set_linked_hold``);
+        ``include_linked=False`` is the zone's own answer, which the linked zones' decision is made from."""
         occ = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
         try:
             away = self._away_off_hold_for(occ, planned=False)  # the away hold follows the live occupancy
         except Exception:  # noqa: BLE001 - a display / band read must never break
             _LOGGER.debug("Away off: hold read failed", exc_info=True)
             away = None
-        return merge_holds((away, self._peak_off_hold(now, occ)))
+        linked = self._linked_hold if include_linked else None
+        return merge_holds((away, self._peak_off_hold(now, occ), linked))
+
+    #: Issue #1986: what this zone does for the zones it is linked with now, and for the hours ahead (only the
+    #: house-wide heating choice lasts). Set by ``set_linked_hold``; None for an unlinked zone, always.
+    _linked_hold: SafetyHold | None = None
+    _linked_hold_ahead: SafetyHold | None = None
+
+    def set_linked_hold(self, hold: SafetyHold | None, ahead: SafetyHold | None = None) -> bool:
+        """Take over the linked zones' decision for this zone (``linked_group_live``); True when it changed."""
+        if (hold, ahead) == (self._linked_hold, self._linked_hold_ahead):
+            return False
+        self._linked_hold, self._linked_hold_ahead = hold, ahead
+        return True
+
+    def _linked_hold_at(self, at: datetime | None) -> SafetyHold | None:
+        """The linked zones' hold for the instant ``at``: the live one up to half an hour from now."""
+        if self._linked_hold is self._linked_hold_ahead or at is None:
+            return self._linked_hold
+        return self._linked_hold if seconds_since(at, now=dt_util.now()) >= -1800 else self._linked_hold_ahead
 
     def planned_safety_hold(self, occupancy_mode: str, at: datetime | None = None) -> SafetyHold | None:
         """The same answer for a future instant ``at`` in ``occupancy_mode`` (the plan, the chart, the band after a
         time-of-use bank), from the settings and today's thermostats (the away timer is not waited for). Read-only;
         never raises."""
         try:
-            away = self._away_off_hold_for(occupancy_mode, planned=True)
+            away = self._away_off_hold_for(occupancy_mode, planned=True, at=at)
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Away off: planned hold read failed", exc_info=True)
             away = None
-        return merge_holds((away, self._peak_off_hold(at, occupancy_mode)))
+        return merge_holds((away, self._peak_off_hold(at, occupancy_mode), self._linked_hold_at(at)))
 
     def _peak_off_hold(self, at: datetime | None = None, occupancy_mode: str | None = None) -> SafetyHold | None:
         """The hold of a high-cost period set to Off in force at ``at`` (default now; Issue #1984, part C;
@@ -3206,7 +3338,8 @@ class AutomationEngine:
 
     def away_off_view(self) -> dict[str, Any] | None:
         """The "When away" state for Status, describe_zone and diagnostics (None when nothing is Off now):
-        ``sources_off`` (entity ids), ``roles``, ``held`` (``heat`` / ``cool`` / ``both`` / None)."""
+        ``sources_off`` (entity ids), ``roles``, ``held`` (``heat`` / ``cool`` / ``both`` / None), and, only while a
+        thermostat is completely off, ``full_off`` (entity ids) and ``unprotected`` (the families nothing can do)."""
         roles = self.away_off_roles()
         if not roles:
             return None
@@ -3215,7 +3348,17 @@ class AutomationEngine:
             self.main_climate_entity if r == "main" else (router.second if router is not None else None) for r in roles
         ]
         hold = self.safety_hold_now()
-        return {"sources_off": [e for e in ents if e], "roles": roles, "held": hold.edges if hold else None}
+        view: dict[str, Any] = {
+            "sources_off": [e for e in ents if e],
+            "roles": roles,
+            "held": hold.edges if hold else None,
+        }
+        full = self.full_off_now()
+        if full:
+            zone = self._zone_capability()
+            view["full_off"] = [e for e in view["sources_off"] if e in full]
+            view["unprotected"] = [f for f in zc.FAMILIES if zone.family(f).reason == zc.REASON_AWAY_OFF]
+        return view
 
     def _source_name(self, entity_id: str) -> str:
         """The thermostat's friendly name for a message (its entity id when it has none)."""
@@ -7178,6 +7321,8 @@ class AutomationEngine:
                 in_sleep_window=self.stop_early_active(dt_util.now()) or _in_sleep_window(dt_util.now(), self.config),
                 aggressive_savings=bool(self.config.get("aggressive_savings", False)),
                 tou_peak=self._active_tou_peak(),  # Issue #1984: a "Lower" (or "Off") high-cost period in force
+                safety_hold=self._linked_hold,  # Issue #1986: left to a linked zone
+                at=dt_util.now(),
             )
             # Issue #1371: an overnight pre-cool in force is kept, not overwritten by the plain sleep band.
             _held = self._hold_pre_cool_band(_band)
@@ -7540,7 +7685,11 @@ class AutomationEngine:
             return None
         state = self.hass.states.get(self.climate_entity)
         live = getattr(state, "state", None)
-        if not isinstance(live, str) or live not in ("heat", "cool", *zc.BAND_MODES) or zone.mode_allowed(live):
+        # Issue #1985: a thermostat set to completely off is turned off from every mode (also fan only or dry)
+        from_any = self.climate_entity in self.full_off_now() and live not in (None, "off", "unavailable", "unknown")
+        if not isinstance(live, str) or (
+            not from_any and (live not in ("heat", "cool", *zc.BAND_MODES) or zone.mode_allowed(live))
+        ):
             return None
         _LOGGER.info(
             "Zone can run neither heat nor cool now — thermostat %s -> off (heat=%s cool=%s) zone=%s",
@@ -11004,7 +11153,7 @@ class AutomationEngine:
             return band
         return held
 
-    def _resolved_comfort_band(self, c: DayClassification) -> ComfortBand:
+    def _resolved_comfort_band(self, c: DayClassification, *, own: bool = False) -> ComfortBand:
         """The comfort band in force right now for ``c`` (Issue #1073, S6): the SAME
         ``select_comfort_band()`` inputs ``apply_classification()`` feeds ``_apply_comfort_band()``
         (occupancy, sleep window, aggressive savings) plus, since Issue #1080, the TOU away/vacation
@@ -11013,7 +11162,9 @@ class AutomationEngine:
         skipped by a resolver fault (graceful degradation).
 
         Issue #1371: a held overnight pre-cool replaces the sleep band here too, so restores and every reader see
-        the band ``apply_classification()`` keeps armed."""
+        the band ``apply_classification()`` keeps armed.
+
+        ``own`` (Issue #1986): without what the zone does for the zones it is linked with."""
         try:
             band = resolve_active_band(
                 c,
@@ -11024,7 +11175,8 @@ class AutomationEngine:
                 # read-only readers (status, incidents, override matching) must resolve it too.
                 tou_expansion_f=self._active_tou_av_window().expansion_f,
                 stopped_early=self.stop_early_active(dt_util.now()) is True,
-                safety_hold=_engine_safety_hold(self),  # Issue #1985: the edges held at the safety limits
+                # Issue #1985: the edges held at the safety limits
+                safety_hold=self.safety_hold_now(include_linked=False) if own else _engine_safety_hold(self),
                 tou_peak=self._active_tou_peak(),  # Issue #1984: a restore goes to the period's band
             )
             held = self._hold_pre_cool_band(band)
@@ -16249,6 +16401,8 @@ class AutomationEngine:
             in_sleep_window=True,
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
             tou_peak=self._active_tou_peak(),  # Issue #1984: bedtime inside a "Lower" (or "Off") high-cost period
+            safety_hold=self._linked_hold,  # Issue #1986: left to a linked zone
+            at=dt_util.now(),
         )
 
         # Issue #498: bedtime no longer decides for itself whether nat-vent/WHF "can still
@@ -16506,6 +16660,7 @@ class AutomationEngine:
             occupancy_mode=self._occupancy_mode,
             in_sleep_window=True,
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
+            safety_hold=self._linked_hold,  # Issue #1986: left to a linked zone
         )
         _pre_cool_band = ComfortBand(
             floor=_sleep_band.floor,
@@ -16729,6 +16884,8 @@ class AutomationEngine:
             in_sleep_window=False,
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
             tou_peak=self._active_tou_peak(),  # Issue #1984: wake-up inside a "Lower" (or "Off") high-cost period
+            safety_hold=self._linked_hold,  # Issue #1986: left to a linked zone
+            at=dt_util.now(),
         )
         # Issue #591 (found via further investigation of wakeup_preserves_whf_manual_override):
         # handle_morning_wakeup() itself is reachable from multiple overlapping trigger paths,
@@ -22099,6 +22256,8 @@ class AutomationEngine:
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
             tou_expansion_f=_tou_expansion,
             safety_hold=_engine_safety_hold(self),  # Issue #1985: a thermostat set to Off while nobody is home
+            tou_peak=self._active_tou_peak(),  # Issue #1981: counts only while getting ready for an arrival window
+            at=dt_util.now(),
         )
 
         # Issue #899: completed-vs-stopped-early observability — one log site, reached
@@ -22137,7 +22296,10 @@ class AutomationEngine:
         _bank_write = await self._bank_takes_occupancy_write(mode)
         if _bank_write is None:
             await self._apply_comfort_band(
-                _band, reason=_R("reason_occupancy_setback_band", mode=occupancy_w(str(mode)))
+                _band,
+                reason=_R("reason_arrival_band")
+                if _band.context == BAND_CONTEXT_ARRIVAL
+                else _R("reason_occupancy_setback_band", mode=occupancy_w(str(mode))),
             )
         # Issue #1267: the row is emitted AFTER the write and states what the thermostat was sent (``outcome``, plus
         # ``held_reason`` when nothing was written: WHF session, blower hold, open window, no capable mode). The event
@@ -22154,9 +22316,26 @@ class AutomationEngine:
             _sig = (mode, round(_band.floor, 2), round(_band.ceiling, 2))
         # Issue #1985: which thermostats are Off while nobody is home (roles, never entity ids) and which edges are held
         _off_roles = self.away_off_roles(_occ_mode_const)
+        _full = self.full_off_now()
+        _router = self.source_router
+        _full_roles = [
+            r
+            for r, e in (
+                ("main", self.main_climate_entity),
+                ("second", _router.second if _router is not None else None),
+            )
+            if e in _full
+        ]
         _held = _engine_safety_hold(self)
         _held_edges = _held.edges if _held is not None else None
-        _sig = (*_sig, _write_fields["outcome"], _write_fields.get("held_reason"), tuple(_off_roles), _held_edges)
+        _sig = (
+            *_sig,
+            _write_fields["outcome"],
+            _write_fields.get("held_reason"),
+            tuple(_off_roles),
+            tuple(_full_roles),
+            _held_edges,
+        )
         if self._emit_event_callback and not self._recent_duplicate("occupancy_setback", _sig, window_seconds=600):
             _payload: dict[str, Any] = {
                 "mode": mode,
@@ -22166,9 +22345,13 @@ class AutomationEngine:
                 "indoor_f": self._get_indoor_temp_f(),
                 **_write_fields,
             }
+            if _band.context == BAND_CONTEXT_ARRIVAL:
+                _payload["arrival"] = True  # Issue #1981: comfort for somebody on their way, not a setback
             if _off_roles or _held_edges:
                 _payload["sources_off"] = list(_off_roles)
                 _payload["safety_hold"] = _held_edges
+            if _full_roles:
+                _payload["sources_full_off"] = _full_roles
             if _bank_write is not None:
                 _payload.update(
                     {
@@ -23236,6 +23419,8 @@ class AutomationEngine:
         for _off in _offs:  # the sources not in use go off first, so two sources never fight
             await self._send_source_extra("set_hvac_mode", _off, blocking=blocking)
         entity_id = data.get("entity_id")
+        if self._refuse_full_off_start(domain, service, data):
+            return
         _router = self.source_router if domain == "climate" else None
         if _router is not None and entity_id in _router.sources:
             _router.note_write(str(entity_id), dt_util.now())
@@ -23262,6 +23447,30 @@ class AutomationEngine:
             await self.hass.services.async_call(domain, service, data, context=cmd_context)
         for _svc, _data in _fanout:  # Both: the other sources in use get the same command
             await self._send_source_extra(_svc, _data, blocking=blocking)
+
+    def _full_off_refuses_blower(self, entity: str, what: str) -> bool:
+        """True when ``entity`` is completely off now, so its blower is not started for ``what`` (Issue #1985)."""
+        if entity not in self.full_off_now():
+            return False
+        _LOGGER.info("%s not started: %s is completely off while nobody is home", what, entity)
+        return True
+
+    def _refuse_full_off_start(self, domain: str, service: str, data: dict[str, Any]) -> bool:
+        """The last line for a thermostat set to completely off (Issue #1985): True (nothing is sent) for a command
+        that would start it, a mode other than Off or a temperature. The paths above refuse earlier
+        (``_refuse_capability_blocked``, the router's hold); this one catches whatever they do not. An Off and a fan
+        command pass (the fan's starts are refused where they are decided, its stop must get through)."""
+        if domain != "climate" or service not in ("set_hvac_mode", "set_temperature", "turn_on", "toggle"):
+            return False
+        if data.get("hvac_mode") == "off" or data.get("entity_id") not in self.full_off_now():
+            return False
+        _LOGGER.info(
+            "Not sent: %s is completely off while nobody is home (climate.%s %s)",
+            data.get("entity_id"),
+            service,
+            {k: v for k, v in data.items() if k != "entity_id"},
+        )
+        return True
 
     def _observe_command(self, domain: str, service: str, data: dict[str, Any], kind: str) -> None:
         """Tell the household-promise journal about a command that is about to be sent (Issue #1128).
@@ -23700,6 +23909,9 @@ class AutomationEngine:
         rule as before. The "currently in cool mode" clause and the 'cool' restriction ("heated within 2h") are
         unchanged: heating leaves no condensate on the coil.
         """
+        full = self.full_off_now()
+        if full and self.hvac_fan_thermostat() in full:
+            return HvacFanRestriction("the thermostat is completely off while nobody is home")  # Issue #1985
         restrict = self.config.get(CONF_HVAC_FAN_RESTRICT_MODE, DEFAULT_HVAC_FAN_RESTRICT_MODE)
         if restrict == HVAC_FAN_RESTRICT_BOTH:
             return HvacFanRestriction(None)
@@ -25940,6 +26152,7 @@ class AutomationEngine:
             relock_allowed=relock_allowed,
             use_recorded_release=not decide,
             fireplace_cool_locked=bool(getattr(self, "_fireplace_lock", False)),
+            away_off_families=self.full_off_families(),
         )
         if decide:
             self._announce_zone_safety(zone)
@@ -26257,6 +26470,8 @@ class AutomationEngine:
         selected: never moved to the lead nor copied to the other source.
         """
         target = self._fireplace_blower_thermostat()
+        if on and self._full_off_refuses_blower(target, "Fireplace circulation"):
+            return False
         cs = self.hass.states.get(target)
         modes = list(cs.attributes.get("fan_modes") or []) if cs is not None else []
         profile = self._fan_profile()
@@ -26323,6 +26538,8 @@ class AutomationEngine:
         whole-house fan. Refused (False) when the thermostat offers no usable on value or no value that leaves the
         blower idle, and in observe-only. The command's echo is Climate Advisor's own (the fan command stamp), never an
         occupant's blower press."""
+        if on and self._full_off_refuses_blower(entity, "Blower balancing"):
+            return False
         cs = self.hass.states.get(entity)
         modes = list(cs.attributes.get("fan_modes") or []) if cs is not None else []
         profile = self._fan_profile_for(entity)

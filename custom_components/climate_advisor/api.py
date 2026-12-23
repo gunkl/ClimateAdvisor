@@ -83,6 +83,8 @@ from .const import (
     CONF_GITHUB_REPO,
     CONF_GITHUB_TOKEN,
     CONF_HEATING_SYSTEM,
+    CONF_LINKED_HOUSE_HEATING,
+    CONF_LINKED_MAIN_ZONE,
     CONFIG_METADATA,
     DEFAULT_AI_ENABLED,
     DEFAULT_AI_INVESTIGATOR_ENABLED,
@@ -890,6 +892,8 @@ class ClimateAdvisorStatusView(HomeAssistantView):
                 "humid_air_guard": humid_air_view(ae, unit, _lang),
                 # Issue #1867: the "Outdoor air not suitable" line while the zone's entity is on (None otherwise)
                 "outdoor_air_block": outdoor_air_view(ae, _lang),
+                # Issue #1981: the arrival window's line on the Occupancy card (None without one)
+                "arrival_window": coordinator.arrival.view(_lang) if coordinator.arrival is not None else None,
                 # Issue #1870: the reading cards' live values (indoor sensors, the weather service's figure for now)
                 **live_readings_view(coordinator, unit),
                 "nat_vent_active": _nat_vent_active,
@@ -1283,6 +1287,8 @@ class ClimateAdvisorConfigView(HomeAssistantView):
                     value_msg = i18n.Msg("settings.value_n_configured", n=len(value))
                     value = f"{len(value)} configured"
                 # Apply display transforms (e.g., seconds → minutes for UI)
+                if key == CONF_LINKED_MAIN_ZONE:  # Issue #1986: the main zone's name, not its id
+                    value = zone_registry.resolve_zone_display_name(hass, value)
                 transform = meta.get("display_transform")
                 if transform == "seconds_to_minutes" and isinstance(value, (int, float)):
                     value = value // 60
@@ -1317,7 +1323,9 @@ class ClimateAdvisorConfigView(HomeAssistantView):
                 }
                 if value_msg is not None:
                     entry["value_msg"] = value_msg.to_wire()
-                if not settings_row_applies(key, config):
+                if not settings_row_applies(key, config) or (
+                    key == CONF_LINKED_HOUSE_HEATING and not coordinator.linked_group.room_ids()
+                ):
                     entry["applies"] = False  # the Settings tab hides it (one rule, in Python)
                 # Issue #1775: the engine actually in force (the stored choice may be unavailable for this heating
                 # system, or equal to the primary); the settings view shows this, never its own copy of the rule.

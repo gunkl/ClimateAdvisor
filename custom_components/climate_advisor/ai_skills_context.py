@@ -1598,6 +1598,10 @@ _AWAY_STRATEGY_TEXT = {
     "off_vacation": "Off on vacation (Away temperatures when away)",
     "off_away_vacation": "Off when away or on vacation",
 }
+_AWAY_FULL_OFF_TEXT = {
+    "full_off_vacation": "Completely off on vacation (Away temperatures when away)",
+    "full_off_away_vacation": "Completely off when away or on vacation",
+}
 
 
 def _away_strategy_lines(cfg: Mapping[str, Any]) -> list[str]:
@@ -1611,6 +1615,12 @@ def _away_strategy_lines(cfg: Mapping[str, Any]) -> list[str]:
             out.append(
                 f"  {key}: {text} — the {who} is off while nobody is home; when no other thermostat can heat (cool)"
                 " it is held at the lowest (highest) safe temperature instead"
+            )
+        full = _AWAY_FULL_OFF_TEXT.get(str(cfg.get(key)))
+        if full:
+            out.append(
+                f"  {key}: {full} — Climate Advisor never starts the {who} while nobody is home, not as a backup and"
+                " not past a safe temperature: no freeze or overheating protection from it, by the user's choice"
             )
     return out
 
@@ -1649,6 +1659,8 @@ async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> st
             f"  sleep_time:      {schedule_time(cfg, CONF_SLEEP_TIME, 'unknown')}",
             # Issue #2008: with an awake schedule the two times above are the coming ones; other days differ
             f"  awake_schedule:  {cfg.get('awake_schedule_entity') or 'none (the same times every day)'}",
+            f"  awake_start_early: {cfg.get('awake_start_early', False)}",
+            f"  arrival_grace_minutes: {cfg.get('arrival_grace_minutes', 15)}",
             f"  briefing_time:   {cfg.get('briefing_time', 'unknown')}",
             f"  ai_enabled:      {cfg.get('ai_enabled', 'unknown')}",
             f"  ai_task_entity:  {cfg.get('ai_task_entity') or 'preferred'}",
@@ -2354,6 +2366,46 @@ def _render_tou_precondition_applied(p: dict, unit: str) -> tuple[Cell, Cell]:
 
 
 @_msg_renderer
+def _render_early_start(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issues #2004 / #2008: heating or cooling started ahead of a schedule's set time ("Start early")."""
+    ready = i18n.Time(dt_util.as_local(datetime.datetime.fromisoformat(p["ready_at"])))
+    label = _m("early_start", mode=str(p.get("mode") or ""), time=ready, learning=_yn(p.get("learning")))
+    return label, _m("fact_target", target=_tp(p.get("target"), unit))
+
+
+def _arrival_times(p: dict) -> dict[str, Any]:
+    first, last = (i18n.Time(dt_util.as_local(datetime.datetime.fromisoformat(p[k]))) for k in ("earliest", "latest"))
+    return {"from": first, "until": last}
+
+
+@_msg_renderer
+def _render_arrival_window_set(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1981: somebody is expected home in this window."""
+    return _m("arrival_window_set", **_arrival_times(p)), ""
+
+
+@_msg_renderer
+def _render_arrival_preheat_started(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1981: the empty house started getting ready."""
+    target = p.get("target")
+    label = _m("arrival_preheat_started", mode=str(p.get("mode") or "none"), **_arrival_times(p))
+    return label, _m("fact_target", target=_tp(target, unit)) if target is not None else ""
+
+
+@_msg_renderer
+def _render_arrival_window_expired(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1981: the window and its grace are over and nobody arrived."""
+    occupancy = str(p.get("occupancy") or "away")
+    return _m("arrival_window_expired", until=_arrival_times(p)["until"], occupancy=occupancy), ""
+
+
+@_msg_renderer
+def _render_arrival_window_cleared(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #1981: somebody arrived, or the window was replaced or cleared."""
+    return _m("arrival_window_cleared", reason=str(p.get("reason") or "service")), ""
+
+
+@_msg_renderer
 def _render_tou_bank_limited(p: dict, unit: str) -> tuple[Cell, Cell]:
     """Issue #1984: a schedule's "Pre-heat no higher than" / "Pre-cool no lower than" limit shaped the bank before
     its high-cost period -- the target is the limit, or (``skipped``) there is no pre-heat / pre-cool at all because
@@ -2455,6 +2507,8 @@ def _render_morning_wakeup(p: dict, unit: str) -> tuple[Cell, Cell]:
 def _render_occupancy_setback(p: dict, unit: str) -> tuple[Cell, Cell]:
     occ = p.get("occupancy") or p.get("mode", "")
     label = _m("occupancy_setback_occ", occupancy=occupancy_w(occ)) if occ else _m("occupancy_setback")
+    if p.get("arrival"):
+        label = _m("arrival_band")  # Issue #1981: comfort in an empty house, for somebody on their way
     settings: Cell = _band_setpoint_msg(p.get("floor"), p.get("ceiling"), None, unit)
     if p.get("tou_bank") and p.get("target_f") is not None:
         # Issue #1409: the change wrote the time-of-use bank, not the band: say what the thermostat was told.
@@ -2467,8 +2521,16 @@ def _render_occupancy_setback(p: dict, unit: str) -> tuple[Cell, Cell]:
             )
     # Issue #1985: a thermostat set to Off while nobody is home, and the edges held at the safe temperatures
     roles = p.get("sources_off")
-    if isinstance(roles, list) and roles:
-        label = _m("occupancy_setback_sources_off", label=label, sources=roles[0] if len(roles) == 1 else "both")
+    full = p.get("sources_full_off")
+    full = full if isinstance(full, list) else []
+    if isinstance(roles, list):
+        held = [r for r in roles if r not in full]
+        if held:
+            label = _m("occupancy_setback_sources_off", label=label, sources=held[0] if len(held) == 1 else "both")
+    if full:
+        label = _m("occupancy_setback_full_off", label=label, sources=full[0] if len(full) == 1 else "both")
+        if p.get("held_reason") == "no_capable_mode":
+            return label, ""  # nothing in the zone holds the band, by the user's choice: not a failed write
     if p.get("safety_hold"):
         settings = _m("occupancy_setback_safety_hold", band=settings)
     return _band_write_not_sent(label, p), settings
@@ -4644,6 +4706,11 @@ EVENT_RENDERERS: dict[str, Callable[[dict, str], tuple[str, str]]] = {
     "comfort_band_applied": _render_comfort_band_applied,
     "tou_precondition_applied": _render_tou_precondition_applied,
     "tou_schedule_window_active": _render_tou_schedule_window_active,
+    "early_start": _render_early_start,
+    "arrival_window_set": _render_arrival_window_set,
+    "arrival_preheat_started": _render_arrival_preheat_started,
+    "arrival_window_expired": _render_arrival_window_expired,
+    "arrival_window_cleared": _render_arrival_window_cleared,
     "tou_bank_limited": _render_tou_bank_limited,
     "tou_peak_floor_reached": _render_tou_peak_floor_reached,
     "tou_av_precondition_applied": _render_tou_av_precondition_applied,

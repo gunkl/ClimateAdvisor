@@ -27,6 +27,8 @@ EXPECTED_KEYS = {
     "backup_takeover_delay_seconds",  # Issue #1983
     "backup_takeover",  # Issue #1983
     "backup_takeover_margin_f",  # Issue #1983
+    "switch_back_delay_seconds",  # Issue #1983
+    "arrival_grace_minutes",  # Issue #1981
     "away_strategy_main",  # Issue #1985
     "away_strategy_second",  # Issue #1985
     "second_main_sensor_location",  # Issue #1546 with #1838
@@ -88,10 +90,17 @@ EXPECTED_KEYS = {
     "blower_trials_when_home",
     "outdoor_air_block_entity",  # Issue #1867
     "awake_schedule_entity",  # Issue #2008
+    "awake_start_early",
     "ventilation_entity",  # Issue #1914
     "ventilation_outdoor_air_entity",
     "ventilation_level_entity",
     "heating_output_entity",  # Issue #1987
+    "linked_main_zone",  # Issue #1986
+    "linked_follow_occupancy",
+    "linked_follow_high_cost",
+    "linked_heating_order",
+    "linked_cooling_order",
+    "linked_house_heating",
     "fan_state_entity",
     "fan_state_feedback",
     "fan_remote_entity",
@@ -150,6 +159,7 @@ VALID_CATEGORIES = {
     "schedule",
     "advanced",
     "occupancy",
+    "linked",
     "notifications",
     "ai_settings",
 }
@@ -187,6 +197,7 @@ _NOT_SETTINGS = {
     "precool_min",
     # Issue #1984 (part B): a schedule's "during the period" choice and its "Lower by" (inside "schedules")
     "during_period",
+    "on_arrival",
     "lower_by_f",
     # Issue #2004: fields of one comfort period (inside "comfort_periods"), not zone settings
     "period_manage",
@@ -195,6 +206,7 @@ _NOT_SETTINGS = {
     "period_entity",
     "period_heat",
     "period_cool",
+    "period_start_early",
     "period_position",
     # Issue #1353: fields of one room (inside "rooms"), not zone settings
     "room_manage",

@@ -696,7 +696,7 @@ class ConfigEntry:
     """Minimal stand-in for homeassistant.config_entries.ConfigEntry (Issue #796).
 
     Real ``ConfigEntry`` carries dozens of fields (source, unique_id, state,
-    disabled_by, pref_disable_new_entities, ...). ``async_setup_entry()``/
+    pref_disable_new_entities, ...). ``async_setup_entry()``/
     ``async_unload_entry()`` in ``__init__.py`` only ever read ``entry_id``,
     ``data``, ``title``, ``version``, and ``options`` (options is unused by
     setup/unload today but included for forward compatibility with a future
@@ -724,6 +724,8 @@ class ConfigEntry:
         self.title = title
         self.version = version
         self.options = dict(options or {})
+        self.domain = "climate_advisor"
+        self.disabled_by: str | None = None  # Issue #1986: unload asks whether the zone is being disabled
         self._on_unload: list[Any] = []
         self._update_listeners: list[Any] = []  # Issue #890
         # Issue #1639: production lists a zone only while its entry is LOADED and keeps its coordinator on

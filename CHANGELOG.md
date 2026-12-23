@@ -3,6 +3,15 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.92] — 2026-12-23
+
+### Fixed
+- **#2004: The daily briefing shows your comfort periods' temperatures.** The summary only gave the normal temperatures, even on a day with comfort periods. Below them it now lists each period left today with its own temperatures and times, for example "Comfort Period Office: 71–76°F, 8:00 AM to 5:00 PM".
+- #2004: On a phone, the Settings tab's Comfort Periods table no longer cuts off the cooling temperature.
+
+### Developer
+- #2004: `generate_briefing(comfort_periods=)` takes the zone's `LivePeriods`; `_todays_periods` clips them to the waking hours and applies the Prefer savings margin and the safe limits. New tests run a period together with high-cost periods, a fireplace, the safe temperatures, bedtime with a bedroom sensor, steering rooms and room offsets. `tests/settings_periods_2004.cjs` checks the phone layout in CI.
+
 ## [1.0.91] — 2026-12-23
 
 ### Added

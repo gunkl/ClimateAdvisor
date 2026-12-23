@@ -3,10 +3,18 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.104] — 2026-12-23
+## [1.0.105] — 2026-12-23
 
 ### Fixed
 - **#2004: During a comfort period with its own cooling temperature, the plan gives the right window and fan times.** The plan, Next Automation and the briefing still used your normal cooling temperature for when to close the windows, when air conditioning takes over and when to reopen them. In a 76 °F home with a 73 °F period, the plan could say 2 PM when air conditioning would take over at 10 AM. The thermostat and the fan themselves already followed the period.
+
+## [1.0.104] — 2026-12-23
+
+### Added
+- **#1986: Linked zones.** A room with its own heating or cooling, set up as its own zone, can be linked to the main zone that also serves it (Configure, then **Linked Zones**; also in setup). Up to 5 rooms per main zone. The room then learns its own device apart from the main zone's warmth, and uses the main zone's home/away and high-cost hours unless you turn that off. It keeps its own temperatures, schedule and learning. If the main zone is deleted, the room becomes an ordinary zone again and a notice says so. Zones you don't link stay as they are.
+
+### Developer
+- #1986: A room zone's running settings are its own plus the main zone's toggles and `schedules` (`linked_zones.running_settings`), never saved; `linked_zones_live.py` hands them over when the main zone loads, unloads or is deleted.
 
 ## [1.0.103] — 2026-12-23
 

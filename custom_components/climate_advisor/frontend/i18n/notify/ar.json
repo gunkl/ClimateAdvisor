@@ -130,5 +130,7 @@
   "notify.entity_consequence_awake_schedule": "إلى أن يتمكن Climate Advisor من قراءته، يسري وقت الاستيقاظ ووقت النوم المعتادان.",
   "notify.entity.comfort_period": "جدول فترة الراحة",
   "notify.entity_consequence_comfort_period": "لا يستطيع Climate Advisor معرفة ما إذا كان قيد التشغيل، لذلك تُطبَّق درجات حرارة الراحة المعتادة حتى يستجيب من جديد.",
-  "notify.entity.heating_output_entity": "كيان «قدرة التدفئة»"
+  "notify.entity.heating_output_entity": "كيان «قدرة التدفئة»",
+  "notify.arrival_expired": "لم يصل أحد بحلول {time}، لذلك عاد المنزل إلى درجات حرارة وضع {occupancy, select, vacation {الإجازة} other {خارج المنزل}}.",
+  "notify.title.arrival_expired": "لم يصل أحد"
 }

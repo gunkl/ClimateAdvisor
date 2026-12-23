@@ -426,5 +426,7 @@
   "settings.periods.start_early": "Começar mais cedo",
   "settings.start_early.learning": "O Climate Advisor ainda não conhece bem esta casa, por isso «Começar mais cedo» usa {minutes} minutos fixos para o aquecimento. Até lá, a casa pode ficar pronta cedo ou tarde demais.",
   "settings.switch_back_delay_seconds.description": "Depois de o outro termostato ter assumido: quanto tempo o primeiro tem de responder sem interrupção antes de recuperar a sua tarefa. Se voltar a falhar, a espera recomeça. Entretanto, o outro mantém a casa confortável. 0 volta de imediato. Aplica-se de imediato.",
-  "settings.switch_back_delay_seconds.label": "Espera antes de voltar"
+  "settings.switch_back_delay_seconds.label": "Espera antes de voltar",
+  "settings.arrival_grace_minutes.label": "Margem da janela de chegada",
+  "settings.arrival_grace_minutes.description": "Minutos em que a casa continua confortável depois de uma janela de chegada terminar sem ninguém em casa. Depois volta às temperaturas de Ausente ou Férias."
 }

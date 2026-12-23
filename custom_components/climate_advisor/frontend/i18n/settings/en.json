@@ -426,5 +426,7 @@
   "settings.periods.start_early": "Start early",
   "settings.start_early.learning": "Climate Advisor does not know this home well enough yet, so Start early uses a fixed {minutes} minutes for heating. The house may be ready too early or too late until then.",
   "settings.switch_back_delay_seconds.description": "After the other thermostat has taken over: how long the first one must respond without a break before it gets its job back. If it drops out again, the wait starts over. The other one keeps the house comfortable meanwhile. 0 switches back at once. Applies at once.",
-  "settings.switch_back_delay_seconds.label": "Wait before switching back"
+  "settings.switch_back_delay_seconds.label": "Wait before switching back",
+  "settings.arrival_grace_minutes.label": "Arrival Window Grace",
+  "settings.arrival_grace_minutes.description": "Minutes to keep the house comfortable after an arrival window ends with nobody home. Then it goes back to the Away or Vacation temperatures."
 }

@@ -493,7 +493,8 @@
           "guest_toggle_invert": "反转访客开关",
           "welcome_home_debounce_seconds": "欢迎回家静默期",
           "away_strategy_main": "离家时主温控器",
-          "away_strategy_second": "离家时附加温控器"
+          "away_strategy_second": "离家时附加温控器",
+          "arrival_grace_minutes": "到家时段宽限时间"
         },
         "data_description": {
           "home_toggle_entity": "表示是否有人在家的实体（input_boolean、开关等）。开 = 在家，关 = 离家。",
@@ -504,7 +505,8 @@
           "guest_toggle_invert": "如果您的开关在没有访客时报告“开”，请启用此项。",
           "welcome_home_debounce_seconds": "两次欢迎回家通知之间的最短间隔。如果您在此时间内离开又返回，则不会发送通知。设为 0 则始终通知。",
           "away_strategy_main": "家中无人时主温控器的做法。离家温度：与以前相同。关闭：离家时（或仅度假时）关闭；如果没有其他温控器能供暖或制冷，则改为保持在您的最低或最高安全温度，即使 Wi-Fi 或 Home Assistant 停止工作，房屋也受到保护。门窗打开时仍会关闭供暖，即使低于最低安全温度。安全温度在温度设定点中设置；留空时使用度假温度。立即生效。完全关闭：家中无人期间绝不启动，即使作为备用或超出安全温度也不会，因此冬季水管可能冻结，夏季房屋可能过热。有人在家或到达时段开始时结束。",
-          "away_strategy_second": "附加温控器同样如此。例如：锅炉关闭，热泵保持离家温度；如果热泵无响应，锅炉只在低于最低安全温度时启动。立即生效。"
+          "away_strategy_second": "附加温控器同样如此。例如：锅炉关闭，热泵保持离家温度；如果热泵无响应，锅炉只在低于最低安全温度时启动。立即生效。",
+          "arrival_grace_minutes": "到家时段结束且无人在家时，家里继续保持舒适的分钟数。之后恢复离家或度假温度。到家时段通过动作“设置到家时段”设置。立即生效。"
         }
       },
       "schedule": {
@@ -1512,6 +1514,34 @@
           "description": "此调用适用的 Climate Advisor 区域（配置条目）。必填：配置了多个区域时，HA 的服务注册表没有其他方式知道调用针对哪个区域。"
         }
       }
+    },
+    "set_arrival_window": {
+      "name": "设置到家时段",
+      "description": "告诉区域预计什么时候有人到家。无人在家时，它会供暖或制冷，让家里在最早时间达到舒适。如果最晚时间过后不久仍无人到家，则恢复离家或度假温度。新时段会替换之前的时段。",
+      "fields": {
+        "earliest": {
+          "name": "最早到家",
+          "description": "从这个时间起家里舒适。已经过去的时间表示从现在开始。"
+        },
+        "latest": {
+          "name": "最晚到家",
+          "description": "最多比最早到家晚 12 小时。"
+        },
+        "entry_id": {
+          "name": "区域",
+          "description": "此调用适用的 Climate Advisor 区域（配置条目）。必填：配置了多个区域时，HA 的服务注册表没有其他方式知道调用针对哪个区域。"
+        }
+      }
+    },
+    "clear_arrival_window": {
+      "name": "清除到家时段",
+      "description": "清除区域的到家时段。如果无人在家，立即恢复离家或度假温度。",
+      "fields": {
+        "entry_id": {
+          "name": "区域",
+          "description": "此调用适用的 Climate Advisor 区域（配置条目）。必填：配置了多个区域时，HA 的服务注册表没有其他方式知道调用针对哪个区域。"
+        }
+      }
     }
   },
   "exceptions": {
@@ -1538,6 +1568,15 @@
     },
     "set_by_awake_schedule": {
       "message": "此时间由清醒时间表 {schedule} 决定。请在该时间表中更改，或在此区域的设置（配置 > 计划表）中清空“清醒时间表”，然后在这里设置时间。"
+    },
+    "arrival_window_order": {
+      "message": "最晚到家时间必须晚于最早时间。未做任何更改。"
+    },
+    "arrival_window_past": {
+      "message": "这个到家时段已经过去。未做任何更改。"
+    },
+    "arrival_window_wide": {
+      "message": "到家时段最长 12 小时。未做任何更改。"
     }
   }
 }

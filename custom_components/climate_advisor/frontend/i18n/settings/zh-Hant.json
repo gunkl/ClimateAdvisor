@@ -426,5 +426,7 @@
   "settings.periods.start_early": "提早開始",
   "settings.start_early.learning": "Climate Advisor 還不夠了解這個家，因此「提早開始」對供暖使用固定的 {minutes} 分鐘。在此之前，家裡可能過早或過晚達到溫度。",
   "settings.switch_back_delay_seconds.description": "另一台溫控器接手後，原來那台必須持續回應這麼久才能恢復工作。如果再次中斷，則重新開始等待。在此期間由另一台保持室內舒適。0 表示立即切換回來。立即生效。",
-  "settings.switch_back_delay_seconds.label": "切換回來前的等待時間"
+  "settings.switch_back_delay_seconds.label": "切換回來前的等待時間",
+  "settings.arrival_grace_minutes.label": "到家時段寬限時間",
+  "settings.arrival_grace_minutes.description": "到家時段結束且無人在家時，家裡繼續保持舒適的分鐘數。之後恢復離家或度假溫度。"
 }

@@ -22,6 +22,7 @@ from homeassistant.util import dt as dt_util
 
 from . import i18n
 from . import zone_capability as zc
+from .arrival_window import ARRIVAL_KEY
 from .automation import (
     BAND_CONTEXT_COMFORT,
     BAND_CONTEXT_EARLY_START,
@@ -378,7 +379,16 @@ def _gather_briefing_facts(
     # Issue #1369: also the optional separate vacation setpoints (#1347), so the vacation band is the one
     # vacation_edges() resolves for the engine rather than always away -/+ 3.
     # Issue #1985: and the safe temperatures, for a band held at them while nobody is home (``safety_hold``).
-    for key in ("sleep_heat", "sleep_cool", CONF_VACATION_HEAT, CONF_VACATION_COOL, CONF_SAFETY_HEAT, CONF_SAFETY_COOL):
+    # Issue #1981: and an arrival the empty house is being kept ready for.
+    for key in (
+        "sleep_heat",
+        "sleep_cool",
+        CONF_VACATION_HEAT,
+        CONF_VACATION_COOL,
+        CONF_SAFETY_HEAT,
+        CONF_SAFETY_COOL,
+        ARRIVAL_KEY,
+    ):
         if runtime_config and key in runtime_config:
             band_cfg[key] = runtime_config[key]
     band = select_comfort_band(
@@ -388,6 +398,7 @@ def _gather_briefing_facts(
         in_sleep_window=False,
         aggressive_savings=savings,
         safety_hold=safety_hold if unoccupied else None,  # Issue #1985: the band the thermostat is held at
+        at=now if unoccupied else None,
     )
     vacation_deeper = occupancy_mode == "vacation" and _vacation_band_is_deeper(c, band, config)
     awake_heat, awake_cool = (

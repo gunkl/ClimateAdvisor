@@ -426,5 +426,7 @@
   "settings.periods.start_early": "Zacznij wcześniej",
   "settings.start_early.learning": "Climate Advisor nie zna jeszcze dobrze tego domu, więc „Zacznij wcześniej” używa dla ogrzewania stałych {minutes} min. Do tego czasu dom może być gotowy za wcześnie lub za późno.",
   "settings.switch_back_delay_seconds.description": "Gdy drugi termostat przejął zadanie: jak długo pierwszy musi odpowiadać bez przerwy, zanim je odzyska. Jeśli znów przestanie odpowiadać, czekanie zaczyna się od nowa. W tym czasie drugi utrzymuje komfort w domu. 0 oznacza powrót od razu. Działa od razu.",
-  "settings.switch_back_delay_seconds.label": "Czas przed powrotem"
+  "settings.switch_back_delay_seconds.label": "Czas przed powrotem",
+  "settings.arrival_grace_minutes.label": "Zapas po oknie przyjazdu",
+  "settings.arrival_grace_minutes.description": "Ile minut dom pozostaje komfortowy po zakończeniu okna przyjazdu, gdy nikogo nie ma w domu. Potem wracają temperatury trybu Poza domem lub Wakacje."
 }

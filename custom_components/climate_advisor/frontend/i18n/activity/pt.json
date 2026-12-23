@@ -621,5 +621,11 @@
   "activity.reason_tou_peak_lower": "período de tarifa alta: {mode, select, cool {arrefecimento subido} other {aquecimento baixado}} em {by} [{floor}/{ceiling}]",
   "activity.reason_tou_peak_off": "período de tarifa alta: {mode, select, cool {arrefecimento desligado} other {aquecimento desligado}} até à temperatura segura [{floor}/{ceiling}]",
   "activity.tou_peak_floor_reached": "Tarifa alta: a divisão chegou à {mode, select, cool {temperatura máxima segura, {limit}; o termóstato arrefece a partir daqui} other {temperatura mínima segura, {limit}; o termóstato aquece a partir daqui}}{has_schedule, select, yes { ({schedule_id})} other {}}",
-  "activity.early_start": "{mode, select, cool {Arrefecimento} other {Aquecimento}} iniciado mais cedo, para estar pronto às {time}{learning, select, yes { (antecedência fixa: esta casa ainda não é bem conhecida)} other {}}"
+  "activity.early_start": "{mode, select, cool {Arrefecimento} other {Aquecimento}} iniciado mais cedo, para estar pronto às {time}{learning, select, yes { (antecedência fixa: esta casa ainda não é bem conhecida)} other {}}",
+  "activity.arrival_window_set": "Chegada prevista entre as {from} e as {until}",
+  "activity.arrival_preheat_started": "Começou a preparar-se para uma chegada entre as {from} e as {until}{mode, select, heat { (aquecimento)} cool { (arrefecimento)} other {}}",
+  "activity.arrival_window_expired": "Ninguém chegou até às {until}: voltam as temperaturas de {occupancy, select, vacation {Férias} other {Ausente}}",
+  "activity.arrival_window_cleared": "Janela de chegada terminada: {reason, select, arrived {está alguém em casa} other {foi apagada}}",
+  "activity.arrival_band": "Temperaturas de conforto para uma chegada prevista",
+  "activity.reason_arrival_band": "está prevista uma chegada"
 }

@@ -130,5 +130,7 @@
   "notify.entity_consequence_awake_schedule": "जब तक Climate Advisor इसे पढ़ नहीं पाता, आपका सामान्य जागने का समय और सोने का समय लागू रहता है।",
   "notify.entity.comfort_period": "आराम अवधि का शेड्यूल",
   "notify.entity_consequence_comfort_period": "Climate Advisor यह नहीं जान सकता कि यह चालू है या नहीं, इसलिए इसके फिर से रिपोर्ट करने तक आपके सामान्य आरामदायक तापमान लागू रहते हैं।",
-  "notify.entity.heating_output_entity": "'हीटिंग आउटपुट' एंटिटी"
+  "notify.entity.heating_output_entity": "'हीटिंग आउटपुट' एंटिटी",
+  "notify.arrival_expired": "{time} तक कोई नहीं आया, इसलिए घर फिर से {occupancy, select, vacation {छुट्टी} other {बाहर}} के तापमान पर है।",
+  "notify.title.arrival_expired": "कोई नहीं आया"
 }

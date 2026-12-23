@@ -848,10 +848,30 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "choice, never the default: that thermostat never starts while nobody is home, not even as a backup, "
                 "so nothing protects against frozen pipes in winter or an overheated house in summer.",
             ),
+            # Issue #1981
+            GuideStep(
+                ("arrival_grace_minutes",),
+                note="Optional. To come home to a comfortable house, let a button or automation call the action "
+                "climate_advisor.set_arrival_window with the earliest and latest arrival. The house is comfortable "
+                "at the earliest time, and goes back to away this many minutes after the latest if nobody came.",
+            ),
         ),
         doc="docs/configuration-options.md#occupancy",
-        aliases=("away mode", "home", "vacation", "guest", "occupancy", "presence"),
+        aliases=(
+            "away mode",
+            "arrival",
+            "coming home",
+            "get home",
+            "heading home",
+            "before i get home",
+            "home",
+            "vacation",
+            "guest",
+            "occupancy",
+            "presence",
+        ),
         entities=("sensor.occupancy_mode",),
+        services=("set_arrival_window", "clear_arrival_window"),
         questions=(
             "Turn off the heating while we are away",
             "What happens when everyone leaves the house?",
@@ -862,6 +882,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Keep the boiler from ever starting while we are away",
             "Could the pipes freeze while nobody is home?",
             "Save energy when the house is empty",
+            "Warm the house up before I get home",
+            "I'm heading home, have it comfortable when I arrive",
+            "Expect me between 5 and 7 tonight",
         ),
     ),
     "doors_windows": FeatureGuide(
@@ -1310,6 +1333,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "high-cost period set to Lower or Off."
             ),
             GuideStep(note="Guest mode counts as home."),
+            GuideStep(
+                note="While an arrival is expected (climate_advisor.set_arrival_window), the empty house gets the "
+                "temperatures for someone home, from the warm-up until somebody arrives or the window is over. A "
+                "high-cost period set to Lower or Off still applies."
+            ),
         ),
         doc="docs/configuration-options.md#temperature-setpoints",
         aliases=("which temperature applies", "priority", "comes first", "conflict", "overlap", "several features"),
@@ -1318,6 +1346,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Which setting comes first at night?",
             "Two features want a different temperature, which one applies?",
             "Does a comfort period still count during peak hours?",
+            "Is the house warm for my arrival even though it is on away?",
         ),
     ),
     "linked_zones": FeatureGuide(

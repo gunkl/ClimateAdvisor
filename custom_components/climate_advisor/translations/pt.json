@@ -493,7 +493,8 @@
           "guest_toggle_invert": "Inverter alternância de convidados",
           "welcome_home_debounce_seconds": "Período de silêncio de boas-vindas",
           "away_strategy_main": "Termóstato principal na ausência",
-          "away_strategy_second": "Termóstato extra na ausência"
+          "away_strategy_second": "Termóstato extra na ausência",
+          "arrival_grace_minutes": "Margem da janela de chegada"
         },
         "data_description": {
           "home_toggle_entity": "Uma entidade (input_boolean, switch, etc.) que indica se há alguém em casa. LIGADO = em casa, DESLIGADO = ausente.",
@@ -504,7 +505,8 @@
           "guest_toggle_invert": "Ative se a sua alternância indicar LIGADO quando NÃO há convidados.",
           "welcome_home_debounce_seconds": "Tempo mínimo entre notificações de boas-vindas. Se sair e regressar dentro deste intervalo, a notificação é suprimida. Defina 0 para notificar sempre.",
           "away_strategy_main": "O que o termóstato principal faz enquanto não há ninguém em casa. Temperaturas de ausência: como antes. Desligado: desligado na ausência (ou só em férias); se nenhum outro termóstato puder aquecer ou arrefecer, fica antes na sua temperatura mínima ou máxima segura, para a casa continuar protegida mesmo sem Wi-Fi ou Home Assistant. Uma porta ou janela aberta continua a desligar o aquecimento, mesmo abaixo da temperatura mínima segura. As temperaturas seguras definem-se em Temperaturas definidas; se uma estiver vazia, é usada a temperatura de férias. Aplica-se de imediato. Totalmente desligado: nunca arranca enquanto não há ninguém em casa, nem como reserva nem para lá de uma temperatura segura, por isso os canos podem congelar no inverno e a casa pode sobreaquecer no verão. Termina quando alguém está em casa ou começa uma janela de chegada.",
-          "away_strategy_second": "O mesmo para o termóstato extra. Exemplo: a caldeira em Desligado e a bomba de calor nas temperaturas de ausência; se a bomba de calor deixar de responder, a caldeira só arranca abaixo da temperatura mínima segura. Aplica-se de imediato."
+          "away_strategy_second": "O mesmo para o termóstato extra. Exemplo: a caldeira em Desligado e a bomba de calor nas temperaturas de ausência; se a bomba de calor deixar de responder, a caldeira só arranca abaixo da temperatura mínima segura. Aplica-se de imediato.",
+          "arrival_grace_minutes": "Minutos em que a casa continua confortável depois de uma janela de chegada terminar sem ninguém em casa. Depois volta às temperaturas de Ausente ou Férias. Uma janela de chegada define-se com a ação «Definir janela de chegada». Aplica-se de imediato."
         }
       },
       "schedule": {
@@ -1512,6 +1514,34 @@
           "description": "A zona do Climate Advisor (entrada de configuração) a que esta chamada se aplica. Obrigatório: com mais do que uma zona configurada, o registo de serviços do HA não tem outra forma de saber a que zona se destina uma chamada."
         }
       }
+    },
+    "set_arrival_window": {
+      "name": "Definir janela de chegada",
+      "description": "Indica a uma zona quando se espera alguém em casa. Enquanto não há ninguém, aquece ou arrefece para que a casa esteja confortável à hora mais cedo. Se ninguém tiver chegado pouco depois da hora mais tardia, voltam as temperaturas de Ausente ou Férias. Uma nova janela substitui a anterior.",
+      "fields": {
+        "earliest": {
+          "name": "Chegada mais cedo",
+          "description": "A casa está confortável a partir desta hora. Uma hora já passada significa a partir de agora."
+        },
+        "latest": {
+          "name": "Chegada mais tardia",
+          "description": "No máximo 12 horas depois da chegada mais cedo."
+        },
+        "entry_id": {
+          "name": "Zona",
+          "description": "A zona do Climate Advisor (entrada de configuração) a que esta chamada se aplica. Obrigatório: com mais do que uma zona configurada, o registo de serviços do HA não tem outra forma de saber a que zona se destina uma chamada."
+        }
+      }
+    },
+    "clear_arrival_window": {
+      "name": "Apagar janela de chegada",
+      "description": "Esquece a janela de chegada de uma zona. Se não houver ninguém em casa, as temperaturas de Ausente ou Férias voltam de imediato.",
+      "fields": {
+        "entry_id": {
+          "name": "Zona",
+          "description": "A zona do Climate Advisor (entrada de configuração) a que esta chamada se aplica. Obrigatório: com mais do que uma zona configurada, o registo de serviços do HA não tem outra forma de saber a que zona se destina uma chamada."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1538,6 +1568,15 @@
     },
     "set_by_awake_schedule": {
       "message": "O horário acordado {schedule} define esta hora. Altere-a aí ou limpe «Horário acordado» nas definições desta zona (Configurar > Horário) para definir a hora aqui."
+    },
+    "arrival_window_order": {
+      "message": "A hora de chegada mais tardia tem de ser depois da mais cedo. Nada foi alterado."
+    },
+    "arrival_window_past": {
+      "message": "Esta janela de chegada já terminou. Nada foi alterado."
+    },
+    "arrival_window_wide": {
+      "message": "Uma janela de chegada pode ter no máximo 12 horas. Nada foi alterado."
     }
   }
 }

@@ -426,5 +426,7 @@
   "settings.periods.start_early": "पहले शुरू करें",
   "settings.start_early.learning": "Climate Advisor अभी इस घर को अच्छी तरह नहीं जानता, इसलिए 'पहले शुरू करें' हीटिंग के लिए तय {minutes} मिनट का उपयोग करता है। तब तक घर बहुत जल्दी या बहुत देर से तैयार हो सकता है।",
   "settings.switch_back_delay_seconds.description": "दूसरे थर्मोस्टैट के काम संभालने के बाद: पहला कितनी देर तक बिना रुके जवाब दे, तब उसे उसका काम वापस मिले। वह फिर रुक जाए तो इंतज़ार दोबारा शुरू होता है। इस बीच दूसरा घर को आरामदायक रखता है। 0 पर तुरंत वापसी होती है। तुरंत लागू होता है।",
-  "settings.switch_back_delay_seconds.label": "वापस बदलने से पहले इंतज़ार"
+  "settings.switch_back_delay_seconds.label": "वापस बदलने से पहले इंतज़ार",
+  "settings.arrival_grace_minutes.label": "आगमन अवधि के बाद का अतिरिक्त समय",
+  "settings.arrival_grace_minutes.description": "घर पर किसी के न होने पर आगमन अवधि समाप्त होने के बाद घर कितने मिनट आरामदायक रहे। फिर बाहर या छुट्टी के तापमान लागू होते हैं।"
 }

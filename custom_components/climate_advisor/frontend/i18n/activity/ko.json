@@ -621,5 +621,11 @@
   "activity.reason_tou_peak_lower": "고요금 시간대: {mode, select, cool {냉방 높임} other {난방 낮춤}} {by} [{floor}/{ceiling}]",
   "activity.reason_tou_peak_off": "고요금 시간대: 안전 온도까지 {mode, select, cool {냉방 끔} other {난방 끔}} [{floor}/{ceiling}]",
   "activity.tou_peak_floor_reached": "고요금 시간대: 실내가 {mode, select, cool {최고 안전 온도 {limit}에 도달했습니다. 이제 온도 조절기가 냉방합니다} other {최저 안전 온도 {limit}에 도달했습니다. 이제 온도 조절기가 난방합니다}}{has_schedule, select, yes { ({schedule_id})} other {}}",
-  "activity.early_start": "{time}까지 준비되도록 {mode, select, cool {냉방} other {난방}}을 일찍 시작함{learning, select, yes { (고정 시간: 아직 이 집을 충분히 학습하지 못함)} other {}}"
+  "activity.early_start": "{time}까지 준비되도록 {mode, select, cool {냉방} other {난방}}을 일찍 시작함{learning, select, yes { (고정 시간: 아직 이 집을 충분히 학습하지 못함)} other {}}",
+  "activity.arrival_window_set": "{from}~{until}에 도착 예정",
+  "activity.arrival_preheat_started": "{from}~{until} 도착 준비 시작{mode, select, heat { (난방)} cool { (냉방)} other {}}",
+  "activity.arrival_window_expired": "{until}까지 아무도 도착하지 않음: {occupancy, select, vacation {휴가} other {외출}} 온도로 복귀",
+  "activity.arrival_window_cleared": "도착 시간대 종료: {reason, select, arrived {집에 사람이 있음} other {삭제됨}}",
+  "activity.arrival_band": "도착 예정에 맞춘 쾌적 온도",
+  "activity.reason_arrival_band": "도착 예정이 있음"
 }

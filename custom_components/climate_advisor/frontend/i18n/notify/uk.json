@@ -130,5 +130,7 @@
   "notify.entity_consequence_awake_schedule": "Доки Climate Advisor не може його прочитати, діють звичайні час пробудження і час сну.",
   "notify.entity.comfort_period": "Розклад періоду комфорту",
   "notify.entity_consequence_comfort_period": "Climate Advisor не може визначити, чи він увімкнений, тож до наступної відповіді діють звичайні комфортні температури.",
-  "notify.entity.heating_output_entity": "Сутність «потужність опалення»"
+  "notify.entity.heating_output_entity": "Сутність «потужність опалення»",
+  "notify.arrival_expired": "До {time} ніхто не приїхав, тому в домі знову температури режиму {occupancy, select, vacation {«Відпустка»} other {«Не вдома»}}.",
+  "notify.title.arrival_expired": "Ніхто не приїхав"
 }

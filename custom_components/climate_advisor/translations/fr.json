@@ -493,7 +493,8 @@
           "guest_toggle_invert": "Inverser l’interrupteur d’invités",
           "welcome_home_debounce_seconds": "Délai de calme avant « Bienvenue à la maison »",
           "away_strategy_main": "Thermostat principal en absence",
-          "away_strategy_second": "Thermostat supplémentaire en absence"
+          "away_strategy_second": "Thermostat supplémentaire en absence",
+          "arrival_grace_minutes": "Marge de la fenêtre d’arrivée"
         },
         "data_description": {
           "home_toggle_entity": "Une entité (input_boolean, switch, etc.) qui indique si quelqu’un est à la maison. ON = à la maison, OFF = absent.",
@@ -504,7 +505,8 @@
           "guest_toggle_invert": "À activer si votre interrupteur indique ON lorsque vous n’avez PAS d’invités.",
           "welcome_home_debounce_seconds": "Délai minimal entre deux notifications « Bienvenue à la maison ». Si vous partez et revenez dans ce délai, la notification est supprimée. Mettez 0 pour toujours notifier.",
           "away_strategy_main": "Ce que fait le thermostat principal quand personne n’est là. Températures d’absence : comme avant. Arrêt : éteint en absence (ou seulement en vacances) ; si aucun autre thermostat ne peut chauffer ou refroidir, il est maintenu à votre température minimale ou maximale sûre, pour que la maison reste protégée même sans Wi-Fi ni Home Assistant. Une porte ou une fenêtre ouverte coupe toujours le chauffage, même sous la température minimale sûre. Les températures sûres se règlent dans Consignes de température ; si l’une est vide, la température de vacances est utilisée. S’applique tout de suite. Arrêt complet : jamais démarré tant que personne n’est là, même en secours ou au-delà d’une température sûre ; les canalisations peuvent donc geler en hiver et la maison surchauffer en été. Il prend fin quand quelqu’un est là ou qu’une fenêtre d’arrivée commence.",
-          "away_strategy_second": "La même chose pour le thermostat supplémentaire. Exemple : la chaudière sur Arrêt, la pompe à chaleur aux températures d’absence ; si la pompe à chaleur ne répond plus, la chaudière ne démarre que sous la température minimale sûre. S’applique tout de suite."
+          "away_strategy_second": "La même chose pour le thermostat supplémentaire. Exemple : la chaudière sur Arrêt, la pompe à chaleur aux températures d’absence ; si la pompe à chaleur ne répond plus, la chaudière ne démarre que sous la température minimale sûre. S’applique tout de suite.",
+          "arrival_grace_minutes": "Minutes pendant lesquelles la maison reste confortable après la fin d’une fenêtre d’arrivée sans personne à la maison. Elle revient ensuite aux températures Absent ou Vacances. Une fenêtre d’arrivée se définit avec l’action « Définir une fenêtre d’arrivée ». S’applique aussitôt."
         }
       },
       "schedule": {
@@ -1512,6 +1514,34 @@
           "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné."
         }
       }
+    },
+    "set_arrival_window": {
+      "name": "Définir une fenêtre d’arrivée",
+      "description": "Indique à une zone quand quelqu’un est attendu à la maison. Tant qu’il n’y a personne, elle chauffe ou refroidit pour que la maison soit confortable à l’heure au plus tôt. Si personne n’est arrivé peu après l’heure au plus tard, les températures Absent ou Vacances reviennent. Une nouvelle fenêtre remplace la précédente.",
+      "fields": {
+        "earliest": {
+          "name": "Arrivée au plus tôt",
+          "description": "La maison est confortable à partir de cette heure. Une heure déjà passée signifie dès maintenant."
+        },
+        "latest": {
+          "name": "Arrivée au plus tard",
+          "description": "Au maximum 12 heures après l’arrivée au plus tôt."
+        },
+        "entry_id": {
+          "name": "Zone",
+          "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné."
+        }
+      }
+    },
+    "clear_arrival_window": {
+      "name": "Effacer la fenêtre d’arrivée",
+      "description": "Oublie la fenêtre d’arrivée d’une zone. Si personne n’est à la maison, les températures Absent ou Vacances reviennent aussitôt.",
+      "fields": {
+        "entry_id": {
+          "name": "Zone",
+          "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1538,6 +1568,15 @@
     },
     "set_by_awake_schedule": {
       "message": "Le planning d’éveil {schedule} fixe cette heure. Modifiez-la dans ce planning, ou videz « Planning d’éveil » dans les paramètres de cette zone (Configurer > Planification) pour régler l’heure ici."
+    },
+    "arrival_window_order": {
+      "message": "L’heure d’arrivée au plus tard doit être après l’heure au plus tôt. Rien n’a été modifié."
+    },
+    "arrival_window_past": {
+      "message": "Cette fenêtre d’arrivée est déjà passée. Rien n’a été modifié."
+    },
+    "arrival_window_wide": {
+      "message": "Une fenêtre d’arrivée peut durer 12 heures au maximum. Rien n’a été modifié."
     }
   }
 }

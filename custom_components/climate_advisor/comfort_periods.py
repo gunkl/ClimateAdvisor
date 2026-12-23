@@ -21,10 +21,12 @@ from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 from typing import Any
 
+from .arrival_window import ARRIVAL_KEY
+
 CONF_COMFORT_PERIODS = "comfort_periods"
 LIVE_KEY = "_comfort_periods_live"  # runtime only, never stored
 EARLY_KEY = "_early_start_live"  # runtime only: the zone's ``early_start.EarlyStarts`` while one is planned or running
-_RUNTIME_KEYS = frozenset({LIVE_KEY, EARLY_KEY})
+_RUNTIME_KEYS = frozenset({LIVE_KEY, EARLY_KEY, ARRIVAL_KEY})
 MAX_COMFORT_PERIODS = 5  # the same cap as the time-of-use schedules
 
 

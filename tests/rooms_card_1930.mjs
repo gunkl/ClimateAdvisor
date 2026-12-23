@@ -107,6 +107,14 @@ function boot(opts = {}) {
               return { update(next, o2) { call.updates.push([next, o2]); } };
             },
           };
+        } else if (name === 'ca_week_view.js') {
+          sb.CAWeekView = {
+            render(container, week, o) {
+              const call = { container, payload: week, opts: o, updates: [] };
+              views.push(call);
+              return { update(next) { call.updates.push(next); } };
+            },
+          };
         } else vm.runInContext(fs.readFileSync(path.join(FRONTEND, name), 'utf8'), sb, { filename: name });
         script.onload();
       });
@@ -383,6 +391,48 @@ await check('the editor says so when there are no zones, or the list cannot be r
   ed.hass = fakeHass({ answer: () => { throw { code: 'unauthorized' }; } });
   await flush();
   assert.match(ed.shadowRoot.textContent, /The list of zones could not be loaded/);
+});
+
+await check('Issue #2004: the schedule card asks its own service, loads only its own renderer and follows schedule helpers', async () => {
+  const page = boot();
+  const TYPE = 'climate-advisor-schedule-card';
+  assert.equal(page.sb.customCards.find((c) => c.type === TYPE).name, 'Climate Advisor schedule');
+  const Card = page.sb.customElements.get(TYPE);
+  assert.equal(Card.getConfigElement().tagName, 'CLIMATE-ADVISOR-SCHEDULE-CARD-EDITOR');
+  assert.deepEqual({ ...Card.getStubConfig(fakeHass()) }, { type: 'custom:' + TYPE, entry_id: ZONE });
+  let week = { days: [] };
+  const hass = fakeHass({ services: { climate_advisor: { get_schedule_week: {} } }, answer: () => ({ response: { week } }) });
+  hass.entities['schedule.morning'] = { platform: 'schedule' };
+  hass.states['schedule.morning'] = { last_updated: 't0' };
+  const card = page.sb.document.createElement(TYPE);
+  card.setConfig({ type: 'custom:' + TYPE, entry_id: ZONE });
+  card.hass = hass;
+  await flush();
+  assert.equal(hass.calls[0].service, 'get_schedule_week');
+  assert.deepEqual(page.loads.map((u) => u.split('/').pop().split('?')[0]), ['intl-messageformat.iife.js', 'i18n.js', 'ca_warn.js', 'ca_week_view.js']);
+  assert.equal(page.views[0].payload, week);
+  assert.equal(page.views[0].opts.styleRoot, card.shadowRoot);
+  assert.equal(page.views[0].opts.head.rootNode, card.shadowRoot);
+  assert.ok(text(card).startsWith(EN['dashboard.week.title']));
+  // editing the schedule helper brings a fresh copy; a room sensor does not
+  card.hass = withStates(hass, {});
+  page.sb.__clock.now += 61000;
+  card.hass = withStates(hass, { 'sensor.office_comfort_demand': { last_updated: 't1' } });
+  await flush();
+  assert.equal(hass.calls.length, 1);
+  week = null; // the zone's last schedule was taken away
+  card.hass = withStates(hass, { 'schedule.morning': { last_updated: 't1' } });
+  await flush();
+  assert.equal(hass.calls.length, 2);
+  assert.equal(msgOf(card).textContent, EN['dashboard.week.no_schedules']);
+  // a failure names the schedule, not the rooms; both cards share a page
+  const broken = page.sb.document.createElement(TYPE);
+  broken.setConfig({ entry_id: ZONE });
+  broken.hass = fakeHass({ services: { climate_advisor: { get_schedule_week: {} } }, answer: () => { throw { message: 'boom' }; } });
+  makeCard(page, { entry_id: ZONE }, fakeHass());
+  await flush();
+  assert.equal(msgOf(broken).textContent, 'The schedule could not be loaded: boom');
+  assert.equal(page.loads.length, 5, 'the shared files are loaded once for both cards');
 });
 
 console.log('rooms_card_1930: ' + n + ' checks passed');

@@ -3,6 +3,16 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.92] — 2026-12-23
+
+### Added
+- **#2004: See your week on the Status tab.** When a zone uses a Home Assistant schedule for its comfort periods or its awake hours, the **Next 24 hours** card gets **Day** and **Week** views: when each comfort period applies, its temperatures, and each night. Hover, tap or tab to a block for the details, including what comes first when two overlap. It is read-only; the times are edited in Home Assistant.
+- **#2004: The same calendar as a card for any dashboard.** Choose **Add card**, then **Climate Advisor schedule**, and pick the zone. Nothing to install.
+- **#2004: `climate_advisor.get_schedule_week`** returns the calendar for scripts and templates. Read-only.
+
+### Developer
+- #2004: `schedule_week.zone_schedule_week` builds the calendar once, for `settings_extra` (`schedule_week`, which replaces the unused `comfort_period_week`) and for the service. `ca_week_view.js` draws it on the Status tab and in the card; both dashboard cards share one base class in `ca_rooms_card.js`.
+
 ## [1.0.91] — 2026-12-23
 
 ### Added

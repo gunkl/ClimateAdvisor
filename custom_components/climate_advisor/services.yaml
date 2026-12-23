@@ -81,3 +81,12 @@ get_rooms:
       selector:
         config_entry:
           integration: climate_advisor
+
+get_schedule_week:
+  fields:
+    entry_id:
+      required: true
+      example: "01JABCDEFGHJKMNPQRSTVWXYZ"
+      selector:
+        config_entry:
+          integration: climate_advisor

@@ -141,8 +141,8 @@ class TestInForce:
         )
         got = [(a.hour, b.hour, p.id) for a, b, p in live.windows(NOON, NOON + timedelta(hours=12))]
         assert got == [(13, 14, "o"), (14, 15, "m"), (15, 16, "o")]
-        assert len(live.week_ahead()) == 21
-        assert _live(OFFICE, on={"input_boolean.office": True}).week_ahead() == []
+        plain = _live(OFFICE, on={"input_boolean.office": True})
+        assert plain.windows(NOON, NOON + timedelta(days=7)) == []
 
 
 def test_the_band_the_savings_margin_and_the_plan_follow_the_period():
@@ -270,8 +270,8 @@ def test_settings_tab_assistant_and_diagnostics():
         "cool": 25.0,
         "unit": "°C",
     }
-    assert len(extra["comfort_period_week"]) == 7 and extra["comfort_period_week"][0]["name"] == "Morning"
-    assert build_settings_extra({})["comfort_periods"] == [] and build_settings_extra({})["comfort_period_week"] == []
+    assert len(extra["schedule_week"]["days"]) == 7
+    assert build_settings_extra({})["comfort_periods"] == [] and build_settings_extra({})["schedule_week"] is None
 
     heat = ah.current_fields("period_heat", config)
     assert heat["current_value"]["Morning"] == 22.0 and heat["current_unit"] == "celsius"

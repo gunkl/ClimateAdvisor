@@ -1450,6 +1450,16 @@
           "description": "此呼叫要套用的 Climate Advisor 區域（設定項目）。必填，因為設定了多個區域時，Home Assistant 的服務機制沒有其他方式可以得知呼叫是針對哪個區域。"
         }
       }
+    },
+    "get_schedule_week": {
+      "name": "取得一週排程",
+      "description": "傳回某個區域未來 7 天的排程：每個舒適時段何時生效、其溫度以及睡眠時間。沒有每週排程的區域傳回空值。唯讀：不會變更任何內容。",
+      "fields": {
+        "entry_id": {
+          "name": "區域",
+          "description": "此呼叫要套用的 Climate Advisor 區域（設定項目）。必填，因為設定了多個區域時，Home Assistant 的服務機制沒有其他方式可以得知呼叫是針對哪個區域。"
+        }
+      }
     }
   },
   "exceptions": {

@@ -51,7 +51,7 @@ from __future__ import annotations
 
 from typing import Any
 
-# The six DOMAIN-scoped services __init__.py's async_setup() registers (get_rooms since Issue #1930)
+# The DOMAIN-scoped services __init__.py's async_setup() registers (get_rooms since Issue #1930)
 # (Issue #796 confirmed via source read — see build_coordinator.py's
 # build_headless_multi_zone() smoke-tested output). Hardcoded rather than
 # imported from const.py because there is no single SERVICE_NAMES constant in
@@ -63,6 +63,7 @@ KNOWN_SERVICE_NAMES = (
     "dump_diagnostics",
     "reset_learning_data",
     "get_rooms",
+    "get_schedule_week",
 )
 
 ASSERTION_TYPES = frozenset({"cross_zone_isolation", "service_registry_binding", "teardown_cleanup"})

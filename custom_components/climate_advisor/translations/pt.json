@@ -1450,6 +1450,16 @@
           "description": "A zona do Climate Advisor (entrada de configuração) a que esta chamada se aplica. Obrigatório: com mais do que uma zona configurada, o registo de serviços do HA não tem outra forma de saber a que zona se destina uma chamada."
         }
       }
+    },
+    "get_schedule_week": {
+      "name": "Obter a programação da semana",
+      "description": "Devolve os próximos 7 dias de uma zona: quando se aplica cada período de conforto, as suas temperaturas e as horas de sono. Vazio para uma zona sem programação semanal. Só de leitura: nada é alterado.",
+      "fields": {
+        "entry_id": {
+          "name": "Zona",
+          "description": "A zona do Climate Advisor (entrada de configuração) a que esta chamada se aplica. Obrigatório: com mais do que uma zona configurada, o registo de serviços do HA não tem outra forma de saber a que zona se destina uma chamada."
+        }
+      }
     }
   },
   "exceptions": {

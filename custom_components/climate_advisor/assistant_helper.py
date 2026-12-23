@@ -744,6 +744,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Don't run the AC when it is cold outside",
             "Never let the house get too hot or too cold",
             "How do I change the heating and cooling temperatures?",
+            "How hot can the house get while we are away?",
+            "What is the highest safe temperature?",
         ),
     ),
     "schedule": FeatureGuide(
@@ -751,7 +753,13 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         summary="The sleep range applies from bedtime to wake-up time; the comfort temperatures start at the wake-up "
         "time. To have the house comfortable by then, use an Awake schedule with Start early for wake-up on. "
         "Automations can set both times through the zone's time entities.",
-        steps=(GuideStep(("wake_time", "sleep_time")),),
+        steps=(
+            GuideStep(
+                ("wake_time", "sleep_time"),
+                "While an Awake schedule is chosen, both times come from it and cannot be set here or by hand: change "
+                "the schedule instead.",
+            ),
+        ),
         doc="docs/configuration-options.md#wake-up-time-and-bedtime-as-entities-issue-890",
         aliases=("wake up", "bedtime", "sleep schedule", "schedule"),
         entities=("time.wake_time", "time.sleep_time"),
@@ -795,6 +803,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Can each day have its own wake-up time?",
             "Have the house warm by the time we get up",
             "Start heating before the wake-up time",
+            "Why can't I set the wake-up time any more?",
         ),
     ),
     "day_plan": FeatureGuide(
@@ -896,6 +905,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "I'm heading home, have it comfortable when I arrive",
             "Expect me between 5 and 7 tonight",
             "Is it safe to switch the heating off completely while nobody is home?",
+            "Can the house be left unheated while we are gone?",
+            "We are not coming home tonight after all, cancel the arrival",
         ),
     ),
     "doors_windows": FeatureGuide(
@@ -1481,6 +1492,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "temperature schedule",
             "different temperatures during the day",
             "weekday and weekend temperatures",
+            "work from home",
         ),
         questions=(
             "How do I set different temperatures through the day?",
@@ -1491,6 +1503,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Cooler in the afternoon",
             "Be at the period's temperature when it starts",
             "Start warming up before a comfort period",
+            "Warmer on the days I work from home",
         ),
     ),
     "time_of_use": FeatureGuide(
@@ -1524,6 +1537,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "What does it do while the price is high?",
             "Warm the house again when I get home during peak hours",
             "I came home and the heating is still lowered for the expensive hours",
+            "Go back to normal temperatures if someone comes home during the high-cost period",
         ),
     ),
     "notifications": FeatureGuide(

@@ -337,6 +337,30 @@ def test_arrivals_in_everyday_words_find_their_guide():
     assert _finds("Why is the bedroom colder tonight?", "what_comes_first")
 
 
+# v1.0.115 refresh: things the release lets people ask that used to find nothing, or another guide first.
+# Never copy these into a guide's questions.
+RELEASE_115_ASKED = (
+    ("Can I leave the house unheated while nobody is home?", "occupancy"),
+    ("Cancel the arrival", "occupancy"),
+    ("What is the highest the house can get?", "temperatures"),
+    ("Go back to comfort when I get home during the expensive hours", "time_of_use"),
+)
+
+
+@pytest.mark.parametrize(("question", "guide_id"), RELEASE_115_ASKED)
+def test_release_115_questions_find_their_guide_first(question, guide_id):
+    seen = {q.casefold().rstrip("?") for g in ah.FEATURE_GUIDES.values() for q in g.questions}
+    assert question.casefold().rstrip("?") not in seen, "keep this question unseen: reword the guide's question"
+    assert _finds(question, guide_id), ah.resolve_query(question, TEXTS)
+
+
+def test_the_wake_up_time_guide_says_an_awake_schedule_sets_it():
+    """'Why can't I change the wake-up time?' finds the wake-up time guide; it must say why it cannot be set."""
+    notes = " ".join(step.note for step in ah.FEATURE_GUIDES["schedule"].steps)
+    assert "Awake schedule" in notes
+    assert "cannot be set" in notes
+
+
 @pytest.mark.parametrize("question", ["When does my flight land?", "When will my package arrive?", "Is anyone home?"])
 def test_an_arrival_that_is_not_the_household_coming_home_gets_no_feature(question):
     assert ah.resolve_query(question, TEXTS).kind == "none"

@@ -1000,6 +1000,8 @@
   "dashboard.status.blower_test": "Gebläsetest: Das Gebläse läuft bis {time} allein, um zu lernen, ob es die Räume angleicht",
   "dashboard.rooms.blower.title": "Gebläse allein laufen lassen",
   "dashboard.rooms.blower.intro": "Climate Advisor lernt, ob das Gebläse allein, ohne Heizen oder Kühlen, die Temperaturen der Räume angleicht. Es lernt aus jedem Lauf des Gebläses allein und aus kurzen Tests, während du weg bist.",
+  "dashboard.rooms.blower.home_tests": "Kurze Tests laufen auch, während du zu Hause bist.",
+  "dashboard.rooms.blower.home_tests_hint": "In einem selten leeren Zuhause lernt das Gebläse langsam. Schalte „Gebläsetests bei Anwesenheit“ in den Einstellungen ein, um schneller zu lernen: bis zu {count, number} kurze Tests am Tag, nie während der Schlafzeit.",
   "dashboard.rooms.blower.off": "Das Lernen der Raumangleichung per Gebläse ist aus.",
   "dashboard.rooms.blower.testing": "Ein Gebläsetest läuft bis {time}.",
   "dashboard.rooms.blower.now": "Gerade jetzt ({situation}): {verdict}",

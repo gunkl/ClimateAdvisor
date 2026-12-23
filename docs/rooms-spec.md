@@ -542,7 +542,7 @@ coordinator: listeners, the 5-minute tick, the tests), `AutomationEngine.command
   `{at, imp, src, occ}`), `trial_day`, `trials_today`, `home_trials_today`, `last_trial_at`, `last_hvac_mode`,
   `last_hvac_end`, `off_pending`. An older release ignores the key; junk entries are dropped on load.
 - **Shown.** Rooms panel payload `blower_balance` (`learning`, `context`, `verdict_now`, `verdicts` per situation with
-  `verdict` / `runs` / `mean_f` / `vacation_only`, `trial`, `trials_today`, `runs_needed`; null without rooms or a
+  `verdict` / `runs` / `mean_f` / `vacation_only`, `trial`, `trials_today`, `runs_needed`, `home_tests`, `home_tests_hint` (tests a day that Blower Tests While Home would add, while this season is unfinished; else null); null without rooms or a
   forced-air thermostat) and a section under the rooms table; Status payload `blower_test` (`{until}` while a test runs)
   and a Status card line; the `blower_balance` attribute of `sensor.<zone>_fan_status` (`learning`, `context`,
   `verdict_now`, `verdicts` as situation → `helps` / `no_help` / `unknown`, `testing`); Activity rows

@@ -1000,6 +1000,8 @@
   "dashboard.status.blower_test": "Teste da ventoinha: a ventoinha funciona sozinha até às {time} para saber se equilibra as divisões",
   "dashboard.rooms.blower.title": "Ventoinha a funcionar sozinha",
   "dashboard.rooms.blower.intro": "O Climate Advisor aprende se pôr a ventoinha a funcionar sozinha, sem aquecimento nem arrefecimento, equilibra as divisões. Aprende com cada vez que a ventoinha funciona sozinha e com testes curtos durante a ausência.",
+  "dashboard.rooms.blower.home_tests": "Também há testes curtos enquanto está em casa.",
+  "dashboard.rooms.blower.home_tests_hint": "A aprendizagem da ventoinha é lenta numa casa que raramente está vazia. Ative “Testes da ventoinha em casa” nas Definições para aprender mais depressa: até {count, number} testes curtos por dia, nunca durante as horas de sono.",
   "dashboard.rooms.blower.off": "A aprendizagem do equilíbrio com a ventoinha está desligada.",
   "dashboard.rooms.blower.testing": "Está a decorrer um teste da ventoinha até às {time}.",
   "dashboard.rooms.blower.now": "Neste momento ({situation}): {verdict}",

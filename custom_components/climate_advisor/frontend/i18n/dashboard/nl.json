@@ -1000,6 +1000,8 @@
   "dashboard.status.blower_test": "Ventilatortest: de ventilator draait tot {time} alleen om te leren of hij de kamers gelijk trekt",
   "dashboard.rooms.blower.title": "De ventilator alleen laten draaien",
   "dashboard.rooms.blower.intro": "Climate Advisor leert of de ventilator alleen laten draaien, zonder verwarmen of koelen, de kamers gelijk trekt. Het leert van elke keer dat de ventilator alleen draait en van korte tests terwijl je weg bent.",
+  "dashboard.rooms.blower.home_tests": "Er draaien ook korte tests terwijl je thuis bent.",
+  "dashboard.rooms.blower.home_tests_hint": "In een huis dat zelden leeg is, leert de ventilator langzaam. Zet “Ventilatortests als je thuis bent” aan bij Instellingen om sneller te leren: tot {count, number} korte tests per dag, nooit tijdens de slaapuren.",
   "dashboard.rooms.blower.off": "Het leren van kamerbalans met de ventilator staat uit.",
   "dashboard.rooms.blower.testing": "Er loopt een ventilatortest tot {time}.",
   "dashboard.rooms.blower.now": "Nu ({situation}): {verdict}",

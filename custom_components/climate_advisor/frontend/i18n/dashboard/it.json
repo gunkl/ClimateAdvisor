@@ -1000,6 +1000,8 @@
   "dashboard.status.blower_test": "Test della ventola: la ventola funziona da sola fino alle {time} per capire se uniforma le stanze",
   "dashboard.rooms.blower.title": "Ventola in funzione da sola",
   "dashboard.rooms.blower.intro": "Climate Advisor impara se far funzionare la ventola da sola, senza riscaldamento né raffrescamento, uniforma le temperature delle stanze. Impara da ogni funzionamento della ventola da sola e da brevi test mentre si è fuori casa.",
+  "dashboard.rooms.blower.home_tests": "Brevi test si svolgono anche mentre sei in casa.",
+  "dashboard.rooms.blower.home_tests_hint": "In una casa che è raramente vuota, l'apprendimento della ventola è lento. Attiva “Test della ventola in casa” nelle Impostazioni per imparare più in fretta: fino a {count, number} brevi test al giorno, mai durante le ore di sonno.",
   "dashboard.rooms.blower.off": "L'apprendimento del bilanciamento con la ventola è disattivato.",
   "dashboard.rooms.blower.testing": "Test della ventola in corso fino alle {time}.",
   "dashboard.rooms.blower.now": "In questo momento ({situation}): {verdict}",

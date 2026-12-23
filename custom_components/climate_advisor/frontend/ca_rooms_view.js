@@ -317,6 +317,7 @@
       out += '<p class="car-note" role="status" id="rooms-blower-would-help">' + esc(T('blower.would_help')) + '</p>';
     }
     out += '<p class="car-note">' + esc(T('blower.intro')) + '</p>';
+    if (b.home_tests === true) out += '<p class="car-note" id="rooms-blower-home-tests">' + esc(T('blower.home_tests')) + '</p>';
     // Issue #1587 step 5: Climate Advisor's balancing runs (on by default; off: it only learns)
     if (b.runs === false) out += '<p class="car-note" id="rooms-blower-runs">' + esc(T('blower.runs_off')) + '</p>';
     else if (b.runs === true) out += '<p class="car-note" id="rooms-blower-runs">' + esc(T('blower.runs_on')) + '</p>';
@@ -325,6 +326,14 @@
     return out + '<p class="car-note" id="rooms-blower-learned">' + esc(T('blower.learned', { helps: helps, n: seen.length })) + '</p><ul class="car-list">' + seen.map(function (k) {
       return '<li data-situation="' + esc(k) + '">' + esc(T('blower.item', { situation: blowerSituation(k), verdict: blowerVerdict(verdicts[k], b, ctx) })) + '</li>';
     }).join('') + '</ul></div></details>';
+  }
+
+  // Under the closed blower section, so it is seen without opening it: while this season's learning is unfinished and
+  // blower tests run only while away, how to learn faster (gone once learned, or once tests at home are on).
+  function blowerHint(p) {
+    var b = p.blower_balance;
+    if (!b || !b.learning || !b.home_tests_hint) return '';
+    return '<p class="car-note" id="rooms-blower-hint">' + esc(T('blower.home_tests_hint', { count: b.home_tests_hint })) + '</p>';
   }
 
   // ------------------------------------------------------------------------------------------------ room steering (#1903)
@@ -503,7 +512,7 @@
       + table(rooms, p, ctx)
       + '<ul class="car-adj" aria-label="' + esc(T('adv.label')) + '">' + order.map(function (r) { return suggestion(r, p, ctx, info); }).join('') + '</ul>'
       + '<p class="car-note" id="rooms-advice-note">' + esc(T(valveZone(p) ? 'advice_note_valve' : 'advice_note')) + '</p>'
-      + blower(p, ctx) + signals(rooms, p, ctx, info) + steering(p, ctx)
+      + blower(p, ctx) + blowerHint(p) + signals(rooms, p, ctx, info) + steering(p, ctx)
       + '<details class="car-d" id="rooms-how"><summary>' + esc(T('how_summary')) + '</summary><div class="car-body"><p class="car-note" id="rooms-how-text">'
       + esc(T('how_between', { needed: dur(p.min_hours), limit: delta(p.limit, ctx) })) + '</p></div></details></div>';
   }

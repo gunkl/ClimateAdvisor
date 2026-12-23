@@ -1000,6 +1000,8 @@
   "dashboard.status.blower_test": "风机测试：风机单独运行到{time}，以了解它能否使各房间温度更均匀",
   "dashboard.rooms.blower.title": "风机单独运行",
   "dashboard.rooms.blower.intro": "Climate Advisor 会学习在不制热也不制冷时单独运行风机，能否使各房间温度更均匀。它从每次风机单独运行以及您离家时的短时测试中学习。",
+  "dashboard.rooms.blower.home_tests": "您在家时也会进行短时测试。",
+  "dashboard.rooms.blower.home_tests_hint": "家中很少没人时，风机学习较慢。在设置中打开“在家时风机测试”可加快学习：每天最多 {count, number} 次短时测试，睡眠时间内绝不进行。",
   "dashboard.rooms.blower.off": "风机平衡学习已关闭。",
   "dashboard.rooms.blower.testing": "风机测试进行中，直到{time}。",
   "dashboard.rooms.blower.now": "当前（{situation}）：{verdict}",

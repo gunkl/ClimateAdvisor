@@ -1000,6 +1000,8 @@
   "dashboard.status.blower_test": "送風ファンのテスト：部屋の温度差がそろうかを確かめるため、{time}まで送風ファンだけを動かしています",
   "dashboard.rooms.blower.title": "送風ファンだけの運転",
   "dashboard.rooms.blower.intro": "Climate Advisorは、暖房も冷房もせずに送風ファンだけを動かすと部屋の温度差がそろうかを学習します。送風ファンだけが動いたすべての運転と、外出中の短いテストから学習します。",
+  "dashboard.rooms.blower.home_tests": "在宅中にも短いテストを行います。",
+  "dashboard.rooms.blower.home_tests_hint": "留守がほとんどない家では、送風ファンの学習に時間がかかります。設定で「在宅中の送風テスト」をオンにすると早く学習できます。短いテストは1日最大{count, number}回で、就寝時間中は行いません。",
   "dashboard.rooms.blower.off": "送風ファンによる部屋のバランス学習はオフです。",
   "dashboard.rooms.blower.testing": "{time}まで送風ファンのテスト中です。",
   "dashboard.rooms.blower.now": "現在（{situation}）：{verdict}",

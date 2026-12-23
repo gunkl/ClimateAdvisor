@@ -50,6 +50,7 @@ from .blower_learning import (
     SOURCE_OTHER,
     SOURCE_TRIAL,
     TRIAL_LENGTH_S,
+    TRIAL_MAX_HOME_PER_DAY,
     VERDICT_MIN_RUNS,
     BalanceInputs,
     BlowerBalanceStore,
@@ -65,6 +66,7 @@ from .blower_learning import (
     relative_spread_f,
     season_of,
     since_bucket,
+    tests_unfinished,
     trial_refusal,
     verdict_summary,
     would_help,
@@ -753,7 +755,9 @@ class BlowerBalanceLive:
         ``verdicts`` (every situation: ``verdict``, ``runs``, ``mean_f``, ``vacation_only``), ``trial`` (the test
         running now, or None), ``trials_today``, ``runs_needed`` (runs before a verdict); step 5: ``runs`` (the
         **Blower Balancing Runs** switch), ``balancing`` (the balancing run now, ``{since, until, context}``, or None)
-        and ``would_help`` (the "blower would help balance" signal, or None when it cannot be worked out)."""
+        and ``would_help`` (the "blower would help balance" signal, or None when it cannot be worked out).
+        ``home_tests``: the **Blower Tests While Home** switch; ``home_tests_hint``: how many tests a day turning it on
+        would add, while this season's learning is unfinished and tests can run (None: no hint to show)."""
         if not self._rooms() or self.blower_thermostat() is None:
             return None
         if not self.settings().learning:
@@ -765,6 +769,13 @@ class BlowerBalanceLive:
         trial = self.trial
         balancing = self.balancing
         helped = self.would_help()
+        settings = self.settings()
+        parsed = parse_context_key(context)
+        hint = (
+            not settings.trials_when_home
+            and self._co.automation_engine.dry_run is not True
+            and tests_unfinished(self.store, parsed[0] if parsed is not None else None)
+        )
         return {
             "learning": True,
             "context": context,
@@ -781,7 +792,9 @@ class BlowerBalanceLive:
             ),
             "trials_today": self.store.trials_today,
             "runs_needed": VERDICT_MIN_RUNS,
-            "runs": self.settings().runs,
+            "runs": settings.runs,
+            "home_tests": settings.trials_when_home,
+            "home_tests_hint": TRIAL_MAX_HOME_PER_DAY if hint else None,
             "balancing": (
                 {
                     "since": balancing.started.isoformat(),

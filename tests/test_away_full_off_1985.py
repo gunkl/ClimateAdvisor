@@ -9,6 +9,7 @@ for its blower. The form asks twice and Status names what is left without protec
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 
 import pytest
 
@@ -16,8 +17,10 @@ from custom_components.climate_advisor import i18n
 from custom_components.climate_advisor import safety_hold as sh
 from custom_components.climate_advisor import source_router as sr
 from custom_components.climate_advisor import zone_capability as zc
+from custom_components.climate_advisor.chart_log import _bucket_hold
+from custom_components.climate_advisor.coordinator import _extract_historical_target_band, dt_util
 from custom_components.climate_advisor.setpoint_combinations import WARN_AWAY_FULL_OFF, away_full_off_warnings
-from tests.test_away_off_1985 import BOILER, BOILER_MODES, DAIKIN, SPLIT_MODES, _notices, _occupancy, _one, _to, _two
+from tests.test_away_off_1985 import BOILER, BOILER_MODES, DAIKIN, SPLIT_MODES, _cold_day, _notices, _occupancy, _one, _to, _two
 from tests.test_away_off_blank_limits_1985 import _ENTRY, _flow
 
 FULL = "full_off_away_vacation"
@@ -122,20 +125,124 @@ def test_the_choice_applies_at_once_while_away():
     assert ("set_hvac_mode", "off") in _to(hass, DAIKIN, start)
 
 
-def test_status_follows_the_new_choice_at_once(monkeypatch):
-    """Status is computed in the coordinator's refresh; without one it kept the old line for up to 5 minutes."""
-    coord, hass, scheduler = _one()
-    _occupancy(coord, scheduler, "vacation")
-    seen: list[str] = []
+def _published(coord) -> None:
+    """What Status, "For you" and the assistant read, as a cycle left it before the change."""
+    coord.data = {
+        "automation_status": coord._compute_automation_status(),
+        "next_human_action": "old",
+        "occupancy_mode": coord._occupancy_mode,
+    }
+
+
+def _no_refresh(coord, monkeypatch) -> list[int]:
+    asked: list[int] = []
 
     async def _refresh() -> None:
-        seen.append(coord._away_off_status().code)
+        asked.append(1)
 
     monkeypatch.setattr(coord, "async_request_refresh", _refresh)
+    monkeypatch.setattr(coord, "async_update_listeners", lambda: None)
+    return asked
+
+
+@pytest.mark.parametrize("unit", ["fahrenheit", "celsius"])
+def test_status_follows_the_new_choice_at_once(monkeypatch, unit):
+    coord, hass, scheduler = _one(temp_unit=unit)
+    _occupancy(coord, scheduler, "vacation")
+    _published(coord)
+    asked = _no_refresh(coord, monkeypatch)
     with scheduler.installed():
         coord.apply_away_strategy({**coord.config, "away_strategy_main": FULL})
         scheduler.advance_by(1)
-    assert seen == ["away_full_off"]
+    assert coord.data["automation_status"].code == "away_full_off"
+    assert asked == []  # only what is shown is refreshed: the day is not planned again
+
+
+async def _toggle(coord, mode: str) -> None:
+    coord._compute_occupancy_mode = lambda: mode
+    await coord._apply_confirmed_occupancy_change("input_boolean.anyone_home")
+
+
+@pytest.mark.parametrize("unit", ["fahrenheit", "celsius"])
+@pytest.mark.parametrize("strategy", [FULL, "setback"])
+def test_status_follows_who_is_home_at_once(monkeypatch, unit, strategy):
+    """Coming home kept "completely off while nobody is home" on Status until the next 30-minute cycle."""
+    coord, hass, scheduler = _one(away_strategy_main=strategy, temp_unit=unit)
+    _cold_day(coord)
+    _published(coord)
+    asked = _no_refresh(coord, monkeypatch)
+    for mode in ("vacation", "home", "away", "guest", "away", "vacation", "home"):
+        start = len(hass.action_log)
+        asked.clear()
+        with scheduler.installed():
+            asyncio.run(_toggle(coord, mode))
+        assert asked == []  # the day is not planned again
+        assert coord.data["occupancy_mode"] == mode
+        assert str(coord.data["automation_status"]) == str(coord._compute_automation_status())
+        assert coord.data["next_human_action"] != "old"
+        assert len(_to(hass, DAIKIN, start)) <= 2, mode  # the change's own commands only
+        if mode == "away":  # the setback comes with the away timer
+            assert coord.data["automation_status"].code != "away_full_off"
+            with scheduler.installed():
+                scheduler.advance_by(16 * 60)
+            assert str(coord.data["automation_status"]) == str(coord._compute_automation_status())
+        if strategy == FULL and mode in ("away", "vacation"):
+            assert coord.data["automation_status"].code == "away_full_off"
+
+
+@pytest.mark.parametrize("mode", ["away", "vacation"])
+def test_for_you_does_not_claim_the_house_is_steady(mode):
+    coord, hass, scheduler = _one(away_strategy_main=FULL)
+    _occupancy(coord, scheduler, mode)
+    said = coord._compute_next_action(coord._current_classification, ae=coord.automation_engine)
+    assert said.code == "away_full_off"
+    assert "completely off while nobody is home" in said and "no protection" in said
+
+
+def test_for_you_names_the_thermostat_that_stopped_responding():
+    coord, hass, scheduler = _two(away_strategy_second=FULL)
+    _occupancy(coord, scheduler, "away")
+    with scheduler.installed():
+        hass.states.async_set(DAIKIN, "unavailable", {})
+        scheduler.advance_by(1)
+    said = coord._compute_next_action(coord._current_classification, ae=coord.automation_engine)
+    assert said.code == "away_full_off_outage"
+    assert not said.startswith("Nothing needs you")
+
+
+def _hours(coord) -> list[dict]:
+    now = dt_util.now().replace(minute=0, second=0, microsecond=0)
+    return [{"datetime": (now + timedelta(hours=h)).isoformat(), "temperature": 30.0} for h in range(24)]
+
+
+@pytest.mark.parametrize("unit", ["fahrenheit", "celsius"])
+def test_the_chart_has_no_band_while_everything_is_off(unit):
+    coord, hass, scheduler = _one(away_strategy_main=FULL, temp_unit=unit)
+    with scheduler.installed():
+        assert coord._chart_display_band(dt_util.now(), None, _hours(coord))
+        assert "band_off" not in coord._read_chart_context()
+    _occupancy(coord, scheduler, "vacation")
+    with scheduler.installed():
+        now = dt_util.now()
+        assert coord._chart_display_band(now, None, _hours(coord)) == []
+        assert coord._read_chart_context()["band_off"] is True
+        assert coord._build_target_band_for(now, None, _hours(coord))  # what the forecast and the score read stays
+
+
+def test_the_chart_keeps_the_band_of_the_thermostat_that_still_works():
+    coord, hass, scheduler = _two(away_strategy_second=FULL)
+    _occupancy(coord, scheduler, "vacation")
+    with scheduler.installed():
+        assert coord._chart_display_band(dt_util.now(), None, _hours(coord))
+        assert "band_off" not in coord._read_chart_context()
+
+
+def test_past_hours_without_a_band_stay_without_one():
+    on = {"ts": "2026-01-10T10:00:00+00:00", "lower": 60.0, "upper": 80.0}
+    off = {**on, "ts": "2026-01-10T11:00:00+00:00", "band_off": True}
+    assert _extract_historical_target_band([on, off])[1] == {"ts": off["ts"], "lower": None, "upper": None}
+    assert _bucket_hold([off, off]) == {"band_off": True}
+    assert _bucket_hold([on, off]) == {}
 
 
 @pytest.mark.parametrize("live", ["heat", "cool", "fan_only", "dry"])

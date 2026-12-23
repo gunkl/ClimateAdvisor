@@ -196,6 +196,8 @@ The v2 architecture had a single `PendingThermalEvent` state machine — only on
 | `vent_fan_decay` | Window/door sensor open, fan/WHF **on**, HVAC off | `k_vent_fan` | 20 |
 | `solar_gain` | HVAC off, fan off, windows closed, `T_in > T_out`, daytime (local 8:00–18:00) | `k_solar` (subtracts `k_passive`'s conductive share first — Issue #587 Defect B) | 20 |
 
+**Heating output (Issue #1987, alpha):** `k_active_heat` is not scaled by `heating_output_entity`: it is the rate the room warmed while the heating ran as it did, and it is applied the same way, so it stands for the device's usual output. Only the nightly v4 and radiator / underfloor fits read the chart rows' `heat_out`.
+
 **Mechanical ventilation (Issue #1914):** `k_vent_mech` / `k_vent_bypass` are EWMAs like `k_vent_window` (counts = the retained observations of that kind); they never feed `k_passive`. The v3 forecast uses `k_vent_mech` in the hours the ventilator usually runs (the last 14 days of the chart log's `vent_on` by local hour: an hour that ran on at least half of the days with readings, at least 3 days; the hour now follows the live state) and `k_vent_bypass` in `coordinator.planned_ventilation_hours()` (default: the hour now while outdoor-air mode is on), each once learned; windows-open hours keep `k_vent_window`. Code: `ventilation.py`.
 
 **HVAC contamination rule:** When HVAC starts, all non-HVAC observations in progress are committed (if sufficient samples) or abandoned. HVAC operation contaminates passive/vent/solar signals.

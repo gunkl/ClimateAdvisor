@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.87"
+VERSION = "1.0.88"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -347,6 +347,9 @@ HEATING_SYSTEM_UNDERFLOOR = "underfloor"
 HEATING_SYSTEM_OPTIONS = (HEATING_SYSTEM_FORCED_AIR, HEATING_SYSTEM_RADIATORS, HEATING_SYSTEM_UNDERFLOOR)
 DEFAULT_HEATING_SYSTEM = HEATING_SYSTEM_FORCED_AIR
 EMITTER_HEATING_SYSTEMS = (HEATING_SYSTEM_RADIATORS, HEATING_SYSTEM_UNDERFLOOR)
+# Issue #1987 (alpha): an optional entity giving the main thermostat's real heating output, 0-100, for a boiler or heat
+# pump that modulates. Read only; the nightly fits count heating time by it (``heating_output.py``).
+CONF_HEATING_OUTPUT_ENTITY = "heating_output_entity"
 # Issue #1956: Radiant overshoot control (alpha), per zone, off by default. On a radiators / underfloor zone it lets
 # the stored heat finish a run (the overshoot limiter) and starts the bedtime setback a share of the coast early on
 # any engine (``emitter_limiter.py``). Read with ``config.get(CONF_EMITTER_OVERSHOOT_CONTROL, DEFAULT_...)``.
@@ -1272,6 +1275,19 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "core",
         "default": DEFAULT_HEATING_SYSTEM,
+    },
+    # Issue #1987 (alpha): the main thermostat's real output, read only
+    "heating_output_entity": {
+        "label": "Heating Output, alpha",
+        "description": (
+            "Optional, early test feature. A number or sensor from 0 to 100 that says how hard the heating works, for "
+            "a boiler or heat pump that adjusts its power (for example its modulation level). Climate Advisor then "
+            "learns the house from the real output instead of counting every heating minute as full power. While it "
+            "cannot be read, heating time is left out of the learning. It applies to the main thermostat and changes "
+            "no control; forecasts still picture the heating as fully on or off. Leave it empty for heating that is "
+            "simply on or off."
+        ),
+        "category": "core",
     },
     "second_climate_entity": {
         "label": "Extra thermostat",
@@ -3092,6 +3108,7 @@ _METADATA_NO_DEFAULT: frozenset[str] = frozenset(
         CONF_VENTILATION_ENTITY,  # Issue #1914
         CONF_VENTILATION_OUTDOOR_AIR_ENTITY,
         CONF_VENTILATION_LEVEL_ENTITY,
+        CONF_HEATING_OUTPUT_ENTITY,  # Issue #1987
     }
 )
 for _key, _default in _METADATA_DEFAULTS.items():

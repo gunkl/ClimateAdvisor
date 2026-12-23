@@ -1067,6 +1067,13 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         "only, learns by itself and is empty until it is accurate enough.",
         needs=("Heating Climate Advisor has watched for a few heating days.",),
         steps=(
+            # Issue #1987 (alpha): a device that adjusts its power
+            GuideStep(
+                ("heating_output_entity",),
+                "Optional, early test: for a boiler or heat pump that adjusts its power, choose the entity that reads "
+                "its output from 0 to 100, so the learning does not count every heating minute as full power. "
+                "Without it the sensor may stay empty.",
+            ),
             GuideStep(
                 note="Wait until the zone's Heating demand sensor shows a number; its reason attribute says what "
                 "is still missing."
@@ -1074,7 +1081,15 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             GuideStep(note="Use it in your own automation, and keep your device's own lowest and highest settings."),
         ),
         doc="docs/configuration-options.md#heating-demand-issue-1987",
-        aliases=("heating demand", "modulating", "heat pump output", "flow temperature", "water temperature", "valve"),
+        aliases=(
+            "heating demand",
+            "heating output",
+            "modulating",
+            "heat pump output",
+            "flow temperature",
+            "water temperature",
+            "valve",
+        ),
         entities=("sensor.heating_demand",),
     ),
     "comfort_tuning": FeatureGuide(

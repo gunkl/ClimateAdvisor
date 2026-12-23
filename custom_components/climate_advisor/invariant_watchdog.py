@@ -52,6 +52,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from . import i18n
+from .awake_schedule import SleepPlan
 from .const import (
     COMFORT_FAMILY_RECENCY_WINDOW_MIN_MAX,
     COMFORT_FAMILY_RECENCY_WINDOW_MIN_MIN,
@@ -83,7 +84,7 @@ from .const import (
 )
 from .hvac_action import hvac_action_word, is_hvac_compressor_active
 from .promise_journal import JOURNAL_MAX_AGE, NAT_VENT_END_KINDS, Command, Episode, Mark, PromiseInput, Reading, RunKey
-from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, schedule_time
+from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, schedule_time, sleep_plan
 from .thermostat_profile import fan_command_starts_blower
 
 _LOGGER = logging.getLogger(__name__)
@@ -271,6 +272,7 @@ class PromiseConfig:
     sleep_cool: float = float(DEFAULT_SLEEP_COOL)
     sleep_minute: int | None = None
     wake_minute: int | None = None
+    sleep_plan: SleepPlan | None = None  # Issue #2008: with an awake schedule, each date's own times
     aggressive_savings: bool = False
     tolerances_f: tuple[float, ...] = (
         DEFAULT_COMFORT_DEADBAND_HOT_F,
@@ -316,6 +318,7 @@ class PromiseConfig:
             sleep_cool=_num(config, CONF_SLEEP_COOL, DEFAULT_SLEEP_COOL),
             sleep_minute=_parse_minute(schedule_time(config, CONF_SLEEP_TIME)),
             wake_minute=_parse_minute(schedule_time(config, CONF_WAKE_TIME)),
+            sleep_plan=sleep_plan(config),
             aggressive_savings=bool(config.get("aggressive_savings", False)),
             tolerances_f=tuple(_num(config, k, d) for k, d in tol_keys),
             recency_window_min=window,
@@ -328,6 +331,8 @@ class PromiseConfig:
 
     # ── promise-owned sleep window (midnight wrap; malformed -> never asleep) ──
     def in_sleep(self, t: datetime) -> bool:
+        if self.sleep_plan is not None:
+            return self.sleep_plan.in_sleep(t)
         if self.sleep_minute is None or self.wake_minute is None:
             return False
         m = t.hour * 60 + t.minute
@@ -337,6 +342,9 @@ class PromiseConfig:
         return (s <= m < w) if s < w else (m >= s or m < w)
 
     def in_transition(self, t: datetime, minutes: float = NUMBERS.TRANSITION_MIN) -> bool:
+        if self.sleep_plan is not None:
+            at, near = t.replace(second=0, microsecond=0), timedelta(minutes=minutes)
+            return bool(self.sleep_plan.events(at - near, at + near))
         if self.sleep_minute is None or self.wake_minute is None:
             return False
         m = t.hour * 60 + t.minute

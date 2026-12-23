@@ -1646,6 +1646,8 @@ async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> st
             f" ({'configured' if _vac_configured else 'away -/+ 3°F'})",
             f"  wake_time:       {schedule_time(cfg, CONF_WAKE_TIME, 'unknown')}",
             f"  sleep_time:      {schedule_time(cfg, CONF_SLEEP_TIME, 'unknown')}",
+            # Issue #2008: with an awake schedule the two times above are the coming ones; other days differ
+            f"  awake_schedule:  {cfg.get('awake_schedule_entity') or 'none (the same times every day)'}",
             f"  briefing_time:   {cfg.get('briefing_time', 'unknown')}",
             f"  ai_enabled:      {cfg.get('ai_enabled', 'unknown')}",
             f"  ai_task_entity:  {cfg.get('ai_task_entity') or 'preferred'}",

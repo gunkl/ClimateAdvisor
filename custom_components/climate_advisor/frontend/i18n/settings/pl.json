@@ -397,5 +397,7 @@
   "settings.tou_during.normal": "Normalnie",
   "settings.tou_during.lower": "Obniż",
   "settings.tou_lower_by": "Obniż o",
-  "settings.tou_during.off": "Wyłączone"
+  "settings.tou_during.off": "Wyłączone",
+  "settings.awake_schedule_entity.description": "Opcjonalne. Harmonogram Home Assistant, który jest włączony, gdy domownicy nie śpią, dzięki czemu każdy dzień może mieć własne godziny: początek bloku to godzina pobudki tego dnia, a jego koniec to pora snu. Jeśli pora snu wypada po północy, kontynuuj blok następnego dnia. Przerwy krótsze niż 3 godziny są pomijane. Dzień bez bloku używa godziny pobudki i pory snu.",
+  "settings.awake_schedule_entity.label": "Harmonogram czuwania"
 }

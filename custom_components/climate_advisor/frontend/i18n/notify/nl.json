@@ -124,5 +124,7 @@
   "notify.bedtime_close_windows": "{room, select, house {Sluit de ramen voor het slapengaan — het huis zou 's ochtends tot ongeveer {temp} afkoelen.} other {Sluit de ramen voor het slapengaan — de slaapkamer zou 's ochtends tot ongeveer {temp} afkoelen.}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — sluit de ramen voor het slapengaan",
   "notify.heat_source_away_off_held": "{source} reageert niet. {other} staat op Uit zolang er niemand thuis is en start alleen als de kamer {side, select, heat {onder {low} komt} cool {boven {high} komt} other {onder {low} of boven {high} komt}} gaat.",
-  "notify.heat_source_away_off_lifted": "De kamer is voorbij {limit}, dus {other}, op Uit zolang er niemand thuis is, {side, select, cool {koelt} other {verwarmt}} nu om die vast te houden tot {source} weer reageert."
+  "notify.heat_source_away_off_lifted": "De kamer is voorbij {limit}, dus {other}, op Uit zolang er niemand thuis is, {side, select, cool {koelt} other {verwarmt}} nu om die vast te houden tot {source} weer reageert.",
+  "notify.entity.awake_schedule_entity": "Wakker-schema",
+  "notify.entity_consequence_awake_schedule": "Zolang Climate Advisor het niet kan lezen, gelden je normale wektijd en bedtijd."
 }

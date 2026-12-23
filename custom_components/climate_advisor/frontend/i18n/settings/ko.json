@@ -397,5 +397,7 @@
   "settings.tou_during.normal": "보통",
   "settings.tou_during.lower": "낮춤",
   "settings.tou_lower_by": "낮출 폭",
-  "settings.tou_during.off": "끔"
+  "settings.tou_during.off": "끔",
+  "settings.awake_schedule_entity.description": "선택 사항. 가족이 깨어 있는 동안 켜져 있는 Home Assistant 일정입니다. 요일마다 시간을 다르게 정할 수 있습니다. 블록의 시작이 그날의 기상 시간이고 끝이 취침 시간입니다. 자정 이후에 잠자리에 들면 다음 날에 블록을 이어서 그리세요. 3시간 미만의 빈 시간은 무시됩니다. 블록이 없는 날에는 기상 시간과 취침 시간 설정을 사용합니다.",
+  "settings.awake_schedule_entity.label": "깨어 있는 시간 일정"
 }

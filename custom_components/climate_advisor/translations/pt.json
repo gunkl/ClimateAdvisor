@@ -127,7 +127,7 @@
         },
         "data_description": {
           "zone_name": "Um nome curto para esta zona (por exemplo, «Quarto»). Aparece em Definições → Dispositivos e serviços e no seletor de zona do painel. Sugerido a partir do nome da sua entidade climate — edite como preferir.",
-          "wake_time": "Quando a sua casa costuma acordar. O Climate Advisor começa a aquecer ou arrefecer até à temperatura de conforto antes desta hora.",
+          "wake_time": "Quando a sua casa costuma acordar. O Climate Advisor passa para a temperatura de conforto a esta hora.",
           "sleep_time": "Quando a sua casa costuma ir dormir. O Climate Advisor passa para a temperatura de ausência/sono a esta hora.",
           "briefing_time": "Quando enviar a notificação do resumo climático diário com a previsão do dia e o plano do AVAC.",
           "briefing_notifications_enabled": "Enviar o resumo diário agendado como notificação push para esta zona. Só a primeira zona vem ativada por predefinição, para que uma casa com várias zonas não envie uma cópia por zona. Pode alterar isto mais tarde em Notificações."
@@ -493,11 +493,13 @@
         "data": {
           "wake_time": "Hora de acordar",
           "sleep_time": "Hora de deitar",
+          "awake_schedule_entity": "Horário acordado",
           "briefing_time": "Hora do resumo diário"
         },
         "data_description": {
-          "wake_time": "Quando a sua casa costuma acordar. O Climate Advisor começa a aquecer ou arrefecer até à temperatura de conforto antes desta hora.",
+          "wake_time": "Quando a sua casa costuma acordar. O Climate Advisor passa para a temperatura de conforto a esta hora.",
           "sleep_time": "Quando a sua casa costuma ir dormir. O Climate Advisor passa para a temperatura de ausência/sono a esta hora.",
+          "awake_schedule_entity": "Opcional. Um horário do Home Assistant que está ligado enquanto a sua casa está acordada, para que cada dia possa ter as suas próprias horas: o início de um bloco é a hora de acordar desse dia e o fim é a hora de deitar. Se se deitar depois da meia-noite, continue o bloco no dia seguinte. Os intervalos inferiores a 3 horas são ignorados. Um dia sem bloco usa a hora de acordar e a hora de deitar.",
           "briefing_time": "Quando enviar a notificação do resumo climático diário com a previsão do dia e o plano do AVAC."
         }
       },
@@ -1408,6 +1410,9 @@
     },
     "temperature_setting_heat_not_below_cool": {
       "message": "A temperatura de aquecimento ({heat}) tem de ser inferior à temperatura de arrefecimento ({cool}) da mesma definição. Nada foi alterado."
+    },
+    "set_by_awake_schedule": {
+      "message": "O horário acordado {schedule} define esta hora. Altere-a aí ou limpe «Horário acordado» nas definições desta zona (Configurar > Horário) para definir a hora aqui."
     }
   }
 }

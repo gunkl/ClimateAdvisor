@@ -127,7 +127,7 @@
         },
         "data_description": {
           "zone_name": "Een korte naam voor deze zone (bijv. ‘Slaapkamer’). Wordt getoond onder Instellingen → Apparaten & diensten en in de zoneselectie van het dashboard. Voorgesteld op basis van de naam van je klimaatentiteit — pas aan zoals je wilt.",
-          "wake_time": "Wanneer je huishouden meestal opstaat. Climate Advisor begint vóór dit tijdstip met opwarmen of afkoelen naar je comforttemperatuur.",
+          "wake_time": "Wanneer je huishouden meestal opstaat. Climate Advisor schakelt op dit tijdstip over naar je comforttemperatuur.",
           "sleep_time": "Wanneer je huishouden meestal naar bed gaat. Climate Advisor schakelt op dit tijdstip over naar je afwezigheids-/slaaptemperatuur.",
           "briefing_time": "Wanneer de dagelijkse klimaatnotificatie met de weersverwachting en het HVAC-plan wordt bezorgd.",
           "briefing_notifications_enabled": "Verstuur de geplande dagelijkse briefing als pushnotificatie voor deze zone. Alleen de eerste zone staat standaard aan, zodat een huis met meerdere zones niet per zone een kopie verstuurt. Je kunt dit later wijzigen bij Notificaties."
@@ -493,11 +493,13 @@
         "data": {
           "wake_time": "Wektijd",
           "sleep_time": "Bedtijd",
+          "awake_schedule_entity": "Wakker-schema",
           "briefing_time": "Tijd dagelijkse briefing"
         },
         "data_description": {
-          "wake_time": "Wanneer je huishouden meestal opstaat. Climate Advisor begint vóór dit tijdstip met opwarmen of afkoelen naar je comforttemperatuur.",
+          "wake_time": "Wanneer je huishouden meestal opstaat. Climate Advisor schakelt op dit tijdstip over naar je comforttemperatuur.",
           "sleep_time": "Wanneer je huishouden meestal naar bed gaat. Climate Advisor schakelt op dit tijdstip over naar je afwezigheids-/slaaptemperatuur.",
+          "awake_schedule_entity": "Optioneel. Een Home Assistant-schema dat aan staat zolang je huishouden wakker is, zodat elke dag eigen tijden kan hebben: het begin van een blok is de wektijd van die dag en het einde is de bedtijd. Ga je na middernacht naar bed, laat het blok dan doorlopen op de volgende dag. Gaten korter dan 3 uur worden genegeerd. Een dag zonder blok gebruikt de wektijd en bedtijd.",
           "briefing_time": "Wanneer de dagelijkse klimaatnotificatie met de weersverwachting en het HVAC-plan wordt bezorgd."
         }
       },
@@ -1408,6 +1410,9 @@
     },
     "temperature_setting_heat_not_below_cool": {
       "message": "De verwarmingstemperatuur ({heat}) moet lager zijn dan de koeltemperatuur ({cool}) van dezelfde instelling. Er is niets gewijzigd."
+    },
+    "set_by_awake_schedule": {
+      "message": "Het wakker-schema {schedule} bepaalt deze tijd. Wijzig hem daar, of maak ‘Wakker-schema’ leeg in de instellingen van deze zone (Configureren > Schema) om de tijd hier in te stellen."
     }
   }
 }

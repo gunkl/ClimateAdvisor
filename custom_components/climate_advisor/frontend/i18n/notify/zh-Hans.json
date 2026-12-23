@@ -124,5 +124,7 @@
   "notify.bedtime_close_windows": "{room, select, house {睡前请关窗——否则到早上室内会降到约{temp}。} other {睡前请关窗——否则到早上卧室会降到约{temp}。}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — 睡前请关窗",
   "notify.heat_source_away_off_held": "{source} 无响应。{other} 设为离家时关闭，仅当室温{side, select, heat {低于 {low}} cool {高于 {high}} other {低于 {low} 或高于 {high}}}时才启动。",
-  "notify.heat_source_away_off_lifted": "室温已越过 {limit}，因此设为离家时关闭的 {other} 现在{side, select, cool {制冷} other {供暖}}以保持该温度，直到 {source} 再次响应。"
+  "notify.heat_source_away_off_lifted": "室温已越过 {limit}，因此设为离家时关闭的 {other} 现在{side, select, cool {制冷} other {供暖}}以保持该温度，直到 {source} 再次响应。",
+  "notify.entity.awake_schedule_entity": "清醒时间表",
+  "notify.entity_consequence_awake_schedule": "在 Climate Advisor 能够读取它之前，使用您平常的起床时间和就寝时间。"
 }

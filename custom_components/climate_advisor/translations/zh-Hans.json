@@ -127,7 +127,7 @@
         },
         "data_description": {
           "zone_name": "此区域的简短名称（例如“卧室”）。显示在设置 → 设备与服务以及仪表板的区域选择器中。根据您的 Climate 实体名称建议，可随意编辑。",
-          "wake_time": "家人通常起床的时间。Climate Advisor 会在此时间之前开始制热或制冷，使温度达到舒适温度。",
+          "wake_time": "家人通常起床的时间。Climate Advisor 会在此时间切换到舒适温度。",
           "sleep_time": "家人通常上床睡觉的时间。Climate Advisor 会在此时间切换到离家/睡眠温度。",
           "briefing_time": "发送每日气候简报通知的时间，简报包含当天的天气预报和空调计划。",
           "briefing_notifications_enabled": "将定时的每日简报作为推送通知发送给此区域。只有第一个区域默认开启，因此多区域的家不会为每个区域各发一份。您之后可以在通知中更改。"
@@ -493,11 +493,13 @@
         "data": {
           "wake_time": "起床时间",
           "sleep_time": "就寝时间",
+          "awake_schedule_entity": "清醒时间表",
           "briefing_time": "每日简报时间"
         },
         "data_description": {
-          "wake_time": "家人通常起床的时间。Climate Advisor 会在此时间之前开始制热或制冷，使温度达到舒适温度。",
+          "wake_time": "家人通常起床的时间。Climate Advisor 会在此时间切换到舒适温度。",
           "sleep_time": "家人通常上床睡觉的时间。Climate Advisor 会在此时间切换到离家/睡眠温度。",
+          "awake_schedule_entity": "可选。一个在家人清醒时开启的 Home Assistant 时间表，让每一天都有自己的时间：时间段的开始是当天的起床时间，结束是就寝时间。如果在午夜后就寝，请在第二天接着画这个时间段。少于 3 小时的间隔会被忽略。没有时间段的日子使用起床时间和就寝时间。",
           "briefing_time": "发送每日气候简报通知的时间，简报包含当天的天气预报和空调计划。"
         }
       },
@@ -1408,6 +1410,9 @@
     },
     "temperature_setting_heat_not_below_cool": {
       "message": "制热温度（{heat}）必须低于同一设置的制冷温度（{cool}）。未做任何更改。"
+    },
+    "set_by_awake_schedule": {
+      "message": "此时间由清醒时间表 {schedule} 决定。请在该时间表中更改，或在此区域的设置（配置 > 日程）中清空“清醒时间表”，然后在这里设置时间。"
     }
   }
 }

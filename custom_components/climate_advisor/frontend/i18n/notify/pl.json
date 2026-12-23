@@ -124,5 +124,7 @@
   "notify.bedtime_close_windows": "{room, select, house {Zamknij okna przed snem — do rana dom spadłby do ok. {temp}.} other {Zamknij okna przed snem — do rana sypialnia spadłaby do ok. {temp}.}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — zamknij okna przed snem",
   "notify.heat_source_away_off_held": "{source} nie odpowiada. {other} ma ustawione Wyłączony, gdy nikogo nie ma w domu, i włączy się tylko, jeśli temperatura w pomieszczeniu spadnie lub wzrośnie {side, select, heat {spadnie poniżej {low}} cool {wzrośnie powyżej {high}} other {spadnie poniżej {low} lub wzrośnie powyżej {high}}}.",
-  "notify.heat_source_away_off_lifted": "Temperatura w pomieszczeniu przekroczyła {limit}, więc {other}, ustawiony na Wyłączony, gdy nikogo nie ma w domu, teraz {side, select, cool {chłodzi} other {grzeje}}, aby ją utrzymać, dopóki {source} znów nie odpowie."
+  "notify.heat_source_away_off_lifted": "Temperatura w pomieszczeniu przekroczyła {limit}, więc {other}, ustawiony na Wyłączony, gdy nikogo nie ma w domu, teraz {side, select, cool {chłodzi} other {grzeje}}, aby ją utrzymać, dopóki {source} znów nie odpowie.",
+  "notify.entity.awake_schedule_entity": "Harmonogram czuwania",
+  "notify.entity_consequence_awake_schedule": "Dopóki Climate Advisor nie może go odczytać, obowiązują zwykła godzina pobudki i pora snu."
 }

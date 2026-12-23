@@ -124,5 +124,7 @@
   "notify.bedtime_close_windows": "{room, select, house {就寝前に窓を閉めてください — 朝には家が約{temp}まで下がります。} other {就寝前に窓を閉めてください — 朝には寝室が約{temp}まで下がります。}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — 就寝前に窓を閉めてください",
   "notify.heat_source_away_off_held": "{source} が応答しません。{other} は不在中オフに設定されており、室温が {side, select, heat {{low} を下回らない} cool {{high} を上回らない} other {{low} を下回るか {high} を上回らない}} になった場合にのみ起動します。",
-  "notify.heat_source_away_off_lifted": "室温が {limit} を超えたため、不在中オフに設定されている {other} が、{source} が再び応答するまでそれを保つよう{side, select, cool {冷房} other {暖房}}しています。"
+  "notify.heat_source_away_off_lifted": "室温が {limit} を超えたため、不在中オフに設定されている {other} が、{source} が再び応答するまでそれを保つよう{side, select, cool {冷房} other {暖房}}しています。",
+  "notify.entity.awake_schedule_entity": "起きている時間のスケジュール",
+  "notify.entity_consequence_awake_schedule": "Climate Advisor が読み取れるようになるまで、通常の起床時刻と就寝時刻が適用されます。"
 }

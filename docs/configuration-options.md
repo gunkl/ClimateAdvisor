@@ -638,7 +638,32 @@ A change to a toggle takes effect after it has held for about a minute, so a swi
 |---|---|---|---|
 | **Wake-up Time** `wake_time` | When the household gets up. The comfort temperatures apply from this time; Climate Advisor does not heat or cool ahead of it, so set it a little earlier if you want the house comfortable when you get up. Also a `Wake-up time` entity that automations can set (see below); set a new time at least 2 hours before the bedtime that is currently set. | 06:30 | A time of day |
 | **Bedtime** `sleep_time` | When the household goes to bed. The sleep temperatures apply from here until wake-up. Also a `Bedtime` entity that automations can set (see below); set a new time at least 2 hours before the bedtime that is currently set. | 22:30 | A time of day |
+| **Awake Schedule** `awake_schedule_entity` | Gives each day its own wake-up time and bedtime, from a Home Assistant schedule that is on while the household is awake ([details](#different-times-per-day-with-a-schedule-issue-2008)). | Blank (the same times every day) | A Schedule helper |
 | **Daily Briefing Time** `briefing_time` | When the daily briefing (today's forecast, the plan and what to do with windows) is built and sent. | 06:00 | A time of day |
+
+### Different times per day with a schedule (Issue #2008)
+
+For later weekends, shift work or any week where days differ:
+
+1. In **Settings → Devices & Services → Helpers**, create a **Schedule** that is on while the household is **awake**: one block a day, from wake-up to bedtime. The night is the gap between two blocks.
+2. Pick it as **Awake Schedule** (Configure → Schedule). It applies at once, no reload.
+
+| Day | Block | Night that follows |
+|---|---|---|
+| Monday to Thursday | 6:30 to 21:30 | 21:30 to 6:30 |
+| Friday | 6:30 to 21:45 | 21:45 to 7:15 |
+| Saturday | 7:15 to 21:45 | 21:45 to 7:15 |
+| Sunday | 7:15 to 21:30 | 21:30 to 6:30 |
+
+- **Bedtime after midnight:** let the block run to the end of the day and continue it from 0:00 on the next day. Climate Advisor joins the two.
+- **Gaps under 3 hours are ignored.** A longer gap is a night, also by day (a night shift).
+- **A day without a block** uses the normal Wake-up Time and Bedtime. A late evening that ends the next morning, before the normal wake-up time, does not count as that day's block.
+- **The comfort temperatures start at the wake-up time**, never ahead of it.
+- **The Wake-up time and Bedtime entities** show the coming times while a schedule is in use. Setting them is refused with a message; change the schedule instead. The two times in Settings stay your normal times.
+- **Editing the schedule** never repeats or skips a wake-up or bedtime: a change that would put the house to sleep or wake it right now applies from the next wake-up or bedtime, also across a restart.
+- **If the schedule cannot be read** for 5 minutes (deleted, disabled), the normal times apply until it can, and the entity-problem notice says so.
+
+Climate Advisor only reads the schedule; it never changes it.
 
 ### Wake-up time and Bedtime as entities (Issue #890)
 

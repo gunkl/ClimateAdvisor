@@ -1864,6 +1864,16 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "schedule",
     },
+    "awake_schedule_entity": {  # Issue #2008
+        "label": "Awake Schedule",
+        "description": (
+            "Optional. A Home Assistant schedule that is on while your household is awake, so each day can "
+            "have its own times: the start of a block is that day's wake-up time and its end is the bedtime. "
+            "For a bedtime after midnight, continue the block on the next day. Gaps under 3 hours are "
+            "ignored. A day without a block uses the Wake-up Time and Bedtime."
+        ),
+        "category": "schedule",
+    },
     "sleep_heat": {
         "label": "Sleep Heating Temperature",
         "description": (
@@ -2770,7 +2780,7 @@ DEFAULT_SLEEP_COOL = 72.0  # a real, tuned installation's own value — NOT deri
 # matching the confirmed-correct P3 bedtime-application behavior (Issue #435/#436
 # investigation found production already applies this flat value, not the formula).
 MAX_SETBACK_DEPTH_F = 8.0  # never set back more than this
-SETBACK_RECOVERY_BUFFER_MINUTES = 30  # pre-heat leads wake_time by this much
+SETBACK_RECOVERY_BUFFER_MINUTES = 30  # part of the night the adaptive setback depth leaves out of its sums
 
 # ---------------------------------------------------------------------------
 # Overnight Pre-Cool Phase (Issue #258)
@@ -3092,6 +3102,7 @@ _METADATA_NO_DEFAULT: frozenset[str] = frozenset(
         CONF_VENTILATION_ENTITY,  # Issue #1914
         CONF_VENTILATION_OUTDOOR_AIR_ENTITY,
         CONF_VENTILATION_LEVEL_ENTITY,
+        "awake_schedule_entity",  # Issue #2008
     }
 )
 for _key, _default in _METADATA_DEFAULTS.items():

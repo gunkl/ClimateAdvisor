@@ -397,5 +397,7 @@
   "settings.tou_during.normal": "Normal",
   "settings.tou_during.lower": "Lower",
   "settings.tou_lower_by": "Lower by",
-  "settings.tou_during.off": "Off"
+  "settings.tou_during.off": "Off",
+  "settings.awake_schedule_entity.description": "Optional. A Home Assistant schedule that is on while your household is awake, so each day can have its own times: the start of a block is that day's wake-up time and its end is the bedtime. For a bedtime after midnight, continue the block on the next day. Gaps under 3 hours are ignored. A day without a block uses the Wake-up Time and Bedtime.",
+  "settings.awake_schedule_entity.label": "Awake Schedule"
 }

@@ -15,8 +15,11 @@ from homeassistant.components.time import TimeEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .awake_schedule import CONF_AWAKE_SCHEDULE_ENTITY
+from .const import DOMAIN
 from .coordinator import ClimateAdvisorCoordinator
 from .entity import ClimateAdvisorEntity
 from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, parse_schedule_time
@@ -59,12 +62,22 @@ class ClimateAdvisorScheduleTime(ClimateAdvisorEntity, TimeEntity):
 
     @property
     def native_value(self) -> time | None:
-        """The time set in Settings (a change held for the next wake-up or bedtime included)."""
+        """The time set in Settings (a change held for the next wake-up or bedtime included). While an awake schedule
+        decides the times (Issue #2008) it is the coming wake-up or bedtime."""
         return parse_schedule_time(
             cast(ClimateAdvisorCoordinator, self.coordinator).schedule_time_setting(self._setting)
         )
 
     async def async_set_value(self, value: time) -> None:
-        """Save the new time for good and plan from it (no reload)."""
-        await cast(ClimateAdvisorCoordinator, self.coordinator).async_set_schedule_time(self._setting, value)
+        """Save the new time for good and plan from it (no reload); refused while an awake schedule decides it."""
+        coordinator = cast(ClimateAdvisorCoordinator, self.coordinator)
+        if coordinator.awake is not None and coordinator.awake.sets_the_times:
+            entity = str(coordinator.config.get(CONF_AWAKE_SCHEDULE_ENTITY))
+            state = self.hass.states.get(entity)
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="set_by_awake_schedule",
+                translation_placeholders={"schedule": state.name if state is not None else entity},
+            )
+        await coordinator.async_set_schedule_time(self._setting, value)
         self.async_write_ha_state()

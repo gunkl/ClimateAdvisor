@@ -37,6 +37,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any, cast
 
+from .awake_schedule import plan_from_token
+
 V4_SCHEMA_VERSION = 1
 V4_STEP_MINUTES = 15
 
@@ -2994,8 +2996,12 @@ def in_sleep_window(local: datetime, sleep_time: str | None, wake_time: str | No
 
     Same semantics as ``automation._in_sleep_window`` (this module may not import it: it is hass-free): the window
     wraps midnight when bedtime is after wake time, does not wrap when bedtime is after midnight, equal or
-    malformed times are an empty window. A test pins the two together.
+    malformed times are an empty window. A test pins the two together. With an awake schedule (Issue #2008) both are
+    the whole week as one text and the night of ``local``'s own date answers (``schedule_times.sleep_window_times``).
     """
+    plan = plan_from_token(sleep_time)
+    if plan is not None:
+        return plan.in_sleep(local)
     if not sleep_time or not wake_time:
         return False
     try:

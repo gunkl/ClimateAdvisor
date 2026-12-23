@@ -397,5 +397,7 @@
   "settings.tou_during.normal": "正常",
   "settings.tou_during.lower": "调低",
   "settings.tou_lower_by": "调低幅度",
-  "settings.tou_during.off": "关闭"
+  "settings.tou_during.off": "关闭",
+  "settings.awake_schedule_entity.description": "可选。一个在家人清醒时开启的 Home Assistant 时间表，让每一天都有自己的时间：时间段的开始是当天的起床时间，结束是就寝时间。如果在午夜后就寝，请在第二天接着画这个时间段。少于 3 小时的间隔会被忽略。没有时间段的日子使用起床时间和就寝时间。",
+  "settings.awake_schedule_entity.label": "清醒时间表"
 }

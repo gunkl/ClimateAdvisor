@@ -31,6 +31,7 @@ from . import (
 )
 from .ai_skills_context import OUTDOOR_SENSOR_REASON_LABELS, build_event_timeline_table, build_event_timeline_wire
 from .ai_skills_investigator import report_cut_short
+from .awake_schedule_live import AwakeScheduleLive
 from .const import (
     AI_CUT_SHORT,
     API_AI_INVESTIGATE,
@@ -104,13 +105,13 @@ from .learning import SUGGESTION_KEYS
 from .remote_offset import RemoteOffsetState, remote_offset_view_for
 from .rooms import bedroom_room_id, stored_rooms
 from .schedule_times import (
-    CONF_SLEEP_TIME,
     CONF_WAKE_TIME,
     DEFAULT_SCHEDULE_TIMES,
     SCHEDULE_TIME_KEYS,
     normalize_schedule_time,
     saved_schedule_time,
     schedule_time,
+    sleep_window_times,
 )
 from .status_text import code_of
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta, display_temp
@@ -1253,6 +1254,9 @@ class ClimateAdvisorConfigView(HomeAssistantView):
             effective_engines = coordinator.effective_engines()
 
             held_times = getattr(coordinator, "_pending_schedule_times", None)  # Issue #890: show the saved setting
+            awake = getattr(coordinator, "awake", None)
+            if isinstance(awake, AwakeScheduleLive) and awake.managing:  # Issue #2008: the normal times behind it
+                held_times = awake.saved_normal_times()
             for key, meta in CONFIG_METADATA.items():
                 value = (
                     saved_schedule_time(config, held_times if isinstance(held_times, dict) else None, key)
@@ -1967,8 +1971,9 @@ class ClimateAdvisorPredictionAccuracyView(HomeAssistantView):
             cfg = getattr(coordinator, "config", None)
             if isinstance(cfg, dict):
                 inputs.setdefault("sleep_sensor", cfg.get("sleep_indoor_temp_entity"))
-                inputs.setdefault("sleep_time", schedule_time(cfg, CONF_SLEEP_TIME))
-                inputs.setdefault("wake_time", schedule_time(cfg, CONF_WAKE_TIME))
+                sleep_time, wake_time = sleep_window_times(cfg)
+                inputs.setdefault("sleep_time", sleep_time)
+                inputs.setdefault("wake_time", wake_time)
 
             def _build() -> dict[str, Any]:
                 # Blocking: reads the backtest file and walks the chart log.

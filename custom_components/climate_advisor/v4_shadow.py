@@ -30,6 +30,7 @@ from datetime import time as dtime
 from typing import Any, NamedTuple
 
 from . import i18n
+from .awake_schedule import SleepPlan
 from .const import V4_PREDICT_HORIZON_HOURS, V4_UNUSABLE_WARN_REFITS
 from .remote_offset import RemoteLoopEmulator  # noqa: F401 - Issue #1553: the shared emulated loop (re-exported)
 from .time_utils import seconds_since
@@ -1720,7 +1721,9 @@ NIGHT_PLAN_LEAD_H = 6.0  # the evening plan appears this long before bedtime (an
 NIGHT_MIN_HOURS = 2.0  # a night shorter than this (late bedtime, almost wake time) is not planned
 
 
-def night_window(now: datetime, sleep_time: dtime, wake_time: dtime) -> tuple[datetime, datetime] | None:
+def night_window(
+    now: datetime, sleep_time: dtime, wake_time: dtime, plan: SleepPlan | None = None
+) -> tuple[datetime, datetime] | None:
     """``(start, end)`` of the night in view, or None outside the planning window.
 
     Occupant view: from early evening until you get up, "Tonight in the bedroom" describes the coming (or current)
@@ -1728,7 +1731,8 @@ def night_window(now: datetime, sleep_time: dtime, wake_time: dtime) -> tuple[da
     night plan, the card says so rather than showing last night's.
 
     ``start`` = the later of bedtime and ``now``; ``end`` = the next wake time. A bedtime after midnight (sleep time
-    earlier than wake time on the clock) is handled. DST-safe: wall-clock combine on the local zone.
+    earlier than wake time on the clock) is handled. DST-safe: wall-clock combine on the local zone. ``plan`` (Issue
+    #2008): with an awake schedule, that night's own times.
     """
     tz = now.tzinfo
     today = now.date()
@@ -1747,6 +1751,11 @@ def night_window(now: datetime, sleep_time: dtime, wake_time: dtime) -> tuple[da
             bed, end = at(today, sleep_time), at(today, wake_time)
         else:
             bed, end = at(today + one, sleep_time), at(today + one, wake_time)
+    if plan is not None:
+        night = plan.night(now)
+        if night is None:
+            return None
+        bed, end = night
     if now < bed - timedelta(hours=NIGHT_PLAN_LEAD_H) or now >= end:
         return None
     start = max(bed, now)

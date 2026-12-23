@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from . import i18n
+from .awake_schedule import CONF_AWAKE_SCHEDULE_ENTITY
 from .const import (
     CONF_FAN_ENTITY,
     CONF_FAN_MODE,
@@ -121,6 +122,9 @@ def entity_health_consequence_msg(
     if issue.config_key == CONF_OUTDOOR_AIR_BLOCK_ENTITY:
         # Issue #1867 (owner decision): an unreadable "Outdoor air not suitable" entity never blocks.
         return i18n.Msg("notify.entity_consequence_outdoor_air")
+    if issue.config_key == CONF_AWAKE_SCHEDULE_ENTITY:
+        # Issue #2008: the fixed times take over while the schedule cannot be read.
+        return i18n.Msg("notify.entity_consequence_awake_schedule")
     if issue.config_key == THERMOSTAT_CONFIG_KEY and whf_running:
         return i18n.Msg("notify.entity_consequence_thermostat_whf")
     return None
@@ -279,6 +283,13 @@ ENTITY_HEALTH_REGISTRY: dict[str, dict[str, Any]] = {
     # Issue #1867: unset is never flagged; missing or unavailable reads as "outdoor air suitable" (fails open).
     CONF_OUTDOOR_AIR_BLOCK_ENTITY: {
         "friendly_name": i18n.Msg("notify.entity.outdoor_air_block_entity"),
+        "criticality": "optional",
+        "relevant": _always_relevant,
+        "checker": _check_scalar_entity,
+    },
+    # Issue #2008: unset is never flagged; unreadable means the normal wake-up time and bedtime apply.
+    CONF_AWAKE_SCHEDULE_ENTITY: {
+        "friendly_name": i18n.Msg("notify.entity.awake_schedule_entity"),
         "criticality": "optional",
         "relevant": _always_relevant,
         "checker": _check_scalar_entity,

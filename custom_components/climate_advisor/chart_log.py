@@ -320,6 +320,8 @@ class ChartStateLog:
         vent_on: float | None = None,
         vent_bypass: float | None = None,
         heat_out: float | None | EllipsisType = ...,
+        near_f: float | None = None,
+        near_u: float | None = None,
         occupancy: str | None = None,
         override: bool | None = None,
         band_sensor: str | None = None,
@@ -389,6 +391,10 @@ class ChartStateLog:
         heat_out: how hard the main thermostat's heating worked on this row, 0..1 (Issue #1987, ``heating_output``).
             ``None`` = the setting is used but the entity could not be read, written as null; not given = no column.
             Read only by the nightly fits; ``get_chart_data()`` strips it from ``state_log``.
+        near_f / near_u: a linked room zone's main zone on this row (Issue #1986, ``linked_zones``): its temperature
+            (degrees F, null when it could not be read) and its heating share, cooling negative. Written only when
+            ``near_u`` is given (linked room zones). Read by the nightly fits and the forecast from the raw rows;
+            ``get_chart_data()`` strips them from ``state_log``. An older release reading a newer file ignores them.
         occupancy: the zone occupancy mode on this row (home, away, vacation or guest; Issue #1230 R2),
             so the Status chart can draw an Away / Vacation strip. Written when given; absent on older rows.
         override: True while a manual override or its grace period is active on this row (Issue #1230 R2). Written only
@@ -463,6 +469,9 @@ class ChartStateLog:
             entry["vent_bypass"] = vent_bypass
         if heat_out is not ...:
             entry["heat_out"] = heat_out
+        if near_u is not None:
+            entry["near_f"] = near_f
+            entry["near_u"] = near_u
         if occupancy is not None:
             entry["occupancy"] = occupancy
         if override:

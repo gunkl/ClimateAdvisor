@@ -11,6 +11,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Developer
 - #1981: `arrival_window.py` (pure) and `arrival_window_live.py` (`coordinator.arrival`); band context `arrival`; the lead time is `early_start.resolve_early_start`'s. Services `set_arrival_window` / `clear_arrival_window` return the window. New state key `arrival_window`, setting `arrival_grace_minutes`. The simulator gains an `arrival_window` event; its occupancy events now also reach `coordinator.arrival`.
 
+## [1.0.103] — 2026-12-23
+
+### Developer
+- #1986: Groundwork for linked zones; nothing changes for any zone yet. A room zone linked to a main zone will record that zone's temperature and heating on its chart rows (`near_f`, `near_u`) and learn its own heater apart from the warmth that comes from there (v4 terms `c_n`, `q_n`; `linked_zones.py`). There is no setting to link zones until the next step. An unlinked zone's fit is identical to 1.0.66, 1.0.74 and 1.0.93 on the same history.
+
 ## [1.0.102] — 2026-12-23
 
 ### Added

@@ -3,7 +3,7 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.95] — 2026-12-23
+## [1.0.96] — 2026-12-23
 
 ### Changed
 - **#1943: Home Assistant's assistant finds the right help when you ask in your own words.** Questions such as "Can it be warmer in the morning?", "Turn off the heating while we are away" or "Don't heat during peak hours" used to get "no setting or feature matching". They now get the steps for the feature they are about. When it isn't clear, the assistant sees the closest features instead of an error, and something Climate Advisor doesn't do gets no answer made up for it.
@@ -12,6 +12,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 ### Developer
 - #1943: Every feature guide has at least three example `questions`, and `tests/test_assistant_plain_questions_1943.py` fails when one of them finds another guide first. `assistant_helper.rank_guides` ranks the guides for a plain question; `no_match_answer` replaces the error. `tools/assistant_coverage.py` lists the questions for the release-time assistant job.
+
+## [1.0.94] — 2026-12-23
+
+### Fixed
+- **#1984, #2004: The daily briefing gave the wrong temperature during a high-cost or comfort period.** Read or refreshed during one, its HVAC Mode line still showed your normal comfort temperature, for example "Heat at 68°F" while the thermostat was held at 64°F. It now shows the temperature being held.
+- **#1983, #1984, #1985: The chart and plan were wrong for some high-cost hours and for Off while nobody is home.** The chart could draw 55°F where the thermostat was kept at your lowest safe temperature of 58°F, or draw the Away temperatures while heating was off. The plan's high-cost steps now give the temperatures really held, and leave out a step that changes nothing. Only what was shown was wrong; the thermostat was set correctly.
+
+### Developer
+- `chart_setback.setback_band` draws the Away and Vacation hours in the engine's order: widen, hold, then the safe temperatures.
+- Signed 16 scenarios for #1983, #1984, #1985 and #2004 (211 signed in total).
 
 ## [1.0.93] — 2026-12-23
 

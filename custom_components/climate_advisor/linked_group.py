@@ -187,9 +187,10 @@ class LinkedGroup:
 
         ``home``: whether anyone is home. ``turns``: for heating and cooling, the zones that may take turns now
         (:func:`turn_members`);
-        ``turn_wants``: those whose own device still needs time alone (None: all of them).
+        ``turn_wants``: those of them whose own device still needs time alone (None: all).
         ``house`` / ``standing_in``: the house-wide heating choice and the zones that heat anyway for an
-        unavailable one (``HouseTakeover``). """
+        unavailable one (``HouseTakeover``).
+        """
         shares = {v.zone: NO_SHARE for v in views}
         if len(views) < 2 or not links:
             self._reset()

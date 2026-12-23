@@ -3,13 +3,18 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.85] — 2026-12-23
+
+### Fixed
+- **#1970: Outside UTC, the plan says the weather pre-cool's time in your local time.** The plan's sentence gave the UTC clock time (for example "7:30 AM: CA pre-cools the house" for a pre-cool at 2:30 AM in Chicago). The pre-cool itself always ran at the right time, and Next Automation showed the right time.
+
 ## [1.0.84] — 2026-12-23
 
 ### Fixed
 - **#1983: On a Celsius install, a backup thermostat no longer starts at once after the wait.** When the zone reads its temperature from the thermostat and that thermostat stops responding, Climate Advisor read the other thermostat's room temperature (for example 18 °C) as Fahrenheit, so the room looked far below every safe temperature and the backup started right away, whatever the Backup takeover choice. It is now read in your unit.
-- **#1970: Outside UTC, the weather pre-cool's time on Next Automation is your local time.** It showed the UTC clock time (for example 7:30 AM instead of 2:30 AM in Chicago).
 
 ### Developer
+- #1970: `operation_timeline` steps store their time in the household's zone (the sentence text followed in 1.0.85).
 - Real-HA tests that assumed °F or UTC now run in every zone and unit of the matrix: `test_heat_sources_1546.py` (marked `unit_sensitive`), `test_tou_bank_surfaces_1404.py` and `test_timeline_surfaces_variant_days_1230.py` (marked `tz_sensitive`, their clocks in Home Assistant's zone).
 
 ## [1.0.83] — 2026-12-22

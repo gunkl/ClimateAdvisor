@@ -88,6 +88,9 @@ def _assert_surfaces_agree(house, *, day_label: str, seen: dict) -> None:
     seen["cards"].add(re.sub(r"\d{1,2}:\d{2} (AM|PM)", "T", re.sub(r"\(\d+.F vs \d+.F\)", "(o vs i)", card)))
 
     # --- Next Automation: the timeline's earliest automation-executed step still ahead -----------------------------
+    for s in tl.steps:
+        if s.kind.value == "precool_start":  # Issue #1970: the sentence says the step's own local time, not UTC's
+            assert f"{_clock(s.ts)}: " in s.text, (s.ts, s.text)
     action, at = c._compute_next_automation_action(cls)
     want_action, want_at, _used = next_automation(tl, now, c.config.get("temp_unit", "fahrenheit"))
     if action not in ("Startup coalescing", "Waiting for classification..."):

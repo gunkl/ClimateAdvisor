@@ -11,8 +11,9 @@ from __future__ import annotations
 
 import ast
 import json
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -368,3 +369,20 @@ def test_every_generated_key_family_is_complete() -> None:
     for word in ("heat", "cool"):
         for placed in ("placed", "around"):
             assert f"timeline.strip.run_{word}_{placed}" in CATALOG
+
+
+@pytest.mark.tz_sensitive
+@pytest.mark.parametrize(
+    ("zone", "want"), [("America/Chicago", "Sun 2:30 AM: "), ("Asia/Kolkata", "1:00 PM: "), ("UTC", "7:30 AM: ")]
+)
+def test_a_utc_trigger_reads_as_the_households_clock_in_the_plan_sentence(zone, want):
+    """Issue #1970: the weather pre-cool trigger is stored in UTC; its sentence said 7:30 AM for a 2:30 AM pre-cool."""
+    local = ZoneInfo(zone)
+    now = (
+        datetime(2026, 10, 3, 20, 0, tzinfo=local)
+        if zone == "America/Chicago"
+        else datetime(2026, 10, 4, 6, 0, tzinfo=local)
+    )
+    trigger = datetime(2026, 10, 4, 7, 30, tzinfo=UTC)
+    text = ot.say("pre_cool_start.weather", "fahrenheit", ref=now, t=trigger, target=76.0, cause="weather_trend")
+    assert text.startswith(want), text

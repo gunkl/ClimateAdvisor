@@ -314,7 +314,7 @@
   "status.hold.peak_off_cool_lc": "उच्च-दर अवधि में कूलिंग अधिकतम सुरक्षित तापमान, {cool}, तक बंद है",
   "status.auto.tou_high_cost_arrival": "उच्च-दर अवधि सक्रिय{ends} — सामान्य तापमान, क्योंकि कोई घर आया है",
   "status.auto.early_start": "पहले शुरू — {time} तक {temp} पर पहुँचने के लिए {mode, select, cool {कूलिंग} other {हीटिंग}}{learning, select, yes { (अभी तय समय: यह घर अभी अच्छी तरह सीखा नहीं गया है)} other {}}",
-  "status.auto.arrival": "{from} और {until} के बीच आगमन के लिए तैयार — {mode, select, heat {आराम के तापमान तक गर्म हो रहा है} cool {आराम के तापमान तक ठंडा हो रहा है} other {आराम का तापमान बनाए रखा जा रहा है}}{late, select, yes {, लगभग {comfortable} से आरामदायक} other {}}",
+  "status.auto.arrival": "{from} और {until} के बीच आगमन के लिए तैयार — {mode, select, heat {आराम के तापमान तक गर्म हो रहा है} cool {आराम के तापमान तक ठंडा हो रहा है} other {आराम का तापमान बनाए रखा जा रहा है}}{late, select, yes {, लगभग {comfortable} से आरामदायक} other {}}{learning, select, yes { (समय अनुमानित हैं: यह घर अभी अच्छी तरह सीखा नहीं गया है)} other {}}",
   "status.arrival_set": "आगमन अपेक्षित: {date}, {from} से {until}",
   "status.arrival_preparing": "आगमन की तैयारी, {from} से {until}"
 }

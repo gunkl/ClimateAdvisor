@@ -314,7 +314,7 @@
   "status.hold.peak_off_cool_lc": "Kühlung während des Hochtarifs aus, bis zur höchsten sicheren Temperatur {cool}",
   "status.auto.tou_high_cost_arrival": "Hochtarifzeitraum aktiv{ends} — übliche Temperaturen, weil jemand nach Hause gekommen ist",
   "status.auto.early_start": "früherer Start — {mode, select, cool {Kühlen} other {Heizen}}, um bis {time} {temp} zu erreichen{learning, select, yes { (vorerst feste Vorlaufzeit: dieses Zuhause ist noch nicht gut genug gelernt)} other {}}",
-  "status.auto.arrival": "bereit für eine Ankunft zwischen {from} und {until} — {mode, select, heat {heizt auf die Komforttemperatur} cool {kühlt auf die Komforttemperatur} other {hält die Komforttemperatur}}{late, select, yes {, angenehm ab etwa {comfortable}} other {}}",
+  "status.auto.arrival": "bereit für eine Ankunft zwischen {from} und {until} — {mode, select, heat {heizt auf die Komforttemperatur} cool {kühlt auf die Komforttemperatur} other {hält die Komforttemperatur}}{late, select, yes {, angenehm ab etwa {comfortable}} other {}}{learning, select, yes { (geschätzte Zeiten: dieses Zuhause ist noch nicht gut genug gelernt)} other {}}",
   "status.arrival_set": "Ankunft erwartet: {date}, {from} bis {until}",
   "status.arrival_preparing": "Bereitet sich auf eine Ankunft vor, {from} bis {until}"
 }

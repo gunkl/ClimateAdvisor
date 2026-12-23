@@ -3,6 +3,14 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.112] — 2026-12-23
+
+### Changed
+- **#1981: A new home is ready for an arrival far more often.** Until Climate Advisor knows your home, it now starts earlier the more degrees there are to make up, still at most 4 hours ahead. In simulated homes with 8 °F (4.4 °C) to make up, those comfortable in time rose from 42 to 88 % with forced air, 62 to 96 % with radiators and 67 to 92 % with underfloor heating. Many are ready about an hour early. Until your home is learned, Status and the action's answer call the times estimates.
+
+### Developer
+- #1981: `early_start.arrival_lead_minutes()` and `resolve_early_start(for_arrival=True)`; Start early keeps its fixed lead (a 2-3 °F night step gains nothing in simulation). `describe()` gains `home_learned_well_enough`.
+
 ## [1.0.108] — 2026-12-23
 
 ### Added

@@ -715,7 +715,17 @@ data:
 - **A thermostat set to Off while away** comes back on for the arrival.
 - **It waits, like any heating or cooling,** for an open door or window and for a thermostat change made by hand while nobody is home.
 - **High-cost periods:** if the window opens during a period set to **Lower** or **Off**, the house is made comfortable before the period starts, and then follows that period's own setting while it is empty.
-- **How far ahead** it starts comes from the same calculation as [Start early](#start-early), with the same fixed times until your home is learned. From a deep Away temperature those fixed times are often too short: in simulated homes, about half were comfortable at the earliest time before learning, and more than nine in ten after. Status says when it expects to be late.
+- **How far ahead** it starts comes from the same calculation as [Start early](#start-early), between 30 minutes and 4 hours.
+- **Until your home is learned well enough,** the times are estimates, and Status and the action's answer (`home_learned_well_enough: false`) say so. Climate Advisor then starts earlier the more degrees there are to make up:
+
+  | Heating or cooling | Starts ahead by | 5 °F (2.8 °C) to make up | 8 °F (4.4 °C) to make up |
+  |---|---|---|---|
+  | Forced air | 15 minutes per °F (27 per °C), at least 45 minutes | 1 h 15 min | 2 h |
+  | Radiators, single room heater | 1 hour plus 20 minutes per °F (36 per °C), at least 2 hours | 2 h 40 min | 3 h 40 min |
+  | Underfloor | 2 hours plus 20 minutes per °F (36 per °C), at least 3 hours | 3 h 40 min | 4 h |
+  | Cooling, any home | 18 minutes per °F (32 per °C), at least 45 minutes | 1 h 30 min | 2 h 24 min |
+
+  In simulated homes with 8 °F to make up, about nine in ten were comfortable in time. Many were ready about an hour early, and small heating, poor insulation or a very cold day can still be late. From a much colder safe temperature, 4 hours is often not enough.
 
 **An "I'm heading home" button.** Put this script on a dashboard button, or run it from an automation or a voice assistant. It works with any travel-time sensor in minutes, such as Waze or Google:
 

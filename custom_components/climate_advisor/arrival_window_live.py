@@ -43,13 +43,13 @@ from .const import (
     OCCUPANCY_VACATION,
 )
 from .early_start import (
-    EARLY_FALLBACK_MINUTES,
     EARLY_MIN_MINUTES,
     EARLY_SAFETY_MULTIPLIER,
     MODE_COOL,
     MODE_HEAT,
     STATE_NONE,
     EarlyTarget,
+    arrival_lead_minutes,
     fixed_lead_minutes,
     resolve_early_start,
 )
@@ -142,6 +142,8 @@ class ArrivalWindowLive:
             "mode": plan.mode if plan is not None else None,
             "target_f": plan.goal if plan is not None else None,
             "comfortable_at": _text(plan.comfortable_at) if plan is not None else None,
+            # False: every time here is an estimate. None while there is nothing to warm up or cool down.
+            "home_learned_well_enough": not plan.learning if plan is not None and plan.mode is not None else None,
         }
 
     def status_params(self) -> dict[str, Any] | None:
@@ -162,6 +164,7 @@ class ArrivalWindowLive:
             "from": i18n.Time(dt_util.as_local(window.earliest)),
             "until": i18n.Time(dt_util.as_local(window.latest)),
             "late": "yes" if late is not None else "no",
+            "learning": "yes" if plan is not None and plan.mode is not None and plan.learning else "no",
             "comfortable": i18n.Time(dt_util.as_local(late if late is not None else window.earliest)),
         }
 
@@ -351,6 +354,7 @@ class ArrivalWindowLive:
             outdoor_at=c._outdoor_forecast_at,  # noqa: SLF001
             house_stepper=stepper,
             heating_system=system,
+            for_arrival=True,
         )
         if found.state == STATE_NONE or found.start_at is None or not self._can(found.mode, now):
             room = c._get_indoor_temp()  # noqa: SLF001
@@ -389,22 +393,23 @@ class ArrivalWindowLive:
     def _late(
         self, mode: str, goal: float, ready_at: datetime, since: datetime, now: datetime, learning: bool
     ) -> datetime | None:
-        """When the house is comfortable, if that is noticeably after the time it should be ready. The fixed time of a
-        home that is not learned yet counts from the start (``since``); a learned one is worked out again now."""
+        """When the house is comfortable, if that is noticeably after the time it should be ready. It is worked
+        out again from the room as it is now; ``learning``: from the fixed minutes per degree."""
         c = self._coord
         room = c._get_indoor_temp()  # noqa: SLF001
         if room is None:
             return None
         model, stepper = c.control_thermal_model(c._thermal_model) or {}, c.control_house_stepper()  # noqa: SLF001
         cooling = mode == MODE_COOL
-        fixed = fixed_lead_minutes(model, stepper, c.config.get(CONF_HEATING_SYSTEM), mode)
+        move = (room - goal) if cooling else (goal - room)
+        fixed = arrival_lead_minutes(c.config.get(CONF_HEATING_SYSTEM), mode, move, running=since < now)
         minutes = compute_lead_minutes_from_rate(
-            delta_t=(room - goal) if cooling else (goal - room),
+            delta_t=move,
             rate=model.get("cooling_rate_f_per_hour" if cooling else "heating_rate_f_per_hour"),
             min_minutes=EARLY_MIN_MINUTES,
             max_minutes=_MAX_REACH_MINUTES,
             safety_multiplier=EARLY_SAFETY_MULTIPLIER,
-            fallback_minutes=fixed or EARLY_FALLBACK_MINUTES,
+            fallback_minutes=fixed,
             start_temp=room,
             target_temp=goal,
             outdoor_temp=c._outdoor_forecast_at(ready_at),  # noqa: SLF001
@@ -416,7 +421,9 @@ class ArrivalWindowLive:
             confidence=model.get("confidence_k_passive", model.get("confidence", "none")),
             warn_label=None,
         )
-        at = (since if learning else max(since, now)) + timedelta(minutes=minutes)
+        if learning:
+            minutes = max(minutes, fixed)  # a weakly known rate knows nothing of a radiator's or a floor's warm-up
+        at = max(since, now) + timedelta(minutes=minutes)
         return at if at > max(now, ready_at + _LATE_SLACK) else None
 
     # ---- the end ----

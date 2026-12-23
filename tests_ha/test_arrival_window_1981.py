@@ -56,15 +56,16 @@ async def _call(house, action, **data):
 async def test_the_empty_house_is_ready_and_goes_back(make_house, units):
     house = await _house(make_house, units)
     coord, now = house.coordinator, dt_util.now().replace(second=0, microsecond=0)
-    first, last = now + timedelta(minutes=80), now + timedelta(minutes=110)
+    first, last = now + timedelta(minutes=140), now + timedelta(minutes=170)
     # a time without a zone is the home's own, as the action editor sends it
     answer = await _call(
         house, "set_arrival_window", earliest=first.strftime("%Y-%m-%d %H:%M:%S"), latest=last.isoformat()
     )
     window = answer["arrival_window"]
     assert datetime.fromisoformat(window["earliest"]) == first and window["state"] == "set"
+    assert window["home_learned_well_enough"] is False  # its times are estimates
     assert round(house.thermostat.setpoint_f) == 61
-    await house.advance(minutes=60)
+    await house.advance(minutes=120)
     assert coord.arrival.preparing and round(house.thermostat.setpoint_f) == 68
     assert coord._compute_automation_status().code == "arrival"
     await house.advance(minutes=55)
@@ -147,10 +148,10 @@ async def test_a_completely_off_thermostat_is_on_for_the_arrival_only(make_house
     house = await _house(make_house, "us", away_strategy_main="full_off_away_vacation")
     assert house.thermostat.mode == "off"
     now = dt_util.now()
-    await _call(house, "set_arrival_window", earliest=now + timedelta(minutes=90), latest=now + timedelta(minutes=100))
+    await _call(house, "set_arrival_window", earliest=now + timedelta(minutes=150), latest=now + timedelta(minutes=160))
     await house.advance(minutes=20)
     assert house.thermostat.mode == "off"
-    await house.advance(minutes=60)
+    await house.advance(minutes=120)
     assert house.thermostat.mode == "heat" and round(house.thermostat.setpoint_f) == 68
     await house.advance(minutes=40)
     assert house.coordinator.arrival.window is None and house.thermostat.mode == "off"

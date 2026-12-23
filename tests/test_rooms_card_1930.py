@@ -49,7 +49,7 @@ def test_card_script_is_not_registered_again_after_the_last_zone_unloads_and_ret
 def test_the_card_file_is_served_from_the_panel_folder() -> None:
     assert CARD.is_file()
     text = CARD.read_text(encoding="utf-8")
-    assert "customElements.define(CARD" in text
+    assert "customElements.define(type, class extends ZoneCard" in text
     assert "'climate-advisor-rooms-card'" in text
 
 
@@ -80,9 +80,10 @@ def test_every_card_word_is_in_all_languages() -> None:
         assert not missing, (lang, missing)
 
 
-def test_readme_shows_the_card_yaml() -> None:
+@pytest.mark.parametrize("card", ["rooms", "schedule"])
+def test_readme_shows_the_card_yaml(card: str) -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "type: custom:climate-advisor-rooms-card" in readme
+    assert f"type: custom:climate-advisor-{card}-card" in readme
     assert "entry_id:" in readme
 
 

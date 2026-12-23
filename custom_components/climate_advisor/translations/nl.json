@@ -1450,6 +1450,16 @@
           "description": "De Climate Advisor-zone (configuratie-item) waarop deze aanroep van toepassing is. Vereist: met meer dan één geconfigureerde zone kan het serviceregister van HA anders niet weten voor welke zone een aanroep bedoeld is."
         }
       }
+    },
+    "get_schedule_week": {
+      "name": "Weekschema ophalen",
+      "description": "Geeft de komende 7 dagen van een zone terug: wanneer elke comfortperiode geldt, de temperaturen en de slaaptijden. Leeg voor een zone zonder weekschema. Alleen lezen: er wordt niets gewijzigd.",
+      "fields": {
+        "entry_id": {
+          "name": "Zone",
+          "description": "De Climate Advisor-zone (configuratie-item) waarop deze aanroep van toepassing is. Vereist: met meer dan één geconfigureerde zone kan het serviceregister van HA anders niet weten voor welke zone een aanroep bedoeld is."
+        }
+      }
     }
   },
   "exceptions": {

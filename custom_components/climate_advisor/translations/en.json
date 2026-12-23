@@ -1450,6 +1450,16 @@
           "description": "The Climate Advisor zone (config entry) this call applies to. Required: with more than one zone configured, HA's service registry has no other way to know which zone a call is meant for."
         }
       }
+    },
+    "get_schedule_week": {
+      "name": "Get schedule week",
+      "description": "Return a zone's next 7 days: when each comfort period applies, its temperatures, and the sleep hours. Empty for a zone with no weekly schedule. Read-only: nothing is changed.",
+      "fields": {
+        "entry_id": {
+          "name": "Zone",
+          "description": "The Climate Advisor zone (config entry) this call applies to. Required: with more than one zone configured, HA's service registry has no other way to know which zone a call is meant for."
+        }
+      }
     }
   },
   "exceptions": {

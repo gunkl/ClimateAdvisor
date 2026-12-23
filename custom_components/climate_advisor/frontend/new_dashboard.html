@@ -436,10 +436,11 @@
 
     <section class="card" id="status-plan" aria-labelledby="status-plan-h">
       <div class="card-head"><h2 id="status-plan-h" data-i18n="dashboard.core.plan_title">Next 24 hours</h2><span class="sub" data-i18n="dashboard.core.plan_sub">What Climate Advisor will do, and what you are asked to do. The same steps are marked on the chart.</span></div>
-      <div class="plan">
+      <div class="plan" id="status-plan-24h">
         <ol class="plan-list" id="status-plan-list" aria-live="polite"></ol>
         <div class="plan-foot" id="status-natvent-line"></div>
       </div>
+      <div id="status-week"></div><!-- Issue #2004: the Day and Week views, only for a zone that follows a schedule -->
     </section>
 
     <section class="card night" id="status-slot-night" data-slot="night" aria-labelledby="night-title">
@@ -635,6 +636,7 @@
 <script>CAPage.script('chart_v2.js');</script>
 <script>CAPage.script('pa_view.js');</script>
 <script>CAPage.script('ca_warn.js');</script>
+<script>CAPage.script('ca_week_view.js');</script>
 <script>CAPage.script('nd_core.js');</script>
 <script>CAPage.script('nd_night_card.js');</script>
 <script>CAPage.script('nd_status.js');</script>

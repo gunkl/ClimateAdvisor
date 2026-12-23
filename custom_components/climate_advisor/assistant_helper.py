@@ -690,6 +690,19 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         aliases=("wake up", "bedtime", "sleep schedule", "schedule"),
         entities=("time.wake_time", "time.sleep_time"),
     ),
+    "awake_schedule": FeatureGuide(
+        title="Different wake-up times and bedtimes per day",
+        summary="A Home Assistant schedule gives each day its own wake-up time and bedtime, for example later on "
+        "weekends. While one is chosen, the Wake-up time and Bedtime entities show the coming times and cannot be set.",
+        needs=(
+            "A Schedule helper (Settings > Devices & Services > Helpers) that is on while the household is awake: one "
+            "block a day from wake-up to bedtime. For a bedtime after midnight, continue the block on the next day.",
+        ),
+        steps=(GuideStep(("awake_schedule_entity",)),),
+        doc="docs/configuration-options.md#different-times-per-day-with-a-schedule-issue-2008",
+        aliases=("awake schedule", "weekend", "weekly schedule", "schedule helper", "shift work", "sleep in"),
+        entities=("time.wake_time", "time.sleep_time"),
+    ),
     "day_plan": FeatureGuide(
         title="Day types, today's plan and the daily briefing",
         summary="Each morning Climate Advisor classifies the day from the forecast (hot, warm, mild, cool or cold), "

@@ -127,7 +127,7 @@
         },
         "data_description": {
           "zone_name": "A short name for this zone (e.g. \"Bedroom\"). Shown in Settings → Devices & Services and in the dashboard zone selector. Suggested from your climate entity's name — edit as you like.",
-          "wake_time": "When your household typically wakes up. Climate Advisor starts warming or cooling to your comfort temperature before this time.",
+          "wake_time": "When your household typically wakes up. Climate Advisor switches to your comfort temperature at this time.",
           "sleep_time": "When your household typically goes to bed. Climate Advisor switches to your away/sleep temperature at this time.",
           "briefing_time": "When to deliver the daily climate briefing notification with the day's forecast and HVAC plan.",
           "briefing_notifications_enabled": "Send the scheduled daily briefing as a push notification for this zone. Only the first zone defaults to on, so a multi-zone home does not send one copy per zone. You can change this later in Notifications."
@@ -496,11 +496,13 @@
         "data": {
           "wake_time": "Wake-up Time",
           "sleep_time": "Bedtime",
+          "awake_schedule_entity": "Awake Schedule",
           "briefing_time": "Daily Briefing Time"
         },
         "data_description": {
-          "wake_time": "When your household typically wakes up. Climate Advisor starts warming or cooling to your comfort temperature before this time.",
+          "wake_time": "When your household typically wakes up. Climate Advisor switches to your comfort temperature at this time.",
           "sleep_time": "When your household typically goes to bed. Climate Advisor switches to your away/sleep temperature at this time.",
+          "awake_schedule_entity": "Optional. A Home Assistant schedule that is on while your household is awake, so each day can have its own times: the start of a block is that day's wake-up time and its end is the bedtime. For a bedtime after midnight, continue the block on the next day. Gaps under 3 hours are ignored. A day without a block uses the Wake-up Time and Bedtime.",
           "briefing_time": "When to deliver the daily climate briefing notification with the day's forecast and HVAC plan."
         }
       },
@@ -1448,6 +1450,16 @@
           "description": "The Climate Advisor zone (config entry) this call applies to. Required: with more than one zone configured, HA's service registry has no other way to know which zone a call is meant for."
         }
       }
+    },
+    "get_schedule_week": {
+      "name": "Get schedule week",
+      "description": "Return a zone's next 7 days: when each comfort period applies, its temperatures, and the sleep hours. Empty for a zone with no weekly schedule. Read-only: nothing is changed.",
+      "fields": {
+        "entry_id": {
+          "name": "Zone",
+          "description": "The Climate Advisor zone (config entry) this call applies to. Required: with more than one zone configured, HA's service registry has no other way to know which zone a call is meant for."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1471,6 +1483,9 @@
     },
     "temperature_setting_heat_not_below_cool": {
       "message": "The heating temperature ({heat}) must be lower than the cooling temperature ({cool}) of the same setting. Nothing was changed."
+    },
+    "set_by_awake_schedule": {
+      "message": "The awake schedule {schedule} sets this time. Change it there, or clear Awake Schedule in this zone's Configure > Schedule to set the time here."
     }
   }
 }

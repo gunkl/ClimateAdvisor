@@ -3,13 +3,23 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.92] — 2026-12-23
+
+### Added
+- **#2004: See your week on the Status tab.** When a zone uses a Home Assistant schedule for its comfort periods or its awake hours, the **Next 24 hours** card gets **Day** and **Week** views: when each comfort period applies, its temperatures, and each night. Hover, tap or tab to a block for the details, including what comes first when two overlap. It is read-only; the times are edited in Home Assistant.
+- **#2004: The same calendar as a card for any dashboard.** Choose **Add card**, then **Climate Advisor schedule**, and pick the zone. Nothing to install.
+- **#2004: `climate_advisor.get_schedule_week`** returns the calendar for scripts and templates. Read-only.
+
+### Developer
+- #2004: `schedule_week.zone_schedule_week` builds the calendar once, for `settings_extra` (`schedule_week`, which replaces the unused `comfort_period_week`) and for the service. `ca_week_view.js` draws it on the Status tab and in the card; both dashboard cards share one base class in `ca_rooms_card.js`.
+
 ## [1.0.91] — 2026-12-23
 
 ### Added
-- **#2004: See your comfort periods for the next 7 days.** When a comfort period uses a Home Assistant schedule, the dashboard's Settings tab shows **Next 7 days**: each day's awake hours, which period applies when, and its heating and cooling temperatures. Where two periods overlap, or one runs into the sleep hours, it says which comes first. Today and the current time are marked. It is read-only, with a link to Home Assistant's helpers, where the times are edited.
+- **#2008: Each day can have its own wake-up time and bedtime.** Create a Home Assistant schedule that is on while your household is awake, one block a day from wake-up to bedtime, and pick it as **Awake Schedule** in Configure > Schedule. The night is the gap between two blocks, so later weekends or shift work need no automation. For a bedtime after midnight, continue the block on the next day. A day without a block, and a schedule that cannot be read, use the normal Wake-up Time and Bedtime. While a schedule is in use, the Wake-up time and Bedtime entities show the coming times and cannot be set. Left empty, nothing changes.
 
-### Developer
-- #2004: `schedule_week.build_schedule_week` builds the view; `settings_extra` sends it as `schedule_week` (it replaces `comfort_period_week`, which nothing displayed).
+### Fixed
+- **#2008: The help text for Wake-up Time was wrong.** It said Climate Advisor starts warming or cooling before this time. The comfort temperature starts at the wake-up time, as it always has.
 
 ## [1.0.90] — 2026-12-23
 

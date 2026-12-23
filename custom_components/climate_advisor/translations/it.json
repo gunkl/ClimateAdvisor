@@ -127,7 +127,7 @@
         },
         "data_description": {
           "zone_name": "Un nome breve per questa zona (ad es. \"Camera da letto\"). Mostrato in Impostazioni → Dispositivi e servizi e nel selettore di zona della dashboard. Suggerito dal nome della tua entità climatica: modificalo come preferisci.",
-          "wake_time": "L’ora in cui la tua famiglia di solito si sveglia. Prima di quest’ora Climate Advisor inizia a scaldare o raffreddare fino alla temperatura di comfort.",
+          "wake_time": "L’ora in cui la tua famiglia di solito si sveglia. A quest’ora Climate Advisor passa alla temperatura di comfort.",
           "sleep_time": "L’ora in cui la tua famiglia di solito va a letto. A quest’ora Climate Advisor passa alla temperatura di assenza/notturna.",
           "briefing_time": "Quando inviare la notifica del riepilogo climatico giornaliero con le previsioni del giorno e il piano di climatizzazione.",
           "briefing_notifications_enabled": "Invia il riepilogo giornaliero programmato come notifica push per questa zona. Solo la prima zona è attiva per impostazione predefinita, così una casa con più zone non invia una copia per zona. Potrai cambiarlo in seguito in Notifiche."
@@ -496,11 +496,13 @@
         "data": {
           "wake_time": "Ora della sveglia",
           "sleep_time": "Ora di andare a letto",
+          "awake_schedule_entity": "Pianificazione delle ore di veglia",
           "briefing_time": "Ora del riepilogo giornaliero"
         },
         "data_description": {
-          "wake_time": "L’ora in cui la tua famiglia di solito si sveglia. Prima di quest’ora Climate Advisor inizia a scaldare o raffreddare fino alla temperatura di comfort.",
+          "wake_time": "L’ora in cui la tua famiglia di solito si sveglia. A quest’ora Climate Advisor passa alla temperatura di comfort.",
           "sleep_time": "L’ora in cui la tua famiglia di solito va a letto. A quest’ora Climate Advisor passa alla temperatura di assenza/notturna.",
+          "awake_schedule_entity": "Facoltativo. Una pianificazione di Home Assistant attiva mentre la tua famiglia è sveglia, così ogni giorno può avere i propri orari: l’inizio di un blocco è l’ora della sveglia di quel giorno e la sua fine è l’ora di andare a letto. Se vai a letto dopo mezzanotte, continua il blocco nel giorno successivo. Gli intervalli inferiori a 3 ore vengono ignorati. Un giorno senza blocco usa l’ora della sveglia e l’ora di andare a letto.",
           "briefing_time": "Quando inviare la notifica del riepilogo climatico giornaliero con le previsioni del giorno e il piano di climatizzazione."
         }
       },
@@ -1448,6 +1450,16 @@
           "description": "La zona di Climate Advisor (voce di configurazione) a cui si applica questa chiamata. Obbligatorio: con più di una zona configurata, il registro dei servizi di HA non ha altro modo di sapere a quale zona è destinata la chiamata."
         }
       }
+    },
+    "get_schedule_week": {
+      "name": "Ottieni la pianificazione della settimana",
+      "description": "Restituisce i prossimi 7 giorni di una zona: quando vale ogni periodo di comfort, le sue temperature e le ore di sonno. Vuoto per una zona senza pianificazione settimanale. Sola lettura: non cambia nulla.",
+      "fields": {
+        "entry_id": {
+          "name": "Zona",
+          "description": "La zona di Climate Advisor (voce di configurazione) a cui si applica questa chiamata. Obbligatorio: con più di una zona configurata, il registro dei servizi di HA non ha altro modo di sapere a quale zona è destinata la chiamata."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1471,6 +1483,9 @@
     },
     "temperature_setting_heat_not_below_cool": {
       "message": "La temperatura di riscaldamento ({heat}) deve essere inferiore alla temperatura di raffrescamento ({cool}) della stessa impostazione. Non è stato modificato nulla."
+    },
+    "set_by_awake_schedule": {
+      "message": "Questo orario è deciso dalla pianificazione delle ore di veglia {schedule}. Modificalo lì, oppure svuota «Pianificazione delle ore di veglia» nelle impostazioni di questa zona (Configura > Programma) per impostarlo qui."
     }
   }
 }

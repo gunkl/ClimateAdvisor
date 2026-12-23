@@ -1,0 +1,387 @@
+{
+ "unit": "°F",
+ "minute": 860,
+ "periods": [
+  {
+   "name": "Morning",
+   "heat": 71.0,
+   "cool": 77.0
+  },
+  {
+   "name": "Working from home",
+   "heat": 69.0,
+   "cool": 75.0
+  },
+  {
+   "name": "Movie night",
+   "heat": 71.0,
+   "cool": 74.0
+  },
+  {
+   "name": "Guests",
+   "heat": 71.0,
+   "cool": 77.0
+  },
+  {
+   "name": "Garden party",
+   "heat": 71.0,
+   "cool": 77.0
+  }
+ ],
+ "sleep": {
+  "heat": 64.0,
+  "cool": 72.0
+ },
+ "other": {
+  "heat": 68.0,
+  "cool": 74.0
+ },
+ "days": [
+  {
+   "date": "2026-12-23",
+   "blocks": [
+    {
+     "what": "sleep",
+     "from": 0,
+     "to": 360,
+     "start": 1290,
+     "end": 360,
+     "notes": [
+      {
+       "period": 0,
+       "by": "sleep",
+       "start": 330,
+       "end": 360
+      }
+     ]
+    },
+    {
+     "what": 0,
+     "from": 360,
+     "to": 540,
+     "start": 360,
+     "end": 540,
+     "notes": [
+      {
+       "period": 0,
+       "by": "sleep",
+       "start": 330,
+       "end": 360
+      }
+     ]
+    },
+    {
+     "what": 2,
+     "from": 1140,
+     "to": 1290,
+     "start": 1140,
+     "end": 1290,
+     "notes": [
+      {
+       "period": 2,
+       "by": "sleep",
+       "start": 1290,
+       "end": 1320
+      }
+     ]
+    },
+    {
+     "what": "sleep",
+     "from": 1290,
+     "to": 1440,
+     "start": 1290,
+     "end": 360,
+     "notes": [
+      {
+       "period": 2,
+       "by": "sleep",
+       "start": 1290,
+       "end": 1320
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "date": "2026-12-24",
+   "blocks": [
+    {
+     "what": "sleep",
+     "from": 0,
+     "to": 360,
+     "start": 1290,
+     "end": 360,
+     "notes": [
+      {
+       "period": 0,
+       "by": "sleep",
+       "start": 330,
+       "end": 360
+      }
+     ]
+    },
+    {
+     "what": 0,
+     "from": 360,
+     "to": 540,
+     "start": 360,
+     "end": 540,
+     "notes": [
+      {
+       "period": 0,
+       "by": "sleep",
+       "start": 330,
+       "end": 360
+      },
+      {
+       "period": 1,
+       "by": 0,
+       "start": 480,
+       "end": 540
+      }
+     ]
+    },
+    {
+     "what": 1,
+     "from": 540,
+     "to": 1020,
+     "start": 540,
+     "end": 1020,
+     "notes": [
+      {
+       "period": 1,
+       "by": 0,
+       "start": 480,
+       "end": 540
+      }
+     ]
+    },
+    {
+     "what": "sleep",
+     "from": 1290,
+     "to": 1440,
+     "start": 1290,
+     "end": 360
+    }
+   ]
+  },
+  {
+   "date": "2026-12-25",
+   "blocks": [
+    {
+     "what": "sleep",
+     "from": 0,
+     "to": 360,
+     "start": 1290,
+     "end": 360,
+     "notes": [
+      {
+       "period": 0,
+       "by": "sleep",
+       "start": 330,
+       "end": 360
+      }
+     ]
+    },
+    {
+     "what": 0,
+     "from": 360,
+     "to": 540,
+     "start": 360,
+     "end": 540,
+     "notes": [
+      {
+       "period": 0,
+       "by": "sleep",
+       "start": 330,
+       "end": 360
+      }
+     ]
+    },
+    {
+     "what": 2,
+     "from": 1140,
+     "to": 1290,
+     "start": 1140,
+     "end": 1290,
+     "notes": [
+      {
+       "period": 2,
+       "by": "sleep",
+       "start": 1290,
+       "end": 1320
+      }
+     ]
+    },
+    {
+     "what": "sleep",
+     "from": 1290,
+     "to": 1440,
+     "start": 1290,
+     "end": 435,
+     "notes": [
+      {
+       "period": 2,
+       "by": "sleep",
+       "start": 1290,
+       "end": 1320
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "blocks": [
+    {
+     "what": "sleep",
+     "from": 0,
+     "to": 435,
+     "start": 1290,
+     "end": 435
+    },
+    {
+     "what": "sleep",
+     "from": 1380,
+     "to": 1440,
+     "start": 1380,
+     "end": 435
+    }
+   ]
+  },
+  {
+   "date": "2026-12-27",
+   "blocks": [
+    {
+     "what": "sleep",
+     "from": 0,
+     "to": 435,
+     "start": 1380,
+     "end": 435
+    },
+    {
+     "what": "sleep",
+     "from": 1380,
+     "to": 1440,
+     "start": 1380,
+     "end": 360
+    }
+   ]
+  },
+  {
+   "date": "2026-12-28",
+   "blocks": [
+    {
+     "what": "sleep",
+     "from": 0,
+     "to": 360,
+     "start": 1380,
+     "end": 360,
+     "notes": [
+      {
+       "period": 0,
+       "by": "sleep",
+       "start": 330,
+       "end": 360
+      }
+     ]
+    },
+    {
+     "what": 0,
+     "from": 360,
+     "to": 540,
+     "start": 360,
+     "end": 540,
+     "notes": [
+      {
+       "period": 0,
+       "by": "sleep",
+       "start": 330,
+       "end": 360
+      }
+     ]
+    },
+    {
+     "what": "sleep",
+     "from": 1290,
+     "to": 1440,
+     "start": 1290,
+     "end": 360
+    }
+   ]
+  },
+  {
+   "date": "2026-12-29",
+   "blocks": [
+    {
+     "what": "sleep",
+     "from": 0,
+     "to": 360,
+     "start": 1290,
+     "end": 360,
+     "notes": [
+      {
+       "period": 0,
+       "by": "sleep",
+       "start": 330,
+       "end": 360
+      }
+     ]
+    },
+    {
+     "what": 0,
+     "from": 360,
+     "to": 540,
+     "start": 360,
+     "end": 540,
+     "notes": [
+      {
+       "period": 0,
+       "by": "sleep",
+       "start": 330,
+       "end": 360
+      },
+      {
+       "period": 1,
+       "by": 0,
+       "start": 480,
+       "end": 540
+      }
+     ]
+    },
+    {
+     "what": 1,
+     "from": 540,
+     "to": 1020,
+     "start": 540,
+     "end": 1020,
+     "notes": [
+      {
+       "period": 1,
+       "by": 0,
+       "start": 480,
+       "end": 540
+      }
+     ]
+    },
+    {
+     "what": "sleep",
+     "from": 1290,
+     "to": 1440,
+     "start": 1290,
+     "end": 360
+    }
+   ]
+  }
+ ],
+ "untimed": [
+  {
+   "period": 3,
+   "reason": "on_off"
+  },
+  {
+   "period": 4,
+   "reason": "unreadable"
+  }
+ ]
+}

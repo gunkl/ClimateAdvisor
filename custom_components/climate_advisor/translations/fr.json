@@ -127,7 +127,7 @@
         },
         "data_description": {
           "zone_name": "Un nom court pour cette zone (p. ex. \"Chambre\"). Affiché dans Paramètres → Appareils et services et dans le sélecteur de zone du tableau de bord. Proposé d’après le nom de votre entité climat ; modifiez-le à votre guise.",
-          "wake_time": "L’heure à laquelle votre foyer se réveille habituellement. Climate Advisor commence à chauffer ou à rafraîchir jusqu’à votre température de confort avant cette heure.",
+          "wake_time": "L’heure à laquelle votre foyer se réveille habituellement. À cette heure, Climate Advisor passe à votre température de confort.",
           "sleep_time": "L’heure à laquelle votre foyer se couche habituellement. À cette heure, Climate Advisor passe à votre température d’absence/de nuit.",
           "briefing_time": "Quand envoyer la notification du bilan climatique quotidien avec les prévisions du jour et le plan de chauffage/climatisation.",
           "briefing_notifications_enabled": "Envoie le bilan quotidien programmé sous forme de notification push pour cette zone. Seule la première zone est activée par défaut, afin qu’un foyer multizone n’envoie pas une copie par zone. Vous pourrez le modifier plus tard dans Notifications."
@@ -496,11 +496,13 @@
         "data": {
           "wake_time": "Heure du réveil",
           "sleep_time": "Heure du coucher",
+          "awake_schedule_entity": "Planning d’éveil",
           "briefing_time": "Heure du bilan quotidien"
         },
         "data_description": {
-          "wake_time": "L’heure à laquelle votre foyer se réveille habituellement. Climate Advisor commence à chauffer ou à rafraîchir jusqu’à votre température de confort avant cette heure.",
+          "wake_time": "L’heure à laquelle votre foyer se réveille habituellement. À cette heure, Climate Advisor passe à votre température de confort.",
           "sleep_time": "L’heure à laquelle votre foyer se couche habituellement. À cette heure, Climate Advisor passe à votre température d’absence/de nuit.",
+          "awake_schedule_entity": "Facultatif. Un planning Home Assistant activé tant que votre foyer est éveillé, pour que chaque jour ait ses propres heures : le début d’un bloc est l’heure du réveil de ce jour et sa fin est l’heure du coucher. Pour un coucher après minuit, prolongez le bloc sur le jour suivant. Les trous de moins de 3 heures sont ignorés. Un jour sans bloc utilise l’heure du réveil et l’heure du coucher.",
           "briefing_time": "Quand envoyer la notification du bilan climatique quotidien avec les prévisions du jour et le plan de chauffage/climatisation."
         }
       },
@@ -1448,6 +1450,16 @@
           "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné."
         }
       }
+    },
+    "get_schedule_week": {
+      "name": "Obtenir le planning de la semaine",
+      "description": "Renvoie les 7 prochains jours d’une zone : quand chaque période de confort s’applique, ses températures et les heures de sommeil. Vide pour une zone sans planning hebdomadaire. Lecture seule : rien n’est modifié.",
+      "fields": {
+        "entry_id": {
+          "name": "Zone",
+          "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1471,6 +1483,9 @@
     },
     "temperature_setting_heat_not_below_cool": {
       "message": "La température de chauffage ({heat}) doit être inférieure à la température de climatisation ({cool}) du même réglage. Rien n’a été modifié."
+    },
+    "set_by_awake_schedule": {
+      "message": "Le planning d’éveil {schedule} fixe cette heure. Modifiez-la dans ce planning, ou videz « Planning d’éveil » dans les paramètres de cette zone (Configurer > Planification) pour régler l’heure ici."
     }
   }
 }

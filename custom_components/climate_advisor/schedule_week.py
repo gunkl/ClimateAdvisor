@@ -22,7 +22,7 @@ from homeassistant.util import dt as dt_util
 from .automation import _in_sleep_window
 from .comfort_periods import LivePeriods, live_periods
 from .const import DEFAULT_COMFORT_COOL, DEFAULT_COMFORT_HEAT, DEFAULT_SLEEP_COOL, DEFAULT_SLEEP_HEAT
-from .schedule_times import SCHEDULE_TIME_KEYS, parse_schedule_time, schedule_time
+from .schedule_times import SCHEDULE_TIME_KEYS, parse_schedule_time, schedule_time, sleep_plan
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_temp
 from .week_schedule import SCHEDULE_DOMAIN
 
@@ -40,7 +40,10 @@ def _minute(at: datetime) -> int:
 
 
 def _night_edges(config: Mapping[str, Any], start: datetime, end: datetime) -> list[datetime]:
-    """Every wake-up and bedtime from ``start`` (a midnight) to ``end``."""
+    """Every wake-up and bedtime from ``start`` (a midnight) to ``end``: an awake schedule's own, else the fixed times."""
+    plan = sleep_plan(config)
+    if plan is not None:
+        return plan.events(start, end)
     times = [t for t in (parse_schedule_time(schedule_time(config, key)) for key in SCHEDULE_TIME_KEYS) if t]
     days = range((end - start).days + 1)
     return [datetime.combine(start.date() + d * _DAY, t, tzinfo=start.tzinfo) for d in days for t in times]
@@ -74,11 +77,12 @@ def _untimed(live: LivePeriods) -> list[dict[str, Any]]:
 def build_schedule_week(config: Mapping[str, Any], live: LivePeriods | None, now: datetime) -> dict[str, Any] | None:
     """The calendar's data, or None for a zone with no weekly schedule to show."""
     periods = live.periods if live is not None else ()
-    if live is None or not any(p.entity.startswith(f"{SCHEDULE_DOMAIN}.") for p in periods):
+    if sleep_plan(config) is None and not any(p.entity.startswith(f"{SCHEDULE_DOMAIN}.") for p in periods):
         return None
-    untimed = _untimed(live)
+    untimed = _untimed(live) if live is not None else []
     skipped = {u["period"] for u in untimed}
-    drawn = [(i, live.weeks[p.entity]) for i, p in enumerate(periods) if i not in skipped]
+    weeks = live.weeks if live is not None else {}
+    drawn = [(i, weeks[p.entity]) for i, p in enumerate(periods) if i not in skipped]
 
     first = _midnight(now.date(), now)
     lo, hi = first - _DAY, _midnight(now.date() + (DAYS_AHEAD + 1) * _DAY, now)  # a day either side: whole nights

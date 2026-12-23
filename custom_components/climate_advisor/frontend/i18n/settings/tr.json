@@ -399,6 +399,8 @@
   "settings.tou_during.lower": "Düşür",
   "settings.tou_lower_by": "Düşürme miktarı",
   "settings.tou_during.off": "Kapalı",
+  "settings.awake_schedule_entity.description": "İsteğe bağlı. Haneniz uyanıkken açık olan bir Home Assistant programı; böylece her günün kendi saatleri olabilir: bir bloğun başlangıcı o günün uyanma saati, bitişi ise yatma saatidir. Gece yarısından sonra yatıyorsanız bloğu ertesi güne devam ettirin. 3 saatten kısa boşluklar yok sayılır. Bloğu olmayan bir gün, uyanma saatini ve yatma saatini kullanır.",
+  "settings.awake_schedule_entity.label": "Uyanık olma programı",
   "settings.periods.entity": "Zamanlama veya açık/kapalı varlığı",
   "settings.periods.heat": "Isıtma sıcaklığı",
   "settings.periods.cool": "Soğutma sıcaklığı",

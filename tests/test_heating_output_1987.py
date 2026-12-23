@@ -22,6 +22,8 @@ if "homeassistant" not in sys.modules:
 
     _install_ha_stubs()
 
+from custom_components.climate_advisor import emitter_shadow, v4_shadow  # noqa: E402
+from custom_components.climate_advisor import heating_demand as hd  # noqa: E402
 from custom_components.climate_advisor import heating_output as ho  # noqa: E402
 from custom_components.climate_advisor import predictor_v4 as p4  # noqa: E402
 from custom_components.climate_advisor.chart_log import ChartStateLog  # noqa: E402
@@ -264,17 +266,28 @@ def output_error(house, *, setback=6.0, a_o=A_O, q_h=Q_H):
     return 100 * sum(errs) / len(errs)
 
 
-def fit_house(rows):
-    samples = p4.samples_from_chart_log(rows, tz=UTC)
-    model = p4.fit(samples, primary="_ca", sensors=["_ca"], tz=UTC, now=samples[-1].ts)
-    return model.house if isinstance(model.house, dict) else dict(zip(p4.HOUSE_KEYS, model.house, strict=True))
+def nightly_fit(rows, tau):
+    """``(house, why the Heating demand sensor is empty or None)`` from the zone's real nightly fit."""
+    common = {"chart_entries": rows, "snapshots_fn": None, "tz": UTC, "now": datetime.fromisoformat(rows[-1]["ts"])}
+    if tau < 0.1:
+        model = v4_shadow.run_fit(**common, primary="_ca", sensors=["_ca"])[0]
+    else:
+        model = emitter_shadow.run_fit(**common, heating_system="radiators")[0]
+    return model["house"], hd.not_learned_reason(model["house"], model.get(hd.CHECK_KEY))
 
 
-def test_the_nightly_fit_learns_a_modulating_home_only_when_it_sees_the_output():
-    rows = modulating_rows()
+@pytest.mark.parametrize("tau", [0.03, 1.0])  # forced air (standard model), radiators
+def test_a_modulating_home_gets_a_heating_demand_only_when_the_output_is_seen(tau):
+    """The real nightly fits: with the setting the Heating demand sensor gets a right number; without it the learned
+    share is far too high and the sensor stays empty."""
+    rows = modulating_rows(tau=tau)
     blind = [{k: v for k, v in r.items() if k != "heat_out"} for r in rows]
-    assert abs(output_error(fit_house(rows))) < 5
-    assert output_error(fit_house(blind)) > 20
+    seen_house, seen_why = nightly_fit(rows, tau)
+    blind_house, blind_why = nightly_fit(blind, tau)
+    assert abs(output_error(seen_house)) < 5
+    assert seen_why is None
+    assert output_error(blind_house) > 20
+    assert blind_why == hd.REASON_NO_OUTPUT
 
 
 # ---------------------------------------------------------------------------

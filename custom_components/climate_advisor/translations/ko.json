@@ -1086,6 +1086,32 @@
       "cool_threshold": {
         "name": "냉방 임계값"
       },
+      "heating_demand": {
+        "name": "난방 필요량",
+        "state_attributes": {
+          "learning": {
+            "name": "아직 학습 중"
+          },
+          "reason": {
+            "name": "이유",
+            "state": {
+              "learned": "학습 완료",
+              "standard_model_off": "표준 모델이 꺼져 있음",
+              "house_not_learned": "집의 특성을 아직 학습 중",
+              "output_not_learned": "난방 출력을 아직 측정하지 못함",
+              "few_heating_days": "난방한 날이 아직 부족함",
+              "error_too_large": "최근 오차가 너무 큼",
+              "temperature_unknown": "온도를 알 수 없음",
+              "heating_off": "난방이 꺼져 있음",
+              "held_window_open": "창문 열림: 마지막 값 유지",
+              "held_fireplace": "불이 켜져 있음: 마지막 값 유지"
+            }
+          },
+          "recent_error": {
+            "name": "최근 오차"
+          }
+        }
+      },
       "room_comfort_demand": {
         "name": "{room} 쾌적 요구",
         "state": {

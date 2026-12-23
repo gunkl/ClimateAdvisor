@@ -13,7 +13,7 @@ from typing import Any, cast
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfTemperature
+from homeassistant.const import PERCENTAGE, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -75,6 +75,8 @@ from .const import (
 )
 from .coordinator import ClimateAdvisorCoordinator
 from .entity import ClimateAdvisorEntity
+from .heating_demand import HEATING_DEMAND_KEY, REASON_HELD_FIRE, REASON_HELD_WINDOW, HeatingDemand
+from .heating_demand_live import heating_demand_now, zone_can_heat
 from .room_demand import STATE_COOL_NEEDED, STATE_HEAT_NEEDED, STATE_SATISFIED
 from .room_steering import PRIORITY_OPTIONS, uses_room_steering
 from .room_steering_live import (
@@ -140,6 +142,8 @@ async def async_setup_entry(
         ClimateAdvisorHeatThresholdSensor(coordinator, entry),
         ClimateAdvisorCoolThresholdSensor(coordinator, entry),
     ]
+    if zone_can_heat(coordinator):  # Issue #1987: not for a cool-only zone
+        entities.append(ClimateAdvisorHeatingDemandSensor(coordinator, entry))
 
     # Issue #1353 (R3a PR 3): two sensors per room of the zone, fed by one tracker that lives as long as the entry.
     # A room deleted by any route leaves no entity behind (also removed when the options flow deletes it).
@@ -853,6 +857,59 @@ class ClimateAdvisorCoolThresholdSensor(_ClimateAdvisorThresholdSensor):
     def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
         """Initialize the cool threshold sensor."""
         super().__init__(coordinator, entry, ATTR_COOL_THRESHOLD)
+
+
+class ClimateAdvisorHeatingDemandSensor(ClimateAdvisorBaseSensor):
+    """How much of its full output the zone's heating should give now, 0-100 % (Issue #1987, ``heating_demand``).
+
+    Information only, for the user's own automation; empty until learned. Asked once per write, so the state and its
+    attributes show one moment; re-read with every zone update and on the coordinator's 5-minute tick (the
+    windows-recommendation listeners) and written there only when it changed. Attributes: ``learning``, ``reason`` (a
+    plain code, ``heating_demand.REASONS``) and ``recent_error`` (points, whole days).
+    """
+
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_suggested_display_precision = 0
+
+    def __init__(self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry) -> None:
+        """Initialize the heating demand sensor."""
+        super().__init__(coordinator, entry, HEATING_DEMAND_KEY)
+        self._answer: HeatingDemand | None = None
+        self._last: int | None = None  # the last computed number, kept while a window is open or a fire burns
+
+    def _recompute(self) -> HeatingDemand:
+        answer = heating_demand_now(self.coordinator, self._last)
+        if answer.reason not in (REASON_HELD_WINDOW, REASON_HELD_FIRE):
+            self._last = answer.percent
+        self._answer = answer
+        return answer
+
+    @property
+    def native_value(self) -> int | None:
+        """The demand in percent; None (unknown) while learning or without a reading."""
+        return (self._answer or self._recompute()).percent
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """``learning``, ``reason`` and ``recent_error``."""
+        return (self._answer or self._recompute()).attributes()
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self.coordinator.async_add_windows_recommendation_listener(self._refresh))
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._recompute()
+        super()._handle_coordinator_update()
+
+    @callback
+    def _refresh(self) -> None:
+        """Re-read between cycles and write only when it changed."""
+        before = self._answer
+        if self._recompute() != before:
+            self.async_write_ha_state()
 
 
 class _ForecastTempSensor(ClimateAdvisorBaseSensor):

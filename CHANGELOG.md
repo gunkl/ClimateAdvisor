@@ -8,6 +8,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Added
 - **#1987 (alpha): Climate Advisor can learn from how hard your heating really works.** A modulating boiler or heat pump that runs for hours at a third of its power was learned as if it ran flat out. Choose an entity that reads its output from 0 to 100 as **Heating Output** (Configure, Core) and the nightly learning counts heating by the real output. Time it cannot be read, and heating recorded before you chose it, is left out. It applies to the main thermostat and changes no control; forecasts still picture the heating as on or off, which is why it is marked alpha. Without the setting, nothing changes.
 
+## [1.0.87] — 2026-12-23
+
+### Added
+- **#1987: New Heating demand sensor, 0 to 100 %.** For heating that turns up and down (a heat pump's water temperature, a positional valve, a staged heater), each zone that can heat gets a sensor that says how much of its full output the heating should give right now to hold the temperature in force. Your own automation can follow it; Climate Advisor never sends it to a device. It learns your house by itself, checks itself every night against the last heating days, and stays empty, with the reason, until it is accurate enough. The [settings guide](docs/configuration-options.md#heating-demand-issue-1987) has an example for a water temperature.
+
 ## [1.0.86] — 2026-12-23
 
 ### Added

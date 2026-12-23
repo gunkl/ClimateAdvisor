@@ -59,6 +59,8 @@ What changes:
 - While the entity cannot be read, heating time is left out of the learning. It is never counted as full power.
 - Heating recorded before you chose the entity is left out too, so the model relearns your heating over the next week or
   so. Until a new model is usable, the one in use is kept.
+- The [Heating demand](#heating-demand-issue-1987) sensor can then learn a modulating home. Without the real output it
+  stays empty there.
 - It applies to the main thermostat. An extra thermostat's heating still counts as full power.
 - Climate Advisor only reads the entity. No heating or cooling control changes.
 
@@ -666,7 +668,7 @@ A change to a toggle takes effect after it has held for about a minute, so a swi
 
 | Setting | What it does | Default | Values |
 |---|---|---|---|
-| **Wake-up Time** `wake_time` | When the household gets up. Climate Advisor starts heating or cooling early so the house is at comfort temperature by then. Also a `Wake-up time` entity that automations can set (see below); set a new time at least 2 hours before the bedtime that is currently set. | 06:30 | A time of day |
+| **Wake-up Time** `wake_time` | When the household gets up. The comfort temperatures apply from this time; Climate Advisor does not heat or cool ahead of it, so set it a little earlier if you want the house comfortable when you get up. Also a `Wake-up time` entity that automations can set (see below); set a new time at least 2 hours before the bedtime that is currently set. | 06:30 | A time of day |
 | **Bedtime** `sleep_time` | When the household goes to bed. The sleep temperatures apply from here until wake-up. Also a `Bedtime` entity that automations can set (see below); set a new time at least 2 hours before the bedtime that is currently set. | 22:30 | A time of day |
 | **Daily Briefing Time** `briefing_time` | When the daily briefing (today's forecast, the plan and what to do with windows) is built and sent. | 06:00 | A time of day |
 
@@ -674,7 +676,7 @@ A change to a toggle takes effect after it has held for about a minute, so a swi
 
 Each zone's device has a **Wake-up time** and a **Bedtime** entity (type `time`, in the device's Configuration section). They show the two Settings values and can be set from an automation, a dashboard or a voice assistant, for a Workday sensor, a school calendar or shift work. They are not new settings: the entity and the Settings page are the same two values, so a change in either shows in the other and it is kept across restarts. Times are your local clock time.
 
-- **What follows a change.** Climate Advisor plans from the new time from its next planning step: the wake-up and bedtime timers move (the old time stops firing and the new one fires once), the early turn-down before bedtime, the pre-heat before wake-up, the overnight pre-cool, the briefing and the chart's sleep band all use it.
+- **What follows a change.** Climate Advisor plans from the new time from its next planning step: the wake-up and bedtime timers move (the old time stops firing and the new one fires once), the early turn-down before bedtime, the overnight pre-cool, the briefing and the chart's sleep band all use it.
 - **Set new times at least 2 hours before the bedtime that is currently set** (20:30 for the default 22:30; earlier is always fine). On a radiator or underfloor home the early turn-down can start up to 90 minutes before bedtime, and it works from the bedtime that is set at that moment. The overnight pre-cool follows a change made before it starts. The daily briefing (06:00 by default) describes today's times, so set those the evening before.
 - **A late change is allowed at any time.** What a step has already decided stays decided (an early turn-down that has started, a pre-cool that has started), and the log says so. A wake-up time moved to a time already passed today applies from tomorrow. A change that would put the house back to sleep or wake it right now (a wake-up time moved later today, before bedtime, while you are up, a bedtime moved to a time that already passed today) waits: the entity and Settings show it at once, and it applies after the next bedtime or wake-up. A waiting change is saved, so if Climate Advisor restarts or reloads meanwhile it keeps waiting and applies at the same bedtime or wake-up. If that bedtime or wake-up came while Home Assistant was down, the new time applies as soon as Climate Advisor starts; if you set the time again while it was down, the latest time applies as soon as it starts. A restart with no change waiting behaves as it always did. Saving only the Wake-up time and/or Bedtime in Settings applies at once and does not ask for a reload; changing any other Schedule setting (such as the briefing time) still does.
 
@@ -724,6 +726,39 @@ automation:
 ```
 
 The entity id above is what a zone titled "Living Room" gets; check yours under Settings, Devices, Climate Advisor. The values are in the zone's unit (°F here).
+
+#### Different temperatures through the day
+
+For several time slots while you are home, different on each weekday if you like, use one Home Assistant [Schedule helper](https://www.home-assistant.io/integrations/schedule/) and one automation:
+
+1. Under Settings, Devices & services, Helpers, create a **Schedule** helper, here `schedule.day_temperatures`. Draw a block for each time slot on the 7-day view, as many a day as you need.
+2. Open each block and, under its additional data, enter that slot's temperature, for example `heat: 70`.
+3. Add this automation. `68` is your normal comfortable heating temperature, used outside the blocks.
+
+```yaml
+automation:
+  - alias: Different temperatures through the day
+    triggers:
+      - trigger: state
+        entity_id: schedule.day_temperatures
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: state
+        entity_id: schedule.day_temperatures
+        state: ["on", "off"]
+    actions:
+      - action: number.set_value
+        target:
+          entity_id: number.living_room_comfortable_heating_temperature
+        data:
+          value: "{{ state_attr('schedule.day_temperatures', 'heat') | default(68, true) }}"
+```
+
+- For cooling, add `cool: 74` to the blocks and a second action for `number.living_room_comfortable_cooling_temperature`. Keep heat below cool in every slot: an impossible pair is refused.
+- Slots change the temperature while you are home and awake. From bedtime to wake-up the sleep temperatures apply, and while you are out the Away or Vacation ones.
+- Each slot's temperature applies from its start time. To have the house warm by 6:00, start the slot a little earlier.
+- Turn off the thermostat's own schedule (for example in the ecobee app). Otherwise it changes the temperature too, and Climate Advisor takes that for a manual change.
 
 ## TOU Scheduler
 
@@ -821,6 +856,68 @@ Learning only ever gives advice: suggestions never change your settings on their
 | **Energy Rate** `energy_rate` | What one kilowatt-hour costs you, in your currency. With the two power settings it lets the dashboard estimate each day's cost. Leave all three blank to show no cost. | Blank | 0.0001–10 per kWh |
 | **Heating Power** `heat_power_kw` | The average electrical power your heating draws while it runs (nameplate or a smart plug). For the cost estimate only. | Blank | 0.1–50 kW |
 | **Cooling Power** `cool_power_kw` | The average electrical power your cooling draws while it runs. For the cost estimate only. | Blank | 0.1–50 kW |
+
+### Heating demand (Issue #1987)
+
+For heating that can be turned up and down, not only on and off: a heat pump or boiler with an adjustable water
+temperature, a positional valve, a staged heater. `sensor.<zone>_heating_demand` says how much of its full output the
+heating should give right now, from 0 to 100 %, to hold the temperature in force (the Heat Threshold: pre-heat, setback,
+time-of-use, Away and the safe temperatures included). It is information only: Climate Advisor never sends it to a
+device. A zone that can only cool does not have it.
+
+The number is what your house loses at that temperature with today's outdoor temperature and the usual sun, as a share of
+what your heating can give, plus 20 points for each °F (36 for each °C) the room is below the target, and less when it is
+above.
+
+It calibrates itself. Climate Advisor relearns the house every night and then checks the last heating days: how much
+output the house needed against how much the heating gave. The sensor is empty (unknown) until that check passes.
+Attributes:
+
+| Attribute | Meaning |
+|---|---|
+| `learning` | true while the sensor is empty because it is still learning |
+| `reason` | `learned`, or why there is no new number: see below |
+| `recent_error` | The usual error of a whole day in the last heating days, in points; above 6 the sensor stays empty |
+
+| Reason | What it means |
+|---|---|
+| `house_not_learned` | No usable model of your house yet |
+| `standard_model_off` | Forced air only: the Standard model is neither the prediction engine nor the comparison engine |
+| `few_heating_days` | Fewer than 3 whole days with heating (doors and windows shut) in the last 30. Also each autumn until it is cold again |
+| `output_not_learned` | Climate Advisor cannot tell what your heating's full output is, often because it modulates and only reports "heating". If it reports its real output, choose that as [Heating Output](#heating-output-alpha-issue-1987); a night setback helps too |
+| `error_too_large` | The check of the last heating days was off by more than 6 points |
+| `temperature_unknown` | No indoor or outdoor temperature right now |
+| `heating_off` | The season setting or an outdoor lockout keeps heating off: the sensor shows 0 |
+| `held_window_open`, `held_fireplace` | A door or window is open, or a fire burns: the last number is kept (empty after a restart) |
+
+**Example: a water temperature from the demand.** The two numbers are your device's own: here 86 °F (30 °C) is the lowest
+useful water temperature and 122 °F (50 °C) the highest the floor or radiators may get. Never remove the device's own
+limits. While the sensor is empty the automation does nothing, so the device keeps its last setting or its own curve.
+
+```yaml
+automation:
+  - alias: "Water temperature follows the heating demand"
+    triggers:
+      - trigger: state
+        entity_id: sensor.home_heating_demand
+        for: "00:05:00"
+    conditions:
+      - condition: template
+        value_template: "{{ is_number(states('sensor.home_heating_demand')) }}"
+    actions:
+      - variables:
+          lowest: 30
+          highest: 50
+          demand: "{{ states('sensor.home_heating_demand') | float }}"
+      - action: number.set_value
+        target:
+          entity_id: number.heat_pump_water_temperature
+        data:
+          value: "{{ (lowest + (highest - lowest) * demand / 100) | round(0) }}"
+```
+
+If your device turns itself off below a certain output, let your automation turn it off at a low demand (for example
+under 10 %) instead of holding the lowest temperature.
 
 ### Thermal learning switch (Issue #1545)
 

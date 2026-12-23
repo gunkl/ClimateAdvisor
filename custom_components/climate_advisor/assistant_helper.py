@@ -1019,25 +1019,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         "offers suggestions on the Analysis tab. The Thermal learning switch pauses the learning.",
         steps=(
             GuideStep(("learning_enabled", "adaptive_setback_enabled", "weather_bias_enabled", "max_setback_depth_f")),
-            # Issue #1987 (alpha): a device that adjusts its power
-            GuideStep(
-                ("heating_output_entity",),
-                "Optional, early test: for a boiler or heat pump that adjusts its power, choose the entity that reads "
-                "its output from 0 to 100, so the learning does not count every heating minute as full power.",
-            ),
         ),
         doc="docs/configuration-options.md#learning--behavior",
-        aliases=(
-            "learning",
-            "suggestions",
-            "thermal learning",
-            "thermal model",
-            "reset learning",
-            "heating output",
-            "modulating boiler",
-            "modulating heat pump",
-            "inverter heat pump",
-        ),
+        aliases=("learning", "suggestions", "thermal learning", "thermal model", "reset learning"),
         entities=("switch.thermal_learning",),
         services=("respond_to_suggestion", "reset_learning_data"),
     ),
@@ -1075,6 +1059,38 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "radiator overshoot",
             "stored heat",
         ),
+    ),
+    "heating_demand": FeatureGuide(
+        title="Heating demand (0-100 %) for heating that turns up and down",
+        summary="A sensor that says how much of its full output the heating should give now to hold the temperature in "
+        "force. Your own automation can map it to a water temperature, a valve opening or a stage. It is information "
+        "only, learns by itself and is empty until it is accurate enough.",
+        needs=("Heating Climate Advisor has watched for a few heating days.",),
+        steps=(
+            # Issue #1987 (alpha): a device that adjusts its power
+            GuideStep(
+                ("heating_output_entity",),
+                "Optional, early test: for a boiler or heat pump that adjusts its power, choose the entity that reads "
+                "its output from 0 to 100, so the learning does not count every heating minute as full power. "
+                "Without it the sensor may stay empty.",
+            ),
+            GuideStep(
+                note="Wait until the zone's Heating demand sensor shows a number; its reason attribute says what "
+                "is still missing."
+            ),
+            GuideStep(note="Use it in your own automation, and keep your device's own lowest and highest settings."),
+        ),
+        doc="docs/configuration-options.md#heating-demand-issue-1987",
+        aliases=(
+            "heating demand",
+            "heating output",
+            "modulating",
+            "heat pump output",
+            "flow temperature",
+            "water temperature",
+            "valve",
+        ),
+        entities=("sensor.heating_demand",),
     ),
     "comfort_tuning": FeatureGuide(
         title="Fine-tuning heating and cooling",

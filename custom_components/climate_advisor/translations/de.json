@@ -1086,6 +1086,32 @@
       "cool_threshold": {
         "name": "Kühlschwelle"
       },
+      "heating_demand": {
+        "name": "Heizbedarf",
+        "state_attributes": {
+          "learning": {
+            "name": "Lernt noch"
+          },
+          "reason": {
+            "name": "Grund",
+            "state": {
+              "learned": "Gelernt",
+              "standard_model_off": "Standardmodell ist aus",
+              "house_not_learned": "Lernt Ihr Haus noch kennen",
+              "output_not_learned": "Heizleistung noch nicht gemessen",
+              "few_heating_days": "Noch zu wenige Heiztage",
+              "error_too_large": "Letzter Fehler ist zu groß",
+              "temperature_unknown": "Temperatur unbekannt",
+              "heating_off": "Heizung ist aus",
+              "held_window_open": "Fenster offen: letzter Wert bleibt",
+              "held_fireplace": "Feuer brennt: letzter Wert bleibt"
+            }
+          },
+          "recent_error": {
+            "name": "Letzter Fehler"
+          }
+        }
+      },
       "room_comfort_demand": {
         "name": "{room} Komfortbedarf",
         "state": {

@@ -250,7 +250,7 @@ def test_a_linked_room_follows_its_main_zones_window():
     main, room = Zone(), Zone({"comfort_heat": 66.0})
     sent = Writes(room).sent
     main.set(2 * H, 3 * H)
-    stop = room.arrival.follow(main.arrival)
+    room.arrival.follow(main.arrival)
     with room.clock.installed():
         room.arrival.resolve()
     assert room.arrival.window.latest == START + 3 * H and room.arrival.plan.goal == 66.0
@@ -265,9 +265,17 @@ def test_a_linked_room_follows_its_main_zones_window():
     assert room.arrival.window is None and not [
         k for k in sent if "arrival" in str(k)
     ]  # over here too, and the main zone tells it
-    stop()
+    main.set(4 * H, 5 * H)
+    started = room.arrival.window
+    room.arrival.follow(main.arrival)  # the main zone was loaded again: the same window goes on
+    assert room.arrival.window is started and main.arrival._followers == [room.arrival]
+    room.arrival.follow(None)  # disabled or deleted
+    assert room.arrival.window is None and not main.arrival._followers
     main.set(4 * H, 5 * H)
     assert room.arrival.window is None
+    room.arrival.follow(main.arrival)
+    room.arrival.shutdown()
+    assert not main.arrival._followers
 
 
 def test_a_linked_rooms_own_window_is_not_cleared_with_the_main_one():

@@ -93,6 +93,7 @@
     "lifecycle_dispatcher.py": 100.0,
     "lifecycle_events.py": 100.0,
     "linked_zones.py": 98.5,
+    "linked_zones_live.py": 94.0,
     "llm.py": 96.8,
     "log_capture.py": 100.0,
     "nat_vent_cycling.py": 100.0,

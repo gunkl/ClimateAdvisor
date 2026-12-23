@@ -9,8 +9,11 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
+
+from tests_ha.test_zone_param_1418 import _add_zone
 
 pytestmark = pytest.mark.house
 CONFIG = {
@@ -137,3 +140,45 @@ async def test_the_button_pressed_at_home_or_just_after_leaving(make_house):
     assert house.coordinator.arrival.preparing and round(house.thermostat.setpoint_f) == 68
     await house.advance(minutes=80)
     assert house.coordinator.arrival.window is None and round(house.thermostat.setpoint_f) == 61
+
+
+async def test_a_linked_room_gets_ready_for_the_main_zones_window(make_house):
+    """The window is set once, on the main zone; its room has it too, also after either zone is loaded again."""
+    house = await _house(make_house, "us")
+    hass, main = house.hass, house.ca_entry
+    sim, room = await _add_zone(hass, house, "Bedroom", 66.0, 78.0)
+
+    async def _reload(entry):
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+
+    def _room_window():
+        return room.runtime_data.arrival.window
+
+    try:
+        hass.config_entries.async_update_entry(room, data={**room.data, "linked_main_zone": main.entry_id})
+        await _reload(room)
+        assert room.runtime_data._occupancy_mode == "away"
+        now = dt_util.now()
+        await _call(house, "set_arrival_window", earliest=now + timedelta(hours=6), latest=now + timedelta(hours=8))
+        latest = main.runtime_data.arrival.window.latest
+        assert _room_window().latest == latest and room.runtime_data.arrival.to_state() is None
+        await _reload(room)
+        assert _room_window().latest == latest
+        await _reload(main)
+        assert main.runtime_data.arrival.window.latest == latest and _room_window().latest == latest
+        assert main.runtime_data.arrival._followers == [room.runtime_data.arrival]
+        await _call(house, "clear_arrival_window")
+        assert _room_window() is None
+        await _call(house, "set_arrival_window", earliest=now + timedelta(hours=6), latest=now + timedelta(hours=8))
+        assert _room_window() is not None
+        await hass.config_entries.async_set_disabled_by(main.entry_id, ConfigEntryDisabler.USER)
+        await hass.async_block_till_done()
+        assert _room_window() is None  # its own again
+        await hass.config_entries.async_set_disabled_by(main.entry_id, None)
+        await hass.async_block_till_done()
+        assert _room_window().latest == latest
+    finally:
+        for entry in (room, sim):
+            await hass.config_entries.async_remove(entry.entry_id)
+        await hass.async_block_till_done()

@@ -24,7 +24,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.start import async_at_started
 
-from . import ai_settings_sync, i18n, log_capture, room_steering, rooms, zone_registry
+from . import ai_settings_sync, i18n, linked_zones, linked_zones_live, log_capture, room_steering, rooms, zone_registry
 from .ai_limits import preferred_ai_task_entity
 from .api import API_VIEWS, ZONELESS_VIEWS
 from .const import (
@@ -843,7 +843,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEntr
     # Issue #1353 step 4: the bedroom (sleep) sensor is one Rooms entry; make the list agree with the old key first.
     _reconcile_bedroom_room(hass, entry)
 
-    coordinator = ClimateAdvisorCoordinator(hass, dict(entry.data), entry_id=entry.entry_id)
+    # Issue #1986: a room zone runs with its main zone's home/away and high-cost hours; every other zone with its own.
+    coordinator = ClimateAdvisorCoordinator(hass, linked_zones_live.settings_for(hass, entry), entry_id=entry.entry_id)
 
     # Restore persisted state from last run (before setup registers listeners)
     await coordinator.async_restore_state()
@@ -878,6 +879,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEntr
     # same throttle token as its WARNING log line, so the two stay in
     # lockstep by construction instead of by two independently-maintained
     # conditions. See zone_registry.py's get_default_coordinator().
+
+    linked_zones_live.update_rooms(hass, entry.entry_id)  # Issue #1986: this zone's rooms take what changed here
+    linked_zones_live.follow_arrival(hass, entry)  # Issue #1981: and this zone, as a room, the expected arrival
+    if linked_zones.main_zone_id(entry.data) is not None:
+        ir.async_delete_issue(hass, DOMAIN, linked_zones_live.removed_issue_id(entry.entry_id))
 
     # Set up sensor platform
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -1005,8 +1011,10 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         f"{ISSUE_THERMOSTAT_RECALIBRATION}_{entry.entry_id}",  # Issue #1676
         f"{ISSUE_THERMAL_LEARNING_PAUSED}_{entry.entry_id}",  # Issue #1545
         f"{ISSUE_WEATHER_NO_FORECAST}_{entry.entry_id}",  # Issue #1860
+        linked_zones_live.removed_issue_id(entry.entry_id),  # Issue #1986
     ):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
+    linked_zones_live.unlink_rooms(hass, entry)  # Issue #1986: its rooms become ordinary zones, with a notice
     _update_builtin_claude_removed_issue(hass, removing_entry_id=entry.entry_id)  # Issue #1650
     # Issue #1880: the install is down to one zone: the "Ambiguous zone selection" card's problem is gone.
     if zone_registry.active_zone_count(hass, excluding=entry.entry_id) <= 1:
@@ -1031,6 +1039,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEnt
     # UNLOAD_IN_PROGRESS, so it is not in async_loaded_entries(); it is excluded by id as well, so the count does
     # not depend on that ordering.
     remaining = [eid for eid in zone_registry.loaded_zones(hass) if eid != entry.entry_id]
+    if entry.disabled_by is not None:
+        linked_zones_live.update_rooms(hass, entry.entry_id)  # Issue #1986: a disabled main zone is not followed
 
     # Issue #796 Transitional Safety Window: clear side of the zone_resolution_ambiguous Repairs issue once the
     # install is down to one zone. Issue #1880: counted from the configured, not-disabled zones (this one included),

@@ -95,6 +95,20 @@
           "fan_entity": "Climate Advisor 开关的风扇、开关或开关辅助元素(仅用于全屋风扇模式)。使用辅助元素,可以通过您自己的自动化运行任何风扇。"
         }
       },
+      "linked_zone": {
+        "title": "关联区域",
+        "description": "适用于住宅中有独立供暖或制冷、同时也由另一个区域服务的房间。将它关联到那个主区域（每个主区域最多 5 个房间）。普通区域请将“主区域”留空。",
+        "data": {
+          "linked_main_zone": "主区域",
+          "linked_follow_occupancy": "跟随在家/外出",
+          "linked_follow_high_cost": "跟随高峰时段"
+        },
+        "data_description": {
+          "linked_main_zone": "同时为这个房间供暖或制冷的区域。房间保留自己的温度、时间表和学习，并将自身设备的效果与主区域的热量分开学习。",
+          "linked_follow_occupancy": "开启：此房间使用主区域的在家/外出、度假和访客开关。如果主区域没有设置，则继续使用房间自己的开关。",
+          "linked_follow_high_cost": "开启：此房间使用主区域的分时电价计划。如果主区域没有设置，则继续使用房间自己的计划。"
+        }
+      },
       "occupancy": {
         "title": "在家状态感知",
         "description": "配置告诉 Climate Advisor 谁在家的开关实体。所有字段均为可选——不使用的功能请留空。",
@@ -205,6 +219,7 @@
           "schedule": "计划表",
           "scheduler": "分时电价调度器",
           "comfort_periods": "舒适时段",
+          "linked_zone": "关联区域",
           "notifications": "通知",
           "advanced": "学习与行为",
           "classification_thresholds": "日类型阈值",
@@ -584,6 +599,20 @@
           "delete_period": "开启并提交即可删除此时段。"
         }
       },
+      "linked_zone": {
+        "title": "关联区域",
+        "description": "适用于住宅中有独立供暖或制冷、同时也由另一个区域服务的房间。将它关联到那个主区域（每个主区域最多 5 个房间）。普通区域请将“主区域”留空。",
+        "data": {
+          "linked_main_zone": "主区域",
+          "linked_follow_occupancy": "跟随在家/外出",
+          "linked_follow_high_cost": "跟随高峰时段"
+        },
+        "data_description": {
+          "linked_main_zone": "同时为这个房间供暖或制冷的区域。房间保留自己的温度、时间表和学习，并将自身设备的效果与主区域的热量分开学习。",
+          "linked_follow_occupancy": "开启：此房间使用主区域的在家/外出、度假和访客开关。如果主区域没有设置，则继续使用房间自己的开关。",
+          "linked_follow_high_cost": "开启：此房间使用主区域的分时电价计划。如果主区域没有设置，则继续使用房间自己的计划。"
+        }
+      },
       "notifications": {
         "title": "通知偏好",
         "description": "选择您要接收哪些通知以及通过哪些渠道。推送通知发送到您的手机应用；电子邮件通知通过 send_email 服务发送。安全通知（例如全屋风扇与制热或空调同时运行）始终发送，没有开关。",
@@ -832,6 +861,10 @@
           "weather_no_forecast_warning": "此天气服务不提供每日、每日两次或逐小时预报，因此 Climate Advisor 将根据当前室外温度安排每一天。再次提交可保留此服务，或选择其他天气服务。"
         }
       }
+    },
+    "linked_main_removed": {
+      "title": "主区域已删除",
+      "description": "{zone} 曾关联到 {main}，而后者已被删除。{zone} 恢复为普通区域，使用自己的在家状态和高峰时段设置。要关联到其他区域，请打开“配置”，然后选择“关联区域”。"
     },
     "reload_needed": {
       "title": "需要重新加载以应用配置更改。",

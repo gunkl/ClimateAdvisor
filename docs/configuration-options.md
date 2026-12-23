@@ -17,8 +17,9 @@ The wizard asks for these, in order. Each setting is explained in the Configure 
 3. **Setpoints:** comfort, away and sleep temperatures ([Temperature Setpoints](#temperature-setpoints)). The vacation temperatures are only in Configure.
 4. **Temperature sources:** indoor and outdoor source. If you pick a sensor or an input helper, the next screen asks which entity ([Temperature Sources](#temperature-sources)).
 5. **Doors/windows and fan:** sensors, polarity, fan mode, fan entity ([Sensors & Fan](#sensors--fan)). Timing and fan-feedback settings are only in Configure.
-6. **Occupancy:** home/away, vacation and guest toggles ([Occupancy](#occupancy)).
-7. **Schedule:** Zone Name, wake-up time, bedtime, briefing time and Daily Briefing Notifications ([Schedule](#schedule), [Notifications](#notifications)).
+6. **Linked zones:** only when you already have a zone: whether this one is a room of it ([Linked Zones](#linked-zones)). If the room uses that zone's home/away, the next step is skipped.
+7. **Occupancy:** home/away, vacation and guest toggles ([Occupancy](#occupancy)).
+8. **Schedule:** Zone Name, wake-up time, bedtime, briefing time and Daily Briefing Notifications ([Schedule](#schedule), [Notifications](#notifications)).
 
 **Change zone setup** (**⋮ → Reconfigure** on the zone) changes only the Weather Service, Thermostat and Notification Service. The zone keeps its learning and settings, including its Heating system (change that in Core Settings).
 
@@ -903,6 +904,22 @@ Other comfort temperatures at set times, for example a warmer morning or a day w
 - **Your settings are not touched.** The comfortable heating and cooling temperature entities and the Temperature Setpoints page keep showing your normal temperatures. A change to those applies outside the periods.
 - **Everything else works from the period's temperatures while it is on:** Prefer savings, time-of-use pre-heating and pre-cooling, room offsets, window cooling, the fireplace hold and the lowest and highest safe temperatures. The daily briefing's summary shows your normal temperatures and, below them, each period left today with its own temperatures and times.
 
+## Linked Zones
+
+For a room with its own heating or cooling, such as a bedroom with a mini-split, inside a home that another zone also heats or cools (Issue #1986). Give the room its own zone, then link that zone to the main one. Shown when there is another zone to link to. With no link, nothing changes.
+
+| Setting | What it does | Default | Values |
+|---|---|---|---|
+| **Main Zone** `linked_main_zone` | The zone that also heats or cools this room. Leave it blank for an ordinary zone. | Blank | One of your other zones |
+| **Follow Home and Away** `linked_follow_occupancy` | This room uses the main zone's Home/Away, Vacation and Guest toggles, so you set them up once. | On | On, Off |
+| **Follow High-Cost Hours** `linked_follow_high_cost` | This room uses the main zone's TOU schedules. | On | On, Off |
+
+- **Set it on the room, not on the main zone.** A main zone can have up to 5 rooms. A room can't be a main zone, and a main zone can't be a room.
+- **Each zone stays its own zone.** The room keeps its own temperatures, wake-up time and bedtime, comfort periods and learning. A zone with the bedroom's device can heat at night while the main zone rests.
+- **An [arrival window](#arrival-window) set on the main zone** applies to its rooms too, while they follow its Home and Away. Each room works out its own start time.
+- **It learns its own device.** The room records what the main zone does, so its forecast can tell its own heating from the warmth that comes from the rest of the house. This needs a few weeks with the link on.
+- **What it follows changes with the main zone.** Change the main zone's toggles or schedules and reload that zone; its rooms take them over. Your room's own toggles and schedules are kept, and come back when you turn a choice off or unlink the room. If the main zone has no toggles, or no schedules, the room's own stay in use.
+- **If the main zone is deleted,** its rooms become ordinary zones with their own settings, and a Repairs notice says so. While it is disabled, its rooms use their own settings too.
 ### Start early
 
 Heating or cooling normally starts at the time you set. With **Start early** on, it starts ahead, so the house is ready at that time. It is off by default and chosen per schedule: once for the Awake Schedule and once for each comfort period that uses a schedule helper. An on/off entity shows no times ahead, so it can't start early.

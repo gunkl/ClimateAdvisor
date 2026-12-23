@@ -35,6 +35,7 @@ from . import (
     entity_health,
     forecast_source,
     i18n,
+    linked_zones_live,
     log_capture,
     room_balance,
     room_targets,
@@ -53,6 +54,7 @@ from .const import (
     CONF_EMITTER_OVERSHOOT_CONTROL,
     CONF_FIREPLACE_ROOM_SENSOR,
     CONF_HEATING_SYSTEM,
+    CONF_LINKED_MAIN_ZONE,
     CONF_SECOND_CLIMATE_ENTITY,
     DEFAULT_EMITTER_OVERSHOOT_CONTROL,
     DEFAULT_HEATING_SYSTEM,
@@ -72,6 +74,7 @@ from .learning_exclusion import (
     REASON_RECAL,
     REASON_SECOND_SOURCE,
 )
+from .linked_zones import follows_high_cost, follows_occupancy, main_zone_id
 from .room_steering_live import STEERING_REASONS
 from .rooms import BEDROOM_SENSOR_STEER_ID, fire_room, stored_rooms
 from .safety_hold import AWAY_STRATEGY_SETBACK, away_strategy
@@ -453,7 +456,8 @@ class ExplainSettingTool(Tool):
         key = found.items[0]
         data = ah.explain_setting(key, texts)
         data["zones"] = [
-            {"zone": entry.title, **ah.current_fields(key, entry.data, title=entry.title)} for entry in entries
+            {"zone": entry.title, **ah.current_fields(key, _with_main_name(hass, entry), title=entry.title)}
+            for entry in entries
         ]
         return ToolResult(data=_scrubbed(hass, data))
 
@@ -707,6 +711,8 @@ def _feature_states(
             "heat": display_temp(comfort.heat, unit),
             "cool": display_temp(comfort.cool, unit),
         }
+    if (linked := _linked(hass, entry)) is not None:
+        out["linked_zones"] = linked
     if (early := getattr(coordinator, "early", None)) is not None and (start := early.running) is not None:
         out["starting_early"] = {
             "mode": start.mode,
@@ -719,6 +725,28 @@ def _feature_states(
         out["away_off"] = away_off
     out["learning"] = _learning(coordinator, data)
     return out
+
+
+def _with_main_name(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
+    """A zone's saved settings with its main zone's name instead of its id (Issue #1986)."""
+    data = dict(entry.data)
+    if main_zone_id(data) is not None:
+        data[CONF_LINKED_MAIN_ZONE] = zone_registry.resolve_zone_display_name(hass, data[CONF_LINKED_MAIN_ZONE])
+    return data
+
+
+def _linked(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any] | None:
+    """The zones this one is linked with (Issue #1986): its rooms, or its main zone and what it uses from there."""
+    if rooms := linked_zones_live.room_titles(hass, entry.entry_id):
+        return {"rooms": rooms}
+    main = linked_zones_live.main_entry(hass, entry.data)
+    if main is None:
+        return None
+    return {
+        "main_zone": main.title,
+        "uses_main_zone_home_away": follows_occupancy(entry.data, main.data),
+        "uses_main_zone_high_cost_hours": follows_high_cost(entry.data, main.data),
+    }
 
 
 def _away_off(

@@ -95,6 +95,9 @@ EXPECTED_KEYS = {
     "ventilation_outdoor_air_entity",
     "ventilation_level_entity",
     "heating_output_entity",  # Issue #1987
+    "linked_main_zone",  # Issue #1986
+    "linked_follow_occupancy",
+    "linked_follow_high_cost",
     "fan_state_entity",
     "fan_state_feedback",
     "fan_remote_entity",
@@ -153,6 +156,7 @@ VALID_CATEGORIES = {
     "schedule",
     "advanced",
     "occupancy",
+    "linked",
     "notifications",
     "ai_settings",
 }

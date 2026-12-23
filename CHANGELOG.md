@@ -3,13 +3,21 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.105] — 2026-12-23
+## [1.0.108] — 2026-12-23
 
 ### Added
 - **#1981: Come home to a comfortable house.** Tell Climate Advisor when somebody is expected, with the new action **Set arrival window** (an earliest and a latest time), from a dashboard button, an automation or a script. While everyone is away the house warms up or cools down so it is comfortable at the earliest time, starting at most 4 hours ahead. Somebody arriving ends the window. If nobody has come 15 minutes after the latest time (**Arrival Window Grace**, per zone), the Away or Vacation temperatures come back and you get one notification. The Status tab, the plan, the chart and the Activity list show it. A new estimate from the same trip moves the window without a pause in the heating, so an "I'm heading home" button can use a live travel time. Nothing changes until you set a window.
 
 ### Developer
 - #1981: `arrival_window.py` (pure) and `arrival_window_live.py` (`coordinator.arrival`); band context `arrival`; the lead time is `early_start.resolve_early_start`'s. Services `set_arrival_window` / `clear_arrival_window` return the window. New state key `arrival_window`, setting `arrival_grace_minutes`. The simulator gains an `arrival_window` event; its occupancy events now also reach `coordinator.arrival`.
+
+## [1.0.104] — 2026-12-23
+
+### Added
+- **#1986: Linked zones.** A room with its own heating or cooling, set up as its own zone, can be linked to the main zone that also serves it (Configure, then **Linked Zones**; also in setup). Up to 5 rooms per main zone. The room then learns its own device apart from the main zone's warmth, and uses the main zone's home/away and high-cost hours unless you turn that off. It keeps its own temperatures, schedule and learning. If the main zone is deleted, the room becomes an ordinary zone again and a notice says so. Zones you don't link stay as they are.
+
+### Developer
+- #1986: A room zone's running settings are its own plus the main zone's toggles and `schedules` (`linked_zones.running_settings`), never saved; `linked_zones_live.py` hands them over when the main zone loads, unloads or is deleted.
 
 ## [1.0.103] — 2026-12-23
 

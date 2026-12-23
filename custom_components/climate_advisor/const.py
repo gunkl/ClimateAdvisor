@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.105"
+VERSION = "1.0.108"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -305,6 +305,10 @@ CONF_VACATION_TOGGLE = "vacation_toggle_entity"
 CONF_VACATION_TOGGLE_INVERT = "vacation_toggle_invert"
 CONF_GUEST_TOGGLE = "guest_toggle_entity"
 CONF_GUEST_TOGGLE_INVERT = "guest_toggle_invert"
+# Issue #1986: a room zone's link to its main zone (``linked_zones``). An ordinary zone has none of these keys.
+CONF_LINKED_MAIN_ZONE = "linked_main_zone"  # the main zone's config entry id
+CONF_LINKED_FOLLOW_OCCUPANCY = "linked_follow_occupancy"  # default on: use the main zone's home / away / vacation
+CONF_LINKED_FOLLOW_HIGH_COST = "linked_follow_high_cost"  # default on: use the main zone's TOU schedules
 
 # Occupancy mode values
 OCCUPANCY_HOME = "home"
@@ -1020,6 +1024,7 @@ RECAL_ISSUE_QUIET_DAYS = 7
 # Issue #1860: per-zone Repairs notice (``<this>_<entry_id>``) when the weather service offers no daily, twice-daily
 # or hourly forecast.
 ISSUE_WEATHER_NO_FORECAST = "weather_no_forecast"
+ISSUE_LINKED_MAIN_REMOVED = "linked_main_removed"  # Issue #1986 (id + _<entry_id> of the room zone)
 
 # Issue #1194 (a): remote-sensor outer loop. While the comfort-facing indoor reading comes from a REMOTE
 # sensor (today: the bedroom sensor in the sleep window) CA nudges the thermostat's setpoint so the
@@ -1917,6 +1922,31 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             "When bedtime temperatures take effect. The system transitions to your sleep temperatures at this time."
         ),
         "category": "schedule",
+    },
+    CONF_LINKED_MAIN_ZONE: {  # Issue #1986
+        "label": "Main Zone",
+        "description": (
+            "The zone that also heats or cools this room. This room keeps its own temperatures, schedule and "
+            "learning, and learns its own device apart from the main zone's warmth."
+        ),
+        "category": "linked",
+    },
+    CONF_LINKED_FOLLOW_OCCUPANCY: {
+        "label": "Follow Home and Away",
+        "description": (
+            "On: this room uses the main zone's Home/Away, Vacation and Guest toggles. If the main zone has "
+            "none, this room's own stay in use."
+        ),
+        "category": "linked",
+        "default": True,
+    },
+    CONF_LINKED_FOLLOW_HIGH_COST: {
+        "label": "Follow High-Cost Hours",
+        "description": (
+            "On: this room uses the main zone's TOU schedules. If the main zone has none, this room's own stay in use."
+        ),
+        "category": "linked",
+        "default": True,
     },
     CONF_AWAKE_SCHEDULE_ENTITY: {  # Issue #2008
         "label": "Awake Schedule",
@@ -3168,6 +3198,7 @@ _METADATA_NO_DEFAULT: frozenset[str] = frozenset(
         "home_toggle_entity",
         "vacation_toggle_entity",
         "guest_toggle_entity",
+        CONF_LINKED_MAIN_ZONE,  # Issue #1986
         "ai_task_entity",
         CONF_FIREPLACE_ENTITY,
         CONF_FIREPLACE_ROOM_SENSOR,

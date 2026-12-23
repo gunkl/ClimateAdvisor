@@ -91,6 +91,7 @@ class ArrivalWindowLive:
         self._cancel: Callable[[], None] | None = None
         self._followers: list[ArrivalWindowLive] = []
         self._followed = False  # the window came from the main zone (``follow``)
+        self._main: ArrivalWindowLive | None = None
 
     # ---- what the rest of Climate Advisor asks ----
 
@@ -229,20 +230,33 @@ class ArrivalWindowLive:
 
     # ---- a room zone that is home and away with its main zone (Issue #1986) ----
 
-    def follow(self, main: ArrivalWindowLive) -> Callable[[], None]:
-        """Use ``main``'s window here from now on: a window set or cleared there is set or cleared here, and the one
-        there already is taken over at the next cycle. Each zone keeps its own lead time, temperatures and grace; only
-        the main zone sends the notice. An arrival ends each window through that zone's own occupancy. Returns the
-        function that stops it."""
-        main._followers.append(self)
-        if self.window is None and main.window is not None:
-            self.window, self._followed = replace(main.window, started_at=None), True
+    def follow(self, main: ArrivalWindowLive | None) -> None:
+        """Use ``main``'s window here from now on (None: only this zone's own). A window set or cleared there is set or
+        cleared here, and the one there already is taken over at the next cycle. Each zone keeps its own lead time,
+        temperatures and grace; only the main zone sends the notice. An arrival ends each window through that zone's own
+        occupancy. Called again when either zone is loaded again; a window that is still the same goes on."""
+        self._leave_main()
+        theirs = main.window if main is not None else None
+        if main is not None:
+            main._followers.append(self)
+            self._main = main
+        if theirs is None:
+            if self._followed:
+                self._forget()  # cleared, over, or no main zone any more
+        elif self.window is None or (
+            self._followed and (self.window.earliest, self.window.latest) != (theirs.earliest, theirs.latest)
+        ):
+            self.window, self._followed = replace(theirs, started_at=None), True
 
-        def _stop() -> None:
-            if self in main._followers:
-                main._followers.remove(self)
+    def _leave_main(self) -> None:
+        if self._main is not None and self in self._main._followers:
+            self._main._followers.remove(self)
+        self._main = None
 
-        return _stop
+    def shutdown(self) -> None:
+        """The zone is unloaded: no timer and no main zone holds on to it."""
+        self.unload()
+        self._leave_main()
 
     async def _async_follow(self, window: ArrivalWindow | None) -> None:
         if window is not None:

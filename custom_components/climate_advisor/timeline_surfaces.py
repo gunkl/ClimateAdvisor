@@ -933,9 +933,8 @@ _LEAD_REWRITES: tuple[tuple[str, str, str | None], ...] = (
     ("your change ends and CA ", "your change ends: ", Actor.CA.value),
     ("CA ", "", Actor.CA.value),
 )
-
-
-_COMFORT_PERIOD_LEAD = re.compile(r"^(comfort period .+? (?:starts|ends)), CA ")  # Issue #2004: the name varies
+# Issue #2004: "comfort period Morning starts, CA ...": the period's own name comes first, so no fixed lead matches.
+_MID_REWRITES: tuple[tuple[str, str], ...] = ((" starts, CA ", " starts: "), (" ends, CA ", " ends: "))
 
 
 def plan_list_text(text: str, actor: str) -> str:
@@ -952,7 +951,8 @@ def plan_list_text(text: str, actor: str) -> str:
         return text
     rest = text[m.end() :]
     if actor == Actor.CA.value:
-        rest = _COMFORT_PERIOD_LEAD.sub(r"\1: ", rest)
+        for old, new in _MID_REWRITES:
+            rest = rest.replace(old, new, 1)
     for old, new, who in _LEAD_REWRITES:
         if (who is None or who == actor) and rest.startswith(old):
             rest = new + rest[len(old) :]

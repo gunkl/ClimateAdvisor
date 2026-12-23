@@ -1,0 +1,172 @@
+{
+  "name": "comfort_period_starts_and_ends_on_time_2004",
+  "description": "Issue #2004: a 'Home office' comfort period (heating 71 F, comfort 68 F) turns on at 09:10 and off at 12:20. The thermostat follows at once both times, not at the next 30-minute cycle, and nothing reads it as a manual change.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 76,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 64,
+    "sleep_cool": 72,
+    "sleep_time": "22:30",
+    "wake_time": "06:30",
+    "primary_engine": "v3",
+    "thermostat_reports_hvac_action": true,
+    "comfort_periods": [
+      {
+        "id": "office",
+        "name": "Home office",
+        "entity": "input_boolean.home_office",
+        "heat": 71.0,
+        "cool": 76.0
+      }
+    ],
+    "manual_grace_seconds": 1800
+  },
+  "thermal_model": {
+    "confidence": "high",
+    "confidence_k_passive": "high",
+    "k_passive": -0.05,
+    "k_active_cool": -5.0,
+    "k_active_heat": 5.0
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "capture_next_action": true,
+  "events": [
+    {
+      "time": "2026-01-13T08:00:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T08:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T08:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T09:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T09:10:00",
+      "type": "external_entity_state_change",
+      "entity": "input_boolean.home_office",
+      "state": "on",
+      "note": "The period's helper turns on."
+    },
+    {
+      "time": "2026-01-13T09:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T10:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T10:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T11:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T11:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T12:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T12:20:00",
+      "type": "external_entity_state_change",
+      "entity": "input_boolean.home_office",
+      "state": "off",
+      "note": "The period's helper turns off."
+    },
+    {
+      "time": "2026-01-13T12:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-13T09:05:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "Before the period: the comfort temperature."
+    },
+    {
+      "at": "2026-01-13T09:11:00",
+      "expect": "commanded_setpoint_at",
+      "value": 71.0,
+      "reason": "The period starts on time."
+    },
+    {
+      "at": "2026-01-13T11:45:00",
+      "expect": "commanded_setpoint_at",
+      "value": 71.0,
+      "reason": "It holds through the cycles."
+    },
+    {
+      "at": "2026-01-13T12:21:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "It ends on time."
+    }
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "A comfort period changes the heating temperature exactly at its start and end",
+    "observed_behavior": "71 F from 09:10, 68 F from 12:20.",
+    "expected_behavior": "Occupant view: the house is warmer while the period is on, and back to normal when it ends.",
+    "effectiveness": "Fails if the change waits for the next cycle, or if the period is ignored.",
+    "alignment": "docs/configuration-options.md (Comfort periods).",
+    "user_outcome": "If this regressed, the period would start or end up to 30 minutes late."
+  },
+  "source": "synthetic: Issue #2004",
+  "issue": 2004
+}

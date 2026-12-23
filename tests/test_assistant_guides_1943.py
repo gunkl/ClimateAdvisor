@@ -477,6 +477,7 @@ def test_features_not_set_up_from_the_saved_settings():
         "sleep_indoor_temp_entity": "sensor.bed",
         "second_climate_entity": "climate.split",
         "schedules": [{"name": "Peak"}],
+        "comfort_periods": [{"id": "m", "name": "Morning", "entity": "schedule.am", "heat": 71, "cool": 77}],
         "energy_rate": 0.21,
     }
     assert ah.features_not_set_up(in_use) == []

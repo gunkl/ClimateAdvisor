@@ -25286,6 +25286,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if _off is not None and _off.msg is not None and _off.code == "away_full_off_outage":
             return _decide(_off.code, _off.msg)  # not "nothing needs you": a thermostat stopped responding
 
+        # Issue #1981: while the house is made comfortable for an arrival it is not on Away or Vacation temperatures.
+        if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION) and getattr(self, "arrival", None) is not None:
+            _arriving = self.arrival.status_params()
+            if _arriving is not None:
+                _ready = i18n.Msg(_AUTO_STATUS_KEYS["arrival"], **_arriving)
+                return _decide("arrival", i18n.Msg("status.next_action.tou_hold", hold=_ready))
+
         # Occupancy guards (Issue #527): these answer "what should I do" with "nothing —
         # you're not here," which is legitimate comfort-relevant guidance, not automation
         # mechanism narration, so they stay ahead of the comfort-guidance branches below.

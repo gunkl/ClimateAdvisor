@@ -441,7 +441,7 @@
     if (s.occupancy_mode === 'vacation' || s.occupancy_mode === 'away') {
       b.push(banner('info', ND.t(s.occupancy_mode === 'vacation' ? B + 'vacation_title' : B + 'away_title'),
         // Issue #1985: not while a thermostat set to Off leaves nothing on those temperatures; the Status tile says what is
-        /^away_(full_off|full_off_outage|off_hold|off_outage)$/.test(s.status_code || '') ? '' :
+        /^(arrival|away_(full_off|full_off_outage|off_hold|off_outage))$/.test(s.status_code || '') ? '' :
           ND.t(B + 'occupancy_text', { mode: s.occupancy_mode })));
     }
     (s.entity_health_issues || []).forEach(function (i) {

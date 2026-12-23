@@ -487,13 +487,14 @@ def model_rates(model_dict: Mapping[str, Any] | None) -> dict[str, Any] | None:
     house = model_dict.get("house")
     if not isinstance(house, Mapping):
         return None
-    from .predictor_v4 import HOUSE_KEYS, VENT_HOUSE_KEYS, rates_from_house  # noqa: PLC0415 - heavy, on use
+    from .predictor_v4 import HOUSE_KEYS, NEAR_HOUSE_KEYS, VENT_HOUSE_KEYS, rates_from_house  # noqa: PLC0415 - heavy, on use
 
     if any(_num(house.get(k)) is None for k in HOUSE_KEYS):
         return None
     fit = model_dict.get("fit")
     # Issue #1914: the ventilation terms are optional (a model saved before them, the radiator / underfloor model)
-    vent = {k: float(house[k]) for k in VENT_HOUSE_KEYS if _num(house.get(k)) is not None}
+    # Issue #1986: so are a linked room zone's neighbour terms
+    vent = {k: float(house[k]) for k in (*VENT_HOUSE_KEYS, *NEAR_HOUSE_KEYS) if _num(house.get(k)) is not None}
     return rates_from_house(
         {**{k: float(house[k]) for k in HOUSE_KEYS}, **vent},
         str(model_dict.get("confidence")),

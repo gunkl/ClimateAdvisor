@@ -1,0 +1,158 @@
+"""Linked zones (Issue #1986): what a room zone knows about the main zone it belongs to.
+
+Occupant view: a bedroom with its own heater shares walls, a door and often ducts or radiators with the main zone. Its
+own learning used to credit all the warmth that came from there to its own heater. A linked room zone records what the
+main zone was doing on every chart row, learns the two apart (``predictor_v4``'s ``c_n`` / ``q_n``) and forecasts with
+what the main zone is expected to do.
+
+Only the room side reads its neighbour. The main zone keeps learning as before: in simulated homes the same terms made
+its own estimate worse, because its rooms follow its temperature too closely to tell the two apart.
+
+Pure (no Home Assistant, no clock): the coordinator reads the main zone and hands the values in. A zone without a link
+gets nothing from here. Temperatures are internal degrees F.
+
+Chart row columns: ``near_f`` (the main zone's temperature, null when it could not be read) and ``near_u`` (its heating
+share 0..1, cooling as a negative share).
+"""
+
+from __future__ import annotations
+
+import bisect
+import math
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import Any
+
+#: Entry data key of a room zone's link: the main zone's config entry id. No key: an ordinary zone.
+LINK_MAIN = "linked_main_zone"
+
+ROW_TEMP = "near_f"
+ROW_DUTY = "near_u"
+ROW_MIN_CHANGE_F = 0.5  # a move this large between two chart rows writes one
+_ROW_MIN_CHANGE_DUTY = 0.1
+
+USUAL_DAYS = 7  # the main zone's usual running, by hour of day, over this many days
+_USUAL_MAX_ROW_S = 1800.0  # a row speaks for at most this long
+_USUAL_MIN_S = 3600.0  # an hour of day needs this much recorded time
+
+Near = tuple[float | None, float]
+
+
+def _num(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+        return None
+    return float(value)
+
+
+def main_zone_id(config: Mapping[str, Any] | None) -> str | None:
+    """The main zone a room zone is linked to, or None for an ordinary zone."""
+    value = config.get(LINK_MAIN) if isinstance(config, Mapping) else None
+    return value if isinstance(value, str) and value else None
+
+
+def row_columns(temp_f: float | None, action: str | None, heat_share: float | None = None) -> dict[str, float | None]:
+    """The chart row columns: the main zone's temperature and how hard it heats (or, negative, cools) now."""
+    share = 0.0
+    if action == "heating":
+        share = 1.0 if heat_share is None else min(1.0, max(0.0, heat_share))
+    elif action == "cooling":
+        share = -1.0
+    temp = _num(temp_f)
+    return {ROW_TEMP: None if temp is None else round(temp, 2), ROW_DUTY: round(share, 3)}
+
+
+def needs_row(last_row: Mapping[str, Any] | None, columns: Mapping[str, float | None]) -> bool:
+    """True when the main zone changed enough since the last chart row for the learning to need a new one."""
+    if not columns:
+        return False
+    if last_row is None or ROW_DUTY not in last_row:
+        return True
+    was, now = _num(last_row.get(ROW_DUTY)) or 0.0, _num(columns.get(ROW_DUTY)) or 0.0
+    if abs(now - was) >= _ROW_MIN_CHANGE_DUTY:
+        return True
+    before, after = _num(last_row.get(ROW_TEMP)), _num(columns.get(ROW_TEMP))
+    if before is None or after is None:
+        return (before is None) != (after is None)
+    return abs(after - before) >= ROW_MIN_CHANGE_F
+
+
+def usual_duty_by_hour(rows: Iterable[Mapping[str, Any]], now: datetime) -> tuple[float, ...]:
+    """The main zone's usual heating (less cooling) share for each local hour of day, from the last days' chart rows.
+
+    An hour of day with too little recorded reads 0: nothing is expected of the main zone then."""
+    since = now - timedelta(days=USUAL_DAYS)
+    seconds, amount = [0.0] * 24, [0.0] * 24
+    last: tuple[datetime, float] | None = None
+    for row in rows:
+        try:
+            ts = datetime.fromisoformat(str(row.get("ts")))
+        except ValueError:
+            continue
+        if ts.tzinfo is None or ts < since or ts > now:
+            continue
+        if last is not None:
+            held = min(_USUAL_MAX_ROW_S, max(0.0, (ts - last[0]).total_seconds()))
+            hour = last[0].astimezone(now.tzinfo).hour
+            seconds[hour] += held
+            amount[hour] += held * last[1]
+        duty = _num(row.get(ROW_DUTY))
+        last = None if duty is None else (ts, duty)
+    return tuple(a / s if s >= _USUAL_MIN_S else 0.0 for a, s in zip(amount, seconds, strict=True))
+
+
+@dataclass(frozen=True)
+class NeighbourForecast:
+    """What the main zone is expected to do: its forecast path (else its reading now, held) and its usual running."""
+
+    path: Sequence[tuple[float, float]] = ()  # (epoch, degrees F), ascending
+    usual: Sequence[float] = field(default=(0.0,) * 24)
+    now: datetime | None = None
+
+    def temp_at(self, epoch: float) -> float | None:
+        """The main zone's expected temperature; the nearest end of the path outside it."""
+        if not self.path:
+            return None
+        i = bisect.bisect_right(self.path, (epoch, math.inf))
+        if i == 0:
+            return self.path[0][1]
+        if i == len(self.path):
+            return self.path[-1][1]
+        (t0, v0), (t1, v1) = self.path[i - 1], self.path[i]
+        return v0 if t1 <= t0 else v0 + (v1 - v0) * (epoch - t0) / (t1 - t0)
+
+    def at(self, epoch: float) -> Near:
+        """``(temperature, share)`` at a moment."""
+        assert self.now is not None  # narrowing: a forecast is built with its moment
+        return self.temp_at(epoch), self.usual[datetime.fromtimestamp(epoch, self.now.tzinfo).hour]
+
+    def at_hour(self, hour: float) -> Near:
+        """``(temperature, share)`` at the next time the local clock shows ``hour`` (fractional)."""
+        assert self.now is not None  # narrowing: as above
+        clock = self.now.hour + self.now.minute / 60
+        return self.temp_at(self.now.timestamp() + ((hour - clock) % 24) * 3600), self.usual[int(hour) % 24]
+
+
+def forecast(
+    *,
+    now: datetime,
+    reading_f: float | None,
+    path: Iterable[Mapping[str, Any]] | None,
+    rows: Iterable[Mapping[str, Any]],
+) -> NeighbourForecast | None:
+    """The main zone's expected future for a room zone's own forecast; None when its temperature is not known."""
+    points: list[tuple[float, float]] = []
+    for item in path or ():
+        temp = _num(item.get("temp"))
+        try:
+            ts = datetime.fromisoformat(str(item.get("ts")))
+        except ValueError:
+            continue
+        if temp is not None and ts.tzinfo is not None and ts > now:
+            points.append((ts.timestamp(), temp))
+    reading = _num(reading_f)
+    if reading is not None:
+        points.append((now.timestamp(), reading))
+    if not points:
+        return None
+    return NeighbourForecast(path=sorted(points), usual=usual_duty_by_hour(rows, now), now=now)

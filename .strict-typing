@@ -89,6 +89,7 @@ custom_components.climate_advisor.learning
 custom_components.climate_advisor.learning_exclusion
 custom_components.climate_advisor.lifecycle_dispatcher
 custom_components.climate_advisor.lifecycle_events
+custom_components.climate_advisor.linked_zones
 custom_components.climate_advisor.llm
 custom_components.climate_advisor.log_capture
 custom_components.climate_advisor.nat_vent_cycling

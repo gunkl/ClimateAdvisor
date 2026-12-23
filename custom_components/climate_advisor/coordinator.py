@@ -56,6 +56,7 @@ from . import (
     forecast_source,
     heating_output,  # Issue #1987
     i18n,
+    linked_zones,  # Issue #1986
     log_capture,
     prediction_engines,
     process_offload,
@@ -889,6 +890,8 @@ _CHART_LOG_STATE_LOG_STRIPPED_KEYS: Final[tuple[str, ...]] = (
     "vent_on",
     "vent_bypass",
     "heat_out",  # Issue #1987: read by the nightly fits from the raw rows only
+    "near_f",  # Issue #1986: a linked room zone's main zone, read by the fits and the forecast from the raw rows only
+    "near_u",
 )
 
 # The occupancy toggles a zone can configure (home / vacation / guest): the listeners and the chart capability block.
@@ -5179,6 +5182,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:
             _LOGGER.warning("Blind-fan recovery check failed on thermal tick; sampling continues", exc_info=True)
         self._tick_heating_output()  # Issue #1987 (never raises)
+        self._tick_neighbour()  # Issue #1986 (never raises)
         self._cycle_tick()  # Issue #1512: coast windows that elapsed, outdoor, flags
         self._source_observe(dt_util.now())  # Issue #1546 (part 2): which source runs (never raises)
         self._tick_thermal_learning(dt_util.now())  # Issue #1545: end of the after-heat tail, the 7-day reminder
@@ -12023,6 +12027,53 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a chart row must never break thermal sampling
             _LOGGER.debug("heating output tick failed", exc_info=True)
 
+    def _linked_main(self) -> Any:
+        """The main zone this room zone is linked to (Issue #1986) when it is loaded, else None (ordinary zones too)."""
+        main_id = linked_zones.main_zone_id(getattr(self, "config", None))
+        if main_id is None or main_id == getattr(self, "_entry_id", None):
+            return None
+        from .zone_registry import get_coordinator  # noqa: PLC0415 - local, like the other zone_registry uses here
+
+        return get_coordinator(self.hass, main_id)
+
+    def _read_chart_neighbour(self) -> dict[str, float | None]:
+        """``near_f`` / ``near_u`` for a linked room zone's chart row (Issue #1986); nothing for any other zone."""
+        main = self._linked_main()
+        if main is None:
+            return {}
+        return linked_zones.row_columns(
+            main._get_indoor_temp_with_provenance().primary_value,
+            main._read_chart_hvac_action(),
+            main._read_chart_heating_output().get("heat_out"),
+        )
+
+    def _tick_neighbour(self) -> None:
+        """5-minute tick (Issue #1986): a chart row when the main zone moved since the last one. Never raises."""
+        try:
+            columns = self._read_chart_neighbour()
+            if columns and linked_zones.needs_row(self._chart_log.last_entry(), columns):
+                self._spawn(
+                    _append_thermostat_chart_row(self, self._read_chart_hvac_action(), event="linked_zone_change")
+                )
+        except Exception:  # noqa: BLE001 - a chart row must never break thermal sampling
+            _LOGGER.debug("linked zone tick failed", exc_info=True)
+
+    def _neighbour_forecast(self, now: datetime) -> linked_zones.NeighbourForecast | None:
+        """What a linked room zone's main zone is expected to do (Issue #1986); None for any other zone."""
+        try:
+            main = self._linked_main()
+            if main is None:
+                return None
+            return linked_zones.forecast(
+                now=now,
+                reading_f=main._get_indoor_temp_with_provenance().primary_value,
+                path=main.control_predicted_indoor(),
+                rows=self._chart_log.raw_entries(),
+            )
+        except Exception:  # noqa: BLE001 - the forecast then leaves the main zone out
+            _LOGGER.debug("linked zone forecast failed", exc_info=True)
+            return None
+
     def _zone_log_id(self) -> str:
         """Zone identifier for log lines: the config entry id, else the climate entity (Issue #1233)."""
         return self.zone_label or self.config.get("climate_entity") or "unknown"
@@ -14749,6 +14800,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 if vent_input.ventilation_configured(getattr(self, "config", None))
                 else ()
             ),
+            neighbour=self._neighbour_forecast(now),  # Issue #1986: None for a zone without a link
         )
 
         # Hidden thermal-mass node: step it for the time since it was last advanced, or re-seed after a long gap.
@@ -15251,7 +15303,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """The primary engine's own house model for lead times (Issue #1517): an engine-neutral ``HouseStepper``, or
         None on a v3 zone or while the primary is still learning (the leak-aware formula then applies). Never raises."""
         if _zone_source_router(self) is None:
-            return prediction_engines.control_stepper(self, self.config)
+            main = self._neighbour_forecast(dt_util.now())  # Issue #1986: None for a zone without a link
+            if main is None:
+                return prediction_engines.control_stepper(self, self.config)
+            return prediction_engines.control_stepper(self, self.config, near=main.at_hour)
         # Issue #1546 (part 2): the shared house with the planning sources' own gains and after-heat
         try:
             planned = self._planning_gains(prediction_engines.control_state(self, self.config))
@@ -26467,6 +26522,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             out.update(self._read_chart_windows_planned())
             out.update(self._read_chart_ventilation())  # Issue #1914
             out.update(self._read_chart_heating_output())  # Issue #1987
+            out.update(self._read_chart_neighbour())  # Issue #1986
             reading = self._get_indoor_temp_with_provenance()
             source = reading.source_entity
             if isinstance(source, str) and source:

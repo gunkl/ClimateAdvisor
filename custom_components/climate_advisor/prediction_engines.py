@@ -716,6 +716,7 @@ def control_stepper(
     *,
     gains: Mapping[str, float] | None = None,
     heat_tau_e: float | None = None,
+    near: Callable[[float], tuple[float | None, float]] | None = None,
 ) -> HouseStepper | None:
     """The primary's house model as a ``HouseStepper`` when it has one and a usable fit (v4, or the radiator /
     underfloor model: the same nine house parameters, equipment off), else None.
@@ -730,11 +731,14 @@ def control_stepper(
 
     Issue #1546 (part 2): ``gains`` (``{"heat" | "cool": gain}``) replaces the house's heating / cooling gain with the
     planning source's own, and ``heat_tau_e`` (not None) the after-heat the lead steps: that source's emitter time
-    constant (0 for forced air: no emitter fields), whichever engine the main source uses. Both None: unchanged."""
+    constant (0 for forced air: no emitter fields), whichever engine the main source uses. Both None: unchanged.
+
+    Issue #1986: ``near`` (local hour -> the main zone's expected temperature and share) makes a linked room zone's
+    v4 steps include what comes from its main zone; None, or a model without neighbour terms: unchanged."""
     engine = _control_engine(config)
     if not isinstance(engine, _HouseModelEngine) or not control_ready(source, config):
         return None
-    return _house_stepper(engine, source, gains=gains, heat_tau_e=heat_tau_e)
+    return _house_stepper(engine, source, gains=gains, heat_tau_e=heat_tau_e, near=near)
 
 
 def emitter_stepper(source: Any, config: Mapping[str, Any] | None) -> HouseStepper | None:
@@ -756,6 +760,7 @@ def _house_stepper(
     *,
     gains: Mapping[str, float] | None,
     heat_tau_e: float | None,
+    near: Callable[[float], tuple[float | None, float]] | None = None,
 ) -> HouseStepper | None:
     """``engine``'s stored house model as a ``HouseStepper`` (see ``control_stepper``); None when it cannot be read."""
     try:
@@ -769,8 +774,14 @@ def _house_stepper(
             values["q_h" if mode == "heat" else "q_c"] = float(gain)
         house = tuple(values[k] for k in predictor_v4.HOUSE_KEYS)
 
+        # Issue #1986: a linked room zone's model steps with what its main zone is expected to do
+        beside = near if near is not None and any(k in model.house for k in predictor_v4.NEAR_HOUSE_KEYS) else None
+        full = tuple(predictor_v4.house_vector({**model.house, **values})) if beside is not None else house
+
         def _step(t: float, mass: float, outdoor: float, win: float, fan: float, hour: float) -> tuple[float, float]:
-            return predictor_v4.free_step(house, t, mass, out=outdoor, win=win, fan=fan, hour=hour)
+            if beside is None:
+                return predictor_v4.free_step(house, t, mass, out=outdoor, win=win, fan=fan, hour=hour)
+            return predictor_v4.free_step(full, t, mass, out=outdoor, win=win, fan=fan, hour=hour, near=beside(hour))
 
         heat_gain, cool_gain = max(house[7], 0.0), max(house[8], 0.0)
         own_tau = float(model.house["tau_e"]) if engine.emitter_aware else 0.0

@@ -356,3 +356,45 @@ def test_a_completely_off_thermostat_that_comes_back_is_not_started():
         scheduler.advance_by(1800)
     assert not coord.switch_back.waiting
     assert _starts(hass, DAIKIN, start) == []
+
+
+# ----------------------------------------------------------------------------------- with Start early and linked zones
+
+
+@pytest.mark.parametrize("mode", ["away", "vacation"])
+def test_start_early_never_starts_it_while_nobody_is_home(mode):
+    from datetime import timedelta
+
+    from tests.test_start_early_live import TEN, Zone
+
+    zone = Zone({"away_strategy_main": FULL}, start=TEN - timedelta(minutes=55), indoor=55.0)
+    zone.c.automation_engine._current_classification = zone.c._current_classification
+    _occupancy(zone.c, zone.clock, mode)
+    entity = zone.c.config["climate_entity"]
+    ae = zone.c.automation_engine
+    assert ae.full_off_now() == frozenset({entity})
+    start = len(zone.hass.action_log)
+    zone.to(TEN + timedelta(minutes=30))  # through the early start and into the comfort period itself
+    assert zone.early.running is None
+    assert _starts(zone.hass, entity, start) == []
+    # back home during the period: its comfort temperature, at once
+    _occupancy(zone.c, zone.clock, "home")
+    assert ae.full_off_now() == frozenset()
+    assert _starts(zone.hass, entity, start)
+
+
+def test_a_linked_room_zone_sees_no_heating_from_a_completely_off_main_zone():
+    from custom_components.climate_advisor import linked_zones as lz
+
+    main, main_hass, main_clock = _one(away_strategy_main=FULL)
+    _occupancy(main, main_clock, "vacation")
+    room, room_hass, room_clock = _one()
+    room._linked_main = lambda: main
+    before = (len(main_hass.action_log), len(room_hass.action_log))
+    columns = room._read_chart_neighbour()
+    assert columns[lz.ROW_DUTY] == 0.0 and columns[lz.ROW_TEMP] is not None
+    with room_clock.installed():
+        room._neighbour_forecast(room_clock.now())
+    # reading its main zone commands nothing, on either side
+    assert (len(main_hass.action_log), len(room_hass.action_log)) == before
+    assert main.automation_engine.full_off_now() == frozenset({DAIKIN})

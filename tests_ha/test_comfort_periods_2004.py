@@ -58,6 +58,22 @@ async def test_the_period_starts_and_ends_with_its_schedule(make_house, units, s
         (at(12), at(24), "Home office")
     ]
 
+    # The 7-day calendar, through the real service: today's block at the schedule's own times, in the zone's unit.
+    answer = await hass.services.async_call(
+        "climate_advisor",
+        "get_schedule_week",
+        {"entry_id": house.ca_entry.entry_id},
+        blocking=True,
+        return_response=True,
+    )
+    week = answer["week"]
+    (block,) = [b for d in week["days"] for b in d["blocks"] if b["what"] == 0]
+    first = now + timedelta(minutes=12)
+    assert week["days"][0]["date"] == now.date().isoformat()
+    assert (block["start"], block["end"]) == (first.hour * 60 + first.minute, first.hour * 60 + first.minute + 12)
+    assert week["periods"][0]["name"] == "Home office"
+    assert week["periods"][0]["heat"] == pytest.approx(71.6 if units == "us" else 22.0)
+
     seen = []
     for minutes in (10, 4, 8, 4):  # before, just after the start, late in it, just after the end
         await house.advance(minutes=minutes)

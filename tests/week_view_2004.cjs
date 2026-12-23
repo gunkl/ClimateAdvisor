@@ -26,8 +26,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 // A stand-in for a Home Assistant dashboard: a page with the card on it and a `hass` that answers the service.
 const HA = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>body{margin:0;padding:12px;font-family:system-ui,sans-serif;font-size:14px;background:#fafafa}
-body.dark{background:#111;--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--card-background-color:#1c1c1c;--divider-color:#333;--secondary-background-color:#282828;color-scheme:dark}
-ha-card{display:block;background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#e0e0e0);border-radius:12px}</style>
+body.dark{background:#111;--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--card-background-color:#1c1c1c;--divider-color:#333;--secondary-background-color:#282828;color-scheme:dark}</style>
+<script>customElements.define('ha-card', class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML =
+'<style>:host{display:block;box-sizing:border-box;background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#e0e0e0);border-radius:12px}</style><slot></slot>'; } });</script>
 <script type="module" src="/fe/ca_rooms_card.js?v=9.9.9"></script></head><body><script type="module">
 await customElements.whenDefined('climate-advisor-schedule-card');
 window.answer = { week: ${JSON.stringify(WEEK)} };
@@ -43,7 +44,7 @@ document.body.appendChild(card);
 card.hass = window.hass;
 </script></body></html>`;
 
-const flat = (s) => s.replace(/[\u2066-\u2069]/g, '');
+const flat = (s) => s.replace(/[\u2066-\u2069]/g, '').replace(/\u00a0/g, ' ');
 const size = (page) => page.evaluate(() => {
   const d = document.scrollingElement;
   return [d.scrollWidth, d.scrollHeight, d.clientWidth, d.clientHeight].join();
@@ -62,6 +63,7 @@ const size = (page) => page.evaluate(() => {
       if (p === '/ha.html') return route.fulfill({ body: HA, contentType: 'text/html' });
       if (p.startsWith('/api/climate_advisor/')) {
         const name = p.split('/').pop();
+        if (name === 'zones') return json({ zones: [{ entry_id: 'zone', title: 'Home' }] });
         if (name === 'settings_extra') return json(Object.assign({}, API.settings_extra, extra.now));
         return name in API ? json(API[name]) : route.fulfill({ status: 404, body: '{}' });
       }
@@ -87,7 +89,7 @@ const size = (page) => page.evaluate(() => {
     assert.equal(await size(page), before, how + ' changed the size of the page');
     n++;
   }
-  const shot = async (page, sel, name) => { if (SHOTS) await page.locator(sel).screenshot({ path: path.join(SHOTS, name + '.png') }); };
+  const shot = async (page, sel, name) => { await page.mouse.move(0, 0); if (SHOTS) await page.locator(sel).screenshot({ path: path.join(SHOTS, name + '.png') }); };
 
   try {
     // ---------- the Status tab ----------
@@ -127,6 +129,7 @@ const size = (page) => page.evaluate(() => {
       }
       // a day's name opens that day, with the times in the blocks
       await card.locator('[data-day="1"]').click();
+      assert.equal(await card.locator('.wi.open').count(), 0, 'opening a day opens no tooltip');
       assert.equal(await view('day').getAttribute('aria-pressed'), 'true');
       assert.equal(await card.locator('.wk-col').count(), 1);
       assert.equal(await page.evaluate(() => document.activeElement.getAttribute('data-day')), '1', 'the keyboard stays on the day');

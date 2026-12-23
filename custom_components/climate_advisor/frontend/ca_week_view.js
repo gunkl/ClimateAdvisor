@@ -36,7 +36,7 @@
   function times(x) {
     return x.all_day ? t('dashboard.week.all_day') : t('dashboard.week.times', { start: clock(x.start), end: clock(x.end) });
   }
-  function pair(w, p) { return iso(deg(p.heat) + ' / ' + deg(p.cool) + w.unit); }
+  function pair(w, p) { return iso(deg(p.heat) + '\u00a0/\u00a0' + deg(p.cool) + w.unit); }
 
   function block(w, day, n, b, big) {
     var asleep = b.what === 'sleep', p = asleep ? w.sleep : w.periods[b.what];
@@ -44,7 +44,7 @@
     var when = times(b), px = (b.to - b.from) / 1440 * HEIGHT[big ? 'day' : 'week'];
     var where = n ? dayName(day.date, 'long') : t('dashboard.week.today');
     var lines = [name, asleep ? when : t('dashboard.week.on_day', { day: where, times: when }),
-      t('dashboard.week.temps', { heat: deg(p.heat) + w.unit, cool: deg(p.cool) + w.unit })];
+      t('dashboard.week.temps', { heat: iso(deg(p.heat) + w.unit), cool: iso(deg(p.cool) + w.unit) })];
     (b.notes || []).forEach(function (o) {
       var who = { period: iso(w.periods[o.period].name), times: iso(times(o)) };
       lines.push(o.by === 'sleep' ? t('dashboard.week.sleep_first', who)
@@ -52,7 +52,7 @@
     });
     var text = '';
     if (px >= LABEL && big) {
-      text = '<b><bdi>' + esc(name) + '</bdi></b> ' + esc(when) + ', ' + esc(pair(w, p));
+      text = '<b><bdi>' + esc(name) + '</bdi></b> ' + esc(t('dashboard.week.on_day', { day: when, times: pair(w, p) }));
     } else if (px >= LABEL && !asleep) text = '<bdi>' + esc(name) + '</bdi>';
     return '<div class="wk-b' + (asleep ? ' asleep' : '') + '" style="top:' + b.from / 14.4 + '%;height:' + (b.to - b.from) / 14.4 + '%' +
       (asleep ? '' : ';--b:var(' + COLORS[b.what % COLORS.length] + ')') + '">' +
@@ -77,12 +77,12 @@
   }
 
   // The calendar's markup for one view ('day' or 'week').
-  function html(w, view, day) {
+  function html(w, view, day, narrow) {
     var big = view === 'day', all = w.days.map(function (_d, n) { return n; });
     var hours = '<div class="wk-h" aria-hidden="true">' + [3, 6, 9, 12, 15, 18, 21].map(function (h) {
       return '<span style="top:' + h / 0.24 + '%">' + esc(clock(h * 60)) + '</span>';
     }).join('') + '</div>';
-    var name = function (n) { return n || big ? dayName(w.days[n].date, 'short') : t('dashboard.week.today'); };
+    var name = function (n) { return n || big || narrow ? dayName(w.days[n].date, 'short') : t('dashboard.week.today'); };
     return '<div class="wk-days ' + view + '">' + all.map(function (n) { return dayButton(w, n, big ? day : null, name(n)); }).join('') + '</div>' +
       '<div class="wk-cal ' + view + '">' + hours + (big ? [day] : all).map(function (n) { return column(w, n, big); }).join('') + '</div>' +
       '<div class="wk-foot">' + untimed(w) + '<div>' + esc(t('dashboard.week.other', { temps: pair(w, w.other) })) +
@@ -111,7 +111,7 @@
     '.wk .wk-b .wi-tip{white-space:pre-line}.wk .wk-b .wi-tip::first-line{font-weight:600}' +
     '.wk-t{display:block;width:100%;padding:2px 6px;font-size:12px;line-height:15px;text-align:start;overflow-wrap:break-word}' +
     '.wk-t.one{padding-block:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-    '.wk.narrow .week .wk-t{display:none}' +
+    '.wk.narrow .week .wk-t{display:none}.wk.narrow .week .wk-d{font-size:11px;overflow:visible}' +
     '.wk-now{position:absolute;inset-inline:0;height:2px;margin-top:-1px;background:var(--wk-now);pointer-events:none}' +
     '.wk-foot{font-size:13px;line-height:1.5;color:var(--muted);margin-block-start:10px}.wk-foot a{color:var(--s1)}';
 
@@ -126,7 +126,7 @@
   function render(container, week, opts) {
     opts = opts || {};
     injectStyles(opts.styleRoot || document);
-    var w = week, drawn = '', day = 0, view = opts.list ? 'list' : null;
+    var w = week, drawn = '', day = 0, narrow = false, view = opts.list ? 'list' : null;
     container.textContent = '';
     var top = opts.head || container.appendChild(el('wk-top'));
     var seg = top.appendChild(el('wk-seg')), body = container.appendChild(el('wk'));
@@ -137,8 +137,10 @@
     function measure() {
       var px = body.clientWidth;
       if (!px) return; // hidden: keep what it was
-      body.classList.toggle('narrow', px < NARROW);
-      if (!view) { view = px < NARROW ? 'day' : 'week'; draw(); }
+      narrow = px < NARROW;
+      body.classList.toggle('narrow', narrow);
+      if (!view) view = narrow ? 'day' : 'week';
+      draw();
     }
     function draw() {
       var views = [['day', t('dashboard.week.day')], ['week', t('dashboard.week.week')]];
@@ -149,7 +151,7 @@
       if (seg._was !== next) replace(seg, next, 'data-view');
       if (opts.list) opts.list.hidden = view !== 'list';
       body.hidden = view === 'list';
-      next = view === 'list' || !view ? '' : html(w, view, day);
+      next = view === 'list' || !view ? '' : html(w, view, day, narrow);
       // tooltip ids are numbered afresh every time, so compare without them: an unchanged calendar is left alone, and
       // an open tooltip or the keyboard's place survives the minute's refresh
       var same = next.replace(/wi-tip-\d+/g, '');

@@ -40,7 +40,7 @@ def _minute(at: datetime) -> int:
 
 
 def _night_edges(config: Mapping[str, Any], start: datetime, end: datetime) -> list[datetime]:
-    """Every wake-up and bedtime from ``start`` (a midnight) to ``end``: an awake schedule's own, else the fixed times."""
+    """Every wake-up and bedtime from ``start`` (a midnight) to ``end``, an awake schedule's own if in use."""
     plan = sleep_plan(config)
     if plan is not None:
         return plan.events(start, end)

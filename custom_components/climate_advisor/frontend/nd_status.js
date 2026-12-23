@@ -511,7 +511,9 @@
     var h = ND.$('status-plan-h'), key = calendar ? 'dashboard.week.coming' : 'dashboard.core.plan_title';
     h.setAttribute('data-i18n', key);
     h.textContent = calendar ? ND.t('dashboard.week.coming') : ND.t('dashboard.core.plan_title');
-    ND.$('status-plan').querySelector('.card-head .sub').hidden = view !== 'list';
+    var sub = ND.$('status-plan').querySelector('.card-head .sub');
+    sub.hidden = view !== 'list';
+    sub.style.flexBasis = calendar ? '100%' : ''; // on its own line, so the switch keeps its place in every view
   }
   function renderWeek() {
     var data = ND.extra && ND.extra.schedule_week, host = ND.$('status-week');

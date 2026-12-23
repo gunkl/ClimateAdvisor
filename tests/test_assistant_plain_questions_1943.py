@@ -378,9 +378,11 @@ def test_what_comes_first_says_when_start_early_applies():
         "sleep_cool": 72, "vacation_heat": 55, "vacation_cool": 85, EARLY_KEY: es.EarlyStarts((start,), lambda: now),
     }  # fmt: skip
 
+    day = SimpleNamespace(day_type="cold", hvac_mode="heat")
+
     def floor(occupancy: str) -> float:
         return select_comfort_band(
-            SimpleNamespace(hvac_mode="heat"),
+            day,
             config,
             occupancy_mode=occupancy,
             in_sleep_window=True,

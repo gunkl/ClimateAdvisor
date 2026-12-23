@@ -227,5 +227,5 @@
   "timeline.step_short.setpoint_change.arrival_start": "{ready}以降の帰宅に向けて家を準備します（{floor}〜{ceiling}）。",
   "timeline.step_short.setpoint_change.arrival_end": "誰も帰宅していなければ、{floor}〜{ceiling}に戻します。",
   "timeline.next_automation.arrival_start": "帰宅に向けて家を準備",
-  "timeline.next_automation.arrival_end": "誰も帰宅しなければ外出の温度に戻す"
+  "timeline.next_automation.arrival_end": "誰も帰宅しなければ不在の温度に戻す"
 }

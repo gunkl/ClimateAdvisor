@@ -623,7 +623,7 @@
   "activity.early_start": "{time}までに準備できるよう、早めに{mode, select, cool {冷房} other {暖房}}を開始{learning, select, yes {（固定の時間：この家はまだ十分に学習されていません）} other {}}",
   "activity.arrival_window_set": "{from}〜{until}に帰宅予定",
   "activity.arrival_preheat_started": "{from}〜{until}の帰宅に向けて準備を開始{mode, select, heat {（暖房）} cool {（冷房）} other {}}",
-  "activity.arrival_window_expired": "{until}までに誰も帰宅しなかったため、{occupancy, select, vacation {バケーション} other {外出}}の温度に戻りました",
+  "activity.arrival_window_expired": "{until}までに誰も帰宅しなかったため、{occupancy, select, vacation {バケーション} other {不在}}の温度に戻りました",
   "activity.arrival_window_cleared": "帰宅時間帯が終了：{reason, select, arrived {誰かが在宅} replaced {新しい時間帯を設定} other {削除されました}}",
   "activity.arrival_band": "帰宅予定に合わせた快適温度",
   "activity.reason_arrival_band": "帰宅の予定があります"

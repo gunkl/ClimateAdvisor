@@ -36,6 +36,8 @@ class Zone:
         )
         self.c._current_classification = _day()
         self.occupancy(occupancy)
+        with self.clock.installed():
+            self.c._resolve_tou_schedule_state()
         self.arrival = self.c.arrival
 
     def occupancy(self, mode):
@@ -195,6 +197,64 @@ def test_a_thermostat_off_while_away_comes_back_for_the_arrival():
     assert zone.band().floor == 50.0
     zone.set(timedelta(minutes=10), 4 * H)
     assert zone.band().floor == 68.0
+
+
+PEAK = {"id": "p", "name": "Evening", "days": ["tue"], "start": "16:00", "end": "20:00", "cost_tag": "high"}
+
+
+@pytest.mark.parametrize(("choice", "inside"), [({"during_period": "lower", "lower_by_f": 4.0}, 64.0), ({}, 68.0)])
+def test_a_window_opening_in_a_high_cost_period_is_warm_before_it(choice, inside):
+    """Expected at 17:00, the expensive hours start at 16:00: warm by 16:00, then the period's own choice."""
+    zone = Zone({"schedules": [PEAK | choice]})
+    zone.set(9 * H, 11 * H)
+    if choice:
+        assert zone.arrival.plan.ready_at == START + 8 * H and zone.arrival.plan.start_at < START + 8 * H
+    zone.to(8 * H - timedelta(minutes=5))
+    if choice:
+        assert zone.band().floor == 68.0
+    zone.to(9 * H + timedelta(minutes=5))
+    assert zone.band().floor == inside
+
+
+def test_a_high_cost_period_set_to_off_keeps_the_safe_temperature_while_empty():
+    zone = Zone({"schedules": [PEAK | {"during_period": "off"}], "safety_heat": 52.0, "safety_cool": 90.0})
+    zone.set(9 * H, 11 * H)
+    zone.to(8 * H - timedelta(minutes=5))
+    assert zone.band().floor == 68.0
+    zone.to(9 * H + timedelta(minutes=5))
+    assert zone.band().floor == 52.0
+    with zone.clock.installed():
+        zone.c._resolve_tou_schedule_state()
+        assert zone.c._compute_automation_status().code != "arrival"  # Status names the period
+
+
+def test_a_manual_change_in_the_empty_house_is_left_alone_at_both_ends():
+    zone = Zone()
+    zone.set(2 * H, 3 * H)
+    ran = []
+
+    async def _handler(mode):
+        ran.append(mode)
+
+    zone.c._run_occupancy_handler = _handler
+    zone.c.automation_engine._manual_override_active = True
+    with zone.clock.installed():
+        zone.arrival.window = zone.arrival.window.__class__(
+            zone.arrival.window.earliest, zone.arrival.window.latest, START
+        )
+        zone.arrival.resolve()
+        asyncio.run(zone.arrival._async_changed(write=True))
+        assert zone.arrival.preparing and ran == []
+        zone.c.automation_engine._manual_override_active = False
+        asyncio.run(zone.arrival._async_changed(write=True))
+    assert ran == ["away"]
+
+
+def test_a_home_that_cannot_be_ready_in_four_hours_says_when_it_will_be():
+    zone = Zone({"heating_system": "underfloor"}, indoor=50.0)
+    zone.set(timedelta(minutes=20), 6 * H)
+    assert zone.arrival.preparing and zone.arrival.plan.comfortable_at > START + timedelta(minutes=20)
+    assert zone.arrival.status_params()["late"] == "yes"
 
 
 def test_the_chart_draws_the_arrival_hours():

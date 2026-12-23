@@ -64,6 +64,7 @@ _LOGGER = logging.getLogger(__name__)
 EMPTY_MODES = (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
 HORIZON = timedelta(hours=24)  # a start is worked out once the window is this near; the forecast reaches no further
 _BEFORE = timedelta(minutes=1)
+_LATE_SLACK = timedelta(minutes=15)  # the time to warm up has a margin in it: a little over is still on time
 _MAX_REACH_MINUTES = 24 * 60.0
 
 
@@ -144,6 +145,13 @@ class ArrivalWindowLive:
         window, plan = self.window, self.plan
         if window is None or not self.preparing:
             return None
+        c = self._coord
+        if any(
+            edge(mode) is not None
+            for edge in (c._tou_peak_lowered_edge, c._tou_peak_off_edge)  # noqa: SLF001
+            for mode in (MODE_HEAT, MODE_COOL)
+        ):
+            return None  # a high-cost period set to Lower or Off holds the house now: Status names that
         late = plan.comfortable_at if plan is not None else None
         return {
             "mode": (plan.mode if plan is not None else None) or "none",
@@ -253,7 +261,7 @@ class ArrivalWindowLive:
 
     def _plan(self, window: ArrivalWindow, now: datetime) -> ArrivalPlan:
         c = self._coord
-        opening = dt_util.as_local(window.earliest)
+        opening = dt_util.as_local(max(window.earliest, now))
         peaks = [
             p
             for p in c._tou_peak_windows(dt_util.as_local(now), HORIZON)  # noqa: SLF001 - in time order
@@ -283,19 +291,26 @@ class ArrivalWindowLive:
             heating_system=system,
         )
         if found.state == STATE_NONE or found.start_at is None or not self._can(found.mode, now):
-            return ArrivalPlan(ready_at, ready_at)
+            room = c._get_indoor_temp()  # noqa: SLF001
+            if now < ready_at or room is None:
+                return ArrivalPlan(ready_at, ready_at)
+            short = MODE_HEAT if room < goal.floor - 1.0 else MODE_COOL if room > goal.ceiling + 1.0 else None
+            return ArrivalPlan(ready_at, ready_at, short if short and self._can(short, now) else None)
         start = found.start_at
         for peak in peaks:
             if peak.start <= start < peak.end:
                 start = dt_util.as_utc(peak.end)
         begun = window.started_at or min(start, ready_at)
+        # The fixed time of a home that is not learned yet counts from the start; a learned one is worked out again now.
+        base = begun if found.learning else max(begun, now)
+        behind = found.capped or start > ready_at or found.start_at <= now
         return ArrivalPlan(
             begun,
             ready_at,
             found.mode,
             found.goal,
             found.learning,
-            self._late(found, max(begun, now), model, stepper, system) if found.capped or start > ready_at else None,
+            self._late(found, base, model, stepper, system) if behind else None,
         )
 
     def _can(self, mode: str | None, now: datetime) -> bool:
@@ -337,7 +352,7 @@ class ArrivalWindowLive:
             warn_label=None,
         )
         at = start + timedelta(minutes=minutes)
-        return at if at > found.target.ready_at else None
+        return at if at > found.target.ready_at + _LATE_SLACK else None
 
     # ---- the end ----
 
@@ -396,7 +411,7 @@ class ArrivalWindowLive:
             and mode in EMPTY_MODES
             and c.automation_engine is not None
             and not c._suppress_during_startup_coalescing("arrival window")  # noqa: SLF001
-            and not (self.preparing and c.automation_engine._manual_override_active)  # noqa: SLF001 - a manual change stays
+            and not c.automation_engine._manual_override_active  # noqa: SLF001 - a manual change keeps its time
         ):
             c._resolve_tou_schedule_state()  # noqa: SLF001 - a bank for the empty house starts or stops with it
             await c._run_occupancy_handler(mode)  # noqa: SLF001

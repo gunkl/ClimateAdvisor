@@ -10,7 +10,7 @@ from __future__ import annotations
 import ast
 import asyncio
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -23,11 +23,13 @@ if "homeassistant" not in sys.modules:
 
 from custom_components.climate_advisor import assistant_helper as ah  # noqa: E402
 from custom_components.climate_advisor import comfort_period_runtime as runtime  # noqa: E402
+from custom_components.climate_advisor import zone_capability as zc  # noqa: E402
 from custom_components.climate_advisor.automation import (  # noqa: E402
     awake_comfort_edges,
     band_resolver_for,
     resolve_active_band,
 )
+from custom_components.climate_advisor.briefing import generate_briefing  # noqa: E402
 from custom_components.climate_advisor.comfort_periods import (  # noqa: E402
     EARLY_KEY,
     LIVE_KEY,
@@ -434,3 +436,69 @@ def _saved_reads(module: str) -> set[str]:
 def test_every_reader_of_the_saved_comfort_setting_is_a_decision():
     found = set().union(*(_saved_reads(m) for m in ("automation.py", "coordinator.py", "scheduler.py")))
     assert found == set(SAVED_READS), sorted(found ^ set(SAVED_READS))
+
+
+# ------------------------------------------------------------------------------------------- the daily briefing
+def _briefing(live, *, occupancy="home", verbosity="normal", service=None, day="cold", units="fahrenheit", **config):
+    full = {"comfort_heat": 68.0, "comfort_cool": 75.0, **config}
+    return generate_briefing(
+        classification=classification(day),
+        comfort_heat=68.0,
+        comfort_cool=75.0,
+        setback_heat=60.0,
+        setback_cool=80.0,
+        wake_time=time(6, 30),
+        sleep_time=time(22, 30),
+        occupancy_mode=occupancy,
+        verbosity=verbosity,
+        temp_unit=units,
+        runtime_config=full,
+        now=NOON,
+        zone_service=service,
+        comfort_periods=live,
+    )
+
+
+def _afternoon(**kw):
+    """Morning (71-77) 3 to 6 PM today, and Office (69-75), a plain switch that is on now."""
+    on = {"schedule.morning": False, "input_boolean.office": True}
+    weeks = {"schedule.morning": _week("15:00:00", "18:00:00")}
+    return _live(MORNING, OFFICE, on=on, weeks=weeks, **kw)
+
+
+class TestBriefing:
+    def test_the_summary_says_what_each_period_holds_and_when(self):
+        for verbosity in ("tldr_only", "normal"):
+            text = _briefing(_afternoon(), verbosity=verbosity)
+            rows = "Comfort Period Office: 69–75°F, on now\n"
+            rows += "  Comfort Period Morning: 71–77°F, 3:00 PM to 6:00 PM\n"
+            assert f"HVAC Mode: Heat at 68°F\n  {rows}" in text
+        assert "I'll hold its temperatures instead" in _briefing(_afternoon())
+
+    def test_a_period_in_force_says_until_when(self):
+        live = _live(MORNING, on={"schedule.morning": True}, weeks={"schedule.morning": _week("11:00:00", "13:30:00")})
+        assert "Comfort Period Morning: 71–77°F, until 1:30 PM" in _briefing(live)
+
+    def test_without_periods_today_nothing_changes(self):
+        plain = _briefing(None)
+        assert "omfort Period" not in plain
+        assert _briefing(_live(MORNING, on={"schedule.morning": None})) == plain  # unreadable: normal temperatures
+        assert _briefing(_afternoon(), occupancy="away") == _briefing(None, occupancy="away")
+
+    def test_the_sleep_hours_cut_a_period(self):
+        weeks = {"schedule.morning": _week("21:00:00", "23:30:00")}
+        awake = lambda at: 6.5 <= at.hour + at.minute / 60 < 22.5  # noqa: E731
+        live = _live(MORNING, on={"schedule.morning": False}, weeks=weeks, applies=awake)
+        assert "Morning: 71–77°F, 9:00 PM to 10:30 PM" in _briefing(live)
+
+    def test_prefer_savings_the_safe_limits_and_one_family_shape_the_range(self):
+        live = _live(MORNING, on={"schedule.morning": False}, weeks={"schedule.morning": _week("15:00:00", "18:00:00")})
+        assert "Morning: 71–77°F" not in _briefing(live, aggressive_savings=True)
+        assert "Morning: 71–74°F" in _briefing(live, safety_cool=74.0)
+        heat_only = zc.ZoneService(heat=True, cool=False)
+        assert "Morning: at least 71°F" in _briefing(live, service=heat_only)
+
+
+def test_the_phone_layout_check_runs_in_ci():
+    workflow = (Path(__file__).resolve().parent.parent / ".github" / "workflows" / "validate.yml").read_text()
+    assert "node tests/settings_periods_2004.cjs" in workflow

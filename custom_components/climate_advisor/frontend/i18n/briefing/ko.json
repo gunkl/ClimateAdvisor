@@ -106,6 +106,7 @@
   "briefing.tldr.hvac_heat_advisory": "  냉난방 모드: {target}로 난방({reason, select, outdoor_lockout {냉방 잠김} season {난방만 허용} other {냉방 없음}})",
   "briefing.tldr.hvac_off_advisory": "  냉난방 모드: 꺼짐(난방도 냉방도 사용할 수 없음)",
   "briefing.tldr.hvac_vacation_band": "  냉난방 모드: 휴가 범위 {band}",
+  "briefing.tldr.comfort_period": "  쾌적 시간대 {name}: {band}, {when, select, now {현재 켜짐} until {{end}까지} other {{start}~{end}}}",
   "briefing.tldr.occupancy_away": "  재실 상태: 외출 — 절약 온도 적용 중",
   "briefing.tldr.occupancy_guest": "  재실 상태: 손님 — 쾌적 온도 유지",
   "briefing.tldr.occupancy_vacation": "  재실 상태: 휴가 — 휴가 온도 적용 중",
@@ -146,5 +147,6 @@
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "오늘 밤 주무시는 동안 집을 {target}까지 식혀 내일 더위에 앞서 냉기를 저장해 두겠습니다. 그러면 에어컨이 작동하기까지 집이 더 오래 버팁니다.",
   "briefing.warm.windows_open_morning": "시원한 아침 공기를 받아들이도록 창문이 열려 있습니다. 맞바람 환기로 에어컨 없이도 쾌적하게 유지됩니다.",
-  "briefing.tldr.windows_close_before_bed": "  {room, select, house {창문: 잠들기 전에 닫기 — 아침에는 집이 약 {temp}까지 내려갑니다} other {창문: 잠들기 전에 닫기 — 아침에는 침실이 약 {temp}까지 내려갑니다}}"
+  "briefing.tldr.windows_close_before_bed": "  {room, select, house {창문: 잠들기 전에 닫기 — 아침에는 집이 약 {temp}까지 내려갑니다} other {창문: 잠들기 전에 닫기 — 아침에는 침실이 약 {temp}까지 내려갑니다}}",
+  "briefing.with_comfort_periods": "{body}\n\n위에 표시된 쾌적 시간대에는 해당 시간대의 온도를 유지합니다."
 }

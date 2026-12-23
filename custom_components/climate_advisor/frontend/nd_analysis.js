@@ -388,7 +388,7 @@
   // ---------- how it ran (control quality) and the short look-ahead bars ----------
   function renderControl() {
     var q = cq24(), host = $('an-cq'), pe = $('an-pe');
-    if (!q) {
+    if (!q || q.runtime.heating.minutes == null) {  // null: no history in the last 24 h yet
       host.innerHTML = '<div class="empty">' + (D.errs[2] ? esc(D.errs[2]) : esc(T('cq.not_enough'))) + '</div>'; pe.innerHTML = '<div class="empty">' + esc(T('cq.not_available')) + '</div>';
       setSum('an-cq-sum', T('cq.not_enough'));
     } else {

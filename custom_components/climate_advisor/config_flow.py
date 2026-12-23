@@ -275,7 +275,7 @@ from .temperature import (
     ha_system_unit,
     to_fahrenheit,
 )
-from .temperature_settings import SAFETY_KEYS, TEMPERATURE_SETTING_KEYS
+from .temperature_settings import SAFETY_KEYS, TEMPERATURE_SETTING_KEYS, finite_settings, usable_settings
 from .zone_capability import lockout_thresholds_overlap
 
 if TYPE_CHECKING:
@@ -873,6 +873,7 @@ def commit_zone_settings(
     Shared by the options flow and the Repairs fix steps that change a setting (``repairs.py``), so a fix saves exactly
     as the options screen would.
     """
+    data = finite_settings(data, entry.data)
     changed = {k for k in {*entry.data, *data} if entry.data.get(k) != data.get(k)}
     live_only = bool(changed) and changed <= LIVE_SETTING_KEYS
     hass.config_entries.async_update_entry(entry, data=data)
@@ -1581,7 +1582,7 @@ class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 )
                 return self.async_create_entry(
                     title=zone_name or "Climate Advisor",
-                    data=self._data,
+                    data=usable_settings(self._data),
                 )
 
         _time_selector = selector.TimeSelector()

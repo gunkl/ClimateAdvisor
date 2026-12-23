@@ -1594,7 +1594,7 @@
         },
         "latest": {
           "name": "Arrivo più tardi",
-          "description": "Al massimo 12 ore dopo l’arrivo più presto."
+          "description": "Al massimo 12 ore dopo l’arrivo più presto e al massimo tra 360 giorni."
         },
         "entry_id": {
           "name": "Zona",
@@ -1646,6 +1646,9 @@
     },
     "arrival_window_wide": {
       "message": "Una finestra di arrivo può durare al massimo 12 ore. Non è stato cambiato nulla."
+    },
+    "arrival_window_far": {
+      "message": "Una finestra di arrivo può essere al massimo tra 360 giorni. Non è stato cambiato nulla."
     }
   }
 }

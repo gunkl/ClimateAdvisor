@@ -18,6 +18,8 @@ coordinator live here:
 
 from __future__ import annotations
 
+import logging
+import math
 from collections.abc import Mapping
 from typing import Any
 
@@ -42,6 +44,8 @@ from .setpoint_combinations import (
     vacation_edges,
 )
 from .temperature import CELSIUS, FAHRENHEIT, UNIT_SYMBOL, from_fahrenheit, to_fahrenheit
+
+_LOGGER = logging.getLogger(__name__)
 
 # The eight settings, in the order the options form shows them (each is also the entity's unique-id suffix).
 TEMPERATURE_SETTING_KEYS: tuple[str, ...] = (
@@ -94,9 +98,39 @@ def _num(value: Any) -> float | None:
     if value is None or value == "" or isinstance(value, bool):
         return None
     try:
-        return float(value)
+        number = float(value)
     except TypeError, ValueError:
         return None
+    return number if math.isfinite(number) else None
+
+
+def usable_settings(config: Mapping[str, Any]) -> dict[str, Any]:
+    """A zone's settings as it runs with them: a number that is not finite is left out at any depth, and a required
+    temperature saved without a usable value is its default. The one place a saved entry becomes a running config."""
+    out: dict[str, Any] = _finite(config)
+    for key, default in DEFAULTS_F.items():
+        if key in config and _num(config[key]) is None:
+            _LOGGER.warning("Temperature setting %s has no usable value (%r): using %s °F", key, config[key], default)
+            out[key] = default
+    return out
+
+
+def finite_settings(data: Mapping[str, Any], saved: Mapping[str, Any]) -> dict[str, Any]:
+    """``data`` ready to save over ``saved``: a number that is not finite is refused, and the saved value stays."""
+    out: dict[str, Any] = _finite(data)
+    return out | {k: saved[k] for k in data if k not in out and k in saved and not _not_finite(saved[k])}
+
+
+def _finite(node: Any) -> Any:
+    if isinstance(node, Mapping):
+        return {k: _finite(v) for k, v in node.items() if not _not_finite(v)}
+    if isinstance(node, (list, tuple)):
+        return type(node)(_finite(v) for v in node if not _not_finite(v))
+    return node
+
+
+def _not_finite(value: Any) -> bool:
+    return isinstance(value, float) and not math.isfinite(value)
 
 
 def setting_f(config: Mapping[str, Any], key: str) -> float:
@@ -128,10 +162,10 @@ def _fmt(value_f: float, unit: str) -> str:
 def refusal(key: str, value_f: float, config: Mapping[str, Any], unit: str) -> tuple[str, dict[str, str]] | None:
     """``(reason, placeholders)`` when ``value_f`` for ``key`` cannot be saved, else None.
 
-    Refused only: outside the sanity range every setpoint field shares, or heat at or above cool in the same pair (the
-    other side read as in force, a blank vacation side included). Placeholders are in the zone's unit.
+    Refused only: not a number inside the sanity range every setpoint field shares, or heat at or above cool in the
+    same pair (the other side read as in force, a blank vacation side included). Placeholders are in the zone's unit.
     """
-    if value_f < SETPOINT_SANITY_MIN_F - COMPARE_EPSILON_F or value_f > SETPOINT_SANITY_MAX_F + COMPARE_EPSILON_F:
+    if not (SETPOINT_SANITY_MIN_F - COMPARE_EPSILON_F <= value_f <= SETPOINT_SANITY_MAX_F + COMPARE_EPSILON_F):
         return REFUSE_OUT_OF_RANGE, {
             "value": _fmt(value_f, unit),
             "minimum": _fmt(SETPOINT_SANITY_MIN_F, unit),

@@ -79,7 +79,7 @@ from .const import (
 from .engine_inputs import DURING_LOWER, DURING_NORMAL, DURING_OFF, TOU_PEAK_NONE, TouPeak
 from .nat_vent_gate import resolve_comfort_cool, resolve_comfort_heat
 from .own_write_echo import resolve_step
-from .setpoint_combinations import vacation_edges
+from .setpoint_combinations import clamp_to_safety, safety_limits, vacation_edges
 from .temperature import from_fahrenheit, to_fahrenheit
 from .thermal_lead_time import compute_lead_minutes_from_rate
 
@@ -450,6 +450,23 @@ def bank_skipped_by_limit(target_f: float, mode: str, edge_f: float) -> bool:
     return target_f <= edge_f if mode == "heat" else target_f >= edge_f
 
 
+def _bank_limit(
+    schedule_limit_f: float | None, mode: str, safe_low: float | None, safe_high: float | None
+) -> float | None:
+    """The tighter of the schedule's limit and the safe temperature a ``mode`` bank moves toward (the highest for a
+    pre-heat, the lowest for a pre-cool); None when neither is set."""
+    safe = safe_high if mode == "heat" else safe_low
+    if safe is None:
+        return schedule_limit_f
+    return cap_bank_target(safe, mode, schedule_limit_f)
+
+
+def _safe_range(config: dict) -> tuple[float | None, float | None]:
+    """The lowest / highest safe temperatures the occupant set (Issue #1983), None for a side left blank."""
+    limits = safety_limits(config)
+    return limits.low_f if limits.low_set else None, limits.high_f if limits.high_set else None
+
+
 def schedule_limit_warnings(schedule: Schedule, config: dict) -> dict[str, str]:
     """The schedule editor's limit warnings, keyed by form field (Issue #1984; re-run by the assistant's check_setup).
 
@@ -696,6 +713,9 @@ def resolve_tou_phase(
     (``cap_bank_target``), and the lead time is sized for the capped target. A limit at or past the edge in force at
     the period start (the comfort or sleep floor on a heat day, the ceiling on a cool day) means no bank: phase NONE
     with ``limited=True``.
+
+    Issue #1983: both edges stay inside the lowest / highest safe temperatures the occupant set, as every band does
+    (``clamp_to_safety``); when that leaves nothing to bank there is no bank. Unset limits change nothing.
     """
     if current_indoor_temp is None or hvac_mode not in ("heat", "cool"):
         return TOUPhaseResolution(TOUPhase.NONE, None, None, None, None, None)
@@ -726,6 +746,8 @@ def resolve_tou_phase(
         sleep_cool=float(config.get("sleep_cool", 72.0)),
         in_sleep_window=in_sleep_window_at_start,
     )
+    # Issue #1983: the band the bank runs between is the one the thermostat gets, inside the safe temperatures set.
+    floor_at_start, ceiling_at_start = clamp_to_safety(floor_at_start, ceiling_at_start, config)
     if hvac_mode == "cool":
         target = floor_at_start
         edge_in_force = ceiling_at_start  # the edge the house coasts from once the period starts
@@ -747,6 +769,8 @@ def resolve_tou_phase(
         return TOUPhaseResolution(
             TOUPhase.NONE, None, mode, schedule.id, schedule_start, None, limited=True, limit_f=limit
         )
+    if _safe_range(config) != (None, None) and bank_skipped_by_limit(target, mode, edge_in_force):
+        return TOUPhaseResolution(TOUPhase.NONE, None, mode, schedule.id, schedule_start, None)
 
     delta_t = abs(current_indoor_temp - target)
     fallback_minutes = float(config.get("default_tou_lead_minutes", _TOU_LEAD_MIN_FALLBACK))
@@ -861,7 +885,8 @@ def resolve_tou_away_vacation_phase(
     Issue #1984: the schedule's "Pre-heat no higher than" / "Pre-cool no lower than" caps the snapped target (the
     limit itself snapped to the step, never past it: down for heat, up for cool), and the lead time is sized for the
     capped depth. A limit at or past the setback edge means no bank (phase NONE, ``limited=True``); the widening
-    during the period (``expansion_f``) is unchanged either way.
+    during the period (``expansion_f``) is unchanged either way. Issue #1983: the lowest / highest safe temperatures the
+    occupant set bound the edge and the target the same way (without ``limited``: that names the schedule's limit).
     """
     if hvac_mode not in ("heat", "cool"):
         return TOUPhaseResolution(TOUPhase.NONE, None, None, None, None, None)
@@ -895,6 +920,8 @@ def resolve_tou_away_vacation_phase(
     setback_cool = float(config.get("setback_cool", DEFAULT_SETBACK_COOL))
     if occupancy_mode == OCCUPANCY_VACATION:
         setback_heat, setback_cool = vacation_edges(config)  # Issue #1347
+    # Issue #1983: from the edge the thermostat is held at, inside the safe temperatures set.
+    setback_heat, setback_cool = clamp_to_safety(setback_heat, setback_cool, config)
 
     k_passive = thermal_model.get("k_passive")
     confidence = thermal_model.get("confidence_k_passive", thermal_model.get("confidence", "none"))
@@ -930,7 +957,13 @@ def resolve_tou_away_vacation_phase(
     # Issue #1984: the schedule's limit, on the thermostat's step and never past it (a heat limit rounds down, a cool
     # limit up). Part of the split key, so a changed limit re-derives a frozen window.
     raw_limit = schedule_limit(schedule, mode)
-    limit = snap_to_step(raw_limit, step, unit, down=mode == "heat") if raw_limit is not None else None
+    own_limit = snap_to_step(raw_limit, step, unit, down=mode == "heat") if raw_limit is not None else None
+    # Issue #1983: nor past the safe temperature on that side, the same way.
+    safe_low, safe_high = (
+        snap_to_step(safe, step, unit, down=mode == "heat") if safe is not None else None
+        for safe in _safe_range(config)
+    )
+    limit = _bank_limit(own_limit, mode, safe_low, safe_high)
     split_key = (schedule.id, schedule_start, window_end, mode, occupancy_mode, edge, step, unit, limit)
     if frozen is not None and frozen.split_key == split_key and now < window_end:
         precondition_start = frozen.precondition_start
@@ -942,7 +975,8 @@ def resolve_tou_away_vacation_phase(
         return replace(frozen, phase=phase, frozen=True)
 
     target, expansion = quantize_split_delta(edge, half, mode, step, unit)
-    limited = limit is not None and cap_bank_target(target, mode, limit) != target
+    # ``limited`` names the schedule's own limit, so only when that is the one in force
+    limited = own_limit is not None and limit == own_limit and cap_bank_target(target, mode, limit) != target
     target = cap_bank_target(target, mode, limit)
     if limit is not None and bank_skipped_by_limit(target, mode, edge):
         # No pre-heat / pre-cool past the setback edge; the widening during the period (the other half) stays.
@@ -956,8 +990,8 @@ def resolve_tou_away_vacation_phase(
             expansion_f=expansion,
             window_end=window_end,
             split_key=split_key,
-            limited=True,
-            limit_f=limit,
+            limited=limit == own_limit,
+            limit_f=own_limit if limit == own_limit else None,
         )
 
     fallback_minutes = float(config.get("default_tou_lead_minutes", _TOU_LEAD_MIN_FALLBACK))

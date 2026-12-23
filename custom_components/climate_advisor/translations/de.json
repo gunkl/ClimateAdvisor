@@ -1594,7 +1594,7 @@
         },
         "latest": {
           "name": "Späteste Ankunft",
-          "description": "Höchstens 12 Stunden nach der frühesten Ankunft."
+          "description": "Höchstens 12 Stunden nach der frühesten Ankunft und höchstens 360 Tage in der Zukunft."
         },
         "entry_id": {
           "name": "Zone",
@@ -1646,6 +1646,9 @@
     },
     "arrival_window_wide": {
       "message": "Ein Ankunftsfenster darf höchstens 12 Stunden lang sein. Es wurde nichts geändert."
+    },
+    "arrival_window_far": {
+      "message": "Ein Ankunftsfenster darf höchstens 360 Tage in der Zukunft liegen. Es wurde nichts geändert."
     }
   }
 }

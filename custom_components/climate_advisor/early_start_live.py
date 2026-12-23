@@ -225,6 +225,14 @@ class EarlyStartLive:
         return replace(start, start_at=at) if at < start.target.ready_at else None
 
     def resolve(self) -> None:
+        """``_resolve``, never raising: a start that cannot be planned is logged and the zone keeps its normal band."""
+        try:
+            self._resolve()
+        except Exception:
+            _LOGGER.exception("The early start cannot be planned; the zone keeps its normal temperatures")
+            self._store((), None)
+
+    def _resolve(self) -> None:
         """Plan again from the room, the forecast and the schedules now. Nothing is written to the thermostat here."""
         c = self._coord
         before = self.starts

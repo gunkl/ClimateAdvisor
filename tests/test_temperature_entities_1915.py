@@ -27,6 +27,7 @@ from custom_components.climate_advisor.temperature_settings import (
     setting_f,
     shown,
     stored_f,
+    usable_settings,
 )
 
 _CFG = {
@@ -325,3 +326,44 @@ def test_a_coordinator_without_a_config_changes_nothing():
     coord = _coordinator()
     coord.config = None
     assert coord.apply_temperature_settings(dict(_CFG)) is False
+
+
+# ---------------------------------------------------------------- values that are not numbers
+
+_NOT_FINITE = [float("nan"), float("inf"), float("-inf")]
+
+
+@pytest.mark.parametrize("value", _NOT_FINITE)
+@pytest.mark.parametrize("key", TEMPERATURE_SETTING_KEYS)
+@pytest.mark.parametrize("unit", ["fahrenheit", "celsius"])
+def test_a_temperature_that_is_not_a_number_is_refused(key, value, unit):
+    cfg = {**_CFG, "temp_unit": unit}
+    found = refusal(key, stored_f(value, cfg, key, unit), cfg, unit)
+    assert found is not None and found[0] == REFUSE_OUT_OF_RANGE
+
+
+@pytest.mark.parametrize("value", [None, "x", *_NOT_FINITE])
+def test_a_zone_runs_on_the_default_when_a_saved_temperature_is_not_usable(value, caplog):
+    saved = {**_CFG, "comfort_heat": value, "setback_cool": value, "vacation_heat": value}
+    running = usable_settings(saved)
+    assert (running["comfort_heat"], running["setback_cool"], running["comfort_cool"]) == (68.0, 79.0, 75.0)
+    assert setting_f(running, "vacation_heat") == 57.0  # as if left blank
+    assert setting_f(saved, "comfort_heat") == 68.0
+    assert "comfort_heat" in caplog.text
+
+
+def test_numbers_that_are_not_finite_are_left_out_at_any_depth():
+    nan = float("nan")
+    running = usable_settings(
+        {**_CFG, "rooms": [{"id": "a", "offset": nan, "name": "A"}], "arrival_grace_minutes": nan}
+    )
+    assert running["rooms"] == [{"id": "a", "name": "A"}] and "arrival_grace_minutes" not in running
+    assert usable_settings(_CFG) == _CFG
+
+
+def test_saving_a_section_keeps_the_saved_value_over_one_that_is_not_a_number():
+    entry = MagicMock(data=dict(_CFG))
+    hass = MagicMock()
+    config_flow.commit_zone_settings(hass, entry, {**_CFG, "comfort_heat": float("nan"), "comfort_cool": 77.0})
+    saved = hass.config_entries.async_update_entry.call_args.kwargs["data"]
+    assert (saved["comfort_heat"], saved["comfort_cool"]) == (68.0, 77.0)

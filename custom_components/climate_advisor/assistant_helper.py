@@ -136,17 +136,25 @@ def secret_strings(config: Mapping[str, Any]) -> set[str]:
     return found
 
 
-def scrub(payload: Any, secrets: Iterable[str]) -> Any:
-    """``payload`` with any secret text removed from every string in it (the last step of every tool answer)."""
-    ordered = sorted({s for s in secrets if s}, key=len, reverse=True)
+def scrub(payload: Any, secrets: Iterable[str], *, whole_words: bool = False) -> Any:
+    """``payload`` with any secret text removed from every string in it (the last step of every tool answer).
+
+    ``secrets`` may map each text to what stands in for it. ``whole_words``: a name is not replaced inside a longer
+    word (a room called "Den" leaves "Denver" alone)."""
+    stand_in = dict(secrets) if isinstance(secrets, Mapping) else dict.fromkeys(secrets, REDACTED_TEXT)
+    ordered = sorted((s for s in stand_in if s), key=len, reverse=True)
     if not ordered:
         return payload
+    # one pass, longest first: a stand-in is never searched again
+    pattern = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, ordered)) + r")(?!\w)") if whole_words else None
 
     def walk(node: Any) -> Any:
         if isinstance(node, str):
+            if pattern is not None:
+                return pattern.sub(lambda m: stand_in[m.group()], node)
             for secret in ordered:
                 if secret in node:
-                    node = node.replace(secret, REDACTED_TEXT)
+                    node = node.replace(secret, stand_in[secret])
             return node
         if isinstance(node, Mapping):
             return {walk(str(k)): walk(v) for k, v in node.items()}
@@ -853,7 +861,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             GuideStep(
                 ("arrival_grace_minutes",),
                 note="Optional. To come home to a comfortable house, let a button or automation call the action "
-                "climate_advisor.set_arrival_window with the earliest and latest arrival. The house is comfortable "
+                "climate_advisor.set_arrival_window with the earliest and latest arrival, at most 12 hours apart and "
+                "360 days ahead. The house is comfortable "
                 "at the earliest time, and goes back to away this many minutes after the latest if nobody came.",
             ),
         ),

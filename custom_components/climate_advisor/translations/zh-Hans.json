@@ -1594,7 +1594,7 @@
         },
         "latest": {
           "name": "最晚到家",
-          "description": "最多比最早到家晚 12 小时。"
+          "description": "最多比最早到家晚 12 小时，且最多在 360 天之后。"
         },
         "entry_id": {
           "name": "区域",
@@ -1646,6 +1646,9 @@
     },
     "arrival_window_wide": {
       "message": "到家时段最长 12 小时。未做任何更改。"
+    },
+    "arrival_window_far": {
+      "message": "到家时段最多可设在 360 天之后。未做任何更改。"
     }
   }
 }

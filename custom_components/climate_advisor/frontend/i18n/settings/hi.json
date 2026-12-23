@@ -399,6 +399,8 @@
   "settings.tou_during.lower": "कम करें",
   "settings.tou_lower_by": "इतना कम करें",
   "settings.tou_during.off": "बंद",
+  "settings.awake_schedule_entity.description": "वैकल्पिक। Home Assistant का एक शेड्यूल जो तब चालू रहता है जब आपके घर के लोग जागे हुए हों, ताकि हर दिन का अपना समय हो: ब्लॉक की शुरुआत उस दिन जागने का समय है और उसका अंत सोने का समय। अगर सोने का समय आधी रात के बाद है, तो ब्लॉक को अगले दिन जारी रखें। 3 घंटे से कम के अंतराल अनदेखे किए जाते हैं। जिस दिन कोई ब्लॉक नहीं है, उस दिन जागने का समय और सोने का समय लागू होते हैं।",
+  "settings.awake_schedule_entity.label": "जागने का शेड्यूल",
   "settings.periods.entity": "शेड्यूल या चालू/बंद एंटिटी",
   "settings.periods.heat": "हीटिंग तापमान",
   "settings.periods.cool": "कूलिंग तापमान",

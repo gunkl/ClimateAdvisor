@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.90"
+VERSION = "1.0.91"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -601,6 +601,8 @@ MAX_HUMID_AIR_GUARD_CEILING_F = 70.0
 # session it started is stopped when it turns on. A fan the occupant started is never touched. Only the state "on"
 # blocks: off, unavailable, unknown or a missing entity read as "not blocking". Options only; read with ``config.get``.
 CONF_OUTDOOR_AIR_BLOCK_ENTITY = "outdoor_air_block_entity"
+# Issue #2008: a schedule helper that is on while the household is awake; each day then has its own times.
+CONF_AWAKE_SCHEDULE_ENTITY = "awake_schedule_entity"
 # Issue #1914: mechanical ventilation (ERV / HRV) as an input. Any on/off entity; Climate Advisor never commands it.
 CONF_VENTILATION_ENTITY = "ventilation_entity"  # on while the ventilator runs (heat recovery)
 CONF_VENTILATION_OUTDOOR_AIR_ENTITY = "ventilation_outdoor_air_entity"  # on in bypass / fresh-air mode (no recovery)
@@ -1893,6 +1895,16 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "schedule",
     },
+    CONF_AWAKE_SCHEDULE_ENTITY: {  # Issue #2008
+        "label": "Awake Schedule",
+        "description": (
+            "Optional. A Home Assistant schedule that is on while your household is awake, so each day can "
+            "have its own times: the start of a block is that day's wake-up time and its end is the bedtime. "
+            "For a bedtime after midnight, continue the block on the next day. Gaps under 3 hours are "
+            "ignored. A day without a block uses the Wake-up Time and Bedtime."
+        ),
+        "category": "schedule",
+    },
     "sleep_heat": {
         "label": "Sleep Heating Temperature",
         "description": (
@@ -2800,7 +2812,7 @@ DEFAULT_SLEEP_COOL = 72.0  # a real, tuned installation's own value — NOT deri
 # matching the confirmed-correct P3 bedtime-application behavior (Issue #435/#436
 # investigation found production already applies this flat value, not the formula).
 MAX_SETBACK_DEPTH_F = 8.0  # never set back more than this
-SETBACK_RECOVERY_BUFFER_MINUTES = 30  # pre-heat leads wake_time by this much
+SETBACK_RECOVERY_BUFFER_MINUTES = 30  # part of the night the adaptive setback depth leaves out of its sums
 
 # ---------------------------------------------------------------------------
 # Overnight Pre-Cool Phase (Issue #258)
@@ -3122,6 +3134,7 @@ _METADATA_NO_DEFAULT: frozenset[str] = frozenset(
         CONF_VENTILATION_ENTITY,  # Issue #1914
         CONF_VENTILATION_OUTDOOR_AIR_ENTITY,
         CONF_VENTILATION_LEVEL_ENTITY,
+        CONF_AWAKE_SCHEDULE_ENTITY,  # Issue #2008
         CONF_HEATING_OUTPUT_ENTITY,  # Issue #1987
     }
 )

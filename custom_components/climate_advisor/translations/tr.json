@@ -127,7 +127,7 @@
         },
         "data_description": {
           "zone_name": "Bu bölge için kısa bir ad (ör. \"Yatak odası\"). Ayarlar → Cihazlar ve hizmetler'de ve panodaki bölge seçicide gösterilir. Climate varlığınızın adından önerilir; dilediğiniz gibi düzenleyin.",
-          "wake_time": "Haneniz genellikle ne zaman uyanır. Climate Advisor, bu saatten önce konfor sıcaklığınıza doğru ısıtmaya veya soğutmaya başlar.",
+          "wake_time": "Haneniz genellikle ne zaman uyanır. Climate Advisor bu saatte konfor sıcaklığınıza geçer.",
           "sleep_time": "Haneniz genellikle ne zaman yatar. Climate Advisor bu saatte evde yokken/uyku sıcaklığınıza geçer.",
           "briefing_time": "Günün tahmini ve HVAC planını içeren günlük iklim özeti bildiriminin ne zaman gönderileceği.",
           "briefing_notifications_enabled": "Zamanlanmış günlük özeti bu bölge için anlık bildirim olarak gönderin. Yalnızca ilk bölge varsayılan olarak açıktır; böylece çok bölgeli bir ev her bölge için bir kopya göndermez. Bunu daha sonra Bildirimler'den değiştirebilirsiniz."
@@ -496,11 +496,13 @@
         "data": {
           "wake_time": "Uyanma saati",
           "sleep_time": "Yatma saati",
+          "awake_schedule_entity": "Uyanık olma programı",
           "briefing_time": "Günlük özet saati"
         },
         "data_description": {
-          "wake_time": "Haneniz genellikle ne zaman uyanır. Climate Advisor, bu saatten önce konfor sıcaklığınıza doğru ısıtmaya veya soğutmaya başlar.",
+          "wake_time": "Haneniz genellikle ne zaman uyanır. Climate Advisor bu saatte konfor sıcaklığınıza geçer.",
           "sleep_time": "Haneniz genellikle ne zaman yatar. Climate Advisor bu saatte evde yokken/uyku sıcaklığınıza geçer.",
+          "awake_schedule_entity": "İsteğe bağlı. Haneniz uyanıkken açık olan bir Home Assistant programı; böylece her günün kendi saatleri olabilir: bir bloğun başlangıcı o günün uyanma saati, bitişi ise yatma saatidir. Gece yarısından sonra yatıyorsanız bloğu ertesi güne devam ettirin. 3 saatten kısa boşluklar yok sayılır. Bloğu olmayan bir gün, uyanma saatini ve yatma saatini kullanır.",
           "briefing_time": "Günün tahmini ve HVAC planını içeren günlük iklim özeti bildiriminin ne zaman gönderileceği."
         }
       },
@@ -1471,6 +1473,9 @@
     },
     "temperature_setting_heat_not_below_cool": {
       "message": "Isıtma sıcaklığı ({heat}), aynı ayarın soğutma sıcaklığından ({cool}) düşük olmalıdır. Hiçbir şey değiştirilmedi."
+    },
+    "set_by_awake_schedule": {
+      "message": "Bu saati uyanık olma programı {schedule} belirliyor. Saati orada değiştirin veya burada ayarlamak için bu bölgenin ayarlarında (Yapılandır > Zamanlama) 'Uyanık olma programı' alanını boşaltın."
     }
   }
 }

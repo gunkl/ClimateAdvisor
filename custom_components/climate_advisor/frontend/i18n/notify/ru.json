@@ -125,6 +125,8 @@
   "notify.title.bedtime_close_windows": "Climate Advisor — закройте окна перед сном",
   "notify.heat_source_away_off_held": "{source} не отвечает. {other} выключен, пока никого нет дома, и включится, только если температура в комнате уйдёт {side, select, heat {опустится ниже {low}} cool {поднимется выше {high}} other {опустится ниже {low} или поднимется выше {high}}}.",
   "notify.heat_source_away_off_lifted": "Температура в комнате вышла за {limit}, поэтому {other}, выключенный, пока никого нет дома, теперь {side, select, cool {охлаждает} other {греет}}, чтобы удержать её, пока {source} снова не ответит.",
+  "notify.entity.awake_schedule_entity": "Расписание бодрствования",
+  "notify.entity_consequence_awake_schedule": "Пока Climate Advisor не может его прочитать, действуют обычные время подъёма и время отхода ко сну.",
   "notify.entity.comfort_period": "Расписание периода комфорта",
   "notify.entity_consequence_comfort_period": "Climate Advisor не может определить, включено ли оно, поэтому до следующего ответа действуют обычные комфортные температуры.",
   "notify.entity.heating_output_entity": "Объект «мощность отопления»"

@@ -40,6 +40,7 @@ from .const import (
     CONF_AI_TASK_ENTITY,
     CONF_AUTOMATION_GRACE_NOTIFY,
     CONF_AUTOMATION_GRACE_PERIOD,
+    CONF_AWAKE_SCHEDULE_ENTITY,
     CONF_AWAY_STRATEGY_MAIN,
     CONF_AWAY_STRATEGY_SECOND,
     CONF_BACKUP_TAKEOVER,
@@ -685,6 +686,7 @@ _AWAY_STRATEGY_KEYS: tuple[str, ...] = (CONF_AWAY_STRATEGY_MAIN, CONF_AWAY_STRAT
 LIVE_SETTING_KEYS: frozenset[str] = frozenset(
     {
         *SCHEDULE_TIME_KEYS,
+        CONF_AWAKE_SCHEDULE_ENTITY,  # Issue #2008
         CONF_HEAT_SOURCE,
         CONF_BACKUP_TAKEOVER,  # Issue #1983
         CONF_BACKUP_TAKEOVER_DELAY,  # Issue #1983
@@ -714,9 +716,9 @@ def commit_zone_settings(
     """Save a zone's settings the way every options section does (Issues #573, #890, #1864).
 
     Writes ``data`` as the entry's data. A save that changes only settings that apply live (wake-up time, bedtime,
-    heat source, the backup takeover settings, the fireplace blower, the fireplace heat hold, the eight setpoint
-    temperatures) needs no reload; any
-    other change raises the zone's "reload_needed" Repairs notice, so the occupant reloads Climate Advisor when ready.
+    awake schedule, heat source, the backup takeover settings, the fireplace blower, the fireplace heat hold, the eight
+    setpoint temperatures) needs no reload; any other change raises the zone's "reload_needed" Repairs notice, so the
+    occupant reloads Climate Advisor when ready.
     Shared by the options flow and the Repairs fix steps that change a setting (``repairs.py``), so a fix saves exactly
     as the options screen would.
     """
@@ -725,8 +727,8 @@ def commit_zone_settings(
     hass.config_entries.async_update_entry(entry, data=data)
     if live_only:
         _LOGGER.info(
-            "Options section saved (wake-up time / bedtime / heat source / backup takeover / fireplace blower /"
-            " fireplace heat hold / temperatures only) — applied without a reload"
+            "Options section saved (wake-up time / bedtime / awake schedule / heat source / backup takeover /"
+            " fireplace blower / fireplace heat hold / temperatures only) — applied without a reload"
         )
         return
     # Issue #812: entry-scoped issue_id + data={"entry_id": ...} so a multi-zone install's Repairs "Fix" targets THIS
@@ -2812,7 +2814,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
     async def async_step_schedule(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
         """Daily schedule configuration."""
         if user_input is not None:
-            await self._commit_section(user_input)
+            await self._commit_section(user_input, clearable_keys=(CONF_AWAKE_SCHEDULE_ENTITY,))
             return await self.async_step_init()
 
         current = self.config_entry.data
@@ -2830,6 +2832,11 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         "sleep_time",
                         default=current.get("sleep_time", "22:30:00"),
                     ): _time_selector,
+                    # Issue #2008: a schedule helper that is on while the household is awake: each day's own times.
+                    vol.Optional(
+                        CONF_AWAKE_SCHEDULE_ENTITY,
+                        description={"suggested_value": current.get(CONF_AWAKE_SCHEDULE_ENTITY)},
+                    ): _entity_selector(self.hass, ["schedule"], keep=current.get(CONF_AWAKE_SCHEDULE_ENTITY)),
                     vol.Required(
                         "briefing_time",
                         default=current.get("briefing_time", "06:00:00"),

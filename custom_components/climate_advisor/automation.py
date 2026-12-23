@@ -415,7 +415,7 @@ from .safety_hold import (
     merge_holds,
     peak_off_hold,
 )
-from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, schedule_time
+from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, next_schedule_event, schedule_time, sleep_plan
 from .setpoint_combinations import MIN_HEAT_COOL_GAP_F, clamp_to_safety, safety_limits, vacation_edges
 from .setpoint_verify_decision import (
     ModeAlignmentOutcome,
@@ -1537,6 +1537,9 @@ def pre_cool_waking_date(at: datetime, config: dict) -> date:
     (06:30) for a missing or malformed wake time, like the rest of the pre-cool code.
     """
     local = dt_util.as_local(at)
+    if sleep_plan(config) is not None:  # Issue #2008: each date has its own wake-up
+        coming = next_schedule_event(config, CONF_WAKE_TIME, local)
+        return coming.date() if coming is not None else local.date() + timedelta(days=1)
     try:
         _h, _m = (
             int(x) for x in str(schedule_time(pre_cool_sleep_window_config(config), CONF_WAKE_TIME)).split(":")[:2]
@@ -2026,7 +2029,10 @@ def pre_cool_sleep_window_config(config: dict) -> dict:
 
     ``_in_sleep_window()`` treats a missing time as "awake"; pre-cool (trigger and handler) has always used
     these defaults, so gating it on the sleep window must not silently disable it for a config without them.
+    With an awake schedule in use (Issue #2008) the plan already carries them for a day without a block.
     """
+    if sleep_plan(config) is not None:
+        return dict(config)
     return {
         **config,
         "sleep_time": schedule_time(config, CONF_SLEEP_TIME) or "22:30",
@@ -2043,9 +2049,13 @@ def _in_sleep_window(now: datetime, config: dict) -> bool:
     ``sleep_time <= now < wake_time`` (Issue #1376: the wrap formula alone counted the whole day as
     asleep for such a schedule). Equal times are an empty window. Returns False when either time is unset
     or malformed — callers treat "unknown" as awake (apply the daytime program), matching the prior
-    inline behavior.
+    inline behavior. With an awake schedule in use (Issue #2008) the night of ``now``'s own date answers.
     """
     from datetime import time as dt_time  # noqa: PLC0415
+
+    plan = sleep_plan(config)
+    if plan is not None:
+        return plan.in_sleep(now)
 
     sleep_time = schedule_time(config, CONF_SLEEP_TIME)
     wake_time = schedule_time(config, CONF_WAKE_TIME)
@@ -2349,6 +2359,10 @@ def compute_bedtime_setback(
         if wake_minutes <= sleep_minutes:
             wake_minutes += 24 * 60  # crosses midnight
         overnight_minutes = wake_minutes - sleep_minutes
+        plan = sleep_plan(config)
+        night = plan.night(dt_util.now()) if plan is not None else None  # Issue #2008: the coming night's own length
+        if night is not None:
+            overnight_minutes = int((night[1] - night[0]).total_seconds() // 60)
         available = overnight_minutes - SETBACK_RECOVERY_BUFFER_MINUTES
         max_recoverable = rate * (available / 60.0)
         max_depth = config.get(CONF_MAX_SETBACK_DEPTH, MAX_SETBACK_DEPTH_F)
@@ -7759,6 +7773,10 @@ class AutomationEngine:
         since = self._pre_cool_band_since
         if band is None or since is None:
             return None
+        plan = sleep_plan(self.config)
+        if plan is not None:  # Issue #2008
+            wake_up = plan.next_wake(dt_util.as_local(since))
+            return band if wake_up is None or dt_util.now() < wake_up else None
         try:
             _wp = str(schedule_time(self.config, CONF_WAKE_TIME)).split(":")
             wake = since.replace(hour=int(_wp[0]), minute=int(_wp[1]), second=0, microsecond=0)
@@ -10580,9 +10598,12 @@ class AutomationEngine:
         if c is None or not wake:
             return None
         now = now or dt_util.now()
+        plan = sleep_plan(self.config)
         try:
             parts = str(wake).split(":")
             wake_dt = now.replace(hour=int(parts[0]), minute=int(parts[1]), second=0, microsecond=0)
+            if plan is not None:  # Issue #2008: the wake-up that just happened, not the coming one
+                wake_dt = plan.last_wake(now) or wake_dt
         except ValueError, IndexError, TypeError:
             return None
         since = seconds_since(wake_dt, now=now)
@@ -15969,6 +15990,8 @@ class AutomationEngine:
 
     def _next_bedtime(self, now: datetime) -> datetime | None:
         """The next ``sleep_time`` after ``now`` (local), or None when it is unset or malformed."""
+        if sleep_plan(self.config) is not None:  # Issue #2008
+            return next_schedule_event(self.config, CONF_SLEEP_TIME, now)
         raw = schedule_time(self.config, CONF_SLEEP_TIME)
         if not raw:
             return None

@@ -212,7 +212,7 @@ def test_two_entities_with_the_documented_identity():
 
 
 def test_the_entity_shows_the_setting_and_saves_a_change():
-    coord = MagicMock()
+    coord = MagicMock(awake=None)  # Issue #2008: no awake schedule
     coord.schedule_time_setting = lambda key: {CONF_WAKE_TIME: "06:45:00", CONF_SLEEP_TIME: "22:15:00"}[key]
     coord.async_set_schedule_time = AsyncMock()
     wake, bed = _entities(coord)

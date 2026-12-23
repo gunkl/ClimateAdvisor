@@ -27,6 +27,7 @@ from typing import Any, cast
 from . import night_strategy as ns
 from . import predictor_v4 as p4
 from . import v4_shadow
+from .awake_schedule import SleepPlan, plan_from_token
 from .const import V4_FIT_TRAIN_DAYS
 
 CA = p4.CA_NODE
@@ -53,19 +54,18 @@ def find_nights(
     bed: tuple[int, int],
     wake: tuple[int, int],
     primary: str = CA,
+    plan: SleepPlan | None = None,
 ) -> list[tuple[datetime, datetime, list[p4.V4Sample]]]:
-    """(start, end, step samples) per local date with an unbroken run of readings from bedtime to wake time."""
+    """(start, end, step samples) per local date with an unbroken run of readings from bedtime to wake time.
+
+    ``plan`` (Issue #2008): with an awake schedule, each night's own bedtime and wake-up instead of ``bed``/``wake``."""
     by_epoch = {int(s.ts.timestamp()): s for s in samples}
     if not samples:
         return []
     first = samples[0].ts.astimezone(tz).date()
     last = samples[-1].ts.astimezone(tz).date()
     nights = []
-    d = first
-    while d <= last:
-        start = datetime(d.year, d.month, d.day, bed[0], bed[1], tzinfo=tz)
-        nxt = d + timedelta(days=1)
-        end = datetime(nxt.year, nxt.month, nxt.day, wake[0], wake[1], tzinfo=tz)
+    for start, end in _night_spans(first, last, tz, bed, wake, plan):
         n = int((end.timestamp() - start.timestamp()) // STEP_S)
         grid = [start] + p4.grid_steps(start, n)
         rows = [by_epoch.get(int(t.timestamp())) for t in grid]
@@ -73,8 +73,32 @@ def find_nights(
             r.readings.get(primary) is not None and r.outdoor_f is not None for r in rows if r is not None
         ):
             nights.append((start, end, [r for r in rows if r is not None]))
-        d = nxt
     return nights
+
+
+def _night_spans(
+    first: date, last: date, tz: tzinfo, bed: tuple[int, int], wake: tuple[int, int], plan: SleepPlan | None
+) -> list[tuple[datetime, datetime]]:
+    """(bedtime, wake-up) of every night that starts on ``first`` to ``last``."""
+    spans: list[tuple[datetime, datetime]] = []
+    if plan is not None:
+        night = plan.night(datetime(first.year, first.month, first.day, tzinfo=tz))
+        while night is not None and night[0].date() <= last:
+            if night[0].date() >= first:
+                spans.append(night)
+            night = plan.night(night[1])
+        return spans
+    d = first
+    while d <= last:
+        nxt = d + timedelta(days=1)
+        spans.append(
+            (
+                datetime(d.year, d.month, d.day, bed[0], bed[1], tzinfo=tz),
+                datetime(nxt.year, nxt.month, nxt.day, wake[0], wake[1], tzinfo=tz),
+            )
+        )
+        d = nxt
+    return spans
 
 
 def classify(rows: Sequence[p4.V4Sample]) -> tuple[str, str, dict[str, float]]:
@@ -222,11 +246,12 @@ def run(
     since: date | None = None,
     until: date | None = None,
     max_nights: int | None = None,
+    plan: SleepPlan | None = None,
     log: Callable[[str], Any] | None = None,
 ) -> dict[str, object]:
     """Walk forward by ISO week (fit before each Monday, replay that week's nights). Returns the report dict."""
     emit = log or (lambda _msg: None)
-    nights = find_nights(samples, tz, bed, wake, primary)
+    nights = find_nights(samples, tz, bed, wake, primary, plan)
     if since:
         nights = [n for n in nights if n[0].astimezone(tz).date() >= since]
     if until:
@@ -475,6 +500,7 @@ def nightly_job_payload(
     sleep_window: Sequence[Any] | None = None,
     bed: tuple[int, int] = (22, 30),
     wake: tuple[int, int] = (6, 30),
+    week: str | None = None,
     train_days: int = V4_FIT_TRAIN_DAYS,
     nights: int = NIGHT_REPLAY_NIGHTS,
     model_fitted_at: str | None = None,
@@ -506,6 +532,7 @@ def nightly_job_payload(
         "nights": nights,
         "model_fitted_at": model_fitted_at,
         "previous": dict(previous) if previous else None,
+        **({"week": week} if week else {}),  # Issue #2008: an awake schedule's nights (``SleepPlan.token``)
     }
 
 
@@ -532,6 +559,7 @@ def run_nightly_job(payload: Mapping[str, Any]) -> dict[str, Any]:
         wake=(int(wake[0]), int(wake[1])),
         model_fitted_at=payload.get("model_fitted_at"),
         previous=payload.get("previous"),
+        week=payload.get("week"),
         **kwargs,
     )
 
@@ -548,6 +576,7 @@ def run_nightly(
     in_sleep: Callable[[datetime], bool] | None = None,
     bed: tuple[int, int] = (22, 30),
     wake: tuple[int, int] = (6, 30),
+    week: str | None = None,
     train_days: int = V4_FIT_TRAIN_DAYS,
     nights: int = NIGHT_REPLAY_NIGHTS,
     model_fitted_at: str | None = None,
@@ -586,6 +615,7 @@ def run_nightly(
         wake=wake,
         train_days=train_days,
         max_nights=nights,
+        plan=plan_from_token(week),
     )
     recent = [s for s in samples if s.ts >= now - timedelta(days=SPAN_DAYS)]
     evidence = ns.evidence_from_samples(recent)

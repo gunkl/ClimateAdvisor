@@ -22,6 +22,7 @@ if "homeassistant" not in sys.modules:
     install_ha_stubs()
 
 from custom_components.climate_advisor import assistant_helper as ah  # noqa: E402
+from custom_components.climate_advisor import comfort_period_runtime as runtime  # noqa: E402
 from custom_components.climate_advisor.automation import (  # noqa: E402
     awake_comfort_edges,
     band_resolver_for,
@@ -294,6 +295,65 @@ def test_an_unreadable_schedule_is_reported_with_its_consequence():
         if i.config_key == "comfort_periods.entity"
     ]
     assert {i.entity_id for i in issues} == {"schedule.morning", "input_boolean.office"}
+
+
+class TestWatch:
+    """The live side: who is home, unreadable entities, and when a change reaches the thermostat."""
+
+    def _watch(self, monkeypatch, occupancy="home", *, coalescing=False, classification="cold"):
+        monkeypatch.setattr(runtime.dt_util, "now", lambda: NOON)
+        monkeypatch.setattr(runtime.dt_util, "as_local", lambda t: t)
+        applied: list[str] = []
+        states: dict[str, SimpleNamespace] = {}
+
+        async def _reapply():
+            applied.append("band")
+
+        coordinator = SimpleNamespace(
+            config={**CONFIG, "comfort_periods": [MORNING, OFFICE]},
+            hass=SimpleNamespace(states=SimpleNamespace(get=states.get)),
+            automation_engine=SimpleNamespace(_occupancy_mode=occupancy),
+            _current_classification=classification,
+            _startup_coalesce_active=coalescing,
+            _suppress_during_startup_coalescing=lambda _what: coalescing,
+            _reapply_classification_after_tou_change=_reapply,
+            async_request_refresh=lambda: "refresh",
+            _spawn=applied.append,
+        )
+        watch = runtime.ComfortPeriodWatch(coordinator)
+        watch._live = LivePeriods(stored_periods(coordinator.config), clock=lambda: NOON, applies=watch._applies)
+        coordinator.config[LIVE_KEY] = watch._live
+
+        def _set(entity, state):
+            states[entity] = SimpleNamespace(state=state, last_changed=NOON)
+            asyncio.run(watch._async_entity_changed(SimpleNamespace(data={"entity_id": entity})))
+
+        return watch, coordinator, applied, _set
+
+    def test_a_start_reaches_the_thermostat_at_once_and_a_lower_period_changes_nothing(self, monkeypatch):
+        _w, c, applied, turn = self._watch(monkeypatch)
+        turn("schedule.morning", "on")
+        assert applied == ["band", "refresh"] and comfort_setting(c.config, "comfort_heat") == 71.0
+        turn("input_boolean.office", "on")  # lower in the list
+        assert applied == ["band", "refresh"]
+        turn("schedule.morning", "unavailable")
+        assert applied == ["band", "refresh"] * 2 and comfort_setting(c.config, "comfort_heat") == 69.0
+
+    @pytest.mark.parametrize(("occupancy", "tomorrow"), [("away", 71.0), ("vacation", CONFIG["comfort_heat"])])
+    def test_nobody_home_writes_nothing(self, monkeypatch, occupancy, tomorrow):
+        watch, c, applied, turn = self._watch(monkeypatch, occupancy)
+        turn("schedule.morning", "on")
+        assert applied == [] and comfort_setting(c.config, "comfort_heat") == CONFIG["comfort_heat"]
+        watch._live.weeks["schedule.morning"] = _week("11:00:00", "14:00:00")
+        assert comfort_setting(c.config, "comfort_heat", at=NOON + timedelta(days=1)) == tomorrow
+
+    def test_asleep_or_starting_up_writes_nothing(self, monkeypatch):
+        for kw in ({"coalescing": True}, {"classification": None}):
+            _w, _c, applied, turn = self._watch(monkeypatch, **kw)
+            turn("schedule.morning", "on")
+            assert applied == []
+        watch, _c, _applied, _turn = self._watch(monkeypatch)
+        assert watch._applies(NOON) and not watch._applies(NOON.replace(hour=3))
 
 
 # ── Every reader has decided ─────────────────────────────────────────────────────────────────────────────────────

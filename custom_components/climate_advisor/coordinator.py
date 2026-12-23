@@ -17913,7 +17913,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if not schedule:
             return None, None
         chosen = _band_entry_at(schedule, dt_util.now())
-        if live_periods(self.config) is not None:
+        if live_periods(getattr(self, "config", None)) is not None:
             # Issue #2004: a comfort period can start or end inside the hour the cached entry covers.
             now = dt_util.now()
             model = self.control_thermal_model(self._thermal_model if self.automation_engine else None)

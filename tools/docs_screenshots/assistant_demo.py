@@ -290,7 +290,8 @@ def _reply_fireplace(answer: dict[str, Any]) -> list[dict[str, Any]]:
 def _reply_missing(answer: dict[str, Any]) -> list[dict[str, Any]]:
     zone = answer["zones"][0]
     missing = {f["feature"] for f in zone["features_not_set_up"]}
-    if missing != NOT_SET_UP:
+    # A newer feature the reply does not name leaves it true: the owner picks the demo's content.
+    if not missing >= NOT_SET_UP:
         raise SystemExit(f"assistant_demo: check_setup now lists {sorted(missing)} as not set up; update the reply")
     (problem,) = zone["problems"]
     return [

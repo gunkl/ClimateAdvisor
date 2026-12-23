@@ -735,26 +735,6 @@ automation:
 - Each slot's temperature applies from its start time. To have the house warm by 6:00, start the slot a little earlier.
 - Turn off the thermostat's own schedule (for example in the ecobee app). Otherwise it changes the temperature too, and Climate Advisor takes that for a manual change.
 
-## Comfort Periods
-
-Other comfort temperatures at set times, for example a warmer morning or a day working from home (Issue #2004). The times stay in Home Assistant: create a [Schedule helper](https://www.home-assistant.io/integrations/schedule/) (Settings, Devices & services, Helpers), then add it here with its two temperatures. You can have up to 5 periods. With none, nothing changes.
-
-| Setting | What it does | Default | Values |
-|---|---|---|---|
-| **Manage period** `period_manage` | Pick a period to edit, or add a new one. | None | One of your periods, or Add new |
-| **Name** `period_name` | A short name, such as "Morning". The plan and Next Automation use it. | Blank | Text |
-| **Schedule or on/off entity** `period_entity` | The period applies while this is on. A schedule helper also lets the plan show the periods ahead; any other on/off entity has no times to show. | None | A `schedule`, `binary_sensor`, `input_boolean` or `switch` |
-| **Heating temperature** `period_heat` | Replaces your comfortable heating temperature during the period. Must be below the cooling temperature. | Your comfortable heating temperature | A temperature in the zone's unit |
-| **Cooling temperature** `period_cool` | Replaces your comfortable cooling temperature during the period. | Your comfortable cooling temperature | A temperature in the zone's unit |
-| **Place in the list** `period_position` | When two periods are on at once, the first in the list applies. | Last | 1 up to the number of periods |
-
-- **When it applies.** While somebody is home (or Guest mode is on) and the house is awake. Away, Vacation and the hours between bedtime and wake-up come first.
-- **On time.** A period starts and ends when its schedule does. There is no early heating: to have the house warm by 6:00, start the schedule a little earlier.
-- **Your change at the thermostat stays.** When a period starts or ends during a manual change, the change keeps its grace period, as at bedtime and wake-up. Afterwards the temperatures in force by then apply.
-- **If the schedule can't be read** (deleted, renamed or unavailable), your normal comfort temperatures apply and Climate Advisor tells you which entity is missing.
-- **Your settings are not touched.** The comfortable heating and cooling temperature entities and the Temperature Setpoints page keep showing your normal temperatures. A change to those applies outside the periods.
-- **Everything else works from the period's temperatures while it is on:** Prefer savings, time-of-use pre-heating and pre-cooling, room offsets, window cooling, the fireplace hold and the lowest and highest safe temperatures. The daily summary at the top of the briefing describes your normal temperatures; its step list shows the periods.
-
 ## TOU Scheduler
 
 Time-of-use schedules mark when electricity is expensive. Before a high-cost period, Climate Advisor pre-cools or pre-heats within your comfort range, so the heat or AC runs less while power costs more. Each schedule can limit how far it pre-heats or pre-cools (blank: up to the edge of your comfort range). You can have up to 5 schedules.
@@ -773,6 +753,27 @@ Time-of-use schedules mark when electricity is expensive. Before a high-cost per
 | **During the period** `during_period` | What happens during this high-cost period. Normal: your comfort range as usual. Lower: at home, heating is set lower (cooling higher) by "Lower by" for the whole period, never past your lowest (highest) safe temperature; the normal range comes back when the period ends. Off: heating stays off down to your lowest safe temperature on a heating day (cooling up to your highest on a cooling day; when they are not set, the Vacation temperatures): the thermostat is set to heat (cool) there, so it guards that temperature itself even if Wi-Fi or Home Assistant is down. Off also applies while you are away, only when the safe temperature is further out than the Away or Vacation temperature. The normal range comes back on time when the period ends. | Normal | Normal, Lower, Off |
 | **Lower by** `lower_by_f` | Used only when During the period is Lower: how much lower heating is set (or higher cooling) during this period. | 2.2 °C (4 °F) | 0.6–5.6 °C (1–10 °F) |
 | **Delete this schedule** `delete_schedule` | Turn on and submit to delete the schedule you are editing. Shown only when editing. | Off | On, Off |
+
+## Comfort Periods
+
+Other comfort temperatures at set times, for example a warmer morning or a day working from home (Issue #2004). The times stay in Home Assistant: create a [Schedule helper](https://www.home-assistant.io/integrations/schedule/) (Settings, Devices & services, Helpers), then add it here with its two temperatures. You can have up to 5 periods. With none, nothing changes.
+
+| Setting | What it does | Default | Values |
+|---|---|---|---|
+| **Manage period** `period_manage` | Pick a period to edit, or add a new one. | None | One of your periods, or Add new |
+| **Name** `period_name` | A short name, such as "Morning". The plan and Next Automation use it. | Blank | Text |
+| **Schedule or on/off entity** `period_entity` | The period applies while this is on. A schedule helper also lets the plan show the periods ahead; any other on/off entity has no times to show. | None | A `schedule`, `binary_sensor`, `input_boolean` or `switch` |
+| **Heating temperature** `period_heat` | Replaces your comfortable heating temperature during the period. Must be below the cooling temperature. | Your comfortable heating temperature | A temperature in the zone's unit |
+| **Cooling temperature** `period_cool` | Replaces your comfortable cooling temperature during the period. | Your comfortable cooling temperature | A temperature in the zone's unit |
+| **Place in the list** `period_position` | When two periods are on at once, the first in the list applies. | Last | 1 up to the number of periods |
+| **Delete this period** `delete_period` | Turn on and submit to delete the period you are editing. Shown only when editing. | Off | On, Off |
+
+- **When it applies.** While somebody is home (or Guest mode is on) and the house is awake. Away, Vacation and the hours between bedtime and wake-up come first.
+- **On time.** A period starts and ends when its schedule does. There is no early heating: to have the house warm by 6:00, start the schedule a little earlier.
+- **Your change at the thermostat stays.** When a period starts or ends during a manual change, the change keeps its grace period, as at bedtime and wake-up. Afterwards the temperatures in force by then apply.
+- **If the schedule can't be read** (deleted, renamed or unavailable), your normal comfort temperatures apply and Climate Advisor tells you which entity is missing.
+- **Your settings are not touched.** The comfortable heating and cooling temperature entities and the Temperature Setpoints page keep showing your normal temperatures. A change to those applies outside the periods.
+- **Everything else works from the period's temperatures while it is on:** Prefer savings, time-of-use pre-heating and pre-cooling, room offsets, window cooling, the fireplace hold and the lowest and highest safe temperatures. The daily summary at the top of the briefing describes your normal temperatures; its step list shows the periods.
 
 ## Notifications
 

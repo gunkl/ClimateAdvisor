@@ -624,5 +624,7 @@
   "activity.arrival_window_set": "Arrival expected between {from} and {until}",
   "activity.arrival_preheat_started": "Started getting ready for an arrival between {from} and {until}{mode, select, heat { (heating)} cool { (cooling)} other {}}",
   "activity.arrival_window_expired": "Nobody arrived by {until}: back to the {occupancy, select, vacation {Vacation} other {Away}} temperatures",
-  "activity.arrival_window_cleared": "Arrival window ended: {reason, select, arrived {somebody is home} replaced {a new one was set} other {it was cleared}}"
+  "activity.arrival_window_cleared": "Arrival window ended: {reason, select, arrived {somebody is home} replaced {a new one was set} other {it was cleared}}",
+  "activity.arrival_band": "Comfort temperatures for an expected arrival",
+  "activity.reason_arrival_band": "an arrival is expected"
 }

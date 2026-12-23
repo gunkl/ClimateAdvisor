@@ -17,6 +17,7 @@ from custom_components.climate_advisor.automation import resolve_active_band
 from custom_components.climate_advisor.comfort_periods import saved_config
 from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
 from custom_components.climate_advisor.timeline_surfaces import next_automation
+from tests.early_start_plant import Home, simulate
 from tests.test_start_early_live import CONFIG, _day
 from tools.sim_harness.build_coordinator import build_headless_coordinator
 
@@ -215,3 +216,40 @@ def test_every_event_reads_well_in_the_activity_list(event):
     payload = {"earliest": START.isoformat(), "latest": (START + H).isoformat(), "mode": "heat", "target": 68.0}
     label, _facts = asc.EVENT_RENDERERS[event](payload, "fahrenheit")
     assert "rrival" in str(label) or "arrived" in str(label)
+
+
+def test_the_activity_list_does_not_call_the_warm_up_a_setback():
+    row = {"mode": "away", "occupancy": "away", "floor": 68.0, "ceiling": 76.0, "outcome": "sent", "arrival": True}
+    label, _facts = asc.EVENT_RENDERERS["occupancy_setback"](row, "fahrenheit")
+    assert "expected arrival" in str(label) and "setback" not in str(label)
+
+
+# ---- how often the house is ready on time ----
+
+
+@pytest.mark.parametrize(
+    ("system", "tau_e", "learned", "share"),
+    [
+        ("forced_air", 0.0, True, 0.95),
+        ("radiators", 1.0, True, 0.9),
+        ("underfloor", 2.5, True, 0.85),
+        ("forced_air", 0.0, False, 0.35),
+        ("radiators", 1.0, False, 0.5),
+        ("underfloor", 2.5, False, 0.55),
+    ],
+)
+def test_how_often_the_house_is_ready_at_the_start_of_the_window(system, tau_e, learned, share):
+    """60 to 68 F for 17:00, over heater power, insulation and 10-40 F outside: comfortable within 15 minutes of the
+    start. A home that is not learned yet gets the fixed lead, which is too short for a deep Away temperature."""
+    ready_at = START + 9 * H
+    ready = []
+    for power in (6.0, 9.0, 12.0):
+        for leak in (0.03, 0.05):
+            for out in (10.0, 25.0, 40.0):
+                home = Home(leak=leak, heat=power, tau_e=tau_e)
+                got = simulate(
+                    home, ready_at=ready_at, outdoor=out, held=(60.0, 82.0), target=(68.0, 76.0), room=60.5,
+                    learned=learned, heating_system=system,
+                )  # fmt: skip
+                ready.append(got.ready_minutes is not None and got.ready_minutes <= 15)
+    assert sum(ready) / len(ready) >= share

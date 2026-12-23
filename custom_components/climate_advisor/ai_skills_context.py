@@ -2497,6 +2497,8 @@ def _render_morning_wakeup(p: dict, unit: str) -> tuple[Cell, Cell]:
 def _render_occupancy_setback(p: dict, unit: str) -> tuple[Cell, Cell]:
     occ = p.get("occupancy") or p.get("mode", "")
     label = _m("occupancy_setback_occ", occupancy=occupancy_w(occ)) if occ else _m("occupancy_setback")
+    if p.get("arrival"):
+        label = _m("arrival_band")  # Issue #1981: comfort in an empty house, for somebody on their way
     settings: Cell = _band_setpoint_msg(p.get("floor"), p.get("ceiling"), None, unit)
     if p.get("tou_bank") and p.get("target_f") is not None:
         # Issue #1409: the change wrote the time-of-use bank, not the band: say what the thermostat was told.

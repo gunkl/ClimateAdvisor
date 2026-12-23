@@ -22189,7 +22189,10 @@ class AutomationEngine:
         _bank_write = await self._bank_takes_occupancy_write(mode)
         if _bank_write is None:
             await self._apply_comfort_band(
-                _band, reason=_R("reason_occupancy_setback_band", mode=occupancy_w(str(mode)))
+                _band,
+                reason=_R("reason_arrival_band")
+                if _band.context == BAND_CONTEXT_ARRIVAL
+                else _R("reason_occupancy_setback_band", mode=occupancy_w(str(mode))),
             )
         # Issue #1267: the row is emitted AFTER the write and states what the thermostat was sent (``outcome``, plus
         # ``held_reason`` when nothing was written: WHF session, blower hold, open window, no capable mode). The event
@@ -22218,6 +22221,8 @@ class AutomationEngine:
                 "indoor_f": self._get_indoor_temp_f(),
                 **_write_fields,
             }
+            if _band.context == BAND_CONTEXT_ARRIVAL:
+                _payload["arrival"] = True  # Issue #1981: comfort for somebody on their way, not a setback
             if _off_roles or _held_edges:
                 _payload["sources_off"] = list(_off_roles)
                 _payload["safety_hold"] = _held_edges

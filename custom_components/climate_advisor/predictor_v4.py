@@ -3089,6 +3089,11 @@ def samples_from_chart_log(
     the row is inside the sleep window (``in_sleep``, when a sleep sensor is configured: ``indoor`` was then
     the bedroom). Forecast: with ``archive_snapshots`` (ForecastArchive read shape) the value the
     snapshot issued ~6 h earlier gave for the hour, else the row's ``pred_outdoor``.
+
+    Issue #1987 (alpha): rows may carry ``heat_out``, the heating's real output (0..1). Heating time then counts by that
+    share, each row's value holding until the next row. A step with heating at an output nobody could read (``null``, or
+    any heating before the first row that carries the column: the device modulates, so those rows never meant full
+    power) is not emitted. Without the column anywhere, nothing changes.
     """
     rows: list[tuple[float, Mapping[str, Any]]] = []
     for e in entries:
@@ -3111,6 +3116,9 @@ def samples_from_chart_log(
     state: dict[str, tuple[float, Any]] = {}
     sensor_state: dict[str, tuple[float, float]] = {}
     hvac_tl: list[tuple[float, str]] = []  # (epoch, hvac) of every row
+    # Issue #1987: the output of every hvac_tl entry (None = unreadable), only when some row carries the column
+    out_from = next((ep for ep, e in rows if "heat_out" in e), None)
+    out_tl: list[float | None] | None = None if out_from is None else []
     last_active: tuple[float, str] | None = None
     last_active_sp: dict[str, tuple[float, float]] = {}
     ri = 0
@@ -3126,6 +3134,8 @@ def samples_from_chart_log(
             hv = e.get("hvac")
             if isinstance(hv, str):
                 hvac_tl.append((ep, hv.lower()))
+                if out_tl is not None and out_from is not None:
+                    out_tl.append(_row_heat_output(e, known=ep >= out_from))
                 if hv.lower() in (_ACTIVE_HEAT, _ACTIVE_COOL):
                     last_active = (ep, hv.lower())
                     sp_row = _num(e.get("setpoint"))
@@ -3215,7 +3225,11 @@ def samples_from_chart_log(
                 )
             if sp is not None:
                 heat_sp, cool_sp = (sp, None) if mode == "heat" else (None, sp)
-        heat_d, cool_d = _duty(hvac_tl, g)
+        duty = _duty(hvac_tl, g, out_tl)
+        if duty is None:  # Issue #1987: heating at an unknown output; the time is left out, never counted as full
+            g += _STEP_S
+            continue
+        heat_d, cool_d = duty
         forecast = _archive_forecast(arch_issued, arch_hours, g, tz)
         if forecast is None:
             forecast = fresh("pred_outdoor")
@@ -3765,8 +3779,22 @@ def _mode_for(hv_now: str, last_active: tuple[float, str] | None, g: float, outd
     return "cool" if (outdoor is not None and outdoor >= _COOL_SEASON_OUTDOOR_F) else "heat"
 
 
-def _duty(tl: list[tuple[float, str]], g: float) -> tuple[float | None, float | None]:
-    """Fraction of ``(g - 15 min, g]`` spent heating / cooling, from the row timeline."""
+def _row_heat_output(row: Mapping[str, Any], *, known: bool) -> float | None:
+    """The heating output (0..1) a row stands for (Issue #1987); None = unknown. A row without the column is full power
+    once the column is ``known`` (the extra thermostat's rows never carry it), unknown before."""
+    if "heat_out" not in row:
+        return 1.0 if known else None
+    value = _num(row["heat_out"])
+    return None if value is None else _share(value)
+
+
+def _duty(
+    tl: list[tuple[float, str]], g: float, output: Sequence[float | None] | None = None
+) -> tuple[float | None, float | None] | None:
+    """Fraction of ``(g - 15 min, g]`` spent heating / cooling, from the row timeline.
+
+    ``output`` (Issue #1987) is the heating output of each timeline entry: heating time is weighted by it, and the
+    result is None when some of it ran at an unknown output."""
     t0 = g - _STEP_S
     if not tl:
         return None, None
@@ -3780,7 +3808,7 @@ def _duty(tl: list[tuple[float, str]], g: float) -> tuple[float | None, float | 
             hi = mid
     if lo == 0:
         return None, None
-    cur_t, cur = t0, tl[lo - 1][1]
+    cur_t, cur, cur_out = t0, tl[lo - 1][1], 1.0 if output is None else output[lo - 1]
     if t0 - tl[lo - 1][0] > _GAP_BREAK_S:
         return None, None
     heat = cool = 0.0
@@ -3789,12 +3817,16 @@ def _duty(tl: list[tuple[float, str]], g: float) -> tuple[float | None, float | 
         nxt_t = tl[j][0] if j < len(tl) and tl[j][0] <= g else g
         seg = nxt_t - cur_t
         if cur == _ACTIVE_HEAT:
-            heat += seg
+            if cur_out is None:
+                if seg > 0:
+                    return None
+            else:
+                heat += seg * cur_out
         elif cur == _ACTIVE_COOL:
             cool += seg
         if nxt_t >= g:
             break
-        cur_t, cur = nxt_t, tl[j][1]
+        cur_t, cur, cur_out = nxt_t, tl[j][1], 1.0 if output is None else output[j]
         j += 1
     return heat / _STEP_S, cool / _STEP_S
 

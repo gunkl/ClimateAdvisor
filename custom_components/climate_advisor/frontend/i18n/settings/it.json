@@ -398,5 +398,7 @@
   "settings.tou_during.normal": "Normale",
   "settings.tou_during.lower": "Abbassa",
   "settings.tou_lower_by": "Abbassa di",
-  "settings.tou_during.off": "Spento"
+  "settings.tou_during.off": "Spento",
+  "settings.heating_output_entity.description": "Facoltativo, funzione di prova. Un numero o sensore da 0 a 100 che indica con quale potenza lavora il riscaldamento, per una caldaia o pompa di calore che modula (per esempio il livello di modulazione). Climate Advisor impara così la casa dalla potenza reale invece di contare ogni minuto di riscaldamento come piena potenza. Finché non è leggibile, il tempo di riscaldamento resta fuori dall'apprendimento. Vale per il termostato principale e non cambia alcun controllo; le previsioni considerano ancora il riscaldamento tutto acceso o spento. Lascialo vuoto se il riscaldamento è solo acceso o spento.",
+  "settings.heating_output_entity.label": "Potenza di riscaldamento, alfa"
 }

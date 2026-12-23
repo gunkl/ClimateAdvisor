@@ -130,13 +130,15 @@ async def test_the_payload_names_the_zones_heating_system(
 ) -> None:
     """A radiators / underfloor zone's panel shows valve wording for heating, forced air keeps the register wording:
     the panel reads ``heating_system`` from this payload (the zone's own setting, never auto-detected). The advice
-    codes are the same in every zone; only the words differ (tests/rooms_panel_1353.mjs)."""
+    codes are the same in those zones; only the words differ (tests/rooms_panel_1353.mjs)."""
     house = await _house(make_house, heating_system=heating_system)
     _seed_heating(house, hours=16, office_offset=-2.0, bedroom_offset=2.0)
     client = await _client(house, hass_client, hass_admin_user)
     body = await (await client.get("/api/climate_advisor/rooms", params={"zone": house.ca_entry.entry_id})).json()
     assert body["heating_system"] == expected
-    assert [r["heating"]["advice"] for r in body["rooms"]] == ["open_more", "close_a_bit"]
+    # one heater without ducts has nothing to turn per room: its codes only explain the gap (Issue #2009)
+    codes = ["cooler_is_normal", "warmer_is_normal"] if expected == "room_heater" else ["open_more", "close_a_bit"]
+    assert [r["heating"]["advice"] for r in body["rooms"]] == codes
 
 
 async def test_the_endpoint_needs_a_token(make_house, hass_client_no_auth) -> None:

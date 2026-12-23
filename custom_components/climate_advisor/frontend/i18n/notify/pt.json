@@ -124,5 +124,6 @@
   "notify.bedtime_close_windows": "{room, select, house {Feche as janelas antes de dormir — a casa desceria para cerca de {temp} de manhã.} other {Feche as janelas antes de dormir — o quarto desceria para cerca de {temp} de manhã.}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — feche as janelas antes de dormir",
   "notify.heat_source_away_off_held": "{source} não responde. {other} está em Desligado enquanto não há ninguém em casa e só arranca se a divisão passar {side, select, heat {desça abaixo de {low}} cool {suba acima de {high}} other {desça abaixo de {low} ou suba acima de {high}}}.",
-  "notify.heat_source_away_off_lifted": "A divisão passou {limit}, por isso {other}, em Desligado enquanto não há ninguém em casa, agora {side, select, cool {arrefece} other {aquece}} para a manter até {source} voltar a responder."
+  "notify.heat_source_away_off_lifted": "A divisão passou {limit}, por isso {other}, em Desligado enquanto não há ninguém em casa, agora {side, select, cool {arrefece} other {aquece}} para a manter até {source} voltar a responder.",
+  "notify.entity.heating_output_entity": "Entidade «potência do aquecimento»"
 }

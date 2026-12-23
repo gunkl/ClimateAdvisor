@@ -398,5 +398,7 @@
   "settings.tou_during.normal": "通常",
   "settings.tou_during.lower": "下げる",
   "settings.tou_lower_by": "下げる幅",
-  "settings.tou_during.off": "オフ"
+  "settings.tou_during.off": "オフ",
+  "settings.heating_output_entity.description": "任意の試験機能。出力を調整するボイラーやヒートポンプ向けに、暖房がどれくらいの強さで動いているかを示す 0〜100 の数値またはセンサー（変調レベルなど）を選びます。Climate Advisor は暖房中の時間をすべて最大出力と数える代わりに、実際の出力から家を学習します。読めない間の暖房時間は学習から除外します。メインのサーモスタットに適用され、制御は変わりません。予測では引き続き暖房を全開か停止として扱います。オン・オフだけの暖房では空のままにしてください。",
+  "settings.heating_output_entity.label": "暖房出力 アルファ"
 }

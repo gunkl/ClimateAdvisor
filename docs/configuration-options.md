@@ -33,6 +33,7 @@ The wizard asks for these, in order. Each setting is explained in the Configure 
 | **Thermostat** `climate_entity` | The thermostat this zone controls. Each thermostat can belong to only one zone. | None (required) | A `climate` entity |
 | **Temperature Unit** `temp_unit` | The unit for every temperature you see and type in Climate Advisor. Changing it needs a reload; Climate Advisor prompts you. Your settings are kept and shown in the new unit. | Fahrenheit | Fahrenheit (°F), Celsius (°C) |
 | **Heating system** `heating_system` | What heats your home (asked on the first setup screen, and shown under Equipment in the dashboard Settings panel and under Core in the integration's Configure dialog; the same setting): forced air, radiators, underfloor heating, or a single room heater ([one heater without ducts](#one-heater-without-ducts-issue-2009)). For all but forced air, Climate Advisor learns a model of your system in the background and shows how it compares in the Debug tab, and the Radiator / underfloor model becomes available as the prediction engine (see Prediction engine below). Nothing switches to it automatically: the zone keeps using the Standard model (v4) until you choose it. | Forced air | Forced air, Radiators, Underfloor, Single room heater |
+| **Heating Output, alpha** `heating_output_entity` | Early test feature (Issue #1987), for a boiler or heat pump that adjusts its power: a number from 0 to 100 that says how hard the heating works. See [Heating output](#heating-output-alpha-issue-1987). | Blank: heating counts as full power | A `number`, `input_number` or `sensor` |
 | **Notification Service** `notify_service` | Where push notifications go, for example `notify.mobile_app_yourphone`. | `notify.notify` | A notify service, written `notify.<name>` |
 | **Extra thermostat** `second_climate_entity` | A second thermostat that heats or cools the same space, for example a heat-pump split next to a boiler with radiators (Issue #1546). Climate Advisor then adds a **Heat source** selector to the zone. Clearing it removes the selector. Adding or removing it asks for a reload. A thermostat can belong to only one zone, as either thermostat. | None | A `climate` entity, other than the Thermostat |
 | **Extra heating system** `second_heating_system` | What the extra thermostat heats with. Shown once an extra thermostat is saved. The Heating system above stays the main thermostat's. | Forced air | Forced air, Radiators, Underfloor, Single room heater |
@@ -54,6 +55,37 @@ Choose **Single room heater** as the Heating system when one heater without duct
 **What it needs:** a thermostat entity that turns the heater on and off. For a heater on a smart plug, create one with Home Assistant's **Generic thermostat** helper; use only a plug rated for the heater, and a heater its maker allows to be switched that way. To count the far rooms too, use an average of several rooms as the [indoor temperature](#main-sensor-location-issue-1838).
 
 **What it can't do:** light a stove you feed or light by hand, or heat one far room on its own.
+
+### Heating output, alpha (Issue #1987)
+
+A modulating boiler or an inverter heat pump can run for hours at a third of its power. The thermostat only says
+"heating", so Climate Advisor counts that as full power and learns a heater that is far too weak. If your equipment
+reports how hard it works (often called modulation level, compressor load or relative power), choose that entity as
+**Heating Output**. It must read 0 to 100, where 100 is the most the equipment can give; if yours reports watts or a
+frequency, make a template sensor that turns it into a percentage. Leave the setting blank for heating that is simply on
+or off.
+
+What changes:
+
+- The Standard model (v4) and the Radiator / underfloor model count heating time by the real output in their nightly
+  learning. In simulated modulating homes this cut the error in the heating the house is thought to need from about 40
+  percentage points to under 5 in most cases.
+- While the entity cannot be read, heating time is left out of the learning. It is never counted as full power.
+- Heating recorded before you chose the entity is left out too, so the model relearns your heating over the next week or
+  so. Until a new model is usable, the one in use is kept.
+- The [Heating demand](#heating-demand-issue-1987) sensor can then learn a modulating home. Without the real output it
+  stays empty there.
+- It applies to the main thermostat. An extra thermostat's heating still counts as full power.
+- Climate Advisor only reads the entity. No heating or cooling control changes.
+
+Why it is an early test feature:
+
+- Forecasts still picture the heating as fully on or off. The average heat is right, but the forecast line swings more
+  than a steadily running device does, and run lengths are counted as minutes at full power.
+- The older v3 rates are not scaled. They measure how fast the room warmed as the heating really ran, so they describe
+  its usual output, not its full power.
+- A forced-air home held at one temperature day and night gives little to learn from: the output and the room hardly
+  move. The learned house can then be well off. A night setback helps a lot.
 
 ### Two thermostats in one zone: the Heat source selector (Issue #1546)
 
@@ -866,7 +898,7 @@ Attributes:
 | `house_not_learned` | No usable model of your house yet |
 | `standard_model_off` | Forced air only: the Standard model is neither the prediction engine nor the comparison engine |
 | `few_heating_days` | Fewer than 3 whole days with heating (doors and windows shut) in the last 30. Also each autumn until it is cold again |
-| `output_not_learned` | Climate Advisor cannot tell what your heating's full output is, often because it modulates and only reports "heating" |
+| `output_not_learned` | Climate Advisor cannot tell what your heating's full output is, often because it modulates and only reports "heating". If it reports its real output, choose that as [Heating Output](#heating-output-alpha-issue-1987); a night setback helps too |
 | `error_too_large` | The check of the last heating days was off by more than 6 points |
 | `temperature_unknown` | No indoor or outdoor temperature right now |
 | `heating_off` | The season setting or an outdoor lockout keeps heating off: the sensor shows 0 |

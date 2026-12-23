@@ -68,6 +68,7 @@ custom_components.climate_advisor.forecast_archive
 custom_components.climate_advisor.forecast_source
 custom_components.climate_advisor.heating_demand
 custom_components.climate_advisor.heating_demand_live
+custom_components.climate_advisor.heating_output
 custom_components.climate_advisor.humid_overcool
 custom_components.climate_advisor.humidity_facts
 custom_components.climate_advisor.humidity_sources
@@ -155,6 +156,7 @@ custom_components.climate_advisor.v4_archive
 custom_components.climate_advisor.v4_shadow
 custom_components.climate_advisor.ventilation
 custom_components.climate_advisor.ventilation_signal
+custom_components.climate_advisor.week_schedule
 custom_components.climate_advisor.whf_safety_decision
 custom_components.climate_advisor.whf_signal
 custom_components.climate_advisor.window_span

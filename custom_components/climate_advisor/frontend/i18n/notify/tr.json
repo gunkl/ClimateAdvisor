@@ -124,5 +124,6 @@
   "notify.bedtime_close_windows": "{room, select, house {Yatmadan önce pencereleri kapatın — ev sabaha kadar yaklaşık {temp} sıcaklığa düşer.} other {Yatmadan önce pencereleri kapatın — yatak odası sabaha kadar yaklaşık {temp} sıcaklığa düşer.}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — yatmadan önce pencereleri kapatın",
   "notify.heat_source_away_off_held": "{source} yanıt vermiyor. {other} evde kimse yokken Kapalı olarak ayarlı ve yalnızca oda {side, select, heat {{low} altına düşmedikçe} cool {{high} üstüne çıkmadıkça} other {{low} altına düşmedikçe veya {high} üstüne çıkmadıkça}} giderse çalışır.",
-  "notify.heat_source_away_off_lifted": "Oda {limit} değerini geçti; bu yüzden evde kimse yokken Kapalı olarak ayarlı {other}, {source} yeniden yanıt verene kadar onu korumak için şimdi {side, select, cool {soğutuyor} other {ısıtıyor}}."
+  "notify.heat_source_away_off_lifted": "Oda {limit} değerini geçti; bu yüzden evde kimse yokken Kapalı olarak ayarlı {other}, {source} yeniden yanıt verene kadar onu korumak için şimdi {side, select, cool {soğutuyor} other {ısıtıyor}}.",
+  "notify.entity.heating_output_entity": "'Isıtma gücü' varlığı"
 }

@@ -80,6 +80,7 @@ from .const import (
     CONF_HEAT_LOCKOUT_OUTDOOR_TEMP,
     CONF_HEAT_POWER_KW,
     CONF_HEAT_SOURCE,
+    CONF_HEATING_OUTPUT_ENTITY,
     CONF_HEATING_SYSTEM,
     CONF_HOME_TOGGLE,
     CONF_HOME_TOGGLE_INVERT,
@@ -1607,7 +1608,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         section[CONF_HEAT_SOURCE] = normalize_heat_source(section[CONF_HEAT_SOURCE])
                     if CONF_BACKUP_TAKEOVER in section:
                         section[CONF_BACKUP_TAKEOVER] = normalize_backup_takeover(section[CONF_BACKUP_TAKEOVER])
-                await self._commit_section(section, clearable_keys=(CONF_SECOND_CLIMATE_ENTITY,))
+                await self._commit_section(
+                    section, clearable_keys=(CONF_SECOND_CLIMATE_ENTITY, CONF_HEATING_OUTPUT_ENTITY)
+                )
                 if new_climate and self.config_entry.unique_id != new_climate:
                     # The unique id is the thermostat, so setup's duplicate check keeps seeing the right one.
                     self.hass.config_entries.async_update_entry(self.config_entry, unique_id=new_climate)
@@ -1725,6 +1728,13 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         CONF_HEATING_SYSTEM,
                         default=current.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM),
                     ): _heating_system_selector(),
+                    # Issue #1987 (alpha): how hard a modulating boiler or heat pump works (read only)
+                    vol.Optional(
+                        CONF_HEATING_OUTPUT_ENTITY,
+                        description={"suggested_value": current.get(CONF_HEATING_OUTPUT_ENTITY)},
+                    ): _entity_selector(
+                        self.hass, list(VENTILATION_LEVEL_DOMAINS), keep=current.get(CONF_HEATING_OUTPUT_ENTITY)
+                    ),
                     vol.Required(
                         "notify_service",
                         default=current.get("notify_service", "notify.notify"),

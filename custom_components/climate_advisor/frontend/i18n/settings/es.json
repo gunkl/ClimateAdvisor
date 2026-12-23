@@ -398,5 +398,7 @@
   "settings.tou_during.normal": "Normal",
   "settings.tou_during.lower": "Reducir",
   "settings.tou_lower_by": "Reducir en",
-  "settings.tou_during.off": "Apagado"
+  "settings.tou_during.off": "Apagado",
+  "settings.heating_output_entity.description": "Opcional, función de prueba. Un número o sensor de 0 a 100 que indica con qué potencia trabaja la calefacción, para una caldera o bomba de calor que modula (por ejemplo, su nivel de modulación). Climate Advisor aprende entonces la casa a partir de la potencia real en lugar de contar cada minuto de calefacción como plena potencia. Mientras no se pueda leer, el tiempo de calefacción queda fuera del aprendizaje. Se aplica al termostato principal y no cambia ningún control; las previsiones siguen considerando la calefacción encendida del todo o apagada. Déjelo vacío si la calefacción solo se enciende y se apaga.",
+  "settings.heating_output_entity.label": "Potencia de calefacción, alfa"
 }

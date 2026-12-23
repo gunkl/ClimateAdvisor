@@ -12,12 +12,13 @@ Widening last drew 55 F where the thermostat held 58 F. No Home Assistant import
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from .const import OCCUPANCY_AWAY, OCCUPANCY_VACATION
 from .safety_hold import HOLD_AWAY_OFF, SafetyHold, held_edges
+from .scheduler import TouPeak
 from .setpoint_combinations import clamp_to_safety, safety_limits
 
 
@@ -38,6 +39,7 @@ class SetbackHours:
     bank_owns_now: bool = False
     hold_now: SafetyHold | None = None
     hold_at: Callable[[datetime], SafetyHold | None] = lambda _at: None
+    periods: Sequence[TouPeak] = ()  # the Lower / Off high-cost periods ``band`` already carries
 
 
 def _within(start: datetime | None, at: datetime, end: datetime | None) -> bool:
@@ -76,9 +78,11 @@ def setback_band(band: list[dict], hours: SetbackHours, plain: Callable[[], list
         if banked or not (held or widen):
             out.append(e)
             continue
-        if base is None:
-            base = {str(p.get("ts")): p for p in plain()}
-        p = base.get(str(e.get("ts")), e)
+        p = e
+        if held or any(period.covers(at) for period in hours.periods):  # else the hour is still the plain setback
+            if base is None:
+                base = {str(b.get("ts")): b for b in plain()}
+            p = base.get(str(e.get("ts")), e)
         lower, upper = float(p["lower"]), float(p["upper"])
         if hours.day_mode == "cool":
             upper += widen

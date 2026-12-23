@@ -18,7 +18,7 @@ import math
 import statistics
 import threading
 from collections.abc import Callable, Coroutine, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from pathlib import Path
 from time import monotonic as _monotonic
@@ -13718,6 +13718,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1542: the plan simulates and promises only the families this zone serves now (equipment, lockouts
         # and season through the zone capability resolver); operation_timeline.zone_masked() applies it.
         service = _zone_service_of(self)
+        _tou_av_band: tuple[float, float] | None = None
+        if _tou_av[0] is not None:
+            try:
+                _day_mode = day_modes.get(_tou_av[0].date(), c.hvac_mode)
+                _period_band = self._band_at_period_start(replace(c, hvac_mode=_day_mode), _tou_av[0], _tou_av[2])
+                _tou_av_band = (float(_period_band.floor), float(_period_band.ceiling))
+            except Exception:  # noqa: BLE001 - the plan then quotes the plain widened setback
+                _LOGGER.debug("away high-cost period band unavailable", exc_info=True)
         _nv_predicted = self._predict_nat_vent_start(now, c)  # Issue #1876 B-F7: (start, fan_starts_at)
         return TimelineSnapshot(
             now=now,
@@ -13762,6 +13770,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             tou_av_start=_tou_av[0],
             tou_av_end=_tou_av[1],
             tou_av_expansion_f=_tou_av[2],
+            tou_av_band=_tou_av_band,
             # Issue #1984: the "Lower" high-cost periods ahead (the band during them comes from band_at)
             tou_peaks=tuple(
                 (p.start, p.end)
@@ -16976,16 +16985,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 )
             res = self._tou_phase_resolution
             away = occ in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
-            after = resolve_active_band(
-                c,
-                self.config,
-                occupancy_mode=occ,
-                now=bank.ends,
-                tou_expansion_f=float(res.expansion_f or 0.0) if away else 0.0,
-                safety_hold=self._engine_planned_safety_hold(occ, bank.ends),  # Issue #1985
-                # Issue #1984: a bank ends as its high-cost period starts, so a Lower / Off period's band follows it
-                tou_peak=self._tou_peak_now(bank.ends),
-            )
+            after = self._band_at_period_start(c, bank.ends, float(res.expansion_f or 0.0) if away else 0.0)
             return CurrentHold(
                 band=tou_bank_band(schedule, bank.target, bank.mode),
                 schedule_band=schedule,
@@ -16997,6 +16997,20 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a display read must never break a surface
             _LOGGER.debug("current hold unavailable", exc_info=True)
             return None
+
+    def _band_at_period_start(self, c: Any, at: datetime, expansion_f: float) -> ComfortBand:
+        """The engine's band as a high-cost period starts at ``at``: widened by ``expansion_f`` (Away / Vacation), held
+        by "When away: Off" (Issue #1985) or a Lower / Off period (Issue #1984), inside the safe temperatures."""
+        occ = self._occupancy_mode
+        return resolve_active_band(
+            c,
+            self.config,
+            occupancy_mode=occ,
+            now=at,
+            tou_expansion_f=expansion_f,
+            safety_hold=self._engine_planned_safety_hold(occ, at),
+            tou_peak=self._tou_peak_now(at),
+        )
 
     def _engine_safety_hold_now(self, now: datetime | None = None) -> SafetyHold | None:
         """The engine's ``safety_hold_now`` (Issue #1985), None for an engine without it (a test stub)."""
@@ -17652,6 +17666,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     bank_owns_now=hold is not None and hold.bank is not None,
                     hold_now=hold.safety_hold if hold is not None else None,
                     hold_at=lambda at: self._engine_planned_safety_hold(occ, at),
+                    periods=self._tou_peak_windows(now, timedelta(hours=48)),
                 ),
                 lambda: self._build_target_band_for(
                     now, thermal_model, hourly_forecast_override, with_tou_window=False, with_tou_peaks=False

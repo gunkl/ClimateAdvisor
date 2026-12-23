@@ -18,9 +18,9 @@ Hi all — I've been building **Climate Advisor**, a custom integration that man
 - Supports whole-house fan and HVAC fan-only ventilation, coordinated with an economizer two-phase cooling strategy (cool with AC, maintain with free ventilation).
 - Builds a physics-based thermal model of your house from real HVAC/ventilation/solar behavior — not fixed rate-of-change numbers — so predictions get more accurate the longer it runs.
 - Balances your rooms: each room gets its own target, the rooms that matter steer the thermostat, and it tells you which register to open or close.
-- Follows your week: comfort periods, wake-up and bedtime from your Home Assistant schedules, shown as a calendar on any dashboard.
+- Follows your week: comfort periods, wake-up and bedtime from your Home Assistant schedules, shown as a calendar on any dashboard. Say when you'll be back, and it warms or cools the empty house ahead of time.
 - Works with radiators and underfloor heating: it learns how long the stored heat keeps warming each room and times the bedtime turn-down for it.
-- Works with a fireplace or wood stove, a ventilator (ERV/HRV) and two thermostats in one zone (for example a boiler and a heat-pump split).
+- Works with a fireplace or wood stove, a ventilator (ERV/HRV), two thermostats in one zone (for example a boiler and a heat-pump split), and rooms with their own mini-split.
 - Sends a daily briefing (email/notification) explaining *why* it's doing what it's doing, plus a dashboard with prediction-vs-actual charts, and Rooms and Schedule cards for any dashboard.
 - Ask Home Assistant's assistant about it by voice or chat: today's plan, why the heat is off, whether to run the whole-house fan, how to set up a feature, which registers to adjust.
 - Optional AI Investigator writes reports through the AI provider you already use in Home Assistant (OpenAI, Google, Anthropic, Ollama and others).

@@ -1,0 +1,182 @@
+"""Start early: when must heating or cooling start so the zone is at a temperature at a set time? (Issues #2004, #2008)
+
+Occupant view: a scheduled time (a comfort period's start, a wake-up from the awake schedule) normally means "start
+being comfortable now". With "Start early" switched on for that schedule it means "be comfortable by now": Climate
+Advisor starts ahead of the time, by as long as this house needs at this outdoor temperature.
+
+Pure: no Home Assistant state, no timers, no settings. The caller names the target band, the band held until then, the
+room, the learned model and, when something forbids an early start (nobody home, a manual change, an open window, a
+fire, a high-cost period), the reason. Rules that live here:
+
+* **The lead** is ``thermal_lead_time.compute_lead_minutes_from_rate``, the one shared formula (the house model with its
+  mass, sun and radiator / underfloor warm-up; else the leak-aware or plain rate; its confidence gate and out-of-reach
+  warning), with the time-of-use bank's own bounds: 30 to 240 minutes.
+* **Nothing learned yet** (no rate): the fixed ``EARLY_FALLBACK_MINUTES`` (45), as the time-of-use bank does. A rate
+  that is only weakly known gives the plain formula, never the leak or house-model lead.
+* **The start is planned from where the room will be**, not from where it is: it drifts toward outdoors until then,
+  but not past the band held meanwhile.
+* **Only the edge that needs work moves** (``EarlyStart.band``): warming up early never lets cooling start early.
+* **Latched**: once started it stays started until the set time, however fast the room warms, so the thermostat is not
+  switched back and forth. A changed time or direction is a new start. ``blocked`` suspends it without unlatching.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any
+
+from .scheduler import TOU_LEAD_BOUNDS
+from .thermal_lead_time import LEAD_MODEL_CONFIDENCES, compute_lead_minutes_from_rate
+
+EARLY_MIN_MINUTES, EARLY_MAX_MINUTES, EARLY_FALLBACK_MINUTES, EARLY_SAFETY_MULTIPLIER = TOU_LEAD_BOUNDS
+# A room this close to the edge it must reach (deg F) needs no early start.
+EARLY_MIN_MOVE_F = 0.5
+
+STATE_NONE = "none"  # nothing to do early: the room will be there, or no change of temperature is coming
+STATE_PLANNED = "planned"  # will start at ``start_at``
+STATE_RUNNING = "running"
+STATE_BLOCKED = "blocked"  # would run now, but ``blocked`` forbids it
+
+MODE_HEAT = "heat"
+MODE_COOL = "cool"
+
+_RATE_KEYS = {MODE_HEAT: "heating_rate_f_per_hour", MODE_COOL: "cooling_rate_f_per_hour"}
+
+
+@dataclass(frozen=True)
+class EarlyTarget:
+    """A band (deg F) the zone should be inside at ``ready_at`` (aware). ``source`` says which schedule asks."""
+
+    source: str
+    ready_at: datetime
+    floor: float
+    ceiling: float
+
+
+@dataclass(frozen=True)
+class EarlyStart:
+    """The decision for one ``EarlyTarget`` at one moment."""
+
+    state: str
+    target: EarlyTarget
+    mode: str | None = None
+    start_at: datetime | None = None
+    blocked: str | None = None
+    capped: bool = False  # the lead is the 240-minute maximum: the zone may still be on its way at the set time
+
+    @property
+    def key(self) -> tuple[str, str, str] | None:
+        """What the caller keeps while it runs (and may save): passed back as ``latch``."""
+        if self.mode is None or self.state not in (STATE_RUNNING, STATE_BLOCKED):
+            return None
+        return (self.target.source, self.target.ready_at.isoformat(), self.mode)
+
+    def band(self, held_floor: float, held_ceiling: float) -> tuple[float, float]:
+        """The band to hold now: the held one, with the one edge that needs work moved while running."""
+        if self.state != STATE_RUNNING:
+            return held_floor, held_ceiling
+        if self.mode == MODE_HEAT:
+            return max(held_floor, self.target.floor), max(held_ceiling, self.target.ceiling)
+        return min(held_floor, self.target.floor), min(held_ceiling, self.target.ceiling)
+
+
+def _drifted(room: float, hours: float, outdoor: float | None, k_passive: float | None, lo: float, hi: float) -> float:
+    """Where the room will be after ``hours`` with nothing running, not past the held edge it drifts toward."""
+    if hours <= 0 or outdoor is None or k_passive is None or k_passive >= 0:
+        return room
+    free = outdoor + (room - outdoor) * math.exp(k_passive * hours)
+    # The held band stops the drift at its edge; a room already past that edge is taken as it is.
+    return max(free, min(room, lo)) if free < room else min(free, max(room, hi))
+
+
+def resolve_early_start(
+    target: EarlyTarget,
+    *,
+    now: datetime,
+    indoor: float | None,
+    held_floor: float,
+    held_ceiling: float,
+    thermal_model: Mapping[str, Any] | None,
+    outdoor_at: Callable[[datetime], float | None] | None = None,
+    house_stepper: Any = None,
+    latch: tuple[str, str, str] | None = None,
+    blocked: str | None = None,
+) -> EarlyStart:
+    """Whether to start now for ``target``, or when. ``latch`` is the running start's ``key`` from the last call."""
+    idle = EarlyStart(STATE_NONE, target)
+    if indoor is None or now >= target.ready_at:
+        return idle
+    active = STATE_RUNNING if blocked is None else STATE_BLOCKED
+    if latch is not None and latch[:2] == (target.source, target.ready_at.isoformat()):
+        return EarlyStart(active, target, mode=latch[2], start_at=now, blocked=blocked)
+
+    model = thermal_model or {}
+    confidence = model.get("confidence_k_passive", model.get("confidence", "none"))
+    k_raw = model.get("k_passive")
+    k_passive = float(k_raw) if k_raw is not None and confidence in LEAD_MODEL_CONFIDENCES else None
+    room = float(indoor)
+
+    def _outdoor(at: datetime) -> float | None:
+        return outdoor_at(at) if outdoor_at is not None else None
+
+    def _room_at(at: datetime) -> float:
+        hours = (at - now).total_seconds() / 3600.0
+        return _drifted(room, hours, _outdoor(at), k_passive, held_floor, held_ceiling)
+
+    at_time = _room_at(target.ready_at)
+    # Only an edge that the schedule itself moves: a room outside the held band is already being heated or cooled.
+    if target.floor > held_floor and at_time < target.floor - EARLY_MIN_MOVE_F:
+        mode, goal = MODE_HEAT, target.floor
+    elif target.ceiling < held_ceiling and at_time > target.ceiling + EARLY_MIN_MOVE_F:
+        mode, goal = MODE_COOL, target.ceiling
+    else:
+        return idle
+
+    def _lead(at: datetime) -> float:
+        start = _room_at(at)
+        move = goal - start if mode == MODE_HEAT else start - goal
+        if move <= 0:
+            return 0.0
+        return compute_lead_minutes_from_rate(
+            delta_t=move,
+            rate=model.get(_RATE_KEYS[mode]),
+            min_minutes=EARLY_MIN_MINUTES,
+            max_minutes=EARLY_MAX_MINUTES,
+            safety_multiplier=EARLY_SAFETY_MULTIPLIER,
+            fallback_minutes=EARLY_FALLBACK_MINUTES,
+            start_temp=start,
+            target_temp=goal,
+            outdoor_temp=_outdoor(target.ready_at),
+            k_passive=k_passive,
+            cooling=mode == MODE_COOL,
+            house_stepper=house_stepper,
+            outdoor_at=outdoor_at,
+            event_ts=target.ready_at,
+            confidence=confidence,
+            warn_label="Start early" if at <= now else None,
+        )
+
+    def _due(at: datetime) -> tuple[bool, float]:
+        lead = _lead(at)
+        return at + timedelta(minutes=lead) >= target.ready_at, lead
+
+    earliest = max(now, target.ready_at - timedelta(minutes=EARLY_MAX_MINUTES))
+    due, lead = _due(earliest)
+    if due:
+        if earliest <= now:
+            return EarlyStart(
+                active, target, mode=mode, start_at=now, blocked=blocked, capped=lead >= EARLY_MAX_MINUTES
+            )
+        return EarlyStart(STATE_PLANNED, target, mode=mode, start_at=earliest, capped=lead >= EARLY_MAX_MINUTES)
+    # Later start = colder (warmer) room = longer lead, so "due" flips once: bisect to the 5-minute check.
+    lo, hi = earliest, target.ready_at
+    while hi - lo > timedelta(minutes=5):
+        mid = lo + (hi - lo) / 2
+        if _due(mid)[0]:
+            hi = mid
+        else:
+            lo = mid
+    return EarlyStart(STATE_PLANNED, target, mode=mode, start_at=hi)

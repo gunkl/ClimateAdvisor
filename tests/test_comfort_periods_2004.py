@@ -1,8 +1,8 @@
 """Issue #2004: comfort periods, other comfort temperatures while a Home Assistant schedule is on.
 
-Occupant view: "Morning, 6:00 to 8:30, heat 71 / cool 77". While its schedule is on and somebody is home and awake, those
-two temperatures replace the comfort temperatures everywhere Climate Advisor decides or shows something. The saved
-settings never change, and a zone without periods reads exactly what it read before.
+Occupant view: "Morning, 6:00 to 8:30, heat 71 / cool 77". While its schedule is on and somebody is home and
+awake, those two temperatures replace the comfort temperatures everywhere Climate Advisor decides or shows something.
+The saved settings never change, and a zone without periods reads exactly what it read before.
 """
 
 from __future__ import annotations

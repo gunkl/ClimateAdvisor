@@ -621,5 +621,6 @@
   "activity.reason_tou_peak_lower": "okres wysokiej taryfy: {mode, select, cool {chłodzenie podniesione} other {ogrzewanie obniżone}} o {by} [{floor}/{ceiling}]",
   "activity.reason_tou_peak_off": "okres wysokiej taryfy: {mode, select, cool {chłodzenie wyłączone} other {ogrzewanie wyłączone}} do bezpiecznej temperatury [{floor}/{ceiling}]",
   "activity.tou_peak_floor_reached": "Wysoka taryfa: pomieszczenie osiągnęło {mode, select, cool {najwyższą bezpieczną temperaturę, {limit}; od teraz chłodzi termostat} other {najniższą bezpieczną temperaturę, {limit}; od teraz grzeje termostat}}{has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.reason_band_linked_zone": "zakres stref powiązanych [{floor}/{ceiling}] (aktywne={active})",
   "activity.early_start": "{mode, select, cool {Chłodzenie} other {Ogrzewanie}} rozpoczęte wcześniej, aby zdążyć do {time}{learning, select, yes { (stałe wyprzedzenie: ten dom nie jest jeszcze dobrze poznany)} other {}}"
 }

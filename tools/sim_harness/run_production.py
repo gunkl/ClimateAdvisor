@@ -1323,6 +1323,12 @@ def _dispatch_event(
         else:
             engine.dry_run = not enabled
 
+    elif etype == "linked_share" and coordinator is not None:
+        # Issue #1986: what the zones linked with this one decided for it (see ``linked_share``).
+        from tools.sim_harness.linked_share import apply_linked_share  # noqa: PLC0415
+
+        apply_linked_share(coordinator, event)
+
     elif etype == "indoor_unreadable":
         # Issue #1128 I3 (additive): the indoor temperature source drops out (``unreadable`` true,
         # the default) or comes back (``unreadable`` false, optionally with ``indoor_f``).  An outage

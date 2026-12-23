@@ -312,5 +312,14 @@
   "status.hold.peak_off_heat_lc": "aquecimento desligado durante a tarifa alta, até à temperatura mínima segura, {heat}",
   "status.hold.peak_off_cool": "Arrefecimento desligado durante a tarifa alta, até à temperatura máxima segura, {cool}",
   "status.hold.peak_off_cool_lc": "arrefecimento desligado durante a tarifa alta, até à temperatura máxima segura, {cool}",
-  "status.auto.early_start": "a começar mais cedo — {mode, select, cool {arrefecimento} other {aquecimento}} para chegar a {temp} às {time}{learning, select, yes { (antecedência fixa por agora: esta casa ainda não é bem conhecida)} other {}}"
+  "status.hold.band_linked": "intervalo das zonas ligadas",
+  "status.hold.linked_rooms_heat": "As divisões aquecem-se sozinhas; esta zona só aquece na sua temperatura mínima segura, {temp}",
+  "status.hold.linked_rooms_heat_lc": "as divisões aquecem-se sozinhas; esta zona só aquece na sua temperatura mínima segura, {temp}",
+  "status.hold.linked_main_heats": "{zone} aquece a casa; esta zona só aquece na sua temperatura mínima segura, {temp}",
+  "status.hold.linked_opposite": "{zone} precisa mais de {family, select, cool {arrefecimento} other {aquecimento}}, por isso esta zona espera em vez de trabalhar contra ela",
+  "status.hold.linked_first": "{zone} {family, select, cool {arrefece primeiro; esta zona espera, um pouco mais quente do que o objetivo} other {aquece primeiro; esta zona espera, um pouco mais fria do que o objetivo}}",
+  "status.hold.linked_standing_in_main": "{zone} não responde, por isso esta zona aquece toda a casa",
+  "status.hold.linked_standing_in_room": "{zone} não responde, por isso esta divisão aquece-se sozinha",
+  "status.auto.early_start": "a começar mais cedo — {mode, select, cool {arrefecimento} other {aquecimento}} para chegar a {temp} às {time}{learning, select, yes { (antecedência fixa por agora: esta casa ainda não é bem conhecida)} other {}}",
+  "status.auto.tou_high_cost_arrival": "período de tarifa alta ativo{ends} — temperaturas habituais, porque alguém chegou a casa"
 }

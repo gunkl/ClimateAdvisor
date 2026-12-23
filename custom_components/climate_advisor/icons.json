@@ -81,7 +81,13 @@
       "heat_source": {
         "default": "mdi:fire-circle",
         "state": { "main": "mdi:numeric-1-circle-outline", "second": "mdi:numeric-2-circle-outline", "both": "mdi:set-all" }
-      }
+      },
+      "linked_house_heating": {
+        "default": "mdi:home-thermometer-outline",
+        "state": { "each_zone": "mdi:format-list-numbered", "main_zone": "mdi:home-outline", "rooms": "mdi:door" }
+      },
+      "linked_heating_order": { "default": "mdi:heat-wave" },
+      "linked_cooling_order": { "default": "mdi:snowflake" }
     }
   },
   "services": {

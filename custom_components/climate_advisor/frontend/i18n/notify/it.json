@@ -130,5 +130,8 @@
   "notify.entity_consequence_awake_schedule": "Finché Climate Advisor non riesce a leggerla, valgono la tua normale ora della sveglia e ora di andare a letto.",
   "notify.entity.comfort_period": "Pianificazione del periodo di comfort",
   "notify.entity_consequence_comfort_period": "Climate Advisor non riesce a capire se è attiva, quindi valgono le tue normali temperature di comfort finché non risponde di nuovo.",
-  "notify.entity.heating_output_entity": "Entità «potenza di riscaldamento»"
+  "notify.entity.heating_output_entity": "Entità «potenza di riscaldamento»",
+  "notify.linked_main_stands_in": "{zone} non risponde. {main} riscalda tutta la casa finché non torna.",
+  "notify.linked_rooms_stand_in": "{zone} non risponde. Le stanze collegate si riscaldano da sole finché non torna.",
+  "notify.linked_heating_back": "{zone} risponde di nuovo. La casa è riscaldata come hai scelto."
 }

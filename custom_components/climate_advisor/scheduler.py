@@ -104,6 +104,10 @@ CONDITION_ENTITY_DOMAINS = ("binary_sensor", "input_boolean", "switch")
 # Issue #1984 (part B): what a schedule does during its high-cost period (``Schedule.during_period``). The form offers
 # these; a stored value this build does not know (a later build's choice, after a downgrade) reads as Normal.
 DURING_PERIOD_VALUES: tuple[str, ...] = (DURING_NORMAL, DURING_LOWER, DURING_OFF)  # Off: Issue #1984 part C
+# Issue #1984: "If someone comes home during this period" (``Schedule.on_arrival``), used by Lower and Off.
+ON_ARRIVAL_STAY = "stay"  # stay with the plan: Lower / Off until the period ends (the default)
+ON_ARRIVAL_COMFORT = "comfort"  # the usual temperatures from the arrival to the period's end (peak_arrival.py)
+ON_ARRIVAL_VALUES: tuple[str, ...] = (ON_ARRIVAL_STAY, ON_ARRIVAL_COMFORT)
 # "Lower by" (a °F difference): how far a Lower period lowers heating (raises cooling). Default 4 °F (2.2 °C).
 LOWER_BY_DEFAULT_F = TOU_LOWER_BY_DEFAULT_F
 LOWER_BY_MIN_F = TOU_LOWER_BY_MIN_F
@@ -166,6 +170,8 @@ class Schedule:
     # to the highest on a cooling day). ``lower_by_f`` is a °F difference, used only by Lower.
     during_period: str = DURING_NORMAL
     lower_by_f: float = LOWER_BY_DEFAULT_F
+    # Issue #1984: what an arrival (Away / Vacation ending) during a Lower or Off period does; unused by Normal.
+    on_arrival: str = ON_ARRIVAL_STAY
 
 
 # Issue #1984: the schedule fields that are absolute temperatures (°F stored, shown in the zone's unit).
@@ -181,6 +187,7 @@ SCHEDULE_OPTIONAL_DEFAULTS: dict[str, Any] = {
     "precool_min": None,
     "during_period": DURING_NORMAL,
     "lower_by_f": LOWER_BY_DEFAULT_F,
+    "on_arrival": ON_ARRIVAL_STAY,
 }
 SCHEDULE_REQUIRED_FIELDS: tuple[str, ...] = tuple(f for f in SCHEDULE_FIELDS if f not in SCHEDULE_OPTIONAL_DEFAULTS)
 
@@ -214,6 +221,8 @@ def schedule_from_dict(raw: Any) -> Schedule | None:
     # into it, and an unreadable one is the default.
     if values.get("during_period") not in DURING_PERIOD_VALUES:
         values["during_period"] = DURING_NORMAL
+    if values.get("on_arrival") not in ON_ARRIVAL_VALUES:
+        values["on_arrival"] = ON_ARRIVAL_STAY
     lower_by = _limit_value(values.get("lower_by_f"))
     values["lower_by_f"] = (
         LOWER_BY_DEFAULT_F if lower_by is None else min(LOWER_BY_MAX_F, max(LOWER_BY_MIN_F, float(lower_by)))
@@ -598,16 +607,23 @@ def peak_at(schedules: Iterable[Schedule], at: datetime) -> TouPeak:
     return TOU_PEAK_NONE
 
 
-def peak_windows(schedules: Iterable[Schedule], now: datetime, horizon: timedelta) -> tuple[TouPeak, ...]:
+def peak_windows(
+    schedules: Iterable[Schedule],
+    now: datetime,
+    horizon: timedelta,
+    *,
+    reader: Callable[[datetime], TouPeak] | None = None,
+) -> tuple[TouPeak, ...]:
     """The non-Normal high-cost periods under way at ``now`` or starting within ``horizon``, in time order (Issue
-    #1984): what the plan and the chart draw. A window whose start is won by another schedule is left out."""
+    #1984): what the plan and the chart draw. A window whose start is won by another schedule is left out.
+    ``reader``: the period in force at an instant, when it is not plain ``peak_at`` (``PeakArrival.peak_at``)."""
     kept = list(schedules)
     found: list[TouPeak] = []
     for schedule in kept:
         if schedule.cost_tag != COST_TAG_HIGH or schedule.during_period == DURING_NORMAL:
             continue
         for start, _end in _occurrences(schedule, now, horizon):
-            peak = peak_at(kept, max(start, now))
+            peak = reader(max(start, now)) if reader is not None else peak_at(kept, max(start, now))
             if peak.schedule_id == schedule.id and peak not in found:
                 found.append(peak)
     return tuple(sorted(found, key=lambda p: p.start or now))

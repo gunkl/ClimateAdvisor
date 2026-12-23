@@ -20,6 +20,7 @@ from homeassistant.helpers import selector, translation
 from . import (
     ai_settings_sync,
     forecast_source,
+    linked_group,
     linked_zones,
     linked_zones_live,
     prediction_engines,
@@ -95,8 +96,11 @@ from .const import (
     CONF_HVAC_FAN_RESTRICT_MODE,
     CONF_HVAC_SEASON,
     CONF_INDOOR_HUMIDITY_ENTITY,
+    CONF_LINKED_COOLING_ORDER,
     CONF_LINKED_FOLLOW_HIGH_COST,
     CONF_LINKED_FOLLOW_OCCUPANCY,
+    CONF_LINKED_HEATING_ORDER,
+    CONF_LINKED_HOUSE_HEATING,
     CONF_LINKED_MAIN_ZONE,
     CONF_MAIN_SENSOR_LOCATION,
     CONF_MANUAL_GRACE_NOTIFY,
@@ -222,12 +226,16 @@ from .scheduler import (
     APPLIES_TO_VALUES,
     CONDITION_ENTITY_DOMAINS,
     COST_TAG_HIGH,
+    DURING_LOWER,
     DURING_NORMAL,
+    DURING_OFF,
     DURING_PERIOD_VALUES,
     LOWER_BY_DEFAULT_F,
     LOWER_BY_MAX_F,
     LOWER_BY_MIN_F,
     MAX_SCHEDULES,
+    ON_ARRIVAL_STAY,
+    ON_ARRIVAL_VALUES,
     SCHEDULE_FIELDS,
     SCHEDULE_TEMP_FIELDS,
     WEEKDAY_ABBREVS,
@@ -430,12 +438,16 @@ OPTIONS_MENU_OPTIONS = [
     "scheduler",
     "comfort_periods",
     "linked_zone",
+    "linked_house",
     "notifications",
     "advanced",
     "classification_thresholds",
     "ai_settings",
     "github_settings",
 ]
+
+#: Shown only where they apply (``_linked_menu``).
+LINKED_MENU = ("linked_zone", "linked_house")
 
 TEMP_UNIT_OPTIONS = [FAHRENHEIT, CELSIUS]
 TEMP_UNIT_SELECTOR = "temp_unit"
@@ -707,6 +719,7 @@ LIVE_SETTING_KEYS: frozenset[str] = frozenset(
         CONF_AWAY_STRATEGY_SECOND,  # Issue #1985
         CONF_FIREPLACE_BLOWER_CIRCULATION,
         CONF_FIREPLACE_HEAT_HOLD,
+        *linked_zones.LINKED_CHOICE_KEYS,  # Issue #1986
         *TEMPERATURE_SETTING_KEYS,
         *SAFETY_KEYS,
     }
@@ -745,8 +758,94 @@ def _linked_schema(choices: list[tuple[str, str]], current: Mapping[str, Any]) -
             vol.Optional(
                 CONF_LINKED_FOLLOW_HIGH_COST, default=current.get(CONF_LINKED_FOLLOW_HIGH_COST, True)
             ): selector.BooleanSelector(),
+            **_linked_choice_field(current, CONF_LINKED_HEATING_ORDER),
+            **_linked_choice_field(current, CONF_LINKED_COOLING_ORDER),
         }
     )
+
+
+def _backup_fields(current: Mapping[str, Any], unit: str) -> dict[Any, Any]:
+    """The Backup takeover fields (Issue #1983): for two thermostats in one zone, or linked rooms (Issue #1986)."""
+    fields: dict[Any, Any] = {}
+    # Issue #1983: how long the thermostat in use must stay unresponsive before the other one takes over.
+    fields[
+        vol.Optional(
+            CONF_BACKUP_TAKEOVER_DELAY,
+            default=_backup_delay_minutes(current.get(CONF_BACKUP_TAKEOVER_DELAY)),
+        )
+    ] = selector.NumberSelector(
+        selector.NumberSelectorConfig(
+            min=1,
+            max=60,
+            step=1,
+            unit_of_measurement="minutes",
+            mode=selector.NumberSelectorMode.BOX,
+        )
+    )
+    # Issue #1983: what happens once that wait is over, and the margin Only if too cold or hot uses.
+    fields[
+        vol.Optional(
+            CONF_BACKUP_TAKEOVER,
+            default=normalize_backup_takeover(current.get(CONF_BACKUP_TAKEOVER)),
+        )
+    ] = selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=list(BACKUP_TAKEOVER_OPTIONS),
+            translation_key=BACKUP_TAKEOVER_SELECTOR,
+            mode=selector.SelectSelectorMode.LIST,
+        )
+    )
+    _m_default, _m_lo, _m_hi, _m_step = delta_field_display(
+        CONF_BACKUP_TAKEOVER_MARGIN_F, current.get(CONF_BACKUP_TAKEOVER_MARGIN_F), unit == CELSIUS
+    )
+    fields[vol.Optional(CONF_BACKUP_TAKEOVER_MARGIN_F, default=_m_default)] = selector.NumberSelector(
+        selector.NumberSelectorConfig(
+            min=_m_lo,
+            max=_m_hi,
+            step=_m_step,
+            unit_of_measurement=UnitOfTemperature.CELSIUS if unit == CELSIUS else UnitOfTemperature.FAHRENHEIT,
+            mode=selector.NumberSelectorMode.BOX,
+        )
+    )
+    # Issue #1983: how long the first thermostat must respond again before it gets its job back (0: at once).
+    fields[vol.Optional(CONF_SWITCH_BACK_DELAY, default=_switch_back_minutes(current.get(CONF_SWITCH_BACK_DELAY)))] = (
+        selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=0, max=60, step=1, unit_of_measurement="minutes", mode=selector.NumberSelectorMode.BOX
+            )
+        )
+    )
+    return fields
+
+
+def _backup_values(user_input: dict[str, Any], current: Mapping[str, Any]) -> dict[str, Any]:
+    """Those fields as stored: minutes to seconds, the margin as a °F difference (Issue #1983)."""
+    for key in (CONF_BACKUP_TAKEOVER_DELAY, CONF_SWITCH_BACK_DELAY):
+        if key in user_input:
+            user_input[key] = int(float(user_input[key]) * 60)
+    if CONF_BACKUP_TAKEOVER_MARGIN_F in user_input:
+        # shown in the unit the form was drawn in (no drift)
+        user_input = delta_fields_to_fahrenheit(user_input, current, current.get(CONF_TEMP_UNIT, FAHRENHEIT))
+    if CONF_BACKUP_TAKEOVER in user_input:
+        user_input[CONF_BACKUP_TAKEOVER] = normalize_backup_takeover(user_input[CONF_BACKUP_TAKEOVER])
+    return user_input
+
+
+def _linked_choice_field(current: Mapping[str, Any], key: str) -> dict[Any, Any]:
+    """A linked zones choice: who heats or cools first in a room, or what heats the house (Issue #1986)."""
+    house = key == CONF_LINKED_HOUSE_HEATING
+    default = (
+        linked_group.normalize_house(current.get(key)) if house else linked_group.normalize_order(current.get(key))
+    )
+    return {
+        vol.Optional(key, default=default): selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=list(linked_group.HOUSE_OPTIONS if house else linked_group.ORDERS),
+                translation_key="linked_house_heating" if house else "linked_order",
+                mode=selector.SelectSelectorMode.LIST,
+            )
+        )
+    }
 
 
 def _switch_back_minutes(stored: Any) -> int:
@@ -1604,7 +1703,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         """Show the options menu."""
         return self.async_show_menu(
             step_id="init",
-            menu_options=[o for o in OPTIONS_MENU_OPTIONS if o != "linked_zone" or self._can_link()],
+            menu_options=[o for o in OPTIONS_MENU_OPTIONS if o not in LINKED_MENU or self._linked_menu(o)],
         )
 
     # ---- Linked zones (Issue #1986) ----
@@ -1624,6 +1723,24 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         choices = linked_zones_live.main_choices(self.hass, self.config_entry.entry_id)
         return self.async_show_form(step_id="linked_zone", data_schema=_linked_schema(choices, self.config_entry.data))
 
+    def _linked_menu(self, option: str) -> bool:
+        """Whether a linked zones page applies: a room's link, or House Heating on a main zone with rooms."""
+        if option == "linked_zone":
+            return self._can_link()
+        return bool(linked_zones_live.room_ids(self.hass, self.config_entry.entry_id))
+
+    async def async_step_linked_house(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """A main zone with linked rooms (Issue #1986): what heats the house, and what when that stops responding."""
+        current = self.config_entry.data
+        if user_input is not None:
+            await self._commit_section(_backup_values(user_input, current))
+            return await self.async_step_init()
+        fields = _linked_choice_field(current, CONF_LINKED_HOUSE_HEATING)
+        fields.update(_backup_fields(current, current.get(CONF_TEMP_UNIT, FAHRENHEIT)))
+        return self.async_show_form(step_id="linked_house", data_schema=vol.Schema(fields))
+
     # ---- Core Settings ----
 
     async def async_step_core(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
@@ -1633,14 +1750,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         current: Mapping[str, Any] = self.config_entry.data
 
         if user_input is not None:
-            if CONF_BACKUP_TAKEOVER_DELAY in user_input:
-                # Issue #1983: shown in minutes, stored in seconds (the manual-change pause pattern)
-                user_input[CONF_BACKUP_TAKEOVER_DELAY] = int(float(user_input[CONF_BACKUP_TAKEOVER_DELAY]) * 60)
-            if CONF_SWITCH_BACK_DELAY in user_input:
-                user_input[CONF_SWITCH_BACK_DELAY] = int(float(user_input[CONF_SWITCH_BACK_DELAY]) * 60)
-            if CONF_BACKUP_TAKEOVER_MARGIN_F in user_input:
-                # Issue #1983: shown in the unit the form was drawn in, stored as a °F difference (no drift)
-                user_input = delta_fields_to_fahrenheit(user_input, current, current.get(CONF_TEMP_UNIT, FAHRENHEIT))
+            user_input = _backup_values(user_input, current)
             notify_svc = user_input.get("notify_service", "")
             if not _NOTIFY_SERVICE_RE.match(notify_svc):
                 errors["notify_service"] = "invalid_notify_service"
@@ -1671,13 +1781,16 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     section.pop(CONF_SECOND_HEATING_SYSTEM, None)
                     section.pop(CONF_HEAT_SOURCE, None)
                     section.pop(CONF_SECOND_MAIN_SENSOR_LOCATION, None)
-                    _backup_keys = (
+                    _backup_keys: tuple[str, ...] = (
                         CONF_BACKUP_TAKEOVER,
                         CONF_BACKUP_TAKEOVER_DELAY,
                         CONF_BACKUP_TAKEOVER_MARGIN_F,
                         CONF_SWITCH_BACK_DELAY,
                         CONF_AWAY_STRATEGY_SECOND,  # Issue #1985: the extra thermostat's "When away" goes with it
                     )
+                    if self._linked_menu("linked_house"):
+                        # Issue #1986: with linked rooms, House Heating uses the takeover settings too
+                        _backup_keys = (CONF_AWAY_STRATEGY_SECOND,)
                     for _key in _backup_keys:  # Issue #1983
                         section.pop(_key, None)
                     self._removed.update(
@@ -1691,8 +1804,6 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                 else:
                     if CONF_HEAT_SOURCE in section:
                         section[CONF_HEAT_SOURCE] = normalize_heat_source(section[CONF_HEAT_SOURCE])
-                    if CONF_BACKUP_TAKEOVER in section:
-                        section[CONF_BACKUP_TAKEOVER] = normalize_backup_takeover(section[CONF_BACKUP_TAKEOVER])
                 await self._commit_section(
                     section, clearable_keys=(CONF_SECOND_CLIMATE_ENTITY, CONF_HEATING_OUTPUT_ENTITY)
                 )
@@ -1740,57 +1851,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     mode=selector.SelectSelectorMode.LIST,
                 )
             )
-            # Issue #1983: how long the thermostat in use must stay unresponsive before the other one takes over.
-            second_fields[
-                vol.Optional(
-                    CONF_BACKUP_TAKEOVER_DELAY,
-                    default=_backup_delay_minutes(current.get(CONF_BACKUP_TAKEOVER_DELAY)),
-                )
-            ] = selector.NumberSelector(
-                selector.NumberSelectorConfig(
-                    min=1,
-                    max=60,
-                    step=1,
-                    unit_of_measurement="minutes",
-                    mode=selector.NumberSelectorMode.BOX,
-                )
-            )
-            # Issue #1983: what happens once that wait is over, and the margin Only if too cold or hot uses.
-            second_fields[
-                vol.Optional(
-                    CONF_BACKUP_TAKEOVER,
-                    default=normalize_backup_takeover(current.get(CONF_BACKUP_TAKEOVER)),
-                )
-            ] = selector.SelectSelector(
-                selector.SelectSelectorConfig(
-                    options=list(BACKUP_TAKEOVER_OPTIONS),
-                    translation_key=BACKUP_TAKEOVER_SELECTOR,
-                    mode=selector.SelectSelectorMode.LIST,
-                )
-            )
-            _shown_unit = self.config_entry.data.get(CONF_TEMP_UNIT, FAHRENHEIT)
-            _m_default, _m_lo, _m_hi, _m_step = delta_field_display(
-                CONF_BACKUP_TAKEOVER_MARGIN_F, current.get(CONF_BACKUP_TAKEOVER_MARGIN_F), _shown_unit == CELSIUS
-            )
-            second_fields[vol.Optional(CONF_BACKUP_TAKEOVER_MARGIN_F, default=_m_default)] = selector.NumberSelector(
-                selector.NumberSelectorConfig(
-                    min=_m_lo,
-                    max=_m_hi,
-                    step=_m_step,
-                    unit_of_measurement=UnitOfTemperature.CELSIUS
-                    if _shown_unit == CELSIUS
-                    else UnitOfTemperature.FAHRENHEIT,
-                    mode=selector.NumberSelectorMode.BOX,
-                )
-            )
-            # Issue #1983: how long the first thermostat must respond again before it gets its job back (0: at once).
-            second_fields[
-                vol.Optional(CONF_SWITCH_BACK_DELAY, default=_switch_back_minutes(current.get(CONF_SWITCH_BACK_DELAY)))
-            ] = selector.NumberSelector(
-                selector.NumberSelectorConfig(
-                    min=0, max=60, step=1, unit_of_measurement="minutes", mode=selector.NumberSelectorMode.BOX
-                )
-            )
+            second_fields.update(_backup_fields(current, self.config_entry.data.get(CONF_TEMP_UNIT, FAHRENHEIT)))
 
         return self.async_show_form(
             step_id="core",
@@ -3047,6 +3108,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         # Issue #1984 (part B): "Lower by", a °F difference shown in the zone's unit.
         stored_lower_by = float(existing_parsed.lower_by_f) if existing_parsed is not None else LOWER_BY_DEFAULT_F
 
+        during_typed = user_input.get("during_period") if user_input is not None else None
+        asks_arrival = during_typed in (DURING_LOWER, DURING_OFF)
+
         if user_input is not None:
             if existing is not None and user_input.get("delete_schedule"):
                 schedules = [s for s in schedules if s["id"] != editing_id]
@@ -3065,6 +3129,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             # near-24-hour-active window this validation exists to prevent.
             if start_raw is not None and end_raw is not None and _parse_hhmm(start_raw) == _parse_hhmm(end_raw):
                 errors["end"] = "schedule_start_end_equal"
+            if not errors and asks_arrival and "on_arrival" not in user_input:
+                # Issue #1984: the choice belongs to Lower and Off, so it appears once one of them is chosen.
+                errors["on_arrival"] = "schedule_on_arrival_choose"
             if not errors:
                 # Issues #1558/#1565: one field list (scheduler.SCHEDULE_FIELDS). The form's fields are written from
                 # the input -- an optional field left blank or at its default is dropped, so clearing the enable entity
@@ -3094,12 +3161,16 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     },
                     # Issue #1984 (part B): what happens during the period, and its "Lower by" (a °F difference,
                     # no-drift: a value left as shown keeps the stored °F). Default values are dropped when stored.
-                    "during_period": user_input.get("during_period") or DURING_NORMAL,
+                    "during_period": during_typed or DURING_NORMAL,
                     "lower_by_f": (
                         _delta_to_fahrenheit(user_input["lower_by_f"], stored_lower_by, _LOWER_BY_BOUNDS_F, unit)
                         if user_input.get("lower_by_f") is not None
                         else stored_lower_by
                     ),
+                    # Issue #1984: only a Lower or Off period has a choice for an arrival during it.
+                    "on_arrival": (user_input.get("on_arrival") or ON_ARRIVAL_STAY)
+                    if asks_arrival
+                    else ON_ARRIVAL_STAY,
                 }
                 parsed = schedule_from_dict(new_schedule)
                 warnings = schedule_limit_warnings(parsed, dict(self.config_entry.data)) if parsed is not None else {}
@@ -3211,6 +3282,20 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                 mode=selector.NumberSelectorMode.BOX,
             )
         )
+        # Issue #1984: "If someone comes home during this period", shown only for a Lower or Off period.
+        if during_default in (DURING_LOWER, DURING_OFF):
+            arrival_default = defaults.get("on_arrival", (existing or {}).get("on_arrival"))
+            schema_dict[
+                vol.Optional(
+                    "on_arrival", default=arrival_default if arrival_default in ON_ARRIVAL_VALUES else ON_ARRIVAL_STAY
+                )
+            ] = selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=list(ON_ARRIVAL_VALUES),
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                    translation_key="schedule_on_arrival",  # labels: strings.json selector.schedule_on_arrival
+                )
+            )
         if existing is not None:
             schema_dict[vol.Optional("delete_schedule", default=False)] = selector.BooleanSelector()
 

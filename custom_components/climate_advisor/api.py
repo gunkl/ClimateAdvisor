@@ -83,6 +83,7 @@ from .const import (
     CONF_GITHUB_REPO,
     CONF_GITHUB_TOKEN,
     CONF_HEATING_SYSTEM,
+    CONF_LINKED_HOUSE_HEATING,
     CONF_LINKED_MAIN_ZONE,
     CONFIG_METADATA,
     DEFAULT_AI_ENABLED,
@@ -1320,7 +1321,9 @@ class ClimateAdvisorConfigView(HomeAssistantView):
                 }
                 if value_msg is not None:
                     entry["value_msg"] = value_msg.to_wire()
-                if not settings_row_applies(key, config):
+                if not settings_row_applies(key, config) or (
+                    key == CONF_LINKED_HOUSE_HEATING and not coordinator.linked_group.room_ids()
+                ):
                     entry["applies"] = False  # the Settings tab hides it (one rule, in Python)
                 # Issue #1775: the engine actually in force (the stored choice may be unavailable for this heating
                 # system, or equal to the primary); the settings view shows this, never its own copy of the rule.

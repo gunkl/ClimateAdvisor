@@ -238,3 +238,55 @@ def test_a_forecast_skips_points_it_cannot_use_and_reads_nothing_without_a_path(
     assert list(near.path) == [(now.timestamp(), 68.0), (later.timestamp(), 70.0)]
     assert lz.forecast(now=now, reading_f=None, path=path[1:], rows=[]) is None
     assert lz.NeighbourForecast(now=now).temp_at(now.timestamp()) is None
+
+
+class TestTheUsualRunningOnlyWhereItCanBeExpected:
+    """A main zone that is Off, on Away temperatures or held back does not run as on a usual day (Issue #1986)."""
+
+    NOW = T0 + timedelta(hours=12)
+
+    def _near(self, *, temp: float, lower: float = 68.0, upper: float = 76.0, share: float = 0.5, can=None):
+        return lz.NeighbourForecast(
+            path=((self.NOW.timestamp(), temp),),
+            usual=(share,) * 24,
+            band=((self.NOW.timestamp(), lower, upper),),
+            can=frozenset({"heat", "cool"}) if can is None else can,
+            now=self.NOW,
+        )
+
+    def test_at_its_set_temperature_it_runs_as_usual(self):
+        near = self._near(temp=68.3)
+        assert near.at(self.NOW.timestamp() + 3600)[1] == 0.5
+        assert near.at_hour(15.0)[1] == 0.5
+
+    @pytest.mark.parametrize("lower", [60.0, 45.0], ids=["away temperatures", "off, at the lowest safe temperature"])
+    def test_far_above_what_it_heats_to_it_does_not_run(self, lower):
+        near = self._near(temp=68.0, lower=lower)
+        assert near.at(self.NOW.timestamp() + 3600) == (68.0, 0.0)
+        assert near.at_hour(15.0) == (68.0, 0.0)
+
+    def test_a_main_zone_that_cannot_heat_now_does_not_run(self):
+        assert self._near(temp=60.0, can=frozenset()).at(self.NOW.timestamp())[1] == 0.0
+        assert self._near(temp=60.0, can=frozenset({"cool"})).at(self.NOW.timestamp())[1] == 0.0
+
+    def test_cooling_is_judged_by_its_own_side(self):
+        assert self._near(temp=75.5, share=-0.5).at(self.NOW.timestamp())[1] == -0.5
+        assert self._near(temp=70.0, share=-0.5).at(self.NOW.timestamp())[1] == 0.0
+        assert self._near(temp=75.5, share=-0.5, can=frozenset({"heat"})).at(self.NOW.timestamp())[1] == 0.0
+
+    def test_the_temperatures_change_with_the_hour(self):
+        later = self.NOW + timedelta(hours=4)
+        band = [
+            {"ts": self.NOW.isoformat(), "lower": 60.0, "upper": 80.0},
+            {"ts": later.isoformat(), "lower": 68.0, "upper": 76.0},
+            {"ts": "x", "lower": 90.0, "upper": 91.0},
+            {"ts": later.isoformat(), "lower": None, "upper": 76.0},
+        ]
+        rows = [
+            {"ts": (self.NOW - timedelta(minutes=10 * i)).isoformat(), "near_f": 68.0, "near_u": 0.5}
+            for i in range(300, 0, -1)
+        ]
+        near = lz.forecast(now=self.NOW, reading_f=68.0, path=None, rows=rows, band=band)
+        assert near is not None
+        assert near.at(self.NOW.timestamp() + 3600)[1] == 0.0
+        assert near.at(later.timestamp() + 3600)[1] == pytest.approx(0.5)

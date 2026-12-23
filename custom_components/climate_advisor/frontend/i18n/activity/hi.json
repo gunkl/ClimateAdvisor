@@ -621,5 +621,6 @@
   "activity.reason_tou_peak_lower": "उच्च-दर अवधि: {mode, select, cool {कूलिंग बढ़ाई} other {हीटिंग घटाई}} {by} [{floor}/{ceiling}]",
   "activity.reason_tou_peak_off": "उच्च-दर अवधि: सुरक्षित तापमान तक {mode, select, cool {कूलिंग बंद} other {हीटिंग बंद}} [{floor}/{ceiling}]",
   "activity.tou_peak_floor_reached": "उच्च-दर अवधि: कमरा {mode, select, cool {अधिकतम सुरक्षित तापमान, {limit}, तक पहुँच गया; अब थर्मोस्टैट ठंडा करता है} other {न्यूनतम सुरक्षित तापमान, {limit}, तक पहुँच गया; अब थर्मोस्टैट गर्म करता है}}{has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.reason_band_linked_zone": "जुड़े ज़ोन की सीमा [{floor}/{ceiling}] (सक्रिय={active})",
   "activity.early_start": "{time} तक तैयार होने के लिए {mode, select, cool {कूलिंग} other {हीटिंग}} पहले शुरू हुई{learning, select, yes { (तय समय: यह घर अभी अच्छी तरह सीखा नहीं गया है)} other {}}"
 }

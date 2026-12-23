@@ -130,5 +130,8 @@
   "notify.entity_consequence_awake_schedule": "Zolang Climate Advisor het niet kan lezen, gelden je normale wektijd en bedtijd.",
   "notify.entity.comfort_period": "Schema van de comfortperiode",
   "notify.entity_consequence_comfort_period": "Climate Advisor kan niet zien of dit aan staat, dus gelden je normale comforttemperaturen tot het weer reageert.",
-  "notify.entity.heating_output_entity": "Entiteit ‘verwarmingsvermogen’"
+  "notify.entity.heating_output_entity": "Entiteit ‘verwarmingsvermogen’",
+  "notify.linked_main_stands_in": "{zone} reageert niet. {main} verwarmt het hele huis tot die terug is.",
+  "notify.linked_rooms_stand_in": "{zone} reageert niet. De gekoppelde kamers verwarmen zichzelf tot die terug is.",
+  "notify.linked_heating_back": "{zone} reageert weer. Het huis wordt weer verwarmd zoals je hebt gekozen."
 }

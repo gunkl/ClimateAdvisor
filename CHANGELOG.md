@@ -3,6 +3,35 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.109] — 2026-12-23
+
+### Added
+- **#1986: Choose what heats a house with linked zones.** The main zone gets one new selector, **House Heating** (also under Configure): each zone heats by its own order (as now), the main zone's equipment heats the house and the rooms' own devices stay off, or the rooms heat themselves. With **Rooms heat themselves**, spaces without their own device get cooler (simulated on a 34 °F day: about 3 °F below target with doors open, 7 °F with doors shut), and the main equipment still starts at the lowest safe temperature. If a room's device stops responding, the main equipment heats the whole house after your **Backup takeover** wait, and Status and a notification say why. Heating only.
+- **#1986: Heating Order and Cooling Order.** Each linked room gets a selector for who goes first: together (the default), the main zone first, or this room first. The one that goes second waits 1 °F (0.6 °C) short of its target, and joins in when the first can't keep up. Automations and dashboards can change all three selectors.
+- **#1986: Linked zones never heat and cool against each other.** When one needs heating and another cooling, the zone furthest from its target goes first. The other waits, never past its lowest or highest safe temperature.
+
+### Fixed
+- **#1986: A linked room's forecast no longer counts on heating the main zone won't give.** While the main zone was completely off, held at a safe temperature, or on Away temperatures the house was still above, the room's forecast still expected the main zone's usual heating or cooling.
+
+### Developer
+- #1986: `linked_group.py` decides (pure), `linked_group_live.py` runs it in the main zone's coordinator and hands each engine a `SafetyHold` (`HOLD_LINKED`; band context `linked_zone`). The regular check, bedtime, wake-up and pre-cooling writes all take it, and so do the forecast and the chart. New scenario event `linked_share`; three pending scenarios.
+
+## [1.0.107] — 2026-12-23
+
+### Fixed
+- **#2004: During a comfort period with its own cooling temperature, the plan gives the right window and fan times.** The plan, Next Automation and the briefing still used your normal cooling temperature for when to close the windows, when air conditioning takes over and when to reopen them. In a 76 °F home with a 73 °F period, the plan could say 2 PM when air conditioning would take over at 10 AM. The thermostat and the fan themselves already followed the period.
+
+## [1.0.106] — 2026-12-23
+
+### Added
+- **#1984: Choose what happens when someone comes home during a high-cost period.** A time-of-use schedule set to Lower or Off during its period now has **If someone comes home**. **Stay with the plan** (the default, as before) keeps Lower or Off until the period ends. **Go to comfort** brings your usual temperatures back as soon as Away or Vacation ends, until the period ends, with the sleep temperatures at night. Status says why. If everyone leaves again, the Away or Vacation temperatures and your Lower or Off choice return.
+
+### Fixed
+- **#1984: The daily briefing's description of the day fits a high-cost period.** Read during a period set to Lower or Off, it could still say "I'll hold 68°F through the day". It now adds that the lower temperature applies until the period ends.
+
+### Developer
+- #1984: `peak_arrival.PeakArrival` remembers the last arrival (saved in the zone state) and answers `_tou_peak_now` / `_tou_peak_windows`, so every surface reads the same period. The schedule field `on_arrival` is stored only when it is not the default.
+
 ## [1.0.105] — 2026-12-23
 
 ### Added

@@ -56,6 +56,7 @@ from . import (
     forecast_source,
     heating_output,  # Issue #1987
     i18n,
+    linked_group_live,  # Issue #1986
     linked_zones,  # Issue #1986
     log_capture,
     prediction_engines,
@@ -103,6 +104,7 @@ from .automation import (
     hold_sentence_msg,
     hvac_outcome_label,
     indoor_resolver_kwargs,
+    linked_sentence_msg,
     pre_cool_sleep_window_config,
     pre_cool_waking_date,
     resolve_active_band,
@@ -124,7 +126,7 @@ from .blower_learning import STATE_KEY as BLOWER_BALANCE_STATE_KEY
 from .blower_learning import WouldHelp
 from .briefing import BriefingHumidity, BriefingText, generate_briefing
 from .chart_log import ChartStateLog
-from .chart_setback import SetbackHours, setback_band
+from .chart_setback import SetbackHours, linked_band, setback_band
 from .classifier import DayClassification, ForecastSnapshot, classify_day
 from .comfort_family_decision import (
     COMFORT_MIN_ARMING_MARGIN_F,
@@ -216,6 +218,7 @@ from .const import (
     CONF_HOME_TOGGLE,
     CONF_HOME_TOGGLE_INVERT,
     CONF_INDOOR_HUMIDITY_ENTITY,
+    CONF_LINKED_HOUSE_HEATING,
     CONF_MANUAL_GRACE_PERIOD,
     CONF_NAT_VENT_HYSTERESIS_F,
     CONF_NATURAL_VENT_DELTA,
@@ -558,6 +561,9 @@ from .learning_exclusion import (
 )
 from .learning_exclusion import STATE_KEY as THERMAL_LEARNING_STATE_KEY
 from .learning_exclusion import resolve as resolve_learning_exclusion
+from .linked_group import normalize_house, normalize_order
+from .linked_group_live import LinkedGroupRunner
+from .linked_zones import LINKED_CHOICE_KEYS
 from .nat_vent_cycling import NatVentBand, compute_nat_vent_target, nat_vent_band
 from .nat_vent_exit import NatVentExitInputs, NatVentExitReason, decide_nat_vent_exit
 from .nat_vent_gate import (
@@ -569,6 +575,7 @@ from .nat_vent_gate import (
 )
 from .nat_vent_lifecycle import NatVentLifecycleState
 from .nat_vent_plan import (
+    ComfortEdges,
     compute_nat_vent_plan,
     nat_vent_ceiling_breach_reached,
     resolve_window_pair,
@@ -587,6 +594,8 @@ from .operation_timeline import (
 from .operation_timeline import detail_dict as timeline_detail_dict
 from .operation_timeline import to_dict as timeline_to_dict
 from .override_confirm_split import ca_expected_mode
+from .peak_arrival import STATE_KEY as PEAK_ARRIVAL_STATE_KEY
+from .peak_arrival import PeakArrival
 from .prediction_accuracy import RANGES as CHART_RANGE_DAYS
 from .prediction_accuracy import build_chart_v4, ca_swap_epochs, load_backtest
 from .promise_journal import (
@@ -636,9 +645,7 @@ from .scheduler import (
     Schedule,
     TOUPhase,
     filter_schedules,
-    peak_at,
     peak_edges,
-    peak_windows,
     resolve_active_schedules,
     resolve_tou_away_vacation_phase,
     resolve_tou_phase,
@@ -1234,6 +1241,7 @@ _AUTO_STATUS_KEYS: Final[dict[str, str]] = {
     "tou_high_cost_idle": "status.auto.tou_high_cost_idle",
     "tou_high_cost_lower": "status.auto.tou_high_cost_lower",  # Issue #1984
     "tou_high_cost_off": "status.auto.tou_high_cost_off",  # Issue #1984 (part C)
+    "tou_high_cost_arrival": "status.auto.tou_high_cost_arrival",  # Issue #1984: someone came home
     "active_vacation": "status.auto.active_vacation",
     "active_away": "status.auto.active_away",
     "active_guest": "status.auto.active_guest",
@@ -3097,6 +3105,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         A mode or setpoint change the user makes by hand on it gets the zone's manual-change grace: Climate Advisor
         leaves that source alone (never turns it off) until the grace ends. Its own writes coming back are ignored.
         """
+        self._linked_thermostat_changed(event)  # Issue #1986
         new_state = event.data.get("new_state")
         old_state = event.data.get("old_state")
         router = self._source_router()
@@ -4561,6 +4570,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _restored_engine_mode = self.automation_engine._occupancy_mode
         self._seed_unresolved_toggles_from_restored_mode()  # Issue #1739
         self._occupancy_mode = self._compute_occupancy_mode()
+        # Issue #1984: a change of occupancy while Home Assistant was off counts from now
+        if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
+            self._peak_arrivals().left()
+        else:
+            self._peak_arrivals().arrived(dt_util.now())
         # Issue #1354: the live toggles win over a restored mode (the engine is single, no shadow engine to sync).
         # A restore from another day no longer carries the mode, and a same-day one may be stale.
         self.automation_engine.set_occupancy_mode(self._occupancy_mode)
@@ -5436,6 +5450,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._restored_held_schedule_times = (state or {}).get(HELD_KEY)
         if self.awake is not None:
             self.awake.restore((state or {}).get(AWAKE_STATE_KEY))  # Issue #2008
+        self._peak_arrivals().restore((state or {}).get(PEAK_ARRIVAL_STATE_KEY), dt_util.parse_datetime)  # #1984
         if self.early is not None:
             self.early.restore((state or {}).get(EARLY_STATE_KEY))
 
@@ -5965,6 +5980,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ),
             # Issue #2008: additive too, and written only while an awake schedule is in use.
             **({AWAKE_STATE_KEY: in_use} if self.awake is not None and (in_use := self.awake.to_state()) else {}),
+            # Issue #1984: additive, and written only while the house is empty or an arrival is remembered.
+            **({PEAK_ARRIVAL_STATE_KEY: arrival} if (arrival := self._peak_arrivals().to_state()) else {}),
             **({EARLY_STATE_KEY: begun} if self.early is not None and (begun := self.early.to_state()) else {}),
             "vent_window_k_backfill_v2": self._vent_window_k_backfill_v2,
             "vent_fan_k_backfill_v2": self._vent_fan_k_backfill_v2,
@@ -7123,9 +7140,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if was_present and not is_present:
             # Leaving home
             self._occupancy_away_since = now
+            # Issue #1984: until the away timer sets the house back, an arrival's usual temperatures stay
+            self._peak_arrivals().left(now + timedelta(minutes=OCCUPANCY_SETBACK_MINUTES))
         elif not was_present and is_present:
             # Cancel pending away setback timer
             self._cancel_occupancy_away_timer()
+            self._peak_arrivals().arrived(now)  # Issue #1984: before any band is resolved for the new occupancy
             # Returning home
             if self._occupancy_away_since and self._today_record:
                 elapsed = seconds_since(self._occupancy_away_since, now=now) / 60.0
@@ -8537,6 +8557,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # a source not in use that still runs is turned off once, the source(s) in use take the job over.
             await self._async_reroute_heat_sources("start")
         self._startup_coalesce_active = False
+        self.check_linked_zones("start")  # Issue #1986
         _LOGGER.info("Startup coalescing complete — startup grace period ended")
         self.hass.async_create_task(self.async_request_refresh())
         return hvac_commanded
@@ -12056,6 +12077,75 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a chart row must never break thermal sampling
             _LOGGER.debug("heating output tick failed", exc_info=True)
 
+    @cached_property
+    def linked_group(self) -> LinkedGroupRunner:
+        """The shared decision of a main zone and its rooms (Issue #1986); idle in a zone without rooms."""
+        return LinkedGroupRunner(self)
+
+    #: Set by the select platform: adds or removes the house-wide heating selector (Issue #1986).
+    linked_rooms_listener: Callable[[], None] | None = None
+
+    def linked_rooms_changed(self) -> None:
+        """A room was linked to this zone or is no longer (Issue #1986)."""
+        if self.linked_rooms_listener is not None:
+            self.linked_rooms_listener()
+
+    def check_linked_zones(self, why: str) -> None:
+        """Decide anew what the linked zones do for each other (Issue #1986). Nothing for an unlinked zone.
+
+        A room whose main zone has not been running for two checks in a row is on its own until it is back (a reload of
+        the main zone is over sooner)."""
+        runner = linked_group_live.runner_for(self)
+        if runner is not None:
+            self._linked_main_gone = 0
+            runner.check(why)
+            return
+        self._linked_main_gone = getattr(self, "_linked_main_gone", 0) + 1
+        if self._linked_main_gone >= 2 and self.automation_engine.set_linked_hold(None):
+            self.linked_hold_changed()
+
+    def _linked_thermostat_changed(self, event: Event) -> None:
+        """A thermostat of a linked zone started, stopped, dropped out or is back: the linked zones decide anew."""
+        old, new = event.data.get("old_state"), event.data.get("new_state")
+        seen = [(s.state, s.attributes.get("hvac_action")) if s is not None else None for s in (old, new)]
+        if seen[0] != seen[1]:
+            self.check_linked_zones("thermostat changed")
+
+    def linked_hold_changed(self) -> None:
+        """What this zone does for the others changed: write its band now (Issue #1986)."""
+        self._spawn(self._async_linked_hold_changed())
+        self.async_update_listeners()
+
+    async def _async_linked_hold_changed(self) -> None:
+        if self._current_classification is None or self._suppress_during_startup_coalescing("linked zones"):
+            return  # the first write takes the band of the moment
+        await self._reapply_classification_after_tou_change()
+
+    def linked_setting(self, key: str) -> str:
+        """A linked zones choice as stored, normalized (``CONF_LINKED_HOUSE_HEATING`` or an order)."""
+        normalize = normalize_house if key == CONF_LINKED_HOUSE_HEATING else normalize_order
+        return normalize(self.config.get(key))
+
+    async def async_set_linked_setting(self, key: str, option: str) -> None:
+        """Save a linked zones choice for good (its selector) and apply it at once. Never reloads."""
+        entry = self.hass.config_entries.async_get_entry(self._entry_id) if self._entry_id else None
+        if entry is not None:
+            self.hass.config_entries.async_update_entry(entry, data={**entry.data, key: option})
+        self.apply_linked_settings({**self.config, key: option})
+
+    def apply_linked_settings(self, data: Mapping[str, Any]) -> bool:
+        """Make changed linked zones choices take effect at once (no reload); False when nothing changed."""
+        changed = [k for k in LINKED_CHOICE_KEYS if data.get(k) != self.config.get(k)]
+        for key in changed:
+            if key in data:
+                self.config[key] = data[key]
+            else:
+                self.config.pop(key, None)
+        if changed:
+            self.check_linked_zones("choice changed")
+            self.async_update_listeners()
+        return bool(changed)
+
     def _linked_main(self) -> Any:
         """The main zone this room zone is linked to (Issue #1986) when it is loaded, else None (ordinary zones too)."""
         main_id = linked_zones.main_zone_id(getattr(self, "config", None))
@@ -12087,6 +12177,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a chart row must never break thermal sampling
             _LOGGER.debug("linked zone tick failed", exc_info=True)
 
+    def families_now(self) -> frozenset[str]:
+        """The jobs (``heat`` / ``cool``) this zone's equipment may do now (Issue #1986): not one that is completely
+        off, locked out, or that somebody turned off by hand."""
+        engine = self.automation_engine
+        if engine._manual_override_active and self._current_hvac_mode() == "off":
+            return frozenset()
+        capability = decide_sync(self, engine._zone_capability)
+        return frozenset(f for f, side in (("heat", capability.heat), ("cool", capability.cool)) if side.available)
+
     def _neighbour_forecast(self, now: datetime) -> linked_zones.NeighbourForecast | None:
         """What a linked room zone's main zone is expected to do (Issue #1986); None for any other zone."""
         try:
@@ -12098,6 +12197,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 reading_f=main._get_indoor_temp_with_provenance().primary_value,
                 path=main.control_predicted_indoor(),
                 rows=self._chart_log.raw_entries(),
+                band=main._target_band_schedule,
+                can=main.families_now(),
             )
         except Exception:  # noqa: BLE001 - the forecast then leaves the main zone out
             _LOGGER.debug("linked zone forecast failed", exc_info=True)
@@ -13936,6 +14037,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             sleep_plan=sleep_plan(self.config),  # Issue #2008: each date's own times
             fan_mode=self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED),
             comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+            comfort_cool_at=lambda at: float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL, at=at)),
             nat_vent_delta=float(self.config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA)),
             nat_vent_hysteresis_f=float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F)),
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
@@ -16884,10 +16986,23 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if not schedules:
             return TOU_PEAK_NONE
         try:
-            return peak_at(schedules, at if at is not None else dt_util.now())
+            return self._peak_arrivals().peak_at(schedules, at if at is not None else dt_util.now())
         except Exception:  # noqa: BLE001 - a bad schedule never breaks a decision: the band as usual
             _LOGGER.debug("TOU period reader failed", exc_info=True)
             return TOU_PEAK_NONE
+
+    def _peak_arrivals(self) -> PeakArrival:
+        """Whether someone came home during a high-cost period (Issue #1984; created on first use)."""
+        arrivals = self.__dict__.setdefault("_peak_arrival", PeakArrival())
+        return arrivals if isinstance(arrivals, PeakArrival) else PeakArrival()
+
+    def _tou_peak_relaxed(self) -> TouPeak | None:
+        """The high-cost period in force that is back to the usual temperatures because someone came home (Issue #1984),
+        or None: what Status and the assistant say. Never raises."""
+        try:
+            return self._peak_arrivals().relaxed_peak(getattr(self, "_tou_kept_schedules", None) or (), dt_util.now())
+        except Exception:  # noqa: BLE001
+            return None
 
     def _tou_peak_windows(self, now: datetime, horizon: timedelta) -> tuple[TouPeak, ...]:
         """The non-Normal high-cost periods under way or starting within ``horizon`` (Issue #1984): the plan's steps
@@ -16896,7 +17011,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if not schedules:
             return ()
         try:
-            return peak_windows(schedules, now, horizon)
+            return self._peak_arrivals().windows(schedules, now, horizon)
         except Exception:  # noqa: BLE001
             _LOGGER.debug("TOU period windows unavailable", exc_info=True)
             return ()
@@ -17185,6 +17300,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     family="heat" if fire else self._armed_family(now),
                     fireplace=fire,
                     safety_hold=self._engine_safety_hold_now(now),  # Issue #1985
+                    linked=self._linked_note(),  # Issue #1986
                 )
             res = self._tou_phase_resolution
             away = occ in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
@@ -17214,6 +17330,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             safety_hold=self._engine_planned_safety_hold(occ, at),
             tou_peak=self._tou_peak_now(at),
         )
+
+    def _linked_note(self) -> tuple[str, dict[str, Any]] | None:
+        """What this zone does for the zones it is linked with (Issue #1986), for ``CurrentHold.linked``."""
+        runner = linked_group_live.runner_for(self)
+        return runner.note(self) if runner is not None else None
+
+    def _linked_status(self) -> CodedText | None:
+        """The Status line while this zone holds back for a linked zone, or heats in its place (Issue #1986)."""
+        note = self._linked_note()
+        return CodedText("linked_zones", linked_sentence_msg(note, lowercase=True)) if note is not None else None
 
     def _engine_safety_hold_now(self, now: datetime | None = None) -> SafetyHold | None:
         """The engine's ``safety_hold_now`` (Issue #1985), None for an engine without it (a test stub)."""
@@ -17339,8 +17465,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             OCCUPANCY_VACATION: ae.handle_occupancy_vacation,
         }.get(mode, ae.handle_occupancy_home)
         ae._occupancy_bank_write = self._occupancy_bank_write
+        if mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):  # Issue #1984: the schedule's own choice is back
+            self._peak_arrivals().left()
+        else:
+            self._peak_arrivals().arrived(dt_util.now())
         with ae.occupancy_change():  # scoped to this task (a context variable), not engine-wide
             await handler()
+        # Issue #1984: home again before the setback was ever applied, the restore above has nothing to write; a period
+        # an arrival relaxed still goes to the usual temperatures now. No change of the period's band: nothing is sent.
+        if self._tou_peak_relaxed() is not None:
+            await self._async_tou_peak_check(source="arrival")
         # Issue #1985: a thermostat set to Off while nobody is home (or back from Off) is re-routed now, also when the
         # handler's write was deferred (a door open, an override pending); no change of holds: nothing is sent.
         _sync = getattr(ae, "sync_away_off_holds", None)
@@ -17483,6 +17617,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         resolution says banking has not started yet and the window start has passed."""
         await self._async_stop_heating_early_check()
         await self._async_overshoot_limit_check()
+        self.check_linked_zones("5-minute check")  # Issue #1986
         await self._async_tou_peak_backstop()  # Issue #1984: a missed period edge is caught within 5 minutes
         resolution = getattr(self, "_tou_phase_resolution", None)
         if resolution is None or resolution.schedule_id is None:
@@ -17725,7 +17860,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 _pc_trigger_h = _pc_local.hour + _pc_local.minute / 60.0
                 _pc_target = compute_pre_cool_target(self.config, _pc_modifier)
 
-        return list(
+        band = list(
             _compute_target_band_schedule(
                 _band_timestamps,
                 self.config,
@@ -17740,6 +17875,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 tou_peaks=self._tou_peak_windows(now, timedelta(hours=48)) if with_tou_peaks else (),  # Issue #1984
             )
         )
+        # Issue #1986: the hours this zone leaves its heating or cooling to a linked zone (forecast and chart alike)
+        ae = getattr(self, "automation_engine", None)
+        if ae is None or not isinstance(getattr(ae, "_linked_hold", None), SafetyHold):
+            return band
+        return linked_band(band, now, ae._linked_hold, ae._linked_hold_ahead, self.config)
 
     def _chart_display_band(
         self,
@@ -18011,11 +18151,19 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _conf = _rates.get("confidence_k_passive", _rates.get("confidence", "none"))
         # Issue #1093: the plan's AC-handoff time measures against the ceiling the thermostat is armed
         # with (Prefer savings widens it) -- the engine's single source, not comfort_cool + a margin here.
-        # Issue #2004: a whole-day plan, so it measures against the normal comfort temperatures, not those of a period
-        # that happens to be on now. The live guard and the window advice do read the period.
-        _, _armed_ceiling = awake_comfort_edges(
-            saved_config(self.config), aggressive_savings=bool(self.config.get("aggressive_savings", False))
-        )
+        # Issue #2004: each hour is measured against the comfort temperatures in force in it (a comfort period's while
+        # it applies), as the live fan and the ceiling guard are.
+        _savings = bool(self.config.get("aggressive_savings", False))
+        _, _armed_ceiling = awake_comfort_edges(saved_config(self.config), aggressive_savings=_savings)
+
+        def _comfort_at(ts: datetime) -> ComfortEdges:
+            at = dt_util.as_local(ts)
+            return ComfortEdges(
+                heat=float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT, at=at)),
+                cool=float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL, at=at)),
+                ceiling=awake_comfort_edges(self.config, aggressive_savings=_savings, at=at)[1],
+            )
+
         if c.day_type == DAY_TYPE_HOT:
             # Issue #876: HOT's own open-time field is window_opportunity_morning_start
             # (window_open_time is always None for HOT — see classifier.py) and the
@@ -18032,6 +18180,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 k_active_cool=_k_cool,
                 k_passive=_k_passive,
                 confidence_k_passive=_conf,
+                comfort_at=_comfort_at,
             )
         else:
             _comfort_heat_raw = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
@@ -18049,6 +18198,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 k_active_cool=_k_cool,
                 k_passive=_k_passive,
                 confidence_k_passive=_conf,
+                comfort_at=_comfort_at,
             )
         self._nat_vent_plan = self._stabilize_nat_vent_cutoff_reason(raw_plan)
 
@@ -19505,6 +19655,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1128: evidence first, before any early return below (sync, no I/O, never raises).
         if not recheck:
             self._record_promise_reading()
+            self._linked_thermostat_changed(event)  # Issue #1986
         new_state = event.data.get("new_state")
         old_state = event.data.get("old_state")
         if not new_state or not old_state:
@@ -21517,10 +21668,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         return self.automation_engine.zone_hvac_action()
 
     def _promise_tou_peak_adjusted(self) -> bool | None:
-        """Issue #1984: whether a "Lower" (or, part C, "Off") high-cost period changes the band in force now, for the
-        comfort-kept promise (None: no engine or classification)."""
+        """Issue #1984: whether a "Lower" (or, part C, "Off") high-cost period, or a zone this one is linked with
+        (Issue #1986), changes the band in force now, for the comfort-kept promise (None: no engine or
+        classification)."""
         if getattr(self, "automation_engine", None) is None or getattr(self, "_current_classification", None) is None:
             return None
+        # Issue #1986: heating or cooling left to a linked zone is the occupant's choice too, held at the safe limits
+        linked = getattr(self.automation_engine, "_linked_hold", None)
+        if isinstance(linked, SafetyHold) and (linked.heat or linked.cool):
+            return True
         mode = getattr(self._current_classification, "hvac_mode", None)
         return mode in ("heat", "cool") and (
             self._tou_peak_lowered_edge(mode) is not None or self._tou_peak_off_edge(mode) is not None
@@ -26430,6 +26586,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             else:
                 _ends = self._format_tou_ends(_tou.schedule_start)
                 return _status("tou_precondition", mode=_tou.mode, ends=msg_of(_ends) or "")
+        _linked = self._linked_status()
+        if _linked is not None:
+            return _linked
         if self.early is not None and (_early := self.early.status_params()) is not None:
             return _status("early_start", **_early)
         # Investigation D / Phase 3d: the active cost_period window itself (not just the
@@ -26464,6 +26623,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                         mode=_mode,
                         temp=i18n.Temp(_held_at, self.config.get("temp_unit", "fahrenheit")),
                     )
+                if self._tou_peak_relaxed() is not None:  # Issue #1984: "Go to comfort" after an arrival
+                    return _status("tou_high_cost_arrival", ends=msg_of(_ends) or "")
                 return _status("tou_high_cost", ends=msg_of(_ends) or "")
             return _status("tou_high_cost_idle", ends=msg_of(_ends) or "")
         if self._occupancy_mode == OCCUPANCY_VACATION:
@@ -28810,6 +28971,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1102: release always runs, even if a save above raised.
             if self.awake is not None:
                 self.awake.unload()  # Issue #2008
+            self.linked_group.stop()  # Issue #1986
             if self.early is not None:
                 self.early.unload()
             self._perf_stop()  # Issue #1730: the loop-lag probe's reference (the last zone cancels it)

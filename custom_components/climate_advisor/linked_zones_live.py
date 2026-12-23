@@ -48,6 +48,18 @@ def settings_for(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     return running_settings(entry.data, main.data if main is not None and main.entry_id != entry.entry_id else None)
 
 
+def decide_anew(hass: HomeAssistant, data: Mapping[str, Any], entry_id: str, why: str) -> None:
+    """A zone finished loading, was disabled or was deleted: the zones it is linked with decide anew."""
+    coordinator = zone_registry.get_coordinator(hass, main_zone_id(data) or entry_id)
+    if coordinator is not None:
+        coordinator.check_linked_zones(why)
+
+
+def room_ids(hass: HomeAssistant, main_id: str) -> list[str]:
+    """The entry ids of the room zones linked to a main zone."""
+    return linked_rooms(_zones(hass), main_id)
+
+
 def room_titles(hass: HomeAssistant, main_id: str) -> list[str]:
     """The names of the room zones linked to a main zone."""
     rooms = linked_rooms(_zones(hass), main_id)

@@ -130,5 +130,8 @@
   "notify.entity_consequence_awake_schedule": "在 Climate Advisor 能够读取它之前，使用您平常的起床时间和就寝时间。",
   "notify.entity.comfort_period": "舒适时段日程",
   "notify.entity_consequence_comfort_period": "Climate Advisor 无法判断它是否开启，因此在它恢复之前使用您平时的舒适温度。",
-  "notify.entity.heating_output_entity": "“供暖输出”实体"
+  "notify.entity.heating_output_entity": "“供暖输出”实体",
+  "notify.linked_main_stands_in": "{zone} 没有响应。在其恢复之前，由 {main} 为全屋供暖。",
+  "notify.linked_rooms_stand_in": "{zone} 没有响应。在其恢复之前，关联的房间自行供暖。",
+  "notify.linked_heating_back": "{zone} 已恢复响应。住宅重新按您选择的方式供暖。"
 }

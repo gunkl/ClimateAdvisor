@@ -312,5 +312,14 @@
   "status.hold.peak_off_heat_lc": "高料金時間帯のため、暖房は最低安全温度 {heat} までオフです",
   "status.hold.peak_off_cool": "高料金時間帯のため、冷房は最高安全温度 {cool} までオフです",
   "status.hold.peak_off_cool_lc": "高料金時間帯のため、冷房は最高安全温度 {cool} までオフです",
-  "status.auto.early_start": "早めに開始 — {time}までに{temp}にするための{mode, select, cool {冷房} other {暖房}}{learning, select, yes {（当面は固定の時間：この家はまだ十分に学習されていません）} other {}}"
+  "status.hold.band_linked": "リンクゾーンの範囲",
+  "status.hold.linked_rooms_heat": "各部屋が自分で暖房しています。このゾーンは最低安全温度 {temp} でのみ暖房します",
+  "status.hold.linked_rooms_heat_lc": "各部屋が自分で暖房しています。このゾーンは最低安全温度 {temp} でのみ暖房します",
+  "status.hold.linked_main_heats": "{zone} が家を暖房しています。このゾーンは最低安全温度 {temp} でのみ暖房します",
+  "status.hold.linked_opposite": "{zone} のほうが{family, select, cool {冷房} other {暖房}}を必要としているため、このゾーンは逆の運転をせずに待っています",
+  "status.hold.linked_first": "{zone} {family, select, cool {が先に冷房します。このゾーンは目標より少し高い温度で待っています} other {が先に暖房します。このゾーンは目標より少し低い温度で待っています}}",
+  "status.hold.linked_standing_in_main": "{zone} が応答しないため、このゾーンが家全体を暖房しています",
+  "status.hold.linked_standing_in_room": "{zone} が応答しないため、この部屋は自分で暖房しています",
+  "status.auto.early_start": "早めに開始 — {time}までに{temp}にするための{mode, select, cool {冷房} other {暖房}}{learning, select, yes {（当面は固定の時間：この家はまだ十分に学習されていません）} other {}}",
+  "status.auto.tou_high_cost_arrival": "高料金時間帯{ends} — 帰宅したため普段の温度"
 }

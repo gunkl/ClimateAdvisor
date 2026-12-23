@@ -130,5 +130,8 @@
   "notify.entity_consequence_awake_schedule": "Пока Climate Advisor не может его прочитать, действуют обычные время подъёма и время отхода ко сну.",
   "notify.entity.comfort_period": "Расписание периода комфорта",
   "notify.entity_consequence_comfort_period": "Climate Advisor не может определить, включено ли оно, поэтому до следующего ответа действуют обычные комфортные температуры.",
-  "notify.entity.heating_output_entity": "Объект «мощность отопления»"
+  "notify.entity.heating_output_entity": "Объект «мощность отопления»",
+  "notify.linked_main_stands_in": "{zone} не отвечает. {main} отапливает весь дом, пока связь не вернётся.",
+  "notify.linked_rooms_stand_in": "{zone} не отвечает. Связанные комнаты греют себя сами, пока связь не вернётся.",
+  "notify.linked_heating_back": "{zone} снова отвечает. Дом отапливается так, как вы выбрали."
 }

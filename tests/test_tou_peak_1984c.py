@@ -386,6 +386,7 @@ def test_the_editor_saves_off():
         await flow.async_step_scheduler({"manage": "add_new"})
         await flow.async_step_scheduler_edit(
             {"name": "Evening peak", "days": ["mon"], "start": "17:00:00", "end": "20:00:00", "during_period": "off"}
+            | {"on_arrival": "stay"}
         )
 
     asyncio.run(_run())

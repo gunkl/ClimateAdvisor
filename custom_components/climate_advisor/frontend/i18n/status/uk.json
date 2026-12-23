@@ -312,5 +312,14 @@
   "status.hold.peak_off_heat_lc": "опалення вимкнено на період високого тарифу, до найнижчої безпечної температури, {heat}",
   "status.hold.peak_off_cool": "Охолодження вимкнено на період високого тарифу, до найвищої безпечної температури, {cool}",
   "status.hold.peak_off_cool_lc": "охолодження вимкнено на період високого тарифу, до найвищої безпечної температури, {cool}",
-  "status.auto.early_start": "ранній запуск — {mode, select, cool {охолодження} other {опалення}}, щоб досягти {temp} до {time}{learning, select, yes { (поки з фіксованим запасом: цей дім ще недостатньо вивчено)} other {}}"
+  "status.hold.band_linked": "діапазон пов’язаних зон",
+  "status.hold.linked_rooms_heat": "Кімнати гріють себе самі; ця зона гріє лише за найнижчої безпечної температури, {temp}",
+  "status.hold.linked_rooms_heat_lc": "кімнати гріють себе самі; ця зона гріє лише за найнижчої безпечної температури, {temp}",
+  "status.hold.linked_main_heats": "{zone} опалює будинок; ця зона гріє лише за найнижчої безпечної температури, {temp}",
+  "status.hold.linked_opposite": "{zone} більше потребує {family, select, cool {охолодження} other {опалення}}, тому ця зона чекає, а не працює проти неї",
+  "status.hold.linked_first": "{zone} {family, select, cool {охолоджує першою; ця зона чекає, трохи тепліша за свою ціль} other {гріє першою; ця зона чекає, трохи прохолодніша за свою ціль}}",
+  "status.hold.linked_standing_in_main": "{zone} не відповідає, тому ця зона опалює весь будинок",
+  "status.hold.linked_standing_in_room": "{zone} не відповідає, тому ця кімната гріє себе сама",
+  "status.auto.early_start": "ранній запуск — {mode, select, cool {охолодження} other {опалення}}, щоб досягти {temp} до {time}{learning, select, yes { (поки з фіксованим запасом: цей дім ще недостатньо вивчено)} other {}}",
+  "status.auto.tou_high_cost_arrival": "період високого тарифу триває{ends} — звичайні температури, бо хтось повернувся додому"
 }

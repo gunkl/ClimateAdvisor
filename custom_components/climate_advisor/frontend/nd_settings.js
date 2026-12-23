@@ -21,7 +21,7 @@
     // Issue #1911: the zone's room settings, followed in the same card by each room's own settings (renderRooms)
     ['rooms', ['room_idle_margin_f', 'blower_balance_learning', 'blower_balance_runs', 'blower_balance_start_spread_f', 'blower_trials_when_home']],
     ['occupancy', ['home_toggle_entity', 'home_toggle_invert', 'vacation_toggle_entity', 'vacation_toggle_invert', 'vacation_heat', 'vacation_cool', 'guest_toggle_entity', 'guest_toggle_invert', 'away_strategy_main', 'away_strategy_second']],
-    ['linked', ['linked_main_zone', 'linked_follow_occupancy', 'linked_follow_high_cost']], // Issue #1986: only a linked room
+    ['linked', ['linked_main_zone', 'linked_follow_occupancy', 'linked_follow_high_cost', 'linked_heating_order', 'linked_cooling_order', 'linked_house_heating']], // Issue #1986: a linked room, or a main zone with rooms
     ['timing', ['sensor_debounce_seconds', 'welcome_home_debounce_seconds', 'override_confirm_seconds', 'manual_grace_seconds', 'automation_grace_seconds', 'comfort_mode_switch_min_interval_s', 'comfort_family_recency_window_min']],
     ['notify', ['briefing_time', 'briefing_notifications_enabled', 'notify_service', 'push_briefing', 'email_briefing', 'push_door_window_pause', 'email_door_window_pause', 'push_occupancy_home', 'email_occupancy_home', 'push_entity_health', 'email_entity_health', 'manual_grace_notify', 'automation_grace_notify', 'push_grace_expired', 'email_grace_expired', 'push_grace_repause', 'email_grace_repause', 'push_fireplace', 'email_fireplace', 'push_hvac_output_stall', 'push_override_self_resolved', 'email_override_self_resolved', 'push_indoor_blind_fan', 'email_indoor_blind_fan']],
     ['learning', ['primary_engine', 'shadow_engine', 'emitter_overshoot_control', 'learning_enabled', 'weather_bias_enabled', 'adaptive_setback_enabled', 'max_setback_depth_f', 'default_tou_lead_minutes']],
@@ -199,7 +199,7 @@
     sec.hidden = !X;
     if (!X) return;
     var list = X.schedules || [];
-    $('set-tou-body').innerHTML = list.length ? '<div class="scroll-x"><table style="min-width:880px"><thead><tr><th>' + esc(T('tou.name')) + '</th><th>' + esc(T('tou.days')) + '</th><th>' + esc(T('tou.window')) + '</th><th>' + esc(T('tou.cost')) + '</th><th>' + esc(CAI18N.t('settings.tou_applies_to')) + '</th><th>' + esc(CAI18N.t('settings.tou_condition')) + '</th><th>' + esc(CAI18N.t('settings.tou_preheat_max')) + '</th><th>' + esc(CAI18N.t('settings.tou_precool_min')) + '</th><th>' + esc(CAI18N.t('settings.tou_during_period')) + '</th><th>' + esc(CAI18N.t('settings.tou_lower_by')) + '</th></tr></thead><tbody>' + list.map(function (s) {
+    $('set-tou-body').innerHTML = list.length ? '<div class="scroll-x"><table style="min-width:1000px"><thead><tr><th>' + esc(T('tou.name')) + '</th><th>' + esc(T('tou.days')) + '</th><th>' + esc(T('tou.window')) + '</th><th>' + esc(T('tou.cost')) + '</th><th>' + esc(CAI18N.t('settings.tou_applies_to')) + '</th><th>' + esc(CAI18N.t('settings.tou_condition')) + '</th><th>' + esc(CAI18N.t('settings.tou_preheat_max')) + '</th><th>' + esc(CAI18N.t('settings.tou_precool_min')) + '</th><th>' + esc(CAI18N.t('settings.tou_during_period')) + '</th><th>' + esc(CAI18N.t('settings.tou_lower_by')) + '</th><th>' + esc(CAI18N.t('settings.tou_on_arrival')) + '</th></tr></thead><tbody>' + list.map(function (s) {
       return '<tr><td><bdi>' + esc(s.name || T('tou.unnamed')) + '</bdi></td><td>' + esc(touDays(s.days || [])) + '</td><td class="num"><bdi>' + esc(touClock(s.start)) + '–' + esc(touClock(s.end)) +
         '</bdi></td><td>' + esc(s.cost_tag === 'high' ? T('tou.cost_high') : s.cost_tag === 'low' ? T('tou.cost_low') : s.cost_tag || '') +
         // Issues #1558/#1565: which days it pre-conditions on, and the entity that enables it (blank = always)
@@ -208,7 +208,9 @@
         // Issue #1984: the schedule's pre-heat / pre-cool limits, already in the zone's unit (blank = no limit)
         '<td class="num">' + esc(s.preheat_max != null ? withUnit(s.preheat_max, s.unit) : '—') + '</td><td class="num">' + esc(s.precool_min != null ? withUnit(s.precool_min, s.unit) : '—') + '</td>' +
         // Issue #1984 (part B): what happens during the period, and a Lower period's amount (already in the zone's unit)
-        '<td>' + esc(s.during_period === 'lower' ? CAI18N.t('settings.tou_during.lower') : s.during_period === 'off' ? CAI18N.t('settings.tou_during.off') : CAI18N.t('settings.tou_during.normal')) + '</td><td class="num">' + esc(s.lower_by != null ? withUnit(s.lower_by, s.unit) : '—') + '</td></tr>';
+        '<td>' + esc(s.during_period === 'lower' ? CAI18N.t('settings.tou_during.lower') : s.during_period === 'off' ? CAI18N.t('settings.tou_during.off') : CAI18N.t('settings.tou_during.normal')) + '</td><td class="num">' + esc(s.lower_by != null ? withUnit(s.lower_by, s.unit) : '—') + '</td>' +
+        // Issue #1984: what coming home during a Lower / Off period does (a Normal one has no choice)
+        '<td>' + esc(s.during_period !== 'lower' && s.during_period !== 'off' ? '—' : s.on_arrival === 'comfort' ? CAI18N.t('settings.tou_arrival.comfort') : CAI18N.t('settings.tou_arrival.stay')) + '</td></tr>';
     }).join('') + '</tbody></table></div>' : '<div class="empty">' + esc(T('tou.none')) + '</div>';
   }
 

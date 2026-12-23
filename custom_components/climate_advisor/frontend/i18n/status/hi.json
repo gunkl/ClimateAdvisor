@@ -312,5 +312,14 @@
   "status.hold.peak_off_heat_lc": "उच्च-दर अवधि में हीटिंग न्यूनतम सुरक्षित तापमान, {heat}, तक बंद है",
   "status.hold.peak_off_cool": "उच्च-दर अवधि में कूलिंग अधिकतम सुरक्षित तापमान, {cool}, तक बंद है",
   "status.hold.peak_off_cool_lc": "उच्च-दर अवधि में कूलिंग अधिकतम सुरक्षित तापमान, {cool}, तक बंद है",
-  "status.auto.early_start": "पहले शुरू — {time} तक {temp} पर पहुँचने के लिए {mode, select, cool {कूलिंग} other {हीटिंग}}{learning, select, yes { (अभी तय समय: यह घर अभी अच्छी तरह सीखा नहीं गया है)} other {}}"
+  "status.hold.band_linked": "जुड़े ज़ोन की सीमा",
+  "status.hold.linked_rooms_heat": "कमरे खुद को गर्म करते हैं; यह ज़ोन केवल अपने न्यूनतम सुरक्षित तापमान, {temp}, पर गर्म करता है",
+  "status.hold.linked_rooms_heat_lc": "कमरे खुद को गर्म करते हैं; यह ज़ोन केवल अपने न्यूनतम सुरक्षित तापमान, {temp}, पर गर्म करता है",
+  "status.hold.linked_main_heats": "{zone} घर गर्म करता है; यह ज़ोन केवल अपने न्यूनतम सुरक्षित तापमान, {temp}, पर गर्म करता है",
+  "status.hold.linked_opposite": "{zone} को {family, select, cool {कूलिंग} other {हीटिंग}} की ज़्यादा ज़रूरत है, इसलिए यह ज़ोन उसके उलट काम करने के बजाय रुकता है",
+  "status.hold.linked_first": "{zone} {family, select, cool {पहले ठंडा करता है; यह ज़ोन रुकता है और लक्ष्य से थोड़ा गर्म है} other {पहले गर्म करता है; यह ज़ोन रुकता है और लक्ष्य से थोड़ा ठंडा है}}",
+  "status.hold.linked_standing_in_main": "{zone} जवाब नहीं दे रहा, इसलिए यह ज़ोन पूरे घर को गर्म करता है",
+  "status.hold.linked_standing_in_room": "{zone} जवाब नहीं दे रहा, इसलिए यह कमरा खुद को गर्म करता है",
+  "status.auto.early_start": "पहले शुरू — {time} तक {temp} पर पहुँचने के लिए {mode, select, cool {कूलिंग} other {हीटिंग}}{learning, select, yes { (अभी तय समय: यह घर अभी अच्छी तरह सीखा नहीं गया है)} other {}}",
+  "status.auto.tou_high_cost_arrival": "उच्च-दर अवधि सक्रिय{ends} — सामान्य तापमान, क्योंकि कोई घर आया है"
 }

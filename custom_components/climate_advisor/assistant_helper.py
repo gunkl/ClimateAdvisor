@@ -189,6 +189,7 @@ STEP_DOC_SECTIONS: Final[dict[str, str]] = {
     "options.comfort_periods": "comfort-periods",
     "options.comfort_periods_edit": "comfort-periods",
     "options.linked_zone": "linked-zones",
+    "options.linked_house": "linked-zones",
     "config.linked_zone": "linked-zones",
     "options.notifications": "notifications",
     "options.advanced": "learning--behavior",
@@ -399,6 +400,7 @@ SCHEDULE_FIELDS: Final[tuple[str, ...]] = (
     "precool_min",
     "during_period",
     "lower_by_f",
+    "on_arrival",
 )
 # Settings stored per comfort period (``entry.data["comfort_periods"]``, Issue #2004): form field -> stored value.
 PERIOD_FIELD_VALUES: Final[dict[str, Callable[[comfort_periods.ComfortPeriod, int], Any]]] = {
@@ -419,6 +421,7 @@ _SCHEDULE_DELTA_KEYS: Final = frozenset({"lower_by_f"})
 _SCHEDULE_IMPLIED_DEFAULTS: Final[dict[str, Any]] = {
     "during_period": "normal",
     "lower_by_f": TOU_LOWER_BY_DEFAULT_F,
+    "on_arrival": "stay",
 }
 
 
@@ -1295,7 +1298,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             ),
             GuideStep(
                 note="A high-cost period set to Lower applies while someone is home, awake or asleep, and lowers "
-                "whatever applies then, a comfort period included. Set to Off, it also applies while you are away."
+                "whatever applies then, a comfort period included. Set to Off, it also applies while you are away. If "
+                "its schedule says Go to comfort, it stops applying once someone comes home during it."
             ),
             GuideStep(
                 note="Rooms and the bedroom sensor move the thermostat only while someone is home, so that the room, "
@@ -1310,6 +1314,10 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 note="With Start early on, the temperature of the next wake-up or comfort period applies ahead of its "
                 "time, also in the sleep hours. Never while Away or on Vacation, and it waits for the end of a "
                 "high-cost period set to Lower or Off."
+            ),
+            GuideStep(
+                note="A linked zone that leaves heating or cooling to another zone waits off its target, never past "
+                "its lowest or highest safe temperature."
             ),
             GuideStep(note="Guest mode counts as home."),
         ),
@@ -1341,9 +1349,35 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 ("linked_follow_occupancy", "linked_follow_high_cost"),
                 "Choose whether the room uses the main zone's home/away toggles and high-cost hours. Both start on.",
             ),
+            GuideStep(
+                ("linked_heating_order", "linked_cooling_order"),
+                "Choose who heats and who cools first: Together, This room first or Main zone first. The one that "
+                "waits stays a little cooler or warmer than its target, and joins in after an hour if it still needs "
+                "to. Also selectors on the room's device.",
+            ),
+            GuideStep(
+                ("linked_house_heating",),
+                "On the main zone, House Heating decides for the whole house: Each zone by its own order, Main zone "
+                "heats the house, or Rooms heat themselves. With Rooms heat themselves, spaces without their own "
+                "heater get cooler, and the main equipment still starts at its lowest safe temperature. Also a "
+                "selector on the main zone's device, so an automation can switch it, for example when electricity is "
+                "cheap.",
+            ),
+            GuideStep(
+                ("backup_takeover", "backup_takeover_delay_seconds"),
+                "On the same page: what happens when the chosen equipment stops responding. One room's device that "
+                "is offline is enough for the main zone to heat the whole house.",
+            ),
         ),
+        entities=("select.linked_house_heating", "select.linked_heating_order", "select.linked_cooling_order"),
         doc="docs/configuration-options.md#linked-zones",
         aliases=(
+            "house heating",
+            "what heats the house",
+            "which zone heats first",
+            "which zone cools first",
+            "heating order",
+            "cooling order",
             "linked zone",
             "link zones",
             "link a room to a zone",
@@ -1358,6 +1392,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "How do I connect my office zone to the whole house zone?",
             "Can one room with its own heater use the same home and away switches as the rest of the house?",
             "My room has its own air conditioner and the central system cools it too",
+            "Can the bedroom unit heat first and the furnace only help when it is not enough?",
+            "I want only the units in the rooms to heat, not the boiler",
+            "Why does one zone wait while the other one is cooling?",
         ),
     ),
     "comfort_periods": FeatureGuide(
@@ -1415,10 +1452,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "its pre-heat or pre-cool may go.",
             ),
             GuideStep(
-                ("during_period", "lower_by_f"),
+                ("during_period", "lower_by_f", "on_arrival"),
                 "Optional, per schedule, during the period: Normal, Lower (heating set lower, cooling higher, by the "
                 "amount you choose) or Off (heating or cooling off until the house reaches a safe temperature). The "
-                "normal range comes back when the period ends.",
+                "normal range comes back when the period ends. For Lower and Off, also choose what happens if someone "
+                "comes home during it: stay with the plan, or go to comfort (your usual temperatures).",
             ),
             GuideStep(("default_tou_lead_minutes",), "Optional: how long before a period to start."),
         ),
@@ -1431,6 +1469,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Use less electricity in the high-cost hours",
             "Limit how far it pre-heats",
             "What does it do while the price is high?",
+            "Warm the house again when I get home during peak hours",
+            "I came home and the heating is still lowered for the expensive hours",
         ),
     ),
     "notifications": FeatureGuide(
@@ -2178,6 +2218,7 @@ SETUP_WARNING_EXCLUSIONS: Final[dict[str, str]] = {
     "period_start_early_needs_schedule": _BLOCKS_SAVE,
     "schedule_days_required": _BLOCKS_SAVE,
     "schedule_start_end_equal": _BLOCKS_SAVE,
+    "schedule_on_arrival_choose": _BLOCKS_SAVE,
     "shadow_same_as_primary": _BLOCKS_SAVE,
     "thresholds_must_be_ascending": _BLOCKS_SAVE,
     "unknown_engine": _BLOCKS_SAVE,

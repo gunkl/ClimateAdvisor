@@ -133,6 +133,7 @@ _MODE_BY_TYPE = {
     "nat_vent_temperature_check": "direct-callback",
     "activate_fan_min_runtime": "direct-callback",
     "automation_toggle": "direct-callback",
+    "linked_share": "direct-callback",
     "classification": "direct-callback",
     "occupancy_away": "direct-callback",
     "occupancy_home": "direct-callback",
@@ -883,6 +884,13 @@ class RealHASession:
             from custom_components.climate_advisor.coordinator import switch_automation  # noqa: PLC0415
 
             await switch_automation(coordinator, bool(event.get("enabled", False)))
+            await self._drain()
+            return "direct-callback"
+
+        if etype == "linked_share":
+            from tools.sim_harness.linked_share import apply_linked_share  # noqa: PLC0415
+
+            apply_linked_share(coordinator, event)  # Issue #1986: what the linked zones decided for this zone
             await self._drain()
             return "direct-callback"
 

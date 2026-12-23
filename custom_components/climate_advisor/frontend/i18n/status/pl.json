@@ -312,5 +312,14 @@
   "status.hold.peak_off_heat_lc": "ogrzewanie wyłączone w okresie wysokiej taryfy, do najniższej bezpiecznej temperatury, {heat}",
   "status.hold.peak_off_cool": "Chłodzenie wyłączone w okresie wysokiej taryfy, do najwyższej bezpiecznej temperatury, {cool}",
   "status.hold.peak_off_cool_lc": "chłodzenie wyłączone w okresie wysokiej taryfy, do najwyższej bezpiecznej temperatury, {cool}",
-  "status.auto.early_start": "wcześniejszy start — {mode, select, cool {chłodzenie} other {ogrzewanie}}, aby osiągnąć {temp} do {time}{learning, select, yes { (na razie stałe wyprzedzenie: ten dom nie jest jeszcze dobrze poznany)} other {}}"
+  "status.hold.band_linked": "zakres stref powiązanych",
+  "status.hold.linked_rooms_heat": "Pokoje ogrzewają się same; ta strefa grzeje tylko przy najniższej bezpiecznej temperaturze, {temp}",
+  "status.hold.linked_rooms_heat_lc": "pokoje ogrzewają się same; ta strefa grzeje tylko przy najniższej bezpiecznej temperaturze, {temp}",
+  "status.hold.linked_main_heats": "{zone} ogrzewa dom; ta strefa grzeje tylko przy najniższej bezpiecznej temperaturze, {temp}",
+  "status.hold.linked_opposite": "{zone} bardziej potrzebuje {family, select, cool {chłodzenia} other {ogrzewania}}, więc ta strefa czeka, zamiast działać przeciwnie",
+  "status.hold.linked_first": "{zone} {family, select, cool {chłodzi pierwsza; ta strefa czeka, nieco cieplejsza od celu} other {grzeje pierwsza; ta strefa czeka, nieco chłodniejsza od celu}}",
+  "status.hold.linked_standing_in_main": "{zone} nie odpowiada, więc ta strefa ogrzewa cały dom",
+  "status.hold.linked_standing_in_room": "{zone} nie odpowiada, więc ten pokój ogrzewa się sam",
+  "status.auto.early_start": "wcześniejszy start — {mode, select, cool {chłodzenie} other {ogrzewanie}}, aby osiągnąć {temp} do {time}{learning, select, yes { (na razie stałe wyprzedzenie: ten dom nie jest jeszcze dobrze poznany)} other {}}",
+  "status.auto.tou_high_cost_arrival": "okres wysokiej taryfy trwa{ends} — zwykłe temperatury, bo ktoś wrócił do domu"
 }

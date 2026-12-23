@@ -97,6 +97,9 @@ EXPECTED_KEYS = {
     "linked_main_zone",  # Issue #1986
     "linked_follow_occupancy",
     "linked_follow_high_cost",
+    "linked_heating_order",
+    "linked_cooling_order",
+    "linked_house_heating",
     "fan_state_entity",
     "fan_state_feedback",
     "fan_remote_entity",
@@ -193,6 +196,7 @@ _NOT_SETTINGS = {
     "precool_min",
     # Issue #1984 (part B): a schedule's "during the period" choice and its "Lower by" (inside "schedules")
     "during_period",
+    "on_arrival",
     "lower_by_f",
     # Issue #2004: fields of one comfort period (inside "comfort_periods"), not zone settings
     "period_manage",

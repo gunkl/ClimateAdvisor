@@ -434,5 +434,7 @@
   "settings.enum.linked_heating_order.main_first": "पहले मुख्य ज़ोन",
   "settings.enum.linked_cooling_order.together": "साथ-साथ",
   "settings.enum.linked_cooling_order.room_first": "पहले यह कमरा",
-  "settings.enum.linked_cooling_order.main_first": "पहले मुख्य ज़ोन"
+  "settings.enum.linked_cooling_order.main_first": "पहले मुख्य ज़ोन",
+  "settings.linked_turns_when_home.label": "घर पर रहते बारी-बारी चलाना",
+  "settings.linked_turns_when_home.description": "हर उपकरण को अलग-अलग सीखने के लिए यह कमरा और मुख्य ज़ोन कभी-कभी बारी-बारी से चलते हैं: जब किसी को वैसे भी चलना हो, तब वह लगभग एक घंटा अकेला चलता है। बंद: केवल जब घर पर कोई न हो; जो घर दिन में मुश्किल से ठंडा होता है, उसमें इससे शायद ही मदद मिलती है। चालू: जब आप घर पर और जागे हों तब भी, दिन में अधिकतम 4 बार। सीखना तेज़ होता है, और रुका हुआ ज़ोन लक्ष्य से थोड़ा ठंडा या गर्म हो सकता है।"
 }

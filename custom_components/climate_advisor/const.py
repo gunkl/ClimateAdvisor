@@ -1971,11 +1971,10 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
     CONF_LINKED_TURNS_WHEN_HOME: {
         "label": "Take Turns While Home",
         "description": (
-            "To learn each device on its own, this room and the main zone sometimes take turns: one runs alone for "
-            "about an hour when it needs to run anyway. Off: only while everyone is away, which may be rare in a "
-            "home that hardly cools down during the day. On: also while you are home and awake, up to 4 times a "
-            "day; it learns faster, and the zone that waits may get about 1°F (0.6°C) cooler or warmer than its "
-            "target."
+            "To learn each device on its own, this room and the main zone sometimes take turns: one runs alone "
+            "for about an hour when it needs to run anyway. Off: only while nobody is home, which rarely helps in "
+            "a home that hardly cools down during the day. On: also while you are home and awake, up to 4 times a "
+            "day. It learns faster, and the zone that waits may get a little cooler or warmer than its target."
         ),
         "category": "linked",
         "default": False,

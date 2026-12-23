@@ -434,5 +434,7 @@
   "settings.enum.linked_heating_order.main_first": "주 구역 먼저",
   "settings.enum.linked_cooling_order.together": "함께",
   "settings.enum.linked_cooling_order.room_first": "이 방 먼저",
-  "settings.enum.linked_cooling_order.main_first": "주 구역 먼저"
+  "settings.enum.linked_cooling_order.main_first": "주 구역 먼저",
+  "settings.linked_turns_when_home.label": "재실 중 번갈아 작동",
+  "settings.linked_turns_when_home.description": "각 기기를 따로 학습하기 위해 이 방과 메인 구역이 가끔 번갈아 작동합니다. 어차피 작동해야 할 때 한쪽만 약 한 시간 동안 작동합니다. 끔: 집에 아무도 없을 때만 하며, 낮에 거의 식지 않는 집에서는 도움이 되는 일이 드뭅니다. 켬: 집에 있고 깨어 있을 때도 하루 최대 4회 합니다. 더 빨리 학습하며, 기다리는 구역은 목표보다 조금 서늘하거나 따뜻해질 수 있습니다."
 }

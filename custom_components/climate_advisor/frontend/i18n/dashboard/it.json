@@ -1219,5 +1219,6 @@
   "dashboard.week.on_off": "{period} segue un’entità on/off, quindi i suoi orari non sono noti in anticipo.",
   "dashboard.week.empty": "{period} non ha ancora orari: la sua pianificazione è vuota.",
   "dashboard.week.unreadable": "{period}: al momento la sua pianificazione non è leggibile.",
-  "dashboard.week.unreadable_effect": "Valgono le normali temperature di comfort finché non torna leggibile."
+  "dashboard.week.unreadable_effect": "Valgono le normali temperature di comfort finché non torna leggibile.",
+  "dashboard.analysis.model.linked_turns_hint": "L’apparecchio di questa stanza non è ancora stato appreso. Alternarsi quando non c’è nessuno in casa aiuta di rado se la casa si raffredda poco durante il giorno. Attiva “Alternarsi in casa” nelle Impostazioni per imparare più in fretta: fino a {count, number} volte al giorno, mai durante le ore di sonno."
 }

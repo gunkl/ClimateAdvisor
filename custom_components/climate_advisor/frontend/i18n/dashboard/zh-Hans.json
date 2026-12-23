@@ -1219,5 +1219,6 @@
   "dashboard.week.on_off": "{period} 跟随开/关实体，因此无法提前知道时间。",
   "dashboard.week.empty": "{period} 还没有时间：其日程为空。",
   "dashboard.week.unreadable": "{period}：目前无法读取其日程。",
-  "dashboard.week.unreadable_effect": "在能重新读取之前，将使用您平时的舒适温度。"
+  "dashboard.week.unreadable_effect": "在能重新读取之前，将使用您平时的舒适温度。",
+  "dashboard.analysis.model.linked_turns_hint": "此房间自己的设备尚未学会。如果家里白天几乎不降温，没人时轮流运行很少有帮助。在设置中打开“在家时轮流运行”可加快学习：每天最多 {count, number} 次，睡眠时间内绝不进行。"
 }

@@ -434,5 +434,7 @@
   "settings.enum.linked_heating_order.main_first": "Zona principal primero",
   "settings.enum.linked_cooling_order.together": "A la vez",
   "settings.enum.linked_cooling_order.room_first": "Esta habitación primero",
-  "settings.enum.linked_cooling_order.main_first": "Zona principal primero"
+  "settings.enum.linked_cooling_order.main_first": "Zona principal primero",
+  "settings.linked_turns_when_home.label": "Turnarse en casa",
+  "settings.linked_turns_when_home.description": "Para aprender cada equipo por separado, esta habitación y la zona principal a veces se turnan: uno funciona solo durante cerca de una hora cuando de todos modos tiene que funcionar. Desactivado: solo cuando no hay nadie en casa, lo que rara vez ayuda si la casa apenas se enfría durante el día. Activado: también cuando estás en casa y despierto, hasta 4 veces al día. Aprende más rápido, y la zona que espera puede quedar un poco más fría o más cálida que su objetivo."
 }

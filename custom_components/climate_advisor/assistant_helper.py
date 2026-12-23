@@ -1342,6 +1342,12 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "to. Also selectors on the room's device.",
             ),
             GuideStep(
+                ("linked_turns_when_home",),
+                "To learn each device on its own, the two sometimes take turns running alone for about an hour. Off, "
+                "that happens only while nobody is home, which rarely helps in a home that hardly cools down during "
+                "the day; on, it also happens while you are home and awake.",
+            ),
+            GuideStep(
                 ("linked_house_heating",),
                 "On the main zone, House Heating decides for the whole house: Each zone by its own order, Main zone "
                 "heats the house, or Rooms heat themselves. With Rooms heat themselves, spaces without their own "
@@ -1381,6 +1387,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Can the bedroom unit heat first and the furnace only help when it is not enough?",
             "I want only the units in the rooms to heat, not the boiler",
             "Why does one zone wait while the other one is cooling?",
+            "How can the bedroom heater be learned faster next to the main heating?",
         ),
     ),
     "comfort_periods": FeatureGuide(

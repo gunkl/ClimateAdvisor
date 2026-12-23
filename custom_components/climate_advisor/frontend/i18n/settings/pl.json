@@ -434,5 +434,7 @@
   "settings.enum.linked_heating_order.main_first": "Najpierw strefa główna",
   "settings.enum.linked_cooling_order.together": "Razem",
   "settings.enum.linked_cooling_order.room_first": "Najpierw ten pokój",
-  "settings.enum.linked_cooling_order.main_first": "Najpierw strefa główna"
+  "settings.enum.linked_cooling_order.main_first": "Najpierw strefa główna",
+  "settings.linked_turns_when_home.label": "Praca na zmianę przy domownikach",
+  "settings.linked_turns_when_home.description": "Aby poznać każde urządzenie osobno, ten pokój i strefa główna czasem pracują na zmianę: jedno działa samo przez około godzinę, gdy i tak musi działać. Wył.: tylko gdy nikogo nie ma w domu, co rzadko pomaga, jeśli dom w ciągu dnia prawie się nie wychładza. Wł.: także gdy jesteś w domu i nie śpisz, do 4 razy dziennie. Nauka idzie szybciej, a strefa, która czeka, może być nieco chłodniejsza lub cieplejsza od celu."
 }

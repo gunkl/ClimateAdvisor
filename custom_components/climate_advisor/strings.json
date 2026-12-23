@@ -103,14 +103,16 @@
           "linked_follow_occupancy": "Follow Home and Away",
           "linked_follow_high_cost": "Follow High-Cost Hours",
           "linked_heating_order": "Heating Order",
-          "linked_cooling_order": "Cooling Order"
+          "linked_cooling_order": "Cooling Order",
+          "linked_turns_when_home": "Take Turns While Home"
         },
         "data_description": {
           "linked_main_zone": "The zone that also heats or cools this room. This room keeps its own temperatures, schedule and learning, and learns its own device apart from the main zone's warmth.",
           "linked_follow_occupancy": "On: this room uses the main zone's Home/Away, Vacation and Guest toggles. If the main zone has none, this room's own stay in use.",
           "linked_follow_high_cost": "On: this room uses the main zone's TOU schedules. If the main zone has none, this room's own stay in use.",
           "linked_heating_order": "Who heats first when this room and the main zone both need heat. The one that waits stays a little cooler than its target, and joins in if it is still cool after an hour. Only used while House Heating on the main zone is Each zone by its own order. Applies at once.",
-          "linked_cooling_order": "Who cools first when this room and the main zone both need cooling. The one that waits stays a little warmer than its target, and joins in if it is still warm after an hour. Applies at once."
+          "linked_cooling_order": "Who cools first when this room and the main zone both need cooling. The one that waits stays a little warmer than its target, and joins in if it is still warm after an hour. Applies at once.",
+          "linked_turns_when_home": "To learn each device on its own, this room and the main zone sometimes take turns: one runs alone for about an hour when it needs to run anyway. Off: only while nobody is home, which rarely helps in a home that hardly cools down during the day. On: also while you are home and awake, up to 4 times a day. It learns faster, and the zone that waits may get a little cooler or warmer than its target."
         }
       },
       "occupancy": {
@@ -610,14 +612,16 @@
           "linked_follow_occupancy": "Follow Home and Away",
           "linked_follow_high_cost": "Follow High-Cost Hours",
           "linked_heating_order": "Heating Order",
-          "linked_cooling_order": "Cooling Order"
+          "linked_cooling_order": "Cooling Order",
+          "linked_turns_when_home": "Take Turns While Home"
         },
         "data_description": {
           "linked_main_zone": "The zone that also heats or cools this room. This room keeps its own temperatures, schedule and learning, and learns its own device apart from the main zone's warmth.",
           "linked_follow_occupancy": "On: this room uses the main zone's Home/Away, Vacation and Guest toggles. If the main zone has none, this room's own stay in use.",
           "linked_follow_high_cost": "On: this room uses the main zone's TOU schedules. If the main zone has none, this room's own stay in use.",
           "linked_heating_order": "Who heats first when this room and the main zone both need heat. The one that waits stays a little cooler than its target, and joins in if it is still cool after an hour. Only used while House Heating on the main zone is Each zone by its own order. Applies at once.",
-          "linked_cooling_order": "Who cools first when this room and the main zone both need cooling. The one that waits stays a little warmer than its target, and joins in if it is still warm after an hour. Applies at once."
+          "linked_cooling_order": "Who cools first when this room and the main zone both need cooling. The one that waits stays a little warmer than its target, and joins in if it is still warm after an hour. Applies at once.",
+          "linked_turns_when_home": "To learn each device on its own, this room and the main zone sometimes take turns: one runs alone for about an hour when it needs to run anyway. Off: only while nobody is home, which rarely helps in a home that hardly cools down during the day. On: also while you are home and awake, up to 4 times a day. It learns faster, and the zone that waits may get a little cooler or warmer than its target."
         }
       },
       "linked_house": {

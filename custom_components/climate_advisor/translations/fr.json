@@ -103,14 +103,16 @@
           "linked_follow_occupancy": "Suivre la présence",
           "linked_follow_high_cost": "Suivre les heures de pointe",
           "linked_heating_order": "Ordre de chauffage",
-          "linked_cooling_order": "Ordre de refroidissement"
+          "linked_cooling_order": "Ordre de refroidissement",
+          "linked_turns_when_home": "Alterner en présence"
         },
         "data_description": {
           "linked_main_zone": "La zone qui chauffe ou refroidit aussi cette pièce. La pièce garde ses températures, son horaire et son apprentissage, et apprend son propre appareil séparément de la chaleur de la zone principale.",
           "linked_follow_occupancy": "Activé : cette pièce utilise les interrupteurs présence, vacances et invités de la zone principale. Si la zone principale n’en a pas, ceux de la pièce restent utilisés.",
           "linked_follow_high_cost": "Activé : cette pièce utilise les plages tarifaires de la zone principale. Si la zone principale n’en a pas, celles de la pièce restent utilisées.",
           "linked_heating_order": "Qui chauffe en premier quand cette pièce et la zone principale ont besoin de chaleur. Celle qui attend reste un peu plus fraîche que sa cible, et s’y met si elle est encore fraîche après une heure. Utilisé seulement si Chauffage de la maison, dans la zone principale, est sur Chaque zone selon son ordre. S’applique tout de suite.",
-          "linked_cooling_order": "Qui refroidit en premier quand cette pièce et la zone principale ont besoin de fraîcheur. Celle qui attend reste un peu plus chaude que sa cible, et s’y met si elle est encore chaude après une heure. S’applique tout de suite."
+          "linked_cooling_order": "Qui refroidit en premier quand cette pièce et la zone principale ont besoin de fraîcheur. Celle qui attend reste un peu plus chaude que sa cible, et s’y met si elle est encore chaude après une heure. S’applique tout de suite.",
+          "linked_turns_when_home": "Pour apprendre chaque appareil séparément, cette pièce et la zone principale alternent parfois : l’un fonctionne seul pendant environ une heure quand il doit fonctionner de toute façon. Désactivé : seulement quand personne n’est à la maison, ce qui aide rarement si la maison se refroidit peu en journée. Activé : aussi quand vous êtes à la maison et éveillé, jusqu’à 4 fois par jour. L’apprentissage est plus rapide, et la zone qui attend peut devenir un peu plus fraîche ou plus chaude que sa cible."
         }
       },
       "occupancy": {
@@ -610,14 +612,16 @@
           "linked_follow_occupancy": "Suivre la présence",
           "linked_follow_high_cost": "Suivre les heures de pointe",
           "linked_heating_order": "Ordre de chauffage",
-          "linked_cooling_order": "Ordre de refroidissement"
+          "linked_cooling_order": "Ordre de refroidissement",
+          "linked_turns_when_home": "Alterner en présence"
         },
         "data_description": {
           "linked_main_zone": "La zone qui chauffe ou refroidit aussi cette pièce. La pièce garde ses températures, son horaire et son apprentissage, et apprend son propre appareil séparément de la chaleur de la zone principale.",
           "linked_follow_occupancy": "Activé : cette pièce utilise les interrupteurs présence, vacances et invités de la zone principale. Si la zone principale n’en a pas, ceux de la pièce restent utilisés.",
           "linked_follow_high_cost": "Activé : cette pièce utilise les plages tarifaires de la zone principale. Si la zone principale n’en a pas, celles de la pièce restent utilisées.",
           "linked_heating_order": "Qui chauffe en premier quand cette pièce et la zone principale ont besoin de chaleur. Celle qui attend reste un peu plus fraîche que sa cible, et s’y met si elle est encore fraîche après une heure. Utilisé seulement si Chauffage de la maison, dans la zone principale, est sur Chaque zone selon son ordre. S’applique tout de suite.",
-          "linked_cooling_order": "Qui refroidit en premier quand cette pièce et la zone principale ont besoin de fraîcheur. Celle qui attend reste un peu plus chaude que sa cible, et s’y met si elle est encore chaude après une heure. S’applique tout de suite."
+          "linked_cooling_order": "Qui refroidit en premier quand cette pièce et la zone principale ont besoin de fraîcheur. Celle qui attend reste un peu plus chaude que sa cible, et s’y met si elle est encore chaude après une heure. S’applique tout de suite.",
+          "linked_turns_when_home": "Pour apprendre chaque appareil séparément, cette pièce et la zone principale alternent parfois : l’un fonctionne seul pendant environ une heure quand il doit fonctionner de toute façon. Désactivé : seulement quand personne n’est à la maison, ce qui aide rarement si la maison se refroidit peu en journée. Activé : aussi quand vous êtes à la maison et éveillé, jusqu’à 4 fois par jour. L’apprentissage est plus rapide, et la zone qui attend peut devenir un peu plus fraîche ou plus chaude que sa cible."
         }
       },
       "linked_house": {

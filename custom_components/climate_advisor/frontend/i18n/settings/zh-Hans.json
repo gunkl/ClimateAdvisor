@@ -434,5 +434,7 @@
   "settings.enum.linked_heating_order.main_first": "主区域优先",
   "settings.enum.linked_cooling_order.together": "同时",
   "settings.enum.linked_cooling_order.room_first": "此房间优先",
-  "settings.enum.linked_cooling_order.main_first": "主区域优先"
+  "settings.enum.linked_cooling_order.main_first": "主区域优先",
+  "settings.linked_turns_when_home.label": "在家时轮流运行",
+  "settings.linked_turns_when_home.description": "为了单独学习每台设备，此房间和主区域有时会轮流运行：在本来就需要运行时，其中一台单独运行约一小时。关闭：仅在家中没人时进行；如果家里白天几乎不降温，这很少有帮助。打开：您在家且醒着时也进行，每天最多 4 次。学习更快，等待的区域可能比目标略凉或略热。"
 }

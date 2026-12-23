@@ -1219,5 +1219,6 @@
   "dashboard.week.on_off": "{period} folgt einer Ein/Aus-Entität, daher sind die Zeiten nicht im Voraus bekannt.",
   "dashboard.week.empty": "{period} hat noch keine Zeiten: Der Zeitplan ist leer.",
   "dashboard.week.unreadable": "{period}: Der Zeitplan kann gerade nicht gelesen werden.",
-  "dashboard.week.unreadable_effect": "Bis er wieder gelesen werden kann, gelten Ihre normalen Komforttemperaturen."
+  "dashboard.week.unreadable_effect": "Bis er wieder gelesen werden kann, gelten Ihre normalen Komforttemperaturen.",
+  "dashboard.analysis.model.linked_turns_hint": "Das eigene Gerät dieses Raums ist noch nicht gelernt. Abwechseln, während niemand zu Hause ist, hilft selten, wenn dein Zuhause tagsüber kaum auskühlt. Schalte „Abwechseln bei Anwesenheit“ in den Einstellungen ein, um schneller zu lernen: bis zu {count, number}-mal am Tag, nie während der Schlafzeit."
 }

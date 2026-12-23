@@ -889,6 +889,7 @@ For a room with its own heating or cooling, such as a bedroom with a mini-split,
 | **Follow High-Cost Hours** `linked_follow_high_cost` | This room uses the main zone's TOU schedules. | On | On, Off |
 | **Heating Order** `linked_heating_order` | Who heats first when this room and the main zone both need heat. The one that waits stays about 1 °F (0.6 °C) cooler than its target. | Together | Together, This room first, Main zone first |
 | **Cooling Order** `linked_cooling_order` | The same for cooling: the one that waits stays about 1 °F (0.6 °C) warmer. | Together | Together, This room first, Main zone first |
+| **Take Turns While Home** `linked_turns_when_home` | Lets the turns below also run while you are home and awake. | Off | On, Off |
 | **House Heating** `linked_house_heating` | On the main zone: what heats the whole house. | Each zone by its own order | Each zone by its own order, Main zone heats the house, Rooms heat themselves |
 
 - **Set it on the room, not on the main zone.** A main zone can have up to 5 rooms. A room can't be a main zone, and a main zone can't be a room.
@@ -897,6 +898,15 @@ For a room with its own heating or cooling, such as a bedroom with a mini-split,
 - **They never heat and cool against each other.** When one linked zone needs heat and another needs cooling, the one furthest from its target goes first and the other waits. A zone never waits past its lowest or highest safe temperature.
 - **"First" means the other one waits a little off its target.** It stays about 1 °F (0.6 °C) cooler (heating) or warmer (cooling), and joins in if it is still off target after an hour. Nobody waits for a zone that can't heat or cool right now: its thermostat is not responding, its Automation switch is off, you changed the thermostat yourself, or a door or window is open.
 - **The choices apply at once and are also entities.** The room's device has the *Heating order* and *Cooling order* selectors, each only when both the room's device and the main one can do that job. The main zone's device has *House heating* while it has linked rooms. Your automations can set them.
+
+### Taking turns to learn faster
+
+When the main zone and a room always heat together, Climate Advisor can't tell what each device does. So they sometimes take turns: one runs alone for about an hour (an hour and a half with radiators or underfloor heating) while the other waits.
+
+- **Only when heat or cooling is needed anyway.** A turn starts when one zone needs to run and the others are close to their targets. It ends early when a waiting zone gets more than 1 °F (0.6 °C) off its target while you are home, or 1.5 °F (0.8 °C) while nobody is.
+- **Off by default while you are home.** Turns while nobody is home rarely happen in a home that hardly cools down during the day: in simulated homes at 34 °F (1 °C) outside, none did on ordinary workdays. The Analysis tab says so under *Your house* until the room is learned.
+- **On: up to 4 turns a day while you are home and awake.** In simulated homes there were about 2 to 4 a day. The main zone was more than 1 °F (0.6 °C) cool slightly more often, by 1 to 2 percentage points of the time.
+- **They stop by themselves** once each device has been seen running alone for 10 hours, separately for heating and cooling. There are none during sleep hours at home, high-cost hours, pre-heating or an early start.
 
 ### Following the main zone
 

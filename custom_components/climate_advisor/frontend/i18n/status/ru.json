@@ -314,6 +314,7 @@
   "status.hold.linked_main_heats": "{zone} отапливает дом; эта зона греет только при минимальной безопасной температуре, {temp}",
   "status.hold.linked_opposite": "{zone} больше нуждается в {family, select, cool {охлаждении} other {отоплении}}, поэтому эта зона ждёт, а не работает против неё",
   "status.hold.linked_first": "{zone} {family, select, cool {охлаждает первой; эта зона ждёт и чуть теплее своей цели} other {греет первой; эта зона ждёт и чуть прохладнее своей цели}}",
+  "status.hold.linked_turn": "{zone} {family, select, cool {охлаждает} other {греет}} одна около часа, чтобы узнать, что даёт каждое устройство; эта зона ждёт",
   "status.hold.linked_standing_in_main": "{zone} не отвечает, поэтому эта зона отапливает весь дом",
   "status.hold.linked_standing_in_room": "{zone} не отвечает, поэтому эта комната греет себя сама",
   "status.auto.early_start": "ранний запуск — {mode, select, cool {охлаждение} other {отопление}}, чтобы достичь {temp} к {time}{learning, select, yes { (пока с фиксированным запасом: этот дом ещё недостаточно изучен)} other {}}"

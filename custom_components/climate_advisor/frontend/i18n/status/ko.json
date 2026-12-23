@@ -314,6 +314,7 @@
   "status.hold.linked_main_heats": "{zone}이(가) 집을 난방합니다. 이 구역은 최저 안전 온도 {temp}에서만 난방합니다",
   "status.hold.linked_opposite": "{zone}에 {family, select, cool {냉방} other {난방}}이 더 필요하므로 이 구역은 반대로 작동하지 않고 기다립니다",
   "status.hold.linked_first": "{zone}이(가) {family, select, cool {먼저 냉방합니다. 이 구역은 목표보다 조금 따뜻한 상태로 기다립니다} other {먼저 난방합니다. 이 구역은 목표보다 조금 서늘한 상태로 기다립니다}}",
+  "status.hold.linked_turn": "{zone}이(가) 각 기기의 효과를 학습하려고 약 한 시간 동안 단독으로 {family, select, cool {냉방} other {난방}}합니다. 이 구역은 기다립니다",
   "status.hold.linked_standing_in_main": "{zone}이(가) 응답하지 않아 이 구역이 집 전체를 난방합니다",
   "status.hold.linked_standing_in_room": "{zone}이(가) 응답하지 않아 이 방이 스스로 난방합니다",
   "status.auto.early_start": "일찍 시작 — {time}까지 {temp} 도달을 위한 {mode, select, cool {냉방} other {난방}}{learning, select, yes { (당분간 고정 시간: 아직 이 집을 충분히 학습하지 못함)} other {}}"

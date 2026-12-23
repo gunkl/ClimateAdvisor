@@ -1219,5 +1219,6 @@
   "dashboard.week.on_off": "{period} follows an on/off entity, so its times aren’t known ahead.",
   "dashboard.week.empty": "{period} has no times yet: its schedule is empty.",
   "dashboard.week.unreadable": "{period}: its schedule can’t be read right now.",
-  "dashboard.week.unreadable_effect": "Your normal comfort temperatures apply until it can be read again."
+  "dashboard.week.unreadable_effect": "Your normal comfort temperatures apply until it can be read again.",
+  "dashboard.analysis.model.linked_turns_hint": "This room''s own device is not learned yet. Taking turns while nobody is home rarely helps if your home hardly cools down during the day. Turn on “Take Turns While Home” in Settings to learn faster: up to {count, number} turns a day, never during sleep hours."
 }

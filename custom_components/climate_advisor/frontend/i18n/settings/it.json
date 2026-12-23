@@ -434,5 +434,7 @@
   "settings.enum.linked_heating_order.main_first": "Prima la zona principale",
   "settings.enum.linked_cooling_order.together": "Insieme",
   "settings.enum.linked_cooling_order.room_first": "Prima questa stanza",
-  "settings.enum.linked_cooling_order.main_first": "Prima la zona principale"
+  "settings.enum.linked_cooling_order.main_first": "Prima la zona principale",
+  "settings.linked_turns_when_home.label": "Alternarsi in casa",
+  "settings.linked_turns_when_home.description": "Per imparare ogni apparecchio da solo, questa stanza e la zona principale a volte si alternano: uno funziona da solo per circa un’ora quando deve comunque funzionare. Disattivato: solo quando non c’è nessuno in casa, il che aiuta di rado se la casa si raffredda poco durante il giorno. Attivato: anche quando sei in casa e sveglio, fino a 4 volte al giorno. Impara più in fretta, e la zona che aspetta può diventare un po’ più fresca o più calda del suo obiettivo."
 }

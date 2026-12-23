@@ -434,5 +434,7 @@
   "settings.enum.linked_heating_order.main_first": "المنطقة الرئيسية أولًا",
   "settings.enum.linked_cooling_order.together": "معًا",
   "settings.enum.linked_cooling_order.room_first": "هذه الغرفة أولًا",
-  "settings.enum.linked_cooling_order.main_first": "المنطقة الرئيسية أولًا"
+  "settings.enum.linked_cooling_order.main_first": "المنطقة الرئيسية أولًا",
+  "settings.linked_turns_when_home.label": "التناوب أثناء الوجود في المنزل",
+  "settings.linked_turns_when_home.description": "لتعلّم كل جهاز على حدة، تتناوب هذه الغرفة والمنطقة الرئيسية أحيانًا: يعمل أحدهما وحده نحو ساعة حين يحتاج إلى العمل أصلًا. إيقاف: فقط حين لا يكون أحد في المنزل، ونادرًا ما يفيد ذلك في منزل بالكاد يبرد نهارًا. تشغيل: أيضًا وأنت في المنزل ومستيقظ، حتى 4 مرات في اليوم. يتعلّم أسرع، وقد تصبح المنطقة المنتظرة أبرد أو أدفأ قليلًا من هدفها."
 }

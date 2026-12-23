@@ -314,6 +314,7 @@
   "status.hold.linked_main_heats": "{zone} heizt das Haus; diese Zone heizt nur bei ihrer niedrigsten sicheren Temperatur, {temp}",
   "status.hold.linked_opposite": "{zone} braucht {family, select, cool {Kühlung} other {Wärme}} dringender, daher wartet diese Zone, statt dagegen zu arbeiten",
   "status.hold.linked_first": "{zone} {family, select, cool {kühlt zuerst; diese Zone wartet etwas über ihrer Zieltemperatur} other {heizt zuerst; diese Zone wartet etwas unter ihrer Zieltemperatur}}",
+  "status.hold.linked_turn": "{zone} {family, select, cool {kühlt} other {heizt}} etwa eine Stunde allein, um zu lernen, was jedes Gerät bewirkt; diese Zone wartet",
   "status.hold.linked_standing_in_main": "{zone} antwortet nicht, daher heizt diese Zone das ganze Haus",
   "status.hold.linked_standing_in_room": "{zone} antwortet nicht, daher heizt dieser Raum selbst",
   "status.auto.early_start": "früherer Start — {mode, select, cool {Kühlen} other {Heizen}}, um bis {time} {temp} zu erreichen{learning, select, yes { (vorerst feste Vorlaufzeit: dieses Zuhause ist noch nicht gut genug gelernt)} other {}}"

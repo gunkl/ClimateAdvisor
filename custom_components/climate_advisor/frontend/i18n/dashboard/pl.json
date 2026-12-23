@@ -1219,5 +1219,6 @@
   "dashboard.week.on_off": "{period} zależy od encji wł./wył., więc godziny nie są znane z wyprzedzeniem.",
   "dashboard.week.empty": "{period} nie ma jeszcze godzin: harmonogram jest pusty.",
   "dashboard.week.unreadable": "{period}: harmonogramu nie można teraz odczytać.",
-  "dashboard.week.unreadable_effect": "Do czasu ponownego odczytu obowiązują zwykłe temperatury komfortu."
+  "dashboard.week.unreadable_effect": "Do czasu ponownego odczytu obowiązują zwykłe temperatury komfortu.",
+  "dashboard.analysis.model.linked_turns_hint": "Własne urządzenie tego pokoju nie jest jeszcze poznane. Praca na zmianę, gdy nikogo nie ma w domu, rzadko pomaga, jeśli dom w ciągu dnia prawie się nie wychładza. Włącz „Praca na zmianę przy domownikach” w Ustawieniach, aby uczyć się szybciej: do {count, number} razy dziennie, nigdy w godzinach snu."
 }

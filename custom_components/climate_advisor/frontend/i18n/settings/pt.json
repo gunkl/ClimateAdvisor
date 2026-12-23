@@ -434,5 +434,7 @@
   "settings.enum.linked_heating_order.main_first": "Zona principal primeiro",
   "settings.enum.linked_cooling_order.together": "Em conjunto",
   "settings.enum.linked_cooling_order.room_first": "Esta divisão primeiro",
-  "settings.enum.linked_cooling_order.main_first": "Zona principal primeiro"
+  "settings.enum.linked_cooling_order.main_first": "Zona principal primeiro",
+  "settings.linked_turns_when_home.label": "Alternar em casa",
+  "settings.linked_turns_when_home.description": "Para aprender cada equipamento em separado, esta divisão e a zona principal alternam por vezes: um funciona sozinho durante cerca de uma hora quando já precisa de funcionar. Desligado: só quando não está ninguém em casa, o que raramente ajuda se a casa quase não arrefece durante o dia. Ligado: também quando está em casa e acordado, até 4 vezes por dia. Aprende mais depressa, e a zona que espera pode ficar um pouco mais fria ou mais quente do que o objetivo."
 }

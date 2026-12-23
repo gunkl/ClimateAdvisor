@@ -434,5 +434,7 @@
   "settings.enum.linked_heating_order.main_first": "Hauptzone zuerst",
   "settings.enum.linked_cooling_order.together": "Gemeinsam",
   "settings.enum.linked_cooling_order.room_first": "Dieser Raum zuerst",
-  "settings.enum.linked_cooling_order.main_first": "Hauptzone zuerst"
+  "settings.enum.linked_cooling_order.main_first": "Hauptzone zuerst",
+  "settings.linked_turns_when_home.label": "Abwechseln bei Anwesenheit",
+  "settings.linked_turns_when_home.description": "Um jedes Gerät einzeln zu lernen, wechseln sich dieser Raum und die Hauptzone manchmal ab: Eines läuft etwa eine Stunde allein, wenn es ohnehin laufen muss. Aus: nur wenn niemand zu Hause ist, was in einem Zuhause, das tagsüber kaum auskühlt, selten hilft. Ein: auch wenn du zu Hause und wach bist, bis zu 4-mal am Tag. Es lernt schneller, und die wartende Zone kann etwas kühler oder wärmer als ihre Zieltemperatur werden."
 }

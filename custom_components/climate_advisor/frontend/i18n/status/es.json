@@ -314,6 +314,7 @@
   "status.hold.linked_main_heats": "{zone} calienta la casa; esta zona solo calienta en su temperatura mínima segura, {temp}",
   "status.hold.linked_opposite": "{zone} necesita más {family, select, cool {frío} other {calor}}, así que esta zona espera en lugar de trabajar en contra",
   "status.hold.linked_first": "{zone} {family, select, cool {enfría primero; esta zona espera, un poco más cálida que su objetivo} other {calienta primero; esta zona espera, un poco más fría que su objetivo}}",
+  "status.hold.linked_turn": "{zone} {family, select, cool {enfría} other {calienta}} sola durante cerca de una hora para aprender qué hace cada equipo; esta zona espera",
   "status.hold.linked_standing_in_main": "{zone} no responde, así que esta zona calienta toda la casa",
   "status.hold.linked_standing_in_room": "{zone} no responde, así que esta habitación se calienta sola",
   "status.auto.early_start": "empezando antes — {mode, select, cool {refrigeración} other {calefacción}} para llegar a {temp} a las {time}{learning, select, yes { (antelación fija por ahora: esta casa aún no se conoce bien)} other {}}"

@@ -103,14 +103,16 @@
           "linked_follow_occupancy": "Seguir em casa/ausente",
           "linked_follow_high_cost": "Seguir as horas de ponta",
           "linked_heating_order": "Ordem de aquecimento",
-          "linked_cooling_order": "Ordem de arrefecimento"
+          "linked_cooling_order": "Ordem de arrefecimento",
+          "linked_turns_when_home": "Alternar em casa"
         },
         "data_description": {
           "linked_main_zone": "A zona que também aquece ou arrefece esta divisão. A divisão mantém as suas temperaturas, horário e aprendizagem, e aprende o seu próprio equipamento à parte do calor da zona principal.",
           "linked_follow_occupancy": "Ligado: esta divisão usa as alternâncias de presença, férias e convidados da zona principal. Se a zona principal não tiver nenhuma, continuam em uso as da divisão.",
           "linked_follow_high_cost": "Ligado: esta divisão usa os horários de tarifas da zona principal. Se a zona principal não tiver nenhum, continuam em uso os da divisão.",
           "linked_heating_order": "Quem aquece primeiro quando esta divisão e a zona principal precisam de calor. Quem espera fica um pouco mais frio do que o seu objetivo e junta-se se ainda estiver frio ao fim de uma hora. Só se usa enquanto Aquecimento da casa, na zona principal, estiver em Cada zona pela sua ordem. Aplica-se de imediato.",
-          "linked_cooling_order": "Quem arrefece primeiro quando esta divisão e a zona principal precisam de frio. Quem espera fica um pouco mais quente do que o seu objetivo e junta-se se ainda estiver quente ao fim de uma hora. Aplica-se de imediato."
+          "linked_cooling_order": "Quem arrefece primeiro quando esta divisão e a zona principal precisam de frio. Quem espera fica um pouco mais quente do que o seu objetivo e junta-se se ainda estiver quente ao fim de uma hora. Aplica-se de imediato.",
+          "linked_turns_when_home": "Para aprender cada equipamento em separado, esta divisão e a zona principal alternam por vezes: um funciona sozinho durante cerca de uma hora quando já precisa de funcionar. Desligado: só quando não está ninguém em casa, o que raramente ajuda se a casa quase não arrefece durante o dia. Ligado: também quando está em casa e acordado, até 4 vezes por dia. Aprende mais depressa, e a zona que espera pode ficar um pouco mais fria ou mais quente do que o objetivo."
         }
       },
       "occupancy": {
@@ -610,14 +612,16 @@
           "linked_follow_occupancy": "Seguir em casa/ausente",
           "linked_follow_high_cost": "Seguir as horas de ponta",
           "linked_heating_order": "Ordem de aquecimento",
-          "linked_cooling_order": "Ordem de arrefecimento"
+          "linked_cooling_order": "Ordem de arrefecimento",
+          "linked_turns_when_home": "Alternar em casa"
         },
         "data_description": {
           "linked_main_zone": "A zona que também aquece ou arrefece esta divisão. A divisão mantém as suas temperaturas, horário e aprendizagem, e aprende o seu próprio equipamento à parte do calor da zona principal.",
           "linked_follow_occupancy": "Ligado: esta divisão usa as alternâncias de presença, férias e convidados da zona principal. Se a zona principal não tiver nenhuma, continuam em uso as da divisão.",
           "linked_follow_high_cost": "Ligado: esta divisão usa os horários de tarifas da zona principal. Se a zona principal não tiver nenhum, continuam em uso os da divisão.",
           "linked_heating_order": "Quem aquece primeiro quando esta divisão e a zona principal precisam de calor. Quem espera fica um pouco mais frio do que o seu objetivo e junta-se se ainda estiver frio ao fim de uma hora. Só se usa enquanto Aquecimento da casa, na zona principal, estiver em Cada zona pela sua ordem. Aplica-se de imediato.",
-          "linked_cooling_order": "Quem arrefece primeiro quando esta divisão e a zona principal precisam de frio. Quem espera fica um pouco mais quente do que o seu objetivo e junta-se se ainda estiver quente ao fim de uma hora. Aplica-se de imediato."
+          "linked_cooling_order": "Quem arrefece primeiro quando esta divisão e a zona principal precisam de frio. Quem espera fica um pouco mais quente do que o seu objetivo e junta-se se ainda estiver quente ao fim de uma hora. Aplica-se de imediato.",
+          "linked_turns_when_home": "Para aprender cada equipamento em separado, esta divisão e a zona principal alternam por vezes: um funciona sozinho durante cerca de uma hora quando já precisa de funcionar. Desligado: só quando não está ninguém em casa, o que raramente ajuda se a casa quase não arrefece durante o dia. Ligado: também quando está em casa e acordado, até 4 vezes por dia. Aprende mais depressa, e a zona que espera pode ficar um pouco mais fria ou mais quente do que o objetivo."
         }
       },
       "linked_house": {

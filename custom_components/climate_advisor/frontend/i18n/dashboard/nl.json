@@ -1219,5 +1219,6 @@
   "dashboard.week.on_off": "{period} volgt een aan/uit-entiteit, dus de tijden zijn niet vooraf bekend.",
   "dashboard.week.empty": "{period} heeft nog geen tijden: het schema is leeg.",
   "dashboard.week.unreadable": "{period}: het schema kan nu niet worden gelezen.",
-  "dashboard.week.unreadable_effect": "Je normale comforttemperaturen gelden tot het weer gelezen kan worden."
+  "dashboard.week.unreadable_effect": "Je normale comforttemperaturen gelden tot het weer gelezen kan worden.",
+  "dashboard.analysis.model.linked_turns_hint": "Het eigen apparaat van deze kamer is nog niet geleerd. Afwisselen als er niemand thuis is, helpt zelden als je huis overdag nauwelijks afkoelt. Zet “Afwisselen als je thuis bent” aan bij Instellingen om sneller te leren: tot {count, number} keer per dag, nooit tijdens de slaapuren."
 }

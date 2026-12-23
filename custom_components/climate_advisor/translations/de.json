@@ -103,14 +103,16 @@
           "linked_follow_occupancy": "Zuhause/Abwesend übernehmen",
           "linked_follow_high_cost": "Teure Zeiten übernehmen",
           "linked_heating_order": "Heizreihenfolge",
-          "linked_cooling_order": "Kühlreihenfolge"
+          "linked_cooling_order": "Kühlreihenfolge",
+          "linked_turns_when_home": "Abwechseln bei Anwesenheit"
         },
         "data_description": {
           "linked_main_zone": "Die Zone, die diesen Raum mitheizt oder mitkühlt. Der Raum behält eigene Temperaturen, Zeiten und eigenes Lernen und lernt sein eigenes Gerät getrennt von der Wärme der Hauptzone.",
           "linked_follow_occupancy": "Ein: Dieser Raum nutzt die Schalter der Hauptzone für Zuhause/Abwesend, Urlaub und Gäste. Hat die Hauptzone keine, gelten weiter die eigenen des Raums.",
           "linked_follow_high_cost": "Ein: Dieser Raum nutzt die Tarif-Zeitpläne (TOU) der Hauptzone. Hat die Hauptzone keine, gelten weiter die eigenen des Raums.",
           "linked_heating_order": "Wer zuerst heizt, wenn dieser Raum und die Hauptzone Wärme brauchen. Wer wartet, bleibt etwas unter seiner Zieltemperatur und heizt mit, wenn es nach einer Stunde noch zu kühl ist. Gilt nur, solange die Heizung des Hauses in der Hauptzone auf Jede Zone nach eigener Reihenfolge steht. Gilt sofort.",
-          "linked_cooling_order": "Wer zuerst kühlt, wenn dieser Raum und die Hauptzone Kühlung brauchen. Wer wartet, bleibt etwas über seiner Zieltemperatur und kühlt mit, wenn es nach einer Stunde noch zu warm ist. Gilt sofort."
+          "linked_cooling_order": "Wer zuerst kühlt, wenn dieser Raum und die Hauptzone Kühlung brauchen. Wer wartet, bleibt etwas über seiner Zieltemperatur und kühlt mit, wenn es nach einer Stunde noch zu warm ist. Gilt sofort.",
+          "linked_turns_when_home": "Um jedes Gerät einzeln zu lernen, wechseln sich dieser Raum und die Hauptzone manchmal ab: Eines läuft etwa eine Stunde allein, wenn es ohnehin laufen muss. Aus: nur wenn niemand zu Hause ist, was in einem Zuhause, das tagsüber kaum auskühlt, selten hilft. Ein: auch wenn du zu Hause und wach bist, bis zu 4-mal am Tag. Es lernt schneller, und die wartende Zone kann etwas kühler oder wärmer als ihre Zieltemperatur werden."
         }
       },
       "occupancy": {
@@ -610,14 +612,16 @@
           "linked_follow_occupancy": "Zuhause/Abwesend übernehmen",
           "linked_follow_high_cost": "Teure Zeiten übernehmen",
           "linked_heating_order": "Heizreihenfolge",
-          "linked_cooling_order": "Kühlreihenfolge"
+          "linked_cooling_order": "Kühlreihenfolge",
+          "linked_turns_when_home": "Abwechseln bei Anwesenheit"
         },
         "data_description": {
           "linked_main_zone": "Die Zone, die diesen Raum mitheizt oder mitkühlt. Der Raum behält eigene Temperaturen, Zeiten und eigenes Lernen und lernt sein eigenes Gerät getrennt von der Wärme der Hauptzone.",
           "linked_follow_occupancy": "Ein: Dieser Raum nutzt die Schalter der Hauptzone für Zuhause/Abwesend, Urlaub und Gäste. Hat die Hauptzone keine, gelten weiter die eigenen des Raums.",
           "linked_follow_high_cost": "Ein: Dieser Raum nutzt die Tarif-Zeitpläne (TOU) der Hauptzone. Hat die Hauptzone keine, gelten weiter die eigenen des Raums.",
           "linked_heating_order": "Wer zuerst heizt, wenn dieser Raum und die Hauptzone Wärme brauchen. Wer wartet, bleibt etwas unter seiner Zieltemperatur und heizt mit, wenn es nach einer Stunde noch zu kühl ist. Gilt nur, solange die Heizung des Hauses in der Hauptzone auf Jede Zone nach eigener Reihenfolge steht. Gilt sofort.",
-          "linked_cooling_order": "Wer zuerst kühlt, wenn dieser Raum und die Hauptzone Kühlung brauchen. Wer wartet, bleibt etwas über seiner Zieltemperatur und kühlt mit, wenn es nach einer Stunde noch zu warm ist. Gilt sofort."
+          "linked_cooling_order": "Wer zuerst kühlt, wenn dieser Raum und die Hauptzone Kühlung brauchen. Wer wartet, bleibt etwas über seiner Zieltemperatur und kühlt mit, wenn es nach einer Stunde noch zu warm ist. Gilt sofort.",
+          "linked_turns_when_home": "Um jedes Gerät einzeln zu lernen, wechseln sich dieser Raum und die Hauptzone manchmal ab: Eines läuft etwa eine Stunde allein, wenn es ohnehin laufen muss. Aus: nur wenn niemand zu Hause ist, was in einem Zuhause, das tagsüber kaum auskühlt, selten hilft. Ein: auch wenn du zu Hause und wach bist, bis zu 4-mal am Tag. Es lernt schneller, und die wartende Zone kann etwas kühler oder wärmer als ihre Zieltemperatur werden."
         }
       },
       "linked_house": {

@@ -1219,5 +1219,6 @@
   "dashboard.week.on_off": "{period} suit une entité marche/arrêt, ses horaires ne sont donc pas connus à l’avance.",
   "dashboard.week.empty": "{period} n’a pas encore d’horaires : son planning est vide.",
   "dashboard.week.unreadable": "{period} : son planning est illisible pour le moment.",
-  "dashboard.week.unreadable_effect": "Vos températures de confort habituelles s’appliquent jusqu’à ce qu’il soit de nouveau lisible."
+  "dashboard.week.unreadable_effect": "Vos températures de confort habituelles s’appliquent jusqu’à ce qu’il soit de nouveau lisible.",
+  "dashboard.analysis.model.linked_turns_hint": "L’appareil de cette pièce n’est pas encore appris. Alterner quand personne n’est à la maison aide rarement si votre maison se refroidit peu en journée. Activez « Alterner en présence » dans Paramètres pour apprendre plus vite : jusqu’à {count, number} fois par jour, jamais pendant les heures de sommeil."
 }

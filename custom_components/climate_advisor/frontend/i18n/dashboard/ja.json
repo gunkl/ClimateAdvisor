@@ -1219,5 +1219,6 @@
   "dashboard.week.on_off": "{period} はオン/オフのエンティティに従うため、時刻は事前にわかりません。",
   "dashboard.week.empty": "{period} にはまだ時刻がありません。スケジュールが空です。",
   "dashboard.week.unreadable": "{period}: 現在スケジュールを読み取れません。",
-  "dashboard.week.unreadable_effect": "再び読み取れるようになるまで、通常の快適温度が適用されます。"
+  "dashboard.week.unreadable_effect": "再び読み取れるようになるまで、通常の快適温度が適用されます。",
+  "dashboard.analysis.model.linked_turns_hint": "この部屋の機器はまだ学習できていません。日中あまり冷えない家では、留守中の交代運転はほとんど役に立ちません。設定で「在宅中も交代で運転」をオンにすると早く学習できます。1日最大{count, number}回で、就寝時間中は行いません。"
 }

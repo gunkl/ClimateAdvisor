@@ -1219,5 +1219,6 @@
   "dashboard.week.on_off": "{period} 跟隨開/關實體，因此無法預先知道時間。",
   "dashboard.week.empty": "{period} 還沒有時間：其排程是空的。",
   "dashboard.week.unreadable": "{period}：目前無法讀取其排程。",
-  "dashboard.week.unreadable_effect": "在能重新讀取之前，會使用您平時的舒適溫度。"
+  "dashboard.week.unreadable_effect": "在能重新讀取之前，會使用您平時的舒適溫度。",
+  "dashboard.analysis.model.linked_turns_hint": "此房間自己的設備尚未學會。如果家裡白天幾乎不降溫，沒人時輪流運作很少有幫助。在設定中開啟「在家時輪流運作」可加快學習：每天最多 {count, number} 次，睡眠時間內絕不進行。"
 }

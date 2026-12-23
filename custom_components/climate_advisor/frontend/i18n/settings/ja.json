@@ -434,5 +434,7 @@
   "settings.enum.linked_heating_order.main_first": "メインゾーンが先",
   "settings.enum.linked_cooling_order.together": "同時",
   "settings.enum.linked_cooling_order.room_first": "この部屋が先",
-  "settings.enum.linked_cooling_order.main_first": "メインゾーンが先"
+  "settings.enum.linked_cooling_order.main_first": "メインゾーンが先",
+  "settings.linked_turns_when_home.label": "在宅中も交代で運転",
+  "settings.linked_turns_when_home.description": "各機器を個別に学習するため、この部屋とメインゾーンはときどき交代で運転します。どのみち運転が必要なときに、片方だけが約1時間運転します。オフ：留守のときだけ。日中あまり冷えない家ではほとんど役に立ちません。オン：在宅中で起きているときも、1日最大4回。学習が早くなりますが、待っているゾーンは目標より少し低く、または高くなることがあります。"
 }

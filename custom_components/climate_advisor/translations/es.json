@@ -1594,7 +1594,7 @@
         },
         "latest": {
           "name": "Llegada más tardía",
-          "description": "Como máximo 12 horas después de la llegada más temprana."
+          "description": "Como máximo 12 horas después de la llegada más temprana y con 360 días de antelación como máximo."
         },
         "entry_id": {
           "name": "Zona",
@@ -1646,6 +1646,9 @@
     },
     "arrival_window_wide": {
       "message": "Una ventana de llegada puede durar 12 horas como máximo. No se cambió nada."
+    },
+    "arrival_window_far": {
+      "message": "Una ventana de llegada puede fijarse con 360 días de antelación como máximo. No se cambió nada."
     }
   }
 }

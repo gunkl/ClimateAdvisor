@@ -1598,7 +1598,7 @@
         },
         "latest": {
           "name": "Latest arrival",
-          "description": "At most 12 hours after the earliest arrival."
+          "description": "At most 12 hours after the earliest arrival, and at most 360 days ahead."
         }
       }
     },
@@ -1646,6 +1646,9 @@
     },
     "arrival_window_wide": {
       "message": "An arrival window can be at most 12 hours wide. Nothing was changed."
+    },
+    "arrival_window_far": {
+      "message": "An arrival window can be at most 360 days ahead. Nothing was changed."
     }
   }
 }

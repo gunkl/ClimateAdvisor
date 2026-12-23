@@ -212,7 +212,7 @@ def restore_held(
             continue
         try:
             held_at = datetime.fromisoformat(str(rec.get("held_at"))).astimezone(now.tzinfo)
-        except ValueError:
+        except ValueError, OverflowError:
             continue
         other = raw.get(RELEASED_BY[key])
         release_raw = other.get("in_use") if isinstance(other, Mapping) else config.get(RELEASED_BY[key])

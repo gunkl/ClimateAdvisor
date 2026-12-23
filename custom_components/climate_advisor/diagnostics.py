@@ -24,8 +24,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from . import zone_registry
+from .assistant_helper import scrub
 from .comfort_periods import CONF_COMFORT_PERIODS, saved_config
-from .const import CONFIG_METADATA, DOMAIN, REDACTED_CONFIG_KEYS, VERSION
+from .const import CONF_AWAKE_SCHEDULE_ENTITY, CONFIG_METADATA, DOMAIN, REDACTED_CONFIG_KEYS, VERSION
 from .diagnostic_snapshot import async_build_diagnostic_snapshot, recent_hvac_events
 from .room_steering import CONF_OCCUPANCY_ENTITY
 from .room_targets import CONF_BALANCE_ENTITY, CONF_IN_USE_ENTITY
@@ -63,6 +64,8 @@ def _config_for_diagnostics(config: Any) -> dict[str, Any]:
             for i, p in enumerate(periods, 1)
             if isinstance(p, dict)
         ]
+    if out.get(CONF_AWAKE_SCHEDULE_ENTITY):
+        out[CONF_AWAKE_SCHEDULE_ENTITY] = "schedule.awake"
     rooms = out.get(CONF_ROOMS)
     if isinstance(rooms, list):
         out[CONF_ROOMS] = [_room_for_diagnostics(room, index) for index, room in enumerate(rooms, 1)]
@@ -174,7 +177,42 @@ async def async_get_diagnostics_payload(hass: HomeAssistant, entry: ConfigEntry)
             }
         )
 
-    return async_redact_data(payload, TO_REDACT)
+    redacted: dict[str, Any] = async_redact_data(payload, TO_REDACT)
+    if coordinator is None:
+        return redacted
+    # The settings already carry the stand-ins; the other parts quote the names (the plan, the event log, Status).
+    names = _personal_names(coordinator.config, [e.title for e in all_entries if e.title != entry.title])
+    out: dict[str, Any] = scrub(redacted, names, whole_words=True)
+    return out
+
+
+def _personal_names(config: Any, other_zones: list[str]) -> dict[str, str]:
+    """Each personal text of the zone's settings and its stand-in, as ``_config_for_diagnostics`` writes it, for the
+    texts that quote them. The names of the other zones (a linked room is often named after a person) too."""
+    out: dict[str, str] = {}
+
+    def add(text: Any, stand_in: Any) -> None:
+        if isinstance(text, str) and text.strip():
+            out.setdefault(text.strip(), str(stand_in))
+
+    saved = saved_config(config)
+    shown = _config_for_diagnostics(config)
+    add(saved.get(CONF_AWAKE_SCHEDULE_ENTITY), shown.get(CONF_AWAKE_SCHEDULE_ENTITY))
+    for key, fields in (
+        (CONF_COMFORT_PERIODS, ("entity", "name")),
+        (CONF_ROOMS, (CONF_OCCUPANCY_ENTITY, CONF_IN_USE_ENTITY, CONF_BALANCE_ENTITY, "name")),
+    ):
+        items = saved.get(key)
+        if not isinstance(items, list):
+            continue
+        for item, label in zip(
+            [i for i in items if isinstance(i, dict)], [i for i in shown[key] if isinstance(i, dict)], strict=True
+        ):
+            for field in fields:
+                add(item.get(field), label.get(field))
+    for index, title in enumerate(other_zones, 1):
+        add(title, f"other_zone_{index}")
+    return out
 
 
 def _zone_capability(coordinator: Any) -> dict[str, Any] | None:

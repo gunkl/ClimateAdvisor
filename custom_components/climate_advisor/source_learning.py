@@ -487,7 +487,12 @@ def model_rates(model_dict: Mapping[str, Any] | None) -> dict[str, Any] | None:
     house = model_dict.get("house")
     if not isinstance(house, Mapping):
         return None
-    from .predictor_v4 import HOUSE_KEYS, NEAR_HOUSE_KEYS, VENT_HOUSE_KEYS, rates_from_house  # noqa: PLC0415 - heavy, on use
+    from .predictor_v4 import (  # noqa: PLC0415 - heavy, on use
+        HOUSE_KEYS,
+        NEAR_HOUSE_KEYS,
+        VENT_HOUSE_KEYS,
+        rates_from_house,
+    )
 
     if any(_num(house.get(k)) is None for k in HOUSE_KEYS):
         return None

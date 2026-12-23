@@ -1594,7 +1594,7 @@
         },
         "latest": {
           "name": "Arrivée au plus tard",
-          "description": "Au maximum 12 heures après l’arrivée au plus tôt."
+          "description": "Au maximum 12 heures après l’arrivée au plus tôt, et au maximum 360 jours à l’avance."
         },
         "entry_id": {
           "name": "Zone",
@@ -1646,6 +1646,9 @@
     },
     "arrival_window_wide": {
       "message": "Une fenêtre d’arrivée peut durer 12 heures au maximum. Rien n’a été modifié."
+    },
+    "arrival_window_far": {
+      "message": "Une fenêtre d’arrivée peut être fixée 360 jours à l’avance au maximum. Rien n’a été modifié."
     }
   }
 }

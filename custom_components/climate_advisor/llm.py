@@ -16,7 +16,7 @@ an exact location or a log file). Their text is English: AI input (claude.md "Tr
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, override
 
@@ -145,8 +145,9 @@ def _pick_zones(hass: HomeAssistant, zone: str | None) -> list[ConfigEntry] | No
     return found or None
 
 
-def _unknown_zone(hass: HomeAssistant, zone: str) -> ToolResult:
-    names = ", ".join(e.title for e in _zones(hass)) or "none"
+def _unknown_zone(hass: HomeAssistant, zone: str, entries: list[ConfigEntry] | None = None) -> ToolResult:
+    """``entries``: the zones this assistant may name (default: all of them)."""
+    names = ", ".join(e.title for e in (_zones(hass) if entries is None else entries)) or "none"
     return _error(f"No Climate Advisor zone is called {zone!r}. Zones: {names}.")
 
 
@@ -491,9 +492,15 @@ def _text(value: Any) -> str | None:
     return text or None
 
 
-def _describe(hass: HomeAssistant, entry: ConfigEntry, texts: Mapping[str, str] | None = None) -> dict[str, Any]:
+def _describe(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    texts: Mapping[str, str] | None = None,
+    hidden: Collection[str] = (),
+) -> dict[str, Any]:
     """What the zone is doing and why, from what Climate Advisor already publishes. ``texts``: Climate Advisor's
-    English entity translations (the Windows recommended reasons, the heat source names)."""
+    English entity translations (the Windows recommended reasons, the heat source names). ``hidden``: the entry ids of
+    the zones this assistant may not hear about; nothing here names them."""
     config = entry.data
     climate = config.get("climate_entity")
     out: dict[str, Any] = {"zone": entry.title, "entry_id": entry.entry_id, "thermostat": climate}
@@ -570,9 +577,39 @@ def _describe(hass: HomeAssistant, entry: ConfigEntry, texts: Mapping[str, str] 
     blower = _blower_balancing(hass, entry, coordinator)
     if blower is not None:
         out["blower_balancing"] = blower
-    out.update(_feature_states(hass, entry, coordinator, data, texts or {}))
+    out.update(_feature_states(hass, entry, coordinator, data, texts or {}, hidden))
     if data.get("entity_health_issues"):
         out["note"] = "Some configured entities are missing or unavailable; an admin can ask to check the setup."
+    return _without_hidden_zones(hass, out, hidden) if hidden else out
+
+
+_LINKED_SENTENCES = (  # each starts with the other zone's name
+    "status.hold.linked_main_heats",
+    "status.hold.linked_opposite",
+    "status.hold.linked_first",
+    "status.hold.linked_turn",
+    "status.hold.linked_standing_in_main",
+    "status.hold.linked_standing_in_room",
+)
+
+
+def _without_hidden_zones(hass: HomeAssistant, described: dict[str, Any], hidden: Collection[str]) -> dict[str, Any]:
+    """``described`` with "Another zone" for a hidden zone's name in the linked zones sentences (Issue #1986), which
+    Status, the holds and the plan quote. Only those sentences: a zone's name can be an everyday word."""
+    stand_ins: dict[str, str] = {}
+    for zone_id in hidden:
+        name = zone_registry.resolve_zone_display_name(hass, zone_id)
+        if not name:
+            continue
+        for key in _LINKED_SENTENCES:
+            for family in ("heat", "cool"):
+                # up to the temperature, which can have changed since the text was made
+                said, plain = (
+                    i18n.render_en(i18n.Msg(key, zone=zone, family=family, temp="\0")).split("\0")[0]
+                    for zone in (name, "Another zone")
+                )
+                stand_ins[said] = plain
+    out: dict[str, Any] = ah.scrub(described, stand_ins)
     return out
 
 
@@ -662,7 +699,12 @@ def _entity_text(texts: Mapping[str, str], path: str, code: str) -> str:
 
 
 def _feature_states(
-    hass: HomeAssistant, entry: ConfigEntry, coordinator: Any, data: Mapping[str, Any], texts: Mapping[str, str]
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    coordinator: Any,
+    data: Mapping[str, Any],
+    texts: Mapping[str, str],
+    hidden: Collection[str] = (),
 ) -> dict[str, Any]:
     """Each configured feature's live state (Issue #1943 step 4), from the coordinator's own status views."""
     config = entry.data
@@ -729,7 +771,7 @@ def _feature_states(
             "heat": display_temp(comfort.heat, unit),
             "cool": display_temp(comfort.cool, unit),
         }
-    if (linked := _linked(hass, entry)) is not None:
+    if (linked := _linked(hass, entry, hidden)) is not None:
         out["linked_zones"] = linked
     if (early := getattr(coordinator, "early", None)) is not None and (start := early.running) is not None:
         out["starting_early"] = {
@@ -766,11 +808,14 @@ def _with_main_name(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     return data
 
 
-def _linked(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any] | None:
-    """The zones this one is linked with (Issue #1986): its rooms, or its main zone and what it uses from there."""
+def _linked(hass: HomeAssistant, entry: ConfigEntry, hidden: Collection[str] = ()) -> dict[str, Any] | None:
+    """The zones this one is linked with (Issue #1986): its rooms, or its main zone and what it uses from there. The
+    names of ``hidden`` zones, and what this zone does for one of them right now, are left out."""
     out: dict[str, Any]
-    if rooms := linked_zones_live.room_titles(hass, entry.entry_id):
-        out = {"rooms": rooms, "house_heating": _linked_choice(entry.data, CONF_LINKED_HOUSE_HEATING)}
+    if linked_zones_live.room_titles(hass, entry.entry_id):
+        rooms = linked_zones_live.room_titles(hass, entry.entry_id, hidden)
+        out = {"rooms": rooms} if rooms else {}
+        out["house_heating"] = _linked_choice(entry.data, CONF_LINKED_HOUSE_HEATING)
     else:
         main = linked_zones_live.main_entry(hass, entry.data)
         if main is None:
@@ -783,10 +828,16 @@ def _linked(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any] | None:
             "cooling_order": _linked_choice(entry.data, CONF_LINKED_COOLING_ORDER),
             "tests_each_heater_while_home": entry.data.get(CONF_LINKED_TURNS_WHEN_HOME) is True,
         }
+        if main.entry_id in hidden:
+            del out["main_zone"]
     note = _read(zone_registry.get_coordinator(hass, entry.entry_id), "_linked_note")
-    if note is not None:
+    if note is not None and note[1].get("zone") not in _names(hass, hidden):
         out["right_now"] = i18n.render_en(linked_sentence_msg(note))
     return out
+
+
+def _names(hass: HomeAssistant, zone_ids: Collection[str]) -> set[str]:
+    return {name for z in zone_ids if (name := zone_registry.resolve_zone_display_name(hass, z))}
 
 
 def _linked_choice(data: Mapping[str, Any], key: str) -> str:
@@ -1190,13 +1241,19 @@ class DescribeZoneTool(Tool):
         args = self.parameters(tool_input.tool_args)
         zone = args.get("zone")
         picked = _pick_zones(hass, zone)
-        visible = [e for e in (picked or []) if self._visible(hass, llm_context, e)]
+        may_name = [e for e in _zones(hass) if self._visible(hass, llm_context, e)]
+        hidden = {e.entry_id for e in _zones(hass)} - {e.entry_id for e in may_name}
+        visible = [e for e in (picked or []) if e.entry_id not in hidden]
         if zone and not visible:
-            return _unknown_zone(hass, str(zone)) if picked is None else _error(f"Zone {zone!r} is not available.")
+            return (
+                _unknown_zone(hass, str(zone), may_name)
+                if picked is None
+                else _error(f"Zone {zone!r} is not available.")
+            )
         texts = await _texts(hass, i18n.DEFAULT_LANGUAGE, "entity", "selector")
         zones: list[dict[str, Any]] = []
         for entry in visible:
-            described = _describe(hass, entry, texts)
+            described = _describe(hass, entry, texts, hidden)
             if described["running"] and (advice := await _register_advice(hass, entry)) is not None:
                 described["register_advice"] = advice
             zones.append(described)

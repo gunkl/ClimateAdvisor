@@ -121,3 +121,14 @@ def test_control_automation_on_blower_stop_ends_the_session():
     assert len(_escalation_rows(events)) == 1
     assert engine._natural_vent_active is False
     assert any(c.args[1] == "set_fan_mode" for c in engine.hass.services.async_call.call_args_list)
+
+
+def test_the_guard_cools_to_the_highest_safe_temperature_when_that_is_lower():
+    """Issue #1983: the temperature this guard sends stays under the highest safe temperature, like every other."""
+    for safe, sent in ((None, 74.0), (72.0, 72.0), (78.0, 74.0)):
+        engine, events, _ = _engine(dry_run=False)
+        if safe is not None:
+            engine.config["safety_cool"] = safe
+        _apply_classification(engine)
+        (row,) = _escalation_rows(events)
+        assert row["ceiling"] == sent, safe

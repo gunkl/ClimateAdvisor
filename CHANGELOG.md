@@ -3,6 +3,23 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.115] — 2026-12-23
+
+### Fixed
+- **#1981: Expected arrivals can be at most 360 days ahead.** A later date is refused with a message that names the limit.
+- **#1915: Temperatures that aren't valid numbers are refused.** If a zone already has one saved, it uses that setting's default and keeps heating and cooling.
+- **#1983, #1984: Pre-heating and pre-cooling stay within your safe temperatures.** Before a high-cost period, a pre-heat now stops at your Highest Safe Temperature and a pre-cool at your Lowest Safe Temperature, at home, away and on vacation. The same goes for cooling that starts early because the house is about to get too warm. Without safe temperatures set, nothing changes.
+- **#1981: A zone starts even when part of its saved data can't be read.** Only that part starts fresh, with a line in the log. If an arrival or an early start can't be planned, the zone carries on with its normal temperatures.
+- **#1353: The diagnostics download also leaves out the names of comfort periods and linked zones, and the awake schedule's entity.** Room names were already left out of the settings part; now they are left out everywhere in the file.
+- **#1986: Home Assistant's assistant no longer names linked zones you haven't exposed to it.**
+- **#1475: Analysis > How it ran says there isn't enough history yet**, instead of showing text codes, in a new zone's first day.
+
+### Developer
+- #1981: `arrival_window.MAX_AHEAD` / `ERROR_FAR`, translated error `arrival_window_far`; `window_from_state(raw, now)` drops a saved window past it. `ArrivalWindowLive.resolve` and `EarlyStartLive.resolve` log a failure and leave the normal band. `coordinator._restored_part` wraps each part of `async_restore_state`.
+- #1915: `temperature_settings.usable_settings` / `finite_settings`: settings are read and saved without NaN or infinity.
+- #1984: `resolve_tou_phase` and `resolve_tou_away_vacation_phase` clamp the target and the edge it is compared with (`clamp_to_safety`). Signed scenarios are unchanged.
+- #1353: `assistant_helper.scrub` takes stand-ins and `whole_words`; the diagnostics payload passes through it last. The assistant options sentence in the README also says it sees whether somebody is home and when you're expected back.
+
 ## [1.0.114] — 2026-12-23
 
 ### Added

@@ -503,3 +503,35 @@ class TestRoomNamesHidden:
             "x",
             {"id": "c", "name": "room_2"},
         ]
+
+
+class TestNamesInTheOtherParts:
+    """The plan, Status and the event log quote the names the settings part already hides."""
+
+    CONFIG = {
+        "awake_schedule_entity": "schedule.emma_awake",
+        "comfort_periods": [
+            {"id": "p", "name": "Emma naps", "entity": "schedule.emma_nap", "heat": 70.0, "cool": 75.0}
+        ],
+        "rooms": [{"id": "a" * 32, "name": "Den", "sensor": "sensor.den_temp", "in_use_entity": "binary_sensor.emma"}],
+    }
+
+    def test_every_part_uses_the_same_stand_ins(self):
+        entry, other = _make_entry("entry_a", "House"), _make_entry("entry_b", "Zoe's room")
+        coord = _make_coordinator(dict(self.CONFIG))
+        coord.get_debug_state.return_value = {
+            "steps": [
+                {"text": "Emma naps starts at 13:00", "facts": {"name": "Emma naps", "in": ["schedule.emma_nap"]}}
+            ],
+            "awake": "schedule.emma_awake",
+            "why": "Zoe's room heats first; Den is in use (binary_sensor.emma); Denver",
+        }
+        payload = asyncio.run(async_get_diagnostics_payload(_make_hass({"entry_a": coord}, [entry, other]), entry))
+        text = str(payload)
+        assert "emma" not in text.lower() and "Zoe" not in text
+        shown = payload["debug_state"]
+        assert shown["steps"][0]["text"] == "period_1 starts at 13:00"
+        assert shown["awake"] == payload["config"]["awake_schedule_entity"] == "schedule.awake"
+        assert "Denver" in shown["why"] and "room_1 is in use" in shown["why"]
+        assert payload["config"]["rooms"][0]["sensor"] == "sensor.den_temp"
+        assert coord.config == self.CONFIG

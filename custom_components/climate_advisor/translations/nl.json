@@ -1594,7 +1594,7 @@
         },
         "latest": {
           "name": "Laatste aankomst",
-          "description": "Hoogstens 12 uur na de vroegste aankomst."
+          "description": "Hoogstens 12 uur na de vroegste aankomst en hoogstens 360 dagen vooruit."
         },
         "entry_id": {
           "name": "Zone",
@@ -1646,6 +1646,9 @@
     },
     "arrival_window_wide": {
       "message": "Een aankomstvenster mag hoogstens 12 uur duren. Er is niets gewijzigd."
+    },
+    "arrival_window_far": {
+      "message": "Een aankomstvenster mag hoogstens 360 dagen vooruit liggen. Er is niets gewijzigd."
     }
   }
 }

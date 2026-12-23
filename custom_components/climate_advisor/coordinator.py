@@ -122,6 +122,7 @@ from .blower_learning import STATE_KEY as BLOWER_BALANCE_STATE_KEY
 from .blower_learning import WouldHelp
 from .briefing import BriefingHumidity, BriefingText, generate_briefing
 from .chart_log import ChartStateLog
+from .chart_setback import SetbackHours, setback_band
 from .classifier import DayClassification, ForecastSnapshot, classify_day
 from .comfort_family_decision import (
     COMFORT_MIN_ARMING_MARGIN_F,
@@ -17462,6 +17463,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         hourly_forecast_override: list[dict] | None = None,
         *,
         with_tou_window: bool = True,
+        with_tou_peaks: bool = True,
         occupancy_mode: str | None = None,
     ) -> list[dict]:
         """Compute the target-band schedule for *now* — the single shared implementation
@@ -17518,7 +17520,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 pre_cool_target=_pc_target,
                 tou_precondition_window=self._tou_precondition_window_tuple() if with_tou_window else None,
                 restore_hold=self._occupancy_restore_held_cache,
-                tou_peaks=self._tou_peak_windows(now, timedelta(hours=48)),  # Issue #1984
+                tou_peaks=self._tou_peak_windows(now, timedelta(hours=48)) if with_tou_peaks else (),  # Issue #1984
             )
         )
 
@@ -17551,6 +17553,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     self._chart_away_pending_band(now, thermal_model, hourly_forecast_override, raw_band),
                 ),
                 now,
+                thermal_model,
+                hourly_forecast_override,
             ),
             now,
         )
@@ -17610,45 +17614,50 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("chart away-pending band unavailable", exc_info=True)
             return raw_band
 
-    def _chart_widened_band(self, band: list[dict], now: datetime) -> list[dict]:
-        """Away/Vacation: the high-cost period's hours drawn widened (Issue #1404 mirror).
+    def _chart_widened_band(
+        self,
+        band: list[dict],
+        now: datetime,
+        thermal_model: dict | None = None,
+        hourly_forecast_override: list[dict] | None = None,
+    ) -> list[dict]:
+        """Away/Vacation: the hours drawn as the thermostat holds them (``chart_setback.setback_band``), DISPLAY ONLY.
 
-        Occupant view: during the period the thermostat is told the widened edge (cool 83 F for an Away band
-        60-80 F with a 3 F expansion), which ``select_comfort_band(tou_expansion_f)`` arms and the thresholds quote;
-        the band schedule never carried it (Issue #899 "scoped gap"), so the chart drew 80. Same rule as the selector:
-        a cool day widens the ceiling, a heat day lowers the floor, for ``[schedule_start, window_end)`` only, and only
-        while the house is away/vacation (the chart's away band applies to today). Display only.
+        Occupant view: a high-cost period widens the setback (cool 83 F for an Away band 60-80 F with a 3 F
+        expansion; Issue #1404), and "When away: Off" (#1985) or a period set to Off (#1984) holds the safe
+        temperature. The band schedule (prediction, comfort score, chart_log ``lower``/``upper``) is unchanged.
         """
-        res = getattr(self, "_tou_phase_resolution", None)
         c = getattr(self, "_current_classification", None)
-        if (
-            res is None
-            or c is None
-            or self._occupancy_mode not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
-            or not res.expansion_f
-            or res.schedule_start is None
-            or res.window_end is None
-            or c.hvac_mode not in ("cool", "heat")
-        ):
+        occ = self._occupancy_mode
+        if c is None or occ not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
             return band
-        exp = float(res.expansion_f)
         try:
-            out = []
-            for e in band:
-                ts = datetime.fromisoformat(str(e.get("ts")))
-                at = now if ts <= now < ts + timedelta(hours=1) else ts  # the hour in force now follows now
-                if (
-                    res.schedule_start <= at < res.window_end
-                    and e.get("lower") is not None
-                    and e.get("upper") is not None
-                ):
-                    if c.hvac_mode == "cool":
-                        e = {**e, "upper": round(float(e["upper"]) + exp, 1)}
-                    else:
-                        e = {**e, "lower": round(float(e["lower"]) - exp, 1)}
-                out.append(e)
-            return out
-        except TypeError, ValueError:
+            res = getattr(self, "_tou_phase_resolution", None)
+            bank = self._tou_precondition_window_tuple()
+            hold = self.current_hold(now)
+            return setback_band(
+                band,
+                SetbackHours(
+                    now=now,
+                    occupancy_mode=occ,
+                    config=self.config,
+                    day_mode=c.hvac_mode,
+                    expansion_f=float(getattr(res, "expansion_f", None) or 0.0),
+                    widen_start=getattr(res, "schedule_start", None),
+                    widen_end=getattr(res, "window_end", None),
+                    bank_start=bank[0] if bank else None,
+                    bank_end=bank[1] if bank else None,
+                    away_pending=occ == OCCUPANCY_AWAY
+                    and getattr(self, "_occupancy_away_timer_cancel", None) is not None,
+                    bank_owns_now=hold is not None and hold.bank is not None,
+                    hold_now=hold.safety_hold if hold is not None else None,
+                    hold_at=lambda at: self._engine_planned_safety_hold(occ, at),
+                ),
+                lambda: self._build_target_band_for(
+                    now, thermal_model, hourly_forecast_override, with_tou_window=False, with_tou_peaks=False
+                ),
+            )
+        except Exception:  # noqa: BLE001 - a display layer must never break the chart
             _LOGGER.debug("chart widened band unavailable", exc_info=True)
             return band
 

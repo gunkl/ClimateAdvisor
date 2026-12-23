@@ -439,6 +439,7 @@ def read_next_action_edges(session: Any, armed: Armed) -> tuple[Shown | None, li
 def read_ode_ceiling(session: Any, armed: Armed) -> Shown | None:
     """The ceiling the ODE guard hands off at, when the guard can apply (cooling-family day, occupied, awake)."""
     from custom_components.climate_advisor.automation import awake_comfort_edges  # noqa: PLC0415
+    from custom_components.climate_advisor.comfort_periods import comfort_setting  # noqa: PLC0415
 
     coord = session.coordinator
     engine = session.engine
@@ -450,7 +451,9 @@ def read_ode_ceiling(session: Any, armed: Armed) -> Shown | None:
     # Issue #1093: the same sealed decision the live guard and the chart forecast make, so a sealed
     # whole-house-fan home's hand-off is probed (an unsealed one has none, by design).
     threshold = engine._ceiling_threshold(
-        float(coord.config.get("comfort_cool", 75.0)), house_sealed=engine._whf_house_sealed_with_known_sensors()
+        # Issue #2004: what the live guard is given (``_resolve_classification_fsm_state``), a comfort period included
+        float(comfort_setting(coord.config, "comfort_cool", 75.0)),
+        house_sealed=engine._whf_house_sealed_with_known_sensors(),
     )
     if threshold is None:
         return None  # whole-house-fan mode with a window open / sensor unknown has no ceiling hand-off

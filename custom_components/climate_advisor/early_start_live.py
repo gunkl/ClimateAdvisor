@@ -39,6 +39,7 @@ from .const import (
     OCCUPANCY_VACATION,
 )
 from .early_start import (
+    HANDOVER,
     MODE_HEAT,
     SOURCE_WAKE,
     STATE_BLOCKED,
@@ -276,9 +277,10 @@ class EarlyStartLive:
         self._since = since
         done = before.done if before is not None else None
         for start in before.starts if before is not None else ():
-            if start.state == STATE_RUNNING and start.target.source == SOURCE_WAKE and start.target.ready_at <= now:
+            if start.state == STATE_RUNNING and start.target.ready_at <= now:
                 done = start
-        self._store(tuple(kept), done if done is not None and now < done.target.ready_at + MORNING_RAMP else None)
+        after = MORNING_RAMP if done is not None and done.target.source == SOURCE_WAKE else HANDOVER
+        self._store(tuple(kept), done if done is not None and now < done.target.ready_at + after else None)
         self._arm(now)
         if changed:
             c._spawn(c._async_save_state())  # noqa: SLF001 - a restart goes on from here

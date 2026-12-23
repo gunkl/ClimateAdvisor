@@ -101,12 +101,16 @@
         "data": {
           "linked_main_zone": "Zone principale",
           "linked_follow_occupancy": "Suivre la présence",
-          "linked_follow_high_cost": "Suivre les heures de pointe"
+          "linked_follow_high_cost": "Suivre les heures de pointe",
+          "linked_heating_order": "Ordre de chauffage",
+          "linked_cooling_order": "Ordre de refroidissement"
         },
         "data_description": {
           "linked_main_zone": "La zone qui chauffe ou refroidit aussi cette pièce. La pièce garde ses températures, son horaire et son apprentissage, et apprend son propre appareil séparément de la chaleur de la zone principale.",
           "linked_follow_occupancy": "Activé : cette pièce utilise les interrupteurs présence, vacances et invités de la zone principale. Si la zone principale n’en a pas, ceux de la pièce restent utilisés.",
-          "linked_follow_high_cost": "Activé : cette pièce utilise les plages tarifaires de la zone principale. Si la zone principale n’en a pas, celles de la pièce restent utilisées."
+          "linked_follow_high_cost": "Activé : cette pièce utilise les plages tarifaires de la zone principale. Si la zone principale n’en a pas, celles de la pièce restent utilisées.",
+          "linked_heating_order": "Qui chauffe en premier quand cette pièce et la zone principale ont besoin de chaleur. Celle qui attend reste un peu plus fraîche que sa cible, et s’y met si elle est encore fraîche après une heure. Utilisé seulement si Chauffage de la maison, dans la zone principale, est sur Chaque zone selon son ordre. S’applique tout de suite.",
+          "linked_cooling_order": "Qui refroidit en premier quand cette pièce et la zone principale ont besoin de fraîcheur. Celle qui attend reste un peu plus chaude que sa cible, et s’y met si elle est encore chaude après une heure. S’applique tout de suite."
         }
       },
       "occupancy": {
@@ -220,6 +224,7 @@
           "scheduler": "Planificateur heures pleines/creuses",
           "comfort_periods": "Périodes de confort",
           "linked_zone": "Zones liées",
+          "linked_house": "Chauffage de la maison",
           "notifications": "Notifications",
           "advanced": "Apprentissage et comportement",
           "classification_thresholds": "Seuils des types de journée",
@@ -599,12 +604,34 @@
         "data": {
           "linked_main_zone": "Zone principale",
           "linked_follow_occupancy": "Suivre la présence",
-          "linked_follow_high_cost": "Suivre les heures de pointe"
+          "linked_follow_high_cost": "Suivre les heures de pointe",
+          "linked_heating_order": "Ordre de chauffage",
+          "linked_cooling_order": "Ordre de refroidissement"
         },
         "data_description": {
           "linked_main_zone": "La zone qui chauffe ou refroidit aussi cette pièce. La pièce garde ses températures, son horaire et son apprentissage, et apprend son propre appareil séparément de la chaleur de la zone principale.",
           "linked_follow_occupancy": "Activé : cette pièce utilise les interrupteurs présence, vacances et invités de la zone principale. Si la zone principale n’en a pas, ceux de la pièce restent utilisés.",
-          "linked_follow_high_cost": "Activé : cette pièce utilise les plages tarifaires de la zone principale. Si la zone principale n’en a pas, celles de la pièce restent utilisées."
+          "linked_follow_high_cost": "Activé : cette pièce utilise les plages tarifaires de la zone principale. Si la zone principale n’en a pas, celles de la pièce restent utilisées.",
+          "linked_heating_order": "Qui chauffe en premier quand cette pièce et la zone principale ont besoin de chaleur. Celle qui attend reste un peu plus fraîche que sa cible, et s’y met si elle est encore fraîche après une heure. Utilisé seulement si Chauffage de la maison, dans la zone principale, est sur Chaque zone selon son ordre. S’applique tout de suite.",
+          "linked_cooling_order": "Qui refroidit en premier quand cette pièce et la zone principale ont besoin de fraîcheur. Celle qui attend reste un peu plus chaude que sa cible, et s’y met si elle est encore chaude après une heure. S’applique tout de suite."
+        }
+      },
+      "linked_house": {
+        "title": "Chauffage de la maison",
+        "description": "Pour une zone principale avec des pièces liées : ce qui chauffe la maison. Si cet équipement ne répond plus, l’autre prend le relais selon le réglage de relève de secours ci-dessous.",
+        "data": {
+          "linked_house_heating": "Chauffage de la maison",
+          "backup_takeover_delay_seconds": "Délai avant relève",
+          "backup_takeover": "Relève de secours",
+          "backup_takeover_margin_f": "Marge de relève",
+          "switch_back_delay_seconds": "Attente avant le retour"
+        },
+        "data_description": {
+          "linked_house_heating": "Chaque zone selon son ordre : chaque zone chauffe pour elle-même, et la priorité se règle dans chaque pièce. La zone principale chauffe la maison : les chauffages propres aux pièces restent éteints. Les pièces se chauffent elles-mêmes : l’équipement principal reste éteint, donc les espaces sans chauffage propre sont plus froids. Quel que soit votre choix, une zone chauffe toujours à sa température minimale sûre. Le refroidissement ne change pas. S’applique tout de suite.",
+          "backup_takeover_delay_seconds": "Combien de temps le thermostat utilisé doit rester sans réponse avant que l’autre prenne le relais, y compris après un redémarrage. Une courte coupure Wi-Fi ne change alors rien. S’applique tout de suite.",
+          "backup_takeover": "Ce qui se passe quand le thermostat utilisé ne répond plus. Tout de suite : l’autre prend le relais une fois le délai écoulé. Seulement s’il fait trop froid ou trop chaud : il prend le relais seulement si la pièce dépasse de la marge la température de chauffage ou de refroidissement en vigueur. Jamais, juste prévenir : vous recevez une notification et l’autre reste éteint. Quel que soit votre choix, il prend quand même le relais si la pièce dépasse votre température minimale ou maximale sûre. S’applique tout de suite.",
+          "backup_takeover_margin_f": "Avec Seulement s’il fait trop froid ou trop chaud : de combien la pièce peut dépasser la température de chauffage ou de refroidissement en vigueur avant que l’autre thermostat prenne le relais. S’applique tout de suite.",
+          "switch_back_delay_seconds": "Une fois que l’autre thermostat a pris le relais : combien de temps le premier doit répondre sans interruption avant de reprendre sa tâche. S’il décroche de nouveau, l’attente recommence. Entre-temps, l’autre garde la maison confortable. 0 = retour immédiat. S’applique tout de suite."
         }
       },
       "notifications": {
@@ -1256,6 +1283,30 @@
           "second": "Second",
           "both": "Les deux"
         }
+      },
+      "linked_house_heating": {
+        "name": "Chauffage de la maison",
+        "state": {
+          "each_zone": "Chaque zone selon son ordre",
+          "main_zone": "La zone principale chauffe la maison",
+          "rooms": "Les pièces se chauffent elles-mêmes"
+        }
+      },
+      "linked_heating_order": {
+        "name": "Ordre de chauffage",
+        "state": {
+          "together": "Ensemble",
+          "room_first": "Cette pièce d’abord",
+          "main_first": "Zone principale d’abord"
+        }
+      },
+      "linked_cooling_order": {
+        "name": "Ordre de refroidissement",
+        "state": {
+          "together": "Ensemble",
+          "room_first": "Cette pièce d’abord",
+          "main_first": "Zone principale d’abord"
+        }
       }
     }
   },
@@ -1410,6 +1461,20 @@
         "setback": "Températures d’absence",
         "off_vacation": "Arrêt en vacances",
         "off_away_vacation": "Arrêt en absence ou en vacances"
+      }
+    },
+    "linked_house_heating": {
+      "options": {
+        "each_zone": "Chaque zone selon son ordre",
+        "main_zone": "La zone principale chauffe la maison",
+        "rooms": "Les pièces se chauffent elles-mêmes"
+      }
+    },
+    "linked_order": {
+      "options": {
+        "together": "Ensemble",
+        "room_first": "Cette pièce d’abord",
+        "main_first": "Zone principale d’abord"
       }
     }
   },

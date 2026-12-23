@@ -415,5 +415,20 @@
   "settings.group.linked.title": "連結區域",
   "settings.group.linked.blurb": "此房間所屬的主要區域，以及從該區域沿用的設定。",
   "settings.switch_back_delay_seconds.description": "另一台溫控器接手後，原來那台必須持續回應這麼久才能恢復工作。如果再次中斷，則重新開始等待。在此期間由另一台保持室內舒適。0 表示立即切換回來。立即生效。",
-  "settings.switch_back_delay_seconds.label": "切換回來前的等待時間"
+  "settings.switch_back_delay_seconds.label": "切換回來前的等待時間",
+  "settings.linked_house_heating.label": "全屋暖氣",
+  "settings.linked_house_heating.description": "各區域依自己的順序：每個區域各自供暖，誰先供暖在每個房間中設定。主要區域為全屋供暖：房間自己的暖氣設備保持關閉。各房間自行供暖：主要設備保持關閉，因此沒有自己暖氣設備的空間會較涼。無論如何選擇，區域在最低安全溫度時仍會供暖。冷氣不受影響。立即生效。",
+  "settings.linked_heating_order.label": "供暖順序",
+  "settings.linked_heating_order.description": "當此房間和主要區域都需要供暖時，誰先供暖。等待的一方會比目標略涼，一小時後仍偏涼則一起供暖。僅在主要區域的全屋暖氣為「各區域依自己的順序」時使用。立即生效。",
+  "settings.linked_cooling_order.label": "製冷順序",
+  "settings.linked_cooling_order.description": "當此房間和主要區域都需要製冷時，誰先製冷。等待的一方會比目標略熱，一小時後仍偏熱則一起製冷。立即生效。",
+  "settings.enum.linked_house_heating.each_zone": "各區域依自己的順序",
+  "settings.enum.linked_house_heating.main_zone": "主要區域為全屋供暖",
+  "settings.enum.linked_house_heating.rooms": "各房間自行供暖",
+  "settings.enum.linked_heating_order.together": "同時",
+  "settings.enum.linked_heating_order.room_first": "此房間優先",
+  "settings.enum.linked_heating_order.main_first": "主要區域優先",
+  "settings.enum.linked_cooling_order.together": "同時",
+  "settings.enum.linked_cooling_order.room_first": "此房間優先",
+  "settings.enum.linked_cooling_order.main_first": "主要區域優先"
 }

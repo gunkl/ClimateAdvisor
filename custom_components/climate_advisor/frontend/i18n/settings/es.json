@@ -415,5 +415,20 @@
   "settings.group.linked.title": "Zonas vinculadas",
   "settings.group.linked.blurb": "La zona principal de esta habitación y lo que usa de ella.",
   "settings.switch_back_delay_seconds.description": "Cuando el otro termostato ya ha tomado el relevo: cuánto tiempo debe responder el primero sin interrupción antes de recuperar su tarea. Si vuelve a fallar, la espera empieza de nuevo. Mientras tanto, el otro mantiene la casa confortable. Con 0 vuelve al momento. Se aplica al momento.",
-  "settings.switch_back_delay_seconds.label": "Espera antes de volver"
+  "settings.switch_back_delay_seconds.label": "Espera antes de volver",
+  "settings.linked_house_heating.label": "Calefacción de la casa",
+  "settings.linked_house_heating.description": "Cada zona según su orden: cada zona se calienta por su cuenta y quién va primero se elige en cada habitación. La zona principal calienta la casa: los calefactores propios de las habitaciones quedan apagados. Las habitaciones se calientan solas: el equipo principal queda apagado, así que los espacios sin calefactor propio estarán más fríos. Elijas lo que elijas, una zona sigue calentando en su temperatura mínima segura. La refrigeración no cambia. Se aplica al instante.",
+  "settings.linked_heating_order.label": "Orden de calefacción",
+  "settings.linked_heating_order.description": "Quién calienta primero cuando esta habitación y la zona principal necesitan calor. La que espera queda un poco más fría que su objetivo y se suma si sigue fría tras una hora. Solo se usa mientras Calefacción de la casa, en la zona principal, esté en Cada zona según su orden. Se aplica al instante.",
+  "settings.linked_cooling_order.label": "Orden de refrigeración",
+  "settings.linked_cooling_order.description": "Quién enfría primero cuando esta habitación y la zona principal necesitan frío. La que espera queda un poco más cálida que su objetivo y se suma si sigue cálida tras una hora. Se aplica al instante.",
+  "settings.enum.linked_house_heating.each_zone": "Cada zona según su orden",
+  "settings.enum.linked_house_heating.main_zone": "La zona principal calienta la casa",
+  "settings.enum.linked_house_heating.rooms": "Las habitaciones se calientan solas",
+  "settings.enum.linked_heating_order.together": "A la vez",
+  "settings.enum.linked_heating_order.room_first": "Esta habitación primero",
+  "settings.enum.linked_heating_order.main_first": "Zona principal primero",
+  "settings.enum.linked_cooling_order.together": "A la vez",
+  "settings.enum.linked_cooling_order.room_first": "Esta habitación primero",
+  "settings.enum.linked_cooling_order.main_first": "Zona principal primero"
 }

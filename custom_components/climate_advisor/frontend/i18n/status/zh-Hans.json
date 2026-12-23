@@ -307,5 +307,13 @@
   "status.hold.peak_off_heat": "高价时段内供暖关闭，直到最低安全温度 {heat}",
   "status.hold.peak_off_heat_lc": "高价时段内供暖关闭，直到最低安全温度 {heat}",
   "status.hold.peak_off_cool": "高价时段内制冷关闭，直到最高安全温度 {cool}",
-  "status.hold.peak_off_cool_lc": "高价时段内制冷关闭，直到最高安全温度 {cool}"
+  "status.hold.peak_off_cool_lc": "高价时段内制冷关闭，直到最高安全温度 {cool}",
+  "status.hold.band_linked": "关联区域范围",
+  "status.hold.linked_rooms_heat": "各房间自行供暖；此区域仅在最低安全温度 {temp} 时供暖",
+  "status.hold.linked_rooms_heat_lc": "各房间自行供暖；此区域仅在最低安全温度 {temp} 时供暖",
+  "status.hold.linked_main_heats": "{zone} 为全屋供暖；此区域仅在最低安全温度 {temp} 时供暖",
+  "status.hold.linked_opposite": "{zone} 更需要{family, select, cool {制冷} other {供暖}}，因此此区域等待，而不是与其对抗",
+  "status.hold.linked_first": "{zone} {family, select, cool {先制冷；此区域等待，比目标略热} other {先供暖；此区域等待，比目标略凉}}",
+  "status.hold.linked_standing_in_main": "{zone} 没有响应，因此由此区域为全屋供暖",
+  "status.hold.linked_standing_in_room": "{zone} 没有响应，因此此房间自行供暖"
 }

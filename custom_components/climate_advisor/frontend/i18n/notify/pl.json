@@ -129,5 +129,8 @@
   "notify.entity_consequence_awake_schedule": "Dopóki Climate Advisor nie może go odczytać, obowiązują zwykła godzina pobudki i pora snu.",
   "notify.entity.comfort_period": "Harmonogram okresu komfortu",
   "notify.entity_consequence_comfort_period": "Climate Advisor nie wie, czy jest włączony, więc do czasu ponownego odczytu obowiązują Twoje zwykłe temperatury komfortu.",
-  "notify.entity.heating_output_entity": "Encja „moc ogrzewania”"
+  "notify.entity.heating_output_entity": "Encja „moc ogrzewania”",
+  "notify.linked_main_stands_in": "{zone} nie odpowiada. {main} ogrzewa cały dom, dopóki strefa nie wróci.",
+  "notify.linked_rooms_stand_in": "{zone} nie odpowiada. Powiązane pokoje ogrzewają się same, dopóki strefa nie wróci.",
+  "notify.linked_heating_back": "{zone} znów odpowiada. Dom jest ogrzewany zgodnie z Twoim wyborem."
 }

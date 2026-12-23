@@ -415,5 +415,20 @@
   "settings.group.linked.title": "Gekoppelde zones",
   "settings.group.linked.blurb": "De hoofdzone van deze kamer, en wat de kamer daarvan gebruikt.",
   "settings.switch_back_delay_seconds.description": "Nadat de andere thermostaat het heeft overgenomen: hoe lang de eerste zonder onderbreking moet reageren voordat die zijn taak terugkrijgt. Valt die weer uit, dan begint het wachten opnieuw. De andere houdt het huis intussen aangenaam. 0 schakelt meteen terug. Geldt meteen.",
-  "settings.switch_back_delay_seconds.label": "Wachttijd voor terugschakelen"
+  "settings.switch_back_delay_seconds.label": "Wachttijd voor terugschakelen",
+  "settings.linked_house_heating.label": "Huisverwarming",
+  "settings.linked_house_heating.description": "Elke zone in eigen volgorde: elke zone verwarmt zichzelf en wie eerst gaat, stel je per kamer in. Hoofdzone verwarmt het huis: de eigen verwarming van de kamers blijft uit. Kamers verwarmen zichzelf: de hoofdinstallatie blijft uit, dus ruimtes zonder eigen verwarming worden koeler. Wat je ook kiest, een zone verwarmt nog steeds bij de laagste veilige temperatuur. Koeling verandert niet. Geldt meteen.",
+  "settings.linked_heating_order.label": "Verwarmingsvolgorde",
+  "settings.linked_heating_order.description": "Wie eerst verwarmt als deze kamer en de hoofdzone allebei warmte nodig hebben. Wie wacht, blijft iets koeler dan het doel en doet mee als het na een uur nog koel is. Alleen gebruikt zolang Huisverwarming in de hoofdzone op Elke zone in eigen volgorde staat. Geldt meteen.",
+  "settings.linked_cooling_order.label": "Koelvolgorde",
+  "settings.linked_cooling_order.description": "Wie eerst koelt als deze kamer en de hoofdzone allebei koeling nodig hebben. Wie wacht, blijft iets warmer dan het doel en doet mee als het na een uur nog warm is. Geldt meteen.",
+  "settings.enum.linked_house_heating.each_zone": "Elke zone in eigen volgorde",
+  "settings.enum.linked_house_heating.main_zone": "Hoofdzone verwarmt het huis",
+  "settings.enum.linked_house_heating.rooms": "Kamers verwarmen zichzelf",
+  "settings.enum.linked_heating_order.together": "Samen",
+  "settings.enum.linked_heating_order.room_first": "Deze kamer eerst",
+  "settings.enum.linked_heating_order.main_first": "Hoofdzone eerst",
+  "settings.enum.linked_cooling_order.together": "Samen",
+  "settings.enum.linked_cooling_order.room_first": "Deze kamer eerst",
+  "settings.enum.linked_cooling_order.main_first": "Hoofdzone eerst"
 }

@@ -307,5 +307,13 @@
   "status.hold.peak_off_heat": "Riscaldamento spento durante la tariffa alta, fino alla temperatura minima sicura, {heat}",
   "status.hold.peak_off_heat_lc": "riscaldamento spento durante la tariffa alta, fino alla temperatura minima sicura, {heat}",
   "status.hold.peak_off_cool": "Raffrescamento spento durante la tariffa alta, fino alla temperatura massima sicura, {cool}",
-  "status.hold.peak_off_cool_lc": "raffrescamento spento durante la tariffa alta, fino alla temperatura massima sicura, {cool}"
+  "status.hold.peak_off_cool_lc": "raffrescamento spento durante la tariffa alta, fino alla temperatura massima sicura, {cool}",
+  "status.hold.band_linked": "intervallo delle zone collegate",
+  "status.hold.linked_rooms_heat": "Le stanze si riscaldano da sole; questa zona riscalda solo alla sua temperatura minima sicura, {temp}",
+  "status.hold.linked_rooms_heat_lc": "le stanze si riscaldano da sole; questa zona riscalda solo alla sua temperatura minima sicura, {temp}",
+  "status.hold.linked_main_heats": "{zone} riscalda la casa; questa zona riscalda solo alla sua temperatura minima sicura, {temp}",
+  "status.hold.linked_opposite": "{zone} ha più bisogno di {family, select, cool {fresco} other {calore}}, quindi questa zona aspetta invece di lavorarle contro",
+  "status.hold.linked_first": "{zone} {family, select, cool {raffresca per prima; questa zona aspetta, un po'' più calda del suo obiettivo} other {riscalda per prima; questa zona aspetta, un po'' più fresca del suo obiettivo}}",
+  "status.hold.linked_standing_in_main": "{zone} non risponde, quindi questa zona riscalda tutta la casa",
+  "status.hold.linked_standing_in_room": "{zone} non risponde, quindi questa stanza si riscalda da sola"
 }

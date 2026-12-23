@@ -619,5 +619,6 @@
   "activity.reason_band_safety_hold": "диапазон безопасных температур [{floor}/{ceiling}] (никого дома, активный={active})",
   "activity.reason_tou_peak_lower": "период высокого тарифа: {mode, select, cool {охлаждение повышено} other {отопление снижено}} на {by} [{floor}/{ceiling}]",
   "activity.reason_tou_peak_off": "период высокого тарифа: {mode, select, cool {охлаждение выключено} other {отопление выключено}} до безопасной температуры [{floor}/{ceiling}]",
-  "activity.tou_peak_floor_reached": "Высокий тариф: комната дошла до {mode, select, cool {максимальной безопасной температуры, {limit}; дальше охлаждает термостат} other {минимальной безопасной температуры, {limit}; дальше греет термостат}}{has_schedule, select, yes { ({schedule_id})} other {}}"
+  "activity.tou_peak_floor_reached": "Высокий тариф: комната дошла до {mode, select, cool {максимальной безопасной температуры, {limit}; дальше охлаждает термостат} other {минимальной безопасной температуры, {limit}; дальше греет термостат}}{has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.reason_band_linked_zone": "диапазон связанных зон [{floor}/{ceiling}] (активный={active})"
 }

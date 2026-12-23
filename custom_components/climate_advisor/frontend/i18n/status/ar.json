@@ -307,5 +307,13 @@
   "status.hold.peak_off_heat": "التدفئة متوقفة خلال فترة الذروة حتى أدنى درجة حرارة آمنة، {heat}",
   "status.hold.peak_off_heat_lc": "التدفئة متوقفة خلال فترة الذروة حتى أدنى درجة حرارة آمنة، {heat}",
   "status.hold.peak_off_cool": "التبريد متوقف خلال فترة الذروة حتى أعلى درجة حرارة آمنة، {cool}",
-  "status.hold.peak_off_cool_lc": "التبريد متوقف خلال فترة الذروة حتى أعلى درجة حرارة آمنة، {cool}"
+  "status.hold.peak_off_cool_lc": "التبريد متوقف خلال فترة الذروة حتى أعلى درجة حرارة آمنة، {cool}",
+  "status.hold.band_linked": "نطاق المناطق المرتبطة",
+  "status.hold.linked_rooms_heat": "الغرف تدفئ نفسها؛ هذه المنطقة تدفئ فقط عند أدنى درجة حرارة آمنة لها، {temp}",
+  "status.hold.linked_rooms_heat_lc": "الغرف تدفئ نفسها؛ هذه المنطقة تدفئ فقط عند أدنى درجة حرارة آمنة لها، {temp}",
+  "status.hold.linked_main_heats": "{zone} تدفئ المنزل؛ هذه المنطقة تدفئ فقط عند أدنى درجة حرارة آمنة لها، {temp}",
+  "status.hold.linked_opposite": "{zone} أحوج إلى {family, select, cool {التبريد} other {التدفئة}}، لذلك تنتظر هذه المنطقة بدل أن تعمل ضدها",
+  "status.hold.linked_first": "{zone} {family, select, cool {تبرّد أولًا؛ تنتظر هذه المنطقة وهي أدفأ قليلًا من هدفها} other {تدفئ أولًا؛ تنتظر هذه المنطقة وهي أبرد قليلًا من هدفها}}",
+  "status.hold.linked_standing_in_main": "{zone} لا تستجيب، لذلك تدفئ هذه المنطقة المنزل كله",
+  "status.hold.linked_standing_in_room": "{zone} لا تستجيب، لذلك تدفئ هذه الغرفة نفسها"
 }

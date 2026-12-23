@@ -307,5 +307,13 @@
   "status.hold.peak_off_heat": "Verwarming uit tijdens het hoge tarief, tot de laagste veilige temperatuur, {heat}",
   "status.hold.peak_off_heat_lc": "verwarming uit tijdens het hoge tarief, tot de laagste veilige temperatuur, {heat}",
   "status.hold.peak_off_cool": "Koeling uit tijdens het hoge tarief, tot de hoogste veilige temperatuur, {cool}",
-  "status.hold.peak_off_cool_lc": "koeling uit tijdens het hoge tarief, tot de hoogste veilige temperatuur, {cool}"
+  "status.hold.peak_off_cool_lc": "koeling uit tijdens het hoge tarief, tot de hoogste veilige temperatuur, {cool}",
+  "status.hold.band_linked": "bereik van gekoppelde zones",
+  "status.hold.linked_rooms_heat": "Kamers verwarmen zichzelf; deze zone verwarmt alleen bij de laagste veilige temperatuur, {temp}",
+  "status.hold.linked_rooms_heat_lc": "kamers verwarmen zichzelf; deze zone verwarmt alleen bij de laagste veilige temperatuur, {temp}",
+  "status.hold.linked_main_heats": "{zone} verwarmt het huis; deze zone verwarmt alleen bij de laagste veilige temperatuur, {temp}",
+  "status.hold.linked_opposite": "{zone} heeft {family, select, cool {koeling} other {warmte}} harder nodig, dus deze zone wacht in plaats van ertegenin te werken",
+  "status.hold.linked_first": "{zone} {family, select, cool {koelt eerst; deze zone wacht, iets warmer dan het doel} other {verwarmt eerst; deze zone wacht, iets koeler dan het doel}}",
+  "status.hold.linked_standing_in_main": "{zone} reageert niet, dus deze zone verwarmt het hele huis",
+  "status.hold.linked_standing_in_room": "{zone} reageert niet, dus deze kamer verwarmt zichzelf"
 }

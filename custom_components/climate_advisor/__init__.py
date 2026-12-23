@@ -886,6 +886,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEntr
 
     # Set up sensor platform
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    linked_zones_live.decide_anew(hass, entry.data, entry.entry_id, "zone loaded")  # Issue #1986
 
     # Issue #1637 (quality scale action-setup): the six zone-scoped services are registered once, in
     # async_setup() (services.py), not here.
@@ -982,6 +983,7 @@ async def _async_apply_schedule_times(hass: HomeAssistant, entry: ClimateAdvisor
     coordinator.switch_back.apply_setting(entry.data)  # and the wait before switching back
     # Issue #1985: each thermostat's "When away" choice applies live too (re-planned at once while nobody is home).
     coordinator.apply_away_strategy(entry.data)
+    coordinator.apply_linked_settings(entry.data)  # Issue #1986: who goes first, what heats the house
     # Issue #1882: the fireplace blower option applies live too.
     coordinator.apply_fireplace_blower_circulation(
         entry.data.get(CONF_FIREPLACE_BLOWER_CIRCULATION, DEFAULT_FIREPLACE_BLOWER_CIRCULATION)
@@ -1010,6 +1012,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     ):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     linked_zones_live.unlink_rooms(hass, entry)  # Issue #1986: its rooms become ordinary zones, with a notice
+    linked_zones_live.decide_anew(hass, entry.data, entry.entry_id, "zone deleted")
     _update_builtin_claude_removed_issue(hass, removing_entry_id=entry.entry_id)  # Issue #1650
     # Issue #1880: the install is down to one zone: the "Ambiguous zone selection" card's problem is gone.
     if zone_registry.active_zone_count(hass, excluding=entry.entry_id) <= 1:
@@ -1035,7 +1038,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEnt
     # not depend on that ordering.
     remaining = [eid for eid in zone_registry.loaded_zones(hass) if eid != entry.entry_id]
     if entry.disabled_by is not None:
-        linked_zones_live.update_rooms(hass, entry.entry_id)  # Issue #1986: a disabled main zone is not followed
+        coordinator.linked_group.release()  # Issue #1986: its rooms are on their own
+        linked_zones_live.update_rooms(hass, entry.entry_id)  # and no longer follow it
+        linked_zones_live.decide_anew(hass, entry.data, entry.entry_id, "zone disabled")
 
     # Issue #796 Transitional Safety Window: clear side of the zone_resolution_ambiguous Repairs issue once the
     # install is down to one zone. Issue #1880: counted from the configured, not-disabled zones (this one included),

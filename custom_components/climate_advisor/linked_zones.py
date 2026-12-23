@@ -30,8 +30,11 @@ from .const import (
     CONF_GUEST_TOGGLE_INVERT,
     CONF_HOME_TOGGLE,
     CONF_HOME_TOGGLE_INVERT,
+    CONF_LINKED_COOLING_ORDER,
     CONF_LINKED_FOLLOW_HIGH_COST,
     CONF_LINKED_FOLLOW_OCCUPANCY,
+    CONF_LINKED_HEATING_ORDER,
+    CONF_LINKED_HOUSE_HEATING,
     CONF_LINKED_MAIN_ZONE,
     CONF_VACATION_TOGGLE,
     CONF_VACATION_TOGGLE_INVERT,
@@ -40,7 +43,19 @@ from .const import (
 #: Entry data key of a room zone's link: the main zone's config entry id. No key: an ordinary zone.
 LINK_MAIN = CONF_LINKED_MAIN_ZONE
 #: Everything a link saves; an ordinary zone has none of these keys.
-LINK_KEYS: tuple[str, ...] = (CONF_LINKED_MAIN_ZONE, CONF_LINKED_FOLLOW_OCCUPANCY, CONF_LINKED_FOLLOW_HIGH_COST)
+LINK_KEYS: tuple[str, ...] = (
+    CONF_LINKED_MAIN_ZONE,
+    CONF_LINKED_FOLLOW_OCCUPANCY,
+    CONF_LINKED_FOLLOW_HIGH_COST,
+    CONF_LINKED_HEATING_ORDER,
+    CONF_LINKED_COOLING_ORDER,
+)
+#: The choices that apply at once (a selector or Settings): a room's two orders, a main zone's house-wide choice.
+LINKED_CHOICE_KEYS: tuple[str, ...] = (
+    CONF_LINKED_HEATING_ORDER,
+    CONF_LINKED_COOLING_ORDER,
+    CONF_LINKED_HOUSE_HEATING,
+)
 #: One main zone and at most this many room zones (owner decision 2026-12-23).
 MAX_ROOM_ZONES = 5
 

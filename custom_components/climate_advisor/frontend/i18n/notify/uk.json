@@ -129,5 +129,8 @@
   "notify.entity_consequence_awake_schedule": "Доки Climate Advisor не може його прочитати, діють звичайні час пробудження і час сну.",
   "notify.entity.comfort_period": "Розклад періоду комфорту",
   "notify.entity_consequence_comfort_period": "Climate Advisor не може визначити, чи він увімкнений, тож до наступної відповіді діють звичайні комфортні температури.",
-  "notify.entity.heating_output_entity": "Сутність «потужність опалення»"
+  "notify.entity.heating_output_entity": "Сутність «потужність опалення»",
+  "notify.linked_main_stands_in": "{zone} не відповідає. {main} опалює весь будинок, доки зв’язок не повернеться.",
+  "notify.linked_rooms_stand_in": "{zone} не відповідає. Пов’язані кімнати гріють себе самі, доки зв’язок не повернеться.",
+  "notify.linked_heating_back": "{zone} знову відповідає. Будинок опалюється так, як ви вибрали."
 }

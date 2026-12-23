@@ -101,12 +101,16 @@
         "data": {
           "linked_main_zone": "Zona principal",
           "linked_follow_occupancy": "Seguir em casa/ausente",
-          "linked_follow_high_cost": "Seguir as horas de ponta"
+          "linked_follow_high_cost": "Seguir as horas de ponta",
+          "linked_heating_order": "Ordem de aquecimento",
+          "linked_cooling_order": "Ordem de arrefecimento"
         },
         "data_description": {
           "linked_main_zone": "A zona que também aquece ou arrefece esta divisão. A divisão mantém as suas temperaturas, horário e aprendizagem, e aprende o seu próprio equipamento à parte do calor da zona principal.",
           "linked_follow_occupancy": "Ligado: esta divisão usa as alternâncias de presença, férias e convidados da zona principal. Se a zona principal não tiver nenhuma, continuam em uso as da divisão.",
-          "linked_follow_high_cost": "Ligado: esta divisão usa os horários de tarifas da zona principal. Se a zona principal não tiver nenhum, continuam em uso os da divisão."
+          "linked_follow_high_cost": "Ligado: esta divisão usa os horários de tarifas da zona principal. Se a zona principal não tiver nenhum, continuam em uso os da divisão.",
+          "linked_heating_order": "Quem aquece primeiro quando esta divisão e a zona principal precisam de calor. Quem espera fica um pouco mais frio do que o seu objetivo e junta-se se ainda estiver frio ao fim de uma hora. Só se usa enquanto Aquecimento da casa, na zona principal, estiver em Cada zona pela sua ordem. Aplica-se de imediato.",
+          "linked_cooling_order": "Quem arrefece primeiro quando esta divisão e a zona principal precisam de frio. Quem espera fica um pouco mais quente do que o seu objetivo e junta-se se ainda estiver quente ao fim de uma hora. Aplica-se de imediato."
         }
       },
       "occupancy": {
@@ -220,6 +224,7 @@
           "scheduler": "Agendador de tarifas",
           "comfort_periods": "Períodos de conforto",
           "linked_zone": "Zonas ligadas",
+          "linked_house": "Aquecimento da casa",
           "notifications": "Notificações",
           "advanced": "Aprendizagem e comportamento",
           "classification_thresholds": "Limites por tipo de dia",
@@ -599,12 +604,34 @@
         "data": {
           "linked_main_zone": "Zona principal",
           "linked_follow_occupancy": "Seguir em casa/ausente",
-          "linked_follow_high_cost": "Seguir as horas de ponta"
+          "linked_follow_high_cost": "Seguir as horas de ponta",
+          "linked_heating_order": "Ordem de aquecimento",
+          "linked_cooling_order": "Ordem de arrefecimento"
         },
         "data_description": {
           "linked_main_zone": "A zona que também aquece ou arrefece esta divisão. A divisão mantém as suas temperaturas, horário e aprendizagem, e aprende o seu próprio equipamento à parte do calor da zona principal.",
           "linked_follow_occupancy": "Ligado: esta divisão usa as alternâncias de presença, férias e convidados da zona principal. Se a zona principal não tiver nenhuma, continuam em uso as da divisão.",
-          "linked_follow_high_cost": "Ligado: esta divisão usa os horários de tarifas da zona principal. Se a zona principal não tiver nenhum, continuam em uso os da divisão."
+          "linked_follow_high_cost": "Ligado: esta divisão usa os horários de tarifas da zona principal. Se a zona principal não tiver nenhum, continuam em uso os da divisão.",
+          "linked_heating_order": "Quem aquece primeiro quando esta divisão e a zona principal precisam de calor. Quem espera fica um pouco mais frio do que o seu objetivo e junta-se se ainda estiver frio ao fim de uma hora. Só se usa enquanto Aquecimento da casa, na zona principal, estiver em Cada zona pela sua ordem. Aplica-se de imediato.",
+          "linked_cooling_order": "Quem arrefece primeiro quando esta divisão e a zona principal precisam de frio. Quem espera fica um pouco mais quente do que o seu objetivo e junta-se se ainda estiver quente ao fim de uma hora. Aplica-se de imediato."
+        }
+      },
+      "linked_house": {
+        "title": "Aquecimento da casa",
+        "description": "Para uma zona principal com divisões ligadas: o que aquece a casa. Se esse equipamento deixar de responder, o outro assume conforme a opção de reserva abaixo.",
+        "data": {
+          "linked_house_heating": "Aquecimento da casa",
+          "backup_takeover_delay_seconds": "Atraso da substituição",
+          "backup_takeover": "Substituição de reserva",
+          "backup_takeover_margin_f": "Margem da substituição",
+          "switch_back_delay_seconds": "Espera antes de voltar"
+        },
+        "data_description": {
+          "linked_house_heating": "Cada zona pela sua ordem: cada zona aquece por si e quem vai primeiro define-se em cada divisão. A zona principal aquece a casa: os aquecedores próprios das divisões ficam desligados. As divisões aquecem-se sozinhas: o equipamento principal fica desligado, por isso os espaços sem aquecedor próprio ficam mais frios. Seja qual for a escolha, uma zona aquece sempre na sua temperatura mínima segura. O arrefecimento não muda. Aplica-se de imediato.",
+          "backup_takeover_delay_seconds": "Quanto tempo o termostato em uso tem de ficar sem responder antes de o outro assumir, também após um reinício. Assim, uma breve falha de Wi-Fi não muda nada. Aplica-se de imediato.",
+          "backup_takeover": "O que acontece quando o termostato em uso deixa de responder. De imediato: o outro assume quando o atraso passar. Só se estiver frio ou calor demais: só assume se a divisão passar a temperatura de aquecimento ou arrefecimento em vigor pela margem. Nunca, só avisar: recebe um aviso e o outro fica desligado. Seja qual for a escolha, ele assume na mesma se a divisão passar a sua temperatura segura mais baixa ou mais alta. Aplica-se de imediato.",
+          "backup_takeover_margin_f": "Com Só se estiver frio ou calor demais: quanto a divisão pode passar da temperatura de aquecimento ou arrefecimento em vigor antes de o outro termostato assumir. Aplica-se de imediato.",
+          "switch_back_delay_seconds": "Depois de o outro termostato ter assumido: quanto tempo o primeiro tem de responder sem interrupção antes de recuperar a sua tarefa. Se voltar a falhar, a espera recomeça. Entretanto, o outro mantém a casa confortável. 0 volta de imediato. Aplica-se de imediato."
         }
       },
       "notifications": {
@@ -1256,6 +1283,30 @@
           "second": "Segundo",
           "both": "Ambos"
         }
+      },
+      "linked_house_heating": {
+        "name": "Aquecimento da casa",
+        "state": {
+          "each_zone": "Cada zona pela sua ordem",
+          "main_zone": "A zona principal aquece a casa",
+          "rooms": "As divisões aquecem-se sozinhas"
+        }
+      },
+      "linked_heating_order": {
+        "name": "Ordem de aquecimento",
+        "state": {
+          "together": "Em conjunto",
+          "room_first": "Esta divisão primeiro",
+          "main_first": "Zona principal primeiro"
+        }
+      },
+      "linked_cooling_order": {
+        "name": "Ordem de arrefecimento",
+        "state": {
+          "together": "Em conjunto",
+          "room_first": "Esta divisão primeiro",
+          "main_first": "Zona principal primeiro"
+        }
       }
     }
   },
@@ -1410,6 +1461,20 @@
         "setback": "Temperaturas de ausência",
         "off_vacation": "Desligado em férias",
         "off_away_vacation": "Desligado na ausência ou férias"
+      }
+    },
+    "linked_house_heating": {
+      "options": {
+        "each_zone": "Cada zona pela sua ordem",
+        "main_zone": "A zona principal aquece a casa",
+        "rooms": "As divisões aquecem-se sozinhas"
+      }
+    },
+    "linked_order": {
+      "options": {
+        "together": "Em conjunto",
+        "room_first": "Esta divisão primeiro",
+        "main_first": "Zona principal primeiro"
       }
     }
   },

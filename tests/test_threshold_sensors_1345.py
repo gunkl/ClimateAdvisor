@@ -301,6 +301,16 @@ class TestSymmetry:
             safety_hold=SafetyHold(heat=True, cool=True),
         )
         seen.add(held.context)
+        # Issue #1986: a zone that holds back for a linked zone
+        waits = select_comfort_band(
+            c,
+            _CONFIG,
+            occupancy_mode="home",
+            in_sleep_window=False,
+            aggressive_savings=False,
+            safety_hold=SafetyHold(reasons=("linked",), back_heat_f=1.0),
+        )
+        seen.add(waits.context)
         # Issue #1984 (part B): a "Lower" high-cost period at home labels its band tou_peak_lower.
         from custom_components.climate_advisor.engine_inputs import DURING_LOWER, TouPeak  # noqa: PLC0415
 

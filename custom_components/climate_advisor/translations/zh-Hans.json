@@ -101,12 +101,16 @@
         "data": {
           "linked_main_zone": "主区域",
           "linked_follow_occupancy": "跟随在家/外出",
-          "linked_follow_high_cost": "跟随高峰时段"
+          "linked_follow_high_cost": "跟随高峰时段",
+          "linked_heating_order": "供暖顺序",
+          "linked_cooling_order": "制冷顺序"
         },
         "data_description": {
           "linked_main_zone": "同时为这个房间供暖或制冷的区域。房间保留自己的温度、时间表和学习，并将自身设备的效果与主区域的热量分开学习。",
           "linked_follow_occupancy": "开启：此房间使用主区域的在家/外出、度假和访客开关。如果主区域没有设置，则继续使用房间自己的开关。",
-          "linked_follow_high_cost": "开启：此房间使用主区域的分时电价计划。如果主区域没有设置，则继续使用房间自己的计划。"
+          "linked_follow_high_cost": "开启：此房间使用主区域的分时电价计划。如果主区域没有设置，则继续使用房间自己的计划。",
+          "linked_heating_order": "当此房间和主区域都需要供暖时，谁先供暖。等待的一方会比目标略凉，一小时后仍偏凉则一起供暖。仅当主区域的全屋供暖为“各区域按自己的顺序”时使用。立即生效。",
+          "linked_cooling_order": "当此房间和主区域都需要制冷时，谁先制冷。等待的一方会比目标略热，一小时后仍偏热则一起制冷。立即生效。"
         }
       },
       "occupancy": {
@@ -220,6 +224,7 @@
           "scheduler": "分时电价调度器",
           "comfort_periods": "舒适时段",
           "linked_zone": "关联区域",
+          "linked_house": "全屋供暖",
           "notifications": "通知",
           "advanced": "学习与行为",
           "classification_thresholds": "日类型阈值",
@@ -599,12 +604,34 @@
         "data": {
           "linked_main_zone": "主区域",
           "linked_follow_occupancy": "跟随在家/外出",
-          "linked_follow_high_cost": "跟随高峰时段"
+          "linked_follow_high_cost": "跟随高峰时段",
+          "linked_heating_order": "供暖顺序",
+          "linked_cooling_order": "制冷顺序"
         },
         "data_description": {
           "linked_main_zone": "同时为这个房间供暖或制冷的区域。房间保留自己的温度、时间表和学习，并将自身设备的效果与主区域的热量分开学习。",
           "linked_follow_occupancy": "开启：此房间使用主区域的在家/外出、度假和访客开关。如果主区域没有设置，则继续使用房间自己的开关。",
-          "linked_follow_high_cost": "开启：此房间使用主区域的分时电价计划。如果主区域没有设置，则继续使用房间自己的计划。"
+          "linked_follow_high_cost": "开启：此房间使用主区域的分时电价计划。如果主区域没有设置，则继续使用房间自己的计划。",
+          "linked_heating_order": "当此房间和主区域都需要供暖时，谁先供暖。等待的一方会比目标略凉，一小时后仍偏凉则一起供暖。仅当主区域的全屋供暖为“各区域按自己的顺序”时使用。立即生效。",
+          "linked_cooling_order": "当此房间和主区域都需要制冷时，谁先制冷。等待的一方会比目标略热，一小时后仍偏热则一起制冷。立即生效。"
+        }
+      },
+      "linked_house": {
+        "title": "全屋供暖",
+        "description": "适用于有关联房间的主区域：由什么为住宅供暖。如果该设备停止响应，另一台会按下方的备用接管设置接手。",
+        "data": {
+          "linked_house_heating": "全屋供暖",
+          "backup_takeover_delay_seconds": "备用接管延迟",
+          "backup_takeover": "备用接管",
+          "backup_takeover_margin_f": "备用接管余量",
+          "switch_back_delay_seconds": "切换回来前的等待时间"
+        },
+        "data_description": {
+          "linked_house_heating": "各区域按自己的顺序：每个区域各自供暖，谁先供暖在每个房间中设置。主区域为全屋供暖：房间自己的取暖设备保持关闭。各房间自行供暖：主设备保持关闭，因此没有自己取暖设备的空间会更凉。无论如何选择，区域在最低安全温度时仍会供暖。制冷不受影响。立即生效。",
+          "backup_takeover_delay_seconds": "正在使用的温控器持续无响应这么久后，另一台才接管，重启后也一样。短暂的 Wi-Fi 中断不会改变任何东西。立即生效。",
+          "backup_takeover": "正在使用的温控器无响应时怎么做。立即：延迟过后另一台接管。仅在过冷或过热时：仅当房间超出当前供暖或制冷温度达到余量时才接管。从不，仅通知：你会收到通知，另一台保持关闭。无论选哪项，房间越过你设定的最低或最高安全温度时仍会接管。立即生效。",
+          "backup_takeover_margin_f": "用于“仅在过冷或过热时”：在另一台温控器接管之前，房间可以超出当前供暖或制冷温度多少。立即生效。",
+          "switch_back_delay_seconds": "另一台温控器接管后，原来那台必须连续响应这么久才能恢复工作。如果再次中断，则重新开始等待。在此期间由另一台保持室内舒适。0 表示立即切换回来。立即生效。"
         }
       },
       "notifications": {
@@ -1256,6 +1283,30 @@
           "second": "第二个",
           "both": "两者"
         }
+      },
+      "linked_house_heating": {
+        "name": "全屋供暖",
+        "state": {
+          "each_zone": "各区域按自己的顺序",
+          "main_zone": "主区域为全屋供暖",
+          "rooms": "各房间自行供暖"
+        }
+      },
+      "linked_heating_order": {
+        "name": "供暖顺序",
+        "state": {
+          "together": "同时",
+          "room_first": "此房间优先",
+          "main_first": "主区域优先"
+        }
+      },
+      "linked_cooling_order": {
+        "name": "制冷顺序",
+        "state": {
+          "together": "同时",
+          "room_first": "此房间优先",
+          "main_first": "主区域优先"
+        }
       }
     }
   },
@@ -1410,6 +1461,20 @@
         "setback": "离家温度",
         "off_vacation": "度假时关闭",
         "off_away_vacation": "离家或度假时关闭"
+      }
+    },
+    "linked_house_heating": {
+      "options": {
+        "each_zone": "各区域按自己的顺序",
+        "main_zone": "主区域为全屋供暖",
+        "rooms": "各房间自行供暖"
+      }
+    },
+    "linked_order": {
+      "options": {
+        "together": "同时",
+        "room_first": "此房间优先",
+        "main_first": "主区域优先"
       }
     }
   },

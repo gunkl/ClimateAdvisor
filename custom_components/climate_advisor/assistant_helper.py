@@ -186,6 +186,7 @@ STEP_DOC_SECTIONS: Final[dict[str, str]] = {
     "options.comfort_periods": "comfort-periods",
     "options.comfort_periods_edit": "comfort-periods",
     "options.linked_zone": "linked-zones",
+    "options.linked_house": "linked-zones",
     "config.linked_zone": "linked-zones",
     "options.notifications": "notifications",
     "options.advanced": "learning--behavior",
@@ -1088,9 +1089,35 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 ("linked_follow_occupancy", "linked_follow_high_cost"),
                 "Choose whether the room uses the main zone's home/away toggles and high-cost hours. Both start on.",
             ),
+            GuideStep(
+                ("linked_heating_order", "linked_cooling_order"),
+                "Choose who heats and who cools first: Together, This room first or Main zone first. The one that "
+                "waits stays a little cooler or warmer than its target, and joins in after an hour if it still needs "
+                "to. Also selectors on the room's device.",
+            ),
+            GuideStep(
+                ("linked_house_heating",),
+                "On the main zone, House Heating decides for the whole house: Each zone by its own order, Main zone "
+                "heats the house, or Rooms heat themselves. With Rooms heat themselves, spaces without their own "
+                "heater get cooler, and the main equipment still starts at its lowest safe temperature. Also a "
+                "selector on the main zone's device, so an automation can switch it, for example when electricity is "
+                "cheap.",
+            ),
+            GuideStep(
+                ("backup_takeover", "backup_takeover_delay_seconds"),
+                "On the same page: what happens when the chosen equipment stops responding. One room's device that "
+                "is offline is enough for the main zone to heat the whole house.",
+            ),
         ),
+        entities=("select.linked_house_heating", "select.linked_heating_order", "select.linked_cooling_order"),
         doc="docs/configuration-options.md#linked-zones",
         aliases=(
+            "house heating",
+            "what heats the house",
+            "which zone heats first",
+            "which zone cools first",
+            "heating order",
+            "cooling order",
             "linked zone",
             "link zones",
             "link a room to a zone",

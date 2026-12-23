@@ -101,12 +101,16 @@
         "data": {
           "linked_main_zone": "Ana bölge",
           "linked_follow_occupancy": "Evde/dışarıda durumunu izle",
-          "linked_follow_high_cost": "Puant saatleri izle"
+          "linked_follow_high_cost": "Puant saatleri izle",
+          "linked_heating_order": "Isıtma sırası",
+          "linked_cooling_order": "Soğutma sırası"
         },
         "data_description": {
           "linked_main_zone": "Bu odayı da ısıtan veya soğutan bölge. Oda kendi sıcaklıklarını, saatlerini ve öğrenmesini korur; kendi cihazını ana bölgenin ısısından ayrı olarak öğrenir.",
           "linked_follow_occupancy": "Açık: bu oda ana bölgenin evde/dışarıda, tatil ve misafir anahtarlarını kullanır. Ana bölgede yoksa odanınkiler kullanılmaya devam eder.",
-          "linked_follow_high_cost": "Açık: bu oda ana bölgenin tarife zamanlamalarını kullanır. Ana bölgede yoksa odanınkiler kullanılmaya devam eder."
+          "linked_follow_high_cost": "Açık: bu oda ana bölgenin tarife zamanlamalarını kullanır. Ana bölgede yoksa odanınkiler kullanılmaya devam eder.",
+          "linked_heating_order": "Hem bu oda hem ana bölge ısı istediğinde önce kimin ısıtacağı. Bekleyen, hedefinden biraz daha serin kalır ve bir saat sonra hâlâ serinse devreye girer. Yalnızca ana bölgedeki Ev ısıtması Her bölge kendi sırasıyla iken kullanılır. Hemen uygulanır.",
+          "linked_cooling_order": "Hem bu oda hem ana bölge soğutma istediğinde önce kimin soğutacağı. Bekleyen, hedefinden biraz daha sıcak kalır ve bir saat sonra hâlâ sıcaksa devreye girer. Hemen uygulanır."
         }
       },
       "occupancy": {
@@ -220,6 +224,7 @@
           "scheduler": "Tarife zamanlayıcı",
           "comfort_periods": "Konfor dönemleri",
           "linked_zone": "Bağlı bölgeler",
+          "linked_house": "Ev ısıtması",
           "notifications": "Bildirimler",
           "advanced": "Öğrenme ve davranış",
           "classification_thresholds": "Gün tipi eşikleri",
@@ -599,12 +604,34 @@
         "data": {
           "linked_main_zone": "Ana bölge",
           "linked_follow_occupancy": "Evde/dışarıda durumunu izle",
-          "linked_follow_high_cost": "Puant saatleri izle"
+          "linked_follow_high_cost": "Puant saatleri izle",
+          "linked_heating_order": "Isıtma sırası",
+          "linked_cooling_order": "Soğutma sırası"
         },
         "data_description": {
           "linked_main_zone": "Bu odayı da ısıtan veya soğutan bölge. Oda kendi sıcaklıklarını, saatlerini ve öğrenmesini korur; kendi cihazını ana bölgenin ısısından ayrı olarak öğrenir.",
           "linked_follow_occupancy": "Açık: bu oda ana bölgenin evde/dışarıda, tatil ve misafir anahtarlarını kullanır. Ana bölgede yoksa odanınkiler kullanılmaya devam eder.",
-          "linked_follow_high_cost": "Açık: bu oda ana bölgenin tarife zamanlamalarını kullanır. Ana bölgede yoksa odanınkiler kullanılmaya devam eder."
+          "linked_follow_high_cost": "Açık: bu oda ana bölgenin tarife zamanlamalarını kullanır. Ana bölgede yoksa odanınkiler kullanılmaya devam eder.",
+          "linked_heating_order": "Hem bu oda hem ana bölge ısı istediğinde önce kimin ısıtacağı. Bekleyen, hedefinden biraz daha serin kalır ve bir saat sonra hâlâ serinse devreye girer. Yalnızca ana bölgedeki Ev ısıtması Her bölge kendi sırasıyla iken kullanılır. Hemen uygulanır.",
+          "linked_cooling_order": "Hem bu oda hem ana bölge soğutma istediğinde önce kimin soğutacağı. Bekleyen, hedefinden biraz daha sıcak kalır ve bir saat sonra hâlâ sıcaksa devreye girer. Hemen uygulanır."
+        }
+      },
+      "linked_house": {
+        "title": "Ev ısıtması",
+        "description": "Bağlı odaları olan bir ana bölge için: evi neyin ısıttığı. Bu cihaz yanıt vermeyi keserse diğeri, aşağıdaki yedek devralma ayarına göre görevi üstlenir.",
+        "data": {
+          "linked_house_heating": "Ev ısıtması",
+          "backup_takeover_delay_seconds": "Yedeğe geçiş gecikmesi",
+          "backup_takeover": "Yedeğin devralması",
+          "backup_takeover_margin_f": "Devralma payı",
+          "switch_back_delay_seconds": "Geri dönmeden önceki bekleme"
+        },
+        "data_description": {
+          "linked_house_heating": "Her bölge kendi sırasıyla: her bölge kendini ısıtır, kimin önce ısıtacağı her odada ayarlanır. Evi ana bölge ısıtır: odaların kendi ısıtıcıları kapalı kalır. Odalar kendini ısıtır: ana cihaz kapalı kalır, bu yüzden kendi ısıtıcısı olmayan yerler daha serin olur. Ne seçerseniz seçin, bir bölge en düşük güvenli sıcaklığında yine ısıtır. Soğutma değişmez. Hemen uygulanır.",
+          "backup_takeover_delay_seconds": "Kullanılan termostat, diğeri devralmadan önce bu kadar süre yanıt vermemelidir; yeniden başlatmadan sonra da. Böylece kısa bir Wi-Fi kesintisi hiçbir şeyi değiştirmez. Hemen uygulanır.",
+          "backup_takeover": "Kullanılan termostat yanıt vermeyi bıraktığında ne olacağı. Hemen: gecikme geçince diğeri devralır. Yalnızca çok soğuk veya sıcaksa: yalnızca oda geçerli ısıtma veya soğutma sıcaklığını pay kadar aşarsa devralır. Asla, yalnızca bildir: bir bildirim alırsınız ve diğeri kapalı kalır. Ne seçerseniz seçin, oda en düşük veya en yüksek güvenli sıcaklığınızı geçerse yine devralır. Hemen uygulanır.",
+          "backup_takeover_margin_f": "Yalnızca çok soğuk veya sıcaksa ile: diğer termostat devralmadan önce odanın geçerli ısıtma veya soğutma sıcaklığını ne kadar aşabileceği. Hemen uygulanır.",
+          "switch_back_delay_seconds": "Diğer termostat devraldıktan sonra: ilk termostatın görevini geri alması için kesintisiz ne kadar yanıt vermesi gerektiği. Yeniden kesilirse bekleme baştan başlar. Bu sırada diğeri evi konforlu tutar. 0 hemen geri döner. Hemen uygulanır."
         }
       },
       "notifications": {
@@ -1256,6 +1283,30 @@
           "second": "İkinci",
           "both": "İkisi"
         }
+      },
+      "linked_house_heating": {
+        "name": "Ev ısıtması",
+        "state": {
+          "each_zone": "Her bölge kendi sırasıyla",
+          "main_zone": "Evi ana bölge ısıtır",
+          "rooms": "Odalar kendini ısıtır"
+        }
+      },
+      "linked_heating_order": {
+        "name": "Isıtma sırası",
+        "state": {
+          "together": "Birlikte",
+          "room_first": "Önce bu oda",
+          "main_first": "Önce ana bölge"
+        }
+      },
+      "linked_cooling_order": {
+        "name": "Soğutma sırası",
+        "state": {
+          "together": "Birlikte",
+          "room_first": "Önce bu oda",
+          "main_first": "Önce ana bölge"
+        }
       }
     }
   },
@@ -1410,6 +1461,20 @@
         "setback": "Evde yokken sıcaklıkları",
         "off_vacation": "Tatilde kapalı",
         "off_away_vacation": "Evde yokken veya tatilde kapalı"
+      }
+    },
+    "linked_house_heating": {
+      "options": {
+        "each_zone": "Her bölge kendi sırasıyla",
+        "main_zone": "Evi ana bölge ısıtır",
+        "rooms": "Odalar kendini ısıtır"
+      }
+    },
+    "linked_order": {
+      "options": {
+        "together": "Birlikte",
+        "room_first": "Önce bu oda",
+        "main_first": "Önce ana bölge"
       }
     }
   },

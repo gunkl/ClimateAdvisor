@@ -66,6 +66,7 @@ from .nat_vent_plan import (
     resolve_window_pair,
     resolve_with_fallback,
 )
+from .safety_hold import HOLD_LINKED
 from .schedule_times import CONF_SLEEP_TIME, schedule_time
 from .setpoint_combinations import clamp_to_safety
 from .temperature import FAHRENHEIT, format_temp, free_cooling_direction_ok, from_fahrenheit
@@ -381,7 +382,8 @@ def _gather_briefing_facts(
         occupancy_mode=occupancy_mode,
         in_sleep_window=False,
         aggressive_savings=savings,
-        safety_hold=safety_hold if unoccupied else None,  # Issue #1985: the band the thermostat is held at
+        # Issue #1985: the band the thermostat is held at (#1986: also at home while a linked zone's system heats)
+        safety_hold=safety_hold if unoccupied or HOLD_LINKED in getattr(safety_hold, "reasons", ()) else None,
     )
     vacation_deeper = occupancy_mode == "vacation" and _vacation_band_is_deeper(c, band, config)
     awake_heat, awake_cool = (

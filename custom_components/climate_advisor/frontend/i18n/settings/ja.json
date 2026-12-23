@@ -415,5 +415,20 @@
   "settings.group.linked.title": "リンクしたゾーン",
   "settings.group.linked.blurb": "この部屋のメインゾーンと、そこから使う設定。",
   "settings.switch_back_delay_seconds.description": "もう一方のサーモスタットが引き継いだ後、最初のサーモスタットが途切れずに応答し続けると役割に戻るまでの時間です。再び応答しなくなると、待ち時間は最初からやり直します。その間はもう一方が快適さを保ちます。0 ですぐに戻します。すぐに反映されます。",
-  "settings.switch_back_delay_seconds.label": "元に戻すまでの待ち時間"
+  "settings.switch_back_delay_seconds.label": "元に戻すまでの待ち時間",
+  "settings.linked_house_heating.label": "家全体の暖房",
+  "settings.linked_house_heating.description": "各ゾーンの順番どおり:各ゾーンが自分で暖房し、どちらが先かは部屋ごとに設定します。メインゾーンが家を暖房:部屋の暖房器具はオフのままです。各部屋が自分で暖房:メインの機器はオフのままなので、専用の暖房がない場所は涼しくなります。どれを選んでも、最低安全温度ではそのゾーンが暖房します。冷房は変わりません。すぐに反映されます。",
+  "settings.linked_heating_order.label": "暖房の順番",
+  "settings.linked_heating_order.description": "この部屋とメインゾーンの両方に暖房が必要なとき、どちらが先に暖房するか。待つ側は目標より少し低い温度になり、1時間たっても低ければ加わります。メインゾーンの家全体の暖房が「各ゾーンの順番どおり」のときだけ使われます。すぐに反映されます。",
+  "settings.linked_cooling_order.label": "冷房の順番",
+  "settings.linked_cooling_order.description": "この部屋とメインゾーンの両方に冷房が必要なとき、どちらが先に冷房するか。待つ側は目標より少し高い温度になり、1時間たっても高ければ加わります。すぐに反映されます。",
+  "settings.enum.linked_house_heating.each_zone": "各ゾーンの順番どおり",
+  "settings.enum.linked_house_heating.main_zone": "メインゾーンが家を暖房",
+  "settings.enum.linked_house_heating.rooms": "各部屋が自分で暖房",
+  "settings.enum.linked_heating_order.together": "同時",
+  "settings.enum.linked_heating_order.room_first": "この部屋が先",
+  "settings.enum.linked_heating_order.main_first": "メインゾーンが先",
+  "settings.enum.linked_cooling_order.together": "同時",
+  "settings.enum.linked_cooling_order.room_first": "この部屋が先",
+  "settings.enum.linked_cooling_order.main_first": "メインゾーンが先"
 }

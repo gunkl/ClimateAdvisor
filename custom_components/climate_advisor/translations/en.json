@@ -101,12 +101,16 @@
         "data": {
           "linked_main_zone": "Main Zone",
           "linked_follow_occupancy": "Follow Home and Away",
-          "linked_follow_high_cost": "Follow High-Cost Hours"
+          "linked_follow_high_cost": "Follow High-Cost Hours",
+          "linked_heating_order": "Heating Order",
+          "linked_cooling_order": "Cooling Order"
         },
         "data_description": {
           "linked_main_zone": "The zone that also heats or cools this room. This room keeps its own temperatures, schedule and learning, and learns its own device apart from the main zone's warmth.",
           "linked_follow_occupancy": "On: this room uses the main zone's Home/Away, Vacation and Guest toggles. If the main zone has none, this room's own stay in use.",
-          "linked_follow_high_cost": "On: this room uses the main zone's TOU schedules. If the main zone has none, this room's own stay in use."
+          "linked_follow_high_cost": "On: this room uses the main zone's TOU schedules. If the main zone has none, this room's own stay in use.",
+          "linked_heating_order": "Who heats first when this room and the main zone both need heat. The one that waits stays a little cooler than its target, and joins in if it is still cool after an hour. Only used while House Heating on the main zone is Each zone by its own order. Applies at once.",
+          "linked_cooling_order": "Who cools first when this room and the main zone both need cooling. The one that waits stays a little warmer than its target, and joins in if it is still warm after an hour. Applies at once."
         }
       },
       "occupancy": {
@@ -220,6 +224,7 @@
           "scheduler": "TOU Scheduler",
           "comfort_periods": "Comfort Periods",
           "linked_zone": "Linked Zones",
+          "linked_house": "House Heating",
           "notifications": "Notifications",
           "advanced": "Learning & Behavior",
           "classification_thresholds": "Day-Type Thresholds",
@@ -599,12 +604,34 @@
         "data": {
           "linked_main_zone": "Main Zone",
           "linked_follow_occupancy": "Follow Home and Away",
-          "linked_follow_high_cost": "Follow High-Cost Hours"
+          "linked_follow_high_cost": "Follow High-Cost Hours",
+          "linked_heating_order": "Heating Order",
+          "linked_cooling_order": "Cooling Order"
         },
         "data_description": {
           "linked_main_zone": "The zone that also heats or cools this room. This room keeps its own temperatures, schedule and learning, and learns its own device apart from the main zone's warmth.",
           "linked_follow_occupancy": "On: this room uses the main zone's Home/Away, Vacation and Guest toggles. If the main zone has none, this room's own stay in use.",
-          "linked_follow_high_cost": "On: this room uses the main zone's TOU schedules. If the main zone has none, this room's own stay in use."
+          "linked_follow_high_cost": "On: this room uses the main zone's TOU schedules. If the main zone has none, this room's own stay in use.",
+          "linked_heating_order": "Who heats first when this room and the main zone both need heat. The one that waits stays a little cooler than its target, and joins in if it is still cool after an hour. Only used while House Heating on the main zone is Each zone by its own order. Applies at once.",
+          "linked_cooling_order": "Who cools first when this room and the main zone both need cooling. The one that waits stays a little warmer than its target, and joins in if it is still warm after an hour. Applies at once."
+        }
+      },
+      "linked_house": {
+        "title": "House Heating",
+        "description": "For a main zone with linked rooms: what heats the house. If that equipment stops responding, the other one takes over the way Backup takeover says below.",
+        "data": {
+          "linked_house_heating": "House Heating",
+          "backup_takeover_delay_seconds": "Backup takeover delay",
+          "backup_takeover": "Backup takeover",
+          "backup_takeover_margin_f": "Backup takeover margin",
+          "switch_back_delay_seconds": "Wait before switching back"
+        },
+        "data_description": {
+          "linked_house_heating": "Each zone by its own order: every zone heats for itself, and who goes first is set on each room. Main zone heats the house: the rooms' own heaters stay off. Rooms heat themselves: the main equipment stays off, so spaces without their own heater get cooler. Whatever you choose, a zone still heats at its lowest safe temperature. Cooling does not change. Applies at once.",
+          "backup_takeover_delay_seconds": "How long the thermostat in use must stay unresponsive before the other one takes over, also after a restart. A short Wi-Fi drop then changes nothing. Applies at once.",
+          "backup_takeover": "What happens when the thermostat in use stops responding. Right away: the other one takes over once the delay has passed. Only if too cold or hot: it takes over only if the room goes past the heating or cooling temperature in force by the margin. Never, just notify: you get a notice and the other one stays off. Whatever you pick, it still takes over if the room passes your lowest or highest safe temperature. Applies at once.",
+          "backup_takeover_margin_f": "Used with Only if too cold or hot: how far past the heating or cooling temperature in force the room may go before the other thermostat takes over. Applies at once.",
+          "switch_back_delay_seconds": "After the other thermostat has taken over: how long the first one must respond without a break before it gets its job back. If it drops out again, the wait starts over. The other one keeps the house comfortable meanwhile. 0 switches back at once. Applies at once."
         }
       },
       "notifications": {
@@ -1256,6 +1283,30 @@
           "second": "Second",
           "both": "Both"
         }
+      },
+      "linked_house_heating": {
+        "name": "House Heating",
+        "state": {
+          "each_zone": "Each zone by its own order",
+          "main_zone": "Main zone heats the house",
+          "rooms": "Rooms heat themselves"
+        }
+      },
+      "linked_heating_order": {
+        "name": "Heating Order",
+        "state": {
+          "together": "Together",
+          "room_first": "This room first",
+          "main_first": "Main zone first"
+        }
+      },
+      "linked_cooling_order": {
+        "name": "Cooling Order",
+        "state": {
+          "together": "Together",
+          "room_first": "This room first",
+          "main_first": "Main zone first"
+        }
       }
     }
   },
@@ -1410,6 +1461,20 @@
         "setback": "Away temperatures",
         "off_vacation": "Off on vacation",
         "off_away_vacation": "Off when away or on vacation"
+      }
+    },
+    "linked_house_heating": {
+      "options": {
+        "each_zone": "Each zone by its own order",
+        "main_zone": "Main zone heats the house",
+        "rooms": "Rooms heat themselves"
+      }
+    },
+    "linked_order": {
+      "options": {
+        "together": "Together",
+        "room_first": "This room first",
+        "main_first": "Main zone first"
       }
     }
   },

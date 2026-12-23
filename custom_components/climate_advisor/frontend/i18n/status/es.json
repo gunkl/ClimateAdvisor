@@ -307,5 +307,13 @@
   "status.hold.peak_off_heat": "Calefacción apagada durante la tarifa alta, hasta la temperatura mínima segura, {heat}",
   "status.hold.peak_off_heat_lc": "calefacción apagada durante la tarifa alta, hasta la temperatura mínima segura, {heat}",
   "status.hold.peak_off_cool": "Refrigeración apagada durante la tarifa alta, hasta la temperatura máxima segura, {cool}",
-  "status.hold.peak_off_cool_lc": "refrigeración apagada durante la tarifa alta, hasta la temperatura máxima segura, {cool}"
+  "status.hold.peak_off_cool_lc": "refrigeración apagada durante la tarifa alta, hasta la temperatura máxima segura, {cool}",
+  "status.hold.band_linked": "rango de zonas vinculadas",
+  "status.hold.linked_rooms_heat": "Las habitaciones se calientan solas; esta zona solo calienta en su temperatura mínima segura, {temp}",
+  "status.hold.linked_rooms_heat_lc": "las habitaciones se calientan solas; esta zona solo calienta en su temperatura mínima segura, {temp}",
+  "status.hold.linked_main_heats": "{zone} calienta la casa; esta zona solo calienta en su temperatura mínima segura, {temp}",
+  "status.hold.linked_opposite": "{zone} necesita más {family, select, cool {frío} other {calor}}, así que esta zona espera en lugar de trabajar en contra",
+  "status.hold.linked_first": "{zone} {family, select, cool {enfría primero; esta zona espera, un poco más cálida que su objetivo} other {calienta primero; esta zona espera, un poco más fría que su objetivo}}",
+  "status.hold.linked_standing_in_main": "{zone} no responde, así que esta zona calienta toda la casa",
+  "status.hold.linked_standing_in_room": "{zone} no responde, así que esta habitación se calienta sola"
 }

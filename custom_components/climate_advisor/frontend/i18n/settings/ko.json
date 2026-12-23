@@ -415,5 +415,20 @@
   "settings.group.linked.title": "연결된 구역",
   "settings.group.linked.blurb": "이 방의 메인 구역과 거기서 가져와 쓰는 설정.",
   "settings.switch_back_delay_seconds.description": "다른 온도조절기가 이어받은 뒤, 첫 번째 온도조절기가 끊김 없이 이 시간 동안 응답해야 역할을 되찾습니다. 다시 끊기면 처음부터 다시 기다립니다. 그동안 다른 온도조절기가 집을 쾌적하게 유지합니다. 0이면 바로 되돌립니다. 바로 적용됩니다.",
-  "settings.switch_back_delay_seconds.label": "되돌리기 전 대기 시간"
+  "settings.switch_back_delay_seconds.label": "되돌리기 전 대기 시간",
+  "settings.linked_house_heating.label": "집 난방",
+  "settings.linked_house_heating.description": "구역별 순서대로: 각 구역이 스스로 난방하고, 누가 먼저인지는 방마다 정합니다. 주 구역이 집을 난방: 방의 자체 난방기는 꺼져 있습니다. 방이 스스로 난방: 주 기기가 꺼져 있어 자체 난방기가 없는 공간은 더 서늘해집니다. 무엇을 선택하든 구역은 최저 안전 온도에서는 난방합니다. 냉방은 바뀌지 않습니다. 바로 적용됩니다.",
+  "settings.linked_heating_order.label": "난방 순서",
+  "settings.linked_heating_order.description": "이 방과 주 구역이 모두 난방이 필요할 때 누가 먼저 난방할지 정합니다. 기다리는 쪽은 목표보다 조금 서늘하게 유지되며, 한 시간 뒤에도 서늘하면 함께 난방합니다. 주 구역의 집 난방이 구역별 순서대로일 때만 사용됩니다. 바로 적용됩니다.",
+  "settings.linked_cooling_order.label": "냉방 순서",
+  "settings.linked_cooling_order.description": "이 방과 주 구역이 모두 냉방이 필요할 때 누가 먼저 냉방할지 정합니다. 기다리는 쪽은 목표보다 조금 따뜻하게 유지되며, 한 시간 뒤에도 따뜻하면 함께 냉방합니다. 바로 적용됩니다.",
+  "settings.enum.linked_house_heating.each_zone": "구역별 순서대로",
+  "settings.enum.linked_house_heating.main_zone": "주 구역이 집을 난방",
+  "settings.enum.linked_house_heating.rooms": "방이 스스로 난방",
+  "settings.enum.linked_heating_order.together": "함께",
+  "settings.enum.linked_heating_order.room_first": "이 방 먼저",
+  "settings.enum.linked_heating_order.main_first": "주 구역 먼저",
+  "settings.enum.linked_cooling_order.together": "함께",
+  "settings.enum.linked_cooling_order.room_first": "이 방 먼저",
+  "settings.enum.linked_cooling_order.main_first": "주 구역 먼저"
 }

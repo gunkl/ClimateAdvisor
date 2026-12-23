@@ -129,5 +129,8 @@
   "notify.entity_consequence_awake_schedule": "Bis Climate Advisor ihn lesen kann, gelten deine normale Aufstehzeit und Schlafenszeit.",
   "notify.entity.comfort_period": "Zeitplan der Komfortzeit",
   "notify.entity_consequence_comfort_period": "Climate Advisor kann nicht erkennen, ob er an ist. Deshalb gelten deine normalen Komforttemperaturen, bis er sich wieder meldet.",
-  "notify.entity.heating_output_entity": "Entität „Heizleistung“"
+  "notify.entity.heating_output_entity": "Entität „Heizleistung“",
+  "notify.linked_main_stands_in": "{zone} antwortet nicht. {main} heizt das ganze Haus, bis die Zone wieder antwortet.",
+  "notify.linked_rooms_stand_in": "{zone} antwortet nicht. Die verknüpften Räume heizen selbst, bis die Zone wieder antwortet.",
+  "notify.linked_heating_back": "{zone} antwortet wieder. Das Haus wird wieder so geheizt, wie du es gewählt hast."
 }

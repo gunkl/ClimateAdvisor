@@ -218,7 +218,7 @@ class ArrivalWindowLive:
 
     async def async_set(self, earliest: datetime, latest: datetime) -> None:
         """Take a new window (it replaces the one there was); ``ArrivalWindowError`` when it makes no sense."""
-        window = new_window(*(_aware(t) for t in (earliest, latest)), dt_util.now())
+        window = new_window(_aware(earliest), _aware(latest), dt_util.now())
         self._followed = False
         await self._async_take(window)
         if self.window is None:

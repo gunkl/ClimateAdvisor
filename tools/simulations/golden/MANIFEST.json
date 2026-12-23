@@ -1098,6 +1098,21 @@
     "signed": "2026-12-23",
     "issue": 2008
   },
+  "arrival_window_early_arrival_1981": {
+    "sha256": "fa35a857a646de93ced2b60f68049cfbe0f5133705c1b53d8f4a8f18fb88d762",
+    "signed": "2026-12-23",
+    "issue": 1981
+  },
+  "arrival_window_nobody_came_1981": {
+    "sha256": "ea558f834b6a467a8d95b8c6bd02417247705ca722c28f53fc2b23979bbc57d3",
+    "signed": "2026-12-23",
+    "issue": 1981
+  },
+  "arrival_window_preheat_1981": {
+    "sha256": "5368484318e1d87f011f814a8df7cb4ca505d8557f59e6c499eb38a7bd0fc590",
+    "signed": "2026-12-23",
+    "issue": 1981
+  },
   "tou_arrival_go_to_comfort_heat_period_lower_1984": {
     "sha256": "0796941c2a751095f78b178bb63854f845079995bff27a1566aef814f6c11056",
     "signed": "2026-12-23",

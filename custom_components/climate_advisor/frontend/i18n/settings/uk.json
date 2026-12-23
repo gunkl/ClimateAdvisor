@@ -441,5 +441,7 @@
   "settings.enum.linked_heating_order.main_first": "Спочатку головна зона",
   "settings.enum.linked_cooling_order.together": "Разом",
   "settings.enum.linked_cooling_order.room_first": "Спочатку ця кімната",
-  "settings.enum.linked_cooling_order.main_first": "Спочатку головна зона"
+  "settings.enum.linked_cooling_order.main_first": "Спочатку головна зона",
+  "settings.arrival_grace_minutes.label": "Запас після вікна приїзду",
+  "settings.arrival_grace_minutes.description": "Скільки хвилин у домі лишається комфортно після закінчення вікна приїзду, якщо нікого немає вдома. Потім повертаються температури режиму «Не вдома» або «Відпустка»."
 }

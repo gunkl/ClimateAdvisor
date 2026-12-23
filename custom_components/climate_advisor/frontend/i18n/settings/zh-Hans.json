@@ -441,5 +441,7 @@
   "settings.enum.linked_heating_order.main_first": "主区域优先",
   "settings.enum.linked_cooling_order.together": "同时",
   "settings.enum.linked_cooling_order.room_first": "此房间优先",
-  "settings.enum.linked_cooling_order.main_first": "主区域优先"
+  "settings.enum.linked_cooling_order.main_first": "主区域优先",
+  "settings.arrival_grace_minutes.label": "到家时段宽限时间",
+  "settings.arrival_grace_minutes.description": "到家时段结束且无人在家时，家里继续保持舒适的分钟数。之后恢复离家或度假温度。"
 }

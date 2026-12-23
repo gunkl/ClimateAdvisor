@@ -669,6 +669,7 @@ A change to a toggle takes effect after it has held for about a minute, so a swi
 | **Welcome Home Quiet Period** `welcome_home_debounce_seconds` | The shortest time between two "welcome home" notifications. Coming back within this window sends none. 0 always notifies. Configure only. | 60 minutes | 0–480 minutes, in steps of 5 |
 | **Main thermostat when away** `away_strategy_main` | What the main thermostat does while nobody is home (Issue #1985). **Away temperatures**: as before. **Off on vacation** / **Off when away or on vacation**: the thermostat is turned off, 15 minutes after everyone leaves (at once for Vacation). If no other thermostat can heat (or cool) right now, it is kept at your lowest (or highest) safe temperature instead of truly off, so the house stays protected even if Wi-Fi or Home Assistant goes down. An open door or window still turns heating off, even below the lowest safe temperature. The safe temperatures are set under Temperature Setpoints; left blank, the Vacation heating (cooling) temperature is used instead and the form warns (saved on a second submit). Applies at once. | Away temperatures | Away temperatures, Off on vacation, Off when away or on vacation |
 | **Extra thermostat when away** `away_strategy_second` | The same for the extra thermostat (only with an extra thermostat). Example: the boiler Off and the heat pump keeping the Away temperatures; if the heat pump stops responding, the boiler starts only below the lowest safe temperature and stops once the room is back above it. | Away temperatures | Away temperatures, Off on vacation, Off when away or on vacation |
+| **Arrival Window Grace** `arrival_grace_minutes` | How long the house stays comfortable after an [arrival window](#arrival-window) ends with nobody home. Then the Away or Vacation temperatures come back. Applies at once. | 15 minutes | 0–120 minutes, in steps of 5 |
 
 ### Off while nobody is home, held at the safe temperatures (Issue #1985)
 
@@ -685,6 +686,58 @@ A change to a toggle takes effect after it has held for about a minute, so a swi
 - **Time-of-use savings windows** never pre-heat or pre-cool a thermostat set to Off.
 - The safe temperatures are the lowest / highest safe temperatures you set. A blank one uses the Vacation heating (cooling) temperature in force, so the house is still protected; the Occupancy and Temperature Setpoints pages warn about it (submit again to keep it), because a lower (higher) safe temperature saves more.
 - A household promise for this ("the house never sits far below the safety minimum while nobody is home") is deferred by the owner until the related decisions settle.
+
+### Arrival window
+
+Tell Climate Advisor when somebody is expected home, and the empty house is comfortable by then. A button, an automation, a script or the assistant sets it with the action `climate_advisor.set_arrival_window`. There is nothing to turn on, and no new entity.
+
+```yaml
+action: climate_advisor.set_arrival_window
+data:
+  entry_id: YOUR_ZONE   # pick the zone in the action editor
+  earliest: "{{ now() + timedelta(minutes=45) }}"
+  latest: "{{ now() + timedelta(hours=2) }}"
+```
+
+| When | What the house does |
+|---|---|
+| Before the earliest time | Starts heating or cooling ahead, at most 4 hours, to be comfortable at the earliest time. |
+| Between the earliest and latest time | Holds your comfort temperatures (sleep temperatures at night). |
+| Somebody comes home, early or late | The window is over; normal Home operation. |
+| Nobody has come after the latest time plus **Arrival Window Grace** | Goes back to Away or Vacation, and sends one notification. |
+
+**Good to know:**
+
+- **The window can be at most 12 hours wide.** A wider one is refused with a message. It can be any time ahead, and Status shows it on the Occupancy card.
+- **Set while somebody is home,** it is kept, and used once the house is empty.
+- **One window per zone.** A new one replaces the old one. `climate_advisor.clear_arrival_window` removes it.
+- **It survives a restart.**
+- **A thermostat set to Off while away** comes back on for the arrival.
+- **It waits, like any heating or cooling,** for an open door or window and for a thermostat change made by hand while nobody is home.
+- **High-cost periods:** if the window opens during a period set to **Lower** or **Off**, the house is made comfortable before the period starts, and then follows that period's own setting while it is empty.
+- **How far ahead** it starts comes from the same calculation as [Start early](#start-early), with the same fixed times until your home is learned. From a deep Away temperature those fixed times are often too short: in simulated homes, about half were comfortable at the earliest time before learning, and more than nine in ten after. Status says when it expects to be late.
+
+**An "I'm heading home" button.** Put this script on a dashboard button, or run it from an automation or a voice assistant. It works with any travel-time sensor in minutes, such as Waze or Google:
+
+```yaml
+script:
+  heading_home:
+    alias: I'm heading home
+    mode: restart
+    sequence:
+      - variables:
+          # 45 minutes when the travel time is not known
+          minutes: "{{ states('sensor.travel_time_home') | float(45) }}"
+      - action: climate_advisor.set_arrival_window
+        data:
+          entry_id: YOUR_ZONE
+          earliest: "{{ now() + timedelta(minutes=minutes) }}"
+          latest: "{{ now() + timedelta(minutes=minutes + 60) }}"
+```
+
+- **Run it again when the travel time changes:** the window moves and the heating or cooling goes on without a pause. It rests again only when the new arrival is more than an hour later and there is time to start again.
+- **Pressed late,** it starts at once. Status, and the action's answer (`comfortable_at`), say when the house will really be comfortable.
+- **Pressed before leaving, or in the first 15 minutes after,** it is kept and used once the house counts as empty.
 
 ## Schedule
 
@@ -907,6 +960,7 @@ For a room with its own heating or cooling, such as a bedroom with a mini-split,
 
 ### Following the main zone
 
+- **An [arrival window](#arrival-window) set on the main zone** applies to its rooms too, while they follow its Home and Away. Each room works out its own start time.
 - **What it follows changes with the main zone.** Change the main zone's toggles or schedules and reload that zone; its rooms take them over. Your room's own toggles and schedules are kept, and come back when you turn a choice off or unlink the room. If the main zone has no toggles, or no schedules, the room's own stay in use.
 - **If the main zone is deleted,** its rooms become ordinary zones with their own settings, and a Repairs notice says so. While it is disabled, its rooms use their own settings too.
 

@@ -441,5 +441,7 @@
   "settings.enum.linked_heating_order.main_first": "Hoofdzone eerst",
   "settings.enum.linked_cooling_order.together": "Samen",
   "settings.enum.linked_cooling_order.room_first": "Deze kamer eerst",
-  "settings.enum.linked_cooling_order.main_first": "Hoofdzone eerst"
+  "settings.enum.linked_cooling_order.main_first": "Hoofdzone eerst",
+  "settings.arrival_grace_minutes.label": "Uitloop van het aankomstvenster",
+  "settings.arrival_grace_minutes.description": "Minuten dat het huis comfortabel blijft nadat een aankomstvenster eindigt zonder dat er iemand thuis is. Daarna gelden weer de temperaturen voor Afwezig of Vakantie."
 }

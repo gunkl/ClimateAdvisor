@@ -41,6 +41,7 @@ from .const import (
     CONF_AI_INVESTIGATOR_RPD,
     CONF_AI_MANUAL_REQUESTS_PER_DAY,
     CONF_AI_TASK_ENTITY,
+    CONF_ARRIVAL_GRACE_MINUTES,
     CONF_AUTOMATION_GRACE_NOTIFY,
     CONF_AUTOMATION_GRACE_PERIOD,
     CONF_AWAKE_SCHEDULE_ENTITY,
@@ -150,6 +151,7 @@ from .const import (
     DEFAULT_AI_INVESTIGATOR_RPD,
     DEFAULT_AI_MANUAL_REQUESTS_PER_DAY,
     DEFAULT_AI_TASK_ENTITY,
+    DEFAULT_ARRIVAL_GRACE_MINUTES,
     DEFAULT_AUTOMATION_GRACE_SECONDS,
     DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS,
     DEFAULT_BLOWER_BALANCE_LEARNING,
@@ -202,6 +204,7 @@ from .const import (
     HVAC_SEASON_OPTIONS,
     MAIN_SENSOR_AT_THERMOSTAT,
     MAIN_SENSOR_REMOTE,
+    MAX_ARRIVAL_GRACE_MINUTES,
     MAX_HUMID_AIR_GUARD_CEILING_F,
     MIN_HUMID_AIR_GUARD_CEILING_F,
     OUTDOOR_AIR_BLOCK_DOMAINS,
@@ -710,6 +713,7 @@ LIVE_SETTING_KEYS: frozenset[str] = frozenset(
         *SCHEDULE_TIME_KEYS,
         CONF_AWAKE_SCHEDULE_ENTITY,  # Issue #2008
         CONF_AWAKE_START_EARLY,
+        CONF_ARRIVAL_GRACE_MINUTES,  # Issue #1981
         CONF_HEAT_SOURCE,
         CONF_BACKUP_TAKEOVER,  # Issue #1983
         CONF_BACKUP_TAKEOVER_DELAY,  # Issue #1983
@@ -2869,6 +2873,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         current = self.config_entry.data
         has_second = bool(current.get(CONF_SECOND_CLIMATE_ENTITY))
         if user_input is not None:
+            if CONF_ARRIVAL_GRACE_MINUTES in user_input:
+                user_input[CONF_ARRIVAL_GRACE_MINUTES] = int(user_input[CONF_ARRIVAL_GRACE_MINUTES])
             if CONF_WELCOME_HOME_DEBOUNCE in user_input:
                 user_input[CONF_WELCOME_HOME_DEBOUNCE] = int(user_input[CONF_WELCOME_HOME_DEBOUNCE] * 60)
             # Issue #1985: the "When away" choices, normalized. Off with a safe temperature blank is a warning (saved on
@@ -2952,6 +2958,18 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         selector.NumberSelectorConfig(
                             min=0,
                             max=480,
+                            step=5,
+                            unit_of_measurement="minutes",
+                            mode=selector.NumberSelectorMode.BOX,
+                        )
+                    ),
+                    vol.Optional(
+                        CONF_ARRIVAL_GRACE_MINUTES,
+                        default=int(current.get(CONF_ARRIVAL_GRACE_MINUTES, DEFAULT_ARRIVAL_GRACE_MINUTES)),
+                    ): selector.NumberSelector(
+                        selector.NumberSelectorConfig(
+                            min=0,
+                            max=MAX_ARRIVAL_GRACE_MINUTES,
                             step=5,
                             unit_of_measurement="minutes",
                             mode=selector.NumberSelectorMode.BOX,

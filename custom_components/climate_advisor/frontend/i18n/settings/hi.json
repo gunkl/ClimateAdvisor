@@ -441,5 +441,7 @@
   "settings.enum.linked_heating_order.main_first": "पहले मुख्य ज़ोन",
   "settings.enum.linked_cooling_order.together": "साथ-साथ",
   "settings.enum.linked_cooling_order.room_first": "पहले यह कमरा",
-  "settings.enum.linked_cooling_order.main_first": "पहले मुख्य ज़ोन"
+  "settings.enum.linked_cooling_order.main_first": "पहले मुख्य ज़ोन",
+  "settings.arrival_grace_minutes.label": "आगमन अवधि के बाद का अतिरिक्त समय",
+  "settings.arrival_grace_minutes.description": "घर पर किसी के न होने पर आगमन अवधि समाप्त होने के बाद घर कितने मिनट आरामदायक रहे। फिर बाहर या छुट्टी के तापमान लागू होते हैं।"
 }

@@ -70,6 +70,9 @@ from . import source_learning as srcl
 from . import ventilation as vent_input  # Issue #1914
 from . import zone_capability as zc
 from .ai_settings_sync import is_ai_configured
+from .arrival_window import STATE_KEY as ARRIVAL_STATE_KEY
+from .arrival_window import arrival_span
+from .arrival_window_live import ArrivalWindowLive
 from .automation import (
     BAND_CONTEXT_TOU_PEAK_LOWER,
     BAND_CONTEXT_TOU_PEAK_OFF,
@@ -91,6 +94,7 @@ from .automation import (
     _refuse_if_shut_down,
     active_thresholds_for,
     apply_tou_peak,
+    arrival_edges,
     awake_comfort_edges,
     band_resolver_for,
     claim_close_windows_notice,
@@ -1236,6 +1240,7 @@ _AUTO_STATUS_KEYS: Final[dict[str, str]] = {
     "resumed_door_window": "status.auto.resumed_door_window",
     "grace_period": "status.auto.grace_period",
     "tou_precondition": "status.auto.tou_precondition",
+    "arrival": "status.auto.arrival",  # Issue #1981
     "early_start": "status.auto.early_start",  # Issues #2004 / #2008
     "tou_high_cost": "status.auto.tou_high_cost",
     "tou_high_cost_idle": "status.auto.tou_high_cost_idle",
@@ -1661,6 +1666,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     # #1230 R5c: heat/cool also accumulate into a per-mode field so the optional daily cost estimate can use
     # each mode's own power rating. hvac_runtime_minutes stays the combined total.
+    arrival: ArrivalWindowLive | None = None  # Issue #1981; class default as below
     early: EarlyStartLive | None = None  # Issues #2004 / #2008: "Start early"; class default as below
     awake: AwakeScheduleLive | None = None  # Issue #2008; class default for partially built coordinators in tests
     _RUNTIME_MODE_FIELD: dict[str, str] = {
@@ -1747,6 +1753,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._pending_schedule_times: dict[str, str] = {}
         self.awake = AwakeScheduleLive(self)  # Issue #2008
         self.early = EarlyStartLive(self)
+        self.arrival = ArrivalWindowLive(self)
         self._held_schedule_at: dict[str, str] = {}  # when each held change was held (saved with it, Issue #890)
         self._restored_held_schedule_times: Any = None  # the stored waiting changes, applied by async_setup
         self._unsub_dw_listeners: list[Any] = []
@@ -5453,6 +5460,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._peak_arrivals().restore((state or {}).get(PEAK_ARRIVAL_STATE_KEY), dt_util.parse_datetime)  # #1984
         if self.early is not None:
             self.early.restore((state or {}).get(EARLY_STATE_KEY))
+        if self.arrival is not None:
+            self.arrival.restore((state or {}).get(ARRIVAL_STATE_KEY))
 
         if not state:
             _LOGGER.debug("No persisted state found — starting fresh")
@@ -5983,6 +5992,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1984: additive, and written only while the house is empty or an arrival is remembered.
             **({PEAK_ARRIVAL_STATE_KEY: arrival} if (arrival := self._peak_arrivals().to_state()) else {}),
             **({EARLY_STATE_KEY: begun} if self.early is not None and (begun := self.early.to_state()) else {}),
+            **({ARRIVAL_STATE_KEY: w} if self.arrival is not None and (w := self.arrival.to_state()) else {}),
             "vent_window_k_backfill_v2": self._vent_window_k_backfill_v2,
             "vent_fan_k_backfill_v2": self._vent_fan_k_backfill_v2,
             "vent_k_relearn_1505": getattr(self, "_vent_k_relearn_1505", False),
@@ -7160,6 +7170,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #85: sync occupancy mode to engine immediately so guards
         # take effect even before the delayed away timer fires
         self.automation_engine.set_occupancy_mode(new_mode)
+        if self.arrival is not None:
+            self.arrival.occupancy_changed(old_mode, new_mode)  # Issue #1981
         self._emit_occupancy_mode_changed(old_mode, new_mode, trigger_entity)  # Issue #1826 (observability)
         if was_present and not is_present:
             await self._fireplace_everyone_left()  # Issue #1545: everyone left with the fireplace on
@@ -14078,6 +14090,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ),
             comfort_periods=self.comfort_period_windows(now, timedelta(hours=48)),  # Issue #2004
             early_starts=self.early.planned_steps() if self.early is not None else (),
+            arrival=self.arrival.times() if self.arrival is not None else None,
             ceiling_breach=ceiling_breach if isinstance(ceiling_breach, datetime) else None,
             nat_vent_predicted_start=_nv_predicted[0],
             nat_vent_predicted_fan_starts_at=_nv_predicted[1],  # Issue #1876: the start would begin idle
@@ -16925,6 +16938,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 outdoor_at=self._outdoor_forecast_at,
                 house_stepper=_stepper,
             )
+        if arrival_span(self.config) is not None:
+            self._tou_phase_resolution = None  # Issue #1981: the empty house is kept as if somebody were home
         self._sync_tou_away_vacation_state()
         self._maybe_emit_tou_active_window_event()
         self._note_tou_bank_limit(self._tou_phase_resolution)
@@ -17808,6 +17823,21 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             decided=self._pre_cool_decision(),
         )
 
+    def _held_pre_cool_span(self, now: datetime) -> tuple[datetime, datetime, float] | None:
+        """``(since, coming wake-up, ceiling)`` of the pre-cool the thermostat is holding now, or None.
+
+        Once tonight's trigger has fired, ``_compute_pre_cool_trigger_time()`` answers for the NEXT night. The rest of
+        tonight is therefore drawn from what the engine holds, never from that next night's forecast.
+        """
+        engine = getattr(self, "automation_engine", None)
+        in_force = getattr(engine, "_pre_cool_band_in_force_now", None)  # a pure read: the chart builds off the loop
+        band = in_force() if in_force is not None else None
+        since = getattr(engine, "_pre_cool_band_since", None)
+        if not isinstance(band, ComfortBand) or not isinstance(since, datetime):
+            return None
+        wake = next_schedule_event(self.config, CONF_WAKE_TIME, dt_util.as_local(now))
+        return (since, wake, band.ceiling) if wake is not None else None
+
     def _build_target_band_for(
         self,
         now: datetime,
@@ -17851,8 +17881,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1378: eligibility is judged for the trigger's own night (after midnight that night wakes into
         # TODAY, not the classification's tomorrow), the same way the scheduler and the handler judge it.
         _pc_trigger_time = self._compute_pre_cool_trigger_time() if self._current_classification else None
-        if _pc_trigger_time is not None and not _zone_service_of(self).cool:
-            _pc_trigger_time = None  # Issue #1544: no pre-cool dip drawn in a zone that cannot cool now
+        _pc_held = self._held_pre_cool_span(now)
+        if not _zone_service_of(self).cool:
+            _pc_trigger_time = _pc_held = None  # Issue #1544: no pre-cool dip drawn in a zone that cannot cool now
         if _pc_trigger_time is not None:
             _pc_modifier = self._pre_cool_modifier_for_night(_pc_trigger_time)
             if _pc_modifier is not None:
@@ -17870,6 +17901,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 classification=self._current_classification,
                 pre_cool_trigger_h=_pc_trigger_h,
                 pre_cool_target=_pc_target,
+                pre_cool_from=_pc_trigger_time,
+                pre_cool_held=_pc_held,
                 tou_precondition_window=self._tou_precondition_window_tuple() if with_tou_window else None,
                 restore_hold=self._occupancy_restore_held_cache,
                 tou_peaks=self._tou_peak_windows(now, timedelta(hours=48)) if with_tou_peaks else (),  # Issue #1984
@@ -18112,6 +18145,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._occupancy_restore_held()  # refresh the loop-side cache the executor path reads
         if self.early is not None:
             self.early.resolve()  # Issues #2004 / #2008: the band below shows what starts early
+        if self.arrival is not None:
+            self.arrival.resolve()  # Issue #1981
         # Issue #1230 R6b: the setback depth in the band is sized with the PRIMARY engine's rates.
         self._target_band_schedule = self._build_target_band_for(
             dt_util.now(),
@@ -26591,6 +26626,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return _linked
         if self.early is not None and (_early := self.early.status_params()) is not None:
             return _status("early_start", **_early)
+        if self.arrival is not None and (_arrival := self.arrival.status_params()) is not None:
+            return _status("arrival", **_arrival)
         # Investigation D / Phase 3d: the active cost_period window itself (not just the
         # PRECONDITIONING lead-time before it) — previously invisible on the Status card
         # entirely, including the case David actually hit (a configured schedule covering
@@ -28974,6 +29011,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self.linked_group.stop()  # Issue #1986
             if self.early is not None:
                 self.early.unload()
+            if self.arrival is not None:
+                self.arrival.shutdown()
             self._perf_stop()  # Issue #1730: the loop-lag probe's reference (the last zone cancels it)
             self._v4_cancel_fit()  # Issue #1230 R1: a running fit's result is dropped; the executor thread just ends
             # Cancel any pending occupancy away setback timer
@@ -29646,6 +29685,8 @@ def _compute_target_band_schedule(
     tou_precondition_window: tuple[datetime, datetime, float, str] | None = None,
     restore_hold: bool = False,
     tou_peaks: tuple[TouPeak, ...] = (),
+    pre_cool_from: datetime | None = None,
+    pre_cool_held: tuple[datetime, datetime, float] | None = None,
 ) -> list[dict]:
     """Compute the dynamic target band (lower/upper) for each hourly timestamp.
 
@@ -29695,6 +29736,10 @@ def _compute_target_band_schedule(
     timestamp inside one gets the engine's own adjustment (``automation.apply_tou_peak``, the same call
     ``select_comfort_band()`` makes), before the safety clamp: the band the thermostat holds during the period, so the
     prediction curve and the Comfort Score (which read this band) follow the savings the occupant chose.
+
+    ``pre_cool_trigger_h`` is a clock time, so on its own it matches every night. ``pre_cool_from`` is the instant of
+    that trigger: no earlier hour gets the dip. ``pre_cool_held`` (``(since, wake, ceiling)``) is the pre-cool the
+    thermostat holds now, drawn for the rest of tonight whatever the next night will do.
     """
     comfort_heat = float(config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
     comfort_cool = float(config.get("comfort_cool", DEFAULT_COMFORT_COOL))
@@ -29735,6 +29780,18 @@ def _compute_target_band_schedule(
     now_date = now.date() if hasattr(now, "date") else None
     plan = sleep_plan(config)  # Issue #2008: each date's own wake-up and bedtime
 
+    def _pre_cool_ceiling(at: datetime, past_trigger_clock: bool) -> float | None:
+        """The pre-cool ceiling in force or planned at ``at`` (a sleep-band hour), else None."""
+
+        def _like(edge: datetime) -> datetime:
+            return edge if at.tzinfo is not None else dt_util.as_local(edge).replace(tzinfo=None)
+
+        if pre_cool_held is not None and _like(pre_cool_held[0]) <= at < _like(pre_cool_held[1]):
+            return pre_cool_held[2]
+        if pre_cool_target is None or not past_trigger_clock:
+            return None
+        return pre_cool_target if pre_cool_from is None or at >= _like(pre_cool_from) else None
+
     result = []
     for ts in hourly_timestamps:
         if ts is None:
@@ -29742,7 +29799,10 @@ def _compute_target_band_schedule(
         ts_date = ts.date() if hasattr(ts, "date") else None
 
         # I5: vacation applies setback to ALL days (not just today); away only applies to today
-        if occupancy_mode == OCCUPANCY_VACATION:
+        arriving = arrival_span(config, ts) if occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION) else None
+        if arriving is not None:  # Issue #1981: kept as if somebody were home
+            lower, upper = arrival_edges(config, arriving, ts)
+        elif occupancy_mode == OCCUPANCY_VACATION:
             lower, upper = vacation_edges(config)  # Issue #1347: same resolver as the engine
         elif ts_date == now_date and (occupancy_mode == OCCUPANCY_AWAY or (restore_hold and ts <= now)):
             lower = setback_heat
@@ -29752,8 +29812,11 @@ def _compute_target_band_schedule(
             awake_heat, awake_cool = awake_comfort_edges(config, aggressive_savings=_savings, at=ts)
             lower = sleep_heat + share * (awake_heat - sleep_heat)
             upper = sleep_cool + share * (awake_cool - sleep_cool)
-            if pre_cool_trigger_h is not None and pre_cool_target is not None and share == 0.0:
-                upper = pre_cool_target if plan.in_sleep_past(ts, pre_cool_trigger_h) else upper
+            if share == 0.0:
+                dip = _pre_cool_ceiling(
+                    ts, pre_cool_trigger_h is not None and plan.in_sleep_past(ts, pre_cool_trigger_h)
+                )
+                upper = dip if dip is not None else upper
         else:
             # Home/guest schedule (or future days when away)
             h = ts.hour + ts.minute / 60.0
@@ -29764,10 +29827,8 @@ def _compute_target_band_schedule(
             if h_n < wake_h:
                 # Pre-wake: sleep band; apply pre-cool ceiling from trigger time onward
                 lower = sleep_heat
-                if pre_cool_trigger_h is not None and pre_cool_target is not None and h_n >= pre_cool_trigger_h:
-                    upper = pre_cool_target
-                else:
-                    upper = sleep_cool
+                dip = _pre_cool_ceiling(ts, pre_cool_trigger_h is not None and h_n >= pre_cool_trigger_h)
+                upper = dip if dip is not None else sleep_cool
             elif h_n < wake_h + wake_ramp_h:
                 # Wake ramp: interpolate toward comfort
                 frac = (h_n - wake_h) / wake_ramp_h
@@ -29785,10 +29846,8 @@ def _compute_target_band_schedule(
             else:
                 # Post-sleep: sleep band; apply pre-cool ceiling from trigger time onward
                 lower = sleep_heat
-                if pre_cool_trigger_h is not None and pre_cool_target is not None and h_n >= pre_cool_trigger_h:
-                    upper = pre_cool_target
-                else:
-                    upper = sleep_cool
+                dip = _pre_cool_ceiling(ts, pre_cool_trigger_h is not None and h_n >= pre_cool_trigger_h)
+                upper = dip if dip is not None else sleep_cool
 
         # Issues #2004 / #2008: a planned or running "Start early", as select_comfort_band() applies it.
         if not (restore_hold and ts <= now):
@@ -29798,6 +29857,7 @@ def _compute_target_band_schedule(
         for _peak in tou_peaks:
             if _peak.covers(ts):
                 _occ = occupancy_mode if occupancy_mode == OCCUPANCY_VACATION or ts_date == now_date else OCCUPANCY_HOME
+                _occ = _occ if arriving is None else OCCUPANCY_HOME
                 _peak_band = apply_tou_peak(
                     ComfortBand(floor=lower, ceiling=upper, active="floor", reason=""),
                     _peak,

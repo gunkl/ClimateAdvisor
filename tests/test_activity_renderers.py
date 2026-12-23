@@ -604,6 +604,7 @@ class TestEventRenderersCoverage:
             # Issue #1587 step 4: the blower balancing tests emit through the coordinator (self._co._emit_event)
             "custom_components/climate_advisor/blower_balance_live.py",
             "custom_components/climate_advisor/early_start_live.py",  # Issues #2004 / #2008
+            "custom_components/climate_advisor/arrival_window_live.py",  # Issue #1981
         ):
             with open(fname, encoding="utf-8") as f:
                 content = f.read()

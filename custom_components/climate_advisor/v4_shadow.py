@@ -1312,7 +1312,7 @@ def mask_sides(inputs: Sequence[Any], *, can_heat: bool, can_cool: bool) -> list
 
 
 # ``automation.BAND_CONTEXT_*`` of the bands the engine arms for an occupied home (no engine import here)
-_ARMED_CONTEXTS = frozenset({"comfort", "prefer_savings", "sleep", "early_start"})
+_ARMED_CONTEXTS = frozenset({"comfort", "prefer_savings", "sleep", "early_start", "arrival"})
 
 
 class OverrideHold(NamedTuple):

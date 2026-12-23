@@ -133,5 +133,7 @@
   "notify.entity.heating_output_entity": "「暖房出力」エンティティ",
   "notify.linked_main_stands_in": "{zone} が応答していません。戻るまで {main} が家全体を暖房します。",
   "notify.linked_rooms_stand_in": "{zone} が応答していません。戻るまで、リンクした部屋が自分で暖房します。",
-  "notify.linked_heating_back": "{zone} が再び応答しています。家は選んだ方法で暖房されます。"
+  "notify.linked_heating_back": "{zone} が再び応答しています。家は選んだ方法で暖房されます。",
+  "notify.arrival_expired": "{time}までに誰も帰宅しなかったため、家は{occupancy, select, vacation {バケーション} other {不在}}の温度に戻りました。",
+  "notify.title.arrival_expired": "誰も帰宅しませんでした"
 }

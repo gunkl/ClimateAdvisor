@@ -441,5 +441,7 @@
   "settings.enum.linked_heating_order.main_first": "Hauptzone zuerst",
   "settings.enum.linked_cooling_order.together": "Gemeinsam",
   "settings.enum.linked_cooling_order.room_first": "Dieser Raum zuerst",
-  "settings.enum.linked_cooling_order.main_first": "Hauptzone zuerst"
+  "settings.enum.linked_cooling_order.main_first": "Hauptzone zuerst",
+  "settings.arrival_grace_minutes.label": "Nachlauf des Ankunftsfensters",
+  "settings.arrival_grace_minutes.description": "Minuten, die das Haus nach dem Ende eines Ankunftsfensters angenehm bleibt, wenn niemand zu Hause ist. Danach gelten wieder die Temperaturen für Abwesend oder Urlaub."
 }

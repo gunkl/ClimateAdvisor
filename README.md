@@ -265,6 +265,8 @@ Every service takes a **Zone** (`entry_id`), picked from a list in the action ed
 | `climate_advisor.dump_diagnostics` | Write a diagnostic snapshot to the Home Assistant log |
 | `climate_advisor.reset_learning_data` | Reset learned data (all, thermal model, weather bias or suggestions). This cannot be undone |
 | `climate_advisor.get_rooms` | Return the zone's Rooms data (each room's 24-hour strip, between-runs gap, advice and who steers now) as a response, for scripts and cards. Read-only |
+| `climate_advisor.set_arrival_window` | Say when somebody is expected home, so the empty house is comfortable by then |
+| `climate_advisor.clear_arrival_window` | Forget the zone's arrival window |
 | `climate_advisor.get_schedule_week` | Return the zone's next 7 days (each comfort period, its temperatures and the sleep hours) as a response, for scripts and cards. Read-only |
 
 ## Examples

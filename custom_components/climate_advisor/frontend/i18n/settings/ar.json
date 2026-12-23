@@ -441,5 +441,7 @@
   "settings.enum.linked_heating_order.main_first": "المنطقة الرئيسية أولًا",
   "settings.enum.linked_cooling_order.together": "معًا",
   "settings.enum.linked_cooling_order.room_first": "هذه الغرفة أولًا",
-  "settings.enum.linked_cooling_order.main_first": "المنطقة الرئيسية أولًا"
+  "settings.enum.linked_cooling_order.main_first": "المنطقة الرئيسية أولًا",
+  "settings.arrival_grace_minutes.label": "مهلة فترة الوصول",
+  "settings.arrival_grace_minutes.description": "عدد الدقائق التي يبقى فيها المنزل مريحًا بعد انتهاء فترة الوصول دون وجود أحد. ثم يعود إلى درجات حرارة وضع خارج المنزل أو الإجازة."
 }

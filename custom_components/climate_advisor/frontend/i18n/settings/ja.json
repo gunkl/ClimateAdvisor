@@ -441,5 +441,7 @@
   "settings.enum.linked_heating_order.main_first": "メインゾーンが先",
   "settings.enum.linked_cooling_order.together": "同時",
   "settings.enum.linked_cooling_order.room_first": "この部屋が先",
-  "settings.enum.linked_cooling_order.main_first": "メインゾーンが先"
+  "settings.enum.linked_cooling_order.main_first": "メインゾーンが先",
+  "settings.arrival_grace_minutes.label": "帰宅時間帯の猶予",
+  "settings.arrival_grace_minutes.description": "誰も在宅しないまま帰宅時間帯が終わった後、家を快適に保つ分数です。その後は不在またはバケーションの温度に戻ります。"
 }

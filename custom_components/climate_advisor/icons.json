@@ -97,6 +97,8 @@
     "dump_diagnostics": { "service": "mdi:stethoscope" },
     "reset_learning_data": { "service": "mdi:restore-alert" },
     "get_rooms": { "service": "mdi:floor-plan" },
-    "get_schedule_week": { "service": "mdi:calendar-week" }
+    "get_schedule_week": { "service": "mdi:calendar-week" },
+    "set_arrival_window": { "service": "mdi:home-clock-outline" },
+    "clear_arrival_window": { "service": "mdi:home-remove-outline" }
   }
 }

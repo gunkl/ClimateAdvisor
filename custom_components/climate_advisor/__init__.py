@@ -881,6 +881,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEntr
     # conditions. See zone_registry.py's get_default_coordinator().
 
     linked_zones_live.update_rooms(hass, entry.entry_id)  # Issue #1986: this zone's rooms take what changed here
+    linked_zones_live.follow_arrival(hass, entry)  # Issue #1981: and this zone, as a room, the expected arrival
     if linked_zones.main_zone_id(entry.data) is not None:
         ir.async_delete_issue(hass, DOMAIN, linked_zones_live.removed_issue_id(entry.entry_id))
 
@@ -974,6 +975,8 @@ async def _async_apply_schedule_times(hass: HomeAssistant, entry: ClimateAdvisor
         coordinator.awake.apply_setting(entry.data)  # Issue #2008: before the normal times behind it
     if coordinator.early is not None:
         coordinator.early.apply_setting(entry.data)
+    if coordinator.arrival is not None:
+        coordinator.arrival.apply_setting(entry.data)
     for key in SCHEDULE_TIME_KEYS:
         value = entry.data.get(key)
         if value:

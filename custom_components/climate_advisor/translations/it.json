@@ -498,7 +498,8 @@
           "guest_toggle_invert": "Inverti l’interruttore ospiti",
           "welcome_home_debounce_seconds": "Periodo di quiete per «Bentornato a casa»",
           "away_strategy_main": "Termostato principale in assenza",
-          "away_strategy_second": "Termostato aggiuntivo in assenza"
+          "away_strategy_second": "Termostato aggiuntivo in assenza",
+          "arrival_grace_minutes": "Margine della finestra di arrivo"
         },
         "data_description": {
           "home_toggle_entity": "Un’entità (input_boolean, switch, ecc.) che indica se qualcuno è in casa. ON = in casa, OFF = fuori.",
@@ -509,7 +510,8 @@
           "guest_toggle_invert": "Attiva se il tuo interruttore riporta ON quando NON ci sono ospiti.",
           "welcome_home_debounce_seconds": "Tempo minimo tra due notifiche «Bentornato a casa». Se esci e rientri entro questo periodo, la notifica viene soppressa. Impostare 0 per notificare sempre.",
           "away_strategy_main": "Cosa fa il termostato principale quando non c’è nessuno. Temperature di assenza: come prima. Spento: spento in assenza (o solo in vacanza); se nessun altro termostato può riscaldare o raffrescare, viene invece mantenuto alla temperatura minima o massima sicura, così la casa resta protetta anche senza Wi-Fi o Home Assistant. Una porta o finestra aperta spegne comunque il riscaldamento, anche sotto la temperatura minima sicura. Le temperature sicure si impostano in Temperature impostate; se una è vuota, si usa la temperatura di vacanza. Si applica subito. Completamente spento: non parte mai finché non c’è nessuno, nemmeno come riserva o oltre una temperatura sicura, quindi in inverno le tubature possono congelare e in estate la casa può surriscaldarsi. Termina quando qualcuno è in casa o inizia una finestra di arrivo.",
-          "away_strategy_second": "Lo stesso per il termostato aggiuntivo. Esempio: la caldaia su Spento, la pompa di calore alle temperature di assenza; se la pompa di calore smette di rispondere, la caldaia parte solo sotto la temperatura minima sicura. Si applica subito."
+          "away_strategy_second": "Lo stesso per il termostato aggiuntivo. Esempio: la caldaia su Spento, la pompa di calore alle temperature di assenza; se la pompa di calore smette di rispondere, la caldaia parte solo sotto la temperatura minima sicura. Si applica subito.",
+          "arrival_grace_minutes": "Minuti in cui la casa resta confortevole dopo la fine di una finestra di arrivo senza nessuno in casa. Poi torna alle temperature Fuori casa o Vacanza. Una finestra di arrivo si imposta con l’azione «Imposta finestra di arrivo». Vale subito."
         }
       },
       "schedule": {
@@ -1577,6 +1579,34 @@
           "description": "La zona di Climate Advisor (voce di configurazione) a cui si applica questa chiamata. Obbligatorio: con più di una zona configurata, il registro dei servizi di HA non ha altro modo di sapere a quale zona è destinata la chiamata."
         }
       }
+    },
+    "set_arrival_window": {
+      "name": "Imposta finestra di arrivo",
+      "description": "Indica a una zona quando qualcuno è atteso a casa. Finché non c’è nessuno, riscalda o raffresca in modo che la casa sia confortevole all’ora più presto. Se poco dopo l’ora più tardi non è arrivato nessuno, tornano le temperature Fuori casa o Vacanza. Una nuova finestra sostituisce la precedente.",
+      "fields": {
+        "earliest": {
+          "name": "Arrivo più presto",
+          "description": "La casa è confortevole da quest’ora. Un’ora già passata significa da subito."
+        },
+        "latest": {
+          "name": "Arrivo più tardi",
+          "description": "Al massimo 12 ore dopo l’arrivo più presto."
+        },
+        "entry_id": {
+          "name": "Zona",
+          "description": "La zona di Climate Advisor (voce di configurazione) a cui si applica questa chiamata. Obbligatorio: con più di una zona configurata, il registro dei servizi di HA non ha altro modo di sapere a quale zona è destinata la chiamata."
+        }
+      }
+    },
+    "clear_arrival_window": {
+      "name": "Cancella finestra di arrivo",
+      "description": "Dimentica la finestra di arrivo di una zona. Se non c’è nessuno in casa, le temperature Fuori casa o Vacanza tornano subito.",
+      "fields": {
+        "entry_id": {
+          "name": "Zona",
+          "description": "La zona di Climate Advisor (voce di configurazione) a cui si applica questa chiamata. Obbligatorio: con più di una zona configurata, il registro dei servizi di HA non ha altro modo di sapere a quale zona è destinata la chiamata."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1603,6 +1633,15 @@
     },
     "set_by_awake_schedule": {
       "message": "Questo orario è deciso dalla pianificazione delle ore di veglia {schedule}. Modificalo lì, oppure svuota «Pianificazione delle ore di veglia» nelle impostazioni di questa zona (Configura > Programma) per impostarlo qui."
+    },
+    "arrival_window_order": {
+      "message": "L’ora di arrivo più tardi deve essere dopo quella più presto. Non è stato cambiato nulla."
+    },
+    "arrival_window_past": {
+      "message": "Questa finestra di arrivo è già finita. Non è stato cambiato nulla."
+    },
+    "arrival_window_wide": {
+      "message": "Una finestra di arrivo può durare al massimo 12 ore. Non è stato cambiato nulla."
     }
   }
 }

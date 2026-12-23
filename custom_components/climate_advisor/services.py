@@ -30,6 +30,8 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.service import async_register_admin_service
 
 from . import cooldown, log_capture, zone_registry
+from .arrival_window import ArrivalWindowError
+from .arrival_window_live import ArrivalWindowLive
 from .const import DOMAIN
 from .coordinator import ClimateAdvisorCoordinator
 from .learning import SUGGESTION_KEYS
@@ -52,6 +54,8 @@ ZONE_SCOPED_SERVICES = (
     "reset_learning_data",
     "get_rooms",
     "get_schedule_week",
+    "set_arrival_window",
+    "clear_arrival_window",
 )
 
 RESPOND_SUGGESTION_SCHEMA = vol.Schema(
@@ -62,6 +66,13 @@ RESPOND_SUGGESTION_SCHEMA = vol.Schema(
     }
 )
 ENTRY_ID_ONLY_SCHEMA = vol.Schema({vol.Required("entry_id"): cv.string})
+SET_ARRIVAL_WINDOW_SCHEMA = vol.Schema(
+    {
+        vol.Required("entry_id"): cv.string,
+        vol.Required("earliest"): cv.datetime,
+        vol.Required("latest"): cv.datetime,
+    }
+)
 RESET_LEARNING_SCHEMA = vol.Schema(
     {
         vol.Required("entry_id"): cv.string,
@@ -92,6 +103,13 @@ def _resolve_zone_coordinator(hass: HomeAssistant, call: ServiceCall) -> Climate
             translation_placeholders={"entry_id": str(entry_id)},
         )
     return coordinator
+
+
+def _arrival(coordinator: ClimateAdvisorCoordinator) -> ArrivalWindowLive:
+    """The zone's arrival window (Issue #1981); every running zone has one."""
+    if coordinator.arrival is None:
+        raise RuntimeError("the zone has no arrival window")
+    return coordinator.arrival
 
 
 async def async_accept_suggestion(
@@ -248,6 +266,41 @@ def async_setup_services(hass: HomeAssistant) -> None:
             except Exception as err:
                 raise _failed("get_schedule_week", err) from err
 
+    async def handle_set_arrival_window(call: ServiceCall) -> ServiceResponse:
+        """Expect somebody between ``earliest`` and ``latest`` (Issue #1981); a time without a zone is local."""
+        zone_coordinator = _resolve_zone_coordinator(hass, call)
+        with log_capture.zone_scope(zone_coordinator.zone_label):
+            try:
+                await _arrival(zone_coordinator).async_set(call.data["earliest"], call.data["latest"])
+            except ArrivalWindowError as err:
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key=err.code) from err
+            except Exception as err:
+                raise _failed("set_arrival_window", err) from err
+            return {"arrival_window": _arrival(zone_coordinator).describe()}
+
+    async def handle_clear_arrival_window(call: ServiceCall) -> ServiceResponse:
+        """Forget the arrival window; ``cleared`` is False when there was none."""
+        zone_coordinator = _resolve_zone_coordinator(hass, call)
+        with log_capture.zone_scope(zone_coordinator.zone_label):
+            try:
+                return {"cleared": await _arrival(zone_coordinator).async_clear()}
+            except Exception as err:
+                raise _failed("clear_arrival_window", err) from err
+
+    hass.services.async_register(
+        DOMAIN,
+        "set_arrival_window",
+        handle_set_arrival_window,
+        schema=SET_ARRIVAL_WINDOW_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "clear_arrival_window",
+        handle_clear_arrival_window,
+        schema=ENTRY_ID_ONLY_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
     hass.services.async_register(
         DOMAIN, "respond_to_suggestion", handle_suggestion_response, schema=RESPOND_SUGGESTION_SCHEMA
     )

@@ -1,0 +1,231 @@
+{
+  "name": "arrival_window_preheat_1981",
+  "description": "Issue #1981: nobody home on a cold day, an arrival expected between 13:00 and 15:00. The house warms up ahead, holds comfort until somebody arrives at 14:00, and stays comfortable.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 76,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 64,
+    "sleep_cool": 72,
+    "sleep_time": "22:30",
+    "wake_time": "06:30",
+    "primary_engine": "v3",
+    "thermostat_reports_hvac_action": true,
+    "manual_grace_seconds": 1800
+  },
+  "thermal_model": {
+    "confidence": "none",
+    "confidence_k_passive": "none"
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "capture_next_action": true,
+  "events": [
+    {
+      "time": "2026-01-13T08:00:00",
+      "type": "temp_update",
+      "indoor_f": 60.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T08:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T08:00:00",
+      "type": "occupancy_change",
+      "mode": "away"
+    },
+    {
+      "time": "2026-01-13T08:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T08:30:00",
+      "type": "arrival_window",
+      "earliest": "2026-01-13T13:00:00",
+      "latest": "2026-01-13T15:00:00"
+    },
+    {
+      "time": "2026-01-13T09:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T09:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T10:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T10:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T11:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T11:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T12:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T12:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T14:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T14:00:00",
+      "type": "occupancy_change",
+      "mode": "home"
+    },
+    {
+      "time": "2026-01-13T14:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T15:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T15:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T16:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T16:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T17:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T17:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-13T09:00:00",
+      "expect": "commanded_setpoint_at",
+      "value": 60.0,
+      "reason": "Away: far from the window, nothing starts yet."
+    },
+    {
+      "at": "2026-01-13T12:50:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "Warming up ahead of the window."
+    },
+    {
+      "at": "2026-01-13T13:30:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "Ready while still empty."
+    },
+    {
+      "at": "2026-01-13T14:05:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "Somebody is home."
+    },
+    {
+      "at": "2026-01-13T16:00:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "The window is over and somebody is home: comfort stays."
+    }
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "An expected arrival finds a comfortable house",
+    "observed_behavior": "60 F in the morning, 68 F before 13:00 and after.",
+    "expected_behavior": "Occupant view: the house is warm when I walk in, without heating it all day.",
+    "effectiveness": "Fails if the warm-up does not start ahead or the arrival drops the temperature.",
+    "user_outcome": "If this regressed, people would come home to a cold house.",
+    "alignment": "docs/configuration-options.md (Arrival window)."
+  },
+  "source": "synthetic: Issue #1981",
+  "issue": 1981
+}

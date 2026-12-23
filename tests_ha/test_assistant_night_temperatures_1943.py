@@ -6,13 +6,16 @@ not after a change by hand, not while away, and by the awake schedule's night, n
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor.llm import _describe
+from tests_ha.test_linked_zones_1986 import _link, _reload
+from tests_ha.test_zone_param_1418 import _add_zone
 from tools.tz_unit_matrix import ha_time_zone_name
 
 pytestmark = pytest.mark.house
@@ -133,3 +136,43 @@ async def test_an_overnight_pre_cool_is_a_cooler_night_temperature(make_house, u
     night = told["night_temperatures"]
     assert night["apply_now"] is True and night["cool"] < sleep_cool - 0.5
     assert night["cool"] == pytest.approx(told["aiming_for"], abs=0.1)
+
+
+@pytest.mark.parametrize(("units", "heat", "cool"), UNITS)
+async def test_an_arrival_at_night_gets_the_night_temperatures_in_a_linked_room_too(make_house, units, heat, cool):
+    """Issues #1981 / #1986: everybody is away and somebody is expected during the sleep hours."""
+    house = await _night_house(make_house, units, heat, cool, home_toggle_entity="input_boolean.home")
+    hass, main = house.hass, house.ca_entry
+    sim, room = await _add_zone(hass, house, "Bedroom", 66.0, 78.0)
+    try:
+        hass.states.async_set("input_boolean.home", "off")
+        times = {k: main.data[k] for k in ("sleep_time", "wake_time", "sleep_heat", "sleep_cool")}
+        hass.config_entries.async_update_entry(room, data={**room.data, **times})
+        await _reload(hass, room)
+        await _link(hass, room, linked_main_zone=main.entry_id)
+        await house.advance(minutes=20)
+        for entry in (main, room):
+            told = _describe(hass, entry)
+            assert told["occupancy"] == "away" and told["night_temperatures"] == {"apply_now": False}
+
+        now = dt_util.now()
+        await hass.services.async_call(
+            "climate_advisor",
+            "set_arrival_window",
+            {"entry_id": main.entry_id, "earliest": now, "latest": now + timedelta(hours=2)},
+            blocking=True,
+            return_response=True,
+        )
+        await house.advance(minutes=6)
+        for entry in (main, room):
+            told = _describe(hass, entry)
+            assert told["occupancy"] == "away" and told["arrival_window"]["state"] == "preparing"
+            assert told["night_temperatures"] == {
+                "apply_now": True,
+                "heat": pytest.approx(heat, abs=0.05),
+                "cool": pytest.approx(cool, abs=0.05),
+            }
+    finally:
+        for entry in (room, sim):
+            await hass.config_entries.async_remove(entry.entry_id)
+        await hass.async_block_till_done()

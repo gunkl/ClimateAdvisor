@@ -3,6 +3,22 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.111] — 2026-12-23
+
+### Added
+- **#1943: Ask Home Assistant's assistant "Why is it cooler right now?" at night.** It now sees whether a zone is on its night temperatures and which ones they are, in your unit. The answer comes from what the thermostat is told, not from the clock, so it is right with an awake schedule, an overnight pre-cool, Start early, an expected arrival, while you are away and after a change by hand. Your bedtimes and sleep history are not shared.
+
+### Developer
+- #1943: describe_zone `night_temperatures` (`apply_now`, `heat`, `cool`) from `ComfortBand.night`, which `select_comfort_band` sets (display only, not compared), and `assistant_helper.night_temperatures`.
+
+## [1.0.110] — 2026-12-23
+
+### Fixed
+- **#1378: The chart shows tonight's pre-cool, not the next night's.** On some hot nights the chart's upper edge was about 2 °F away from the temperature your thermostat was holding. It could show a pre-cool on a night that had none, or leave out one that was running. The predicted temperature line uses the same band. The thermostat itself was right.
+
+### Developer
+- `_compute_target_band_schedule` takes the pre-cool in force (`pre_cool_held`) and the instant a planned one starts (`pre_cool_from`). The `chart_band` / `generated` row in `surface_divergences.json` is gone: it named #1089, but tolerated this fault.
+
 ## [1.0.109] — 2026-12-23
 
 ### Added
@@ -15,6 +31,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 ### Developer
 - #1986: `linked_group.py` decides (pure), `linked_group_live.py` runs it in the main zone's coordinator and hands each engine a `SafetyHold` (`HOLD_LINKED`; band context `linked_zone`). The regular check, bedtime, wake-up and pre-cooling writes all take it, and so do the forecast and the chart. New scenario event `linked_share`; three pending scenarios.
+
+## [1.0.108] — 2026-12-23
+
+### Added
+- **#1981: Come home to a comfortable house.** Tell Climate Advisor when somebody is expected, with the new action **Set arrival window** (an earliest and a latest time), from a dashboard button, an automation or a script. While everyone is away the house warms up or cools down so it is comfortable at the earliest time, starting at most 4 hours ahead. Somebody arriving ends the window. If nobody has come 15 minutes after the latest time (**Arrival Window Grace**, per zone), the Away or Vacation temperatures come back and you get one notification. The Status tab, the plan, the chart and the Activity list show it. A new estimate from the same trip moves the window without a pause in the heating, so an "I'm heading home" button can use a live travel time. Nothing changes until you set a window.
+
+### Developer
+- #1981: `arrival_window.py` (pure) and `arrival_window_live.py` (`coordinator.arrival`); band context `arrival`; the lead time is `early_start.resolve_early_start`'s. Services `set_arrival_window` / `clear_arrival_window` return the window. New state key `arrival_window`, setting `arrival_grace_minutes`. The simulator gains an `arrival_window` event; its occupancy events now also reach `coordinator.arrival`.
 
 ## [1.0.107] — 2026-12-23
 

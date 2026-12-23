@@ -18,7 +18,7 @@ from homeassistant.helpers import issue_registry as ir
 
 from . import zone_registry
 from .const import DOMAIN, ISSUE_LINKED_MAIN_REMOVED
-from .linked_zones import LINK_KEYS, linked_rooms, main_zone_choices, main_zone_id, running_settings
+from .linked_zones import LINK_KEYS, follows_occupancy, linked_rooms, main_zone_choices, main_zone_id, running_settings
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -77,6 +77,19 @@ def _update_room(hass: HomeAssistant, room_id: str) -> None:
     entry = hass.config_entries.async_get_entry(room_id)
     if coordinator is not None and entry is not None:
         coordinator.apply_main_zone_settings(settings_for(hass, entry))
+        follow_arrival(hass, entry)
+
+
+def follow_arrival(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Issue #1981: a room that uses its main zone's home/away gets ready for the same arrival, on its own lead time."""
+    # From the entry, not the registry of loaded zones: either zone may still be in its own setup here.
+    room = getattr(entry, "runtime_data", None)
+    if room is None or room.arrival is None:
+        return
+    main = main_entry(hass, entry.data)
+    source = getattr(main, "runtime_data", None)
+    follows = main is not None and main.entry_id != entry.entry_id and follows_occupancy(entry.data, main.data)
+    room.arrival.follow(source.arrival if source is not None and follows else None)
 
 
 def removed_issue_id(entry_id: str) -> str:

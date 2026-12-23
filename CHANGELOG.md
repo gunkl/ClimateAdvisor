@@ -11,6 +11,27 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Developer
 - `early_start.py` (pure) and `early_start_live.EarlyStartLive` (`coordinator.early`). The simulator can run Schedule helpers (`sim_schedules`). Four new golden scenarios, signed with the owner's approval of 2026-12-23.
 
+## [1.0.96] — 2026-12-23
+
+### Changed
+- **#1943: Home Assistant's assistant finds the right help when you ask in your own words.** Questions such as "Can it be warmer in the morning?", "Turn off the heating while we are away" or "Don't heat during peak hours" used to get "no setting or feature matching". They now get the steps for the feature they are about. When it isn't clear, the assistant sees the closest features instead of an error, and something Climate Advisor doesn't do gets no answer made up for it.
+- #1943: The assistant can explain which temperature applies when several features are on, for example a comfort period while you are away. Its explanations of the safe temperatures, comfort periods, the awake schedule, Off while nobody is home, high-cost periods and the backup thermostat are more complete.
+- #1943: "What have I not configured?" now also mentions a schedule for your wake-up times and bedtimes.
+
+### Developer
+- #1943: Every feature guide has at least three example `questions`, and `tests/test_assistant_plain_questions_1943.py` fails when one of them finds another guide first. `assistant_helper.rank_guides` ranks the guides for a plain question; `no_match_answer` replaces the error. `tools/assistant_coverage.py` lists the questions for the release-time assistant job.
+
+## [1.0.95] — 2026-12-23
+
+### Added
+- **#1983: Wait before switching back.** In a zone with two thermostats, once the backup has taken over, the thermostat that dropped out must respond without a break for 10 minutes before it gets its job back, so flaky Wi-Fi no longer starts and stops the backup. The backup keeps the house comfortable meanwhile. Set it from 0 (at once, as before) to 60 minutes under Configure, Core Settings. There is no wait when you pick a heat source yourself, or when the backup stops responding too.
+
+### Changed
+- **#1983: You are always told when the thermostat is back.** The notification is sent once, when it really gets its job back, now also with **Backup takeover** set to Right away. Dropping out again during the wait sends nothing new.
+
+### Developer
+- #1983: `source_switch_back.SwitchBack` (`coordinator.switch_back`) holds the returned thermostat in the router (`HOLD_SWITCH_BACK`). The wait is in memory only: after a restart the selected thermostat gets its job back.
+
 ## [1.0.94] — 2026-12-23
 
 ### Fixed

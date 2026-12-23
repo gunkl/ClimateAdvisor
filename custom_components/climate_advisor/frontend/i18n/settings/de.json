@@ -409,5 +409,7 @@
   "settings.awake_start_early.label": "Früher starten zum Aufstehen",
   "settings.awake_start_early.description": "Aus: Heizen oder Kühlen beginnt zur Aufstehzeit. Ein: Es beginnt vorher, sodass das Haus beim Aufstehen deine Komforttemperatur hat. Funktioniert nur mit einem Wachzeitplan.",
   "settings.periods.start_early": "Früher starten",
-  "settings.start_early.learning": "Climate Advisor kennt dieses Zuhause noch nicht gut genug, daher nutzt „Früher starten“ beim Heizen feste {minutes} Minuten. Bis dahin kann das Haus zu früh oder zu spät warm sein."
+  "settings.start_early.learning": "Climate Advisor kennt dieses Zuhause noch nicht gut genug, daher nutzt „Früher starten“ beim Heizen feste {minutes} Minuten. Bis dahin kann das Haus zu früh oder zu spät warm sein.",
+  "settings.switch_back_delay_seconds.description": "Nachdem das andere Thermostat übernommen hat: wie lange das erste ohne Unterbrechung antworten muss, bevor es seine Aufgabe zurückbekommt. Fällt es wieder aus, beginnt die Wartezeit von vorn. Das andere hält das Haus solange angenehm. 0 wechselt sofort zurück. Gilt sofort.",
+  "settings.switch_back_delay_seconds.label": "Wartezeit vor dem Zurückwechseln"
 }

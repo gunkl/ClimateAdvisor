@@ -228,6 +228,7 @@
           "backup_takeover_delay_seconds": "Yedeğe geçiş gecikmesi",
           "backup_takeover": "Yedeğin devralması",
           "backup_takeover_margin_f": "Devralma payı",
+          "switch_back_delay_seconds": "Geri dönmeden önceki bekleme",
           "zone_name": "Bölge adı"
         },
         "data_description": {
@@ -243,6 +244,7 @@
           "backup_takeover_delay_seconds": "Kullanılan termostat, diğeri devralmadan önce bu kadar süre yanıt vermemelidir; yeniden başlatmadan sonra da. Böylece kısa bir Wi-Fi kesintisi hiçbir şeyi değiştirmez. Hemen uygulanır.",
           "backup_takeover": "Kullanılan termostat yanıt vermeyi bıraktığında ne olacağı. Hemen: gecikme geçince diğeri devralır. Yalnızca çok soğuk veya sıcaksa: yalnızca oda geçerli ısıtma veya soğutma sıcaklığını pay kadar aşarsa devralır. Asla, yalnızca bildir: bir bildirim alırsınız ve diğeri kapalı kalır. Ne seçerseniz seçin, oda en düşük veya en yüksek güvenli sıcaklığınızı geçerse yine devralır. Hemen uygulanır.",
           "backup_takeover_margin_f": "Yalnızca çok soğuk veya sıcaksa ile: diğer termostat devralmadan önce odanın geçerli ısıtma veya soğutma sıcaklığını ne kadar aşabileceği. Hemen uygulanır.",
+          "switch_back_delay_seconds": "Diğer termostat devraldıktan sonra: ilk termostatın görevini geri alması için kesintisiz ne kadar yanıt vermesi gerektiği. Yeniden kesilirse bekleme baştan başlar. Bu sırada diğeri evi konforlu tutar. 0 hemen geri döner. Hemen uygulanır.",
           "zone_name": "Bu bölgenin panoda ve cihaz listesinde gösterilen adı. Yeniden adlandırma varlık kimliklerini değiştirmez."
         }
       },

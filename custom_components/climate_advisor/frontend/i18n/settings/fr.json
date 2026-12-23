@@ -409,5 +409,7 @@
   "settings.awake_start_early.label": "Démarrer en avance pour le réveil",
   "settings.awake_start_early.description": "Désactivé : le chauffage ou la climatisation démarre à l’heure du réveil. Activé : il démarre en avance, pour que la maison soit à votre température de confort au réveil. Fonctionne uniquement avec un Planning d’éveil.",
   "settings.periods.start_early": "Démarrer en avance",
-  "settings.start_early.learning": "Climate Advisor ne connaît pas encore assez bien ce logement : « Démarrer en avance » utilise donc {minutes} minutes fixes pour le chauffage. D’ici là, la maison peut être prête trop tôt ou trop tard."
+  "settings.start_early.learning": "Climate Advisor ne connaît pas encore assez bien ce logement : « Démarrer en avance » utilise donc {minutes} minutes fixes pour le chauffage. D’ici là, la maison peut être prête trop tôt ou trop tard.",
+  "settings.switch_back_delay_seconds.description": "Une fois que l’autre thermostat a pris le relais : combien de temps le premier doit répondre sans interruption avant de reprendre sa tâche. S’il décroche de nouveau, l’attente recommence. Entre-temps, l’autre garde la maison confortable. 0 = retour immédiat. S’applique tout de suite.",
+  "settings.switch_back_delay_seconds.label": "Attente avant le retour"
 }

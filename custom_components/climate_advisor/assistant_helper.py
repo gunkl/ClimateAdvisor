@@ -886,6 +886,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Warm the house up before I get home",
             "I'm heading home, have it comfortable when I arrive",
             "Expect me between 5 and 7 tonight",
+            "Is it safe to switch the heating off completely while nobody is home?",
         ),
     ),
     "doors_windows": FeatureGuide(
@@ -1357,6 +1358,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Two features want a different temperature, which one applies?",
             "Does a comfort period still count during peak hours?",
             "Why is it cooler right now?",
+            "Why is this room colder or warmer than usual tonight?",
             "Is the house warm for my arrival even though it is on away?",
         ),
     ),
@@ -1423,6 +1425,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "My room has its own air conditioner and the central system cools it too",
             "Can the bedroom unit heat first and the furnace only help when it is not enough?",
             "I want only the units in the rooms to heat, not the boiler",
+            "Does the linked room get ready for our arrival too?",
+            "Which heater goes first, the one in the bedroom or the main one?",
             "Why does one zone wait while the other one is cooling?",
         ),
     ),
@@ -1909,6 +1913,7 @@ _SAME: Final[dict[str, str]] = {_root_word: name for name, group in {
     "heating": ("heat", "heating", "furnace", "heated"),
     "away": ("away", "leave", "leaving", "left", "nobody", "everyone", "gone", "absent"),
     "vacation": ("vacation", "holiday", "trip"),
+    "arrive": ("arrive", "arrival", "arriving", "land", "landing"),
     "weekend": ("weekend", "saturday", "sunday", "friday", "weekday", "monday"),
     "bedtime": ("bedtime", "bed"),
     "sleep": ("sleep", "sleeping", "asleep"),
@@ -1934,6 +1939,12 @@ _SAME: Final[dict[str, str]] = {_root_word: name for name, group in {
     "test": ("test", "trial"),
 }.items() for _root_word in group}
 # fmt: on
+# Coming home, as people say it. "Home" and "back" alone say nothing (_FILLER: "someone is home", "turn it back on"),
+# so the whole phrase is read as an arrival.
+_COMING_HOME: Final = re.compile(
+    r"\b(?:(?:be|get|gets|getting|got|come|comes|coming|came|head|heading|return|returning|due|expected|way)\s+"
+    r"(?:back\s+home|home|back(?!\s+(?:on|to|up|off|in)\b))|return(?:ing)?\s+from)\b"
+)
 # How much a guide says about a word, by where it says it.
 _IN_NAME: Final = 1.0
 _IN_QUESTION: Final = 0.9
@@ -1961,6 +1972,7 @@ def _root(word: str) -> str:
 def _asked_words(text: str) -> set[str]:
     """The words of ``text`` that say what it is about, as _root gives them."""
     joined = re.sub(r"\bpre-(?=heat|cool)", "pre", text.casefold().replace("\u2019", "'"))
+    joined = _COMING_HOME.sub("arrive", joined)
     return {_root(w) for w in re.findall(r"[^\W_]+", joined) if len(w) > 1 and w not in _FILLER}
 
 

@@ -3,10 +3,11 @@
 A scenario has one zone. The other zones are not simulated: the event states the decision (``linked_group.Share``) and
 everything after it is production code (the hold on the band, the write, Status, the plan, the chart). Fields:
 
-* ``why``: ``house`` (another system heats the house), ``opposite``, ``order``, or ``none`` (nothing any more)
+* ``why``: ``house`` (another system heats the house), ``opposite``, ``order``, ``turn`` (another zone runs alone), or
+  ``none`` (nothing any more)
 * ``family``: ``heat`` (default) or ``cool``, the job this zone leaves to the other
 * ``other``: the other zone's name, for the texts
-* ``back_f``: with ``order``, how far off its target the zone waits (default: production's)
+* ``back_f``: with ``order`` and ``turn``, how far off its target the zone waits (default: production's)
 """
 
 from __future__ import annotations
@@ -34,8 +35,9 @@ def apply_linked_share(coordinator: Any, event: Mapping[str, Any]) -> None:
     other = str(event.get("other", "Bedroom"))
     if why == "none":
         share = lg.NO_SHARE
-    elif why == lg.WHY_ORDER:
-        back = float(event.get("back_f", lg.STAND_BACK_F))
+    elif why in (lg.WHY_ORDER, lg.WHY_TURN):
+        usual = lg.STAND_BACK_F if why == lg.WHY_ORDER else lg.TURN_HOLD_BACK_F
+        back = float(event.get("back_f", usual))
         heat = family == lg.FAMILY_HEAT
         share = lg.Share(back_heat_f=back if heat else 0.0, back_cool_f=0.0 if heat else back, why=why, other=other)
     else:

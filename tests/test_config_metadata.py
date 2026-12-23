@@ -100,6 +100,7 @@ EXPECTED_KEYS = {
     "linked_heating_order",
     "linked_cooling_order",
     "linked_house_heating",
+    "linked_turns_when_home",
     "fan_state_entity",
     "fan_state_feedback",
     "fan_remote_entity",

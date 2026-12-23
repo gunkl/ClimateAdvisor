@@ -95,6 +95,29 @@ def test_chart_shows_the_night_the_thermostat_holds(monkeypatch, unit, start, fi
         assert (chart, armed) == pytest.approx((held, held), abs=0.1), at
 
 
+@pytest.mark.parametrize("unit", ["fahrenheit", "celsius"])
+@pytest.mark.parametrize(
+    ("mode", "sleep_heat", "sleep_cool"),
+    [
+        pytest.param("cool", 64, 84, id="cool-above-away"),
+        pytest.param("cool", 64, 70, id="cool-below-comfort"),
+        pytest.param("heat", 55, 78, id="heat-below-away"),
+        pytest.param("heat", 72, 78, id="heat-above-comfort"),
+    ],
+)
+def test_sleep_temperature_outside_the_setback_limits_without_a_pre_cool(unit, mode, sleep_heat, sleep_cool):
+    """Issue #1089's cause: the chart must show the sleep temperature as set, on nights with no pre-cool."""
+    scenario = _night("2026-07-13T23:30:00", (MILD, MILD), (MILD, MILD), unit)
+    scenario["config"].update(comfort_heat=68, sleep_heat=sleep_heat, sleep_cool=sleep_cool)
+    for event in scenario["events"]:
+        if event["type"] == "classification":
+            event["hvac_mode"] = mode
+    result = surfaces.run_scenario_surfaces(scenario, "sleep_outside_limits")
+    assert result.error is None
+    assert result.compared.get("chart_band", 0) > 0
+    assert result.divergences == []
+
+
 def _upper(at: datetime, config: dict | None = None, **pre_cool) -> float:
     return _compute_target_band_schedule([at], config or CONFIG, "home", MIDNIGHT, **pre_cool)[0]["upper"]
 

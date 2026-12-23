@@ -89,6 +89,7 @@ EXPECTED_KEYS = {
     "blower_trials_when_home",
     "outdoor_air_block_entity",  # Issue #1867
     "awake_schedule_entity",  # Issue #2008
+    "awake_start_early",
     "ventilation_entity",  # Issue #1914
     "ventilation_outdoor_air_entity",
     "ventilation_level_entity",
@@ -197,6 +198,7 @@ _NOT_SETTINGS = {
     "period_entity",
     "period_heat",
     "period_cool",
+    "period_start_early",
     "period_position",
     # Issue #1353: fields of one room (inside "rooms"), not zone settings
     "room_manage",

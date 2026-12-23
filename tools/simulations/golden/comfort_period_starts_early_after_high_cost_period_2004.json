@@ -1,0 +1,200 @@
+{
+  "name": "comfort_period_starts_early_after_high_cost_period_2004",
+  "description": "Issue #2004: the same comfort period with Start early on, and a high-cost period from 08:50 to 09:40 set to Lower (pre-heat no higher than 68 F). The early start would be due at 09:15, inside the high-cost period, so it waits for that period's end at 09:40.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 76,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 64,
+    "sleep_cool": 72,
+    "sleep_time": "22:30",
+    "wake_time": "06:30",
+    "primary_engine": "v3",
+    "thermostat_reports_hvac_action": true,
+    "manual_grace_seconds": 1800,
+    "comfort_periods": [
+      {
+        "id": "office",
+        "name": "Home office",
+        "entity": "schedule.home_office",
+        "heat": 71.0,
+        "cool": 76.0,
+        "start_early": true
+      }
+    ],
+    "sim_schedules": {
+      "schedule.home_office": {
+        "monday": [],
+        "tuesday": [
+          {
+            "from": "10:00:00",
+            "to": "12:00:00"
+          }
+        ],
+        "wednesday": [],
+        "thursday": [],
+        "friday": [],
+        "saturday": [],
+        "sunday": []
+      }
+    },
+    "schedules": [
+      {
+        "id": "peak1",
+        "name": "Morning Peak",
+        "days": [
+          "all"
+        ],
+        "start": "08:50",
+        "end": "09:40",
+        "cost_tag": "high",
+        "preheat_max": 68.0,
+        "during_period": "lower"
+      }
+    ]
+  },
+  "thermal_model": {
+    "confidence": "none",
+    "confidence_k_passive": "none"
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "capture_next_action": true,
+  "events": [
+    {
+      "time": "2026-01-13T08:00:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T08:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T08:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T09:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T09:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T10:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T10:00:00",
+      "type": "external_entity_state_change",
+      "entity": "schedule.home_office",
+      "state": "on",
+      "note": "The schedule's block starts."
+    },
+    {
+      "time": "2026-01-13T10:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T11:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T11:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T12:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T12:00:00",
+      "type": "external_entity_state_change",
+      "entity": "schedule.home_office",
+      "state": "off",
+      "note": "The schedule's block ends."
+    },
+    {
+      "time": "2026-01-13T12:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-13T09:20:00",
+      "expect": "commanded_setpoint_at",
+      "value": 64.0,
+      "reason": "The early start would be due, but the high-cost period is set to Lower and keeps its lower temperature."
+    },
+    {
+      "at": "2026-01-13T09:42:00",
+      "expect": "commanded_setpoint_at",
+      "value": 71.0,
+      "reason": "The high-cost period is over: heating toward the comfort period starts at once."
+    },
+    {
+      "at": "2026-01-13T10:05:00",
+      "expect": "commanded_setpoint_at",
+      "value": 71.0,
+      "reason": "The period itself."
+    },
+    {
+      "at": "2026-01-13T12:05:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "The period ends at its set time."
+    }
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Start early respects a high-cost period set to Lower",
+    "observed_behavior": "64 F from 08:50 to 09:40, then 71 F.",
+    "expected_behavior": "Occupant view: the saving I asked for is kept, and the office warms up right after it.",
+    "effectiveness": "Fails if an early start heats during the high-cost period, or waits until 10:00 afterwards.",
+    "alignment": "docs/configuration-options.md (Start early).",
+    "user_outcome": "If this regressed, the zone would heat during the expensive hours."
+  },
+  "source": "synthetic: Issue #2004",
+  "issue": 2004
+}

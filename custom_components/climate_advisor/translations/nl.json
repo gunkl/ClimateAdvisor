@@ -499,12 +499,14 @@
           "wake_time": "Wektijd",
           "sleep_time": "Bedtijd",
           "awake_schedule_entity": "Wakker-schema",
+          "awake_start_early": "Eerder starten voor het opstaan",
           "briefing_time": "Tijd dagelijkse briefing"
         },
         "data_description": {
           "wake_time": "Wanneer je huishouden meestal opstaat. Climate Advisor schakelt op dit tijdstip over naar je comforttemperatuur.",
           "sleep_time": "Wanneer je huishouden meestal naar bed gaat. Climate Advisor schakelt op dit tijdstip over naar je afwezigheids-/slaaptemperatuur.",
           "awake_schedule_entity": "Optioneel. Een Home Assistant-schema dat aan staat zolang je huishouden wakker is, zodat elke dag eigen tijden kan hebben: het begin van een blok is de wektijd van die dag en het einde is de bedtijd. Ga je na middernacht naar bed, laat het blok dan doorlopen op de volgende dag. Gaten korter dan 3 uur worden genegeerd. Een dag zonder blok gebruikt de wektijd en bedtijd.",
+          "awake_start_early": "Uit: verwarmen of koelen begint op de wektijd. Aan: het begint eerder, zodat het huis op je comforttemperatuur is als je opstaat. Werkt alleen met een Wakker-schema.",
           "briefing_time": "Wanneer de dagelijkse klimaatnotificatie met de weersverwachting en het HVAC-plan wordt bezorgd."
         }
       },
@@ -568,6 +570,7 @@
           "period_entity": "Schema of aan/uit-entiteit",
           "period_heat": "Verwarmingstemperatuur",
           "period_cool": "Koeltemperatuur",
+          "period_start_early": "Eerder starten",
           "period_position": "Plaats in de lijst",
           "delete_period": "Deze periode verwijderen"
         },
@@ -576,6 +579,7 @@
           "period_entity": "De periode geldt zolang dit aan staat. Met een schemahelper toont het plan ook de komende periodes. Als dit niet te lezen is, gelden je normale comforttemperaturen.",
           "period_heat": "De comforttemperatuur bij verwarmen tijdens deze periode. Moet onder de koeltemperatuur liggen.",
           "period_cool": "De comforttemperatuur bij koelen tijdens deze periode.",
+          "period_start_early": "Uit: verwarmen of koelen begint als de periode begint. Aan: het begint eerder, zodat het huis dan al op deze temperaturen is. Werkt alleen met een schemahelper.",
           "period_position": "1 is de eerste. Staan er twee periodes tegelijk aan, dan geldt de eerste.",
           "delete_period": "Schakel in en verstuur om deze periode te verwijderen."
         }
@@ -741,6 +745,7 @@
       "schedule_days_required": "Selecteer minstens één dag",
       "schedule_start_end_equal": "Begin- en eindtijd moeten verschillen",
       "period_heat_not_below_cool": "De verwarmingstemperatuur moet onder de koeltemperatuur liggen.",
+      "period_start_early_needs_schedule": "'Eerder starten' heeft een schemahelper nodig, want alleen een schema toont zijn tijden vooraf.",
       "shadow_same_as_primary": "De vergelijkingsengine moet verschillen van de voorspellingsengine. Kies een andere engine of Geen.",
       "unknown_engine": "Die voorspellingsengine is niet beschikbaar.",
       "github_repo_invalid": "De repository moet het formaat owner/repo hebben (bijv. myuser/MyRepo).",

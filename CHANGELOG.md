@@ -14,6 +14,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Developer
 - #1984: `peak_arrival.PeakArrival` remembers the last arrival (saved in the zone state) and answers `_tou_peak_now` / `_tou_peak_windows`, so every surface reads the same period. The schedule field `on_arrival` is stored only when it is not the default.
 
+## [1.0.102] — 2026-12-23
+
+### Added
+- **#2004, #2008: Start early.** Each schedule can now have the house ready at its set time instead of starting then. Turn on **Start Early for Wake-up** for your Awake Schedule, or **Start early** on a comfort period that uses a Schedule helper. Climate Advisor works out how far ahead to start from the room, the forecast and what it has learned; until it knows your home well enough it uses a fixed time (45 minutes, or 2 to 3 hours for heating with radiators, a room heater or underfloor) and says so. It never starts early while you are away, while your own thermostat change holds, with a window open, or during a high-cost period set to Lower or Off. Off by default: nothing changes until you turn it on.
+
+### Developer
+- `early_start.py` (pure) and `early_start_live.EarlyStartLive` (`coordinator.early`). The simulator can run Schedule helpers (`sim_schedules`). Four new golden scenarios, signed with the owner's approval of 2026-12-23.
+
 ## [1.0.101] — 2026-12-23
 
 ### Changed

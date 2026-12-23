@@ -134,6 +134,8 @@ _TOU_LEAD_MIN_SAFETY_MULTIPLIER = 1.3
 # created before Issue #797 added it) — kept in sync with const.py's
 # DEFAULT_TOU_LEAD_MINUTES, which config_flow.py uses as the form's default.
 _TOU_LEAD_MIN_FALLBACK = 45.0
+# The same four numbers for the "Start early" lead (early_start.py): shortest, longest, no rate learned yet, margin.
+TOU_LEAD_BOUNDS = (_TOU_LEAD_MIN_FLOOR, _TOU_LEAD_MIN_CEIL, _TOU_LEAD_MIN_FALLBACK, _TOU_LEAD_MIN_SAFETY_MULTIPLIER)
 
 # How far ahead resolve_tou_phase() looks for an upcoming schedule start. Must be >=
 # _TOU_LEAD_MIN_CEIL so the longest possible computed lead time is never missed.

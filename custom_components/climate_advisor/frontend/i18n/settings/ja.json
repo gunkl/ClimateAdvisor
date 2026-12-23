@@ -409,6 +409,10 @@
   "settings.tou_on_arrival": "誰かが帰宅したら",
   "settings.tou_arrival.stay": "計画どおり続ける",
   "settings.tou_arrival.comfort": "快適温度に戻す",
+  "settings.awake_start_early.label": "起床前に早めに開始",
+  "settings.awake_start_early.description": "オフ：起床時刻に暖房または冷房を始めます。オン：起きたときに家が快適温度になっているよう、早めに始めます。起きている時間のスケジュールがある場合のみ使えます。",
+  "settings.periods.start_early": "早めに開始",
+  "settings.start_early.learning": "Climate Advisorはまだこの家を十分に学習していないため、「早めに開始」は暖房に固定の{minutes}分を使います。それまでは、準備が早すぎたり遅すぎたりすることがあります。",
   "settings.switch_back_delay_seconds.description": "もう一方のサーモスタットが引き継いだ後、最初のサーモスタットが途切れずに応答し続けると役割に戻るまでの時間です。再び応答しなくなると、待ち時間は最初からやり直します。その間はもう一方が快適さを保ちます。0 ですぐに戻します。すぐに反映されます。",
   "settings.switch_back_delay_seconds.label": "元に戻すまでの待ち時間"
 }

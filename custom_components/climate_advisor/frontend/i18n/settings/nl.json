@@ -409,6 +409,10 @@
   "settings.tou_on_arrival": "Als iemand thuiskomt",
   "settings.tou_arrival.stay": "Bij het plan blijven",
   "settings.tou_arrival.comfort": "Naar comfort gaan",
+  "settings.awake_start_early.label": "Eerder starten voor het opstaan",
+  "settings.awake_start_early.description": "Uit: verwarmen of koelen begint op de wektijd. Aan: het begint eerder, zodat het huis op je comforttemperatuur is als je opstaat. Werkt alleen met een Wakker-schema.",
+  "settings.periods.start_early": "Eerder starten",
+  "settings.start_early.learning": "Climate Advisor kent dit huis nog niet goed genoeg, dus 'Eerder starten' gebruikt voor verwarmen een vaste {minutes} minuten. Tot die tijd kan het huis te vroeg of te laat klaar zijn.",
   "settings.switch_back_delay_seconds.description": "Nadat de andere thermostaat het heeft overgenomen: hoe lang de eerste zonder onderbreking moet reageren voordat die zijn taak terugkrijgt. Valt die weer uit, dan begint het wachten opnieuw. De andere houdt het huis intussen aangenaam. 0 schakelt meteen terug. Geldt meteen.",
   "settings.switch_back_delay_seconds.label": "Wachttijd voor terugschakelen"
 }

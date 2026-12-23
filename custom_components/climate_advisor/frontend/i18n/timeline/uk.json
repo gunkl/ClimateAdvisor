@@ -215,5 +215,11 @@
   "timeline.step_short.setpoint_change.comfort_period_start": "Починається період комфорту {name}: тримає в домі від {floor} до {ceiling}.",
   "timeline.step_short.setpoint_change.comfort_period_end": "Закінчується період комфорту {name}: повертається до діапазону від {floor} до {ceiling}.",
   "timeline.next_automation.comfort_period_start": "Початок періоду комфорту {name} — від {floor} до {ceiling}",
-  "timeline.next_automation.comfort_period_end": "Кінець періоду комфорту {name} — знову від {floor} до {ceiling}"
+  "timeline.next_automation.comfort_period_end": "Кінець періоду комфорту {name} — знову від {floor} до {ceiling}",
+  "timeline.step.pre_heat_start.early": "{t}: CA заздалегідь починає нагрівання, щоб досягти {target} до {ready}.",
+  "timeline.step.pre_cool_start.early": "{t}: CA заздалегідь починає охолодження, щоб досягти {target} до {ready}.",
+  "timeline.step_short.pre_heat_start.early": "Заздалегідь починає нагрівання, щоб досягти {target} до {ready}.",
+  "timeline.step_short.pre_cool_start.early": "Заздалегідь починає охолодження, щоб досягти {target} до {ready}.",
+  "timeline.next_automation.preheat_start.early": "Раннє нагрівання, щоб вчасно досягти {temp}",
+  "timeline.next_automation.precool_start.early": "Раннє охолодження, щоб вчасно досягти {temp}"
 }

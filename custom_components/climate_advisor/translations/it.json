@@ -499,12 +499,14 @@
           "wake_time": "Ora della sveglia",
           "sleep_time": "Ora di andare a letto",
           "awake_schedule_entity": "Pianificazione delle ore di veglia",
+          "awake_start_early": "Inizia prima per la sveglia",
           "briefing_time": "Ora del riepilogo giornaliero"
         },
         "data_description": {
           "wake_time": "L’ora in cui la tua famiglia di solito si sveglia. A quest’ora Climate Advisor passa alla temperatura di comfort.",
           "sleep_time": "L’ora in cui la tua famiglia di solito va a letto. A quest’ora Climate Advisor passa alla temperatura di assenza/notturna.",
           "awake_schedule_entity": "Facoltativo. Una pianificazione di Home Assistant attiva mentre la tua famiglia è sveglia, così ogni giorno può avere i propri orari: l’inizio di un blocco è l’ora della sveglia di quel giorno e la sua fine è l’ora di andare a letto. Se vai a letto dopo mezzanotte, continua il blocco nel giorno successivo. Gli intervalli inferiori a 3 ore vengono ignorati. Un giorno senza blocco usa l’ora della sveglia e l’ora di andare a letto.",
+          "awake_start_early": "Disattivato: il riscaldamento o il raffrescamento inizia all’ora della sveglia. Attivato: inizia prima, così la casa è alla tua temperatura di comfort quando ti svegli. Funziona solo con una Pianificazione delle ore di veglia.",
           "briefing_time": "Quando inviare la notifica del riepilogo climatico giornaliero con le previsioni del giorno e il piano di climatizzazione."
         }
       },
@@ -568,6 +570,7 @@
           "period_entity": "Pianificazione o entità on/off",
           "period_heat": "Temperatura di riscaldamento",
           "period_cool": "Temperatura di raffreddamento",
+          "period_start_early": "Inizia prima",
           "period_position": "Posto nell’elenco",
           "delete_period": "Elimina questo periodo"
         },
@@ -576,6 +579,7 @@
           "period_entity": "Il periodo vale mentre questa è attiva. Con un aiutante pianificazione, il programma mostra anche i periodi in arrivo. Se non è leggibile, valgono le tue normali temperature di comfort.",
           "period_heat": "La temperatura di comfort in riscaldamento durante questo periodo. Deve essere inferiore a quella di raffreddamento.",
           "period_cool": "La temperatura di comfort in raffreddamento durante questo periodo.",
+          "period_start_early": "Disattivato: il riscaldamento o il raffrescamento inizia quando inizia il periodo. Attivato: inizia prima, così la casa è già a queste temperature. Funziona solo con un aiutante pianificazione.",
           "period_position": "1 è il primo. Se due periodi sono attivi insieme, vale il primo.",
           "delete_period": "Attiva e invia per eliminare questo periodo."
         }
@@ -741,6 +745,7 @@
       "schedule_days_required": "Seleziona almeno un giorno",
       "schedule_start_end_equal": "L’ora di inizio e quella di fine devono essere diverse",
       "period_heat_not_below_cool": "La temperatura di riscaldamento deve essere inferiore a quella di raffreddamento.",
+      "period_start_early_needs_schedule": "«Inizia prima» richiede un aiutante pianificazione, perché solo una pianificazione mostra i suoi orari in anticipo.",
       "shadow_same_as_primary": "Il motore di confronto deve essere diverso dal motore di previsione. Scegli un altro motore o Nessuno.",
       "unknown_engine": "Questo motore di previsione non è disponibile.",
       "github_repo_invalid": "Il repository deve essere nel formato proprietario/repository (ad es. mionome/MioRepo).",

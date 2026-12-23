@@ -25,9 +25,9 @@ const SCHEDULES = [
 ];
 const ARRIVAL = { en: ['—', 'Go to comfort', 'Stay with the plan'], de: ['—', 'Auf Komfort gehen', 'Beim Plan bleiben'] };
 const EXTRA = {
-  changed: {}, schedules: SCHEDULES, rooms: [], github: { configured: false }, reload_needed: false,
+  changed: {}, schedules: SCHEDULES, rooms: [], github: { configured: false }, reload_needed: false, start_early_fixed_minutes: 45,
   comfort_periods: [
-    { name: 'Working from home on weekdays', entity: 'schedule.home_office', heat: 71, cool: 76, unit: 'fahrenheit' },
+    { name: 'Working from home on weekdays', entity: 'schedule.home_office', heat: 71, cool: 76, start_early: true, unit: 'fahrenheit' },
     { name: 'Kids home', entity: 'input_boolean.kids_home_from_school', heat: 70, cool: 76, unit: 'fahrenheit' },
   ],
 };
@@ -61,9 +61,10 @@ function fail(msg) { console.error('FAIL ' + msg); process.exit(1); }
     const got = await page.evaluate(() => {
       const card = document.getElementById('set-periods'), edge = card.getBoundingClientRect().right;
       const values = [...card.querySelectorAll('bdi')];
-      return { title: card.querySelector('h2').innerText, text: values.map((v) => v.innerText), over: values.filter((v) => v.getBoundingClientRect().right > edge).length, content: card.scrollWidth, shown: card.clientWidth };
+      return { title: card.querySelector('h2').innerText, text: values.map((v) => v.innerText), hint: (card.querySelector('.sub') || {}).innerText || '', over: values.filter((v) => v.getBoundingClientRect().right > edge).length, content: card.scrollWidth, shown: card.clientWidth };
     });
-    if (got.text.length !== 8 || !got.text[3].startsWith('76')) fail('expected two periods with their name, entity, heating and cooling: ' + JSON.stringify(got));
+    if (got.text.length !== 10 || !got.text[3].startsWith('76') || got.text[4] === got.text[9]) fail('expected two periods with their name, entity, heating, cooling and Start early: ' + JSON.stringify(got));
+    if (!got.hint.includes('45')) fail('the fixed Start early time is not shown: ' + JSON.stringify(got));
     if (got.over || got.content > got.shown) fail('a value is cut off on a phone: ' + JSON.stringify(got));
     const arrival = await page.$$eval('#set-tou-body tbody tr', (rows) => rows.map((row) => row.lastElementChild.innerText));
     if (JSON.stringify(arrival) !== JSON.stringify(ARRIVAL[locale])) fail('If someone comes home: ' + JSON.stringify(arrival));

@@ -409,6 +409,10 @@
   "settings.tou_on_arrival": "Se qualcuno torna a casa",
   "settings.tou_arrival.stay": "Segui il piano",
   "settings.tou_arrival.comfort": "Torna al comfort",
+  "settings.awake_start_early.label": "Inizia prima per la sveglia",
+  "settings.awake_start_early.description": "Disattivato: il riscaldamento o il raffrescamento inizia all’ora della sveglia. Attivato: inizia prima, così la casa è alla tua temperatura di comfort quando ti svegli. Funziona solo con una Pianificazione delle ore di veglia.",
+  "settings.periods.start_early": "Inizia prima",
+  "settings.start_early.learning": "Climate Advisor non conosce ancora abbastanza bene questa casa, quindi «Inizia prima» usa {minutes} minuti fissi per il riscaldamento. Fino ad allora la casa può essere pronta troppo presto o troppo tardi.",
   "settings.switch_back_delay_seconds.description": "Dopo che l’altro termostato è subentrato: per quanto tempo il primo deve rispondere senza interruzioni prima di riavere il suo compito. Se si interrompe di nuovo, l’attesa ricomincia. Nel frattempo l’altro mantiene la casa confortevole. Con 0 il ritorno è immediato. Si applica subito.",
   "settings.switch_back_delay_seconds.label": "Attesa prima del ritorno"
 }

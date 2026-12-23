@@ -55,6 +55,8 @@ ASKED: dict[str, tuple[str, ...]] = {
         "I work night shifts so my sleep times change",
         "different alarm times on weekdays",
         "later bedtime on Fridays and Saturdays",
+        "I want it to be cozy already when my alarm rings",
+        "preheat the house before we wake up",
     ),
     "day_plan": (
         "why does it say today is a warm day",
@@ -169,6 +171,7 @@ ASKED: dict[str, tuple[str, ...]] = {
         "set temperatures by time of day",
         "keep it warm at lunchtime",
         "follow my home assistant schedule for temperatures",
+        "preheat before my comfort period begins",
     ),
     "time_of_use": (
         "electricity is expensive from 4 to 9 pm",
@@ -356,3 +359,37 @@ def test_what_comes_first_is_the_order_the_band_is_chosen_in():
     summary = ah.FEATURE_GUIDES["what_comes_first"].summary
     order = [summary.index(w) for w in ("Vacation", "Away", "sleep hours", "comfort period", "normal comfort")]
     assert order == sorted(order)
+
+
+def test_what_comes_first_says_when_start_early_applies():
+    """Issues #2004 / #2008: a running Start early applies in the sleep hours, and never while away or on vacation."""
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace
+
+    from custom_components.climate_advisor import early_start as es
+    from custom_components.climate_advisor.automation import select_comfort_band
+    from custom_components.climate_advisor.comfort_periods import EARLY_KEY
+
+    now = datetime(2026, 1, 5, 6, tzinfo=UTC)
+    target = es.EarlyTarget(es.SOURCE_WAKE, now + timedelta(minutes=30), 68.0, 74.0)
+    start = es.EarlyStart(es.STATE_RUNNING, target, mode=es.MODE_HEAT, start_at=now)
+    config = {
+        "comfort_heat": 68, "comfort_cool": 74, "setback_heat": 60, "setback_cool": 80, "sleep_heat": 64,
+        "sleep_cool": 72, "vacation_heat": 55, "vacation_cool": 85, EARLY_KEY: es.EarlyStarts((start,), lambda: now),
+    }  # fmt: skip
+
+    day = SimpleNamespace(day_type="cold", hvac_mode="heat")
+
+    def floor(occupancy: str) -> float:
+        return select_comfort_band(
+            day,
+            config,
+            occupancy_mode=occupancy,
+            in_sleep_window=True,
+            aggressive_savings=False,
+            at=now,
+        ).floor
+
+    assert [floor(o) for o in ("home", "guest", "away", "vacation")] == [68, 68, 60, 55]
+    (note,) = [s.note for s in ah.FEATURE_GUIDES["what_comes_first"].steps if "Start early" in s.note]
+    assert "also in the sleep hours" in note and "Never while Away or on Vacation" in note

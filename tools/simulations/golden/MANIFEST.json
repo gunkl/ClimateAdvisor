@@ -1172,5 +1172,10 @@
     "sha256": "46c39ffd48a3c8d9123c0d8fcf364b1b2bef87fa075baacaad8292a8cffecfba",
     "signed": "2026-12-23",
     "issue": 1986
+  },
+  "linked_zone_waits_while_another_runs_alone_1986": {
+    "sha256": "5284701827ed33197e2feeef7882ac9bee732060a055bb110b1d8ccc95d141d0",
+    "signed": "2026-12-23",
+    "issue": 1986
   }
 }

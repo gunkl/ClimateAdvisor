@@ -499,12 +499,14 @@
           "wake_time": "Hora de despertarse",
           "sleep_time": "Hora de dormir",
           "awake_schedule_entity": "Horario despierto",
+          "awake_start_early": "Empezar antes para el despertar",
           "briefing_time": "Hora del resumen diario"
         },
         "data_description": {
           "wake_time": "La hora a la que tu hogar suele despertarse. A esa hora, Climate Advisor cambia a tu temperatura de confort.",
           "sleep_time": "La hora a la que tu hogar suele irse a dormir. A esa hora, Climate Advisor cambia a tu temperatura de ausencia/sueño.",
           "awake_schedule_entity": "Opcional. Un horario de Home Assistant que está activado mientras tu hogar está despierto, para que cada día tenga sus propias horas: el inicio de un bloque es la hora de despertarse de ese día y su final es la hora de dormir. Si la hora de dormir es después de medianoche, continúa el bloque en el día siguiente. Los huecos de menos de 3 horas se ignoran. Un día sin bloque usa la hora de despertarse y la hora de dormir.",
+          "awake_start_early": "Desactivado: la calefacción o la refrigeración empieza a la hora de despertarse. Activado: empieza antes, para que la casa esté a tu temperatura de confort cuando te despiertes. Solo funciona con un Horario despierto.",
           "briefing_time": "Cuándo enviar la notificación del resumen climático diario con la previsión del día y el plan de climatización."
         }
       },
@@ -566,6 +568,7 @@
           "period_entity": "Horario o entidad de encendido/apagado",
           "period_heat": "Temperatura de calefacción",
           "period_cool": "Temperatura de refrigeración",
+          "period_start_early": "Empezar antes",
           "period_position": "Puesto en la lista",
           "delete_period": "Eliminar este periodo"
         },
@@ -574,6 +577,7 @@
           "period_entity": "El periodo se aplica mientras esto está activado. Con un ayudante de horario, el plan también muestra los próximos periodos. Si no se puede leer, se aplican tus temperaturas de confort normales.",
           "period_heat": "La temperatura de confort en calefacción durante este periodo. Debe ser inferior a la de refrigeración.",
           "period_cool": "La temperatura de confort en refrigeración durante este periodo.",
+          "period_start_early": "Desactivado: la calefacción o la refrigeración empieza cuando empieza el periodo. Activado: empieza antes, para que la casa ya esté a estas temperaturas en ese momento. Solo funciona con un ayudante de horario.",
           "period_position": "1 es el primero. Si hay dos periodos activados a la vez, se aplica el primero.",
           "delete_period": "Actívalo y envía para eliminar este periodo."
         }
@@ -739,6 +743,7 @@
       "schedule_days_required": "Selecciona al menos un día",
       "schedule_start_end_equal": "La hora de inicio y la de fin deben ser distintas",
       "period_heat_not_below_cool": "La temperatura de calefacción debe ser inferior a la de refrigeración.",
+      "period_start_early_needs_schedule": "«Empezar antes» necesita un ayudante de horario, porque solo un horario muestra sus horas por adelantado.",
       "shadow_same_as_primary": "El motor de comparación debe ser distinto del motor de predicción. Elige otro motor o Ninguno.",
       "unknown_engine": "Ese motor de predicción no está disponible.",
       "github_repo_invalid": "El repositorio debe tener el formato propietario/repositorio (p. ej., miusuario/MiRepo).",

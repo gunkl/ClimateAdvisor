@@ -403,6 +403,7 @@ PERIOD_FIELD_VALUES: Final[dict[str, Callable[[comfort_periods.ComfortPeriod, in
     "period_entity": lambda p, _place: p.entity,
     "period_heat": lambda p, _place: p.heat,
     "period_cool": lambda p, _place: p.cool,
+    "period_start_early": lambda p, _place: p.start_early,
     "period_position": lambda _p, place: place,
 }
 _PERIOD_TEMP_KEYS: Final = frozenset({"period_heat", "period_cool"})
@@ -734,7 +735,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
     "schedule": FeatureGuide(
         title="Wake-up time and bedtime",
         summary="The sleep range applies from bedtime to wake-up time; the comfort temperatures start at the wake-up "
-        "time, not before it. Automations can set both times through the zone's time entities.",
+        "time. To have the house comfortable by then, use an Awake schedule with Start early for wake-up on. "
+        "Automations can set both times through the zone's time entities.",
         steps=(GuideStep(("wake_time", "sleep_time")),),
         doc="docs/configuration-options.md#wake-up-time-and-bedtime-as-entities-issue-890",
         aliases=("wake up", "bedtime", "sleep schedule", "schedule"),
@@ -755,6 +757,10 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         ),
         steps=(
             GuideStep(("awake_schedule_entity",)),
+            GuideStep(
+                ("awake_start_early",),
+                "Optional, off by default: start ahead, so the house is comfortable by the wake-up time.",
+            ),
             GuideStep(note="Change the times in the schedule itself. A day without a block uses the normal times."),
         ),
         doc="docs/configuration-options.md#different-times-per-day-with-a-schedule-issue-2008",
@@ -773,6 +779,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Different bedtime on Friday",
             "I work shifts, so I sleep at different hours",
             "Can each day have its own wake-up time?",
+            "Have the house warm by the time we get up",
+            "Start heating before the wake-up time",
         ),
     ),
     "day_plan": FeatureGuide(
@@ -1290,6 +1298,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 note="Rooms and the bedroom sensor move the thermostat only while someone is home, so that the room, "
                 "not the hallway, reaches the temperature that applies."
             ),
+            GuideStep(
+                note="With Start early on, the temperature of the next wake-up or comfort period applies ahead of its "
+                "time, also in the sleep hours. Never while Away or on Vacation, and it waits for the end of a "
+                "high-cost period set to Lower or Off."
+            ),
             GuideStep(note="Guest mode counts as home."),
         ),
         doc="docs/configuration-options.md#temperature-setpoints",
@@ -1312,10 +1325,16 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 ("period_name", "period_entity", "period_heat", "period_cool"),
                 "Add a period (Comfort periods > Add), up to 5, with the temperatures to use while its schedule is on.",
             ),
+            GuideStep(
+                ("period_start_early",),
+                "Optional, per period, off by default: start ahead, so the house is at these temperatures when the "
+                "period starts. Needs a schedule helper, not a plain on/off entity.",
+            ),
             GuideStep(("period_position",), "Optional: when two are on, the first in the list applies."),
             GuideStep(
-                note="Change the times in the schedule itself. A period starts and ends exactly on time, so start it a "
-                "little early if the house needs time to warm up. The Status tab and the schedule card show the week."
+                note="Change the times in the schedule itself. A period starts and ends when its schedule does; "
+                "with Start early on, heating or cooling begins ahead of it. The Status tab and the schedule card show "
+                "the week."
             ),
         ),
         doc="docs/configuration-options.md#comfort-periods",
@@ -1334,6 +1353,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Can it follow a Home Assistant schedule for the temperature?",
             "Other temperatures on weekends",
             "Cooler in the afternoon",
+            "Be at the period's temperature when it starts",
+            "Start warming up before a comfort period",
         ),
     ),
     "time_of_use": FeatureGuide(
@@ -2107,6 +2128,7 @@ SETUP_WARNING_EXCLUSIONS: Final[dict[str, str]] = {
     "room_sleep_duplicate": _BLOCKS_SAVE,
     "rooms_max_reached": _BLOCKS_SAVE,
     "period_heat_not_below_cool": _BLOCKS_SAVE,
+    "period_start_early_needs_schedule": _BLOCKS_SAVE,
     "schedule_days_required": _BLOCKS_SAVE,
     "schedule_start_end_equal": _BLOCKS_SAVE,
     "shadow_same_as_primary": _BLOCKS_SAVE,

@@ -311,5 +311,6 @@
   "status.hold.peak_off_heat": "Heizung während des Hochtarifs aus, bis zur niedrigsten sicheren Temperatur {heat}",
   "status.hold.peak_off_heat_lc": "Heizung während des Hochtarifs aus, bis zur niedrigsten sicheren Temperatur {heat}",
   "status.hold.peak_off_cool": "Kühlung während des Hochtarifs aus, bis zur höchsten sicheren Temperatur {cool}",
-  "status.hold.peak_off_cool_lc": "Kühlung während des Hochtarifs aus, bis zur höchsten sicheren Temperatur {cool}"
+  "status.hold.peak_off_cool_lc": "Kühlung während des Hochtarifs aus, bis zur höchsten sicheren Temperatur {cool}",
+  "status.auto.early_start": "früherer Start — {mode, select, cool {Kühlen} other {Heizen}}, um bis {time} {temp} zu erreichen{learning, select, yes { (vorerst feste Vorlaufzeit: dieses Zuhause ist noch nicht gut genug gelernt)} other {}}"
 }

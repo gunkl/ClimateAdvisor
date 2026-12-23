@@ -620,5 +620,6 @@
   "activity.reason_band_safety_hold": "نطاق درجات الحرارة الآمنة [{floor}/{ceiling}] (لا أحد في المنزل، النشط={active})",
   "activity.reason_tou_peak_lower": "فترة الذروة: {mode, select, cool {رفع التبريد} other {خفض التدفئة}} بمقدار {by} [{floor}/{ceiling}]",
   "activity.reason_tou_peak_off": "فترة الذروة: {mode, select, cool {التبريد متوقف} other {التدفئة متوقفة}} حتى درجة الحرارة الآمنة [{floor}/{ceiling}]",
-  "activity.tou_peak_floor_reached": "فترة الذروة: وصلت الغرفة إلى {mode, select, cool {أعلى درجة حرارة آمنة، {limit}؛ يبرّد منظم الحرارة من هنا} other {أدنى درجة حرارة آمنة، {limit}؛ يدفّئ منظم الحرارة من هنا}}{has_schedule, select, yes { ({schedule_id})} other {}}"
+  "activity.tou_peak_floor_reached": "فترة الذروة: وصلت الغرفة إلى {mode, select, cool {أعلى درجة حرارة آمنة، {limit}؛ يبرّد منظم الحرارة من هنا} other {أدنى درجة حرارة آمنة، {limit}؛ يدفّئ منظم الحرارة من هنا}}{has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.early_start": "بدأ {mode, select, cool {التبريد} other {تشغيل التدفئة}} مبكرًا ليكون المنزل جاهزًا بحلول {time}{learning, select, yes { (مدة ثابتة: لم يُتعلَّم هذا المنزل جيدًا بما يكفي بعد)} other {}}"
 }

@@ -620,5 +620,6 @@
   "activity.reason_band_safety_hold": "plage des températures sûres [{floor}/{ceiling}] (personne à la maison, actif={active})",
   "activity.reason_tou_peak_lower": "période de pointe : {mode, select, cool {climatisation relevée} other {chauffage abaissé}} de {by} [{floor}/{ceiling}]",
   "activity.reason_tou_peak_off": "période de pointe : {mode, select, cool {climatisation coupée} other {chauffage coupé}} à la température sûre [{floor}/{ceiling}]",
-  "activity.tou_peak_floor_reached": "Heures de pointe : la pièce a atteint la {mode, select, cool {température maximale sûre, {limit} ; le thermostat refroidit à partir de là} other {température minimale sûre, {limit} ; le thermostat chauffe à partir de là}}{has_schedule, select, yes { ({schedule_id})} other {}}"
+  "activity.tou_peak_floor_reached": "Heures de pointe : la pièce a atteint la {mode, select, cool {température maximale sûre, {limit} ; le thermostat refroidit à partir de là} other {température minimale sûre, {limit} ; le thermostat chauffe à partir de là}}{has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.early_start": "{mode, select, cool {Climatisation démarrée} other {Chauffage démarré}} en avance, pour être prêt à {time}{learning, select, yes { (avance fixe : ce logement n’est pas encore assez bien connu)} other {}}"
 }

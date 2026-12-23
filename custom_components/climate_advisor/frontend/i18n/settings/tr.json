@@ -410,6 +410,10 @@
   "settings.periods.cool": "Soğutma sıcaklığı",
   "settings.heating_output_entity.description": "İsteğe bağlı, deneme özelliği. Gücünü ayarlayan bir kazan veya ısı pompası için ısıtmanın ne kadar güçlü çalıştığını gösteren 0 ile 100 arası bir sayı veya sensör (örneğin modülasyon düzeyi). Climate Advisor böylece her ısıtma dakikasını tam güç saymak yerine evi gerçek güçten öğrenir. Okunamadığı sürece ısıtma süresi öğrenmeye katılmaz. Ana termostat için geçerlidir ve hiçbir denetimi değiştirmez; tahminler ısıtmayı hâlâ tam açık veya kapalı sayar. Yalnızca açılıp kapanan ısıtmalarda boş bırakın.",
   "settings.heating_output_entity.label": "Isıtma gücü, alfa",
+  "settings.awake_start_early.label": "Uyanma için erken başla",
+  "settings.awake_start_early.description": "Kapalı: ısıtma veya soğutma uyanma saatinde başlar. Açık: daha önce başlar, böylece uyandığınızda ev konfor sıcaklığınızda olur. Yalnızca Uyanık olma programı ile çalışır.",
+  "settings.periods.start_early": "Erken başla",
+  "settings.start_early.learning": "Climate Advisor bu evi henüz yeterince iyi tanımıyor; bu yüzden “Erken başla” ısıtma için sabit {minutes} dakika kullanıyor. O zamana kadar ev çok erken veya çok geç hazır olabilir.",
   "settings.switch_back_delay_seconds.description": "Diğer termostat devraldıktan sonra: ilk termostatın görevini geri alması için kesintisiz ne kadar yanıt vermesi gerektiği. Yeniden kesilirse bekleme baştan başlar. Bu sırada diğeri evi konforlu tutar. 0 hemen geri döner. Hemen uygulanır.",
   "settings.switch_back_delay_seconds.label": "Geri dönmeden önceki bekleme"
 }

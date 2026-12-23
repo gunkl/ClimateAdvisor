@@ -311,5 +311,6 @@
   "status.hold.peak_off_heat": "Heating off for the high-cost period, down to the lowest safe temperature, {heat}",
   "status.hold.peak_off_heat_lc": "heating off for the high-cost period, down to the lowest safe temperature, {heat}",
   "status.hold.peak_off_cool": "Cooling off for the high-cost period, up to the highest safe temperature, {cool}",
-  "status.hold.peak_off_cool_lc": "cooling off for the high-cost period, up to the highest safe temperature, {cool}"
+  "status.hold.peak_off_cool_lc": "cooling off for the high-cost period, up to the highest safe temperature, {cool}",
+  "status.auto.early_start": "starting early — {mode, select, cool {cooling} other {heating}} to reach {temp} by {time}{learning, select, yes { (a fixed lead for now: this home is not learned well enough yet)} other {}}"
 }

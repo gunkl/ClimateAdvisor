@@ -311,5 +311,6 @@
   "status.hold.peak_off_heat": "고요금 시간대라서 난방을 최저 안전 온도 {heat}까지 끔",
   "status.hold.peak_off_heat_lc": "고요금 시간대라서 난방을 최저 안전 온도 {heat}까지 끔",
   "status.hold.peak_off_cool": "고요금 시간대라서 냉방을 최고 안전 온도 {cool}까지 끔",
-  "status.hold.peak_off_cool_lc": "고요금 시간대라서 냉방을 최고 안전 온도 {cool}까지 끔"
+  "status.hold.peak_off_cool_lc": "고요금 시간대라서 냉방을 최고 안전 온도 {cool}까지 끔",
+  "status.auto.early_start": "일찍 시작 — {time}까지 {temp} 도달을 위한 {mode, select, cool {냉방} other {난방}}{learning, select, yes { (당분간 고정 시간: 아직 이 집을 충분히 학습하지 못함)} other {}}"
 }

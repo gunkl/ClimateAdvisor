@@ -499,12 +499,14 @@
           "wake_time": "Uyanma saati",
           "sleep_time": "Yatma saati",
           "awake_schedule_entity": "Uyanık olma programı",
+          "awake_start_early": "Uyanma için erken başla",
           "briefing_time": "Günlük özet saati"
         },
         "data_description": {
           "wake_time": "Haneniz genellikle ne zaman uyanır. Climate Advisor bu saatte konfor sıcaklığınıza geçer.",
           "sleep_time": "Haneniz genellikle ne zaman yatar. Climate Advisor bu saatte evde yokken/uyku sıcaklığınıza geçer.",
           "awake_schedule_entity": "İsteğe bağlı. Haneniz uyanıkken açık olan bir Home Assistant programı; böylece her günün kendi saatleri olabilir: bir bloğun başlangıcı o günün uyanma saati, bitişi ise yatma saatidir. Gece yarısından sonra yatıyorsanız bloğu ertesi güne devam ettirin. 3 saatten kısa boşluklar yok sayılır. Bloğu olmayan bir gün, uyanma saatini ve yatma saatini kullanır.",
+          "awake_start_early": "Kapalı: ısıtma veya soğutma uyanma saatinde başlar. Açık: daha önce başlar, böylece uyandığınızda ev konfor sıcaklığınızda olur. Yalnızca Uyanık olma programı ile çalışır.",
           "briefing_time": "Günün tahmini ve HVAC planını içeren günlük iklim özeti bildiriminin ne zaman gönderileceği."
         }
       },
@@ -566,6 +568,7 @@
           "period_entity": "Zamanlama veya açık/kapalı varlığı",
           "period_heat": "Isıtma sıcaklığı",
           "period_cool": "Soğutma sıcaklığı",
+          "period_start_early": "Erken başla",
           "period_position": "Listedeki sıra",
           "delete_period": "Bu dönemi sil"
         },
@@ -574,6 +577,7 @@
           "period_entity": "Bu açıkken dönem geçerlidir. Zamanlama yardımcısıyla plan, yaklaşan dönemleri de gösterir. Okunamazsa normal konfor sıcaklıklarınız geçerli olur.",
           "period_heat": "Bu dönemdeki konforlu ısıtma sıcaklığı. Soğutma sıcaklığından düşük olmalıdır.",
           "period_cool": "Bu dönemdeki konforlu soğutma sıcaklığı.",
+          "period_start_early": "Kapalı: ısıtma veya soğutma dönem başladığında başlar. Açık: daha önce başlar, böylece ev o saatte zaten bu sıcaklıklarda olur. Yalnızca zamanlama yardımcısıyla çalışır.",
           "period_position": "1 ilk sıradır. İki dönem aynı anda açıksa ilki geçerlidir.",
           "delete_period": "Bu dönemi silmek için açın ve gönderin."
         }
@@ -739,6 +743,7 @@
       "schedule_days_required": "En az bir gün seçin",
       "schedule_start_end_equal": "Başlangıç ve bitiş saati farklı olmalıdır",
       "period_heat_not_below_cool": "Isıtma sıcaklığı soğutma sıcaklığından düşük olmalıdır.",
+      "period_start_early_needs_schedule": "“Erken başla” için zamanlama yardımcısı gerekir, çünkü yalnızca bir zamanlama saatlerini önceden gösterir.",
       "shadow_same_as_primary": "Karşılaştırma motoru tahmin motorundan farklı olmalıdır. Başka bir motor seçin veya Yok'u seçin.",
       "unknown_engine": "Bu tahmin motoru kullanılamıyor.",
       "github_repo_invalid": "Depo owner/repo biçiminde olmalıdır (ör. myuser/MyRepo).",

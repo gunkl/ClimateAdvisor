@@ -43,6 +43,8 @@ EXPECTED_OPENING: dict[str, tuple[str, str]] = {  # key -> (actor, how the row s
     "pre_cool_start.weather": ("ca", "Pre-cools the house to "),
     "pre_cool_start.tou": ("ca", "Pre-cools to "),
     "pre_heat_start.tou": ("ca", "Pre-heats to "),
+    "pre_cool_start.early": ("ca", "Starts cooling early, to reach "),
+    "pre_heat_start.early": ("ca", "Starts heating early, to reach "),
     "natvent_start": ("ca", "Once a window is open: runs the "),
     "natvent_stop": ("ca", "Stops the "),
     "resume_schedule": ("ca", "Your change ends: resumes the schedule ("),

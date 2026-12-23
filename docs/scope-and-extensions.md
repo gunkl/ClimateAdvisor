@@ -53,8 +53,8 @@ feature built for their house alone.
   planned. Never a schedule engine or a schedule editor: Home Assistant keeps the times.
   - **Comfort periods (#2004):** a zone follows Home Assistant schedules you pick, each with its own comfort
     temperatures, without an automation (docs/configuration-options.md, "Comfort Periods").
-  - **Planned (#2008), not built yet:** a schedule of the hours the house is awake, for wake-up time and bedtime per
-    day.
+  - **Awake Schedule (#2008):** a schedule of the hours the house is awake sets wake-up time and bedtime per day.
+  - **Start early:** a choice per schedule, off by default, to be ready at the set time instead of starting then.
 - **Costing:** Home Assistant and the home turn heating and cooling into energy and money, with their own power
   figures and tariffs (Energy dashboard, utility meters, templates). Climate Advisor shares what only it knows.
   - **Today:** Climate Advisor has a built-in estimate from one flat price: the Energy Rate, Heating Power and Cooling
@@ -168,5 +168,5 @@ was the first.
 | Savings (#1564) | In: runtime saved is part of the costing plan (planned, not built yet) | — |
 | Schedules for workdays, shifts and holidays | No schedule engine | An automation sets the zone's Wake-up time, Bedtime and temperatures from a workday sensor, calendar or schedule helper (an official blueprint is planned, none ships yet) |
 | Different temperatures at different times of the day while home, per weekday, with a 7-day view (#2004) | Yes: Comfort Periods, a Schedule helper with its own two temperatures, up to 5 per zone (docs/configuration-options.md, "Comfort Periods"). No schedule editor in Climate Advisor; a 7-day view is planned, not built yet | Without comfort periods: a Schedule helper holds the week and each slot's temperature; one automation sets the comfort temperature entities (docs/configuration-options.md, "Different temperatures through the day"). Away is for an empty house, so it is not the answer |
-| Weekend bedtime and wake-up without an automation (#2008) | No schedule engine. Following a Home Assistant schedule directly is planned, not built yet | An automation on the two time entities works today. Someone who already has one is not told to use one: what's missing is that Climate Advisor only knows tonight's times |
+| Weekend bedtime and wake-up without an automation (#2008) | No schedule engine: a zone follows a Home Assistant schedule | Built: the Awake Schedule setting. The two time entities still work for automations |
 | Run the blower when HVAC has been idle; timed fan cycles with windows open (discussion 1831) | Out: an automation can do both, the first works against the moisture rule after cooling, and no data shows a problem | Neither feature exists; a short automation does either |

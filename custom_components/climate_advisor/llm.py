@@ -712,6 +712,13 @@ def _feature_states(
             "heat": display_temp(comfort.heat, unit),
             "cool": display_temp(comfort.cool, unit),
         }
+    if (early := getattr(coordinator, "early", None)) is not None and (start := early.running) is not None:
+        out["starting_early"] = {
+            "mode": start.mode,
+            "target": display_temp(start.goal, str(config.get("temp_unit", "fahrenheit"))),
+            "ready_by": start.target.ready_at.isoformat(timespec="minutes"),
+            "home_learned_well_enough": not start.learning,
+        }
     out["safety_limits"] = _safety_limits(config)
     if (away_off := _away_off(coordinator, config, texts, second)) is not None:
         out["away_off"] = away_off

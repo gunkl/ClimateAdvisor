@@ -620,5 +620,6 @@
   "activity.reason_band_safety_hold": "intervalo das temperaturas seguras [{floor}/{ceiling}] (ninguém em casa, ativo={active})",
   "activity.reason_tou_peak_lower": "período de tarifa alta: {mode, select, cool {arrefecimento subido} other {aquecimento baixado}} em {by} [{floor}/{ceiling}]",
   "activity.reason_tou_peak_off": "período de tarifa alta: {mode, select, cool {arrefecimento desligado} other {aquecimento desligado}} até à temperatura segura [{floor}/{ceiling}]",
-  "activity.tou_peak_floor_reached": "Tarifa alta: a divisão chegou à {mode, select, cool {temperatura máxima segura, {limit}; o termóstato arrefece a partir daqui} other {temperatura mínima segura, {limit}; o termóstato aquece a partir daqui}}{has_schedule, select, yes { ({schedule_id})} other {}}"
+  "activity.tou_peak_floor_reached": "Tarifa alta: a divisão chegou à {mode, select, cool {temperatura máxima segura, {limit}; o termóstato arrefece a partir daqui} other {temperatura mínima segura, {limit}; o termóstato aquece a partir daqui}}{has_schedule, select, yes { ({schedule_id})} other {}}",
+  "activity.early_start": "{mode, select, cool {Arrefecimento} other {Aquecimento}} iniciado mais cedo, para estar pronto às {time}{learning, select, yes { (antecedência fixa: esta casa ainda não é bem conhecida)} other {}}"
 }

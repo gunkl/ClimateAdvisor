@@ -410,6 +410,10 @@
   "settings.periods.cool": "冷氣溫度",
   "settings.heating_output_entity.description": "選填的測試功能。適用於可調節功率的鍋爐或熱泵：選擇一個 0 到 100 的數值或感測器，表示暖氣的運轉強度（例如調變程度）。Climate Advisor 會依實際輸出學習房屋，而不是把每一分鐘暖氣都算作全功率。無法讀取時，暖氣時間不計入學習。適用於主恆溫器，不改變任何控制；預測仍將暖氣視為全開或關閉。如果暖氣只有開和關，請留空。",
   "settings.heating_output_entity.label": "暖氣輸出 測試版",
+  "settings.awake_start_early.label": "起床前提早開始",
+  "settings.awake_start_early.description": "關閉：在起床時間開始供暖或製冷。開啟：提早開始，讓您起床時家裡已達到舒適溫度。僅在設定了清醒時間排程時有效。",
+  "settings.periods.start_early": "提早開始",
+  "settings.start_early.learning": "Climate Advisor 還不夠了解這個家，因此「提早開始」對供暖使用固定的 {minutes} 分鐘。在此之前，家裡可能過早或過晚達到溫度。",
   "settings.switch_back_delay_seconds.description": "另一台溫控器接手後，原來那台必須持續回應這麼久才能恢復工作。如果再次中斷，則重新開始等待。在此期間由另一台保持室內舒適。0 表示立即切換回來。立即生效。",
   "settings.switch_back_delay_seconds.label": "切換回來前的等待時間"
 }

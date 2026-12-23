@@ -1,6 +1,6 @@
-// Issue #2004: the Settings tab's Comfort Periods table fits a phone. Opens the real new_dashboard.html in Chromium
-// (Playwright) at phone width with a stand-in API and two periods with long names, and checks that every column (the
-// cooling temperature is the last one) is on screen without scrolling sideways.
+// Issue #2004: the Settings tab's Comfort Periods section fits a phone. Opens the real new_dashboard.html in Chromium
+// (Playwright) at phone width with a stand-in API and two periods with long names, and checks that every value, the
+// temperatures included, is on screen without scrolling sideways, in English and German (long words).
 // Usage: node tests/settings_periods_2004.cjs   (needs the playwright package and its Chromium)
 'use strict';
 const fs = require('fs');
@@ -28,8 +28,8 @@ function fail(msg) { console.error('FAIL ' + msg); process.exit(1); }
 
 (async () => {
   const browser = await chromium.launch(LAUNCH);
-  try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
+  try { for (const locale of ['en', 'de']) {
+    const page = await browser.newPage({ viewport: { width: 360, height: 800 }, locale });
     await page.addInitScript(() => {
       try { localStorage.setItem('hassTokens', JSON.stringify({ access_token: 'mock-token' })); } catch (e) { /* none */ }
     });
@@ -46,17 +46,19 @@ function fail(msg) { console.error('FAIL ' + msg); process.exit(1); }
       if (!file.startsWith(FE + path.sep) || !fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
       return route.fulfill({ body: fs.readFileSync(file), contentType: TYPES[path.extname(rel)] || 'application/octet-stream' });
     });
-    await page.goto(ORIGIN + '/new_dashboard.html#status');
+    await page.goto(ORIGIN + '/new_dashboard.html?lang=' + locale + '#status');
     await page.waitForSelector('#status-grid .tile-link', { timeout: 15000 });
-    await page.getByText('Settings', { exact: true }).last().click();
-    await page.waitForSelector('#set-periods-body tbody tr', { timeout: 15000 });
+    await page.click('[href="#settings"], [data-tab="settings"], #tab-settings');
+    await page.waitForSelector('#set-periods-body bdi', { timeout: 15000 });
     const got = await page.evaluate(() => {
-      const box = document.querySelector('#set-periods .scroll-x');
-      const last = [...document.querySelectorAll('#set-periods tr')].map((r) => r.lastElementChild.getBoundingClientRect().right);
-      return { rows: last.length, right: Math.max(...last), edge: box.getBoundingClientRect().right, content: box.scrollWidth, shown: box.clientWidth };
+      const card = document.getElementById('set-periods'), edge = card.getBoundingClientRect().right;
+      const values = [...card.querySelectorAll('bdi')];
+      return { title: card.querySelector('h2').innerText, text: values.map((v) => v.innerText), over: values.filter((v) => v.getBoundingClientRect().right > edge).length, content: card.scrollWidth, shown: card.clientWidth };
     });
-    if (got.rows !== 3) fail('expected a header and two periods: ' + JSON.stringify(got));
-    if (got.content > got.shown || got.right > got.edge + 1) fail('the cooling temperature is cut off on a phone: ' + JSON.stringify(got));
-    console.log('OK the Comfort Periods table fits a phone');
-  } finally { await browser.close(); }
+    if (got.text.length !== 8 || !got.text[3].startsWith('76')) fail('expected two periods with their name, entity, heating and cooling: ' + JSON.stringify(got));
+    if (got.over || got.content > got.shown) fail('a value is cut off on a phone: ' + JSON.stringify(got));
+    console.log('OK the Comfort Periods section fits a phone: ' + got.title);
+    await page.locator('#set-periods').screenshot({ path: path.join(process.env.SHOT_DIR || require('os').tmpdir(), 'periods_' + locale + '.png') });
+    await page.close();
+  } } finally { await browser.close(); }
 })().catch((e) => fail(String(e && e.stack || e)));

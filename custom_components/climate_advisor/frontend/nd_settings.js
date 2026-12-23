@@ -150,17 +150,21 @@
       [T('rooms.fireplace'), T('rooms.fireplace_value', { has: r.fireplace === true ? 'yes' : 'no' })]
     ];
   }
+  // A named entry with its label / value lines (a room, a comfort period): wraps on a phone, in every language.
+  function block(name, lines) {
+    return '<div class="set-room" style="border-top:1px solid var(--rule);padding:6px 0"><div style="font-size:13px;font-weight:600"><bdi>' + esc(name) + '</bdi></div>' +
+      lines.map(function (l) {
+        return '<div style="display:flex;justify-content:space-between;gap:12px;font-size:13px;padding-top:2px"><span>' + esc(l[0]) +
+          '</span><span class="num" style="font-weight:600;text-align:end;word-break:break-word"><bdi>' + esc(l[1]) + '</bdi></span></div>';
+      }).join('') + '</div>';
+  }
   function roomBlocks(q) {
     var list = X && Array.isArray(X.rooms) ? X.rooms : [];
     return list.map(function (r) {
       var name = r.name || T('tou.unnamed'), lines = roomLines(r);
       var text = name + ' ' + lines.map(function (l) { return l[0] + ' ' + l[1]; }).join(' ');
       if (q && text.toLocaleLowerCase(CAI18N.lang).indexOf(q) < 0) return null;
-      return '<div class="set-room" style="border-top:1px solid var(--rule);padding:6px 0"><div style="font-size:13px;font-weight:600"><bdi>' + esc(name) + '</bdi></div>' +
-        lines.map(function (l) {
-          return '<div style="display:flex;justify-content:space-between;gap:12px;font-size:13px;padding-top:2px"><span>' + esc(l[0]) +
-            '</span><span class="num" style="font-weight:600;text-align:end;word-break:break-word"><bdi>' + esc(l[1]) + '</bdi></span></div>';
-        }).join('') + '</div>';
+      return block(name, lines);
     }).filter(function (h) { return h; });
   }
 
@@ -210,9 +214,11 @@
   function renderPeriods() {
     var list = (X && X.comfort_periods) || [];
     $('set-periods').hidden = !list.length;
-    $('set-periods-body').innerHTML = '<div class="scroll-x"><table><thead><tr><th>' + [T('tou.name'), T('periods.entity'), T('periods.heat'), T('periods.cool')].map(esc).join('</th><th>') + '</th></tr></thead><tbody>' + list.map(function (p) {
-      return '<tr><td><bdi>' + esc(p.name || T('tou.unnamed')) + '</bdi></td><td style="word-break:break-word"><bdi>' + esc(p.entity) + '</bdi></td><td class="num">' + esc(withUnit(p.heat, p.unit)) + '</td><td class="num">' + esc(withUnit(p.cool, p.unit)) + '</td></tr>';
-    }).join('') + '</tbody></table></div>';
+    $('set-periods-body').innerHTML = list.map(function (p) {
+      return block(p.name || T('tou.unnamed'), [
+        [T('periods.entity'), p.entity], [T('periods.heat'), withUnit(p.heat, p.unit)], [T('periods.cool'), withUnit(p.cool, p.unit)]
+      ]);
+    }).join('');
   }
 
   var AI_STATUS = { active: 1, disabled: 1, circuit_open: 1, inactive: 1, error: 1 };

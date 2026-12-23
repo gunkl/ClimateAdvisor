@@ -126,5 +126,6 @@
   "notify.heat_source_away_off_held": "{source} is not responding. {other} is set to Off while nobody is home and starts only if the room goes {side, select, heat {below {low}} cool {above {high}} other {below {low} or above {high}}}.",
   "notify.heat_source_away_off_lifted": "The room passed {limit}, so {other}, set to Off while nobody is home, now {side, select, cool {cools} other {heats}} to hold it until {source} responds again.",
   "notify.entity.awake_schedule_entity": "Awake schedule",
-  "notify.entity_consequence_awake_schedule": "Until Climate Advisor can read it, your normal Wake-up Time and Bedtime apply."
+  "notify.entity_consequence_awake_schedule": "Until Climate Advisor can read it, your normal Wake-up Time and Bedtime apply.",
+  "notify.entity.heating_output_entity": "Heating output entity"
 }

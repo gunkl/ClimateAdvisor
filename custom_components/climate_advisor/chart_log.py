@@ -16,6 +16,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import EllipsisType
 from typing import Any, cast
 
 from homeassistant.util import dt as dt_util
@@ -318,6 +319,7 @@ class ChartStateLog:
         steer_by: dict[str, Any] | None = None,
         vent_on: float | None = None,
         vent_bypass: float | None = None,
+        heat_out: float | None | EllipsisType = ...,
         occupancy: str | None = None,
         override: bool | None = None,
         band_sensor: str | None = None,
@@ -384,6 +386,9 @@ class ChartStateLog:
             (the coordinator gives them only for a zone with a ventilation entity set); absent on older rows, which
             readers treat as unknown. Read by the thermal learning and the forecast's usual pattern from the raw rows;
             ``get_chart_data()`` strips them from ``state_log``. An older release reading a newer file ignores them.
+        heat_out: how hard the main thermostat's heating worked on this row, 0..1 (Issue #1987, ``heating_output``).
+            ``None`` = the setting is used but the entity could not be read, written as null; not given = no column.
+            Read only by the nightly fits; ``get_chart_data()`` strips it from ``state_log``.
         occupancy: the zone occupancy mode on this row (home, away, vacation or guest; Issue #1230 R2),
             so the Status chart can draw an Away / Vacation strip. Written when given; absent on older rows.
         override: True while a manual override or its grace period is active on this row (Issue #1230 R2). Written only
@@ -456,6 +461,8 @@ class ChartStateLog:
             entry["vent_on"] = vent_on
         if vent_bypass is not None:
             entry["vent_bypass"] = vent_bypass
+        if heat_out is not ...:
+            entry["heat_out"] = heat_out
         if occupancy is not None:
             entry["occupancy"] = occupancy
         if override:

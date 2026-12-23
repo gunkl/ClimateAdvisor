@@ -399,5 +399,7 @@
   "settings.tou_lower_by": "調低幅度",
   "settings.tou_during.off": "關閉",
   "settings.awake_schedule_entity.description": "選填。一個在家人清醒時開啟的 Home Assistant 排程，讓每一天都有自己的時間：時段的開始是當天的起床時間，結束是就寢時間。如果在午夜後就寢，請在隔天接續這個時段。少於 3 小時的間隔會被忽略。沒有時段的日子使用起床時間和就寢時間。",
-  "settings.awake_schedule_entity.label": "清醒時間排程"
+  "settings.awake_schedule_entity.label": "清醒時間排程",
+  "settings.heating_output_entity.description": "選填的測試功能。適用於可調節功率的鍋爐或熱泵：選擇一個 0 到 100 的數值或感測器，表示暖氣的運轉強度（例如調變程度）。Climate Advisor 會依實際輸出學習房屋，而不是把每一分鐘暖氣都算作全功率。無法讀取時，暖氣時間不計入學習。適用於主恆溫器，不改變任何控制；預測仍將暖氣視為全開或關閉。如果暖氣只有開和關，請留空。",
+  "settings.heating_output_entity.label": "暖氣輸出 測試版"
 }

@@ -399,5 +399,7 @@
   "settings.tou_lower_by": "Absenken um",
   "settings.tou_during.off": "Aus",
   "settings.awake_schedule_entity.description": "Optional. Ein Home-Assistant-Zeitplan, der eingeschaltet ist, solange dein Haushalt wach ist. So kann jeder Tag eigene Zeiten haben: Der Beginn eines Blocks ist die Aufstehzeit dieses Tages, sein Ende die Schlafenszeit. Liegt die Schlafenszeit nach Mitternacht, setze den Block am nächsten Tag fort. Lücken unter 3 Stunden werden ignoriert. Ein Tag ohne Block verwendet Aufstehzeit und Schlafenszeit.",
-  "settings.awake_schedule_entity.label": "Wachzeitplan"
+  "settings.awake_schedule_entity.label": "Wachzeitplan",
+  "settings.heating_output_entity.description": "Optional, Testfunktion. Eine Zahl oder ein Sensor von 0 bis 100, der angibt, wie stark die Heizung arbeitet, für einen Heizkessel oder eine Wärmepumpe mit regelbarer Leistung (zum Beispiel der Modulationsgrad). Climate Advisor lernt das Haus dann aus der tatsächlichen Leistung, statt jede Heizminute als volle Leistung zu zählen. Solange der Wert nicht lesbar ist, bleibt die Heizzeit beim Lernen außen vor. Gilt für das Hauptthermostat und ändert keine Steuerung; Vorhersagen gehen weiterhin von voll an oder aus. Leer lassen, wenn die Heizung nur an oder aus ist.",
+  "settings.heating_output_entity.label": "Heizleistung, Alpha"
 }

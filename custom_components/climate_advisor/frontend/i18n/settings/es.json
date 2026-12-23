@@ -399,5 +399,7 @@
   "settings.tou_lower_by": "Reducir en",
   "settings.tou_during.off": "Apagado",
   "settings.awake_schedule_entity.description": "Opcional. Un horario de Home Assistant que está activado mientras tu hogar está despierto, para que cada día tenga sus propias horas: el inicio de un bloque es la hora de despertarse de ese día y su final es la hora de dormir. Si la hora de dormir es después de medianoche, continúa el bloque en el día siguiente. Los huecos de menos de 3 horas se ignoran. Un día sin bloque usa la hora de despertarse y la hora de dormir.",
-  "settings.awake_schedule_entity.label": "Horario despierto"
+  "settings.awake_schedule_entity.label": "Horario despierto",
+  "settings.heating_output_entity.description": "Opcional, función de prueba. Un número o sensor de 0 a 100 que indica con qué potencia trabaja la calefacción, para una caldera o bomba de calor que modula (por ejemplo, su nivel de modulación). Climate Advisor aprende entonces la casa a partir de la potencia real en lugar de contar cada minuto de calefacción como plena potencia. Mientras no se pueda leer, el tiempo de calefacción queda fuera del aprendizaje. Se aplica al termostato principal y no cambia ningún control; las previsiones siguen considerando la calefacción encendida del todo o apagada. Déjelo vacío si la calefacción solo se enciende y se apaga.",
+  "settings.heating_output_entity.label": "Potencia de calefacción, alfa"
 }

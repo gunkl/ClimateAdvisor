@@ -399,5 +399,7 @@
   "settings.tou_lower_by": "Abbassa di",
   "settings.tou_during.off": "Spento",
   "settings.awake_schedule_entity.description": "Facoltativo. Una pianificazione di Home Assistant attiva mentre la tua famiglia è sveglia, così ogni giorno può avere i propri orari: l’inizio di un blocco è l’ora della sveglia di quel giorno e la sua fine è l’ora di andare a letto. Se vai a letto dopo mezzanotte, continua il blocco nel giorno successivo. Gli intervalli inferiori a 3 ore vengono ignorati. Un giorno senza blocco usa l’ora della sveglia e l’ora di andare a letto.",
-  "settings.awake_schedule_entity.label": "Pianificazione delle ore di veglia"
+  "settings.awake_schedule_entity.label": "Pianificazione delle ore di veglia",
+  "settings.heating_output_entity.description": "Facoltativo, funzione di prova. Un numero o sensore da 0 a 100 che indica con quale potenza lavora il riscaldamento, per una caldaia o pompa di calore che modula (per esempio il livello di modulazione). Climate Advisor impara così la casa dalla potenza reale invece di contare ogni minuto di riscaldamento come piena potenza. Finché non è leggibile, il tempo di riscaldamento resta fuori dall'apprendimento. Vale per il termostato principale e non cambia alcun controllo; le previsioni considerano ancora il riscaldamento tutto acceso o spento. Lascialo vuoto se il riscaldamento è solo acceso o spento.",
+  "settings.heating_output_entity.label": "Potenza di riscaldamento, alfa"
 }

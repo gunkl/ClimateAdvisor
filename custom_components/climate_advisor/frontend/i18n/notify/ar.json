@@ -126,5 +126,6 @@
   "notify.heat_source_away_off_held": "{source} لا يستجيب. {other} مضبوط على إيقاف ما دام لا أحد في المنزل ولا يعمل إلا إذا أصبحت الغرفة {side, select, heat {تنخفض الغرفة دون {low}} cool {ترتفع الغرفة فوق {high}} other {تنخفض الغرفة دون {low} أو ترتفع فوق {high}}}.",
   "notify.heat_source_away_off_lifted": "تجاوزت الغرفة {limit}، لذا يقوم {other}، المضبوط على إيقاف ما دام لا أحد في المنزل، الآن {side, select, cool {بالتبريد} other {بالتدفئة}} للحفاظ عليها حتى يستجيب {source} من جديد.",
   "notify.entity.awake_schedule_entity": "جدول الاستيقاظ",
-  "notify.entity_consequence_awake_schedule": "إلى أن يتمكن Climate Advisor من قراءته، يسري وقت الاستيقاظ ووقت النوم المعتادان."
+  "notify.entity_consequence_awake_schedule": "إلى أن يتمكن Climate Advisor من قراءته، يسري وقت الاستيقاظ ووقت النوم المعتادان.",
+  "notify.entity.heating_output_entity": "كيان «قدرة التدفئة»"
 }

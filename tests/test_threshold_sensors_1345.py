@@ -272,6 +272,7 @@ class TestSymmetry:
         assert spy.call_count == 1
         assert (result["heat"], result["cool"]) == (68.0, 74.0)
 
+    @pytest.mark.tz_sensitive
     def test_every_select_comfort_band_branch_labels_a_known_context(self):
         c = _make_classification(hvac_mode="cool")
         seen = set()
@@ -331,8 +332,12 @@ class TestSymmetry:
         assert band.context in BAND_CONTEXTS and band.floor == target.floor, band
         seen.add(band.context)
         # Issue #1981: an empty house kept ready for an arrival labels its band arrival.
+        from homeassistant.util import dt as dt_util  # noqa: PLC0415
+
         from custom_components.climate_advisor.arrival_window import ARRIVAL_KEY, ArrivalSpan  # noqa: PLC0415
 
+        # Noon at home, so the day band applies whatever the zone (Issue #2037: 05:30 UTC is night in Chicago)
+        at = datetime(2026, 1, 13, 12, 0, tzinfo=dt_util.as_local(at).tzinfo)
         span = ArrivalSpan(at, at + timedelta(hours=4), at + timedelta(hours=6), True, lambda: at)
         band = select_comfort_band(
             c,

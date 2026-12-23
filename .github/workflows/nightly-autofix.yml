@@ -255,6 +255,11 @@ jobs:
                unit tests with `uv run --locked --only-group test python scripts/test.py unit <test path>`, the
                real-HA tier with `python3 scripts/test.py ha <tests_ha/... path>` (relative tests_ha paths only),
                generated days with the replay command the log prints (`python tools/simulate.py --replay-generated ...`).
+               A failure in the timezone and unit matrix only shows with that combination's settings, and a `VAR=value` or
+               `env` prefix is refused. Write them to the file `.autofix/zone.env` with the Write tool (three lines, `TZ=`,
+               `CA_TEST_HA_TZ=` and `CA_TEST_TEMP_UNIT=`, with the values the failed job prints) and run
+               `uv run --env-file .autofix/zone.env --locked --only-group test python scripts/test.py unit <test path>`.
+               Lint with `uv run --locked --only-group test ruff check <paths>` and `ruff format --check` the same way.
                A failure you cannot reproduce: say so, and look for load/flakiness evidence (e.g. a pytest-timeout
                "CA real-HA: TIMEOUT" line, a worker crash) before calling it a product bug.
             2. Root cause with data: name the file:line, show the evidence (log lines, a reproduction). Trace the

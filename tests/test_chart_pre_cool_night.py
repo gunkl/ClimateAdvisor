@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor.awake_schedule import AWAKE_WEEK_KEY
 from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
@@ -143,6 +144,11 @@ def test_held_pre_cool_lasts_until_the_wake_up_only(config):
     assert _upper(MIDNIGHT + timedelta(days=1, hours=4), config, pre_cool_held=held) == SLEEP
 
 
+@pytest.mark.tz_sensitive
 def test_a_forecast_without_a_time_zone_is_compared_in_local_time():
-    held = (MIDNIGHT + timedelta(hours=2, minutes=30), MIDNIGHT + timedelta(hours=6, minutes=30), 75.0)
+    """The household's own clock decides: held from 02:30 to 06:30 at home, wherever home is (Issue #2037)."""
+    home = dt_util.as_local(MIDNIGHT).tzinfo
+    since, wake = datetime(2026, 7, 14, 2, 30, tzinfo=home), datetime(2026, 7, 14, 6, 30, tzinfo=home)
+    held = (since.astimezone(UTC), wake.astimezone(UTC), 75.0)
+    assert _upper(datetime(2026, 7, 14, 2), pre_cool_held=held) == SLEEP
     assert _upper(datetime(2026, 7, 14, 4), pre_cool_held=held) == 75.0

@@ -43,6 +43,7 @@ _LINK_KEYS = {
     "linked_follow_high_cost",
     "linked_heating_order",
     "linked_cooling_order",
+    "linked_turns_when_home",
 }
 _HELPER_BUILT_KEYS = {
     "options": {

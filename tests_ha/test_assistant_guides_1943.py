@@ -73,7 +73,12 @@ async def test_a_guide_lists_the_zones_entity_ids_and_the_list_offers_features(m
         "sensor_debounce_seconds",
         "welcome_home_debounce_seconds",
     ]
-    assert (await _call(hass, tools[EXPLAIN], setting="no_such_setting")).error is True
+    # a plain question finds its guide; no clear match gives the closest features, not an error
+    plain = await _call(hass, tools[EXPLAIN], setting="Can it be warmer in the morning?")
+    assert plain.error is not True and plain.data["feature"] == "comfort_periods"
+    unclear = await _call(hass, tools[EXPLAIN], setting="kids room should be two degrees cooler")
+    assert unclear.error is not True and "Do not guess" in unclear.data["note"]
+    assert "rooms" in [f["feature"] for f in unclear.data["closest_features"]]
 
 
 async def test_a_room_setting_is_read_per_room(make_house) -> None:

@@ -243,6 +243,7 @@
           "backup_takeover_delay_seconds": "Retraso del relevo",
           "backup_takeover": "Relevo de respaldo",
           "backup_takeover_margin_f": "Margen del relevo",
+          "switch_back_delay_seconds": "Espera antes de volver",
           "zone_name": "Nombre de la zona"
         },
         "data_description": {
@@ -258,6 +259,7 @@
           "backup_takeover_delay_seconds": "Cuánto tiempo debe estar sin responder el termostato en uso antes de que el otro tome el relevo, también tras un reinicio. Así, un corte breve de Wi-Fi no cambia nada. Se aplica al momento.",
           "backup_takeover": "Qué pasa cuando el termostato en uso deja de responder. Enseguida: el otro toma el relevo cuando pasa el retraso. Solo si hace demasiado frío o calor: toma el relevo solo si la habitación supera en el margen la temperatura de calefacción o refrigeración vigente. Nunca, solo avisar: recibes un aviso y el otro sigue apagado. Elijas lo que elijas, toma el relevo igualmente si la habitación pasa tu temperatura segura más baja o más alta. Se aplica al momento.",
           "backup_takeover_margin_f": "Con Solo si hace demasiado frío o calor: cuánto puede pasar la habitación de la temperatura de calefacción o refrigeración vigente antes de que el otro termostato tome el relevo. Se aplica al momento.",
+          "switch_back_delay_seconds": "Cuando el otro termostato ya ha tomado el relevo: cuánto tiempo debe responder el primero sin interrupción antes de recuperar su tarea. Si vuelve a fallar, la espera empieza de nuevo. Mientras tanto, el otro mantiene la casa confortable. Con 0 vuelve al momento. Se aplica al momento.",
           "zone_name": "El nombre que se muestra para esta zona en el panel y en la lista de dispositivos. Cambiar el nombre no modifica los ID de entidad."
         }
       },

@@ -413,5 +413,7 @@
   "settings.linked_follow_high_cost.label": "跟隨尖峰時段",
   "settings.linked_follow_high_cost.description": "開啟：此房間使用主要區域的時間電價排程。若主要區域沒有設定，則繼續使用房間自己的排程。",
   "settings.group.linked.title": "連結區域",
-  "settings.group.linked.blurb": "此房間所屬的主要區域，以及從該區域沿用的設定。"
+  "settings.group.linked.blurb": "此房間所屬的主要區域，以及從該區域沿用的設定。",
+  "settings.switch_back_delay_seconds.description": "另一台溫控器接手後，原來那台必須持續回應這麼久才能恢復工作。如果再次中斷，則重新開始等待。在此期間由另一台保持室內舒適。0 表示立即切換回來。立即生效。",
+  "settings.switch_back_delay_seconds.label": "切換回來前的等待時間"
 }

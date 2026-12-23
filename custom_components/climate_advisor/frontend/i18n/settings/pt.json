@@ -413,5 +413,7 @@
   "settings.linked_follow_high_cost.label": "Seguir as horas de ponta",
   "settings.linked_follow_high_cost.description": "Ligado: esta divisão usa os horários de tarifas da zona principal. Se a zona principal não tiver nenhum, continuam em uso os da divisão.",
   "settings.group.linked.title": "Zonas ligadas",
-  "settings.group.linked.blurb": "A zona principal desta divisão e o que ela usa de lá."
+  "settings.group.linked.blurb": "A zona principal desta divisão e o que ela usa de lá.",
+  "settings.switch_back_delay_seconds.description": "Depois de o outro termostato ter assumido: quanto tempo o primeiro tem de responder sem interrupção antes de recuperar a sua tarefa. Se voltar a falhar, a espera recomeça. Entretanto, o outro mantém a casa confortável. 0 volta de imediato. Aplica-se de imediato.",
+  "settings.switch_back_delay_seconds.label": "Espera antes de voltar"
 }

@@ -123,6 +123,7 @@ from .const import (
     CONF_SENSOR_POLARITY_INVERTED,
     CONF_SHADOW_ENGINE,
     CONF_SLEEP_INDOOR_HUMIDITY_ENTITY,
+    CONF_SWITCH_BACK_DELAY,
     CONF_TEMP_UNIT,
     CONF_THERMOSTAT_COMPANION_SENSOR,
     CONF_THERMOSTAT_RECAL_GUARD,
@@ -249,6 +250,7 @@ from .source_router import (
     normalize_backup_takeover,
     normalize_heat_source,
 )
+from .source_switch_back import switch_back_delay_s
 from .temperature import (
     CELSIUS,
     FAHRENHEIT,
@@ -697,6 +699,7 @@ LIVE_SETTING_KEYS: frozenset[str] = frozenset(
         CONF_BACKUP_TAKEOVER,  # Issue #1983
         CONF_BACKUP_TAKEOVER_DELAY,  # Issue #1983
         CONF_BACKUP_TAKEOVER_MARGIN_F,  # Issue #1983
+        CONF_SWITCH_BACK_DELAY,  # Issue #1983
         CONF_AWAY_STRATEGY_MAIN,  # Issue #1985
         CONF_AWAY_STRATEGY_SECOND,  # Issue #1985
         CONF_FIREPLACE_BLOWER_CIRCULATION,
@@ -741,6 +744,11 @@ def _linked_schema(choices: list[tuple[str, str]], current: Mapping[str, Any]) -
             ): selector.BooleanSelector(),
         }
     )
+
+
+def _switch_back_minutes(stored: Any) -> int:
+    """The stored wait before switching back (seconds) as the form's whole minutes, 0-60 (Issue #1983)."""
+    return round(switch_back_delay_s({CONF_SWITCH_BACK_DELAY: stored}) / 60)
 
 
 def commit_zone_settings(
@@ -1625,6 +1633,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             if CONF_BACKUP_TAKEOVER_DELAY in user_input:
                 # Issue #1983: shown in minutes, stored in seconds (the manual-change pause pattern)
                 user_input[CONF_BACKUP_TAKEOVER_DELAY] = int(float(user_input[CONF_BACKUP_TAKEOVER_DELAY]) * 60)
+            if CONF_SWITCH_BACK_DELAY in user_input:
+                user_input[CONF_SWITCH_BACK_DELAY] = int(float(user_input[CONF_SWITCH_BACK_DELAY]) * 60)
             if CONF_BACKUP_TAKEOVER_MARGIN_F in user_input:
                 # Issue #1983: shown in the unit the form was drawn in, stored as a °F difference (no drift)
                 user_input = delta_fields_to_fahrenheit(user_input, current, current.get(CONF_TEMP_UNIT, FAHRENHEIT))
@@ -1662,6 +1672,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         CONF_BACKUP_TAKEOVER,
                         CONF_BACKUP_TAKEOVER_DELAY,
                         CONF_BACKUP_TAKEOVER_MARGIN_F,
+                        CONF_SWITCH_BACK_DELAY,
                         CONF_AWAY_STRATEGY_SECOND,  # Issue #1985: the extra thermostat's "When away" goes with it
                     )
                     for _key in _backup_keys:  # Issue #1983
@@ -1767,6 +1778,14 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     if _shown_unit == CELSIUS
                     else UnitOfTemperature.FAHRENHEIT,
                     mode=selector.NumberSelectorMode.BOX,
+                )
+            )
+            # Issue #1983: how long the first thermostat must respond again before it gets its job back (0: at once).
+            second_fields[
+                vol.Optional(CONF_SWITCH_BACK_DELAY, default=_switch_back_minutes(current.get(CONF_SWITCH_BACK_DELAY)))
+            ] = selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=0, max=60, step=1, unit_of_measurement="minutes", mode=selector.NumberSelectorMode.BOX
                 )
             )
 

@@ -413,5 +413,7 @@
   "settings.linked_follow_high_cost.label": "Segui le ore di punta",
   "settings.linked_follow_high_cost.description": "Attivo: questa stanza usa le fasce orarie della zona principale. Se la zona principale non ne ha, restano in uso quelle della stanza.",
   "settings.group.linked.title": "Zone collegate",
-  "settings.group.linked.blurb": "La zona principale di questa stanza e ciò che usa da essa."
+  "settings.group.linked.blurb": "La zona principale di questa stanza e ciò che usa da essa.",
+  "settings.switch_back_delay_seconds.description": "Dopo che l’altro termostato è subentrato: per quanto tempo il primo deve rispondere senza interruzioni prima di riavere il suo compito. Se si interrompe di nuovo, l’attesa ricomincia. Nel frattempo l’altro mantiene la casa confortevole. Con 0 il ritorno è immediato. Si applica subito.",
+  "settings.switch_back_delay_seconds.label": "Attesa prima del ritorno"
 }

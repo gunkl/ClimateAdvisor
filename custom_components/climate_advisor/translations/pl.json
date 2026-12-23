@@ -243,6 +243,7 @@
           "backup_takeover_delay_seconds": "Opóźnienie przejęcia",
           "backup_takeover": "Przejęcie przez zapasowy",
           "backup_takeover_margin_f": "Margines przejęcia",
+          "switch_back_delay_seconds": "Czas przed powrotem",
           "zone_name": "Nazwa strefy"
         },
         "data_description": {
@@ -258,6 +259,7 @@
           "backup_takeover_delay_seconds": "Jak długo używany termostat musi nie odpowiadać, zanim zadanie przejmie drugi, także po ponownym uruchomieniu. Krótka przerwa w Wi-Fi niczego wtedy nie zmienia. Działa od razu.",
           "backup_takeover": "Co się dzieje, gdy używany termostat przestaje odpowiadać. Od razu: drugi przejmuje zadanie po upływie opóźnienia. Tylko gdy za zimno lub za ciepło: przejmuje tylko, gdy pokój przekroczy obowiązującą temperaturę grzania lub chłodzenia o margines. Nigdy, tylko powiadom: dostajesz powiadomienie, a drugi pozostaje wyłączony. Cokolwiek wybierzesz, i tak przejmie, gdy pokój przekroczy Twoją najniższą lub najwyższą bezpieczną temperaturę. Działa od razu.",
           "backup_takeover_margin_f": "Dla opcji Tylko gdy za zimno lub za ciepło: o ile pokój może przekroczyć obowiązującą temperaturę grzania lub chłodzenia, zanim zadanie przejmie drugi termostat. Działa od razu.",
+          "switch_back_delay_seconds": "Gdy drugi termostat przejął zadanie: jak długo pierwszy musi odpowiadać bez przerwy, zanim je odzyska. Jeśli znów przestanie odpowiadać, czekanie zaczyna się od nowa. W tym czasie drugi utrzymuje komfort w domu. 0 oznacza powrót od razu. Działa od razu.",
           "zone_name": "Nazwa tej strefy na pulpicie i w liście urządzeń. Zmiana nazwy nie zmienia identyfikatorów encji."
         }
       },

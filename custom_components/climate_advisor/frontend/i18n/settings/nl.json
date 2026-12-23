@@ -413,5 +413,7 @@
   "settings.linked_follow_high_cost.label": "Piekuren volgen",
   "settings.linked_follow_high_cost.description": "Aan: deze kamer gebruikt de tariefschema's van de hoofdzone. Heeft de hoofdzone die niet, dan blijven die van de kamer in gebruik.",
   "settings.group.linked.title": "Gekoppelde zones",
-  "settings.group.linked.blurb": "De hoofdzone van deze kamer, en wat de kamer daarvan gebruikt."
+  "settings.group.linked.blurb": "De hoofdzone van deze kamer, en wat de kamer daarvan gebruikt.",
+  "settings.switch_back_delay_seconds.description": "Nadat de andere thermostaat het heeft overgenomen: hoe lang de eerste zonder onderbreking moet reageren voordat die zijn taak terugkrijgt. Valt die weer uit, dan begint het wachten opnieuw. De andere houdt het huis intussen aangenaam. 0 schakelt meteen terug. Geldt meteen.",
+  "settings.switch_back_delay_seconds.label": "Wachttijd voor terugschakelen"
 }

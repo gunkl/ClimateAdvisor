@@ -413,5 +413,7 @@
   "settings.linked_follow_high_cost.label": "피크 시간대 따르기",
   "settings.linked_follow_high_cost.description": "켜짐: 이 방은 메인 구역의 TOU 일정을 사용합니다. 메인 구역에 없으면 방 자체의 일정을 계속 사용합니다.",
   "settings.group.linked.title": "연결된 구역",
-  "settings.group.linked.blurb": "이 방의 메인 구역과 거기서 가져와 쓰는 설정."
+  "settings.group.linked.blurb": "이 방의 메인 구역과 거기서 가져와 쓰는 설정.",
+  "settings.switch_back_delay_seconds.description": "다른 온도조절기가 이어받은 뒤, 첫 번째 온도조절기가 끊김 없이 이 시간 동안 응답해야 역할을 되찾습니다. 다시 끊기면 처음부터 다시 기다립니다. 그동안 다른 온도조절기가 집을 쾌적하게 유지합니다. 0이면 바로 되돌립니다. 바로 적용됩니다.",
+  "settings.switch_back_delay_seconds.label": "되돌리기 전 대기 시간"
 }

@@ -413,5 +413,7 @@
   "settings.linked_follow_high_cost.label": "Puant saatleri izle",
   "settings.linked_follow_high_cost.description": "Açık: bu oda ana bölgenin tarife zamanlamalarını kullanır. Ana bölgede yoksa odanınkiler kullanılmaya devam eder.",
   "settings.group.linked.title": "Bağlı bölgeler",
-  "settings.group.linked.blurb": "Bu odanın ana bölgesi ve oradan kullandıkları."
+  "settings.group.linked.blurb": "Bu odanın ana bölgesi ve oradan kullandıkları.",
+  "settings.switch_back_delay_seconds.description": "Diğer termostat devraldıktan sonra: ilk termostatın görevini geri alması için kesintisiz ne kadar yanıt vermesi gerektiği. Yeniden kesilirse bekleme baştan başlar. Bu sırada diğeri evi konforlu tutar. 0 hemen geri döner. Hemen uygulanır.",
+  "settings.switch_back_delay_seconds.label": "Geri dönmeden önceki bekleme"
 }

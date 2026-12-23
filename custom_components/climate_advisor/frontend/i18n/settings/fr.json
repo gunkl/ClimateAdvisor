@@ -413,5 +413,7 @@
   "settings.linked_follow_high_cost.label": "Suivre les heures de pointe",
   "settings.linked_follow_high_cost.description": "Activé : cette pièce utilise les plages tarifaires de la zone principale. Si la zone principale n’en a pas, celles de la pièce restent utilisées.",
   "settings.group.linked.title": "Zones liées",
-  "settings.group.linked.blurb": "La zone principale de cette pièce et ce qu’elle lui emprunte."
+  "settings.group.linked.blurb": "La zone principale de cette pièce et ce qu’elle lui emprunte.",
+  "settings.switch_back_delay_seconds.description": "Une fois que l’autre thermostat a pris le relais : combien de temps le premier doit répondre sans interruption avant de reprendre sa tâche. S’il décroche de nouveau, l’attente recommence. Entre-temps, l’autre garde la maison confortable. 0 = retour immédiat. S’applique tout de suite.",
+  "settings.switch_back_delay_seconds.label": "Attente avant le retour"
 }

@@ -413,5 +413,7 @@
   "settings.linked_follow_high_cost.label": "Follow High-Cost Hours",
   "settings.linked_follow_high_cost.description": "On: this room uses the main zone's TOU schedules. If the main zone has none, this room's own stay in use.",
   "settings.group.linked.title": "Linked Zones",
-  "settings.group.linked.blurb": "The main zone this room belongs to, and what it uses from there."
+  "settings.group.linked.blurb": "The main zone this room belongs to, and what it uses from there.",
+  "settings.switch_back_delay_seconds.description": "After the other thermostat has taken over: how long the first one must respond without a break before it gets its job back. If it drops out again, the wait starts over. The other one keeps the house comfortable meanwhile. 0 switches back at once. Applies at once.",
+  "settings.switch_back_delay_seconds.label": "Wait before switching back"
 }

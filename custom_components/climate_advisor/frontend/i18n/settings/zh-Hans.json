@@ -413,5 +413,7 @@
   "settings.linked_follow_high_cost.label": "跟随高峰时段",
   "settings.linked_follow_high_cost.description": "开启：此房间使用主区域的分时电价计划。如果主区域没有设置，则继续使用房间自己的计划。",
   "settings.group.linked.title": "关联区域",
-  "settings.group.linked.blurb": "此房间所属的主区域，以及从主区域沿用的设置。"
+  "settings.group.linked.blurb": "此房间所属的主区域，以及从主区域沿用的设置。",
+  "settings.switch_back_delay_seconds.description": "另一台温控器接管后，原来那台必须连续响应这么久才能恢复工作。如果再次中断，则重新开始等待。在此期间由另一台保持室内舒适。0 表示立即切换回来。立即生效。",
+  "settings.switch_back_delay_seconds.label": "切换回来前的等待时间"
 }

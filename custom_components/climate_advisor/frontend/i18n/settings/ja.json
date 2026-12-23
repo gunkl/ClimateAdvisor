@@ -413,5 +413,7 @@
   "settings.linked_follow_high_cost.label": "ピーク時間帯に従う",
   "settings.linked_follow_high_cost.description": "オン：この部屋はメインゾーンの TOU スケジュールを使います。メインゾーンに設定がない場合は、部屋自身のものを使い続けます。",
   "settings.group.linked.title": "リンクしたゾーン",
-  "settings.group.linked.blurb": "この部屋のメインゾーンと、そこから使う設定。"
+  "settings.group.linked.blurb": "この部屋のメインゾーンと、そこから使う設定。",
+  "settings.switch_back_delay_seconds.description": "もう一方のサーモスタットが引き継いだ後、最初のサーモスタットが途切れずに応答し続けると役割に戻るまでの時間です。再び応答しなくなると、待ち時間は最初からやり直します。その間はもう一方が快適さを保ちます。0 ですぐに戻します。すぐに反映されます。",
+  "settings.switch_back_delay_seconds.label": "元に戻すまでの待ち時間"
 }

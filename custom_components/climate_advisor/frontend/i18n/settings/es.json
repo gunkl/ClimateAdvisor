@@ -413,5 +413,7 @@
   "settings.linked_follow_high_cost.label": "Seguir las horas caras",
   "settings.linked_follow_high_cost.description": "Activado: esta habitación usa los horarios de tarifas de la zona principal. Si la zona principal no tiene, se siguen usando los propios.",
   "settings.group.linked.title": "Zonas vinculadas",
-  "settings.group.linked.blurb": "La zona principal de esta habitación y lo que usa de ella."
+  "settings.group.linked.blurb": "La zona principal de esta habitación y lo que usa de ella.",
+  "settings.switch_back_delay_seconds.description": "Cuando el otro termostato ya ha tomado el relevo: cuánto tiempo debe responder el primero sin interrupción antes de recuperar su tarea. Si vuelve a fallar, la espera empieza de nuevo. Mientras tanto, el otro mantiene la casa confortable. Con 0 vuelve al momento. Se aplica al momento.",
+  "settings.switch_back_delay_seconds.label": "Espera antes de volver"
 }

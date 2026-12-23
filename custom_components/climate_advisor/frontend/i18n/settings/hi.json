@@ -413,5 +413,7 @@
   "settings.linked_follow_high_cost.label": "पीक समय मुख्य ज़ोन से लें",
   "settings.linked_follow_high_cost.description": "चालू: यह कमरा मुख्य ज़ोन के TOU शेड्यूल इस्तेमाल करता है। अगर मुख्य ज़ोन में कोई नहीं है, तो कमरे के अपने शेड्यूल काम करते रहते हैं।",
   "settings.group.linked.title": "जुड़े हुए ज़ोन",
-  "settings.group.linked.blurb": "इस कमरे का मुख्य ज़ोन, और कमरा वहाँ से क्या लेता है।"
+  "settings.group.linked.blurb": "इस कमरे का मुख्य ज़ोन, और कमरा वहाँ से क्या लेता है।",
+  "settings.switch_back_delay_seconds.description": "दूसरे थर्मोस्टैट के काम संभालने के बाद: पहला कितनी देर तक बिना रुके जवाब दे, तब उसे उसका काम वापस मिले। वह फिर रुक जाए तो इंतज़ार दोबारा शुरू होता है। इस बीच दूसरा घर को आरामदायक रखता है। 0 पर तुरंत वापसी होती है। तुरंत लागू होता है।",
+  "settings.switch_back_delay_seconds.label": "वापस बदलने से पहले इंतज़ार"
 }

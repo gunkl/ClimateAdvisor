@@ -408,5 +408,7 @@
   "settings.heating_output_entity.label": "Isıtma gücü, alfa",
   "settings.tou_on_arrival": "Biri eve gelirse",
   "settings.tou_arrival.stay": "Planda kal",
-  "settings.tou_arrival.comfort": "Konfora geç"
+  "settings.tou_arrival.comfort": "Konfora geç",
+  "settings.switch_back_delay_seconds.description": "Diğer termostat devraldıktan sonra: ilk termostatın görevini geri alması için kesintisiz ne kadar yanıt vermesi gerektiği. Yeniden kesilirse bekleme baştan başlar. Bu sırada diğeri evi konforlu tutar. 0 hemen geri döner. Hemen uygulanır.",
+  "settings.switch_back_delay_seconds.label": "Geri dönmeden önceki bekleme"
 }

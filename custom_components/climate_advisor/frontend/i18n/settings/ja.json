@@ -408,5 +408,7 @@
   "settings.heating_output_entity.label": "暖房出力 アルファ",
   "settings.tou_on_arrival": "誰かが帰宅したら",
   "settings.tou_arrival.stay": "計画どおり続ける",
-  "settings.tou_arrival.comfort": "快適温度に戻す"
+  "settings.tou_arrival.comfort": "快適温度に戻す",
+  "settings.switch_back_delay_seconds.description": "もう一方のサーモスタットが引き継いだ後、最初のサーモスタットが途切れずに応答し続けると役割に戻るまでの時間です。再び応答しなくなると、待ち時間は最初からやり直します。その間はもう一方が快適さを保ちます。0 ですぐに戻します。すぐに反映されます。",
+  "settings.switch_back_delay_seconds.label": "元に戻すまでの待ち時間"
 }

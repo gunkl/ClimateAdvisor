@@ -408,5 +408,7 @@
   "settings.heating_output_entity.label": "Potência do aquecimento, alfa",
   "settings.tou_on_arrival": "Se alguém chegar a casa",
   "settings.tou_arrival.stay": "Manter o plano",
-  "settings.tou_arrival.comfort": "Voltar ao conforto"
+  "settings.tou_arrival.comfort": "Voltar ao conforto",
+  "settings.switch_back_delay_seconds.description": "Depois de o outro termostato ter assumido: quanto tempo o primeiro tem de responder sem interrupção antes de recuperar a sua tarefa. Se voltar a falhar, a espera recomeça. Entretanto, o outro mantém a casa confortável. 0 volta de imediato. Aplica-se de imediato.",
+  "settings.switch_back_delay_seconds.label": "Espera antes de voltar"
 }

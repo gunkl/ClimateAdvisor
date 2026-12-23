@@ -28,7 +28,10 @@ in the user's language.
 from __future__ import annotations
 
 import difflib
+import functools
+import math
 import re
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time
@@ -564,7 +567,8 @@ class FeatureGuide:
     """How to set up one feature. Only ``summary``, ``needs`` and the step notes are written here; every setting's words
     come from the forms. ``doc`` is a path in the repository with its section (``README.md#...`` or
     ``docs/configuration-options.md#...``); ``entities`` are ``<platform>.<key>`` (strings.json ``entity``) and
-    ``services`` the service names (``services.yaml``)."""
+    ``services`` the service names (``services.yaml``). ``questions``: at least three things people would ask in their
+    own words (not the feature's name), which this guide answers; the lookup learns from them."""
 
     title: str
     summary: str
@@ -574,6 +578,7 @@ class FeatureGuide:
     aliases: tuple[str, ...] = ()
     entities: tuple[str, ...] = ()
     services: tuple[str, ...] = ()
+    questions: tuple[str, ...] = ()
 
     @property
     def settings(self) -> tuple[str, ...]:
@@ -622,7 +627,23 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             ),
         ),
         doc="docs/configuration-options.md#core-settings",
-        aliases=("setup", "get started", "install", "zone", "thermostat", "weather service", "temperature unit"),
+        aliases=(
+            "setup",
+            "get started",
+            "install",
+            "zone",
+            "thermostat",
+            "weather service",
+            "temperature unit",
+            "celsius",
+            "fahrenheit",
+        ),
+        questions=(
+            "How do I get started?",
+            "How do I add another zone?",
+            "Which weather service does it use?",
+            "Can I show temperatures in Celsius?",
+        ),
     ),
     "single_room_heater": FeatureGuide(
         title="One heater without ducts (gas wall heater, pellet stove, electric heater)",
@@ -652,6 +673,12 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "electric heater",
             "smart plug",
         ),
+        questions=(
+            "We heat the whole place with one stove",
+            "My only heating is a gas heater on the wall",
+            "Can it run an electric heater through a smart plug?",
+            "Our house has no ducts or radiators",
+        ),
     ),
     "temperatures": FeatureGuide(
         title="Comfort, away, sleep and vacation temperatures",
@@ -661,14 +688,28 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         steps=(
             GuideStep(_SETPOINTS),
             GuideStep(("vacation_heat", "vacation_cool"), "Optional: the range used while on vacation."),
-            GuideStep(("safety_heat", "safety_cool"), "Optional: the coldest and warmest the house may ever get."),
+            GuideStep(
+                ("safety_heat", "safety_cool"),
+                "Optional: the lowest and highest safe temperatures. No heating temperature goes below the lowest and "
+                "no cooling temperature above the highest, away and high-cost periods included. An open door or window "
+                "still pauses the heating. Left blank, nothing is limited.",
+            ),
             GuideStep(
                 ("cool_lockout_outdoor_temp", "heat_lockout_outdoor_temp", "hvac_season"),
                 "Optional: when heating or cooling may run at all.",
             ),
         ),
         doc="docs/configuration-options.md#temperature-setpoints",
-        aliases=("setpoints", "comfort range", "temperature", "away temperature", "sleep temperature", "target"),
+        aliases=(
+            "setpoints",
+            "comfort range",
+            "safe temperature",
+            "frost protection",
+            "temperature",
+            "away temperature",
+            "sleep temperature",
+            "target",
+        ),
         entities=(
             "number.comfort_heat",
             "number.comfort_cool",
@@ -682,15 +723,29 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "sensor.heat_threshold",
             "sensor.cool_threshold",
         ),
+        questions=(
+            "What temperature does it keep when we are home?",
+            "How cold can the house get at night?",
+            "How do I stop the pipes from freezing?",
+            "What is the lowest safe temperature?",
+            "Don't run the AC when it is cold outside",
+            "Never let the house get too hot or too cold",
+            "How do I change the heating and cooling temperatures?",
+        ),
     ),
     "schedule": FeatureGuide(
         title="Wake-up time and bedtime",
-        summary="The sleep range applies from bedtime to wake-up time. Automations can set both times through the "
-        "zone's time entities.",
+        summary="The sleep range applies from bedtime to wake-up time; the comfort temperatures start at the wake-up "
+        "time, not before it. Automations can set both times through the zone's time entities.",
         steps=(GuideStep(("wake_time", "sleep_time")),),
         doc="docs/configuration-options.md#wake-up-time-and-bedtime-as-entities-issue-890",
         aliases=("wake up", "bedtime", "sleep schedule", "schedule"),
         entities=("time.wake_time", "time.sleep_time"),
+        questions=(
+            "When does the night temperature start?",
+            "What time do we get up?",
+            "Change the time we go to bed",
+        ),
     ),
     "awake_schedule": FeatureGuide(
         title="Different wake-up times and bedtimes per day",
@@ -700,10 +755,27 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "A Schedule helper (Settings > Devices & Services > Helpers) that is on while the household is awake: one "
             "block a day from wake-up to bedtime. For a bedtime after midnight, continue the block on the next day.",
         ),
-        steps=(GuideStep(("awake_schedule_entity",)),),
+        steps=(
+            GuideStep(("awake_schedule_entity",)),
+            GuideStep(note="Change the times in the schedule itself. A day without a block uses the normal times."),
+        ),
         doc="docs/configuration-options.md#different-times-per-day-with-a-schedule-issue-2008",
-        aliases=("awake schedule", "weekend", "weekly schedule", "schedule helper", "shift work", "sleep in"),
+        aliases=(
+            "awake schedule",
+            "weekend",
+            "weekly schedule",
+            "schedule helper",
+            "home assistant schedule",
+            "shift work",
+            "sleep in",
+        ),
         entities=("time.wake_time", "time.sleep_time"),
+        questions=(
+            "We get up later on weekends",
+            "Different bedtime on Friday",
+            "I work shifts, so I sleep at different hours",
+            "Can each day have its own wake-up time?",
+        ),
     ),
     "day_plan": FeatureGuide(
         title="Day types, today's plan and the daily briefing",
@@ -729,11 +801,19 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "binary_sensor.windows_recommended",
         ),
         services=("force_reclassify", "resend_briefing"),
+        questions=(
+            "What will it do today?",
+            "Should I open the windows?",
+            "Why is today a hot day?",
+            "When does the daily summary arrive?",
+            "What happens later today?",
+        ),
     ),
     "occupancy": FeatureGuide(
         title="Away, vacation and guest modes",
         summary="With home/away, vacation and guest toggles Climate Advisor uses the away range while nobody is home, "
-        "the vacation range on vacation, and the comfort range for guests.",
+        "the vacation range on vacation, and the comfort range for guests. Each thermostat can also be set to Off "
+        "while nobody is home.",
         needs=("On/off entities that follow who is home, such as a person group or a helper toggle.",),
         steps=(
             GuideStep(
@@ -759,6 +839,15 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         doc="docs/configuration-options.md#occupancy",
         aliases=("away mode", "home", "vacation", "guest", "occupancy", "presence"),
         entities=("sensor.occupancy_mode",),
+        questions=(
+            "Turn off the heating while we are away",
+            "What happens when everyone leaves the house?",
+            "We are going on vacation",
+            "Nobody is here for a week",
+            "Friends are staying for the weekend",
+            "Turn the thermostat off on vacation",
+            "Save energy when the house is empty",
+        ),
     ),
     "doors_windows": FeatureGuide(
         title="Pause when a door or window is open",
@@ -769,6 +858,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         doc="docs/configuration-options.md#sensors--fan",
         aliases=("door", "window", "contact sensor", "open window pause"),
         entities=("sensor.contact_status",),
+        questions=(
+            "Why did the heating stop when a door was open?",
+            "Don't heat with the window open",
+            "How long can a door stay open before it pauses?",
+        ),
     ),
     "manual_changes": FeatureGuide(
         title="When you change the thermostat yourself",
@@ -776,7 +870,12 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         "its plan, and Climate Advisor waits between its own changes.",
         steps=(GuideStep(("manual_grace_seconds", "override_confirm_seconds", "automation_grace_seconds")),),
         doc="docs/configuration-options.md#sensors--fan",
-        aliases=("manual change", "override", "grace period", "cooldown"),
+        aliases=("manual change", "manual setting", "override", "grace period", "cooldown", "changed it back"),
+        questions=(
+            "I changed the thermostat and it changed back",
+            "How long does it keep a temperature I set myself?",
+            "When does it take over again after I turn it up?",
+        ),
     ),
     "whole_house_fan": FeatureGuide(
         title="Whole-house fan",
@@ -819,6 +918,12 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "whole-house fan recommended",
         ),
         entities=("sensor.fan_status", "binary_sensor.whole_house_fan_recommended"),
+        questions=(
+            "Cool the house with outside air in the evening",
+            "Should I run the whole-house fan now?",
+            "Use the fan instead of the air conditioning",
+            "Connect my attic fan",
+        ),
     ),
     "hvac_fan": FeatureGuide(
         title="HVAC fan (the thermostat's blower)",
@@ -834,6 +939,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         doc="docs/configuration-options.md#sensors--fan",
         aliases=("hvac fan", "thermostat fan", "blower", "circulation", "fan minimum runtime"),
         entities=("sensor.fan_status",),
+        questions=(
+            "Run the thermostat's fan every hour",
+            "Keep the air moving",
+            "How do I set a minimum fan time?",
+        ),
     ),
     "humid_air_guard": FeatureGuide(
         title="Humid-Air Guard",
@@ -846,6 +956,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         ),
         doc="docs/configuration-options.md#sensors--fan",
         aliases=("humid air", "humidity", "dew point", "muggy"),
+        questions=(
+            "It is muggy outside, keep the damp air out",
+            "Don't cool with outside air when it is humid",
+            "What is the dew point limit for?",
+        ),
     ),
     "outdoor_air": FeatureGuide(
         title="Outdoor air not suitable (air quality, pollen, smoke)",
@@ -858,6 +973,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         steps=(GuideStep(("outdoor_air_block_entity",)),),
         doc="docs/configuration-options.md#outdoor-air-not-suitable-issue-1867",
         aliases=("outdoor air", "air quality", "pollen", "smoke", "wildfire"),
+        questions=(
+            "Keep the windows shut when there is smoke",
+            "The pollen is bad today",
+            "The air outside is polluted",
+        ),
     ),
     "ventilator": FeatureGuide(
         title="Ventilator (ERV or HRV)",
@@ -870,6 +990,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         doc="docs/configuration-options.md#mechanical-ventilation-ervhrv-issue-1914",
         aliases=("ventilator", "erv", "hrv", "mechanical ventilation", "heat recovery", "bypass"),
         entities=("binary_sensor.ventilation_recommended",),
+        questions=(
+            "We have a heat recovery unit",
+            "When should I let fresh air in through the ventilation?",
+            "Does it know about my ERV?",
+        ),
     ),
     "fireplace": FeatureGuide(
         title="Fireplace or wood stove",
@@ -900,6 +1025,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         ),
         doc="docs/configuration-options.md#fireplace-or-wood-stove-issue-1545",
         aliases=("fireplace", "wood stove", "stove", "fire", "fire room"),
+        questions=(
+            "We burn wood in the evening",
+            "What does it do while the fire is on?",
+            "Move the heat of the fire to other rooms",
+        ),
     ),
     "rooms": FeatureGuide(
         title="Rooms: a sensor and a target per room",
@@ -917,6 +1047,12 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         doc="docs/configuration-options.md#rooms",
         aliases=("rooms", "room sensor", "room target", "empty room", "in use", "multiple rooms"),
         entities=("sensor.room_comfort_demand", "sensor.room_comfort_delta"),
+        questions=(
+            "One room is always colder than the rest",
+            "Give each bedroom its own temperature",
+            "Ignore a room nobody uses",
+            "Put a sensor in every room",
+        ),
     ),
     "room_steering": FeatureGuide(
         title="Rooms that steer the thermostat",
@@ -947,11 +1083,18 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "sensor.steering_priority",
             "sensor.steering_comfort_target",
         ),
+        questions=(
+            "Which room controls the thermostat?",
+            "Make the thermostat follow the office during the day",
+            "Open and close smart vents from an automation",
+            "Heat until the nursery is warm enough",
+        ),
     ),
     "blower_balancing": FeatureGuide(
         title="Blower balancing: even out the rooms with the furnace blower",
-        summary="On forced-air systems Climate Advisor learns, mostly while you are away, whether running the blower "
-        "alone brings the rooms together, then runs it when they drift apart.",
+        summary="On forced-air systems Climate Advisor learns, with short tests while you are away, whether running "
+        "the blower alone brings the rooms together, then runs it when they drift apart. If someone is usually home, "
+        "Blower Tests While Home makes it learn faster.",
         needs=("Rooms, and forced-air heating or cooling whose thermostat lists fan modes such as on and auto.",),
         steps=(
             GuideStep(
@@ -968,6 +1111,13 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         doc="docs/configuration-options.md#room-settings-issue-1587",
         aliases=("blower balancing", "balance rooms", "even out rooms", "blower"),
         entities=("binary_sensor.blower_would_help_balance",),
+        questions=(
+            "Mix the air between hot and cold rooms",
+            "Even out upstairs and downstairs with the fan",
+            "When do the blower tests happen?",
+            "How can the blower learn faster?",
+            "Run the blower tests while we are home",
+        ),
     ),
     "rooms_card": FeatureGuide(
         title="Rooms card and room report",
@@ -985,6 +1135,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         doc="README.md#rooms-card-for-any-dashboard",
         aliases=("rooms card", "dashboard card", "register advice", "registers", "get rooms"),
         services=("get_rooms",),
+        questions=(
+            "Which vent should I close?",
+            "How did each room do in the last 24 hours?",
+            "Show my rooms on a dashboard",
+        ),
     ),
     "schedule_card": FeatureGuide(
         title="Schedule calendar and card",
@@ -1003,6 +1158,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         doc="README.md#schedule-card-for-any-dashboard",
         aliases=("schedule card", "schedule calendar", "calendar", "week view", "next 7 days"),
         services=("get_schedule_week",),
+        questions=(
+            "Show my week on a dashboard",
+            "What is planned for the next days?",
+            "Where can I see the whole week?",
+        ),
     ),
     "bedroom_sensor": FeatureGuide(
         title="Bedroom sensor at night",
@@ -1015,6 +1175,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         ),
         doc="README.md#bedroom-sensor-at-night",
         aliases=("bedroom sensor", "sleep sensor", "bedroom", "night"),
+        questions=(
+            "Go by the bedroom while we sleep",
+            "It is too warm in the bedroom at night",
+            "Use another sensor during the night",
+        ),
     ),
     "temperature_sources": FeatureGuide(
         title="Indoor and outdoor temperature sources",
@@ -1037,6 +1202,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         doc="docs/configuration-options.md#temperature-sources",
         aliases=("indoor sensor", "outdoor sensor", "temperature source", "indoor temperature", "outdoor temperature"),
         entities=("sensor.indoor_temp", "sensor.outdoor_temp"),
+        questions=(
+            "Use my own thermometer outside",
+            "The indoor temperature it shows is wrong",
+            "Which sensor does it read?",
+        ),
     ),
     "main_sensor_away": FeatureGuide(
         title="Main sensor away from the thermostat",
@@ -1046,27 +1216,94 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         steps=(GuideStep(("indoor_temp_source", "indoor_temp_entity", "main_sensor_location")),),
         doc="docs/configuration-options.md#main-sensor-location-issue-1838",
         aliases=("main sensor", "remote sensor", "sensor location", "averaging sensor"),
+        questions=(
+            "The thermostat is in the hallway but we sit in the living room",
+            "My sensor is in another room than the thermostat",
+            "Use the average of several sensors",
+        ),
     ),
     "two_thermostats": FeatureGuide(
         title="Two thermostats in one zone",
         summary="Add a second thermostat, for example a heat pump next to a boiler. The Heat source entity (main, "
-        "second or both) chooses which one heats; each job goes to a thermostat that can do it.",
+        "second or both) chooses which one runs; Climate Advisor never picks by itself, but your automations can. If "
+        "one stops responding, the other can take over.",
         needs=("A second thermostat in Home Assistant for the same area.",),
         steps=(
             GuideStep(("second_climate_entity", "second_heating_system", "heat_source")),
             GuideStep(("second_main_sensor_location",), "Optional, with a main sensor away from the thermostats."),
             GuideStep(
-                ("backup_takeover", "backup_takeover_delay_seconds", "backup_takeover_margin_f"),
-                "Optional: what happens when the thermostat in use stops responding.",
+                (
+                    "backup_takeover",
+                    "backup_takeover_delay_seconds",
+                    "backup_takeover_margin_f",
+                    "switch_back_delay_seconds",
+                ),
+                "Optional: when the thermostat in use stops responding, how long to wait (2 minutes unless you change "
+                "it) and what then: the other one takes over right away, only when it gets too cold or hot, or never. "
+                "Past a safe temperature it always takes over. "
+                "When the first one responds again, it gets its job back after responding without a break for 10 "
+                "minutes unless you change it (0: at once).",
             ),
         ),
         doc="docs/configuration-options.md#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546",
-        aliases=("two thermostats", "second thermostat", "extra thermostat", "heat source", "heat pump", "boiler"),
+        aliases=(
+            "two thermostats",
+            "second thermostat",
+            "extra thermostat",
+            "heat source",
+            "heat pump",
+            "boiler",
+            "backup thermostat",
+            "backup heat",
+            "backup takeover",
+        ),
         entities=("select.heat_source",),
+        questions=(
+            "I have a heat pump and a boiler",
+            "What happens when one thermostat goes offline?",
+            "Start the backup heat only when it gets cold",
+            "Wait longer before the backup takes over",
+            "When does it go back to the main thermostat?",
+            "Which system heats the house?",
+            "Turn off one of the thermostats when we are away",
+        ),
+    ),
+    # The order select_comfort_band and the engine's holds apply (tests/test_assistant_plain_questions_1943.py)
+    "what_comes_first": FeatureGuide(
+        title="Which temperature applies when several features are on",
+        summary="Vacation comes first, then Away, then the sleep hours, then a comfort period, then your normal "
+        "comfort temperatures. A high-cost period, the fireplace and steering rooms adjust that, and the safe "
+        "temperatures limit the result. Ask what a zone is doing to see what applies now.",
+        steps=(
+            GuideStep(
+                note="A change you make at the thermostat is kept for a while first, and an open door or window pauses "
+                "heating and cooling, even below the lowest safe temperature."
+            ),
+            GuideStep(
+                note="A high-cost period set to Lower applies while someone is home, awake or asleep, and lowers "
+                "whatever applies then, a comfort period included. Set to Off, it also applies while you are away. If "
+                "its schedule says Go to comfort, it stops applying once someone comes home during it."
+            ),
+            GuideStep(
+                note="Rooms and the bedroom sensor move the thermostat only while someone is home, so that the room, "
+                "not the hallway, reaches the temperature that applies."
+            ),
+            GuideStep(note="Guest mode counts as home."),
+        ),
+        doc="docs/configuration-options.md#temperature-setpoints",
+        aliases=("which temperature applies", "priority", "comes first", "conflict", "overlap", "several features"),
+        questions=(
+            "What wins when I am away during a comfort period?",
+            "Which setting comes first at night?",
+            "Two features want a different temperature, which one applies?",
+            "Does a comfort period still count during peak hours?",
+        ),
     ),
     "comfort_periods": FeatureGuide(
         title="Comfort periods",
-        summary="Other comfort temperatures at set times of the day or week, taken from a schedule helper.",
+        summary="Other comfort temperatures at set times of the day or week, taken from a Home Assistant schedule. "
+        "They apply while someone is home and awake; Away, Vacation and the sleep hours come first. Your normal "
+        "comfort temperatures stay as they are.",
         needs=("A schedule helper in Home Assistant (Settings > Devices & services > Helpers), or any on/off entity.",),
         steps=(
             GuideStep(
@@ -1074,14 +1311,27 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "Add a period (Comfort periods > Add), up to 5, with the temperatures to use while its schedule is on.",
             ),
             GuideStep(("period_position",), "Optional: when two are on, the first in the list applies."),
+            GuideStep(
+                note="Change the times in the schedule itself. A period starts and ends exactly on time, so start it a "
+                "little early if the house needs time to warm up. The Status tab and the schedule card show the week."
+            ),
         ),
         doc="docs/configuration-options.md#comfort-periods",
         aliases=(
             "comfort period",
+            "home assistant schedule",
             "weekly schedule",
             "temperature schedule",
             "different temperatures during the day",
             "weekday and weekend temperatures",
+        ),
+        questions=(
+            "How do I set different temperatures through the day?",
+            "Make it warmer in the morning",
+            "I work from home on some days and want it warmer then",
+            "Can it follow a Home Assistant schedule for the temperature?",
+            "Other temperatures on weekends",
+            "Cooler in the afternoon",
         ),
     ),
     "time_of_use": FeatureGuide(
@@ -1097,13 +1347,25 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             ),
             GuideStep(
                 ("during_period", "lower_by_f", "on_arrival"),
-                "Optional, per schedule: what happens during the period (Normal, Lower by an amount, or Off), and for "
-                "Lower and Off what happens if someone comes home during it (stay with the plan, or go to comfort).",
+                "Optional, per schedule, during the period: Normal, Lower (heating set lower, cooling higher, by the "
+                "amount you choose) or Off (heating or cooling off until the house reaches a safe temperature). The "
+                "normal range comes back when the period ends. For Lower and Off, also choose what happens if someone "
+                "comes home during it: stay with the plan, or go to comfort (your usual temperatures).",
             ),
             GuideStep(("default_tou_lead_minutes",), "Optional: how long before a period to start."),
         ),
         doc="docs/configuration-options.md#tou-scheduler",
-        aliases=("time of use", "tou", "peak hours", "electricity rate", "pre-cool", "pre-heat"),
+        aliases=("time of use", "tou", "peak hours", "electricity rate", "high-cost period", "pre-cool", "pre-heat"),
+        questions=(
+            "Don't heat during peak hours",
+            "Power is expensive in the evening",
+            "Cool the house before the rate goes up",
+            "Use less electricity in the high-cost hours",
+            "Limit how far it pre-heats",
+            "What does it do while the price is high?",
+            "Warm the house again when I get home during peak hours",
+            "I came home and the heating is still lowered for the expensive hours",
+        ),
     ),
     "notifications": FeatureGuide(
         title="Notifications",
@@ -1113,6 +1375,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         steps=(GuideStep(("notify_service",)), GuideStep(_NOTIFY_SWITCHES)),
         doc="docs/configuration-options.md#every-notice-and-its-switch-issue-1881",
         aliases=("notifications", "notify", "push", "email", "alerts"),
+        questions=(
+            "Send me fewer messages",
+            "Get the notices on my phone",
+            "Which emails can I turn off?",
+        ),
     ),
     "automation_switch": FeatureGuide(
         title="Automation switch (observe-only) and what Climate Advisor is doing",
@@ -1123,7 +1390,16 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             GuideStep(note="The status sensors say what it does now, what it does next and the last change."),
         ),
         doc="README.md#entities",
-        aliases=("observe only", "automation switch", "turn off", "pause climate advisor", "status", "comfort score"),
+        aliases=(
+            "observe only",
+            "watch only",
+            "hands off",
+            "automation switch",
+            "turn off",
+            "pause climate advisor",
+            "status",
+            "comfort score",
+        ),
         entities=(
             "switch.automation_enabled",
             "sensor.automation_status",
@@ -1132,6 +1408,12 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "sensor.last_action_time",
             "sensor.last_action_reason",
             "sensor.compliance_score",
+        ),
+        questions=(
+            "Let it watch without changing anything",
+            "Why is it not controlling the thermostat?",
+            "What did it do last and why?",
+            "Take a break from controlling the thermostat",
         ),
     ),
     "learning": FeatureGuide(
@@ -1145,6 +1427,12 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         aliases=("learning", "suggestions", "thermal learning", "thermal model", "reset learning"),
         entities=("switch.thermal_learning",),
         services=("respond_to_suggestion", "reset_learning_data"),
+        questions=(
+            "How long until it has learned my house?",
+            "Start learning from scratch",
+            "Where do the suggestions come from?",
+            "Why has it stopped learning?",
+        ),
     ),
     "prediction_engines": FeatureGuide(
         title="Prediction engines",
@@ -1181,6 +1469,12 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "radiator overshoot",
             "stored heat",
         ),
+        questions=(
+            "The room gets too warm after the radiators stop",
+            "Heat stored in the floor keeps warming the room",
+            "Which prediction model is best?",
+            "Stop the boiler earlier so it doesn't get too hot",
+        ),
     ),
     "heating_demand": FeatureGuide(
         title="Heating demand (0-100 %) for heating that turns up and down",
@@ -1213,6 +1507,13 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "valve",
         ),
         entities=("sensor.heating_demand",),
+        questions=(
+            "How hard should the heating work now?",
+            "I have a modulating boiler",
+            "Set the water temperature of my heat pump",
+            "Why is the heating demand empty?",
+            "Tell it how much power the boiler uses",
+        ),
     ),
     "comfort_tuning": FeatureGuide(
         title="Fine-tuning heating and cooling",
@@ -1235,6 +1536,12 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         ),
         doc="docs/configuration-options.md#learning--behavior",
         aliases=("overshoot", "tolerance", "deadband", "savings", "humid overcool", "heat cool switch"),
+        questions=(
+            "It keeps switching between heating and cooling",
+            "I would rather save money than be comfortable",
+            "Dry the air on sticky days",
+            "How far may it drift from my temperature?",
+        ),
     ),
     "cost_estimate": FeatureGuide(
         title="Daily energy cost estimate",
@@ -1242,6 +1549,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         steps=(GuideStep(("energy_rate", "heat_power_kw", "cool_power_kw")),),
         doc="docs/configuration-options.md#learning--behavior",
         aliases=("cost", "energy cost", "energy rate", "price"),
+        questions=(
+            "What does heating cost me per day?",
+            "Where do I enter my electricity price?",
+            "How much money did it use today?",
+        ),
     ),
     "ai_investigator": FeatureGuide(
         title="AI Investigator",
@@ -1263,6 +1575,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         doc="docs/configuration-options.md#ai-settings",
         aliases=("ai", "investigator", "ai report", "ai task", "artificial intelligence"),
         entities=("sensor.ai_status",),
+        questions=(
+            "Write a report about what happened last night",
+            "How many AI requests does it make?",
+            "Can I choose the AI that writes the reports?",
+        ),
     ),
     "github": FeatureGuide(
         title="Reporting a problem to GitHub",
@@ -1272,6 +1589,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         steps=(GuideStep(("github_token", "github_repo")),),
         doc="docs/configuration-options.md#github-integration",
         aliases=("github", "report a problem", "issue", "bug report"),
+        questions=(
+            "Send a bug to the developer",
+            "Submit the report as an issue",
+            "What is the GitHub token for?",
+        ),
     ),
     "troubleshooting": FeatureGuide(
         title="Troubleshooting",
@@ -1284,6 +1606,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         doc="README.md#troubleshooting",
         aliases=("troubleshooting", "diagnostics", "not working", "problem", "debug"),
         services=("dump_diagnostics",),
+        questions=(
+            "Something is wrong, what should I check?",
+            "Get the logs for support",
+            "Climate Advisor is broken, how do I debug it?",
+        ),
     ),
 }
 # Settings, services and entities no guide covers, each with the reason. Keep these empty unless truly needed.
@@ -1341,6 +1668,7 @@ OPTIONAL_FEATURES: Final[dict[str, Callable[[Mapping[str, Any]], bool]]] = {
     "room_steering": lambda config: room_steering.uses_room_steering(rooms.stored_rooms(config)),
     "bedroom_sensor": _any_set("sleep_indoor_temp_entity"),
     "two_thermostats": _any_set("second_climate_entity"),
+    "awake_schedule": _any_set("awake_schedule_entity"),
     "comfort_periods": _any_set("comfort_periods"),
     "time_of_use": _any_set("schedules"),
     "cost_estimate": lambda config: config.get("energy_rate") not in (None, "", 0),
@@ -1419,6 +1747,149 @@ def find_guides(query: str) -> list[str]:
     return [gid for _s, _i, gid in sorted(scored)]
 
 
+# --- Questions in people's own words ---------------------------------------------------------------------------------
+# find_guides needs every word of the question in a guide's names. A question asked in plain words rarely fits that, so
+# rank_guides compares it with everything each guide says, rare words counting most.
+
+# Words that carry nothing about a home's climate in a longer question (on top of _STOP_WORDS).
+# fmt: off
+_FILLER: Final = _STOP_WORDS | frozenset({
+    "have", "has", "had", "having", "if", "not", "no", "so", "than", "then", "now", "only", "just", "don",
+    "am", "such", "really",
+    "was", "were", "been", "being", "want", "wants", "need", "needs", "use", "uses", "using", "used", "us", "they",
+    "them", "their", "he", "she", "s", "t", "m", "re", "ll", "ve", "d", "but", "as", "into", "through", "while",
+    "during", "between", "some", "any", "all", "own", "other", "another", "each", "every", "very", "much", "many",
+    "long", "let", "give", "put", "keep", "keeps", "go", "goes", "going", "right", "because", "may", "might", "who",
+    "one", "also", "still", "always", "never", "after", "before", "until", "where", "too", "off", "house", "home",
+    "assistant", "thing", "things", "something", "like", "time", "times", "happen", "happens", "happened", "show",
+    "see", "start", "starts", "started", "stop", "stops", "stopped", "run", "runs",
+    "running", "side", "way", "say", "says",
+})
+# Different words for the same thing, folded to one (compared after _root).
+_SAME: Final[dict[str, str]] = {_root_word: name for name, group in {
+    "cold": ("cold", "colder", "coldest", "chilly", "freez", "frozen", "frost", "cooler"),
+    "change": ("change", "changed", "changing", "adjust", "adjusted"),
+    "warm": ("warm", "warmer", "warmest", "warmth", "hot", "hotter", "hottest"),
+    "cooling": ("cool", "cooling", "ac", "aircon", "conditioner", "conditioning"),
+    "heating": ("heat", "heating", "furnace", "heated"),
+    "away": ("away", "leave", "leaving", "left", "nobody", "everyone", "gone", "absent"),
+    "vacation": ("vacation", "holiday", "trip"),
+    "weekend": ("weekend", "saturday", "sunday", "friday", "weekday", "monday"),
+    "bedtime": ("bedtime", "bed"),
+    "sleep": ("sleep", "sleeping", "asleep"),
+    "night": ("night", "overnight", "nighttime"),
+    "wake": ("wake", "waking", "awake", "alarm"),
+    "peak": ("peak", "expensive", "high-cost", "tariff"),
+    "price": ("price", "cost", "rate", "money", "spend", "spending", "kwh", "bill"),
+    "message": ("message", "notice", "notification", "notify", "alert"),
+    "vent": ("vent", "register", "damper"),
+    "backup": ("backup", "fallback"),
+    "offline": ("offline", "unavailable", "unresponsive", "responding"),
+    "outside": ("outside", "outdoor", "outdoors"),
+    "inside": ("inside", "indoor", "indoors"),
+    "humid": ("humid", "humidity", "muggy", "sticky", "damp"),
+    "stove": ("stove", "fire", "fireplace", "burn", "burning", "burns"),
+    "learn": ("learn", "learning", "learned", "learnt", "know"),
+    "bug": ("bug", "issue", "problem", "wrong", "broken"),
+    "fast": ("fast", "faster", "quicker", "sooner", "speed"),
+    "preheat": ("preheat", "preheating"),
+    "precool": ("precool", "precooling"),
+    "week": ("week", "weekly", "calendar"),
+    "phone": ("phone", "mobile"),
+    "test": ("test", "trial"),
+}.items() for _root_word in group}
+# fmt: on
+# How much a guide says about a word, by where it says it.
+_IN_NAME: Final = 1.0
+_IN_QUESTION: Final = 0.9
+_IN_TEXT: Final = 0.45
+# rank_guides: the least a guide must score to be the answer, and to be offered as one of the closest.
+_NAME_SAID: Final = 0.6  # the least a guide scores when the question says one of its longer names in full
+ASK_ANSWER_MIN: Final = 0.52
+ASK_CLOSEST_MIN: Final = 0.2
+ASK_CLOSEST_MAX: Final = 4
+
+
+def _root(word: str) -> str:
+    """``word`` as the lookup compares it: plural and common endings dropped, words for the same thing folded."""
+    for form in (word, _stem(word)):
+        if form in _SAME:
+            return _SAME[form]
+    word = _stem(word)
+    for ending in ("ing", "ed", "ly"):
+        if word.endswith(ending) and len(word) - len(ending) >= 4:
+            word = word[: -len(ending)]
+            break
+    return _SAME.get(word, word)
+
+
+def _asked_words(text: str) -> set[str]:
+    """The words of ``text`` that say what it is about, as _root gives them."""
+    joined = re.sub(r"\bpre-(?=heat|cool)", "pre", text.casefold().replace("\u2019", "'"))
+    return {_root(w) for w in re.findall(r"[^\W_]+", joined) if len(w) > 1 and w not in _FILLER}
+
+
+@dataclass(frozen=True)
+class _GuideWords:
+    weights: Mapping[str, float]  # each word the guide says -> how much it counts
+    phrases: tuple[frozenset[str], ...]  # its title, aliases and example questions, each as words
+    names: tuple[str, ...]  # its names of two words or more, as said: "time of use"
+
+
+@functools.lru_cache(maxsize=1)
+def _guide_index() -> tuple[dict[str, _GuideWords], dict[str, float], float]:
+    """Each guide's words, how rare each word is among the guides, and the weight of a word no guide says."""
+    index: dict[str, _GuideWords] = {}
+    for gid, guide in FEATURE_GUIDES.items():
+        names = (gid.replace("_", " "), guide.title, *guide.aliases)
+        text = (guide.summary, *guide.needs, *(step.note for step in guide.steps if step.note))
+        keys = (key.replace("_", " ") for key in guide.settings)
+        weights: dict[str, float] = {}
+        for weight, parts in ((_IN_TEXT, (*text, *keys)), (_IN_QUESTION, guide.questions), (_IN_NAME, names)):
+            for part in parts:
+                weights.update(dict.fromkeys(_asked_words(part), weight))
+        phrases = tuple(frozenset(w) for part in (*names, *guide.questions) if (w := _asked_words(part)))
+        long_names = tuple(" ".join(said_as) for name in names if len(said_as := _words(name)) > 1)
+        index[gid] = _GuideWords(weights, phrases, long_names)
+    total = len(index)
+    said = Counter(word for words in index.values() for word in words.weights)
+    rarity = {word: math.log(1 + total / n) for word, n in said.items()}
+    return index, rarity, math.log(1 + total)
+
+
+def _known(word: str, rarity: Mapping[str, float]) -> str:
+    """``word``, or the guides' word it is a typo of."""
+    if word in rarity or len(word) < 6:
+        return word
+    near = difflib.get_close_matches(word, rarity, n=1, cutoff=0.85)
+    return near[0] if near else word
+
+
+def rank_guides(query: str) -> list[tuple[str, float]]:
+    """Every guide that says any of the question's words, best first, scored 0 to 1: half how much of the question the
+    guide covers, half how close its nearest name or example question is. Rare words count most; a word no guide
+    says lowers every score, so a question about something else stays low."""
+    index, rarity, unknown = _guide_index()
+    asked = {_known(w, rarity) for w in _asked_words(query)}
+
+    def _sum(words: Iterable[str]) -> float:
+        return sum(rarity.get(w, unknown) for w in words)
+
+    total = _sum(asked) or 1.0
+    said = f" {' '.join(_words(query))} "
+    scored: list[tuple[float, int, str]] = []
+    for i, (gid, words) in enumerate(index.items()):
+        covered = sum(rarity[w] * words.weights[w] for w in asked if w in words.weights)
+        if not covered and not any(f" {name} " in said for name in words.names):
+            continue
+        nearest = max(2 * _sum(asked & phrase) / (total + _sum(phrase)) for phrase in words.phrases)
+        score = (covered / total + nearest) / 2
+        if any(f" {name} " in said for name in words.names):
+            score = _NAME_SAID + (1 - _NAME_SAID) * score
+        scored.append((-score, i, gid))
+    return [(gid, -score) for score, _i, gid in sorted(scored)]
+
+
 def search_settings(query: str, translations: Mapping[str, str]) -> list[str]:
     """The settings whose key or label (any language Home Assistant uses) holds every word of ``query``, the ones that
     hold the words exactly first."""
@@ -1438,14 +1909,17 @@ def search_settings(query: str, translations: Mapping[str, str]) -> list[str]:
 @dataclass(frozen=True)
 class Resolved:
     """What an explain_setting question is about: one ``setting``, a ``feature`` guide, several ``matches`` or
-    ``none``. ``items`` holds the setting key, the guide ids (best first) or the matching keys."""
+    ``none``. ``items`` holds the setting key, the guide ids (best first) or the matching keys; ``closest`` the guides
+    nearest to a question that is ``none``."""
 
     kind: str
     items: tuple[str, ...] = ()
+    closest: tuple[str, ...] = ()
 
 
 def resolve_query(query: str, translations: Mapping[str, str]) -> Resolved:
-    """A setting named exactly (key or label) first, then a feature guide, then settings by part of their name."""
+    """A setting named exactly (key or label) first, then a feature guide by its name, then settings by part of their
+    name, then the guide a question in plain words is about."""
     if key := find_setting(query, translations):
         return Resolved("setting", (key,))
     if guides := find_guides(query):
@@ -1455,7 +1929,26 @@ def resolve_query(query: str, translations: Mapping[str, str]) -> Resolved:
         return Resolved("setting", (matches[0],))
     if matches:
         return Resolved("matches", tuple(matches))
-    return Resolved("none")
+    ranked = rank_guides(query)
+    closest = tuple(gid for gid, score in ranked[:ASK_CLOSEST_MAX] if score >= ASK_CLOSEST_MIN)
+    if ranked and ranked[0][1] >= ASK_ANSWER_MIN:
+        return Resolved("feature", closest)
+    return Resolved("none", closest=closest)
+
+
+def no_match_answer(query: str, closest: Sequence[str]) -> dict[str, Any]:
+    """explain_setting's answer when nothing matches: the closest features, if any, and the names of all of them."""
+    out: dict[str, Any] = {
+        "no_match": f"Climate Advisor has no setting or feature that clearly matches {query!r}.",
+        "note": "Do not guess. If a closest feature fits, call this tool again with its name; if none does, say that "
+        "Climate Advisor has no such setting.",
+    }
+    if closest:
+        out["closest_features"] = [
+            {"feature": g, "title": FEATURE_GUIDES[g].title, "what_it_does": FEATURE_GUIDES[g].summary} for g in closest
+        ]
+    out["features"] = list(FEATURE_GUIDES)
+    return out
 
 
 def setting_brief(key: str, translations: Mapping[str, str]) -> dict[str, str]:

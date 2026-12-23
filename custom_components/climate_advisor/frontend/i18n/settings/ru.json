@@ -408,5 +408,7 @@
   "settings.heating_output_entity.label": "Мощность отопления, альфа",
   "settings.tou_on_arrival": "Если кто-то вернётся домой",
   "settings.tou_arrival.stay": "Придерживаться плана",
-  "settings.tou_arrival.comfort": "Вернуть комфорт"
+  "settings.tou_arrival.comfort": "Вернуть комфорт",
+  "settings.switch_back_delay_seconds.description": "После того как работу взял другой термостат: сколько времени первый должен отвечать без перерыва, прежде чем получит её обратно. Если он снова пропадёт, отсчёт начнётся заново. Тем временем другой поддерживает комфорт в доме. 0 — возврат сразу. Применяется сразу.",
+  "settings.switch_back_delay_seconds.label": "Ожидание перед возвратом"
 }

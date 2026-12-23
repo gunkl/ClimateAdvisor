@@ -408,5 +408,7 @@
   "settings.heating_output_entity.label": "Moc ogrzewania, alfa",
   "settings.tou_on_arrival": "Jeśli ktoś wróci do domu",
   "settings.tou_arrival.stay": "Trzymaj się planu",
-  "settings.tou_arrival.comfort": "Wróć do komfortu"
+  "settings.tou_arrival.comfort": "Wróć do komfortu",
+  "settings.switch_back_delay_seconds.description": "Gdy drugi termostat przejął zadanie: jak długo pierwszy musi odpowiadać bez przerwy, zanim je odzyska. Jeśli znów przestanie odpowiadać, czekanie zaczyna się od nowa. W tym czasie drugi utrzymuje komfort w domu. 0 oznacza powrót od razu. Działa od razu.",
+  "settings.switch_back_delay_seconds.label": "Czas przed powrotem"
 }

@@ -408,5 +408,7 @@
   "settings.heating_output_entity.label": "供暖输出 测试版",
   "settings.tou_on_arrival": "如果有人回家",
   "settings.tou_arrival.stay": "按计划继续",
-  "settings.tou_arrival.comfort": "恢复舒适温度"
+  "settings.tou_arrival.comfort": "恢复舒适温度",
+  "settings.switch_back_delay_seconds.description": "另一台温控器接管后，原来那台必须连续响应这么久才能恢复工作。如果再次中断，则重新开始等待。在此期间由另一台保持室内舒适。0 表示立即切换回来。立即生效。",
+  "settings.switch_back_delay_seconds.label": "切换回来前的等待时间"
 }

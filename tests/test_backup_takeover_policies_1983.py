@@ -203,7 +203,8 @@ def test_only_if_too_cold_holds_the_boiler_until_the_room_passes_the_margin_then
         # the Daikin is back: it takes the job back and the household is told
         k = len(hass.action_log)
         hass.states.async_set(DAIKIN, "off", {"current_temperature": 68.0, "hvac_modes": SPLIT_MODES})
-        scheduler.advance_by(5)
+        scheduler.advance_by(1)
+        scheduler.advance_by(605)
     assert engine.climate_entity == DAIKIN
     assert [m for m in _notices(hass, k) if "responding again" in m]
     assert _hold_events(coord)[-1]["phase"] == "back"
@@ -371,14 +372,15 @@ def test_right_away_shows_when_the_boiler_takes_over():
     assert coord._source_outage_debug()["outage"]["state"] == "taken_over"
 
 
-def test_right_away_sends_no_back_notice_but_records_the_return():
+def test_right_away_also_says_when_the_daikin_has_its_job_back():
     coord, hass, scheduler, _ = _zone()
     with scheduler.installed():
         _drop_and_wait(hass, scheduler)
         n = len(hass.action_log)
         hass.states.async_set(DAIKIN, "off", {"current_temperature": 68.0, "hvac_modes": SPLIT_MODES})
-        scheduler.advance_by(5)
-    assert not [m for m in _notices(hass, n) if "responding again" in m]
+        scheduler.advance_by(1)
+        scheduler.advance_by(605)
+    assert len([m for m in _notices(hass, n) if "responding again" in m]) == 1
     assert [e["phase"] for e in _hold_events(coord)] == ["released", "back"]
 
 

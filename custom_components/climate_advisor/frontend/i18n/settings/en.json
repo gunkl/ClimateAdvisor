@@ -408,5 +408,7 @@
   "settings.heating_output_entity.label": "Heating Output, alpha",
   "settings.tou_on_arrival": "If someone comes home",
   "settings.tou_arrival.stay": "Stay with the plan",
-  "settings.tou_arrival.comfort": "Go to comfort"
+  "settings.tou_arrival.comfort": "Go to comfort",
+  "settings.switch_back_delay_seconds.description": "After the other thermostat has taken over: how long the first one must respond without a break before it gets its job back. If it drops out again, the wait starts over. The other one keeps the house comfortable meanwhile. 0 switches back at once. Applies at once.",
+  "settings.switch_back_delay_seconds.label": "Wait before switching back"
 }

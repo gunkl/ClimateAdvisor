@@ -228,6 +228,7 @@
           "backup_takeover_delay_seconds": "Atraso da substituição",
           "backup_takeover": "Substituição de reserva",
           "backup_takeover_margin_f": "Margem da substituição",
+          "switch_back_delay_seconds": "Espera antes de voltar",
           "zone_name": "Nome da zona"
         },
         "data_description": {
@@ -243,6 +244,7 @@
           "backup_takeover_delay_seconds": "Quanto tempo o termostato em uso tem de ficar sem responder antes de o outro assumir, também após um reinício. Assim, uma breve falha de Wi-Fi não muda nada. Aplica-se de imediato.",
           "backup_takeover": "O que acontece quando o termostato em uso deixa de responder. De imediato: o outro assume quando o atraso passar. Só se estiver frio ou calor demais: só assume se a divisão passar a temperatura de aquecimento ou arrefecimento em vigor pela margem. Nunca, só avisar: recebe um aviso e o outro fica desligado. Seja qual for a escolha, ele assume na mesma se a divisão passar a sua temperatura segura mais baixa ou mais alta. Aplica-se de imediato.",
           "backup_takeover_margin_f": "Com Só se estiver frio ou calor demais: quanto a divisão pode passar da temperatura de aquecimento ou arrefecimento em vigor antes de o outro termostato assumir. Aplica-se de imediato.",
+          "switch_back_delay_seconds": "Depois de o outro termostato ter assumido: quanto tempo o primeiro tem de responder sem interrupção antes de recuperar a sua tarefa. Se voltar a falhar, a espera recomeça. Entretanto, o outro mantém a casa confortável. 0 volta de imediato. Aplica-se de imediato.",
           "zone_name": "O nome mostrado para esta zona no painel e na lista de dispositivos. Mudar o nome não altera os IDs das entidades."
         }
       },

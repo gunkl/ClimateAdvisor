@@ -408,5 +408,7 @@
   "settings.heating_output_entity.label": "난방 출력 알파",
   "settings.tou_on_arrival": "누군가 집에 오면",
   "settings.tou_arrival.stay": "계획 유지",
-  "settings.tou_arrival.comfort": "쾌적 온도로 전환"
+  "settings.tou_arrival.comfort": "쾌적 온도로 전환",
+  "settings.switch_back_delay_seconds.description": "다른 온도조절기가 이어받은 뒤, 첫 번째 온도조절기가 끊김 없이 이 시간 동안 응답해야 역할을 되찾습니다. 다시 끊기면 처음부터 다시 기다립니다. 그동안 다른 온도조절기가 집을 쾌적하게 유지합니다. 0이면 바로 되돌립니다. 바로 적용됩니다.",
+  "settings.switch_back_delay_seconds.label": "되돌리기 전 대기 시간"
 }

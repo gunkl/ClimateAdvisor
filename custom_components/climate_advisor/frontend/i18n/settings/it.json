@@ -408,5 +408,7 @@
   "settings.heating_output_entity.label": "Potenza di riscaldamento, alfa",
   "settings.tou_on_arrival": "Se qualcuno torna a casa",
   "settings.tou_arrival.stay": "Segui il piano",
-  "settings.tou_arrival.comfort": "Torna al comfort"
+  "settings.tou_arrival.comfort": "Torna al comfort",
+  "settings.switch_back_delay_seconds.description": "Dopo che l’altro termostato è subentrato: per quanto tempo il primo deve rispondere senza interruzioni prima di riavere il suo compito. Se si interrompe di nuovo, l’attesa ricomincia. Nel frattempo l’altro mantiene la casa confortevole. Con 0 il ritorno è immediato. Si applica subito.",
+  "settings.switch_back_delay_seconds.label": "Attesa prima del ritorno"
 }

@@ -7,7 +7,8 @@ cycle ran meanwhile, the cycle's command went straight to the boiler: it started
 job at once. Now (owner decision): the boiler stays off until the Daikin has been silent for the zone's whole
 **Backup takeover delay** (2 minutes by default, 1-60), with no exception, also after a restart. Commands keep going
 to the Daikin meanwhile, which drops them, exactly as a one-thermostat zone's offline thermostat would. When the wait
-ends the boiler takes the job and the household is told once; when the Daikin is back it takes the job back.
+ends the boiler takes the job and the household is told once; when the Daikin has been back for the wait before
+switching back it gets the job back (``test_source_switch_back_1983.py``).
 
 Real coordinator and engine on FakeHass, FakeScheduler time.
 """
@@ -155,7 +156,7 @@ def test_after_the_wait_the_backup_takes_over_and_the_user_is_told_once():
     k = len(hass.action_log)
     with scheduler.installed():
         _back(hass, scheduler, mode="off")
-        scheduler.advance_by(5)
+        scheduler.advance_by(605)
     assert engine.climate_entity == DAIKIN
     assert _to(hass, BOILER, k).count(("set_hvac_mode", "off", None)) == 1
     assert hass.states.get(BOILER).state == "off"
@@ -173,7 +174,7 @@ def test_the_notice_is_sent_once_per_outage_and_again_for_the_next():
         scheduler.advance_by(5)
         assert len(_takeover_notices(hass, n)) == 1
         _back(hass, scheduler)
-        scheduler.advance_by(5)
+        scheduler.advance_by(605)
         _drop(hass, scheduler)
         scheduler.advance_by(130)
     assert len(_takeover_notices(hass, n)) == 2

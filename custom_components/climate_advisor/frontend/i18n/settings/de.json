@@ -408,5 +408,7 @@
   "settings.heating_output_entity.label": "Heizleistung, Alpha",
   "settings.tou_on_arrival": "Wenn jemand nach Hause kommt",
   "settings.tou_arrival.stay": "Beim Plan bleiben",
-  "settings.tou_arrival.comfort": "Auf Komfort gehen"
+  "settings.tou_arrival.comfort": "Auf Komfort gehen",
+  "settings.switch_back_delay_seconds.description": "Nachdem das andere Thermostat übernommen hat: wie lange das erste ohne Unterbrechung antworten muss, bevor es seine Aufgabe zurückbekommt. Fällt es wieder aus, beginnt die Wartezeit von vorn. Das andere hält das Haus solange angenehm. 0 wechselt sofort zurück. Gilt sofort.",
+  "settings.switch_back_delay_seconds.label": "Wartezeit vor dem Zurückwechseln"
 }

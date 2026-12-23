@@ -408,5 +408,7 @@
   "settings.heating_output_entity.label": "हीटिंग आउटपुट, अल्फ़ा",
   "settings.tou_on_arrival": "अगर कोई घर आए",
   "settings.tou_arrival.stay": "योजना पर बने रहें",
-  "settings.tou_arrival.comfort": "आराम पर जाएँ"
+  "settings.tou_arrival.comfort": "आराम पर जाएँ",
+  "settings.switch_back_delay_seconds.description": "दूसरे थर्मोस्टैट के काम संभालने के बाद: पहला कितनी देर तक बिना रुके जवाब दे, तब उसे उसका काम वापस मिले। वह फिर रुक जाए तो इंतज़ार दोबारा शुरू होता है। इस बीच दूसरा घर को आरामदायक रखता है। 0 पर तुरंत वापसी होती है। तुरंत लागू होता है।",
+  "settings.switch_back_delay_seconds.label": "वापस बदलने से पहले इंतज़ार"
 }

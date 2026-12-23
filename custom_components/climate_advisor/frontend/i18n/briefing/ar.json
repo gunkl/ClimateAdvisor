@@ -106,6 +106,7 @@
   "briefing.tldr.hvac_heat_advisory": "  وضع التدفئة والتبريد: تدفئة عند {target} ({reason, select, outdoor_lockout {التبريد مقفل} season {التدفئة فقط مسموح بها} other {بلا تبريد}})",
   "briefing.tldr.hvac_off_advisory": "  وضع التدفئة والتبريد: متوقف (لا تدفئة ولا تبريد متاح)",
   "briefing.tldr.hvac_vacation_band": "  وضع التدفئة والتبريد: نطاق الإجازة {band}",
+  "briefing.tldr.comfort_period": "  فترة الراحة {name}: {band}، {when, select, now {مفعّلة الآن} until {حتى {end}} other {من {start} إلى {end}}}",
   "briefing.tldr.occupancy_away": "  الوجود: غياب — الخفض مُفعّل",
   "briefing.tldr.occupancy_guest": "  الوجود: ضيف — الراحة محفوظة",
   "briefing.tldr.occupancy_vacation": "  الوجود: إجازة — درجات الإجازة مفعّلة",
@@ -146,5 +147,6 @@
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "الليلة سأبرّد المنزل إلى {target} أثناء نومك لتخزين البرودة قبل حرّ الغد — فيظل المنزل باردًا لفترة أطول قبل أن يحتاج المكيّف إلى العمل.",
   "briefing.warm.windows_open_morning": "النوافذ مفتوحة لالتقاط هواء الصباح البارد — التهوية المتقاطعة تُبقي الأجواء مريحة دون المكيّف.",
-  "briefing.tldr.windows_close_before_bed": "  {room, select, house {النوافذ: أغلقها قبل النوم — ستنخفض حرارة المنزل إلى نحو {temp} بحلول الصباح} other {النوافذ: أغلقها قبل النوم — ستنخفض حرارة غرفة النوم إلى نحو {temp} بحلول الصباح}}"
+  "briefing.tldr.windows_close_before_bed": "  {room, select, house {النوافذ: أغلقها قبل النوم — ستنخفض حرارة المنزل إلى نحو {temp} بحلول الصباح} other {النوافذ: أغلقها قبل النوم — ستنخفض حرارة غرفة النوم إلى نحو {temp} بحلول الصباح}}",
+  "briefing.with_comfort_periods": "{body}\n\nخلال أي فترة راحة مذكورة أعلاه، سأحافظ على درجات حرارتها بدلًا من ذلك."
 }

@@ -106,6 +106,7 @@
   "briefing.tldr.hvac_heat_advisory": "  空調モード：{target}で暖房（{reason, select, outdoor_lockout {冷房ロック中} season {暖房のみ許可} other {冷房なし}}）",
   "briefing.tldr.hvac_off_advisory": "  空調モード：オフ（暖房も冷房も使えません）",
   "briefing.tldr.hvac_vacation_band": "  空調モード：バケーション用の範囲{band}",
+  "briefing.tldr.comfort_period": "  快適時間帯「{name}」：{band}、{when, select, now {現在オン} until {{end}まで} other {{start}〜{end}}}",
   "briefing.tldr.occupancy_away": "  在宅状況：外出中（省エネ設定が有効）",
   "briefing.tldr.occupancy_guest": "  在宅状況：ゲスト（快適温度を維持）",
   "briefing.tldr.occupancy_vacation": "  在宅状況：バケーション（バケーション用の温度が有効）",
@@ -146,5 +147,6 @@
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "今夜は就寝中に家を{target}まで冷やし、明日の暑さに備えて冷気を蓄えておきます。これにより、エアコンが作動するまで家の涼しさが長く続きます。",
   "briefing.warm.windows_open_morning": "涼しい朝の空気を取り込むため窓が開いています。エアコンなしでも、風通しで快適に過ごせます。",
-  "briefing.tldr.windows_close_before_bed": "  {room, select, house {窓：就寝前に閉める — 朝には家が約{temp}まで下がります} other {窓：就寝前に閉める — 朝には寝室が約{temp}まで下がります}}"
+  "briefing.tldr.windows_close_before_bed": "  {room, select, house {窓：就寝前に閉める — 朝には家が約{temp}まで下がります} other {窓：就寝前に閉める — 朝には寝室が約{temp}まで下がります}}",
+  "briefing.with_comfort_periods": "{body}\n\n上記の快適時間帯の間は、その時間帯の温度を保ちます。"
 }

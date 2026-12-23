@@ -106,6 +106,7 @@
   "briefing.tldr.hvac_heat_advisory": "  HVAC-modus: Verwarmen op {target} ({reason, select, outdoor_lockout {koelen geblokkeerd} season {alleen verwarmen toegestaan} other {geen koeling}})",
   "briefing.tldr.hvac_off_advisory": "  HVAC-modus: Uit (geen verwarming of koeling beschikbaar)",
   "briefing.tldr.hvac_vacation_band": "  HVAC-modus: vakantiebereik {band}",
+  "briefing.tldr.comfort_period": "  Comfortperiode {name}: {band}, {when, select, now {nu actief} until {tot {end}} other {{start} tot {end}}}",
   "briefing.tldr.occupancy_away": "  Aanwezigheid: Weg — verlaging actief",
   "briefing.tldr.occupancy_guest": "  Aanwezigheid: Gasten — comfort behouden",
   "briefing.tldr.occupancy_vacation": "  Aanwezigheid: Vakantie — vakantietemperaturen actief",
@@ -146,5 +147,6 @@
   "briefing.warm.plan": "{main}{has_fan, select, yes {\n{fan}} other {}}{has_ac, select, yes {\n\n{ac}} other {}}{has_precool, select, yes {\n\n{precool}} other {}}{has_reopen, select, yes {\n{reopen}} other {}}",
   "briefing.warm.pre_cool": "Vanavond koel ik het huis tot {target} terwijl je slaapt, om koude thermische massa op te bouwen vóór de hitte van morgen — zodat het huis langer doorkoelt voordat de airco hoeft in te grijpen.",
   "briefing.warm.windows_open_morning": "De ramen staan open om de koele ochtendlucht op te vangen — kruisventilatie houdt het comfortabel zonder airco.",
-  "briefing.tldr.windows_close_before_bed": "  {room, select, house {Ramen: Sluiten voor het slapengaan — het huis zou 's ochtends tot ongeveer {temp} afkoelen} other {Ramen: Sluiten voor het slapengaan — de slaapkamer zou 's ochtends tot ongeveer {temp} afkoelen}}"
+  "briefing.tldr.windows_close_before_bed": "  {room, select, house {Ramen: Sluiten voor het slapengaan — het huis zou 's ochtends tot ongeveer {temp} afkoelen} other {Ramen: Sluiten voor het slapengaan — de slaapkamer zou 's ochtends tot ongeveer {temp} afkoelen}}",
+  "briefing.with_comfort_periods": "{body}\n\nTijdens een comfortperiode hierboven houd ik in plaats daarvan de temperaturen van die periode aan."
 }

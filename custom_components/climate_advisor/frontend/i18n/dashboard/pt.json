@@ -1219,5 +1219,7 @@
   "dashboard.week.on_off": "{period} segue uma entidade ligar/desligar, por isso os horários não são conhecidos com antecedência.",
   "dashboard.week.empty": "{period} ainda não tem horários: a programação está vazia.",
   "dashboard.week.unreadable": "{period}: a programação não pode ser lida neste momento.",
-  "dashboard.week.unreadable_effect": "Aplicam-se as temperaturas de conforto normais até voltar a ser possível lê-la."
+  "dashboard.week.unreadable_effect": "Aplicam-se as temperaturas de conforto normais até voltar a ser possível lê-la.",
+  "dashboard.status.arrival_set": "Chegada prevista em {date}, das {from} às {until}",
+  "dashboard.status.arrival_preparing": "A preparar-se para uma chegada, das {from} às {until}"
 }

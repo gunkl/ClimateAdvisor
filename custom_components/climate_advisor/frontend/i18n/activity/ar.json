@@ -620,5 +620,11 @@
   "activity.reason_tou_peak_lower": "فترة الذروة: {mode, select, cool {رفع التبريد} other {خفض التدفئة}} بمقدار {by} [{floor}/{ceiling}]",
   "activity.reason_tou_peak_off": "فترة الذروة: {mode, select, cool {التبريد متوقف} other {التدفئة متوقفة}} حتى درجة الحرارة الآمنة [{floor}/{ceiling}]",
   "activity.tou_peak_floor_reached": "فترة الذروة: وصلت الغرفة إلى {mode, select, cool {أعلى درجة حرارة آمنة، {limit}؛ يبرّد منظم الحرارة من هنا} other {أدنى درجة حرارة آمنة، {limit}؛ يدفّئ منظم الحرارة من هنا}}{has_schedule, select, yes { ({schedule_id})} other {}}",
-  "activity.early_start": "بدأ {mode, select, cool {التبريد} other {تشغيل التدفئة}} مبكرًا ليكون المنزل جاهزًا بحلول {time}{learning, select, yes { (مدة ثابتة: لم يُتعلَّم هذا المنزل جيدًا بما يكفي بعد)} other {}}"
+  "activity.early_start": "بدأ {mode, select, cool {التبريد} other {تشغيل التدفئة}} مبكرًا ليكون المنزل جاهزًا بحلول {time}{learning, select, yes { (مدة ثابتة: لم يُتعلَّم هذا المنزل جيدًا بما يكفي بعد)} other {}}",
+  "activity.arrival_window_set": "وصول متوقع بين {from} و{until}",
+  "activity.arrival_preheat_started": "بدأ الاستعداد لوصول متوقع بين {from} و{until}{mode, select, heat { (تدفئة)} cool { (تبريد)} other {}}",
+  "activity.arrival_window_expired": "لم يصل أحد بحلول {until}: العودة إلى درجات حرارة وضع {occupancy, select, vacation {الإجازة} other {الغياب}}",
+  "activity.arrival_window_cleared": "انتهت فترة الوصول: {reason, select, arrived {يوجد شخص في المنزل} replaced {حُددت فترة جديدة} other {تم مسحها}}",
+  "activity.arrival_band": "درجات حرارة الراحة لوصول متوقع",
+  "activity.reason_arrival_band": "يوجد وصول متوقع"
 }

@@ -1,5 +1,6 @@
 {
   "ar": {
+    "notify.arrival_expired": "1e44f455c6dd",
     "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
@@ -80,6 +81,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.arrival_expired": "3f74a1589386",
     "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
@@ -133,6 +135,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "de": {
+    "notify.arrival_expired": "1e44f455c6dd",
     "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
@@ -213,6 +216,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.arrival_expired": "3f74a1589386",
     "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
@@ -266,6 +270,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "es": {
+    "notify.arrival_expired": "1e44f455c6dd",
     "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
@@ -346,6 +351,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.arrival_expired": "3f74a1589386",
     "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
@@ -399,6 +405,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "fr": {
+    "notify.arrival_expired": "1e44f455c6dd",
     "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
@@ -479,6 +486,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.arrival_expired": "3f74a1589386",
     "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
@@ -532,6 +540,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "hi": {
+    "notify.arrival_expired": "1e44f455c6dd",
     "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
@@ -612,6 +621,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.arrival_expired": "3f74a1589386",
     "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
@@ -665,6 +675,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "it": {
+    "notify.arrival_expired": "1e44f455c6dd",
     "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
@@ -745,6 +756,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.arrival_expired": "3f74a1589386",
     "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
@@ -798,6 +810,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "ja": {
+    "notify.arrival_expired": "1e44f455c6dd",
     "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
@@ -878,6 +891,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.arrival_expired": "3f74a1589386",
     "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
@@ -931,6 +945,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "ko": {
+    "notify.arrival_expired": "1e44f455c6dd",
     "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
@@ -1011,6 +1026,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.arrival_expired": "3f74a1589386",
     "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
@@ -1064,6 +1080,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "nl": {
+    "notify.arrival_expired": "1e44f455c6dd",
     "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
@@ -1144,6 +1161,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.arrival_expired": "3f74a1589386",
     "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
@@ -1197,6 +1215,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "pl": {
+    "notify.arrival_expired": "1e44f455c6dd",
     "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
@@ -1277,6 +1296,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.arrival_expired": "3f74a1589386",
     "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
@@ -1330,6 +1350,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "pt": {
+    "notify.arrival_expired": "1e44f455c6dd",
     "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
@@ -1410,6 +1431,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.arrival_expired": "3f74a1589386",
     "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
@@ -1463,6 +1485,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "ru": {
+    "notify.arrival_expired": "1e44f455c6dd",
     "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
@@ -1543,6 +1566,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.arrival_expired": "3f74a1589386",
     "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
@@ -1596,6 +1620,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "tr": {
+    "notify.arrival_expired": "1e44f455c6dd",
     "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
@@ -1676,6 +1701,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.arrival_expired": "3f74a1589386",
     "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
@@ -1729,6 +1755,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "uk": {
+    "notify.arrival_expired": "1e44f455c6dd",
     "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
@@ -1809,6 +1836,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.arrival_expired": "3f74a1589386",
     "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
@@ -1862,6 +1890,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "zh-Hans": {
+    "notify.arrival_expired": "1e44f455c6dd",
     "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
@@ -1942,6 +1971,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.arrival_expired": "3f74a1589386",
     "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",
@@ -1995,6 +2025,7 @@
     "notify.whf_stopped_sealed": "591119f329ed"
   },
   "zh-Hant": {
+    "notify.arrival_expired": "1e44f455c6dd",
     "notify.bedtime_close_windows": "93c7e9b6c5e3",
     "notify.blind_alert": "3323da38b641",
     "notify.blind_recovered": "2a77c1d4263a",
@@ -2075,6 +2106,7 @@
     "notify.sensor_count": "951482558e24",
     "notify.stall_diag": "96f2fa2e1d0a",
     "notify.stall_message": "9c3d5c66f632",
+    "notify.title.arrival_expired": "3f74a1589386",
     "notify.title.bedtime_close_windows": "2f1c9dae091f",
     "notify.title.blind_alert": "db58589eefe5",
     "notify.title.blind_recovered": "b98931aad49b",

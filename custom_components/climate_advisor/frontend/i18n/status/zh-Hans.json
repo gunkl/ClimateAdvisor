@@ -308,5 +308,6 @@
   "status.hold.peak_off_heat_lc": "高价时段内供暖关闭，直到最低安全温度 {heat}",
   "status.hold.peak_off_cool": "高价时段内制冷关闭，直到最高安全温度 {cool}",
   "status.hold.peak_off_cool_lc": "高价时段内制冷关闭，直到最高安全温度 {cool}",
-  "status.auto.early_start": "提前开始 — {mode, select, cool {制冷} other {供暖}}，以便在 {time} 前达到 {temp}{learning, select, yes {（暂用固定时长：还不够了解这个家）} other {}}"
+  "status.auto.early_start": "提前开始 — {mode, select, cool {制冷} other {供暖}}，以便在 {time} 前达到 {temp}{learning, select, yes {（暂用固定时长：还不够了解这个家）} other {}}",
+  "status.auto.arrival": "为 {from} 至 {until} 的到家做好准备 — {mode, select, heat {正在供暖至舒适温度} cool {正在制冷至舒适温度} other {保持舒适温度}}{late, select, yes {，约 {comfortable} 起舒适} other {}}"
 }

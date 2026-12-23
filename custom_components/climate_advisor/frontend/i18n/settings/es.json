@@ -409,5 +409,7 @@
   "settings.awake_start_early.label": "Empezar antes para el despertar",
   "settings.awake_start_early.description": "Desactivado: la calefacción o la refrigeración empieza a la hora de despertarse. Activado: empieza antes, para que la casa esté a tu temperatura de confort cuando te despiertes. Solo funciona con un Horario despierto.",
   "settings.periods.start_early": "Empezar antes",
-  "settings.start_early.learning": "Climate Advisor aún no conoce bien esta casa, así que «Empezar antes» usa {minutes} minutos fijos para la calefacción. Hasta entonces, la casa puede estar lista demasiado pronto o demasiado tarde."
+  "settings.start_early.learning": "Climate Advisor aún no conoce bien esta casa, así que «Empezar antes» usa {minutes} minutos fijos para la calefacción. Hasta entonces, la casa puede estar lista demasiado pronto o demasiado tarde.",
+  "settings.arrival_grace_minutes.label": "Margen de la ventana de llegada",
+  "settings.arrival_grace_minutes.description": "Minutos que la casa sigue confortable cuando termina una ventana de llegada sin nadie en casa. Después vuelve a las temperaturas de Fuera o Vacaciones."
 }

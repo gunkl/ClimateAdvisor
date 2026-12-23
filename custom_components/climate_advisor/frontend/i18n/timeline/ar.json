@@ -221,5 +221,11 @@
   "timeline.step_short.pre_heat_start.early": "يبدأ التدفئة مبكرًا للوصول إلى {target} بحلول {ready}.",
   "timeline.step_short.pre_cool_start.early": "يبدأ التبريد مبكرًا للوصول إلى {target} بحلول {ready}.",
   "timeline.next_automation.preheat_start.early": "تدفئة مبكرة للوصول إلى {temp} في الموعد",
-  "timeline.next_automation.precool_start.early": "تبريد مبكر للوصول إلى {temp} في الموعد"
+  "timeline.next_automation.precool_start.early": "تبريد مبكر للوصول إلى {temp} في الموعد",
+  "timeline.step.setpoint_change.arrival_start": "{t}: يجهّز CA المنزل لوصول متوقع ابتداءً من {ready}، من {floor} إلى {ceiling}.",
+  "timeline.step.setpoint_change.arrival_end": "{t}: إذا لم يصل أحد، يعود CA إلى {floor} حتى {ceiling}.",
+  "timeline.step_short.setpoint_change.arrival_start": "يجهّز المنزل لوصول متوقع ابتداءً من {ready}، من {floor} إلى {ceiling}.",
+  "timeline.step_short.setpoint_change.arrival_end": "إذا لم يصل أحد: العودة إلى {floor} حتى {ceiling}.",
+  "timeline.next_automation.arrival_start": "تجهيز المنزل للوصول",
+  "timeline.next_automation.arrival_end": "العودة إلى درجات حرارة الغياب إذا لم يصل أحد"
 }

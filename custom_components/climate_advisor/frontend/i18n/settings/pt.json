@@ -409,5 +409,7 @@
   "settings.awake_start_early.label": "Começar mais cedo para acordar",
   "settings.awake_start_early.description": "Desligado: o aquecimento ou arrefecimento começa à hora de acordar. Ligado: começa antes, para a casa estar à sua temperatura de conforto quando acorda. Só funciona com um Horário acordado.",
   "settings.periods.start_early": "Começar mais cedo",
-  "settings.start_early.learning": "O Climate Advisor ainda não conhece bem esta casa, por isso «Começar mais cedo» usa {minutes} minutos fixos para o aquecimento. Até lá, a casa pode ficar pronta cedo ou tarde demais."
+  "settings.start_early.learning": "O Climate Advisor ainda não conhece bem esta casa, por isso «Começar mais cedo» usa {minutes} minutos fixos para o aquecimento. Até lá, a casa pode ficar pronta cedo ou tarde demais.",
+  "settings.arrival_grace_minutes.label": "Margem da janela de chegada",
+  "settings.arrival_grace_minutes.description": "Minutos em que a casa continua confortável depois de uma janela de chegada terminar sem ninguém em casa. Depois volta às temperaturas de Ausente ou Férias."
 }

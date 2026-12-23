@@ -1219,5 +1219,7 @@
   "dashboard.week.on_off": "{period} एक चालू/बंद एंटिटी के अनुसार चलती है, इसलिए इसके समय पहले से पता नहीं होते।",
   "dashboard.week.empty": "{period} के अभी कोई समय नहीं हैं: इसका शेड्यूल खाली है।",
   "dashboard.week.unreadable": "{period}: इसका शेड्यूल अभी पढ़ा नहीं जा सकता।",
-  "dashboard.week.unreadable_effect": "जब तक इसे दोबारा पढ़ा नहीं जा सकता, आपके सामान्य आराम तापमान लागू रहते हैं।"
+  "dashboard.week.unreadable_effect": "जब तक इसे दोबारा पढ़ा नहीं जा सकता, आपके सामान्य आराम तापमान लागू रहते हैं।",
+  "dashboard.status.arrival_set": "आगमन अपेक्षित: {date}, {from} से {until}",
+  "dashboard.status.arrival_preparing": "आगमन की तैयारी, {from} से {until}"
 }

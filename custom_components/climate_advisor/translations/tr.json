@@ -476,7 +476,8 @@
           "guest_toggle_invert": "Misafir anahtarını ters çevir",
           "welcome_home_debounce_seconds": "Eve hoş geldiniz sessiz süresi",
           "away_strategy_main": "Evde yokken ana termostat",
-          "away_strategy_second": "Evde yokken ek termostat"
+          "away_strategy_second": "Evde yokken ek termostat",
+          "arrival_grace_minutes": "Varış aralığı ek süresi"
         },
         "data_description": {
           "home_toggle_entity": "Evde birinin olup olmadığını bildiren bir varlık (input_boolean, switch vb.). AÇIK = evde, KAPALI = dışarıda.",
@@ -487,7 +488,8 @@
           "guest_toggle_invert": "Anahtarınız misafir YOKKEN AÇIK bildiriyorsa bunu açın.",
           "welcome_home_debounce_seconds": "Eve hoş geldiniz bildirimleri arasındaki asgari süre. Bu süre içinde çıkıp dönerseniz bildirim bastırılır. Her zaman bildirmek için 0 yapın.",
           "away_strategy_main": "Evde kimse yokken ana termostatın ne yaptığı. Evde yokken sıcaklıkları: eskisi gibi. Kapalı: evde yokken (ya da yalnızca tatilde) kapatılır; başka hiçbir termostat ısıtamıyor veya soğutamıyorsa bunun yerine en düşük ya da en yüksek güvenli sıcaklığınızda tutulur, böylece Wi-Fi veya Home Assistant çalışmasa da ev korunur. Açık bir kapı veya pencere, en düşük güvenli sıcaklığın altında bile ısıtmayı yine kapatır. Güvenli sıcaklıklar Sıcaklık Ayarları'nda belirlenir; boş olan için tatil sıcaklığı kullanılır. Hemen uygulanır.",
-          "away_strategy_second": "Ek termostat için de aynısı. Örnek: kazan Kapalı, ısı pompası evde yokken sıcaklıklarını koruyor; ısı pompası yanıt vermezse kazan yalnızca en düşük güvenli sıcaklığın altında çalışır. Hemen uygulanır."
+          "away_strategy_second": "Ek termostat için de aynısı. Örnek: kazan Kapalı, ısı pompası evde yokken sıcaklıklarını koruyor; ısı pompası yanıt vermezse kazan yalnızca en düşük güvenli sıcaklığın altında çalışır. Hemen uygulanır.",
+          "arrival_grace_minutes": "Varış aralığı evde kimse yokken bittikten sonra evin kaç dakika konforlu tutulacağı. Ardından Dışarıda veya Tatil sıcaklıklarına dönülür. Varış aralığı “Varış aralığını ayarla” eylemiyle ayarlanır. Hemen geçerli olur."
         }
       },
       "schedule": {
@@ -1465,6 +1467,34 @@
           "description": "Bu çağrının geçerli olduğu Climate Advisor bölgesi (yapılandırma girdisi). Zorunludur; birden fazla bölge yapılandırıldığında HA'nın hizmet kaydının bir çağrının hangi bölge için olduğunu bilmenin başka yolu yoktur."
         }
       }
+    },
+    "set_arrival_window": {
+      "name": "Varış aralığını ayarla",
+      "description": "Bir bölgeye, birinin eve ne zaman geleceğini bildirir. Evde kimse yokken, ev en erken saatte konforlu olacak şekilde ısıtır veya soğutur. En geç saatten kısa süre sonra kimse gelmediyse Dışarıda veya Tatil sıcaklıkları geri gelir. Yeni aralık öncekinin yerini alır.",
+      "fields": {
+        "earliest": {
+          "name": "En erken varış",
+          "description": "Ev bu saatten itibaren konforludur. Geçmiş bir saat, şu andan itibaren demektir."
+        },
+        "latest": {
+          "name": "En geç varış",
+          "description": "En erken varıştan en fazla 12 saat sonra."
+        },
+        "entry_id": {
+          "name": "Bölge",
+          "description": "Bu çağrının geçerli olduğu Climate Advisor bölgesi (yapılandırma girdisi). Zorunludur; birden fazla bölge yapılandırıldığında HA'nın hizmet kaydının bir çağrının hangi bölge için olduğunu bilmenin başka yolu yoktur."
+        }
+      }
+    },
+    "clear_arrival_window": {
+      "name": "Varış aralığını sil",
+      "description": "Bir bölgenin varış aralığını siler. Evde kimse yoksa Dışarıda veya Tatil sıcaklıkları hemen geri gelir.",
+      "fields": {
+        "entry_id": {
+          "name": "Bölge",
+          "description": "Bu çağrının geçerli olduğu Climate Advisor bölgesi (yapılandırma girdisi). Zorunludur; birden fazla bölge yapılandırıldığında HA'nın hizmet kaydının bir çağrının hangi bölge için olduğunu bilmenin başka yolu yoktur."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1491,6 +1521,15 @@
     },
     "set_by_awake_schedule": {
       "message": "Bu saati uyanık olma programı {schedule} belirliyor. Saati orada değiştirin veya burada ayarlamak için bu bölgenin ayarlarında (Yapılandır > Zamanlama) 'Uyanık olma programı' alanını boşaltın."
+    },
+    "arrival_window_order": {
+      "message": "En geç varış saati en erken saatten sonra olmalıdır. Hiçbir şey değiştirilmedi."
+    },
+    "arrival_window_past": {
+      "message": "Bu varış aralığı çoktan bitti. Hiçbir şey değiştirilmedi."
+    },
+    "arrival_window_wide": {
+      "message": "Varış aralığı en fazla 12 saat olabilir. Hiçbir şey değiştirilmedi."
     }
   }
 }

@@ -409,5 +409,7 @@
   "settings.awake_start_early.label": "起床前提早開始",
   "settings.awake_start_early.description": "關閉：在起床時間開始供暖或製冷。開啟：提早開始，讓您起床時家裡已達到舒適溫度。僅在設定了清醒時間排程時有效。",
   "settings.periods.start_early": "提早開始",
-  "settings.start_early.learning": "Climate Advisor 還不夠了解這個家，因此「提早開始」對供暖使用固定的 {minutes} 分鐘。在此之前，家裡可能過早或過晚達到溫度。"
+  "settings.start_early.learning": "Climate Advisor 還不夠了解這個家，因此「提早開始」對供暖使用固定的 {minutes} 分鐘。在此之前，家裡可能過早或過晚達到溫度。",
+  "settings.arrival_grace_minutes.label": "到家時段寬限時間",
+  "settings.arrival_grace_minutes.description": "到家時段結束且無人在家時，家裡繼續保持舒適的分鐘數。之後恢復離家或度假溫度。"
 }

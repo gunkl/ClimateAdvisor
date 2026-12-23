@@ -409,5 +409,7 @@
   "settings.awake_start_early.label": "Eerder starten voor het opstaan",
   "settings.awake_start_early.description": "Uit: verwarmen of koelen begint op de wektijd. Aan: het begint eerder, zodat het huis op je comforttemperatuur is als je opstaat. Werkt alleen met een Wakker-schema.",
   "settings.periods.start_early": "Eerder starten",
-  "settings.start_early.learning": "Climate Advisor kent dit huis nog niet goed genoeg, dus 'Eerder starten' gebruikt voor verwarmen een vaste {minutes} minuten. Tot die tijd kan het huis te vroeg of te laat klaar zijn."
+  "settings.start_early.learning": "Climate Advisor kent dit huis nog niet goed genoeg, dus 'Eerder starten' gebruikt voor verwarmen een vaste {minutes} minuten. Tot die tijd kan het huis te vroeg of te laat klaar zijn.",
+  "settings.arrival_grace_minutes.label": "Uitloop van het aankomstvenster",
+  "settings.arrival_grace_minutes.description": "Minuten dat het huis comfortabel blijft nadat een aankomstvenster eindigt zonder dat er iemand thuis is. Daarna gelden weer de temperaturen voor Afwezig of Vakantie."
 }

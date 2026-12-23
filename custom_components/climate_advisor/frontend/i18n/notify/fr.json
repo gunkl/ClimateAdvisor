@@ -129,5 +129,7 @@
   "notify.entity_consequence_awake_schedule": "Tant que Climate Advisor ne peut pas le lire, vos heures normales de réveil et de coucher s’appliquent.",
   "notify.entity.comfort_period": "Planning de la période de confort",
   "notify.entity_consequence_comfort_period": "Climate Advisor ne peut pas savoir s'il est activé ; vos températures de confort habituelles s'appliquent donc jusqu'à ce qu'il réponde à nouveau.",
-  "notify.entity.heating_output_entity": "Entité « puissance de chauffage »"
+  "notify.entity.heating_output_entity": "Entité « puissance de chauffage »",
+  "notify.arrival_expired": "Personne n’est arrivé avant {time} : la maison revient à ses températures {occupancy, select, vacation {Vacances} other {Absent}}.",
+  "notify.title.arrival_expired": "Personne n’est arrivé"
 }

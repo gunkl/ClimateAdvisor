@@ -129,5 +129,7 @@
   "notify.entity_consequence_awake_schedule": "Dopóki Climate Advisor nie może go odczytać, obowiązują zwykła godzina pobudki i pora snu.",
   "notify.entity.comfort_period": "Harmonogram okresu komfortu",
   "notify.entity_consequence_comfort_period": "Climate Advisor nie wie, czy jest włączony, więc do czasu ponownego odczytu obowiązują Twoje zwykłe temperatury komfortu.",
-  "notify.entity.heating_output_entity": "Encja „moc ogrzewania”"
+  "notify.entity.heating_output_entity": "Encja „moc ogrzewania”",
+  "notify.arrival_expired": "Nikt nie przyjechał do {time}, więc w domu znów obowiązują temperatury trybu {occupancy, select, vacation {Wakacje} other {Poza domem}}.",
+  "notify.title.arrival_expired": "Nikt nie przyjechał"
 }

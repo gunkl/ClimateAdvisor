@@ -409,5 +409,7 @@
   "settings.awake_start_early.label": "Früher starten zum Aufstehen",
   "settings.awake_start_early.description": "Aus: Heizen oder Kühlen beginnt zur Aufstehzeit. Ein: Es beginnt vorher, sodass das Haus beim Aufstehen deine Komforttemperatur hat. Funktioniert nur mit einem Wachzeitplan.",
   "settings.periods.start_early": "Früher starten",
-  "settings.start_early.learning": "Climate Advisor kennt dieses Zuhause noch nicht gut genug, daher nutzt „Früher starten“ beim Heizen feste {minutes} Minuten. Bis dahin kann das Haus zu früh oder zu spät warm sein."
+  "settings.start_early.learning": "Climate Advisor kennt dieses Zuhause noch nicht gut genug, daher nutzt „Früher starten“ beim Heizen feste {minutes} Minuten. Bis dahin kann das Haus zu früh oder zu spät warm sein.",
+  "settings.arrival_grace_minutes.label": "Nachlauf des Ankunftsfensters",
+  "settings.arrival_grace_minutes.description": "Minuten, die das Haus nach dem Ende eines Ankunftsfensters angenehm bleibt, wenn niemand zu Hause ist. Danach gelten wieder die Temperaturen für Abwesend oder Urlaub."
 }

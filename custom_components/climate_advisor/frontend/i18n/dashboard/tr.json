@@ -1219,5 +1219,7 @@
   "dashboard.week.on_off": "{period} bir açık/kapalı varlığını izler, bu yüzden saatleri önceden bilinmez.",
   "dashboard.week.empty": "{period} için henüz saat yok: zamanlaması boş.",
   "dashboard.week.unreadable": "{period}: zamanlaması şu anda okunamıyor.",
-  "dashboard.week.unreadable_effect": "Yeniden okunabilene kadar normal konfor sıcaklıklarınız geçerlidir."
+  "dashboard.week.unreadable_effect": "Yeniden okunabilene kadar normal konfor sıcaklıklarınız geçerlidir.",
+  "dashboard.status.arrival_set": "Beklenen varış: {date}, {from} – {until}",
+  "dashboard.status.arrival_preparing": "Varışa hazırlanıyor, {from} – {until}"
 }

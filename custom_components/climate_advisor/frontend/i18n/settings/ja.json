@@ -409,5 +409,7 @@
   "settings.awake_start_early.label": "起床前に早めに開始",
   "settings.awake_start_early.description": "オフ：起床時刻に暖房または冷房を始めます。オン：起きたときに家が快適温度になっているよう、早めに始めます。起きている時間のスケジュールがある場合のみ使えます。",
   "settings.periods.start_early": "早めに開始",
-  "settings.start_early.learning": "Climate Advisorはまだこの家を十分に学習していないため、「早めに開始」は暖房に固定の{minutes}分を使います。それまでは、準備が早すぎたり遅すぎたりすることがあります。"
+  "settings.start_early.learning": "Climate Advisorはまだこの家を十分に学習していないため、「早めに開始」は暖房に固定の{minutes}分を使います。それまでは、準備が早すぎたり遅すぎたりすることがあります。",
+  "settings.arrival_grace_minutes.label": "帰宅時間帯の猶予",
+  "settings.arrival_grace_minutes.description": "誰も在宅しないまま帰宅時間帯が終わった後、家を快適に保つ分数です。その後は外出またはバケーションの温度に戻ります。"
 }

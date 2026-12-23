@@ -1219,5 +1219,7 @@
   "dashboard.week.on_off": "{period} 跟随开/关实体，因此无法提前知道时间。",
   "dashboard.week.empty": "{period} 还没有时间：其日程为空。",
   "dashboard.week.unreadable": "{period}：目前无法读取其日程。",
-  "dashboard.week.unreadable_effect": "在能重新读取之前，将使用您平时的舒适温度。"
+  "dashboard.week.unreadable_effect": "在能重新读取之前，将使用您平时的舒适温度。",
+  "dashboard.status.arrival_set": "预计到家：{date}，{from} 至 {until}",
+  "dashboard.status.arrival_preparing": "正在为到家做准备，{from} 至 {until}"
 }

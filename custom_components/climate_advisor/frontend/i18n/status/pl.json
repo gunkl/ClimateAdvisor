@@ -308,5 +308,6 @@
   "status.hold.peak_off_heat_lc": "ogrzewanie wyłączone w okresie wysokiej taryfy, do najniższej bezpiecznej temperatury, {heat}",
   "status.hold.peak_off_cool": "Chłodzenie wyłączone w okresie wysokiej taryfy, do najwyższej bezpiecznej temperatury, {cool}",
   "status.hold.peak_off_cool_lc": "chłodzenie wyłączone w okresie wysokiej taryfy, do najwyższej bezpiecznej temperatury, {cool}",
-  "status.auto.early_start": "wcześniejszy start — {mode, select, cool {chłodzenie} other {ogrzewanie}}, aby osiągnąć {temp} do {time}{learning, select, yes { (na razie stałe wyprzedzenie: ten dom nie jest jeszcze dobrze poznany)} other {}}"
+  "status.auto.early_start": "wcześniejszy start — {mode, select, cool {chłodzenie} other {ogrzewanie}}, aby osiągnąć {temp} do {time}{learning, select, yes { (na razie stałe wyprzedzenie: ten dom nie jest jeszcze dobrze poznany)} other {}}",
+  "status.auto.arrival": "gotowość na przyjazd między {from} a {until} — {mode, select, heat {ogrzewanie do temperatury komfortu} cool {chłodzenie do temperatury komfortu} other {utrzymywanie temperatury komfortu}}{late, select, yes {, komfortowo od około {comfortable}} other {}}"
 }

@@ -476,7 +476,8 @@
           "guest_toggle_invert": "Odwróć przełącznik gości",
           "welcome_home_debounce_seconds": "Przerwa między powitaniami w domu",
           "away_strategy_main": "Główny termostat pod nieobecność",
-          "away_strategy_second": "Dodatkowy termostat pod nieobecność"
+          "away_strategy_second": "Dodatkowy termostat pod nieobecność",
+          "arrival_grace_minutes": "Zapas po oknie przyjazdu"
         },
         "data_description": {
           "home_toggle_entity": "Encja (input_boolean, switch itp.) wskazująca, czy ktoś jest w domu. WŁ. = w domu, WYŁ. = poza domem.",
@@ -487,7 +488,8 @@
           "guest_toggle_invert": "Włącz, jeśli przełącznik pokazuje WŁ., gdy NIE ma gości.",
           "welcome_home_debounce_seconds": "Minimalny odstęp między powiadomieniami powitalnymi. Jeśli wyjdziesz i wrócisz w tym czasie, powiadomienie zostanie pominięte. Ustaw 0, aby powiadamiać zawsze.",
           "away_strategy_main": "Co robi główny termostat, gdy nikogo nie ma w domu. Temperatury nieobecności: jak dotąd. Wyłączony: wyłączany pod nieobecność (lub tylko na urlopie); jeśli żaden inny termostat nie może grzać ani chłodzić, jest zamiast tego utrzymywany na najniższej lub najwyższej bezpiecznej temperaturze, by dom był chroniony nawet bez Wi-Fi czy Home Assistant. Otwarte drzwi lub okno nadal wyłączają ogrzewanie, nawet poniżej najniższej bezpiecznej temperatury. Bezpieczne temperatury ustawia się w Ustawieniach temperatur; jeśli któraś jest pusta, używana jest temperatura urlopowa. Działa od razu.",
-          "away_strategy_second": "To samo dla dodatkowego termostatu. Przykład: kocioł Wyłączony, pompa ciepła utrzymuje temperatury nieobecności; jeśli pompa ciepła przestanie odpowiadać, kocioł włączy się tylko poniżej najniższej bezpiecznej temperatury. Działa od razu."
+          "away_strategy_second": "To samo dla dodatkowego termostatu. Przykład: kocioł Wyłączony, pompa ciepła utrzymuje temperatury nieobecności; jeśli pompa ciepła przestanie odpowiadać, kocioł włączy się tylko poniżej najniższej bezpiecznej temperatury. Działa od razu.",
+          "arrival_grace_minutes": "Ile minut dom pozostaje komfortowy po zakończeniu okna przyjazdu, gdy nikogo nie ma w domu. Potem wracają temperatury trybu Poza domem lub Wakacje. Okno przyjazdu ustawia się akcją „Ustaw okno przyjazdu”. Działa od razu."
         }
       },
       "schedule": {
@@ -1465,6 +1467,34 @@
           "description": "Strefa Climate Advisor (wpis konfiguracji), której dotyczy to wywołanie. Wymagane: przy więcej niż jednej skonfigurowanej strefie rejestr usług HA nie ma innego sposobu, by wiedzieć, której strefy dotyczy wywołanie."
         }
       }
+    },
+    "set_arrival_window": {
+      "name": "Ustaw okno przyjazdu",
+      "description": "Informuje strefę, kiedy ktoś ma wrócić do domu. Gdy nikogo nie ma, ogrzewa lub chłodzi tak, aby o najwcześniejszej godzinie w domu było komfortowo. Jeśli krótko po najpóźniejszej godzinie nikt nie przyjechał, wracają temperatury trybu Poza domem lub Wakacje. Nowe okno zastępuje poprzednie.",
+      "fields": {
+        "earliest": {
+          "name": "Najwcześniejszy przyjazd",
+          "description": "Od tej godziny w domu jest komfortowo. Godzina, która już minęła, oznacza od teraz."
+        },
+        "latest": {
+          "name": "Najpóźniejszy przyjazd",
+          "description": "Najwyżej 12 godzin po najwcześniejszym przyjeździe."
+        },
+        "entry_id": {
+          "name": "Strefa",
+          "description": "Strefa Climate Advisor (wpis konfiguracji), której dotyczy to wywołanie. Wymagane: przy więcej niż jednej skonfigurowanej strefie rejestr usług HA nie ma innego sposobu, by wiedzieć, której strefy dotyczy wywołanie."
+        }
+      }
+    },
+    "clear_arrival_window": {
+      "name": "Usuń okno przyjazdu",
+      "description": "Usuwa okno przyjazdu strefy. Jeśli nikogo nie ma w domu, temperatury trybu Poza domem lub Wakacje wracają od razu.",
+      "fields": {
+        "entry_id": {
+          "name": "Strefa",
+          "description": "Strefa Climate Advisor (wpis konfiguracji), której dotyczy to wywołanie. Wymagane: przy więcej niż jednej skonfigurowanej strefie rejestr usług HA nie ma innego sposobu, by wiedzieć, której strefy dotyczy wywołanie."
+        }
+      }
     }
   },
   "exceptions": {
@@ -1491,6 +1521,15 @@
     },
     "set_by_awake_schedule": {
       "message": "Tę godzinę ustala harmonogram czuwania {schedule}. Zmień ją tam albo wyczyść „Harmonogram czuwania” w ustawieniach tej strefy (Konfiguruj > Harmonogram), aby ustawić godzinę tutaj."
+    },
+    "arrival_window_order": {
+      "message": "Najpóźniejsza godzina przyjazdu musi być po najwcześniejszej. Nic nie zmieniono."
+    },
+    "arrival_window_past": {
+      "message": "To okno przyjazdu już minęło. Nic nie zmieniono."
+    },
+    "arrival_window_wide": {
+      "message": "Okno przyjazdu może trwać najwyżej 12 godzin. Nic nie zmieniono."
     }
   }
 }

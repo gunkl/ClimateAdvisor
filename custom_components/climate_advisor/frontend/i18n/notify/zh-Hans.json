@@ -129,5 +129,7 @@
   "notify.entity_consequence_awake_schedule": "在 Climate Advisor 能够读取它之前，使用您平常的起床时间和就寝时间。",
   "notify.entity.comfort_period": "舒适时段日程",
   "notify.entity_consequence_comfort_period": "Climate Advisor 无法判断它是否开启，因此在它恢复之前使用您平时的舒适温度。",
-  "notify.entity.heating_output_entity": "“供暖输出”实体"
+  "notify.entity.heating_output_entity": "“供暖输出”实体",
+  "notify.arrival_expired": "到 {time} 无人到家，因此家里已恢复{occupancy, select, vacation {度假} other {外出}}温度。",
+  "notify.title.arrival_expired": "无人到家"
 }

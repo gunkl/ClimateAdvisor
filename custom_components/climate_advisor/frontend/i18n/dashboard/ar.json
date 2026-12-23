@@ -1219,5 +1219,7 @@
   "dashboard.week.on_off": "{period} تتبع كيان تشغيل/إيقاف، لذا لا تُعرف أوقاتها مسبقًا.",
   "dashboard.week.empty": "{period} بلا أوقات بعد: جدولها فارغ.",
   "dashboard.week.unreadable": "{period}: لا يمكن قراءة جدولها الآن.",
-  "dashboard.week.unreadable_effect": "تُطبَّق درجات حرارة الراحة المعتادة إلى أن تصبح قراءته ممكنة من جديد."
+  "dashboard.week.unreadable_effect": "تُطبَّق درجات حرارة الراحة المعتادة إلى أن تصبح قراءته ممكنة من جديد.",
+  "dashboard.status.arrival_set": "وصول متوقع في {date}، من {from} إلى {until}",
+  "dashboard.status.arrival_preparing": "الاستعداد لوصول متوقع، من {from} إلى {until}"
 }

@@ -1219,5 +1219,7 @@
   "dashboard.week.on_off": "{period}: зависит от объекта вкл/выкл, поэтому время заранее неизвестно.",
   "dashboard.week.empty": "{period}: времени пока нет, расписание пустое.",
   "dashboard.week.unreadable": "{period}: расписание сейчас не читается.",
-  "dashboard.week.unreadable_effect": "Пока его нельзя прочитать, действуют обычные комфортные температуры."
+  "dashboard.week.unreadable_effect": "Пока его нельзя прочитать, действуют обычные комфортные температуры.",
+  "dashboard.status.arrival_set": "Приезд ожидается {date}, с {from} до {until}",
+  "dashboard.status.arrival_preparing": "Подготовка к приезду, с {from} до {until}"
 }

@@ -1219,5 +1219,7 @@
   "dashboard.week.on_off": "{period} suit une entité marche/arrêt, ses horaires ne sont donc pas connus à l’avance.",
   "dashboard.week.empty": "{period} n’a pas encore d’horaires : son planning est vide.",
   "dashboard.week.unreadable": "{period} : son planning est illisible pour le moment.",
-  "dashboard.week.unreadable_effect": "Vos températures de confort habituelles s’appliquent jusqu’à ce qu’il soit de nouveau lisible."
+  "dashboard.week.unreadable_effect": "Vos températures de confort habituelles s’appliquent jusqu’à ce qu’il soit de nouveau lisible.",
+  "dashboard.status.arrival_set": "Arrivée prévue le {date}, de {from} à {until}",
+  "dashboard.status.arrival_preparing": "Préparation pour une arrivée, de {from} à {until}"
 }

@@ -414,6 +414,10 @@
   "settings.linked_follow_high_cost.description": "Wł.: to pomieszczenie używa harmonogramów taryf strefy głównej. Jeśli strefa główna ich nie ma, działają nadal własne.",
   "settings.group.linked.title": "Połączone strefy",
   "settings.group.linked.blurb": "Strefa główna tego pomieszczenia i to, co z niej bierze.",
+  "settings.awake_start_early.label": "Zacznij wcześniej przed pobudką",
+  "settings.awake_start_early.description": "Wyłączone: ogrzewanie lub chłodzenie zaczyna się o godzinie pobudki. Włączone: zaczyna się wcześniej, aby dom miał temperaturę komfortu, gdy wstajesz. Działa tylko, gdy ustawiono „Harmonogram czuwania”.",
+  "settings.periods.start_early": "Zacznij wcześniej",
+  "settings.start_early.learning": "Climate Advisor nie zna jeszcze dobrze tego domu, więc „Zacznij wcześniej” używa dla ogrzewania stałych {minutes} min. Do tego czasu dom może być gotowy za wcześnie lub za późno.",
   "settings.switch_back_delay_seconds.description": "Gdy drugi termostat przejął zadanie: jak długo pierwszy musi odpowiadać bez przerwy, zanim je odzyska. Jeśli znów przestanie odpowiadać, czekanie zaczyna się od nowa. W tym czasie drugi utrzymuje komfort w domu. 0 oznacza powrót od razu. Działa od razu.",
   "settings.switch_back_delay_seconds.label": "Czas przed powrotem"
 }

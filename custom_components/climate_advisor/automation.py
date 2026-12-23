@@ -27,7 +27,7 @@ from . import emitter_limiter as el
 from . import i18n, room_steering, room_targets
 from .classifier import DayClassification
 from .code_words import band_w, day_w, edge_w, family_w, mode_w, occupancy_w, trend_w
-from .comfort_periods import comfort_setting, saved_config
+from .comfort_periods import comfort_setting, early_edges, saved_config
 from .const import (
     CEILING_ESCALATION_SAVINGS_MARGIN_F,
     CLIMATE_FEATURE_TARGET_TEMP_RANGE,
@@ -1147,6 +1147,9 @@ BAND_CONTEXT_TOU_PEAK_LOWER = "tou_peak_lower"
 # Issue #1984 (part C): a band held at the lowest (heating day) or highest (cooling day) safe temperature for a
 # high-cost period whose schedule says "Off" (``safety_hold.HOLD_PEAK_OFF``). A one-way name, like the one above.
 BAND_CONTEXT_TOU_PEAK_OFF = "tou_peak_off"
+# Issues #2004 / #2008: a home / guest band already at the coming comfort temperature, ahead of a schedule's set time
+# ("Start early"). A one-way name too.
+BAND_CONTEXT_EARLY_START = "early_start"
 BAND_CONTEXTS: tuple[str, ...] = (
     BAND_CONTEXT_COMFORT,
     BAND_CONTEXT_PREFER_SAVINGS,
@@ -1157,6 +1160,7 @@ BAND_CONTEXTS: tuple[str, ...] = (
     BAND_CONTEXT_SAFETY_HOLD,
     BAND_CONTEXT_TOU_PEAK_LOWER,
     BAND_CONTEXT_TOU_PEAK_OFF,
+    BAND_CONTEXT_EARLY_START,
 )
 # Issue #1984: the contexts of a band a high-cost period changed (Lower, Off).
 TOU_PEAK_BAND_CONTEXTS: frozenset[str] = frozenset({BAND_CONTEXT_TOU_PEAK_LOWER, BAND_CONTEXT_TOU_PEAK_OFF})
@@ -1317,7 +1321,8 @@ def select_comfort_band(
 ) -> ComfortBand:
     """Compute the comfort band for the current plan — pure, no HA state access.
 
-    ``at`` (Issue #2004, default now): the instant asked about, for the comfort period in force then.
+    ``at`` (Issue #2004, default now): the instant asked about, for the comfort period in force then. An early start
+    (``early_start``) moves the band only when ``at`` is given: a band asked about without an instant is a comparison.
 
     Derives ``[floor, ceiling]`` and the active edge from the classification, occupancy,
     sleep-window state, and savings posture. **No capability mapping** — that is the
@@ -1389,6 +1394,14 @@ def select_comfort_band(
         floor, ceiling = awake_comfort_edges(config, aggressive_savings=aggressive_savings, at=at)
         ctx = "comfort"
 
+    early = False
+    if at is not None and occupancy_mode not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
+        _moved = early_edges(config, at, floor, ceiling)
+        if _moved != (floor, ceiling):
+            early = True
+            active = "floor" if _moved[0] > floor else "ceiling"
+            floor, ceiling = _moved
+
     # Issue #899: TOU away/vacation window expansion — widens only the edge matching the
     # day's anticipated HVAC direction, and only for away/vacation (tou_expansion_f is
     # always 0.0 for every other caller/occupancy mode, so this is a no-op elsewhere).
@@ -1402,6 +1415,8 @@ def select_comfort_band(
     # from the same branch that picked the edges, so the label can never disagree with them.
     if ctx in ("away", "vacation") and tou_expansion_f and classification.hvac_mode in ("cool", "heat"):
         context = BAND_CONTEXT_TOU_EXPANSION
+    elif early:
+        context = BAND_CONTEXT_EARLY_START
     elif ctx == "comfort" and aggressive_savings:
         context = BAND_CONTEXT_PREFER_SAVINGS
     else:
@@ -7178,6 +7193,7 @@ class AutomationEngine:
                 in_sleep_window=self.stop_early_active(dt_util.now()) or _in_sleep_window(dt_util.now(), self.config),
                 aggressive_savings=bool(self.config.get("aggressive_savings", False)),
                 tou_peak=self._active_tou_peak(),  # Issue #1984: a "Lower" (or "Off") high-cost period in force
+                at=dt_util.now(),
             )
             # Issue #1371: an overnight pre-cool in force is kept, not overwritten by the plain sleep band.
             _held = self._hold_pre_cool_band(_band)
@@ -16249,6 +16265,7 @@ class AutomationEngine:
             in_sleep_window=True,
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
             tou_peak=self._active_tou_peak(),  # Issue #1984: bedtime inside a "Lower" (or "Off") high-cost period
+            at=dt_util.now(),
         )
 
         # Issue #498: bedtime no longer decides for itself whether nat-vent/WHF "can still
@@ -16729,6 +16746,7 @@ class AutomationEngine:
             in_sleep_window=False,
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
             tou_peak=self._active_tou_peak(),  # Issue #1984: wake-up inside a "Lower" (or "Off") high-cost period
+            at=dt_util.now(),
         )
         # Issue #591 (found via further investigation of wakeup_preserves_whf_manual_override):
         # handle_morning_wakeup() itself is reachable from multiple overlapping trigger paths,

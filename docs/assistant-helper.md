@@ -39,14 +39,19 @@ error key in `strings.json` or a setting is in neither list, and when a setting 
 `resolve_query()` takes the question as given: a setting key or label said exactly (any case, Home Assistant's
 language) wins; then a feature guide (`find_guides`: every word of the question, less words such as "how do I
 configure", in the guide's id, title or aliases; a word may be the start of one, or a near miss for a typo); then
-settings whose key or label hold every word (`search_settings`). Form controls (`manage`, `room_manage`,
+settings whose key or label hold every word (`search_settings`); then the guide a question in plain words is about
+(`rank_guides`: half how much of the question a guide covers, half how near its closest name or example question is, more when the question says one of its longer names in full, rare
+words counting most and words no guide says counting against; an answer needs `ASK_ANSWER_MIN`). When nothing is clear,
+the answer is not an error: `no_match_answer` lists the closest guides (`ASK_CLOSEST_MIN`), every feature's name and "do
+not guess". Form controls (`manage`, `room_manage`,
 `delete_room`, `delete_schedule`) are not settings (`SETTING_EXCLUSIONS`).
 
 `FEATURE_GUIDES`: one entry per feature (zone basics, temperatures, wake-up and bedtime, day types and briefing,
 occupancy, doors and windows, manual changes, whole-house fan, HVAC fan, Humid-Air Guard, outdoor air, ventilator,
 fireplace, rooms, room steering, blower balancing, Rooms card, bedroom sensor, temperature sources, main sensor away,
-two thermostats, time of use, notifications, Automation switch, learning, prediction engines, fine-tuning, cost
-estimate, AI Investigator, GitHub, troubleshooting). Each has a summary (at most 300 characters), what it needs, the
+two thermostats, single room heater, awake schedule, comfort periods, which temperature comes first, schedule card,
+heating demand, time of use, notifications, Automation switch, learning, prediction engines, fine-tuning, cost
+estimate, AI Investigator, GitHub, troubleshooting). Each has a summary (at most 300 characters), at least three example `questions` in people's own words, what it needs, the
 steps in order (each naming setting keys, all changed in one place, with an optional note), its entities
 (`<platform>.<key>`) and services, and a doc section. The answer renders each setting with the form's label and help
 text, each zone's current values, and each zone's entity ids found in the entity registry (unique id
@@ -106,6 +111,9 @@ the zone does not use it, never sent as null. One zone with every feature stays 
 | `preheat_limited_to`, `precool_limited_to` | number (the zone's unit) | `coordinator.current_hold_payload()` (`kind` tou_bank, `limited`): a time-of-use pre-heat (pre-cool) held short of the comfort range by its schedule's "Pre-heat no higher than" ("Pre-cool no lower than", Issue #1984); only while that bank holds the thermostat |
 | `time_of_use_period` | `during` (`lower` or `off`), `until` (ISO time the period ends), `heating_to` or `cooling_to` (the zone's unit; for `off` the safe temperature heating or cooling is off to) | `coordinator._tou_peak_now()` with `_tou_peak_lowered_edge()` / `_tou_peak_off_edge()` (Issue #1984 parts B and C): a high-cost period whose schedule says "During the period: Lower" lowers heating (raises cooling) now, or "Off" holds it at the lowest (highest) safe temperature; only while it does |
 | `linked_zones` | a room: `main_zone` (name), `uses_main_zone_home_away`, `uses_main_zone_high_cost_hours`; a main zone: `rooms` (names) | `linked_zones_live` (Issue #1986); linked zones only |
+| `comfort_period` | `name`, `heat`, `cool` (the zone's unit) | `comfort_periods.active_period()` (Issue #2004): the comfort period in force; only while one is |
+| `starting_early` | `mode` (`heat` or `cool`), `target` (the zone's unit), `ready_by` (ISO time), `home_learned_well_enough` (false: a fixed time ahead is used) | `coordinator.early.running` (Issues #2004, #2008): heating or cooling has started ahead of a wake-up or a comfort period; only while it has |
+| `away_off` | `main`, `extra` (the "When away" choices as the form shows them), `in_force`, `sources_off`, `held` (heating / cooling / both), `safety_minimum`, `safety_maximum` (the zone's unit) | the zone's `away_strategy_*` settings and `AutomationEngine.away_off_view()` (Issue #1985); only when a thermostat is set to Off |
 | `safety_limits` | `low`, `high` (the zone's unit), `unit`, `low_set`, `high_set` | `setpoint_combinations.safety_limits()` (Issue #1983): the lowest / highest safe temperatures in force; a side not set is the vacation temperature in force and bounds no band; always |
 | `learning` | `thermal_learning_switch`, `learning_now`, `not_learning_because`, `pending_suggestions` (count) | `coordinator.thermal_learning_status()`, `coordinator.data["pending_suggestions"]`; always |
 
@@ -115,7 +123,9 @@ Tests: `tests_ha/test_assistant_describe_1943.py`, `tests_ha/test_assistant_radi
 
 Every PR: a new feature, setting, entity, service or live state is in a feature guide (`FEATURE_GUIDES`) and, when it
 has a live state, in a `describe_zone` field (the table above), or it is excluded with a reason. The guards in
-`tests/test_assistant_helper_1864.py` and `tests/test_assistant_guides_1943.py` catch settings, entities, services,
+`tests/test_assistant_helper_1864.py`, `tests/test_assistant_guides_1943.py` and
+`tests/test_assistant_plain_questions_1943.py` (every guide's `questions` find it first; questions no guide has seen, and
+questions about something else) catch settings, entities, services,
 repair notices, setup warnings and entity settings; a missing `describe_zone` field is a review item (PR template,
 submission check).
 

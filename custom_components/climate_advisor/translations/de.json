@@ -514,12 +514,14 @@
           "wake_time": "Aufstehzeit",
           "sleep_time": "Schlafenszeit",
           "awake_schedule_entity": "Wachzeitplan",
+          "awake_start_early": "Früher starten zum Aufstehen",
           "briefing_time": "Zeit für das Tagesbriefing"
         },
         "data_description": {
           "wake_time": "Wann dein Haushalt normalerweise aufsteht. Climate Advisor wechselt zu diesem Zeitpunkt auf deine Komforttemperatur.",
           "sleep_time": "Wann dein Haushalt normalerweise schlafen geht. Climate Advisor wechselt zu diesem Zeitpunkt auf deine Abwesenheits-/Schlaftemperatur.",
           "awake_schedule_entity": "Optional. Ein Home-Assistant-Zeitplan, der eingeschaltet ist, solange dein Haushalt wach ist. So kann jeder Tag eigene Zeiten haben: Der Beginn eines Blocks ist die Aufstehzeit dieses Tages, sein Ende die Schlafenszeit. Liegt die Schlafenszeit nach Mitternacht, setze den Block am nächsten Tag fort. Lücken unter 3 Stunden werden ignoriert. Ein Tag ohne Block verwendet Aufstehzeit und Schlafenszeit.",
+          "awake_start_early": "Aus: Heizen oder Kühlen beginnt zur Aufstehzeit. Ein: Es beginnt vorher, sodass das Haus beim Aufstehen deine Komforttemperatur hat. Funktioniert nur mit einem Wachzeitplan.",
           "briefing_time": "Wann die tägliche Klima-Benachrichtigung mit der Wettervorhersage und dem Heizungs-/Kühlplan zugestellt wird."
         }
       },
@@ -581,6 +583,7 @@
           "period_entity": "Zeitplan oder Ein/Aus-Entität",
           "period_heat": "Heiztemperatur",
           "period_cool": "Kühltemperatur",
+          "period_start_early": "Früher starten",
           "period_position": "Platz in der Liste",
           "delete_period": "Diese Komfortzeit löschen"
         },
@@ -589,6 +592,7 @@
           "period_entity": "Die Komfortzeit gilt, solange dies an ist. Mit einem Zeitplan-Helfer zeigt der Plan auch die kommenden Komfortzeiten. Kann sie nicht gelesen werden, gelten deine normalen Komforttemperaturen.",
           "period_heat": "Die Komforttemperatur beim Heizen in dieser Zeit. Muss unter der Kühltemperatur liegen.",
           "period_cool": "Die Komforttemperatur beim Kühlen in dieser Zeit.",
+          "period_start_early": "Aus: Heizen oder Kühlen beginnt mit der Komfortzeit. Ein: Es beginnt vorher, sodass das Haus dann schon diese Temperaturen hat. Funktioniert nur mit einem Zeitplan-Helfer.",
           "period_position": "1 steht an erster Stelle. Sind zwei Komfortzeiten gleichzeitig an, gilt die erste.",
           "delete_period": "Aktivieren und absenden, um diese Komfortzeit zu löschen."
         }
@@ -768,6 +772,7 @@
       "schedule_days_required": "Wähle mindestens einen Tag aus",
       "schedule_start_end_equal": "Start- und Endzeit müssen sich unterscheiden",
       "period_heat_not_below_cool": "Die Heiztemperatur muss unter der Kühltemperatur liegen.",
+      "period_start_early_needs_schedule": "„Früher starten“ braucht einen Zeitplan-Helfer, denn nur ein Zeitplan zeigt seine Zeiten im Voraus.",
       "shadow_same_as_primary": "Die Vergleichs-Engine muss sich von der Vorhersage-Engine unterscheiden. Wähle eine andere Engine oder „Keine“.",
       "unknown_engine": "Diese Vorhersage-Engine ist nicht verfügbar.",
       "github_repo_invalid": "Das Repository muss im Format owner/repo angegeben werden (z. B. myuser/MyRepo).",

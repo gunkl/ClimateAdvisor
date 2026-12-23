@@ -307,5 +307,6 @@
   "status.hold.peak_off_heat": "Aquecimento desligado durante a tarifa alta, até à temperatura mínima segura, {heat}",
   "status.hold.peak_off_heat_lc": "aquecimento desligado durante a tarifa alta, até à temperatura mínima segura, {heat}",
   "status.hold.peak_off_cool": "Arrefecimento desligado durante a tarifa alta, até à temperatura máxima segura, {cool}",
-  "status.hold.peak_off_cool_lc": "arrefecimento desligado durante a tarifa alta, até à temperatura máxima segura, {cool}"
+  "status.hold.peak_off_cool_lc": "arrefecimento desligado durante a tarifa alta, até à temperatura máxima segura, {cool}",
+  "status.auto.early_start": "a começar mais cedo — {mode, select, cool {arrefecimento} other {aquecimento}} para chegar a {temp} às {time}{learning, select, yes { (antecedência fixa por agora: esta casa ainda não é bem conhecida)} other {}}"
 }

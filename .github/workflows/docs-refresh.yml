@@ -312,12 +312,13 @@ jobs:
                service, repair notice and setup warning the range added, and the guide, describe_zone field or
                exclusion that covers it; "NOT COVERED" when nothing does).
             3. For each change people at home would notice, judge: (a) describe_zone says when it is active, (b) a
-               feature guide in assistant_helper.FEATURE_GUIDES explains how to set it up, (c) check_setup catches
+               feature guide in assistant_helper.FEATURE_GUIDES explains how to set it up and finds the plain words
+               people would ask it in (its `questions`; coverage.md lists them and what they find today), (c) check_setup catches
                its misconfiguration. The README's assistant demo (tools/docs_screenshots/ and
                docs/screenshots/assistant.gif) is the owner's: never judge its content, change it, or open an issue
                or PR line about it.
             4. Fix what you can with text only, in these files: custom_components/climate_advisor/assistant_helper.py
-               (guide summaries, needs, step notes, aliases, entities and services lists, coverage and exclusion
+               (guide summaries, needs, step notes, aliases, questions, entities and services lists, coverage and exclusion
                lists with reasons), custom_components/climate_advisor/llm.py (describe_zone wording and the fields
                it reads from the coordinator's existing views), docs/assistant-helper.md, and the tests under tests/
                and tests_ha/ whose file names contain "assistant". Follow claude.md (plain English, a test that fails
@@ -334,7 +335,7 @@ jobs:
             7. Set "covered_release" in docs/assistant-refresh.json to "${{ steps.check.outputs.tag }}".
             8. Check: `uv run --locked --only-group test ruff check .`, `uv run --locked --only-group test ruff format
                --check .`, `uv run --locked --only-group test python tools/validate.py`, and
-               `uv run --locked --only-group test python -m pytest -q -p no:cacheprovider tests/test_assistant_helper_1864.py tests/test_assistant_guides_1943.py tests/test_version_sync.py`
+               `uv run --locked --only-group test python -m pytest -q -p no:cacheprovider tests/test_assistant_helper_1864.py tests/test_assistant_guides_1943.py tests/test_assistant_plain_questions_1943.py tests/test_version_sync.py`
                plus any test you changed must pass. Then commit, push the branch and open ONE pull request with
                `gh pr create --base main`, titled "Assistant helper: catch up with ${{ steps.check.outputs.tag }}",
                whose body lists each change (one line each), what you judged covered, and the issues you opened.

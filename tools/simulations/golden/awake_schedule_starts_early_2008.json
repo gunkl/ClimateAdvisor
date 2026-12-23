@@ -1,0 +1,206 @@
+{
+  "name": "awake_schedule_starts_early_2008",
+  "description": "Issue #2008: the awake schedule sets a 06:00 wake-up on this Tuesday, with Start early on. The home is not learned yet, so heating toward the comfort temperature starts a fixed 45 minutes ahead, at 05:15; until then the sleep temperature holds.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 76,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 64,
+    "sleep_cool": 72,
+    "sleep_time": "22:30",
+    "wake_time": "06:30",
+    "primary_engine": "v3",
+    "thermostat_reports_hvac_action": true,
+    "manual_grace_seconds": 1800,
+    "awake_schedule_entity": "schedule.awake",
+    "awake_start_early": true,
+    "sim_schedules": {
+      "schedule.awake": {
+        "monday": [
+          {
+            "from": "06:00:00",
+            "to": "22:00:00"
+          }
+        ],
+        "tuesday": [
+          {
+            "from": "06:00:00",
+            "to": "22:00:00"
+          }
+        ],
+        "wednesday": [
+          {
+            "from": "06:00:00",
+            "to": "22:00:00"
+          }
+        ],
+        "thursday": [
+          {
+            "from": "06:00:00",
+            "to": "22:00:00"
+          }
+        ],
+        "friday": [
+          {
+            "from": "06:00:00",
+            "to": "22:00:00"
+          }
+        ],
+        "saturday": [
+          {
+            "from": "07:30:00",
+            "to": "22:00:00"
+          }
+        ],
+        "sunday": [
+          {
+            "from": "07:30:00",
+            "to": "22:00:00"
+          }
+        ]
+      }
+    }
+  },
+  "thermal_model": {
+    "confidence": "none",
+    "confidence_k_passive": "none"
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "capture_next_action": true,
+  "events": [
+    {
+      "time": "2026-01-13T03:30:00",
+      "type": "temp_update",
+      "indoor_f": 64.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T03:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T04:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T04:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T05:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T05:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T05:40:00",
+      "type": "temp_update",
+      "indoor_f": 66.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T06:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T06:00:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T06:00:00",
+      "type": "external_entity_state_change",
+      "entity": "schedule.awake",
+      "state": "on",
+      "note": "The awake hours start."
+    },
+    {
+      "time": "2026-01-13T06:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T07:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T07:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T08:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-13T05:10:00",
+      "expect": "commanded_setpoint_at",
+      "value": 64.0,
+      "reason": "More than 45 minutes before the wake-up: the sleep temperature."
+    },
+    {
+      "at": "2026-01-13T05:20:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "45 minutes before the wake-up, heating toward comfort has started."
+    },
+    {
+      "at": "2026-01-13T05:50:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "Once started it stays started."
+    },
+    {
+      "at": "2026-01-13T06:10:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "Awake: the comfort temperature."
+    }
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "Start early: the house is warm at the wake-up time",
+    "observed_behavior": "64 F until 05:15, then 68 F.",
+    "expected_behavior": "Occupant view: the house is comfortable when you get up.",
+    "effectiveness": "Fails if heating waits for 06:00, or if it leaves the sleep temperature earlier in the night.",
+    "alignment": "docs/configuration-options.md (Start Early for Wake-up).",
+    "user_outcome": "If this regressed, the house would still be cold at the wake-up time."
+  },
+  "source": "synthetic: Issue #2008",
+  "issue": 2008
+}

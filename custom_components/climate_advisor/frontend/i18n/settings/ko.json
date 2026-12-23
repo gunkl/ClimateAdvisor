@@ -414,6 +414,10 @@
   "settings.linked_follow_high_cost.description": "켜짐: 이 방은 메인 구역의 TOU 일정을 사용합니다. 메인 구역에 없으면 방 자체의 일정을 계속 사용합니다.",
   "settings.group.linked.title": "연결된 구역",
   "settings.group.linked.blurb": "이 방의 메인 구역과 거기서 가져와 쓰는 설정.",
+  "settings.awake_start_early.label": "기상 전에 일찍 시작",
+  "settings.awake_start_early.description": "끔: 난방 또는 냉방이 기상 시간에 시작됩니다. 켬: 일어날 때 집이 쾌적 온도가 되도록 미리 시작합니다. 깨어 있는 시간 일정이 있을 때만 작동합니다.",
+  "settings.periods.start_early": "일찍 시작",
+  "settings.start_early.learning": "Climate Advisor가 아직 이 집을 충분히 알지 못해 '일찍 시작'은 난방에 고정 {minutes}분을 사용합니다. 그때까지는 집이 너무 일찍 또는 너무 늦게 준비될 수 있습니다.",
   "settings.switch_back_delay_seconds.description": "다른 온도조절기가 이어받은 뒤, 첫 번째 온도조절기가 끊김 없이 이 시간 동안 응답해야 역할을 되찾습니다. 다시 끊기면 처음부터 다시 기다립니다. 그동안 다른 온도조절기가 집을 쾌적하게 유지합니다. 0이면 바로 되돌립니다. 바로 적용됩니다.",
   "settings.switch_back_delay_seconds.label": "되돌리기 전 대기 시간"
 }

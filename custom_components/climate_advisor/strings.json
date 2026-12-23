@@ -514,12 +514,14 @@
           "wake_time": "Wake-up Time",
           "sleep_time": "Bedtime",
           "awake_schedule_entity": "Awake Schedule",
+          "awake_start_early": "Start Early for Wake-up",
           "briefing_time": "Daily Briefing Time"
         },
         "data_description": {
           "wake_time": "When your household typically wakes up. Climate Advisor switches to your comfort temperature at this time.",
           "sleep_time": "When your household typically goes to bed. Climate Advisor switches to your away/sleep temperature at this time.",
           "awake_schedule_entity": "Optional. A Home Assistant schedule that is on while your household is awake, so each day can have its own times: the start of a block is that day's wake-up time and its end is the bedtime. For a bedtime after midnight, continue the block on the next day. Gaps under 3 hours are ignored. A day without a block uses the Wake-up Time and Bedtime.",
+          "awake_start_early": "Off: heating or cooling starts at the wake-up time. On: it starts ahead, so the house is at your comfort temperature when you wake up. Works only with an Awake Schedule.",
           "briefing_time": "When to deliver the daily climate briefing notification with the day's forecast and HVAC plan."
         }
       },
@@ -581,6 +583,7 @@
           "period_entity": "Schedule or on/off entity",
           "period_heat": "Heating temperature",
           "period_cool": "Cooling temperature",
+          "period_start_early": "Start early",
           "period_position": "Place in the list",
           "delete_period": "Delete this period"
         },
@@ -589,6 +592,7 @@
           "period_entity": "The period applies while this is on. With a schedule helper, the plan also shows the periods ahead. If it cannot be read, your normal comfort temperatures apply.",
           "period_heat": "The comfort heating temperature during this period. Must be below the cooling temperature.",
           "period_cool": "The comfort cooling temperature during this period.",
+          "period_start_early": "Off: heating or cooling starts when the period starts. On: it starts ahead, so the house is at these temperatures by then. Works only with a schedule helper.",
           "period_position": "1 is first. When two periods are on at once, the first applies.",
           "delete_period": "Turn on and submit to delete this period."
         }
@@ -768,6 +772,7 @@
       "schedule_days_required": "Select at least one day",
       "schedule_start_end_equal": "Start and end time must be different",
       "period_heat_not_below_cool": "The heating temperature must be below the cooling temperature.",
+      "period_start_early_needs_schedule": "Start early needs a schedule helper, because only a schedule shows its times ahead.",
       "shadow_same_as_primary": "The comparison engine must be different from the prediction engine. Pick another engine or None.",
       "unknown_engine": "That prediction engine is not available.",
       "github_repo_invalid": "Repository must be in owner/repo format (e.g. myuser/MyRepo).",

@@ -7,16 +7,20 @@ away 60-82 F, a room at 61 F and a home that is not learned yet.
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
 
 from custom_components.climate_advisor import ai_skills_context as asc
+from custom_components.climate_advisor import i18n
 from custom_components.climate_advisor.arrival_window import ARRIVAL_KEY, ArrivalWindowError
 from custom_components.climate_advisor.automation import resolve_active_band
 from custom_components.climate_advisor.comfort_periods import EARLY_KEY, saved_config
+from custom_components.climate_advisor.const import HEATING_SYSTEM_OPTIONS
 from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
+from custom_components.climate_advisor.early_start import ARRIVAL_LEAD_BY_SYSTEM, arrival_lead_minutes
 from custom_components.climate_advisor.linked_zones_live import follow_arrival
 from custom_components.climate_advisor.timeline_surfaces import next_automation
 from tests.early_start_plant import Home, simulate
@@ -88,6 +92,8 @@ def test_the_empty_house_gets_ready_and_goes_back_when_nobody_comes():
     assert (zone.band().floor, zone.band().context) == (68.0, "arrival")
     with zone.clock.installed():
         assert zone.c._compute_automation_status().code == "arrival"
+        said = zone.c._compute_next_action(zone.c._current_classification, ae=zone.c.automation_engine)
+        assert said.code == "arrival" and "ready for an arrival" in said  # not "the house is coasting"
     assert zone.c._build_state_dict()["arrival_window"]["started_at"]
     assert ARRIVAL_KEY not in saved_config(zone.c.config)
 
@@ -365,7 +371,7 @@ def test_a_thermostat_completely_off_while_away_comes_back_for_the_arrival_only(
     assert plan.mode == "heat" and START < plan.start_at < START + 4 * H
     with zone.clock.installed():
         assert engine.full_off_now()  # still off until then
-    zone.to(plan.start_at - START + timedelta(minutes=1))
+    zone.to(plan.start_at - START + timedelta(minutes=6))  # a start is worked out to within 5 minutes
     with zone.clock.installed():
         assert zone.arrival.preparing and not engine.full_off_now()
         assert zone.c._tou_bank_family_allowed("heat") and zone.band().floor == 68.0
@@ -504,14 +510,14 @@ def test_the_activity_list_does_not_call_the_warm_up_a_setback():
         ("forced_air", 0.0, True, 0.95),
         ("radiators", 1.0, True, 0.9),
         ("underfloor", 2.5, True, 0.85),
-        ("forced_air", 0.0, False, 0.35),
-        ("radiators", 1.0, False, 0.5),
-        ("underfloor", 2.5, False, 0.55),
+        ("forced_air", 0.0, False, 0.8),
+        ("radiators", 1.0, False, 0.9),
+        ("underfloor", 2.5, False, 0.85),
     ],
 )
 def test_how_often_the_house_is_ready_at_the_start_of_the_window(system, tau_e, learned, share):
     """60 to 68 F for 17:00, over heater power, insulation and 10-40 F outside: comfortable within 15 minutes of the
-    start. A home that is not learned yet gets the fixed lead, which is too short for a deep Away temperature."""
+    start. A home that is not learned yet gets a fixed lead that grows with the degrees to make up."""
     ready_at = START + 9 * H
     ready = []
     for power in (6.0, 9.0, 12.0):
@@ -520,10 +526,75 @@ def test_how_often_the_house_is_ready_at_the_start_of_the_window(system, tau_e, 
                 home = Home(leak=leak, heat=power, tau_e=tau_e)
                 got = simulate(
                     home, ready_at=ready_at, outdoor=out, held=(60.0, 82.0), target=(68.0, 76.0), room=60.5,
-                    learned=learned, heating_system=system,
+                    learned=learned, heating_system=system, for_arrival=True,
                 )  # fmt: skip
                 ready.append(got.ready_minutes is not None and got.ready_minutes <= 15)
     assert sum(ready) / len(ready) >= share
+
+
+@pytest.mark.parametrize("away", [79.0, 82.0])
+def test_cooling_a_home_that_is_not_learned_yet_is_ready_far_more_often(away):
+    """From a mild and a deep Away temperature to 75 F, 80 to 103 F outside, against Start early's fixed 45 minutes."""
+
+    def ready(for_arrival):
+        got = [
+            simulate(
+                Home(leak=leak, cool=power), ready_at=START + 9 * H, outdoor=out, held=(60.0, away),
+                target=(60.0, 75.0), room=away + 0.5, learned=False, for_arrival=for_arrival,
+            ).ready_minutes
+            for power in (4.0, 6.0, 9.0) for leak in (0.03, 0.05) for out in (80.0, 88.0, 95.0, 103.0)
+        ]  # fmt: skip
+        return sum(m is not None and m <= 15 for m in got) / len(got)
+
+    assert ready(True) >= 0.75 and ready(True) >= ready(False) + 0.25
+
+
+@pytest.mark.parametrize(
+    ("system", "mode", "move", "minutes"),
+    [
+        ("forced_air", "heat", 2.0, 45), ("forced_air", "heat", 8.0, 120), (None, "heat", 8.0, 120),
+        ("radiators", "heat", 2.0, 120), ("radiators", "heat", 8.0, 220), ("room_heater", "heat", 8.0, 220),
+        ("underfloor", "heat", 2.0, 180), ("underfloor", "heat", 5.0, 220), ("underfloor", "cool", 7.0, 126),
+        ("forced_air", "cool", 2.0, 45),
+    ],
+)  # fmt: skip
+def test_the_fixed_lead_grows_with_the_degrees_and_is_never_shorter_than_start_earlys(system, mode, move, minutes):
+    assert arrival_lead_minutes(system, mode, move) == minutes
+
+
+def test_every_heating_system_has_an_arrival_lead_and_it_starts_at_most_four_hours_ahead():
+    assert set(ARRIVAL_LEAD_BY_SYSTEM) == set(HEATING_SYSTEM_OPTIONS)
+    zone = Zone({"heating_system": "radiators"}, indoor=50.0)
+    zone.c._thermal_model = {}
+    zone.set(8 * H, 9 * H)
+    assert timedelta(0) <= zone.arrival.plan.start_at - (START + 4 * H) <= timedelta(minutes=5)
+
+
+def test_a_home_that_is_not_learned_yet_calls_its_times_estimates():
+    """Status and the action's answer promise nothing until the home is learned; with nothing to do they say nothing."""
+    zone = Zone()
+    zone.set(timedelta(0), 3 * H)
+    learned = zone.arrival.plan
+    for learning in (True, False):
+        zone.arrival.plan = replace(learned, learning=learning)
+        assert zone.arrival.describe()["home_learned_well_enough"] is not learning
+        params = zone.arrival.status_params()
+        for lang in i18n.LANGUAGES:
+            text = i18n.render(i18n.Msg("status.auto.arrival", **params), lang)
+            other = i18n.render(i18n.Msg("status.auto.arrival", **{**params, "learning": "no"}), lang)
+            assert (text != other) is learning
+    zone.arrival.plan = replace(learned, mode=None, learning=False)
+    assert zone.arrival.describe()["home_learned_well_enough"] is None
+
+
+def test_the_expected_time_holds_steady_while_an_unlearned_home_warms_as_expected():
+    zone = Zone(indoor=60.0)
+    zone.c._thermal_model = {}
+    late = []
+    for room, passed in ((60.0, 0), (62.0, 30), (64.0, 60)):
+        zone.c._get_indoor_temp = lambda room=room: room
+        late.append(zone.arrival._late("heat", 68.0, START, START, START + timedelta(minutes=passed), True))
+    assert late == [START + timedelta(minutes=m) for m in (120, 120, 120)]
 
 
 def _entry(entry_id, zone, **data):

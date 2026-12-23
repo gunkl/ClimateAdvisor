@@ -3,6 +3,34 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.113] — 2026-12-23
+
+### Fixed
+- **#1985: Status follows who is home right away.** After you left, came home, or turned Vacation or Guest on or off, Status, "For you" and Home Assistant's assistant could keep the old line for up to 30 minutes, for example "completely off while nobody is home" after the heating was back on. They now change with the thermostat, and so does a changed "When away" choice. The thermostat gets no extra commands.
+- **#1985: "For you" and the Away banner no longer reassure you while everything is off.** With the heating and cooling completely off, "For you" says so and names what is left without protection, instead of "The house is holding steady". If the other thermostat stops responding, it says that. The banner no longer claims Away temperatures are in use, and neither does it or "For you" while the house gets ready for an arrival.
+- **#1985: The chart shows no target band while everything is completely off.** It returns when you come home, and is drawn from an expected arrival on.
+- **#1943: Home Assistant's assistant understands more ways of saying you're coming home.** "How do I tell it when we'll be home?" now finds the help for expected arrivals, and "Why is the bedroom colder tonight?" explains which temperature applies.
+
+### Developer
+- #1985: `_push_occupancy_card_status` re-renders the occupancy-dependent fields after a confirmed change, the away timer and a new "When away" choice (display only, no cycle). Chart rows gain an optional `band_off` (older versions ignore it and draw the band), and `chart_data` a `band_off` flag. `lower` / `upper`, the forecast and the comfort score are unchanged.
+- `tests/test_worker_cap_1730.py`: the timed-out worker test moves the event loop's clock itself, so a slow machine can't fail it.
+
+## [1.0.112] — 2026-12-23
+
+### Changed
+- **#1981: A new home is ready for an arrival far more often.** Until Climate Advisor knows your home, it now starts earlier the more degrees there are to make up, still at most 4 hours ahead. In simulated homes with 8 °F (4.4 °C) to make up, those comfortable in time rose from 42 to 88 % with forced air, 62 to 96 % with radiators and 67 to 92 % with underfloor heating. Many are ready about an hour early. Until your home is learned, Status and the action's answer call the times estimates.
+
+### Developer
+- #1981: `early_start.arrival_lead_minutes()` and `resolve_early_start(for_arrival=True)`; Start early keeps its fixed lead (a 2-3 °F night step gains nothing in simulation). `describe()` gains `home_learned_well_enough`.
+
+## [1.0.111] — 2026-12-23
+
+### Added
+- **#1943: Ask Home Assistant's assistant "Why is it cooler right now?" at night.** It now sees whether a zone is on its night temperatures and which ones they are, in your unit. The answer comes from what the thermostat is told, not from the clock, so it is right with an awake schedule, an overnight pre-cool, Start early, an expected arrival, while you are away and after a change by hand. Your bedtimes and sleep history are not shared.
+
+### Developer
+- #1943: describe_zone `night_temperatures` (`apply_now`, `heat`, `cool`) from `ComfortBand.night`, which `select_comfort_band` sets (display only, not compared), and `assistant_helper.night_temperatures`.
+
 ## [1.0.110] — 2026-12-23
 
 ### Fixed

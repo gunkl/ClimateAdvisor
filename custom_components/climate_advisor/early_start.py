@@ -16,7 +16,8 @@ fire, a high-cost period), the reason. Rules that live here:
   not cover. A rate that is
   only weakly known gives the plain formula, never the leak or house-model lead; on those systems
   that formula knows nothing of the warm-up, so the fixed lead is its minimum. ``EarlyStart.learning`` and
-  ``fixed_lead_minutes`` say so, so the household can be told.
+  ``fixed_lead_minutes`` say so, so the household can be told. For an arrival (``for_arrival``) it grows with the
+  degrees to make up (``arrival_lead_minutes``).
 * **The start is planned from where the room will be**, not from where it is: it drifts toward outdoors until then,
   but not past the band held meanwhile.
 * **Only the edge that needs work moves** (``EarlyStart.band``): warming up early never lets cooling start early.
@@ -56,6 +57,32 @@ EARLY_FALLBACK_BY_SYSTEM = {
     HEATING_SYSTEM_UNDERFLOOR: 180.0,
     HEATING_SYSTEM_ROOM_HEATER: 120.0,
 }
+
+
+# Getting an empty house ready for an arrival (Issue #1981) has far more degrees to make up than an overnight step, so
+# there the fixed lead grows with them: (minutes, minutes per deg F), never below the fixed lead above. Simulated homes
+# with nothing learned, 60 to 68 F, ready within 15 minutes: forced air 42 -> 88 %, radiators 62 -> 96 %, underfloor
+# 67 -> 92 %; cooling 82 to 75 F 29 -> 79 %. "Start early" keeps the fixed lead: a 2-3 F night step gains nothing.
+ARRIVAL_LEAD_BY_SYSTEM = {
+    HEATING_SYSTEM_FORCED_AIR: (0.0, 15.0),
+    HEATING_SYSTEM_RADIATORS: (60.0, 20.0),
+    HEATING_SYSTEM_UNDERFLOOR: (120.0, 20.0),
+    HEATING_SYSTEM_ROOM_HEATER: (60.0, 20.0),
+}
+ARRIVAL_LEAD_COOLING = (0.0, 18.0)
+
+
+def arrival_lead_minutes(heating_system: str | None, mode: str, move: float, *, running: bool = False) -> float:
+    """The fixed lead to make up ``move`` deg F for an arrival, not capped. ``running``: it is on already, so only
+    the degrees still missing count, not the time a radiator or a floor needs to get warm."""
+    base, per_degree = (
+        ARRIVAL_LEAD_COOLING
+        if mode == MODE_COOL
+        else ARRIVAL_LEAD_BY_SYSTEM.get(heating_system or "", ARRIVAL_LEAD_BY_SYSTEM[HEATING_SYSTEM_FORCED_AIR])
+    )
+    if running:
+        return per_degree * move
+    return max(_slow_lead(heating_system, mode) or EARLY_FALLBACK_MINUTES, base + per_degree * move)
 
 
 def _slow_lead(heating_system: str | None, mode: str) -> float | None:
@@ -200,8 +227,10 @@ def resolve_early_start(
     latch: tuple[str, str, str] | None = None,
     blocked: str | None = None,
     heating_system: str | None = None,
+    for_arrival: bool = False,
 ) -> EarlyStart:
-    """Whether to start now for ``target``, or when. ``latch`` is the running start's ``key`` from the last call."""
+    """Whether to start now for ``target``, or when. ``latch`` is the running start's ``key`` from the last call.
+    ``for_arrival``: the fixed lead of a home not learned yet grows with the degrees to make up."""
     idle = EarlyStart(STATE_NONE, target)
     if indoor is None or now >= target.ready_at:
         return idle
@@ -234,20 +263,21 @@ def resolve_early_start(
 
     fixed = fixed_lead_minutes(model, house_stepper, heating_system, mode)
     # A weakly known rate says nothing of a radiator's or a floor's warm-up: never start later than the fixed lead.
-    at_least = fixed if fixed is not None and _slow_lead(heating_system, mode) is not None else 0.0
+    slow = fixed is not None and _slow_lead(heating_system, mode) is not None
 
     def _lead(at: datetime) -> float:
         start = _room_at(at)
         move = goal - start if mode == MODE_HEAT else start - goal
         if move <= 0:
             return 0.0
+        fallback = arrival_lead_minutes(heating_system, mode, move) if for_arrival else fixed or EARLY_FALLBACK_MINUTES
         lead = compute_lead_minutes_from_rate(
             delta_t=move,
             rate=model.get(_RATE_KEYS[mode]),
             min_minutes=EARLY_MIN_MINUTES,
             max_minutes=EARLY_MAX_MINUTES,
             safety_multiplier=EARLY_SAFETY_MULTIPLIER,
-            fallback_minutes=fixed or EARLY_FALLBACK_MINUTES,
+            fallback_minutes=fallback,
             start_temp=start,
             target_temp=goal,
             outdoor_temp=_outdoor(target.ready_at),
@@ -259,7 +289,7 @@ def resolve_early_start(
             confidence=confidence,
             warn_label="Start early" if at <= now else None,
         )
-        return max(lead, at_least)
+        return max(lead, min(fallback, EARLY_MAX_MINUTES)) if slow else lead
 
     def _decision(state: str, at: datetime) -> EarlyStart:
         capped = _lead(at) >= EARLY_MAX_MINUTES

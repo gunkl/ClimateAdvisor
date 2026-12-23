@@ -400,5 +400,7 @@
   "settings.tou_during.off": "Off",
   "settings.periods.entity": "Schedule or on/off entity",
   "settings.periods.heat": "Heating temperature",
-  "settings.periods.cool": "Cooling temperature"
+  "settings.periods.cool": "Cooling temperature",
+  "settings.heating_output_entity.description": "Optional, early test feature. A number or sensor from 0 to 100 that says how hard the heating works, for a boiler or heat pump that adjusts its power (for example its modulation level). Climate Advisor then learns the house from the real output instead of counting every heating minute as full power. While it cannot be read, heating time is left out of the learning. It applies to the main thermostat and changes no control; forecasts still picture the heating as fully on or off. Leave it empty for heating that is simply on or off.",
+  "settings.heating_output_entity.label": "Heating Output, alpha"
 }

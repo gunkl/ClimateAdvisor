@@ -126,5 +126,6 @@
   "notify.heat_source_away_off_held": "{source} yanıt vermiyor. {other} evde kimse yokken Kapalı olarak ayarlı ve yalnızca oda {side, select, heat {{low} altına düşmedikçe} cool {{high} üstüne çıkmadıkça} other {{low} altına düşmedikçe veya {high} üstüne çıkmadıkça}} giderse çalışır.",
   "notify.heat_source_away_off_lifted": "Oda {limit} değerini geçti; bu yüzden evde kimse yokken Kapalı olarak ayarlı {other}, {source} yeniden yanıt verene kadar onu korumak için şimdi {side, select, cool {soğutuyor} other {ısıtıyor}}.",
   "notify.entity.comfort_period": "Konfor dönemi zamanlaması",
-  "notify.entity_consequence_comfort_period": "Climate Advisor bunun açık olup olmadığını anlayamıyor; bu yüzden yeniden bildirene kadar normal konfor sıcaklıklarınız geçerli."
+  "notify.entity_consequence_comfort_period": "Climate Advisor bunun açık olup olmadığını anlayamıyor; bu yüzden yeniden bildirene kadar normal konfor sıcaklıklarınız geçerli.",
+  "notify.entity.heating_output_entity": "'Isıtma gücü' varlığı"
 }

@@ -126,5 +126,6 @@
   "notify.heat_source_away_off_held": "{source} non risponde. {other} è impostato su Spento finché non c’è nessuno e parte solo se la stanza va {side, select, heat {scenda sotto {low}} cool {salga sopra {high}} other {scenda sotto {low} o salga sopra {high}}}.",
   "notify.heat_source_away_off_lifted": "La stanza ha superato {limit}, quindi {other}, impostato su Spento finché non c’è nessuno, ora {side, select, cool {raffresca} other {riscalda}} per mantenerla finché {source} non risponde di nuovo.",
   "notify.entity.comfort_period": "Pianificazione del periodo di comfort",
-  "notify.entity_consequence_comfort_period": "Climate Advisor non riesce a capire se è attiva, quindi valgono le tue normali temperature di comfort finché non risponde di nuovo."
+  "notify.entity_consequence_comfort_period": "Climate Advisor non riesce a capire se è attiva, quindi valgono le tue normali temperature di comfort finché non risponde di nuovo.",
+  "notify.entity.heating_output_entity": "Entità «potenza di riscaldamento»"
 }

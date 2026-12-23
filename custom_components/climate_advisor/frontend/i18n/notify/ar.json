@@ -126,5 +126,6 @@
   "notify.heat_source_away_off_held": "{source} لا يستجيب. {other} مضبوط على إيقاف ما دام لا أحد في المنزل ولا يعمل إلا إذا أصبحت الغرفة {side, select, heat {تنخفض الغرفة دون {low}} cool {ترتفع الغرفة فوق {high}} other {تنخفض الغرفة دون {low} أو ترتفع فوق {high}}}.",
   "notify.heat_source_away_off_lifted": "تجاوزت الغرفة {limit}، لذا يقوم {other}، المضبوط على إيقاف ما دام لا أحد في المنزل، الآن {side, select, cool {بالتبريد} other {بالتدفئة}} للحفاظ عليها حتى يستجيب {source} من جديد.",
   "notify.entity.comfort_period": "جدول فترة الراحة",
-  "notify.entity_consequence_comfort_period": "لا يستطيع Climate Advisor معرفة ما إذا كان قيد التشغيل، لذلك تُطبَّق درجات حرارة الراحة المعتادة حتى يستجيب من جديد."
+  "notify.entity_consequence_comfort_period": "لا يستطيع Climate Advisor معرفة ما إذا كان قيد التشغيل، لذلك تُطبَّق درجات حرارة الراحة المعتادة حتى يستجيب من جديد.",
+  "notify.entity.heating_output_entity": "كيان «قدرة التدفئة»"
 }

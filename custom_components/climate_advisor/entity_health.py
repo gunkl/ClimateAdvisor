@@ -39,6 +39,7 @@ from .const import (
     CONF_FAN_REMOTE_ENTITY,
     CONF_FAN_STATE_ENTITY,
     CONF_GUEST_TOGGLE,
+    CONF_HEATING_OUTPUT_ENTITY,
     CONF_HOME_TOGGLE,
     CONF_OUTDOOR_AIR_BLOCK_ENTITY,
     CONF_VACATION_TOGGLE,
@@ -306,6 +307,13 @@ ENTITY_HEALTH_REGISTRY: dict[str, dict[str, Any]] = {
     },
     CONF_VENTILATION_LEVEL_ENTITY: {
         "friendly_name": i18n.Msg("notify.entity.ventilation_level_entity"),
+        "criticality": "optional",
+        "relevant": _always_relevant,
+        "checker": _check_scalar_entity,
+    },
+    # Issue #1987: unreadable leaves the heating time out of the learning, so it is worth a notice
+    CONF_HEATING_OUTPUT_ENTITY: {
+        "friendly_name": i18n.Msg("notify.entity.heating_output_entity"),
         "criticality": "optional",
         "relevant": _always_relevant,
         "checker": _check_scalar_entity,

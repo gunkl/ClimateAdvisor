@@ -126,5 +126,6 @@
   "notify.heat_source_away_off_held": "{source} antwortet nicht. {other} steht auf Aus, solange niemand zu Hause ist, und startet nur, wenn der Raum {side, select, heat {fällt unter {low}} cool {steigt über {high}} other {fällt unter {low} oder steigt über {high}}} geht.",
   "notify.heat_source_away_off_lifted": "Der Raum hat {limit} überschritten, daher {side, select, cool {kühlt} other {heizt}} {other}, das auf Aus steht, solange niemand zu Hause ist, jetzt, um sie zu halten, bis {source} wieder antwortet.",
   "notify.entity.comfort_period": "Zeitplan der Komfortzeit",
-  "notify.entity_consequence_comfort_period": "Climate Advisor kann nicht erkennen, ob er an ist. Deshalb gelten deine normalen Komforttemperaturen, bis er sich wieder meldet."
+  "notify.entity_consequence_comfort_period": "Climate Advisor kann nicht erkennen, ob er an ist. Deshalb gelten deine normalen Komforttemperaturen, bis er sich wieder meldet.",
+  "notify.entity.heating_output_entity": "Entität „Heizleistung“"
 }

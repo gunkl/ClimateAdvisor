@@ -33,6 +33,7 @@ The wizard asks for these, in order. Each setting is explained in the Configure 
 | **Thermostat** `climate_entity` | The thermostat this zone controls. Each thermostat can belong to only one zone. | None (required) | A `climate` entity |
 | **Temperature Unit** `temp_unit` | The unit for every temperature you see and type in Climate Advisor. Changing it needs a reload; Climate Advisor prompts you. Your settings are kept and shown in the new unit. | Fahrenheit | Fahrenheit (°F), Celsius (°C) |
 | **Heating system** `heating_system` | What heats your home (asked on the first setup screen, and shown under Equipment in the dashboard Settings panel and under Core in the integration's Configure dialog; the same setting): forced air, radiators, or underfloor heating. For radiators and underfloor, Climate Advisor learns a model of your system in the background and shows how it compares in the Debug tab, and the Radiator / underfloor model becomes available as the prediction engine (see Prediction engine below). Nothing switches to it automatically: the zone keeps using the Standard model (v4) until you choose it. | Forced air | Forced air, Radiators, Underfloor |
+| **Heating Output, alpha** `heating_output_entity` | Early test feature (Issue #1987), for a boiler or heat pump that adjusts its power: a number from 0 to 100 that says how hard the heating works. See [Heating output](#heating-output-alpha-issue-1987). | Blank: heating counts as full power | A `number`, `input_number` or `sensor` |
 | **Notification Service** `notify_service` | Where push notifications go, for example `notify.mobile_app_yourphone`. | `notify.notify` | A notify service, written `notify.<name>` |
 | **Extra thermostat** `second_climate_entity` | A second thermostat that heats or cools the same space, for example a heat-pump split next to a boiler with radiators (Issue #1546). Climate Advisor then adds a **Heat source** selector to the zone. Clearing it removes the selector. Adding or removing it asks for a reload. A thermostat can belong to only one zone, as either thermostat. | None | A `climate` entity, other than the Thermostat |
 | **Extra heating system** `second_heating_system` | What the extra thermostat heats with. Shown once an extra thermostat is saved. The Heating system above stays the main thermostat's. | Forced air | Forced air, Radiators, Underfloor |
@@ -40,6 +41,37 @@ The wizard asks for these, in order. Each setting is explained in the Configure 
 | **Backup takeover delay** `backup_takeover_delay_seconds` | How long the thermostat in use must stay unresponsive before the other one takes over (Issue #1983), also after a restart, so a short Wi-Fi drop changes nothing. Shown once an extra thermostat is saved and removed with it. A change applies at once: a wait already running uses the new delay minus the time already waited. | 2 minutes | 1 to 60 minutes |
 | **Backup takeover** `backup_takeover` | What happens once that wait is over and the thermostat in use is still not responding (Issue #1983). **Right away**: the other one takes over. **Only if too cold or hot**: it stays off unless the room goes past the heating or cooling temperature in force (the Heat / Cool Threshold sensors' numbers) by the margin below; then it takes over. **Never, just notify**: it stays off unless the room passes the lowest or highest safe temperature (blank: the vacation temperatures in force). With every choice it takes over past those safe temperatures. You get one notification when it is held, one when it takes over (with the room temperature), and, with the last two choices, one when the thermostat in use is back. Once it has taken over it keeps the job until then, even if the room recovers. While the job is off (an open door or window, the whole-house fan, an Off day) it is not started, as on a zone whose thermostat works. Shown once an extra thermostat is saved and removed with it; applies at once (a change to Right away after the wait lets the other one take over now; a stricter choice never stops one that already took over). | Right away | Right away, Only if too cold or hot, Never, just notify |
 | **Backup takeover margin** `backup_takeover_margin_f` | Used with **Only if too cold or hot**: how far past the heating or cooling temperature in force the room may go before the other thermostat takes over (Issue #1983). It never waits past the lowest or highest safe temperature. Shown in your unit, stored in °F. Applies at once. | 4°F (2.2°C) | 1–10°F (0.6–5.6°C) |
+
+### Heating output, alpha (Issue #1987)
+
+A modulating boiler or an inverter heat pump can run for hours at a third of its power. The thermostat only says
+"heating", so Climate Advisor counts that as full power and learns a heater that is far too weak. If your equipment
+reports how hard it works (often called modulation level, compressor load or relative power), choose that entity as
+**Heating Output**. It must read 0 to 100, where 100 is the most the equipment can give; if yours reports watts or a
+frequency, make a template sensor that turns it into a percentage. Leave the setting blank for heating that is simply on
+or off.
+
+What changes:
+
+- The Standard model (v4) and the Radiator / underfloor model count heating time by the real output in their nightly
+  learning. In simulated modulating homes this cut the error in the heating the house is thought to need from about 40
+  percentage points to under 5 in most cases.
+- While the entity cannot be read, heating time is left out of the learning. It is never counted as full power.
+- Heating recorded before you chose the entity is left out too, so the model relearns your heating over the next week or
+  so. Until a new model is usable, the one in use is kept.
+- The [Heating demand](#heating-demand-issue-1987) sensor can then learn a modulating home. Without the real output it
+  stays empty there.
+- It applies to the main thermostat. An extra thermostat's heating still counts as full power.
+- Climate Advisor only reads the entity. No heating or cooling control changes.
+
+Why it is an early test feature:
+
+- Forecasts still picture the heating as fully on or off. The average heat is right, but the forecast line swings more
+  than a steadily running device does, and run lengths are counted as minutes at full power.
+- The older v3 rates are not scaled. They measure how fast the room warmed as the heating really ran, so they describe
+  its usual output, not its full power.
+- A forced-air home held at one temperature day and night gives little to learn from: the output and the room hardly
+  move. The learned house can then be well off. A night setback helps a lot.
 
 ### Two thermostats in one zone: the Heat source selector (Issue #1546)
 
@@ -880,7 +912,7 @@ Attributes:
 | `house_not_learned` | No usable model of your house yet |
 | `standard_model_off` | Forced air only: the Standard model is neither the prediction engine nor the comparison engine |
 | `few_heating_days` | Fewer than 3 whole days with heating (doors and windows shut) in the last 30. Also each autumn until it is cold again |
-| `output_not_learned` | Climate Advisor cannot tell what your heating's full output is, often because it modulates and only reports "heating" |
+| `output_not_learned` | Climate Advisor cannot tell what your heating's full output is, often because it modulates and only reports "heating". If it reports its real output, choose that as [Heating Output](#heating-output-alpha-issue-1987); a night setback helps too |
 | `error_too_large` | The check of the last heating days was off by more than 6 points |
 | `temperature_unknown` | No indoor or outdoor temperature right now |
 | `heating_off` | The season setting or an outdoor lockout keeps heating off: the sensor shows 0 |

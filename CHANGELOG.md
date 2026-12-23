@@ -12,6 +12,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Developer
 - #2004: `comfort_periods.py` (records, `LivePeriods`, `comfort_setting(config, key, at=)`) and `comfort_period_runtime.ComfortPeriodWatch`. Runtime code reads the comfort temperature in force through `comfort_setting`; `test_every_reader_of_the_saved_comfort_setting_is_a_decision` lists the functions that read the saved setting on purpose.
 
+## [1.0.88] — 2026-12-23
+
+### Added
+- **#1987 (alpha): Climate Advisor can learn from how hard your heating really works.** A modulating boiler or heat pump that runs for hours at a third of its power was learned as if it ran flat out. Choose an entity that reads its output from 0 to 100 as **Heating Output** (Configure, Core) and the nightly learning counts heating by the real output. Time it cannot be read, and heating recorded before you chose it, is left out. It applies to the main thermostat and changes no control; forecasts still picture the heating as on or off, which is why it is marked alpha. Without the setting, nothing changes.
+
 ## [1.0.87] — 2026-12-23
 
 ### Added

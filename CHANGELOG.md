@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.88] — 2026-12-23
+
+### Added
+- **#1987 (alpha): Climate Advisor can learn from how hard your heating really works.** A modulating boiler or heat pump that runs for hours at a third of its power was learned as if it ran flat out. Choose an entity that reads its output from 0 to 100 as **Heating Output** (Configure, Core) and the nightly learning counts heating by the real output. Time it cannot be read, and heating recorded before you chose it, is left out. It applies to the main thermostat and changes no control; forecasts still picture the heating as on or off, which is why it is marked alpha. Without the setting, nothing changes.
+
 ## [1.0.86] — 2026-12-23
 
 ### Added

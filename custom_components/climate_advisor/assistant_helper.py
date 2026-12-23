@@ -1019,9 +1019,25 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         "offers suggestions on the Analysis tab. The Thermal learning switch pauses the learning.",
         steps=(
             GuideStep(("learning_enabled", "adaptive_setback_enabled", "weather_bias_enabled", "max_setback_depth_f")),
+            # Issue #1987 (alpha): a device that adjusts its power
+            GuideStep(
+                ("heating_output_entity",),
+                "Optional, early test: for a boiler or heat pump that adjusts its power, choose the entity that reads "
+                "its output from 0 to 100, so the learning does not count every heating minute as full power.",
+            ),
         ),
         doc="docs/configuration-options.md#learning--behavior",
-        aliases=("learning", "suggestions", "thermal learning", "thermal model", "reset learning"),
+        aliases=(
+            "learning",
+            "suggestions",
+            "thermal learning",
+            "thermal model",
+            "reset learning",
+            "heating output",
+            "modulating boiler",
+            "modulating heat pump",
+            "inverter heat pump",
+        ),
         entities=("switch.thermal_learning",),
         services=("respond_to_suggestion", "reset_learning_data"),
     ),

@@ -53,6 +53,7 @@ from . import (
     emitter_scores,
     emitter_shadow,
     forecast_source,
+    heating_output,  # Issue #1987
     i18n,
     log_capture,
     prediction_engines,
@@ -876,6 +877,7 @@ _CHART_LOG_STATE_LOG_STRIPPED_KEYS: Final[tuple[str, ...]] = (
     "steer_by",
     "vent_on",
     "vent_bypass",
+    "heat_out",  # Issue #1987: read by the nightly fits from the raw rows only
 )
 
 # The occupancy toggles a zone can configure (home / vacation / guest): the listeners and the chart capability block.
@@ -5023,6 +5025,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self.automation_engine.note_indoor_available(_indoor_now)
         except Exception:
             _LOGGER.warning("Blind-fan recovery check failed on thermal tick; sampling continues", exc_info=True)
+        self._tick_heating_output()  # Issue #1987 (never raises)
         self._cycle_tick()  # Issue #1512: coast windows that elapsed, outdoor, flags
         self._source_observe(dt_util.now())  # Issue #1546 (part 2): which source runs (never raises)
         self._tick_thermal_learning(dt_util.now())  # Issue #1545: end of the after-heat tail, the 7-day reminder
@@ -11833,6 +11836,23 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return {}
         recovery, outdoor_air = self._ventilation_fractions()
         return {"vent_on": round(recovery, 3), "vent_bypass": round(outdoor_air, 3)}
+
+    def _read_chart_heating_output(self) -> dict[str, float | None]:
+        """``heat_out`` for a chart row (Issue #1987): only with Heating Output set and the main thermostat heating."""
+        if heating_output.output_entity(getattr(self, "config", None)) is None:
+            return {}
+        return heating_output.row_column(
+            self.hass.states.get, self.config, action=self._read_chart_hvac_action(), source=self._chart_source_entity()
+        )
+
+    def _tick_heating_output(self) -> None:
+        """5-minute tick (Issue #1987): a chart row when the heating output moved since the last one. Never raises."""
+        try:
+            column = self._read_chart_heating_output()
+            if column and heating_output.needs_row(self._chart_log.last_entry(), column):
+                self._spawn(_append_thermostat_chart_row(self, heating_output.HEATING, event="heating_output_change"))
+        except Exception:  # noqa: BLE001 - a chart row must never break thermal sampling
+            _LOGGER.debug("heating output tick failed", exc_info=True)
 
     def _zone_log_id(self) -> str:
         """Zone identifier for log lines: the config entry id, else the climate entity (Issue #1233)."""
@@ -26241,6 +26261,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 out["override"] = True
             out.update(self._read_chart_windows_planned())
             out.update(self._read_chart_ventilation())  # Issue #1914
+            out.update(self._read_chart_heating_output())  # Issue #1987
             reading = self._get_indoor_temp_with_provenance()
             source = reading.source_entity
             if isinstance(source, str) and source:

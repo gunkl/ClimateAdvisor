@@ -124,5 +124,6 @@
   "notify.bedtime_close_windows": "{room, select, house {सोने से पहले खिड़कियाँ बंद करें — सुबह तक घर लगभग {temp} तक ठंडा हो जाएगा।} other {सोने से पहले खिड़कियाँ बंद करें — सुबह तक शयनकक्ष लगभग {temp} तक ठंडा हो जाएगा।}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — सोने से पहले खिड़कियाँ बंद करें",
   "notify.heat_source_away_off_held": "{source} जवाब नहीं दे रहा। {other} घर पर कोई न होने तक बंद पर सेट है और कमरा {side, select, heat {{low} से नीचे न जाए} cool {{high} से ऊपर न जाए} other {{low} से नीचे या {high} से ऊपर न जाए}} जाने पर ही चालू होगा।",
-  "notify.heat_source_away_off_lifted": "कमरा {limit} पार कर गया, इसलिए {other}, जो घर पर कोई न होने तक बंद पर सेट है, अब {source} के फिर से जवाब देने तक उसे बनाए रखने के लिए {side, select, cool {ठंडा कर रहा है} other {गर्म कर रहा है}}।"
+  "notify.heat_source_away_off_lifted": "कमरा {limit} पार कर गया, इसलिए {other}, जो घर पर कोई न होने तक बंद पर सेट है, अब {source} के फिर से जवाब देने तक उसे बनाए रखने के लिए {side, select, cool {ठंडा कर रहा है} other {गर्म कर रहा है}}।",
+  "notify.entity.heating_output_entity": "'हीटिंग आउटपुट' एंटिटी"
 }

@@ -1132,5 +1132,15 @@
     "sha256": "76bc0786da37123379e49981423054d48074083adcb9cd50dcc1ae93cff4062d",
     "signed": "2026-12-23",
     "issue": 1984
+  },
+  "full_off_single_cold_day_1985": {
+    "sha256": "a34f75e735dcf5cb6d18d1a78661f24959faf057c954e6cdc5c016f024827e73",
+    "signed": "2026-12-23",
+    "issue": 1985
+  },
+  "full_off_home_again_1985": {
+    "sha256": "d15a64e6a71545f385ee293caa4f0b96475d8459e120f9241e7b3c69d1bdafd7",
+    "signed": "2026-12-23",
+    "issue": 1985
   }
 }

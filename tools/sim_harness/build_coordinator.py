@@ -229,6 +229,7 @@ def build_headless_coordinator(
     if climate_attributes:
         attrs.update(climate_attributes)
     fake_hass.states.set(climate_entity, FakeState(state=climate_state, attributes=attrs))
+    seed_schedule_helpers(fake_hass, merged_config.pop("sim_schedules", None))
     # Owner decision 2026-11-13 ("Sims report hvac_action", #1537/#1539): the thermostat reports hvac_action from its
     # own loop before Climate Advisor first reads it; config "thermostat_reports_hvac_action": false opts out.
     configure_thermostat_action(fake_hass, climate_entity, merged_config)
@@ -328,6 +329,25 @@ def build_headless_coordinator(
         arm_startup_coalesce_end(coordinator, scheduler)
 
     return coordinator, fake_hass, scheduler, event_log
+
+
+def seed_schedule_helpers(fake_hass: FakeHass, plans: dict[str, dict[str, list[dict[str, str]]]] | None) -> None:
+    """Issues #2004 / #2008: Home Assistant schedule helpers a scenario defines (config ``sim_schedules``).
+
+    ``{"schedule.office": {"tuesday": [{"from": "09:00:00", "to": "12:00:00"}]}}`` answers ``schedule.get_schedule``
+    with that week, as Home Assistant does. The helper starts "off"; the scenario turns it on and off itself with
+    ``external_entity_state_change`` events at the same times.
+    """
+    if not plans:
+        return
+    for entity_id in plans:
+        fake_hass.states.set(entity_id, FakeState(state="off", attributes={}))
+
+    def _get_schedule(call: Any) -> dict[str, Any]:
+        asked = call.data["entity_id"]
+        return {e: plans[e] for e in ([asked] if isinstance(asked, str) else asked) if e in plans}
+
+    fake_hass.services.async_register("schedule", "get_schedule", _get_schedule)
 
 
 def arm_startup_coalesce_end(coordinator: Any, scheduler: FakeScheduler) -> None:

@@ -435,6 +435,15 @@ class FakeScheduler:
                 "custom_components.climate_advisor.comfort_period_runtime.async_track_state_change_event",
                 side_effect=_fake_async_track_state_change_event,
             ),
+            # Issues #2004 / #2008: when an early start is due, and the awake schedule's own wake-ups and bedtimes.
+            patch(
+                "custom_components.climate_advisor.early_start_live.async_track_point_in_time",
+                side_effect=_fake_async_track_point_in_time,
+            ),
+            patch(
+                "custom_components.climate_advisor.awake_schedule_live.async_track_point_in_time",
+                side_effect=_fake_async_track_point_in_time,
+            ),
             patch(
                 "custom_components.climate_advisor.coordinator.callback",
                 side_effect=lambda fn: fn,

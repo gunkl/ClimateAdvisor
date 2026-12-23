@@ -215,5 +215,11 @@
   "timeline.step_short.setpoint_change.comfort_period_start": "{name} konfor dönemi başlıyor: evi {floor} ile {ceiling} arasında tutar.",
   "timeline.step_short.setpoint_change.comfort_period_end": "{name} konfor dönemi bitiyor: {floor} ile {ceiling} arasına döner.",
   "timeline.next_automation.comfort_period_start": "{name} konfor dönemi başlıyor — {floor} ile {ceiling} arası",
-  "timeline.next_automation.comfort_period_end": "{name} konfor dönemi bitiyor — yeniden {floor} ile {ceiling} arası"
+  "timeline.next_automation.comfort_period_end": "{name} konfor dönemi bitiyor — yeniden {floor} ile {ceiling} arası",
+  "timeline.step.pre_heat_start.early": "{t}: CA, {ready} saatinde {target} sıcaklığa ulaşmak için ısıtmaya erken başlar.",
+  "timeline.step.pre_cool_start.early": "{t}: CA, {ready} saatinde {target} sıcaklığa ulaşmak için soğutmaya erken başlar.",
+  "timeline.step_short.pre_heat_start.early": "{ready} saatinde {target} sıcaklığa ulaşmak için ısıtmaya erken başlar.",
+  "timeline.step_short.pre_cool_start.early": "{ready} saatinde {target} sıcaklığa ulaşmak için soğutmaya erken başlar.",
+  "timeline.next_automation.preheat_start.early": "Zamanında {temp} için erken ısıtma",
+  "timeline.next_automation.precool_start.early": "Zamanında {temp} için erken soğutma"
 }

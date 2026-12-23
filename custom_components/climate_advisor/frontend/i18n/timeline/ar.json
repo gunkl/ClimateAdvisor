@@ -215,5 +215,11 @@
   "timeline.step_short.setpoint_change.comfort_period_start": "تبدأ فترة الراحة {name}: يُبقي المنزل بين {floor} و{ceiling}.",
   "timeline.step_short.setpoint_change.comfort_period_end": "تنتهي فترة الراحة {name}: يعود إلى نطاق {floor} إلى {ceiling}.",
   "timeline.next_automation.comfort_period_start": "بدء فترة الراحة {name} — من {floor} إلى {ceiling}",
-  "timeline.next_automation.comfort_period_end": "انتهاء فترة الراحة {name} — عودة إلى {floor} إلى {ceiling}"
+  "timeline.next_automation.comfort_period_end": "انتهاء فترة الراحة {name} — عودة إلى {floor} إلى {ceiling}",
+  "timeline.step.pre_heat_start.early": "{t}: يبدأ CA التدفئة مبكرًا للوصول إلى {target} بحلول {ready}.",
+  "timeline.step.pre_cool_start.early": "{t}: يبدأ CA التبريد مبكرًا للوصول إلى {target} بحلول {ready}.",
+  "timeline.step_short.pre_heat_start.early": "يبدأ التدفئة مبكرًا للوصول إلى {target} بحلول {ready}.",
+  "timeline.step_short.pre_cool_start.early": "يبدأ التبريد مبكرًا للوصول إلى {target} بحلول {ready}.",
+  "timeline.next_automation.preheat_start.early": "تدفئة مبكرة للوصول إلى {temp} في الموعد",
+  "timeline.next_automation.precool_start.early": "تبريد مبكر للوصول إلى {temp} في الموعد"
 }

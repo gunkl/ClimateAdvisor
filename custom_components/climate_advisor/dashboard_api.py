@@ -148,9 +148,9 @@ def build_settings_extra(config: dict[str, Any], early: EarlyStartLive | None = 
             }
             for p in stored_periods(config)
         ],
-        "schedule_week": zone_schedule_week(config),
         # The fixed minutes "Start early" uses while this home is not learned well enough yet (None: learned, or off).
         "start_early_fixed_minutes": early.learning_lead() if early is not None and early.asked_for else None,
+        "schedule_week": zone_schedule_week(config),
         "rooms": [room_settings_entry(room, unit) for room in stored_rooms(config)],
         "github": {
             "repo": repo,

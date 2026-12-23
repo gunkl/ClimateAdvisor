@@ -405,5 +405,7 @@
   "settings.periods.heat": "Verwarmingstemperatuur",
   "settings.periods.cool": "Koeltemperatuur",
   "settings.heating_output_entity.description": "Optioneel, testfunctie. Een getal of sensor van 0 tot 100 die aangeeft hoe hard de verwarming werkt, voor een ketel of warmtepomp die moduleert (bijvoorbeeld het modulatieniveau). Climate Advisor leert het huis dan van het werkelijke vermogen in plaats van elke verwarmingsminuut als vol vermogen te tellen. Zolang de waarde niet leesbaar is, telt de verwarmingstijd niet mee voor het leren. Geldt voor de hoofdthermostaat en verandert niets aan de regeling; voorspellingen gaan nog steeds uit van volledig aan of uit. Laat leeg als de verwarming alleen aan of uit kan.",
-  "settings.heating_output_entity.label": "Verwarmingsvermogen, alfa"
+  "settings.heating_output_entity.label": "Verwarmingsvermogen, alfa",
+  "settings.switch_back_delay_seconds.description": "Nadat de andere thermostaat het heeft overgenomen: hoe lang de eerste zonder onderbreking moet reageren voordat die zijn taak terugkrijgt. Valt die weer uit, dan begint het wachten opnieuw. De andere houdt het huis intussen aangenaam. 0 schakelt meteen terug. Geldt meteen.",
+  "settings.switch_back_delay_seconds.label": "Wachttijd voor terugschakelen"
 }

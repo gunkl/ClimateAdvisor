@@ -405,5 +405,7 @@
   "settings.periods.heat": "Temperatura ogrzewania",
   "settings.periods.cool": "Temperatura chłodzenia",
   "settings.heating_output_entity.description": "Opcjonalnie, funkcja testowa. Liczba lub czujnik od 0 do 100 pokazujący, z jaką mocą pracuje ogrzewanie, dla kotła lub pompy ciepła z regulacją mocy (na przykład poziom modulacji). Climate Advisor uczy się wtedy domu na podstawie rzeczywistej mocy, zamiast liczyć każdą minutę grzania jako pełną moc. Gdy wartości nie da się odczytać, czas grzania jest pomijany w nauce. Dotyczy głównego termostatu i nie zmienia sterowania; prognozy nadal zakładają ogrzewanie całkiem włączone lub wyłączone. Pozostaw puste, jeśli ogrzewanie tylko się włącza i wyłącza.",
-  "settings.heating_output_entity.label": "Moc ogrzewania, alfa"
+  "settings.heating_output_entity.label": "Moc ogrzewania, alfa",
+  "settings.switch_back_delay_seconds.description": "Gdy drugi termostat przejął zadanie: jak długo pierwszy musi odpowiadać bez przerwy, zanim je odzyska. Jeśli znów przestanie odpowiadać, czekanie zaczyna się od nowa. W tym czasie drugi utrzymuje komfort w domu. 0 oznacza powrót od razu. Działa od razu.",
+  "settings.switch_back_delay_seconds.label": "Czas przed powrotem"
 }

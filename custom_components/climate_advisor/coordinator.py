@@ -668,6 +668,7 @@ from .source_router import (
     second_source_of,
     source_running,
 )
+from .source_switch_back import SwitchBack
 from .state import StatePersistence
 from .status_text import CodedText, code_of, fan_status_text, msg_of, wire_of
 from .storage_paths import resolve_entry_scoped_path, split_shared_list_file
@@ -1728,6 +1729,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._unsub_bed_timer: Any | None = None
         self._pending_schedule_times: dict[str, str] = {}
         self.awake = AwakeScheduleLive(self)  # Issue #2008
+        self.switch_back = SwitchBack(self)  # Issue #1983
         self._held_schedule_at: dict[str, str] = {}  # when each held change was held (saved with it, Issue #890)
         self._restored_held_schedule_times: Any = None  # the stored waiting changes, applied by async_setup
         self._unsub_dw_listeners: list[Any] = []
@@ -2416,6 +2418,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self.config[CONF_HEAT_SOURCE] = new
         _LOGGER.info("Heat source changed %s -> %s (zone=%s)", before, new, self._zone_log_id())
         if self._source_router() is not None:
+            self.switch_back.selection_changed(new)
             self._spawn(self._async_reroute_heat_sources(f"heat source {before} -> {new}"))
             self._replan_for_heat_source(before, new)  # Issue #1546 (part 2): planning follows the new source
         self.async_update_listeners()
@@ -3246,6 +3249,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if is_ok and not was_ok:
             ended = router.clear_holds_for(entity)
             self._cancel_source_failover(entity)
+            self.switch_back.source_back(entity)
             if ended:
                 _LOGGER.info(
                     "Backup takeover: %s is responding again within the wait; %s stays off (zone=%s)",
@@ -3255,6 +3259,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 )
             return ended
         if was_ok and not is_ok:
+            self.switch_back.source_lost(entity)
             router.note_views({entity: SourceView.from_state(entity, old_state)})  # the modes it last reported
             now = dt_util.now()
             if self._hold_backup_for(entity, now) and entity not in self._source_failover_unsubs:
@@ -3266,7 +3271,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     async def _async_source_availability_changed(self, event: Event, *, ended: list[SourceHold] | None = None) -> None:
         """A source went unavailable or came back (Issue #1546). The source in use going unavailable is confirmed
         after the zone's backup takeover delay (a short cloud blip is not a failure), then the other source takes over
-        and the user is told; a source coming back is routed to again at once.
+        and the user is told; a source coming back is routed to again once
+        it has responded for the zone's wait before switching back (``source_switch_back``; at once when the other one
+        never took over).
 
         Issue #1983: while the wait runs the other source is held (``_note_source_availability``), so nothing starts
         it early, whatever command is sent meanwhile; a source that reports for the first time (no earlier state) is
@@ -3279,12 +3286,21 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if was_ok == is_ok:
             return
         if is_ok:
+            if self.switch_back.waiting_for(entity):
+                # the backup keeps the job; the returned one is turned off once if it came back running
+                await self._async_reroute_heat_sources(f"{entity} is responding again, waiting to switch back")
+                self.async_update_listeners()
+                return
+            at_once = self.switch_back.take_at_once(entity)
             sent = self._source_outage_notices.pop(entity, None)
-            if sent:
-                self._announce_source_back(entity, sent)
-            if old_state is None and (not ended or self._startup_coalesce_active):
-                return  # a first report at start: the startup re-route decides
-            await self._async_reroute_heat_sources(f"{entity} is available again")
+            # a first report at start: the startup re-route decides
+            if old_state is not None or at_once or (ended and not self._startup_coalesce_active):
+                await self._async_reroute_heat_sources(f"{entity} is available again")
+            if sent or at_once:
+                self._announce_source_back(entity)
+            return
+        if self.switch_back.waiting:  # still set after source_lost: the backup is the one that dropped
+            await self.switch_back.async_finish("the backup stopped responding")
             return
         if old_state is None:
             return
@@ -3558,9 +3574,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self.async_update_listeners()
         await self._async_source_hold_check("wait over")
 
-    def _announce_source_back(self, entity: str, sent: set[str]) -> None:
-        """``entity`` is back after an outage that outlasted the wait (``sent``: the outage notices it got): record
-        it, and under Only if too cold or hot / Never tell the user (Right away keeps its single notice)."""
+    def _announce_source_back(self, entity: str) -> None:
+        """``entity`` has its job back after an outage that outlasted the takeover wait: record it and tell the user,
+        whatever the Backup takeover choice (once per outage: the callers clear its notices)."""
         router = self._source_router()
         if router is None:
             return
@@ -3572,8 +3588,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._backup_policy(),
             self._zone_log_id(),
         )
-        if self._backup_policy() == BACKUP_TAKEOVER_IMMEDIATE:
-            return
         engine = self.automation_engine
         self._notify_in_background(
             i18n.Msg("notify.title.heat_source_back"),
@@ -3816,11 +3830,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     def source_outage_view(self) -> dict[str, Any] | None:
         """The zone's backup takeover right now, for Status, Next Automation, describe_zone and diagnostics (None:
         no outage). ``state``: ``confirming`` (the wait runs), ``held`` (the wait is over and the other thermostat
-        stays off by the zone's choice) or ``taken_over``; ``low_f`` / ``high_f``: when the other one would be let
-        run (°F)."""
+        stays off by the zone's choice), ``taken_over`` or ``switching_back`` (``SwitchBack.view``); ``low_f`` /
+        ``high_f``: when the other one would be let run (°F)."""
         router = self._source_router()
         if router is None:
             return None
+        if (back := self.switch_back.view()) is not None:
+            return back
         waiting = getattr(self, "_source_failover_unsubs", {})
         selection = self.automation_engine.heat_source_selection()
         blocked = router.held_out(selection, router.job or MODE_OFF)
@@ -3861,7 +3877,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     def _source_outage_status(self) -> CodedText | None:
         """The Status line while the thermostat in use is out and the other one is held (Issue #1983), else None."""
         view = self.source_outage_view()
-        if view is None or view["state"] == "taken_over":
+        if view is None or view["state"] in ("taken_over", "switching_back"):
             return None
         engine = self.automation_engine
         names = {"source": engine._source_name(view["source"]), "other": engine._source_name(view["other"])}
@@ -3902,7 +3918,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         }
 
     def _backup_takeover_at(self, now: datetime) -> tuple[datetime, str] | None:
-        """When the held thermostat takes over under Right away, and its name (a Next Automation step); else None."""
+        """When the held thermostat takes over under Right away, or the returned one gets its job back, and its name (a
+        Next Automation step); else None."""
+        if (back := self.switch_back.next_step(now)) is not None:
+            return back
         view = self.source_outage_view()
         if view is None or view["state"] != "confirming" or view["policy"] != BACKUP_TAKEOVER_IMMEDIATE:
             return None
@@ -4487,6 +4506,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 )
             )
             self._unsub_listeners.append(self._cancel_source_failover)
+            self._unsub_listeners.append(self.switch_back.cancel)
             self._unsub_listeners.append(self._cancel_source_grace_timers)
             self._adopt_source_grace()
             # Issue #1983: a source that is out at start holds the other one for the whole wait (the strict wait),

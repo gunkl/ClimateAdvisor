@@ -204,6 +204,7 @@
           "occupancy": "在家状态",
           "schedule": "计划表",
           "scheduler": "分时电价调度器",
+          "comfort_periods": "舒适时段",
           "notifications": "通知",
           "advanced": "学习与行为",
           "classification_thresholds": "日类型阈值",
@@ -543,6 +544,36 @@
           "lower_by_f": "仅在“时段内”为“调低”时使用：这个时段内供暖调低（或制冷调高）的幅度。默认 2.2 °C（4 °F）。"
         }
       },
+      "comfort_periods": {
+        "title": "舒适时段",
+        "description": "在固定时间使用不同的舒适温度，例如更暖和的早晨或居家办公日。先在 Home Assistant 中创建日程辅助元素，再在此添加（已用 {count}/{max}）。如果两个同时开启，以列表中的第一个为准。离家、度假、睡眠时间以及在温控器上的更改优先。",
+        "data": {
+          "period_manage": "管理时段"
+        },
+        "data_description": {
+          "period_manage": "选择要编辑的时段，或添加新时段。"
+        }
+      },
+      "comfort_periods_edit": {
+        "title": "舒适时段",
+        "description": "日程开启期间，这些温度会取代您的舒适温度。时段在日程设定的时间开始。",
+        "data": {
+          "period_name": "名称",
+          "period_entity": "日程或开/关实体",
+          "period_heat": "制热温度",
+          "period_cool": "制冷温度",
+          "period_position": "在列表中的位置",
+          "delete_period": "删除此时段"
+        },
+        "data_description": {
+          "period_name": "此时段的简短名称（例如“早晨”）。",
+          "period_entity": "此项开启期间，该时段生效。使用日程辅助元素时，计划还会显示即将到来的时段。如果无法读取，则使用您平时的舒适温度。",
+          "period_heat": "此时段的舒适制热温度。必须低于制冷温度。",
+          "period_cool": "此时段的舒适制冷温度。",
+          "period_position": "1 为第一位。两个时段同时开启时，以第一个为准。",
+          "delete_period": "开启并提交即可删除此时段。"
+        }
+      },
       "notifications": {
         "title": "通知偏好",
         "description": "选择您要接收哪些通知以及通过哪些渠道。推送通知发送到您的手机应用；电子邮件通知通过 send_email 服务发送。安全通知（例如全屋风扇与制热或空调同时运行）始终发送，没有开关。",
@@ -703,6 +734,7 @@
       "invalid_notify_service": "必须为 domain.service 格式（例如 notify.mobile_app_phone）",
       "schedule_days_required": "请至少选择一天",
       "schedule_start_end_equal": "开始时间和结束时间必须不同",
+      "period_heat_not_below_cool": "制热温度必须低于制冷温度。",
       "shadow_same_as_primary": "对比引擎必须与预测引擎不同。请选择另一个引擎或“无”。",
       "unknown_engine": "该预测引擎不可用。",
       "github_repo_invalid": "仓库必须为 owner/repo 格式（例如 myuser/MyRepo）。",
@@ -865,6 +897,8 @@
     "token_status_configured": "已配置",
     "token_status_not_configured": "未配置",
     "schedule_add_new": "+ 添加新计划",
+    "period_summary": "{name} — {entity} ({heat} / {cool})",
+    "period_add_new": "+ 添加新时段",
     "schedule_summary_cool": "{name} — {days} {window} ({cost}、仅制冷)",
     "schedule_summary_heat": "{name} — {days} {window} ({cost}、仅制热)",
     "schedule_summary_entity": "{name} — {days} {window} ({cost}、仅在 {entity} 开启时)",

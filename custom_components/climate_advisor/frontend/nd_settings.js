@@ -123,7 +123,7 @@
     var nChanged = X && X.changed ? Object.keys(X.changed).length : null;
     $('set-count').textContent = nChanged != null ? T('count_changed', { shown: total, total: C.length, changed: nChanged }) : T('count', { shown: total, total: C.length });
     $('set-changed').disabled = !X;
-    renderTou(); renderIntegrations();
+    renderTou(); renderPeriods(); renderIntegrations();
   }
 
   // Issue #1911: each room's own settings (the stored list `rooms`, sent read-only by settings_extra with every field
@@ -204,6 +204,15 @@
         // Issue #1984 (part B): what happens during the period, and a Lower period's amount (already in the zone's unit)
         '<td>' + esc(s.during_period === 'lower' ? CAI18N.t('settings.tou_during.lower') : s.during_period === 'off' ? CAI18N.t('settings.tou_during.off') : CAI18N.t('settings.tou_during.normal')) + '</td><td class="num">' + esc(s.lower_by != null ? withUnit(s.lower_by, s.unit) : '—') + '</td></tr>';
     }).join('') + '</tbody></table></div>' : '<div class="empty">' + esc(T('tou.none')) + '</div>';
+  }
+
+  // Issue #2004: comfort periods in priority order, temperatures already in the zone's unit. Hidden without any.
+  function renderPeriods() {
+    var list = (X && X.comfort_periods) || [];
+    $('set-periods').hidden = !list.length;
+    $('set-periods-body').innerHTML = '<div class="scroll-x"><table><thead><tr><th>' + [T('tou.name'), T('periods.entity'), T('periods.heat'), T('periods.cool')].map(esc).join('</th><th>') + '</th></tr></thead><tbody>' + list.map(function (p) {
+      return '<tr><td><bdi>' + esc(p.name || T('tou.unnamed')) + '</bdi></td><td><bdi>' + esc(p.entity) + '</bdi></td><td class="num">' + esc(withUnit(p.heat, p.unit)) + '</td><td class="num">' + esc(withUnit(p.cool, p.unit)) + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
   }
 
   var AI_STATUS = { active: 1, disabled: 1, circuit_open: 1, inactive: 1, error: 1 };

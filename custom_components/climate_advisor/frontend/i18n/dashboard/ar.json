@@ -1197,5 +1197,6 @@
   "dashboard.status.steer_reason_no_room_counts": "لا تُحتسب أي غرفة الآن",
   "dashboard.status.steer_reason_starting": "بانتظار إعداد التدفئة أو التبريد التالي",
   "dashboard.status.steer_reason_fireplace_room": "غرفة المدفأة مستبعدة ما دامت النار مشتعلة",
-  "dashboard.status.outdoor_forecast": "التوقعات {forecast}{has_corrected, select, yes { · بعد التصحيح {corrected}} other {}}"
+  "dashboard.status.outdoor_forecast": "التوقعات {forecast}{has_corrected, select, yes { · بعد التصحيح {corrected}} other {}}",
+  "dashboard.core.settings_periods": "فترات الراحة"
 }

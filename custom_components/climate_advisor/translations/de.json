@@ -204,6 +204,7 @@
           "occupancy": "Anwesenheit",
           "schedule": "Zeitplan",
           "scheduler": "Tarif-Zeitplaner (TOU)",
+          "comfort_periods": "Komfortzeiten",
           "notifications": "Benachrichtigungen",
           "advanced": "Lernen & Verhalten",
           "classification_thresholds": "Schwellenwerte für Tagestypen",
@@ -543,6 +544,36 @@
           "lower_by_f": "Nur bei Während des Zeitraums = Absenken: um wie viel die Heizung niedriger (oder die Kühlung höher) eingestellt wird. Standard 2,2 °C (4 °F)."
         }
       },
+      "comfort_periods": {
+        "title": "Komfortzeiten",
+        "description": "Verwende zu festen Zeiten andere Komforttemperaturen, zum Beispiel morgens wärmer oder an Tagen im Homeoffice. Erstelle in Home Assistant einen Zeitplan-Helfer und füge ihn hier hinzu ({count} von {max} belegt). Sind zwei gleichzeitig an, gilt der erste in der Liste. Abwesenheit, Urlaub, Schlafenszeit und eine Änderung am Thermostat haben Vorrang.",
+        "data": {
+          "period_manage": "Komfortzeit verwalten"
+        },
+        "data_description": {
+          "period_manage": "Wähle eine Komfortzeit zum Bearbeiten oder füge eine neue hinzu."
+        }
+      },
+      "comfort_periods_edit": {
+        "title": "Komfortzeit",
+        "description": "Solange der Zeitplan an ist, ersetzen diese Temperaturen deine Komforttemperaturen. Die Komfortzeit beginnt zur Zeit des Zeitplans.",
+        "data": {
+          "period_name": "Name",
+          "period_entity": "Zeitplan oder Ein/Aus-Entität",
+          "period_heat": "Heiztemperatur",
+          "period_cool": "Kühltemperatur",
+          "period_position": "Platz in der Liste",
+          "delete_period": "Diese Komfortzeit löschen"
+        },
+        "data_description": {
+          "period_name": "Ein kurzer Name für diese Komfortzeit (z. B. „Morgen“).",
+          "period_entity": "Die Komfortzeit gilt, solange dies an ist. Mit einem Zeitplan-Helfer zeigt der Plan auch die kommenden Komfortzeiten. Kann sie nicht gelesen werden, gelten deine normalen Komforttemperaturen.",
+          "period_heat": "Die Komforttemperatur beim Heizen in dieser Zeit. Muss unter der Kühltemperatur liegen.",
+          "period_cool": "Die Komforttemperatur beim Kühlen in dieser Zeit.",
+          "period_position": "1 steht an erster Stelle. Sind zwei Komfortzeiten gleichzeitig an, gilt die erste.",
+          "delete_period": "Aktivieren und absenden, um diese Komfortzeit zu löschen."
+        }
+      },
       "notifications": {
         "title": "Benachrichtigungseinstellungen",
         "description": "Wähle, welche Benachrichtigungen du auf welchen Kanälen erhältst. Push-Benachrichtigungen gehen an deine mobile App; E-Mail-Benachrichtigungen laufen über den Dienst send_email. Sicherheitsmeldungen (etwa der Hauslüfter läuft zusammen mit Heizung oder Klimaanlage) werden immer gesendet und haben keinen Schalter.",
@@ -703,6 +734,7 @@
       "invalid_notify_service": "Muss im Format domain.service sein (z. B. notify.mobile_app_phone)",
       "schedule_days_required": "Wähle mindestens einen Tag aus",
       "schedule_start_end_equal": "Start- und Endzeit müssen sich unterscheiden",
+      "period_heat_not_below_cool": "Die Heiztemperatur muss unter der Kühltemperatur liegen.",
       "shadow_same_as_primary": "Die Vergleichs-Engine muss sich von der Vorhersage-Engine unterscheiden. Wähle eine andere Engine oder „Keine“.",
       "unknown_engine": "Diese Vorhersage-Engine ist nicht verfügbar.",
       "github_repo_invalid": "Das Repository muss im Format owner/repo angegeben werden (z. B. myuser/MyRepo).",
@@ -865,6 +897,8 @@
     "token_status_configured": "konfiguriert",
     "token_status_not_configured": "nicht konfiguriert",
     "schedule_add_new": "+ Neuen Zeitplan hinzufügen",
+    "period_summary": "{name} — {entity} ({heat} / {cool})",
+    "period_add_new": "+ Neue Komfortzeit hinzufügen",
     "schedule_summary_cool": "{name} — {days} {window} ({cost}, nur Kühlen)",
     "schedule_summary_heat": "{name} — {days} {window} ({cost}, nur Heizen)",
     "schedule_summary_entity": "{name} — {days} {window} ({cost}, nur wenn {entity} an ist)",

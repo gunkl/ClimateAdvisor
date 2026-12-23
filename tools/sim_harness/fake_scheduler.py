@@ -430,6 +430,11 @@ class FakeScheduler:
                 "custom_components.climate_advisor.coordinator.async_track_state_change_event",
                 side_effect=_fake_async_track_state_change_event,
             ),
+            # Issue #2004: the comfort periods' own listener.
+            patch(
+                "custom_components.climate_advisor.comfort_period_runtime.async_track_state_change_event",
+                side_effect=_fake_async_track_state_change_event,
+            ),
             patch(
                 "custom_components.climate_advisor.coordinator.callback",
                 side_effect=lambda fn: fn,

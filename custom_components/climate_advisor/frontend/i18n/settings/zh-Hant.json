@@ -399,6 +399,9 @@
   "settings.tou_during.lower": "調低",
   "settings.tou_lower_by": "調低幅度",
   "settings.tou_during.off": "關閉",
+  "settings.periods.entity": "排程或開/關實體",
+  "settings.periods.heat": "暖氣溫度",
+  "settings.periods.cool": "冷氣溫度",
   "settings.heating_output_entity.description": "選填的測試功能。適用於可調節功率的鍋爐或熱泵：選擇一個 0 到 100 的數值或感測器，表示暖氣的運轉強度（例如調變程度）。Climate Advisor 會依實際輸出學習房屋，而不是把每一分鐘暖氣都算作全功率。無法讀取時，暖氣時間不計入學習。適用於主恆溫器，不改變任何控制；預測仍將暖氣視為全開或關閉。如果暖氣只有開和關，請留空。",
   "settings.heating_output_entity.label": "暖氣輸出 測試版"
 }

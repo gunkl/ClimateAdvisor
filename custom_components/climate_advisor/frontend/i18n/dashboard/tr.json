@@ -1197,5 +1197,6 @@
   "dashboard.status.steer_reason_no_room_counts": "Şu an hiçbir oda sayılmıyor",
   "dashboard.status.steer_reason_starting": "Bir sonraki ısıtma veya soğutma ayarı bekleniyor",
   "dashboard.status.steer_reason_fireplace_room": "Ateş yanarken şömine odası dışarıda bırakılıyor",
-  "dashboard.status.outdoor_forecast": "Tahmin {forecast}{has_corrected, select, yes { · düzeltilmiş {corrected}} other {}}"
+  "dashboard.status.outdoor_forecast": "Tahmin {forecast}{has_corrected, select, yes { · düzeltilmiş {corrected}} other {}}",
+  "dashboard.core.settings_periods": "Konfor dönemleri"
 }

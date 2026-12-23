@@ -1197,5 +1197,6 @@
   "dashboard.status.steer_reason_no_room_counts": "Nessuna stanza conta ora",
   "dashboard.status.steer_reason_starting": "In attesa della prossima impostazione di riscaldamento o raffrescamento",
   "dashboard.status.steer_reason_fireplace_room": "La stanza del camino è esclusa mentre il fuoco arde",
-  "dashboard.status.outdoor_forecast": "Previsione {forecast}{has_corrected, select, yes { · corretta {corrected}} other {}}"
+  "dashboard.status.outdoor_forecast": "Previsione {forecast}{has_corrected, select, yes { · corretta {corrected}} other {}}",
+  "dashboard.core.settings_periods": "Periodi di comfort"
 }

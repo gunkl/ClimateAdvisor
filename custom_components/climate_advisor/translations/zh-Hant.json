@@ -204,6 +204,7 @@
           "occupancy": "在家狀態",
           "schedule": "每日排程",
           "scheduler": "時間電價排程",
+          "comfort_periods": "舒適時段",
           "notifications": "通知",
           "advanced": "學習與行為",
           "classification_thresholds": "當日類型臨界值",
@@ -543,6 +544,36 @@
           "lower_by_f": "僅在「時段內」為「調低」時使用：這個時段內暖氣調低（或冷氣調高）的幅度。預設 2.2 °C（4 °F）。"
         }
       },
+      "comfort_periods": {
+        "title": "舒適時段",
+        "description": "在固定時間使用不同的舒適溫度，例如較溫暖的早晨或在家工作日。先在 Home Assistant 建立排程輔助工具，再於此處新增（已使用 {count}/{max}）。若兩個同時開啟，以清單中的第一個為準。外出、度假、睡眠時間以及在溫控器上的變更優先。",
+        "data": {
+          "period_manage": "管理時段"
+        },
+        "data_description": {
+          "period_manage": "請選擇要編輯的時段，或新增一個時段。"
+        }
+      },
+      "comfort_periods_edit": {
+        "title": "舒適時段",
+        "description": "排程開啟期間，這些溫度會取代您的舒適溫度。時段在排程設定的時間開始。",
+        "data": {
+          "period_name": "名稱",
+          "period_entity": "排程或開/關實體",
+          "period_heat": "暖氣溫度",
+          "period_cool": "冷氣溫度",
+          "period_position": "在清單中的位置",
+          "delete_period": "刪除此時段"
+        },
+        "data_description": {
+          "period_name": "此時段的簡短名稱（例如「早晨」）。",
+          "period_entity": "此項開啟期間，該時段生效。使用排程輔助工具時，計畫也會顯示即將到來的時段。若無法讀取，則使用您平時的舒適溫度。",
+          "period_heat": "此時段的舒適暖氣溫度。必須低於冷氣溫度。",
+          "period_cool": "此時段的舒適冷氣溫度。",
+          "period_position": "1 為第一位。兩個時段同時開啟時，以第一個為準。",
+          "delete_period": "開啟後傳送，即可刪除此時段。"
+        }
+      },
       "notifications": {
         "title": "通知偏好設定",
         "description": "選擇要接收哪些通知，以及透過哪些管道接收。推播通知會傳送到您的行動 App；電子郵件通知則透過 send_email 服務傳送。安全通知（例如全屋風扇與暖氣或冷氣同時運轉）一律會傳送，沒有開關。",
@@ -703,6 +734,7 @@
       "invalid_notify_service": "必須為 domain.service 格式（例如 notify.mobile_app_phone）",
       "schedule_days_required": "請至少選擇一天",
       "schedule_start_end_equal": "開始與結束時間必須不同",
+      "period_heat_not_below_cool": "暖氣溫度必須低於冷氣溫度。",
       "shadow_same_as_primary": "比較引擎必須與預測引擎不同。請選擇其他引擎或「無」。",
       "unknown_engine": "無法使用該預測引擎。",
       "github_repo_invalid": "存放庫必須為 owner/repo 格式（例如 myuser/MyRepo）。",
@@ -865,6 +897,8 @@
     "token_status_configured": "已設定",
     "token_status_not_configured": "未設定",
     "schedule_add_new": "+ 新增排程",
+    "period_summary": "{name} — {entity} ({heat} / {cool})",
+    "period_add_new": "+ 新增時段",
     "schedule_summary_cool": "{name} — {days} {window}（{cost}，僅冷氣）",
     "schedule_summary_heat": "{name} — {days} {window}（{cost}，僅暖氣）",
     "schedule_summary_entity": "{name} — {days} {window}（{cost}，僅在 {entity} 開啟時）",

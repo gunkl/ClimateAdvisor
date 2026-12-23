@@ -3,6 +3,15 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.90] — 2026-12-23
+
+### Added
+- **#2004: Comfort Periods: other temperatures at set times, without an automation.** Under Configure, Comfort Periods, pick a Home Assistant Schedule helper (or any on/off entity) and give it its own heating and cooling temperatures, for example a warmer morning or the days you work from home. Up to 5 per zone; when two are on at once, the first in the list applies. A period starts and ends exactly when its schedule does, and the plan, chart, forecast and briefing show it ahead of time. Away, Vacation, sleep hours and a change at the thermostat come first. If the schedule can't be read, your normal comfort temperatures apply and Climate Advisor tells you. Your comfort temperature settings are never changed, and with no periods nothing is different.
+- The docs recipe "Different temperatures through the day" now also sets the cooling temperature.
+
+### Developer
+- #2004: `comfort_periods.py` (records, `LivePeriods`, `comfort_setting(config, key, at=)`) and `comfort_period_runtime.ComfortPeriodWatch`. Runtime code reads the comfort temperature in force through `comfort_setting`; `test_every_reader_of_the_saved_comfort_setting_is_a_decision` lists the functions that read the saved setting on purpose.
+
 ## [1.0.89] — 2026-12-23
 
 ### Added

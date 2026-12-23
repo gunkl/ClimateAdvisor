@@ -63,6 +63,7 @@ from typing import Any
 
 from . import i18n
 from .automation import _in_sleep_window
+from .comfort_periods import comfort_setting
 from .const import (
     DEFAULT_COMFORT_COOL,
     DEFAULT_COMFORT_HEAT,
@@ -700,12 +701,12 @@ def resolve_tou_phase(
 
     in_sleep_window_at_start = _in_sleep_window(schedule_start, config)
     floor_at_start = resolve_comfort_heat(
-        comfort_heat_raw=float(config.get("comfort_heat", 68.0)),
+        comfort_heat_raw=float(comfort_setting(config, "comfort_heat", 68.0, at=schedule_start)),
         sleep_heat=float(config.get("sleep_heat", 64.0)),
         in_sleep_window=in_sleep_window_at_start,
     )
     ceiling_at_start = resolve_comfort_cool(
-        comfort_cool_raw=float(config.get("comfort_cool", 74.0)),
+        comfort_cool_raw=float(comfort_setting(config, "comfort_cool", 74.0, at=schedule_start)),
         sleep_cool=float(config.get("sleep_cool", 72.0)),
         in_sleep_window=in_sleep_window_at_start,
     )

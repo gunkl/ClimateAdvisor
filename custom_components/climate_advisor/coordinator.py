@@ -128,6 +128,8 @@ from .comfort_family_decision import (
     _native_family,
     decide_comfort_family,
 )
+from .comfort_period_runtime import ComfortPeriodWatch
+from .comfort_periods import comfort_setting, live_periods, saved_config
 from .comfort_stall_decision import StallReason, decide_comfort_stall, stall_margins
 from .confirmed_transition import is_confirmed, resolve_candidate_since
 from .const import (
@@ -1705,6 +1707,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             update_interval=timedelta(minutes=30),
         )
         self.config = config
+        self._comfort_period_watch = ComfortPeriodWatch(self)  # Issue #2004
         # Issue #563 / #1102: config_entry is not passed explicitly, but HA's
         # DataUpdateCoordinator still sets it from the config_entries.current_entry
         # ContextVar during async_setup_entry(), and then registers async_shutdown with
@@ -4403,6 +4406,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._subscribe_occupancy_listeners()
         # Issue #1565: each TOU schedule's enable entity (a change re-resolves the schedules at once)
         self._subscribe_tou_condition_listeners()
+        await self._comfort_period_watch.async_start()  # Issue #2004: before the first plan
         _restored_engine_mode = self.automation_engine._occupancy_mode
         self._seed_unresolved_toggles_from_restored_mode()  # Issue #1739
         self._occupancy_mode = self._compute_occupancy_mode()
@@ -6240,6 +6244,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     )
                 )
 
+    def comfort_period_windows(self, now: datetime, ahead: timedelta) -> tuple[tuple[datetime, datetime, str], ...]:
+        """The comfort periods drawn in a schedule helper from ``now`` on, as (start, end, name) (Issue #2004)."""
+        live = live_periods(self.config)
+        if live is None:
+            return ()
+        return tuple((a, b, p.name or p.entity) for a, b, p in live.windows(now, now + ahead))
+
     def _subscribe_tou_condition_listeners(self) -> None:
         """Issue #1565: listen to every TOU schedule's enable entity (schedules change only through a reload)."""
         schedules = self._stored_schedules(self.config.get("schedules") or [])
@@ -7301,8 +7312,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if outdoor is None:
             return  # No current data — keep classifier's recommendation
 
-        comfort_cool = float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL))
-        comfort_heat = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
+        comfort_cool = float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL))
+        comfort_heat = float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT))
         indoor = self._get_indoor_temp()
 
         reason: str | None = None
@@ -10345,7 +10356,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             c = self._current_classification
             if c is not None:
                 return float(resolve_active_band(c, self.config, occupancy_mode=self._occupancy_mode, now=now).ceiling)
-            return float(self.config["comfort_cool"])
+            return float(comfort_setting(self.config, "comfort_cool"))
         except Exception:  # noqa: BLE001 - no ceiling: only the extreme alert runs
             return None
 
@@ -13717,6 +13728,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 for p in self._tou_peak_windows(now, timedelta(hours=48))
                 if p.start is not None and p.end is not None
             ),
+            comfort_periods=self.comfort_period_windows(now, timedelta(hours=48)),  # Issue #2004
             ceiling_breach=ceiling_breach if isinstance(ceiling_breach, datetime) else None,
             nat_vent_predicted_start=_nv_predicted[0],
             nat_vent_predicted_fan_starts_at=_nv_predicted[1],  # Issue #1876: the start would begin idle
@@ -16153,7 +16165,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             adaptive_thermal_active=adaptive_thermal_active,
             occupancy_mode=self._occupancy_mode,
             nat_vent_plan=self._nat_vent_plan,
-            runtime_config=self.config,
+            runtime_config=saved_config(self.config),  # Issue #2004: the day's plan; its steps name the periods
             # Issue #847/#430: live readings for the WARM/MILD-day comfort_floor
             # sanity check in _warm_day_plan()/_mild_day_plan().
             current_indoor_temp=self._get_indoor_temp(),
@@ -17736,8 +17748,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _conf = _rates.get("confidence_k_passive", _rates.get("confidence", "none"))
         # Issue #1093: the plan's AC-handoff time measures against the ceiling the thermostat is armed
         # with (Prefer savings widens it) -- the engine's single source, not comfort_cool + a margin here.
+        # Issue #2004: a whole-day plan, so it measures against the normal comfort temperatures, not those of a period
+        # that happens to be on now. The live guard and the window advice do read the period.
         _, _armed_ceiling = awake_comfort_edges(
-            self.config, aggressive_savings=bool(self.config.get("aggressive_savings", False))
+            saved_config(self.config), aggressive_savings=bool(self.config.get("aggressive_savings", False))
         )
         if c.day_type == DAY_TYPE_HOT:
             # Issue #876: HOT's own open-time field is window_opportunity_morning_start
@@ -17919,6 +17933,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if not schedule:
             return None, None
         chosen = _band_entry_at(schedule, dt_util.now())
+        if live_periods(getattr(self, "config", None)) is not None:
+            # Issue #2004: a comfort period can start or end inside the hour the cached entry covers.
+            now = dt_util.now()
+            model = self.control_thermal_model(self._thermal_model if self.automation_engine else None)
+            chosen = next(iter(self._build_target_band_for(now, model, [{"datetime": now.isoformat()}])), chosen)
         return chosen.get("lower"), chosen.get("upper")
 
     def _chart_hold_lower_upper_now(self) -> tuple[float | None, float | None]:
@@ -17979,10 +17998,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     def _fan_cycling_band_now(self) -> NatVentBand:
         """The nat-vent band points in force now, from the one pure ``nat_vent_band()`` (Issue #1872)."""
-        comfort_heat = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
+        comfort_heat = float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT))
         return nat_vent_band(
             comfort_heat_raw=comfort_heat,
-            comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+            comfort_cool=float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL)),
             sleep_heat=float(self.config.get(CONF_SLEEP_HEAT, comfort_heat)),
             in_sleep_window=_in_sleep_window(dt_util.now(), self.config),
             hysteresis=float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F)),
@@ -24658,7 +24677,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         actual comfort goal (e.g. "open windows" into a house at its floor with the heat on).
         """
         unit = self.config.get("temp_unit", "fahrenheit")
-        comfort_cool = self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)
+        comfort_cool = comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL)
         fan_mode = self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED)
         fan_enabled = fan_mode != FAN_MODE_DISABLED
 
@@ -25510,8 +25529,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         lower, upper = self._target_band_lower_upper_now()
         if lower is None or upper is None:
             return (
-                float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT)),
-                float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+                float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT)),
+                float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL)),
             )
         return float(lower), float(upper)
 
@@ -28534,6 +28553,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # handles are in _unsub_listeners below).
             self._unsubscribe_occupancy_listeners()
             self._unsubscribe_tou_condition_listeners()  # Issue #1565
+            self._comfort_period_watch.stop()  # Issue #2004
             self._cancel_fan_remote_burst(reason="shutdown")
             self._cancel_pre_cool_trigger()
             if self._whf_unknown_sensor_cancel is not None:  # Issue #1144
@@ -29230,9 +29250,8 @@ def _compute_target_band_schedule(
     sleep_cool = float(config.get("sleep_cool", comfort_cool + DEFAULT_SETBACK_DEPTH_COOL_F))
     # Issue #1087: the awake edges the thermostat is armed with (widened by aggressive savings) -- the
     # chart's wake/sleep ramps interpolate to/from THESE, not the plain comfort edges.
-    awake_heat, awake_cool = awake_comfort_edges(
-        config, aggressive_savings=bool(config.get("aggressive_savings", False))
-    )
+    # Issue #2004: read per timestamp, so a comfort period shows for exactly its hours.
+    _savings = bool(config.get("aggressive_savings", False))
 
     # G1/G2: use compute_bedtime_setback() when thermal model + classification available —
     # the same sleep value the briefing quotes. Issue #1366: an explicit sleep_heat/sleep_cool comes back
@@ -29276,6 +29295,7 @@ def _compute_target_band_schedule(
         else:
             # Home/guest schedule (or future days when away)
             h = ts.hour + ts.minute / 60.0
+            awake_heat, awake_cool = awake_comfort_edges(config, aggressive_savings=_savings, at=ts)
             # I6: normalise h for night-owl schedules
             h_n = h + 24 if (night_owl and h < wake_h) else h
 

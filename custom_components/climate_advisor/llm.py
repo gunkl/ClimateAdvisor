@@ -43,6 +43,7 @@ from . import (
 from . import assistant_helper as ah
 from . import emitter_limiter as el
 from .blower_learning import WOULD_HELP_KEY
+from .comfort_periods import active_period, stored_periods
 from .const import (
     ATTR_FORECAST_HIGH_TOMORROW,
     ATTR_FORECAST_LOW_TOMORROW,
@@ -231,6 +232,7 @@ def _setting_problems(hass: HomeAssistant, entry: ConfigEntry, texts: Mapping[st
         out.append(ah.problem("setting", advice, advice, setting=field, check=key))
     out.extend(_room_offset_problems(config, texts))
     out.extend(_schedule_limit_problems(config, texts))
+    out.extend(_period_problems(hass, config, texts))
     out.extend(_blower_problems(hass, entry))
     out.extend(ah.radiant_only_setting_problems(config))
     out.extend(ah.assistant_entity_problems(config, lambda entity_id: _state(hass, entity_id), texts))
@@ -287,6 +289,18 @@ def _schedule_limit_problems(config: Mapping[str, Any], texts: Mapping[str, str]
         for field, key in schedule_limit_warnings(schedule, dict(config)).items():
             advice = ah.warning_advice(texts.get(f"{ah.DOMAIN_PREFIX}options.error.{key}") or key)
             out.append(ah.problem("setting", advice, advice, setting=field, check=key, schedule=schedule.name))
+    return out
+
+
+def _period_problems(hass: HomeAssistant, config: Mapping[str, Any], texts: Mapping[str, str]) -> list[dict[str, Any]]:
+    """The comfort period form's temperature warnings (Issue #2004), re-run on each saved period."""
+    out: list[dict[str, Any]] = []
+    for period in stored_periods(config):
+        values = {"comfort_heat": period.heat, "comfort_cool": period.cool}
+        for field, key in config_flow._setpoint_warnings(hass, config.get("climate_entity"), values).items():
+            advice = ah.warning_advice(texts.get(f"{ah.DOMAIN_PREFIX}options.error.{key}") or key)
+            setting = f"period_{field.removeprefix('comfort_')}"
+            out.append(ah.problem("setting", advice, advice, setting=setting, check=key, comfort_period=period.name))
     return out
 
 
@@ -679,6 +693,14 @@ def _feature_states(
         out.update(limited)
     if (period := _tou_period(coordinator, config)) is not None:
         out["time_of_use_period"] = period
+    # Issue #2004: only while one is in force
+    if (comfort := active_period(getattr(coordinator, "config", None))) is not None:
+        unit = str(config.get("temp_unit", "fahrenheit"))
+        out["comfort_period"] = {
+            "name": comfort.name,
+            "heat": display_temp(comfort.heat, unit),
+            "cool": display_temp(comfort.cool, unit),
+        }
     out["safety_limits"] = _safety_limits(config)
     if (away_off := _away_off(coordinator, config, texts, second)) is not None:
         out["away_off"] = away_off

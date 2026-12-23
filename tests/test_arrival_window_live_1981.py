@@ -351,6 +351,27 @@ def test_a_thermostat_off_while_away_comes_back_for_the_arrival():
     assert zone.band().floor == 68.0
 
 
+def test_a_thermostat_completely_off_while_away_comes_back_for_the_arrival_only():
+    """Issue #1985: nothing starts it while nobody is expected; the warm-up is still planned ahead for it."""
+    zone = Zone({"away_strategy_main": "full_off_away_vacation"})
+    engine = zone.c.automation_engine
+    engine._away_setback_pending = False  # the 15 minutes after leaving are over
+    with zone.clock.installed():
+        assert engine.full_off_now() and not zone.c._tou_bank_family_allowed("heat")
+    zone.set(4 * H, 5 * H)
+    plan = zone.arrival.plan
+    assert plan.mode == "heat" and START < plan.start_at < START + 4 * H
+    with zone.clock.installed():
+        assert engine.full_off_now()  # still off until then
+    zone.to(plan.start_at - START + timedelta(minutes=1))
+    with zone.clock.installed():
+        assert zone.arrival.preparing and not engine.full_off_now()
+        assert zone.c._tou_bank_family_allowed("heat") and zone.band().floor == 68.0
+    zone.to(5 * H + timedelta(minutes=16))
+    with zone.clock.installed():
+        assert zone.arrival.window is None and engine.full_off_now()
+
+
 PEAK = {"id": "p", "name": "Evening", "days": ["tue"], "start": "16:00", "end": "20:00", "cost_tag": "high"}
 
 

@@ -27,7 +27,7 @@ CONFIG = {
 }
 
 
-async def _house(make_house, units):
+async def _house(make_house, units, **config):
     house = await make_house(
         profile="closed_loop",
         start=datetime(2026, 1, 15, 18, 0, tzinfo=UTC),
@@ -38,7 +38,7 @@ async def _house(make_house, units):
         initial_hvac_mode="heat",
         startup="settled",
         units=units,
-        ca_config=CONFIG,
+        ca_config=CONFIG | config,
     )
     house.hass.states.async_set("input_boolean.home", "off")
     await house.advance(minutes=25)  # leaving counts after 15 minutes
@@ -140,6 +140,20 @@ async def test_the_button_pressed_at_home_or_just_after_leaving(make_house):
     assert house.coordinator.arrival.preparing and round(house.thermostat.setpoint_f) == 68
     await house.advance(minutes=80)
     assert house.coordinator.arrival.window is None and round(house.thermostat.setpoint_f) == 61
+
+
+async def test_a_completely_off_thermostat_is_on_for_the_arrival_only(make_house):
+    """Issue #1985: completely off while nobody is home; expected at a time, it warms the house and rests again."""
+    house = await _house(make_house, "us", away_strategy_main="full_off_away_vacation")
+    assert house.thermostat.mode == "off"
+    now = dt_util.now()
+    await _call(house, "set_arrival_window", earliest=now + timedelta(minutes=90), latest=now + timedelta(minutes=100))
+    await house.advance(minutes=20)
+    assert house.thermostat.mode == "off"
+    await house.advance(minutes=60)
+    assert house.thermostat.mode == "heat" and round(house.thermostat.setpoint_f) == 68
+    await house.advance(minutes=40)
+    assert house.coordinator.arrival.window is None and house.thermostat.mode == "off"
 
 
 async def test_a_linked_room_gets_ready_for_the_main_zones_window(make_house):

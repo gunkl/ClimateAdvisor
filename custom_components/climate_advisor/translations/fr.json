@@ -504,7 +504,7 @@
           "guest_toggle_entity": "Une entité qui indique la présence d’invités. Prévaut sur les modes vacances et absence ; la température de confort est maintenue.",
           "guest_toggle_invert": "À activer si votre interrupteur indique ON lorsque vous n’avez PAS d’invités.",
           "welcome_home_debounce_seconds": "Délai minimal entre deux notifications « Bienvenue à la maison ». Si vous partez et revenez dans ce délai, la notification est supprimée. Mettez 0 pour toujours notifier.",
-          "away_strategy_main": "Ce que fait le thermostat principal quand personne n’est là. Températures d’absence : comme avant. Arrêt : éteint en absence (ou seulement en vacances) ; si aucun autre thermostat ne peut chauffer ou refroidir, il est maintenu à votre température minimale ou maximale sûre, pour que la maison reste protégée même sans Wi-Fi ni Home Assistant. Une porte ou une fenêtre ouverte coupe toujours le chauffage, même sous la température minimale sûre. Les températures sûres se règlent dans Consignes de température ; si l’une est vide, la température de vacances est utilisée. S’applique tout de suite.",
+          "away_strategy_main": "Ce que fait le thermostat principal quand personne n’est là. Températures d’absence : comme avant. Arrêt : éteint en absence (ou seulement en vacances) ; si aucun autre thermostat ne peut chauffer ou refroidir, il est maintenu à votre température minimale ou maximale sûre, pour que la maison reste protégée même sans Wi-Fi ni Home Assistant. Une porte ou une fenêtre ouverte coupe toujours le chauffage, même sous la température minimale sûre. Les températures sûres se règlent dans Consignes de température ; si l’une est vide, la température de vacances est utilisée. S’applique tout de suite. Arrêt complet : jamais démarré tant que personne n’est là, même en secours ou au-delà d’une température sûre ; les canalisations peuvent donc geler en hiver et la maison surchauffer en été. Il prend fin quand quelqu’un est là ou qu’une fenêtre d’arrivée commence.",
           "away_strategy_second": "La même chose pour le thermostat supplémentaire. Exemple : la chaudière sur Arrêt, la pompe à chaleur aux températures d’absence ; si la pompe à chaleur ne répond plus, la chaudière ne démarre que sous la température minimale sûre. S’applique tout de suite.",
           "arrival_grace_minutes": "Minutes pendant lesquelles la maison reste confortable après la fin d’une fenêtre d’arrivée sans personne à la maison. Elle revient ensuite aux températures Absent ou Vacances. Une fenêtre d’arrivée se définit avec l’action « Définir une fenêtre d’arrivée ». S’applique aussitôt."
         }
@@ -821,7 +821,8 @@
       "room_sleep_duplicate": "Une autre pièce pilote déjà le chauffage et la climatisation pendant le sommeil. Une seule pièce peut être le capteur de la chambre.",
       "room_fireplace_duplicate": "Une autre pièce contient déjà la cheminée. Une seule pièce peut l'avoir.",
       "away_off_safety_heat_blank_warning": "Un thermostat est réglé sur Arrêt quand personne n’est là et la température minimale sûre est vide : il est donc maintenu à la température de chauffage de vacances. Réglez une température minimale sûre pour économiser davantage. Validez à nouveau pour conserver ce choix.",
-      "away_off_safety_cool_blank_warning": "Un thermostat est réglé sur Arrêt quand personne n’est là et la température maximale sûre est vide : il est donc maintenu à la température de climatisation de vacances. Réglez une température maximale sûre pour économiser davantage. Validez à nouveau pour conserver ce choix."
+      "away_off_safety_cool_blank_warning": "Un thermostat est réglé sur Arrêt quand personne n’est là et la température maximale sûre est vide : il est donc maintenu à la température de climatisation de vacances. Réglez une température maximale sûre pour économiser davantage. Validez à nouveau pour conserver ce choix.",
+      "away_full_off_warning": "Arrêt complet : Climate Advisor ne démarrera pas ce thermostat tant que personne n’est là, même en secours ou au-delà d’une température sûre. Les canalisations peuvent geler en hiver et la maison peut surchauffer en été. Validez à nouveau pour conserver ce choix."
     }
   },
   "issues": {
@@ -1416,7 +1417,9 @@
       "options": {
         "setback": "Températures d’absence",
         "off_vacation": "Arrêt en vacances",
-        "off_away_vacation": "Arrêt en absence ou en vacances"
+        "off_away_vacation": "Arrêt en absence ou en vacances",
+        "full_off_vacation": "Arrêt complet en vacances (sans protection)",
+        "full_off_away_vacation": "Arrêt complet en absence ou en vacances (sans protection)"
       }
     }
   },

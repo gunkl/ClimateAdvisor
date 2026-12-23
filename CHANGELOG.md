@@ -11,6 +11,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Developer
 - #1981: `arrival_window.py` (pure) and `arrival_window_live.py` (`coordinator.arrival`); band context `arrival`; the lead time is `early_start.resolve_early_start`'s. Services `set_arrival_window` / `clear_arrival_window` return the window. New state key `arrival_window`, setting `arrival_grace_minutes`. The simulator gains an `arrival_window` event; its occupancy events now also reach `coordinator.arrival`.
 
+## [1.0.105] — 2026-12-23
+
+### Added
+- **#1985: A thermostat can be completely off while nobody is home.** Under **When away** in Configure > Occupancy, each thermostat has two more choices: **Completely off on vacation** and **Completely off when away or on vacation**. That thermostat is turned off and never started while nobody is home: not past a safe temperature, not as a backup, and not before high-cost hours. **Nothing protects the house then: pipes can freeze in winter, and it can overheat in summer.** You are asked to confirm, and Status says what is left without protection. It ends when someone is home. It is never the default, and the existing choices work as before.
+
+### Developer
+- #1985: `HOLD_FULL_OFF` has no release limit and is never ignored by a takeover; the families only that thermostat could do are unserved with reason `away_off`. `AutomationEngine._refuse_full_off_start` is the last check before a climate command is sent. Older versions read the new values as Away temperatures. Two new scenarios are pending review.
+
 ## [1.0.104] — 2026-12-23
 
 ### Added

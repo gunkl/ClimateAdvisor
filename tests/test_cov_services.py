@@ -111,7 +111,7 @@ class TestArrivalWindow:
 
     def test_set_answers_with_the_window_and_clear_with_whether_there_was_one(self, zone):
         coord, entry_id, fake_hass = zone
-        coord.async_request_refresh = AsyncMock()
+        coord._spawn = lambda coro: coro.close()  # the display refresh
         answer = _call(fake_hass, "set_arrival_window", self._window(entry_id, 2))
         assert answer["arrival_window"]["state"] == "set" and coord.arrival.window is not None
         assert _call(fake_hass, "clear_arrival_window", {"entry_id": entry_id}) == {"cleared": True}

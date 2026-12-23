@@ -1040,8 +1040,8 @@ class ClimateAdvisorAutomationStateView(HomeAssistantView):
 
 
 def _linked_turns_hint(coordinator: Any) -> int | None:
-    """How many turns a day "Take Turns While Home" allows, while a linked room would learn faster with it (Issue
-    #1986); None when there is nothing to say."""
+    """How many tests a day "Test Each Heater While Home" allows, for a linked room that is not learned yet and may
+    gain from it (Issue #1986); None when there is nothing to say."""
     try:
         runner = linked_group_live.runner_for(coordinator)
         is_room = main_zone_id(coordinator.config) is not None

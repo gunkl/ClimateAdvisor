@@ -1,6 +1,6 @@
 {
   "name": "linked_zone_waits_while_another_runs_alone_1986",
-  "description": "Issue #1986: linked zones take turns to learn what each device does. While the bedroom heats alone for an hour this zone waits 3 F below its own 68 F target, then heats to its own target again at once. The decision is stated by the linked_share event; tests/test_linked_turns_1986.py covers when a turn happens.",
+  "description": "Issue #1986: linked zones are sometimes tested one at a time, to learn what each device does. While the bedroom heats alone for an hour this zone waits 3 F below its own 68 F target, then heats to its own target again at once. The decision is stated by the linked_share event; tests/test_linked_turns_1986.py covers when a turn happens.",
   "config": {
     "comfort_heat": 68,
     "comfort_cool": 76,
@@ -126,7 +126,7 @@
     "observed_behavior": "65 F from 12:10, 68 F from 13:10.",
     "expected_behavior": "Occupant view: for about an hour one device does the work, and then my zone is heated as usual.",
     "effectiveness": "Fails if the turn does not reach the thermostat or does not end.",
-    "alignment": "docs/configuration-options.md (Taking turns to learn faster); linked_group.py.",
+    "alignment": "docs/configuration-options.md (Testing each heater on its own); linked_group.py.",
     "user_outcome": "If this regressed, no device would be learned on its own, or a zone would stay cool."
   },
   "source": "synthetic: Issue #1986",

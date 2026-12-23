@@ -377,8 +377,8 @@
     host.innerHTML = html;
   }
 
-  // Issue #1986: under the closed "Your house" row, so it is seen without opening it: how a linked room learns its own
-  // device faster (gone once learned, or once turns while home are on).
+  // Issue #1986: under the closed "Your house" row, so it is seen without opening it: a linked room's own device is not
+  // learned yet (gone once it is, or once tests while home are on).
   function renderLinkedHint() {
     var el = $('an-linked-hint'), n = D.learning && D.learning.linked_turns_hint;
     el.hidden = !n;

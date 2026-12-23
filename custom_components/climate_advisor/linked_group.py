@@ -26,9 +26,10 @@ Rules, in this order:
 2. **Who goes first** (``Link.heating`` / ``Link.cooling``). The zone that waits holds ``STAND_BACK_F`` short of its
    target. After ``STEP_IN_AFTER_S`` still more than ``STEP_IN_BELOW_F`` short of it, it steps in and runs to its own
    target. It never waits for a zone that cannot do the job now.
-3. **Taking turns.** One zone runs alone for a bounded time while the others hold back, only when that zone needs to run
-   anyway and the others are close to their targets. It ends at once when another zone gets too far from its target.
-   Only the zones the caller names take part (``turns``): away by default, at home when the room allows it.
+3. **Taking turns** (for the user: testing each device on its own). One zone runs alone for a bounded time while the
+   others hold back, only when that zone needs to run anyway and the others are close to their targets. It ends at once
+   when another zone gets too far from its target. Only the zones the caller names take part (``turns``): away by
+   default, at home when the room allows it.
 
 Temperatures are internal degrees F.
 """
@@ -167,7 +168,6 @@ class LinkedGroup:
     turn: Turn | None = None
     turn_ended: datetime | None = None
     turns_day: str | None = None
-    turn_wants: frozenset[str] | None = None
     turns_today: int = 0
     last_turn: dict[str, datetime] = field(default_factory=dict)
 
@@ -179,14 +179,16 @@ class LinkedGroup:
         now: datetime,
         home: bool,
         turns: Mapping[str, frozenset[str]] | None = None,
+        turn_wants: Mapping[str, frozenset[str]] | None = None,
         house: str = HOUSE_EACH,
         standing_in: frozenset[str] = frozenset(),
     ) -> dict[str, Share]:
         """Each zone's share now. ``views``: the main zone and its room zones; ``links``: the room zones' links.
 
         ``home``: whether anyone is home. ``turns``: for heating and cooling, the zones that may take turns now
-        (:func:`turn_members`). ``house`` / ``standing_in``: the house-wide heating choice and the zones that heat
-        anyway for an unavailable one (``HouseTakeover``).
+        (:func:`turn_members`);
+        ``turn_wants``: those whose own device still needs time alone (None: all of them).
+        ``house`` / ``standing_in``: the house-wide heating choice and the zones that heat anyway for an unavailable one (``HouseTakeover``).
         """
         shares = {v.zone: NO_SHARE for v in views}
         if len(views) < 2 or not links:
@@ -223,7 +225,7 @@ class LinkedGroup:
             views = [replace(v, can=v.can - {FAMILY_HEAT}) for v in views]
         by_zone = {v.zone: v for v in views}
         turns = turns if turns is not None and self.direction is None else {}
-        self._take_turns(views, now=now, home=home, turns=turns)
+        self._take_turns(views, now=now, home=home, turns=turns, wants=turn_wants)
         for view in views:
             mine = shares[view.zone]
             if mine.why == WHY_OPPOSITE:
@@ -310,7 +312,13 @@ class LinkedGroup:
         return first
 
     def _take_turns(
-        self, views: Sequence[ZoneView], *, now: datetime, home: bool, turns: Mapping[str, frozenset[str]]
+        self,
+        views: Sequence[ZoneView],
+        *,
+        now: datetime,
+        home: bool,
+        turns: Mapping[str, frozenset[str]],
+        wants: Mapping[str, frozenset[str]] | None,
     ) -> None:
         """Rule 3: end the running turn when it is over, else start one when it costs nobody comfort."""
         day = now.date().isoformat()
@@ -342,7 +350,7 @@ class LinkedGroup:
                 members = turns.get(family, frozenset())
                 if view.zone not in members or family not in view.can or need is None or need <= 0:
                     continue
-                if self.turn_wants is not None and view.zone not in self.turn_wants:
+                if wants is not None and view.zone not in wants.get(family, ()):
                     continue
                 others = [v for v in views if v.zone != view.zone and v.zone in members and family in v.can]
                 close = all((n := v.need_f(family)) is not None and n <= TURN_OTHERS_CLOSE_F for v in others)

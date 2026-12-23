@@ -442,8 +442,8 @@
   "settings.enum.linked_cooling_order.together": "Birlikte",
   "settings.enum.linked_cooling_order.room_first": "Önce bu oda",
   "settings.enum.linked_cooling_order.main_first": "Önce ana bölge",
-  "settings.linked_turns_when_home.label": "Evdeyken sırayla çalış",
-  "settings.linked_turns_when_home.description": "Her cihazı tek başına öğrenmek için bu oda ve ana bölge bazen sırayla çalışır: biri, zaten çalışması gerektiğinde yaklaşık bir saat tek başına çalışır. Kapalı: yalnızca evde kimse yokken; gündüz neredeyse hiç soğumayan bir evde bu nadiren işe yarar. Açık: siz evde ve uyanıkken de, günde en fazla 4 kez. Daha hızlı öğrenir ve bekleyen bölge hedefinden biraz daha serin veya sıcak olabilir.",
+  "settings.linked_turns_when_home.label": "Evdeyken her ısıtıcıyı ayrı test et",
+  "settings.linked_turns_when_home.description": "Climate Advisor, her birinin etkisini öğrenmek için bazen her ısıtma veya soğutma cihazını yaklaşık bir saat ayrı ayrı test eder; diğer bölge bu sırada bekler. Kapalı: yalnızca evde kimse yokken; sıradan günlerde bu genellikle hiç test olmaması demektir. Açık: siz evde ve uyanıkken de, günde en fazla 4 kez. Bu yolla öğrenmek çok uzun sürebilir ve yalnızca bazı evlerde, çoğunlukla ılıman havada ısı pompalarında işe yarar. Ana bölge biraz daha sık fazla serin olabilir.",
   "settings.arrival_grace_minutes.label": "Varış aralığı ek süresi",
   "settings.arrival_grace_minutes.description": "Varış aralığı evde kimse yokken bittikten sonra evin kaç dakika konforlu tutulacağı. Ardından Dışarıda veya Tatil sıcaklıklarına dönülür."
 }

@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from custom_components.climate_advisor import linked_group_live as live
+from custom_components.climate_advisor.comfort_periods import LIVE_KEY, LivePeriods
 from custom_components.climate_advisor.linked_zones import TURN_LEARNED_ALONE_H, alone_hours, still_to_learn
 
 NOW = datetime(2026, 1, 20, 14, 0, tzinfo=UTC)
@@ -42,8 +43,8 @@ def test_rows_without_the_main_zone_a_bad_time_or_from_long_ago_do_not_count():
 
 def test_a_job_is_learned_once_each_device_ran_alone_long_enough():
     own = _rows("heating", 0.0, TURN_LEARNED_ALONE_H + 1, NOW - timedelta(days=2))
-    assert still_to_learn(own, NOW) == {"heat", "cool"}
-    assert still_to_learn([*own, *_rows("idle", 1.0, TURN_LEARNED_ALONE_H + 1)], NOW) == {"cool"}
+    assert still_to_learn(own, NOW) == ({"cool"}, {"heat", "cool"})
+    assert still_to_learn([*own, *_rows("idle", 1.0, TURN_LEARNED_ALONE_H + 1)], NOW) == ({"cool"}, {"cool"})
 
 
 def _zone(entry: str, occupancy: str = "away", **kw):
@@ -54,6 +55,7 @@ def _zone(entry: str, occupancy: str = "away", **kw):
         _occupancy_mode=occupancy,
         config=config,
         early=kw.pop("early", None),
+        arrival=kw.pop("arrival", None),
         _chart_log=SimpleNamespace(raw_entries=lambda: kw.get("rows", [])),
         _tou_bank_owns_setpoint=lambda: kw.get("bank", False),
         _tou_peak_now=lambda: SimpleNamespace(adjusts=kw.get("peak", False)),
@@ -65,7 +67,15 @@ def _zone(entry: str, occupancy: str = "away", **kw):
 def _turns(main, room, now: datetime = NOW, families: frozenset[str] = frozenset({"heat"})):
     runner = live.LinkedGroupRunner(main)
     runner.families = lambda _c: families  # type: ignore[method-assign]
-    return runner.turns({"main": main, "room": room}, now).get("heat", frozenset())
+    return runner.turns({"main": main, "room": room}, now)[0].get("heat", frozenset())
+
+
+class _InPeriod(LivePeriods):
+    def __init__(self) -> None:
+        pass
+
+    def active(self, _at=None):
+        return SimpleNamespace(value=lambda _key: 70.0)
 
 
 ON = {"linked_turns_when_home": True}
@@ -82,8 +92,27 @@ ON = {"linked_turns_when_home": True}
         ({"peak": True}, {}, False),
         ({}, {"bank": True}, False),
         ({"early": SimpleNamespace(running=object())}, {}, False),
+        ({"config": {LIVE_KEY: _InPeriod()}}, {}, False),
+        ({}, {"config": {LIVE_KEY: _InPeriod()}}, False),
+        ({"arrival": SimpleNamespace(preparing=True)}, {}, False),
+        ({}, {"arrival": SimpleNamespace(preparing=True)}, False),
+        ({"arrival": SimpleNamespace(preparing=False)}, {}, True),
     ],
-    ids=["away", "vacation", "home", "someone in the room", "home allowed", "high cost", "pre-heating", "early start"],
+    ids=[
+        "away",
+        "vacation",
+        "home",
+        "someone in the room",
+        "home allowed",
+        "high cost",
+        "pre-heating",
+        "early start",
+        "comfort period",
+        "room comfort period",
+        "arrival",
+        "room arrival",
+        "no arrival yet",
+    ],
 )
 def test_who_may_take_turns(main, room, expected):
     assert _turns(_zone("main", **main), _zone("room", **room)) == (
@@ -114,6 +143,31 @@ def test_the_hint_shows_only_while_learning_is_unfinished_and_turns_wait_for_an_
 
     assert hint(_zone("room"))
     assert not hint(_zone("room", config=ON))
+    assert not hint(_zone("room", config={"heating_system": "radiators"})), "no gain in homes with radiators"
     mild = _zone("room")
     mild.current_classification = SimpleNamespace(hvac_mode="off")
     assert not hint(mild)
+
+
+def test_only_the_device_that_still_needs_time_alone_is_tested():
+    own_done = _rows("heating", 0.0, TURN_LEARNED_ALONE_H + 1, NOW - timedelta(days=2))
+    main_done = _rows("idle", 1.0, TURN_LEARNED_ALONE_H + 1)
+    for rows, wanted in (([], {"main", "room"}), (own_done, {"main"}), (main_done, {"room"})):
+        runner = live.LinkedGroupRunner(_zone("main"))
+        runner.families = lambda _c: frozenset({"heat"})  # type: ignore[method-assign]
+        members, wants = runner.turns({"main": runner._main, "room": _zone("room", rows=rows)}, NOW)
+        assert members["heat"] == {"main", "room"}, "the other one still waits"
+        assert wants == {"heat": wanted, "cool": frozenset()}
+
+
+def test_no_hint_while_one_system_heats_the_house_or_on_a_cooling_day():
+    def hint(main, mode: str = "heat") -> bool:
+        runner = live.LinkedGroupRunner(main)
+        runner.families = lambda _c: frozenset({"heat", "cool"})  # type: ignore[method-assign]
+        room = _zone("room")
+        room.current_classification = SimpleNamespace(hvac_mode=mode)
+        return runner.learning_hint(room)
+
+    assert hint(_zone("main"))
+    assert not hint(_zone("main"), "cool")
+    assert not hint(_zone("main", config={"linked_house_heating": "main_zone"}))

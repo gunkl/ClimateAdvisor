@@ -3,6 +3,16 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.114] — 2026-12-23
+
+### Added
+- **#1986: Linked zones can test each heater on its own.** To learn what a room's own heater or cooler does apart from the main zone's, one of them sometimes runs alone for about an hour while the other waits. By default that happens only while nobody is home. **Test Each Heater While Home**, a switch on the room (off by default), also allows it while you are home and awake, up to 4 times a day.
+- **Learning this way may take a very long time, and it only helps in some homes.** In simulated homes, tests while nobody was home hardly ever happened and helped nothing measurable. Allowed at home, they mostly helped heat pumps in mild weather, did nothing measurable for boilers, and the main zone was too cool slightly more often. [What to expect](docs/configuration-options.md#testing-each-heater-on-its-own).
+- **Tests give way to everything else:** sleep hours at home, high-cost hours, comfort periods, an expected arrival, an open window, a change you made yourself, a thermostat that is completely off, the House Heating choice and your safe temperatures.
+
+### Developer
+- #1986: `linked_group.LinkedGroup.decide(turns=..., turn_wants=...)` (rule 3), `linked_zones.alone_hours` / `still_to_learn`, `LinkedGroupRunner.turns` / `learning_hint`, setting `linked_turns_when_home` (older versions ignore it). Only a device with fewer than 10 hours alone in 60 days is tested. Learning payload `linked_turns_hint`; assistant field `tests_each_heater_while_home`. New pending scenario `linked_zone_waits_while_another_runs_alone_1986`.
+
 ## [1.0.113] — 2026-12-23
 
 ### Fixed

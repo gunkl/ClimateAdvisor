@@ -442,8 +442,8 @@
   "settings.enum.linked_cooling_order.together": "A la vez",
   "settings.enum.linked_cooling_order.room_first": "Esta habitación primero",
   "settings.enum.linked_cooling_order.main_first": "Zona principal primero",
-  "settings.linked_turns_when_home.label": "Turnarse en casa",
-  "settings.linked_turns_when_home.description": "Para aprender cada equipo por separado, esta habitación y la zona principal a veces se turnan: uno funciona solo durante cerca de una hora cuando de todos modos tiene que funcionar. Desactivado: solo cuando no hay nadie en casa, lo que rara vez ayuda si la casa apenas se enfría durante el día. Activado: también cuando estás en casa y despierto, hasta 4 veces al día. Aprende más rápido, y la zona que espera puede quedar un poco más fría o más cálida que su objetivo.",
+  "settings.linked_turns_when_home.label": "Probar cada calefactor por separado en casa",
+  "settings.linked_turns_when_home.description": "Climate Advisor a veces prueba cada equipo de calefacción o refrigeración por separado durante cerca de una hora, para aprender qué hace cada uno, mientras la otra zona espera. Desactivado: solo cuando no hay nadie en casa, lo que en días normales suele significar ninguna prueba. Activado: también cuando estás en casa y despierto, hasta 4 veces al día. Aprender así puede llevar muchísimo tiempo y solo ayuda en algunas casas, sobre todo con bombas de calor y tiempo suave. La zona principal puede quedar demasiado fría con algo más de frecuencia.",
   "settings.arrival_grace_minutes.label": "Margen de la ventana de llegada",
   "settings.arrival_grace_minutes.description": "Minutos que la casa sigue confortable cuando termina una ventana de llegada sin nadie en casa. Después vuelve a las temperaturas de Fuera o Vacaciones."
 }

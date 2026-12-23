@@ -263,3 +263,18 @@ def test_changing_the_choice_ends_a_stand_in():
     assert _stand(take, _views("r1"), 11)
     assert not _stand(take, _views("r1"), 12, house=HOUSE_EACH)
     assert take.missing is None
+
+
+def test_only_a_device_that_still_needs_time_alone_starts_a_test_per_job():
+    group, views = LinkedGroup(), [_zone("main", 69.8), _zone("room", 69.8)]
+    none = {"heat": frozenset(), "cool": frozenset({"main", "room"})}
+    assert not any(s.any for s in _decide(group, views, turns=ALL, turn_wants=none).values())
+    shares = _decide(group, views, turns=ALL, turn_wants={"heat": frozenset({"room"})})
+    assert group.turn is not None and group.turn.zone == "room"
+    assert shares["main"].back_heat_f == TURN_HOLD_BACK_F and not shares["room"].any
+
+
+def test_no_heating_test_while_one_system_heats_the_house():
+    group, views = LinkedGroup(), [_zone("main", 69.8, equipment=BOTH), _zone("room", 69.8, equipment=BOTH)]
+    _decide(group, views, turns=ALL, house=HOUSE_MAIN)
+    assert group.turn is None

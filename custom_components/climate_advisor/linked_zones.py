@@ -210,10 +210,12 @@ def alone_hours(rows: Iterable[Mapping[str, Any]], now: datetime) -> dict[str, t
     return {family: (own / 3600.0, near / 3600.0) for family, (own, near) in seconds.items()}
 
 
-def still_to_learn(rows: Iterable[Mapping[str, Any]], now: datetime) -> frozenset[str]:
-    """The jobs (``heat`` / ``cool``) a room has not yet been seen doing alone, and its main zone alone, for long
-    enough to tell the two apart (Issue #1986)."""
-    return frozenset(f for f, hours in alone_hours(rows, now).items() if min(hours) < TURN_LEARNED_ALONE_H)
+def still_to_learn(rows: Iterable[Mapping[str, Any]], now: datetime) -> tuple[frozenset[str], frozenset[str]]:
+    """``(the room's device, the main zone's)``: the jobs (``heat`` / ``cool``) each has not yet been seen doing alone
+    for long enough to tell the two apart (Issue #1986)."""
+    hours = alone_hours(rows, now)
+    own, near = (frozenset(f for f, h in hours.items() if h[side] < TURN_LEARNED_ALONE_H) for side in (0, 1))
+    return own, near
 
 
 def usual_duty_by_hour(rows: Iterable[Mapping[str, Any]], now: datetime) -> tuple[float, ...]:

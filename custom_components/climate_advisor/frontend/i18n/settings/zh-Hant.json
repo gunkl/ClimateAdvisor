@@ -442,8 +442,8 @@
   "settings.enum.linked_cooling_order.together": "同時",
   "settings.enum.linked_cooling_order.room_first": "此房間優先",
   "settings.enum.linked_cooling_order.main_first": "主要區域優先",
-  "settings.linked_turns_when_home.label": "在家時輪流運作",
-  "settings.linked_turns_when_home.description": "為了單獨學習每台設備，此房間和主要區域有時會輪流運作：在本來就需要運作時，其中一台單獨運作約一小時。關閉：僅在家中沒人時進行；如果家裡白天幾乎不降溫，這很少有幫助。開啟：您在家且醒著時也進行，每天最多 4 次。學習更快，等待的區域可能比目標略涼或略熱。",
+  "settings.linked_turns_when_home.label": "在家時單獨測試每台供暖設備",
+  "settings.linked_turns_when_home.description": "為了了解每台設備的效果，Climate Advisor 有時會單獨測試每台供暖或製冷設備約一小時，另一個區域在此期間等待。關閉：僅在家中沒人時進行，平常日子通常沒有測試。開啟：您在家且醒著時也進行，每天最多 4 次。這種學習方式可能需要很長時間，而且只對部分家庭有幫助，主要是天氣溫和時的熱泵。主要區域偏冷的時候可能會略多一些。",
   "settings.arrival_grace_minutes.label": "到家時段寬限時間",
   "settings.arrival_grace_minutes.description": "到家時段結束且無人在家時，家裡繼續保持舒適的分鐘數。之後恢復離家或度假溫度。"
 }

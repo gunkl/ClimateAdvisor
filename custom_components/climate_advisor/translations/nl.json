@@ -104,7 +104,7 @@
           "linked_follow_high_cost": "Piekuren volgen",
           "linked_heating_order": "Verwarmingsvolgorde",
           "linked_cooling_order": "Koelvolgorde",
-          "linked_turns_when_home": "Afwisselen als je thuis bent"
+          "linked_turns_when_home": "Elk verwarmingstoestel apart testen als je thuis bent"
         },
         "data_description": {
           "linked_main_zone": "De zone die deze kamer ook verwarmt of koelt. De kamer houdt eigen temperaturen, tijden en leergegevens, en leert het eigen apparaat los van de warmte van de hoofdzone.",
@@ -112,7 +112,7 @@
           "linked_follow_high_cost": "Aan: deze kamer gebruikt de tariefschema's van de hoofdzone. Heeft de hoofdzone die niet, dan blijven die van de kamer in gebruik.",
           "linked_heating_order": "Wie eerst verwarmt als deze kamer en de hoofdzone allebei warmte nodig hebben. Wie wacht, blijft iets koeler dan het doel en doet mee als het na een uur nog koel is. Alleen gebruikt zolang Huisverwarming in de hoofdzone op Elke zone in eigen volgorde staat. Geldt meteen.",
           "linked_cooling_order": "Wie eerst koelt als deze kamer en de hoofdzone allebei koeling nodig hebben. Wie wacht, blijft iets warmer dan het doel en doet mee als het na een uur nog warm is. Geldt meteen.",
-          "linked_turns_when_home": "Om elk apparaat apart te leren, wisselen deze kamer en de hoofdzone elkaar soms af: één draait ongeveer een uur alleen, wanneer het toch al moet draaien. Uit: alleen als er niemand thuis is, wat zelden helpt in een huis dat overdag nauwelijks afkoelt. Aan: ook als je thuis en wakker bent, tot 4 keer per dag. Het leert sneller, en de zone die wacht kan iets koeler of warmer worden dan het doel."
+          "linked_turns_when_home": "Climate Advisor test soms elk verwarmings- of koeltoestel ongeveer een uur apart, om te leren wat elk toestel doet, terwijl de andere zone wacht. Uit: alleen als er niemand thuis is, op gewone dagen dus meestal geen tests. Aan: ook als je thuis en wakker bent, tot 4 keer per dag. Zo leren kan heel lang duren en helpt alleen in sommige huizen, vooral bij warmtepompen in zacht weer. De hoofdzone kan iets vaker te koel zijn."
         }
       },
       "occupancy": {
@@ -617,7 +617,7 @@
           "linked_follow_high_cost": "Piekuren volgen",
           "linked_heating_order": "Verwarmingsvolgorde",
           "linked_cooling_order": "Koelvolgorde",
-          "linked_turns_when_home": "Afwisselen als je thuis bent"
+          "linked_turns_when_home": "Elk verwarmingstoestel apart testen als je thuis bent"
         },
         "data_description": {
           "linked_main_zone": "De zone die deze kamer ook verwarmt of koelt. De kamer houdt eigen temperaturen, tijden en leergegevens, en leert het eigen apparaat los van de warmte van de hoofdzone.",
@@ -625,7 +625,7 @@
           "linked_follow_high_cost": "Aan: deze kamer gebruikt de tariefschema's van de hoofdzone. Heeft de hoofdzone die niet, dan blijven die van de kamer in gebruik.",
           "linked_heating_order": "Wie eerst verwarmt als deze kamer en de hoofdzone allebei warmte nodig hebben. Wie wacht, blijft iets koeler dan het doel en doet mee als het na een uur nog koel is. Alleen gebruikt zolang Huisverwarming in de hoofdzone op Elke zone in eigen volgorde staat. Geldt meteen.",
           "linked_cooling_order": "Wie eerst koelt als deze kamer en de hoofdzone allebei koeling nodig hebben. Wie wacht, blijft iets warmer dan het doel en doet mee als het na een uur nog warm is. Geldt meteen.",
-          "linked_turns_when_home": "Om elk apparaat apart te leren, wisselen deze kamer en de hoofdzone elkaar soms af: één draait ongeveer een uur alleen, wanneer het toch al moet draaien. Uit: alleen als er niemand thuis is, wat zelden helpt in een huis dat overdag nauwelijks afkoelt. Aan: ook als je thuis en wakker bent, tot 4 keer per dag. Het leert sneller, en de zone die wacht kan iets koeler of warmer worden dan het doel."
+          "linked_turns_when_home": "Climate Advisor test soms elk verwarmings- of koeltoestel ongeveer een uur apart, om te leren wat elk toestel doet, terwijl de andere zone wacht. Uit: alleen als er niemand thuis is, op gewone dagen dus meestal geen tests. Aan: ook als je thuis en wakker bent, tot 4 keer per dag. Zo leren kan heel lang duren en helpt alleen in sommige huizen, vooral bij warmtepompen in zacht weer. De hoofdzone kan iets vaker te koel zijn."
         }
       },
       "linked_house": {

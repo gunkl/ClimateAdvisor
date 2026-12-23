@@ -442,8 +442,8 @@
   "settings.enum.linked_cooling_order.together": "Razem",
   "settings.enum.linked_cooling_order.room_first": "Najpierw ten pokój",
   "settings.enum.linked_cooling_order.main_first": "Najpierw strefa główna",
-  "settings.linked_turns_when_home.label": "Praca na zmianę przy domownikach",
-  "settings.linked_turns_when_home.description": "Aby poznać każde urządzenie osobno, ten pokój i strefa główna czasem pracują na zmianę: jedno działa samo przez około godzinę, gdy i tak musi działać. Wył.: tylko gdy nikogo nie ma w domu, co rzadko pomaga, jeśli dom w ciągu dnia prawie się nie wychładza. Wł.: także gdy jesteś w domu i nie śpisz, do 4 razy dziennie. Nauka idzie szybciej, a strefa, która czeka, może być nieco chłodniejsza lub cieplejsza od celu.",
+  "settings.linked_turns_when_home.label": "Testuj każde ogrzewanie osobno, gdy ktoś jest w domu",
+  "settings.linked_turns_when_home.description": "Climate Advisor czasem testuje każde urządzenie grzewcze lub chłodzące osobno przez około godzinę, aby poznać działanie każdego z nich, a druga strefa w tym czasie czeka. Wył.: tylko gdy nikogo nie ma w domu, czyli w zwykłe dni zazwyczaj wcale. Wł.: także gdy jesteś w domu i nie śpisz, do 4 razy dziennie. Taka nauka może trwać bardzo długo i pomaga tylko w niektórych domach, głównie z pompą ciepła przy łagodnej pogodzie. W strefie głównej może być nieco częściej zbyt chłodno.",
   "settings.arrival_grace_minutes.label": "Zapas po oknie przyjazdu",
   "settings.arrival_grace_minutes.description": "Ile minut dom pozostaje komfortowy po zakończeniu okna przyjazdu, gdy nikogo nie ma w domu. Potem wracają temperatury trybu Poza domem lub Wakacje."
 }

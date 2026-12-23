@@ -1220,5 +1220,5 @@
   "dashboard.week.empty": "{period} has no times yet: its schedule is empty.",
   "dashboard.week.unreadable": "{period}: its schedule can’t be read right now.",
   "dashboard.week.unreadable_effect": "Your normal comfort temperatures apply until it can be read again.",
-  "dashboard.analysis.model.linked_turns_hint": "This room''s own device is not learned yet. Taking turns while nobody is home rarely helps if your home hardly cools down during the day. Turn on “Take Turns While Home” in Settings to learn faster: up to {count, number} turns a day, never during sleep hours."
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor can''t tell yet what this room''s own heater does. It tests each heater on its own only while nobody is home, which is rare, so learning this way may take a very long time. “Test Each Heater While Home” in Settings also allows up to {count, number} tests a day while you are home and awake. That mostly helps heat pumps in mild weather, and the main zone may be too cool slightly more often."
 }

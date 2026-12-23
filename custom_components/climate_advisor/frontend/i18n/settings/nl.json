@@ -442,8 +442,8 @@
   "settings.enum.linked_cooling_order.together": "Samen",
   "settings.enum.linked_cooling_order.room_first": "Deze kamer eerst",
   "settings.enum.linked_cooling_order.main_first": "Hoofdzone eerst",
-  "settings.linked_turns_when_home.label": "Afwisselen als je thuis bent",
-  "settings.linked_turns_when_home.description": "Om elk apparaat apart te leren, wisselen deze kamer en de hoofdzone elkaar soms af: één draait ongeveer een uur alleen, wanneer het toch al moet draaien. Uit: alleen als er niemand thuis is, wat zelden helpt in een huis dat overdag nauwelijks afkoelt. Aan: ook als je thuis en wakker bent, tot 4 keer per dag. Het leert sneller, en de zone die wacht kan iets koeler of warmer worden dan het doel.",
+  "settings.linked_turns_when_home.label": "Elk verwarmingstoestel apart testen als je thuis bent",
+  "settings.linked_turns_when_home.description": "Climate Advisor test soms elk verwarmings- of koeltoestel ongeveer een uur apart, om te leren wat elk toestel doet, terwijl de andere zone wacht. Uit: alleen als er niemand thuis is, op gewone dagen dus meestal geen tests. Aan: ook als je thuis en wakker bent, tot 4 keer per dag. Zo leren kan heel lang duren en helpt alleen in sommige huizen, vooral bij warmtepompen in zacht weer. De hoofdzone kan iets vaker te koel zijn.",
   "settings.arrival_grace_minutes.label": "Uitloop van het aankomstvenster",
   "settings.arrival_grace_minutes.description": "Minuten dat het huis comfortabel blijft nadat een aankomstvenster eindigt zonder dat er iemand thuis is. Daarna gelden weer de temperaturen voor Afwezig of Vakantie."
 }

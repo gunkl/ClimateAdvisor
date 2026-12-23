@@ -1220,5 +1220,5 @@
   "dashboard.week.empty": "{period} n’a pas encore d’horaires : son planning est vide.",
   "dashboard.week.unreadable": "{period} : son planning est illisible pour le moment.",
   "dashboard.week.unreadable_effect": "Vos températures de confort habituelles s’appliquent jusqu’à ce qu’il soit de nouveau lisible.",
-  "dashboard.analysis.model.linked_turns_hint": "L’appareil de cette pièce n’est pas encore appris. Alterner quand personne n’est à la maison aide rarement si votre maison se refroidit peu en journée. Activez « Alterner en présence » dans Paramètres pour apprendre plus vite : jusqu’à {count, number} fois par jour, jamais pendant les heures de sommeil."
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor ne sait pas encore ce que fait le chauffage propre à cette pièce. Il ne teste chaque chauffage seul que lorsque personne n’est à la maison, ce qui est rare : apprendre ainsi peut prendre très longtemps. « Tester chaque chauffage seul en présence » dans Paramètres permet aussi jusqu’à {count, number} tests par jour quand vous êtes à la maison et éveillé. Cela aide surtout les pompes à chaleur par temps doux, et la zone principale peut être trop fraîche un peu plus souvent."
 }

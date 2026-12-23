@@ -91,7 +91,7 @@ await check('learned rates stored in F per hour show in the install unit (C inst
   assert.match(text, /Sun adds up to 2\.0°C an hour/, text);
 });
 
-await check('linked zones (#1986): how to learn faster shows only while the server says so', async () => {
+await check('linked zones (#1986): the hint about separate tests shows only while the server says so', async () => {
   const hint = async (learning) => {
     const b = await boot('nd_analysis.js', { learning, engines: ENGINES(), event_log: { events: [] }, chart_data: {} }, 'celsius');
     b.mods.analysis.refresh();
@@ -101,7 +101,7 @@ await check('linked zones (#1986): how to learn faster shows only while the serv
   };
   const shown = await hint({ linked_turns_hint: 4 });
   assert.equal(shown.hidden, false);
-  assert.match(shown.textContent, /up to 4 turns a day/);
+  assert.match(shown.textContent, /up to 4 tests a day/);
   for (const none of [{}, { linked_turns_hint: null }]) assert.equal((await hint(none)).hidden, true);
 });
 

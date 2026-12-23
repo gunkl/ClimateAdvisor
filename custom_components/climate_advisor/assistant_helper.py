@@ -1388,9 +1388,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             ),
             GuideStep(
                 ("linked_turns_when_home",),
-                "To learn each device on its own, the two sometimes take turns running alone for about an hour. Off, "
-                "that happens only while nobody is home, which rarely helps in a home that hardly cools down during "
-                "the day; on, it also happens while you are home and awake.",
+                "Optional. To learn what each heater or cooler does, one is sometimes tested on its own for about an "
+                "hour while the other waits. Off, that happens only while nobody is home, which on ordinary days "
+                "usually means no tests; on, also while you are home and awake. Learning this way may take a very "
+                "long time and only helps in some homes, mostly heat pumps in mild weather. The main zone may be too "
+                "cool slightly more often, so don't recommend it as a quick fix.",
             ),
             GuideStep(
                 ("linked_house_heating",),
@@ -1434,7 +1436,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Does the linked room get ready for our arrival too?",
             "Which heater goes first, the one in the bedroom or the main one?",
             "Why does one zone wait while the other one is cooling?",
-            "How can the bedroom heater be learned faster next to the main heating?",
+            "Why did only the bedroom heater run for an hour while the main zone waited?",
+            "Should I let it test each heater on its own while we are home?",
+            "How long does it take to learn what the room's own heater does?",
         ),
     ),
     "comfort_periods": FeatureGuide(

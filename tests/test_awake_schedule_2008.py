@@ -453,3 +453,23 @@ def test_a_comfort_period_shows_on_the_chart_inside_that_days_own_hours():
     hours = [_at(25, "14:00"), _at(25, "23:30"), _at(26, "14:00")]
     band = _compute_target_band_schedule(hours, {**config, LIVE_KEY: live_}, "home", now)
     assert [(b["lower"], b["upper"]) for b in band] == [(73, 78), (64, 80), (70, 76)]
+
+
+@pytest.mark.parametrize(
+    ("config", "says"),
+    [
+        ({"awake_schedule_entity": ENTITY}, "your normal Wake-up Time and Bedtime apply"),
+        (
+            {"comfort_periods": [{"id": "m", "name": "Morning", "entity": ENTITY, "heat": 71, "cool": 77}]},
+            "your normal comfort temperatures apply",
+        ),
+    ],
+)
+def test_an_unreadable_schedule_is_reported_with_what_applies_instead(config, says):
+    from custom_components.climate_advisor import entity_health as eh
+
+    gone = SimpleNamespace(states=SimpleNamespace(get=lambda _entity: None))
+    (issue,) = [i for i in eh.run_entity_health_sweep(gone, config) if i.entity_id == ENTITY]
+    assert says in eh.entity_health_consequence(issue)
+    ok = SimpleNamespace(states=SimpleNamespace(get=lambda _entity: SimpleNamespace(state="on", attributes={})))
+    assert [i for i in eh.run_entity_health_sweep(ok, config) if i.entity_id == ENTITY] == []

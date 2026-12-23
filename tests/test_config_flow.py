@@ -2230,6 +2230,7 @@ class TestOptionsFlowMenu:
             "occupancy",
             "schedule",
             "scheduler",
+            "comfort_periods",
             "notifications",
             "advanced",
             "classification_thresholds",

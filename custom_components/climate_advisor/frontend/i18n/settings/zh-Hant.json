@@ -397,5 +397,8 @@
   "settings.tou_during.normal": "正常",
   "settings.tou_during.lower": "調低",
   "settings.tou_lower_by": "調低幅度",
-  "settings.tou_during.off": "關閉"
+  "settings.tou_during.off": "關閉",
+  "settings.periods.entity": "排程或開/關實體",
+  "settings.periods.heat": "暖氣溫度",
+  "settings.periods.cool": "冷氣溫度"
 }

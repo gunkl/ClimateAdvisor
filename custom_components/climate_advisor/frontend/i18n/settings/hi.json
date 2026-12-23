@@ -397,5 +397,8 @@
   "settings.tou_during.normal": "सामान्य",
   "settings.tou_during.lower": "कम करें",
   "settings.tou_lower_by": "इतना कम करें",
-  "settings.tou_during.off": "बंद"
+  "settings.tou_during.off": "बंद",
+  "settings.periods.entity": "शेड्यूल या चालू/बंद एंटिटी",
+  "settings.periods.heat": "हीटिंग तापमान",
+  "settings.periods.cool": "कूलिंग तापमान"
 }

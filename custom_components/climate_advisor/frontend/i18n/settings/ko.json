@@ -397,5 +397,8 @@
   "settings.tou_during.normal": "보통",
   "settings.tou_during.lower": "낮춤",
   "settings.tou_lower_by": "낮출 폭",
-  "settings.tou_during.off": "끔"
+  "settings.tou_during.off": "끔",
+  "settings.periods.entity": "일정 또는 켜기/끄기 구성요소",
+  "settings.periods.heat": "난방 온도",
+  "settings.periods.cool": "냉방 온도"
 }

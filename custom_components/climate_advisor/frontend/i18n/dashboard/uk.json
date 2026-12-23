@@ -1191,5 +1191,6 @@
   "dashboard.status.steer_reason_no_room_counts": "Зараз не враховується жодна кімната",
   "dashboard.status.steer_reason_starting": "Очікування наступного налаштування опалення чи охолодження",
   "dashboard.status.steer_reason_fireplace_room": "Кімнату з каміном не враховано, поки горить вогонь",
-  "dashboard.status.outdoor_forecast": "Прогноз {forecast}{has_corrected, select, yes { · уточнений {corrected}} other {}}"
+  "dashboard.status.outdoor_forecast": "Прогноз {forecast}{has_corrected, select, yes { · уточнений {corrected}} other {}}",
+  "dashboard.core.settings_periods": "Періоди комфорту"
 }

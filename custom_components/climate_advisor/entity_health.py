@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from . import i18n
+from .comfort_periods import period_entities
 from .const import (
     CONF_FAN_ENTITY,
     CONF_FAN_MODE,
@@ -67,8 +68,12 @@ NOTIFY_SERVICE_PLACEHOLDER = "notify"  # the domain only: language-neutral, like
 TOU_CONDITION_CONFIG_KEY = "schedules.condition_entity"
 TOU_CONDITION_NAME = i18n.Msg("notify.entity.tou_schedule_condition")  # the translatable "friendly name"
 TOU_CONDITION_CRITICALITY = "optional"
+# Issue #2004: each comfort period's schedule or on/off entity.
+COMFORT_PERIOD_CONFIG_KEY = "comfort_periods.entity"
+COMFORT_PERIOD_NAME = i18n.Msg("notify.entity.comfort_period")
+COMFORT_PERIOD_CRITICALITY = "degraded"
 # The list-valued keys: every member gets its own transition/debounce slot (Issue #1181).
-_LIST_CONFIG_KEYS = frozenset({DOOR_WINDOW_SENSORS_CONFIG_KEY, TOU_CONDITION_CONFIG_KEY})
+_LIST_CONFIG_KEYS = frozenset({DOOR_WINDOW_SENSORS_CONFIG_KEY, TOU_CONDITION_CONFIG_KEY, COMFORT_PERIOD_CONFIG_KEY})
 
 
 @dataclass(frozen=True)
@@ -118,6 +123,8 @@ def entity_health_consequence_msg(
     if issue.config_key == TOU_CONDITION_CONFIG_KEY:
         # Issue #1565: a schedule's enable entity that cannot be read fails open.
         return i18n.Msg("notify.entity_consequence_tou_condition")
+    if issue.config_key == COMFORT_PERIOD_CONFIG_KEY:
+        return i18n.Msg("notify.entity_consequence_comfort_period")  # Issue #2004: the normal temperatures apply
     if issue.config_key == CONF_OUTDOOR_AIR_BLOCK_ENTITY:
         # Issue #1867 (owner decision): an unreadable "Outdoor air not suitable" entity never blocks.
         return i18n.Msg("notify.entity_consequence_outdoor_air")
@@ -340,6 +347,15 @@ def run_entity_health_sweep(hass: Any, config: dict) -> list[EntityHealthIssue]:
             TOU_CONDITION_CONFIG_KEY,
             TOU_CONDITION_NAME,
             TOU_CONDITION_CRITICALITY,
+        )
+    )
+    issues.extend(
+        _sweep_entity_list(
+            hass,
+            period_entities(config),
+            COMFORT_PERIOD_CONFIG_KEY,
+            COMFORT_PERIOD_NAME,
+            COMFORT_PERIOD_CRITICALITY,
         )
     )
 

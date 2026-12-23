@@ -204,6 +204,7 @@
           "occupancy": "Presenza",
           "schedule": "Programma",
           "scheduler": "Pianificatore tariffe a fasce orarie",
+          "comfort_periods": "Periodi di comfort",
           "notifications": "Notifiche",
           "advanced": "Apprendimento e comportamento",
           "classification_thresholds": "Soglie dei tipi di giornata",
@@ -541,6 +542,36 @@
           "lower_by_f": "Usato solo se Durante il periodo è Abbassa: di quanto il riscaldamento viene abbassato (o il raffrescamento alzato) in questo periodo. Predefinito 2,2 °C (4 °F)."
         }
       },
+      "comfort_periods": {
+        "title": "Periodi di comfort",
+        "description": "Usa altre temperature di comfort a orari fissi, ad esempio un mattino più caldo o una giornata di lavoro da casa. Crea un aiutante pianificazione in Home Assistant, poi aggiungilo qui ({count} di {max} in uso). Se due sono attivi insieme, vale il primo dell’elenco. Fuori casa, Vacanza, le ore di sonno e una modifica al termostato hanno la precedenza.",
+        "data": {
+          "period_manage": "Gestisci periodo"
+        },
+        "data_description": {
+          "period_manage": "Scegli un periodo da modificare oppure aggiungine uno nuovo."
+        }
+      },
+      "comfort_periods_edit": {
+        "title": "Periodo di comfort",
+        "description": "Mentre la pianificazione è attiva, queste temperature sostituiscono le tue temperature di comfort. Il periodo inizia all’orario della pianificazione.",
+        "data": {
+          "period_name": "Nome",
+          "period_entity": "Pianificazione o entità on/off",
+          "period_heat": "Temperatura di riscaldamento",
+          "period_cool": "Temperatura di raffreddamento",
+          "period_position": "Posto nell’elenco",
+          "delete_period": "Elimina questo periodo"
+        },
+        "data_description": {
+          "period_name": "Un nome breve per questo periodo (ad es. “Mattina”).",
+          "period_entity": "Il periodo vale mentre questa è attiva. Con un aiutante pianificazione, il programma mostra anche i periodi in arrivo. Se non è leggibile, valgono le tue normali temperature di comfort.",
+          "period_heat": "La temperatura di comfort in riscaldamento durante questo periodo. Deve essere inferiore a quella di raffreddamento.",
+          "period_cool": "La temperatura di comfort in raffreddamento durante questo periodo.",
+          "period_position": "1 è il primo. Se due periodi sono attivi insieme, vale il primo.",
+          "delete_period": "Attiva e invia per eliminare questo periodo."
+        }
+      },
       "notifications": {
         "title": "Preferenze di notifica",
         "description": "Scegli quali notifiche ricevere e su quali canali. Le notifiche push vanno alla tua app mobile; quelle via e-mail passano dal servizio send_email. Gli avvisi di sicurezza (ad esempio il ventilatore della casa acceso insieme a riscaldamento o aria condizionata) vengono sempre inviati e non hanno un interruttore.",
@@ -701,6 +732,7 @@
       "invalid_notify_service": "Deve avere il formato dominio.servizio (ad es. notify.mobile_app_phone)",
       "schedule_days_required": "Seleziona almeno un giorno",
       "schedule_start_end_equal": "L’ora di inizio e quella di fine devono essere diverse",
+      "period_heat_not_below_cool": "La temperatura di riscaldamento deve essere inferiore a quella di raffreddamento.",
       "shadow_same_as_primary": "Il motore di confronto deve essere diverso dal motore di previsione. Scegli un altro motore o Nessuno.",
       "unknown_engine": "Questo motore di previsione non è disponibile.",
       "github_repo_invalid": "Il repository deve essere nel formato proprietario/repository (ad es. mionome/MioRepo).",
@@ -863,6 +895,8 @@
     "token_status_configured": "configurato",
     "token_status_not_configured": "non configurato",
     "schedule_add_new": "+ Aggiungi un nuovo programma",
+    "period_summary": "{name} — {entity} ({heat} / {cool})",
+    "period_add_new": "+ Aggiungi un nuovo periodo",
     "schedule_summary_cool": "{name} — {days} {window} ({cost}, solo raffrescamento)",
     "schedule_summary_heat": "{name} — {days} {window} ({cost}, solo riscaldamento)",
     "schedule_summary_entity": "{name} — {days} {window} ({cost}, solo se {entity} è attivo)",

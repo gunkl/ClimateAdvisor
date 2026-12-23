@@ -204,6 +204,7 @@
           "occupancy": "Presença",
           "schedule": "Horário",
           "scheduler": "Agendador de tarifas",
+          "comfort_periods": "Períodos de conforto",
           "notifications": "Notificações",
           "advanced": "Aprendizagem e comportamento",
           "classification_thresholds": "Limites por tipo de dia",
@@ -541,6 +542,36 @@
           "lower_by_f": "Usado apenas quando Durante o período é Reduzir: quanto mais baixo o aquecimento (ou mais alto o arrefecimento) é ajustado neste período. Predefinição 2,2 °C (4 °F)."
         }
       },
+      "comfort_periods": {
+        "title": "Períodos de conforto",
+        "description": "Use outras temperaturas de conforto a horas fixas, por exemplo uma manhã mais quente ou um dia de teletrabalho. Crie um auxiliar de horário no Home Assistant e adicione-o aqui ({count} de {max} em uso). Se dois estiverem ligados ao mesmo tempo, aplica-se o primeiro da lista. Ausente, Férias, as horas de sono e uma alteração no termóstato têm prioridade.",
+        "data": {
+          "period_manage": "Gerir período"
+        },
+        "data_description": {
+          "period_manage": "Escolha um período para editar ou adicione um novo."
+        }
+      },
+      "comfort_periods_edit": {
+        "title": "Período de conforto",
+        "description": "Enquanto o horário estiver ligado, estas temperaturas substituem as suas temperaturas de conforto. O período começa à hora do horário.",
+        "data": {
+          "period_name": "Nome",
+          "period_entity": "Horário ou entidade ligar/desligar",
+          "period_heat": "Temperatura de aquecimento",
+          "period_cool": "Temperatura de arrefecimento",
+          "period_position": "Lugar na lista",
+          "delete_period": "Eliminar este período"
+        },
+        "data_description": {
+          "period_name": "Um nome curto para este período (por ex., “Manhã”).",
+          "period_entity": "O período aplica-se enquanto isto estiver ligado. Com um auxiliar de horário, o plano também mostra os próximos períodos. Se não puder ser lido, aplicam-se as suas temperaturas de conforto normais.",
+          "period_heat": "A temperatura de conforto em aquecimento durante este período. Tem de ser inferior à de arrefecimento.",
+          "period_cool": "A temperatura de conforto em arrefecimento durante este período.",
+          "period_position": "1 é o primeiro. Se dois períodos estiverem ligados ao mesmo tempo, aplica-se o primeiro.",
+          "delete_period": "Ative e envie para eliminar este período."
+        }
+      },
       "notifications": {
         "title": "Preferências de notificação",
         "description": "Escolha as notificações que recebe e em que canais. As notificações push vão para a aplicação móvel; as notificações por email seguem pelo serviço send_email. Os avisos de segurança (por exemplo, a ventoinha da casa a funcionar com o aquecimento ou o ar condicionado) são sempre enviados e não têm interruptor.",
@@ -701,6 +732,7 @@
       "invalid_notify_service": "Tem de estar no formato domínio.serviço (por exemplo, notify.mobile_app_phone)",
       "schedule_days_required": "Selecione pelo menos um dia",
       "schedule_start_end_equal": "A hora de início e a de fim têm de ser diferentes",
+      "period_heat_not_below_cool": "A temperatura de aquecimento tem de ser inferior à de arrefecimento.",
       "shadow_same_as_primary": "O motor de comparação tem de ser diferente do motor de previsão. Escolha outro motor ou Nenhum.",
       "unknown_engine": "Esse motor de previsão não está disponível.",
       "github_repo_invalid": "O repositório tem de estar no formato owner/repo (por exemplo, myuser/MyRepo).",
@@ -863,6 +895,8 @@
     "token_status_configured": "configurado",
     "token_status_not_configured": "não configurado",
     "schedule_add_new": "+ Adicionar novo horário",
+    "period_summary": "{name} — {entity} ({heat} / {cool})",
+    "period_add_new": "+ Adicionar novo período",
     "schedule_summary_cool": "{name} — {days} {window} ({cost}, só arrefecimento)",
     "schedule_summary_heat": "{name} — {days} {window} ({cost}, só aquecimento)",
     "schedule_summary_entity": "{name} — {days} {window} ({cost}, só quando {entity} estiver ligado)",

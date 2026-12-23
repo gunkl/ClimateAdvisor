@@ -204,6 +204,7 @@
           "occupancy": "Aanwezigheid",
           "schedule": "Schema",
           "scheduler": "Tariefplanner (TOU)",
+          "comfort_periods": "Comfortperiodes",
           "notifications": "Notificaties",
           "advanced": "Leren en gedrag",
           "classification_thresholds": "Drempels voor dagtypen",
@@ -541,6 +542,36 @@
           "lower_by_f": "Alleen gebruikt als Tijdens de periode Verlagen is: hoeveel lager de verwarming (of hoger de koeling) wordt gezet tijdens deze periode. Standaard 2,2 °C (4 °F)."
         }
       },
+      "comfort_periods": {
+        "title": "Comfortperiodes",
+        "description": "Gebruik op vaste tijden andere comforttemperaturen, bijvoorbeeld een warmere ochtend of een thuiswerkdag. Maak in Home Assistant een schemahelper en voeg die hier toe ({count} van {max} in gebruik). Staan er twee tegelijk aan, dan geldt de eerste in de lijst. Afwezig, Vakantie, slaapuren en een wijziging op de thermostaat gaan voor.",
+        "data": {
+          "period_manage": "Periode beheren"
+        },
+        "data_description": {
+          "period_manage": "Kies een periode om te bewerken of voeg een nieuwe toe."
+        }
+      },
+      "comfort_periods_edit": {
+        "title": "Comfortperiode",
+        "description": "Zolang het schema aan staat, vervangen deze temperaturen je comforttemperaturen. De periode begint op de tijd van het schema.",
+        "data": {
+          "period_name": "Naam",
+          "period_entity": "Schema of aan/uit-entiteit",
+          "period_heat": "Verwarmingstemperatuur",
+          "period_cool": "Koeltemperatuur",
+          "period_position": "Plaats in de lijst",
+          "delete_period": "Deze periode verwijderen"
+        },
+        "data_description": {
+          "period_name": "Een korte naam voor deze periode (bijv. ‘Ochtend’).",
+          "period_entity": "De periode geldt zolang dit aan staat. Met een schemahelper toont het plan ook de komende periodes. Als dit niet te lezen is, gelden je normale comforttemperaturen.",
+          "period_heat": "De comforttemperatuur bij verwarmen tijdens deze periode. Moet onder de koeltemperatuur liggen.",
+          "period_cool": "De comforttemperatuur bij koelen tijdens deze periode.",
+          "period_position": "1 is de eerste. Staan er twee periodes tegelijk aan, dan geldt de eerste.",
+          "delete_period": "Schakel in en verstuur om deze periode te verwijderen."
+        }
+      },
       "notifications": {
         "title": "Notificatievoorkeuren",
         "description": "Kies welke notificaties je ontvangt en via welke kanalen. Pushnotificaties gaan naar je mobiele app; e-mailnotificaties lopen via de service send_email. Veiligheidsmeldingen (bijvoorbeeld de huisventilator die draait terwijl verwarming of airco aan is) worden altijd gestuurd en hebben geen schakelaar.",
@@ -701,6 +732,7 @@
       "invalid_notify_service": "Moet het formaat domain.service hebben (bijv. notify.mobile_app_phone)",
       "schedule_days_required": "Selecteer minstens één dag",
       "schedule_start_end_equal": "Begin- en eindtijd moeten verschillen",
+      "period_heat_not_below_cool": "De verwarmingstemperatuur moet onder de koeltemperatuur liggen.",
       "shadow_same_as_primary": "De vergelijkingsengine moet verschillen van de voorspellingsengine. Kies een andere engine of Geen.",
       "unknown_engine": "Die voorspellingsengine is niet beschikbaar.",
       "github_repo_invalid": "De repository moet het formaat owner/repo hebben (bijv. myuser/MyRepo).",
@@ -863,6 +895,8 @@
     "token_status_configured": "ingesteld",
     "token_status_not_configured": "niet ingesteld",
     "schedule_add_new": "+ Nieuw schema toevoegen",
+    "period_summary": "{name} — {entity} ({heat} / {cool})",
+    "period_add_new": "+ Nieuwe periode toevoegen",
     "schedule_summary_cool": "{name} — {days} {window} ({cost}, alleen koelen)",
     "schedule_summary_heat": "{name} — {days} {window} ({cost}, alleen verwarmen)",
     "schedule_summary_entity": "{name} — {days} {window} ({cost}, alleen als {entity} aan staat)",

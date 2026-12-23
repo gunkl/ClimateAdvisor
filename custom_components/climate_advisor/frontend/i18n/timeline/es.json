@@ -209,5 +209,11 @@
   "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}: Horas punta: apaga la refrigeración, como máximo {edge}, hasta las {end}.",
   "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "Horas punta: apaga la refrigeración, como máximo {edge}, hasta las {end}.",
   "timeline.next_automation.tou_peak_off_start.heat": "Empieza la tarifa alta — calefacción apagada hasta {temp}",
-  "timeline.next_automation.tou_peak_off_start.cool": "Empieza la tarifa alta — refrigeración apagada hasta {temp}"
+  "timeline.next_automation.tou_peak_off_start.cool": "Empieza la tarifa alta — refrigeración apagada hasta {temp}",
+  "timeline.step.setpoint_change.comfort_period_start": "{t}: empieza el periodo de confort {name}, CA mantiene la casa entre {floor} y {ceiling}.",
+  "timeline.step.setpoint_change.comfort_period_end": "{t}: termina el periodo de confort {name}, CA vuelve al rango de {floor} a {ceiling}.",
+  "timeline.step_short.setpoint_change.comfort_period_start": "Empieza el periodo de confort {name}: mantiene la casa entre {floor} y {ceiling}.",
+  "timeline.step_short.setpoint_change.comfort_period_end": "Termina el periodo de confort {name}: vuelve al rango de {floor} a {ceiling}.",
+  "timeline.next_automation.comfort_period_start": "Empieza el periodo de confort {name} — de {floor} a {ceiling}",
+  "timeline.next_automation.comfort_period_end": "Termina el periodo de confort {name} — de nuevo de {floor} a {ceiling}"
 }

@@ -124,5 +124,7 @@
   "notify.bedtime_close_windows": "{room, select, house {Cierre las ventanas antes de dormir: la casa bajaría a unos {temp} por la mañana.} other {Cierre las ventanas antes de dormir: el dormitorio bajaría a unos {temp} por la mañana.}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — cierre las ventanas antes de dormir",
   "notify.heat_source_away_off_held": "{source} no responde. {other} está en Apagado mientras no hay nadie y solo arranca si la habitación pasa {side, select, heat {baje de {low}} cool {pase de {high}} other {baje de {low} o pase de {high}}}.",
-  "notify.heat_source_away_off_lifted": "La habitación pasó de {limit}, así que {other}, en Apagado mientras no hay nadie, ahora {side, select, cool {enfría} other {calienta}} para mantenerla hasta que {source} vuelva a responder."
+  "notify.heat_source_away_off_lifted": "La habitación pasó de {limit}, así que {other}, en Apagado mientras no hay nadie, ahora {side, select, cool {enfría} other {calienta}} para mantenerla hasta que {source} vuelva a responder.",
+  "notify.entity.comfort_period": "Horario del periodo de confort",
+  "notify.entity_consequence_comfort_period": "Climate Advisor no puede saber si está activado, así que se aplican tus temperaturas de confort normales hasta que vuelva a informar."
 }

@@ -124,5 +124,7 @@
   "notify.bedtime_close_windows": "{room, select, house {Close the windows before bed — the house would drop to about {temp} by morning.} other {Close the windows before bed — the bedroom would drop to about {temp} by morning.}}",
   "notify.title.bedtime_close_windows": "Climate Advisor — close the windows before bed",
   "notify.heat_source_away_off_held": "{source} is not responding. {other} is set to Off while nobody is home and starts only if the room goes {side, select, heat {below {low}} cool {above {high}} other {below {low} or above {high}}}.",
-  "notify.heat_source_away_off_lifted": "The room passed {limit}, so {other}, set to Off while nobody is home, now {side, select, cool {cools} other {heats}} to hold it until {source} responds again."
+  "notify.heat_source_away_off_lifted": "The room passed {limit}, so {other}, set to Off while nobody is home, now {side, select, cool {cools} other {heats}} to hold it until {source} responds again.",
+  "notify.entity.comfort_period": "Comfort period schedule",
+  "notify.entity_consequence_comfort_period": "Climate Advisor can't tell whether it is on, so your normal comfort temperatures apply until it reports again."
 }

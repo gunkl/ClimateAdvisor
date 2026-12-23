@@ -22,6 +22,7 @@ from homeassistant.components.http import HomeAssistantView
 
 from . import log_capture
 from .api import _ambiguous_zone_payload, _error_body, _get_coordinator
+from .comfort_periods import live_periods, stored_periods
 from .const import CONF_GITHUB_REPO, CONF_GITHUB_TOKEN, CONFIG_METADATA, DOMAIN
 from .room_steering import CONF_SCHEDULE_END, CONF_SCHEDULE_START, WHEN_SCHEDULE, parse_clock, room_drives, room_when
 from .room_targets import room_settings_view
@@ -128,9 +129,25 @@ def build_settings_extra(config: dict[str, Any]) -> dict[str, Any]:
             schedules.append(row)
 
     repo = config.get(CONF_GITHUB_REPO) or ""
+    live = live_periods(config)
     return {
         "changed": changed,
         "schedules": schedules,
+        # Issue #2004: the comfort periods in priority order, and the next 7 days of those drawn in a schedule helper.
+        "comfort_periods": [
+            {
+                "name": p.name,
+                "entity": p.entity,
+                "heat": display_temp(p.heat, unit),
+                "cool": display_temp(p.cool, unit),
+                "unit": UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT]),
+            }
+            for p in stored_periods(config)
+        ],
+        "comfort_period_week": [
+            {"start": a.isoformat(), "end": b.isoformat(), "name": p.name, "entity": p.entity}
+            for a, b, p in (live.week_ahead() if live is not None else ())
+        ],
         "rooms": [room_settings_entry(room, unit) for room in stored_rooms(config)],
         "github": {
             "repo": repo,

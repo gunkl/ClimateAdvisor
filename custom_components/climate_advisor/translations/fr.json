@@ -204,6 +204,7 @@
           "occupancy": "Présence",
           "schedule": "Planification",
           "scheduler": "Planificateur heures pleines/creuses",
+          "comfort_periods": "Périodes de confort",
           "notifications": "Notifications",
           "advanced": "Apprentissage et comportement",
           "classification_thresholds": "Seuils des types de journée",
@@ -541,6 +542,36 @@
           "lower_by_f": "Utilisé seulement si Pendant la période vaut Réduit : de combien le chauffage est abaissé (ou la climatisation relevée) pendant cette période. Par défaut 2,2 °C (4 °F)."
         }
       },
+      "comfort_periods": {
+        "title": "Périodes de confort",
+        "description": "Utilisez d'autres températures de confort à heures fixes, par exemple une matinée plus chaude ou un jour de télétravail. Créez une entrée de type planning dans Home Assistant, puis ajoutez-la ici ({count} sur {max} utilisées). Si deux sont actives en même temps, la première de la liste s'applique. L'absence, les vacances, les heures de sommeil et un réglage au thermostat passent avant.",
+        "data": {
+          "period_manage": "Gérer la période"
+        },
+        "data_description": {
+          "period_manage": "Choisissez une période à modifier ou ajoutez-en une nouvelle."
+        }
+      },
+      "comfort_periods_edit": {
+        "title": "Période de confort",
+        "description": "Tant que le planning est actif, ces températures remplacent vos températures de confort. La période commence à l'heure du planning.",
+        "data": {
+          "period_name": "Nom",
+          "period_entity": "Planning ou entité marche/arrêt",
+          "period_heat": "Température de chauffage",
+          "period_cool": "Température de climatisation",
+          "period_position": "Place dans la liste",
+          "delete_period": "Supprimer cette période"
+        },
+        "data_description": {
+          "period_name": "Un nom court pour cette période (par ex. « Matin »).",
+          "period_entity": "La période s'applique tant que ceci est activé. Avec un planning, le programme affiche aussi les périodes à venir. Si l'entité est illisible, vos températures de confort habituelles s'appliquent.",
+          "period_heat": "La température de confort en chauffage pendant cette période. Doit être inférieure à celle de climatisation.",
+          "period_cool": "La température de confort en climatisation pendant cette période.",
+          "period_position": "1 est la première. Si deux périodes sont actives en même temps, la première s'applique.",
+          "delete_period": "Activez et validez pour supprimer cette période."
+        }
+      },
       "notifications": {
         "title": "Préférences de notification",
         "description": "Choisissez les notifications que vous recevez et sur quels canaux. Les notifications push vont vers votre application mobile ; les notifications par e-mail passent par le service send_email. Les avis de sécurité (par exemple le ventilateur de maison qui tourne avec le chauffage ou la climatisation) sont toujours envoyés et n’ont pas d’interrupteur.",
@@ -701,6 +732,7 @@
       "invalid_notify_service": "Doit être au format domaine.service (p. ex. notify.mobile_app_phone)",
       "schedule_days_required": "Sélectionnez au moins un jour",
       "schedule_start_end_equal": "L’heure de début et l’heure de fin doivent être différentes",
+      "period_heat_not_below_cool": "La température de chauffage doit être inférieure à la température de climatisation.",
       "shadow_same_as_primary": "Le moteur de comparaison doit être différent du moteur de prévision. Choisissez un autre moteur ou Aucun.",
       "unknown_engine": "Ce moteur de prévision n’est pas disponible.",
       "github_repo_invalid": "Le dépôt doit être au format propriétaire/dépôt (p. ex. monutilisateur/MonDepot).",
@@ -863,6 +895,8 @@
     "token_status_configured": "configuré",
     "token_status_not_configured": "non configuré",
     "schedule_add_new": "+ Ajouter un planning",
+    "period_summary": "{name} — {entity} ({heat} / {cool})",
+    "period_add_new": "+ Ajouter une période",
     "schedule_summary_cool": "{name} — {days} {window} ({cost}, climatisation uniquement)",
     "schedule_summary_heat": "{name} — {days} {window} ({cost}, chauffage uniquement)",
     "schedule_summary_entity": "{name} — {days} {window} ({cost}, seulement si {entity} est activé)",

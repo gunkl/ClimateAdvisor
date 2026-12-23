@@ -1191,5 +1191,6 @@
   "dashboard.status.steer_reason_no_room_counts": "当前没有房间计入",
   "dashboard.status.steer_reason_starting": "正在等待下一次制热或制冷设置",
   "dashboard.status.steer_reason_fireplace_room": "火燃烧期间壁炉房间被排除",
-  "dashboard.status.outdoor_forecast": "预报 {forecast}{has_corrected, select, yes { · 校正后 {corrected}} other {}}"
+  "dashboard.status.outdoor_forecast": "预报 {forecast}{has_corrected, select, yes { · 校正后 {corrected}} other {}}",
+  "dashboard.core.settings_periods": "舒适时段"
 }

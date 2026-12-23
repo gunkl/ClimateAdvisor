@@ -209,5 +209,11 @@
   "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}: Piekuren: zet de koeling uit, maximaal {edge}, tot {end}.",
   "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "Piekuren: zet de koeling uit, maximaal {edge}, tot {end}.",
   "timeline.next_automation.tou_peak_off_start.heat": "Hoog tarief begint — verwarming uit tot {temp}",
-  "timeline.next_automation.tou_peak_off_start.cool": "Hoog tarief begint — koeling uit tot {temp}"
+  "timeline.next_automation.tou_peak_off_start.cool": "Hoog tarief begint — koeling uit tot {temp}",
+  "timeline.step.setpoint_change.comfort_period_start": "{t}: comfortperiode {name} begint, CA houdt het huis tussen {floor} en {ceiling}.",
+  "timeline.step.setpoint_change.comfort_period_end": "{t}: comfortperiode {name} eindigt, CA gaat terug naar {floor} tot {ceiling}.",
+  "timeline.step_short.setpoint_change.comfort_period_start": "Comfortperiode {name} begint: houdt het huis tussen {floor} en {ceiling}.",
+  "timeline.step_short.setpoint_change.comfort_period_end": "Comfortperiode {name} eindigt: gaat terug naar {floor} tot {ceiling}.",
+  "timeline.next_automation.comfort_period_start": "Comfortperiode {name} begint — {floor} tot {ceiling}",
+  "timeline.next_automation.comfort_period_end": "Comfortperiode {name} eindigt — terug naar {floor} tot {ceiling}"
 }

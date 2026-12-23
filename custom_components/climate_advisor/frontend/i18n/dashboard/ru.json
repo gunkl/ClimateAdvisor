@@ -1191,5 +1191,6 @@
   "dashboard.status.steer_reason_no_room_counts": "Сейчас не учитывается ни одна комната",
   "dashboard.status.steer_reason_starting": "Ожидание следующей настройки обогрева или охлаждения",
   "dashboard.status.steer_reason_fireplace_room": "Комната с камином не учитывается, пока горит огонь",
-  "dashboard.status.outdoor_forecast": "Прогноз {forecast}{has_corrected, select, yes { · уточнённый {corrected}} other {}}"
+  "dashboard.status.outdoor_forecast": "Прогноз {forecast}{has_corrected, select, yes { · уточнённый {corrected}} other {}}",
+  "dashboard.core.settings_periods": "Периоды комфорта"
 }

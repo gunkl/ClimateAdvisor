@@ -1191,5 +1191,6 @@
   "dashboard.status.steer_reason_no_room_counts": "Gerade zählt kein Raum",
   "dashboard.status.steer_reason_starting": "Wartet auf die nächste Heiz- oder Kühleinstellung",
   "dashboard.status.steer_reason_fireplace_room": "Der Kaminraum bleibt außen vor, solange das Feuer brennt",
-  "dashboard.status.outdoor_forecast": "Vorhersage {forecast}{has_corrected, select, yes { · korrigiert {corrected}} other {}}"
+  "dashboard.status.outdoor_forecast": "Vorhersage {forecast}{has_corrected, select, yes { · korrigiert {corrected}} other {}}",
+  "dashboard.core.settings_periods": "Komfortzeiten"
 }

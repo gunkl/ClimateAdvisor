@@ -397,5 +397,8 @@
   "settings.tou_during.normal": "Звичайно",
   "settings.tou_during.lower": "Знизити",
   "settings.tou_lower_by": "Знизити на",
-  "settings.tou_during.off": "Вимкнено"
+  "settings.tou_during.off": "Вимкнено",
+  "settings.periods.entity": "Розклад або сутність увімк./вимк.",
+  "settings.periods.heat": "Температура обігріву",
+  "settings.periods.cool": "Температура охолодження"
 }

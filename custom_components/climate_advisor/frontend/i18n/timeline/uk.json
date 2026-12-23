@@ -209,5 +209,11 @@
   "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}: Години пік: вимикає охолодження, щонайбільше {edge} (до {end}).",
   "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "Години пік: вимикає охолодження, щонайбільше {edge} (до {end}).",
   "timeline.next_automation.tou_peak_off_start.heat": "Початок високого тарифу — опалення вимкнено до {temp}",
-  "timeline.next_automation.tou_peak_off_start.cool": "Початок високого тарифу — охолодження вимкнено до {temp}"
+  "timeline.next_automation.tou_peak_off_start.cool": "Початок високого тарифу — охолодження вимкнено до {temp}",
+  "timeline.step.setpoint_change.comfort_period_start": "{t}: починається період комфорту {name}, CA тримає в домі від {floor} до {ceiling}.",
+  "timeline.step.setpoint_change.comfort_period_end": "{t}: закінчується період комфорту {name}, CA повертається до діапазону від {floor} до {ceiling}.",
+  "timeline.step_short.setpoint_change.comfort_period_start": "Починається період комфорту {name}: тримає в домі від {floor} до {ceiling}.",
+  "timeline.step_short.setpoint_change.comfort_period_end": "Закінчується період комфорту {name}: повертається до діапазону від {floor} до {ceiling}.",
+  "timeline.next_automation.comfort_period_start": "Початок періоду комфорту {name} — від {floor} до {ceiling}",
+  "timeline.next_automation.comfort_period_end": "Кінець періоду комфорту {name} — знову від {floor} до {ceiling}"
 }

@@ -397,5 +397,8 @@
   "settings.tou_during.normal": "Normal",
   "settings.tou_during.lower": "Reducir",
   "settings.tou_lower_by": "Reducir en",
-  "settings.tou_during.off": "Apagado"
+  "settings.tou_during.off": "Apagado",
+  "settings.periods.entity": "Horario o entidad de encendido/apagado",
+  "settings.periods.heat": "Temperatura de calefacción",
+  "settings.periods.cool": "Temperatura de refrigeración"
 }

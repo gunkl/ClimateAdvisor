@@ -209,5 +209,11 @@
   "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}: Ore di punta: spegne il raffrescamento, massimo {edge}, fino alle {end}.",
   "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "Ore di punta: spegne il raffrescamento, massimo {edge}, fino alle {end}.",
   "timeline.next_automation.tou_peak_off_start.heat": "Inizia la tariffa alta — riscaldamento spento fino a {temp}",
-  "timeline.next_automation.tou_peak_off_start.cool": "Inizia la tariffa alta — raffrescamento spento fino a {temp}"
+  "timeline.next_automation.tou_peak_off_start.cool": "Inizia la tariffa alta — raffrescamento spento fino a {temp}",
+  "timeline.step.setpoint_change.comfort_period_start": "{t}: inizia il periodo di comfort {name}, CA mantiene la casa tra {floor} e {ceiling}.",
+  "timeline.step.setpoint_change.comfort_period_end": "{t}: finisce il periodo di comfort {name}, CA torna all’intervallo da {floor} a {ceiling}.",
+  "timeline.step_short.setpoint_change.comfort_period_start": "Inizia il periodo di comfort {name}: mantiene la casa tra {floor} e {ceiling}.",
+  "timeline.step_short.setpoint_change.comfort_period_end": "Finisce il periodo di comfort {name}: torna all’intervallo da {floor} a {ceiling}.",
+  "timeline.next_automation.comfort_period_start": "Inizia il periodo di comfort {name} — da {floor} a {ceiling}",
+  "timeline.next_automation.comfort_period_end": "Finisce il periodo di comfort {name} — di nuovo da {floor} a {ceiling}"
 }

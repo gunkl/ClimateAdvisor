@@ -397,5 +397,8 @@
   "settings.tou_during.normal": "Normal",
   "settings.tou_during.lower": "Düşür",
   "settings.tou_lower_by": "Düşürme miktarı",
-  "settings.tou_during.off": "Kapalı"
+  "settings.tou_during.off": "Kapalı",
+  "settings.periods.entity": "Zamanlama veya açık/kapalı varlığı",
+  "settings.periods.heat": "Isıtma sıcaklığı",
+  "settings.periods.cool": "Soğutma sıcaklığı"
 }

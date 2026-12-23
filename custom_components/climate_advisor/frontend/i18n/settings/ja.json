@@ -397,5 +397,8 @@
   "settings.tou_during.normal": "通常",
   "settings.tou_during.lower": "下げる",
   "settings.tou_lower_by": "下げる幅",
-  "settings.tou_during.off": "オフ"
+  "settings.tou_during.off": "オフ",
+  "settings.periods.entity": "スケジュールまたはオン/オフのエンティティ",
+  "settings.periods.heat": "暖房温度",
+  "settings.periods.cool": "冷房温度"
 }

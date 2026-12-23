@@ -397,5 +397,8 @@
   "settings.tou_during.normal": "Normale",
   "settings.tou_during.lower": "Abbassa",
   "settings.tou_lower_by": "Abbassa di",
-  "settings.tou_during.off": "Spento"
+  "settings.tou_during.off": "Spento",
+  "settings.periods.entity": "Pianificazione o entità on/off",
+  "settings.periods.heat": "Temperatura di riscaldamento",
+  "settings.periods.cool": "Temperatura di raffreddamento"
 }

@@ -397,5 +397,8 @@
   "settings.tou_during.normal": "Обычно",
   "settings.tou_during.lower": "Снизить",
   "settings.tou_lower_by": "Снизить на",
-  "settings.tou_during.off": "Выключено"
+  "settings.tou_during.off": "Выключено",
+  "settings.periods.entity": "Расписание или объект вкл/выкл",
+  "settings.periods.heat": "Температура обогрева",
+  "settings.periods.cool": "Температура охлаждения"
 }

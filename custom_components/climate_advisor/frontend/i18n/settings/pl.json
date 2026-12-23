@@ -397,5 +397,8 @@
   "settings.tou_during.normal": "Normalnie",
   "settings.tou_during.lower": "Obniż",
   "settings.tou_lower_by": "Obniż o",
-  "settings.tou_during.off": "Wyłączone"
+  "settings.tou_during.off": "Wyłączone",
+  "settings.periods.entity": "Harmonogram lub encja wł./wył.",
+  "settings.periods.heat": "Temperatura ogrzewania",
+  "settings.periods.cool": "Temperatura chłodzenia"
 }

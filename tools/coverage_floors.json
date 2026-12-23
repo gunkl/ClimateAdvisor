@@ -12,6 +12,8 @@
     "api.py": 100.0,
     "assistant_helper.py": 99.3,
     "automation.py": 96.7,
+    "awake_schedule.py": 99.5,
+    "awake_schedule_live.py": 98.0,
     "bedtime_window_advice.py": 100.0,
     "binary_sensor.py": 100.0,
     "blower_balance_live.py": 98.5,

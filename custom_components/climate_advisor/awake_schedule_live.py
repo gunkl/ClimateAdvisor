@@ -26,13 +26,13 @@ from homeassistant.util import dt as dt_util
 
 from .awake_schedule import (
     AWAKE_WEEK_KEY,
-    CONF_AWAKE_SCHEDULE_ENTITY,
     Days,
     SleepPlan,
     build_plan,
     days_from_stored,
     week_in_use,
 )
+from .const import CONF_AWAKE_SCHEDULE_ENTITY
 from .schedule_times import (
     CONF_SLEEP_TIME,
     CONF_WAKE_TIME,

@@ -32,8 +32,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from . import i18n
-from .awake_schedule import CONF_AWAKE_SCHEDULE_ENTITY
 from .const import (
+    CONF_AWAKE_SCHEDULE_ENTITY,
     CONF_FAN_ENTITY,
     CONF_FAN_MODE,
     CONF_FAN_REMOTE_ENTITY,

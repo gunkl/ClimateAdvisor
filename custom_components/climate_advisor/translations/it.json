@@ -1438,7 +1438,7 @@
       "message": "La temperatura di riscaldamento ({heat}) deve essere inferiore alla temperatura di raffrescamento ({cool}) della stessa impostazione. Non è stato modificato nulla."
     },
     "set_by_awake_schedule": {
-      "message": "Questo orario è deciso dalla pianificazione delle ore di veglia {schedule}. Modificalo lì, oppure svuota «Pianificazione delle ore di veglia» nelle impostazioni di questa zona (Configura > Pianificazione) per impostarlo qui."
+      "message": "Questo orario è deciso dalla pianificazione delle ore di veglia {schedule}. Modificalo lì, oppure svuota «Pianificazione delle ore di veglia» nelle impostazioni di questa zona (Configura > Programma) per impostarlo qui."
     }
   }
 }

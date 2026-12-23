@@ -1438,7 +1438,7 @@
       "message": "La température de chauffage ({heat}) doit être inférieure à la température de climatisation ({cool}) du même réglage. Rien n’a été modifié."
     },
     "set_by_awake_schedule": {
-      "message": "Le planning d’éveil {schedule} fixe cette heure. Modifiez-la dans ce planning, ou videz « Planning d’éveil » dans les paramètres de cette zone (Configurer > Planning) pour régler l’heure ici."
+      "message": "Le planning d’éveil {schedule} fixe cette heure. Modifiez-la dans ce planning, ou videz « Planning d’éveil » dans les paramètres de cette zone (Configurer > Planification) pour régler l’heure ici."
     }
   }
 }

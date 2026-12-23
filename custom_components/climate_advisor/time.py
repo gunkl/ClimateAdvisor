@@ -18,8 +18,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .awake_schedule import CONF_AWAKE_SCHEDULE_ENTITY
-from .const import DOMAIN
+from .const import CONF_AWAKE_SCHEDULE_ENTITY, DOMAIN
 from .coordinator import ClimateAdvisorCoordinator
 from .entity import ClimateAdvisorEntity
 from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, parse_schedule_time

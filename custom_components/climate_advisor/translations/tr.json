@@ -1438,7 +1438,7 @@
       "message": "Isıtma sıcaklığı ({heat}), aynı ayarın soğutma sıcaklığından ({cool}) düşük olmalıdır. Hiçbir şey değiştirilmedi."
     },
     "set_by_awake_schedule": {
-      "message": "Bu saati uyanık olma programı {schedule} belirliyor. Saati orada değiştirin veya burada ayarlamak için bu bölgenin ayarlarında (Yapılandır > Program) 'Uyanık olma programı' alanını boşaltın."
+      "message": "Bu saati uyanık olma programı {schedule} belirliyor. Saati orada değiştirin veya burada ayarlamak için bu bölgenin ayarlarında (Yapılandır > Zamanlama) 'Uyanık olma programı' alanını boşaltın."
     }
   }
 }

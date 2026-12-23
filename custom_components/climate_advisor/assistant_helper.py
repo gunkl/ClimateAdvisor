@@ -1210,7 +1210,6 @@ OPTIONAL_FEATURES: Final[dict[str, Callable[[Mapping[str, Any]], bool]]] = {
     "occupancy": _any_set("home_toggle_entity", "vacation_toggle_entity", "guest_toggle_entity"),
     "doors_windows": _any_set("door_window_sensors"),
     "whole_house_fan": lambda config: config.get("fan_mode") in ("whole_house_fan", "both"),
-    "awake_schedule": _any_set("awake_schedule_entity"),
     "outdoor_air": _any_set("outdoor_air_block_entity"),
     "ventilator": _any_set("ventilation_entity", "ventilation_outdoor_air_entity"),
     "fireplace": _any_set("fireplace_entity"),

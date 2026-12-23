@@ -28,7 +28,6 @@ from datetime import datetime, time, timedelta
 from functools import lru_cache
 from typing import Any
 
-CONF_AWAKE_SCHEDULE_ENTITY = "awake_schedule_entity"
 AWAKE_WEEK_KEY = "_awake_week"  # running config only: per weekday (Monday first) the awake (start, end) seconds
 MIN_NIGHT_MINUTES = 180
 _DAY = 24 * 60

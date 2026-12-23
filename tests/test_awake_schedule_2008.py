@@ -429,3 +429,13 @@ def test_around_the_clock_rings_nothing(monkeypatch):
 @pytest.mark.parametrize("raw", [None, "x", {"week": None}, {"week": [[]] * 7, "wake": "x", "bed": "22:30"}])
 def test_bad_stored_state_is_ignored(monkeypatch, raw):
     assert not Zone(monkeypatch, _at(21, "12:00"), None, raw).awake.managing
+
+
+def test_without_a_schedule_the_next_event_is_the_fixed_clock_time():
+    config = {"wake_time": "06:30:00", "sleep_time": "22:30:00"}
+    now = _at(21, "12:00")
+    assert st.sleep_plan(config) is None
+    assert st.next_schedule_event(config, "wake_time", now) == _at(22, "06:30")
+    assert st.next_schedule_event(config, "sleep_time", now) == _at(21, "22:30")
+    assert st.sleep_window_times(config) == ("22:30:00", "06:30:00")
+    assert st.next_schedule_event({}, "wake_time", now) is None

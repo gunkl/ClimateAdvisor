@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.87"
+VERSION = "1.0.89"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -587,6 +587,8 @@ MAX_HUMID_AIR_GUARD_CEILING_F = 70.0
 # session it started is stopped when it turns on. A fan the occupant started is never touched. Only the state "on"
 # blocks: off, unavailable, unknown or a missing entity read as "not blocking". Options only; read with ``config.get``.
 CONF_OUTDOOR_AIR_BLOCK_ENTITY = "outdoor_air_block_entity"
+# Issue #2008: a schedule helper that is on while the household is awake; each day then has its own times.
+CONF_AWAKE_SCHEDULE_ENTITY = "awake_schedule_entity"
 # Issue #1914: mechanical ventilation (ERV / HRV) as an input. Any on/off entity; Climate Advisor never commands it.
 CONF_VENTILATION_ENTITY = "ventilation_entity"  # on while the ventilator runs (heat recovery)
 CONF_VENTILATION_OUTDOOR_AIR_ENTITY = "ventilation_outdoor_air_entity"  # on in bypass / fresh-air mode (no recovery)
@@ -1864,7 +1866,7 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "schedule",
     },
-    "awake_schedule_entity": {  # Issue #2008
+    CONF_AWAKE_SCHEDULE_ENTITY: {  # Issue #2008
         "label": "Awake Schedule",
         "description": (
             "Optional. A Home Assistant schedule that is on while your household is awake, so each day can "
@@ -3102,7 +3104,7 @@ _METADATA_NO_DEFAULT: frozenset[str] = frozenset(
         CONF_VENTILATION_ENTITY,  # Issue #1914
         CONF_VENTILATION_OUTDOOR_AIR_ENTITY,
         CONF_VENTILATION_LEVEL_ENTITY,
-        "awake_schedule_entity",  # Issue #2008
+        CONF_AWAKE_SCHEDULE_ENTITY,  # Issue #2008
     }
 )
 for _key, _default in _METADATA_DEFAULTS.items():

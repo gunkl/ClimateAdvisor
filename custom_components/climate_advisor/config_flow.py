@@ -28,7 +28,6 @@ from . import (
     rooms,
     zone_registry,
 )
-from .awake_schedule import CONF_AWAKE_SCHEDULE_ENTITY
 from .const import (
     COMPANION_SENSOR_AUTO,
     COMPANION_SENSOR_OFF,
@@ -40,6 +39,7 @@ from .const import (
     CONF_AI_TASK_ENTITY,
     CONF_AUTOMATION_GRACE_NOTIFY,
     CONF_AUTOMATION_GRACE_PERIOD,
+    CONF_AWAKE_SCHEDULE_ENTITY,
     CONF_AWAY_STRATEGY_MAIN,
     CONF_AWAY_STRATEGY_SECOND,
     CONF_BACKUP_TAKEOVER,

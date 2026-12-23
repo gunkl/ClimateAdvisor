@@ -3,7 +3,7 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.104] — 2026-12-23
+## [1.0.105] — 2026-12-23
 
 ### Added
 - **#1984: Choose what happens when someone comes home during a high-cost period.** A time-of-use schedule set to Lower or Off during its period now has **If someone comes home**. **Stay with the plan** (the default, as before) keeps Lower or Off until the period ends. **Go to comfort** brings your usual temperatures back as soon as Away or Vacation ends, until the period ends, with the sleep temperatures at night. Status says why. If everyone leaves again, the Away or Vacation temperatures and your Lower or Off choice return.
@@ -13,6 +13,11 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 ### Developer
 - #1984: `peak_arrival.PeakArrival` remembers the last arrival (saved in the zone state) and answers `_tou_peak_now` / `_tou_peak_windows`, so every surface reads the same period. The schedule field `on_arrival` is stored only when it is not the default.
+
+## [1.0.103] — 2026-12-23
+
+### Developer
+- #1986: Groundwork for linked zones; nothing changes for any zone yet. A room zone linked to a main zone will record that zone's temperature and heating on its chart rows (`near_f`, `near_u`) and learn its own heater apart from the warmth that comes from there (v4 terms `c_n`, `q_n`; `linked_zones.py`). There is no setting to link zones until the next step. An unlinked zone's fit is identical to 1.0.66, 1.0.74 and 1.0.93 on the same history.
 
 ## [1.0.102] — 2026-12-23
 

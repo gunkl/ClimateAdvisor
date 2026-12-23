@@ -613,7 +613,7 @@ from .room_steering import uses_room_steering
 from .room_targets import ComfortTally, restored_tally, room_comfort_from_state, room_comfort_to_state
 from .room_tracker import RoomDemandTracker, read_room_temps_f
 from .rooms import fire_room, main_indoor_entity, stored_rooms
-from .safety_hold import HOLD_AWAY_OFF, SafetyHold
+from .safety_hold import HOLD_AWAY_OFF, HOLD_FULL_OFF, SafetyHold
 from .schedule_times import (
     CONF_SLEEP_TIME,
     CONF_WAKE_TIME,
@@ -3396,9 +3396,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 return
             changed = await self._async_reroute_heat_sources(f"{entity} is unavailable")
             router = self._source_router()
-            if router is not None and (changed or self._away_off_held(self._other_source(router, entity))):
+            other = self._other_source(router, entity) if router is not None else ""
+            if router is not None and (changed or self._away_off_held(other) or self._full_off(other)):
                 # Issue #1985: the other thermostat set to Off while nobody is home stays off: say so instead
-                self._notify_takeover_once(entity, self._other_source(router, entity))
+                self._notify_takeover_once(entity, other)
 
         return _check
 
@@ -3416,6 +3417,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if router is None:
             return
         other = self._other_source(router, missing)
+        if self._notify_full_off_outage_once(missing, other):
+            return  # Issue #1985: completely off while nobody is home: it takes nothing over
         router.clear_hold(other, HOLD_TAKEOVER)
         log = _LOGGER.warning if room_f is not None else _LOGGER.info
         log(
@@ -3449,7 +3452,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         Issue #1985: when ``other`` is set to Off while nobody is home it does not take over (it starts only past a
         safety limit): the user is told that instead, once."""
-        if self._notify_away_off_outage_once(missing, other):
+        if self._notify_full_off_outage_once(missing, other) or self._notify_away_off_outage_once(missing, other):
             return
         sent = self._source_outage_notices.setdefault(missing, set())
         if "takeover" in sent:
@@ -3569,7 +3572,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._zone_log_id(),
         )
         sent = self._source_outage_notices.setdefault(missing, set())
-        if self._notify_away_off_outage_once(missing, other):
+        if self._notify_full_off_outage_once(missing, other):
+            pass  # completely off while nobody is home: nothing starts it
+        elif self._notify_away_off_outage_once(missing, other):
             pass  # Issue #1985: set to Off while nobody is home; only a safety limit starts it (its own notice)
         elif "held" not in sent:
             sent.add("held")
@@ -3679,6 +3684,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if h.entity in blocked
             and views[h.entity].available
             and views[h.entity].can_do(job)
+            and not self._full_off(h.entity)  # Issue #1985: never started, whatever other hold it has
             and not (h.reason == HOLD_TAKEOVER and h.stands_in_for in waiting)
         ]
         if not candidates:
@@ -3729,6 +3735,41 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if callable(sync):
             sync()
         return router.hold(entity, HOLD_AWAY_OFF) is not None and entity not in router.lifted()
+
+    def _full_off(self, entity: str) -> bool:
+        """True while ``entity`` is completely off because nobody is home (never started, Issue #1985)."""
+        full = getattr(self.automation_engine, "full_off_now", None)
+        now = full() if callable(full) else None
+        return isinstance(now, frozenset) and entity in now
+
+    def _notify_full_off_outage_once(self, missing: str, other: str) -> bool:
+        """``missing`` stopped responding and ``other`` is completely off while nobody is home: tell the user once per
+        outage that nothing heats or cools until ``missing`` responds or somebody is home. True when ``other`` is
+        completely off (whether or not the notice was sent now)."""
+        if not self._full_off(other):
+            return False
+        sent = self._source_outage_notices.setdefault(missing, set())
+        if "full_off" in sent:
+            return True
+        sent.add("full_off")
+        engine = self.automation_engine
+        _LOGGER.warning(
+            "Completely off: %s is not responding and %s is not started while nobody is home (zone=%s)",
+            missing,
+            other,
+            self._zone_log_id(),
+        )
+        self._notify_in_background(
+            i18n.Msg("notify.title.entity_unavailable"),
+            i18n.Msg(
+                "notify.heat_source_full_off_held",
+                source=engine._source_name(missing),
+                other=engine._source_name(other),
+            ),
+            "entity_health",
+        )
+        self._emit_hold_event(other, missing, phase="held", cause="wait_over", reason=HOLD_FULL_OFF)
+        return True
 
     def _notify_away_off_outage_once(self, missing: str, other: str) -> bool:
         """``missing`` stopped responding and ``other`` is set to Off while nobody is home: tell the user once per
@@ -3803,6 +3844,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return None
         unit = self._zone_unit()
         router = self._source_router()
+        if view.get("full_off"):
+            return self._full_off_status(view)
         names_off = [ae._source_name(e) for e in view["sources_off"]]
         if router is not None:
             others = [e for e in router.sources if e not in view["sources_off"]]
@@ -3841,6 +3884,45 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ),
         )
 
+    def _full_off_status(self, view: Mapping[str, Any]) -> CodedText:
+        """The Status line while a thermostat is completely off with nobody home (Issue #1985). It always names what is
+        left without protection (freezing, overheating), and says so when the other thermostat stopped responding."""
+        ae = self.automation_engine
+        unit = self._zone_unit()
+        router = self._source_router()
+        full = [e for e in view["full_off"]]
+        lost = view.get("unprotected") or []
+        gap = "both" if len(lost) == 2 else (lost[0] if lost else "none")
+        others = [e for e in router.sources if e not in full] if router is not None else []
+        names = ", ".join(ae._source_name(e) for e in full)
+        if not others:
+            return CodedText("away_full_off", i18n.Msg("status.hold.full_off_all_lc", gap=gap))
+        out = [e for e in others if is_unavailable_state(getattr(self.hass.states.get(e), "state", None))]
+        if out:
+            return CodedText(
+                "away_full_off_outage",
+                i18n.Msg("status.hold.full_off_outage_lc", source=ae._source_name(out[0]), other=names),
+            )
+        hold = self.current_hold()
+        rest: Any = safety_hold_sentence_msg(hold, unit, lowercase=True)
+        if rest is None and hold is not None and hold.bank is None and not hold.fireplace:
+            rest = i18n.Msg(
+                "status.hold.full_off_others_lc",
+                others=", ".join(ae._source_name(e) for e in others),
+                label=hold_band_label_msg(hold.band, self._occupancy_mode),
+                range=_hold_band_range_msg(hold.band, unit),
+            )
+        return CodedText(
+            "away_full_off_sources",
+            i18n.Msg(
+                "status.hold.full_off_sources_lc",
+                sources=names,
+                has_rest="yes" if rest is not None else "no",
+                rest=rest if rest is not None else "",
+                gap=gap,
+            ),
+        )
+
     def source_outage_view(self) -> dict[str, Any] | None:
         """The zone's backup takeover right now, for Status, Next Automation, describe_zone and diagnostics (None:
         no outage). ``state``: ``confirming`` (the wait runs), ``held`` (the wait is over and the other thermostat
@@ -3872,6 +3954,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if missing is None or other is None:
             return None
         side, limit = self._outage_limits(other)
+        if self._full_off(other):
+            state, limit = "held", None  # Issue #1985: completely off while nobody is home: nothing starts it
         takes_over_at = (
             since + timedelta(seconds=self._backup_delay_s()) if state == "confirming" and since is not None else None
         )
@@ -26246,6 +26330,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 _paused = _status("paused_door_window", grace=_grace_note)
             _paused.fan_detail_included = _grace_on
             return _paused
+        # Issue #1985: a thermostat completely off while nobody is home never starts, so it outranks the outage lines
+        if self.automation_engine.full_off_now():
+            _full_off = self._away_off_status()
+            if _full_off is not None:
+                return _full_off
         # Issue #1983: the thermostat in use stopped responding and the other one is held (the wait, or the choice)
         _outage = self._source_outage_status()
         if _outage is not None:

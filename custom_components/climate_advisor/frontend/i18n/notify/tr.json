@@ -125,6 +125,7 @@
   "notify.title.bedtime_close_windows": "Climate Advisor — yatmadan önce pencereleri kapatın",
   "notify.heat_source_away_off_held": "{source} yanıt vermiyor. {other} evde kimse yokken Kapalı olarak ayarlı ve yalnızca oda {side, select, heat {{low} altına düşmedikçe} cool {{high} üstüne çıkmadıkça} other {{low} altına düşmedikçe veya {high} üstüne çıkmadıkça}} giderse çalışır.",
   "notify.heat_source_away_off_lifted": "Oda {limit} değerini geçti; bu yüzden evde kimse yokken Kapalı olarak ayarlı {other}, {source} yeniden yanıt verene kadar onu korumak için şimdi {side, select, cool {soğutuyor} other {ısıtıyor}}.",
+  "notify.heat_source_full_off_held": "{source} yanıt vermiyor. {other} evde kimse yokken tamamen kapalı; bu yüzden {source} yeniden yanıt verene veya biri eve gelene kadar bu bölge ısıtılmaz ve soğutulmaz. Kışın borular donabilir.",
   "notify.entity.awake_schedule_entity": "Uyanık olma programı",
   "notify.entity_consequence_awake_schedule": "Climate Advisor onu okuyabilene kadar normal uyanma ve yatma saatleriniz geçerlidir.",
   "notify.entity.comfort_period": "Konfor dönemi zamanlaması",

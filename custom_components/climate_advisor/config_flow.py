@@ -240,6 +240,7 @@ from .setpoint_combinations import (
     AWAY_OFF_STRATEGIES,
     SETPOINT_SANITY_MAX_F,
     SETPOINT_SANITY_MIN_F,
+    away_full_off_warnings,
     away_off_blank_limit_warnings,
     safety_limit_errors,
     setpoint_combination_findings,
@@ -2816,13 +2817,19 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     user_input[key] = away_strategy(user_input, key)
             if not has_second:
                 user_input.pop(CONF_AWAY_STRATEGY_SECOND, None)
-            blank = away_off_blank_limit_warnings({**current, **user_input})
-            if blank:
-                field = next(k for k in _AWAY_STRATEGY_KEYS if user_input.get(k, current.get(k)) in AWAY_OFF_STRATEGIES)
-                acknowledged: dict[str, Any] = {"warnings": blank, "values": dict(user_input)}
+            merged = {**current, **user_input}
+            if not has_second:
+                merged.pop(CONF_AWAY_STRATEGY_SECOND, None)
+            blank = away_off_blank_limit_warnings(merged)
+            full_off = away_full_off_warnings(merged)
+            if blank or full_off:
+                acknowledged: dict[str, Any] = {"warnings": {**blank, **full_off}, "values": dict(user_input)}
                 if self._occupancy_acknowledged != acknowledged:
                     self._occupancy_acknowledged = acknowledged
-                    errors[field] = next(iter(blank.values()))
+                    errors.update(full_off)
+                    if blank:
+                        field = next(k for k in _AWAY_STRATEGY_KEYS if merged.get(k) in AWAY_OFF_STRATEGIES)
+                        errors[field] = next(iter(blank.values()))
             if not errors:
                 self._occupancy_acknowledged = {}
                 await self._commit_section(

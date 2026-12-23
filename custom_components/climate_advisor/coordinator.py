@@ -566,6 +566,7 @@ from .nat_vent_gate import (
 )
 from .nat_vent_lifecycle import NatVentLifecycleState
 from .nat_vent_plan import (
+    ComfortEdges,
     compute_nat_vent_plan,
     nat_vent_ceiling_breach_reached,
     resolve_window_pair,
@@ -13764,6 +13765,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             sleep_plan=sleep_plan(self.config),  # Issue #2008: each date's own times
             fan_mode=self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED),
             comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
+            comfort_cool_at=lambda at: float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL, at=at)),
             nat_vent_delta=float(self.config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA)),
             nat_vent_hysteresis_f=float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F)),
             aggressive_savings=bool(self.config.get("aggressive_savings", False)),
@@ -17832,11 +17834,19 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _conf = _rates.get("confidence_k_passive", _rates.get("confidence", "none"))
         # Issue #1093: the plan's AC-handoff time measures against the ceiling the thermostat is armed
         # with (Prefer savings widens it) -- the engine's single source, not comfort_cool + a margin here.
-        # Issue #2004: a whole-day plan, so it measures against the normal comfort temperatures, not those of a period
-        # that happens to be on now. The live guard and the window advice do read the period.
-        _, _armed_ceiling = awake_comfort_edges(
-            saved_config(self.config), aggressive_savings=bool(self.config.get("aggressive_savings", False))
-        )
+        # Issue #2004: each hour is measured against the comfort temperatures in force in it (a comfort period's while
+        # it applies), as the live fan and the ceiling guard are.
+        _savings = bool(self.config.get("aggressive_savings", False))
+        _, _armed_ceiling = awake_comfort_edges(saved_config(self.config), aggressive_savings=_savings)
+
+        def _comfort_at(ts: datetime) -> ComfortEdges:
+            at = dt_util.as_local(ts)
+            return ComfortEdges(
+                heat=float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT, at=at)),
+                cool=float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL, at=at)),
+                ceiling=awake_comfort_edges(self.config, aggressive_savings=_savings, at=at)[1],
+            )
+
         if c.day_type == DAY_TYPE_HOT:
             # Issue #876: HOT's own open-time field is window_opportunity_morning_start
             # (window_open_time is always None for HOT — see classifier.py) and the
@@ -17853,6 +17863,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 k_active_cool=_k_cool,
                 k_passive=_k_passive,
                 confidence_k_passive=_conf,
+                comfort_at=_comfort_at,
             )
         else:
             _comfort_heat_raw = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
@@ -17870,6 +17881,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 k_active_cool=_k_cool,
                 k_passive=_k_passive,
                 confidence_k_passive=_conf,
+                comfort_at=_comfort_at,
             )
         self._nat_vent_plan = self._stabilize_nat_vent_cutoff_reason(raw_plan)
 

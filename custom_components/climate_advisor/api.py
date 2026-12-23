@@ -1283,6 +1283,8 @@ class ClimateAdvisorConfigView(HomeAssistantView):
                     value_msg = i18n.Msg("settings.value_n_configured", n=len(value))
                     value = f"{len(value)} configured"
                 # Apply display transforms (e.g., seconds → minutes for UI)
+                if key == CONF_LINKED_MAIN_ZONE:  # Issue #1986: the main zone's name, not its id
+                    value = zone_registry.resolve_zone_display_name(hass, value)
                 transform = meta.get("display_transform")
                 if transform == "seconds_to_minutes" and isinstance(value, (int, float)):
                     value = value // 60

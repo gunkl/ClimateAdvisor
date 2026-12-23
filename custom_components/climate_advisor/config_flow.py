@@ -420,6 +420,7 @@ OPTIONS_MENU_OPTIONS = [
     "schedule",
     "scheduler",
     "comfort_periods",
+    "linked_zone",
     "notifications",
     "advanced",
     "classification_thresholds",

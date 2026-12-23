@@ -18,14 +18,42 @@ share 0..1, cooling as a negative share).
 from __future__ import annotations
 
 import bisect
+import copy
 import math
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
+from .const import (
+    CONF_GUEST_TOGGLE,
+    CONF_GUEST_TOGGLE_INVERT,
+    CONF_HOME_TOGGLE,
+    CONF_HOME_TOGGLE_INVERT,
+    CONF_LINKED_FOLLOW_HIGH_COST,
+    CONF_LINKED_FOLLOW_OCCUPANCY,
+    CONF_LINKED_MAIN_ZONE,
+    CONF_VACATION_TOGGLE,
+    CONF_VACATION_TOGGLE_INVERT,
+)
+
 #: Entry data key of a room zone's link: the main zone's config entry id. No key: an ordinary zone.
-LINK_MAIN = "linked_main_zone"
+LINK_MAIN = CONF_LINKED_MAIN_ZONE
+#: Everything a link saves; an ordinary zone has none of these keys.
+LINK_KEYS: tuple[str, ...] = (CONF_LINKED_MAIN_ZONE, CONF_LINKED_FOLLOW_OCCUPANCY, CONF_LINKED_FOLLOW_HIGH_COST)
+#: One main zone and at most this many room zones (owner decision 2026-12-23).
+MAX_ROOM_ZONES = 5
+
+SCHEDULES_KEY = "schedules"
+_TOGGLES: tuple[str, ...] = (CONF_HOME_TOGGLE, CONF_VACATION_TOGGLE, CONF_GUEST_TOGGLE)
+OCCUPANCY_KEYS: tuple[str, ...] = (
+    *_TOGGLES,
+    CONF_HOME_TOGGLE_INVERT,
+    CONF_VACATION_TOGGLE_INVERT,
+    CONF_GUEST_TOGGLE_INVERT,
+)
+#: The settings a room zone can take from its main zone.
+FOLLOWED_KEYS: tuple[str, ...] = (*OCCUPANCY_KEYS, SCHEDULES_KEY)
 
 ROW_TEMP = "near_f"
 ROW_DUTY = "near_u"
@@ -49,6 +77,56 @@ def main_zone_id(config: Mapping[str, Any] | None) -> str | None:
     """The main zone a room zone is linked to, or None for an ordinary zone."""
     value = config.get(LINK_MAIN) if isinstance(config, Mapping) else None
     return value if isinstance(value, str) and value else None
+
+
+def linked_rooms(zones: Mapping[str, Mapping[str, Any]], main_id: str) -> list[str]:
+    """The room zones linked to ``main_id``. ``zones``: every zone's saved settings by entry id."""
+    return [zone for zone, data in zones.items() if zone != main_id and main_zone_id(data) == main_id]
+
+
+def main_zone_choices(zones: Mapping[str, Mapping[str, Any]], zone_id: str | None) -> list[str]:
+    """The zones ``zone_id`` (None: a zone being set up) can be linked to.
+
+    One level only: a zone with room zones of its own cannot become a room zone, and a room zone cannot be a main zone.
+    A main zone that already has ``MAX_ROOM_ZONES`` other room zones is left out."""
+    if zone_id is not None and linked_rooms(zones, zone_id):
+        return []
+    return [
+        zone
+        for zone, data in zones.items()
+        if zone != zone_id
+        and main_zone_id(data) is None
+        and len([r for r in linked_rooms(zones, zone) if r != zone_id]) < MAX_ROOM_ZONES
+    ]
+
+
+def follows_occupancy(own: Mapping[str, Any], main: Mapping[str, Any] | None) -> bool:
+    """Whether a room zone uses its main zone's home / vacation / guest toggles (the main zone has any)."""
+    return (
+        main is not None
+        and own.get(CONF_LINKED_FOLLOW_OCCUPANCY, True) is not False
+        and any(main.get(key) for key in _TOGGLES)
+    )
+
+
+def running_settings(own: Mapping[str, Any], main: Mapping[str, Any] | None) -> dict[str, Any]:
+    """The settings a zone runs with: its own, less what it takes from its main zone.
+
+    ``main``: the main zone's saved settings, None for an ordinary zone (or when the main zone is gone or disabled), and
+    then the result is ``own`` unchanged. The toggles or the schedules of a main zone that has none are not taken: the
+    room zone's own stay in use. Never saved."""
+    out = dict(own)
+    if main is None:
+        return out
+    if follows_occupancy(own, main):
+        for key in OCCUPANCY_KEYS:
+            if key in main:
+                out[key] = main[key]
+            else:
+                out.pop(key, None)
+    if own.get(CONF_LINKED_FOLLOW_HIGH_COST, True) is not False and main.get(SCHEDULES_KEY):
+        out[SCHEDULES_KEY] = copy.deepcopy(main[SCHEDULES_KEY])
+    return out
 
 
 def row_columns(temp_f: float | None, action: str | None, heat_share: float | None = None) -> dict[str, float | None]:

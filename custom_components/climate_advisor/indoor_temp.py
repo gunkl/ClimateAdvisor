@@ -726,6 +726,8 @@ def settings_row_applies(key: str, config: Mapping[str, Any]) -> bool:
         if not stored_rooms(config):
             return False
         return key not in BLOWER_BALANCE_KEYS or bool(forced_air_thermostats(config))
+    if key in LINK_KEYS:
+        return main_zone_id(config) is not None  # Issue #1986: an ordinary zone has no link settings
     if key in (CONF_SECOND_HEATING_SYSTEM, CONF_HEAT_SOURCE, CONF_AWAY_STRATEGY_SECOND) and has_second is None:
         return False
     if key == CONF_MAIN_SENSOR_LOCATION:

@@ -201,6 +201,7 @@ CATEGORY_DOC_SECTIONS: Final[dict[str, str]] = {
     "schedule": "schedule",
     "advanced": "learning--behavior",
     "occupancy": "occupancy",
+    "linked": "linked-zones",
     "notifications": "notifications",
     "ai_settings": "ai-settings",
 }

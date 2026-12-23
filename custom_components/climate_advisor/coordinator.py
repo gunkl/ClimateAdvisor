@@ -17916,10 +17916,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if live_periods(self.config) is not None:
             # Issue #2004: a comfort period can start or end inside the hour the cached entry covers.
             now = dt_util.now()
-            chosen = next(
-                iter(self._build_target_band_schedule(now, self._thermal_model, [{"datetime": now.isoformat()}])),
-                chosen,
-            )
+            model = self.control_thermal_model(self._thermal_model if self.automation_engine else None)
+            chosen = next(iter(self._build_target_band_for(now, model, [{"datetime": now.isoformat()}])), chosen)
         return chosen.get("lower"), chosen.get("upper")
 
     def _chart_hold_lower_upper_now(self) -> tuple[float | None, float | None]:

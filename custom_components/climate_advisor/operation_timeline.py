@@ -2850,8 +2850,8 @@ def build_timeline(
     period_starts = {start for start, _end, _name in snap.comfort_periods}
     for period_start, period_end, period_name in snap.comfort_periods:
         for at, edge in ((period_start, "start"), (period_end, "end")):
-            seg = index.at(at) if now < at < end else None
-            if seg is None or seg.asleep or seg.occupancy not in ("home", "guest"):
+            period_seg = index.at(at) if now < at < end else None
+            if period_seg is None or period_seg.asleep or period_seg.occupancy not in ("home", "guest"):
                 continue
             if edge == "end" and at in period_starts:
                 continue
@@ -2860,8 +2860,8 @@ def build_timeline(
                 StepKind.SETPOINT_CHANGE,
                 f"setpoint_change.comfort_period_{edge}",
                 "medium",
-                {"t": at, "name": period_name, "floor": seg.floor, "ceiling": seg.ceiling},
-                mode=seg.mode,
+                {"t": at, "name": period_name, "floor": period_seg.floor, "ceiling": period_seg.ceiling},
+                mode=period_seg.mode,
             )
     if snap.briefing_time is not None:
         for offset in (0, 1):

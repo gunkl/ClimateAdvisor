@@ -16,8 +16,8 @@ from homeassistant.util import dt as dt_util
 pytestmark = pytest.mark.house
 
 
-@pytest.mark.parametrize(("units", "shown"), [("us", 68.0), ("metric", 20.0)])
-async def test_the_period_starts_and_ends_with_its_schedule(make_house, units, shown):
+@pytest.mark.parametrize(("units", "shown", "warm"), [("us", 68.0, 72.0), ("metric", 20.0, 71.6)])
+async def test_the_period_starts_and_ends_with_its_schedule(make_house, units, shown, warm):
     house = await make_house(
         start=datetime(2026, 1, 15, 18, 0, tzinfo=UTC),
         initial_indoor_f=68.0,
@@ -63,7 +63,7 @@ async def test_the_period_starts_and_ends_with_its_schedule(make_house, units, s
         await house.advance(minutes=minutes)
         seen.append(round(house.thermostat.setpoint_f, 1))
         assert float(hass.states.get(heat).state) == pytest.approx(shown)
-    assert seen == [68.0, 71.6, 71.6, 68.0]
+    assert seen == [68.0, warm, warm, 68.0]  # a Fahrenheit thermostat takes whole degrees
     assert not house.coordinator.automation_engine._manual_override_active
     # the schedule's own timer for next week, which Home Assistant only cancels when the entity goes away
     await hass.data["entity_components"]["schedule"].async_remove_entity("schedule.home_office")

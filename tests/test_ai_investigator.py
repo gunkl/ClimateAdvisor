@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import datetime
 import sys
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -1789,37 +1790,62 @@ class TestTimingCorrelations:
         actual = result.count("[TIMING-COINCIDENT]")
         assert actual == expected, f"expected {expected} coincident matches, got {actual}\n{result}"
 
-    def test_volume_completes_quickly(self):
-        """Issue #840: ~2000 events per category must complete well under 1s."""
-        import random
-        import time as _time
+    @pytest.mark.parametrize("full_scan", [False, True], ids=["bisect", "control: full scan"])
+    def test_volume_looks_up_the_nearest_event_without_scanning_them_all(self, monkeypatch, full_scan):
+        """Issue #840: ~2000 events per category take a sort and one bisect each, not every pair (O(n*m)).
 
+        Counts timestamp comparisons, so a slow machine can't fail it. The control swaps the bisect for a full scan and
+        must go over the same limit.
+        """
+        import random
+
+        from custom_components.climate_advisor import ai_skills_context
         from custom_components.climate_advisor.ai_skills_investigator import _build_timing_correlations
+
+        compared = 0
+
+        class CountedTime(datetime.datetime):
+            def _count(self, op: str, other: datetime.datetime) -> bool:
+                nonlocal compared
+                compared += 1
+                return getattr(datetime.datetime, op)(self, other)
+
+            def __lt__(self, other):
+                return self._count("__lt__", other)
+
+            def __le__(self, other):
+                return self._count("__le__", other)
+
+            def __gt__(self, other):
+                return self._count("__gt__", other)
+
+            def __ge__(self, other):
+                return self._count("__ge__", other)
+
+        if full_scan:
+            scan = SimpleNamespace(bisect_left=lambda times, at: sum(1 for t in times if t < at))
+            monkeypatch.setattr(ai_skills_context, "bisect", scan)
 
         rng = random.Random(841)
         base = datetime.datetime.now(datetime.UTC)
-        now = base + datetime.timedelta(hours=48)
-        auto_types = ["grace_expired", "classification_applied", "ceiling_guard_fired"]
-        manual_types = ["override_detected", "manual_override_cleared"]
-
+        per_kind = 1800
         events = []
-        for _ in range(1800):
-            offset = rng.uniform(0, 47 * 3600)
-            events.append(
-                self._make_event(rng.choice(auto_types), "automation", base + datetime.timedelta(seconds=offset))
-            )
-        for _ in range(1800):
-            offset = rng.uniform(0, 47 * 3600)
-            events.append(
-                self._make_event(rng.choice(manual_types), "manual", base + datetime.timedelta(seconds=offset))
-            )
+        for source, types in (
+            ("automation", ["grace_expired", "classification_applied", "ceiling_guard_fired"]),
+            ("manual", ["override_detected", "manual_override_cleared"]),
+        ):
+            for _ in range(per_kind):
+                at = base + datetime.timedelta(seconds=rng.uniform(0, 47 * 3600))
+                counted = CountedTime.fromtimestamp(at.timestamp(), datetime.UTC)
+                events.append(self._make_event(rng.choice(types), source, counted))
         rng.shuffle(events)
 
-        start = _time.perf_counter()
-        result = _build_timing_correlations(events, 168, now)
-        elapsed = _time.perf_counter() - start
-        assert elapsed < 0.3, f"scan took {elapsed:.3f}s — expected well under 0.3s (bisect-based, not O(n*m))"
+        result = _build_timing_correlations(events, 168, base + datetime.timedelta(hours=48))
+
         assert "TIMING CORRELATIONS" in result
+        assert compared > per_kind, "the comparisons were not counted"
+        limit = 30 * 2 * per_kind  # sort + bisect need about 2 * log2(1800) = 22 per automation event; all pairs 1800
+        assert (compared > limit) == full_scan, f"{compared} comparisons, limit {limit}"
 
     def test_automation_intervals_constants_defined(self):
         """_AUTOMATION_INTERVALS_SECONDS must be defined as a module-level constant.

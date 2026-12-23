@@ -94,6 +94,7 @@ jobs:
       # Issue #1934: the dashboard asks for every script, stylesheet and translation file with the panel's ?v=.
       # Issue #1939: the Status cards are links (tab, section, highlight, Back) and the Room steering card's states.
       # Issue #2004: the schedule calendar on the Status tab and as a dashboard card.
+      # Issue #2004: the Settings tab's Comfort Periods section fits a phone.
       - name: Rooms tooltip layout and dashboard file version checks (browser)
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund playwright-core@1.57.0
@@ -101,6 +102,7 @@ jobs:
           CA_CHROME="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/page_versions_1934.cjs
           CA_CHROME="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/status_card_links_1939.cjs
           CA_CHROME="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/week_view_2004.cjs
+          CA_CHROME="$(command -v google-chrome)" NODE_PATH="$RUNNER_TEMP/pw/node_modules" node tests/settings_periods_2004.cjs
 
   # The unit tier in duration-balanced slices (CA_UNIT_SHARD, tools/pytest_shard.py): one serial job took 8-14 min.
   # 10 slices x 4 workers (each runner has 4 CPUs). Round-robin 8 x 4 slices took 150-420 s: about 25 tests of

@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.116] — 2026-12-23
+
+### Changed
+- **#1943: Home Assistant's assistant understands more questions about this release's features.** "Can I leave the house unheated while nobody is home?", "Cancel the arrival", "What is the highest the house can get?" and "Go back to comfort when I get home during the expensive hours" now find the right help. Asked why the wake-up time can't be changed, it explains that an Awake schedule sets it.
+
 ## [1.0.115] — 2026-12-23
 
 ### Fixed

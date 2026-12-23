@@ -132,6 +132,33 @@ await check('the meter: target zone, 24-hour average and the reading now, labell
   assert.match(html, /<span class="car-t car-c"><bdi>67\.6°F<\/bdi>/);
 });
 
+await check('one heater without ducts (Issue #2009): cooler rooms explained, no valve, register or damper words', async () => {
+  const one = (over) => {
+    const p = fixture({ heating_system: 'room_heater', suggestions: [] });
+    p.rooms.forEach((r) => {
+      if (r.heating) { r.heating.caution = null; r.heating.advice = { open_more: 'cooler_is_normal', close_a_bit: 'warmer_is_normal' }[r.heating.advice] || r.heating.advice; }
+      if (!over) r.cooling = null;
+    });
+    return p;
+  };
+  const html = V.html(one()), text = plain(html);
+  assert.match(plain(li(html, 'bed')), /Bedroom ?: Cooler than its target, which is normal for a room away from a single heater\. If that suits you, lower its Target offset/);
+  assert.match(plain(li(html, 'bed')), /Below its target between heating runs, by /, 'the measured gap stays');
+  assert.doesNotMatch(li(html, 'bed'), /car-act/, 'nothing to act on');
+  assert.match(text, /One heater can.t send its warmth to a particular room/);
+  assert.match(text, /Room demand signals · 1 room asking/);
+  assert.doesNotMatch(html, /register|valve|damper/i);
+  // an air conditioner in the same zone keeps its register advice and the damper signals
+  const both = V.html(one(true)), words = plain(both);
+  assert.match(words, /One heater can.t send .* Advice only\. Climate Advisor never moves a register, vent or damper/);
+  assert.match(words, /Damper and valve signals/);
+  assert.doesNotMatch(words, /Turn its valve up|Open its damper/, 'heat asked for: no damper would help');
+  for (const lang of ['de', 'ja', 'ar']) {
+    const W = await boot(lang), out = plain(W.html(one()));
+    assert.doesNotMatch(out, /dashboard\.rooms|Cooler than its target|One heater can/, lang);
+  }
+});
+
 await check('collapsed sections: the blower, damper and valve signals, steering setup with the 24-hour setting chart, how', async () => {
   const html = V.html(fixture());
   const ids = [...html.matchAll(/<details class="car-d" id="([\w-]+)"/g)].map((m) => m[1]);

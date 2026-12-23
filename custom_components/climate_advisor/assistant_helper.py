@@ -584,6 +584,35 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         doc="docs/configuration-options.md#core-settings",
         aliases=("setup", "get started", "install", "zone", "thermostat", "weather service", "temperature unit"),
     ),
+    "single_room_heater": FeatureGuide(
+        title="One heater without ducts (gas wall heater, pellet stove, electric heater)",
+        summary="Choose Single room heater as the zone's Heating system. Cooler rooms away from the heater then "
+        "count as normal, there is no register or valve advice for heating and no blower features, and Climate Advisor "
+        "learns how its warmth builds up and fades. A stove you light by hand cannot be controlled.",
+        needs=(
+            "A thermostat (climate entity) that turns the heater on and off. For a heater on a smart plug, create one "
+            "in Home Assistant with the Generic thermostat helper.",
+        ),
+        steps=(
+            GuideStep(("heating_system",), "Choose Single room heater."),
+            GuideStep(
+                ("indoor_temp_source", "indoor_temp_entity"),
+                "Optional: an average of several rooms, so the far rooms count too.",
+            ),
+            GuideStep(note="Add your rooms and set each room's Target offset, so a cooler bedroom is on target."),
+        ),
+        doc="docs/configuration-options.md#one-heater-without-ducts-issue-2009",
+        aliases=(
+            "single room heater",
+            "room heater",
+            "gas wall heater",
+            "wall heater",
+            "pellet stove",
+            "space heater",
+            "electric heater",
+            "smart plug",
+        ),
+    ),
     "temperatures": FeatureGuide(
         title="Comfort, away, sleep and vacation temperatures",
         summary="Climate Advisor keeps the house inside a range: comfortable while you are home and awake, the away "
@@ -1030,13 +1059,14 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         summary="The engine that plans the zone: the standard model, the radiator / underfloor model or the older v3. "
         "A comparison engine only draws a second line on the chart. Radiant overshoot control (early test, off by "
         "default) lowers the thermostat a little so stored heat does not overshoot your temperature.",
-        needs=("For Radiant overshoot control: radiators or underfloor heating (the zone's Heating system).",),
+        needs=("For Radiant overshoot control: Heating system set to radiators, underfloor or Single room heater.",),
         steps=(
             GuideStep(("primary_engine", "shadow_engine")),
             # Issue #1956: the radiator / underfloor model's alpha actions (any engine; radiators or underfloor only)
             GuideStep(
                 ("heating_system",),
-                "Optional, early test of Radiant overshoot control: Heating system must be radiators or underfloor; "
+                "Optional, early test of Radiant overshoot control: Heating system must be radiators, underfloor or "
+                "Single room heater; "
                 "on other heating it does nothing.",
             ),
             GuideStep(
@@ -1560,7 +1590,8 @@ def blower_fan_modes_problem(thermostat: str) -> dict[str, Any]:
 # --------------------------------------------------------------------------------------------------------------------
 
 _RADIANT_FIX = (
-    "set Heating system to radiators or underfloor in Configure > Core Settings, if that is what heats this zone"
+    "set Heating system to radiators, underfloor or Single room heater in Configure > Core Settings, if that is what "
+    "heats this zone"
 )
 
 
@@ -1576,8 +1607,8 @@ def radiant_only_setting_problems(config: Mapping[str, Any]) -> list[dict[str, A
         out.append(
             problem(
                 "setting",
-                "Radiant overshoot control is on, but this zone's Heating system is not radiators or underfloor, so "
-                "the setting does nothing here.",
+                "Radiant overshoot control is on, but this zone's Heating system is not radiators, underfloor or a "
+                "single room heater, so the setting does nothing here.",
                 f"Either {_RADIANT_FIX}, or turn Radiant overshoot control off in Configure > Learning & Behavior.",
                 setting=CONF_EMITTER_OVERSHOOT_CONTROL,
                 check="emitter_overshoot_needs_radiant_heating",
@@ -1591,8 +1622,8 @@ def radiant_only_setting_problems(config: Mapping[str, Any]) -> list[dict[str, A
             out.append(
                 problem(
                     "setting",
-                    f"{name} is set to the {EMITTER_ENGINE_LABEL}, but this zone's Heating system is not radiators or "
-                    f"underfloor, so {instead}.",
+                    f"{name} is set to the {EMITTER_ENGINE_LABEL}, but this zone's Heating system is not radiators, "
+                    f"underfloor or a single room heater, so {instead}.",
                     f"Either {_RADIANT_FIX}, or choose another {name} in Configure > Learning & Behavior.",
                     setting=key,
                     check="emitter_engine_needs_radiant_heating",

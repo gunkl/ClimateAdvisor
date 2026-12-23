@@ -78,7 +78,7 @@ class TestSetupStepOffersHeatingSystem:
         heating = [s for s in selects if s.get("translation_key") == "heating_system"]
         assert len(heating) == 1
         mod = _mod()
-        assert heating[0]["options"] == ["forced_air", "radiators", "underfloor"]
+        assert heating[0]["options"] == ["forced_air", "radiators", "underfloor", "room_heater"]
         assert heating[0]["mode"] == mod.selector.SelectSelectorMode.DROPDOWN
 
     def test_configure_core_settings_uses_the_same_choices(self):

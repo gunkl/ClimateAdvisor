@@ -51,7 +51,7 @@ async def _run_wizard(hass, core: dict) -> dict:
     assert field is not None, "the first setup screen offers the heating system"
     assert field.default() == "forced_air"
     picker = result["data_schema"].schema[field]
-    assert list(picker.config["options"]) == ["forced_air", "radiators", "underfloor"]
+    assert list(picker.config["options"]) == ["forced_air", "radiators", "underfloor", "room_heater"]
     assert picker.config["translation_key"] == "heating_system"
     result = await flow.async_configure(result["flow_id"], core)
     assert result["step_id"] == "unit", result
@@ -109,7 +109,8 @@ async def _new_thermostat(hass, house, name: str) -> str:
 
 
 @pytest.mark.house
-async def test_radiators_chosen_at_setup_run_the_zone_as_radiators_from_day_one(make_house) -> None:
+@pytest.mark.parametrize("system", ["radiators", "room_heater"])
+async def test_radiators_chosen_at_setup_run_the_zone_as_radiators_from_day_one(make_house, system: str) -> None:
     house = await make_house(units="us", profile="scripted", initial_indoor_f=72.0)
     hass = house.hass
     climate = await _new_thermostat(hass, house, "Downstairs Thermostat")
@@ -119,7 +120,7 @@ async def test_radiators_chosen_at_setup_run_the_zone_as_radiators_from_day_one(
         {
             "weather_entity": WEATHER_ENTITY,
             "climate_entity": climate,
-            "heating_system": "radiators",
+            "heating_system": system,
             "notify_service": "notify.notify",
         },
     )
@@ -127,19 +128,19 @@ async def test_radiators_chosen_at_setup_run_the_zone_as_radiators_from_day_one(
     await house._drain()
     try:
         assert entry.state is ConfigEntryState.LOADED
-        assert entry.data["heating_system"] == "radiators"
+        assert entry.data["heating_system"] == system
         coordinator = entry.runtime_data
-        assert coordinator.config["heating_system"] == "radiators"
+        assert coordinator.config["heating_system"] == system
         # The radiator / underfloor model runs for this zone from the start (forced air: None).
         summary = coordinator.emitter_model_summary()
-        assert summary is not None and summary["heating_system"] == "radiators"
+        assert summary is not None and summary["heating_system"] == system
 
         # Configure > Core Settings shows the choice made at setup.
         options = hass.config_entries.options
         menu = await options.async_init(entry.entry_id)
         core = await options.async_configure(menu["flow_id"], {"next_step_id": "core"})
         assert core["type"] is FlowResultType.FORM and core["step_id"] == "core"
-        assert _field(core, "heating_system").default() == "radiators"
+        assert _field(core, "heating_system").default() == system
         options.async_abort(core["flow_id"])
 
         # Reconfigure (same thermostat, same weather) keeps it: the form does not ask, and saving does not reset it.
@@ -154,9 +155,9 @@ async def test_radiators_chosen_at_setup_run_the_zone_as_radiators_from_day_one(
         )
         assert recon["type"] is FlowResultType.ABORT and recon["reason"] == "reconfigure_successful", recon
         await house._drain()
-        assert entry.data["heating_system"] == "radiators"
+        assert entry.data["heating_system"] == system
         assert entry.state is ConfigEntryState.LOADED
-        assert entry.runtime_data.config["heating_system"] == "radiators"
+        assert entry.runtime_data.config["heating_system"] == system
         assert entry.runtime_data.emitter_model_summary() is not None
     finally:
         if entry.state is ConfigEntryState.LOADED:

@@ -48,13 +48,17 @@
   // the ISO string itself is passed so that with no zone known the wall clock it carries is shown, not the browser's
   function at(iso) { return typeof iso === 'string' && isFinite(Date.parse(iso)) ? I().fmt.time(iso) : ''; }
   function valveZone(p) { return p.heating_system === 'radiators' || p.heating_system === 'underfloor'; }
+  // Issue #2009: one heater without ducts. Nothing to turn per room while heating; its cooling may still have registers.
+  function oneHeater(p) { return p.heating_system === 'room_heater'; }
+  function hasRegisters(p) { return !oneHeater(p) || p.rooms.some(function (r) { return !!r.cooling; }); }
 
   // Literal keys, so the catalog checker sees them used.
   var SEASON_KEYS = { heating: 'season.heating', cooling: 'season.cooling' };
   var DEMAND_KEYS = { heat_needed: 'demand.heat_needed', cool_needed: 'demand.cool_needed', satisfied: 'demand.satisfied' };
   var ADVICE_KEYS = {
     open_more: 'advice.open_more', close_a_bit: 'advice.close_a_bit', balanced: 'advice.balanced',
-    open_more_valve: 'advice.open_more_valve', close_a_bit_valve: 'advice.close_a_bit_valve'
+    open_more_valve: 'advice.open_more_valve', close_a_bit_valve: 'advice.close_a_bit_valve',
+    cooler_is_normal: 'advice.cooler_is_normal', warmer_is_normal: 'advice.warmer_is_normal'
   };
   var PATTERN_KEYS = { grows_on_long_runs: 'pattern.grows_on_long_runs', steady: 'pattern.steady' };
   var CAUTION_KEYS = { overheat: 'caution.overheat', overcool: 'caution.overcool' };
@@ -246,7 +250,7 @@
     var block = room[season], code = block.advice;
     if (!ADVICE_KEYS[code]) return { words: '<span class="car-mute">' + esc(T('still_learning')) + '</span>' + W().info(learnTip(room, p)), why: '' };
     if (code === 'balanced') return { words: '<span class="car-mute">' + esc(T(ADVICE_KEYS.balanced)) + '</span>', why: '' };
-    var valve = season === 'heating' && valveZone(p);
+    var act = isAct(block), valve = act && season === 'heating' && valveZone(p);
     var text = esc(T(ADVICE_KEYS[code + (valve ? '_valve' : '')]));
     var g = Number(block.offset) || 0;
     if (CAUTION_KEYS[block.caution]) text += W().icon(T(CAUTION_KEYS[block.caution], { season: season, gap: delta(g, ctx) }));
@@ -258,7 +262,7 @@
     }
     var pattern = patternFor(room, season, p);
     if (pattern) why.push(pattern);
-    return { words: text, why: why.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join(' '), act: true };
+    return { words: text, why: why.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join(' '), act: act };
   }
   function suggestion(room, p, ctx, info) {
     var seasons = ['heating', 'cooling'].filter(function (s) { return room[s]; });
@@ -454,23 +458,24 @@
       tiles.push(tile('steering', T('sig.steering_active'), onOff(!!s.active), '', sub));
     }
     if (b && b.learning) tiles.push(tile('blower', T('sig.blower'), onOff(b.would_help === true), '', ''));
+    var registers = hasRegisters(p); // without any, no damper column and no damper words (Issue #2009)
     var asking = rooms.filter(function (r) { return r.state === 'heat_needed' || r.state === 'cool_needed'; }).length;
     var rows = rooms.map(function (r) {
       var st = r.state, known = !!DEMAND_KEYS[st], where = whereNow(r), t = r.target;
       var off = where === 'below' ? T('val.gap', { dir: 'below', gap: delta(t.low - r.temperature, ctx) })
         : where === 'above' ? T('val.gap', { dir: 'above', gap: delta(r.temperature - t.high, ctx) })
         : where === 'in' ? T('val.in_target') : '—';
-      var would = st === 'heat_needed' ? (valveZone(p) ? 'valve_up' : 'open') : st === 'cool_needed' ? 'open' : 'hold';
+      var would = st === 'heat_needed' ? (valveZone(p) ? 'valve_up' : oneHeater(p) ? 'hold' : 'open') : st === 'cool_needed' ? 'open' : 'hold';
       return '<tr data-room="' + esc(r.id) + '"><th scope="row">' + esc(r.name) + '</th>'
         + '<td><span class="' + (st === 'heat_needed' ? 'car-w' : st === 'cool_needed' ? 'car-c' : st === 'satisfied' ? 'car-g' : 'car-mute') + '">' + esc(T(known ? DEMAND_KEYS[st] : 'demand.unavailable')) + '</span></td>'
         + '<td>' + bdi(off) + '</td>'
-        + '<td>' + (known ? '<span class="car-tag' + (would === 'hold' ? '' : ' car-tag-on') + '">' + esc(T(WOULD_KEYS[would])) + '</span>' : '—') + '</td></tr>';
+        + (!registers ? '' : '<td>' + (known ? '<span class="car-tag' + (would === 'hold' ? '' : ' car-tag-on') + '">' + esc(T(WOULD_KEYS[would])) + '</span>' : '—') + '</td>') + '</tr>';
     }).join('');
-    var cols = [T('sig.col.room'), T('sig.col.demand'), T('sig.col.off_by'), T('sig.col.would')].map(function (c) { return '<th scope="col">' + esc(c) + '</th>'; }).join('');
-    return '<details class="car-d" id="rooms-signals"><summary>' + esc(T('sig.title')) + ' <span class="car-sum">· ' + esc(T('sig.sum', { asking: asking })) + '</span></summary><div class="car-body">'
-      + '<p class="car-note">' + esc(T('sig.intro')) + '</p>'
+    var cols = [T('sig.col.room'), T('sig.col.demand'), T('sig.col.off_by')].concat(registers ? [T('sig.col.would')] : []).map(function (c) { return '<th scope="col">' + esc(c) + '</th>'; }).join('');
+    return '<details class="car-d" id="rooms-signals"><summary>' + esc(T(registers ? 'sig.title' : 'sig.title_rooms')) + ' <span class="car-sum">· ' + esc(T('sig.sum', { asking: asking })) + '</span></summary><div class="car-body">'
+      + '<p class="car-note">' + esc(T(registers ? 'sig.intro' : 'sig.intro_rooms')) + '</p>'
       + (tiles.length ? '<div class="car-tiles">' + tiles.join('') + '</div>' : '')
-      + '<div class="car-scroll"><table class="car-tbl car-sig"><caption class="car-sr">' + esc(T('sig.caption')) + '</caption><thead><tr>' + cols + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+      + '<div class="car-scroll"><table class="car-tbl car-sig"><caption class="car-sr">' + esc(T(registers ? 'sig.caption' : 'sig.caption_rooms')) + '</caption><thead><tr>' + cols + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
       + '</div></details>';
   }
 
@@ -511,7 +516,7 @@
     return '<div class="car" data-unit="' + esc(ctx.unit) + '">' + tl + '<div class="car-key">' + key.join('') + '</div>'
       + table(rooms, p, ctx)
       + '<ul class="car-adj" aria-label="' + esc(T('adv.label')) + '">' + order.map(function (r) { return suggestion(r, p, ctx, info); }).join('') + '</ul>'
-      + '<p class="car-note" id="rooms-advice-note">' + esc(T(valveZone(p) ? 'advice_note_valve' : 'advice_note')) + '</p>'
+      + '<p class="car-note" id="rooms-advice-note">' + esc((oneHeater(p) ? [T('advice_note_one_heater')] : []).concat(hasRegisters(p) ? [T(valveZone(p) ? 'advice_note_valve' : 'advice_note')] : []).join(' ')) + '</p>'
       + blower(p, ctx) + blowerHint(p) + signals(rooms, p, ctx, info) + steering(p, ctx)
       + '<details class="car-d" id="rooms-how"><summary>' + esc(T('how_summary')) + '</summary><div class="car-body"><p class="car-note" id="rooms-how-text">'
       + esc(T('how_between', { needed: dur(p.min_hours), limit: delta(p.limit, ctx) })) + '</p></div></details></div>';

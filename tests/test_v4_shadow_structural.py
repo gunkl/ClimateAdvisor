@@ -423,6 +423,7 @@ _SELECTION_MODULES = {
     "config_flow.py",
     "coordinator.py",
     "assistant_helper.py",
+    "guide_examples.py",  # Issue #2052: a guide's name as a text key, like assistant_helper.py
     "heating_demand_live.py",  # Issue #1987: a published sensor; nothing decides from it
 }
 # Coordinator methods that may read it. Display (chart payloads, the accuracy tiles' input, the Next 24 hours path),

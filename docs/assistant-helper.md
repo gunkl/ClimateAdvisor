@@ -4,7 +4,8 @@ Tier 2 brief. Code: `custom_components/climate_advisor/llm.py` (the Home Assista
 `custom_components/climate_advisor/assistant_helper.py` (Home Assistant-free logic). Tests:
 `tests/test_assistant_helper_1864.py`, `tests/test_repairs_no_forecast_1864.py`,
 `tests/test_submission_check_assistant_1864.py`, `tests_ha/test_assistant_helper_1864.py`,
-`tests/test_assistant_guides_1943.py`, `tests_ha/test_assistant_guides_1943.py`, `tests_ha/test_assistant_describe_1943.py`.
+`tests/test_assistant_guides_1943.py`, `tests_ha/test_assistant_guides_1943.py`, `tests_ha/test_assistant_describe_1943.py`,
+`tests/test_example_automations_2052.py`, `tests_ha/test_example_automations_2052.py`.
 
 ## Scope
 
@@ -15,7 +16,7 @@ integration never import `llm.py`; the minimum Home Assistant version is unchang
 | Tool | AI option (API id) | What it returns |
 |---|---|---|
 | `climate_advisor__check_setup` | "Home Assistant" (`homeassistant`, admin) | Per zone: missing or unavailable entities (`entity_health`, plus the entity settings it does not sweep: `ASSISTANT_ENTITY_CHECKS` and each room's `ROOM_ENTITY_CHECKS`), a weather service with no forecast (`forecast_source`), the setup forms' own warnings re-run on the saved settings (`config_flow._setpoint_warnings`, `_whf_setup_findings`, `zone_registry.thermostat_owned_by_other_zone`, each time-of-use schedule's pre-heat / pre-cool limit warnings `scheduler.schedule_limit_warnings`, Issue #1984), settings that only act on radiators or underfloor but are on or chosen for another Heating system (`radiant_only_setting_problems`, Issue #1968: Radiant overshoot control, the radiator / underfloor model as Prediction or Comparison engine), a zone that is not running, and open Climate Advisor Repairs notices with their text. Each with what to do. |
-| `climate_advisor__explain_setting` | "Home Assistant" (`homeassistant`, admin) | One setting (by key or label, or the one setting part of a name matches): label and help text in Home Assistant's language, `CONFIG_METADATA` description, default, each zone's current value (per room or schedule for room and time-of-use settings), where to change it, its features, doc link. A feature (fireplace, rooms, whole-house fan, ...): its guide. Several matches: the list of them. Without a setting: every setting and feature. |
+| `climate_advisor__explain_setting` | "Home Assistant" (`homeassistant`, admin) | One setting (by key or label, or the one setting part of a name matches): label and help text in Home Assistant's language, `CONFIG_METADATA` description, default, each zone's current value (per room or schedule for room and time-of-use settings), where to change it, its features, doc link. A feature (fireplace, rooms, whole-house fan, ...): its guide, with example automations where the home's own automations do part of the work (Issue #2052). Several matches: the list of them. Without a setting: every setting and feature. |
 | `climate_advisor__describe_zone` | "Home Assistant" and "Device control" (`assist`) | What the zone does now and why, from `coordinator.data` and the engine's pause/override/grace flags; today's plan, the short briefing, tomorrow's forecast and each configured feature's live state (Issue #1943, below). On `assist`, only zones whose thermostat is exposed to the assistant. |
 
 Tool names and the option each joins are owner decisions (one-way doors, 2026-12-09).
@@ -66,6 +67,26 @@ form's names (`SCHEDULE_FIELDS`). Both answer `{room or schedule name: value}`.
 Guard (`tests/test_assistant_guides_1943.py`): every setting, `services.yaml` service and `strings.json` entity is in
 a guide or in `GUIDE_EXCLUDED_SETTINGS` / `_SERVICES` / `_ENTITIES` with a reason; guides name only things that exist;
 doc sections exist; every Rooms and TOU form field has its reader. Each failure says what to add, and where.
+
+## Example automations (Issue #2052)
+
+`guide_examples.GUIDE_EXAMPLES`: for a feature that only publishes a signal or a setting (ventilator, dampers and smart
+vents, heat source, House Heating, heating demand, temperatures, wake-up time, arrival window, whole-house fan
+recommended, thermal learning), the working automation or script its guide returns as `example_automations`: what it
+does, the YAML, the zone it is filled in for, the ids to replace, the entities the zone does not have yet, and a note.
+
+- **One source.** `docs/configuration-options.md` prints the same text in the section the example names (`doc`), for a
+  zone titled "Living Room" in °F. Change both together.
+- **Filled in.** `[[<platform>.<key>]]` becomes the zone's own entity id, `[[room.room_comfort_demand]]` its first room's
+  sensor, `[[entry_id]]` its id, `[[temp:71]]` that °F temperature in the zone's unit. With several zones, the one that
+  has most of the entities is used. A value the zone lacks becomes `<platform>.your_zone_<key>` and is listed.
+- **The person's own devices** are ids starting with `your_`, each explained in `yours`.
+
+Guard (`tests/test_example_automations_2052.py`): a section of the configuration page with an example automation that no
+guide returns, a guide that mentions people's own automations without an example, and a difference between docs and
+guide each fail; `EXAMPLE_EXCLUDED_SECTIONS` / `EXAMPLE_EXCLUDED_GUIDES` hold the exceptions with their reason.
+`tests_ha/test_example_automations_2052.py` loads every example in Home Assistant and runs most of them. The
+release-time refresh job may not change `guide_examples.py` by itself: an automation moves real equipment.
 
 ## Check setup: entity settings the sweep does not watch (Issue #1943)
 
@@ -160,6 +181,7 @@ a refresh PR that edits them is outside the allowlist).
 | Redaction | `assistant_helper.py::is_secret_setting`, `shown_value`, `redact`, `scrub` |
 | Setting explanation | `assistant_helper.py::explain_setting`, `current_fields`, `STEP_DOC_SECTIONS` |
 | Lookup and guides | `assistant_helper.py::resolve_query`, `FEATURE_GUIDES`, `guide_answer` |
+| Example automations | `guide_examples.py::GUIDE_EXAMPLES`, `example_answers` |
 | Room and schedule values | `assistant_helper.py::ROOM_FIELD_VALUES`, `SCHEDULE_FIELDS` |
 | Assistant-only entity checks | `assistant_helper.py::ASSISTANT_ENTITY_CHECKS`, `ROOM_ENTITY_CHECKS`, `assistant_entity_problems` |
 | Coverage lists | `assistant_helper.py::REPAIR_COVERAGE`, `SETUP_WARNING_COVERAGE` |

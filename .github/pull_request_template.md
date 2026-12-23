@@ -30,6 +30,7 @@ Fixes #<issue>  <!-- bug fix: the bug issue. Feature or enhancement: an issue la
 - [ ] Version bumped (`const.py`, `manifest.json`), `CHANGELOG.md`, `fix_history.jsonl` via `tools/add_fix_entry.py`
 - [ ] Docs updated where behaviour changed; new occupant-facing strings in every language
 - [ ] Assistant helper (#1864, #1943): a new setting, repair notice or setup warning is covered by `check_setup` / `explain_setting` (`custom_components/climate_advisor/assistant_helper.py`); a new feature, entity, service or live state is in `FEATURE_GUIDES` and, for a live state, a `describe_zone` field; or each is listed as excluded with a reason. Say which.
+- [ ] Example automation (#2052): a feature that leaves control to the home's own automations ships a working example in its `docs/configuration-options.md` section and in its feature guide (`guide_examples.py`), or is excluded there with a reason.
 - [ ] No golden or `tools/sim_harness/outcomes.py` change without the maintainer's approval
 
 <!-- Small changes (typos, links, translations) only need the first section. See CONTRIBUTING.md. -->

@@ -117,13 +117,13 @@ automation:
   - alias: Heat with the heat pump when electricity is cheap
     triggers:
       - trigger: state
-        entity_id: sensor.electricity_price
+        entity_id: sensor.your_electricity_price
     actions:
       - action: select.select_option
         target:
           entity_id: select.living_room_heat_source
         data:
-          option: "{{ 'second' if states('sensor.electricity_price') | float(1) < 0.20 else 'main' }}"
+          option: "{{ 'second' if states('sensor.your_electricity_price') | float(1) < 0.20 else 'main' }}"
 ```
 
 By away mode (the heat pump keeps the house warm while you are out):
@@ -312,7 +312,9 @@ With **Fire Holds Heating at Away** on, room steering stands down entirely while
 
 **The bedroom sensor is a room.** The zone's Sleep Indoor Temp Sensor is shown in the Rooms list as a room that steers heating and cooling during sleep (a room you had already set to steer with that sensor keeps its own settings). Editing that room, or setting another room that way, changes the Sleep Indoor Temp Sensor too, and the other way round. Only one room can be the bedroom sensor.
 
-**Entities for your dampers.** A zone with at least one steering room (not counting the bedroom room) gets five entities, after the reload Home Assistant asks for:
+#### Dampers and smart vents
+
+A zone with at least one steering room (not counting the bedroom room) gets five entities, after the reload Home Assistant asks for:
 
 | Entity | What it shows |
 |---|---|
@@ -324,17 +326,17 @@ With **Fire Holds Heating at Away** on, room steering stands down entirely while
 
 **On the dashboard (since 1.0.44).** The Rooms card on the Analysis tab has a Steering section for such a zone: whether steering is on and, if not, why; the group steering and the rooms that count now, with each one's priority, in-use state and target offset; the group's combined reading against its target; the thermostat setting against the normal comfort target; and a 24-hour line of the rooms' push (only the rooms' own steering, since 1.0.46) next to the thermostat setting. Details: [rooms-spec](rooms-spec.md#rooms-card-steering-section-issue-1903).
 
-After a restart or with the room sensors unavailable these read off and `none`, never unavailable. Turning steering off for every room removes them at the next reload. Climate Advisor never moves a damper itself; an automation like this one does (replace the entity ids with yours):
+After a restart or with the room sensors unavailable these read off and `none`, never unavailable. Turning steering off for every room removes them at the next reload. Climate Advisor never moves a damper itself; an automation like this one does:
 
 ```yaml
 automation:
   - alias: Upstairs damper follows room steering
-    trigger:
-      - platform: state
+    triggers:
+      - trigger: state
         entity_id:
           - binary_sensor.living_room_room_steering_active
           - sensor.living_room_steering_priority
-    action:
+    actions:
       - choose:
           - conditions:
               - condition: state
@@ -344,14 +346,48 @@ automation:
                 entity_id: sensor.living_room_steering_priority
                 state: heating
             sequence:
-              - service: cover.close_cover
+              - action: cover.close_cover
                 target:
-                  entity_id: cover.upstairs_damper
+                  entity_id: cover.your_upstairs_damper
         default:
-          - service: cover.open_cover
+          - action: cover.open_cover
             target:
-              entity_id: cover.upstairs_damper
+              entity_id: cover.your_upstairs_damper
 ```
+
+It closes the damper of the rooms that don't steer (here upstairs) while the steering rooms need heat, and opens it again afterwards.
+
+**Smart vents.** A smart vent can follow its own room. Every room has a comfort demand sensor, also one that doesn't steer. This automation opens the vent fully while the room needs the air and mostly closes it once the room is comfortable, so the other rooms get more:
+
+```yaml
+automation:
+  - alias: Smart vent follows its room
+    triggers:
+      - trigger: state
+        entity_id: sensor.living_room_office_comfort_demand
+        to: ["heat_needed", "cool_needed", "satisfied"]
+      - trigger: state
+        entity_id: sensor.living_room_office_comfort_demand
+        attribute: zone_hvac_action
+        to: ["heating", "cooling"]
+    variables:
+      demand: "{{ states('sensor.living_room_office_comfort_demand') }}"
+      running: "{{ state_attr('sensor.living_room_office_comfort_demand', 'zone_hvac_action') }}"
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ running in ['heating', 'cooling'] and demand in ['heat_needed', 'cool_needed', 'satisfied'] }}
+    actions:
+      - action: cover.set_cover_position
+        target:
+          entity_id: cover.your_smart_vent
+        data:
+          position: "{{ 100 if (running, demand) in [('heating', 'heat_needed'), ('cooling', 'cool_needed')] else 30 }}"
+```
+
+Make one automation per vent. Do this for one or two rooms only, and never close vents all the way: too many closed vents strain the blower.
+
+The entity ids above are what a zone titled "Living Room" with a room "Office" gets; check yours under Settings, Devices, Climate Advisor. Replace the ids that start with `your_` with your own devices.
 
 Going back to an older version keeps the bedroom sensor working and ignores the steering settings; the five entities stop updating (Home Assistant shows them as unavailable; you can delete them), and automations that use them stop working.
 
@@ -411,11 +447,11 @@ automation:
   - alias: "Run the attic fan when Climate Advisor recommends it"
     triggers:
       - trigger: state
-        entity_id: binary_sensor.home_whole_house_fan_recommended
+        entity_id: binary_sensor.living_room_whole_house_fan_recommended
     actions:
       - action: "switch.turn_{{ 'on' if trigger.to_state.state == 'on' else 'off' }}"
         target:
-          entity_id: switch.attic_fan
+          entity_id: switch.your_attic_fan
 ```
 
 ### Outdoor air not suitable (Issue #1867)
@@ -545,11 +581,11 @@ automation:
     actions:
       - action: "switch.turn_{{ trigger.to_state.state }}"
         target:
-          entity_id: switch.erv_bypass
+          entity_id: switch.your_erv_bypass
 ```
 
 The entity id above is what a zone titled "Living Room" gets; check yours under Settings, Devices, Climate Advisor.
-Use your own bypass entity in place of `switch.erv_bypass`, and add your own conditions (quiet hours, filter alarms)
+Use your own bypass entity in place of `switch.your_erv_bypass`, and add your own conditions (quiet hours, filter alarms)
 next to it. If your ventilator has no bypass switch but can run at a higher speed, you can raise the speed instead.
 Following the sensor closely keeps the forecast right, because the forecast assumes the bypass runs when the sensor
 says so.
@@ -737,7 +773,7 @@ script:
     sequence:
       - variables:
           # 45 minutes when the travel time is not known
-          minutes: "{{ states('sensor.travel_time_home') | float(45) }}"
+          minutes: "{{ states('sensor.your_travel_time_home') | float(45) }}"
       - action: climate_advisor.set_arrival_window
         data:
           entry_id: YOUR_ZONE
@@ -791,7 +827,7 @@ Each zone's device has a **Wake-up time** and a **Bedtime** entity (type `time`,
 - **Set new times at least 2 hours before the bedtime that is currently set** (20:30 for the default 22:30; earlier is always fine). On a radiator or underfloor home the early turn-down can start up to 90 minutes before bedtime, and it works from the bedtime that is set at that moment. The overnight pre-cool follows a change made before it starts. The daily briefing (06:00 by default) describes today's times, so set those the evening before.
 - **A late change is allowed at any time.** What a step has already decided stays decided (an early turn-down that has started, a pre-cool that has started), and the log says so. A wake-up time moved to a time already passed today applies from tomorrow. A change that would put the house back to sleep or wake it right now (a wake-up time moved later today, before bedtime, while you are up, a bedtime moved to a time that already passed today) waits: the entity and Settings show it at once, and it applies after the next bedtime or wake-up. A waiting change is saved, so if Climate Advisor restarts or reloads meanwhile it keeps waiting and applies at the same bedtime or wake-up. If that bedtime or wake-up came while Home Assistant was down, the new time applies as soon as Climate Advisor starts; if you set the time again while it was down, the latest time applies as soon as it starts. A restart with no change waiting behaves as it always did. Saving only the Wake-up time and/or Bedtime in Settings applies at once and does not ask for a reload; changing any other Schedule setting (such as the briefing time) still does.
 
-Example: use the Workday integration (`binary_sensor.workday_sensor` with an offset of 1 day, so it says whether tomorrow is a workday) to wake at 06:30 before a workday and 08:30 otherwise. A calendar entity works the same way: use its state (`on` while an event is running) as the condition.
+Example: use the Workday integration (`binary_sensor.your_workday_sensor` with an offset of 1 day, so it says whether tomorrow is a workday) to wake at 06:30 before a workday and 08:30 otherwise. A calendar entity works the same way: use its state (`on` while an event is running) as the condition.
 
 ```yaml
 automation:
@@ -805,7 +841,7 @@ automation:
           entity_id: time.living_room_wake_up_time
         data:
           time: >-
-            {{ '06:30:00' if is_state('binary_sensor.workday_sensor', 'on') else '08:30:00' }}
+            {{ '06:30:00' if is_state('binary_sensor.your_workday_sensor', 'on') else '08:30:00' }}
 ```
 
 Set it in the early evening (here 18:00, well before a 22:30 bedtime). The entity id above is what a zone titled "Living Room" gets; check yours under Settings, Devices, Climate Advisor.
@@ -820,20 +856,20 @@ Each zone's device has eight temperature entities (type `number`, in the device'
 - **Vacation temperatures left blank** use the Away temperatures 3 °F further out (1.7 °C). The vacation entities show that value; setting one saves it as your vacation temperature (to make it blank again, clear it in Configure).
 - **Values that are refused** (the automation gets an error and nothing changes): a temperature outside 40-95 °F (about 4.5-35 °C), or a heating temperature at or above the cooling temperature of the same pair. Other combinations that Configure warns about (a narrow gap, a temperature outside the thermostat's range, Away warmer than home) are saved, and the log names the warning.
 
-Example: a schedule helper (`schedule.nap_time`, on during the child's naps) raises the comfortable heating temperature during naps and puts it back afterwards.
+Example: a schedule helper (`schedule.your_nap_time`, on during the child's naps) raises the comfortable heating temperature during naps and puts it back afterwards.
 
 ```yaml
 automation:
   - alias: Warmer during naps
     triggers:
       - trigger: state
-        entity_id: schedule.nap_time
+        entity_id: schedule.your_nap_time
     actions:
       - action: number.set_value
         target:
           entity_id: number.living_room_comfortable_heating_temperature
         data:
-          value: "{{ 71 if is_state('schedule.nap_time', 'on') else 68 }}"
+          value: "{{ 71 if is_state('schedule.your_nap_time', 'on') else 68 }}"
 ```
 
 The entity id above is what a zone titled "Living Room" gets; check yours under Settings, Devices, Climate Advisor. The values are in the zone's unit (°F here).
@@ -1002,6 +1038,24 @@ A main zone with linked rooms has its own page, **House Heating**. It decides fo
 - **Main zone heats the house:** the rooms' own heaters stay off.
 - **Rooms heat themselves:** each room heats to its own target on its own schedule, and the main equipment stays off. **Spaces without their own heater get cooler.** In our simulated homes at 34 °F (1 °C) outside they were on average about 3 °F (2 °C) below target with doors open and 7 °F (4 °C) with doors shut.
 
+The main zone's device has the same choice as a **House Heating** selector, so an automation can switch it. For example, by electricity price (use your own price sensor and limit; the selector's id is what a main zone titled "Living Room" gets):
+
+```yaml
+automation:
+  - alias: Main zone heats the house when electricity is cheap
+    triggers:
+      - trigger: state
+        entity_id: sensor.your_electricity_price
+    actions:
+      - action: select.select_option
+        target:
+          entity_id: select.living_room_house_heating
+        data:
+          option: "{{ 'main_zone' if states('sensor.your_electricity_price') | float(1) < 0.20 else 'each_zone' }}"
+```
+
+The three values are `each_zone`, `main_zone` and `rooms`.
+
 While the main zone or the rooms heat the house, each room's Heating Order is kept but not used. Whatever you choose, every zone still heats at its lowest safe temperature. The one exception is a thermostat you set to **Completely off (no protection)** while nobody is home: no House Heating choice and no missing room heater starts it, and the rooms heat themselves instead of waiting for it.
 
 **When the chosen equipment stops responding,** the other takes over, using the [Backup takeover](#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546) settings on the same page: how long to wait, whether to take over right away, only when it gets too cold, or never, and how long to wait before switching back. One room's device that is offline is enough: the main zone then heats the whole house. You get a notice, and Status says which zone is not responding.
@@ -1126,19 +1180,19 @@ automation:
   - alias: "Water temperature follows the heating demand"
     triggers:
       - trigger: state
-        entity_id: sensor.home_heating_demand
+        entity_id: sensor.living_room_heating_demand
         for: "00:05:00"
     conditions:
       - condition: template
-        value_template: "{{ is_number(states('sensor.home_heating_demand')) }}"
+        value_template: "{{ is_number(states('sensor.living_room_heating_demand')) }}"
     actions:
       - variables:
           lowest: 30
           highest: 50
-          demand: "{{ states('sensor.home_heating_demand') | float }}"
+          demand: "{{ states('sensor.living_room_heating_demand') | float }}"
       - action: number.set_value
         target:
-          entity_id: number.heat_pump_water_temperature
+          entity_id: number.your_heat_pump_water_temperature
         data:
           value: "{{ (lowest + (highest - lowest) * demand / 100) | round(0) }}"
 ```
@@ -1164,7 +1218,7 @@ automation:
   - alias: Pause thermal learning while the stove burns
     triggers:
       - trigger: numeric_state
-        entity_id: sensor.stove_pipe_temperature
+        entity_id: sensor.your_stove_pipe_temperature
         above: 150
     actions:
       - action: switch.turn_off
@@ -1173,7 +1227,7 @@ automation:
   - alias: Resume thermal learning when the stove is cold
     triggers:
       - trigger: numeric_state
-        entity_id: sensor.stove_pipe_temperature
+        entity_id: sensor.your_stove_pipe_temperature
         below: 80
     actions:
       - action: switch.turn_on

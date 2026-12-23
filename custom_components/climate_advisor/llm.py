@@ -69,6 +69,7 @@ from .const import (
     VALVE_HEATING_SYSTEMS,
 )
 from .fan_mode_resolver import resolve_fan_mode_command
+from .guide_examples import ENTRY_ID, GUIDE_EXAMPLES, ROOM_DEMAND
 from .heating_demand import REASON_HEATING_OFF as HEATING_DEMAND_OFF
 from .heating_demand_live import heating_demand_now
 from .indoor_temp import forced_air_thermostats
@@ -82,6 +83,7 @@ from .learning_exclusion import (
 from .linked_group import normalize_house, normalize_order
 from .linked_zones import follows_high_cost, follows_occupancy, main_zone_id
 from .room_steering_live import STEERING_REASONS
+from .room_tracker import KIND_DEMAND, room_unique_id
 from .rooms import BEDROOM_SENSOR_STEER_ID, fire_room, stored_rooms
 from .safety_hold import AWAY_STRATEGY_SETBACK, away_strategy
 from .schedule_times import CONF_WAKE_TIME, DEFAULT_SCHEDULE_TIMES, normalize_schedule_time, schedule_time
@@ -393,8 +395,9 @@ class CheckSetupTool(Tool):
 
 
 def _guide_entity_ids(hass: HomeAssistant, guide_id: str, entries: list[ConfigEntry]) -> dict[str, dict[str, str]]:
-    """Each zone's entity ids for a guide's entities (``<platform>.<key>``, unique id ``<entry id>_<key>``); a per-room
-    entity has its own unique id and is named, not listed."""
+    """Each zone's entity ids for a guide's entities (``<platform>.<key>``, unique id ``<entry id>_<key>``), and the
+    other values its example automations fill in: the zone's id and the first room's comfort demand sensor (Issue
+    #2052). A per-room entity has its own unique id and is otherwise named, not listed."""
     registry = er.async_get(hass)
     out: dict[str, dict[str, str]] = {}
     for entry in entries:
@@ -403,6 +406,13 @@ def _guide_entity_ids(hass: HomeAssistant, guide_id: str, entries: list[ConfigEn
             platform, _, key = entity.partition(".")
             if entity_id := registry.async_get_entity_id(platform, DOMAIN, f"{entry.entry_id}_{key}"):
                 found[entity] = entity_id
+        if guide_id in GUIDE_EXAMPLES:
+            found[ENTRY_ID] = entry.entry_id
+            for room in stored_rooms(entry.data):
+                unique_id = room_unique_id(entry.entry_id, str(room.get("id")), KIND_DEMAND)
+                if entity_id := registry.async_get_entity_id("sensor", DOMAIN, unique_id):
+                    found[ROOM_DEMAND] = entity_id
+                    break
         out[entry.title] = found
     return out
 
@@ -416,13 +426,15 @@ class ExplainSettingTool(Tool):
         "Explain a Climate Advisor setting in plain words: what it does, its default, its current value in each zone "
         "(per room or schedule for room and time-of-use settings), where to change it and a link to its documentation. "
         "For anything someone wants to set up or change, give the feature's name instead to get how: what it does, "
-        "what it needs and the steps in order, each with its settings. Features include comfort periods (different "
-        "temperatures through the day or week), awake schedule (wake-up and bedtime per day), temperatures (with the "
-        "lowest and highest safe temperature), occupancy (away, vacation, off while nobody is home), time of use, two "
-        "thermostats (and backup heat), heating demand, single room heater, rooms, room steering, blower balancing, "
-        "schedule card, fireplace, whole-house fan, ventilator and bedroom sensor. The person's own question works "
-        "too; when nothing matches, the closest features are listed. Part of a setting's name lists the settings that "
-        "match. Without a setting, say what Climate Advisor does and list every setting and feature. Changes nothing."
+        "what it needs and the steps in order, each with its settings, plus a ready example automation when the home's "
+        "own automations do part of the work (a ventilator, dampers, smart vents). Features include comfort periods "
+        "(different temperatures through the day or week), awake schedule (wake-up and bedtime per day), temperatures "
+        "(with the lowest and highest safe temperature), occupancy (away, vacation, off while nobody is home), time of "
+        "use, two thermostats (and backup heat), heating demand, single room heater, rooms, room steering, blower "
+        "balancing, schedule card, fireplace, whole-house fan, ventilator and bedroom sensor. The person's own "
+        "question works too; when nothing matches, the closest features are listed. Part of a setting's name lists the "
+        "settings that match. Without a setting, say what Climate Advisor does and list every setting and feature. "
+        "Changes nothing."
     )
     annotations = READ_ONLY
     integration = DOMAIN

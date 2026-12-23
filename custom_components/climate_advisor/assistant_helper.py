@@ -988,6 +988,24 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         aliases=("rooms card", "dashboard card", "register advice", "registers", "get rooms"),
         services=("get_rooms",),
     ),
+    "schedule_card": FeatureGuide(
+        title="Schedule calendar and card",
+        summary="The next 7 days as a calendar: when each comfort period applies, its temperatures, and each night. It "
+        "is on the Status tab, in the Next 24 hours card, and can be added to any dashboard. It is read-only.",
+        needs=("A comfort period or awake hours that follow a Home Assistant schedule.",),
+        steps=(
+            GuideStep(note="On the Climate Advisor dashboard: Status tab, Next 24 hours card, choose Day or Week."),
+            GuideStep(
+                note="On any dashboard: edit it, choose Add card, pick Climate Advisor schedule and choose the zone "
+                "(in YAML: type custom:climate-advisor-schedule-card with the zone's entry_id)."
+            ),
+            GuideStep(note="Change the times in the schedule itself: Settings > Devices & services > Helpers."),
+            GuideStep(note="Scripts can read the same data with the get_schedule_week service."),
+        ),
+        doc="README.md#schedule-card-for-any-dashboard",
+        aliases=("schedule card", "schedule calendar", "calendar", "week view", "next 7 days"),
+        services=("get_schedule_week",),
+    ),
     "bedroom_sensor": FeatureGuide(
         title="Bedroom sensor at night",
         summary="During the sleep schedule Climate Advisor keeps the bedroom, not the thermostat's spot, in the sleep "

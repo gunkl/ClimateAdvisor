@@ -1,14 +1,15 @@
-// Issue #1930: the Rooms section as a card for any Home Assistant dashboard (type: custom:climate-advisor-rooms-card).
-// Loaded by Home Assistant on every page (the integration registers it with add_extra_js_url, ?v=<version>). The card
-// asks the read-only service climate_advisor.get_rooms for one zone's Rooms data and draws it with the same renderer
-// as the Analysis tab (ca_rooms_view.js), inside its own shadow root. Plain JS, no build step, no outside libraries.
-// It loads, once per page and from its own folder: intl-messageformat.iife.js, i18n.js (with the dashboard catalog in
-// the viewer's Home Assistant language, else English), ca_warn.js and ca_rooms_view.js.
+// Climate Advisor's cards for any Home Assistant dashboard, in one script that Home Assistant loads on every page (the
+// integration registers it with add_extra_js_url, ?v=<version>):
+//   custom:climate-advisor-rooms-card      the Rooms section (Issue #1930), drawn by ca_rooms_view.js
+//   custom:climate-advisor-schedule-card   the 7-day schedule calendar (Issue #2004), drawn by ca_week_view.js
+// Each card asks its own read-only Climate Advisor service for one zone's data and draws it with the same renderer as
+// the dashboard, inside its own shadow root. Everything the cards share (loading, refresh, errors, the zone editor) is
+// one base class; CARDS holds what differs. Plain JS, no build step, no outside libraries. Loaded once per page, from
+// this script's own folder: intl-messageformat.iife.js, i18n.js (with the dashboard catalog in the viewer's Home
+// Assistant language, else English) and ca_warn.js; then the card's renderer.
 (function () {
   'use strict';
 
-  var CARD = 'climate-advisor-rooms-card';
-  var EDITOR = 'climate-advisor-rooms-card-editor';
   var DOMAIN = 'climate_advisor';
   var REFRESH_MS = 5 * 60 * 1000; // a fresh copy every 5 minutes
   var MIN_GAP_MS = 60 * 1000; // and never more than once a minute, however often the rooms' sensors change
@@ -27,20 +28,18 @@
     choose_zone: 'dashboard.rooms_card.choose_zone',
     not_loaded: 'dashboard.rooms_card.not_loaded',
     unknown_zone: 'dashboard.rooms_card.unknown_zone',
-    failed: 'dashboard.rooms_card.failed',
     files_failed: 'dashboard.rooms_card.files_failed',
-    title: 'dashboard.rooms.title',
     zone: 'dashboard.rooms_card.editor_zone',
     no_zones: 'dashboard.rooms_card.editor_no_zones',
     zone_off: 'dashboard.rooms_card.editor_zone_not_running',
     zones_failed: 'dashboard.rooms_card.editor_zones_failed'
   };
 
-  function t(name, params) {
+  function text(key, params) {
     var I = window.CAI18N;
-    if (I && I.has && I.has(KEY[name])) return I.t(KEY[name], params);
-    return FALLBACK[name] || '';
+    return I && I.has && I.has(key) ? I.t(key, params) : '';
   }
+  function t(name, params) { return text(KEY[name], params) || FALLBACK[name] || ''; }
 
   function fileUrl(name) {
     return BASE + name + (VERSION ? '?v=' + encodeURIComponent(VERSION) : '');
@@ -62,7 +61,7 @@
   }
 
   // Once per page, whatever the number of cards: the shared files, then the catalog, in order.
-  function loadFiles(hass) {
+  function loadShared(hass) {
     if (window.__caRoomsCardFiles) return window.__caRoomsCardFiles;
     // i18n.js running in Home Assistant's own page must leave the page's <html lang/dir> alone.
     window.CAI18N_EMBEDDED = true;
@@ -73,15 +72,25 @@
         // Issue #1934: the catalogs carry the card's version too, so an update never shows a stale translation
         return window.CAI18N.init({ base: BASE + 'i18n/', areas: ['dashboard', 'common'], language: hassLanguage(hass), version: VERSION });
       })
-      .then(function () { return window.CAWarn ? null : loadScript('ca_warn.js'); })
-      .then(function () { return window.CARoomsView ? null : loadScript('ca_rooms_view.js'); })
-      .then(function () {
-        if (!window.CARoomsView || typeof window.CARoomsView.render !== 'function') throw new Error('no renderer');
-      });
+      .then(function () { return window.CAWarn ? null : loadScript('ca_warn.js'); });
     window.__caRoomsCardFiles = p;
     // A failed load is tried again by the next card that asks (after a page reload the files may be there).
     p.catch(function () { if (window.__caRoomsCardFiles === p) window.__caRoomsCardFiles = null; });
     return p;
+  }
+
+  // The shared files, then the renderer of this kind of card (once per page too).
+  var renderers = {};
+  function loadFiles(hass, spec) {
+    return loadShared(hass).then(function () {
+      if (window[spec.renderer]) return null;
+      if (!renderers[spec.file]) {
+        renderers[spec.file] = loadScript(spec.file).catch(function (e) { renderers[spec.file] = null; throw e; });
+      }
+      return renderers[spec.file];
+    }).then(function () {
+      if (!window[spec.renderer] || typeof window[spec.renderer].render !== 'function') throw new Error('no renderer');
+    });
   }
 
   // The zone (config entry) of the first Climate Advisor entity Home Assistant knows about, else ''.
@@ -100,7 +109,45 @@
     return '';
   }
 
-  // Home Assistant's theme colours, mapped onto the names the Rooms renderer uses (the dashboard's own names). The
+  // What differs between the cards.
+  //   type, name, description   the card's type and its entry in the card picker (shown as given)
+  //   service, file, renderer   where its data comes from, and what draws it
+  //   title(), failed(reason)   its words, by their full key
+  //   watch(entity, sameZone)   the entities whose change means there is something new to fetch
+  //   draw(card, payload)       draws the answer
+  //   size(payload), grid       how much room it takes on a dashboard
+  var CARDS = [{
+    type: 'climate-advisor-rooms-card',
+    name: 'Climate Advisor rooms',
+    description: "Each room's temperature over the last 24 hours, which room is steering, and register advice.",
+    service: 'get_rooms',
+    file: 'ca_rooms_view.js',
+    renderer: 'CARoomsView',
+    title: function () { return text('dashboard.rooms.title'); },
+    failed: function (reason) { return text('dashboard.rooms_card.failed', { reason: reason }); },
+    watch: function (e, sameZone) { return sameZone && e.platform === DOMAIN && /^room_/.test(e.translation_key || ''); },
+    draw: function (card, payload) { card.view(payload, { unit: payload.unit || 'fahrenheit', styleRoot: card.root }); },
+    size: function (payload) { return 4 + 2 * (payload && Array.isArray(payload.rooms) ? payload.rooms.length : 3); },
+    grid: { columns: 12, min_columns: 6 }
+  }, {
+    type: 'climate-advisor-schedule-card',
+    name: 'Climate Advisor schedule',
+    description: 'The next 7 days: when each comfort period applies, its temperatures, and the nights.',
+    service: 'get_schedule_week',
+    file: 'ca_week_view.js',
+    renderer: 'CAWeekView',
+    title: function () { return text('dashboard.week.title'); },
+    failed: function (reason) { return text('dashboard.week.failed', { reason: reason }); },
+    watch: function (e) { return e.platform === 'schedule'; }, // editing a schedule helper updates its entity
+    draw: function (card, payload) {
+      if (payload.week) card.view(payload.week, { head: card.actions, styleRoot: card.root });
+      else card.say(text('dashboard.week.no_schedules'));
+    },
+    size: function () { return 6; },
+    grid: { columns: 12, min_columns: 6 }
+  }];
+
+  // Home Assistant's theme colours, mapped onto the names the renderers use (the dashboard's own names). The
   // neutrals follow the theme; the meaning colours (steering blue, heat red, ok green, warning amber) keep the
   // dashboard's two tested palettes, picked by the theme's dark mode.
   var STYLE = [
@@ -131,34 +178,42 @@
     '  --cold: #4cc7d4; --warm: #ff9a4a;',
     '}',
     'ha-card { padding: 16px; overflow: hidden; }',
-    '.head { font-size: var(--ha-card-header-font-size, 1.25rem); font-weight: 500; margin-block: 0 12px; }',
+    '.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; margin-block-end: 12px; }',
+    '.head { font-size: var(--ha-card-header-font-size, 1.25rem); font-weight: 500; }',
     '.msg { color: var(--muted); padding-block: 8px; line-height: 1.4; }',
     '.msg.err { color: var(--ink); }',
     '.view { min-width: 0; }'
   ].join('\n');
 
-  function errorCode(err, hass) {
+  function errorCode(err, hass, service) {
     var svc = hass && hass.services;
-    if (svc && !(svc[DOMAIN] && svc[DOMAIN].get_rooms)) return 'not_loaded';
+    if (svc && !(svc[DOMAIN] && svc[DOMAIN][service])) return 'not_loaded';
     if (err && err.translation_key === 'unknown_zone') return 'unknown_zone';
     if (err && err.code === 'not_found') return 'not_loaded';
     return 'failed';
   }
 
-  class ClimateAdvisorRoomsCard extends HTMLElement {
+  // One zone's data as a card. Each kind of card is a subclass that only sets `spec` (one of CARDS).
+  class ZoneCard extends HTMLElement {
     constructor() {
       super();
+      this._spec = this.constructor.spec;
       this._root = this.attachShadow({ mode: 'open' });
       var style = document.createElement('style');
       style.textContent = STYLE;
       this._card = document.createElement('ha-card');
       this._head = document.createElement('div');
       this._head.className = 'head';
+      this._actions = document.createElement('div'); // the renderer's own controls, beside the title
+      this._top = document.createElement('div');
+      this._top.className = 'top';
+      this._top.appendChild(this._head);
+      this._top.appendChild(this._actions);
       this._msg = document.createElement('div');
       this._msg.className = 'msg';
       this._body = document.createElement('div');
       this._body.className = 'view';
-      this._card.appendChild(this._head);
+      this._card.appendChild(this._top);
       this._card.appendChild(this._msg);
       this._card.appendChild(this._body);
       this._root.appendChild(style);
@@ -175,9 +230,9 @@
       this._watch = null;
     }
 
-    static getConfigElement() { return document.createElement(EDITOR); }
+    static getConfigElement() { return document.createElement(this.spec.type + '-editor'); }
 
-    static getStubConfig(hass) { return { type: 'custom:' + CARD, entry_id: firstZone(hass) }; }
+    static getStubConfig(hass) { return { type: 'custom:' + this.spec.type, entry_id: firstZone(hass) }; }
 
     setConfig(config) {
       if (!config || typeof config !== 'object') throw new Error('Invalid configuration');
@@ -201,19 +256,16 @@
       }
       if (!this._config) return;
       if (first) { this._refresh(true); return; }
-      var sig = this._roomsSignature(hass);
+      var sig = this._signature(hass);
       if (this._sig !== null && sig !== this._sig) this._refresh(false);
       this._sig = sig;
     }
 
     get hass() { return this._hass; }
 
-    getCardSize() {
-      var n = this._payload && Array.isArray(this._payload.rooms) ? this._payload.rooms.length : 3;
-      return 4 + 2 * n;
-    }
+    getCardSize() { return this._spec.size(this._payload); }
 
-    getGridOptions() { return { columns: 12, min_columns: 6 }; }
+    getGridOptions() { return Object.assign({}, this._spec.grid); }
 
     connectedCallback() {
       var self = this;
@@ -226,19 +278,17 @@
       if (this._later) { clearTimeout(this._later); this._later = null; }
     }
 
-    // The last change time of the zone's room sensors (comfort demand and comfort gap), as one string.
-    _roomsSignature(hass) {
+    // The last change time of the entities this card watches, as one string.
+    _signature(hass) {
       var id = this._config && this._config.entry_id;
       var ents = hass && hass.entities, devs = hass && hass.devices, states = (hass && hass.states) || {};
       if (!id || !ents || !devs) return '';
       if (!this._watch || this._watch.ents !== ents || this._watch.id !== id) {
-        var list = [];
+        var list = [], spec = this._spec;
         Object.keys(ents).forEach(function (eid) {
           var e = ents[eid];
           var d = e && e.device_id ? devs[e.device_id] : null;
-          if (!e || e.platform !== DOMAIN || !/^room_/.test(e.translation_key || '')) return;
-          if (!d || !d.config_entries || d.config_entries.indexOf(id) < 0) return;
-          list.push(eid);
+          if (e && spec.watch(e, !!(d && d.config_entries && d.config_entries.indexOf(id) >= 0))) list.push(eid);
         });
         list.sort();
         this._watch = { ents: ents, id: id, list: list };
@@ -255,10 +305,11 @@
     _dropView() {
       this._view = null;
       this._body.textContent = '';
+      this._actions.textContent = '';
     }
 
     _refresh(force) {
-      var self = this, hass = this._hass, config = this._config;
+      var self = this, hass = this._hass, config = this._config, spec = this._spec;
       if (!hass || !config) return;
       var now = Date.now();
       if (!force && now - this._last < MIN_GAP_MS) {
@@ -272,14 +323,14 @@
       this._busy = true;
       this._last = now;
       var entryId = config.entry_id;
-      loadFiles(hass).then(function () {
-        self._head.textContent = t('title');
+      loadFiles(hass, spec).then(function () {
+        self._head.textContent = spec.title();
         if (!entryId) { self._payload = null; self._dropView(); self._show(t('choose_zone'), true); return null; }
         if (!self._payload) self._show(t('loading'), false);
         var svc = hass.services;
-        if (svc && !(svc[DOMAIN] && svc[DOMAIN].get_rooms)) throw { code: 'not_found' };
+        if (svc && !(svc[DOMAIN] && svc[DOMAIN][spec.service])) throw { code: 'not_found' };
         return hass.callWS({
-          type: 'call_service', domain: DOMAIN, service: 'get_rooms',
+          type: 'call_service', domain: DOMAIN, service: spec.service,
           service_data: { entry_id: entryId }, return_response: true
         }).then(function (res) {
           if (!self._config || self._config.entry_id !== entryId) return; // the zone changed while this was on its way
@@ -292,29 +343,33 @@
         self._show(t('files_failed'), true);
         return null;
       }).catch(function (err) {
-        var code = errorCode(err, hass);
+        var code = errorCode(err, hass, spec.service);
         self._payload = null;
         self._dropView();
         var reason = (err && err.message) || String(err || '');
-        self._show(code === 'failed' ? t('failed', { reason: reason }) : t(code), true);
+        self._show(code === 'failed' ? spec.failed(reason) : t(code), true);
       }).then(function () { self._busy = false; });
     }
 
     _draw(payload) {
-      var opts = { unit: payload.unit || 'fahrenheit', styleRoot: this._root };
+      var self = this;
       this._payload = payload;
       this._show('', false);
-      if (this._view && typeof this._view.update === 'function') {
-        this._view.update(payload, opts);
-      } else {
-        this._body.textContent = '';
-        this._view = window.CARoomsView.render(this._body, payload, opts) || null;
-      }
+      this._spec.draw({
+        root: this._root,
+        actions: this._actions,
+        view: function (data, opts) { // drawn once, then updated in place
+          if (self._view && typeof self._view.update === 'function') { self._view.update(data, opts); return; }
+          self._body.textContent = '';
+          self._view = window[self._spec.renderer].render(self._body, data, opts) || null;
+        },
+        say: function (words) { self._dropView(); self._show(words, false); }
+      }, payload);
     }
   }
 
   // The card's settings: which zone to show, from Home Assistant's list of Climate Advisor zones.
-  class ClimateAdvisorRoomsCardEditor extends HTMLElement {
+  class ZoneCardEditor extends HTMLElement {
     constructor() {
       super();
       this._root = this.attachShadow({ mode: 'open' });
@@ -354,7 +409,7 @@
       if (this._entries || this._loading) return;
       this._loading = true;
       var self = this;
-      loadFiles(hass).catch(function () { return null; }).then(function () {
+      loadShared(hass).catch(function () { return null; }).then(function () {
         return hass.callWS({ type: 'config_entries/get', domain: DOMAIN });
       }).then(function (entries) {
         self._entries = (Array.isArray(entries) ? entries : []).filter(function (e) { return e && e.domain === DOMAIN; });
@@ -403,17 +458,16 @@
     }
   }
 
-  if (!customElements.get(CARD)) customElements.define(CARD, ClimateAdvisorRoomsCard);
-  if (!customElements.get(EDITOR)) customElements.define(EDITOR, ClimateAdvisorRoomsCardEditor);
-
-  // The card picker lists the card under its own name (Home Assistant shows these words as given).
+  // The card picker lists each card under its own name (Home Assistant shows these words as given).
   window.customCards = window.customCards || [];
-  if (!window.customCards.some(function (c) { return c && c.type === CARD; })) {
-    window.customCards.push({
-      type: CARD,
-      name: 'Climate Advisor rooms',
-      description: "Each room's temperature over the last 24 hours, which room is steering, and register advice.",
-      preview: false
-    });
-  }
+  CARDS.forEach(function (spec) {
+    var type = spec.type;
+    if (!customElements.get(type)) {
+      customElements.define(type, class extends ZoneCard { static get spec() { return spec; } });
+      customElements.define(type + '-editor', class extends ZoneCardEditor {});
+    }
+    if (!window.customCards.some(function (c) { return c && c.type === type; })) {
+      window.customCards.push({ type: type, name: spec.name, description: spec.description, preview: false });
+    }
+  });
 })();

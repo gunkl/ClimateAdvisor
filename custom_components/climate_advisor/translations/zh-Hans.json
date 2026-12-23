@@ -1455,6 +1455,16 @@
           "description": "此调用适用的 Climate Advisor 区域（配置条目）。必填：配置了多个区域时，HA 的服务注册表没有其他方式知道调用针对哪个区域。"
         }
       }
+    },
+    "get_schedule_week": {
+      "name": "获取一周日程",
+      "description": "返回某个区域未来 7 天的日程：每个舒适时段何时生效、其温度以及睡眠时间。没有每周日程的区域返回空。只读：不会更改任何内容。",
+      "fields": {
+        "entry_id": {
+          "name": "区域",
+          "description": "此调用适用的 Climate Advisor 区域（配置条目）。必填：配置了多个区域时，HA 的服务注册表没有其他方式知道调用针对哪个区域。"
+        }
+      }
     }
   },
   "exceptions": {

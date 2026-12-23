@@ -104,11 +104,6 @@ class LivePeriods:
     since: dict[str, datetime] = field(default_factory=dict)
     weeks: dict[str, Any] = field(default_factory=dict)
 
-    def week_ahead(self) -> list[tuple[datetime, datetime, ComfortPeriod]]:
-        """The next seven days' stretches (the 7-day view's data)."""
-        now = self.clock()
-        return self.windows(now, now + timedelta(days=7))
-
     def _is_on(self, entity: str, at: datetime, now: datetime) -> bool:
         reading = self.on.get(entity)
         if reading is None:
@@ -136,7 +131,7 @@ class LivePeriods:
         return self.scheduled(at) if self.applies(at) else None
 
     def windows(self, start: datetime, end: datetime) -> list[tuple[datetime, datetime, ComfortPeriod]]:
-        """The stretches of ``[start, end)`` drawn in a schedule helper, overlaps resolved (the plan, the 7-day view).
+        """The stretches of ``[start, end)`` drawn in a schedule helper, overlaps resolved (the plan).
 
         A plain on/off entity has no times to show, but one that is on now still wins over the periods below it."""
         cuts: set[datetime] = set()

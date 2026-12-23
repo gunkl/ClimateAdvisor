@@ -503,6 +503,40 @@
     });
   }
 
+  // ---------- the week's schedule (Issue #2004) ----------
+  // A zone that follows a Home Assistant schedule gets a switch on the "Next 24 hours" card: the list, one day or the
+  // week (ca_week_view.js). Any other zone's card stays as it is.
+  var week = null, weekHead = null;
+  function planHead(calendar, view) {
+    var h = ND.$('status-plan-h'), key = calendar ? 'dashboard.week.coming' : 'dashboard.core.plan_title';
+    h.setAttribute('data-i18n', key);
+    h.textContent = calendar ? ND.t('dashboard.week.coming') : ND.t('dashboard.core.plan_title');
+    var sub = ND.$('status-plan').querySelector('.card-head .sub');
+    sub.hidden = view !== 'list';
+    sub.style.flexBasis = calendar ? '100%' : ''; // on its own line, so the switch keeps its place in every view
+  }
+  function renderWeek() {
+    var data = ND.extra && ND.extra.schedule_week, host = ND.$('status-week');
+    if (!data) {
+      if (!week || !ND.extraOk) return; // a failed read keeps what is shown
+      week = null; weekHead.remove(); host.textContent = '';
+      ND.$('status-plan-24h').hidden = false;
+      planHead(false, 'list');
+      return;
+    }
+    if (week) { week.update(data); return; }
+    weekHead = document.createElement('div');
+    ND.$('status-plan-h').after(weekHead);
+    planHead(true, 'list');
+    week = window.CAWeekView.render(host, data, {
+      head: weekHead, list: ND.$('status-plan-24h'), onView: function (v) { planHead(true, v); }
+    });
+  }
+  // a link to "Next 24 hours" shows that, whichever view was open
+  document.addEventListener('click', function (e) {
+    if (week && e.target.closest && e.target.closest('[data-go="status-plan"]')) week.show('list');
+  }, true);
+
   // ---------- loading ----------
   function reloadPlan() { loadBriefing(); CAChartV2.loadTimeline(); loadNight(); CAChartV2.load(); }
   function loadAll() { loaded = true; reloadPlan(); }
@@ -521,6 +555,7 @@
     renderNext(); renderCards();
     CAChartV2.renderPlanList(ND.$('status-plan-list'), { extra: natVentLine });
   });
+  ND.on('extra', renderWeek);
   ND.on('zone', function () { if (loaded) loadAll(); });
   ND.on('refresh', function () { if (loaded) loadAll(); });
   ND.on('state-changed', function () { if (loaded) setTimeout(loadAll, 1200); });

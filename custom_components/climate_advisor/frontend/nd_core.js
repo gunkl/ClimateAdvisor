@@ -505,6 +505,7 @@
   ND.loadExtra = async function () { // settings_extra: reload-needed flag (404 until the view is registered)
     try { ND.extra = await ND.api('settings_extra'); ND.extraOk = true; } catch (e) { ND.extra = null; ND.extraOk = false; }
     ND.renderBanners();
+    ND.emit('extra');
     return ND.extra;
   };
 

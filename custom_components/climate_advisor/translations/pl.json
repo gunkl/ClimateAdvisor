@@ -1455,6 +1455,16 @@
           "description": "Strefa Climate Advisor (wpis konfiguracji), której dotyczy to wywołanie. Wymagane: przy więcej niż jednej skonfigurowanej strefie rejestr usług HA nie ma innego sposobu, by wiedzieć, której strefy dotyczy wywołanie."
         }
       }
+    },
+    "get_schedule_week": {
+      "name": "Pobierz harmonogram tygodnia",
+      "description": "Zwraca najbliższe 7 dni strefy: kiedy obowiązuje każdy okres komfortu, jego temperatury i godziny snu. Puste dla strefy bez harmonogramu tygodniowego. Tylko odczyt: nic się nie zmienia.",
+      "fields": {
+        "entry_id": {
+          "name": "Strefa",
+          "description": "Strefa Climate Advisor (wpis konfiguracji), której dotyczy to wywołanie. Wymagane: przy więcej niż jednej skonfigurowanej strefie rejestr usług HA nie ma innego sposobu, by wiedzieć, której strefy dotyczy wywołanie."
+        }
+      }
     }
   },
   "exceptions": {

@@ -162,6 +162,7 @@ def run_fit(
         tau_starts=tau_starts(heating_system),
     )
     out = predictor_emitter.to_dict(model)
+    v4_shadow.add_heating_demand_check(out, samples, tz)
     diag = predictor_emitter.emitter_diagnostics(model)
     line = (
         f"confidence={diag['confidence']} tau_e={diag['tau_e_h']}h cost_cut={diag['cost_cut']} "

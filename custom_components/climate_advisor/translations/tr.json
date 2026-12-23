@@ -1086,6 +1086,32 @@
       "cool_threshold": {
         "name": "Soğutma eşiği"
       },
+      "heating_demand": {
+        "name": "Isıtma ihtiyacı",
+        "state_attributes": {
+          "learning": {
+            "name": "Hâlâ öğreniyor"
+          },
+          "reason": {
+            "name": "Neden",
+            "state": {
+              "learned": "Öğrenildi",
+              "standard_model_off": "Standart model kapalı",
+              "house_not_learned": "Evinizi hâlâ öğreniyor",
+              "output_not_learned": "Isıtma gücü henüz ölçülmedi",
+              "few_heating_days": "Henüz yeterli ısıtma günü yok",
+              "error_too_large": "Son hata çok büyük",
+              "temperature_unknown": "Sıcaklık bilinmiyor",
+              "heating_off": "Isıtma kapalı",
+              "held_window_open": "Pencere açık: son değer korunuyor",
+              "held_fireplace": "Ateş yanıyor: son değer korunuyor"
+            }
+          },
+          "recent_error": {
+            "name": "Son hata"
+          }
+        }
+      },
       "room_comfort_demand": {
         "name": "{room} konfor ihtiyacı",
         "state": {

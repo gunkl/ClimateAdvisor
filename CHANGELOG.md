@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.87] — 2026-12-23
+
+### Added
+- **#1987: New Heating demand sensor, 0 to 100 %.** For heating that turns up and down (a heat pump's water temperature, a positional valve, a staged heater), each zone that can heat gets a sensor that says how much of its full output the heating should give right now to hold the temperature in force. Your own automation can follow it; Climate Advisor never sends it to a device. It learns your house by itself, checks itself every night against the last heating days, and stays empty, with the reason, until it is accurate enough. The [settings guide](docs/configuration-options.md#heating-demand-issue-1987) has an example for a water temperature.
+
 ## [1.0.86] — 2026-12-23
 
 ### Added

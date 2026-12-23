@@ -58,6 +58,8 @@ from .const import (
     EMITTER_HEATING_SYSTEMS,
 )
 from .fan_mode_resolver import resolve_fan_mode_command
+from .heating_demand import REASON_HEATING_OFF as HEATING_DEMAND_OFF
+from .heating_demand_live import heating_demand_now
 from .indoor_temp import forced_air_thermostats
 from .learning_exclusion import (
     REASON_FIREPLACE,
@@ -662,6 +664,13 @@ def _feature_states(
         out["bedroom_sensor_in_charge"] = data.get("sleep_indoor_sensor_active") is True
     if config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) in EMITTER_HEATING_SYSTEMS:
         out["radiant_overshoot_control"] = _radiant_overshoot(coordinator, config)
+    demand = heating_demand_now(coordinator)  # Issue #1987
+    if demand.reason != HEATING_DEMAND_OFF:
+        out["heating_demand"] = {
+            "percent": demand.percent,
+            "why": _entity_text(texts, "sensor.heating_demand.state_attributes.reason.state", demand.reason),
+            "recent_error_points": demand.error_pts,
+        }
     if (runs := _radiator_runs(coordinator)) is not None:
         out["radiator_runs"] = runs
     if (limited := _tou_bank_limited(coordinator)) is not None:

@@ -1086,6 +1086,32 @@
       "cool_threshold": {
         "name": "制冷阈值"
       },
+      "heating_demand": {
+        "name": "制热需求",
+        "state_attributes": {
+          "learning": {
+            "name": "仍在学习"
+          },
+          "reason": {
+            "name": "原因",
+            "state": {
+              "learned": "已学习",
+              "standard_model_off": "标准模型已关闭",
+              "house_not_learned": "仍在学习您的房屋",
+              "output_not_learned": "尚未测得制热能力",
+              "few_heating_days": "制热天数还不够",
+              "error_too_large": "近期误差过大",
+              "temperature_unknown": "温度未知",
+              "heating_off": "制热已关闭",
+              "held_window_open": "窗户打开：保留上次的值",
+              "held_fireplace": "炉火燃烧中：保留上次的值"
+            }
+          },
+          "recent_error": {
+            "name": "近期误差"
+          }
+        }
+      },
       "room_comfort_demand": {
         "name": "{room} 舒适需求",
         "state": {

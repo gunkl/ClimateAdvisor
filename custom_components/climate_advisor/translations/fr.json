@@ -1086,6 +1086,32 @@
       "cool_threshold": {
         "name": "Seuil de climatisation"
       },
+      "heating_demand": {
+        "name": "Demande de chauffage",
+        "state_attributes": {
+          "learning": {
+            "name": "Apprentissage en cours"
+          },
+          "reason": {
+            "name": "Raison",
+            "state": {
+              "learned": "Appris",
+              "standard_model_off": "Le modèle standard est désactivé",
+              "house_not_learned": "Apprend encore votre maison",
+              "output_not_learned": "Puissance de chauffage pas encore mesurée",
+              "few_heating_days": "Pas encore assez de jours de chauffage",
+              "error_too_large": "L'erreur récente est trop grande",
+              "temperature_unknown": "Température inconnue",
+              "heating_off": "Le chauffage est arrêté",
+              "held_window_open": "Fenêtre ouverte : dernière valeur conservée",
+              "held_fireplace": "Feu allumé : dernière valeur conservée"
+            }
+          },
+          "recent_error": {
+            "name": "Erreur récente"
+          }
+        }
+      },
       "room_comfort_demand": {
         "name": "{room} demande de confort",
         "state": {

@@ -267,9 +267,11 @@ class WeekScheduleReader:
         if not self._hass.services.has_service(SCHEDULE_DOMAIN, SERVICE_GET_SCHEDULE):
             return None  # still starting: _on_service reads it
         try:
+            # The only service this module sends, read-only (docs/HA-BOUNDARY-EXCEPTIONS.md §7): literal on purpose, so
+            # tests/test_service_call_choke_points.py can prove it.
             response = await self._hass.services.async_call(
-                SCHEDULE_DOMAIN,
-                SERVICE_GET_SCHEDULE,
+                "schedule",
+                "get_schedule",
                 {"entity_id": entity_id},
                 blocking=True,
                 return_response=True,

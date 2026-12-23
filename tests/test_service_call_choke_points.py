@@ -43,6 +43,11 @@ ALLOWED_SITES: dict[tuple[str, str], str] = {
         "honors the shut-down latch and observe-only itself, is never a fan or thermostat command, and sends only the "
         "literal 'turn_off' (test_fireplace_site_is_off_only)."
     ),
+    # docs/HA-BOUNDARY-EXCEPTIONS.md §7 (Issues #2004 and #2008, owner-approved 2026-12-23)
+    ("week_schedule.py", "_async_fetch"): (
+        "READ-ONLY: asks a schedule helper the user picked for its weekly plan. Sends only the literal "
+        "'schedule.get_schedule' and commands nothing (test_schedule_site_only_reads)."
+    ),
 }
 
 # What each allowed site is expected to contain (keeps the allow-list from silently growing).
@@ -50,6 +55,7 @@ EXPECTED_CALLS_PER_SITE = {
     ("automation.py", "_call_service_with_context"): 2,  # blocking and non-blocking branch
     ("coordinator.py", "_async_command_fan_entity"): 1,
     ("coordinator.py", "_fireplace_turn_off"): 1,  # off only (HA-BOUNDARY-EXCEPTIONS §6)
+    ("week_schedule.py", "_async_fetch"): 1,  # read only (HA-BOUNDARY-EXCEPTIONS §7)
 }
 
 
@@ -155,3 +161,10 @@ class TestProductionCallSites:
         assert len(calls) == 1
         service = calls[0].args[1] if len(calls[0].args) > 1 else None
         assert isinstance(service, ast.Constant) and service.value == "turn_off"
+
+    def test_schedule_site_only_reads(self):
+        """HA-BOUNDARY-EXCEPTIONS §7: the reader sends the literal ``schedule.get_schedule``, nothing else."""
+        tree = ast.parse((PKG_DIR / "week_schedule.py").read_text(encoding="utf-8"))
+        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and _is_services_call(n)]
+        assert len(calls) == 1
+        assert [a.value for a in calls[0].args[:2] if isinstance(a, ast.Constant)] == ["schedule", "get_schedule"]

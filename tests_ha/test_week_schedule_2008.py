@@ -167,3 +167,20 @@ async def test_an_unusable_answer_is_none(hass, helper):
         await hass.async_block_till_done()
     assert reader.week(ENTITY) is None
     reader.unload()
+
+
+async def test_reads_only_the_picked_helpers_and_sends_nothing_else(hass, hass_storage, no_leftovers):
+    """HA-BOUNDARY-EXCEPTIONS §7: a schedule the user did not pick is never asked for."""
+    items = [_item(monday=[{"from": "06:30:00", "to": "21:30:00"}]), {**_item(), "id": "other", "name": "Other"}]
+    hass_storage["schedule"] = {"key": "schedule", "version": 1, "minor_version": 1, "data": {"items": items}}
+    assert await async_setup_component(hass, "schedule", {})
+    await hass.async_block_till_done()
+    sent = []
+    hass.bus.async_listen("call_service", lambda e: sent.append(e.data))
+    reader, _calls = await _reader(hass)
+    hass.states.async_set("schedule.other", "on", {"changed": True})
+    await hass.async_block_till_done()
+    assert sent and {(d["domain"], d["service"], d["service_data"]["entity_id"]) for d in sent} == {
+        ("schedule", "get_schedule", ENTITY)
+    }
+    reader.unload()

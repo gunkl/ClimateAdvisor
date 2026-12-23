@@ -265,6 +265,7 @@ Every service takes a **Zone** (`entry_id`), picked from a list in the action ed
 | `climate_advisor.dump_diagnostics` | Write a diagnostic snapshot to the Home Assistant log |
 | `climate_advisor.reset_learning_data` | Reset learned data (all, thermal model, weather bias or suggestions). This cannot be undone |
 | `climate_advisor.get_rooms` | Return the zone's Rooms data (each room's 24-hour strip, between-runs gap, advice and who steers now) as a response, for scripts and cards. Read-only |
+| `climate_advisor.get_schedule_week` | Return the zone's next 7 days (each comfort period, its temperatures and the sleep hours) as a response, for scripts and cards. Read-only |
 
 ## Examples
 
@@ -405,6 +406,17 @@ entry_id: 01JABCDEFGHJKMNPQRSTVWXYZ  # the zone; the card editor fills this in
 ```
 
 The card follows your dashboard's theme and language and keeps itself up to date.
+
+### Schedule card for any dashboard
+
+See the week ahead: when each comfort period applies, its temperatures and each night, as a day or a whole week. Add it the same way: **Add card**, then **Climate Advisor schedule**, then the zone. In YAML:
+
+```yaml
+type: custom:climate-advisor-schedule-card
+entry_id: 01JABCDEFGHJKMNPQRSTVWXYZ  # the zone; the card editor fills this in
+```
+
+The zone needs a comfort period or awake hours that follow a Home Assistant schedule. The same calendar is on the Status tab, in the **Next 24 hours** card.
 
 ## Troubleshooting
 

@@ -1450,6 +1450,16 @@
           "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné."
         }
       }
+    },
+    "get_schedule_week": {
+      "name": "Obtenir le planning de la semaine",
+      "description": "Renvoie les 7 prochains jours d’une zone : quand chaque période de confort s’applique, ses températures et les heures de sommeil. Vide pour une zone sans planning hebdomadaire. Lecture seule : rien n’est modifié.",
+      "fields": {
+        "entry_id": {
+          "name": "Zone",
+          "description": "La zone Climate Advisor (entrée de configuration) concernée par cet appel. Obligatoire : avec plusieurs zones configurées, le registre des services de HA n’a pas d’autre moyen de savoir à quelle zone l’appel est destiné."
+        }
+      }
     }
   },
   "exceptions": {

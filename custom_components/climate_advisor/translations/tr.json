@@ -1450,6 +1450,16 @@
           "description": "Bu çağrının geçerli olduğu Climate Advisor bölgesi (yapılandırma girdisi). Zorunludur; birden fazla bölge yapılandırıldığında HA'nın hizmet kaydının bir çağrının hangi bölge için olduğunu bilmenin başka yolu yoktur."
         }
       }
+    },
+    "get_schedule_week": {
+      "name": "Haftalık zamanlamayı al",
+      "description": "Bir bölgenin önümüzdeki 7 gününü döndürür: her konfor döneminin ne zaman geçerli olduğu, sıcaklıkları ve uyku saatleri. Haftalık zamanlaması olmayan bölgede boştur. Salt okunur: hiçbir şey değişmez.",
+      "fields": {
+        "entry_id": {
+          "name": "Bölge",
+          "description": "Bu çağrının geçerli olduğu Climate Advisor bölgesi (yapılandırma girdisi). Zorunludur; birden fazla bölge yapılandırıldığında HA'nın hizmet kaydının bir çağrının hangi bölge için olduğunu bilmenin başka yolu yoktur."
+        }
+      }
     }
   },
   "exceptions": {

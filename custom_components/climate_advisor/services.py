@@ -1,4 +1,4 @@
-"""Climate Advisor's six zone-scoped services.
+"""Climate Advisor's zone-scoped services.
 
 Home Assistant quality scale (Issue #1637):
 
@@ -14,7 +14,8 @@ captured when the service was registered.
 
 Issue #1930: ``get_rooms`` is read-only and answers (``SupportsResponse.ONLY``) with exactly the body of
 ``GET /api/climate_advisor/rooms`` (``api.async_rooms_payload``), so a dashboard card, an automation or the assistant
-can read a zone's Rooms section without the REST API.
+can read a zone's Rooms section without the REST API. ``get_schedule_week`` (Issue #2004) does the same for the 7-day
+calendar of sleep hours and comfort periods (``schedule_week.zone_schedule_week``).
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ from . import cooldown, log_capture, zone_registry
 from .const import DOMAIN
 from .coordinator import ClimateAdvisorCoordinator
 from .learning import SUGGESTION_KEYS
+from .schedule_week import zone_schedule_week
 
 if TYPE_CHECKING:
     import probatio as vol
@@ -49,6 +51,7 @@ ZONE_SCOPED_SERVICES = (
     "dump_diagnostics",
     "reset_learning_data",
     "get_rooms",
+    "get_schedule_week",
 )
 
 RESPOND_SUGGESTION_SCHEMA = vol.Schema(
@@ -236,6 +239,15 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 raise _failed("get_rooms", err) from err
         return payload
 
+    async def handle_get_schedule_week(call: ServiceCall) -> ServiceResponse:
+        """Return the zone's 7-day calendar (Issue #2004); ``week`` is None for a zone with no schedules."""
+        zone_coordinator = _resolve_zone_coordinator(hass, call)
+        with log_capture.zone_scope(zone_coordinator.zone_label):
+            try:
+                return {"week": zone_schedule_week(zone_coordinator.config)}
+            except Exception as err:
+                raise _failed("get_schedule_week", err) from err
+
     hass.services.async_register(
         DOMAIN, "respond_to_suggestion", handle_suggestion_response, schema=RESPOND_SUGGESTION_SCHEMA
     )
@@ -249,6 +261,13 @@ def async_setup_services(hass: HomeAssistant) -> None:
         DOMAIN,
         "get_rooms",
         handle_get_rooms,
+        schema=ENTRY_ID_ONLY_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "get_schedule_week",
+        handle_get_schedule_week,
         schema=ENTRY_ID_ONLY_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )

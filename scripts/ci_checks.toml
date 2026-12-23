@@ -97,6 +97,7 @@ ci_contains = [
   "node tests/rooms_tooltip_1930.cjs",
   "node tests/page_versions_1934.cjs",
   "node tests/status_card_links_1939.cjs",
+  "node tests/week_view_2004.cjs",
   "node tests/settings_periods_2004.cjs",
 ]
 setup = [["npm", "install", "--prefix", "{pw_prefix}", "--no-save", "--no-audit", "--no-fund", "playwright-core@1.57.0"]]
@@ -105,6 +106,7 @@ commands = [
   ["node", "tests/rooms_tooltip_1930.cjs"],
   ["node", "tests/page_versions_1934.cjs"],
   ["node", "tests/status_card_links_1939.cjs"],
+  ["node", "tests/week_view_2004.cjs"],
   ["node", "tests/settings_periods_2004.cjs"],
 ]
 

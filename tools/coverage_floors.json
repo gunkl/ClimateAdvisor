@@ -20,6 +20,7 @@
     "blower_learning.py": 96.5,
     "briefing.py": 97.5,
     "chart_log.py": 97.0,
+    "chart_setback.py": 100.0,
     "classification_fsm.py": 100.0,
     "classifier.py": 99.4,
     "claude_api.py": 99.8,

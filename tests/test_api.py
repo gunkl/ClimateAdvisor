@@ -220,6 +220,7 @@ class TestConfigViewDisplayTransform:
         CONF_OVERRIDE_CONFIRM_PERIOD,
         CONF_WELCOME_HOME_DEBOUNCE,
         CONF_BACKUP_TAKEOVER_DELAY,  # Issue #1983
+        "switch_back_delay_seconds",  # Issue #1983
     )
 
     def test_seconds_keys_have_display_transform(self):

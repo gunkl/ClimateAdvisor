@@ -11,7 +11,7 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor.awake_schedule import AWAKE_WEEK_KEY
 
-ENTITY = "schedule.awake"
+ENTITY = "schedule.family_awake"
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 PICKED = {"awake_schedule_entity": ENTITY}
 FORM = {"wake_time": "06:30:00", "sleep_time": "22:30:00", "briefing_time": "06:00:00"}

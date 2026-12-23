@@ -173,7 +173,7 @@ class AwakeScheduleLive:
     def set_normal_time(self, key: str, value: str) -> bool:
         """The normal Wake-up time or Bedtime was saved while this module rings them; False when nothing changed."""
         target = self._waiting or self._in_use
-        changed = target._replace(**{"wake" if key == CONF_WAKE_TIME else "bed": value})
+        changed = target._replace(wake=value) if key == CONF_WAKE_TIME else target._replace(bed=value)
         if changed == target:
             return False
         self.propose(changed)

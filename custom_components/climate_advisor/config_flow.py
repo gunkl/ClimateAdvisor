@@ -713,7 +713,8 @@ def commit_zone_settings(
 
     Writes ``data`` as the entry's data. A save that changes only settings that apply live (wake-up time, bedtime,
     awake schedule, heat source, the backup takeover settings, the fireplace blower, the fireplace heat hold, the eight
-    setpoint temperatures) needs no reload; any other change raises the zone's "reload_needed" Repairs notice, so the occupant reloads Climate Advisor when ready.
+    setpoint temperatures) needs no reload; any other change raises the zone's "reload_needed" Repairs notice, so the
+    occupant reloads Climate Advisor when ready.
     Shared by the options flow and the Repairs fix steps that change a setting (``repairs.py``), so a fix saves exactly
     as the options screen would.
     """

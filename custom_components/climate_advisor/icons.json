@@ -46,6 +46,7 @@
       "effective_target_temp": { "default": "mdi:thermostat" },
       "heat_threshold": { "default": "mdi:thermometer-low" },
       "cool_threshold": { "default": "mdi:thermometer-high" },
+      "heating_demand": { "default": "mdi:gauge" },
       "room_comfort_demand": {
         "default": "mdi:thermometer-check",
         "state": { "heat_needed": "mdi:fire", "cool_needed": "mdi:snowflake" }

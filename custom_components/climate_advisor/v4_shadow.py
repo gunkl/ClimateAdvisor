@@ -355,6 +355,19 @@ def run_display_fit_job(payload: Mapping[str, Any]) -> list:
     return list(out)
 
 
+def add_heating_demand_check(model_dict: dict[str, Any], samples: Sequence[Any], tz: tzinfo) -> None:
+    """Store the Heating demand sensor's whole-day check with a fitted model (Issue #1987; an additive key). The v4 and
+    the emitter fit share it. A failure leaves the key out (the sensor then stays empty); it never fails the fit."""
+    from . import heating_demand  # noqa: PLC0415 - imports predictor_v4, which this module loads lazily
+
+    try:
+        model_dict[heating_demand.CHECK_KEY] = heating_demand.energy_check(
+            samples, model_dict["house"], primary=str(model_dict["primary"]), tz=tz
+        )
+    except Exception:  # noqa: BLE001
+        _LOGGER.warning("heating demand check failed; the Heating demand sensor stays empty", exc_info=True)
+
+
 def run_fit(
     *,
     chart_entries: Sequence[Mapping[str, Any]],
@@ -475,6 +488,7 @@ def run_fit(
     out = p.to_dict(model)
     if climate_entity and isinstance(out.get("fit"), dict):
         out["fit"]["climate_entity"] = climate_entity  # Issue #1525: which HVAC this model learned
+    add_heating_demand_check(out, samples, tz)
     return out, time.perf_counter() - t0, line
 
 

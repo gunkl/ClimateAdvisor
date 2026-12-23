@@ -1118,6 +1118,32 @@
       "cool_threshold": {
         "name": "Umbral de refrigeración"
       },
+      "heating_demand": {
+        "name": "Demanda de calefacción",
+        "state_attributes": {
+          "learning": {
+            "name": "Aún aprendiendo"
+          },
+          "reason": {
+            "name": "Motivo",
+            "state": {
+              "learned": "Aprendido",
+              "standard_model_off": "El modelo estándar está apagado",
+              "house_not_learned": "Aún aprendiendo cómo es su casa",
+              "output_not_learned": "Potencia de calefacción aún sin medir",
+              "few_heating_days": "Aún faltan días de calefacción",
+              "error_too_large": "El error reciente es demasiado grande",
+              "temperature_unknown": "Temperatura desconocida",
+              "heating_off": "La calefacción está apagada",
+              "held_window_open": "Ventana abierta: se mantiene el último valor",
+              "held_fireplace": "Fuego encendido: se mantiene el último valor"
+            }
+          },
+          "recent_error": {
+            "name": "Error reciente"
+          }
+        }
+      },
       "room_comfort_demand": {
         "name": "{room} demanda de confort",
         "state": {

@@ -1118,6 +1118,32 @@
       "cool_threshold": {
         "name": "عتبة التبريد"
       },
+      "heating_demand": {
+        "name": "الحاجة إلى التدفئة",
+        "state_attributes": {
+          "learning": {
+            "name": "لا يزال يتعلم"
+          },
+          "reason": {
+            "name": "السبب",
+            "state": {
+              "learned": "تم التعلم",
+              "standard_model_off": "النموذج القياسي متوقف",
+              "house_not_learned": "لا يزال يتعلم خصائص منزلك",
+              "output_not_learned": "لم تُقَس قدرة التدفئة بعد",
+              "few_heating_days": "أيام التدفئة غير كافية بعد",
+              "error_too_large": "الخطأ الأخير كبير جدًا",
+              "temperature_unknown": "درجة الحرارة غير معروفة",
+              "heating_off": "التدفئة متوقفة",
+              "held_window_open": "النافذة مفتوحة: تم الاحتفاظ بآخر قيمة",
+              "held_fireplace": "النار مشتعلة: تم الاحتفاظ بآخر قيمة"
+            }
+          },
+          "recent_error": {
+            "name": "الخطأ الأخير"
+          }
+        }
+      },
       "room_comfort_demand": {
         "name": "{room} طلب الراحة",
         "state": {

@@ -1118,6 +1118,32 @@
       "cool_threshold": {
         "name": "Próg chłodzenia"
       },
+      "heating_demand": {
+        "name": "Zapotrzebowanie na ogrzewanie",
+        "state_attributes": {
+          "learning": {
+            "name": "Wciąż się uczy"
+          },
+          "reason": {
+            "name": "Powód",
+            "state": {
+              "learned": "Wyuczone",
+              "standard_model_off": "Model standardowy jest wyłączony",
+              "house_not_learned": "Wciąż uczy się domu",
+              "output_not_learned": "Moc ogrzewania jeszcze niezmierzona",
+              "few_heating_days": "Za mało dni grzewczych",
+              "error_too_large": "Ostatni błąd jest zbyt duży",
+              "temperature_unknown": "Temperatura nieznana",
+              "heating_off": "Ogrzewanie jest wyłączone",
+              "held_window_open": "Okno otwarte: zachowano ostatnią wartość",
+              "held_fireplace": "Ogień się pali: zachowano ostatnią wartość"
+            }
+          },
+          "recent_error": {
+            "name": "Ostatni błąd"
+          }
+        }
+      },
       "room_comfort_demand": {
         "name": "{room} zapotrzebowanie na komfort",
         "state": {

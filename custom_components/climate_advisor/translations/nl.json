@@ -1118,6 +1118,32 @@
       "cool_threshold": {
         "name": "Koeldrempel"
       },
+      "heating_demand": {
+        "name": "Warmtevraag",
+        "state_attributes": {
+          "learning": {
+            "name": "Leert nog"
+          },
+          "reason": {
+            "name": "Reden",
+            "state": {
+              "learned": "Geleerd",
+              "standard_model_off": "Standaardmodel staat uit",
+              "house_not_learned": "Leert uw huis nog kennen",
+              "output_not_learned": "Verwarmingsvermogen nog niet gemeten",
+              "few_heating_days": "Nog te weinig verwarmingsdagen",
+              "error_too_large": "Recente fout is te groot",
+              "temperature_unknown": "Temperatuur onbekend",
+              "heating_off": "Verwarming staat uit",
+              "held_window_open": "Raam open: laatste waarde blijft",
+              "held_fireplace": "Vuur brandt: laatste waarde blijft"
+            }
+          },
+          "recent_error": {
+            "name": "Recente fout"
+          }
+        }
+      },
       "room_comfort_demand": {
         "name": "{room} comfortvraag",
         "state": {

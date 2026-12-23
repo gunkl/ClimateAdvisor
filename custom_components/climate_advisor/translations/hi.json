@@ -1118,6 +1118,32 @@
       "cool_threshold": {
         "name": "कूलिंग सीमा"
       },
+      "heating_demand": {
+        "name": "हीटिंग की ज़रूरत",
+        "state_attributes": {
+          "learning": {
+            "name": "अभी सीख रहा है"
+          },
+          "reason": {
+            "name": "कारण",
+            "state": {
+              "learned": "सीख लिया",
+              "standard_model_off": "मानक मॉडल बंद है",
+              "house_not_learned": "अभी आपके घर को सीख रहा है",
+              "output_not_learned": "हीटिंग की क्षमता अभी मापी नहीं गई",
+              "few_heating_days": "अभी हीटिंग के पर्याप्त दिन नहीं हुए",
+              "error_too_large": "हाल की त्रुटि बहुत बड़ी है",
+              "temperature_unknown": "तापमान अज्ञात",
+              "heating_off": "हीटिंग बंद है",
+              "held_window_open": "खिड़की खुली है: पिछला मान रखा गया",
+              "held_fireplace": "आग जल रही है: पिछला मान रखा गया"
+            }
+          },
+          "recent_error": {
+            "name": "हाल की त्रुटि"
+          }
+        }
+      },
       "room_comfort_demand": {
         "name": "{room} आराम की माँग",
         "state": {

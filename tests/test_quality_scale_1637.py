@@ -64,6 +64,7 @@ _SENSOR_KEYS = {
     "effective_target_temp",
     "heat_threshold",
     "cool_threshold",
+    "heating_demand",  # Issue #1987
 }
 _DIAGNOSTIC = {"heat_threshold", "cool_threshold", "last_action_time", "last_action_reason", "ai_status"}
 _DISABLED_BY_DEFAULT = {"trend_direction"}

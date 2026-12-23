@@ -1118,6 +1118,32 @@
       "cool_threshold": {
         "name": "Limite de arrefecimento"
       },
+      "heating_demand": {
+        "name": "Necessidade de aquecimento",
+        "state_attributes": {
+          "learning": {
+            "name": "Ainda a aprender"
+          },
+          "reason": {
+            "name": "Motivo",
+            "state": {
+              "learned": "Aprendido",
+              "standard_model_off": "O modelo padrão está desligado",
+              "house_not_learned": "Ainda a aprender a sua casa",
+              "output_not_learned": "Potência de aquecimento ainda não medida",
+              "few_heating_days": "Ainda há poucos dias de aquecimento",
+              "error_too_large": "O erro recente é demasiado grande",
+              "temperature_unknown": "Temperatura desconhecida",
+              "heating_off": "O aquecimento está desligado",
+              "held_window_open": "Janela aberta: último valor mantido",
+              "held_fireplace": "Lareira acesa: último valor mantido"
+            }
+          },
+          "recent_error": {
+            "name": "Erro recente"
+          }
+        }
+      },
       "room_comfort_demand": {
         "name": "{room} necessidade de conforto",
         "state": {

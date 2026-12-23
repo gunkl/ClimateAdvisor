@@ -15,6 +15,7 @@ import pytest
 from custom_components.climate_advisor import automation as am
 from custom_components.climate_advisor import comfort_periods as cp
 from custom_components.climate_advisor.assistant_helper import night_temperatures
+from custom_components.climate_advisor.safety_hold import HOLD_LINKED, SafetyHold
 
 NIGHT = datetime(2026, 1, 15, 23, 30)
 DAY = datetime(2026, 1, 15, 14, 0)
@@ -75,6 +76,17 @@ def test_a_lower_high_cost_period_moves_the_night_range(unit, heat):
 
 def test_an_off_high_cost_period_replaces_it():
     assert _told(_band(tou_peak=_peak(am.DURING_OFF))) == NO
+
+
+def test_a_linked_zone_that_waits_a_little_is_on_moved_night_temperatures():
+    """Issue #1986: 1 F short of the night temperature while the other zone goes first; not when it is left unheated."""
+    waiting = _band(safety_hold=SafetyHold(reasons=(HOLD_LINKED,), back_heat_f=1.0))
+    assert waiting.context == am.BAND_CONTEXT_LINKED_ZONE
+    assert _told(waiting) == {"apply_now": True, "heat": 65.0, "cool": 78.0}
+    assert _told(_band(safety_hold=SafetyHold(heat=True, reasons=(HOLD_LINKED,)))) == NO
+    # it may not cool while the other zone heats: at night it is still heated to the night temperature
+    assert _told(_band(safety_hold=SafetyHold(cool=True, reasons=(HOLD_LINKED,))))["heat"] == 66.0
+    assert _told(_band(DAY, safety_hold=SafetyHold(reasons=(HOLD_LINKED,), back_heat_f=1.0))) == NO
 
 
 def test_an_early_start_ends_it(monkeypatch):

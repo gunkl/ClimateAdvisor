@@ -1073,7 +1073,7 @@ class ComfortBand:
     floor_at_safety: bool = False
     ceiling_at_safety: bool = False
     # Issue #1943: the night (sleep) range is what this band holds, as it is or moved by the overnight pre-cool, a
-    # "Lower" high-cost period or a fire that only pauses cooling. False when something else took its place (an early
+    # "Lower" high-cost period, a fire that only pauses cooling or a linked zone waiting for another. False when something else took its place (an early
     # start, an edge held at a safe temperature, the fire hold's Away range). ``context`` alone cannot say it: a Lower
     # period relabels the band. Display only, so two bands with the same edges stay equal.
     night: bool = field(default=False, compare=False)
@@ -1434,6 +1434,8 @@ def select_comfort_band(
     else:
         context = ctx
 
+    # Issue #1943: the branch taken, not the label (an arrival window relabels a night band, an early start ends it)
+    night = ctx == "sleep" and not early
     _unit = config.get("temp_unit", "fahrenheit")
     # Issue #1984 (part C): a high-cost period set to Off holds the day's edge at the safe temperature, through the
     # same hold as a thermostat set to Off while nobody is home (merged with it when both are in force).
@@ -1448,6 +1450,9 @@ def select_comfort_band(
         # Issue #1985: the hold replaces the (widened) edge; the reason names the held band.
         _limits = safety_limits(config)
         floor, ceiling = held_edges(floor, ceiling, safety_hold, (_limits.low_f, _limits.high_f))
+        # Issue #1943: a linked zone standing back a little is still on its (moved) night range; one whose own heating
+        # (cooling, on a cooling day) is left to another zone is held at the safe temperature instead.
+        night = night and not (safety_hold.heat if active == "floor" else safety_hold.cool)
         active = held_active_edge(safety_hold, classification.hvac_mode, active)
         if safety_hold.reasons == (HOLD_PEAK_OFF,):
             # Issue #1984: only the high-cost period holds it
@@ -1474,6 +1479,7 @@ def select_comfort_band(
                     active=edge_w(active),
                 ),
                 context=BAND_CONTEXT_LINKED_ZONE if _linked_only else BAND_CONTEXT_SAFETY_HOLD,
+                night=night and _linked_only,
             ),
             config,
         )
@@ -1494,7 +1500,7 @@ def select_comfort_band(
         active=active,
         reason=reason,
         context=context,
-        night=context == BAND_CONTEXT_SLEEP,
+        night=night,
     )
     if tou_peak.adjusts:
         # Issue #1984 (part B): a "Lower" high-cost period, after the widening (Away / Vacation are left as widened).

@@ -468,8 +468,8 @@ class ArrivalWindowLive:
             await c._run_occupancy_handler(mode)  # noqa: SLF001
         await c._async_save_state()  # noqa: SLF001
         if self.preparing and not write:
-            # Only the times moved: the plan and the cards follow without a cycle, which would send the same temperature
-            # to the thermostat again.
-            c._refresh_plan_and_cards("arrival")  # noqa: SLF001
+            # Only the times moved: Status follows now and the plan at its next 5-minute step (the event marked it), not
+            # with a cycle, which would send the same temperature to the thermostat again.
+            c._push_tou_bank_card_status()  # noqa: SLF001
             return
         c._spawn(c.async_request_refresh())  # noqa: SLF001

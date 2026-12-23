@@ -115,6 +115,7 @@ TIMELINE_TRIGGER_EVENTS = frozenset(
         "sensor_closed_resume",
         "dashboard_resume",
         "re_paused",
+        "arrival_window_set",  # Issue #1981: a new estimate moves the planned times without a cycle
     }
 )
 

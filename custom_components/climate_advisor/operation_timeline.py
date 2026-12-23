@@ -2561,6 +2561,10 @@ def build_timeline(
         target_f: float | None = None,
         mode: str | None = None,
     ) -> str | None:
+        # Issue #1970: a step's time is local, like ``now`` (a UTC input such as the pre-cool trigger read as the
+        # UTC clock on the Next Automation card, and its id and date filter differed from the local day's)
+        if ts.tzinfo is not None and now.tzinfo is not None:
+            ts = ts.astimezone(now.tzinfo)
         try:
             msg = sentence_msg(key, unit, ref=now, **(sentence_facts if sentence_facts is not None else facts))
         except MissingFact:

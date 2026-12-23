@@ -204,6 +204,7 @@
           "occupancy": "在宅状況",
           "schedule": "スケジュール",
           "scheduler": "TOU スケジューラー",
+          "comfort_periods": "快適時間帯",
           "notifications": "通知",
           "advanced": "学習と動作",
           "classification_thresholds": "日のタイプのしきい値",
@@ -543,6 +544,36 @@
           "lower_by_f": "期間中の動作が「下げる」のときだけ使います：この期間中に暖房を低く（冷房を高く）する幅。既定値 2.2 °C（4 °F）。"
         }
       },
+      "comfort_periods": {
+        "title": "快適時間帯",
+        "description": "決まった時間に別の快適温度を使います（例：暖かめの朝、在宅勤務の日）。Home Assistant でスケジュールヘルパーを作成し、ここに追加してください（{max} 件中 {count} 件使用中）。同時に2つがオンのときは、リストの上のものが適用されます。外出、休暇、就寝時間、サーモスタットでの変更が優先されます。",
+        "data": {
+          "period_manage": "時間帯の管理"
+        },
+        "data_description": {
+          "period_manage": "編集する時間帯を選択するか、新しく追加してください。"
+        }
+      },
+      "comfort_periods_edit": {
+        "title": "快適時間帯",
+        "description": "スケジュールがオンの間、これらの温度が通常の快適温度に代わります。時間帯はスケジュールの時刻に始まります。",
+        "data": {
+          "period_name": "名前",
+          "period_entity": "スケジュールまたはオン/オフのエンティティ",
+          "period_heat": "暖房温度",
+          "period_cool": "冷房温度",
+          "period_position": "リスト内の順番",
+          "delete_period": "この時間帯を削除"
+        },
+        "data_description": {
+          "period_name": "この時間帯の短い名前（例：「朝」）。",
+          "period_entity": "これがオンの間、この時間帯が適用されます。スケジュールヘルパーなら、今後の時間帯もプランに表示されます。読み取れないときは通常の快適温度が適用されます。",
+          "period_heat": "この時間帯の快適な暖房温度。冷房温度より低くしてください。",
+          "period_cool": "この時間帯の快適な冷房温度。",
+          "period_position": "1 が先頭です。同時に2つの時間帯がオンのときは、先のものが適用されます。",
+          "delete_period": "オンにして送信すると、この時間帯を削除します。"
+        }
+      },
       "notifications": {
         "title": "通知の設定",
         "description": "受け取る通知とその通知先を選択します。プッシュ通知はモバイルアプリに届き、メール通知は send_email サービス経由で届きます。安全に関する通知(例: 暖房や冷房と同時に全館換気扇が動いている)は常に送られ、スイッチはありません。",
@@ -703,6 +734,7 @@
       "invalid_notify_service": "domain.service 形式で入力してください(例: notify.mobile_app_phone)",
       "schedule_days_required": "少なくとも1日を選択してください",
       "schedule_start_end_equal": "開始時刻と終了時刻は異なる必要があります",
+      "period_heat_not_below_cool": "暖房温度は冷房温度より低くしてください。",
       "shadow_same_as_primary": "比較エンジンは予測エンジンと異なるものにしてください。別のエンジンを選ぶか「なし」を選択してください。",
       "unknown_engine": "その予測エンジンは利用できません。",
       "github_repo_invalid": "リポジトリは owner/repo 形式で指定してください(例: myuser/MyRepo)。",
@@ -865,6 +897,8 @@
     "token_status_configured": "設定済み",
     "token_status_not_configured": "未設定",
     "schedule_add_new": "+ 新しいスケジュールを追加",
+    "period_summary": "{name} — {entity} ({heat} / {cool})",
+    "period_add_new": "+ 新しい時間帯を追加",
     "schedule_summary_cool": "{name} — {days} {window} ({cost}、冷房のみ)",
     "schedule_summary_heat": "{name} — {days} {window} ({cost}、暖房のみ)",
     "schedule_summary_entity": "{name} — {days} {window} ({cost}、{entity} がオンのときのみ)",

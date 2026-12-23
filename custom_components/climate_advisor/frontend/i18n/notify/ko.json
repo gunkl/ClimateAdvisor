@@ -125,5 +125,7 @@
   "notify.title.bedtime_close_windows": "Climate Advisor — 잠들기 전에 창문을 닫으세요",
   "notify.heat_source_away_off_held": "{source}이(가) 응답하지 않습니다. {other}은(는) 외출 중 꺼짐으로 설정되어 있으며 실내 온도가 {side, select, heat {{low} 아래로 내려가지} cool {{high} 위로 올라가지} other {{low} 아래로 내려가거나 {high} 위로 올라가지}}일 때만 켜집니다.",
   "notify.heat_source_away_off_lifted": "실내 온도가 {limit}을(를) 넘어, 외출 중 꺼짐으로 설정된 {other}이(가) {source}이(가) 다시 응답할 때까지 이를 유지하도록 지금 {side, select, cool {냉방} other {난방}}합니다.",
+  "notify.entity.comfort_period": "쾌적 시간대 일정",
+  "notify.entity_consequence_comfort_period": "Climate Advisor가 켜져 있는지 알 수 없으므로 다시 응답할 때까지 평소 쾌적 온도가 적용됩니다.",
   "notify.entity.heating_output_entity": "'난방 출력' 엔티티"
 }

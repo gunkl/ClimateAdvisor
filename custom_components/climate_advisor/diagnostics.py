@@ -24,6 +24,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from . import zone_registry
+from .comfort_periods import CONF_COMFORT_PERIODS, saved_config
 from .const import CONFIG_METADATA, DOMAIN, REDACTED_CONFIG_KEYS, VERSION
 from .diagnostic_snapshot import async_build_diagnostic_snapshot, recent_hvac_events
 from .room_steering import CONF_OCCUPANCY_ENTITY
@@ -53,7 +54,15 @@ def _config_for_diagnostics(config: Any) -> dict[str, Any]:
     key on the id and never carry the name. ``name`` is not added to ``TO_REDACT`` because
     ``async_redact_data`` matches keys at every depth.
     """
-    out = dict(config)
+    out = saved_config(config)
+    # Issue #2004: a comfort period's name and entity can be personal too ("Emma home").
+    periods = out.get(CONF_COMFORT_PERIODS)
+    if isinstance(periods, list):
+        out[CONF_COMFORT_PERIODS] = [
+            {**p, "name": f"period_{i}", "entity": f"{str(p.get('entity')).split('.')[0]}.period_{i}"}
+            for i, p in enumerate(periods, 1)
+            if isinstance(p, dict)
+        ]
     rooms = out.get(CONF_ROOMS)
     if isinstance(rooms, list):
         out[CONF_ROOMS] = [_room_for_diagnostics(room, index) for index, room in enumerate(rooms, 1)]

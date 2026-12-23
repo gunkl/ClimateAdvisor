@@ -209,5 +209,11 @@
   "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}: Puant saatler: soğutmayı kapatır, en fazla {edge} ({end} saatine kadar).",
   "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "Puant saatler: soğutmayı kapatır, en fazla {edge} ({end} saatine kadar).",
   "timeline.next_automation.tou_peak_off_start.heat": "Yüksek tarife başlıyor — ısıtma {temp} değerine kadar kapalı",
-  "timeline.next_automation.tou_peak_off_start.cool": "Yüksek tarife başlıyor — soğutma {temp} değerine kadar kapalı"
+  "timeline.next_automation.tou_peak_off_start.cool": "Yüksek tarife başlıyor — soğutma {temp} değerine kadar kapalı",
+  "timeline.step.setpoint_change.comfort_period_start": "{t}: {name} konfor dönemi başlıyor, CA evi {floor} ile {ceiling} arasında tutuyor.",
+  "timeline.step.setpoint_change.comfort_period_end": "{t}: {name} konfor dönemi bitiyor, CA {floor} ile {ceiling} arasına dönüyor.",
+  "timeline.step_short.setpoint_change.comfort_period_start": "{name} konfor dönemi başlıyor: evi {floor} ile {ceiling} arasında tutar.",
+  "timeline.step_short.setpoint_change.comfort_period_end": "{name} konfor dönemi bitiyor: {floor} ile {ceiling} arasına döner.",
+  "timeline.next_automation.comfort_period_start": "{name} konfor dönemi başlıyor — {floor} ile {ceiling} arası",
+  "timeline.next_automation.comfort_period_end": "{name} konfor dönemi bitiyor — yeniden {floor} ile {ceiling} arası"
 }

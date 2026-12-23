@@ -204,6 +204,7 @@
           "occupancy": "Obecność",
           "schedule": "Harmonogram",
           "scheduler": "Harmonogram taryf (TOU)",
+          "comfort_periods": "Okresy komfortu",
           "notifications": "Powiadomienia",
           "advanced": "Uczenie się i zachowanie",
           "classification_thresholds": "Progi typów dnia",
@@ -543,6 +544,36 @@
           "lower_by_f": "Używane tylko, gdy W trakcie okresu to Obniż: o ile niżej ustawiane jest ogrzewanie (lub wyżej chłodzenie) w tym okresie. Domyślnie 2,2 °C (4 °F)."
         }
       },
+      "comfort_periods": {
+        "title": "Okresy komfortu",
+        "description": "Używaj innych temperatur komfortu o ustalonych porach, na przykład cieplejszego poranka lub dnia pracy z domu. Utwórz w Home Assistant pomocnika „harmonogram”, a potem dodaj go tutaj (używane: {count} z {max}). Gdy dwa są włączone naraz, obowiązuje pierwszy na liście. Nieobecność, urlop, godziny snu i zmiana na termostacie mają pierwszeństwo.",
+        "data": {
+          "period_manage": "Zarządzaj okresem"
+        },
+        "data_description": {
+          "period_manage": "Wybierz okres do edycji lub dodaj nowy."
+        }
+      },
+      "comfort_periods_edit": {
+        "title": "Okres komfortu",
+        "description": "Gdy harmonogram jest włączony, te temperatury zastępują Twoje temperatury komfortu. Okres zaczyna się o godzinie z harmonogramu.",
+        "data": {
+          "period_name": "Nazwa",
+          "period_entity": "Harmonogram lub encja wł./wył.",
+          "period_heat": "Temperatura ogrzewania",
+          "period_cool": "Temperatura chłodzenia",
+          "period_position": "Miejsce na liście",
+          "delete_period": "Usuń ten okres"
+        },
+        "data_description": {
+          "period_name": "Krótka nazwa tego okresu (np. „Poranek”).",
+          "period_entity": "Okres obowiązuje, gdy to jest włączone. Z pomocnikiem „harmonogram” plan pokazuje też nadchodzące okresy. Jeśli nie można tego odczytać, obowiązują Twoje zwykłe temperatury komfortu.",
+          "period_heat": "Komfortowa temperatura ogrzewania w tym okresie. Musi być niższa od temperatury chłodzenia.",
+          "period_cool": "Komfortowa temperatura chłodzenia w tym okresie.",
+          "period_position": "1 to pierwsze miejsce. Gdy dwa okresy są włączone naraz, obowiązuje pierwszy.",
+          "delete_period": "Włącz i zatwierdź, aby usunąć ten okres."
+        }
+      },
       "notifications": {
         "title": "Preferencje powiadomień",
         "description": "Wybierz, jakie powiadomienia otrzymujesz i jakimi kanałami. Powiadomienia push trafiają do aplikacji mobilnej; powiadomienia e-mail są wysyłane przez usługę send_email. Powiadomienia bezpieczeństwa (np. wentylator domowy działający razem z ogrzewaniem lub klimatyzacją) są wysyłane zawsze i nie mają przełącznika.",
@@ -703,6 +734,7 @@
       "invalid_notify_service": "Musi mieć format domena.usługa (np. notify.mobile_app_phone)",
       "schedule_days_required": "Wybierz co najmniej jeden dzień",
       "schedule_start_end_equal": "Godzina początku i końca muszą być różne",
+      "period_heat_not_below_cool": "Temperatura ogrzewania musi być niższa od temperatury chłodzenia.",
       "shadow_same_as_primary": "Silnik porównawczy musi różnić się od silnika prognoz. Wybierz inny silnik lub Brak.",
       "unknown_engine": "Ten silnik prognoz jest niedostępny.",
       "github_repo_invalid": "Repozytorium musi mieć format owner/repo (np. myuser/MyRepo).",
@@ -865,6 +897,8 @@
     "token_status_configured": "skonfigurowany",
     "token_status_not_configured": "nie skonfigurowano",
     "schedule_add_new": "+ Dodaj nowy harmonogram",
+    "period_summary": "{name} — {entity} ({heat} / {cool})",
+    "period_add_new": "+ Dodaj nowy okres",
     "schedule_summary_cool": "{name} — {days} {window} ({cost}, tylko chłodzenie)",
     "schedule_summary_heat": "{name} — {days} {window} ({cost}, tylko ogrzewanie)",
     "schedule_summary_entity": "{name} — {days} {window} ({cost}, tylko gdy {entity} jest włączone)",

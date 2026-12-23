@@ -187,6 +187,14 @@ _NOT_SETTINGS = {
     # Issue #1984 (part B): a schedule's "during the period" choice and its "Lower by" (inside "schedules")
     "during_period",
     "lower_by_f",
+    # Issue #2004: fields of one comfort period (inside "comfort_periods"), not zone settings
+    "period_manage",
+    "delete_period",
+    "period_name",
+    "period_entity",
+    "period_heat",
+    "period_cool",
+    "period_position",
     # Issue #1353: fields of one room (inside "rooms"), not zone settings
     "room_manage",
     "room_name",

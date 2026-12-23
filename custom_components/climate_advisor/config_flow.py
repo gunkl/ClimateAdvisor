@@ -28,6 +28,7 @@ from . import (
     rooms,
     zone_registry,
 )
+from .comfort_periods import CONF_COMFORT_PERIODS, MAX_COMFORT_PERIODS, placed
 from .const import (
     COMPANION_SENSOR_AUTO,
     COMPANION_SENSOR_OFF,
@@ -247,6 +248,7 @@ from .temperature import (
     FAHRENHEIT,
     UNIT_SYMBOL,
     convert_delta,
+    display_temp,
     from_fahrenheit,
     ha_system_unit,
     to_fahrenheit,
@@ -416,6 +418,7 @@ OPTIONS_MENU_OPTIONS = [
     "occupancy",
     "schedule",
     "scheduler",
+    "comfort_periods",
     "notifications",
     "advanced",
     "classification_thresholds",
@@ -1479,6 +1482,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         # Which schedule (by id) async_step_scheduler_edit() is editing, set by
         # async_step_scheduler() before navigating in; None means "add new" (Issue #786).
         self._editing_schedule_id: str | None = None
+        self._editing_period_id: str | None = None  # Issue #2004
         # Which room (by id) async_step_rooms_edit() is editing; None when adding (Issue #1353).
         self._editing_room_id: str | None = None
         # Issue #1984: the schedule limit warnings last shown, with the values they were shown for.
@@ -3112,6 +3116,156 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             data_schema=vol.Schema(schema_dict),
             errors=errors,
         )
+
+    # ---- Comfort periods (Issue #2004) ----
+    #
+    # Other comfort temperatures while a Home Assistant schedule (or any on/off entity) is on. The times stay in Home
+    # Assistant; the list order is the priority. Same list-then-edit pages as the time-of-use schedules above.
+
+    async def async_step_comfort_periods(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """List the comfort periods in priority order; choose one to edit, or add a new one."""
+        if user_input is not None:
+            selection = user_input["period_manage"]
+            self._editing_period_id = None if selection == SCHEDULER_ADD else selection
+            return await self.async_step_comfort_periods_edit()
+
+        periods: list[dict[str, Any]] = list(self.config_entry.data.get(CONF_COMFORT_PERIODS, []))
+        texts = await _async_texts(self.hass)
+        unit = self.config_entry.data.get(CONF_TEMP_UNIT, FAHRENHEIT)
+        symbol = UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT])
+        options = [
+            selector.SelectOptionDict(
+                value=p["id"],
+                label=_text(
+                    texts,
+                    "period_summary",
+                    name=p.get("name") or _text(texts, "schedule_unnamed"),
+                    entity=p.get("entity", ""),
+                    heat=f"{display_temp(p['heat'], unit):g}{symbol}",
+                    cool=f"{display_temp(p['cool'], unit):g}{symbol}",
+                ),
+            )
+            for p in periods
+        ]
+        if len(periods) < MAX_COMFORT_PERIODS:
+            options.append(selector.SelectOptionDict(value=SCHEDULER_ADD, label=_text(texts, "period_add_new")))
+        return self.async_show_form(
+            step_id="comfort_periods",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("period_manage"): selector.SelectSelector(
+                        selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.LIST)
+                    ),
+                }
+            ),
+            description_placeholders={"count": str(len(periods)), "max": str(MAX_COMFORT_PERIODS)},
+        )
+
+    async def async_step_comfort_periods_edit(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Add, edit, move or delete one comfort period."""
+        errors: dict[str, str] = {}
+        config = self.config_entry.data
+        periods: list[dict[str, Any]] = list(config.get(CONF_COMFORT_PERIODS, []))
+        index = next((i for i, p in enumerate(periods) if p["id"] == self._editing_period_id), None)
+        existing = periods[index] if index is not None else None
+        unit = config.get(CONF_TEMP_UNIT, FAHRENHEIT)
+        is_celsius = unit == CELSIUS
+        ranges = setpoint_slider_ranges(is_celsius)
+        last_place = len(periods) + (1 if existing is None else 0)
+
+        # A new period starts from the comfort temperatures in the settings. ``shown`` is what the form displays for the
+        # stored °F: a value left as shown keeps the stored °F exactly.
+        stored: dict[str, float] = {}
+        shown: dict[str, float] = {}
+        for side in ("heat", "cool"):
+            setting = f"comfort_{side}"
+            lo, hi, default, _step = ranges[setting]
+            fallback = config.get(setting)
+            stored[side] = float(
+                existing[side] if existing else to_fahrenheit(default, unit) if fallback is None else fallback
+            )
+            shown[side] = _display_default(stored[side], is_celsius, lo, hi)
+
+        if user_input is not None:
+            if existing is not None and user_input.get("delete_period"):
+                await self._commit_section({CONF_COMFORT_PERIODS: [p for p in periods if p["id"] != existing["id"]]})
+                self._editing_period_id = None
+                return await self.async_step_comfort_periods()
+            heat, cool = (
+                self._schedule_limit_f(user_input[f"period_{side}"], stored[side], shown[side], unit)
+                for side in ("heat", "cool")
+            )
+            if heat is None or cool is None or heat >= cool:
+                errors["period_heat"] = "period_heat_not_below_cool"
+            else:
+                warnings = {
+                    f"period_{field.removeprefix('comfort_')}": key
+                    for field, key in _setpoint_warnings(
+                        self.hass, config.get("climate_entity"), {"comfort_heat": heat, "comfort_cool": cool}
+                    ).items()
+                }
+                submitted = {"warnings": warnings, "values": dict(user_input)}
+                if warnings and getattr(self, "_period_acknowledged", {}) != submitted:
+                    # Warn, never block (the #1347 pattern); the identical resubmit saves it.
+                    self._period_acknowledged = submitted
+                    errors.update(warnings)
+                    _LOGGER.info("Comfort period warning shown: %s", sorted(warnings.values()))
+            if not errors:
+                self._period_acknowledged = {}
+                record = {
+                    "id": existing["id"] if existing else uuid.uuid4().hex,
+                    "name": str(user_input.get("period_name") or "").strip(),
+                    "entity": user_input["period_entity"],
+                    "heat": heat,
+                    "cool": cool,
+                }
+                if existing is not None or len(periods) < MAX_COMFORT_PERIODS:
+                    periods = placed(periods, record, int(user_input.get("period_position") or last_place))
+                    await self._commit_section({CONF_COMFORT_PERIODS: periods})
+                self._editing_period_id = None
+                return await self.async_step_comfort_periods()
+
+        values = user_input or {
+            "period_name": (existing or {}).get("name", ""),
+            "period_entity": (existing or {}).get("entity"),
+            "period_heat": shown["heat"],
+            "period_cool": shown["cool"],
+            "period_position": index + 1 if index is not None else last_place,
+        }
+
+        def _temp_box(setting: str) -> selector.NumberSelector:
+            lo, hi, _default, step = ranges[setting]
+            return selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=lo,
+                    max=hi,
+                    step=step,
+                    unit_of_measurement=UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT]),
+                    mode=selector.NumberSelectorMode.BOX,
+                )
+            )
+
+        schema: dict[Any, Any] = {
+            vol.Required("period_name", default=values.get("period_name", "")): selector.TextSelector(),
+            vol.Required(
+                "period_entity", description={"suggested_value": values.get("period_entity")}
+            ): selector.EntitySelector(selector.EntitySelectorConfig(domain=["schedule", *CONDITION_ENTITY_DOMAINS])),
+            vol.Required("period_heat", default=values["period_heat"]): _temp_box("comfort_heat"),
+            vol.Required("period_cool", default=values["period_cool"]): _temp_box("comfort_cool"),
+        }
+        if last_place > 1:
+            schema[vol.Optional("period_position", default=values.get("period_position") or last_place)] = (
+                selector.NumberSelector(
+                    selector.NumberSelectorConfig(min=1, max=last_place, step=1, mode=selector.NumberSelectorMode.BOX)
+                )
+            )
+        if existing is not None:
+            schema[vol.Optional("delete_period", default=False)] = selector.BooleanSelector()
+        return self.async_show_form(step_id="comfort_periods_edit", data_schema=vol.Schema(schema), errors=errors)
 
     # ---- Notifications (Issue #50) ----
 

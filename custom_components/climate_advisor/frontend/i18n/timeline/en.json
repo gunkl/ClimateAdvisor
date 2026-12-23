@@ -209,5 +209,11 @@
   "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}: high-cost period, CA turns cooling off up to {edge} until {end}.",
   "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "High-cost period: turns cooling off up to {edge} until {end}.",
   "timeline.next_automation.tou_peak_off_start.heat": "High-cost period starts — heating off down to {temp}",
-  "timeline.next_automation.tou_peak_off_start.cool": "High-cost period starts — cooling off up to {temp}"
+  "timeline.next_automation.tou_peak_off_start.cool": "High-cost period starts — cooling off up to {temp}",
+  "timeline.step.setpoint_change.comfort_period_start": "{t}: comfort period {name} starts, CA keeps the house between {floor} and {ceiling}.",
+  "timeline.step.setpoint_change.comfort_period_end": "{t}: comfort period {name} ends, CA goes back to {floor} to {ceiling}.",
+  "timeline.step_short.setpoint_change.comfort_period_start": "Comfort period {name} starts: keeps the house between {floor} and {ceiling}.",
+  "timeline.step_short.setpoint_change.comfort_period_end": "Comfort period {name} ends: goes back to {floor} to {ceiling}.",
+  "timeline.next_automation.comfort_period_start": "Comfort period {name} starts — {floor} to {ceiling}",
+  "timeline.next_automation.comfort_period_end": "Comfort period {name} ends — back to {floor} to {ceiling}"
 }

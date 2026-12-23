@@ -209,5 +209,11 @@
   "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}: وقت الذروة: يوقف التبريد حتى {end} (بحد أقصى {edge}).",
   "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "وقت الذروة: يوقف التبريد حتى {end} (بحد أقصى {edge}).",
   "timeline.next_automation.tou_peak_off_start.heat": "بدء فترة الذروة — التدفئة متوقفة حتى {temp}",
-  "timeline.next_automation.tou_peak_off_start.cool": "بدء فترة الذروة — التبريد متوقف حتى {temp}"
+  "timeline.next_automation.tou_peak_off_start.cool": "بدء فترة الذروة — التبريد متوقف حتى {temp}",
+  "timeline.step.setpoint_change.comfort_period_start": "{t}: تبدأ فترة الراحة {name}، ويُبقي CA المنزل بين {floor} و{ceiling}.",
+  "timeline.step.setpoint_change.comfort_period_end": "{t}: تنتهي فترة الراحة {name}، ويعود CA إلى نطاق {floor} إلى {ceiling}.",
+  "timeline.step_short.setpoint_change.comfort_period_start": "تبدأ فترة الراحة {name}: يُبقي المنزل بين {floor} و{ceiling}.",
+  "timeline.step_short.setpoint_change.comfort_period_end": "تنتهي فترة الراحة {name}: يعود إلى نطاق {floor} إلى {ceiling}.",
+  "timeline.next_automation.comfort_period_start": "بدء فترة الراحة {name} — من {floor} إلى {ceiling}",
+  "timeline.next_automation.comfort_period_end": "انتهاء فترة الراحة {name} — عودة إلى {floor} إلى {ceiling}"
 }

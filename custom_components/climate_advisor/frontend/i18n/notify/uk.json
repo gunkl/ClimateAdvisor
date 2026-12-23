@@ -125,5 +125,7 @@
   "notify.title.bedtime_close_windows": "Climate Advisor — зачиніть вікна перед сном",
   "notify.heat_source_away_off_held": "{source} не відповідає. {other} вимкнено, поки нікого немає вдома, і він увімкнеться, лише якщо температура в кімнаті вийде {side, select, heat {опуститься нижче {low}} cool {підніметься вище {high}} other {опуститься нижче {low} або підніметься вище {high}}}.",
   "notify.heat_source_away_off_lifted": "Температура в кімнаті вийшла за {limit}, тож {other}, вимкнений, поки нікого немає вдома, тепер {side, select, cool {охолоджує} other {гріє}}, щоб її втримати, доки {source} знову не відповість.",
+  "notify.entity.comfort_period": "Розклад періоду комфорту",
+  "notify.entity_consequence_comfort_period": "Climate Advisor не може визначити, чи він увімкнений, тож до наступної відповіді діють звичайні комфортні температури.",
   "notify.entity.heating_output_entity": "Сутність «потужність опалення»"
 }

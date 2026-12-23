@@ -96,6 +96,8 @@ def test_every_room_and_schedule_form_field_has_a_stored_reader():
     )
     schedule_keys = _form_keys("scheduler_edit") - set(ah.SETTING_EXCLUSIONS)
     assert schedule_keys == set(ah.SCHEDULE_FIELDS), f"add the new TOU schedule field to SCHEDULE_FIELDS in {HELPER}"
+    period_keys = _form_keys("comfort_periods_edit") - set(ah.SETTING_EXCLUSIONS)
+    assert period_keys == set(ah.PERIOD_FIELD_VALUES), f"add the new field to PERIOD_FIELD_VALUES in {HELPER}"
 
 
 def _room(name: str, sensor: str, **answers: object) -> dict:
@@ -373,6 +375,7 @@ def test_the_list_offers_the_features():
 SWEPT = set(entity_health.ENTITY_HEALTH_REGISTRY) | {
     entity_health.DOOR_WINDOW_SENSORS_CONFIG_KEY,
     entity_health.TOU_CONDITION_CONFIG_KEY.rpartition(".")[2],  # each schedule's condition_entity
+    "period_entity",  # Issue #2004: entity_health.COMFORT_PERIOD_CONFIG_KEY, each comfort period's schedule
 }
 
 
@@ -474,6 +477,7 @@ def test_features_not_set_up_from_the_saved_settings():
         "sleep_indoor_temp_entity": "sensor.bed",
         "second_climate_entity": "climate.split",
         "schedules": [{"name": "Peak"}],
+        "comfort_periods": [{"id": "m", "name": "Morning", "entity": "schedule.am", "heat": 71, "cool": 77}],
         "energy_rate": 0.21,
     }
     assert ah.features_not_set_up(in_use) == []

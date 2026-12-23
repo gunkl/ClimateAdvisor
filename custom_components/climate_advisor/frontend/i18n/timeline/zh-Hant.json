@@ -209,5 +209,11 @@
   "timeline.step.setpoint_change.tou_peak_off_cool_start": "{t}：尖峰時段：關閉冷氣（最高 {edge}），直到 {end}。",
   "timeline.step_short.setpoint_change.tou_peak_off_cool_start": "尖峰時段：關閉冷氣（最高 {edge}），直到 {end}。",
   "timeline.next_automation.tou_peak_off_start.heat": "高價時段開始 — 暖氣關閉，直到 {temp}",
-  "timeline.next_automation.tou_peak_off_start.cool": "高價時段開始 — 冷氣關閉，直到 {temp}"
+  "timeline.next_automation.tou_peak_off_start.cool": "高價時段開始 — 冷氣關閉，直到 {temp}",
+  "timeline.step.setpoint_change.comfort_period_start": "{t}：舒適時段「{name}」開始，CA 將室內保持在 {floor} 至 {ceiling}。",
+  "timeline.step.setpoint_change.comfort_period_end": "{t}：舒適時段「{name}」結束，CA 回到 {floor} 至 {ceiling}。",
+  "timeline.step_short.setpoint_change.comfort_period_start": "舒適時段「{name}」開始：將室內保持在 {floor} 至 {ceiling}。",
+  "timeline.step_short.setpoint_change.comfort_period_end": "舒適時段「{name}」結束：回到 {floor} 至 {ceiling}。",
+  "timeline.next_automation.comfort_period_start": "舒適時段「{name}」開始 — {floor} 至 {ceiling}",
+  "timeline.next_automation.comfort_period_end": "舒適時段「{name}」結束 — 回到 {floor} 至 {ceiling}"
 }

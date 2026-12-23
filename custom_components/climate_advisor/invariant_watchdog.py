@@ -52,6 +52,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from . import i18n
+from .comfort_periods import ComfortPeriod, live_periods
 from .const import (
     COMFORT_FAMILY_RECENCY_WINDOW_MIN_MAX,
     COMFORT_FAMILY_RECENCY_WINDOW_MIN_MIN,
@@ -269,6 +270,8 @@ class PromiseConfig:
     comfort_cool: float = float(DEFAULT_COMFORT_COOL)
     sleep_heat: float = float(DEFAULT_SLEEP_HEAT)
     sleep_cool: float = float(DEFAULT_SLEEP_COOL)
+    # Issue #2004: the comfort period in force at an instant (None: the zone has none)
+    period_at: Callable[[datetime], ComfortPeriod | None] | None = None
     sleep_minute: int | None = None
     wake_minute: int | None = None
     aggressive_savings: bool = False
@@ -312,6 +315,7 @@ class PromiseConfig:
             fan_mode=str(config.get(CONF_FAN_MODE, FAN_MODE_DISABLED)),
             comfort_heat=_num(config, "comfort_heat", DEFAULT_COMFORT_HEAT),
             comfort_cool=_num(config, "comfort_cool", DEFAULT_COMFORT_COOL),
+            period_at=live.active if (live := live_periods(config)) is not None else None,
             sleep_heat=_num(config, CONF_SLEEP_HEAT, DEFAULT_SLEEP_HEAT),
             sleep_cool=_num(config, CONF_SLEEP_COOL, DEFAULT_SLEEP_COOL),
             sleep_minute=_parse_minute(schedule_time(config, CONF_SLEEP_TIME)),
@@ -346,25 +350,40 @@ class PromiseConfig:
                 return True
         return False
 
+    def _comforts(self, t: datetime, key: str, saved: float) -> list[float]:
+        """The comfort temperatures that count at ``t``: the one in force, and near a comfort period's start or end
+        both sides of it, as around bedtime and wake-up (Issue #2004)."""
+        if self.period_at is None:
+            return [saved]
+        step = NUMBERS.TRANSITION_MIN / 4
+        found = [self.period_at(t + timedelta(minutes=step * i)) for i in range(-4, 5)]
+        return [p.value(key) if p is not None else saved for p in found]
+
+    def _heats(self, t: datetime) -> list[float]:
+        return self._comforts(t, "comfort_heat", self.comfort_heat)
+
+    def _cools(self, t: datetime) -> list[float]:
+        return self._comforts(t, "comfort_cool", self.comfort_cool)
+
     def floor_hi(self, t: datetime) -> float:
         if self.in_transition(t):
-            return max(self.comfort_heat, self.sleep_heat)
-        return self.sleep_heat if self.in_sleep(t) else self.comfort_heat
+            return max(*self._heats(t), self.sleep_heat)
+        return self.sleep_heat if self.in_sleep(t) else max(self._heats(t))
 
     def ceiling_lo(self, t: datetime) -> float:
         if self.in_transition(t):
-            return min(self.comfort_cool, self.sleep_cool)
-        return self.sleep_cool if self.in_sleep(t) else self.comfort_cool
+            return min(*self._cools(t), self.sleep_cool)
+        return self.sleep_cool if self.in_sleep(t) else min(self._cools(t))
 
     def floor_lo(self, t: datetime) -> float:
         if self.in_transition(t):
-            return min(self.comfort_heat, self.sleep_heat)
-        return self.sleep_heat if self.in_sleep(t) else self.comfort_heat
+            return min(*self._heats(t), self.sleep_heat)
+        return self.sleep_heat if self.in_sleep(t) else min(self._heats(t))
 
     def ceiling_hi(self, t: datetime) -> float:
         if self.in_transition(t):
-            return max(self.comfort_cool, self.sleep_cool)
-        return self.sleep_cool if self.in_sleep(t) else self.comfort_cool
+            return max(*self._cools(t), self.sleep_cool)
+        return self.sleep_cool if self.in_sleep(t) else max(self._cools(t))
 
     # ── effective P1 numbers (looser than production by construction) ──────────
     def p1_dip_limit_f(self) -> float:

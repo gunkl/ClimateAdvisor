@@ -13,6 +13,10 @@ name: Docs refresh after a release
 # only when .github/scripts/assistant_refresh_gate.py finds its diff inside the allowlist (owner rule, 2026-12-18);
 # otherwise it waits for the owner and an issue says why. A second job of this workflow, not a workflow of its own: it
 # shares the schedule, the inputs and the concurrency group, and `needs:` keeps the two agents from running at once.
+#
+# Jobs "docs-merge" and "assistant-merge" decide whether each PR merges itself (.github/scripts/refresh_merge.sh), from
+# a fresh checkout of main: the agent's workspace, files and outputs play no part in it. The agents read only text
+# that the owner wrote or merged, and open issues written by the owner or this repository's own bots.
 
 on:
   schedule:
@@ -37,6 +41,9 @@ jobs:
   refresh:
     if: ${{ inputs.run != 'assistant' }} # empty on the nightly schedule: both run
     runs-on: ubuntu-latest
+    outputs: # both from the check step, which runs before the agent
+      should_run: ${{ steps.check.outputs.should_run }}
+      tag: ${{ steps.check.outputs.tag }}
     timeout-minutes: 90
     permissions:
       contents: write
@@ -99,7 +106,21 @@ jobs:
           { echo "outcome: ${{ steps.shots.outcome }}"; tail -n 60 "$RUNNER_TEMP/shots.log" 2>/dev/null || true; } \
             > .docs-refresh/screenshots.txt
 
-      # The inputs are the owner's own release notes, main's history and main's files: nothing a stranger writes.
+      # So the agent opens no duplicate. Only issues by the owner or this repository's bots: anyone can open an issue
+      # here, and other people's titles never reach the agent.
+      - name: List the open refresh issues for the agent
+        if: ${{ steps.check.outputs.should_run == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GH_REPO/issues?state=open&labels=documentation&per_page=100" --jq '.[]
+            | select(.pull_request == null and (.user.login | IN(env.OWNER, "github-actions[bot]", "claude[bot]")))
+            | "#\(.number) \(.title)"' > .docs-refresh/open-issues.txt
+
+      # The inputs: the owner's release notes, main's files and .docs-refresh/ (screenshot log, filtered issue list).
       - name: Update the docs and open a pull request
         id: claude
         if: ${{ steps.check.outputs.should_run == 'true' }}
@@ -117,7 +138,7 @@ jobs:
           claude_args: >-
             --max-turns 120
             --permission-mode default
-            --allowedTools "Bash(gh release view:*),Bash(gh pr create:*),Bash(gh issue create:*),Bash(gh issue list:*),Bash(git:*),Bash(uv:*),Bash(python3:*),Bash(grep:*),Bash(sed:*),Bash(ls:*),Bash(cat:*),Bash(head:*),Bash(tail:*),Bash(wc:*),Read,Edit,Write,Glob,Grep"
+            --allowedTools "Bash(gh release view:*),Bash(gh pr create:*),Bash(gh issue create:*),Bash(git:*),Bash(uv:*),Bash(python3:*),Bash(grep:*),Bash(sed:*),Bash(ls:*),Bash(cat:*),Bash(head:*),Bash(tail:*),Bash(wc:*),Read,Edit,Write,Glob,Grep"
           prompt: |
             You are refreshing Climate Advisor's README and user docs (${{ github.repository }}) for release
             ${{ steps.check.outputs.tag }}. The docs were last refreshed for "${{ steps.check.outputs.previous }}"
@@ -125,8 +146,9 @@ jobs:
 
             1. Work on a new branch `docs/refresh-${{ steps.check.outputs.tag }}` from main.
             2. Find what changed for people at home: `gh release view <tag>` for this release and every release
-               between the two; `git log --oneline <previous>..<tag>`; CHANGELOG.md for those versions. Release
-               notes are written by the owner and are the best summary.
+               between the two; CHANGELOG.md for those versions; `git diff --stat <previous> <tag>`. Release
+               notes are written by the owner and are the best summary. Do not read commit messages, issues or
+               pull requests for this.
             3. Update README.md and the user docs in docs/ so they describe what the product does now. Follow
                claude.md's section "Writing release notes, the README and replies to users": crisp, concise,
                marketing-centric; say what it delivers; no technical detail that the linked docs already cover; no
@@ -162,28 +184,15 @@ jobs:
                problem, a doc you could not bring up to date, a dated item you could not check, a check that
                failed), open ONE issue with `gh issue create --label documentation`, titled
                "Docs refresh ${{ steps.check.outputs.tag }}: <what>", saying what is wrong, where, and what is needed.
-               First run `gh issue list --label documentation --state open` and do not open a duplicate. List the
-               issues in the PR body.
+               The open ones are in `.docs-refresh/open-issues.txt`: do not open a duplicate, and do not look up
+               other issues. List the issues in the PR body.
 
             Hard rules: NO AI as a contributor: no "Co-Authored-By" trailer and no AI author in commits, no AI lines
             or session links in commit messages (commit as the job's configured git identity). The PR body, issues
-            and comments may end with the note "_Generated by [Claude Code](https://claude.ai/code)_". Never touch code under custom_components/ or tests/. Never merge, approve, push to main
-            or create releases (the workflow turns on auto-merge itself). Never print or read secrets.
-
-      # Owner rule (2026-12-18): the refresh PR merges itself once the required checks pass, without waiting for
-      # review. Only the PR on this run's own branch, opened by this run.
-      - name: Turn on auto-merge for the refresh PR
-        if: ${{ steps.check.outputs.should_run == 'true' }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          BRANCH: docs/refresh-${{ steps.check.outputs.tag }}
-        run: |
-          set -euo pipefail
-          pr=$(gh api "repos/$GH_REPO/pulls?state=open&head=${GH_REPO%%/*}:$BRANCH" --jq '.[0].number // empty')
-          if [ -z "$pr" ]; then echo "::error::No refresh PR was opened for $BRANCH"; exit 1; fi
-          gh pr merge "$pr" --repo "$GH_REPO" --auto --merge
-          echo "Auto-merge on for #$pr"
+            and comments may end with the note "_Generated by [Claude Code](https://claude.ai/code)_". Change only
+            README.md, Markdown pages under docs/, docs/docs-refresh.json and PNGs in docs/screenshots/: with any other
+            file the pull request waits for the owner. Never merge, approve, turn on auto-merge, push to main or
+            create releases (another job turns on auto-merge). Never print or read secrets.
 
       # The action hides Claude's output on a public repo; say why a run failed (Issue #1625 pattern).
       - name: Report what the agent was refused
@@ -214,12 +223,55 @@ jobs:
             gh issue create --repo "$GH_REPO" --title "$title" --label documentation --body-file "$RUNNER_TEMP/fail.md"
           fi
 
+  # Owner rule (2026-12-18): the refresh PR merges itself once the required checks pass, without waiting for review. Only
+  # the PR on this run's own branch, at the commit checked, and only when it changes nothing but docs.
+  docs-merge:
+    needs: refresh
+    if: ${{ !cancelled() && needs.refresh.result == 'success' && needs.refresh.outputs.should_run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # turning on auto-merge
+      pull-requests: write # turning on auto-merge
+      issues: write # the issue that says why a PR waits, or that this job failed
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.refresh.outputs.tag }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up uv (uv reads the Python version from .python-version)
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false # no cache from another job in the merge decision
+
+      - name: Turn on auto-merge only inside the allowlist
+        run: .github/scripts/refresh_merge.sh docs "$TAG"
+
+      - name: Open an issue when this fails
+        if: ${{ failure() }}
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          echo "The nightly docs refresh could not decide whether its pull request merges itself: $RUN_URL" \
+            > "$RUNNER_TEMP/fail.md"
+          .github/scripts/refresh_issue.sh "Docs refresh failed for $TAG" "$RUNNER_TEMP/fail.md"
+
   # Issue #1943: Home Assistant's assistant helper catches up with each release. Runs after the docs job, even when that
   # job was skipped, found nothing to do or failed (only a cancelled run stops it).
   assistant:
     needs: refresh
     if: ${{ !cancelled() && inputs.run != 'docs' }}
     runs-on: ubuntu-latest
+    outputs: # both from the check step, which runs before the agent
+      should_run: ${{ steps.check.outputs.should_run }}
+      tag: ${{ steps.check.outputs.tag }}
     timeout-minutes: 90
     permissions:
       contents: write
@@ -281,7 +333,22 @@ jobs:
             --out "$dir/coverage.md"
           wc -l "$dir"/*
 
-      # The inputs are the owner's own release notes, main's history and main's files: nothing a stranger writes.
+      # So the agent opens no duplicate. Only issues by the owner or this repository's bots: anyone can open an issue
+      # here, and other people's titles never reach the agent.
+      - name: List the open refresh issues for the agent
+        if: ${{ steps.check.outputs.should_run == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GH_REPO/issues?state=open&per_page=100" --jq '.[]
+            | select(.pull_request == null and (.user.login | IN(env.OWNER, "github-actions[bot]", "claude[bot]")))
+            | select(.title | startswith("Assistant refresh"))
+            | "#\(.number) \(.title)"' > .assistant-refresh/open-issues.txt
+
+      # The inputs: main's files and .assistant-refresh/ (gathered above, with the filtered issue list).
       - name: Bring the assistant helper up to date and open a pull request
         id: claude
         if: ${{ steps.check.outputs.should_run == 'true' }}
@@ -299,7 +366,7 @@ jobs:
           claude_args: >-
             --max-turns 120
             --permission-mode default
-            --allowedTools "Bash(gh release view:*),Bash(gh pr create:*),Bash(gh issue create:*),Bash(gh issue list:*),Bash(git:*),Bash(uv:*),Bash(python3:*),Bash(grep:*),Bash(sed:*),Bash(ls:*),Bash(cat:*),Bash(head:*),Bash(tail:*),Bash(wc:*),Read,Edit,Write,Glob,Grep"
+            --allowedTools "Bash(gh release view:*),Bash(gh pr create:*),Bash(gh issue create:*),Bash(git:*),Bash(uv:*),Bash(python3:*),Bash(grep:*),Bash(sed:*),Bash(ls:*),Bash(cat:*),Bash(head:*),Bash(tail:*),Bash(wc:*),Read,Edit,Write,Glob,Grep"
           prompt: |
             You are checking that Home Assistant's assistant helper in Climate Advisor (${{ github.repository }})
             covers release ${{ steps.check.outputs.tag }} and every release since "${{ steps.check.outputs.previous }}"
@@ -322,7 +389,9 @@ jobs:
                lists with reasons), custom_components/climate_advisor/llm.py (describe_zone wording and the fields
                it reads from the coordinator's existing views), docs/assistant-helper.md, and the tests under tests/
                and tests_ha/ whose file names contain "assistant". Follow claude.md (plain English, a test that fails
-               without the fix).
+               without the fix). The pull request merges itself only when the code changes are text and data in the
+               lists named in TEXT_ASSIGNMENTS (.github/scripts/assistant_refresh_gate.py); any other code change
+               waits for the owner, so make one only when it is worth that.
             5. Never, in this job: add or rename a tool, change a tool's `name`, `parameters` or `async_call`, any
                `API_*` or `PROMPT_*` value, async_get_tools, or the redaction code (_scrubbed, is_secret_setting,
                shown_value, redact, secret_strings, scrub), and never send a new kind of data to the AI provider.
@@ -340,54 +409,18 @@ jobs:
                `gh pr create --base main`, titled "Assistant helper: catch up with ${{ steps.check.outputs.tag }}",
                whose body lists each change (one line each), what you judged covered, and the issues you opened.
                If nothing needed changing, still open the PR with only docs/assistant-refresh.json and say so.
-               The workflow decides whether it merges itself.
+               Another job decides whether it merges itself.
             9. Owner decisions: for each item that needs a new tool, a tool name, a change to which AI option gets a
                tool, new data sent to the AI provider, or anything you could not fix in the files of step 4, open ONE
                issue with `gh issue create --label enhancement` (or `--label documentation` when it is only words),
                titled "Assistant refresh ${{ steps.check.outputs.tag }}: <what>", saying what is missing, where, and
-               what is needed. First run `gh issue list --state open --search "Assistant refresh in:title"` and do
-               not open a duplicate.
+               what is needed. The open ones are in `.assistant-refresh/open-issues.txt`: do not open a duplicate,
+               and do not look up other issues.
 
             Hard rules: NO AI as a contributor: no "Co-Authored-By" trailer and no AI author in commits, no AI lines
             or session links in commit messages (commit as the job's configured git identity). The PR body, issues
             and comments may end with the note "_Generated by [Claude Code](https://claude.ai/code)_". Touch no file outside step 4's list, the version files of step 6 and the marker. Never
-            merge, approve, push to main or create releases. Never print or read secrets.
-
-      # Owner rule (2026-12-18): the PR merges itself only when its diff stays inside the allowlist and leaves the tools,
-      # their AI options and the redaction alone (.github/scripts/assistant_refresh_gate.py). Otherwise it waits for
-      # the owner and one issue per release says why. Only the PR on this run's own branch, at the commit checked.
-      - name: Turn on auto-merge only inside the allowlist
-        if: ${{ steps.check.outputs.should_run == 'true' }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ steps.check.outputs.tag }}
-          BRANCH: assistant/refresh-${{ steps.check.outputs.tag }}
-        run: |
-          set -euo pipefail
-          pr=$(gh api "repos/$GH_REPO/pulls?state=open&head=${GH_REPO%%/*}:$BRANCH" --jq '.[0].number // empty')
-          if [ -z "$pr" ]; then echo "::error::No assistant refresh PR was opened for $BRANCH"; exit 1; fi
-          sha=$(gh api "repos/$GH_REPO/pulls/$pr" --jq '.head.sha')
-          git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main" "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
-          if [ "$(git rev-parse "origin/$BRANCH")" != "$sha" ]; then echo "::error::$BRANCH moved while checking"; exit 1; fi
-          uv run --locked --only-group test python .github/scripts/assistant_refresh_gate.py \
-            --base origin/main --head "$sha" --reasons-file "$RUNNER_TEMP/why.md"
-          if [ ! -s "$RUNNER_TEMP/why.md" ]; then
-            gh pr merge "$pr" --repo "$GH_REPO" --auto --merge --match-head-commit "$sha"
-            echo "Auto-merge on for #$pr"
-            exit 0
-          fi
-          title="Assistant refresh $TAG: the pull request waits for the owner"
-          { echo "#$pr does not merge itself: it changes more than the assistant helper's text, so it needs your review.";
-            echo "Auto-merge is only for diffs inside the allowlist (docs/assistant-helper.md, \"Keeping it complete\").";
-            echo; echo "What it changes outside that:"; cat "$RUNNER_TEMP/why.md"; } > "$RUNNER_TEMP/wait.md"
-          existing=$(gh api "repos/$GH_REPO/issues?state=open&labels=documentation&per_page=100" \
-            --jq ".[] | select(.title == \"$title\") | .number" | head -1)
-          if [ -n "$existing" ]; then
-            gh issue comment "$existing" --repo "$GH_REPO" --body-file "$RUNNER_TEMP/wait.md"
-          else
-            gh issue create --repo "$GH_REPO" --title "$title" --label documentation --body-file "$RUNNER_TEMP/wait.md"
-          fi
+            merge, approve, turn on auto-merge, push to main or create releases. Never print or read secrets.
 
       # The action hides Claude's output on a public repo; say why a run failed (Issue #1625 pattern).
       - name: Report what the agent was refused
@@ -417,3 +450,43 @@ jobs:
           else
             gh issue create --repo "$GH_REPO" --title "$title" --label documentation --body-file "$RUNNER_TEMP/fail.md"
           fi
+
+  # Owner rule (2026-12-18): the PR merges itself only when its diff stays inside the allowlist and changes no code
+  # beyond the helper's text lists. Otherwise it waits for the owner and one issue per release says why.
+  assistant-merge:
+    needs: assistant
+    if: ${{ !cancelled() && needs.assistant.result == 'success' && needs.assistant.outputs.should_run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # turning on auto-merge
+      pull-requests: write # turning on auto-merge
+      issues: write # the issue that says why a PR waits, or that this job failed
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.assistant.outputs.tag }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up uv (uv reads the Python version from .python-version)
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false # no cache from another job in the merge decision
+
+      - name: Turn on auto-merge only inside the allowlist
+        run: .github/scripts/refresh_merge.sh assistant "$TAG"
+
+      - name: Open an issue when this fails
+        if: ${{ failure() }}
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          echo "The nightly assistant refresh could not decide whether its pull request merges itself: $RUN_URL" \
+            > "$RUNNER_TEMP/fail.md"
+          .github/scripts/refresh_issue.sh "Assistant refresh failed for $TAG" "$RUNNER_TEMP/fail.md"

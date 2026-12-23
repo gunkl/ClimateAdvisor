@@ -142,9 +142,12 @@ of data sent to the AI provider).
 The PR merges itself only when `.github/scripts/assistant_refresh_gate.py` passes it: every file is in the allowlist
 (`assistant_helper.py`, `llm.py`, this page, the marker, tests under `tests/` or `tests_ha/` whose name contains
 "assistant", `CHANGELOG.md`, `fix_history.jsonl`, and only the version in `const.py` and `manifest.json`), no file is
-deleted or renamed, and it leaves unchanged the tool classes' `name` and `parameters`, the tools' `async_call`, any
-`API_*` or `PROMPT_*` value, `async_get_tools` and the redaction code (`_scrubbed`; `is_secret_setting`, `shown_value`,
-`redact`, `secret_strings`, `scrub` and their constants). Otherwise auto-merge stays off and the job opens an issue
+deleted or renamed, and in `assistant_helper.py` and `llm.py` only the lists named in the gate's `TEXT_ASSIGNMENTS`
+change (`FEATURE_GUIDES`, the coverage and exclusion lists and a few more), and only to text and data. Any other code
+change waits for the owner, also a wording change inside a function. A job of its own (`assistant-merge`,
+`refresh_merge.sh`) decides this from a fresh checkout of main, after the agent's job has ended. The docs refresh PR
+goes through the same script: it may change only `README.md`, Markdown under `docs/`, its marker and the PNGs in
+`docs/screenshots/`. Otherwise auto-merge stays off and the job opens an issue
 that says why the PR waits for the owner. Tests: `tests/test_release_refresh_gate_1943.py`,
 `tests/test_release_coverage_report_1943.py`, `tests/test_docs_refresh_check.py` (their names leave out "assistant", so
 a refresh PR that edits them is outside the allowlist).

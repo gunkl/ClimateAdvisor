@@ -71,7 +71,7 @@ def test_workflow_regenerates_all_screenshots_auto_merges_and_files_issues():
     assert "tools/docs_screenshots/payloads.py" in wf and "tools/docs_screenshots/shoot.cjs" in wf
     # the assistant demo GIF is the owner's to render (owner rule, 2026-12-19): no workflow step renders it
     assert "assistant_demo.py" not in wf and "assistant_demo.cjs" not in wf and "ffmpeg" not in wf
-    assert "gh pr merge" in wf and "--auto" in wf  # owner rule 2026-12-18: merges itself once CI passes
+    assert "refresh_merge.sh docs" in wf  # owner rule 2026-12-18: merges itself once CI passes
     assert "gh issue create" in wf and "Bash(gh issue create:*)" in wf  # failures and attention items become issues
     assert "issues: write" in wf
 
@@ -153,7 +153,7 @@ def test_assistant_job_copies_the_docs_job_patterns():
         assert agent["with"][key] == action["with"][key]
     assert job["permissions"] == docs["permissions"]
     prompt = agent["with"]["prompt"]
-    for needle in ("assistant/refresh-", "coverage.md", "add_fix_entry.py", "gh issue list"):
+    for needle in ("assistant/refresh-", "coverage.md", "add_fix_entry.py", "open-issues.txt"):
         assert needle in prompt, needle
     # the README demo's content is the owner's (2026-12-19): the job neither reads nor judges it
     assert "assistant_demo" not in prompt and "never judge its content" in prompt
@@ -169,9 +169,38 @@ def test_assistant_job_copies_the_docs_job_patterns():
     assert "gh issue create" in _step(job, "fails")["run"]
 
 
-def test_assistant_auto_merge_only_after_the_gate():
-    run = _step(_workflow()["jobs"]["assistant"], "auto-merge")["run"]
-    gate, merge = run.index("assistant_refresh_gate.py"), run.index("gh pr merge")
-    assert gate < merge and "--auto --merge --match-head-commit" in run
-    assert 'if [ ! -s "$RUNNER_TEMP/why.md" ]' in run[gate:merge]  # merges only with no reason against it
-    assert "gh issue create" in run[merge:] and "waits for the owner" in run[merge:]
+def test_merge_decisions_run_apart_from_the_agents():
+    jobs = _workflow()["jobs"]
+    for kind, agent_job in (("docs", "refresh"), ("assistant", "assistant")):
+        job = jobs[f"{kind}-merge"]
+        assert job["needs"] == agent_job
+        # the agent job succeeded; a failed or skipped docs job must not hold back the assistant's merge
+        assert f"!cancelled() && needs.{agent_job}.result == 'success'" in job["if"]
+        assert "id-token" not in job["permissions"] and not any("claude" in s.get("uses", "") for s in job["steps"])
+        checkout = job["steps"][0]["with"]
+        assert checkout["ref"] == "main" and checkout["persist-credentials"] is False
+        assert _step(job, "auto-merge")["run"] == f'.github/scripts/refresh_merge.sh {kind} "$TAG"'
+        assert _step(job, "fails")["if"] == "${{ failure() }}"
+        # the tag comes from the check step, which runs before the agent
+        outputs = jobs[agent_job]["outputs"]
+        assert set(outputs.values()) == {"${{ steps.check.outputs.should_run }}", "${{ steps.check.outputs.tag }}"}
+        steps = jobs[agent_job]["steps"]
+        agent = next(i for i, s in enumerate(steps) if "claude-code-action" in s.get("uses", ""))
+        assert next(i for i, s in enumerate(steps) if s.get("id") == "check") < agent
+        assert not any("gh pr merge" in s.get("run", "") or "refresh_merge" in s.get("run", "") for s in steps)
+
+
+def test_agents_see_only_issues_by_the_owner_and_the_bots():
+    jobs = _workflow()["jobs"]
+    for name in ("refresh", "assistant"):
+        steps = jobs[name]["steps"]
+        listing = _step(jobs[name], "List the open refresh issues")
+        agent = next(s for s in steps if "claude-code-action" in s.get("uses", ""))
+        assert steps.index(listing) == steps.index(agent) - 1
+        assert 'select(.pull_request == null and (.user.login | IN(env.OWNER, "github-actions[bot]"' in listing["run"]
+        assert listing["env"]["OWNER"] == "${{ github.repository_owner }}"
+        tools, prompt = agent["with"]["claude_args"], agent["with"]["prompt"]
+        for reader in ("gh issue list", "gh issue view", "gh pr view", "gh pr list", "gh api"):
+            assert reader not in tools and reader not in prompt, reader
+        assert "git log" not in prompt
+        assert "open-issues.txt" in prompt

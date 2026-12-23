@@ -17496,6 +17496,21 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             decided=self._pre_cool_decision(),
         )
 
+    def _held_pre_cool_span(self, now: datetime) -> tuple[datetime, datetime, float] | None:
+        """``(since, coming wake-up, ceiling)`` of the pre-cool the thermostat is holding now, or None.
+
+        Once tonight's trigger has fired, ``_compute_pre_cool_trigger_time()`` answers for the NEXT night. The rest of
+        tonight is therefore drawn from what the engine holds, never from that next night's forecast.
+        """
+        engine = getattr(self, "automation_engine", None)
+        in_force = getattr(engine, "_pre_cool_band_in_force_now", None)  # a pure read: the chart builds off the loop
+        band = in_force() if in_force is not None else None
+        since = getattr(engine, "_pre_cool_band_since", None)
+        if not isinstance(band, ComfortBand) or not isinstance(since, datetime):
+            return None
+        wake = next_schedule_event(self.config, CONF_WAKE_TIME, dt_util.as_local(now))
+        return (since, wake, band.ceiling) if wake is not None else None
+
     def _build_target_band_for(
         self,
         now: datetime,
@@ -17539,8 +17554,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1378: eligibility is judged for the trigger's own night (after midnight that night wakes into
         # TODAY, not the classification's tomorrow), the same way the scheduler and the handler judge it.
         _pc_trigger_time = self._compute_pre_cool_trigger_time() if self._current_classification else None
-        if _pc_trigger_time is not None and not _zone_service_of(self).cool:
-            _pc_trigger_time = None  # Issue #1544: no pre-cool dip drawn in a zone that cannot cool now
+        _pc_held = self._held_pre_cool_span(now)
+        if not _zone_service_of(self).cool:
+            _pc_trigger_time = _pc_held = None  # Issue #1544: no pre-cool dip drawn in a zone that cannot cool now
         if _pc_trigger_time is not None:
             _pc_modifier = self._pre_cool_modifier_for_night(_pc_trigger_time)
             if _pc_modifier is not None:
@@ -17558,6 +17574,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 classification=self._current_classification,
                 pre_cool_trigger_h=_pc_trigger_h,
                 pre_cool_target=_pc_target,
+                pre_cool_from=_pc_trigger_time,
+                pre_cool_held=_pc_held,
                 tou_precondition_window=self._tou_precondition_window_tuple() if with_tou_window else None,
                 restore_hold=self._occupancy_restore_held_cache,
                 tou_peaks=self._tou_peak_windows(now, timedelta(hours=48)) if with_tou_peaks else (),  # Issue #1984
@@ -29295,6 +29313,8 @@ def _compute_target_band_schedule(
     tou_precondition_window: tuple[datetime, datetime, float, str] | None = None,
     restore_hold: bool = False,
     tou_peaks: tuple[TouPeak, ...] = (),
+    pre_cool_from: datetime | None = None,
+    pre_cool_held: tuple[datetime, datetime, float] | None = None,
 ) -> list[dict]:
     """Compute the dynamic target band (lower/upper) for each hourly timestamp.
 
@@ -29344,6 +29364,10 @@ def _compute_target_band_schedule(
     timestamp inside one gets the engine's own adjustment (``automation.apply_tou_peak``, the same call
     ``select_comfort_band()`` makes), before the safety clamp: the band the thermostat holds during the period, so the
     prediction curve and the Comfort Score (which read this band) follow the savings the occupant chose.
+
+    ``pre_cool_trigger_h`` is a clock time, so on its own it matches every night. ``pre_cool_from`` is the instant of
+    that trigger: no earlier hour gets the dip. ``pre_cool_held`` (``(since, wake, ceiling)``) is the pre-cool the
+    thermostat holds now, drawn for the rest of tonight whatever the next night will do.
     """
     comfort_heat = float(config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
     comfort_cool = float(config.get("comfort_cool", DEFAULT_COMFORT_COOL))
@@ -29384,6 +29408,18 @@ def _compute_target_band_schedule(
     now_date = now.date() if hasattr(now, "date") else None
     plan = sleep_plan(config)  # Issue #2008: each date's own wake-up and bedtime
 
+    def _pre_cool_ceiling(at: datetime, past_trigger_clock: bool) -> float | None:
+        """The pre-cool ceiling in force or planned at ``at`` (a sleep-band hour), else None."""
+
+        def _like(edge: datetime) -> datetime:
+            return edge if at.tzinfo is not None else dt_util.as_local(edge).replace(tzinfo=None)
+
+        if pre_cool_held is not None and _like(pre_cool_held[0]) <= at < _like(pre_cool_held[1]):
+            return pre_cool_held[2]
+        if pre_cool_target is None or not past_trigger_clock:
+            return None
+        return pre_cool_target if pre_cool_from is None or at >= _like(pre_cool_from) else None
+
     result = []
     for ts in hourly_timestamps:
         if ts is None:
@@ -29401,8 +29437,11 @@ def _compute_target_band_schedule(
             awake_heat, awake_cool = awake_comfort_edges(config, aggressive_savings=_savings, at=ts)
             lower = sleep_heat + share * (awake_heat - sleep_heat)
             upper = sleep_cool + share * (awake_cool - sleep_cool)
-            if pre_cool_trigger_h is not None and pre_cool_target is not None and share == 0.0:
-                upper = pre_cool_target if plan.in_sleep_past(ts, pre_cool_trigger_h) else upper
+            if share == 0.0:
+                dip = _pre_cool_ceiling(
+                    ts, pre_cool_trigger_h is not None and plan.in_sleep_past(ts, pre_cool_trigger_h)
+                )
+                upper = dip if dip is not None else upper
         else:
             # Home/guest schedule (or future days when away)
             h = ts.hour + ts.minute / 60.0
@@ -29413,10 +29452,8 @@ def _compute_target_band_schedule(
             if h_n < wake_h:
                 # Pre-wake: sleep band; apply pre-cool ceiling from trigger time onward
                 lower = sleep_heat
-                if pre_cool_trigger_h is not None and pre_cool_target is not None and h_n >= pre_cool_trigger_h:
-                    upper = pre_cool_target
-                else:
-                    upper = sleep_cool
+                dip = _pre_cool_ceiling(ts, pre_cool_trigger_h is not None and h_n >= pre_cool_trigger_h)
+                upper = dip if dip is not None else sleep_cool
             elif h_n < wake_h + wake_ramp_h:
                 # Wake ramp: interpolate toward comfort
                 frac = (h_n - wake_h) / wake_ramp_h
@@ -29434,10 +29471,8 @@ def _compute_target_band_schedule(
             else:
                 # Post-sleep: sleep band; apply pre-cool ceiling from trigger time onward
                 lower = sleep_heat
-                if pre_cool_trigger_h is not None and pre_cool_target is not None and h_n >= pre_cool_trigger_h:
-                    upper = pre_cool_target
-                else:
-                    upper = sleep_cool
+                dip = _pre_cool_ceiling(ts, pre_cool_trigger_h is not None and h_n >= pre_cool_trigger_h)
+                upper = dip if dip is not None else sleep_cool
 
         # Issue #1984 (part B): a Lower / Off high-cost period covering this hour, as select_comfort_band() applies it.
         for _peak in tou_peaks:

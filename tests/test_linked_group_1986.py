@@ -1,4 +1,4 @@
-"""Issue #1986: linked zones never work against each other, wait for the one that goes first, and take turns.
+"""Issue #1986: linked zones never work against each other, and wait for the one that goes first.
 
 Also what heats the house and who stands in for a device that does not answer. The pure decisions (``linked_group``);
 nothing here touches Home Assistant.
@@ -19,12 +19,9 @@ from custom_components.climate_advisor.linked_group import (
     ORDER_ROOM_FIRST,
     STAND_BACK_F,
     STEP_IN_AFTER_S,
-    TURN_HOLD_BACK_F,
-    TURN_MAX_HOME_PER_DAY,
     WHY_HOUSE,
     WHY_OPPOSITE,
     WHY_ORDER,
-    WHY_TURN,
     HouseTakeover,
     Link,
     LinkedGroup,
@@ -43,11 +40,11 @@ def _zone(name: str, reading: float | None, can: frozenset[str] = BOTH, **kw: ob
 
 def _decide(group: LinkedGroup, views: list[ZoneView], link: Link | None = None, at: datetime = T0, **kw: object):
     links = {"room": link or Link("main")}
-    return group.decide(views, links, now=at, home=bool(kw.pop("home", True)), **kw)  # type: ignore[arg-type]
+    return group.decide(views, links, now=at, **kw)  # type: ignore[arg-type]
 
 
 def test_a_zone_without_a_link_is_never_changed():
-    shares = LinkedGroup().decide([_zone("main", 60), _zone("other", 85)], {}, now=T0, home=True, turns_allowed=True)
+    shares = LinkedGroup().decide([_zone("main", 60), _zone("other", 85)], {}, now=T0)
     assert shares == {"main": NO_SHARE, "other": NO_SHARE}
 
 
@@ -114,43 +111,6 @@ def test_no_zone_waits_when_the_main_zone_is_gone():
     assert shares == {"room": NO_SHARE}
 
 
-def test_a_turn_starts_only_on_a_real_need_and_holds_the_others_back():
-    group = LinkedGroup()
-    quiet = _decide(group, [_zone("main", 71), _zone("room", 71)], turns_allowed=True, home=False)
-    assert not any(s.any for s in quiet.values())
-    shares = _decide(group, [_zone("main", 71), _zone("room", 69.5)], turns_allowed=True, home=False)
-    assert shares["main"].back_heat_f == TURN_HOLD_BACK_F
-    assert shares["main"].why == WHY_TURN
-    assert not shares["room"].any
-
-
-def test_no_turn_when_not_allowed_or_when_another_zone_is_already_cold():
-    views = [_zone("main", 71), _zone("room", 69.5)]
-    assert not _decide(LinkedGroup(), views)["main"].any
-    assert not _decide(LinkedGroup(), [_zone("main", 69), _zone("room", 69.5)], turns_allowed=True)["main"].any
-
-
-@pytest.mark.parametrize(
-    ("main", "minutes", "allowed"), [(68.5, 5, True), (71, 61, True), (71, 5, False)], ids=["cold", "over", "stopped"]
-)
-def test_a_turn_ends_when_another_zone_gets_cold_the_time_is_up_or_it_may_no_longer_run(main, minutes, allowed):
-    group = LinkedGroup()
-    _decide(group, [_zone("main", 71), _zone("room", 69.5)], turns_allowed=True)
-    views = [_zone("main", main), _zone("room", 69.5)]
-    shares = _decide(group, views, at=T0 + timedelta(minutes=minutes), turns_allowed=allowed)
-    assert not shares["main"].any
-
-
-def test_turns_alternate_and_stop_at_the_daily_limit():
-    group, started = LinkedGroup(), []
-    for step in range(12 * 12):
-        views = [_zone("main", 69.8), _zone("room", 69.8)]
-        _decide(group, views, at=T0 + timedelta(minutes=5 * step), turns_allowed=True)
-        if group.turn is not None and (not started or started[-1][1] != group.turn.since):
-            started.append((group.turn.zone, group.turn.since))
-    assert [z for z, _ in started] == ["main", "room"] * (TURN_MAX_HOME_PER_DAY // 2)
-
-
 def test_an_unknown_stored_choice_reads_as_together():
     assert [normalize_order(v) for v in ("main_first", "x", None, 3)] == ["main_first", *["together"] * 3]
     assert [normalize_house(v) for v in ("rooms", "x", None)] == ["rooms", HOUSE_EACH, HOUSE_EACH]
@@ -167,7 +127,7 @@ ROOMS = {"r1": Link("main", heating=ORDER_MAIN_FIRST), "r2": Link("main")}
 @pytest.mark.parametrize(("house", "off"), [(HOUSE_MAIN, {"r1", "r2"}), (HOUSE_ROOMS, {"main"}), (HOUSE_EACH, set())])
 def test_the_house_choice_keeps_the_other_heaters_off_and_replaces_the_heating_orders(house, off):
     views = [_house("main", 68), _house("r1", 68), _house("r2", 68)]
-    shares = LinkedGroup().decide(views, ROOMS, now=T0, home=True, house=house)
+    shares = LinkedGroup().decide(views, ROOMS, now=T0, house=house)
     assert {z for z, s in shares.items() if s.blocked == HEAT and s.why == WHY_HOUSE} == off
     assert bool(shares["r1"].back_heat_f) == (house == HOUSE_EACH)
 
@@ -175,7 +135,7 @@ def test_the_house_choice_keeps_the_other_heaters_off_and_replaces_the_heating_o
 def test_the_house_choice_leaves_cooling_and_its_order_alone():
     link = {"r1": Link("main", cooling=ORDER_ROOM_FIRST)}
     views = [_house("main", 77), _house("r1", 77)]
-    shares = LinkedGroup().decide(views, link, now=T0, home=True, house=HOUSE_ROOMS)
+    shares = LinkedGroup().decide(views, link, now=T0, house=HOUSE_ROOMS)
     assert shares["main"].blocked == HEAT
     assert shares["main"].back_cool_f == STAND_BACK_F
 
@@ -183,10 +143,10 @@ def test_the_house_choice_leaves_cooling_and_its_order_alone():
 def test_a_room_without_a_heater_changes_nothing_for_the_others():
     """Rooms heat themselves, but one room only cools: the main zone's heat is still off, as chosen."""
     views = [_house("main", 68), _house("r1", 68), _house("r2", 68, equipment=frozenset({"cool"}))]
-    shares = LinkedGroup().decide(views, ROOMS, now=T0, home=True, house=HOUSE_ROOMS)
+    shares = LinkedGroup().decide(views, ROOMS, now=T0, house=HOUSE_ROOMS)
     assert shares["main"].blocked == HEAT
     only_cool = [_house("main", 68), _house("r2", 68, equipment=frozenset({"cool"}))]
-    shares = LinkedGroup().decide(only_cool, {"r2": Link("main")}, now=T0, home=True, house=HOUSE_ROOMS)
+    shares = LinkedGroup().decide(only_cool, {"r2": Link("main")}, now=T0, house=HOUSE_ROOMS)
     assert not shares["main"].blocked  # nobody else could heat: the choice cannot apply
 
 
@@ -238,7 +198,7 @@ def test_rooms_heat_themselves_when_the_main_zone_is_out():
     _stand(take, _views("main"), 0, house=HOUSE_MAIN)
     standing = _stand(take, _views("main"), 11, house=HOUSE_MAIN)
     assert standing == {"r1", "r2"}
-    shares = LinkedGroup().decide(_views("main"), ROOMS, now=T0, home=True, house=HOUSE_MAIN, standing_in=standing)
+    shares = LinkedGroup().decide(_views("main"), ROOMS, now=T0, house=HOUSE_MAIN, standing_in=standing)
     assert not any(s.blocked for s in shares.values())
 
 

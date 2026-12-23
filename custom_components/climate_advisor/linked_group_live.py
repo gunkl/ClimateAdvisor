@@ -27,8 +27,6 @@ from .const import (
     CONF_LINKED_COOLING_ORDER,
     CONF_LINKED_HEATING_ORDER,
     CONF_LINKED_HOUSE_HEATING,
-    OCCUPANCY_AWAY,
-    OCCUPANCY_VACATION,
     is_unavailable_state,
 )
 from .engine_inputs import decide_sync
@@ -232,7 +230,6 @@ class LinkedGroupRunner:
             views,
             links,
             now=now,
-            home=self._main._occupancy_mode not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION),
             house=self.house,
             standing_in=self.standing_in,
         )

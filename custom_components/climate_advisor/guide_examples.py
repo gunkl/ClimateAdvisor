@@ -1,0 +1,427 @@
+"""Example automations for the assistant's feature guides (Issue #2052).
+
+Some features only publish a signal or a setting and leave the rest to the home's own automations (a ventilator's
+bypass, dampers, a heat pump's water temperature). For those, ``explain_setting`` returns a working example next to the
+steps, so nobody depends on what an AI model makes up.
+
+**One source.** Every example is also printed in ``docs/configuration-options.md``, in the section named by ``doc``;
+``tests/test_example_automations_2052.py`` compares the two word for word, and fails when a section with an example
+automation, or a guide that points at people's own automations, has none here.
+
+**Placeholders.** ``[[...]]`` is filled in for the zone by :func:`render`:
+
+* ``[[<platform>.<key>]]``: the zone's own entity id (``strings.json`` ``entity``), else ``<platform>.your_zone_<key>``;
+* ``[[room.room_comfort_demand]]``: the comfort demand sensor of the zone's first room;
+* ``[[entry_id]]``: the zone's id, for actions that ask for one;
+* ``[[temp:71]]``: a temperature written in °F, in the zone's unit.
+
+The person's own devices are entity ids that start with ``your_``, each explained in ``yours``.
+
+This file is on purpose outside what the release-time refresh job may merge by itself
+(``.github/scripts/assistant_refresh_gate.py``): an automation moves real equipment, so the owner sees every change.
+English text: AI input.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any, Final
+
+from .temperature import CELSIUS, from_fahrenheit
+
+ENTRY_ID: Final = "entry_id"
+ROOM_DEMAND: Final = "room.room_comfort_demand"
+_TEMP_PREFIX: Final = "temp:"
+_TOKEN: Final = re.compile(r"\[\[([\w.:]+)\]\]")
+
+
+@dataclass(frozen=True)
+class GuideExample:
+    """One example: what it does, its YAML with ``[[...]]`` placeholders, the documentation section that prints it, the
+    person's own entities it uses (id to what it is) and what to know before using it."""
+
+    does: str
+    doc: str
+    yaml: str
+    yours: Mapping[str, str]
+    note: str = ""
+
+    @property
+    def zone_values(self) -> tuple[str, ...]:
+        """The placeholders a zone fills in: its entities and its id, not the temperatures."""
+        return tuple(dict.fromkeys(t for t in _TOKEN.findall(self.yaml) if not t.startswith(_TEMP_PREFIX)))
+
+
+GUIDE_EXAMPLES: Final[dict[str, tuple[GuideExample, ...]]] = {
+    "ventilator": (
+        GuideExample(
+            does="Turns the ventilator's bypass on while Climate Advisor recommends outdoor air, and off when it stops "
+            "helping.",
+            doc="outdoor-air-ventilation-recommended",
+            yaml="""\
+automation:
+  - alias: Ventilator bypass from Climate Advisor
+    triggers:
+      - trigger: state
+        entity_id: [[binary_sensor.ventilation_recommended]]
+        to: ["on", "off"]
+    actions:
+      - action: "switch.turn_{{ trigger.to_state.state }}"
+        target:
+          entity_id: switch.your_erv_bypass
+""",
+            yours={"switch.your_erv_bypass": "the switch of the ventilator's bypass or fresh-air mode"},
+            note="The zone has this sensor once Ventilator Outdoor-Air Mode is chosen and the zone is reloaded. It "
+            "stays off until Climate Advisor has learned what the bypass does. No bypass switch: raise the "
+            "ventilator's speed instead. Add your own conditions, such as quiet hours.",
+        ),
+    ),
+    "room_steering": (
+        GuideExample(
+            does="Closes the damper of the rooms that don't steer while the steering rooms need heat, and opens it "
+            "again afterwards.",
+            doc="dampers-and-smart-vents",
+            yaml="""\
+automation:
+  - alias: Upstairs damper follows room steering
+    triggers:
+      - trigger: state
+        entity_id:
+          - [[binary_sensor.steering_active]]
+          - [[sensor.steering_priority]]
+    actions:
+      - choose:
+          - conditions:
+              - condition: state
+                entity_id: [[binary_sensor.steering_active]]
+                state: "on"
+              - condition: state
+                entity_id: [[sensor.steering_priority]]
+                state: heating
+            sequence:
+              - action: cover.close_cover
+                target:
+                  entity_id: cover.your_upstairs_damper
+        default:
+          - action: cover.open_cover
+            target:
+              entity_id: cover.your_upstairs_damper
+""",
+            yours={"cover.your_upstairs_damper": "the damper of the rooms that don't steer"},
+            note="The zone has these sensors once a room steers and the zone is reloaded.",
+        ),
+        GuideExample(
+            does="Opens a smart vent while its room needs the air, and mostly closes it once the room is comfortable, "
+            "so the other rooms get more.",
+            doc="dampers-and-smart-vents",
+            yaml="""\
+automation:
+  - alias: Smart vent follows its room
+    triggers:
+      - trigger: state
+        entity_id: [[room.room_comfort_demand]]
+        to: ["heat_needed", "cool_needed", "satisfied"]
+      - trigger: state
+        entity_id: [[room.room_comfort_demand]]
+        attribute: zone_hvac_action
+        to: ["heating", "cooling"]
+    variables:
+      demand: "{{ states('[[room.room_comfort_demand]]') }}"
+      running: "{{ state_attr('[[room.room_comfort_demand]]', 'zone_hvac_action') }}"
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ running in ['heating', 'cooling'] and demand in ['heat_needed', 'cool_needed', 'satisfied'] }}
+    actions:
+      - action: cover.set_cover_position
+        target:
+          entity_id: cover.your_smart_vent
+        data:
+          position: "{{ 100 if (running, demand) in [('heating', 'heat_needed'), ('cooling', 'cool_needed')] else 30 }}"
+""",
+            yours={"cover.your_smart_vent": "the smart vent in that room"},
+            note="Use the comfort demand sensor of the vent's own room, and make one automation per vent. Do this for "
+            "one or two rooms only, and never close vents all the way: too many closed vents strain the blower.",
+        ),
+    ),
+    "two_thermostats": (
+        GuideExample(
+            does="Heats with the second thermostat (for example a heat pump) while electricity is cheap, else with the "
+            "main one.",
+            doc="two-thermostats-in-one-zone-the-heat-source-selector-issue-1546",
+            yaml="""\
+automation:
+  - alias: Heat with the heat pump when electricity is cheap
+    triggers:
+      - trigger: state
+        entity_id: sensor.your_electricity_price
+    actions:
+      - action: select.select_option
+        target:
+          entity_id: [[select.heat_source]]
+        data:
+          option: "{{ 'second' if states('sensor.your_electricity_price') | float(1) < 0.20 else 'main' }}"
+""",
+            yours={"sensor.your_electricity_price": "a sensor with the current price per kWh"},
+            note="Replace 0.20 with your own price limit. The documentation has two more: by who is home and by "
+            "outdoor temperature.",
+        ),
+    ),
+    "linked_zones": (
+        GuideExample(
+            does="Lets the main zone heat the whole house while electricity is cheap, else each zone by its own order.",
+            doc="house-heating",
+            yaml="""\
+automation:
+  - alias: Main zone heats the house when electricity is cheap
+    triggers:
+      - trigger: state
+        entity_id: sensor.your_electricity_price
+    actions:
+      - action: select.select_option
+        target:
+          entity_id: [[select.linked_house_heating]]
+        data:
+          option: "{{ 'main_zone' if states('sensor.your_electricity_price') | float(1) < 0.20 else 'each_zone' }}"
+""",
+            yours={"sensor.your_electricity_price": "a sensor with the current price per kWh"},
+            note="Replace 0.20 with your own price limit. The House Heating selector is on the main zone's device. The "
+            "third choice is rooms (rooms heat themselves).",
+        ),
+    ),
+    "heating_demand": (
+        GuideExample(
+            does="Sets the heating's water temperature from the heating demand, between a lowest and a highest value.",
+            doc="heating-demand-issue-1987",
+            yaml="""\
+automation:
+  - alias: "Water temperature follows the heating demand"
+    triggers:
+      - trigger: state
+        entity_id: [[sensor.heating_demand]]
+        for: "00:05:00"
+    conditions:
+      - condition: template
+        value_template: "{{ is_number(states('[[sensor.heating_demand]]')) }}"
+    actions:
+      - variables:
+          lowest: 30
+          highest: 50
+          demand: "{{ states('[[sensor.heating_demand]]') | float }}"
+      - action: number.set_value
+        target:
+          entity_id: number.your_heat_pump_water_temperature
+        data:
+          value: "{{ (lowest + (highest - lowest) * demand / 100) | round(0) }}"
+""",
+            yours={
+                "number.your_heat_pump_water_temperature": "the water temperature setting of the heat pump or boiler"
+            },
+            note="30 and 50 are Celsius (86 and 122 Fahrenheit): use your device's own lowest useful and highest "
+            "allowed water temperature, in its unit, and never remove the device's own limits. While the sensor is "
+            "empty (still learning) nothing changes.",
+        ),
+    ),
+    "temperatures": (
+        GuideExample(
+            does="Keeps the house warmer while a schedule (here a child's naps) is on, and puts the comfort "
+            "temperature back afterwards.",
+            doc="comfort-away-sleep-and-vacation-temperatures-as-entities-issue-1915",
+            yaml="""\
+automation:
+  - alias: Warmer during naps
+    triggers:
+      - trigger: state
+        entity_id: schedule.your_nap_time
+    actions:
+      - action: number.set_value
+        target:
+          entity_id: [[number.comfort_heat]]
+        data:
+          value: "{{ [[temp:71]] if is_state('schedule.your_nap_time', 'on') else [[temp:68]] }}"
+""",
+            yours={"schedule.your_nap_time": "a Schedule helper that is on when it should be warmer"},
+            note="The two temperatures are examples in the zone's unit; the last one is your normal comfortable "
+            "heating temperature. For temperatures that change by the clock, Comfort Periods do this without an "
+            "automation.",
+        ),
+    ),
+    "schedule": (
+        GuideExample(
+            does="Every evening, sets tomorrow's wake-up time: earlier before a workday, later otherwise.",
+            doc="wake-up-time-and-bedtime-as-entities-issue-890",
+            yaml="""\
+automation:
+  - alias: Set tomorrow's wake-up time
+    triggers:
+      - trigger: time
+        at: "18:00:00"
+    actions:
+      - action: time.set_value
+        target:
+          entity_id: [[time.wake_time]]
+        data:
+          time: >-
+            {{ '06:30:00' if is_state('binary_sensor.your_workday_sensor', 'on') else '08:30:00' }}
+""",
+            yours={
+                "binary_sensor.your_workday_sensor": "a Workday sensor with an offset of 1 day, so it says whether "
+                "tomorrow is a workday"
+            },
+            note="Bedtime works the same way with the Bedtime entity. While an Awake schedule is chosen, both times "
+            "come from it and cannot be set.",
+        ),
+    ),
+    "occupancy": (
+        GuideExample(
+            does='A script for an "I\'m heading home" button: the empty house is comfortable when you arrive.',
+            doc="arrival-window",
+            yaml="""\
+script:
+  heading_home:
+    alias: I'm heading home
+    mode: restart
+    sequence:
+      - variables:
+          # 45 minutes when the travel time is not known
+          minutes: "{{ states('sensor.your_travel_time_home') | float(45) }}"
+      - action: climate_advisor.set_arrival_window
+        data:
+          entry_id: [[entry_id]]
+          earliest: "{{ now() + timedelta(minutes=minutes) }}"
+          latest: "{{ now() + timedelta(minutes=minutes + 60) }}"
+""",
+            yours={
+                "sensor.your_travel_time_home": "a travel-time sensor in minutes, such as Waze or Google (optional)"
+            },
+        ),
+    ),
+    "whole_house_fan": (
+        GuideExample(
+            does="Runs a fan Climate Advisor cannot switch while it recommends the whole-house fan.",
+            doc="whole-house-fan-recommended-issue-1940",
+            yaml="""\
+automation:
+  - alias: "Run the attic fan when Climate Advisor recommends it"
+    triggers:
+      - trigger: state
+        entity_id: [[binary_sensor.whole_house_fan_recommended]]
+    actions:
+      - action: "switch.turn_{{ 'on' if trigger.to_state.state == 'on' else 'off' }}"
+        target:
+          entity_id: switch.your_attic_fan
+""",
+            yours={"switch.your_attic_fan": "the switch of the fan"},
+            note="Only for a fan that is not the zone's Fan Entity: Climate Advisor runs that one itself. Keep heating "
+            "and cooling off while this fan runs.",
+        ),
+    ),
+    "learning": (
+        GuideExample(
+            does="Pauses thermal learning while a stove burns, so its heat is not learned as your heating's.",
+            doc="thermal-learning-switch-issue-1545",
+            yaml="""\
+automation:
+  - alias: Pause thermal learning while the stove burns
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.your_stove_pipe_temperature
+        above: [[temp:150]]
+    actions:
+      - action: switch.turn_off
+        target:
+          entity_id: [[switch.thermal_learning]]
+  - alias: Resume thermal learning when the stove is cold
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.your_stove_pipe_temperature
+        below: [[temp:80]]
+    actions:
+      - action: switch.turn_on
+        target:
+          entity_id: [[switch.thermal_learning]]
+""",
+            yours={"sensor.your_stove_pipe_temperature": "a temperature sensor on the stove or its pipe"},
+            note="Set the two limits to what your sensor reads when the stove burns and when it is cold. A fireplace "
+            "or stove chosen as the fireplace signal already pauses learning by itself.",
+        ),
+    ),
+}
+
+# Guides that mention people's own automations and need no example, with the reason.
+EXAMPLE_EXCLUDED_GUIDES: Final[dict[str, str]] = {
+    "prediction_engines": "an automation that already follows the zone's Target Temperature or Heat Threshold gets the "
+    "lowered value by itself; there is nothing to add for Radiant overshoot control",
+}
+# Sections of docs/configuration-options.md whose example automation no guide returns, with the reason.
+EXAMPLE_EXCLUDED_SECTIONS: Final[dict[str, str]] = {
+    "different-temperatures-through-the-day": "the comfort_periods guide does this with settings, without an "
+    "automation; the recipe is for more than 5 sets of temperatures",
+}
+
+_HOW_TO_USE: Final = (
+    "Give the person this YAML unchanged, in a code block, and say which entity ids they must replace with their own. "
+    "It is written for configuration.yaml. In Home Assistant's own editor (Settings > Automations & scenes, Edit in "
+    "YAML) use one automation or script at a time, without its first line and the list dash or script name."
+)
+
+
+def _fallback(value: str) -> str:
+    """What stands in for a zone's value it does not have yet."""
+    if value == ENTRY_ID:
+        return "YOUR_ZONE"
+    if value == ROOM_DEMAND:
+        return "sensor.your_zone_your_room_comfort_demand"
+    platform, _, key = value.partition(".")
+    return f"{platform}.your_zone_{key}"
+
+
+def _temperature(value_f: str, unit: str) -> str:
+    """A °F number in the zone's unit, to the half degree in °C."""
+    value = from_fahrenheit(float(value_f), unit)
+    return f"{round(value * 2) / 2 if unit == CELSIUS else value:g}"
+
+
+def render(example: GuideExample, values: Mapping[str, str], unit: str) -> str:
+    """The example's YAML for one zone: ``values`` maps a placeholder to the zone's entity id (or its id)."""
+
+    def fill(match: re.Match[str]) -> str:
+        token = match.group(1)
+        if token.startswith(_TEMP_PREFIX):
+            return _temperature(token.removeprefix(_TEMP_PREFIX), unit)
+        return values.get(token) or _fallback(token)
+
+    return _TOKEN.sub(fill, example.yaml)
+
+
+def example_answers(
+    guide_id: str, zones: Mapping[str, tuple[Mapping[str, str], str]], names: Mapping[str, str]
+) -> dict[str, Any]:
+    """The examples part of a guide's answer; empty when the guide has none. ``zones`` maps a zone's name to its values
+    and unit, ``names`` an entity (``<platform>.<key>``) to its name. Each example is filled in for the first zone that
+    has most of what it needs (a zone without the feature has none of its entities)."""
+    examples = GUIDE_EXAMPLES.get(guide_id)
+    if not examples:
+        return {}
+    rows: list[dict[str, Any]] = []
+    for example in examples:
+        wanted = example.zone_values
+        row: dict[str, Any] = {"what_it_does": example.does}
+        zone, (values, unit) = max(
+            zones.items(), key=lambda item: sum(bool(item[1][0].get(v)) for v in wanted), default=("", ({}, ""))
+        )
+        missing = [v for v in wanted if not values.get(v)]
+        if zone and len(missing) < len(wanted):
+            row["filled_in_for_zone"] = zone
+        row["yaml"] = render(example, values, unit)
+        row["replace_with_your_own"] = dict(example.yours)
+        if missing:
+            row["not_in_this_zone_yet"] = {
+                _fallback(v): f"the zone's {names.get(v, v)}; ask again once the steps above are done" for v in missing
+            }
+        if example.note:
+            row["note"] = example.note
+        rows.append(row)
+    return {"example_automations": rows, "how_to_use_the_examples": _HOW_TO_USE}

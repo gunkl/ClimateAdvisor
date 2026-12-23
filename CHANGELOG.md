@@ -3,6 +3,18 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.117] — 2026-12-23
+
+### Added
+- **#2052: Home Assistant's assistant gives a working example automation.** Ask "How do I set up my ERV?" and the answer includes the automation that makes the ventilator follow Climate Advisor, with your zone's own entity names filled in. The same goes for dampers and smart vents, the heat source, House Heating, a heat pump's water temperature, temperatures and wake-up times, coming home, a separate whole-house fan and pausing learning while a stove burns.
+- **#2052: The configuration page has two more examples**: a smart vent that follows its room, and House Heating by electricity price.
+
+### Fixed
+- **#2052: "How do I set up smart vents?" gets the answer about dampers and vents**, not a whole-house fan setting.
+
+### Developer
+- #2052: `guide_examples.py` (`GUIDE_EXAMPLES`), returned by `explain_setting` as `example_automations`. Tests require the same text in `docs/configuration-options.md`, and an example for every guide that mentions people's own automations.
+
 ## [1.0.116] — 2026-12-23
 
 ### Changed

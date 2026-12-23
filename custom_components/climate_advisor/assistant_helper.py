@@ -17,7 +17,8 @@ The ``llm.py`` platform gives Home Assistant's assistant three read-only tools (
 * **Feature guides (Issue #1943).** ``FEATURE_GUIDES``: per feature, what it does, what it needs and the setup steps in
   order, each step naming its settings (their label and help text come from the forms, so the words have one source).
   ``explain_setting`` serves them. Every setting, service and entity belongs to a guide or is excluded with a reason
-  (``tests/test_assistant_guides_1943.py``).
+  (``tests/test_assistant_guides_1943.py``). A feature the home's own automations finish also gets an example
+  automation (``guide_examples.py``, Issue #2052).
 * **Entity checks the sweep lacks (Issue #1943).** ``ASSISTANT_ENTITY_CHECKS`` / ``ROOM_ENTITY_CHECKS``: entity
   settings the entity health sweep does not watch, checked by ``check_setup`` only (no banner, no notification).
 
@@ -37,7 +38,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time
 from typing import Any, Final
 
-from . import comfort_periods, room_steering, room_targets, rooms
+from . import comfort_periods, guide_examples, room_steering, room_targets, rooms
 from .const import (
     CONF_EMITTER_OVERSHOOT_CONTROL,
     CONF_HEATING_SYSTEM,
@@ -1135,7 +1136,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             GuideStep(note="Reload when asked; the steering entities appear for a zone with a steering room."),
         ),
         doc="docs/configuration-options.md#rooms-that-steer-the-thermostat-issue-1353",
-        aliases=("room steering", "steer", "steers the thermostat", "damper", "vent"),
+        aliases=("room steering", "steer", "steers the thermostat", "damper", "vent", "smart vents"),
         entities=(
             "binary_sensor.steering_heat_demand",
             "binary_sensor.steering_cool_demand",
@@ -2155,9 +2156,10 @@ def guide_answer(
     entity_ids: Mapping[str, Mapping[str, str]] | None = None,
 ) -> dict[str, Any]:
     """explain_setting's answer for a feature: what it does, what it needs, the steps in order (each with its
-    settings' label, help text and where to change them), its entities and services, each zone's current values and
-    the doc link. ``zones`` is ``(zone name, stored settings)``; ``entity_ids`` maps a zone name to ``{<platform>.<key>:
-    entity id}`` for the entities found in Home Assistant."""
+    settings' label, help text and where to change them), its example automations (Issue #2052), its entities and
+    services, each zone's current values and the doc link. ``zones`` is ``(zone name, stored settings)``; ``entity_ids``
+    maps a zone name to ``{<platform>.<key>: entity id}`` for the entities found in Home Assistant, plus the other
+    values its examples fill in (``guide_examples.GuideExample.zone_values``)."""
     guide = FEATURE_GUIDES[guide_id]
     out: dict[str, Any] = {"feature": guide_id, "title": guide.title, "what_it_does": guide.summary}
     if guide.needs:
@@ -2173,6 +2175,16 @@ def guide_answer(
             item["settings"] = [{k: v for k, v in b.items() if k != "where_to_change"} for b in briefs]
         steps.append(item)
     out["steps"] = steps
+    out.update(
+        guide_examples.example_answers(
+            guide_id,
+            {
+                title: ((entity_ids or {}).get(title, {}), str(config.get("temp_unit", "fahrenheit")))
+                for title, config in zones
+            },
+            {entity: _entity_name(entity, translations) for entity in guide.entities},
+        )
+    )
     if guide.entities:
         entities = []
         for entity in guide.entities:

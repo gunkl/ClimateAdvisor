@@ -76,6 +76,7 @@
     "fix_history.py": 100.0,
     "forecast_archive.py": 99.1,
     "forecast_source.py": 100.0,
+    "guide_examples.py": 100.0,
     "heating_demand.py": 100.0,
     "heating_demand_live.py": 100.0,
     "heating_output.py": 100.0,

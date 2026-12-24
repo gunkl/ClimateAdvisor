@@ -137,12 +137,12 @@ def secret_strings(config: Mapping[str, Any]) -> set[str]:
     return found
 
 
-def scrub(payload: Any, secrets: Iterable[str], *, whole_words: bool = False) -> Any:
-    """``payload`` with any secret text removed from every string in it (the last step of every tool answer).
+def scrub(payload: Any, unwanted: Iterable[str], *, whole_words: bool = False) -> Any:
+    """``payload`` with every ``unwanted`` text removed from every string in it (the last step of every tool answer).
 
-    ``secrets`` may map each text to what stands in for it. ``whole_words``: a name is not replaced inside a longer
+    ``unwanted`` may map each text to what stands in for it. ``whole_words``: a name is not replaced inside a longer
     word (a room called "Den" leaves "Denver" alone)."""
-    stand_in = dict(secrets) if isinstance(secrets, Mapping) else dict.fromkeys(secrets, REDACTED_TEXT)
+    stand_in = dict(unwanted) if isinstance(unwanted, Mapping) else dict.fromkeys(unwanted, REDACTED_TEXT)
     ordered = sorted((s for s in stand_in if s), key=len, reverse=True)
     if not ordered:
         return payload
@@ -153,9 +153,9 @@ def scrub(payload: Any, secrets: Iterable[str], *, whole_words: bool = False) ->
         if isinstance(node, str):
             if pattern is not None:
                 return pattern.sub(lambda m: stand_in[m.group()], node)
-            for secret in ordered:
-                if secret in node:
-                    node = node.replace(secret, stand_in[secret])
+            for text in ordered:
+                if text in node:
+                    node = node.replace(text, stand_in[text])
             return node
         if isinstance(node, Mapping):
             return {walk(str(k)): walk(v) for k, v in node.items()}

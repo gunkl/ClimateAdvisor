@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
+from homeassistant.core import CoreState
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
@@ -183,3 +184,14 @@ async def test_a_schedule_with_no_sleep_shows_no_bedtime(hass, draw, make_house)
     await draw()
     await hass.async_block_till_done()
     assert {s.state for s in hass.states.async_all("time")} == {"06:15:00", "20:30:00"}
+
+
+async def test_nothing_is_raised_or_removed_while_home_assistant_starts(hass, draw, make_house):
+    house = await make_house(ca_config=CONFIG)
+    await draw()
+    hass.set_state(CoreState.starting)
+    await draw(saturday=[])
+    assert _notices(hass) == []
+    hass.set_state(CoreState.running)
+    _tick(house)
+    assert len(_notices(hass)) == 1

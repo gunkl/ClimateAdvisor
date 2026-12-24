@@ -147,7 +147,7 @@ class AwakeScheduleLive:
     def schedule_name(self) -> str:
         """The picked schedule as the household named it ("" when none is picked)."""
         state = self._coord.hass.states.get(self._entity) if self._entity else None
-        return str(state.name) if state is not None else self._entity
+        return str(state.attributes.get("friendly_name") or self._entity) if state is not None else self._entity
 
     @property
     def standing_in(self) -> bool:

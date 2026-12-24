@@ -37,7 +37,8 @@ def _catalogs():
 
 def _zone(monkeypatch, start, week=None, state=None, **config):
     zone = Zone(monkeypatch, start, week, state, **config)
-    zone.hass.states = SimpleNamespace(get=lambda _entity: SimpleNamespace(name="Family awake"))
+    state = SimpleNamespace(attributes={"friendly_name": "Family awake"})
+    zone.hass.states = SimpleNamespace(get=lambda _entity: state)
     return zone
 
 
@@ -156,12 +157,13 @@ def test_the_repeated_hour_in_autumn_wakes_a_half_past_one_bedtime_for_half_an_h
     assert aw.check_week(_days(*["00:00-01:30 09:00-24:00"] * 7), 390, 1350) == ()
 
 
-def test_a_notice_that_cannot_be_updated_never_stops_the_schedule(monkeypatch, caplog):
+def test_a_notice_that_cannot_be_updated_never_stops_the_schedule(monkeypatch):
     from custom_components.climate_advisor import awake_schedule_live as live
 
     zone = _zone(monkeypatch, _at(21, "12:00"), SHORT, **PICKED)
     zone.hass.state = live.CoreState.running
-    with patch.object(live.ir, "async_get", side_effect=RuntimeError("no registry")):
+    no_registry = patch.object(live.ir, "async_get", side_effect=RuntimeError("no registry"))
+    with no_registry, patch.object(live, "_LOGGER") as log:
         zone.awake.tick(zone.now)
         assert _said(zone) == [([5], "check_plain_day")]  # without an answer the warning is shown
-    assert "could not be updated" in caplog.text
+    assert "could not be updated" in log.warning.call_args.args[0]

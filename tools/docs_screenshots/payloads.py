@@ -12,8 +12,7 @@ Usage (from the repository root):
     node tools/docs_screenshots/assistant_demo.cjs OUT_DIR docs/screenshots
 
 OUT_DIR gets one JSON file per API answer: ``<endpoint>.json``, or ``<endpoint>.<key>-<value>[.<key>-<value>].json``
-(query keys sorted, ``entry_id`` left out) when the dashboard asks the same endpoint with different queries. Run by the
-nightly docs refresh (.github/workflows/docs-refresh.yml).
+(query keys sorted, ``entry_id`` left out) when the dashboard asks the same endpoint with different queries.
 """
 
 import json

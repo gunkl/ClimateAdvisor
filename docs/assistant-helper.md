@@ -85,8 +85,7 @@ does, the YAML, the zone it is filled in for, the ids to replace, the entities t
 Guard (`tests/test_example_automations_2052.py`): a section of the configuration page with an example automation that no
 guide returns, a guide that mentions people's own automations without an example, and a difference between docs and
 guide each fail; `EXAMPLE_EXCLUDED_SECTIONS` / `EXAMPLE_EXCLUDED_GUIDES` hold the exceptions with their reason.
-`tests_ha/test_example_automations_2052.py` loads every example in Home Assistant and runs most of them. The
-release-time refresh job may not change `guide_examples.py` by itself: an automation moves real equipment.
+`tests_ha/test_example_automations_2052.py` loads every example in Home Assistant and runs most of them.
 
 ## Check setup: entity settings the sweep does not watch (Issue #1943)
 
@@ -152,26 +151,8 @@ questions about something else) catch settings, entities, services,
 repair notices, setup warnings and entity settings; a missing `describe_zone` field is a review item (PR template,
 submission check).
 
-After each release (`.github/workflows/docs-refresh.yml`, job `assistant`, after the docs job): when a release is newer
-than `docs/assistant-refresh.json`, Claude reads the release notes, the CHANGELOG lines and `git diff --stat` for the
-range, the coverage report of `tools/assistant_coverage.py` (what the range added and which guide, `describe_zone`
-field or exclusion covers it). It never reads or judges the README's assistant demo, whose content is the owner's. It
-fixes text in the allowed files with the version bump, CHANGELOG and fix_history, opens ONE pull request on `assistant/refresh-<tag>`, and
-one issue per item that needs the owner (a new tool, a tool name, a change to which AI option gets a tool, new kinds
-of data sent to the AI provider).
-
-The PR merges itself only when `.github/scripts/assistant_refresh_gate.py` passes it: every file is in the allowlist
-(`assistant_helper.py`, `llm.py`, this page, the marker, tests under `tests/` or `tests_ha/` whose name contains
-"assistant", `CHANGELOG.md`, `fix_history.jsonl`, and only the version in `const.py` and `manifest.json`), no file is
-deleted or renamed, and in `assistant_helper.py` and `llm.py` only the lists named in the gate's `TEXT_ASSIGNMENTS`
-change (`FEATURE_GUIDES`, the coverage and exclusion lists and a few more), and only to text and data. Any other code
-change waits for the owner, also a wording change inside a function. A job of its own (`assistant-merge`,
-`refresh_merge.sh`) decides this from a fresh checkout of main, after the agent's job has ended. The docs refresh PR
-goes through the same script: it may change only `README.md`, Markdown under `docs/`, its marker and the PNGs in
-`docs/screenshots/`. Otherwise auto-merge stays off and the job opens an issue
-that says why the PR waits for the owner. Tests: `tests/test_release_refresh_gate_1943.py`,
-`tests/test_release_coverage_report_1943.py`, `tests/test_docs_refresh_check.py` (their names leave out "assistant", so
-a refresh PR that edits them is outside the allowlist).
+`python tools/assistant_coverage.py --base <tag>` lists what was added since a release and what covers it
+(`tests/test_release_coverage_report_1943.py`).
 
 ## Anchors
 
@@ -187,4 +168,4 @@ a refresh PR that edits them is outside the allowlist).
 | Coverage lists | `assistant_helper.py::REPAIR_COVERAGE`, `SETUP_WARNING_COVERAGE` |
 | Fix step | `repairs.py::WeatherNoForecastRepairFlow` |
 | describe_zone feature fields | `llm.py::_plan_today`, `_feature_states` |
-| Release-time refresh | `docs-refresh.yml` job `assistant`, `tools/assistant_coverage.py`, `.github/scripts/assistant_refresh_gate.py` |
+| What a release range added | `tools/assistant_coverage.py` |

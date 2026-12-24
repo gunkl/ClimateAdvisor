@@ -17,8 +17,7 @@ automation, or a guide that points at people's own automations, has none here.
 
 The person's own devices are entity ids that start with ``your_``, each explained in ``yours``.
 
-This file is on purpose outside what the release-time refresh job may merge by itself
-(``.github/scripts/assistant_refresh_gate.py``): an automation moves real equipment, so the owner sees every change.
+An automation moves real equipment, so the owner reviews every change to this file.
 English text: AI input.
 """
 

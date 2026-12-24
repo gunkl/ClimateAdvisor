@@ -64,7 +64,7 @@ jobs:
           # claude_args: '--allowed-tools Bash(gh pr:*)'
 
 
-      # Issue #1625 (as in docs-refresh.yml): the action hides Claude's output, so say why a run failed. Only
+      # Issue #1625: the action hides Claude's output, so say why a run failed. Only
       # the final error message is read (token-like text redacted) and written to the job summary; this job has
       # read-only permissions, so it does not comment.
       - name: Report why Claude could not run

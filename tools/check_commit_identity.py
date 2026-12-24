@@ -4,7 +4,7 @@
 GitHub lists every commit author, committer and ``Co-Authored-By:`` name as a contributor. The owner's rule
 (2026-12-22) is that only people, or a generic CI bot (``github-actions[bot]``, ``dependabot[bot]``), appear there:
 "claude" became a listed contributor through merge commits made under a container's default identity
-``Claude <noreply@anthropic.com>``, refresh jobs committing as ``claude[bot]`` and one ``Co-Authored-By`` trailer.
+``Claude <noreply@anthropic.com>``, automated jobs committing as ``claude[bot]`` and one ``Co-Authored-By`` trailer.
 
 The check reads only the commits in ``BASE..HEAD`` (a pull request's own commits, merges included), never all of
 ``main``: past history keeps such commits by the owner's decision. A commit fails when its author or committer name or

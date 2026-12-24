@@ -53,6 +53,7 @@ from .const import (
     ATTR_LEARNING_SUGGESTIONS,
     CONF_BACKUP_TAKEOVER,
     CONF_EMITTER_OVERSHOOT_CONTROL,
+    CONF_FAN_MODE,
     CONF_FIREPLACE_ROOM_SENSOR,
     CONF_HEATING_SYSTEM,
     CONF_LINKED_COOLING_ORDER,
@@ -65,6 +66,8 @@ from .const import (
     DEFAULT_HEATING_SYSTEM,
     DOMAIN,
     EMITTER_HEATING_SYSTEMS,
+    FAN_MODE_BOTH,
+    FAN_MODE_WHOLE_HOUSE,
     HEATING_SYSTEM_ROOM_HEATER,
     VALVE_HEATING_SYSTEMS,
 )
@@ -85,6 +88,7 @@ from .linked_zones import follows_high_cost, follows_occupancy, main_zone_id
 from .room_steering_live import STEERING_REASONS
 from .room_tracker import KIND_DEMAND, room_unique_id
 from .rooms import BEDROOM_SENSOR_STEER_ID, fire_room, stored_rooms
+from .runtime_today import KEY_COOLING, KEY_FAN, KEY_HEATING
 from .safety_hold import AWAY_STRATEGY_SETBACK, away_strategy
 from .schedule_times import CONF_WAKE_TIME, DEFAULT_SCHEDULE_TIMES, normalize_schedule_time, schedule_time
 from .scheduler import DURING_OFF, schedule_from_dict, schedule_limit_warnings
@@ -792,10 +796,35 @@ def _feature_states(
             "ready_by": start.target.ready_at.isoformat(timespec="minutes"),
             "home_learned_well_enough": not start.learning,
         }
+    if (ran := _ran_today(coordinator, config)) is not None:
+        out["ran_today"] = ran
     out["safety_limits"] = _safety_limits(config)
     if (away_off := _away_off(coordinator, config, texts, second)) is not None:
         out["away_off"] = away_off
     out["learning"] = _learning(coordinator, data)
+    return out
+
+
+def _ran_today(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Hours the heating, the cooling and the fan ran today: what the zone's three runtime sensors count (Issue #2066).
+    Heating and cooling are unknown until the thermostat has reported a run, said in words so nobody reads it as 0."""
+    runtime = getattr(coordinator, "runtime_today", None)
+    if runtime is None:
+        return None
+    whole_house = config.get(CONF_FAN_MODE) in (FAN_MODE_WHOLE_HOUSE, FAN_MODE_BOTH)
+    names = {
+        KEY_HEATING: "heating_hours",
+        KEY_COOLING: "cooling_hours",
+        KEY_FAN: "whole_house_fan_hours" if whole_house else "blower_without_heating_or_cooling_hours",
+    }
+    out: dict[str, Any] = {}
+    for key, name in names.items():
+        try:
+            hours = runtime.hours(key)
+        except Exception:  # noqa: BLE001 -- one view that fails leaves its field out (as _read)
+            _LOGGER.debug("describe_zone: %s unavailable", key, exc_info=True)
+            return None
+        out[name] = "unknown: the thermostat has not reported a run yet" if hours is None else round(hours, 2)
     return out
 
 
@@ -1236,8 +1265,9 @@ class DescribeZoneTool(Tool):
         "hold or manual override with its reason, whether it runs the furnace blower to even out the rooms, today's "
         "plan and short briefing, tomorrow's forecast, the live state of each feature the zone uses (comfort "
         "period, night temperatures, high-cost period, off while away, safe temperatures, fireplace, room steering, "
-        "outdoor air blocks, heat source and backup, heating demand, ventilator, bedroom sensor, learning) and, for a "
-        "zone with rooms, the Rooms card's register (or valve) advice per room. Changes nothing."
+        "outdoor air blocks, heat source and backup, heating demand, ventilator, bedroom sensor, learning), how many "
+        "hours the heating, the cooling and the fan ran today and, for a zone with rooms, the Rooms card's "
+        "register (or valve) advice per room. Changes nothing."
     )
     annotations = READ_ONLY
     integration = DOMAIN

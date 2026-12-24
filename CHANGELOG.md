@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.129] — 2026-12-24
+
+### Added
+- **#2066: Home Assistant's assistant can say how long your heating, cooling and fan ran today.** Ask "How long did the heating run today?" and it answers with the hours your runtime sensors count. When your thermostat has not reported a run yet, it says the hours are unknown instead of zero. When you ask about a zone, these hours now go to the AI service your assistant uses, like the zone's temperatures do.
+
 ## [1.0.128] — 2026-12-24
 
 ### Changed

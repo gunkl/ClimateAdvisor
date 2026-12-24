@@ -62,7 +62,7 @@ It works with the AI conversation agent you already have; see [Assistant options
 - You can ask Home Assistant's assistant about it, by voice or chat: what it is doing and why, whether it is set up right, and what a setting does. See [Ask Home Assistant's assistant](#ask-home-assistants-assistant).
 - Turn its Automation switch off and it keeps planning and reporting without sending any commands (observe-only). It also stops sending notifications, apart from fireplace and safety notices.
 
-Optional: away, vacation and guest modes, a bedroom sensor for the night, a main sensor away from the thermostat, time-of-use pre-conditioning, a daily energy cost estimate, temperatures and schedules your automations can set, and an AI Investigator that writes reports through the AI provider you already use in Home Assistant.
+Optional: away, vacation and guest modes, a bedroom sensor for the night, a main sensor away from the thermostat, time-of-use pre-conditioning, a daily energy cost estimate, today's heating, cooling and fan runtime for your own [cost figures](docs/configuration-options.md#runtime-today-and-your-own-cost-figures-issue-2066), temperatures and schedules your automations can set, and an AI Investigator that writes reports through the AI provider you already use in Home Assistant.
 
 ### Day types
 
@@ -112,7 +112,7 @@ Choose a "fireplace on" signal in the zone's settings: the fireplace's smart swi
 
 - Heating holds at your Away range so the fire does the warming.
 - Cooling and Climate Advisor's fans wait until the fire is out. The whole-house fan stays off for the whole fire; whoever turns it on, Climate Advisor turns it off and tells you.
-- With a temperature sensor in the fireplace room and forced-air heating, the furnace blower runs to spread the fire's heat. You get a notice when the fireplace room gets too warm.
+- With a temperature sensor in the fireplace room and forced-air heating, the furnace blower runs to spread the fire's heat. You get one notice per fire when the fireplace room gets too warm, and another only if it keeps getting hotter; the Fireplace Heat Alerts switches under **Configure → Notifications** turn these off.
 - When everyone leaves, Climate Advisor turns the fireplace off (you can switch this off). A helper left on for 6 hours is turned off with a notice.
 
 See [Fireplace or wood stove](docs/configuration-options.md#fireplace-or-wood-stove-issue-1545).

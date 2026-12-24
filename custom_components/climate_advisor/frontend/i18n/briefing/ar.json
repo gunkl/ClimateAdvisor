@@ -110,6 +110,7 @@
   "briefing.tldr.occupancy_guest": "  الوجود: ضيف — الراحة محفوظة",
   "briefing.tldr.occupancy_vacation": "  الوجود: إجازة — درجات الإجازة مفعّلة",
   "briefing.tldr.occupancy_vacation_deep": "  الوجود: إجازة — الخفض العميق مفعّل",
+  "briefing.tldr.sleep_source": "  {source}",
   "briefing.tldr.tomorrow": "  غدًا: {trend} ({high})",
   "briefing.tldr.windows_close_by": "  النوافذ: أغلقها بحلول {when}",
   "briefing.tldr.windows_closed": "  النوافذ: مغلقة طوال اليوم",

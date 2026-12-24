@@ -110,6 +110,7 @@
   "briefing.tldr.occupancy_guest": "  उपस्थिति: मेहमान — आराम बरकरार",
   "briefing.tldr.occupancy_vacation": "  उपस्थिति: छुट्टी — छुट्टी तापमान लागू",
   "briefing.tldr.occupancy_vacation_deep": "  उपस्थिति: छुट्टी — गहरी बचत लागू",
+  "briefing.tldr.sleep_source": "  {source}",
   "briefing.tldr.tomorrow": "  कल: {trend} ({high})",
   "briefing.tldr.windows_close_by": "  खिड़कियाँ: {when} तक बंद करें",
   "briefing.tldr.windows_closed": "  खिड़कियाँ: पूरे दिन बंद",

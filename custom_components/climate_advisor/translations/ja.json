@@ -137,7 +137,7 @@
       },
       "schedule": {
         "title": "毎日のスケジュール",
-        "description": "世帯のスケジュールを設定すると、Climate Advisor が暖房・冷房を始める時刻やブリーフィングを送る時刻を把握できます。",
+        "description": "世帯のスケジュールを設定すると、Climate Advisor が暖房・冷房を始める時刻やブリーフィングを送る時刻を把握できます。曜日によって時刻を変えたい場合は、セットアップ後に「設定 > スケジュール」で Home Assistant のスケジュールを選んでください。",
         "data": {
           "zone_name": "ゾーン名",
           "wake_time": "起床時刻",
@@ -518,21 +518,43 @@
       },
       "schedule": {
         "title": "毎日のスケジュール",
-        "description": "世帯のスケジュールを設定すると、Climate Advisor が暖房・冷房を始める時刻やブリーフィングを送る時刻を把握できます。",
+        "description": "まず、起床時刻と就寝時刻をどこから決めるかを選びます。有効なのは選んだ方だけで、もう一方はオフになります。時刻は次のページで設定し、最後のページまで何も保存されません。",
         "data": {
-          "wake_time": "起床時刻",
-          "sleep_time": "就寝時刻",
-          "awake_schedule_entity": "起きている時間のスケジュール",
+          "wake_bed_from": "起床・就寝の決め方",
           "awake_start_early": "起床前に早めに開始",
           "briefing_time": "毎日のブリーフィング時刻"
         },
         "data_description": {
-          "wake_time": "世帯が通常起きる時刻です。Climate Advisor は、この時刻に快適温度へ切り替えます。",
-          "sleep_time": "世帯が通常就寝する時刻です。Climate Advisor は、この時刻に外出/就寝時の温度へ切り替えます。",
-          "awake_schedule_entity": "任意。世帯が起きている間オンになる Home Assistant のスケジュールです。曜日ごとに時刻を変えられます。ブロックの開始がその日の起床時刻、終了が就寝時刻です。就寝が午前0時を過ぎる場合は、翌日にブロックを続けてください。3時間未満の空きは無視されます。ブロックのない日は、起床時刻と就寝時刻の設定を使います。",
+          "wake_bed_from": "毎日同じ時刻：起床時刻と就寝時刻を1つずつ設定します。Home Assistant のスケジュール：曜日ごとに時刻を変えられ、Climate Advisor 側の起床時刻と就寝時刻はオフになります。快適時間帯と TOU スケジューラーは、起床や就寝の時刻を決めません。",
           "awake_start_early": "オフ：起床時刻に暖房または冷房を始めます。オン：起きたときに家が快適温度になっているよう、早めに始めます。",
           "briefing_time": "その日の天気予報と空調の計画を含む、毎日の気象ブリーフィング通知を送る時刻です。"
         }
+      },
+      "schedule_times": {
+        "title": "毎日同じ時刻",
+        "description": "この2つの時刻が毎日使われます。これまで Home Assistant のスケジュールを使っていた場合は、送信するとオフになります。",
+        "data": {
+          "wake_time": "起床時刻",
+          "sleep_time": "就寝時刻"
+        },
+        "data_description": {
+          "wake_time": "世帯が通常起きる時刻です。Climate Advisor は、この時刻に快適温度へ切り替えます。",
+          "sleep_time": "世帯が通常就寝する時刻です。Climate Advisor は、この時刻に外出/就寝時の温度へ切り替えます。"
+        }
+      },
+      "schedule_helper": {
+        "title": "Home Assistant のスケジュール",
+        "description": "Home Assistant で作ったスケジュールを選びます。曜日ごとの起床時刻と就寝時刻がこれで決まります。\n\n**起きている時間を描いてください**：起きてから寝るまでを、1日に1つのブロックで描きます。**空けておいた時間はすべて夜**になり、就寝時の温度が使われます。夜は描きません。\n\nスケジュールで決まるのは時刻だけです。温度は「設定温度」のままです。\n\n{example}\n\n[作り方と例]({docs_url})（就寝が午前0時を過ぎる場合や、昼間に寝る場合も）。\n\n{own_times}変更するには「毎日同じ時刻」を選んで保存し、その後で元に戻してください。",
+        "data": {
+          "awake_schedule_entity": "起きている時間のスケジュール"
+        },
+        "data_description": {
+          "awake_schedule_entity": "世帯が起きている時間を描いた Home Assistant のスケジュールです。保存する前に、次のページで1週間の内容を確認できます。"
+        }
+      },
+      "schedule_review": {
+        "title": "1週間の確認",
+        "description": "{schedule} による1週間：\n\n{week}\n\n{check}\n\n送信すると保存されます。違っている場合は、保存せずにこの画面を閉じ、Home Assistant でスケジュールを直してから戻ってください。"
       },
       "scheduler": {
         "title": "TOU スケジューラー",
@@ -802,6 +824,8 @@
       "invalid_notify_service": "domain.service 形式で入力してください(例: notify.mobile_app_phone)",
       "schedule_days_required": "少なくとも1日を選択してください",
       "schedule_start_end_equal": "開始時刻と終了時刻は異なる必要があります",
+      "awake_schedule_empty": "このスケジュールは空です。先に Home Assistant で起きている時間を描くか、別のスケジュールを選んでください。",
+      "awake_schedule_unreadable": "Home Assistant は今このスケジュールを読み取れません。まだ存在するか確認するか、別のスケジュールを選んでください。",
       "period_heat_not_below_cool": "暖房温度は冷房温度より低くしてください。",
       "period_start_early_needs_schedule": "「早めに開始」にはスケジュールヘルパーが必要です。先の時刻がわかるのはスケジュールだけです。",
       "shadow_same_as_primary": "比較エンジンは予測エンジンと異なるものにしてください。別のエンジンを選ぶか「なし」を選択してください。",
@@ -896,6 +920,10 @@
     "linked_main_removed": {
       "title": "メインゾーンが削除されました",
       "description": "{zone} は {main} にリンクされていましたが、{main} は削除されました。{zone} は通常のゾーンに戻り、自身の在宅状況とピーク時間帯の設定を使います。別のゾーンにリンクするには「設定」から「リンクしたゾーン」を開いてください。"
+    },
+    "awake_schedule_check": {
+      "title": "{zone}：起きている時間のスケジュールを確認してください",
+      "description": "{findings}\n\n起きている時間を、1日に1つのブロックで描いてください。空けておいた時間はすべて夜になり、就寝時の温度が使われます。[描き方と例]({docs_url})。\n\n本当にこのとおりの1週間なら「無視」を選んでください。スケジュールか設定した時刻が変わったときだけ、もう一度お知らせします。"
     },
     "reload_needed": {
       "title": "設定の変更を反映するには再読み込みが必要です。",
@@ -1495,6 +1523,12 @@
         "stay": "計画どおり続ける",
         "comfort": "快適温度に戻す"
       }
+    },
+    "wake_bed_from": {
+      "options": {
+        "same_times": "毎日同じ時刻",
+        "ha_schedule": "Home Assistant のスケジュール"
+      }
     }
   },
   "services": {
@@ -1632,7 +1666,7 @@
       "message": "暖房温度（{heat}）は同じ設定の冷房温度（{cool}）より低くする必要があります。何も変更されていません。"
     },
     "set_by_awake_schedule": {
-      "message": "この時刻は、起きている時間のスケジュール {schedule} で決まります。そちらで変更するか、ここで設定するには、このゾーンの設定（設定 > スケジュール）で「起きている時間のスケジュール」を空にしてください。"
+      "message": "この時刻は、起きている時間のスケジュール {schedule} で決まります。そちらで変更するか、ここで設定するには、このゾーンの設定（設定 > スケジュール）で「毎日同じ時刻」を選んでください。"
     },
     "arrival_window_order": {
       "message": "最も遅い帰宅時刻は、最も早い時刻より後にしてください。何も変更されていません。"

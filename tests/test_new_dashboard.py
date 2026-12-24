@@ -93,6 +93,13 @@ DYNAMIC_KEY_FAMILIES = (
 BACKEND_KEY_FAMILIES = (
     ("settings.temp_source.", "api.py", 'i18n.Msg(f"settings.temp_source.'),
     ("settings.value_", "api.py", '"settings.value_configured"'),
+    # Issue #2055: the awake schedule's sentences and the read-back of its week, sent as wire messages
+    ("dashboard.week.check_", "awake_schedule_text.py", "dashboard.week.check_"),
+    ("dashboard.week.source_", "awake_schedule_text.py", "dashboard.week.source_"),
+    ("dashboard.week.own_times_off", "awake_schedule_text.py", "dashboard.week.own_times_off"),
+    ("dashboard.week.day_", "awake_schedule_text.py", "dashboard.week.day_"),
+    ("dashboard.week.every_day", "awake_schedule_text.py", "dashboard.week.every_day"),
+    ("settings.week.", "schedule_read_back.py", "settings.week."),
 )
 _SETTING_ROW_KEY = re.compile(r"settings\.([a-z_0-9]+)\.(label|description)")
 

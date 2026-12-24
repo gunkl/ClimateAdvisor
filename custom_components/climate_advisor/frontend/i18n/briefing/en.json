@@ -110,6 +110,7 @@
   "briefing.tldr.occupancy_guest": "  Occupancy: Guest — comfort maintained",
   "briefing.tldr.occupancy_vacation": "  Occupancy: Vacation — vacation temperatures active",
   "briefing.tldr.occupancy_vacation_deep": "  Occupancy: Vacation — deep setback active",
+  "briefing.tldr.sleep_source": "  {source}",
   "briefing.tldr.tomorrow": "  Tomorrow: {trend} ({high})",
   "briefing.tldr.windows_close_by": "  Windows: Close by {when}",
   "briefing.tldr.windows_closed": "  Windows: Closed all day",

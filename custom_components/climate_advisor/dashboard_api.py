@@ -22,6 +22,7 @@ from homeassistant.components.http import HomeAssistantView
 
 from . import log_capture
 from .api import _ambiguous_zone_payload, _error_body, _get_coordinator
+from .awake_schedule_live import AwakeScheduleLive
 from .comfort_periods import stored_periods
 from .const import CONF_GITHUB_REPO, CONF_GITHUB_TOKEN, CONFIG_METADATA, DOMAIN
 from .room_steering import CONF_SCHEDULE_END, CONF_SCHEDULE_START, WHEN_SCHEDULE, parse_clock, room_drives, room_when
@@ -96,8 +97,11 @@ def room_settings_entry(room: dict[str, Any], unit: str) -> dict[str, Any]:
     }
 
 
-def build_settings_extra(config: dict[str, Any], early: EarlyStartLive | None = None) -> dict[str, Any]:
-    """Pure builder (unit-testable without a coordinator). ``early``: the zone's "Start early" schedules."""
+def build_settings_extra(
+    config: dict[str, Any], early: EarlyStartLive | None = None, awake: AwakeScheduleLive | None = None
+) -> dict[str, Any]:
+    """Pure builder (unit-testable without a coordinator). ``early``: the zone's "Start early" schedules; ``awake``:
+    its awake schedule."""
     unit = config.get("temp_unit", FAHRENHEIT)
     changed: dict[str, Any] = {}
     for key, meta in CONFIG_METADATA.items():
@@ -151,6 +155,8 @@ def build_settings_extra(config: dict[str, Any], early: EarlyStartLive | None = 
         # The fixed minutes "Start early" uses while this home is not learned well enough yet (None: learned, or off).
         "start_early_fixed_minutes": early.learning_lead() if early is not None and early.asked_for else None,
         "schedule_week": zone_schedule_week(config),
+        # Issue #2055: where the wake-up time and bedtime come from, and what looks wrong in the awake schedule.
+        "sleep_times": awake.view() if awake is not None else None,
         "rooms": [room_settings_entry(room, unit) for room in stored_rooms(config)],
         "github": {
             "repo": repo,
@@ -187,7 +193,7 @@ class ClimateAdvisorSettingsExtraView(HomeAssistantView):
         if not coordinator:
             return self.json(_error_body(hass, "not_loaded"), status_code=503)
         with log_capture.zone_scope(coordinator.zone_label):
-            payload = build_settings_extra(coordinator.config, coordinator.early)
+            payload = build_settings_extra(coordinator.config, coordinator.early, coordinator.awake)
             payload["reload_needed"] = _reload_needed(hass, getattr(coordinator, "_entry_id", ""))
             return self.json(payload)
 

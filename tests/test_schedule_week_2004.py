@@ -158,7 +158,7 @@ def test_the_dashboard_and_the_service_send_the_same_calendar():
 
     zones, hass, _scheduler = build_headless_multi_zone(zone_count=1)
     zone, entry_id = zones["zone_0"]["coordinator"], zones["zone_0"]["entry"].entry_id
-    assert _call(hass, entry_id) == {"week": None}
+    assert _call(hass, entry_id)["week"] is None
     periods = [_period("Morning", "schedule.m")]
     zone.config[LIVE_KEY] = _live(periods, {"schedule.m": _week(("06:30", "08:30"))}, now=WED + timedelta(minutes=5))
     week = _call(hass, entry_id)["week"]

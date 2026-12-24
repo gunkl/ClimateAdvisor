@@ -137,7 +137,7 @@
       },
       "schedule": {
         "title": "Planification quotidienne",
-        "description": "Définissez l’horaire de votre foyer pour que Climate Advisor sache quand chauffer, rafraîchir et envoyer les bilans.",
+        "description": "Définissez l’horaire de votre foyer pour que Climate Advisor sache quand chauffer, rafraîchir et envoyer les bilans. Des heures différentes selon les jours ? Après l’installation, choisissez un planning Home Assistant dans Configurer > Planification.",
         "data": {
           "zone_name": "Nom de la zone",
           "wake_time": "Heure du réveil",
@@ -518,21 +518,43 @@
       },
       "schedule": {
         "title": "Planification quotidienne",
-        "description": "Définissez l’horaire de votre foyer pour que Climate Advisor sache quand chauffer, rafraîchir et envoyer les bilans.",
+        "description": "Choisissez d’abord d’où viennent votre heure du réveil et votre heure du coucher. Seul ce choix compte ; l’autre est désactivé. La page suivante règle les heures, et rien n’est enregistré avant la dernière page.",
         "data": {
-          "wake_time": "Heure du réveil",
-          "sleep_time": "Heure du coucher",
-          "awake_schedule_entity": "Planning d’éveil",
+          "wake_bed_from": "Réveil et coucher selon",
           "awake_start_early": "Démarrer en avance pour le réveil",
           "briefing_time": "Heure du bilan quotidien"
         },
         "data_description": {
-          "wake_time": "L’heure à laquelle votre foyer se réveille habituellement. À cette heure, Climate Advisor passe à votre température de confort.",
-          "sleep_time": "L’heure à laquelle votre foyer se couche habituellement. À cette heure, Climate Advisor passe à votre température d’absence/de nuit.",
-          "awake_schedule_entity": "Facultatif. Un planning Home Assistant activé tant que votre foyer est éveillé, pour que chaque jour ait ses propres heures : le début d’un bloc est l’heure du réveil de ce jour et sa fin est l’heure du coucher. Pour un coucher après minuit, prolongez le bloc sur le jour suivant. Les trous de moins de 3 heures sont ignorés. Un jour sans bloc utilise l’heure du réveil et l’heure du coucher.",
+          "wake_bed_from": "Mêmes heures tous les jours : vous réglez une heure du réveil et une heure du coucher. Un planning Home Assistant : chaque jour peut avoir ses propres heures, et l’heure du réveil et l’heure du coucher de Climate Advisor sont désactivées. Les Périodes de confort et le Planificateur heures pleines/creuses ne règlent ni le réveil ni le coucher.",
           "awake_start_early": "Désactivé : le chauffage ou la climatisation démarre à l’heure du réveil. Activé : il démarre en avance, pour que la maison soit à votre température de confort au réveil.",
           "briefing_time": "Quand envoyer la notification du bilan climatique quotidien avec les prévisions du jour et le plan de chauffage/climatisation."
         }
+      },
+      "schedule_times": {
+        "title": "Mêmes heures tous les jours",
+        "description": "Ces deux heures s’appliquent tous les jours. Si vous utilisiez un planning Home Assistant jusqu’ici, il est désactivé lorsque vous validez.",
+        "data": {
+          "wake_time": "Heure du réveil",
+          "sleep_time": "Heure du coucher"
+        },
+        "data_description": {
+          "wake_time": "L’heure à laquelle votre foyer se réveille habituellement. À cette heure, Climate Advisor passe à votre température de confort.",
+          "sleep_time": "L’heure à laquelle votre foyer se couche habituellement. À cette heure, Climate Advisor passe à votre température d’absence/de nuit."
+        }
+      },
+      "schedule_helper": {
+        "title": "Un planning Home Assistant",
+        "description": "Choisissez un planning créé dans Home Assistant. Il fixe votre heure du réveil et votre heure du coucher pour chaque jour.\n\n**Dessinez les heures où vous êtes éveillé :** un seul bloc par jour, du lever au coucher. **Tout ce que vous laissez vide est la nuit**, avec vos températures de nuit. Vous ne dessinez pas la nuit.\n\nLe planning fixe seulement les heures. Les températures restent dans Consignes de température.\n\n{example}\n\n[Comment en créer un, avec des exemples]({docs_url}), aussi pour un coucher après minuit ou si vous dormez le jour.\n\n{own_times} Pour les modifier, choisissez Mêmes heures tous les jours, enregistrez, puis revenez au planning.",
+        "data": {
+          "awake_schedule_entity": "Planning d’éveil"
+        },
+        "data_description": {
+          "awake_schedule_entity": "Le planning Home Assistant avec les heures où votre foyer est éveillé. La page suivante relit votre semaine avant tout enregistrement."
+        }
+      },
+      "schedule_review": {
+        "title": "Vérifiez votre semaine",
+        "description": "Votre semaine selon {schedule} :\n\n{week}\n\n{check}\n\nValidez pour enregistrer. Ce n’est pas ça ? Fermez cette fenêtre sans enregistrer, modifiez le planning dans Home Assistant, puis revenez."
       },
       "scheduler": {
         "title": "Planificateur heures pleines/creuses",
@@ -802,6 +824,8 @@
       "invalid_notify_service": "Doit être au format domaine.service (p. ex. notify.mobile_app_phone)",
       "schedule_days_required": "Sélectionnez au moins un jour",
       "schedule_start_end_equal": "L’heure de début et l’heure de fin doivent être différentes",
+      "awake_schedule_empty": "Ce planning est vide. Dessinez d’abord dans Home Assistant les heures où vous êtes éveillé, ou choisissez-en un autre.",
+      "awake_schedule_unreadable": "Home Assistant ne peut pas lire ce planning pour le moment. Vérifiez qu’il existe toujours, ou choisissez-en un autre.",
       "period_heat_not_below_cool": "La température de chauffage doit être inférieure à la température de climatisation.",
       "period_start_early_needs_schedule": "« Démarrer en avance » nécessite un planning, car seul un planning montre ses heures à l’avance.",
       "shadow_same_as_primary": "Le moteur de comparaison doit être différent du moteur de prévision. Choisissez un autre moteur ou Aucun.",
@@ -896,6 +920,10 @@
     "linked_main_removed": {
       "title": "Une zone principale a été supprimée",
       "description": "{zone} était liée à {main}, qui a été supprimée. {zone} redevient une zone ordinaire et utilise ses propres réglages de présence et d’heures de pointe. Pour la lier à une autre zone, ouvrez Configurer, puis Zones liées."
+    },
+    "awake_schedule_check": {
+      "title": "{zone} : vérifiez votre planning d’éveil",
+      "description": "{findings}\n\nDessinez les heures où vous êtes éveillé : un seul bloc par jour. Tout ce que vous laissez vide est la nuit, avec vos températures de nuit. [Comment le dessiner, avec des exemples]({docs_url}).\n\nVotre semaine est vraiment comme ça ? Choisissez Ignorer. Cet avis ne revient que si le planning ou vos propres heures changent."
     },
     "reload_needed": {
       "title": "Rechargement nécessaire pour appliquer les modifications.",
@@ -1495,6 +1523,12 @@
         "stay": "Garder le plan",
         "comfort": "Revenir au confort"
       }
+    },
+    "wake_bed_from": {
+      "options": {
+        "same_times": "Mêmes heures tous les jours",
+        "ha_schedule": "Un planning Home Assistant"
+      }
     }
   },
   "services": {
@@ -1632,7 +1666,7 @@
       "message": "La température de chauffage ({heat}) doit être inférieure à la température de climatisation ({cool}) du même réglage. Rien n’a été modifié."
     },
     "set_by_awake_schedule": {
-      "message": "Le planning d’éveil {schedule} fixe cette heure. Modifiez-la dans ce planning, ou videz « Planning d’éveil » dans les paramètres de cette zone (Configurer > Planification) pour régler l’heure ici."
+      "message": "Le planning d’éveil {schedule} fixe cette heure. Modifiez-la dans ce planning, ou choisissez « Mêmes heures tous les jours » dans les paramètres de cette zone (Configurer > Planification) pour régler l’heure ici."
     },
     "arrival_window_order": {
       "message": "L’heure d’arrivée au plus tard doit être après l’heure au plus tôt. Rien n’a été modifié."

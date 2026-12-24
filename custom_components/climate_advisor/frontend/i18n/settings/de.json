@@ -402,7 +402,7 @@
   "settings.tou_on_arrival": "Wenn jemand nach Hause kommt",
   "settings.tou_arrival.stay": "Beim Plan bleiben",
   "settings.tou_arrival.comfort": "Auf Komfort gehen",
-  "settings.awake_schedule_entity.description": "Optional. Ein Home-Assistant-Zeitplan, der eingeschaltet ist, solange dein Haushalt wach ist. So kann jeder Tag eigene Zeiten haben: Der Beginn eines Blocks ist die Aufstehzeit dieses Tages, sein Ende die Schlafenszeit. Liegt die Schlafenszeit nach Mitternacht, setze den Block am nächsten Tag fort. Lücken unter 3 Stunden werden ignoriert. Ein Tag ohne Block verwendet Aufstehzeit und Schlafenszeit.",
+  "settings.awake_schedule_entity.description": "Ein Home-Assistant-Zeitplan mit den Stunden, in denen dein Haushalt wach ist. Solange einer gewählt ist, ersetzt er Aufstehzeit und Schlafenszeit; diese sind ausgeschaltet. Leere Stunden sind Nacht, mit deinen Schlaftemperaturen.",
   "settings.awake_schedule_entity.label": "Wachzeitplan",
   "settings.periods.entity": "Zeitplan oder Ein/Aus-Entität",
   "settings.periods.heat": "Heiztemperatur",
@@ -441,5 +441,18 @@
   "settings.linked_turns_when_home.label": "Heizgeräte einzeln testen, wenn jemand da ist",
   "settings.linked_turns_when_home.description": "Climate Advisor testet manchmal jedes Heiz- oder Kühlgerät etwa eine Stunde lang einzeln, um zu lernen, was jedes bewirkt; die andere Zone wartet so lange. Aus: nur wenn niemand zu Hause ist, an gewöhnlichen Tagen also meist gar nicht. Ein: auch wenn du zu Hause und wach bist, bis zu 4-mal am Tag. Auf diese Weise zu lernen kann sehr lange dauern und hilft nur in manchen Häusern, vor allem mit Wärmepumpen bei mildem Wetter. Die Hauptzone kann etwas häufiger zu kühl sein.",
   "settings.arrival_grace_minutes.label": "Nachlauf des Ankunftsfensters",
-  "settings.arrival_grace_minutes.description": "Minuten, die das Haus nach dem Ende eines Ankunftsfensters angenehm bleibt, wenn niemand zu Hause ist. Danach gelten wieder die Temperaturen für Abwesend oder Urlaub."
+  "settings.arrival_grace_minutes.description": "Minuten, die das Haus nach dem Ende eines Ankunftsfensters angenehm bleibt, wenn niemand zu Hause ist. Danach gelten wieder die Temperaturen für Abwesend oder Urlaub.",
+  "settings.week.range": "{first}–{last}",
+  "settings.week.same_day": "{days}: auf {wake}, ins Bett {bed}",
+  "settings.week.next_day": "{days}: auf {wake}, ins Bett {bed} am nächsten Tag",
+  "settings.week.other_day": "{days}: auf {wake}, ins Bett {bed} ({day})",
+  "settings.week.no_wake": "{days}: kein Aufstehen",
+  "settings.week.always_awake": "Jeden Tag: Tag und Nacht wach, deine Schlaftemperaturen gelten also nie",
+  "settings.week.night": "Alle anderen Stunden: Nacht, mit deinen Schlaftemperaturen",
+  "settings.week.unreadable": "Dieser Zeitplan kann gerade nicht gelesen werden, deshalb lässt sich deine Woche nicht zeigen. Speichern geht trotzdem. Kann er 5 Minuten lang nicht gelesen werden, gelten jeden Tag deine eigenen Zeiten ({wake} und {bed}), bis er wieder lesbar ist.",
+  "settings.week.example": "Für deine jetzigen Zeiten zeichne an jedem Tag {wake} bis {bed}.",
+  "settings.week.example_midnight": "Für deine jetzigen Zeiten zeichne an jedem Tag {wake} bis Mitternacht.",
+  "settings.week.example_after_midnight": "Für deine jetzigen Zeiten zeichne an jedem Tag Mitternacht bis {bed} und {wake} bis Mitternacht.",
+  "settings.week.check": "Bitte prüfen. Ist deine Woche wirklich so, kannst du sie speichern:",
+  "settings.week.check_ok": "Keine Warnungen. Prüfe, ob die Zeiten oben stimmen."
 }

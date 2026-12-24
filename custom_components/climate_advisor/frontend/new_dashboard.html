@@ -138,7 +138,7 @@
   .wi-tip {
     position: fixed; z-index: 60; max-width: min(280px, calc(100vw - 16px)); padding: 8px 10px; border-radius: 8px;
     background: var(--panel); color: var(--ink); border: 1px solid var(--warn); box-shadow: 0 4px 14px rgba(0, 0, 0, .18);
-    font-size: 13px; font-weight: 400; line-height: 1.45; text-align: start; white-space: normal; overflow-wrap: anywhere;
+    font-size: 13px; font-weight: 400; line-height: 1.45; text-align: start; white-space: pre-line; overflow-wrap: anywhere;
   }
   .wi-tip[hidden] { display: none; }
   .wi-mark { display: inline-flex; flex: none; align-self: flex-start; margin-block-start: 1px; }
@@ -439,6 +439,7 @@
       <div class="plan" id="status-plan-24h">
         <ol class="plan-list" id="status-plan-list" aria-live="polite"></ol>
         <div class="plan-foot" id="status-natvent-line"></div>
+        <div class="plan-foot" id="status-sleep-source"></div><!-- Issue #2055 -->
       </div>
       <div id="status-week"></div><!-- Issue #2004: the Day and Week views, only for a zone that follows a schedule -->
     </section>

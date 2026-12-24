@@ -447,7 +447,7 @@ def test_a_comfort_period_shows_on_the_chart_inside_that_days_own_hours():
 @pytest.mark.parametrize(
     ("config", "says"),
     [
-        ({"awake_schedule_entity": ENTITY}, "your normal Wake-up Time and Bedtime apply"),
+        ({"awake_schedule_entity": ENTITY}, "stays that way for 5 minutes, your own Wake-up Time and Bedtime are used"),
         (
             {"comfort_periods": [{"id": "m", "name": "Morning", "entity": ENTITY, "heat": 71, "cool": 77}]},
             "your normal comfort temperatures apply",

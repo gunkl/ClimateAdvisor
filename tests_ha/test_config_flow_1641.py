@@ -260,6 +260,9 @@ async def test_every_settings_section_opens_and_saves_its_shown_values(make_hous
             # A warn-once step (setpoints, sensors) shows its warnings, then keeps the identical resubmit.
             assert result["errors"] and all(v.endswith("_warning") for v in result["errors"].values()), (step, result)
             result = await hass.config_entries.options.async_configure(result["flow_id"], values)
+        if step == "schedule":  # Issue #2055: the choice's own page follows (test_awake_schedule_2008.py has the other)
+            _form(result, "schedule_times")
+            result = await hass.config_entries.options.async_configure(result["flow_id"], _shown_values(result))
         assert result["type"] is FlowResultType.MENU, (step, result)
 
     after = hass.config_entries.async_get_entry(entry_id).data

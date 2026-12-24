@@ -110,6 +110,7 @@
   "briefing.tldr.occupancy_guest": "  Присутствие: гости — комфорт сохранён",
   "briefing.tldr.occupancy_vacation": "  Присутствие: отпуск — отпускные температуры",
   "briefing.tldr.occupancy_vacation_deep": "  Присутствие: отпуск — глубокое понижение",
+  "briefing.tldr.sleep_source": "  {source}",
   "briefing.tldr.tomorrow": "  Завтра: {trend} ({high})",
   "briefing.tldr.windows_close_by": "  Окна: закрыть до {when}",
   "briefing.tldr.windows_closed": "  Окна: закрыты весь день",

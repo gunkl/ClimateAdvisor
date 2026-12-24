@@ -110,6 +110,7 @@
   "briefing.tldr.occupancy_guest": "  在宅状況：ゲスト（快適温度を維持）",
   "briefing.tldr.occupancy_vacation": "  在宅状況：バケーション（バケーション用の温度が有効）",
   "briefing.tldr.occupancy_vacation_deep": "  在宅状況：バケーション（深い省エネ設定が有効）",
+  "briefing.tldr.sleep_source": "  {source}",
   "briefing.tldr.tomorrow": "  明日：{trend}（{high}）",
   "briefing.tldr.windows_close_by": "  窓：{when}までに閉める",
   "briefing.tldr.windows_closed": "  窓：一日中閉める",

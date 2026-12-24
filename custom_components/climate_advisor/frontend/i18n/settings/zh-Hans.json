@@ -402,7 +402,7 @@
   "settings.tou_on_arrival": "如果有人回家",
   "settings.tou_arrival.stay": "按计划继续",
   "settings.tou_arrival.comfort": "恢复舒适温度",
-  "settings.awake_schedule_entity.description": "可选。一个在家人清醒时开启的 Home Assistant 时间表，让每一天都有自己的时间：时间段的开始是当天的起床时间，结束是就寝时间。如果在午夜后就寝，请在第二天接着画这个时间段。少于 3 小时的间隔会被忽略。没有时间段的日子使用起床时间和就寝时间。",
+  "settings.awake_schedule_entity.description": "包含家人清醒时间的 Home Assistant 时间表。选用后，它会取代起床时间和就寝时间，这两项随之关闭。留空的时间是夜晚，使用您的睡眠温度。",
   "settings.awake_schedule_entity.label": "清醒时间表",
   "settings.periods.entity": "日程或开/关实体",
   "settings.periods.heat": "制热温度",
@@ -441,5 +441,18 @@
   "settings.linked_turns_when_home.label": "在家时单独测试每台供暖设备",
   "settings.linked_turns_when_home.description": "为了了解每台设备的效果，Climate Advisor 有时会单独测试每台供暖或制冷设备约一小时，另一个区域在此期间等待。关闭：仅在家中没人时进行，平常日子通常没有测试。打开：您在家且醒着时也进行，每天最多 4 次。这种学习方式可能需要很长时间，并且只对部分家庭有帮助，主要是天气温和时的热泵。主区域偏冷的时候可能会略多一些。",
   "settings.arrival_grace_minutes.label": "到家时段宽限时间",
-  "settings.arrival_grace_minutes.description": "到家时段结束且无人在家时，家里继续保持舒适的分钟数。之后恢复离家或度假温度。"
+  "settings.arrival_grace_minutes.description": "到家时段结束且无人在家时，家里继续保持舒适的分钟数。之后恢复离家或度假温度。",
+  "settings.week.range": "{first}至{last}",
+  "settings.week.same_day": "{days}：{wake} 起床，{bed} 就寝",
+  "settings.week.next_day": "{days}：{wake} 起床，次日 {bed} 就寝",
+  "settings.week.other_day": "{days}：{wake} 起床，{bed} 就寝（{day}）",
+  "settings.week.no_wake": "{days}：没有起床时间",
+  "settings.week.always_awake": "每天：日夜都醒着，因此睡眠温度从不生效",
+  "settings.week.night": "其他所有时间：夜晚，使用您的睡眠温度",
+  "settings.week.unreadable": "目前无法读取此时间表，因此无法显示您的一周。您仍然可以保存。如果连续 5 分钟无法读取，则每天使用您自己的时间（{wake} 和 {bed}），直到可以读取为止。",
+  "settings.week.example": "要与您目前的时间一致，请每天画 {wake} 到 {bed}。",
+  "settings.week.example_midnight": "要与您目前的时间一致，请每天画 {wake} 到午夜。",
+  "settings.week.example_after_midnight": "要与您目前的时间一致，请每天画午夜到 {bed}，以及 {wake} 到午夜。",
+  "settings.week.check": "请检查一下。如果您的一周确实如此，可以直接保存：",
+  "settings.week.check_ok": "没有警告。请检查上面的时间是否正确。"
 }

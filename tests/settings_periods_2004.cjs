@@ -23,9 +23,14 @@ const SCHEDULES = [
   { ...PEAK, id: 'b', name: 'Off', during_period: 'off', on_arrival: 'comfort' },
   { ...PEAK, id: 'c', name: 'Lower', during_period: 'lower', lower_by: 4 },
 ];
+const AWAKE = { key: 'awake_schedule_entity', value: 'schedule.family_awake', category: 'schedule', label: 'Awake Schedule', label_msg: { key: 'settings.awake_schedule_entity.label', params: {} } };
 const ARRIVAL = { en: ['—', 'Go to comfort', 'Stay with the plan'], de: ['—', 'Auf Komfort gehen', 'Beim Plan bleiben'] };
 const EXTRA = {
   changed: {}, schedules: SCHEDULES, rooms: [], github: { configured: false }, reload_needed: false, start_early_fixed_minutes: 45,
+  sleep_times: { // Issue #2055
+    own_times_msg: { key: 'dashboard.week.own_times_off', params: { wake: { $t: 'clock', at: '06:15' }, bed: { $t: 'clock', at: '20:30' } } },
+    problems: [{ days: [], msg: { key: 'dashboard.week.check_no_sleep', params: {} } }],
+  },
   comfort_periods: [
     { name: 'Working from home on weekdays', entity: 'schedule.home_office', heat: 71, cool: 76, start_early: true, unit: 'fahrenheit' },
     { name: 'Kids home', entity: 'input_boolean.kids_home_from_school', heat: 70, cool: 76, unit: 'fahrenheit' },
@@ -42,7 +47,7 @@ function fail(msg) { console.error('FAIL ' + msg); process.exit(1); }
       try { localStorage.setItem('hassTokens', JSON.stringify({ access_token: 'mock-token' })); } catch (e) { /* none */ }
     });
     const STATUS = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'status_steering_1939.json'), 'utf8'));
-    const API = { status: STATUS, automation_state: {}, settings_extra: EXTRA, config: { settings: [] }, ai_status: {}, zones: { zones: [{ entry_id: 'z', title: 'House' }], zone_count: 1 } };
+    const API = { status: STATUS, automation_state: {}, settings_extra: EXTRA, config: { settings: [AWAKE] }, ai_status: {}, zones: { zones: [{ entry_id: 'z', title: 'House' }], zone_count: 1 } };
     await page.route(ORIGIN + '/**', (route) => {
       const u = new URL(route.request().url());
       if (u.pathname.startsWith('/api/')) {
@@ -68,6 +73,21 @@ function fail(msg) { console.error('FAIL ' + msg); process.exit(1); }
     if (got.over || got.content > got.shown) fail('a value is cut off on a phone: ' + JSON.stringify(got));
     const arrival = await page.$$eval('#set-tou-body tbody tr', (rows) => rows.map((row) => row.lastElementChild.innerText));
     if (JSON.stringify(arrival) !== JSON.stringify(ARRIVAL[locale])) fail('If someone comes home: ' + JSON.stringify(arrival));
+    // Issue #2055: the awake schedule's row names the times it turned off and has a triangle for what looks wrong
+    const row = page.locator('#set-groups > *').filter({ hasText: 'schedule.family_awake' }).last();
+    const warn = row.locator('.wi-btn'), tip = row.locator('.wi-tip');
+    if (await warn.count() !== 1) fail('the awake schedule has no triangle');
+    const rowText = (await row.innerText()).replace(/\u00a0|\u202f/g, ' ');
+    if (!rowText.includes(locale === 'en' ? '6:15 AM' : '6:15')) fail('the times that are turned off are not shown: ' + rowText);
+    for (const how of ['hover', 'focus', 'click']) {
+      await warn.scrollIntoViewIfNeeded();
+      await warn[how]();
+      await tip.waitFor({ state: 'visible', timeout: 3000 });
+      if ((await tip.innerText()).length < 40) fail('the triangle says nothing on ' + how);
+      await page.keyboard.press('Escape');
+      await tip.waitFor({ state: 'hidden', timeout: 3000 });
+      await page.mouse.move(0, 0);
+    }
     console.log('OK the Comfort Periods section fits a phone: ' + got.title);
     await page.locator('#set-periods').screenshot({ path: path.join(process.env.SHOT_DIR || require('os').tmpdir(), 'periods_' + locale + '.png') });
     await page.close();

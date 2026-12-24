@@ -516,8 +516,19 @@
     sub.hidden = view !== 'list';
     sub.style.flexBasis = calendar ? '100%' : ''; // on its own line, so the switch keeps its place in every view
   }
+  // The list has no days to mark, so its line carries every problem.
+  function allProblems(times) {
+    return Object.assign({}, times, { problems: times.problems.map(function (p) { return { days: [], msg: p.msg }; }) });
+  }
   function renderWeek() {
-    var data = ND.extra && ND.extra.schedule_week, host = ND.$('status-week');
+    var data = ND.extra && ND.extra.schedule_week, host = ND.$('status-week'), from = ND.$('status-sleep-source');
+    var times = data ? ND.extra.sleep_times : null; // Issue #2055: where the wake-up time and bedtime come from
+    if (data) data = Object.assign({}, data, { sleep_times: times });
+    if (data || ND.extraOk) {
+      // tooltip ids are numbered afresh, so compare without them: an open tooltip survives the minute's refresh
+      var line = times ? window.CAWeekView.source(allProblems(times)) : '', same = line.replace(/wi-tip-\d+/g, '');
+      if (from._was !== same) { window.CAWarn.hide(); from.innerHTML = line; from._was = same; }
+    }
     if (!data) {
       if (!week || !ND.extraOk) return; // a failed read keeps what is shown
       week = null; weekHead.remove(); host.textContent = '';

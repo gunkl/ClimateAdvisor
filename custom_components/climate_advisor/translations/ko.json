@@ -137,7 +137,7 @@
       },
       "schedule": {
         "title": "일일 일정",
-        "description": "가족의 일정을 설정하면 Climate Advisor가 난방·냉방을 시작할 시간과 브리핑을 보낼 시간을 알 수 있습니다.",
+        "description": "가족의 일정을 설정하면 Climate Advisor가 난방·냉방을 시작할 시간과 브리핑을 보낼 시간을 알 수 있습니다. 요일마다 시간이 다른가요? 설정을 마친 뒤 구성 > 일정에서 Home Assistant 일정을 선택하세요.",
         "data": {
           "zone_name": "구역 이름",
           "wake_time": "기상 시간",
@@ -518,21 +518,43 @@
       },
       "schedule": {
         "title": "일일 일정",
-        "description": "가족의 일정을 설정하면 Climate Advisor가 난방·냉방을 시작할 시간과 브리핑을 보낼 시간을 알 수 있습니다.",
+        "description": "먼저 기상 시간과 취침 시간을 어디에서 정할지 선택하세요. 선택한 쪽만 적용되고 다른 쪽은 꺼집니다. 시간은 다음 페이지에서 설정하며, 마지막 페이지 전에는 아무것도 저장되지 않습니다.",
         "data": {
-          "wake_time": "기상 시간",
-          "sleep_time": "취침 시간",
-          "awake_schedule_entity": "깨어 있는 시간 일정",
+          "wake_bed_from": "기상·취침 시간 기준",
           "awake_start_early": "기상 전에 일찍 시작",
           "briefing_time": "일일 브리핑 시간"
         },
         "data_description": {
-          "wake_time": "가족이 보통 일어나는 시간입니다. Climate Advisor는 이 시간에 쾌적 온도로 전환합니다.",
-          "sleep_time": "가족이 보통 잠자리에 드는 시간입니다. Climate Advisor는 이 시간에 외출/취침 온도로 전환합니다.",
-          "awake_schedule_entity": "선택 사항. 가족이 깨어 있는 동안 켜져 있는 Home Assistant 일정입니다. 요일마다 시간을 다르게 정할 수 있습니다. 블록의 시작이 그날의 기상 시간이고 끝이 취침 시간입니다. 자정 이후에 잠자리에 들면 다음 날에 블록을 이어서 그리세요. 3시간 미만의 빈 시간은 무시됩니다. 블록이 없는 날에는 기상 시간과 취침 시간 설정을 사용합니다.",
+          "wake_bed_from": "매일 같은 시간: 기상 시간 하나와 취침 시간 하나를 설정합니다. Home Assistant 일정: 요일마다 시간을 다르게 정할 수 있으며, Climate Advisor의 기상 시간과 취침 시간은 꺼집니다. 쾌적 시간대와 TOU 스케줄러는 기상이나 취침 시간을 정하지 않습니다.",
           "awake_start_early": "끔: 난방 또는 냉방이 기상 시간에 시작됩니다. 켬: 일어날 때 집이 쾌적 온도가 되도록 미리 시작합니다.",
           "briefing_time": "그날의 일기 예보와 냉난방 계획이 담긴 일일 기후 브리핑 알림을 보낼 시간입니다."
         }
+      },
+      "schedule_times": {
+        "title": "매일 같은 시간",
+        "description": "이 두 시간이 매일 적용됩니다. 지금까지 Home Assistant 일정을 사용했다면 제출할 때 꺼집니다.",
+        "data": {
+          "wake_time": "기상 시간",
+          "sleep_time": "취침 시간"
+        },
+        "data_description": {
+          "wake_time": "가족이 보통 일어나는 시간입니다. Climate Advisor는 이 시간에 쾌적 온도로 전환합니다.",
+          "sleep_time": "가족이 보통 잠자리에 드는 시간입니다. Climate Advisor는 이 시간에 외출/취침 온도로 전환합니다."
+        }
+      },
+      "schedule_helper": {
+        "title": "Home Assistant 일정",
+        "description": "Home Assistant에서 만든 일정을 선택하세요. 요일별 기상 시간과 취침 시간을 이 일정이 정합니다.\n\n**깨어 있는 시간을 그리세요:** 일어나서 잠자리에 들 때까지 하루에 하나의 블록으로 그립니다. **비워 둔 시간은 모두 밤**이며 취침 온도가 적용됩니다. 밤은 그리지 않습니다.\n\n일정은 시간만 정합니다. 온도는 설정 온도에 그대로 있습니다.\n\n{example}\n\n[만드는 방법과 예시]({docs_url}) (자정 이후에 자거나 낮에 자는 경우 포함).\n\n{own_times} 바꾸려면 '매일 같은 시간'을 선택해 저장한 다음 다시 일정으로 돌아오세요.",
+        "data": {
+          "awake_schedule_entity": "깨어 있는 시간 일정"
+        },
+        "data_description": {
+          "awake_schedule_entity": "가족이 깨어 있는 시간을 그린 Home Assistant 일정입니다. 저장하기 전에 다음 페이지에서 한 주를 확인할 수 있습니다."
+        }
+      },
+      "schedule_review": {
+        "title": "한 주 확인",
+        "description": "{schedule} 일정에 따른 한 주:\n\n{week}\n\n{check}\n\n제출하면 저장됩니다. 맞지 않나요? 저장하지 말고 이 창을 닫은 뒤 Home Assistant에서 일정을 고치고 다시 오세요."
       },
       "scheduler": {
         "title": "TOU 스케줄러",
@@ -802,6 +824,8 @@
       "invalid_notify_service": "domain.service 형식이어야 합니다 (예: notify.mobile_app_phone)",
       "schedule_days_required": "하루 이상 선택하세요",
       "schedule_start_end_equal": "시작 시간과 종료 시간은 달라야 합니다",
+      "awake_schedule_empty": "이 일정은 비어 있습니다. 먼저 Home Assistant에서 깨어 있는 시간을 그리거나 다른 일정을 선택하세요.",
+      "awake_schedule_unreadable": "지금 Home Assistant가 이 일정을 읽을 수 없습니다. 일정이 아직 있는지 확인하거나 다른 일정을 선택하세요.",
       "period_heat_not_below_cool": "난방 온도는 냉방 온도보다 낮아야 합니다.",
       "period_start_early_needs_schedule": "'일찍 시작'에는 일정 도우미가 필요합니다. 일정만 앞으로의 시각을 보여 주기 때문입니다.",
       "shadow_same_as_primary": "비교 엔진은 예측 엔진과 달라야 합니다. 다른 엔진을 선택하거나 ‘없음’을 선택하세요.",
@@ -896,6 +920,10 @@
     "linked_main_removed": {
       "title": "메인 구역이 삭제되었습니다",
       "description": "{zone} 구역은 삭제된 {main} 구역에 연결되어 있었습니다. {zone} 구역은 다시 일반 구역이 되어 자체 재실 및 피크 시간대 설정을 사용합니다. 다른 구역에 연결하려면 구성에서 연결된 구역을 여세요."
+    },
+    "awake_schedule_check": {
+      "title": "{zone}: 깨어 있는 시간 일정을 확인하세요",
+      "description": "{findings}\n\n깨어 있는 시간을 하루에 하나의 블록으로 그리세요. 비워 둔 시간은 모두 밤이며 취침 온도가 적용됩니다. [그리는 방법과 예시]({docs_url}).\n\n정말 이런 한 주인가요? '무시'를 선택하세요. 일정이나 직접 설정한 시간이 바뀔 때만 다시 알려 드립니다."
     },
     "reload_needed": {
       "title": "구성 변경을 적용하려면 다시 불러오기가 필요합니다.",
@@ -1495,6 +1523,12 @@
         "stay": "계획 유지",
         "comfort": "쾌적 온도로 전환"
       }
+    },
+    "wake_bed_from": {
+      "options": {
+        "same_times": "매일 같은 시간",
+        "ha_schedule": "Home Assistant 일정"
+      }
     }
   },
   "services": {
@@ -1632,7 +1666,7 @@
       "message": "난방 온도({heat})는 같은 설정의 냉방 온도({cool})보다 낮아야 합니다. 아무것도 변경되지 않았습니다."
     },
     "set_by_awake_schedule": {
-      "message": "이 시간은 깨어 있는 시간 일정 {schedule}에서 정합니다. 그 일정에서 변경하거나, 여기서 설정하려면 이 구역의 설정(구성 > 일정)에서 '깨어 있는 시간 일정'을 비우세요."
+      "message": "이 시간은 깨어 있는 시간 일정 {schedule}에서 정합니다. 그 일정에서 변경하거나, 여기서 설정하려면 이 구역의 설정(구성 > 일정)에서 '매일 같은 시간'을 선택하세요."
     },
     "arrival_window_order": {
       "message": "가장 늦은 도착 시간은 가장 이른 시간보다 뒤여야 합니다. 변경된 내용이 없습니다."

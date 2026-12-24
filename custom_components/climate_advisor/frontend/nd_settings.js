@@ -84,6 +84,16 @@
     return T('default_value', { value: txt });
   }
 
+  // Issue #2055: what looks wrong in the awake schedule, and the zone's own two times it has turned off.
+  function scheduleWarning() {
+    var problems = (X && X.sleep_times && X.sleep_times.problems) || [];
+    return problems.length ? ' ' + ND.warnIcon(problems.map(function (p) { return CAI18N.tw(p.msg); }).join('\n')) : '';
+  }
+  function ownTimes() {
+    var own = X && X.sleep_times && X.sleep_times.own_times_msg;
+    return own ? '<div class="sub" style="text-align:end">' + esc(CAI18N.tw(own)) + '</div>' : '';
+  }
+
   function render() {
     var host = $('set-groups');
     if (!C) { host.innerHTML = '<div class="err">' + esc(T('load_failed', { error: cfgErr || T('no_data') })) + '</div>'; $('set-count').textContent = ''; return; }
@@ -113,8 +123,9 @@
           var def = defaultText(s.key, s);
           var eff = effectiveEngine(s), engNote = eff !== s.value && enumText(s.key, s.value) != null ? T(sameAsPrimary(s) ? 'engine_in_use_same' : 'engine_in_use', { engine: iso(enumText(s.key, eff) || String(eff)), stored: iso(enumText(s.key, s.value) || String(s.value)) }) : '';
           return '<div style="border-top:1px solid var(--rule);padding:6px 0"><div style="display:flex;justify-content:space-between;gap:12px;font-size:13px"><span>' + esc(labelOf(s)) +
-            (def ? ' <span class="badge changed">' + esc(T('badge_changed')) + '</span>' : '') + '</span><span class="num" style="font-weight:600;text-align:end;word-break:break-word"><bdi>' + esc(fmt(s)) + '</bdi></span></div>' +
+            (def ? ' <span class="badge changed">' + esc(T('badge_changed')) + '</span>' : '') + '</span><span class="num" style="font-weight:600;text-align:end;word-break:break-word"><bdi>' + esc(fmt(s)) + '</bdi>' + (s.key === 'awake_schedule_entity' ? scheduleWarning() : '') + '</span></div>' +
             (def ? '<div class="sub" style="text-align:end">' + esc(def) + '</div>' : '') +
+            (s.key === 'awake_schedule_entity' ? ownTimes() : '') +
             (s.key === 'awake_start_early' && s.value ? learningHint() : '') +
             (engNote ? '<div class="sub" style="text-align:end">' + esc(engNote) + '</div>' : '') +
             (showDesc && descOf(s) ? '<div class="sub" style="margin-top:2px;line-height:1.4">' + esc(descOf(s)) + '</div>' : '') + '</div>';

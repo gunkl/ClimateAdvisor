@@ -23,6 +23,7 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor import api, i18n, llm
 from custom_components.climate_advisor import assistant_helper as ah
+from custom_components.climate_advisor.runtime_today import KEY_COOLING, KEY_FAN, KEY_HEATING
 from custom_components.climate_advisor.ventilation_signal import VentilationRecommendation
 from custom_components.climate_advisor.whf_signal import WhfSignal
 from tests_ha.test_assistant_helper_1864 import DESCRIBE, _call, _house, _ours
@@ -182,6 +183,7 @@ async def test_every_other_feature_only_when_configured_and_within_budget(make_h
         current_hold_payload=lambda: {"text": "Kamin an", "text_msg": hold.to_wire()},
         timeline_operations_lines=lambda lang=None: [f"  • step in {lang}"] * 20,
         briefing_short_en=lambda: "A cold day.",
+        runtime_today=SimpleNamespace(hours={KEY_HEATING: 1.504, KEY_COOLING: 0.0, KEY_FAN: 0.25}.get),
     )
     entry = SimpleNamespace(
         entry_id="stubzone",
@@ -223,6 +225,12 @@ async def test_every_other_feature_only_when_configured_and_within_budget(make_h
         "the thermostat is recalibrating",
     ]
     assert learning["pending_suggestions"] == 2
+    # Issue #2066: "how long did the heating run today?"
+    assert zone["ran_today"] == {
+        "heating_hours": 1.5,
+        "cooling_hours": 0.0,
+        "blower_without_heating_or_cooling_hours": 0.25,
+    }
     assert "steering" not in zone and "fireplace" not in zone
     text = json.dumps(zone)
     assert len(text.encode()) < ZONE_BUDGET_BYTES
@@ -234,9 +242,31 @@ async def test_every_other_feature_only_when_configured_and_within_budget(make_h
     stub.outdoor_air_blocks = _boom
     stub.timeline_operations_lines = _boom
     stub.whole_house_fan_recommendation = _boom
+    stub.runtime_today.hours = _boom
     zone = llm._describe(hass, entry, texts)
     assert "outdoor_air_blocked_by" not in zone and "plan_today" not in zone and zone["fan_held"]
-    assert "whole_house_fan_recommended" not in zone
+    assert "whole_house_fan_recommended" not in zone and "ran_today" not in zone
+
+
+async def test_the_hours_that_ran_today_are_the_sensors_hours(make_house) -> None:
+    """Issue #2066, a real zone: unknown (in words, never 0) before the thermostat reported a run, then the hours its
+    sensors show; a zone with a whole-house fan names that fan."""
+    house = await _with_llm(await _house(make_house))
+    entry = house.ca_entry
+    coordinator = entry.runtime_data
+    runtime = coordinator.runtime_today
+    assert runtime is not None
+    for reported in (False, True):
+        coordinator._thermostat_has_reported_runs = lambda reported=reported: reported
+        ran = llm._describe(house.hass, entry, {})["ran_today"]
+        for key, name in ((KEY_HEATING, "heating_hours"), (KEY_COOLING, "cooling_hours")):
+            hours = runtime.hours(key)
+            if reported:
+                assert ran[name] == round(hours, 2)
+            else:
+                assert hours is None and ran[name].startswith("unknown")
+    assert list(llm._ran_today(coordinator, {"fan_mode": "whole_house_fan"}))[2] == "whole_house_fan_hours"
+    assert llm._ran_today(SimpleNamespace(), {}) is None, "before the sensors are set up"
 
 
 async def test_partial_views_and_failures_leave_only_their_field_out(make_house, monkeypatch) -> None:

@@ -1253,6 +1253,15 @@
           }
         }
       },
+      "heating_runtime_today": {
+        "name": "Tempo de aquecimento hoje"
+      },
+      "cooling_runtime_today": {
+        "name": "Tempo de arrefecimento hoje"
+      },
+      "fan_runtime_today": {
+        "name": "Tempo da ventoinha hoje"
+      },
       "room_comfort_demand": {
         "name": "{room} necessidade de conforto",
         "state": {

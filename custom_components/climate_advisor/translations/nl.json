@@ -1253,6 +1253,15 @@
           }
         }
       },
+      "heating_runtime_today": {
+        "name": "Verwarmingstijd vandaag"
+      },
+      "cooling_runtime_today": {
+        "name": "Koeltijd vandaag"
+      },
+      "fan_runtime_today": {
+        "name": "Ventilatortijd vandaag"
+      },
       "room_comfort_demand": {
         "name": "{room} comfortvraag",
         "state": {

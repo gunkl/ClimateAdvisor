@@ -398,6 +398,10 @@ class _NumberMode(_enum.StrEnum):
     SLIDER = "slider"
 
 
+class _MockRestoreSensor(_MockSensorEntity):
+    """Minimal stand-in for homeassistant.components.sensor.RestoreSensor (Issue #2066)."""
+
+
 class _MockBinarySensorEntity:
     """Minimal stand-in for homeassistant.components.binary_sensor.BinarySensorEntity (Issue #1749)."""
 
@@ -786,6 +790,7 @@ class _SensorStateClass(_enum.StrEnum):
 
 
 class _SensorDeviceClass(_enum.StrEnum):
+    DURATION = "duration"
     TEMPERATURE = "temperature"
     TEMPERATURE_DELTA = "temperature_delta"  # #1353: a room's distance outside the comfort band
     HUMIDITY = "humidity"
@@ -911,6 +916,7 @@ def install_ha_stubs() -> None:
 
     sensor = sys.modules["homeassistant.components.sensor"]
     sensor.SensorEntity = _MockSensorEntity
+    sensor.RestoreSensor = _MockRestoreSensor
     sys.modules["homeassistant.components.switch"].SwitchEntity = _MockSwitchEntity
     sys.modules["homeassistant.components.binary_sensor"].BinarySensorEntity = _MockBinarySensorEntity
     sys.modules["homeassistant.components.time"].TimeEntity = _MockTimeEntity  # Issue #890

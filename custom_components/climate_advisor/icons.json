@@ -47,6 +47,9 @@
       "heat_threshold": { "default": "mdi:thermometer-low" },
       "cool_threshold": { "default": "mdi:thermometer-high" },
       "heating_demand": { "default": "mdi:gauge" },
+      "heating_runtime_today": { "default": "mdi:radiator" },
+      "cooling_runtime_today": { "default": "mdi:snowflake" },
+      "fan_runtime_today": { "default": "mdi:fan-clock" },
       "room_comfort_demand": {
         "default": "mdi:thermometer-check",
         "state": { "heat_needed": "mdi:fire", "cool_needed": "mdi:snowflake" }

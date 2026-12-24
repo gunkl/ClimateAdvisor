@@ -1253,6 +1253,15 @@
           }
         }
       },
+      "heating_runtime_today": {
+        "name": "Час опалення сьогодні"
+      },
+      "cooling_runtime_today": {
+        "name": "Час охолодження сьогодні"
+      },
+      "fan_runtime_today": {
+        "name": "Час роботи вентилятора сьогодні"
+      },
       "room_comfort_demand": {
         "name": "{room} потреба в комфорті",
         "state": {

@@ -59,19 +59,15 @@ feature built for their house alone.
   calls one action, and Climate Advisor has the house ready. No location tracking or travel times live inside it.
 - **Costing:** Home Assistant and the home turn heating and cooling into energy and money, with their own power
   figures and tariffs (Energy dashboard, utility meters, templates). Climate Advisor shares what only it knows.
-  - **Today:** Climate Advisor has a built-in estimate from one flat price: the Energy Rate, Heating Power and Cooling
-    Power settings (docs/configuration-options.md, "Learning & Behavior") let the dashboard estimate each day's cost.
-    Anything else, such as a price that changes through the day, a gas furnace or a measured power reading, is done
-    with Home Assistant's own tools: a template binary sensor for "the thermostat is heating" (or cooling), a
-    history_stats sensor on it for the hours per day, a template that multiplies the hours by the power and the price,
-    and a utility meter to add it up. For a price that changes through the day, the template is the power times the
-    price sensor while the thermostat runs (0 otherwise), and the Integration helper adds it up hour by hour. An
-    example history_stats sensor is in docs/balancing-manual-registers.md ("Step 3").
-  - **Planned (#1564), not built yet:** entities for heating, cooling and fan runtime per day, and for runtime saved
-    compared with not using Climate Advisor, which only it can estimate from what it has learned. These entities don't
-    exist yet. When they ship, they come with an example template that rebuilds today's cost figure; then the built-in
-    per-kWh estimate is phased out: a Home Assistant repair notice runs for a few releases, then the estimate is
-    removed.
+  - **Today (#2066):** each zone has entities for the hours its heating, cooling and fan ran today. Ready-to-copy
+    examples turn them into money: electricity at one price, gas per therm or CCF, and a price that changes through
+    the day (docs/configuration-options.md, "Runtime today and your own cost figures"). Home Assistant's assistant
+    gives the same examples with the zone's own entities filled in.
+  - **Still there:** the built-in estimate from one flat electricity price (Energy Rate, Heating Power and Cooling
+    Power). The first example gives the same figure.
+  - **Planned, not built yet:** the built-in estimate is phased out: a Home Assistant repair notice runs for a few
+    releases, then the estimate is removed. Runtime saved compared with not using Climate Advisor (#1564), which only
+    it can estimate from what it has learned, gets its own entity.
 - **Device-specific code:** any Home Assistant entity can be an input, whether a switch, helper, binary sensor or
   template.
 
@@ -165,7 +161,7 @@ was the first.
 | Positional valve or damper % (#1813) | Covered by what's published | A TRV follows the zone's Heat Threshold; a positional damper follows a template on the room's comfort delta, gated by comfort demand. Closed as not planned |
 | Balancing follow-up, damper blueprint, damper positions (#1847) | Follow-up report: in, only Climate Advisor knows the before and after. Blueprint: in, planned for the official set. Damper positions as an input: waits until a home asks | — |
 | Rooms with their own ranges and priority (#1587) | Owned HVAC decision; needs the data bar | — |
-| Gas furnace cost (#1822) | Costing isn't owned | A template binary sensor for "the thermostat is heating", a history_stats sensor on it for hours per day, times the furnace's therms per hour and the rate, into a utility meter. Related work is tracked in #1564 |
+| Gas furnace cost (#1822) | Costing isn't owned; the runtime is shared | The gas example in docs/configuration-options.md, "Runtime today and your own cost figures": the zone's Heating runtime today times the furnace's therms per hour and the price, into a utility meter |
 | Time-of-use from a price integration (#891) | Generic input for the expensive hours: in | Today the time-of-use schedule can be switched on and off by an entity you pick |
 | Savings (#1564) | In: runtime saved is part of the costing plan (planned, not built yet) | — |
 | Schedules for workdays, shifts and holidays | No schedule engine | An automation sets the zone's Wake-up time, Bedtime and temperatures from a workday sensor, calendar or schedule helper (an official blueprint is planned, none ships yet) |

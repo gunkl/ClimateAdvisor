@@ -1253,6 +1253,15 @@
           }
         }
       },
+      "heating_runtime_today": {
+        "name": "Heating runtime today"
+      },
+      "cooling_runtime_today": {
+        "name": "Cooling runtime today"
+      },
+      "fan_runtime_today": {
+        "name": "Fan runtime today"
+      },
       "room_comfort_demand": {
         "name": "{room} comfort demand",
         "state": {

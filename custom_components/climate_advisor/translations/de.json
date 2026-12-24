@@ -1253,6 +1253,15 @@
           }
         }
       },
+      "heating_runtime_today": {
+        "name": "Heizlaufzeit heute"
+      },
+      "cooling_runtime_today": {
+        "name": "Kühllaufzeit heute"
+      },
+      "fan_runtime_today": {
+        "name": "Lüfterlaufzeit heute"
+      },
       "room_comfort_demand": {
         "name": "{room} Komfortbedarf",
         "state": {

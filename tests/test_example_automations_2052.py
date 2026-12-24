@@ -61,6 +61,19 @@ def _is_automation(text: str) -> bool:
     return isinstance(body, dict) and bool({"automation", "script", "action", "actions"} & set(body))
 
 
+def _is_template(text: str) -> bool:
+    """Template sensors with the helpers that add them up, for the costs (Issue #2066)."""
+    body = yaml.safe_load(text)
+    return isinstance(body, dict) and "template" in body
+
+
+def _made_by(text: str) -> set[str]:
+    """The entities a template example creates and then reads itself."""
+    body = yaml.safe_load(text)
+    rows = [row for block in body.get("template", []) for row in block.get("sensor", [])] + body.get("sensor", [])
+    return {f"sensor.{_slug(row['name']).replace('-', '_')}" for row in rows}
+
+
 def _doc_values(example: ge.GuideExample) -> dict[str, str]:
     """The values the documentation prints: a zone titled "Living Room" with a room "Office"."""
     values = {ge.ENTRY_ID: "YOUR_ZONE", ge.ROOM_DEMAND: "sensor.living_room_office_comfort_demand"}
@@ -132,11 +145,11 @@ def test_every_entity_is_the_zones_own_or_a_clear_placeholder(guide_id, example)
     entities = set(example.zone_values) - {ge.ENTRY_ID, ge.ROOM_DEMAND}
     assert entities <= set(ah.FEATURE_GUIDES[guide_id].entities)
     text = ge.render(example, {}, "fahrenheit")
-    assert "[[" not in text and _is_automation(text)
+    assert "[[" not in text and (_is_automation(text) or _is_template(text))
     domains = "|".join({v.partition(".")[0] for v in (*example.yours, *entities)} | {"sensor", "binary_sensor"})
     used = set(re.findall(rf"\b(?:{domains})\.(?!turn_|set_|select_|open_|close_)[a-z]\w+", text))
     zone_own = {v for v in used if v.partition(".")[2].startswith("your_zone_")}
-    assert used - zone_own == set(example.yours)
+    assert used - zone_own - _made_by(text) == set(example.yours)
     assert all(v.partition(".")[2].startswith("your_") for v in example.yours)
 
 

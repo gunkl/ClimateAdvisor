@@ -626,6 +626,7 @@ from .room_steering import uses_room_steering
 from .room_targets import ComfortTally, restored_tally, room_comfort_from_state, room_comfort_to_state
 from .room_tracker import RoomDemandTracker, read_room_temps_f
 from .rooms import fire_room, main_indoor_entity, stored_rooms
+from .runtime_today import RuntimeToday
 from .safety_hold import HOLD_AWAY_OFF, HOLD_FULL_OFF, SafetyHold
 from .schedule_times import (
     CONF_SLEEP_TIME,
@@ -1696,6 +1697,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     # #1230 R5c: heat/cool also accumulate into a per-mode field so the optional daily cost estimate can use
     # each mode's own power rating. hvac_runtime_minutes stays the combined total.
     arrival: ArrivalWindowLive | None = None  # Issue #1981; class default as below
+    runtime_today: RuntimeToday | None = None  # Issue #2066: set by the sensor platform; class default as below
     early: EarlyStartLive | None = None  # Issues #2004 / #2008: "Start early"; class default as below
     awake: AwakeScheduleLive | None = None  # Issue #2008; class default for partially built coordinators in tests
     _RUNTIME_MODE_FIELD: dict[str, str] = {
@@ -19284,6 +19286,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # did, and additionally flushes fan_only's own counter when that's the
             # active mode. No-ops safely if no session is active.
             self._flush_runtime_for_mode(self._hvac_session_mode)
+            if self.runtime_today is not None:
+                self.runtime_today.step_fan()  # Issue #2066
             # Watchdog: if HVAC ran significantly but no thermal observations were recorded, warn
             if self._today_record.hvac_runtime_minutes > 30.0 and self._today_record.thermal_session_count == 0:
                 # Issue #1775: the heating/cooling cycle path logs "Thermal HVAC cycle excluded" (one line per
@@ -29083,6 +29087,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     async def _persist_runtime_and_state(self) -> None:
         """Flush the active session's runtime into today's record, then save the state file (Issue #1434)."""
         self._flush_runtime_for_mode(self._hvac_session_mode)
+        if self.runtime_today is not None:
+            self.runtime_today.step_fan()  # Issue #2066
         await self._async_save_state()
 
     async def _persist_chart_log(self) -> None:

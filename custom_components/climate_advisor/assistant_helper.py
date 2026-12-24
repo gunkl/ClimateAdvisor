@@ -1755,15 +1755,29 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         ),
     ),
     "cost_estimate": FeatureGuide(
-        title="Daily energy cost estimate",
-        summary="A rough daily cost of heating and cooling from your energy rate and your system's power.",
-        steps=(GuideStep(("energy_rate", "heat_power_kw", "cool_power_kw")),),
-        doc="docs/configuration-options.md#learning--behavior",
-        aliases=("cost", "energy cost", "energy rate", "price"),
+        title="What heating and cooling cost",
+        summary="Climate Advisor shares how many hours the heating, the cooling and the fan ran today; Home Assistant "
+        "turns them into money with your own price, for electricity, gas or a price that changes through the day.",
+        steps=(
+            GuideStep(
+                note="Take the example that fits: electricity at one price, gas, or a changing electricity price. Put "
+                "in your own price and what your equipment uses per hour."
+            ),
+            GuideStep(
+                ("energy_rate", "heat_power_kw", "cool_power_kw"),
+                note="Only for a quick electricity figure on the Analysis tab, at one price: fill in these three.",
+            ),
+        ),
+        doc="docs/configuration-options.md#runtime-today-and-your-own-cost-figures-issue-2066",
+        entities=("sensor.heating_runtime_today", "sensor.cooling_runtime_today", "sensor.fan_runtime_today"),
+        aliases=("cost", "energy cost", "energy rate", "price", "gas cost", "runtime", "run time", "hours"),
         questions=(
             "What does heating cost me per day?",
             "Where do I enter my electricity price?",
             "How much money did it use today?",
+            "How do I work out my gas cost?",
+            "How many hours did the heating run today?",
+            "My electricity price changes every hour",
         ),
     ),
     "ai_investigator": FeatureGuide(

@@ -43,7 +43,7 @@ async def test_zone_is_a_service_device_with_categorized_entities(make_house) ->
     by_key = {e.unique_id.removeprefix(f"{entry_id}_"): e for e in entries}
     # 22 sensors, 2 switches (+ Thermal learning, #1545), Windows recommended (#1749), 2 times (#890),
     # 8 temperatures (#1915)
-    assert len(by_key) == 35, sorted(by_key)
+    assert len(by_key) == 38, sorted(by_key)
     for key, ent in by_key.items():
         assert ent.device_id == device.id, key
         expected_category = EntityCategory.DIAGNOSTIC if key in _DIAGNOSTIC else None

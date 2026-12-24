@@ -1257,6 +1257,8 @@ class DailyRecord:
     # implies heat/cool actually ran. Deliberately prefixed "thermostat_" to avoid
     # confusion with automation.py's unrelated WHF fan_runtime_minutes counter.
     thermostat_fan_only_runtime_minutes: float = 0.0
+    # Issue #2066: the whole-house fan's minutes, or the blower's without heating or cooling (runtime_today)
+    fan_runtime_minutes: float = 0.0
     occupancy_away_minutes: float = 0.0
     occupancy_mode: str = "home"
     door_window_pause_events: int = 0

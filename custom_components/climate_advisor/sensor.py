@@ -11,9 +11,9 @@ import logging
 from datetime import datetime
 from typing import Any, cast
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import PERCENTAGE, UnitOfTemperature
+from homeassistant.const import PERCENTAGE, UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -98,6 +98,7 @@ from .room_tracker import (
     room_unique_id,
 )
 from .rooms import stored_rooms
+from .runtime_today import KEY_COOLING, KEY_FAN, KEY_HEATING, RuntimeToday, runtime_day
 from .temperature import CELSIUS, FAHRENHEIT, convert_delta, display_delta, display_temp
 from .zone_registry import ClimateAdvisorConfigEntry
 
@@ -144,6 +145,16 @@ async def async_setup_entry(
     ]
     if zone_can_heat(coordinator):  # Issue #1987: not for a cool-only zone
         entities.append(ClimateAdvisorHeatingDemandSensor(coordinator, entry))
+
+    # Issue #2066: how long the equipment ran today, for the home's own energy and cost sums.
+    runtime = RuntimeToday(hass, coordinator)
+    coordinator.runtime_today = runtime
+    entry.async_on_unload(lambda: setattr(coordinator, "runtime_today", None))
+    entry.async_on_unload(runtime.async_start())
+    entities.extend(
+        ClimateAdvisorRuntimeTodaySensor(coordinator, entry, runtime, key)
+        for key in (KEY_HEATING, KEY_COOLING, KEY_FAN)
+    )
 
     # Issue #1353 (R3a PR 3): two sensors per room of the zone, fed by one tracker that lives as long as the entry.
     # A room deleted by any route leaves no entity behind (also removed when the options flow deletes it).
@@ -916,6 +927,54 @@ class ClimateAdvisorHeatingDemandSensor(ClimateAdvisorBaseSensor):
         before = self._answer
         if self._recompute() != before:
             self.async_write_ha_state()
+
+
+class ClimateAdvisorRuntimeTodaySensor(ClimateAdvisorBaseSensor, RestoreSensor):
+    """Hours the zone's heating, cooling or fan ran today (Issue #2066, ``runtime_today``), from zero every night.
+
+    After a crash today's record can be older than the last state written. The value then waits at that state until the
+    record passes it: a value that drops during the day reads as a new day to Home Assistant's statistics, which would
+    count the whole day again.
+    """
+
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_native_unit_of_measurement = UnitOfTime.HOURS
+    _attr_suggested_display_precision = 2
+
+    def __init__(
+        self, coordinator: ClimateAdvisorCoordinator, entry: ConfigEntry, runtime: RuntimeToday, key: str
+    ) -> None:
+        """Initialize one runtime sensor."""
+        super().__init__(coordinator, entry, key)
+        self._runtime = runtime
+        self._key = key
+        self._restored: tuple[str, float] | None = None  # (day, hours) of the last state before the start
+
+    @property
+    def native_value(self) -> float | None:
+        """Hours so far today; unknown while the thermostat has never reported heating or cooling."""
+        hours = self._runtime.hours(self._key)
+        if hours is None or self._restored is None:
+            return hours
+        day, restored = self._restored
+        if day != runtime_day(dt_util.now()) or hours >= restored:
+            self._restored = None
+            return hours
+        return restored
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        state, data = await self.async_get_last_state(), await self.async_get_last_sensor_data()
+        if state is not None and data is not None and isinstance(data.native_value, int | float):
+            self._restored = (runtime_day(state.last_updated), float(data.native_value))
+        self.async_on_remove(self._runtime.async_add_listener(self._refresh))
+        self.async_on_remove(self.coordinator.async_add_windows_recommendation_listener(self._refresh))
+
+    @callback
+    def _refresh(self) -> None:
+        """The equipment changed, or the 5-minute tick."""
+        self.async_write_ha_state()
 
 
 class _ForecastTempSensor(ClimateAdvisorBaseSensor):

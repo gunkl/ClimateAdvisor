@@ -1253,6 +1253,15 @@
           }
         }
       },
+      "heating_runtime_today": {
+        "name": "Czas ogrzewania dzisiaj"
+      },
+      "cooling_runtime_today": {
+        "name": "Czas chłodzenia dzisiaj"
+      },
+      "fan_runtime_today": {
+        "name": "Czas pracy wentylatora dzisiaj"
+      },
       "room_comfort_demand": {
         "name": "{room} zapotrzebowanie na komfort",
         "state": {

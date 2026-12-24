@@ -1253,6 +1253,15 @@
           }
         }
       },
+      "heating_runtime_today": {
+        "name": "今日制热运行时间"
+      },
+      "cooling_runtime_today": {
+        "name": "今日制冷运行时间"
+      },
+      "fan_runtime_today": {
+        "name": "今日风扇运行时间"
+      },
       "room_comfort_demand": {
         "name": "{room} 舒适需求",
         "state": {

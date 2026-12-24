@@ -1253,6 +1253,15 @@
           }
         }
       },
+      "heating_runtime_today": {
+        "name": "आज हीटिंग चलने का समय"
+      },
+      "cooling_runtime_today": {
+        "name": "आज कूलिंग चलने का समय"
+      },
+      "fan_runtime_today": {
+        "name": "आज पंखा चलने का समय"
+      },
       "room_comfort_demand": {
         "name": "{room} आराम की माँग",
         "state": {

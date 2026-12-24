@@ -127,7 +127,7 @@
   "notify.heat_source_away_off_lifted": "실내 온도가 {limit}을(를) 넘어, 외출 중 꺼짐으로 설정된 {other}이(가) {source}이(가) 다시 응답할 때까지 이를 유지하도록 지금 {side, select, cool {냉방} other {난방}}합니다.",
   "notify.heat_source_full_off_held": "{source}이(가) 응답하지 않습니다. {other}은(는) 집에 아무도 없는 동안 완전히 꺼져 있으므로 {source}이(가) 다시 응답하거나 누군가 집에 올 때까지 이 구역은 난방도 냉방도 되지 않습니다. 겨울에는 배관이 얼 수 있습니다.",
   "notify.entity.awake_schedule_entity": "깨어 있는 시간 일정",
-  "notify.entity_consequence_awake_schedule": "Climate Advisor가 읽을 수 있을 때까지 평소의 기상 시간과 취침 시간이 적용됩니다.",
+  "notify.entity_consequence_awake_schedule": "이 상태가 5분 동안 계속되면 Climate Advisor가 다시 읽을 수 있을 때까지 직접 설정한 기상 시간과 취침 시간이 사용됩니다.",
   "notify.entity.comfort_period": "쾌적 시간대 일정",
   "notify.entity_consequence_comfort_period": "Climate Advisor가 켜져 있는지 알 수 없으므로 다시 응답할 때까지 평소 쾌적 온도가 적용됩니다.",
   "notify.entity.heating_output_entity": "'난방 출력' 엔티티",

@@ -111,6 +111,7 @@
   "briefing.tldr.occupancy_guest": "  在家狀態：有訪客，維持舒適溫度",
   "briefing.tldr.occupancy_vacation": "  在家狀態：度假，度假溫度啟用中",
   "briefing.tldr.occupancy_vacation_deep": "  在家狀態：度假，深度節能溫度啟用中",
+  "briefing.tldr.sleep_source": "  {source}",
   "briefing.tldr.tomorrow": "  明天：{trend}（{high}）",
   "briefing.tldr.windows_close_by": "  窗戶：{when}關窗",
   "briefing.tldr.windows_closed": "  窗戶：整天關閉",

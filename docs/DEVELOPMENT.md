@@ -346,7 +346,7 @@ re-staging files are in [claude.md, Pre-commit Hooks](../claude.md#pre-commit-ho
 | `nightly.yml` | see [§Nightly](DEVELOPMENT.md#nightly) | Scheduled runs | no |
 | `nightly-startup-check.yml` | `check` | Every 6 hours: files a `nightly-failure` issue for a scheduled nightly that never started (see [§Nightly](DEVELOPMENT.md#nightly), #1848) | no |
 | `ha-compare-weekly.yml` | `compare` | Every golden on FakeHass and on real HA, with a diff report | no |
-| `badges.yml` | `unit`, `ha`, `publish` | Both tiers with coverage, then the README badges (see [§Test badges](DEVELOPMENT.md#test-badges)) | no |
+| `badges.yml` | `unit (K/10)`, `ha`, `publish` | Both tiers with coverage, then the README badges (see [§Test badges](DEVELOPMENT.md#test-badges)) | no |
 
 If tests pass locally but fail in CI, check that any new test dependency is in the `test` group and that `uv.lock` was
 regenerated, because CI uses `--locked`.
@@ -485,7 +485,7 @@ posting the one comment. On failure, the job summary says why (`autodiag_failure
 ## Test badges
 
 The README's second badge row (Issue #1343) shows every test layer, in the same `flat-square` style as the version
-badges. `badges.yml` builds them once a day at 07:37 UTC (after the nightly) and by hand, not on every push to `main`: it re-runs both tiers with coverage (about 13 min), and the badges change little between merges. It is
+badges. `badges.yml` builds them once a day at 07:37 UTC (after the nightly) and by hand, not on every push to `main`: it re-runs both tiers with coverage, and the badges change little between merges. It is
 not a required check and never runs on PRs. (The PR jobs collect coverage too since Issue #1644, for the
 [coverage ratchet](DEVELOPMENT.md#coverage-and-typing-ratchets).)
 
@@ -498,12 +498,12 @@ not a required check and never runs on PRs. (The PR jobs collect coverage too si
 | goldens on real HA | `test_golden_on_real_ha` cases, minus the entries in `tools/sim_harness/realha_ledger.json` | `88 match · 5 triaged` |
 | nightly | GitHub's own status of `nightly.yml` on `main` (shields.io `github/actions/workflow/status`) | `passing` |
 
-- **Flow:** the `unit` and `ha` jobs run `scripts/test.py` with `--cov=custom_components/climate_advisor
+- **Flow:** the ten `unit (K/10)` jobs (the PR checks' slices) and `ha` run `scripts/test.py` with `--cov=custom_components/climate_advisor
   --cov-branch --junitxml=...` (`COVERAGE_FILE` per tier) and upload `reports/`. `publish` writes a coverage JSON per
   tier and a combined one, runs `python tools/badges.py --out badges` and force-pushes the files as a single commit
   to the `badges` branch. The README reads them through `img.shields.io/endpoint`.
 - **Honest by design:** a failing test still publishes, and the badge turns red with the failure count. A missing
-  report says `unknown` in grey; it never keeps an old green number.
+  report, or one missing unit slice, says `unknown` in grey; it never keeps an old green number.
 - **Colours:** coverage ≥90 brightgreen, ≥80 green, ≥70 yellowgreen, ≥60 yellow, ≥50 orange, below that red.
   Tier badges are brightgreen with no failures, otherwise red. The real-HA goldens badge is green while ledgered
   divergences exist.

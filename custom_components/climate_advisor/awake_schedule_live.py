@@ -6,6 +6,10 @@ the household is asleep right now, the new week waits for the next wake-up or be
 Issue #890, ``schedule_times.holds_until``). If the schedule cannot be read for ``UNREADABLE_GRACE_MINUTES``, the
 normal Wake-up time and Bedtime take over until it can.
 
+Issue #2055: what looks wrong in the schedule (``check_week``), and a schedule that cannot be read, are never silent:
+``view`` gives them to the dashboard and ``sync_notice`` keeps one Repairs notice per zone. Both are worked out from the
+times in use now, so they are still there after a restart and while the normal times stand in.
+
 What the zone runs on is ``Times``: a week (None: the fixed times only) and the normal times. ``_in_use`` is what the
 live config holds; ``_waiting`` is a newer one that is being held. ``_in_use`` is saved with the zone's state, so a
 restart compares the schedule with what the zone really did before it.
@@ -15,24 +19,30 @@ While neither has a week this module does nothing: the daily timers of ``coordin
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-from homeassistant.core import callback
+from homeassistant.core import CoreState, HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_point_in_time
 from homeassistant.util import dt as dt_util
 
+from . import i18n
 from .awake_schedule import (
     AWAKE_WEEK_KEY,
     Days,
     SleepPlan,
+    WeekFinding,
     build_plan,
+    check_week,
     days_from_stored,
     week_in_use,
 )
-from .const import CONF_AWAKE_SCHEDULE_ENTITY
+from .awake_schedule_text import finding_msg, own_times_msg, source_msg, unreadable_msg
+from .const import AWAKE_SCHEDULE_DOCS_URL, CONF_AWAKE_SCHEDULE_ENTITY, DOMAIN, ISSUE_AWAKE_SCHEDULE_CHECK
 from .schedule_times import (
     CONF_SLEEP_TIME,
     CONF_WAKE_TIME,
@@ -60,15 +70,35 @@ class Times(NamedTuple):
     wake: str
     bed: str
 
-    def plan(self) -> SleepPlan:
-        """The nights; without a week, the fixed times every day."""
+    def minutes(self) -> tuple[int, int]:
+        """The normal wake-up time and bedtime in minutes after midnight."""
         wake, bed = parse_schedule_time(self.wake), parse_schedule_time(self.bed)
         assert wake is not None and bed is not None  # narrowing: only normalized times are stored here
-        return build_plan(self.week or _NO_WEEK, wake.hour * 60 + wake.minute, bed.hour * 60 + bed.minute)
+        return wake.hour * 60 + wake.minute, bed.hour * 60 + bed.minute
+
+    def plan(self) -> SleepPlan:
+        """The nights; without a week, the fixed times every day."""
+        return build_plan(self.week or _NO_WEEK, *self.minutes())
 
 
 def _normal(data: Mapping[str, Any], key: str) -> str:
     return normalize_schedule_time(data.get(key)) or DEFAULT_SCHEDULE_TIMES[key]
+
+
+def _notice_prefix(entry_id: str) -> str:
+    return f"{ISSUE_AWAKE_SCHEDULE_CHECK}_{entry_id}_"
+
+
+def _notices(hass: HomeAssistant, entry_id: str) -> list[ir.IssueEntry]:
+    prefix = _notice_prefix(entry_id)
+    issues = ir.async_get(hass).issues.items()
+    return [issue for (domain, issue_id), issue in issues if domain == DOMAIN and issue_id.startswith(prefix)]
+
+
+def delete_notices(hass: HomeAssistant, entry_id: str) -> None:
+    """The zone was deleted: its notices go with it, the ignored ones too."""
+    for issue in _notices(hass, entry_id):
+        ir.async_delete_issue(hass, DOMAIN, issue.issue_id)
 
 
 class AwakeScheduleLive:
@@ -110,6 +140,117 @@ class AwakeScheduleLive:
         """The normal times the occupant has set, while a change of them is waiting here ({}: the config has them)."""
         waiting = self._waiting
         return {} if waiting is None else {CONF_WAKE_TIME: waiting.wake, CONF_SLEEP_TIME: waiting.bed}
+
+    # ---- what looks wrong, and where the times come from (Issue #2055) ----
+
+    @property
+    def schedule_name(self) -> str:
+        """The picked schedule as the household named it ("" when none is picked)."""
+        state = self._coord.hass.states.get(self._entity) if self._entity else None
+        return str(state.attributes.get("friendly_name") or self._entity) if state is not None else self._entity
+
+    @property
+    def standing_in(self) -> bool:
+        """A schedule is picked but could not be read, so the normal times run (now or from the next event)."""
+        stopped = self._unreadable_since is not None and bool(self._entity)
+        return stopped and (self._waiting or self._in_use).week is None
+
+    def findings(self) -> tuple[WeekFinding, ...]:
+        """What looks wrong in the week the zone runs on, or will from the next event."""
+        times = self._waiting or self._in_use
+        return check_week(times.week, *times.minutes()) if self._entity and times.week is not None else ()
+
+    def problems(self) -> list[tuple[tuple[int, ...], i18n.Msg]]:
+        """Every problem as (the weekdays it is about, its sentence)."""
+        if self.standing_in:
+            return [((), unreadable_msg(self.schedule_name))]
+        return [(finding.days, finding_msg(finding)) for finding in self.findings()]
+
+    def source(self) -> i18n.Msg:
+        """Where the wake-up time and bedtime come from, as a sentence."""
+        return source_msg(self.schedule_name, unreadable=self.standing_in)
+
+    def view(self) -> dict[str, Any]:
+        """For the dashboard: the source, the zone's own times while a schedule is picked, and the problems. A notice
+        the household ignored in Home Assistant is ignored here too."""
+        picked = bool(self._entity)
+        # (not while they stand in: "Turned off" would be untrue then, and the calendar shows them)
+        own = own_times_msg(*(self._waiting or self._in_use).minutes()) if picked and not self.standing_in else None
+        problems = self.problems()
+        return {
+            "from_schedule": picked,
+            "source_msg": self.source().to_wire(),
+            "own_times_msg": own.to_wire() if own is not None else None,
+            "problems": [{"days": list(days), "msg": msg.to_wire()} for days, msg in problems]
+            if problems and not self._ignored()
+            else [],
+        }
+
+    def _notice_id(self) -> str:
+        """The id carries the schedule, its week and the normal times, so "Ignore" holds until one of them changes."""
+        times = self._waiting or self._in_use
+        mark = hashlib.sha256(repr((self._entity, times.week, times.wake, times.bed)).encode()).hexdigest()[:12]
+        return _notice_prefix(self._coord._entry_id) + mark  # noqa: SLF001
+
+    def _ignored(self) -> bool:
+        try:
+            issue = ir.async_get(self._coord.hass).async_get_issue(DOMAIN, self._notice_id())
+            return issue is not None and issue.dismissed_version is not None
+        except Exception:  # noqa: BLE001 - without an answer the warning is shown
+            _LOGGER.debug("Could not read whether the awake schedule notice is ignored", exc_info=True)
+            return False
+
+    def sync_notice(self) -> None:
+        """Raise, reword or remove the zone's Repairs notice to match what looks wrong now. Never raises.
+
+        Not before Home Assistant has started: schedules may still be loading, and removing a notice forgets that the
+        household ignored it.
+        """
+        hass = self._coord.hass
+        if getattr(hass, "state", None) is not CoreState.running:
+            return
+        try:
+            self._sync_notice(hass)
+        except Exception:  # noqa: BLE001 - a notice must never break the schedule
+            _LOGGER.warning("The awake schedule notice could not be updated", exc_info=True)
+
+    def _sync_notice(self, hass: HomeAssistant) -> None:
+        problems = self.problems()
+        wanted = self._notice_id() if problems else None
+        shown = False
+        for issue in _notices(hass, self._coord._entry_id):  # noqa: SLF001
+            if issue.issue_id == wanted:
+                shown = issue.active
+            elif not (self.standing_in and issue.dismissed_version is not None):
+                # (an ignored one is kept while the schedule cannot be read: the same week may come back)
+                ir.async_delete_issue(hass, DOMAIN, issue.issue_id)
+                if not problems and issue.active:
+                    _LOGGER.info("Awake schedule notice removed: nothing looks wrong any more")
+        if wanted is None:
+            return
+        lang = i18n.hass_language(hass)
+        wake, bed = (self._waiting or self._in_use).minutes()
+        lines = [f"**{self.schedule_name}**", *(f"- {i18n.render(msg, lang)}" for _days, msg in problems)]
+        if not self.standing_in:
+            lines += ["", i18n.render(own_times_msg(wake, bed), lang)]
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            wanted,
+            data={"entry_id": self._coord._entry_id},  # noqa: SLF001
+            is_fixable=False,
+            is_persistent=False,  # worked out again after a restart; Home Assistant remembers "Ignore" by its id
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_AWAKE_SCHEDULE_CHECK,
+            translation_placeholders={
+                "zone": self._coord._indoor_zone_title(),  # noqa: SLF001
+                "findings": "\n".join(lines),
+                "docs_url": AWAKE_SCHEDULE_DOCS_URL,
+            },
+        )
+        if not shown:
+            kinds = "unreadable" if self.standing_in else ", ".join(finding.kind for finding in self.findings())
+            _LOGGER.info("Awake schedule notice raised: %s", kinds)
 
     # ---- life cycle ----
 
@@ -188,6 +329,7 @@ class AwakeScheduleLive:
         week = self._reader.week(entity_id)
         if week is None:
             self._unreadable_since = self._unreadable_since or dt_util.now()  # ``tick`` gives up after the grace
+            self.sync_notice()
             return
         self._unreadable_since = None
         self.propose((self._waiting or self._pending_fixed())._replace(week=week.days))
@@ -200,6 +342,10 @@ class AwakeScheduleLive:
 
     def tick(self, now: datetime) -> None:
         """Every few minutes: a schedule that stayed unreadable gives way to the normal times."""
+        self._give_up_after_grace(now)
+        self.sync_notice()
+
+    def _give_up_after_grace(self, now: datetime) -> None:
         since = self._unreadable_since
         if since is None or (self._waiting or self._in_use).week is None or not self._coord.hass.is_running:
             return
@@ -226,6 +372,7 @@ class AwakeScheduleLive:
             )
         self._coord._spawn(self._coord._async_save_state())  # noqa: SLF001 - a restart must know what is in use
         self._coord.async_update_listeners()
+        self.sync_notice()
 
     def _write(self, times: Times) -> None:
         config = self._coord.config

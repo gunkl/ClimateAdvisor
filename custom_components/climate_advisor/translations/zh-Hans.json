@@ -137,7 +137,7 @@
       },
       "schedule": {
         "title": "每日计划",
-        "description": "设置家人的作息计划，让 Climate Advisor 知道何时预热、预冷以及发送简报。",
+        "description": "设置家人的作息计划，让 Climate Advisor 知道何时预热、预冷以及发送简报。不同的日子需要不同的时间？完成设置后，请在“配置 > 计划表”中选择 Home Assistant 时间表。",
         "data": {
           "zone_name": "区域名称",
           "wake_time": "起床时间",
@@ -518,21 +518,43 @@
       },
       "schedule": {
         "title": "每日计划",
-        "description": "设置家人的作息计划，让 Climate Advisor 知道何时预热、预冷以及发送简报。",
+        "description": "请先选择起床时间和就寝时间从哪里来。只有所选的一项有效，另一项会关闭。时间在下一页设置，到最后一页之前不会保存任何内容。",
         "data": {
-          "wake_time": "起床时间",
-          "sleep_time": "就寝时间",
-          "awake_schedule_entity": "清醒时间表",
+          "wake_bed_from": "起床和就寝时间来自",
           "awake_start_early": "起床前提前开始",
           "briefing_time": "每日简报时间"
         },
         "data_description": {
-          "wake_time": "家人通常起床的时间。Climate Advisor 会在此时间切换到舒适温度。",
-          "sleep_time": "家人通常上床睡觉的时间。Climate Advisor 会在此时间切换到离家/睡眠温度。",
-          "awake_schedule_entity": "可选。一个在家人清醒时开启的 Home Assistant 时间表，让每一天都有自己的时间：时间段的开始是当天的起床时间，结束是就寝时间。如果在午夜后就寝，请在第二天接着画这个时间段。少于 3 小时的间隔会被忽略。没有时间段的日子使用起床时间和就寝时间。",
-          "awake_start_early": "关闭：在起床时间开始供暖或制冷。开启：提前开始，让您起床时家里已达到舒适温度。仅在设置了清醒时间表时有效。",
+          "wake_bed_from": "每天相同的时间：您设置一个起床时间和一个就寝时间。Home Assistant 时间表：每天可以有不同的时间，Climate Advisor 自己的起床时间和就寝时间会关闭。舒适时段和分时电价调度器不决定起床或就寝时间。",
+          "awake_start_early": "关闭：在起床时间开始供暖或制冷。开启：提前开始，让您起床时家里已达到舒适温度。",
           "briefing_time": "发送每日气候简报通知的时间，简报包含当天的天气预报和空调计划。"
         }
+      },
+      "schedule_times": {
+        "title": "每天相同的时间",
+        "description": "这两个时间每天都适用。如果您之前使用 Home Assistant 时间表，提交后它会关闭。",
+        "data": {
+          "wake_time": "起床时间",
+          "sleep_time": "就寝时间"
+        },
+        "data_description": {
+          "wake_time": "家人通常起床的时间。Climate Advisor 会在此时间切换到舒适温度。",
+          "sleep_time": "家人通常上床睡觉的时间。Climate Advisor 会在此时间切换到离家/睡眠温度。"
+        }
+      },
+      "schedule_helper": {
+        "title": "Home Assistant 时间表",
+        "description": "选择您在 Home Assistant 中创建的时间表。它决定每天的起床时间和就寝时间。\n\n**画出您醒着的时间**：每天画一个时间段，从起床到睡觉。**留空的时间都是夜晚**，使用您的睡眠温度。夜晚不用画。\n\n时间表只决定时间。温度仍在“温度设定”中设置。\n\n{example}\n\n[如何创建，附示例]({docs_url})，也包括午夜后就寝或白天睡觉的情况。\n\n{own_times}要更改它们，请选择“每天相同的时间”并保存，然后再切换回来。",
+        "data": {
+          "awake_schedule_entity": "清醒时间表"
+        },
+        "data_description": {
+          "awake_schedule_entity": "包含家人清醒时间的 Home Assistant 时间表。保存之前，下一页会显示您的一周。"
+        }
+      },
+      "schedule_review": {
+        "title": "检查您的一周",
+        "description": "按照 {schedule}，您的一周是：\n\n{week}\n\n{check}\n\n提交即可保存。不对吗？请不要保存，关闭此窗口，在 Home Assistant 中修改时间表后再回来。"
       },
       "scheduler": {
         "title": "分时电价调度器",
@@ -806,6 +828,8 @@
       "invalid_notify_service": "必须为 domain.service 格式（例如 notify.mobile_app_phone）",
       "schedule_days_required": "请至少选择一天",
       "schedule_start_end_equal": "开始时间和结束时间必须不同",
+      "awake_schedule_empty": "此时间表是空的。请先在 Home Assistant 中画出您醒着的时间，或选择另一个时间表。",
+      "awake_schedule_unreadable": "Home Assistant 目前无法读取此时间表。请检查它是否仍然存在，或选择另一个时间表。",
       "period_heat_not_below_cool": "制热温度必须低于制冷温度。",
       "period_start_early_needs_schedule": "“提前开始”需要日程辅助元素，因为只有日程才能提前显示时间。",
       "shadow_same_as_primary": "对比引擎必须与预测引擎不同。请选择另一个引擎或“无”。",
@@ -900,6 +924,10 @@
     "linked_main_removed": {
       "title": "主区域已删除",
       "description": "{zone} 曾关联到 {main}，而后者已被删除。{zone} 恢复为普通区域，使用自己的在家状态和高峰时段设置。要关联到其他区域，请打开“配置”，然后选择“关联区域”。"
+    },
+    "awake_schedule_check": {
+      "title": "{zone}：请检查您的清醒时间表",
+      "description": "{findings}\n\n画出您醒着的时间：每天画一个时间段。留空的时间都是夜晚，使用您的睡眠温度。[如何绘制，附示例]({docs_url})。\n\n您的一周确实如此吗？请选择“忽略”。只有时间表或您自己的时间改变时，此通知才会再次出现。"
     },
     "reload_needed": {
       "title": "需要重新加载以应用配置更改。",
@@ -1499,6 +1527,12 @@
         "stay": "按计划继续",
         "comfort": "恢复舒适温度"
       }
+    },
+    "wake_bed_from": {
+      "options": {
+        "same_times": "每天相同的时间",
+        "ha_schedule": "Home Assistant 时间表"
+      }
     }
   },
   "services": {
@@ -1636,7 +1670,7 @@
       "message": "制热温度（{heat}）必须低于同一设置的制冷温度（{cool}）。未做任何更改。"
     },
     "set_by_awake_schedule": {
-      "message": "此时间由清醒时间表 {schedule} 决定。请在该时间表中更改，或在此区域的设置（配置 > 计划表）中清空“清醒时间表”，然后在这里设置时间。"
+      "message": "此时间由清醒时间表 {schedule} 决定。请在该时间表中更改，或在此区域的设置（配置 > 计划表）中选择“每天相同的时间”，然后在这里设置时间。"
     },
     "arrival_window_order": {
       "message": "最晚到家时间必须晚于最早时间。未做任何更改。"

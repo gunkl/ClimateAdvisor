@@ -8,10 +8,14 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.117"
+VERSION = "1.0.119"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
+# Issue #2055: the one place with the drawing rule and the examples (settings pages and the schedule notice link it).
+AWAKE_SCHEDULE_DOCS_URL = (
+    f"{GITHUB_REPO_URL}/blob/main/docs/configuration-options.md#different-times-per-day-with-a-schedule-issue-2008"
+)
 GITHUB_API_BASE = "https://api.github.com"
 GITHUB_CONTEXT_TIMEOUT = 5.0  # seconds — skip if API is slow
 GITHUB_ISSUES_LIMIT = 15  # max issues to include in context
@@ -1028,6 +1032,7 @@ ISSUE_THERMOSTAT_RECALIBRATION_NO_ALTERNATE = "thermostat_recalibration_no_alter
 RECAL_ISSUE_QUIET_DAYS = 7
 # Issue #1860: per-zone Repairs notice (``<this>_<entry_id>``) when the weather service offers no daily, twice-daily
 # or hourly forecast.
+ISSUE_AWAKE_SCHEDULE_CHECK = "awake_schedule_check"  # Issue #2055 (id + _<entry_id>_<mark of the week>)
 ISSUE_WEATHER_NO_FORECAST = "weather_no_forecast"
 ISSUE_LINKED_MAIN_REMOVED = "linked_main_removed"  # Issue #1986 (id + _<entry_id> of the room zone)
 
@@ -2000,10 +2005,8 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
     CONF_AWAKE_SCHEDULE_ENTITY: {  # Issue #2008
         "label": "Awake Schedule",
         "description": (
-            "Optional. A Home Assistant schedule that is on while your household is awake, so each day can "
-            "have its own times: the start of a block is that day's wake-up time and its end is the bedtime. "
-            "For a bedtime after midnight, continue the block on the next day. Gaps under 3 hours are "
-            "ignored. A day without a block uses the Wake-up Time and Bedtime."
+            "A Home Assistant schedule with the hours your household is awake. While one is set, it replaces the "
+            "Wake-up Time and Bedtime, which are turned off. Hours left empty are night, with your sleep temperatures."
         ),
         "category": "schedule",
     },
@@ -2019,7 +2022,7 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         "label": "Start Early for Wake-up",
         "description": (
             "Off: heating or cooling starts at the wake-up time. On: it starts ahead, so the house is at your "
-            "comfort temperature when you wake up. Works only with an Awake Schedule."
+            "comfort temperature when you wake up."
         ),
         "category": "schedule",
     },

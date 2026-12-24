@@ -137,7 +137,7 @@
       },
       "schedule": {
         "title": "Horario diario",
-        "description": "Define el horario de tu hogar para que Climate Advisor sepa cuándo calentar, enfriar y enviar resúmenes.",
+        "description": "Define el horario de tu hogar para que Climate Advisor sepa cuándo calentar, enfriar y enviar resúmenes. ¿Horas distintas según el día? Después de la configuración inicial, elige un horario de Home Assistant en Configurar > Horario.",
         "data": {
           "zone_name": "Nombre de la zona",
           "wake_time": "Hora de despertarse",
@@ -518,21 +518,43 @@
       },
       "schedule": {
         "title": "Horario diario",
-        "description": "Define el horario de tu hogar para que Climate Advisor sepa cuándo calentar, enfriar y enviar resúmenes.",
+        "description": "Elige primero de dónde salen tu hora de despertarse y tu hora de dormir. Solo cuenta esa opción; la otra se desactiva. La página siguiente fija las horas y no se guarda nada hasta la última página.",
         "data": {
-          "wake_time": "Hora de despertarse",
-          "sleep_time": "Hora de dormir",
-          "awake_schedule_entity": "Horario despierto",
+          "wake_bed_from": "Despertarse y dormir según",
           "awake_start_early": "Empezar antes para el despertar",
           "briefing_time": "Hora del resumen diario"
         },
         "data_description": {
-          "wake_time": "La hora a la que tu hogar suele despertarse. A esa hora, Climate Advisor cambia a tu temperatura de confort.",
-          "sleep_time": "La hora a la que tu hogar suele irse a dormir. A esa hora, Climate Advisor cambia a tu temperatura de ausencia/sueño.",
-          "awake_schedule_entity": "Opcional. Un horario de Home Assistant que está activado mientras tu hogar está despierto, para que cada día tenga sus propias horas: el inicio de un bloque es la hora de despertarse de ese día y su final es la hora de dormir. Si la hora de dormir es después de medianoche, continúa el bloque en el día siguiente. Los huecos de menos de 3 horas se ignoran. Un día sin bloque usa la hora de despertarse y la hora de dormir.",
-          "awake_start_early": "Desactivado: la calefacción o la refrigeración empieza a la hora de despertarse. Activado: empieza antes, para que la casa esté a tu temperatura de confort cuando te despiertes. Solo funciona con un Horario despierto.",
+          "wake_bed_from": "Las mismas horas todos los días: fijas una hora de despertarse y una hora de dormir. Un horario de Home Assistant: cada día puede tener sus propias horas, y la hora de despertarse y la hora de dormir de Climate Advisor se desactivan. Los Periodos de confort y el Programador de tarifas por franjas no fijan cuándo te despiertas ni cuándo te acuestas.",
+          "awake_start_early": "Desactivado: la calefacción o la refrigeración empieza a la hora de despertarse. Activado: empieza antes, para que la casa esté a tu temperatura de confort cuando te despiertes.",
           "briefing_time": "Cuándo enviar la notificación del resumen climático diario con la previsión del día y el plan de climatización."
         }
+      },
+      "schedule_times": {
+        "title": "Las mismas horas todos los días",
+        "description": "Estas dos horas se aplican todos los días. Si hasta ahora usabas un horario de Home Assistant, se desactiva al enviar.",
+        "data": {
+          "wake_time": "Hora de despertarse",
+          "sleep_time": "Hora de dormir"
+        },
+        "data_description": {
+          "wake_time": "La hora a la que tu hogar suele despertarse. A esa hora, Climate Advisor cambia a tu temperatura de confort.",
+          "sleep_time": "La hora a la que tu hogar suele irse a dormir. A esa hora, Climate Advisor cambia a tu temperatura de ausencia/sueño."
+        }
+      },
+      "schedule_helper": {
+        "title": "Un horario de Home Assistant",
+        "description": "Elige un horario que hayas creado en Home Assistant. Fija tu hora de despertarse y tu hora de dormir para cada día.\n\n**Dibuja las horas en que estás despierto:** un solo bloque por día, desde que te levantas hasta que te acuestas. **Todo lo que dejes vacío es noche**, con tus temperaturas de sueño. La noche no se dibuja.\n\nEl horario solo fija las horas. Las temperaturas siguen en Temperaturas objetivo.\n\n{example}\n\n[Cómo crear uno, con ejemplos]({docs_url}), también si te acuestas después de medianoche o duermes de día.\n\n{own_times} Para cambiarlas, elige Las mismas horas todos los días, guarda y vuelve al horario.",
+        "data": {
+          "awake_schedule_entity": "Horario despierto"
+        },
+        "data_description": {
+          "awake_schedule_entity": "El horario de Home Assistant con las horas en que tu hogar está despierto. La página siguiente te lee la semana antes de guardar nada."
+        }
+      },
+      "schedule_review": {
+        "title": "Revisa tu semana",
+        "description": "Tu semana según {schedule}:\n\n{week}\n\n{check}\n\nEnvía para guardar. ¿No es correcto? Cierra esta ventana sin guardar, cambia el horario en Home Assistant y vuelve."
       },
       "scheduler": {
         "title": "Programador de tarifas por franjas",
@@ -806,6 +828,8 @@
       "invalid_notify_service": "Debe tener el formato dominio.servicio (p. ej., notify.mobile_app_phone)",
       "schedule_days_required": "Selecciona al menos un día",
       "schedule_start_end_equal": "La hora de inicio y la de fin deben ser distintas",
+      "awake_schedule_empty": "Este horario está vacío. Dibuja primero en Home Assistant las horas en que estás despierto, o elige otro.",
+      "awake_schedule_unreadable": "Home Assistant no puede leer este horario ahora mismo. Comprueba que sigue existiendo, o elige otro.",
       "period_heat_not_below_cool": "La temperatura de calefacción debe ser inferior a la de refrigeración.",
       "period_start_early_needs_schedule": "«Empezar antes» necesita un ayudante de horario, porque solo un horario muestra sus horas por adelantado.",
       "shadow_same_as_primary": "El motor de comparación debe ser distinto del motor de predicción. Elige otro motor o Ninguno.",
@@ -900,6 +924,10 @@
     "linked_main_removed": {
       "title": "Se eliminó una zona principal",
       "description": "{zone} estaba vinculada a {main}, que se ha eliminado. {zone} vuelve a ser una zona normal y usa sus propios ajustes de presencia y de horas caras. Para vincularla a otra zona, abre Configurar y luego Zonas vinculadas."
+    },
+    "awake_schedule_check": {
+      "title": "{zone}: revisa tu horario despierto",
+      "description": "{findings}\n\nDibuja las horas en que estás despierto: un solo bloque por día. Todo lo que dejes vacío es noche, con tus temperaturas de sueño. [Cómo dibujarlo, con ejemplos]({docs_url}).\n\n¿Tu semana es realmente así? Elige Ignorar. Este aviso solo vuelve si cambian el horario o tus propias horas."
     },
     "reload_needed": {
       "title": "Es necesario recargar para aplicar los cambios de configuración.",
@@ -1499,6 +1527,12 @@
         "stay": "Seguir con el plan",
         "comfort": "Volver al confort"
       }
+    },
+    "wake_bed_from": {
+      "options": {
+        "same_times": "Las mismas horas todos los días",
+        "ha_schedule": "Un horario de Home Assistant"
+      }
     }
   },
   "services": {
@@ -1636,7 +1670,7 @@
       "message": "La temperatura de calefacción ({heat}) debe ser inferior a la temperatura de refrigeración ({cool}) del mismo ajuste. No se ha cambiado nada."
     },
     "set_by_awake_schedule": {
-      "message": "El horario despierto {schedule} fija esta hora. Cámbiala allí, o vacía «Horario despierto» en los ajustes de esta zona (Configurar > Horario) para fijar la hora aquí."
+      "message": "El horario despierto {schedule} fija esta hora. Cámbiala allí, o elige «Las mismas horas todos los días» en los ajustes de esta zona (Configurar > Horario) para fijar la hora aquí."
     },
     "arrival_window_order": {
       "message": "La hora de llegada más tardía debe ser posterior a la más temprana. No se cambió nada."

@@ -262,7 +262,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
         zone_coordinator = _resolve_zone_coordinator(hass, call)
         with log_capture.zone_scope(zone_coordinator.zone_label):
             try:
-                return {"week": zone_schedule_week(zone_coordinator.config)}
+                awake = zone_coordinator.awake
+                return {
+                    "week": zone_schedule_week(zone_coordinator.config),
+                    "sleep_times": awake.view() if awake is not None else None,  # Issue #2055
+                }
             except Exception as err:
                 raise _failed("get_schedule_week", err) from err
 

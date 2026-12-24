@@ -203,6 +203,7 @@ _NOT_SETTINGS = {
     # Issue #2004: fields of one comfort period (inside "comfort_periods"), not zone settings
     "period_manage",
     "delete_period",
+    "wake_bed_from",  # Issue #2055: opens the page with the two times or the one with the schedule
     "period_name",
     "period_entity",
     "period_heat",

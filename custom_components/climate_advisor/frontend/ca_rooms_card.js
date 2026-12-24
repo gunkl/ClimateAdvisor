@@ -140,7 +140,7 @@
     failed: function (reason) { return text('dashboard.week.failed', { reason: reason }); },
     watch: function (e) { return e.platform === 'schedule'; }, // editing a schedule helper updates its entity
     draw: function (card, payload) {
-      if (payload.week) card.view(payload.week, { head: card.actions, styleRoot: card.root });
+      if (payload.week) card.view(Object.assign({}, payload.week, { sleep_times: payload.sleep_times }), { head: card.actions, styleRoot: card.root });
       else card.say(text('dashboard.week.no_schedules'));
     },
     size: function () { return 6; },

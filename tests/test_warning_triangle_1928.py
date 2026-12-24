@@ -109,7 +109,7 @@ def test_the_shared_helper_exists_and_escapes_its_text() -> None:
     mark = _between(helper, "mark: function", "css:")
     assert 'aria-hidden="true"' in mark and "<button" not in mark
     # tap toggles, Escape and a click elsewhere close, one open at a time, events from inside a shadow root
-    bind = _between(helper, "function bind()", "})();")
+    bind = _between(helper, "function follow(", "})();")
     for frag in ("'mouseover'", "'focusin'", "'click'", "e.key === 'Escape'", "hide(open)"):
         assert frag in bind, frag
     assert "composedPath" in helper

@@ -137,7 +137,7 @@
       },
       "schedule": {
         "title": "Günlük zamanlama",
-        "description": "Climate Advisor'ın ne zaman ısıtıp soğutacağını ve özet göndereceğini bilmesi için hane zamanlamanızı belirleyin.",
+        "description": "Climate Advisor'ın ne zaman ısıtıp soğutacağını ve özet göndereceğini bilmesi için hane zamanlamanızı belirleyin. Farklı günlerde farklı saatler mi? Kurulumdan sonra Yapılandır > Zamanlama altında bir Home Assistant programı seçin.",
         "data": {
           "zone_name": "Bölge adı",
           "wake_time": "Uyanma saati",
@@ -518,21 +518,43 @@
       },
       "schedule": {
         "title": "Günlük zamanlama",
-        "description": "Climate Advisor'ın ne zaman ısıtıp soğutacağını ve özet göndereceğini bilmesi için hane zamanlamanızı belirleyin.",
+        "description": "Önce uyanma ve yatma saatinizin nereden geleceğini seçin. Yalnızca bu seçim geçerlidir; diğeri kapalıdır. Saatler sonraki sayfada ayarlanır ve son sayfadan önce hiçbir şey kaydedilmez.",
         "data": {
-          "wake_time": "Uyanma saati",
-          "sleep_time": "Yatma saati",
-          "awake_schedule_entity": "Uyanık olma programı",
+          "wake_bed_from": "Uyanma ve yatma kaynağı",
           "awake_start_early": "Uyanma için erken başla",
           "briefing_time": "Günlük özet saati"
         },
         "data_description": {
-          "wake_time": "Haneniz genellikle ne zaman uyanır. Climate Advisor bu saatte konfor sıcaklığınıza geçer.",
-          "sleep_time": "Haneniz genellikle ne zaman yatar. Climate Advisor bu saatte evde yokken/uyku sıcaklığınıza geçer.",
-          "awake_schedule_entity": "İsteğe bağlı. Haneniz uyanıkken açık olan bir Home Assistant programı; böylece her günün kendi saatleri olabilir: bir bloğun başlangıcı o günün uyanma saati, bitişi ise yatma saatidir. Gece yarısından sonra yatıyorsanız bloğu ertesi güne devam ettirin. 3 saatten kısa boşluklar yok sayılır. Bloğu olmayan bir gün, uyanma saatini ve yatma saatini kullanır.",
-          "awake_start_early": "Kapalı: ısıtma veya soğutma uyanma saatinde başlar. Açık: daha önce başlar, böylece uyandığınızda ev konfor sıcaklığınızda olur. Yalnızca Uyanık olma programı ile çalışır.",
+          "wake_bed_from": "Her gün aynı saatler: bir uyanma saati ve bir yatma saati ayarlarsınız. Bir Home Assistant programı: her günün kendi saatleri olabilir ve Climate Advisor'ın kendi uyanma saati ile yatma saati kapalıdır. Konfor dönemleri ve Tarife zamanlayıcı uyanma veya yatma saatini belirlemez.",
+          "awake_start_early": "Kapalı: ısıtma veya soğutma uyanma saatinde başlar. Açık: daha önce başlar, böylece uyandığınızda ev konfor sıcaklığınızda olur.",
           "briefing_time": "Günün tahmini ve HVAC planını içeren günlük iklim özeti bildiriminin ne zaman gönderileceği."
         }
+      },
+      "schedule_times": {
+        "title": "Her gün aynı saatler",
+        "description": "Bu iki saat her gün geçerlidir. Şimdiye kadar bir Home Assistant programı kullandıysanız, gönderdiğinizde kapatılır.",
+        "data": {
+          "wake_time": "Uyanma saati",
+          "sleep_time": "Yatma saati"
+        },
+        "data_description": {
+          "wake_time": "Haneniz genellikle ne zaman uyanır. Climate Advisor bu saatte konfor sıcaklığınıza geçer.",
+          "sleep_time": "Haneniz genellikle ne zaman yatar. Climate Advisor bu saatte evde yokken/uyku sıcaklığınıza geçer."
+        }
+      },
+      "schedule_helper": {
+        "title": "Bir Home Assistant programı",
+        "description": "Home Assistant'ta oluşturduğunuz bir programı seçin. Her gün için uyanma saatinizi ve yatma saatinizi bu program belirler.\n\n**Uyanık olduğunuz saatleri çizin:** kalkıştan yatışa kadar, günde tek blok. **Boş bıraktığınız her saat gecedir** ve uyku sıcaklıklarınız geçerlidir. Geceyi çizmezsiniz.\n\nProgram yalnızca saatleri belirler. Sıcaklıklar Hedef sıcaklıklar bölümünde kalır.\n\n{example}\n\n[Nasıl oluşturulur, örneklerle]({docs_url}); gece yarısından sonra yatıyor veya gündüz uyuyorsanız da.\n\n{own_times} Değiştirmek için Her gün aynı saatler seçeneğini seçip kaydedin, sonra programa geri dönün.",
+        "data": {
+          "awake_schedule_entity": "Uyanık olma programı"
+        },
+        "data_description": {
+          "awake_schedule_entity": "Hanenizin uyanık olduğu saatleri içeren Home Assistant programı. Bir şey kaydedilmeden önce sonraki sayfa haftanızı gösterir."
+        }
+      },
+      "schedule_review": {
+        "title": "Haftanızı kontrol edin",
+        "description": "{schedule} programına göre haftanız:\n\n{week}\n\n{check}\n\nKaydetmek için gönderin. Doğru değil mi? Bu pencereyi kaydetmeden kapatın, programı Home Assistant'ta değiştirin ve geri gelin."
       },
       "scheduler": {
         "title": "Tarife zamanlayıcı",
@@ -806,6 +828,8 @@
       "invalid_notify_service": "alan_adı.hizmet biçiminde olmalıdır (ör. notify.mobile_app_phone)",
       "schedule_days_required": "En az bir gün seçin",
       "schedule_start_end_equal": "Başlangıç ve bitiş saati farklı olmalıdır",
+      "awake_schedule_empty": "Bu program boş. Önce Home Assistant'ta uyanık olduğunuz saatleri çizin veya başka bir program seçin.",
+      "awake_schedule_unreadable": "Home Assistant şu anda bu programı okuyamıyor. Hâlâ var olduğunu kontrol edin veya başka bir program seçin.",
       "period_heat_not_below_cool": "Isıtma sıcaklığı soğutma sıcaklığından düşük olmalıdır.",
       "period_start_early_needs_schedule": "“Erken başla” için zamanlama yardımcısı gerekir, çünkü yalnızca bir zamanlama saatlerini önceden gösterir.",
       "shadow_same_as_primary": "Karşılaştırma motoru tahmin motorundan farklı olmalıdır. Başka bir motor seçin veya Yok'u seçin.",
@@ -900,6 +924,10 @@
     "linked_main_removed": {
       "title": "Bir ana bölge kaldırıldı",
       "description": "{zone}, silinen {main} bölgesine bağlıydı. {zone} yeniden normal bir bölge ve kendi evde olma ve puant saat ayarlarını kullanıyor. Başka bir bölgeye bağlamak için Yapılandır'ı, sonra Bağlı bölgeler'i açın."
+    },
+    "awake_schedule_check": {
+      "title": "{zone}: uyanık olma programınızı kontrol edin",
+      "description": "{findings}\n\nUyanık olduğunuz saatleri çizin: günde tek blok. Boş bıraktığınız her saat gecedir ve uyku sıcaklıklarınız geçerlidir. [Nasıl çizilir, örneklerle]({docs_url}).\n\nHaftanız gerçekten böyle mi? Yoksay'ı seçin. Bu bildirim yalnızca program veya kendi saatleriniz değişirse geri gelir."
     },
     "reload_needed": {
       "title": "Yapılandırma değişikliklerini uygulamak için yeniden yüklemek gerekir.",
@@ -1499,6 +1527,12 @@
         "stay": "Planda kal",
         "comfort": "Konfora geç"
       }
+    },
+    "wake_bed_from": {
+      "options": {
+        "same_times": "Her gün aynı saatler",
+        "ha_schedule": "Bir Home Assistant programı"
+      }
     }
   },
   "services": {
@@ -1636,7 +1670,7 @@
       "message": "Isıtma sıcaklığı ({heat}), aynı ayarın soğutma sıcaklığından ({cool}) düşük olmalıdır. Hiçbir şey değiştirilmedi."
     },
     "set_by_awake_schedule": {
-      "message": "Bu saati uyanık olma programı {schedule} belirliyor. Saati orada değiştirin veya burada ayarlamak için bu bölgenin ayarlarında (Yapılandır > Zamanlama) 'Uyanık olma programı' alanını boşaltın."
+      "message": "Bu saati uyanık olma programı {schedule} belirliyor. Saati orada değiştirin veya burada ayarlamak için bu bölgenin ayarlarında (Yapılandır > Zamanlama) 'Her gün aynı saatler' seçeneğini seçin."
     },
     "arrival_window_order": {
       "message": "En geç varış saati en erken saatten sonra olmalıdır. Hiçbir şey değiştirilmedi."

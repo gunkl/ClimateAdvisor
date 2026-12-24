@@ -137,7 +137,7 @@
       },
       "schedule": {
         "title": "Programma giornaliero",
-        "description": "Imposta gli orari della tua famiglia perché Climate Advisor sappia quando scaldare, raffreddare e inviare i riepiloghi.",
+        "description": "Imposta gli orari della tua famiglia perché Climate Advisor sappia quando scaldare, raffreddare e inviare i riepiloghi. Orari diversi in giorni diversi? Dopo la configurazione iniziale, scegli una pianificazione di Home Assistant in Configura > Programma.",
         "data": {
           "zone_name": "Nome della zona",
           "wake_time": "Ora della sveglia",
@@ -518,21 +518,43 @@
       },
       "schedule": {
         "title": "Programma giornaliero",
-        "description": "Imposta gli orari della tua famiglia perché Climate Advisor sappia quando scaldare, raffreddare e inviare i riepiloghi.",
+        "description": "Scegli prima da dove vengono l’ora della sveglia e l’ora di andare a letto. Conta solo questa scelta; l’altra è disattivata. La pagina successiva imposta gli orari e nulla viene salvato prima dell’ultima pagina.",
         "data": {
-          "wake_time": "Ora della sveglia",
-          "sleep_time": "Ora di andare a letto",
-          "awake_schedule_entity": "Pianificazione delle ore di veglia",
+          "wake_bed_from": "Sveglia e sonno secondo",
           "awake_start_early": "Inizia prima per la sveglia",
           "briefing_time": "Ora del riepilogo giornaliero"
         },
         "data_description": {
-          "wake_time": "L’ora in cui la tua famiglia di solito si sveglia. A quest’ora Climate Advisor passa alla temperatura di comfort.",
-          "sleep_time": "L’ora in cui la tua famiglia di solito va a letto. A quest’ora Climate Advisor passa alla temperatura di assenza/notturna.",
-          "awake_schedule_entity": "Facoltativo. Una pianificazione di Home Assistant attiva mentre la tua famiglia è sveglia, così ogni giorno può avere i propri orari: l’inizio di un blocco è l’ora della sveglia di quel giorno e la sua fine è l’ora di andare a letto. Se vai a letto dopo mezzanotte, continua il blocco nel giorno successivo. Gli intervalli inferiori a 3 ore vengono ignorati. Un giorno senza blocco usa l’ora della sveglia e l’ora di andare a letto.",
-          "awake_start_early": "Disattivato: il riscaldamento o il raffrescamento inizia all’ora della sveglia. Attivato: inizia prima, così la casa è alla tua temperatura di comfort quando ti svegli. Funziona solo con una Pianificazione delle ore di veglia.",
+          "wake_bed_from": "Stessi orari ogni giorno: imposti un’ora della sveglia e un’ora di andare a letto. Una pianificazione di Home Assistant: ogni giorno può avere i propri orari, e l’ora della sveglia e l’ora di andare a letto di Climate Advisor sono disattivate. I Periodi di comfort e il Pianificatore tariffe a fasce orarie non decidono quando ti svegli o vai a letto.",
+          "awake_start_early": "Disattivato: il riscaldamento o il raffrescamento inizia all’ora della sveglia. Attivato: inizia prima, così la casa è alla tua temperatura di comfort quando ti svegli.",
           "briefing_time": "Quando inviare la notifica del riepilogo climatico giornaliero con le previsioni del giorno e il piano di climatizzazione."
         }
+      },
+      "schedule_times": {
+        "title": "Stessi orari ogni giorno",
+        "description": "Questi due orari valgono ogni giorno. Se finora usavi una pianificazione di Home Assistant, viene disattivata quando invii.",
+        "data": {
+          "wake_time": "Ora della sveglia",
+          "sleep_time": "Ora di andare a letto"
+        },
+        "data_description": {
+          "wake_time": "L’ora in cui la tua famiglia di solito si sveglia. A quest’ora Climate Advisor passa alla temperatura di comfort.",
+          "sleep_time": "L’ora in cui la tua famiglia di solito va a letto. A quest’ora Climate Advisor passa alla temperatura di assenza/notturna."
+        }
+      },
+      "schedule_helper": {
+        "title": "Una pianificazione di Home Assistant",
+        "description": "Scegli una pianificazione che hai creato in Home Assistant. Decide l’ora della sveglia e l’ora di andare a letto di ogni giorno.\n\n**Disegna le ore in cui sei sveglio:** un solo blocco al giorno, da quando ti alzi a quando vai a letto. **Tutto ciò che lasci vuoto è notte**, con le tue temperature notturne. La notte non si disegna.\n\nLa pianificazione decide solo gli orari. Le temperature restano in Temperature impostate.\n\n{example}\n\n[Come crearne una, con esempi]({docs_url}), anche se vai a letto dopo mezzanotte o dormi di giorno.\n\n{own_times} Per cambiarli scegli Stessi orari ogni giorno, salva, poi torna alla pianificazione.",
+        "data": {
+          "awake_schedule_entity": "Pianificazione delle ore di veglia"
+        },
+        "data_description": {
+          "awake_schedule_entity": "La pianificazione di Home Assistant con le ore in cui la tua famiglia è sveglia. La pagina successiva ti mostra la settimana prima di salvare."
+        }
+      },
+      "schedule_review": {
+        "title": "Controlla la tua settimana",
+        "description": "La tua settimana secondo {schedule}:\n\n{week}\n\n{check}\n\nInvia per salvare. Non è giusta? Chiudi questa finestra senza salvare, modifica la pianificazione in Home Assistant e torna qui."
       },
       "scheduler": {
         "title": "Pianificatore tariffe a fasce orarie",
@@ -806,6 +828,8 @@
       "invalid_notify_service": "Deve avere il formato dominio.servizio (ad es. notify.mobile_app_phone)",
       "schedule_days_required": "Seleziona almeno un giorno",
       "schedule_start_end_equal": "L’ora di inizio e quella di fine devono essere diverse",
+      "awake_schedule_empty": "Questa pianificazione è vuota. Disegna prima in Home Assistant le ore in cui sei sveglio, oppure scegline un’altra.",
+      "awake_schedule_unreadable": "Home Assistant non riesce a leggere questa pianificazione in questo momento. Controlla che esista ancora, oppure scegline un’altra.",
       "period_heat_not_below_cool": "La temperatura di riscaldamento deve essere inferiore a quella di raffreddamento.",
       "period_start_early_needs_schedule": "«Inizia prima» richiede un aiutante pianificazione, perché solo una pianificazione mostra i suoi orari in anticipo.",
       "shadow_same_as_primary": "Il motore di confronto deve essere diverso dal motore di previsione. Scegli un altro motore o Nessuno.",
@@ -900,6 +924,10 @@
     "linked_main_removed": {
       "title": "Una zona principale è stata rimossa",
       "description": "{zone} era collegata a {main}, che è stata eliminata. {zone} è di nuovo una zona normale e usa le proprie impostazioni di presenza e ore di punta. Per collegarla a un'altra zona, apri Configura e poi Zone collegate."
+    },
+    "awake_schedule_check": {
+      "title": "{zone}: controlla la pianificazione delle ore di veglia",
+      "description": "{findings}\n\nDisegna le ore in cui sei sveglio: un solo blocco al giorno. Tutto ciò che lasci vuoto è notte, con le tue temperature notturne. [Come disegnarla, con esempi]({docs_url}).\n\nLa tua settimana è davvero così? Scegli Ignora. Questo avviso torna solo se cambiano la pianificazione o i tuoi orari."
     },
     "reload_needed": {
       "title": "Ricaricamento necessario per applicare le modifiche alla configurazione.",
@@ -1499,6 +1527,12 @@
         "stay": "Segui il piano",
         "comfort": "Torna al comfort"
       }
+    },
+    "wake_bed_from": {
+      "options": {
+        "same_times": "Stessi orari ogni giorno",
+        "ha_schedule": "Una pianificazione di Home Assistant"
+      }
     }
   },
   "services": {
@@ -1636,7 +1670,7 @@
       "message": "La temperatura di riscaldamento ({heat}) deve essere inferiore alla temperatura di raffrescamento ({cool}) della stessa impostazione. Non è stato modificato nulla."
     },
     "set_by_awake_schedule": {
-      "message": "Questo orario è deciso dalla pianificazione delle ore di veglia {schedule}. Modificalo lì, oppure svuota «Pianificazione delle ore di veglia» nelle impostazioni di questa zona (Configura > Programma) per impostarlo qui."
+      "message": "Questo orario è deciso dalla pianificazione delle ore di veglia {schedule}. Modificalo lì, oppure scegli «Stessi orari ogni giorno» nelle impostazioni di questa zona (Configura > Programma) per impostarlo qui."
     },
     "arrival_window_order": {
       "message": "L’ora di arrivo più tardi deve essere dopo quella più presto. Non è stato cambiato nulla."

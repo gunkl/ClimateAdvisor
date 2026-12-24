@@ -316,6 +316,7 @@
         case 'temp': return temp(p.f, p.unit, p.d, lang);
         case 'tdelta': return tempDelta(p.f, p.unit, p.d, lang);
         case 'time': return typeof p.ts === 'string' ? time(p.ts, lang) : BAD;
+        case 'clock': return wallTime(p.at, lang) || BAD;
         case 'date': return typeof p.ts === 'string' ? date(p.ts, lang) : BAD;
         case 'dur': return duration(p.s, lang);
         case 'list':

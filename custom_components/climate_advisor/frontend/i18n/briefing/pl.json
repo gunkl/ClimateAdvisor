@@ -111,6 +111,7 @@
   "briefing.tldr.occupancy_guest": "  Obecność: goście — komfort utrzymany",
   "briefing.tldr.occupancy_vacation": "  Obecność: wakacje — temperatury wakacyjne",
   "briefing.tldr.occupancy_vacation_deep": "  Obecność: wakacje — głębokie obniżenie",
+  "briefing.tldr.sleep_source": "  {source}",
   "briefing.tldr.tomorrow": "  Jutro: {trend} ({high})",
   "briefing.tldr.windows_close_by": "  Okna: zamknij do {when}",
   "briefing.tldr.windows_closed": "  Okna: zamknięte cały dzień",

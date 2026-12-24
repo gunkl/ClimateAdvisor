@@ -137,7 +137,7 @@
       },
       "schedule": {
         "title": "Tagesplan",
-        "description": "Lege den Zeitplan deines Haushalts fest, damit Climate Advisor weiß, wann es aufheizen, abkühlen und Briefings senden soll.",
+        "description": "Lege den Zeitplan deines Haushalts fest, damit Climate Advisor weiß, wann es aufheizen, abkühlen und Briefings senden soll. An verschiedenen Tagen verschiedene Zeiten? Wähle nach der Einrichtung einen Home-Assistant-Zeitplan unter Konfigurieren > Zeitplan.",
         "data": {
           "zone_name": "Zonenname",
           "wake_time": "Aufstehzeit",
@@ -518,21 +518,43 @@
       },
       "schedule": {
         "title": "Tagesplan",
-        "description": "Lege den Zeitplan deines Haushalts fest, damit Climate Advisor weiß, wann es aufheizen, abkühlen und Briefings senden soll.",
+        "description": "Wähle zuerst, woher Aufstehzeit und Schlafenszeit kommen. Nur diese Wahl zählt, die andere ist ausgeschaltet. Auf der nächsten Seite stellst du die Zeiten ein, und vor der letzten Seite wird nichts gespeichert.",
         "data": {
-          "wake_time": "Aufstehzeit",
-          "sleep_time": "Schlafenszeit",
-          "awake_schedule_entity": "Wachzeitplan",
+          "wake_bed_from": "Aufstehen und Schlafen nach",
           "awake_start_early": "Früher starten zum Aufstehen",
           "briefing_time": "Zeit für das Tagesbriefing"
         },
         "data_description": {
-          "wake_time": "Wann dein Haushalt normalerweise aufsteht. Climate Advisor wechselt zu diesem Zeitpunkt auf deine Komforttemperatur.",
-          "sleep_time": "Wann dein Haushalt normalerweise schlafen geht. Climate Advisor wechselt zu diesem Zeitpunkt auf deine Abwesenheits-/Schlaftemperatur.",
-          "awake_schedule_entity": "Optional. Ein Home-Assistant-Zeitplan, der eingeschaltet ist, solange dein Haushalt wach ist. So kann jeder Tag eigene Zeiten haben: Der Beginn eines Blocks ist die Aufstehzeit dieses Tages, sein Ende die Schlafenszeit. Liegt die Schlafenszeit nach Mitternacht, setze den Block am nächsten Tag fort. Lücken unter 3 Stunden werden ignoriert. Ein Tag ohne Block verwendet Aufstehzeit und Schlafenszeit.",
-          "awake_start_early": "Aus: Heizen oder Kühlen beginnt zur Aufstehzeit. Ein: Es beginnt vorher, sodass das Haus beim Aufstehen deine Komforttemperatur hat. Funktioniert nur mit einem Wachzeitplan.",
+          "wake_bed_from": "Jeden Tag dieselben Zeiten: Du stellst eine Aufstehzeit und eine Schlafenszeit ein. Ein Home-Assistant-Zeitplan: Jeder Tag kann eigene Zeiten haben, und die Aufstehzeit und Schlafenszeit von Climate Advisor sind ausgeschaltet. Komfortzeiten und der Tarif-Zeitplaner (TOU) legen weder Aufstehen noch Schlafen fest.",
+          "awake_start_early": "Aus: Heizen oder Kühlen beginnt zur Aufstehzeit. Ein: Es beginnt vorher, sodass das Haus beim Aufstehen deine Komforttemperatur hat.",
           "briefing_time": "Wann die tägliche Klima-Benachrichtigung mit der Wettervorhersage und dem Heizungs-/Kühlplan zugestellt wird."
         }
+      },
+      "schedule_times": {
+        "title": "Jeden Tag dieselben Zeiten",
+        "description": "Diese beiden Zeiten gelten jeden Tag. Hast du bisher einen Home-Assistant-Zeitplan benutzt, wird er beim Absenden ausgeschaltet.",
+        "data": {
+          "wake_time": "Aufstehzeit",
+          "sleep_time": "Schlafenszeit"
+        },
+        "data_description": {
+          "wake_time": "Wann dein Haushalt normalerweise aufsteht. Climate Advisor wechselt zu diesem Zeitpunkt auf deine Komforttemperatur.",
+          "sleep_time": "Wann dein Haushalt normalerweise schlafen geht. Climate Advisor wechselt zu diesem Zeitpunkt auf deine Abwesenheits-/Schlaftemperatur."
+        }
+      },
+      "schedule_helper": {
+        "title": "Ein Home-Assistant-Zeitplan",
+        "description": "Wähle einen Zeitplan, den du in Home Assistant angelegt hast. Er legt Aufstehzeit und Schlafenszeit für jeden Tag fest.\n\n**Zeichne die Stunden, in denen du wach bist:** ein Block pro Tag, vom Aufstehen bis zum Schlafengehen. **Alles, was leer bleibt, ist Nacht**, mit deinen Schlaftemperaturen. Die Nacht zeichnest du nicht.\n\nDer Zeitplan legt nur die Zeiten fest. Die Temperaturen bleiben unter Solltemperaturen.\n\n{example}\n\n[So legst du einen an, mit Beispielen]({docs_url}), auch für Schlafenszeiten nach Mitternacht oder wenn du tagsüber schläfst.\n\n{own_times} Zum Ändern wähle Jeden Tag dieselben Zeiten, speichere und wechsle dann zurück.",
+        "data": {
+          "awake_schedule_entity": "Wachzeitplan"
+        },
+        "data_description": {
+          "awake_schedule_entity": "Der Home-Assistant-Zeitplan mit den Stunden, in denen dein Haushalt wach ist. Die nächste Seite zeigt dir deine Woche, bevor etwas gespeichert wird."
+        }
+      },
+      "schedule_review": {
+        "title": "Prüfe deine Woche",
+        "description": "Deine Woche nach {schedule}:\n\n{week}\n\n{check}\n\nZum Speichern absenden. Stimmt nicht? Schließe dieses Fenster ohne zu speichern, ändere den Zeitplan in Home Assistant und komm zurück."
       },
       "scheduler": {
         "title": "Tarif-Zeitplaner (TOU)",
@@ -806,6 +828,8 @@
       "invalid_notify_service": "Muss im Format domain.service sein (z. B. notify.mobile_app_phone)",
       "schedule_days_required": "Wähle mindestens einen Tag aus",
       "schedule_start_end_equal": "Start- und Endzeit müssen sich unterscheiden",
+      "awake_schedule_empty": "Dieser Zeitplan ist leer. Zeichne zuerst in Home Assistant die Stunden, in denen du wach bist, oder wähle einen anderen.",
+      "awake_schedule_unreadable": "Home Assistant kann diesen Zeitplan gerade nicht lesen. Prüfe, ob es ihn noch gibt, oder wähle einen anderen.",
       "period_heat_not_below_cool": "Die Heiztemperatur muss unter der Kühltemperatur liegen.",
       "period_start_early_needs_schedule": "„Früher starten“ braucht einen Zeitplan-Helfer, denn nur ein Zeitplan zeigt seine Zeiten im Voraus.",
       "shadow_same_as_primary": "Die Vergleichs-Engine muss sich von der Vorhersage-Engine unterscheiden. Wähle eine andere Engine oder „Keine“.",
@@ -900,6 +924,10 @@
     "linked_main_removed": {
       "title": "Eine Hauptzone wurde entfernt",
       "description": "{zone} war mit {main} verknüpft; diese Zone wurde gelöscht. {zone} ist wieder eine normale Zone und nutzt die eigenen Einstellungen für Anwesenheit und teure Zeiten. Um sie mit einer anderen Zone zu verknüpfen, öffne „Konfigurieren“ und dann „Verknüpfte Zonen“."
+    },
+    "awake_schedule_check": {
+      "title": "{zone}: Prüfe deinen Wachzeitplan",
+      "description": "{findings}\n\nZeichne die Stunden, in denen du wach bist: ein Block pro Tag. Alles, was leer bleibt, ist Nacht, mit deinen Schlaftemperaturen. [So zeichnest du ihn, mit Beispielen]({docs_url}).\n\nIst deine Woche wirklich so? Wähle Ignorieren. Dieser Hinweis kommt nur wieder, wenn sich der Zeitplan oder deine eigenen Zeiten ändern."
     },
     "reload_needed": {
       "title": "Neuladen nötig, um Konfigurationsänderungen zu übernehmen.",
@@ -1499,6 +1527,12 @@
         "stay": "Beim Plan bleiben",
         "comfort": "Auf Komfort gehen"
       }
+    },
+    "wake_bed_from": {
+      "options": {
+        "same_times": "Jeden Tag dieselben Zeiten",
+        "ha_schedule": "Ein Home-Assistant-Zeitplan"
+      }
     }
   },
   "services": {
@@ -1636,7 +1670,7 @@
       "message": "Die Heiztemperatur ({heat}) muss niedriger sein als die Kühltemperatur ({cool}) derselben Einstellung. Es wurde nichts geändert."
     },
     "set_by_awake_schedule": {
-      "message": "Der Wachzeitplan {schedule} legt diese Zeit fest. Ändere sie dort oder leere „Wachzeitplan“ in den Einstellungen dieser Zone (Konfigurieren > Zeitplan), um die Zeit hier einzustellen."
+      "message": "Der Wachzeitplan {schedule} legt diese Zeit fest. Ändere sie dort oder wähle „Jeden Tag dieselben Zeiten“ in den Einstellungen dieser Zone (Konfigurieren > Zeitplan), um die Zeit hier einzustellen."
     },
     "arrival_window_order": {
       "message": "Die späteste Ankunftszeit muss nach der frühesten liegen. Es wurde nichts geändert."

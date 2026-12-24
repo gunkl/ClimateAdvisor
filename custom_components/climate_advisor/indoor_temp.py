@@ -65,6 +65,7 @@ from .const import (
     COMPANION_PROOF_FINER_RATIO,
     COMPANION_PROOF_MIN_ATTR_VALUES,
     COMPANION_PROOF_MIN_COMP_VALUES,
+    CONF_AWAKE_SCHEDULE_ENTITY,
     CONF_AWAY_STRATEGY_SECOND,
     CONF_BLOWER_BALANCE_LEARNING,
     CONF_BLOWER_BALANCE_RUNS,
@@ -95,6 +96,7 @@ from .const import (
 )
 from .linked_zones import LINK_KEYS, main_zone_id
 from .rooms import stored_rooms
+from .schedule_times import SCHEDULE_TIME_KEYS
 from .source_router import second_source_of
 from .temperature import is_sensor_stale, read_attribute_temp_f, read_sensor_state_f, stale_check_applies
 from .thermostat_recal import ThermostatRecal
@@ -712,8 +714,11 @@ def settings_row_applies(key: str, config: Mapping[str, Any]) -> bool:
     location and the heat source) only while a second thermostat is saved (``second_source_of``). The fireplace blower
     option (Issue #1882) only with a fireplace-room sensor and a forced-air thermostat (the main one, or the saved
     second one), the same facts ``AutomationEngine.forced_air_thermostat`` reads. The rooms' zone settings (Issue #1587)
-    only for a zone with rooms, the blower balancing ones only with a forced-air thermostat too.
+    only for a zone with rooms, the blower balancing ones only with a forced-air thermostat too. The zone's own wake-up
+    time and bedtime are turned off while a Home Assistant schedule is chosen (Issue #2055).
     """
+    if key in SCHEDULE_TIME_KEYS:
+        return not config.get(CONF_AWAKE_SCHEDULE_ENTITY)
     has_second = second_source_of(config, str(config.get("climate_entity") or ""), CONF_SECOND_CLIMATE_ENTITY)
     if key == CONF_FIREPLACE_BLOWER_CIRCULATION:
         if not config.get(CONF_FIREPLACE_ROOM_SENSOR):

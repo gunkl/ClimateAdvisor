@@ -1,6 +1,6 @@
 """Start early: when must heating or cooling start so the zone is at a temperature at a set time? (Issues #2004, #2008)
 
-Occupant view: a scheduled time (a comfort period's start, a wake-up from the awake schedule) normally means "start
+Occupant view: a scheduled time (a comfort period's start, the wake-up time) normally means "start
 being comfortable now". With "Start early" switched on for that schedule it means "be comfortable by now": Climate
 Advisor starts ahead of the time, by as long as this house needs at this outdoor temperature.
 
@@ -23,6 +23,7 @@ fire, a high-cost period), the reason. Rules that live here:
 * **Only the edge that needs work moves** (``EarlyStart.band``): warming up early never lets cooling start early.
 * **Latched**: once started it stays started until the set time, however fast the room warms, so the thermostat is not
   switched back and forth. A changed time or direction is a new start. ``blocked`` suspends it without unlatching.
+* **Real minutes**: leads are counted and instants compared in UTC, so a night the clocks change gets its full lead.
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from .const import (
@@ -175,17 +176,18 @@ class EarlyStarts:
         the thermostat follows the decision to start, not the clock. ``ramp``: how long after a wake-up the chart
         still draws the band opening; a zone warmed up early is drawn open from the wake-up on. A comfort period's
         start holds on for ``HANDOVER``, until the schedule helper has switched on."""
-        now = self.clock()
+        now, at = self.clock().astimezone(UTC), at.astimezone(UTC)
         for start in (*self.starts, *((self.done,) if self.done is not None else ())):
             if start.start_at is None or start.state not in (STATE_PLANNED, STATE_RUNNING):
                 continue
             if start.state == STATE_PLANNED and at <= now:
                 continue
+            ready_at, start_at = start.target.ready_at.astimezone(UTC), start.start_at.astimezone(UTC)
             if start.target.source == SOURCE_WAKE:
-                until = start.target.ready_at + ramp
+                until = ready_at + ramp
             else:
-                until = start.target.ready_at + (HANDOVER if start.state == STATE_RUNNING else timedelta(0))
-            if start.start_at <= at < until:
+                until = ready_at + (HANDOVER if start.state == STATE_RUNNING else timedelta(0))
+            if start_at <= at < until:
                 floor, ceiling = start.moved(floor, ceiling)
         return floor, ceiling
 
@@ -232,12 +234,15 @@ def resolve_early_start(
     """Whether to start now for ``target``, or when. ``latch`` is the running start's ``key`` from the last call.
     ``for_arrival``: the fixed lead of a home not learned yet grows with the degrees to make up."""
     idle = EarlyStart(STATE_NONE, target)
-    if indoor is None or now >= target.ready_at:
+    zone, now, ready_at = target.ready_at.tzinfo, now.astimezone(UTC), target.ready_at.astimezone(UTC)
+    if indoor is None or now >= ready_at:
         return idle
     active = STATE_RUNNING if blocked is None else STATE_BLOCKED
     if latch is not None and latch[:2] == (target.source, target.ready_at.isoformat()):
         unlearned = fixed_lead_minutes(thermal_model, house_stepper, heating_system, latch[2]) is not None
-        return EarlyStart(active, target, mode=latch[2], start_at=now, blocked=blocked, learning=unlearned)
+        return EarlyStart(
+            active, target, mode=latch[2], start_at=now.astimezone(zone), blocked=blocked, learning=unlearned
+        )
 
     model = thermal_model or {}
     confidence = model.get("confidence_k_passive", model.get("confidence", "none"))
@@ -252,7 +257,7 @@ def resolve_early_start(
         hours = (at - now).total_seconds() / 3600.0
         return _drifted(room, hours, _outdoor(at), k_passive, held_floor, held_ceiling)
 
-    at_time = _room_at(target.ready_at)
+    at_time = _room_at(ready_at)
     # Only an edge that the schedule itself moves: a room outside the held band is already being heated or cooled.
     if target.floor > held_floor and at_time < target.floor - EARLY_MIN_MOVE_F:
         mode, goal = MODE_HEAT, target.floor
@@ -280,12 +285,12 @@ def resolve_early_start(
             fallback_minutes=fallback,
             start_temp=start,
             target_temp=goal,
-            outdoor_temp=_outdoor(target.ready_at),
+            outdoor_temp=_outdoor(ready_at),
             k_passive=k_passive,
             cooling=mode == MODE_COOL,
             house_stepper=house_stepper,
             outdoor_at=outdoor_at,
-            event_ts=target.ready_at,
+            event_ts=ready_at,
             confidence=confidence,
             warn_label="Start early" if at <= now else None,
         )
@@ -294,15 +299,16 @@ def resolve_early_start(
     def _decision(state: str, at: datetime) -> EarlyStart:
         capped = _lead(at) >= EARLY_MAX_MINUTES
         why = blocked if state in (STATE_RUNNING, STATE_BLOCKED) else None
+        at = at.astimezone(zone)
         return EarlyStart(state, target, mode=mode, start_at=at, blocked=why, capped=capped, learning=fixed is not None)
 
     def _due(at: datetime) -> bool:
-        return at + timedelta(minutes=_lead(at)) >= target.ready_at
+        return at + timedelta(minutes=_lead(at)) >= ready_at
 
     if _due(now):
         return _decision(active, now)
     # Later start = colder (warmer) room = longer lead, so "due" flips once: bisect to the 5-minute check.
-    lo, hi = max(now, target.ready_at - timedelta(minutes=EARLY_MAX_MINUTES)), target.ready_at
+    lo, hi = max(now, ready_at - timedelta(minutes=EARLY_MAX_MINUTES)), ready_at
     if _due(lo):
         return _decision(STATE_PLANNED, lo)
     while hi - lo > timedelta(minutes=5):

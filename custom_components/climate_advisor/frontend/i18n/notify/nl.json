@@ -127,7 +127,7 @@
   "notify.heat_source_away_off_lifted": "De kamer is voorbij {limit}, dus {other}, op Uit zolang er niemand thuis is, {side, select, cool {koelt} other {verwarmt}} nu om die vast te houden tot {source} weer reageert.",
   "notify.heat_source_full_off_held": "{source} reageert niet. {other} is helemaal uit zolang er niemand thuis is, dus niets verwarmt of koelt deze zone tot {source} weer reageert of er iemand thuis is. In de winter kunnen leidingen bevriezen.",
   "notify.entity.awake_schedule_entity": "Wakker-schema",
-  "notify.entity_consequence_awake_schedule": "Zolang Climate Advisor het niet kan lezen, gelden je normale wektijd en bedtijd.",
+  "notify.entity_consequence_awake_schedule": "Als dat 5 minuten zo blijft, worden je eigen wektijd en bedtijd gebruikt totdat Climate Advisor het weer kan lezen.",
   "notify.entity.comfort_period": "Schema van de comfortperiode",
   "notify.entity_consequence_comfort_period": "Climate Advisor kan niet zien of dit aan staat, dus gelden je normale comforttemperaturen tot het weer reageert.",
   "notify.entity.heating_output_entity": "Entiteit ‘verwarmingsvermogen’",

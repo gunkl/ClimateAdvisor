@@ -91,10 +91,6 @@ class Week:
         """True when no block is drawn on any day."""
         return not any(self.days)
 
-    def has_block_on(self, day: date) -> bool:
-        """True when a block is drawn on ``day``'s own weekday."""
-        return bool(self.days[day.weekday()])
-
     def blocks(self, start: datetime, end: datetime) -> list[Block]:
         """The blocks that touch ``[start, end)``, whole and in order, in ``start``'s timezone.
 
@@ -177,6 +173,32 @@ def week_from_response(raw: Any) -> Week | None:
     return Week(tuple(days))
 
 
+async def async_read_week(hass: HomeAssistant, entity_id: str) -> Week | None:
+    """The weekly plan of the schedule helper ``entity_id`` as it is now; None when it cannot be read."""
+    state = hass.states.get(entity_id)
+    if state is None or state.state == "unavailable":
+        return None
+    if not hass.services.has_service(SCHEDULE_DOMAIN, SERVICE_GET_SCHEDULE):
+        return None  # still starting: _on_service reads it
+    try:
+        # The only service this module sends, read-only (docs/HA-BOUNDARY-EXCEPTIONS.md §7): literal on purpose, so
+        # tests/test_service_call_choke_points.py can prove it.
+        response = await hass.services.async_call(
+            "schedule",
+            "get_schedule",
+            {"entity_id": entity_id},
+            blocking=True,
+            return_response=True,
+        )
+    except Exception:  # noqa: BLE001 - an unreadable helper must never break the zone: the caller falls back
+        _LOGGER.warning("The schedule %s could not be read", entity_id, exc_info=True)
+        return None
+    week = week_from_response(response.get(entity_id) if isinstance(response, Mapping) else None)
+    if week is None:
+        _LOGGER.warning("The schedule %s gave no usable weekly plan", entity_id)
+    return week
+
+
 class WeekScheduleReader:
     """The weekly plans of the watched schedule helpers, kept current for as long as the zone runs."""
 
@@ -248,7 +270,7 @@ class WeekScheduleReader:
         try:
             while True:
                 self._again.discard(entity_id)
-                week = await self._async_fetch(entity_id)
+                week = await async_read_week(self._hass, entity_id)
                 if self._closed or entity_id not in self._watched:
                     return
                 if entity_id not in self._again:
@@ -259,27 +281,3 @@ class WeekScheduleReader:
             return
         self._weeks[entity_id] = week
         self._on_change(entity_id)
-
-    async def _async_fetch(self, entity_id: str) -> Week | None:
-        state = self._hass.states.get(entity_id)
-        if state is None or state.state == "unavailable":
-            return None
-        if not self._hass.services.has_service(SCHEDULE_DOMAIN, SERVICE_GET_SCHEDULE):
-            return None  # still starting: _on_service reads it
-        try:
-            # The only service this module sends, read-only (docs/HA-BOUNDARY-EXCEPTIONS.md §7): literal on purpose, so
-            # tests/test_service_call_choke_points.py can prove it.
-            response = await self._hass.services.async_call(
-                "schedule",
-                "get_schedule",
-                {"entity_id": entity_id},
-                blocking=True,
-                return_response=True,
-            )
-        except Exception:  # noqa: BLE001 - an unreadable helper must never break the zone: the caller falls back
-            _LOGGER.warning("The schedule %s could not be read", entity_id, exc_info=True)
-            return None
-        week = week_from_response(response.get(entity_id) if isinstance(response, Mapping) else None)
-        if week is None:
-            _LOGGER.warning("The schedule %s gave no usable weekly plan", entity_id)
-        return week

@@ -17,6 +17,7 @@ Built a custom integration over the past several months that automates HVAC base
 - Occupancy-aware setbacks (home/away/vacation/guest), or heating off while nobody is home, never past the temperatures you call safe
 - Follows your week: comfort periods and a different wake-up and bedtime each day from your Home Assistant schedules, shown as a calendar. Say when you'll be back and it warms or cools the empty house ahead of time
 - Time-of-use: pre-heats or pre-cools before high-cost hours, then lowers or turns off heating and cooling during them
+- Heating, cooling and fan runtime today per zone, with copy-ready examples for your daily and monthly cost
 - Whole-house fan + HVAC fan-only ventilation support, with an economizer strategy (AC for the initial cool-down, free ventilation to maintain)
 - Physics-based thermal model built from your actual HVAC/ventilation/solar behavior via regression — gets more accurate the longer it runs, works even without HVAC cycles (passive decay observations alone can seed it)
 - Room balancing: per-room targets, the rooms that matter steer the thermostat, and advice on which register to adjust

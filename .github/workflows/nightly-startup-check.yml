@@ -1,16 +1,14 @@
 name: Nightly startup check
 
 # 2026-12-07 (run 47900163342): the scheduled nightly concluded "startup_failure" with no job, so its report-failure job
-# never ran and no issue was filed; GitHub did not send a workflow_run event for it either, so the auto-diagnosis did
-# not start (nightly-autofix.yml has a run for every other completed nightly, none for that one). This workflow looks
+# never ran and no issue was filed. This workflow looks
 # back over the scheduled nightly runs of the last few days, on its own schedule, and files a nightly-failure issue for
 # each one that never started (startup_failure, or a failed run with no job at all; a cancelled run with no job was
 # cancelled by a person while queued, so it is left out).
 #
 # - Never twice: a run is skipped when an issue or comment by this repository's bot already carries its
 #   `<!-- nightly-startup-failure: <run id> -->` marker; a repeat comments on the open issue with the same signature.
-# - No pointless diagnosis: the issue carries no `nightly-run` marker, so nightly-autofix.yml never picks it (and an
-#   issue created with GITHUB_TOKEN starts no workflow). A startup failure has no logs to diagnose.
+# - The issue carries no `nightly-run` marker: a startup failure has no logs.
 # - The next green scheduled nightly closes it (close-resolved in nightly.yml).
 # The look-back (LOOKBACK_HOURS) is far longer than the interval, so a check that itself fails to start is caught up
 # by the next one, and scheduled runs that GitHub starts hours late are still seen.
@@ -102,7 +100,7 @@ jobs:
           **Jobs:** none started ($conclusion)
 
           **What failed**
-          - The nightly run did not start, so no test ran and nothing could fail. There is nothing for the automatic diagnosis to read, so it does not run on this issue.
+          - The nightly run did not start, so no test ran and nothing could fail.
 
           <!-- nightly-signature: $sig -->
           <!-- nightly-startup-failure: $id -->")

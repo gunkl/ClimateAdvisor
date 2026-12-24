@@ -1,4 +1,4 @@
-"""Issue #1625: the nightly auto-diagnosis says why it could not run, without exposing the transcript or a token."""
+"""Issue #1625: a workflow's Claude step says why it could not run, without exposing the transcript or a token."""
 
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ def test_the_real_20_november_failure_shape_reads_as_unknown_without_text(tmp_pa
 
 
 def test_the_posted_text_cannot_carry_a_nightly_run_marker_or_any_html_comment_1760(tmp_path, monkeypatch, capsys):
-    """The comment is posted as github-actions[bot], which the auto-diagnosis trusts: the agent's words must not
+    """The comment is posted as github-actions[bot], which is trusted text: the agent's words must not
     be able to plant a `<!-- nightly-run: N -->` there."""
     marker = "<!-- nightly-run: 12345 -->"
     info = autodiag.summarize([_result(result=f"boom {marker} <!-- x --> <script>")])
@@ -139,14 +139,14 @@ def test_denials_mode_writes_the_summary_and_exits_cleanly(tmp_path, monkeypatch
     assert summary.read_text(encoding="utf-8") == out
 
 
-def test_the_workflow_lists_denials_after_every_diagnosis():
+def test_the_docs_refresh_lists_denials_after_every_run():
     import yaml
 
-    wf = yaml.safe_load((_SCRIPT.parent.parent / "workflows" / "nightly-autofix.yml").read_text(encoding="utf-8"))
-    steps = wf["jobs"]["diagnose"]["steps"]
+    wf = yaml.safe_load((_SCRIPT.parent.parent / "workflows" / "docs-refresh.yml").read_text(encoding="utf-8"))
+    steps = wf["jobs"]["refresh"]["steps"]
     names = [s.get("name") for s in steps]
-    i = names.index("List the tool calls the allow-list refused")
-    assert names.index("Diagnose and propose a fix") < i
+    i = names.index("Report what the agent was refused")
+    assert names.index("Update the docs and open a pull request") < i
     step = steps[i]
     assert "always()" in step["if"] and "--denials" in step["run"]
     assert step["env"]["EXEC_FILE"] == "${{ steps.claude.outputs.execution_file }}"

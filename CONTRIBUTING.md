@@ -96,7 +96,7 @@ A workflow (`.github/workflows/submission-check.yml`) reads every new issue and 
     - does it match a closed `wontfix` issue, or duplicate another issue?
   - **What the AI review knows:** the round, what the previous check said, and the names of the files you attached. Climate Advisor's diagnostics already hold your settings, setpoints, thermostat capabilities and versions, so it doesn't ask for those once the diagnostics are attached. It checks the docs before asking about a setting, and only calls two statements a conflict when it quotes both and they can't both be true.
 - **Limits:** the AI review runs for at most 10 submissions a day across the project. Each contributor gets at most 3 issues and 3 PRs a day, and 30 of each a month. Past a limit, the script checks still run, and the comment says the AI review is paused.
-- **Skipped:** the maintainer's own submissions, Dependabot, the nightly auto-diagnosis's fix PRs, and the nightly-failure issues.
+- **Skipped:** the maintainer's own submissions, Dependabot, the project's bots, and the nightly-failure issues.
 
 ## Branches and where a change goes
 
@@ -169,7 +169,7 @@ Ruff settings are in `pyproject.toml` (line length 120). The pre-commit hooks (`
 
 ### CI
 
-`validate.yml` (`validate-and-test`, `ha-real`), `hassfest.yml` and `hacs.yml` run on pushes and pull requests to both `main` and `0.8.x`. The required checks on `main` are `validate-and-test`, `ha-real` and `validate` (Hassfest). The nightly (`nightly.yml`) runs generated household days and the full real-HA tier and files an issue when it fails; `nightly-autofix.yml` then has Claude diagnose it and, when it can show a fix, open a draft PR for review. Details: [DEVELOPMENT.md, CI](docs/DEVELOPMENT.md#ci).
+`validate.yml` (`validate-and-test`, `ha-real`), `hassfest.yml` and `hacs.yml` run on pushes and pull requests to both `main` and `0.8.x`. The required checks on `main` are `validate-and-test`, `ha-real` and `validate` (Hassfest). The nightly (`nightly.yml`) runs generated household days and the full real-HA tier and files an issue when it fails. Details: [DEVELOPMENT.md, CI](docs/DEVELOPMENT.md#ci).
 
 
 ### Running everything CI runs

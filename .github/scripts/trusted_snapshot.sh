@@ -1,7 +1,6 @@
 # Issue #1760 / B5: the one definition of "text an agent with a write token may read" for public issues.
 #
-# Sourced (not executed) by the workflow steps that prepare what a Claude agent reads: nightly-autofix.yml and
-# quality-scale-report.yml. Anyone can comment on a public issue, so the agent reads a snapshot of the title, the body
+# Sourced (not executed) by the workflow step that prepares what a Claude agent reads (quality-scale-report.yml). Anyone can comment on a public issue, so the agent reads a snapshot of the title, the body
 # and the comments of TRUSTED_AUTHORS only, and is not given a tool to fetch the issue itself.
 #
 # Inputs (environment): GH_TOKEN, GH_REPO, TRUSTED_AUTHORS (space-separated logins, compared case-insensitively),

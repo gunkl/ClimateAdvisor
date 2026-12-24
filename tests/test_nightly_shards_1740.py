@@ -1,5 +1,5 @@
-"""Issue #1740: the nightly generated-days job in 4 shards, timeouts reported as timeouts, auto-diagnosis of a
-cancelled run, and closing resolved nightly-failure issues on a green run.
+"""Issue #1740: the nightly generated-days job in 4 shards, timeouts reported as timeouts, and closing
+resolved nightly-failure issues on a green run.
 
 Occupant first: nothing here changes a house. The nightly is how a rare household-day failure is found before a
 customer finds it, and on 2026-11-26 its generated-days job hit the 120-minute cap and was cancelled with nothing
@@ -28,7 +28,6 @@ from tools.sim_harness import replay
 
 _ROOT = Path(__file__).resolve().parent.parent
 _NIGHTLY = yaml.safe_load((_ROOT / ".github/workflows/nightly.yml").read_text(encoding="utf-8"))
-_AUTOFIX = yaml.safe_load((_ROOT / ".github/workflows/nightly-autofix.yml").read_text(encoding="utf-8"))
 _JOBS = _NIGHTLY["jobs"]
 _SHELL = pytest.mark.skipif(sys.platform == "win32", reason="runs the workflow's bash scripts")
 
@@ -197,7 +196,8 @@ case "$1 $2" in
   "label create") exit 0 ;;
   "api repos/o/r/check-runs/"*) n="${2#repos/o/r/check-runs/}"; cat "$d/annotations_${n%%/*}.txt" 2>/dev/null || true ;;
   "api repos/"*) cat "$d/jobs.tsv" ;;
-  "run view") cat "$d/log_$3_$4.txt" 2>/dev/null || true ;;
+  "api --allow-escape-sequences")
+    n="${3#repos/o/r/actions/jobs/}"; cat "$d/log_${n%/logs}.txt" 2>/dev/null || true ;;
   "issue list") cat "$d/issue_list.txt" 2>/dev/null || true ;;
   "issue view")
     # fail_<n>_<field>: that read fails like an API error; slow_labels_<n>: one write per label (as gh does), slowly
@@ -245,7 +245,7 @@ def _report(tmp_path: Path, rows: list[tuple], logs: dict[str, str] | None = Non
     fake = Path(e["FAKE_DIR"])
     (fake / "jobs.tsv").write_text("".join("\t".join(map(str, r)) + "\n" for r in rows), encoding="utf-8")
     for jid, text in (logs or {}).items():
-        (fake / f"log_--job_{jid}.txt").write_text(text, encoding="utf-8")
+        (fake / f"log_{jid}.txt").write_text(text, encoding="utf-8")
     cwd = tmp_path / "work"
     cwd.mkdir(parents=True, exist_ok=True)
     subprocess.run(
@@ -340,27 +340,6 @@ def test_the_jobs_query_yields_the_duration_the_script_reads():
     }
     out = subprocess.run(["jq", "-r", m.group(1)], input=json.dumps(sample), capture_output=True, text=True, check=True)
     assert out.stdout == "5\tgenerated-days (shard 1/4)\tcancelled\t7203\n8\tsurfaces (shard 3/4)\tcancelled\t0\n"
-
-
-# ── (3) auto-diagnosis accepts a cancelled run ───────────────────────────────────────────────────────────────────
-def test_autofix_runs_on_failure_or_cancelled_and_keeps_its_permissions():
-    job = _AUTOFIX["jobs"]["diagnose"]
-    cond = job["if"]
-    assert "workflow_run.conclusion == 'failure'" in cond and "workflow_run.conclusion == 'cancelled'" in cond
-    assert "workflow_dispatch" in cond
-    assert "success" not in cond
-    assert job["permissions"] == {
-        "contents": "write",
-        "pull-requests": "write",
-        "issues": "write",
-        "actions": "read",
-        "id-token": "write",
-    }
-    step = next(s for s in job["steps"] if s.get("id") == "claude")
-    prompt = step["with"]["prompt"]
-    assert "timed out or was cancelled after" in prompt and "RUNTIME" in prompt
-    assert "shard" in prompt and "earlier runs" in prompt
-    assert "Raising a timeout or editing the workflow is not yours to do" in prompt
 
 
 # ── close-resolved ───────────────────────────────────────────────────────────────────────────────────────────────

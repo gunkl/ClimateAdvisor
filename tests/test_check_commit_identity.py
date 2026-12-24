@@ -145,7 +145,7 @@ def test_every_claude_code_action_step_commits_as_github_actions_bot():
                     found += 1
                     assert step["with"]["bot_name"] == "github-actions[bot]", path.name
                     assert str(step["with"]["bot_id"]) == "41898282", path.name
-    assert found >= 6
+    assert found >= 5
 
 
 def test_validate_runs_the_check_on_the_pull_request_range():

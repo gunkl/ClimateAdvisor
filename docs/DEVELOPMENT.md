@@ -22,7 +22,7 @@ Home Assistant is covered in [SSH Setup](SSH-SETUP.md).
 | How do I run the simulator and its goldens? | `python tools/simulate.py` drives the real `AutomationEngine` (single-engine harness, #236). Goldens are locked by `MANIFEST.json`, and only `--sign` after human review changes them. | [§Simulator](DEVELOPMENT.md#simulator) |
 | How do I test time zones and Celsius, and what do I do when a time-zone or unit bug is found? | Mark the test `@pytest.mark.tz_sensitive` or `unit_sensitive`; PRs run the marked tests in 7 zone/unit combinations (`tz-matrix`), a nightly runs the whole unit tier in 3 and the goldens on a Celsius install. Set `TZ`, `CA_TEST_HA_TZ` and `CA_TEST_TEMP_UNIT=F\|C` to reproduce one locally. Issue #1970. | [§Time zones and units](DEVELOPMENT.md#time-zones-and-units-issue-1970) |
 | How do I check that background work cannot freeze Home Assistant? | Classify every new executor job in `tests/test_executor_job_registry_1728.py`. Run the loop-lag test with `python3 scripts/test.py ha tests_ha/test_loop_responsiveness_1728.py -n 0 -s -o log_level=WARNING`. Run `python tools/simulate.py --generate 5 --seeds 1 --perf-report` for the CPU report. Issue #1728. | [§Freeze guards](DEVELOPMENT.md#freeze-guards-issue-1728) |
-| What does the nightly run, and how do I hear about a failure? | It runs fresh-seed generated days (P1-P7 in four parallel shards, then P8) and the full real-HA tier. Each seed prints its timing and `peak_rss`. When any job fails, `report-failure` files an issue for that failure (label `nightly-failure`; a repeat of the same failure comments on it), and `nightly-autofix.yml` has Claude diagnose it (it reads only the owner's and the nightly bot's text, #1760) and, when it can show a fix, open a draft PR for review. | [§Nightly](DEVELOPMENT.md#nightly) |
+| What does the nightly run, and how do I hear about a failure? | It runs fresh-seed generated days (P1-P7 in four parallel shards, then P8) and the full real-HA tier. Each seed prints its timing and `peak_rss`. When any job fails, `report-failure` files an issue for that failure (label `nightly-failure`; a repeat of the same failure comments on it). | [§Nightly](DEVELOPMENT.md#nightly) |
 | Where do the README's test badges come from? | `badges.yml` runs both tiers with coverage and JUnit XML once a day (07:37 UTC) and by hand; `tools/badges.py` turns the reports and the real-HA ledger into shields.io endpoint JSON on the `badges` branch. The nightly badge is GitHub's workflow status. Issue #1343. | [§Test badges](DEVELOPMENT.md#test-badges) |
 | How do I keep a module's coverage from failing the coverage ratchet? | CI job `coverage` combines both tiers' coverage and fails when a module drops below its floor in `tools/coverage_floors.json` (or a new module is under 95 %). Raise floors with `python tools/coverage_ratchet.py update reports/coverage.json`. Issue #1644. | [§Coverage and typing ratchets](DEVELOPMENT.md#coverage-and-typing-ratchets) |
 | How do I pass the strict-typing check? | CI job `typing` runs strict mypy (Home Assistant's settings, `[tool.mypy]`); modules in `.strict-typing` must stay clean, newly clean and new modules must be listed. Run `uv run --locked --only-group test-ha python tools/typing_ratchet.py [--update]`. Issue #1645. | [§Coverage and typing ratchets](DEVELOPMENT.md#coverage-and-typing-ratchets) |
@@ -284,7 +284,7 @@ settings change that; unset, every run is exactly as before. The single list of 
 the list only falls. A scenario whose own `temp_unit` is already Celsius (every generated household) states its numbers in
   thermostat units and is never converted again. The run is skipped, successfully, when `main` has not moved since the last successful run
   (`tools/nightly_skip_check.py`); a manual run always runs. A failure files a `nightly-failure` issue naming the
-  combination and `nightly-autofix.yml` diagnoses it.
+  combination.
 - **Self-improving**: a fix for a time-zone or unit problem is recorded with `python tools/add_fix_entry.py ... --tag timezone`
   (or `--tag unit-system`); `tools/check_fix_markers.py` (lint job) fails when a tagged fix has no test that names its issue
   and carries `tz_sensitive` / `unit_sensitive`. When the nightly finds a failure that exists only in some combination:
@@ -374,68 +374,17 @@ regenerated, because CI uses `--locked`.
 | `close-resolved` | Runs only when all five other jobs succeeded, on the scheduled run (or a manual run of `main` with the default 12 seeds and 250 days). Open issues with the `nightly-failure` label and both hidden markers (so only ones the workflow filed) whose failed jobs (from the issue's "Jobs" line) are all jobs of this run get a comment linking the green run and are closed as completed; each close is logged. An issue `nightly-startup-check.yml` filed for a run that never started (its `nightly-startup-failure` marker) is closed the same way. An issue for a household-promise hit (seed-specific, so a green night with fresh seeds does not show it fixed) or one labelled `needs-human` stays open, as does anything it cannot read or that was not filed by the workflow. It needs only `issues: write`. |
 
 **A scheduled run that never starts** (#1848: run 47900163342 on 2026-12-07 concluded `startup_failure` with no job)
-has no `report-failure` job, and GitHub sent no `workflow_run` event for it (every other completed nightly has a
-`nightly-autofix.yml` run; that one has none), so nothing was filed. `nightly-startup-check.yml` runs every 6 hours (and
+has no `report-failure` job, so nothing was filed. `nightly-startup-check.yml` runs every 6 hours (and
 by hand), looks at this repository's scheduled `nightly.yml` runs on the default branch (read from the API: a schedule
 event has no repository payload) created in the last 72 hours, and files a `nightly-failure` issue for each that
 concluded `startup_failure`, or failed with no job (a cancelled run with no job was cancelled by a person while queued).
 It uses the same signature marker (one signature for every startup failure, so a repeat comments on the open issue)
 and adds `<!-- nightly-startup-failure: <run id> -->`; a run whose marker is already in an issue (any label) or comment by
 `github-actions[bot]` from the last 72 hours is skipped, and a failed read files nothing (the next check retries). The issue has no
-`nightly-run` marker, so the auto-diagnosis never picks it: there are no logs to read. `issues: write`, `actions: read`.
+`nightly-run` marker: there are no logs to read. `issues: write`, `actions: read`.
 
 To replay a failure, run `python tools/simulate.py --replay-generated <file>` on the downloaded artifact, or
 `--generate-day <day_seed> --profile <profile>` with the values from the log.
-
-### Automatic diagnosis (`nightly-autofix.yml`)
-
-When the nightly run finishes with a failure or is cancelled (a job over its time limit cancels the run; Issue #1740), `nightly-autofix.yml` finds that run's `nightly-failure` issue and runs Claude (`anthropics/claude-code-action`,
-logged in by workload identity federation, see below) with the project's investigation method: docs first, then the failed logs and a
-local reproduction, the root cause with evidence, the regression origin, and the mirror check. Claude posts one
-plain-English diagnosis comment on the issue. Only when it can demonstrate a fix (a regression test shown to fail
-without it, the version bump, CHANGELOG, fix_history, translations, `tools/validate.py`) does it open a **draft** PR
-whose body starts "Fixes #N."; otherwise it labels the issue `needs-human`. It never merges, deploys, pushes to `main`,
-edits workflows or goldens, or credits an AI as a commit author or co-author: the owner reviews the draft and decides. Run it by hand for one
-issue with **Actions → Nightly failure auto-diagnosis → Run workflow** (the issue number). For a timeout the prompt
-tells Claude the diagnosis is about runtime: which job and shard, how long it ran against earlier runs (`gh run list` /
-`gh run view --json jobs`), and what grew (per-seed timings, the `perf-report-<shard>` artifact, recent changes). It
-cannot edit workflows, so a raised cap or more shards is a proposal in the comment.
-
-**What it trusts (Issue #1760).** The agent holds a write token, and anyone can comment on a public issue, so nothing
-a stranger writes may reach it. The only trusted authors are the repository owner and `github-actions[bot]` (what
-`report-failure` writes as); collaborators and `claude[bot]` are not trusted for now. They are defined once, in the
-`TRUSTED_AUTHORS` variable of the "Find the issue" step, and one jq filter, in `.github/scripts/trusted_snapshot.sh`,
-applies it everywhere (the quality-scale report uses the same script).
-- **Trigger.** A `workflow_run` starts it only when the run is this repository's own `.github/workflows/nightly.yml`, on the default branch, started by the schedule or a manual dispatch (so a fork's same-named workflow cannot), and failed or was cancelled. The step then checks the chosen run again through the API (path, head repository, default branch, event), in both modes, because a run id is only text: a manual run with a run id that is not such a run fails; an automatic one ends. A manual dispatch needs write access anyway.
-- **Which issue.** Only open issues labelled `nightly-failure` that a trusted author opened. After a run, the issue must contain the exact `<!-- nightly-run: <run id> -->` marker in trusted text (its body, or a trusted comment: a repeat failure puts the marker in a `github-actions[bot]` comment; all comment pages are read; a bot comment counts only if it carries a `nightly-run` marker, so the #1625 failure report and other bot text are not read). `autodiag_failure.py` escapes `<` in what it posts, so the agent's own words cannot plant a marker. By hand, the input must be a number, the issue must carry the label and a trusted opener, and the run id is the last marker in trusted text; with none, or with anything else wrong, the run fails with a message and starts no agent. Automatic runs with nothing matching just end.
-- **What the agent reads.** Not the issue. The step writes a snapshot of its title, body and trusted comments, copies it into the checkout as `.autofix/issue.md` (inside the workspace, where the agent can read it, after checkout so it is not removed, and in `.git/info/exclude` so it is never committed), and the prompt tells the agent to read that file. This filtered snapshot is the security control.
-- **Permissions.** `--permission-mode default` denies whatever is not allowed. `gh` is limited to `gh run view` and `gh run download` of the selected run id (least privilege only: `gh run view <id> --job <job id>` can still show another run's job, but the agent has no way to list other runs or jobs; never `gh run list`: a fork's `pull_request` run of a same-named workflow file would be listed with attacker-chosen names, and a download lands in the workspace), `gh issue comment` and `gh issue edit` for the selected issue number only, and `gh pr create`; there is no `gh api` or `gh pr list`. The earlier-runs timings a timeout diagnosis compares with are computed by the find step from this repository's own schedule/manual nightly runs (last 14 on the default branch, from the API, each run's branch, event, time and conclusion with its jobs; best-effort, a failing call leaves a gap and a warning, never a failed step) and staged as `.autofix/recent_runs.tsv`. This is least privilege, not a boundary: the agent can still run python, uv and git, which can run arbitrary code, so the snapshot, not the allowlist, keeps hostile text away from it. The step scripts take every value from `env`, never from `${{ }}` inside `run:`.
-- **Open PRs.** The run skips an issue that an open PR already fixes ("Fixes #N"), but only PRs by a trusted author or `claude[bot]` count, so an outsider's PR cannot switch the diagnosis off. The checkout keeps no credentials (`persist-credentials: false`); the action pushes with its own app token.
-
-**When the diagnosis itself cannot run** (Issue #1625). The action hides Claude's output because the repo is public, so
-a failed Claude step used to leave only "is_error:true" in the log. A follow-up step now runs
-`.github/scripts/autodiag_failure.py`. It reads only the final error message from the action's `execution_file`
-(never the transcript), redacts anything token-like, and names the kind of failure: **authentication** (the federation login was
-refused), **out of credit** (the Anthropic organization behind the federation rule needs credit; #1764), **usage limit**, **API unavailable**, **turn limit** or
-**unknown**. It writes that to the job summary, comments it on the nightly-failure issue and labels the issue
-`needs-human`. `claude.yml` (the `@claude` responder) runs the same script on failure, writing only to its job summary.
-
-**Which tool calls the allow-list refused** (Issue #1764). After every diagnosis, `autodiag_failure.py --denials` lists
-the refused tool calls from the execution file's result in the job summary and log: the tool and a short, redacted form
-of its input only (never output or the transcript). Use it to tune the allow-list. The prompt asks the agent for one
-plain command per Bash call (no `cd`, no `;`, `&&` or `|`, no `>` redirection, no `VAR=value` prefix), to read logs
-with `gh run view <id> --log-failed` or `--log --job <job id>` directly and to search with the Grep tool: the four
-calls refused in #1848's diagnosis were all refused for their shell form, not for what they did (#1848).
-
-**When the diagnosis ends without a comment** (#1848). Run 48137493788 ended cleanly after 28 turns, posted nothing and
-labelled nothing, and the failure report above runs only on `failure()`. The step "Report a diagnosis that finished
-without a comment" runs after every diagnosis (`always()`), after the failure report. It is skipped when the failure
-report posted (that step's `posted` output is set only when its comment went up), so the two never both post. Otherwise,
-if `claude[bot]` has not created or edited a comment on the issue since the find step started (other
-`github-actions[bot]` comments, such as a re-run's "same failure again", do not count), it posts
-`autodiag_failure.py --no-comment` (the diagnosis finished, was stopped or ended with an error, from the Claude step's
-outcome, without one; the refused tool calls as `--denials` lists them, redacted, never the transcript; and the run
-link) and labels the issue `needs-human`.
 
 ### Submission check (`submission-check.yml`, Issue #1683)
 
@@ -443,7 +392,7 @@ Reads each new issue and pull request and posts one comment: what's missing and 
 
 | Job | Permissions | Does |
 |---|---|---|
-| `gate` | contents: read | From the event payload alone: skips the owner, Dependabot, `github-actions[bot]`, the nightly auto-diagnosis's fix PRs (`claude[bot]`, #1746; not even `/recheck` starts it there), `nightly-failure` issues and closed items. Takes the opening, an edit (body or title) or push by the author, a reply by the author, or `/recheck` by the owner. |
+| `gate` | contents: read | From the event payload alone: skips the owner, Dependabot, `github-actions[bot]`, the project's bots (#1746; not even `/recheck` starts it on their PRs), `nightly-failure` issues and closed items. Takes the opening, an edit (body or title) or push by the author, a reply by the author, or `/recheck` by the owner. |
 | `settle` | none | Waits 5 minutes. Concurrency group per submission with cancel-in-progress, so a newer change restarts the wait. |
 | `prepare` | contents, issues, pull-requests: read | Fetches the submission as it is now. Decides the round: two at most, counted from the hidden `<!-- submission-check round=… ai=… kind=… author=… -->` marker in its own comments; `/recheck` adds one. Runs the deterministic checks; from round 2 the author's replies count towards the form's parts, and the "use the form" request is not repeated (#1700). Works out the AI rate limits from the markers of the last 30 days of its comments (`ai=1`): 10 distinct submissions a day overall; per contributor, 3 a day and 30 a month of each kind. A submission counts once. Writes `check.json` and `submission.json`; the latter also carries `round`, `previous_check` (the sections of its last comment, read back) and `attachments` (file names and links from the body and the author's comments). |
 | `ai-review` | contents: read, id-token: write | Only when the limits allow. Sonnet through `claude-code-action`, given the job's read-only `GITHUB_TOKEN` and the tools `Read, Glob, Grep, Write`. The submission is only in `submission.json` and is never interpolated into the prompt. Writes `ai_review.json`: `findings`, plus `addressed` (what the update settled), `next_step` and `for_maintainer` (#1700). `continue-on-error`. |
@@ -457,7 +406,13 @@ access token that expires in about 10 minutes. The federation rule, organization
 the workflow are identifiers, not credentials: what the rule allows (this repository and its workflows) is configured
 in the Claude Console. No Claude secret is stored in the repository or its Actions secrets.
 (The `anthropic-wif-test.yml` check that exchanged a token on every push was removed; to test the rule, run
-**Actions → Nightly failure auto-diagnosis → Run workflow** for a nightly-failure issue.)
+**Actions → Docs refresh → Run workflow**.)
+
+**When a workflow's Claude step fails** (Issue #1625). `claude-code-action` hides Claude's output because the repo is
+public. `.github/scripts/autodiag_failure.py` reads only the final error message from the action's `execution_file`
+(never the transcript), redacts anything token-like, and names the kind of failure: **authentication** (the federation login was
+refused), **out of credit** (the Anthropic organization behind the federation rule needs credit; #1764), **usage limit**, **API unavailable**, **turn limit** or
+**unknown**. With `--denials` it lists the tool calls the allow-list refused, in a short, redacted form (#1764).
 
 **Pinned actions.** Every `uses:` is pinned to a full commit SHA with the version in a comment
 (`tests/test_ci_hardening_wiring.py` enforces it); Dependabot's weekly github-actions update moves the tagged ones.
@@ -477,7 +432,7 @@ the integration against Home Assistant's quality scale and posts one status comm
 
 It is read-only on the code: it never edits files, the checklist or labels. PRs that complete a rule tick it
 themselves (see claude.md, "Home Assistant Quality Scale: direction of travel"). It logs in the same way as the other
-Claude workflows. Like the auto-diagnosis, it never reads the public issue itself: a step first writes
+Claude workflows. It never reads the public issue itself: a step first writes
 `.quality-scale/issue.md` (the owner's and the status bots' text only, via `.github/scripts/trusted_snapshot.sh`) plus
 lists of merged PRs (number, merge time, author, title) and `quality-scale` issues (number, state, title), and the agent's only `gh` command is
 posting the one comment. On failure, the job summary says why (`autodiag_failure.py`).
@@ -606,7 +561,7 @@ function. The catch rate is caught / (caught + survived + no tests + suspicious)
 From then on a unit more than `tolerance` (1.0) points below its floor fails the run, as does a job that does not
 finish (timeout; while enforcement is off a timeout or cancellation goes to the step summary and files no issue), a stale waiver, and a changed `ROTATION_SLICES`. `"enforce_changed": true` additionally fails an
 unwaived surviving mutant in a changed function. A failure files a `nightly-failure` issue with `MUTATION-FAIL` lines
-(see below) which `nightly-autofix.yml` diagnoses like a nightly failure: each survivor becomes a missing-assertion
+(see below): each survivor becomes a missing-assertion
 test or a waiver.
 
 **Waivers** (`tools/mutation_waivers.json`) are for *equivalent* mutants only: the changed code behaves the same, so no

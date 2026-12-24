@@ -25,7 +25,6 @@ from tools import check_fix_markers, nightly_skip_check, tz_unit_matrix
 _ROOT = Path(__file__).resolve().parent.parent
 _VALIDATE = yaml.safe_load((_ROOT / ".github/workflows/validate.yml").read_text(encoding="utf-8"))
 _NIGHTLY = yaml.safe_load((_ROOT / ".github/workflows/nightly-tz-unit.yml").read_text(encoding="utf-8"))
-_AUTOFIX = yaml.safe_load((_ROOT / ".github/workflows/nightly-autofix.yml").read_text(encoding="utf-8"))
 
 
 # -- the settings take effect in the run --------------------------------------------------------------------------
@@ -179,12 +178,6 @@ def test_the_nightly_runs_the_listed_combinations_and_skips_when_nothing_changed
     assert any("Timezone/unit combination" in s.get("run", "") for s in job["steps"])
     report = _NIGHTLY["jobs"]["report-failure"]
     assert set(report["needs"]) == {"changes", "unit-full", "golden-celsius"}
-
-
-def test_the_autofix_workflow_listens_for_the_nightly_matrix():
-    assert _NIGHTLY["name"] in _AUTOFIX[True if True in _AUTOFIX else "on"]["workflow_run"]["workflows"]
-    cond = _AUTOFIX["jobs"]["diagnose"]["if"]
-    assert ".github/workflows/nightly-tz-unit.yml" in cond
 
 
 def test_the_markers_are_registered_in_both_tiers():

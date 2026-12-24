@@ -526,7 +526,7 @@
         },
         "data_description": {
           "wake_bed_from": "Las mismas horas todos los días: fijas una hora de despertarse y una hora de dormir. Un horario de Home Assistant: cada día puede tener sus propias horas, y la hora de despertarse y la hora de dormir de Climate Advisor se desactivan. Los Periodos de confort y el Programador de tarifas por franjas no fijan cuándo te despiertas ni cuándo te acuestas.",
-          "awake_start_early": "Desactivado: la calefacción o la refrigeración empieza a la hora de despertarse. Activado: empieza antes, para que la casa esté a tu temperatura de confort cuando te despiertes. Solo funciona con un Horario despierto.",
+          "awake_start_early": "Desactivado: la calefacción o la refrigeración empieza a la hora de despertarse. Activado: empieza antes, para que la casa esté a tu temperatura de confort cuando te despiertes.",
           "briefing_time": "Cuándo enviar la notificación del resumen climático diario con la previsión del día y el plan de climatización."
         }
       },
@@ -544,7 +544,7 @@
       },
       "schedule_helper": {
         "title": "Un horario de Home Assistant",
-        "description": "Elige un horario que hayas creado en Home Assistant. Fija tu hora de despertarse y tu hora de dormir para cada día.\n\n**Dibuja las horas en que estás despierto:** un solo tramo por día, desde que te levantas hasta que te acuestas. **Todo lo que dejes vacío es noche**, con tus temperaturas de sueño. La noche no se dibuja.\n\nEl horario solo fija las horas. Las temperaturas siguen en Temperaturas objetivo.\n\n{example}\n\n[Cómo crear uno, con ejemplos]({docs_url}), también si te acuestas después de medianoche o duermes de día.\n\n{own_times} Para cambiarlas, elige Las mismas horas todos los días, guarda y vuelve al horario.",
+        "description": "Elige un horario que hayas creado en Home Assistant. Fija tu hora de despertarse y tu hora de dormir para cada día.\n\n**Dibuja las horas en que estás despierto:** un solo bloque por día, desde que te levantas hasta que te acuestas. **Todo lo que dejes vacío es noche**, con tus temperaturas de sueño. La noche no se dibuja.\n\nEl horario solo fija las horas. Las temperaturas siguen en Temperaturas objetivo.\n\n{example}\n\n[Cómo crear uno, con ejemplos]({docs_url}), también si te acuestas después de medianoche o duermes de día.\n\n{own_times} Para cambiarlas, elige Las mismas horas todos los días, guarda y vuelve al horario.",
         "data": {
           "awake_schedule_entity": "Horario despierto"
         },
@@ -927,7 +927,7 @@
     },
     "awake_schedule_check": {
       "title": "{zone}: revisa tu horario despierto",
-      "description": "{findings}\n\nDibuja las horas en que estás despierto: un solo tramo por día. Todo lo que dejes vacío es noche, con tus temperaturas de sueño. [Cómo dibujarlo, con ejemplos]({docs_url}).\n\n¿Tu semana es realmente así? Elige Ignorar. Este aviso solo vuelve si cambian el horario o tus propias horas."
+      "description": "{findings}\n\nDibuja las horas en que estás despierto: un solo bloque por día. Todo lo que dejes vacío es noche, con tus temperaturas de sueño. [Cómo dibujarlo, con ejemplos]({docs_url}).\n\n¿Tu semana es realmente así? Elige Ignorar. Este aviso solo vuelve si cambian el horario o tus propias horas."
     },
     "reload_needed": {
       "title": "Es necesario recargar para aplicar los cambios de configuración.",

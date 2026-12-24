@@ -526,7 +526,7 @@
         },
         "data_description": {
           "wake_bed_from": "As mesmas horas todos os dias: define uma hora de acordar e uma hora de deitar. Um horário do Home Assistant: cada dia pode ter as suas próprias horas, e a hora de acordar e a hora de deitar do Climate Advisor ficam desligadas. Os Períodos de conforto e o Agendador de tarifas não definem quando acorda nem quando se deita.",
-          "awake_start_early": "Desligado: o aquecimento ou arrefecimento começa à hora de acordar. Ligado: começa antes, para a casa estar à sua temperatura de conforto quando acorda. Só funciona com um Horário acordado.",
+          "awake_start_early": "Desligado: o aquecimento ou arrefecimento começa à hora de acordar. Ligado: começa antes, para a casa estar à sua temperatura de conforto quando acorda.",
           "briefing_time": "Quando enviar a notificação do resumo climático diário com a previsão do dia e o plano do AVAC."
         }
       },
@@ -544,7 +544,7 @@
       },
       "schedule_helper": {
         "title": "Um horário do Home Assistant",
-        "description": "Escolha um horário que criou no Home Assistant. Define a hora de acordar e a hora de deitar de cada dia.\n\n**Desenhe as horas em que está acordado:** um só período por dia, desde que se levanta até se deitar. **Tudo o que deixar vazio é noite**, com as suas temperaturas de sono. A noite não se desenha.\n\nO horário define apenas as horas. As temperaturas continuam em Temperaturas-alvo.\n\n{example}\n\n[Como criar um, com exemplos]({docs_url}), também para quem se deita depois da meia-noite ou dorme de dia.\n\n{own_times} Para as alterar, escolha As mesmas horas todos os dias, guarde e volte ao horário.",
+        "description": "Escolha um horário que criou no Home Assistant. Define a hora de acordar e a hora de deitar de cada dia.\n\n**Desenhe as horas em que está acordado:** um só bloco por dia, desde que se levanta até se deitar. **Tudo o que deixar vazio é noite**, com as suas temperaturas de sono. A noite não se desenha.\n\nO horário define apenas as horas. As temperaturas continuam em Temperaturas-alvo.\n\n{example}\n\n[Como criar um, com exemplos]({docs_url}), também para quem se deita depois da meia-noite ou dorme de dia.\n\n{own_times} Para as alterar, escolha As mesmas horas todos os dias, guarde e volte ao horário.",
         "data": {
           "awake_schedule_entity": "Horário acordado"
         },
@@ -927,7 +927,7 @@
     },
     "awake_schedule_check": {
       "title": "{zone}: verifique o seu horário acordado",
-      "description": "{findings}\n\nDesenhe as horas em que está acordado: um só período por dia. Tudo o que deixar vazio é noite, com as suas temperaturas de sono. [Como o desenhar, com exemplos]({docs_url}).\n\nA sua semana é mesmo assim? Escolha Ignorar. Este aviso só volta se o horário ou as suas próprias horas mudarem."
+      "description": "{findings}\n\nDesenhe as horas em que está acordado: um só bloco por dia. Tudo o que deixar vazio é noite, com as suas temperaturas de sono. [Como o desenhar, com exemplos]({docs_url}).\n\nA sua semana é mesmo assim? Escolha Ignorar. Este aviso só volta se o horário ou as suas próprias horas mudarem."
     },
     "reload_needed": {
       "title": "É necessário recarregar para aplicar as alterações.",

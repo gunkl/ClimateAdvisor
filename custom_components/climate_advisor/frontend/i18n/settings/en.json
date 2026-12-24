@@ -422,7 +422,7 @@
   "settings.group.linked.title": "Linked Zones",
   "settings.group.linked.blurb": "The main zone this room belongs to, and what it uses from there.",
   "settings.awake_start_early.label": "Start Early for Wake-up",
-  "settings.awake_start_early.description": "Off: heating or cooling starts at the wake-up time. On: it starts ahead, so the house is at your comfort temperature when you wake up. Works only with an Awake Schedule.",
+  "settings.awake_start_early.description": "Off: heating or cooling starts at the wake-up time. On: it starts ahead, so the house is at your comfort temperature when you wake up.",
   "settings.periods.start_early": "Start early",
   "settings.start_early.learning": "Climate Advisor does not know this home well enough yet, so Start early uses a fixed {minutes} minutes for heating. The house may be ready too early or too late until then.",
   "settings.switch_back_delay_seconds.description": "After the other thermostat has taken over: how long the first one must respond without a break before it gets its job back. If it drops out again, the wait starts over. The other one keeps the house comfortable meanwhile. 0 switches back at once. Applies at once.",

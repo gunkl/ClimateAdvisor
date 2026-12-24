@@ -3,8 +3,8 @@
 Occupant view: the Settings "Wake-up time" and "Bedtime" can also be set from Home Assistant ``time`` entities, so an
 automation (a Workday sensor, a school calendar, shift work) can change tomorrow's times. Climate Advisor keeps all
 its forward planning (the early turn-down before bedtime, the overnight pre-cool, the briefing, the chart's sleep
-band) and simply plans from whatever times are set. The comfort temperatures apply AT the wake-up time; nothing heats
-or cools ahead of it.
+band) and simply plans from whatever times are set. The comfort temperatures apply AT the wake-up time; heating or
+cooling starts ahead of it only with "Start Early for Wake-up" on (``early_start_live``, Issue #2054).
 
 Issue #2008: a schedule helper can give every day its own times instead (``awake_schedule``). ``sleep_plan`` is then
 not None, ``schedule_time`` answers with the COMING wake-up or bedtime, and anything about another date asks the plan.
@@ -171,6 +171,22 @@ def time_for_next_event(
     release = _next_at(config.get(RELEASED_BY[key], DEFAULT_SCHEDULE_TIMES[RELEASED_BY[key]]), now)
     own = _next_at(in_use if in_use is not None else DEFAULT_SCHEDULE_TIMES[key], now)
     return new if release is not None and own is not None and release < own else in_use
+
+
+def coming_wake_up(
+    config: Mapping[str, Any], held: Mapping[str, str] | None, now: datetime
+) -> tuple[datetime | None, Mapping[str, Any]]:
+    """The next wake-up that will really happen, and the settings as they will be by then (Issue #2054).
+
+    A wake-up time changed after getting up waits for the next bedtime: tomorrow already uses the new one, also when
+    its clock time is still ahead today.
+    """
+    if sleep_plan(config) is None:
+        new = time_for_next_event(CONF_WAKE_TIME, config, held, now)
+        if new != config.get(CONF_WAKE_TIME):
+            bed = _next_at(config.get(CONF_SLEEP_TIME, DEFAULT_SCHEDULE_TIMES[CONF_SLEEP_TIME]), now)
+            return _next_at(new, bed or now), {**config, CONF_WAKE_TIME: new}
+    return next_schedule_event(config, CONF_WAKE_TIME, now), config
 
 
 # The per-zone state file key (additive: older versions ignore it) holding a change that is waiting for the next

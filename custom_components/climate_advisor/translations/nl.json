@@ -526,7 +526,7 @@
         },
         "data_description": {
           "wake_bed_from": "Elke dag dezelfde tijden: je stelt één wektijd en één bedtijd in. Een Home Assistant-schema: elke dag kan eigen tijden hebben, en de wektijd en bedtijd van Climate Advisor staan uit. Comfortperiodes en de Tariefplanner (TOU) bepalen niet wanneer je opstaat of gaat slapen.",
-          "awake_start_early": "Uit: verwarmen of koelen begint op de wektijd. Aan: het begint eerder, zodat het huis op je comforttemperatuur is als je opstaat. Werkt alleen met een Wakker-schema.",
+          "awake_start_early": "Uit: verwarmen of koelen begint op de wektijd. Aan: het begint eerder, zodat het huis op je comforttemperatuur is als je opstaat.",
           "briefing_time": "Wanneer de dagelijkse klimaatnotificatie met de weersverwachting en het HVAC-plan wordt bezorgd."
         }
       },
@@ -544,7 +544,7 @@
       },
       "schedule_helper": {
         "title": "Een Home Assistant-schema",
-        "description": "Kies een schema dat je in Home Assistant hebt gemaakt. Het bepaalt je wektijd en bedtijd voor elke dag.\n\n**Teken de uren waarin je wakker bent:** één stuk per dag, van opstaan tot naar bed gaan. **Alles wat je leeg laat is nacht**, met je slaaptemperaturen. De nacht teken je niet.\n\nHet schema bepaalt alleen de tijden. De temperaturen blijven bij Streeftemperaturen staan.\n\n{example}\n\n[Zo maak je er een, met voorbeelden]({docs_url}), ook voor een bedtijd na middernacht of als je overdag slaapt.\n\n{own_times} Wil je ze wijzigen, kies dan Elke dag dezelfde tijden, sla op en schakel weer terug.",
+        "description": "Kies een schema dat je in Home Assistant hebt gemaakt. Het bepaalt je wektijd en bedtijd voor elke dag.\n\n**Teken de uren waarin je wakker bent:** één blok per dag, van opstaan tot naar bed gaan. **Alles wat je leeg laat is nacht**, met je slaaptemperaturen. De nacht teken je niet.\n\nHet schema bepaalt alleen de tijden. De temperaturen blijven bij Streeftemperaturen staan.\n\n{example}\n\n[Zo maak je er een, met voorbeelden]({docs_url}), ook voor een bedtijd na middernacht of als je overdag slaapt.\n\n{own_times} Wil je ze wijzigen, kies dan Elke dag dezelfde tijden, sla op en schakel weer terug.",
         "data": {
           "awake_schedule_entity": "Wakker-schema"
         },
@@ -927,7 +927,7 @@
     },
     "awake_schedule_check": {
       "title": "{zone}: controleer je wakker-schema",
-      "description": "{findings}\n\nTeken de uren waarin je wakker bent: één stuk per dag. Alles wat je leeg laat is nacht, met je slaaptemperaturen. [Zo teken je het, met voorbeelden]({docs_url}).\n\nIs je week echt zo? Kies Negeren. Deze melding komt alleen terug als het schema of je eigen tijden veranderen."
+      "description": "{findings}\n\nTeken de uren waarin je wakker bent: één blok per dag. Alles wat je leeg laat is nacht, met je slaaptemperaturen. [Zo teken je het, met voorbeelden]({docs_url}).\n\nIs je week echt zo? Kies Negeren. Deze melding komt alleen terug als het schema of je eigen tijden veranderen."
     },
     "reload_needed": {
       "title": "Herladen vereist om configuratiewijzigingen toe te passen.",

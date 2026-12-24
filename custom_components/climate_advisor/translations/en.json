@@ -526,7 +526,7 @@
         },
         "data_description": {
           "wake_bed_from": "Same times every day: you set one wake-up time and one bedtime. A Home Assistant schedule: each day can have its own times, and Climate Advisor's own wake-up time and bedtime are turned off. Comfort Periods and the TOU Scheduler don't set wake-up or bedtime.",
-          "awake_start_early": "Off: heating or cooling starts at the wake-up time. On: it starts ahead, so the house is at your comfort temperature when you wake up. Works only with an Awake Schedule.",
+          "awake_start_early": "Off: heating or cooling starts at the wake-up time. On: it starts ahead, so the house is at your comfort temperature when you wake up.",
           "briefing_time": "When to deliver the daily climate briefing notification with the day's forecast and HVAC plan."
         }
       },
@@ -544,7 +544,7 @@
       },
       "schedule_helper": {
         "title": "A Home Assistant Schedule",
-        "description": "Pick a schedule you made in Home Assistant. It sets your wake-up time and bedtime for each day.\n\n**Draw the hours you are awake:** one stretch per day, from getting up to going to bed. **Everything you leave empty is night**, with your sleep temperatures. You don't draw the night.\n\nThe schedule sets only the times. The temperatures stay in Temperature Setpoints.\n\n{example}\n\n[How to make one, with examples]({docs_url}), also for a bedtime after midnight or if you sleep by day.\n\n{own_times} To change them, choose Same times every day, save, then switch back.",
+        "description": "Pick a schedule you made in Home Assistant. It sets your wake-up time and bedtime for each day.\n\n**Draw the hours you are awake:** one block per day, from getting up to going to bed. **Everything you leave empty is night**, with your sleep temperatures. You don't draw the night.\n\nThe schedule sets only the times. The temperatures stay in Temperature Setpoints.\n\n{example}\n\n[How to make one, with examples]({docs_url}), also for a bedtime after midnight or if you sleep by day.\n\n{own_times} To change them, choose Same times every day, save, then switch back.",
         "data": {
           "awake_schedule_entity": "Awake Schedule"
         },
@@ -927,7 +927,7 @@
     },
     "awake_schedule_check": {
       "title": "{zone}: check your awake schedule",
-      "description": "{findings}\n\nDraw the hours you are awake: one stretch per day. Everything you leave empty is night, with your sleep temperatures. [How to draw it, with examples]({docs_url}).\n\nIs your week really like this? Choose Ignore. This notice comes back only if the schedule or your own times change."
+      "description": "{findings}\n\nDraw the hours you are awake: one block per day. Everything you leave empty is night, with your sleep temperatures. [How to draw it, with examples]({docs_url}).\n\nIs your week really like this? Choose Ignore. This notice comes back only if the schedule or your own times change."
     },
     "reload_needed": {
       "title": "Reload to apply config changes required.",

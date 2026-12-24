@@ -54,7 +54,7 @@ feature built for their house alone.
   - **Comfort periods (#2004):** a zone follows Home Assistant schedules you pick, each with its own comfort
     temperatures, without an automation (docs/configuration-options.md, "Comfort Periods").
   - **Awake Schedule (#2008):** a schedule of the hours the house is awake sets wake-up time and bedtime per day.
-  - **Start early:** a choice per schedule, off by default, to be ready at the set time instead of starting then.
+  - **Start early:** a choice for the wake-up and for each comfort period, off by default, to be ready at the set time instead of starting then.
 - **Arrivals (#1981):** when somebody will be home comes from the home: a button, a travel-time sensor, a calendar. It
   calls one action, and Climate Advisor has the house ready. No location tracking or travel times live inside it.
 - **Costing:** Home Assistant and the home turn heating and cooling into energy and money, with their own power

@@ -526,7 +526,7 @@
         },
         "data_description": {
           "wake_bed_from": "Her gün aynı saatler: bir uyanma saati ve bir yatma saati ayarlarsınız. Bir Home Assistant programı: her günün kendi saatleri olabilir ve Climate Advisor'ın kendi uyanma saati ile yatma saati kapalıdır. Konfor dönemleri ve Tarife zamanlayıcı uyanma veya yatma saatini belirlemez.",
-          "awake_start_early": "Kapalı: ısıtma veya soğutma uyanma saatinde başlar. Açık: daha önce başlar, böylece uyandığınızda ev konfor sıcaklığınızda olur. Yalnızca Uyanık olma programı ile çalışır.",
+          "awake_start_early": "Kapalı: ısıtma veya soğutma uyanma saatinde başlar. Açık: daha önce başlar, böylece uyandığınızda ev konfor sıcaklığınızda olur.",
           "briefing_time": "Günün tahmini ve HVAC planını içeren günlük iklim özeti bildiriminin ne zaman gönderileceği."
         }
       },
@@ -544,7 +544,7 @@
       },
       "schedule_helper": {
         "title": "Bir Home Assistant programı",
-        "description": "Home Assistant'ta oluşturduğunuz bir programı seçin. Her gün için uyanma saatinizi ve yatma saatinizi bu program belirler.\n\n**Uyanık olduğunuz saatleri çizin:** kalkıştan yatışa kadar, günde tek parça. **Boş bıraktığınız her saat gecedir** ve uyku sıcaklıklarınız geçerlidir. Geceyi çizmezsiniz.\n\nProgram yalnızca saatleri belirler. Sıcaklıklar Hedef sıcaklıklar bölümünde kalır.\n\n{example}\n\n[Nasıl oluşturulur, örneklerle]({docs_url}); gece yarısından sonra yatıyor veya gündüz uyuyorsanız da.\n\n{own_times} Değiştirmek için Her gün aynı saatler seçeneğini seçip kaydedin, sonra programa geri dönün.",
+        "description": "Home Assistant'ta oluşturduğunuz bir programı seçin. Her gün için uyanma saatinizi ve yatma saatinizi bu program belirler.\n\n**Uyanık olduğunuz saatleri çizin:** kalkıştan yatışa kadar, günde tek blok. **Boş bıraktığınız her saat gecedir** ve uyku sıcaklıklarınız geçerlidir. Geceyi çizmezsiniz.\n\nProgram yalnızca saatleri belirler. Sıcaklıklar Hedef sıcaklıklar bölümünde kalır.\n\n{example}\n\n[Nasıl oluşturulur, örneklerle]({docs_url}); gece yarısından sonra yatıyor veya gündüz uyuyorsanız da.\n\n{own_times} Değiştirmek için Her gün aynı saatler seçeneğini seçip kaydedin, sonra programa geri dönün.",
         "data": {
           "awake_schedule_entity": "Uyanık olma programı"
         },
@@ -927,7 +927,7 @@
     },
     "awake_schedule_check": {
       "title": "{zone}: uyanık olma programınızı kontrol edin",
-      "description": "{findings}\n\nUyanık olduğunuz saatleri çizin: günde tek parça. Boş bıraktığınız her saat gecedir ve uyku sıcaklıklarınız geçerlidir. [Nasıl çizilir, örneklerle]({docs_url}).\n\nHaftanız gerçekten böyle mi? Yoksay'ı seçin. Bu bildirim yalnızca program veya kendi saatleriniz değişirse geri gelir."
+      "description": "{findings}\n\nUyanık olduğunuz saatleri çizin: günde tek blok. Boş bıraktığınız her saat gecedir ve uyku sıcaklıklarınız geçerlidir. [Nasıl çizilir, örneklerle]({docs_url}).\n\nHaftanız gerçekten böyle mi? Yoksay'ı seçin. Bu bildirim yalnızca program veya kendi saatleriniz değişirse geri gelir."
     },
     "reload_needed": {
       "title": "Yapılandırma değişikliklerini uygulamak için yeniden yüklemek gerekir.",

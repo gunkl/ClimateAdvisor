@@ -526,7 +526,7 @@
         },
         "data_description": {
           "wake_bed_from": "Jeden Tag dieselben Zeiten: Du stellst eine Aufstehzeit und eine Schlafenszeit ein. Ein Home-Assistant-Zeitplan: Jeder Tag kann eigene Zeiten haben, und die Aufstehzeit und Schlafenszeit von Climate Advisor sind ausgeschaltet. Komfortzeiten und der Tarif-Zeitplaner (TOU) legen weder Aufstehen noch Schlafen fest.",
-          "awake_start_early": "Aus: Heizen oder Kühlen beginnt zur Aufstehzeit. Ein: Es beginnt vorher, sodass das Haus beim Aufstehen deine Komforttemperatur hat. Funktioniert nur mit einem Wachzeitplan.",
+          "awake_start_early": "Aus: Heizen oder Kühlen beginnt zur Aufstehzeit. Ein: Es beginnt vorher, sodass das Haus beim Aufstehen deine Komforttemperatur hat.",
           "briefing_time": "Wann die tägliche Klima-Benachrichtigung mit der Wettervorhersage und dem Heizungs-/Kühlplan zugestellt wird."
         }
       },
@@ -544,7 +544,7 @@
       },
       "schedule_helper": {
         "title": "Ein Home-Assistant-Zeitplan",
-        "description": "Wähle einen Zeitplan, den du in Home Assistant angelegt hast. Er legt Aufstehzeit und Schlafenszeit für jeden Tag fest.\n\n**Zeichne die Stunden, in denen du wach bist:** ein Stück pro Tag, vom Aufstehen bis zum Schlafengehen. **Alles, was leer bleibt, ist Nacht**, mit deinen Schlaftemperaturen. Die Nacht zeichnest du nicht.\n\nDer Zeitplan legt nur die Zeiten fest. Die Temperaturen bleiben unter Solltemperaturen.\n\n{example}\n\n[So legst du einen an, mit Beispielen]({docs_url}), auch für Schlafenszeiten nach Mitternacht oder wenn du tagsüber schläfst.\n\n{own_times} Zum Ändern wähle Jeden Tag dieselben Zeiten, speichere und wechsle dann zurück.",
+        "description": "Wähle einen Zeitplan, den du in Home Assistant angelegt hast. Er legt Aufstehzeit und Schlafenszeit für jeden Tag fest.\n\n**Zeichne die Stunden, in denen du wach bist:** ein Block pro Tag, vom Aufstehen bis zum Schlafengehen. **Alles, was leer bleibt, ist Nacht**, mit deinen Schlaftemperaturen. Die Nacht zeichnest du nicht.\n\nDer Zeitplan legt nur die Zeiten fest. Die Temperaturen bleiben unter Solltemperaturen.\n\n{example}\n\n[So legst du einen an, mit Beispielen]({docs_url}), auch für Schlafenszeiten nach Mitternacht oder wenn du tagsüber schläfst.\n\n{own_times} Zum Ändern wähle Jeden Tag dieselben Zeiten, speichere und wechsle dann zurück.",
         "data": {
           "awake_schedule_entity": "Wachzeitplan"
         },
@@ -927,7 +927,7 @@
     },
     "awake_schedule_check": {
       "title": "{zone}: Prüfe deinen Wachzeitplan",
-      "description": "{findings}\n\nZeichne die Stunden, in denen du wach bist: ein Stück pro Tag. Alles, was leer bleibt, ist Nacht, mit deinen Schlaftemperaturen. [So zeichnest du ihn, mit Beispielen]({docs_url}).\n\nIst deine Woche wirklich so? Wähle Ignorieren. Dieser Hinweis kommt nur wieder, wenn sich der Zeitplan oder deine eigenen Zeiten ändern."
+      "description": "{findings}\n\nZeichne die Stunden, in denen du wach bist: ein Block pro Tag. Alles, was leer bleibt, ist Nacht, mit deinen Schlaftemperaturen. [So zeichnest du ihn, mit Beispielen]({docs_url}).\n\nIst deine Woche wirklich so? Wähle Ignorieren. Dieser Hinweis kommt nur wieder, wenn sich der Zeitplan oder deine eigenen Zeiten ändern."
     },
     "reload_needed": {
       "title": "Neuladen nötig, um Konfigurationsänderungen zu übernehmen.",

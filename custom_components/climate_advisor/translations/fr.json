@@ -526,7 +526,7 @@
         },
         "data_description": {
           "wake_bed_from": "Mêmes heures tous les jours : vous réglez une heure du réveil et une heure du coucher. Un planning Home Assistant : chaque jour peut avoir ses propres heures, et l’heure du réveil et l’heure du coucher de Climate Advisor sont désactivées. Les Périodes de confort et le Planificateur heures pleines/creuses ne règlent ni le réveil ni le coucher.",
-          "awake_start_early": "Désactivé : le chauffage ou la climatisation démarre à l’heure du réveil. Activé : il démarre en avance, pour que la maison soit à votre température de confort au réveil. Fonctionne uniquement avec un Planning d’éveil.",
+          "awake_start_early": "Désactivé : le chauffage ou la climatisation démarre à l’heure du réveil. Activé : il démarre en avance, pour que la maison soit à votre température de confort au réveil.",
           "briefing_time": "Quand envoyer la notification du bilan climatique quotidien avec les prévisions du jour et le plan de chauffage/climatisation."
         }
       },
@@ -544,7 +544,7 @@
       },
       "schedule_helper": {
         "title": "Un planning Home Assistant",
-        "description": "Choisissez un planning créé dans Home Assistant. Il fixe votre heure du réveil et votre heure du coucher pour chaque jour.\n\n**Dessinez les heures où vous êtes éveillé :** un seul créneau par jour, du lever au coucher. **Tout ce que vous laissez vide est la nuit**, avec vos températures de nuit. Vous ne dessinez pas la nuit.\n\nLe planning fixe seulement les heures. Les températures restent dans Consignes de température.\n\n{example}\n\n[Comment en créer un, avec des exemples]({docs_url}), aussi pour un coucher après minuit ou si vous dormez le jour.\n\n{own_times} Pour les modifier, choisissez Mêmes heures tous les jours, enregistrez, puis revenez au planning.",
+        "description": "Choisissez un planning créé dans Home Assistant. Il fixe votre heure du réveil et votre heure du coucher pour chaque jour.\n\n**Dessinez les heures où vous êtes éveillé :** un seul bloc par jour, du lever au coucher. **Tout ce que vous laissez vide est la nuit**, avec vos températures de nuit. Vous ne dessinez pas la nuit.\n\nLe planning fixe seulement les heures. Les températures restent dans Consignes de température.\n\n{example}\n\n[Comment en créer un, avec des exemples]({docs_url}), aussi pour un coucher après minuit ou si vous dormez le jour.\n\n{own_times} Pour les modifier, choisissez Mêmes heures tous les jours, enregistrez, puis revenez au planning.",
         "data": {
           "awake_schedule_entity": "Planning d’éveil"
         },
@@ -927,7 +927,7 @@
     },
     "awake_schedule_check": {
       "title": "{zone} : vérifiez votre planning d’éveil",
-      "description": "{findings}\n\nDessinez les heures où vous êtes éveillé : un seul créneau par jour. Tout ce que vous laissez vide est la nuit, avec vos températures de nuit. [Comment le dessiner, avec des exemples]({docs_url}).\n\nVotre semaine est vraiment comme ça ? Choisissez Ignorer. Cet avis ne revient que si le planning ou vos propres heures changent."
+      "description": "{findings}\n\nDessinez les heures où vous êtes éveillé : un seul bloc par jour. Tout ce que vous laissez vide est la nuit, avec vos températures de nuit. [Comment le dessiner, avec des exemples]({docs_url}).\n\nVotre semaine est vraiment comme ça ? Choisissez Ignorer. Cet avis ne revient que si le planning ou vos propres heures changent."
     },
     "reload_needed": {
       "title": "Rechargement nécessaire pour appliquer les modifications.",

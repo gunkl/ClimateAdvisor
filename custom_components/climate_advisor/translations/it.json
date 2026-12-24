@@ -526,7 +526,7 @@
         },
         "data_description": {
           "wake_bed_from": "Stessi orari ogni giorno: imposti un’ora della sveglia e un’ora di andare a letto. Una pianificazione di Home Assistant: ogni giorno può avere i propri orari, e l’ora della sveglia e l’ora di andare a letto di Climate Advisor sono disattivate. I Periodi di comfort e il Pianificatore tariffe a fasce orarie non decidono quando ti svegli o vai a letto.",
-          "awake_start_early": "Disattivato: il riscaldamento o il raffrescamento inizia all’ora della sveglia. Attivato: inizia prima, così la casa è alla tua temperatura di comfort quando ti svegli. Funziona solo con una Pianificazione delle ore di veglia.",
+          "awake_start_early": "Disattivato: il riscaldamento o il raffrescamento inizia all’ora della sveglia. Attivato: inizia prima, così la casa è alla tua temperatura di comfort quando ti svegli.",
           "briefing_time": "Quando inviare la notifica del riepilogo climatico giornaliero con le previsioni del giorno e il piano di climatizzazione."
         }
       },
@@ -544,7 +544,7 @@
       },
       "schedule_helper": {
         "title": "Una pianificazione di Home Assistant",
-        "description": "Scegli una pianificazione che hai creato in Home Assistant. Decide l’ora della sveglia e l’ora di andare a letto di ogni giorno.\n\n**Disegna le ore in cui sei sveglio:** un solo tratto al giorno, da quando ti alzi a quando vai a letto. **Tutto ciò che lasci vuoto è notte**, con le tue temperature notturne. La notte non si disegna.\n\nLa pianificazione decide solo gli orari. Le temperature restano in Temperature impostate.\n\n{example}\n\n[Come crearne una, con esempi]({docs_url}), anche se vai a letto dopo mezzanotte o dormi di giorno.\n\n{own_times} Per cambiarli scegli Stessi orari ogni giorno, salva, poi torna alla pianificazione.",
+        "description": "Scegli una pianificazione che hai creato in Home Assistant. Decide l’ora della sveglia e l’ora di andare a letto di ogni giorno.\n\n**Disegna le ore in cui sei sveglio:** un solo blocco al giorno, da quando ti alzi a quando vai a letto. **Tutto ciò che lasci vuoto è notte**, con le tue temperature notturne. La notte non si disegna.\n\nLa pianificazione decide solo gli orari. Le temperature restano in Temperature impostate.\n\n{example}\n\n[Come crearne una, con esempi]({docs_url}), anche se vai a letto dopo mezzanotte o dormi di giorno.\n\n{own_times} Per cambiarli scegli Stessi orari ogni giorno, salva, poi torna alla pianificazione.",
         "data": {
           "awake_schedule_entity": "Pianificazione delle ore di veglia"
         },
@@ -927,7 +927,7 @@
     },
     "awake_schedule_check": {
       "title": "{zone}: controlla la pianificazione delle ore di veglia",
-      "description": "{findings}\n\nDisegna le ore in cui sei sveglio: un solo tratto al giorno. Tutto ciò che lasci vuoto è notte, con le tue temperature notturne. [Come disegnarla, con esempi]({docs_url}).\n\nLa tua settimana è davvero così? Scegli Ignora. Questo avviso torna solo se cambiano la pianificazione o i tuoi orari."
+      "description": "{findings}\n\nDisegna le ore in cui sei sveglio: un solo blocco al giorno. Tutto ciò che lasci vuoto è notte, con le tue temperature notturne. [Come disegnarla, con esempi]({docs_url}).\n\nLa tua settimana è davvero così? Scegli Ignora. Questo avviso torna solo se cambiano la pianificazione o i tuoi orari."
     },
     "reload_needed": {
       "title": "Ricaricamento necessario per applicare le modifiche alla configurazione.",

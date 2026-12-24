@@ -526,7 +526,7 @@
         },
         "data_description": {
           "wake_bed_from": "Codziennie te same godziny: ustawiasz jedną godzinę pobudki i jedną porę snu. Harmonogram Home Assistant: każdy dzień może mieć własne godziny, a godzina pobudki i pora snu z Climate Advisor są wyłączone. Okresy komfortu i Harmonogram taryf (TOU) nie ustalają pobudki ani pory snu.",
-          "awake_start_early": "Wyłączone: ogrzewanie lub chłodzenie zaczyna się o godzinie pobudki. Włączone: zaczyna się wcześniej, aby dom miał temperaturę komfortu, gdy wstajesz. Działa tylko, gdy ustawiono „Harmonogram czuwania”.",
+          "awake_start_early": "Wyłączone: ogrzewanie lub chłodzenie zaczyna się o godzinie pobudki. Włączone: zaczyna się wcześniej, aby dom miał temperaturę komfortu, gdy wstajesz.",
           "briefing_time": "Kiedy dostarczać codzienne powiadomienie z prognozą pogody i planem HVAC."
         }
       },
@@ -544,7 +544,7 @@
       },
       "schedule_helper": {
         "title": "Harmonogram Home Assistant",
-        "description": "Wybierz harmonogram utworzony w Home Assistant. Ustala on godzinę pobudki i porę snu na każdy dzień.\n\n**Narysuj godziny, w których nie śpisz:** jeden odcinek na dzień, od wstania do pójścia spać. **Wszystko, co zostawisz puste, to noc**, z temperaturami snu. Nocy się nie rysuje.\n\nHarmonogram ustala tylko godziny. Temperatury pozostają na stronie Temperatury zadane.\n\n{example}\n\n[Jak go utworzyć, z przykładami]({docs_url}), także gdy kładziesz się po północy lub śpisz w dzień.\n\n{own_times} Aby je zmienić, wybierz Codziennie te same godziny, zapisz, a potem wróć do harmonogramu.",
+        "description": "Wybierz harmonogram utworzony w Home Assistant. Ustala on godzinę pobudki i porę snu na każdy dzień.\n\n**Narysuj godziny, w których nie śpisz:** jeden blok na dzień, od wstania do pójścia spać. **Wszystko, co zostawisz puste, to noc**, z temperaturami snu. Nocy się nie rysuje.\n\nHarmonogram ustala tylko godziny. Temperatury pozostają na stronie Temperatury zadane.\n\n{example}\n\n[Jak go utworzyć, z przykładami]({docs_url}), także gdy kładziesz się po północy lub śpisz w dzień.\n\n{own_times} Aby je zmienić, wybierz Codziennie te same godziny, zapisz, a potem wróć do harmonogramu.",
         "data": {
           "awake_schedule_entity": "Harmonogram czuwania"
         },
@@ -927,7 +927,7 @@
     },
     "awake_schedule_check": {
       "title": "{zone}: sprawdź harmonogram czuwania",
-      "description": "{findings}\n\nNarysuj godziny, w których nie śpisz: jeden odcinek na dzień. Wszystko, co zostawisz puste, to noc, z temperaturami snu. [Jak go narysować, z przykładami]({docs_url}).\n\nTwój tydzień naprawdę tak wygląda? Wybierz Ignoruj. To powiadomienie wróci tylko wtedy, gdy zmieni się harmonogram lub Twoje własne godziny."
+      "description": "{findings}\n\nNarysuj godziny, w których nie śpisz: jeden blok na dzień. Wszystko, co zostawisz puste, to noc, z temperaturami snu. [Jak go narysować, z przykładami]({docs_url}).\n\nTwój tydzień naprawdę tak wygląda? Wybierz Ignoruj. To powiadomienie wróci tylko wtedy, gdy zmieni się harmonogram lub Twoje własne godziny."
     },
     "reload_needed": {
       "title": "Wczytaj ponownie, aby zastosować zmiany konfiguracji.",

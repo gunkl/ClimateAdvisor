@@ -769,8 +769,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             ),
             GuideStep(note="Automations can set both times through the zone's time entities."),
             GuideStep(
-                note="To have the house comfortable by the wake-up time, use an Awake schedule with Start early for "
-                "wake-up on."
+                ("awake_start_early",),
+                "Optional, off by default: start ahead, so the house is comfortable by the wake-up time. Works with "
+                "the plain wake-up time and with an Awake schedule.",
             ),
         ),
         doc="docs/configuration-options.md#wake-up-time-and-bedtime-as-entities-issue-890",
@@ -780,6 +781,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "When does the night temperature start?",
             "What time do we get up?",
             "Change the time we go to bed",
+            "Have the house warm by the time we get up",
+            "Start heating before the wake-up time",
         ),
     ),
     "awake_schedule": FeatureGuide(
@@ -788,7 +791,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         "weekends. While one is chosen, the Wake-up time and Bedtime entities show the coming times and cannot be set.",
         needs=(
             "A Schedule helper (Settings > Devices & Services > Helpers) with the hours the household is awake: one "
-            "stretch a day, from getting up to going to bed. Everything left empty is night, with the sleep "
+            "block a day, from getting up to going to bed. Everything left empty is night, with the sleep "
             "temperatures, so the night is not drawn. The schedule sets only the times, not the temperatures. For a "
             "bedtime after midnight, draw to the end of the day and continue from 0:00 on the next day.",
         ),
@@ -831,8 +834,6 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Different bedtime on Friday",
             "I work shifts, so I sleep at different hours",
             "Can each day have its own wake-up time?",
-            "Have the house warm by the time we get up",
-            "Start heating before the wake-up time",
             "Why can't I set the wake-up time any more?",
         ),
     ),

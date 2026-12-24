@@ -47,7 +47,7 @@ any pytest run, while `tests/conftest.py` stubs `homeassistant` for the whole pr
 this, and every command uses `--only-group`. `scripts/test.py` gives each tier its own venv and creates it on the first
 run: `.venv-test` and `.venv-test-ha` (on Windows, `~/.cache/climate-advisor/venv-test-ha` inside WSL).
 
-The `test` group includes `orjson` (Issue #1730): the integration's large stores use `store_json.py`, and Home Assistant core pins orjson in production, but the stubbed unit tier and `tools/simulate.py` (which run under `.venv-test`) need it named. An older `.venv-test` without it fails on import; refresh it.
+The `test` group includes `orjson` (Issue #1730), as the patched fork `meteorjson[orjson]` that Home Assistant uses since 2026.12.2 (Issue #2062; `import orjson` loads it): the integration's large stores use `store_json.py`, and Home Assistant core pins orjson in production, but the stubbed unit tier and `tools/simulate.py` (which run under `.venv-test`) need it named. An older `.venv-test` without it fails on import; refresh it.
 
 After editing dependencies, run `uv lock` and commit `uv.lock`. CI and `scripts/test.py` both use `--locked`.
 

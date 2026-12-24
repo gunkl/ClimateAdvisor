@@ -19,9 +19,11 @@ test = [
     "voluptuous>=0.14",
     # property-based random-day generator (Issue #1128 Step 3, I3)
     "hypothesis>=6.176.1",
-    # JSON store reads/writes one element per line (store_json.py, Issue #1730). Home Assistant core pins orjson, so
-    # production always has it; the stubbed unit tier needs it named here.
-    "orjson>=3.10",
+    # JSON store reads/writes one element per line (store_json.py, Issue #1730). Home Assistant core brings orjson, so
+    # production always has it; the stubbed unit tier needs it named here. No orjson release fixes CVE-2026-120506,
+    # CVE-2026-111182 and CVE-2026-111189, so like Home Assistant 2026.12.2 and later the tests use the patched fork:
+    # the [orjson] extra makes every "import orjson" load meteorjson (and [tool.uv] below leaves orjson out).
+    "meteorjson[orjson]>=3.13,<4",
 ]
 test-ha = [
     # Pinned to the plugin release that pins HA 2026.10.4 (needs Python >=3.14.2).
@@ -34,6 +36,8 @@ test-ha = [
     # Strict typing ratchet (Issue #1645, tools/typing_ratchet.py). In this group, not `test`, because mypy has to see
     # the real Home Assistant package: under `test` homeassistant is only a runtime stub.
     "mypy>=2.4",
+    # stands in for the orjson that Home Assistant asks for: see the test group
+    "meteorjson[orjson]>=3.13,<4",
 ]
 
 # Weekly mutation testing (Issue #1972, tools/mutation_plan.py): the unit-test dependencies plus mutmut. Linux only
@@ -45,6 +49,8 @@ mutation = [
 
 [tool.uv]
 package = false
+# The unpatched original must not be installed beside the fork that replaces it (see the test group).
+exclude-dependencies = ["orjson"]
 conflicts = [
     [{ group = "test" }, { group = "test-ha" }],
     [{ group = "mutation" }, { group = "test-ha" }],

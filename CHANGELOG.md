@@ -3,6 +3,14 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.121] — 2026-12-23
+
+**Read before updating:**
+- **Update Home Assistant to 2026.12.2 or later if you haven't.** Climate Advisor stores its history with a library that Home Assistant supplies (orjson), and that version replaces it with one without the security flaws published on December 10. Climate Advisor itself works the same as before.
+
+### Developer
+- #2062: The `test` and `test-ha` environments install `meteorjson[orjson]`, the patched fork Home Assistant uses since 2026.12.2, and leave the unpatched `orjson` out. `assistant_helper.scrub()`'s parameter is `unwanted`, not `secrets`: code scanning took it for a secret in the log.
+
 ## [1.0.120] — 2026-12-23
 
 **Read before updating:**

@@ -1090,6 +1090,20 @@ class Time:
 
 
 @dataclass(frozen=True)
+class Clock:
+    """A clock time of a weekly plan or a setting, in minutes after midnight: shown as written, never moved between
+    time zones (Issue #2055; the dashboard's ``fmt.wallTime``). 24:00 is 0:00."""
+
+    minute: int
+
+    def _time(self) -> _dt.time:
+        return _dt.time(self.minute // 60 % 24, self.minute % 60)
+
+    def to_wire(self) -> dict:
+        return {"$t": "clock", "at": self._time().strftime("%H:%M")}
+
+
+@dataclass(frozen=True)
 class Date:
     """A calendar date (short month and day): an aware datetime, shown in the zone it is given in."""
 
@@ -1249,6 +1263,9 @@ def _param_from_wire(v: Any) -> Any:
         return TempDelta(v["f"], v["unit"], v.get("d", 0))
     if kind == "time":
         return Time(_dt.datetime.fromisoformat(v["ts"]))
+    if kind == "clock":
+        at = _dt.time.fromisoformat(v["at"])
+        return Clock(at.hour * 60 + at.minute)
     if kind == "date":
         return Date(_dt.datetime.fromisoformat(v["ts"]))
     if kind == "dur":
@@ -1311,6 +1328,8 @@ def _to_plain_inner(v: Any, lang: str, key: str | None) -> Any:
         return _temp_text(v, lang)
     if isinstance(v, Time):
         return format_time(_aware(v.dt), lang)
+    if isinstance(v, Clock):
+        return format_time(v._time(), lang)
     if isinstance(v, Date):
         return format_date(_aware(v.dt), lang)
     if isinstance(v, Duration):

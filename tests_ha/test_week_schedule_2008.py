@@ -93,7 +93,7 @@ async def test_editing_only_a_far_day_is_noticed(hass, helper, hass_ws_client):
         await hass.async_block_till_done()
         after = hass.states.get(ENTITY)
     assert (before.state, before.attributes) == (after.state, after.attributes)
-    assert reader.week(ENTITY).has_block_on(datetime(2026, 12, 24).date())
+    assert reader.week(ENTITY).days[datetime(2026, 12, 24).weekday()]
     assert calls == [ENTITY, ENTITY]
     reader.unload()
 

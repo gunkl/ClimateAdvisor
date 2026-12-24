@@ -51,6 +51,8 @@ EXPECTED_KEYS = {
     "push_grace_repause",
     "push_fireplace",
     "email_fireplace",
+    "push_fireplace_heat",  # Issue #1897
+    "email_fireplace_heat",
     "push_hvac_output_stall",
     "push_override_self_resolved",
     "email_override_self_resolved",

@@ -682,6 +682,7 @@
           "push_grace_expired": "Push: pausa terminada",
           "push_grace_repause": "Push: AVAC pausado novamente",
           "push_fireplace": "Push: lareira",
+          "push_fireplace_heat": "Push: calor da lareira",
           "push_hvac_output_stall": "Push: casa fora do conforto",
           "push_override_self_resolved": "Push: alteração breve ignorada",
           "push_indoor_blind_fan": "Push: ventoinha sem leitura",
@@ -692,6 +693,7 @@
           "email_occupancy_home": "Email: boas-vindas",
           "email_entity_health": "Email: entidade não encontrada",
           "email_fireplace": "Email: lareira",
+          "email_fireplace_heat": "Email: calor da lareira",
           "email_override_self_resolved": "Email: alteração breve ignorada",
           "email_indoor_blind_fan": "Email: ventoinha sem leitura"
         },
@@ -706,6 +708,7 @@
           "push_grace_expired": "Envia uma notificação push quando uma pausa termina. As definições de pausa manual e automática terminada escolhem que pausas notificam.",
           "push_grace_repause": "Envia uma notificação push quando o AVAC volta a ser pausado porque uma porta ou janela continua aberta.",
           "push_fireplace": "Envia uma notificação push sobre a lareira: a divisão perto ou acima do limite superior do seu intervalo de conforto, muito quente, o sinal do fogo perdido ou a lareira desligada. Abrange todos os avisos da lareira.",
+          "push_fireplace_heat": "Envia uma notificação push quando a divisão fica demasiado quente ou muito quente enquanto o fogo arde. Desative para parar só estes alertas e manter os outros avisos da lareira. Precisa de «Push: lareira» ativado.",
           "push_hvac_output_stall": "Envia uma notificação push quando a casa está há horas fora do seu intervalo de conforto e o aquecimento ou arrefecimento não funcionou. Este aviso nunca é enviado por email.",
           "push_override_self_resolved": "Envia uma notificação push quando uma alteração do termóstato voltou atrás sozinha dentro do tempo de confirmação, pelo que o Climate Advisor não a tratou como sua.",
           "push_indoor_blind_fan": "Envia uma notificação push quando a ventoinha funciona sem leitura de temperatura interior, quando o Climate Advisor a para por isso e quando a leitura regressa.",
@@ -716,6 +719,7 @@
           "email_occupancy_home": "Enviar um email quando alguém chega a casa.",
           "email_entity_health": "Enviar um email quando uma entidade configurada (termóstato, fonte meteorológica, sensor, ventoinha, alternância ou serviço de notificações) é removida ou deixa de responder.",
           "email_fireplace": "Envia um email para cada aviso da lareira (os mesmos avisos do push).",
+          "email_fireplace_heat": "Envia um email para os mesmos alertas de calor. Precisa de «Email: lareira» ativado.",
           "email_override_self_resolved": "Envia um email quando uma alteração do termóstato voltou atrás sozinha dentro do tempo de confirmação.",
           "email_indoor_blind_fan": "Envia um email com os mesmos avisos de ventoinha sem leitura interior do push."
         }

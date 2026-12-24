@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.122"
+VERSION = "1.0.123"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -172,6 +172,8 @@ CONF_EMAIL_ENTITY_HEALTH = "email_entity_health"  # Issue #805
 # Issue #1881: switches for the notice types that had none (all default on, so a missing key = on; no migration).
 CONF_PUSH_FIREPLACE = "push_fireplace"
 CONF_EMAIL_FIREPLACE = "email_fireplace"
+CONF_PUSH_FIREPLACE_HEAT = "push_fireplace_heat"  # Issue #1897: only the "getting hot" notices
+CONF_EMAIL_FIREPLACE_HEAT = "email_fireplace_heat"
 CONF_PUSH_HVAC_OUTPUT_STALL = "push_hvac_output_stall"  # push only: the stall alert is never emailed
 CONF_PUSH_OVERRIDE_SELF_RESOLVED = "push_override_self_resolved"
 CONF_EMAIL_OVERRIDE_SELF_RESOLVED = "email_override_self_resolved"
@@ -191,12 +193,16 @@ NOTIFICATION_SWITCHES: dict[str, tuple[str | None, str | None]] = {
     "grace_repause": (CONF_PUSH_GRACE_REPAUSE, CONF_EMAIL_GRACE_REPAUSE),
     "occupancy_home": (CONF_PUSH_OCCUPANCY_HOME, CONF_EMAIL_OCCUPANCY_HOME),
     "entity_health": (CONF_PUSH_ENTITY_HEALTH, CONF_EMAIL_ENTITY_HEALTH),
-    "fireplace": (CONF_PUSH_FIREPLACE, CONF_EMAIL_FIREPLACE),  # one pair for all seven fireplace notices (owner)
+    "fireplace": (CONF_PUSH_FIREPLACE, CONF_EMAIL_FIREPLACE),  # every fireplace notice (owner)
+    "fireplace_heat": (CONF_PUSH_FIREPLACE_HEAT, CONF_EMAIL_FIREPLACE_HEAT),  # Issue #1897 (owner)
     "hvac_output_stall": (CONF_PUSH_HVAC_OUTPUT_STALL, None),
     "override_self_resolved": (CONF_PUSH_OVERRIDE_SELF_RESOLVED, CONF_EMAIL_OVERRIDE_SELF_RESOLVED),
     "indoor_blind_fan": (CONF_PUSH_INDOOR_BLIND_FAN, CONF_EMAIL_INDOOR_BLIND_FAN),
 }
 NOTIFICATION_ALWAYS_ON: frozenset[str] = frozenset({"invariant_violation"})
+# Issue #1897: a type that is part of a wider one is sent only while both switches are on, so a home that had turned the
+# wider one off before the narrower switch existed stays quiet.
+NOTIFICATION_PARENTS: dict[str, str] = {"fireplace_heat": "fireplace"}
 
 # Issue #817 Part 3: on a multi-zone install, only one zone should send the scheduled daily
 # briefing push/email — otherwise the same person gets one copy per zone. Gates only the
@@ -2377,6 +2383,19 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         "description": "Send an email for every fireplace notice (the same notices as the push).",
         "category": "notifications",
     },
+    "push_fireplace_heat": {
+        "label": "Push: Fireplace Heat Alerts",
+        "description": (
+            "Send a push notification when the room gets too warm or very hot while the fire burns. Turn it off to stop"
+            " only these alerts and keep the other fireplace notices. Needs Push: Fireplace on."
+        ),
+        "category": "notifications",
+    },
+    "email_fireplace_heat": {
+        "label": "Email: Fireplace Heat Alerts",
+        "description": "Send an email for the same heat alerts. Needs Email: Fireplace on.",
+        "category": "notifications",
+    },
     "push_hvac_output_stall": {
         "label": "Push: House Off Target",
         "description": (
@@ -3190,6 +3209,8 @@ _METADATA_DEFAULTS: dict[str, Any] = {
     "push_grace_repause": True,
     "push_fireplace": True,
     "email_fireplace": True,
+    "push_fireplace_heat": True,  # Issue #1897
+    "email_fireplace_heat": True,
     "push_hvac_output_stall": True,
     "push_override_self_resolved": True,
     "email_override_self_resolved": True,

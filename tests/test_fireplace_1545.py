@@ -127,26 +127,31 @@ def test_heat_notice_sequence_in_fahrenheit():
     assert step(130, 79.2) == []  # not rising enough (0.5 F)
     assert step(131, 79.6) == [fp.ALERT_RISING]
     assert step(140, 72.9) == []  # 1 F below the ceiling: starts over
-    assert step(141, 74.1) == [fp.ALERT_CEILING]
+    assert step(141, 74.1) == []  # Issue #1897: said 10 minutes ago, so this crossing is not news
+    assert step(150, 72.9) == []
+    assert step(192, 74.1) == [fp.ALERT_CEILING]  # an hour after the last notice
 
 
-def test_a_jump_past_the_margin_is_one_notice_and_the_extreme_repeats_until_the_room_falls():
+def test_a_jump_past_the_margin_is_one_notice_and_the_extreme_is_said_again_only_when_clearly_hotter():
     s = fp.FireplaceSession()
     s.start(T0)
-    assert s.step_alerts(78.0, 74.0, unit="fahrenheit", now=T0) == [fp.ALERT_MARGIN]
-    assert s.step_alerts(85.2, 74.0, unit="fahrenheit", now=_at(5)) == [fp.ALERT_EXTREME]
-    assert s.step_alerts(85.5, 74.0, unit="fahrenheit", now=_at(20)) == []
-    assert s.step_alerts(85.6, 74.0, unit="fahrenheit", now=_at(35)) == [fp.ALERT_EXTREME]  # every 30 minutes
-    assert s.step_alerts(84.5, 74.0, unit="fahrenheit", now=_at(70)) == [fp.ALERT_RISING]  # fell 1.1 F: run ends
-    assert s.extreme_at is None
-    assert s.step_alerts(85.1, 74.0, unit="fahrenheit", now=_at(75)) == [fp.ALERT_EXTREME]  # a new run
+    step = lambda t, f: s.step_alerts(f, 74.0, unit="fahrenheit", now=_at(t))  # noqa: E731
+    assert step(0, 78.0) == [fp.ALERT_MARGIN]
+    assert step(5, 85.2) == [fp.ALERT_EXTREME]
+    assert step(35, 85.6) == []  # still as hot: said once (Issue #1897, owner)
+    assert step(70, 84.5) == []  # fell a little
+    assert step(75, 85.1) == []  # and back: not a new alert
+    assert step(80, 90.2) == [fp.ALERT_EXTREME]  # 5 F hotter
+    assert step(85, 96.0) == []  # hotter again, but within 30 minutes
+    assert step(111, 96.0) == [fp.ALERT_EXTREME]
     # no ceiling known: only the extreme alert runs; nothing when the fire is out or the reading missing
     t = fp.FireplaceSession()
     t.start(T0)
     assert t.step_alerts(80.0, None, unit="fahrenheit", now=T0) == []
     assert t.step_alerts(None, 74.0, unit="fahrenheit", now=T0) == []
+    assert t.step_alerts(86.0, None, unit="fahrenheit", now=T0) == [fp.ALERT_EXTREME]
     t.stop(_at(1))
-    assert t.step_alerts(90.0, 74.0, unit="fahrenheit", now=_at(2)) == []
+    assert t.step_alerts(99.0, 74.0, unit="fahrenheit", now=_at(60)) == []
 
 
 def test_celsius_thresholds():
@@ -159,7 +164,7 @@ def test_celsius_thresholds():
     f.step_alerts(74.0, 74.0, unit="fahrenheit", now=T0)
     assert c.step_alerts(76.8, 74.0, unit="celsius", now=_at(1)) == [fp.ALERT_MARGIN]  # 1.5 C over
     assert f.step_alerts(76.8, 74.0, unit="fahrenheit", now=_at(1)) == []  # under 3 F
-    assert f.step_alerts(85.01, 74.0, unit="fahrenheit", now=_at(2)) == [fp.ALERT_MARGIN, fp.ALERT_EXTREME]
+    assert f.step_alerts(85.01, 74.0, unit="fahrenheit", now=_at(2)) == [fp.ALERT_EXTREME]
     assert fp.ALERT_EXTREME not in c.step_alerts(85.01, 74.0, unit="celsius", now=_at(2))  # under 29.5 C
 
 
@@ -547,10 +552,11 @@ def test_heat_notices_read_the_fire_room(fires):
     f.room(105, 85.4)
     assert any("very hot" in n for n in f.notices(105))
     f.room(140, 85.6)
-    assert sum("very hot" in n for n in f.notices()) == 2  # repeated after 30 minutes
+    assert sum("very hot" in n for n in f.notices()) == 1  # said once per fire (Issue #1897, owner)
     f.room(150, 84.2)
     f.room(185, 84.3)
-    assert sum("very hot" in n for n in f.notices()) == 2  # the room fell
+    f.room(190, 90.5)
+    assert sum("very hot" in n for n in f.notices()) == 2  # again only when clearly hotter
 
 
 def test_heat_notices_read_the_main_sensor_without_a_room_sensor(fires):
@@ -757,7 +763,7 @@ def test_a_naive_clock_never_raises_and_errs_on_the_safe_side():
     assert not s._rising_due(80.0, naive)
     s.alert_temp_f = None
     assert not s._rising_due(80.0, T0)
-    s.extreme_at, s.extreme_peak_f = T0, 86.0
+    s.extreme_at, s.extreme_temp_f = T0, 86.0
     assert s._step_extreme(86.0, "fahrenheit", naive) == []
     assert not s.set_blower(False, T0) and s.set_blower(True, T0) and not s.set_blower(True, T0)
     s.stop(T0)

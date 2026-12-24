@@ -480,7 +480,9 @@ from .fan_status import (
 from .feels_like import feels_like_f, wind_speed_to_mph
 from .fireplace import (
     ALERT_EXTREME,
+    ALERT_KINDS,
     CONTROLLABLE_DOMAINS,
+    STOVE_SENSOR_F,
     FireplaceSession,
     circulation_next,
     signal_domain,
@@ -1647,6 +1649,7 @@ _FIREPLACE_NOTIFY_KEYS: dict[str, str] = {
     "margin": "notify.fireplace_margin",
     "rising": "notify.fireplace_rising",
     "extreme": "notify.fireplace_extreme",
+    "stove_sensor": "notify.fireplace_stove_sensor",
     "signal_lost": "notify.fireplace_signal_lost",
     "auto_off": "notify.fireplace_auto_off",
     "away_off": "notify.fireplace_away_off",
@@ -10608,6 +10611,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 await self._fireplace_ended(now)
             if session.signal_lost_due(now):
                 session.signal_lost_notified = True
+                session.signal_lost_said_at = now
                 changed = True
                 if self._fireplace_claim_shared(entity, "signal_lost"):  # one notice for zones sharing the signal
                     # Issue #1892: the Away-temperature clause only while the heat-hold option is on
@@ -10670,14 +10674,33 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return None
 
     async def _fireplace_alerts(self, now: datetime) -> bool:
-        """The heat notices, from the fireplace-room sensor when set, else the main sensor."""
-        has_room = self._fireplace_room_entity() is not None
-        temp_f = self._fireplace_room_f() if has_room else self._fireplace_main_f()
-        ceiling_f = self._fireplace_ceiling_f(now)
+        """The heat notices, from the fireplace-room sensor when set, else the main sensor.
+
+        Issue #1897: a room sensor that reads like a stove is said once and no longer used for the notices; the
+        fireplace room's own sensor (Rooms) is read instead when it has one, else the main sensor."""
+        session = self._fireplace_session()
         unit = self.config.get("temp_unit", "fahrenheit")
-        due = self._fireplace_session().step_alerts(temp_f, ceiling_f, unit=unit, now=now)
+        entity = self._fireplace_room_entity()
+        temp_f = self._fireplace_room_f()
+        found = session.note_room_sensor(entity, temp_f)
+        if found and temp_f is not None:
+            _LOGGER.info(
+                "Fireplace room sensor reads %.1fF, so it is on the stove: zone=%s; heat notices read another sensor",
+                temp_f,
+                self._zone_log_id(),
+            )
+            await self._fireplace_notify("stove_sensor", entity=entity, temp=i18n.Temp(temp_f, unit))
+        has_room = entity is not None
+        if session.stove_sensor is not None:
+            other = self._fireplace_tail_entity()
+            temp_f = self._fireplace_sensor_f(other) if other != entity else None
+            has_room = temp_f is not None and temp_f < STOVE_SENSOR_F
+        if not has_room:
+            temp_f = self._fireplace_main_f()
+        ceiling_f = self._fireplace_ceiling_f(now)
+        due = session.step_alerts(temp_f, ceiling_f, unit=unit, now=now)
         if temp_f is None:
-            return bool(due)
+            return found or bool(due)
         for kind in due:
             _LOGGER.info(
                 "Fireplace heat notice %s: zone=%s reading=%.1fF ceiling=%s source=%s",
@@ -10700,17 +10723,19 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     else {}
                 ),
             )
-        return bool(due)
+        return found or bool(due)
 
     async def _fireplace_notify(self, kind: str, **params: Any) -> None:
         title_key = "notify.title.fireplace_extreme" if kind == ALERT_EXTREME else "notify.title.fireplace"
-        await self.automation_engine._notify(
-            i18n.Msg(_FIREPLACE_NOTIFY_KEYS[kind], zone=self._indoor_zone_title(), **params),
-            i18n.Msg(title_key, zone=self._indoor_zone_title()),
-            "fireplace",
-            observe_only_ok=True,
-            log_trigger=self._fireplace_entity(),
-        )
+        message = i18n.Msg(_FIREPLACE_NOTIFY_KEYS[kind], zone=self._indoor_zone_title(), **params)
+        title = i18n.Msg(title_key, zone=self._indoor_zone_title())
+        source = self._fireplace_entity()
+        if kind in ALERT_KINDS:  # Issue #1897: the heat notices have their own switch, under the fireplace one
+            await self.automation_engine._notify(
+                message, title, "fireplace_heat", observe_only_ok=True, log_trigger=source
+            )
+        else:
+            await self.automation_engine._notify(message, title, "fireplace", observe_only_ok=True, log_trigger=source)
 
     def _fireplace_claim_shared(self, entity: str, what: str, *, claim: bool = True) -> bool:
         """Zones sharing one fireplace signal: the first zone acts on ``what`` (a turn-off, the signal-lost notice) and

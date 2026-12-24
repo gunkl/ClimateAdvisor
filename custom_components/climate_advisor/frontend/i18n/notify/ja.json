@@ -45,6 +45,7 @@
   "notify.fireplace_margin": "{where, select, room {暖炉の部屋} other {家の中}}は{temp}で、快適温度範囲（{ceiling}）を超えています。ほかの部屋へのドアを開けるか、火を弱めると涼しくなります。",
   "notify.fireplace_rising": "{where, select, room {暖炉の部屋} other {家の中}}は{temp}で、まだ上がっています。快適温度範囲（{ceiling}）を超えています。",
   "notify.fireplace_signal_lost": "Climate Advisor は暖炉の信号（{entity}）を読み取れません。{locked, select, yes {再び読み取れるまで、Climate Advisor は暖炉が燃えているものとして扱います。暖房は外出時の温度、冷房なし、全館換気ファンなし。} burning {再び読み取れるまで、Climate Advisor は暖炉が燃えているものとして扱います。冷房なし、全館換気ファンなし。} other {再び読み取れるまで、Climate Advisor は暖炉がオフとして扱います。}}信号を確認してください。",
+  "notify.fireplace_stove_sensor": "暖炉の部屋のセンサー（{entity}）が {temp} を示しているため、部屋ではなくストーブに付いているようです。Climate Advisor は高温警告に別のセンサーを使います。その部屋の警告を受け取るには、火から離れたセンサーを選んでください。",
   "notify.grace_expired_automation": "自動化の一時停止期間が終了しました（{minutes, plural, other {#分}}）。空調はドア/窓センサーの変化に通常どおり反応します。",
   "notify.grace_expired_manual": "サーモスタットの手動変更の有効期間が終了しました。Climate Advisorは自動制御を再開しました。",
   "notify.grace_repause": "一時停止期間が終了しましたが、ドア/窓がまだ開いています。空調を再び一時停止しました。",

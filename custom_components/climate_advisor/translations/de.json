@@ -682,6 +682,7 @@
           "push_grace_expired": "Push: Pause beendet",
           "push_grace_repause": "Push: Heizung/Klima erneut pausiert",
           "push_fireplace": "Push: Kamin",
+          "push_fireplace_heat": "Push: Kamin-Hitzewarnungen",
           "push_hvac_output_stall": "Push: Haus außer Komfort",
           "push_override_self_resolved": "Push: kurze Änderung ignoriert",
           "push_indoor_blind_fan": "Push: Ventilator ohne Messwert",
@@ -692,6 +693,7 @@
           "email_occupancy_home": "E-Mail: Willkommen zuhause",
           "email_entity_health": "E-Mail: Entität nicht gefunden",
           "email_fireplace": "E-Mail: Kamin",
+          "email_fireplace_heat": "E-Mail: Kamin-Hitzewarnungen",
           "email_override_self_resolved": "E-Mail: kurze Änderung ignoriert",
           "email_indoor_blind_fan": "E-Mail: Ventilator ohne Messwert"
         },
@@ -706,6 +708,7 @@
           "push_grace_expired": "Sendet eine Push-Benachrichtigung, wenn eine Pause endet. Die Einstellungen zur manuellen und automatischen Pause wählen, welche Pausen überhaupt melden.",
           "push_grace_repause": "Sendet eine Push-Benachrichtigung, wenn Heizung/Klima erneut pausiert, weil eine Tür oder ein Fenster noch offen ist.",
           "push_fireplace": "Sendet eine Push-Benachrichtigung zum Kamin: Raum nahe oder über der Obergrenze deines Komfortbereichs, sehr heiß, Feuersignal verloren oder Kamin ausgeschaltet. Gilt für jede Kamin-Meldung.",
+          "push_fireplace_heat": "Sendet eine Push-Benachrichtigung, wenn der Raum zu warm oder sehr heiß wird, während das Feuer brennt. Schalte dies aus, um nur diese Warnungen zu stoppen und die anderen Kamin-Meldungen zu behalten. „Push: Kamin“ muss eingeschaltet sein.",
           "push_hvac_output_stall": "Sendet eine Push-Benachrichtigung, wenn das Haus seit Stunden außerhalb deines Komfortbereichs ist und Heizung oder Kühlung nicht gelaufen ist. Diese Meldung kommt nie per E-Mail.",
           "push_override_self_resolved": "Sendet eine Push-Benachrichtigung, wenn eine Thermostat-Änderung innerhalb der Bestätigungszeit von selbst zurückging und Climate Advisor sie daher nicht als deine Änderung behandelt hat.",
           "push_indoor_blind_fan": "Sendet eine Push-Benachrichtigung, wenn der Ventilator ohne Innentemperatur läuft, wenn Climate Advisor ihn deshalb stoppt und wenn der Messwert zurückkommt.",
@@ -716,6 +719,7 @@
           "email_occupancy_home": "Eine E-Mail senden, wenn jemand nach Hause kommt.",
           "email_entity_health": "Eine E-Mail senden, wenn eine konfigurierte Entität (Thermostat, Wetterquelle, Sensor, Lüfter, Schalter oder Benachrichtigungsdienst) entfernt wird oder nicht mehr reagiert.",
           "email_fireplace": "Sendet eine E-Mail für jede Kamin-Meldung (dieselben Meldungen wie per Push).",
+          "email_fireplace_heat": "Sendet eine E-Mail für dieselben Hitzewarnungen. „E-Mail: Kamin“ muss eingeschaltet sein.",
           "email_override_self_resolved": "Sendet eine E-Mail, wenn eine Thermostat-Änderung innerhalb der Bestätigungszeit von selbst zurückging.",
           "email_indoor_blind_fan": "Sendet eine E-Mail für dieselben Meldungen zum Ventilator ohne Innentemperatur wie per Push."
         }

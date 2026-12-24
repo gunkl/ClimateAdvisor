@@ -682,6 +682,7 @@
           "push_grace_expired": "Push: koniec wstrzymania",
           "push_grace_repause": "Push: HVAC ponownie wstrzymany",
           "push_fireplace": "Push: kominek",
+          "push_fireplace_heat": "Push: gorąco przy kominku",
           "push_hvac_output_stall": "Push: dom poza komfortem",
           "push_override_self_resolved": "Push: krótka zmiana pominięta",
           "push_indoor_blind_fan": "Push: wentylator bez odczytu",
@@ -692,6 +693,7 @@
           "email_occupancy_home": "E-mail: witaj w domu",
           "email_entity_health": "E-mail: nie znaleziono encji",
           "email_fireplace": "E-mail: kominek",
+          "email_fireplace_heat": "E-mail: gorąco przy kominku",
           "email_override_self_resolved": "E-mail: krótka zmiana pominięta",
           "email_indoor_blind_fan": "E-mail: wentylator bez odczytu"
         },
@@ -706,6 +708,7 @@
           "push_grace_expired": "Wyślij powiadomienie push, gdy kończy się wstrzymanie. Ustawienia końca wstrzymania ręcznego i automatycznego wybierają, które wstrzymania powiadamiają.",
           "push_grace_repause": "Wyślij powiadomienie push, gdy HVAC zostaje ponownie wstrzymany, bo drzwi lub okno są nadal otwarte.",
           "push_fireplace": "Wyślij powiadomienie push o kominku: pokój blisko lub powyżej górnej granicy zakresu komfortu, bardzo gorąco, utracony sygnał ognia lub wyłączony kominek. Dotyczy każdego powiadomienia o kominku.",
+          "push_fireplace_heat": "Wyślij powiadomienie push, gdy w pokoju robi się za ciepło lub bardzo gorąco, kiedy pali się ogień. Wyłącz, aby zatrzymać tylko te alerty i zachować pozostałe powiadomienia o kominku. Wymaga włączonego „Push: kominek”.",
           "push_hvac_output_stall": "Wyślij powiadomienie push, gdy dom od godzin jest poza zakresem komfortu, a ogrzewanie lub chłodzenie nie działało. To powiadomienie nigdy nie idzie e-mailem.",
           "push_override_self_resolved": "Wyślij powiadomienie push, gdy zmiana na termostacie sama się cofnęła w czasie potwierdzenia, więc Climate Advisor nie uznał jej za Twoją zmianę.",
           "push_indoor_blind_fan": "Wyślij powiadomienie push, gdy wentylator działa bez odczytu temperatury wewnątrz, gdy Climate Advisor go z tego powodu zatrzymuje i gdy odczyt wraca.",
@@ -716,6 +719,7 @@
           "email_occupancy_home": "Wyślij e-mail, gdy ktoś wróci do domu.",
           "email_entity_health": "Wyślij e-mail, gdy skonfigurowana encja (termostat, źródło pogody, czujnik, wentylator, przełącznik lub usługa powiadomień) zostanie usunięta lub przestanie odpowiadać.",
           "email_fireplace": "Wyślij e-mail przy każdym powiadomieniu o kominku (te same co push).",
+          "email_fireplace_heat": "Wyślij e-mail przy tych samych alertach o cieple. Wymaga włączonego „E-mail: kominek”.",
           "email_override_self_resolved": "Wyślij e-mail, gdy zmiana na termostacie sama się cofnęła w czasie potwierdzenia.",
           "email_indoor_blind_fan": "Wyślij e-mail z tymi samymi powiadomieniami o wentylatorze bez odczytu co push."
         }

@@ -45,6 +45,7 @@
   "notify.fireplace_margin": "{where, select, room {壁炉房间} other {室内}}现在是 {temp}，高于舒适范围（{ceiling}）。打开通往其他房间的门或让炉火变小即可降温。",
   "notify.fireplace_rising": "{where, select, room {壁炉房间} other {室内}}现在是 {temp}，并且仍在上升，高于舒适范围（{ceiling}）。",
   "notify.fireplace_signal_lost": "Climate Advisor 无法读取壁炉信号（{entity}）。{locked, select, yes {在重新读取到之前，Climate Advisor 将壁炉视为仍在燃烧：供暖保持离家温度，不制冷，不开全屋换气扇。} burning {在重新读取到之前，Climate Advisor 将壁炉视为仍在燃烧：不制冷，不开全屋换气扇。} other {在重新读取到之前，Climate Advisor 将壁炉视为已关闭。}}请检查该信号。",
+  "notify.fireplace_stove_sensor": "壁炉房间传感器（{entity}）显示 {temp}，看起来它装在炉子上，而不是在房间里。Climate Advisor 现在改用另一个传感器来发出高温提醒。如需该房间的提醒，请选择远离炉火的传感器。",
   "notify.grace_expired_automation": "自动化暂停期已结束（{minutes, plural, other {#分钟}}）。暖通空调现在将正常响应门/窗传感器的变化。",
   "notify.grace_expired_manual": "您对恒温器的手动更改已到期。Climate Advisor已恢复自动控制。",
   "notify.grace_repause": "暂停期已结束，但仍有门/窗处于打开状态。暖通空调已再次暂停。",

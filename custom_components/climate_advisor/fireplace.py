@@ -18,9 +18,12 @@ Thresholds (chosen in simulation, ``tools/sim_harness/fire_night.py``; all inter
 * The learning mask lasts while the signal is on, then for a tail: until the fire room is back within
   ``TAIL_CONVERGED_F`` of the main sensor (at most ``TAIL_MAX_S``), or ``TAIL_FIXED_S`` without a room reading. The
   fireplace room is left out of room steering and blower balancing for the same time (Issue #1920).
-* Heat notices: at the comfort ceiling, at the ceiling plus ``ALERT_MARGIN`` (3 F, 1.5 C), then at most every
-  ``RISE_NOTIFY_INTERVAL_S`` while it still rises; an extreme alert at ``EXTREME`` (85 F, 29.5 C), repeated every
-  ``EXTREME_REPEAT_S`` until the room falls.
+* Heat notices: at the comfort ceiling, at the ceiling plus ``ALERT_MARGIN`` (3 F, 1.5 C), then while it still rises,
+  each at most every ``RISE_NOTIFY_INTERVAL_S``; an extreme alert at ``EXTREME`` (85 F, 29.5 C), once per fire and
+  again only when the room is ``EXTREME_STEP`` (5 F, 3 C) hotter than the last one said. A dip in the reading or a
+  flicker of the signal never shortens those limits (Issue #1897: a stove's reading wobbles all the time).
+* A fireplace-room sensor that reads ``STOVE_SENSOR_F`` is on the stove, not in the room (Issue #1897): it still drives
+  the blower, and the heat notices read another sensor.
 """
 
 from __future__ import annotations
@@ -68,17 +71,27 @@ EXTREME_C_F = 29.5 * 1.8 + 32.0  # 29.5 C in degF
 RISE_NOTIFY_INTERVAL_S = 3600
 RISE_STEP_F = 0.5  # "still rising": at least this much above the reading the last notice quoted
 EXTREME_REPEAT_S = 1800
-FALL_F = 1.0  # "the room falls": this far below the highest reading of the alert run
+EXTREME_STEP_F = 5.0  # the extreme alert is said again only this much above the last one
+EXTREME_STEP_C_F = 3.0 * 1.8  # 3 C, as a degF delta
 #: Below the ceiling by this much, the notice sequence starts over (a later climb is news again).
 ALERT_RESET_F = 1.0
+#: A signal off for less than this is the same fire (a flicker, a reload of wood): what was said still counts.
+NEW_FIRE_GAP_S = 3600
+#: No room gets this hot (49 C): the "room" sensor sits on the stove or its pipe.
+STOVE_SENSOR_F = 120.0
+#: A fire at least this long whose readings all stayed below STOVE_SENSOR_F shows the sensor was moved off the stove.
+STOVE_SENSOR_CLEAR_S = 3600
 
 #: The signal unavailable or missing this long is announced (a restart's short blip is not).
 SIGNAL_LOST_NOTIFY_S = 300
+#: ... and at most this often: a signal that keeps dropping out is one problem, not a new one each time (Issue #1897).
+SIGNAL_LOST_REPEAT_S = 3600
 
 ALERT_CEILING = "ceiling"
 ALERT_MARGIN = "margin"
 ALERT_RISING = "rising"
 ALERT_EXTREME = "extreme"
+ALERT_KINDS: frozenset[str] = frozenset({ALERT_CEILING, ALERT_MARGIN, ALERT_RISING, ALERT_EXTREME})
 
 
 def _parse(value: Any) -> datetime | None:
@@ -157,6 +170,21 @@ def extreme_f(unit: str) -> float:
     return EXTREME_C_F if unit == "celsius" else EXTREME_F
 
 
+def extreme_step_f(unit: str) -> float:
+    """How much hotter the room must be for another extreme alert, as a degF delta: 5 F, or 3 C in a Celsius zone."""
+    return EXTREME_STEP_C_F if unit == "celsius" else EXTREME_STEP_F
+
+
+def _within(since: datetime | None, seconds: float, now: datetime) -> bool:
+    """True when ``since`` is less than ``seconds`` ago. Unset or not comparable (naive vs aware): False."""
+    if since is None:
+        return False
+    try:
+        return seconds_since(since, now=now) < seconds
+    except TypeError:
+        return False
+
+
 def circulation_next(
     running: bool, gap_f: float | None, *, now: datetime, changed_at: datetime | None, dwell_s: float = CIRC_MIN_DWELL_S
 ) -> bool:
@@ -191,6 +219,10 @@ class FireplaceSession:
     until the fire ends). ``blower_off_pending`` is True while Climate Advisor's own circulation has ended but the
     blower-off command could not be sent yet (thermostat not loaded, no usable fan mode, observe-only): it is retried
     on every step until it is sent or the blower reads off.
+
+    ``alert_at`` / ``alert_temp_f`` are the last room notice sent, ``margin_at`` the last "above your range" one and
+    ``extreme_at`` / ``extreme_temp_f`` the last extreme alert, all for this fire (``NEW_FIRE_GAP_S``). ``stove_sensor``
+    is the fireplace-room sensor found to sit on the stove (Issue #1897), ``room_peak_f`` its highest reading this fire.
     """
 
     active: bool = False
@@ -203,9 +235,14 @@ class FireplaceSession:
     alert_temp_f: float | None = None
     alert_at: datetime | None = None
     extreme_at: datetime | None = None
-    extreme_peak_f: float | None = None
+    extreme_temp_f: float | None = None
+    margin_at: datetime | None = None
+    ended_at: datetime | None = None
+    stove_sensor: str | None = None
+    room_peak_f: float | None = None
     signal_lost_since: datetime | None = None
     signal_lost_notified: bool = False
+    signal_lost_said_at: datetime | None = None
     auto_off_sent: bool = False
     blower_off_pending: bool = False
 
@@ -220,20 +257,36 @@ class FireplaceSession:
         self.off_at = None
         self.auto_off_sent = False
         self.blower_declined = False
+        self.room_peak_f = None
+        if not _within(self.ended_at, NEW_FIRE_GAP_S, now):
+            self._forget_alerts()
+        return True
+
+    def _forget_alerts(self) -> None:
+        """Start the heat notices over (a new fire, or another sensor to read)."""
         self.alert_level = 0
         self.alert_temp_f = None
         self.alert_at = None
+        self.margin_at = None
         self.extreme_at = None
-        self.extreme_peak_f = None
-        return True
+        self.extreme_temp_f = None
 
     def stop(self, now: datetime) -> bool:
         """The signal turned off. True when the lockout was on (the fire ended; the learning tail starts now)."""
         if not self.active:
             return False
+        if (
+            self.stove_sensor is not None
+            and self.on_since is not None
+            and self.room_peak_f is not None
+            and self.room_peak_f < STOVE_SENSOR_F
+            and not _within(self.on_since, STOVE_SENSOR_CLEAR_S, now)
+        ):
+            self.stove_sensor = None  # a whole fire at room temperatures: the sensor was moved off the stove
         self.active = False
         self.on_since = None
         self.off_at = now
+        self.ended_at = now
         self.blower_declined = False
         return True
 
@@ -259,8 +312,11 @@ class FireplaceSession:
         return "recovered" if was_lost else None
 
     def signal_lost_due(self, now: datetime) -> bool:
-        """True once the signal has been unreadable ``SIGNAL_LOST_NOTIFY_S`` and that is not announced yet."""
+        """True once the signal has been unreadable ``SIGNAL_LOST_NOTIFY_S`` and that is not announced yet, nor another
+        loss within ``SIGNAL_LOST_REPEAT_S``."""
         if self.signal_lost_since is None or self.signal_lost_notified:
+            return False
+        if _within(self.signal_lost_said_at, SIGNAL_LOST_REPEAT_S, now):
             return False
         try:
             return seconds_since(self.signal_lost_since, now=now) >= SIGNAL_LOST_NOTIFY_S
@@ -306,39 +362,60 @@ class FireplaceSession:
 
     # ---- heat notices --------------------------------------------------------------------------------------------
 
+    def note_room_sensor(self, entity: str | None, room_f: float | None) -> bool:
+        """Feed the fireplace-room sensor. True the first time its reading shows it is on the stove (Issue #1897).
+
+        ``stove_sensor`` then names it, across fires and restarts, until another sensor is chosen or a whole fire stays
+        at room temperatures. The heat notices start over, because they now read another sensor.
+        """
+        if self.stove_sensor is not None and self.stove_sensor != entity:
+            self.stove_sensor = None
+            self.room_peak_f = None
+            self._forget_alerts()
+        if not self.active or entity is None or room_f is None:
+            return False
+        self.room_peak_f = room_f if self.room_peak_f is None else max(self.room_peak_f, room_f)
+        if self.stove_sensor is not None or room_f < STOVE_SENSOR_F:
+            return False
+        self.stove_sensor = entity
+        self._forget_alerts()
+        return True
+
     def step_alerts(self, temp_f: float | None, ceiling_f: float | None, *, unit: str, now: datetime) -> list[str]:
         """The notices due for this reading, in order (``ALERT_*``). Updates the notice state.
 
-        Only while the fire is on. The sequence: the ceiling, the ceiling plus the margin, then "still rising" at most
-        every ``RISE_NOTIFY_INTERVAL_S`` while the reading is ``RISE_STEP_F`` above the last notice's. The extreme
-        alert runs on its own: first at ``EXTREME``, then every ``EXTREME_REPEAT_S`` until the reading has fallen
-        ``FALL_F`` below the run's highest reading. A reading ``ALERT_RESET_F`` below the ceiling starts over.
+        Only while the fire is on. The sequence: the ceiling, the ceiling plus the margin, then "still rising" while the
+        reading is ``RISE_STEP_F`` above the last notice's. A reading ``ALERT_RESET_F`` below the ceiling starts the
+        sequence over, but every kind keeps ``RISE_NOTIFY_INTERVAL_S`` between two of its notices, so a room that
+        hovers around the ceiling is not announced at every crossing (Issue #1897). From ``EXTREME`` on only the
+        extreme alert speaks: once, then again when it is ``extreme_step_f`` hotter, at least ``EXTREME_REPEAT_S``
+        later.
         """
         if not self.active or temp_f is None:
             return []
-        out: list[str] = []
-        if ceiling_f is not None:
-            margin = alert_margin_f(unit)
-            if temp_f < ceiling_f - ALERT_RESET_F:
-                self.alert_level = 0
-                self.alert_temp_f = None
-                self.alert_at = None
-            elif self.alert_level < 2 and temp_f >= ceiling_f + margin:
-                self._alerted(2, temp_f, now)  # a jump straight past the margin is one notice, not two
-                out.append(ALERT_MARGIN)
-            elif self.alert_level == 0 and temp_f >= ceiling_f:
-                self._alerted(1, temp_f, now)
-                out.append(ALERT_CEILING)
-            elif self.alert_level == 2 and self._rising_due(temp_f, now):
-                self._alerted(2, temp_f, now)
-                out.append(ALERT_RISING)
-        out.extend(self._step_extreme(temp_f, unit, now))
-        return out
+        if temp_f >= extreme_f(unit):
+            return self._step_extreme(temp_f, unit, now)
+        if ceiling_f is None:
+            return []
+        if temp_f < ceiling_f - ALERT_RESET_F:
+            self.alert_level = 0
+        elif self.alert_level < 2 and temp_f >= ceiling_f + alert_margin_f(unit):
+            self.alert_level = 2  # a jump straight past the margin is one notice, not two
+            if not _within(self.margin_at, RISE_NOTIFY_INTERVAL_S, now):
+                self.margin_at = now
+                return self._said(ALERT_MARGIN, temp_f, now)
+        elif self.alert_level == 0 and temp_f >= ceiling_f:
+            self.alert_level = 1
+            if not _within(self.alert_at, RISE_NOTIFY_INTERVAL_S, now):
+                return self._said(ALERT_CEILING, temp_f, now)
+        elif self.alert_level == 2 and self._rising_due(temp_f, now):
+            return self._said(ALERT_RISING, temp_f, now)
+        return []
 
-    def _alerted(self, level: int, temp_f: float, now: datetime) -> None:
-        self.alert_level = level
+    def _said(self, kind: str, temp_f: float, now: datetime) -> list[str]:
         self.alert_temp_f = temp_f
         self.alert_at = now
+        return [kind]
 
     def _rising_due(self, temp_f: float, now: datetime) -> bool:
         if self.alert_temp_f is None or self.alert_at is None:
@@ -350,28 +427,15 @@ class FireplaceSession:
         return waited and temp_f >= self.alert_temp_f + RISE_STEP_F
 
     def _step_extreme(self, temp_f: float, unit: str, now: datetime) -> list[str]:
-        limit = extreme_f(unit)
-        if self.extreme_at is None:
-            if temp_f >= limit:
-                self.extreme_at = now
-                self.extreme_peak_f = temp_f
-                return [ALERT_EXTREME]
-            return []
-        peak = max(self.extreme_peak_f if self.extreme_peak_f is not None else temp_f, temp_f)
-        self.extreme_peak_f = peak
-        if temp_f <= peak - FALL_F or temp_f < limit - ALERT_RESET_F:
-            # the room is falling: the run ends (a later climb past the limit starts a new one)
-            self.extreme_at = None
-            self.extreme_peak_f = None
-            return []
-        try:
-            due = seconds_since(self.extreme_at, now=now) >= EXTREME_REPEAT_S
-        except TypeError:
-            due = False
-        if due and temp_f >= limit:
-            self.extreme_at = now
-            return [ALERT_EXTREME]
-        return []
+        if self.extreme_at is not None:
+            last = self.extreme_temp_f if self.extreme_temp_f is not None else extreme_f(unit)
+            if temp_f < last + extreme_step_f(unit) or _within(self.extreme_at, EXTREME_REPEAT_S, now):
+                return []
+        self.extreme_at = now
+        self.extreme_temp_f = temp_f
+        # it says more than the ceiling and margin notices: they are not sent on the way down
+        self.alert_level = 2
+        return self._said(ALERT_EXTREME, temp_f, now)
 
     # ---- the blower ----------------------------------------------------------------------------------------------
 
@@ -400,9 +464,14 @@ class FireplaceSession:
             "alert_temp_f": self.alert_temp_f,
             "alert_at": _iso(self.alert_at),
             "extreme_at": _iso(self.extreme_at),
-            "extreme_peak_f": self.extreme_peak_f,
+            "extreme_temp_f": self.extreme_temp_f,
+            "margin_at": _iso(self.margin_at),
+            "ended_at": _iso(self.ended_at),
+            "stove_sensor": self.stove_sensor,
+            "room_peak_f": self.room_peak_f,
             "signal_lost_since": _iso(self.signal_lost_since),
             "signal_lost_notified": self.signal_lost_notified,
+            "signal_lost_said_at": _iso(self.signal_lost_said_at),
             "auto_off_sent": self.auto_off_sent,
             "blower_off_pending": self.blower_off_pending,
         }
@@ -413,6 +482,7 @@ class FireplaceSession:
         if not isinstance(raw, Mapping):
             return cls()
         level = raw.get("alert_level")
+        stove = raw.get("stove_sensor")
         return cls(
             active=raw.get("active") is True,
             on_since=_parse(raw.get("on_since")),
@@ -424,9 +494,14 @@ class FireplaceSession:
             alert_temp_f=_float(raw.get("alert_temp_f")),
             alert_at=_parse(raw.get("alert_at")),
             extreme_at=_parse(raw.get("extreme_at")),
-            extreme_peak_f=_float(raw.get("extreme_peak_f")),
+            extreme_temp_f=_float(raw.get("extreme_temp_f")),
+            margin_at=_parse(raw.get("margin_at")),
+            ended_at=_parse(raw.get("ended_at")),
+            stove_sensor=stove if isinstance(stove, str) and stove else None,
+            room_peak_f=_float(raw.get("room_peak_f")),
             signal_lost_since=_parse(raw.get("signal_lost_since")),
             signal_lost_notified=raw.get("signal_lost_notified") is True,
+            signal_lost_said_at=_parse(raw.get("signal_lost_said_at")),
             auto_off_sent=raw.get("auto_off_sent") is True,
             blower_off_pending=raw.get("blower_off_pending") is True,
         )

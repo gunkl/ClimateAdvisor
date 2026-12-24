@@ -661,14 +661,16 @@ Checked against seven real evening fires in one house: each was recognised 41-65
 - with a **Fireplace Room Sensor** and forced-air heating, the furnace blower runs while the fire room is 3 °F or more above the main sensor and stops when it is within 1 °F, to spread the fire's heat; if you change the blower yourself during the fire, Climate Advisor leaves it to you until the fire ends. Without a Fireplace Room Sensor, or with **Blower Spreads Fire Heat** off, the blower is not run for the fire. Turning that setting off during a fire stops the blower Climate Advisor started for it (one you started yourself is left alone); turning it on lets the blower start within a few minutes when the room is warm enough (Issue #1882);
 - thermal learning pauses for the fire and its after-heat (until the fire room is back within about 1 °F of the main sensor, at most 6 hours, or 4 hours when the room has no sensor or its sensor gives no reading). Since 1.0.54 the fire room is the room with **Has the fireplace** turned on, read on that room's own sensor; with none, the **Fireplace Room Sensor**;
 - the fireplace room is left out of room steering and blower balancing for the same time, so the rest of the home keeps steering and stays at temperature ([The fireplace room](#the-fireplace-room-issue-1920)). Tip: in Rooms, turn on **Has the fireplace** for that room and give it a temperature sensor placed away from the fireplace, out of its direct heat;
-- you get a notice when the room reaches the top of your comfort range, again 3 °F (1.5 °C) above it, then at most hourly while it keeps rising, and an alert at 85 °F (29.5 °C), repeated every 30 minutes until the room cools. The notices read the fire room sensor when set, else the main sensor.
+- you get a notice when the room reaches the top of your comfort range, again 3 °F (1.5 °C) above it, then at most hourly while it keeps rising. At 85 °F (29.5 °C) you get one "very hot" alert per fire, and another only if the room gets 5 °F (3 °C) hotter (Issue #1897). These heat alerts read the fire room sensor when set, else the main sensor. To stop only them, turn off **Push: Fireplace Heat Alerts** and **Email: Fireplace Heat Alerts**.
+
+**A sensor on the stove itself.** You can use a sensor on the stove or its pipe as the **Fireplace Room Sensor** to run the blower. Once it reads 120 °F (49 °C), Climate Advisor knows it is not measuring the room, tells you once, and reads another sensor for the heat alerts: the fireplace room's own sensor in Rooms, else the main sensor (Issue #1897).
 
 **Turning the fireplace off.** Climate Advisor never turns a fireplace on and never adjusts it. It turns it off in two cases, and tells you each time:
 
 - a helper toggle (`input_boolean`) still on after 6 hours is turned off (turn it on again if the fire still burns);
 - when everyone leaves, a switch or helper toggle is turned off (**Turn Fireplace Off When Away**, on by default).
 
-If the signal stops reporting, Climate Advisor keeps treating the fire as burning and tells you after 5 minutes.
+If the signal stops reporting, Climate Advisor keeps treating the fire as burning and tells you after 5 minutes (at most once an hour if it keeps dropping out).
 
 The fireplace signal must be its own switch, helper or sensor. Settings refuses one that is already a fan, a fan remote or fan state sensor, a home, vacation or guest toggle, or a thermostat of this zone or another one, because Climate Advisor turns the fireplace signal off.
 
@@ -1164,6 +1166,8 @@ Push notifications go to the Notification Service. Emails go through Home Assist
 | **Push: HVAC Re-paused** `push_grace_repause` | A push when heating or cooling pauses again because a door or window is still open after the pause ended (Issue #1881). | On | On, Off |
 | **Push: Fireplace** `push_fireplace` | A push for every fireplace notice: the room near or above the top of your comfort range, rising, very hot, the fire signal lost, the 6-hour auto-off, and the turn-off when everyone left (Issue #1881). | On | On, Off |
 | **Email: Fireplace** `email_fireplace` | An email for the same fireplace notices. | On | On, Off |
+| **Push: Fireplace Heat Alerts** `push_fireplace_heat` | A push when the room gets too warm or very hot while the fire burns. Turn it off to stop only these and keep the other fireplace notices. Needs **Push: Fireplace** on (Issue #1897). | On | On, Off |
+| **Email: Fireplace Heat Alerts** `email_fireplace_heat` | An email for the same heat alerts. Needs **Email: Fireplace** on. | On | On, Off |
 | **Push: House Off Target** `push_hvac_output_stall` | A push when the house has been outside your comfort range for hours and heating or cooling has not run. Never emailed, so it has no email switch (Issue #1881). | On | On, Off |
 | **Push: Brief Change Ignored** `push_override_self_resolved` | A push when a thermostat change went back by itself within the confirmation time, so it was not treated as your change (Issue #1881). | On | On, Off |
 | **Email: Brief Change Ignored** `email_override_self_resolved` | An email for the same notice. | On | On, Off |
@@ -1184,7 +1188,8 @@ Every notice Climate Advisor sends has a push and/or email switch above, except 
 | `grace_repause` | Paused again because a door or window is still open | `push_grace_repause` | `email_grace_repause` |
 | `occupancy_home` | Someone arrived home and comfort was restored | `push_occupancy_home` | `email_occupancy_home` |
 | `entity_health` | An entity you picked is missing or not responding, or the other thermostat took over | `push_entity_health` | `email_entity_health` |
-| `fireplace` | All seven fireplace notices (one switch pair, owner decision) | `push_fireplace` | `email_fireplace` |
+| `fireplace` | Every fireplace notice: the ones below, the fire signal lost, the turn-offs and a sensor found on the stove | `push_fireplace` | `email_fireplace` |
+| `fireplace_heat` | Only the heat alerts: too warm, still rising, very hot (Issue #1897); sent while the `fireplace` switch is on too | `push_fireplace_heat` | `email_fireplace_heat` |
 | `hvac_output_stall` | The house is off target and heating or cooling has not run | `push_hvac_output_stall` | none (never emailed) |
 | `override_self_resolved` | A brief thermostat change went back by itself | `push_override_self_resolved` | `email_override_self_resolved` |
 | `indoor_blind_fan` | The fan runs with no indoor reading, was stopped for it, or the reading returned | `push_indoor_blind_fan` | `email_indoor_blind_fan` |

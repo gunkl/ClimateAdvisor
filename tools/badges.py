@@ -146,6 +146,26 @@ def read_junit(path: Path) -> JUnitCounts | None:
     return counts
 
 
+def read_junit_slices(path: Path, slices: int) -> JUnitCounts | None:
+    """The counts of a tier run in ``slices`` parts, ``unit.xml`` -> ``unit.1.xml`` ... added up.
+
+    None when any part is missing or unreadable, so a lost part shows as unknown, not as fewer tests.
+    """
+    total = JUnitCounts()
+    for number in range(1, slices + 1):
+        part = read_junit(path.with_suffix(f".{number}{path.suffix}"))
+        if part is None:
+            return None
+        total.passed += part.passed
+        total.failed += part.failed
+        total.skipped += part.skipped
+        for name, (passed, failed) in part.by_test.items():
+            tally = total.by_test.setdefault(name, [0, 0])
+            tally[0] += passed
+            tally[1] += failed
+    return total
+
+
 def read_coverage_percent(path: Path) -> float | None:
     """``totals.percent_covered`` from a ``coverage json`` report; None when unavailable."""
     try:
@@ -330,7 +350,8 @@ def realha_goldens_badge(label: str, junit: JUnitCounts | None, triaged: int | N
 
 def build(args: argparse.Namespace) -> dict[str, dict]:
     """Every badge document, keyed by file stem."""
-    unit = read_junit(args.unit_junit)
+    slices = args.unit_slices
+    unit = read_junit_slices(args.unit_junit, slices) if slices else read_junit(args.unit_junit)
     ha = read_junit(args.ha_junit)
     return {
         "coverage": coverage_badge("coverage", read_coverage_percent(args.coverage)),
@@ -347,6 +368,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, required=True, help="Directory for the <name>.json badge files.")
     parser.add_argument("--unit-junit", type=Path, default=Path("reports/unit.xml"))
+    parser.add_argument(
+        "--unit-slices", type=int, default=0, help="Read this many parts, unit.1.xml ..., instead of --unit-junit."
+    )
     parser.add_argument("--unit-coverage", type=Path, default=Path("reports/coverage-unit.json"))
     parser.add_argument("--ha-junit", type=Path, default=Path("reports/ha.xml"))
     parser.add_argument("--ha-coverage", type=Path, default=Path("reports/coverage-ha.json"))

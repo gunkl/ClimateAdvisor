@@ -268,11 +268,12 @@ def test_the_prompt_asks_for_the_friendly_paragraph_and_plain_rules():
 def test_the_scope_page_marks_planned_work():
     page = (_ROOT / "docs" / "scope-and-extensions.md").read_text(encoding="utf-8")
     flat = " ".join(page.split())
-    # costing: what exists today, and the runtime entities as planned
+    # costing: the runtime entities exist (#2066); the phase-out and runtime saved (#1564) are still planned
     costing = flat[flat.index("**Costing:**") : flat.index("**Device-specific code:**")]
-    assert "**Today:**" in costing and "Energy Rate, Heating Power and Cooling Power" in costing
-    assert "history_stats" in costing and "utility meter" in costing
-    assert "**Planned (#1564), not built yet:**" in costing and "These entities don't exist yet." in costing
+    assert "**Today (#2066):**" in costing and "gas per therm or CCF" in costing
+    assert "Energy Rate, Heating Power and Cooling Power" in costing and "utility meters" in costing
+    assert "**Planned, not built yet:**" in costing and "(#1564)" in costing
+    assert "These entities don't exist yet." not in flat
     assert "Climate Advisor publishes heating, cooling and fan runtime per day" not in flat
     # blueprints: planned, none shipped, examples in the docs
     assert "We ship and test a small official set" not in flat

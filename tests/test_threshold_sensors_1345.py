@@ -257,7 +257,7 @@ class TestThresholdSensorShape:
         names = [type(e).__name__ for e in added]
         assert names.count("ClimateAdvisorHeatThresholdSensor") == 1
         assert names.count("ClimateAdvisorCoolThresholdSensor") == 1
-        assert len(added) == 22  # README "Entities": 22 sensors (+1 switch)
+        assert len(added) == 25  # README "Entities": 25 sensors (+1 switch)
 
 
 class TestSymmetry:

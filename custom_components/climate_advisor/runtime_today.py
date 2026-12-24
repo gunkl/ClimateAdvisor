@@ -31,6 +31,7 @@ from .const import (
 )
 from .fan_mode_resolver import is_thermostat_fan_physically_active
 from .hvac_action import is_hvac_compressor_active
+from .time_utils import seconds_since
 
 if TYPE_CHECKING:
     from .coordinator import ClimateAdvisorCoordinator
@@ -57,7 +58,7 @@ def runtime_day(now: datetime) -> str:
     local = dt_util.as_local(now)
     if (local.hour, local.minute) >= _DAY_END:
         local += timedelta(days=1)
-    return local.strftime("%Y-%m-%d")
+    return local.date().isoformat()
 
 
 class RuntimeToday:
@@ -143,7 +144,7 @@ class RuntimeToday:
         now = dt_util.now()
         record = self._coordinator._today_record
         if self._fan_since is not None and record is not None:
-            record.fan_runtime_minutes += max(0.0, (now - self._fan_since).total_seconds() / 60.0)
+            record.fan_runtime_minutes += max(0.0, seconds_since(self._fan_since, now=now) / 60.0)
             self._fan_since = now
         if not self._fan_running():
             self._fan_since = None
@@ -163,5 +164,5 @@ class RuntimeToday:
                 return None
             since = coordinator._hvac_on_since if coordinator._hvac_session_mode == _MODE[key] else None
         if since is not None:
-            minutes += max(0.0, (dt_util.now() - since).total_seconds() / 60.0)
+            minutes += max(0.0, seconds_since(since, now=dt_util.now()) / 60.0)
         return round(minutes / 60.0, 3)

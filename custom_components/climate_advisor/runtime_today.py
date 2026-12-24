@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.helpers.event import async_call_later, async_track_state_change_event
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -47,8 +47,6 @@ _FIELD: Final = {
     KEY_COOLING: "hvac_cool_runtime_minutes",
     KEY_FAN: "fan_runtime_minutes",
 }
-# A fan command is only believed once its entity had time to follow (30 s, Issue #510): look again after that.
-RECHECK_S: Final = 35.0
 # The day's record is stored, and a new day starts, at 23:59 (``_async_end_of_day``).
 _DAY_END: Final = (23, 59)
 
@@ -70,7 +68,6 @@ class RuntimeToday:
         self._coordinator = coordinator
         self._fan_since: datetime | None = None
         self._listeners: list[Callable[[], None]] = []
-        self._cancel_recheck: CALLBACK_TYPE | None = None
 
     @callback
     def async_start(self) -> CALLBACK_TYPE:
@@ -81,19 +78,11 @@ class RuntimeToday:
             config.get(CONF_FAN_ENTITY),
             config.get(CONF_FAN_STATE_ENTITY),
         }
-        unsub = async_track_state_change_event(
+        stop = async_track_state_change_event(
             self._hass, sorted(e for e in entities if isinstance(e, str) and e), self._equipment_changed
         )
         self.step_fan()
-
-        @callback
-        def _stop() -> None:
-            unsub()
-            if self._cancel_recheck is not None:
-                self._cancel_recheck()
-                self._cancel_recheck = None
-
-        return _stop
+        return stop
 
     @callback
     def async_add_listener(self, refresh: Callable[[], None]) -> CALLBACK_TYPE:
@@ -103,13 +92,6 @@ class RuntimeToday:
 
     @callback
     def _equipment_changed(self, _event: Any) -> None:
-        self._refresh()
-        if self._cancel_recheck is None:
-            self._cancel_recheck = async_call_later(self._hass, RECHECK_S, self._recheck)
-
-    @callback
-    def _recheck(self, _now: datetime) -> None:
-        self._cancel_recheck = None
         self._refresh()
 
     def _refresh(self) -> None:
@@ -121,7 +103,10 @@ class RuntimeToday:
         """The whole-house fan runs, or (a zone without one) the blower runs without heating or cooling."""
         coordinator = self._coordinator
         if coordinator.config.get(CONF_FAN_MODE) in (FAN_MODE_WHOLE_HOUSE, FAN_MODE_BOTH):
-            return coordinator._fan_physically_running()
+            reported = (
+                coordinator._get_fan_physical_state()
+            )  # the fan's own state first; without one, what we commanded
+            return coordinator._fan_physically_running() if reported is None else reported
         entity = coordinator._control_climate_entity()
         state = self._hass.states.get(entity) if entity else None
         if state is None:

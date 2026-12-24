@@ -48,7 +48,9 @@ def _zone(fan_mode=FAN_MODE_DISABLED, *, reported=True):
         thermostat=SimpleNamespace(state="heat", attributes={"hvac_action": "idle"}),
     )
     zone._control_climate_entity = lambda: "climate.house"
+    zone.reported = None  # the fan's own state; None: it gives no feedback
     zone._fan_physically_running = lambda: zone.whf
+    zone._get_fan_physical_state = lambda: zone.reported
     zone._thermostat_has_reported_runs = lambda: reported
     zone._fan_profile = lambda: None
     hass = SimpleNamespace(states=SimpleNamespace(get=lambda _e: zone.thermostat))
@@ -168,3 +170,15 @@ def test_the_built_in_estimate_and_the_flat_price_example_agree():
     heat, cool = 150.0, 48.0
     built_in = estimate_daily_cost(heat, cool, heat + cool, 0.30, 3.5, 3.0)
     assert built_in == round((heat / 60 * 3.5 + cool / 60 * 3.0) * 0.30, 2)
+
+
+def test_a_fan_with_its_own_feedback_counts_from_the_moment_it_turns(clock):
+    """The fan's own state decides at once, also while Climate Advisor still waits for its command to be confirmed."""
+    zone, runtime = _zone(FAN_MODE_WHOLE_HOUSE)
+    zone.reported, zone.whf = True, False  # it runs; the command is not confirmed yet
+    runtime.step_fan()
+    clock.now += timedelta(minutes=20)
+    zone.reported, zone.whf = False, True  # it stopped; the status has not caught up yet
+    runtime.step_fan()
+    clock.now += timedelta(minutes=20)
+    assert runtime.hours(rt.KEY_FAN) == pytest.approx(20 / 60, abs=0.001)

@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.125] — 2026-12-24
+
+### Internal
+- #2068 (project tooling only, nothing changes in your house): a real Home Assistant test of the Awake Schedule failed whenever it ran before noon, because it chose its schedule by the time of day and the morning one left less than 3 hours for the night. It now uses one schedule at any hour.
+
 ## [1.0.124] — 2026-12-23
 
 ### Added

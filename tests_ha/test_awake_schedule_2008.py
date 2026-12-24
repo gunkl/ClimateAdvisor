@@ -18,9 +18,8 @@ PICKED = {"awake_schedule_entity": ENTITY}
 
 @pytest.fixture
 async def helper(hass, hass_storage):
-    """A schedule that is on right now and has its own times every day."""
-    now = dt_util.now()
-    start, end = (time(0, 0), time(21, 10)) if now.hour < 12 else (time(3, 20), time(23, 59))
+    """A schedule with the same times every day. Never pick them from the clock: the tests run at any hour (#2068)."""
+    start, end = time(6, 0), time(22, 0)
     block = [{"from": start.isoformat(), "to": end.isoformat()}]
     item = {"id": "awake", "name": "Family awake", **dict.fromkeys(DAYS, block)}
     hass_storage["schedule"] = {"key": "schedule", "version": 1, "minor_version": 1, "data": {"items": [item]}}

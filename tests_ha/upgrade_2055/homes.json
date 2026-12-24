@@ -1,0 +1,3870 @@
+{
+ "v66 plain times": {
+  "saved": {
+   "indoor": 65.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "primary_engine": "v4",
+     "shadow_engine": "none",
+     "learning_enabled": true,
+     "adaptive_setback_enabled": true,
+     "weather_bias_enabled": true,
+     "default_tou_lead_minutes": 45.0,
+     "max_setback_depth_f": 4.0,
+     "aggressive_savings": false,
+     "humid_overcool_enabled": false,
+     "comfort_mode_switch_min_interval_s": 600.0,
+     "comfort_deadband_hot_f": 5.0,
+     "comfort_deadband_warm_f": 2.0,
+     "comfort_deadband_mild_f": 2.0,
+     "comfort_deadband_cool_f": 2.0,
+     "comfort_deadband_cold_f": 5.0,
+     "comfort_family_recency_window_min": 120.0
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-17 Sun 06:30 EST",
+    "2027-01-18 Mon 06:30 EST",
+    "2027-01-19 Tue 06:30 EST",
+    "2027-01-20 Wed 06:30 EST",
+    "2027-01-21 Thu 06:30 EST",
+    "2027-01-22 Fri 06:30 EST",
+    "2027-01-23 Sat 06:30 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 20:30 EST",
+    "2027-01-17 Sun 20:30 EST",
+    "2027-01-18 Mon 20:30 EST",
+    "2027-01-19 Tue 20:30 EST",
+    "2027-01-20 Wed 20:30 EST",
+    "2027-01-21 Thu 20:30 EST",
+    "2027-01-22 Fri 20:30 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 06:30 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "v66 plain times, summer": {
+  "saved": {
+   "indoor": 75.0,
+   "mode": "cool",
+   "thermostat": 75.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-07-18 Sun 06:30 EDT",
+    "2027-07-19 Mon 06:30 EDT",
+    "2027-07-20 Tue 06:30 EDT",
+    "2027-07-21 Wed 06:30 EDT",
+    "2027-07-22 Thu 06:30 EDT",
+    "2027-07-23 Fri 06:30 EDT",
+    "2027-07-24 Sat 06:30 EDT"
+   ],
+   "beds": [
+    "2027-07-17 Sat 20:30 EDT",
+    "2027-07-18 Sun 20:30 EDT",
+    "2027-07-19 Mon 20:30 EDT",
+    "2027-07-20 Tue 20:30 EDT",
+    "2027-07-21 Wed 20:30 EDT",
+    "2027-07-22 Thu 20:30 EDT",
+    "2027-07-23 Fri 20:30 EDT"
+   ],
+   "thermostat": [
+    [
+     "2027-07-17 Sat 14:05 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-17 Sat 20:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-18 Sun 06:30 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-18 Sun 20:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-19 Mon 02:30 EDT",
+     "cool 76"
+    ],
+    [
+     "2027-07-19 Mon 06:30 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-19 Mon 20:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-20 Tue 06:30 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-20 Tue 20:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-21 Wed 02:30 EDT",
+     "cool 76"
+    ],
+    [
+     "2027-07-21 Wed 06:30 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-21 Wed 20:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-22 Thu 06:30 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-22 Thu 20:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-23 Fri 02:30 EDT",
+     "cool 76"
+    ],
+    [
+     "2027-07-23 Fri 06:30 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-23 Fri 20:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-24 Sat 06:30 EDT",
+     "cool 75"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "v66 plain times, radiators": {
+  "saved": {
+   "indoor": 68.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "radiators",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-17 Sun 06:30 EST",
+    "2027-01-18 Mon 06:30 EST",
+    "2027-01-19 Tue 06:30 EST",
+    "2027-01-20 Wed 06:30 EST",
+    "2027-01-21 Thu 06:30 EST",
+    "2027-01-22 Fri 06:30 EST",
+    "2027-01-23 Sat 06:30 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 20:30 EST",
+    "2027-01-17 Sun 20:30 EST",
+    "2027-01-18 Mon 20:30 EST",
+    "2027-01-19 Tue 20:30 EST",
+    "2027-01-20 Wed 20:30 EST",
+    "2027-01-21 Thu 20:30 EST",
+    "2027-01-22 Fri 20:30 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 06:30 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "v66 automation sets the times": {
+  "saved": {
+   "indoor": 65.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-17 Sun 06:30 EST",
+    "2027-01-18 Mon 07:30 EST",
+    "2027-01-19 Tue 07:30 EST",
+    "2027-01-20 Wed 06:30 EST",
+    "2027-01-21 Thu 06:30 EST",
+    "2027-01-22 Fri 05:30 EST",
+    "2027-01-23 Sat 05:30 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 20:30 EST",
+    "2027-01-17 Sun 20:30 EST",
+    "2027-01-18 Mon 20:30 EST",
+    "2027-01-19 Tue 20:30 EST",
+    "2027-01-20 Wed 22:00 EST",
+    "2027-01-21 Thu 22:00 EST",
+    "2027-01-22 Fri 22:00 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 07:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 07:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 22:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 22:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 05:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 22:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 05:30 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "v66 clocks go forward": {
+  "saved": {
+   "indoor": 65.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-03-14 Sun 06:30 EDT",
+    "2027-03-15 Mon 06:30 EDT",
+    "2027-03-16 Tue 06:30 EDT",
+    "2027-03-17 Wed 06:30 EDT",
+    "2027-03-18 Thu 06:30 EDT",
+    "2027-03-19 Fri 06:30 EDT",
+    "2027-03-20 Sat 06:30 EDT"
+   ],
+   "beds": [
+    "2027-03-13 Sat 20:30 EST",
+    "2027-03-14 Sun 20:30 EDT",
+    "2027-03-15 Mon 20:30 EDT",
+    "2027-03-16 Tue 20:30 EDT",
+    "2027-03-17 Wed 20:30 EDT",
+    "2027-03-18 Thu 20:30 EDT",
+    "2027-03-19 Fri 20:30 EDT"
+   ],
+   "thermostat": [
+    [
+     "2027-03-13 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-03-13 Sat 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-03-14 Sun 06:30 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-03-14 Sun 20:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-03-15 Mon 06:30 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-03-15 Mon 20:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-03-16 Tue 06:30 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-03-16 Tue 20:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-03-17 Wed 06:30 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-03-17 Wed 20:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-03-18 Thu 06:30 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-03-18 Thu 20:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-03-19 Fri 06:30 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-03-19 Fri 20:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-03-20 Sat 06:30 EDT",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "v66 clocks go back": {
+  "saved": {
+   "indoor": 65.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-11-07 Sun 06:30 EST",
+    "2027-11-08 Mon 06:30 EST",
+    "2027-11-09 Tue 06:30 EST",
+    "2027-11-10 Wed 06:30 EST",
+    "2027-11-11 Thu 06:30 EST",
+    "2027-11-12 Fri 06:30 EST",
+    "2027-11-13 Sat 06:30 EST"
+   ],
+   "beds": [
+    "2027-11-06 Sat 20:30 EDT",
+    "2027-11-07 Sun 20:30 EST",
+    "2027-11-08 Mon 20:30 EST",
+    "2027-11-09 Tue 20:30 EST",
+    "2027-11-10 Wed 20:30 EST",
+    "2027-11-11 Thu 20:30 EST",
+    "2027-11-12 Fri 20:30 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-11-06 Sat 14:05 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-11-06 Sat 20:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-11-07 Sun 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-11-07 Sun 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-11-08 Mon 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-11-08 Mon 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-11-09 Tue 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-11-09 Tue 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-11-10 Wed 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-11-10 Wed 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-11-11 Thu 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-11-11 Thu 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-11-12 Fri 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-11-12 Fri 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-11-13 Sat 06:30 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "plain times": {
+  "saved": {
+   "indoor": 65.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "primary_engine": "v4",
+     "shadow_engine": "none",
+     "learning_enabled": true,
+     "adaptive_setback_enabled": true,
+     "weather_bias_enabled": true,
+     "default_tou_lead_minutes": 45.0,
+     "max_setback_depth_f": 4.0,
+     "aggressive_savings": false,
+     "humid_overcool_enabled": false,
+     "emitter_overshoot_control": false,
+     "comfort_mode_switch_min_interval_s": 600.0,
+     "comfort_deadband_hot_f": 5.0,
+     "comfort_deadband_warm_f": 2.0,
+     "comfort_deadband_mild_f": 2.0,
+     "comfort_deadband_cool_f": 2.0,
+     "comfort_deadband_cold_f": 5.0,
+     "comfort_family_recency_window_min": 120.0
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-17 Sun 06:30 EST",
+    "2027-01-18 Mon 06:30 EST",
+    "2027-01-19 Tue 06:30 EST",
+    "2027-01-20 Wed 06:30 EST",
+    "2027-01-21 Thu 06:30 EST",
+    "2027-01-22 Fri 06:30 EST",
+    "2027-01-23 Sat 06:30 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 20:30 EST",
+    "2027-01-17 Sun 20:30 EST",
+    "2027-01-18 Mon 20:30 EST",
+    "2027-01-19 Tue 20:30 EST",
+    "2027-01-20 Wed 20:30 EST",
+    "2027-01-21 Thu 20:30 EST",
+    "2027-01-22 Fri 20:30 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 06:30 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "plain times, start early": {
+  "saved": {
+   "indoor": 65.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": true
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-17 Sun 06:30 EST",
+    "2027-01-18 Mon 06:30 EST",
+    "2027-01-19 Tue 06:30 EST",
+    "2027-01-20 Wed 06:30 EST",
+    "2027-01-21 Thu 06:30 EST",
+    "2027-01-22 Fri 06:30 EST",
+    "2027-01-23 Sat 06:30 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 20:30 EST",
+    "2027-01-17 Sun 20:30 EST",
+    "2027-01-18 Mon 20:30 EST",
+    "2027-01-19 Tue 20:30 EST",
+    "2027-01-20 Wed 20:30 EST",
+    "2027-01-21 Thu 20:30 EST",
+    "2027-01-22 Fri 20:30 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 06:30 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "plain times, start early, summer": {
+  "saved": {
+   "indoor": 75.0,
+   "mode": "cool",
+   "thermostat": 75.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": true
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-07-18 Sun 06:30 EDT",
+    "2027-07-19 Mon 06:30 EDT",
+    "2027-07-20 Tue 06:30 EDT",
+    "2027-07-21 Wed 06:30 EDT",
+    "2027-07-22 Thu 06:30 EDT",
+    "2027-07-23 Fri 06:30 EDT",
+    "2027-07-24 Sat 06:30 EDT"
+   ],
+   "beds": [
+    "2027-07-17 Sat 20:30 EDT",
+    "2027-07-18 Sun 20:30 EDT",
+    "2027-07-19 Mon 20:30 EDT",
+    "2027-07-20 Tue 20:30 EDT",
+    "2027-07-21 Wed 20:30 EDT",
+    "2027-07-22 Thu 20:30 EDT",
+    "2027-07-23 Fri 20:30 EDT"
+   ],
+   "thermostat": [
+    [
+     "2027-07-17 Sat 14:05 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-17 Sat 20:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-18 Sun 06:30 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-18 Sun 20:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-19 Mon 02:30 EDT",
+     "cool 76"
+    ],
+    [
+     "2027-07-19 Mon 06:30 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-19 Mon 20:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-20 Tue 06:30 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-20 Tue 20:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-21 Wed 02:30 EDT",
+     "cool 76"
+    ],
+    [
+     "2027-07-21 Wed 06:30 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-21 Wed 20:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-22 Thu 06:30 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-22 Thu 20:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-23 Fri 02:30 EDT",
+     "cool 76"
+    ],
+    [
+     "2027-07-23 Fri 06:30 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-23 Fri 20:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-24 Sat 06:30 EDT",
+     "cool 75"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "plain times, start early, radiators": {
+  "saved": {
+   "indoor": 68.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "radiators",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": true
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-17 Sun 06:30 EST",
+    "2027-01-18 Mon 06:30 EST",
+    "2027-01-19 Tue 06:30 EST",
+    "2027-01-20 Wed 06:30 EST",
+    "2027-01-21 Thu 06:30 EST",
+    "2027-01-22 Fri 06:30 EST",
+    "2027-01-23 Sat 06:30 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 20:30 EST",
+    "2027-01-17 Sun 20:30 EST",
+    "2027-01-18 Mon 20:30 EST",
+    "2027-01-19 Tue 20:30 EST",
+    "2027-01-20 Wed 20:30 EST",
+    "2027-01-21 Thu 20:30 EST",
+    "2027-01-22 Fri 20:30 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 06:30 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "plain times, start early, clocks go forward": {
+  "saved": {
+   "indoor": 65.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": true
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-03-14 Sun 06:30 EDT",
+    "2027-03-15 Mon 06:30 EDT",
+    "2027-03-16 Tue 06:30 EDT",
+    "2027-03-17 Wed 06:30 EDT",
+    "2027-03-18 Thu 06:30 EDT",
+    "2027-03-19 Fri 06:30 EDT",
+    "2027-03-20 Sat 06:30 EDT"
+   ],
+   "beds": [
+    "2027-03-13 Sat 20:30 EST",
+    "2027-03-14 Sun 20:30 EDT",
+    "2027-03-15 Mon 20:30 EDT",
+    "2027-03-16 Tue 20:30 EDT",
+    "2027-03-17 Wed 20:30 EDT",
+    "2027-03-18 Thu 20:30 EDT",
+    "2027-03-19 Fri 20:30 EDT"
+   ],
+   "thermostat": [
+    [
+     "2027-03-13 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-03-13 Sat 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-03-14 Sun 06:30 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-03-14 Sun 20:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-03-15 Mon 06:30 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-03-15 Mon 20:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-03-16 Tue 06:30 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-03-16 Tue 20:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-03-17 Wed 06:30 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-03-17 Wed 20:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-03-18 Thu 06:30 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-03-18 Thu 20:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-03-19 Fri 06:30 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-03-19 Fri 20:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-03-20 Sat 06:30 EDT",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "plain times, start early, clocks go back": {
+  "saved": {
+   "indoor": 65.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": true
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-11-07 Sun 06:30 EST",
+    "2027-11-08 Mon 06:30 EST",
+    "2027-11-09 Tue 06:30 EST",
+    "2027-11-10 Wed 06:30 EST",
+    "2027-11-11 Thu 06:30 EST",
+    "2027-11-12 Fri 06:30 EST",
+    "2027-11-13 Sat 06:30 EST"
+   ],
+   "beds": [
+    "2027-11-06 Sat 20:30 EDT",
+    "2027-11-07 Sun 20:30 EST",
+    "2027-11-08 Mon 20:30 EST",
+    "2027-11-09 Tue 20:30 EST",
+    "2027-11-10 Wed 20:30 EST",
+    "2027-11-11 Thu 20:30 EST",
+    "2027-11-12 Fri 20:30 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-11-06 Sat 14:05 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-11-06 Sat 20:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-11-07 Sun 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-11-07 Sun 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-11-08 Mon 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-11-08 Mon 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-11-09 Tue 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-11-09 Tue 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-11-10 Wed 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-11-10 Wed 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-11-11 Thu 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-11-11 Thu 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-11-12 Fri 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-11-12 Fri 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-11-13 Sat 06:30 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "automation sets the times": {
+  "saved": {
+   "indoor": 65.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-17 Sun 06:30 EST",
+    "2027-01-18 Mon 07:30 EST",
+    "2027-01-19 Tue 07:30 EST",
+    "2027-01-20 Wed 06:30 EST",
+    "2027-01-21 Thu 06:30 EST",
+    "2027-01-22 Fri 05:30 EST",
+    "2027-01-23 Sat 05:30 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 20:30 EST",
+    "2027-01-17 Sun 20:30 EST",
+    "2027-01-18 Mon 20:30 EST",
+    "2027-01-19 Tue 20:30 EST",
+    "2027-01-20 Wed 22:00 EST",
+    "2027-01-21 Thu 22:00 EST",
+    "2027-01-22 Fri 22:00 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 07:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 07:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 22:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 22:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 05:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 22:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 05:30 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "automation sets the times, start early": {
+  "saved": {
+   "indoor": 65.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": true
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-17 Sun 06:30 EST",
+    "2027-01-18 Mon 07:30 EST",
+    "2027-01-19 Tue 07:30 EST",
+    "2027-01-20 Wed 06:30 EST",
+    "2027-01-21 Thu 06:30 EST",
+    "2027-01-22 Fri 05:30 EST",
+    "2027-01-23 Sat 05:30 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 20:30 EST",
+    "2027-01-17 Sun 20:30 EST",
+    "2027-01-18 Mon 20:30 EST",
+    "2027-01-19 Tue 20:30 EST",
+    "2027-01-20 Wed 22:00 EST",
+    "2027-01-21 Thu 22:00 EST",
+    "2027-01-22 Fri 22:00 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 07:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 07:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 22:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 22:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 05:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 22:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 05:30 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "every day drawn": {
+  "saved": {
+   "indoor": 66.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": false,
+     "awake_schedule_entity": "schedule.family_awake"
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-17 Sun 08:00 EST",
+    "2027-01-18 Mon 06:30 EST",
+    "2027-01-19 Tue 06:30 EST",
+    "2027-01-20 Wed 06:30 EST",
+    "2027-01-21 Thu 06:30 EST",
+    "2027-01-22 Fri 06:30 EST",
+    "2027-01-23 Sat 08:00 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 23:00 EST",
+    "2027-01-17 Sun 21:30 EST",
+    "2027-01-18 Mon 20:30 EST",
+    "2027-01-19 Tue 20:30 EST",
+    "2027-01-20 Wed 20:30 EST",
+    "2027-01-21 Thu 20:30 EST",
+    "2027-01-22 Fri 20:30 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 23:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 08:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 21:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 08:00 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": [
+    [
+     "2027-01-17 Sun 19:00 EST",
+     "wake_time",
+     "07:30:00"
+    ]
+   ]
+  }
+ },
+ "every day drawn, start early": {
+  "saved": {
+   "indoor": 66.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": true,
+     "awake_schedule_entity": "schedule.family_awake",
+     "primary_engine": "v4",
+     "shadow_engine": "none",
+     "learning_enabled": true,
+     "adaptive_setback_enabled": true,
+     "weather_bias_enabled": true,
+     "default_tou_lead_minutes": 45.0,
+     "max_setback_depth_f": 4.0,
+     "aggressive_savings": false,
+     "humid_overcool_enabled": false,
+     "emitter_overshoot_control": false,
+     "comfort_mode_switch_min_interval_s": 600.0,
+     "comfort_deadband_hot_f": 5.0,
+     "comfort_deadband_warm_f": 2.0,
+     "comfort_deadband_mild_f": 2.0,
+     "comfort_deadband_cool_f": 2.0,
+     "comfort_deadband_cold_f": 5.0,
+     "comfort_family_recency_window_min": 120.0
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-17 Sun 08:00 EST",
+    "2027-01-18 Mon 06:30 EST",
+    "2027-01-19 Tue 06:30 EST",
+    "2027-01-20 Wed 06:30 EST",
+    "2027-01-21 Thu 06:30 EST",
+    "2027-01-22 Fri 06:30 EST",
+    "2027-01-23 Sat 08:00 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 23:00 EST",
+    "2027-01-17 Sun 21:30 EST",
+    "2027-01-18 Mon 20:30 EST",
+    "2027-01-19 Tue 20:30 EST",
+    "2027-01-20 Wed 20:30 EST",
+    "2027-01-21 Thu 20:30 EST",
+    "2027-01-22 Fri 20:30 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 23:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 07:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 21:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 06:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 06:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 06:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 06:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 06:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 07:30 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "every day drawn, start early, summer": {
+  "saved": {
+   "indoor": 74.0,
+   "mode": "cool",
+   "thermostat": 75.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": true,
+     "awake_schedule_entity": "schedule.family_awake"
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-07-18 Sun 08:00 EDT",
+    "2027-07-19 Mon 06:30 EDT",
+    "2027-07-20 Tue 06:30 EDT",
+    "2027-07-21 Wed 06:30 EDT",
+    "2027-07-22 Thu 06:30 EDT",
+    "2027-07-23 Fri 06:30 EDT",
+    "2027-07-24 Sat 08:00 EDT"
+   ],
+   "beds": [
+    "2027-07-17 Sat 23:00 EDT",
+    "2027-07-18 Sun 21:30 EDT",
+    "2027-07-19 Mon 20:30 EDT",
+    "2027-07-20 Tue 20:30 EDT",
+    "2027-07-21 Wed 20:30 EDT",
+    "2027-07-22 Thu 20:30 EDT",
+    "2027-07-23 Fri 20:30 EDT"
+   ],
+   "thermostat": [
+    [
+     "2027-07-17 Sat 14:05 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-17 Sat 23:00 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-18 Sun 07:30 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-18 Sun 21:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-19 Mon 02:30 EDT",
+     "cool 76"
+    ],
+    [
+     "2027-07-19 Mon 06:30 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-19 Mon 20:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-20 Tue 06:00 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-20 Tue 20:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-21 Wed 02:30 EDT",
+     "cool 76"
+    ],
+    [
+     "2027-07-21 Wed 06:30 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-21 Wed 20:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-22 Thu 06:00 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-22 Thu 20:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-23 Fri 02:30 EDT",
+     "cool 76"
+    ],
+    [
+     "2027-07-23 Fri 06:30 EDT",
+     "cool 75"
+    ],
+    [
+     "2027-07-23 Fri 20:30 EDT",
+     "cool 78"
+    ],
+    [
+     "2027-07-24 Sat 07:30 EDT",
+     "cool 75"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "missing day": {
+  "saved": {
+   "indoor": 70.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": false,
+     "awake_schedule_entity": "schedule.family_awake"
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-17 Sun 06:30 EST",
+    "2027-01-18 Mon 05:30 EST",
+    "2027-01-19 Tue 05:30 EST",
+    "2027-01-20 Wed 05:30 EST",
+    "2027-01-21 Thu 05:30 EST",
+    "2027-01-22 Fri 05:30 EST",
+    "2027-01-23 Sat 05:30 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 21:30 EST",
+    "2027-01-17 Sun 20:30 EST",
+    "2027-01-18 Mon 21:30 EST",
+    "2027-01-19 Tue 21:30 EST",
+    "2027-01-20 Wed 21:30 EST",
+    "2027-01-21 Thu 21:30 EST",
+    "2027-01-22 Fri 21:30 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 21:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 05:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 21:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 05:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 21:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 05:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 21:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 05:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 21:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 05:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 21:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 05:30 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "missing day, start early": {
+  "saved": {
+   "indoor": 69.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": true,
+     "awake_schedule_entity": "schedule.family_awake"
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-17 Sun 06:30 EST",
+    "2027-01-18 Mon 05:30 EST",
+    "2027-01-19 Tue 05:30 EST",
+    "2027-01-20 Wed 05:30 EST",
+    "2027-01-21 Thu 05:30 EST",
+    "2027-01-22 Fri 05:30 EST",
+    "2027-01-23 Sat 05:30 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 21:30 EST",
+    "2027-01-17 Sun 20:30 EST",
+    "2027-01-18 Mon 21:30 EST",
+    "2027-01-19 Tue 21:30 EST",
+    "2027-01-20 Wed 21:30 EST",
+    "2027-01-21 Thu 21:30 EST",
+    "2027-01-22 Fri 21:30 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 21:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 06:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 05:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 21:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 05:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 21:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 05:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 21:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 05:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 21:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 05:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 21:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 05:00 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "empty schedule": {
+  "saved": {
+   "indoor": 65.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": false,
+     "awake_schedule_entity": "schedule.family_awake"
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-17 Sun 06:30 EST",
+    "2027-01-18 Mon 06:30 EST",
+    "2027-01-19 Tue 06:30 EST",
+    "2027-01-20 Wed 06:30 EST",
+    "2027-01-21 Thu 06:30 EST",
+    "2027-01-22 Fri 06:30 EST",
+    "2027-01-23 Sat 06:30 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 20:30 EST",
+    "2027-01-17 Sun 20:30 EST",
+    "2027-01-18 Mon 20:30 EST",
+    "2027-01-19 Tue 20:30 EST",
+    "2027-01-20 Wed 20:30 EST",
+    "2027-01-21 Thu 20:30 EST",
+    "2027-01-22 Fri 20:30 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 06:30 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "empty schedule, start early": {
+  "saved": {
+   "indoor": 65.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": true,
+     "awake_schedule_entity": "schedule.family_awake"
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-17 Sun 06:30 EST",
+    "2027-01-18 Mon 06:30 EST",
+    "2027-01-19 Tue 06:30 EST",
+    "2027-01-20 Wed 06:30 EST",
+    "2027-01-21 Thu 06:30 EST",
+    "2027-01-22 Fri 06:30 EST",
+    "2027-01-23 Sat 06:30 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 20:30 EST",
+    "2027-01-17 Sun 20:30 EST",
+    "2027-01-18 Mon 20:30 EST",
+    "2027-01-19 Tue 20:30 EST",
+    "2027-01-20 Wed 20:30 EST",
+    "2027-01-21 Thu 20:30 EST",
+    "2027-01-22 Fri 20:30 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 06:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 06:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 06:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 06:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 06:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 06:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 06:00 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "deleted schedule": {
+  "saved": {
+   "indoor": 66.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": false,
+     "awake_schedule_entity": "schedule.family_awake"
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-17 Sun 06:30 EST",
+    "2027-01-18 Mon 06:30 EST",
+    "2027-01-19 Tue 06:30 EST",
+    "2027-01-20 Wed 06:30 EST",
+    "2027-01-21 Thu 06:30 EST",
+    "2027-01-22 Fri 06:30 EST",
+    "2027-01-23 Sat 06:30 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 20:30 EST",
+    "2027-01-17 Sun 20:30 EST",
+    "2027-01-18 Mon 20:30 EST",
+    "2027-01-19 Tue 20:30 EST",
+    "2027-01-20 Wed 20:30 EST",
+    "2027-01-21 Thu 20:30 EST",
+    "2027-01-22 Fri 20:30 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 06:30 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "deleted schedule, start early": {
+  "saved": {
+   "indoor": 66.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": true,
+     "awake_schedule_entity": "schedule.family_awake"
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-17 Sun 06:30 EST",
+    "2027-01-18 Mon 06:30 EST",
+    "2027-01-19 Tue 06:30 EST",
+    "2027-01-20 Wed 06:30 EST",
+    "2027-01-21 Thu 06:30 EST",
+    "2027-01-22 Fri 06:30 EST",
+    "2027-01-23 Sat 06:30 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 20:30 EST",
+    "2027-01-17 Sun 20:30 EST",
+    "2027-01-18 Mon 20:30 EST",
+    "2027-01-19 Tue 20:30 EST",
+    "2027-01-20 Wed 20:30 EST",
+    "2027-01-21 Thu 20:30 EST",
+    "2027-01-22 Fri 20:30 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 06:30 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "sleep hours drawn by mistake": {
+  "saved": {
+   "indoor": 63.0,
+   "mode": "heat",
+   "thermostat": 64.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": false,
+     "awake_schedule_entity": "schedule.family_awake"
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-16 Sat 20:30 EST",
+    "2027-01-17 Sun 20:30 EST",
+    "2027-01-18 Mon 20:30 EST",
+    "2027-01-19 Tue 20:30 EST",
+    "2027-01-20 Wed 20:30 EST",
+    "2027-01-21 Thu 20:30 EST",
+    "2027-01-22 Fri 20:30 EST"
+   ],
+   "beds": [
+    "2027-01-17 Sun 06:30 EST",
+    "2027-01-18 Mon 06:30 EST",
+    "2027-01-19 Tue 06:30 EST",
+    "2027-01-20 Wed 06:30 EST",
+    "2027-01-21 Thu 06:30 EST",
+    "2027-01-22 Fri 06:30 EST",
+    "2027-01-23 Sat 06:30 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-16 Sat 20:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 06:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 20:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 06:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 20:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 06:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 20:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 06:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 20:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 06:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 20:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 06:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 20:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-23 Sat 06:30 EST",
+     "heat 64"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "two sleeps a day": {
+  "saved": {
+   "indoor": 62.0,
+   "mode": "heat",
+   "thermostat": 64.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": false,
+     "awake_schedule_entity": "schedule.family_awake"
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-16 Sat 17:00 EST",
+    "2027-01-17 Sun 06:30 EST",
+    "2027-01-17 Sun 17:00 EST",
+    "2027-01-18 Mon 06:30 EST",
+    "2027-01-18 Mon 17:00 EST",
+    "2027-01-19 Tue 06:30 EST",
+    "2027-01-19 Tue 17:00 EST",
+    "2027-01-20 Wed 06:30 EST",
+    "2027-01-20 Wed 17:00 EST",
+    "2027-01-21 Thu 06:30 EST",
+    "2027-01-21 Thu 17:00 EST",
+    "2027-01-22 Fri 06:30 EST",
+    "2027-01-22 Fri 17:00 EST",
+    "2027-01-23 Sat 06:30 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 20:30 EST",
+    "2027-01-17 Sun 08:00 EST",
+    "2027-01-17 Sun 20:30 EST",
+    "2027-01-18 Mon 08:00 EST",
+    "2027-01-18 Mon 20:30 EST",
+    "2027-01-19 Tue 08:00 EST",
+    "2027-01-19 Tue 20:30 EST",
+    "2027-01-20 Wed 08:00 EST",
+    "2027-01-20 Wed 20:30 EST",
+    "2027-01-21 Thu 08:00 EST",
+    "2027-01-21 Thu 20:30 EST",
+    "2027-01-22 Fri 08:00 EST",
+    "2027-01-22 Fri 20:30 EST",
+    "2027-01-23 Sat 08:00 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-16 Sat 17:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 08:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 17:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 08:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 17:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 08:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 17:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 08:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 17:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 08:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 17:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 08:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 17:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-23 Sat 08:00 EST",
+     "heat 64"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "day with only an after-midnight piece": {
+  "saved": {
+   "indoor": 69.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": false,
+     "awake_schedule_entity": "schedule.family_awake"
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-17 Sun 06:30 EST",
+    "2027-01-18 Mon 06:30 EST",
+    "2027-01-19 Tue 06:30 EST",
+    "2027-01-20 Wed 06:30 EST",
+    "2027-01-21 Thu 06:30 EST",
+    "2027-01-22 Fri 06:30 EST",
+    "2027-01-23 Sat 06:30 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 20:30 EST",
+    "2027-01-17 Sun 20:30 EST",
+    "2027-01-18 Mon 20:30 EST",
+    "2027-01-19 Tue 20:30 EST",
+    "2027-01-20 Wed 20:30 EST",
+    "2027-01-21 Thu 20:30 EST",
+    "2027-01-23 Sat 00:30 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-18 Mon 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-23 Sat 00:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 06:30 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "night shift": {
+  "saved": {
+   "indoor": 65.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": false,
+     "awake_schedule_entity": "schedule.family_awake"
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-17 Sun 08:00 EST",
+    "2027-01-18 Mon 08:00 EST",
+    "2027-01-19 Tue 16:00 EST",
+    "2027-01-20 Wed 16:00 EST",
+    "2027-01-21 Thu 16:00 EST",
+    "2027-01-22 Fri 14:00 EST",
+    "2027-01-23 Sat 08:00 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 23:00 EST",
+    "2027-01-17 Sun 23:00 EST",
+    "2027-01-19 Tue 08:00 EST",
+    "2027-01-20 Wed 08:00 EST",
+    "2027-01-21 Thu 08:00 EST",
+    "2027-01-22 Fri 08:00 EST",
+    "2027-01-22 Fri 23:00 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 23:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 08:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 23:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 08:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 08:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 16:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 08:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 16:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 08:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 16:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 08:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 14:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 23:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 08:00 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "night shift, start early": {
+  "saved": {
+   "indoor": 65.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": true,
+     "awake_schedule_entity": "schedule.family_awake"
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-01-17 Sun 08:00 EST",
+    "2027-01-18 Mon 08:00 EST",
+    "2027-01-19 Tue 16:00 EST",
+    "2027-01-20 Wed 16:00 EST",
+    "2027-01-21 Thu 16:00 EST",
+    "2027-01-22 Fri 14:00 EST",
+    "2027-01-23 Sat 08:00 EST"
+   ],
+   "beds": [
+    "2027-01-16 Sat 23:00 EST",
+    "2027-01-17 Sun 23:00 EST",
+    "2027-01-19 Tue 08:00 EST",
+    "2027-01-20 Wed 08:00 EST",
+    "2027-01-21 Thu 08:00 EST",
+    "2027-01-22 Fri 08:00 EST",
+    "2027-01-22 Fri 23:00 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-01-16 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-16 Sat 23:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-17 Sun 07:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-17 Sun 23:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-18 Mon 07:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-19 Tue 08:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-19 Tue 15:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-20 Wed 08:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-20 Wed 15:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-21 Thu 08:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-21 Thu 15:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 08:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-22 Fri 13:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-01-22 Fri 23:00 EST",
+     "heat 64"
+    ],
+    [
+     "2027-01-23 Sat 07:30 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "late Saturday, clocks go forward": {
+  "saved": {
+   "indoor": 66.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": false,
+     "awake_schedule_entity": "schedule.family_awake"
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-03-14 Sun 08:00 EDT",
+    "2027-03-15 Mon 06:30 EDT",
+    "2027-03-16 Tue 06:30 EDT",
+    "2027-03-17 Wed 06:30 EDT",
+    "2027-03-18 Thu 06:30 EDT",
+    "2027-03-19 Fri 06:30 EDT",
+    "2027-03-20 Sat 08:00 EDT"
+   ],
+   "beds": [
+    "2027-03-14 Sun 01:30 EST",
+    "2027-03-14 Sun 21:30 EDT",
+    "2027-03-15 Mon 20:30 EDT",
+    "2027-03-16 Tue 20:30 EDT",
+    "2027-03-17 Wed 20:30 EDT",
+    "2027-03-18 Thu 20:30 EDT",
+    "2027-03-19 Fri 20:30 EDT"
+   ],
+   "thermostat": [
+    [
+     "2027-03-13 Sat 14:05 EST",
+     "heat 68"
+    ],
+    [
+     "2027-03-14 Sun 01:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-03-14 Sun 08:00 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-03-14 Sun 21:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-03-15 Mon 06:30 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-03-15 Mon 20:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-03-16 Tue 06:30 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-03-16 Tue 20:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-03-17 Wed 06:30 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-03-17 Wed 20:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-03-18 Thu 06:30 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-03-18 Thu 20:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-03-19 Fri 06:30 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-03-19 Fri 20:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-03-20 Sat 08:00 EDT",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ },
+ "late Saturday, clocks go back": {
+  "saved": {
+   "indoor": 66.0,
+   "mode": "heat",
+   "thermostat": 68.0,
+   "entry": {
+    "version": 22,
+    "minor_version": 1,
+    "title": "House",
+    "unique_id": "climate.house_thermostat",
+    "data": {
+     "heating_system": "forced_air",
+     "notify_service": "notify.notify",
+     "weather_entity": "weather.house",
+     "climate_entity": "climate.house_thermostat",
+     "temp_unit": "fahrenheit",
+     "comfort_heat": 68.0,
+     "comfort_cool": 75.0,
+     "setback_heat": 60.0,
+     "setback_cool": 82.0,
+     "sleep_heat": 64.0,
+     "sleep_cool": 78.0,
+     "outdoor_temp_source": "weather_service",
+     "indoor_temp_source": "climate_fallback",
+     "door_window_sensors": [],
+     "sensor_polarity_inverted": false,
+     "fan_mode": "disabled",
+     "home_toggle_invert": false,
+     "vacation_toggle_invert": false,
+     "guest_toggle_invert": false,
+     "wake_time": "06:30:00",
+     "sleep_time": "20:30:00",
+     "briefing_time": "06:00:00",
+     "briefing_notifications_enabled": true,
+     "awake_start_early": false,
+     "awake_schedule_entity": "schedule.family_awake"
+    },
+    "options": {}
+   }
+  },
+  "week": {
+   "wakes": [
+    "2027-11-07 Sun 08:00 EST",
+    "2027-11-08 Mon 06:30 EST",
+    "2027-11-09 Tue 06:30 EST",
+    "2027-11-10 Wed 06:30 EST",
+    "2027-11-11 Thu 06:30 EST",
+    "2027-11-12 Fri 06:30 EST",
+    "2027-11-13 Sat 08:00 EST"
+   ],
+   "beds": [
+    "2027-11-07 Sun 01:30 EDT",
+    "2027-11-07 Sun 21:30 EST",
+    "2027-11-08 Mon 20:30 EST",
+    "2027-11-09 Tue 20:30 EST",
+    "2027-11-10 Wed 20:30 EST",
+    "2027-11-11 Thu 20:30 EST",
+    "2027-11-12 Fri 20:30 EST"
+   ],
+   "thermostat": [
+    [
+     "2027-11-06 Sat 14:05 EDT",
+     "heat 68"
+    ],
+    [
+     "2027-11-07 Sun 01:30 EDT",
+     "heat 64"
+    ],
+    [
+     "2027-11-07 Sun 01:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-11-07 Sun 01:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-11-07 Sun 08:00 EST",
+     "heat 68"
+    ],
+    [
+     "2027-11-07 Sun 21:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-11-08 Mon 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-11-08 Mon 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-11-09 Tue 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-11-09 Tue 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-11-10 Wed 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-11-10 Wed 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-11-11 Thu 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-11-11 Thu 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-11-12 Fri 06:30 EST",
+     "heat 68"
+    ],
+    [
+     "2027-11-12 Fri 20:30 EST",
+     "heat 64"
+    ],
+    [
+     "2027-11-13 Sat 08:00 EST",
+     "heat 68"
+    ]
+   ],
+   "refused": []
+  }
+ }
+}

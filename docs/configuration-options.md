@@ -787,35 +787,114 @@ script:
 
 ## Schedule
 
+Your wake-up time and bedtime come from **one** place, and you choose it first (**Wake-up and bedtime from**):
+
+- **Same times every day:** the Wake-up Time and Bedtime you set here.
+- **A Home Assistant schedule:** each day can have its own times. Climate Advisor's own Wake-up Time and Bedtime are then turned off ([details](#different-times-per-day-with-a-schedule-issue-2008)).
+
+The next page shows only what belongs to your choice. Nothing is saved before the last page. Comfort Periods and the TOU Scheduler don't set wake-up or bedtime.
+
 | Setting | What it does | Default | Values |
 |---|---|---|---|
+| **Wake-up and bedtime from** `wake_bed_from` | Where your wake-up time and bedtime come from. **Same times every day**: one Wake-up Time and one Bedtime. **A Home Assistant schedule**: each day can have its own times, and the two times below are turned off (kept for when you switch back). Comfort Periods and the TOU Scheduler don't set wake-up or bedtime. Configure only. | Same times every day | Same times every day, A Home Assistant schedule |
 | **Wake-up Time** `wake_time` | When the household gets up. The comfort temperatures apply from this time. To have the house comfortable when you get up, turn on **Start Early for Wake-up**. Also a `Wake-up time` entity that automations can set (see below); set a new time at least 2 hours before the bedtime that is currently set. | 06:30 | A time of day |
 | **Bedtime** `sleep_time` | When the household goes to bed. The sleep temperatures apply from here until wake-up. Also a `Bedtime` entity that automations can set (see below); set a new time at least 2 hours before the bedtime that is currently set. | 22:30 | A time of day |
-| **Awake Schedule** `awake_schedule_entity` | Gives each day its own wake-up time and bedtime, from a Home Assistant schedule that is on while the household is awake ([details](#different-times-per-day-with-a-schedule-issue-2008)). | Blank (the same times every day) | A Schedule helper |
+| **Awake Schedule** `awake_schedule_entity` | The Home Assistant schedule with the hours your household is awake. While one is chosen it replaces the Wake-up Time and Bedtime ([how to draw it, with examples](#different-times-per-day-with-a-schedule-issue-2008)). | Blank (the same times every day) | A Schedule helper |
 | **Start Early for Wake-up** `awake_start_early` | On: heating or cooling starts ahead, so the house is at your comfort temperature at the wake-up time ([details](#start-early)). Works with the Wake-up Time and with an Awake Schedule. | Off (starts at the wake-up time) | On, Off |
 | **Daily Briefing Time** `briefing_time` | When the daily briefing (today's forecast, the plan and what to do with windows) is built and sent. | 06:00 | A time of day |
 
 ### Different times per day with a schedule (Issue #2008)
 
-For later weekends, shift work or any week where days differ:
+For later weekends, shift work or any week where days differ, a Home Assistant schedule can set your wake-up time and bedtime.
 
-1. In **Settings → Devices & Services → Helpers**, create a **Schedule** that is on while the household is **awake**: one block a day, from wake-up to bedtime. The night is the gap between two blocks.
-2. Pick it as **Awake Schedule** (Configure → Schedule). It applies at once, no reload.
+**The one rule: draw the hours you are awake.** One block per day, from getting up to going to bed.
 
-| Day | Block | Night that follows |
+- **Everything you leave empty is night**, and your sleep temperatures apply then. You don't draw the night, and you don't need a second schedule for it.
+- **The schedule sets only the times.** The temperatures stay in [Temperature Setpoints](#temperature-setpoints): comfort while you are awake, sleep at night.
+- **Climate Advisor's own Wake-up Time and Bedtime are turned off** while a schedule is chosen. They are kept, and used only if the schedule can't be read or misses a day.
+
+**Setting it up**
+
+1. In **Settings → Devices & Services → Helpers**, create a **Schedule** and draw the hours you are awake. The Schedule page shows what to draw to match your current times.
+2. In **Configure → Schedule**, choose **A Home Assistant schedule**, then pick it as **Awake Schedule**.
+3. The last page reads your week back in plain words, for example "Monday–Thursday: up 6:30 AM, bed 9:30 PM", with a warning if something looks wrong. Submit saves it. It applies at once, no reload.
+
+| Day | Draw (awake) | Left empty (night, sleep temperatures) |
 |---|---|---|
 | Monday to Thursday | 6:30 to 21:30 | 21:30 to 6:30 |
 | Friday | 6:30 to 21:45 | 21:45 to 7:15 |
 | Saturday | 7:15 to 21:45 | 21:45 to 7:15 |
 | Sunday | 7:15 to 21:30 | 21:30 to 6:30 |
 
-- **Bedtime after midnight:** let the block run to the end of the day and continue it from 0:00 on the next day. Climate Advisor joins the two.
-- **Gaps under 3 hours are ignored.** A longer gap is a night, also by day (a night shift).
-- **A day without a block** uses the normal Wake-up Time and Bedtime. A late evening that ends the next morning, before the normal wake-up time, does not count as that day's block.
+To go back, choose **Same times every day**: your own times are still there. To change your own times while a schedule is chosen, choose **Same times every day**, save, and switch back.
+
+#### To bed after midnight
+
+Home Assistant can't draw across midnight. Draw to the end of the day (24:00) and go on from 0:00 on the **next** day; Climate Advisor joins the two. Up at 6:15 on Friday and to bed at 0:30:
+
+| Day | Draw (awake) | Night that follows |
+|---|---|---|
+| Friday | 6:15 to 24:00 | None yet: you are still up at midnight |
+| Saturday | 0:00 to 0:30 **and** 8:00 to 23:00 | 0:30 to 8:00, then 23:00 to Sunday's wake-up |
+
+Without the piece on Saturday from 0:00, Friday's bedtime is midnight.
+
+#### You work nights and sleep by day
+
+The same rule: draw the hours you are **awake**, also when that is at night. Your awake time crosses midnight, so most days have two pieces. The end of the day (24:00) and 0:00 on the next day are joined into one awake block.
+
+**Night shift every day, asleep 8:00 to 16:00:**
+
+| Day | Draw (awake) | Leave empty (sleep temperatures) |
+|---|---|---|
+| Every day | 0:00 to 8:00 **and** 16:00 to 24:00 | 8:00 to 16:00 |
+
+Climate Advisor reads this back as "Every day: up 4:00 PM, bed 8:00 AM the next day".
+
+**Night shift Monday to Thursday, normal weekend:**
+
+| Day | Draw (awake) | Sleep that follows |
+|---|---|---|
+| Monday | 8:00 to 24:00 | None: up through the night at work |
+| Tuesday, Wednesday, Thursday | 0:00 to 8:00 **and** 16:00 to 24:00 | 8:00 to 16:00 |
+| Friday | 0:00 to 8:00 **and** 14:00 to 23:00 | 8:00 to 14:00, then 23:00 to 8:00 |
+| Saturday, Sunday | 8:00 to 23:00 | 23:00 to 8:00 |
+
+If nobody is home during the shift, the Away temperatures apply as usual. The schedule says only when you would be awake.
+
+#### Common mistakes
+
+| What was drawn | What happens | Draw instead |
+|---|---|---|
+| The hours you **sleep** (20:30 to 24:00 and 0:00 to 6:15) | Day and night are swapped: comfort temperatures all night, sleep temperatures all day | 6:15 to 20:30 |
+| By day asleep, and 8:00 to 16:00 drawn | The same swap: those are the hours you sleep | 0:00 to 8:00 and 16:00 to 24:00 |
+| By day asleep, and only 16:00 to 24:00 drawn | Bedtime is midnight, and the sleep lasts 16 hours | Add 0:00 to 8:00 on every day |
+| Only the hours you are home (6:15 to 8:00 and 17:00 to 20:30) | The hours between count as a second night | The whole awake day, 6:15 to 20:30. Being out is what Away is for |
+| Nothing on Saturday | Saturday runs on your own, turned-off times | A block on every day |
+
+#### What the warnings mean
+
+Climate Advisor checks the week before you save it and again whenever the schedule changes. A mistake shows as a warning triangle on the dashboard and as a notice under **Settings → Repairs**. It never stops the schedule from working. If your week really is like that, choose **Ignore** on the notice: the warning goes away until the schedule or your own times change.
+
+| Warning | Why |
+|---|---|
+| A day has no wake-up time | That day runs on your own Wake-up Time and Bedtime |
+| More than one sleep in a day | More than seven sleeps in the week, or you are awake for less than 8 hours between two sleeps |
+| A sleep longer than 12 hours | Often the hours of sleep were drawn instead of the hours awake |
+| Bedtime at midnight | You drew to the end of the day but did not go on from 0:00 on the next day |
+| No time left for sleep | No empty gap is 3 hours or longer, so the sleep temperatures never apply |
+
+The check can't know when you sleep. If you drew sleep hours of 12 hours or more by mistake, it finds nothing wrong, so do read your week back on the last page.
+
+#### Good to know
+
+- **Gaps under 3 hours are ignored.** A longer gap is a night, also by day.
+- **A day without a block of its own** uses your own Wake-up Time and Bedtime. A late evening that ends the next morning, before your own wake-up time, does not count as that day's block.
 - **The comfort temperatures start at the wake-up time.** To have the house comfortable by then, turn on **Start Early for Wake-up** ([Start early](#start-early)).
-- **The Wake-up time and Bedtime entities** show the coming times while a schedule is in use. Setting them is refused with a message; change the schedule instead. The two times in Settings stay your normal times.
+- **The Wake-up time and Bedtime entities** show the coming times while a schedule is in use. Setting them is refused with a message; change the schedule instead.
 - **Editing the schedule** never repeats or skips a wake-up or bedtime: a change that would put the house to sleep or wake it right now applies from the next wake-up or bedtime, also across a restart.
-- **If the schedule cannot be read** for 5 minutes (deleted, disabled), the normal times apply until it can, and the entity-problem notice says so. Start Early for Wake-up then goes on with the normal Wake-up Time.
+- **If the schedule can't be read** for 5 minutes (deleted, disabled), your own times apply every day until it can, and a notice says so. Start Early for Wake-up then goes on with your own Wake-up Time. You can still open the Schedule pages and change the briefing time.
+- **Only a newly picked schedule can be refused:** one that is empty or can't be read.
 
 Climate Advisor only reads the schedule; it never changes it.
 

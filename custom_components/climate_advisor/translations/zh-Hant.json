@@ -137,7 +137,7 @@
       },
       "schedule": {
         "title": "每日排程",
-        "description": "設定您家的作息時間，讓 Climate Advisor 知道何時升溫、降溫及傳送簡報。",
+        "description": "設定您家的作息時間，讓 Climate Advisor 知道何時升溫、降溫及傳送簡報。不同的日子需要不同的時間？完成設定後，請在「設定 > 每日排程」中選擇 Home Assistant 排程。",
         "data": {
           "zone_name": "區域名稱",
           "wake_time": "起床時間",
@@ -518,21 +518,43 @@
       },
       "schedule": {
         "title": "每日排程",
-        "description": "設定您家的作息時間，讓 Climate Advisor 知道何時升溫、降溫及傳送簡報。",
+        "description": "請先選擇起床時間和就寢時間從哪裡來。只有所選的一項有效，另一項會關閉。時間在下一頁設定，到最後一頁之前不會儲存任何內容。",
         "data": {
-          "wake_time": "起床時間",
-          "sleep_time": "就寢時間",
-          "awake_schedule_entity": "清醒時間排程",
+          "wake_bed_from": "起床與就寢時間來自",
           "awake_start_early": "起床前提早開始",
           "briefing_time": "每日簡報時間"
         },
         "data_description": {
-          "wake_time": "家人通常的起床時間。Climate Advisor 會在此時切換為您的舒適溫度。",
-          "sleep_time": "家人通常的就寢時間。Climate Advisor 會在此時切換為您的離家/睡眠溫度。",
-          "awake_schedule_entity": "選填。一個在家人清醒時開啟的 Home Assistant 排程，讓每一天都有自己的時間：時段的開始是當天的起床時間，結束是就寢時間。如果在午夜後就寢，請在隔天接續這個時段。少於 3 小時的間隔會被忽略。沒有時段的日子使用起床時間和就寢時間。",
+          "wake_bed_from": "每天相同的時間：您設定一個起床時間和一個就寢時間。Home Assistant 排程：每天可以有不同的時間，Climate Advisor 自己的起床時間和就寢時間會關閉。舒適時段與時間電價排程不決定起床或就寢時間。",
           "awake_start_early": "關閉：在起床時間開始供暖或製冷。開啟：提早開始，讓您起床時家裡已達到舒適溫度。",
           "briefing_time": "何時傳送每日空調簡報通知，內容包含當天的天氣預報與空調計畫。"
         }
+      },
+      "schedule_times": {
+        "title": "每天相同的時間",
+        "description": "這兩個時間每天都適用。如果您先前使用 Home Assistant 排程，傳送後它會關閉。",
+        "data": {
+          "wake_time": "起床時間",
+          "sleep_time": "就寢時間"
+        },
+        "data_description": {
+          "wake_time": "家人通常的起床時間。Climate Advisor 會在此時切換為您的舒適溫度。",
+          "sleep_time": "家人通常的就寢時間。Climate Advisor 會在此時切換為您的離家/睡眠溫度。"
+        }
+      },
+      "schedule_helper": {
+        "title": "Home Assistant 排程",
+        "description": "選擇您在 Home Assistant 中建立的排程。它決定每天的起床時間和就寢時間。\n\n**畫出您醒著的時間**：每天畫一個時段，從起床到睡覺。**留空的時間都是夜晚**，使用您的睡眠溫度。夜晚不用畫。\n\n排程只決定時間。溫度仍在「設定溫度」中設定。\n\n{example}\n\n[如何建立，附範例]({docs_url})，也包括午夜後就寢或白天睡覺的情況。\n\n{own_times}若要變更，請選擇「每天相同的時間」並儲存，然後再切換回來。",
+        "data": {
+          "awake_schedule_entity": "清醒時間排程"
+        },
+        "data_description": {
+          "awake_schedule_entity": "包含家人清醒時間的 Home Assistant 排程。儲存之前，下一頁會顯示您的一週。"
+        }
+      },
+      "schedule_review": {
+        "title": "檢查您的一週",
+        "description": "依照 {schedule}，您的一週是：\n\n{week}\n\n{check}\n\n傳送即可儲存。不對嗎？請不要儲存，關閉此視窗，在 Home Assistant 中修改排程後再回來。"
       },
       "scheduler": {
         "title": "時間電價排程",
@@ -802,6 +824,8 @@
       "invalid_notify_service": "必須為 domain.service 格式（例如 notify.mobile_app_phone）",
       "schedule_days_required": "請至少選擇一天",
       "schedule_start_end_equal": "開始與結束時間必須不同",
+      "awake_schedule_empty": "此排程是空的。請先在 Home Assistant 中畫出您醒著的時間，或選擇另一個排程。",
+      "awake_schedule_unreadable": "Home Assistant 目前無法讀取此排程。請檢查它是否仍然存在，或選擇另一個排程。",
       "period_heat_not_below_cool": "暖氣溫度必須低於冷氣溫度。",
       "period_start_early_needs_schedule": "「提早開始」需要排程輔助工具，因為只有排程才能預先顯示時間。",
       "shadow_same_as_primary": "比較引擎必須與預測引擎不同。請選擇其他引擎或「無」。",
@@ -896,6 +920,10 @@
     "linked_main_removed": {
       "title": "主要區域已刪除",
       "description": "{zone} 原本連結到 {main}，而後者已被刪除。{zone} 恢復為一般區域，使用自己的在家狀態與尖峰時段設定。若要連結到其他區域，請開啟「設定」，再選擇「連結區域」。"
+    },
+    "awake_schedule_check": {
+      "title": "{zone}：請檢查您的清醒時間排程",
+      "description": "{findings}\n\n畫出您醒著的時間：每天畫一個時段。留空的時間都是夜晚，使用您的睡眠溫度。[如何繪製，附範例]({docs_url})。\n\n您的一週確實如此嗎？請選擇「忽略」。只有排程或您自己的時間改變時，此通知才會再次出現。"
     },
     "reload_needed": {
       "title": "需要重新載入才能套用設定變更。",
@@ -1495,6 +1523,12 @@
         "stay": "依計畫繼續",
         "comfort": "恢復舒適溫度"
       }
+    },
+    "wake_bed_from": {
+      "options": {
+        "same_times": "每天相同的時間",
+        "ha_schedule": "Home Assistant 排程"
+      }
     }
   },
   "services": {
@@ -1632,7 +1666,7 @@
       "message": "暖氣溫度（{heat}）必須低於同一設定的冷氣溫度（{cool}）。未做任何變更。"
     },
     "set_by_awake_schedule": {
-      "message": "此時間由清醒時間排程 {schedule} 決定。請在該排程中變更，或在此區域的設定（設定 > 每日排程）中清空「清醒時間排程」，再於此處設定時間。"
+      "message": "此時間由清醒時間排程 {schedule} 決定。請在該排程中變更，或在此區域的設定（設定 > 每日排程）中選擇「每天相同的時間」，再於此處設定時間。"
     },
     "arrival_window_order": {
       "message": "最晚到家時間必須晚於最早時間。未做任何變更。"

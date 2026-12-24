@@ -69,7 +69,7 @@ from .nat_vent_plan import (
     resolve_with_fallback,
 )
 from .safety_hold import HOLD_LINKED
-from .schedule_times import CONF_SLEEP_TIME, schedule_time
+from .schedule_times import CONF_SLEEP_TIME, never_sleeps, schedule_time
 from .setpoint_combinations import clamp_to_safety
 from .temperature import FAHRENHEIT, free_cooling_direction_ok, from_fahrenheit
 from .timeline_surfaces import TimelineWindows, operations_msgs, timeline_windows
@@ -213,6 +213,8 @@ class _BriefingFacts:
     # Issue #1867: the zone's "Outdoor air not suitable" entity is on as the briefing is written (the Windows row says
     # why the windows stay closed; checked before the humid wording).
     outdoor_air_blocked: bool = False
+    # Issue #2055: the sentence that names the schedule the bedtime comes from (None: the same time every day)
+    sleep_source: i18n.Msg | None = None
     # Issue #1876: the bedtime window advice holds: the bedroom by morning with the windows open (internal F)
     bedtime_close_f: float | None = None
     asleep_now: bool = False  # Issue #1984: written in the sleep window, when the hold is not the awake band
@@ -407,7 +409,8 @@ def _gather_briefing_facts(
     # Bedtime: the edge handle_bedtime() arms at home is the sleep band's edge on this day's side; unoccupied there
     # is no at-home bedtime at all (the away setback is held).
     normal_bedtime: float | None = None
-    if not unoccupied and c.hvac_mode in ("heat", "cool"):
+    awake_all_night = runtime_config is not None and never_sleeps(runtime_config)  # Issue #2055: no bedtime comes
+    if not unoccupied and not awake_all_night and c.hvac_mode in ("heat", "cool"):
         asleep = select_comfort_band(
             c, band_cfg, occupancy_mode="home", in_sleep_window=True, aggressive_savings=savings
         )
@@ -484,7 +487,8 @@ def _gather_briefing_facts(
             hot_evening = hot_evening_open is not None
 
     # Overnight pre-cool: only when it is actually expected to run tonight and someone is home to be promised it.
-    pre_cool_target = normal_bedtime if c.hvac_mode == "cool" else None  # None when unoccupied, like normal_bedtime
+    # None when unoccupied or awake all night, like normal_bedtime
+    pre_cool_target = normal_bedtime if c.hvac_mode == "cool" else None
     hot_pre_cool_target: float | None = None
     if c.day_type == DAY_TYPE_HOT and not unoccupied and runtime_config is not None:
         _modifier = resolve_pre_cool_modifier(c, runtime_config)
@@ -554,6 +558,7 @@ def generate_briefing_msg(
     outdoor_air_blocked: bool = False,
     bedtime_close_windows_f: float | None = None,
     bedtime_room: str = "bedroom",
+    sleep_source: i18n.Msg | None = None,
     comfort_periods: LivePeriods | None = None,
 ) -> i18n.Msg:
     """Build the daily climate briefing as ONE message (``briefing.full.<day type>``; ``briefing.tldr`` for
@@ -641,6 +646,8 @@ def generate_briefing_msg(
             sensor is configured, else "house" (the room the projection read).
         comfort_periods: Issue #2004 -- the zone's comfort periods with their readings. The temperatures above are the
             normal ones; the summary lists what is left of today's periods, each with its own range and hours.
+        sleep_source: Issue #2055 -- names the awake schedule the bedtime comes from, under the bedtime row (None: the
+            same time every day, so nothing to name).
 
     Returns:
         The briefing message; ``i18n.render(msg, lang)`` is the text for email or notification.
@@ -800,6 +807,8 @@ def generate_briefing_msg(
         facts = replace(facts, outdoor_air_blocked=True)  # Issue #1867: the Windows row says why
     if bedtime_close_windows_f is not None:
         facts = replace(facts, bedtime_close_f=bedtime_close_windows_f, bedtime_room=bedtime_room)  # Issue #1876
+    if sleep_source is not None:
+        facts = replace(facts, sleep_source=sleep_source)
     if not service.full:
         facts = replace(facts, service=service, raw_mode=raw_mode)
         if not service.cool:
@@ -1245,6 +1254,9 @@ def _tldr_msg(
         )
     else:
         bedtime_row = i18n.Msg("briefing.tldr.bedtime_none")
+    if facts.sleep_source is not None and not facts.unoccupied:
+        source = i18n.Msg("briefing.tldr.sleep_source", source=facts.sleep_source)
+        bedtime_row = i18n.Msg("briefing.lines", first=bedtime_row, rest=source)
 
     # --- Tomorrow row ---
     tomorrow_row = i18n.Msg(

@@ -127,7 +127,7 @@
   "notify.heat_source_away_off_lifted": "The room passed {limit}, so {other}, set to Off while nobody is home, now {side, select, cool {cools} other {heats}} to hold it until {source} responds again.",
   "notify.heat_source_full_off_held": "{source} is not responding. {other} is completely off while nobody is home, so nothing heats or cools this zone until {source} responds again or someone is home. Pipes can freeze in winter.",
   "notify.entity.awake_schedule_entity": "Awake schedule",
-  "notify.entity_consequence_awake_schedule": "Until Climate Advisor can read it, your normal Wake-up Time and Bedtime apply.",
+  "notify.entity_consequence_awake_schedule": "If it stays that way for 5 minutes, your own Wake-up Time and Bedtime are used until Climate Advisor can read it again.",
   "notify.entity.comfort_period": "Comfort period schedule",
   "notify.entity_consequence_comfort_period": "Climate Advisor can't tell whether it is on, so your normal comfort temperatures apply until it reports again.",
   "notify.entity.heating_output_entity": "Heating output entity",

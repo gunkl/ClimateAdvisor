@@ -110,6 +110,7 @@
   "briefing.tldr.occupancy_guest": "  Присутність: гості — комфорт збережено",
   "briefing.tldr.occupancy_vacation": "  Присутність: відпустка — відпускні температури",
   "briefing.tldr.occupancy_vacation_deep": "  Присутність: відпустка — глибоке зниження",
+  "briefing.tldr.sleep_source": "  {source}",
   "briefing.tldr.tomorrow": "  Завтра: {trend} ({high})",
   "briefing.tldr.windows_close_by": "  Вікна: зачинити до {when}",
   "briefing.tldr.windows_closed": "  Вікна: зачинені цілий день",

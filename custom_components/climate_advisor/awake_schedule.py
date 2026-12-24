@@ -26,10 +26,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from functools import lru_cache
-from typing import Any
+from typing import Any, Literal, NamedTuple
 
 AWAKE_WEEK_KEY = "_awake_week"  # running config only: per weekday (Monday first) the awake (start, end) seconds
 MIN_NIGHT_MINUTES = 180
+MAX_SLEEP_MINUTES = 12 * 60  # ``check_week``: a longer sleep looks like a mistake in the drawing
+MIN_AWAKE_MINUTES = 8 * 60  # ``check_week``: a shorter awake stretch between two sleeps looks like a split day
 _DAY = 24 * 60
 _WEEK = 7 * _DAY
 _TOKEN = "week:"
@@ -127,25 +129,94 @@ def _joined(blocks: list[tuple[int, int]], gap: int) -> list[tuple[int, int]]:
     return out
 
 
+_OFFSETS = range(-7, 14)  # days from this week's Monday: the week before and after too, so Sunday night is whole
+
+
+def _drawn(days: Days) -> list[tuple[int, int]]:
+    """The drawn stretches of three weeks, in minutes since this week's Monday; touching ones are one."""
+    return _joined(
+        [(d * _DAY + s // 60, d * _DAY + e // 60) for d in _OFFSETS for s, e in days[d % 7] if e // 60 > s // 60], 0
+    )
+
+
+def plain_days(days: Days, wake_minute: int) -> tuple[int, ...]:
+    """The weekdays (Monday 0) that run on the normal times: no stretch starts there, and none that started earlier
+    lasts past the normal wake-up time. So a day with only the tail of the evening before is one of them."""
+    drawn = _drawn(days)
+    return tuple(
+        day
+        for day in range(7)
+        if not any(day * _DAY <= s < (day + 1) * _DAY for s, _e in drawn)
+        and not any(s < day * _DAY and e > day * _DAY + wake_minute for s, e in drawn)
+    )
+
+
 @lru_cache(maxsize=64)
 def build_plan(days: Days, wake_minute: int, bed_minute: int) -> SleepPlan:
     """The nights of ``days`` (per weekday the awake seconds), with the normal times for a day that has no block."""
-    offsets = range(-7, 14)  # the week before and after too, so a stretch over Sunday night is whole
-    drawn = _joined(
-        [(d * _DAY + s // 60, d * _DAY + e // 60) for d in offsets for s, e in days[d % 7] if e // 60 > s // 60], 0
-    )
     normal_end = bed_minute if bed_minute > wake_minute else bed_minute + _DAY
-    normal: list[tuple[int, int]] = []
-    for day in offsets:
-        base = day * _DAY
-        starts_here = any(base <= s < base + _DAY for s, _e in drawn)
-        awake_past_wake = any(s < base and e > base + wake_minute for s, e in drawn)
-        if not starts_here and not awake_past_wake:
-            normal.append((base + wake_minute, base + normal_end))
-    blocks = _joined(drawn + normal, MIN_NIGHT_MINUTES)
+    plain = plain_days(days, wake_minute)
+    normal = [(d * _DAY + wake_minute, d * _DAY + normal_end) for d in _OFFSETS if d % 7 in plain]
+    blocks = _joined(_drawn(days) + normal, MIN_NIGHT_MINUTES)
     if any(e - s >= _WEEK for s, e in blocks):
         return SleepPlan(())
     return SleepPlan(tuple(b for b in blocks if 0 <= b[0] < _WEEK))
+
+
+class WeekFinding(NamedTuple):
+    """One thing about a drawn week that is probably not what the household meant (Issue #2055).
+
+    ``days``: the weekdays (Monday 0) it is about. ``sleeps``: the sleeps it is about on the first of those days, as
+    ``(bedtime, wake-up)`` minutes since Monday 00:00; the other days have the same clock times.
+    """
+
+    kind: Literal["plain_day", "extra_sleep", "long_sleep", "midnight_end", "no_sleep"]
+    days: tuple[int, ...]
+    sleeps: tuple[tuple[int, int], ...]
+
+
+def check_week(days: Days, wake_minute: int, bed_minute: int) -> tuple[WeekFinding, ...]:
+    """What looks wrong in ``days``, judged on the nights ``build_plan`` makes of it; empty when nothing does.
+
+    * ``no_sleep``: no gap is long enough to be a night;
+    * ``plain_day``: a day that runs on the normal times (``plain_days``);
+    * ``extra_sleep``: more than 7 sleeps in the week (the days with two wake-ups), or an awake stretch shorter than
+      ``MIN_AWAKE_MINUTES`` between two sleeps (the day it starts);
+    * ``long_sleep``: longer than ``MAX_SLEEP_MINUTES``;
+    * ``midnight_end``: a block drawn to 24:00 that is not continued, so that day's bedtime is midnight.
+
+    Fewer than 7 sleeps are fine (a night at work). Days with the same clock times share one finding.
+    """
+    found: dict[tuple[Any, ...], tuple[list[int], tuple[tuple[int, int], ...]]] = {}
+
+    def add(kind: str, day: int, sleeps: tuple[tuple[int, int], ...] = ()) -> None:
+        clock = tuple((bed - day * _DAY, wake - day * _DAY) for bed, wake in sleeps)
+        found.setdefault((kind, clock), ([], sleeps))[0].append(day)
+
+    blocks = build_plan(days, wake_minute, bed_minute).blocks
+    for day in plain_days(days, wake_minute):
+        add("plain_day", day)
+    count = len(blocks)
+    # each awake stretch with the sleep after it; the one before the first is last week's last
+    after = [(end, blocks[(i + 1) % count][0] + (_WEEK if i + 1 == count else 0)) for i, (_s, end) in enumerate(blocks)]
+    for day in range(7):
+        here = [i for i, (start, _e) in enumerate(blocks) if start // _DAY == day]
+        short = count > 1 and any(blocks[i][1] - blocks[i][0] < MIN_AWAKE_MINUTES for i in here)
+        if short or (count > 7 and len(here) > 1):
+            sleeps = [after[i] for i in here]
+            if len(here) == 1:
+                bed, wake = after[here[0] - 1]
+                sleeps.insert(0, (bed, wake) if here[0] else (bed - _WEEK, wake - _WEEK))
+            add("extra_sleep", day, tuple(sleeps))
+    for start, end in sorted((bed % _WEEK, bed % _WEEK + wake - bed) for bed, wake in after):
+        if end - start > MAX_SLEEP_MINUTES:
+            add("long_sleep", start // _DAY, ((start, end),))
+    bedtimes = {end % _WEEK for _s, end in blocks}
+    for day in range(7):
+        if any(end >= _DAY * 60 for _s, end in days[day]) and (day + 1) % 7 * _DAY in bedtimes:
+            add("midnight_end", day)
+    out = [WeekFinding(key[0], tuple(on), sleeps) for key, (on, sleeps) in found.items()]
+    return tuple(out) if blocks else (WeekFinding("no_sleep", (), ()), *out)
 
 
 @lru_cache(maxsize=64)

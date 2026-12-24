@@ -110,6 +110,7 @@
   "briefing.tldr.occupancy_guest": "  在家状态：访客——保持舒适",
   "briefing.tldr.occupancy_vacation": "  在家状态：度假——度假温度已启用",
   "briefing.tldr.occupancy_vacation_deep": "  在家状态：度假——深度节能已启用",
+  "briefing.tldr.sleep_source": "  {source}",
   "briefing.tldr.tomorrow": "  明天：{trend}（{high}）",
   "briefing.tldr.windows_close_by": "  窗户：{when}前关闭",
   "briefing.tldr.windows_closed": "  窗户：全天关闭",

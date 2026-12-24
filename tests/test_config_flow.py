@@ -120,6 +120,12 @@ def _make_options_flow(entry_data: dict):
     return flow, captured
 
 
+async def _save_same_times(flow, wake: str, sleep: str, briefing: str) -> None:
+    """The two Schedule pages for the same times every day (Issue #2055)."""
+    await flow.async_step_schedule({"wake_bed_from": "same_times", "briefing_time": briefing})
+    await flow.async_step_schedule_times({"wake_time": wake, "sleep_time": sleep})
+
+
 def _run_options_flow(entry_data: dict, steps: list[tuple[str, dict]]) -> dict:
     """Drive the REAL flow: apply each (step_method_name, user_input) in sequence.
 
@@ -2297,11 +2303,7 @@ class TestOptionsFlowMenu:
 
         flow, captured = _make_options_flow({**FULL_CONFIG, "briefing_time": "06:00:00"})
         with patch("custom_components.climate_advisor.config_flow.ir.async_create_issue") as mock_create:
-            asyncio.run(
-                flow.async_step_schedule(
-                    {"wake_time": "07:15:00", "sleep_time": "23:00:00", "briefing_time": "06:00:00"}
-                )
-            )
+            asyncio.run(_save_same_times(flow, "07:15:00", "23:00:00", "06:00:00"))
 
         mock_create.assert_not_called()
         assert captured["data"]["wake_time"] == "07:15:00" and captured["data"]["sleep_time"] == "23:00:00"
@@ -2312,11 +2314,7 @@ class TestOptionsFlowMenu:
 
         flow, _ = _make_options_flow({**FULL_CONFIG, "briefing_time": "06:00:00"})
         with patch("custom_components.climate_advisor.config_flow.ir.async_create_issue") as mock_create:
-            asyncio.run(
-                flow.async_step_schedule(
-                    {"wake_time": "07:15:00", "sleep_time": "23:00:00", "briefing_time": "05:30:00"}
-                )
-            )
+            asyncio.run(_save_same_times(flow, "07:15:00", "23:00:00", "05:30:00"))
 
         mock_create.assert_called_once()
 
@@ -2328,11 +2326,7 @@ class TestOptionsFlowMenu:
             {**FULL_CONFIG, "wake_time": "06:30:00", "sleep_time": "22:30:00", "briefing_time": "06:00:00"}
         )
         with patch("custom_components.climate_advisor.config_flow.ir.async_create_issue") as mock_create:
-            asyncio.run(
-                flow.async_step_schedule(
-                    {"wake_time": "06:30:00", "sleep_time": "22:30:00", "briefing_time": "05:30:00"}
-                )
-            )
+            asyncio.run(_save_same_times(flow, "06:30:00", "22:30:00", "05:30:00"))
 
         mock_create.assert_called_once()
 
@@ -2527,10 +2521,8 @@ class TestOptionsFlowMultiStep:
                         "indoor_temp_source": "climate_fallback",
                     },
                 ),
-                (
-                    "async_step_schedule",
-                    {"wake_time": "07:00:00", "sleep_time": "23:00:00", "briefing_time": "06:30:00"},
-                ),
+                ("async_step_schedule", {"wake_bed_from": "same_times", "briefing_time": "06:30:00"}),
+                ("async_step_schedule_times", {"wake_time": "07:00:00", "sleep_time": "23:00:00"}),
                 (
                     "async_step_notifications",
                     {"push_briefing": False, "email_briefing": False, "manual_grace_notify": True},

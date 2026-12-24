@@ -193,6 +193,8 @@ STEP_DOC_SECTIONS: Final[dict[str, str]] = {
     "options.sensors": "sensors--fan",
     "options.occupancy": "occupancy",
     "options.schedule": "schedule",
+    "options.schedule_times": "schedule",
+    "options.schedule_helper": "schedule",
     "options.scheduler": "tou-scheduler",
     "options.scheduler_edit": "tou-scheduler",
     "options.comfort_periods": "comfort-periods",
@@ -225,6 +227,8 @@ _MENU_OF_STEP: Final[dict[str, str]] = {
     "rooms_add": "rooms",
     "rooms_edit": "rooms",
     "rooms_settings": "rooms",
+    "schedule_times": "schedule",
+    "schedule_helper": "schedule",
     "scheduler_edit": "scheduler",
     "comfort_periods_edit": "comfort_periods",
     "ai_limits_warning": "ai_settings",
@@ -238,6 +242,8 @@ SETTING_EXCLUSIONS: Final[dict[str, str]] = {
     "delete_schedule": _FORM_CONTROL,
     "period_manage": _FORM_CONTROL,
     "delete_period": _FORM_CONTROL,
+    "wake_bed_from": "not saved: it only opens the page with wake_time and sleep_time, or the one with "
+    "awake_schedule_entity",
 }
 
 
@@ -751,14 +757,19 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
     ),
     "schedule": FeatureGuide(
         title="Wake-up time and bedtime",
-        summary="The sleep range applies from bedtime to wake-up time; the comfort temperatures start at the wake-up "
-        "time. To have the house comfortable by then, turn on Start early for wake-up. "
-        "Automations can set both times through the zone's time entities.",
+        summary="The sleep range applies from bedtime to wake-up time. Both times come from one place: the same every "
+        "day, or a Home Assistant schedule (Awake schedule). Choosing one turns the other off. To have the house "
+        "comfortable by the wake-up time, turn on Start early for wake-up.",
         steps=(
             GuideStep(
                 ("wake_time", "sleep_time"),
-                "While an Awake schedule is chosen, both times come from it and cannot be set here or by hand: change "
-                "the schedule instead.",
+                "In Configure > Schedule choose Same times every day; the next page has both times. While an Awake "
+                "schedule is chosen, both times come from it and cannot be set here or by hand: change the schedule "
+                "instead.",
+            ),
+            GuideStep(
+                note="Automations can set both times through the zone's time entities. Comfort periods and the TOU "
+                "scheduler don't set them."
             ),
             GuideStep(
                 ("awake_start_early",),
@@ -782,16 +793,33 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         summary="A Home Assistant schedule gives each day its own wake-up time and bedtime, for example later on "
         "weekends. While one is chosen, the Wake-up time and Bedtime entities show the coming times and cannot be set.",
         needs=(
-            "A Schedule helper (Settings > Devices & Services > Helpers) that is on while the household is awake: one "
-            "block a day from wake-up to bedtime. For a bedtime after midnight, continue the block on the next day.",
+            "A Schedule helper (Settings > Devices & Services > Helpers) with the hours the household is awake: one "
+            "block a day, from getting up to going to bed. Everything left empty is night, with the sleep "
+            "temperatures, so the night is not drawn. The schedule sets only the times, not the temperatures. For a "
+            "bedtime after midnight, draw to the end of the day and continue from 0:00 on the next day.",
         ),
         steps=(
-            GuideStep(("awake_schedule_entity",)),
+            GuideStep(
+                ("awake_schedule_entity",),
+                "In Configure > Schedule choose A Home Assistant schedule and pick it. Climate Advisor's own wake-up "
+                "time and bedtime are then turned off; they are used only if the schedule cannot be read or misses a "
+                "day. Before saving, the last page reads the week back and lists anything that looks wrong.",
+            ),
             GuideStep(
                 ("awake_start_early",),
-                "Optional, off by default: start ahead, so the house is comfortable by the wake-up time.",
+                "Optional, off by default, on the first Schedule page: start ahead, so the house is comfortable by the "
+                "wake-up time.",
             ),
-            GuideStep(note="Change the times in the schedule itself. A day without a block uses the normal times."),
+            GuideStep(
+                note="Change the times in the schedule itself. A warning on the dashboard and a repair notice say when "
+                "a day has no awake hours, there are two sleeps in a day, a sleep is longer than 12 hours, or a "
+                "bedtime is exactly midnight. If the week is right, choose Ignore on the notice."
+            ),
+            GuideStep(
+                note="Working nights and sleeping by day follows the same rule. Asleep 8:00 to 16:00 every day: draw "
+                "0:00 to 8:00 and 16:00 to 24:00 on every day. The linked page has an example for a night shift on "
+                "weekdays only, and the common mistakes."
+            ),
         ),
         doc="docs/configuration-options.md#different-times-per-day-with-a-schedule-issue-2008",
         aliases=(
@@ -2234,6 +2262,7 @@ REPAIR_COVERAGE: Final[dict[str, str]] = {
     "weather_entity_not_found": "open notice listed; the weather service is also reported as missing",
     "weather_no_forecast": "open notice listed; the weather service's forecasts are also checked",
     "linked_main_removed": "open notice listed",
+    "awake_schedule_check": "open notice listed (what looks wrong in the awake schedule, unless it is ignored)",
     "reload_needed": "open notice listed (saved settings not applied until Climate Advisor reloads)",
     "zone_resolution_ambiguous": "open notice listed under the whole install",
     "ai_settings_unified": "open notice listed under the whole install",
@@ -2308,6 +2337,9 @@ SETUP_WARNING_EXCLUSIONS: Final[dict[str, str]] = {
     "period_start_early_needs_schedule": _BLOCKS_SAVE,
     "schedule_days_required": _BLOCKS_SAVE,
     "schedule_start_end_equal": _BLOCKS_SAVE,
+    # Issue #2055: only a newly picked schedule is refused; one that turns empty or unreadable later has its own notice.
+    "awake_schedule_empty": "blocks a new pick; a saved schedule that turns empty raises awake_schedule_check",
+    "awake_schedule_unreadable": "blocks a new pick; a saved one that turns unreadable raises awake_schedule_check",
     "schedule_on_arrival_choose": _BLOCKS_SAVE,
     "shadow_same_as_primary": _BLOCKS_SAVE,
     "thresholds_must_be_ascending": _BLOCKS_SAVE,

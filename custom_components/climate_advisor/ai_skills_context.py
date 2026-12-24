@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     pass
 
 from . import i18n, log_capture, zone_registry
+from .awake_schedule_live import AwakeScheduleLive
 from .code_words import (
     action_w,
     day_w,
@@ -79,7 +80,7 @@ from .hvac_action import is_hvac_action_active
 from .indoor_temp import main_sensor_remote
 from .record_text import record_en
 from .remote_offset import remote_offset_lines, remote_offset_view_for
-from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, schedule_time
+from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, never_sleeps, schedule_time
 from .setpoint_combinations import vacation_edges
 from .source_router import second_source_of
 from .swing import swing_tolerance, thermostat_holds_direction, within_thermostat_hysteresis
@@ -1638,6 +1639,9 @@ async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> st
             v = cfg.get(key, "unknown")
             return f"{display_temp(v, _cfg_unit):g}" if isinstance(v, (int, float)) else v
 
+        def _shown(key: str) -> Any:  # Issue #2055: never a bedtime that does not come
+            return "unknown" if never_sleeps(cfg) else schedule_time(cfg, key, "unknown")
+
         _comfort_heat = _cfg_temp("comfort_heat")
         _comfort_cool = _cfg_temp("comfort_cool")
         _vac_heat_f, _vac_cool_f = vacation_edges(cfg)
@@ -1655,10 +1659,11 @@ async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> st
             # Issue #1347: the vacation band the engine arms (optional setpoints, else away -/+ 3 °F).
             f"  vacation_band:   [{_vac_heat:g}, {_vac_cool:g}]"
             f" ({'configured' if _vac_configured else 'away -/+ 3°F'})",
-            f"  wake_time:       {schedule_time(cfg, CONF_WAKE_TIME, 'unknown')}",
-            f"  sleep_time:      {schedule_time(cfg, CONF_SLEEP_TIME, 'unknown')}",
+            f"  wake_time:       {_shown(CONF_WAKE_TIME)}",
+            f"  sleep_time:      {_shown(CONF_SLEEP_TIME)}",
             # Issue #2008: with an awake schedule the two times above are the coming ones; other days differ
             f"  awake_schedule:  {cfg.get('awake_schedule_entity') or 'none (the same times every day)'}",
+            *_awake_schedule_lines(coordinator),
             f"  awake_start_early: {cfg.get('awake_start_early', False)}",
             f"  arrival_grace_minutes: {cfg.get('arrival_grace_minutes', 15)}",
             f"  briefing_time:   {cfg.get('briefing_time', 'unknown')}",
@@ -1680,6 +1685,16 @@ async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> st
     except Exception:
         _LOGGER.warning("investigator: failed to read config — skipping")
         return "=== CONFIGURATION ===\n  unavailable\n"
+
+
+def _awake_schedule_lines(coordinator: Any) -> list[str]:
+    """Where the wake-up time and bedtime come from, and what looks wrong in the schedule (Issue #2055)."""
+    awake = getattr(coordinator, "awake", None)
+    if not isinstance(awake, AwakeScheduleLive):
+        return []
+    lines = [f"  wake_and_bed_from: {i18n.render_en(awake.source())}"]
+    lines += [f"  awake_schedule_problem: {i18n.render_en(msg)}" for _days, msg in awake.problems()]
+    return lines
 
 
 async def build_operational_design_context(hass: Any, coordinator: Any, **kwargs: Any) -> str:

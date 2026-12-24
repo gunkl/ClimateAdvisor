@@ -127,7 +127,7 @@
   "notify.heat_source_away_off_lifted": "Температура в кімнаті вийшла за {limit}, тож {other}, вимкнений, поки нікого немає вдома, тепер {side, select, cool {охолоджує} other {гріє}}, щоб її втримати, доки {source} знову не відповість.",
   "notify.heat_source_full_off_held": "{source} не відповідає. {other} повністю вимкнено, поки нікого немає вдома, тож цю зону ніщо не обігріває й не охолоджує, доки {source} знову не відповість або хтось не повернеться додому. Узимку труби можуть замерзнути.",
   "notify.entity.awake_schedule_entity": "Розклад неспання",
-  "notify.entity_consequence_awake_schedule": "Доки Climate Advisor не може його прочитати, діють звичайні час пробудження і час сну.",
+  "notify.entity_consequence_awake_schedule": "Якщо так триватиме 5 хвилин, використовуватимуться Ваші власні час пробудження і час сну, доки Climate Advisor не зможе знову його прочитати.",
   "notify.entity.comfort_period": "Розклад періоду комфорту",
   "notify.entity_consequence_comfort_period": "Climate Advisor не може визначити, чи він увімкнений, тож до наступної відповіді діють звичайні комфортні температури.",
   "notify.entity.heating_output_entity": "Сутність «потужність опалення»",

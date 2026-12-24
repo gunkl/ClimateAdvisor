@@ -110,6 +110,7 @@
   "briefing.tldr.occupancy_guest": "  Anwesenheit: Gäste – Komfort gehalten",
   "briefing.tldr.occupancy_vacation": "  Anwesenheit: Urlaub – Urlaubstemperaturen aktiv",
   "briefing.tldr.occupancy_vacation_deep": "  Anwesenheit: Urlaub – tiefe Absenkung aktiv",
+  "briefing.tldr.sleep_source": "  {source}",
   "briefing.tldr.tomorrow": "  Morgen: {trend} ({high})",
   "briefing.tldr.windows_close_by": "  Fenster: bis {when} schließen",
   "briefing.tldr.windows_closed": "  Fenster: den ganzen Tag geschlossen",

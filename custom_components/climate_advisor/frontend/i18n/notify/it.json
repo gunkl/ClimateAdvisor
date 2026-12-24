@@ -127,7 +127,7 @@
   "notify.heat_source_away_off_lifted": "La stanza ha superato {limit}, quindi {other}, impostato su Spento finché non c’è nessuno, ora {side, select, cool {raffresca} other {riscalda}} per mantenerla finché {source} non risponde di nuovo.",
   "notify.heat_source_full_off_held": "{source} non risponde. {other} è completamente spento finché non c’è nessuno, quindi niente riscalda o raffresca questa zona finché {source} non risponde di nuovo o qualcuno è in casa. In inverno le tubature possono congelare.",
   "notify.entity.awake_schedule_entity": "Pianificazione delle ore di veglia",
-  "notify.entity_consequence_awake_schedule": "Finché Climate Advisor non riesce a leggerla, valgono la tua normale ora della sveglia e ora di andare a letto.",
+  "notify.entity_consequence_awake_schedule": "Se resta così per 5 minuti, vengono usate la tua ora della sveglia e la tua ora di andare a letto finché Climate Advisor non riesce di nuovo a leggerla.",
   "notify.entity.comfort_period": "Pianificazione del periodo di comfort",
   "notify.entity_consequence_comfort_period": "Climate Advisor non riesce a capire se è attiva, quindi valgono le tue normali temperature di comfort finché non risponde di nuovo.",
   "notify.entity.heating_output_entity": "Entità «potenza di riscaldamento»",

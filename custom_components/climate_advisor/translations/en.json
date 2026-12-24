@@ -137,7 +137,7 @@
       },
       "schedule": {
         "title": "Daily Schedule",
-        "description": "Set your household schedule so Climate Advisor knows when to warm up, cool down, and send briefings.",
+        "description": "Set your household schedule so Climate Advisor knows when to warm up, cool down, and send briefings. Different times on different days? After setup, choose a Home Assistant schedule in Configure > Schedule.",
         "data": {
           "zone_name": "Zone Name",
           "wake_time": "Wake-up Time",
@@ -518,21 +518,43 @@
       },
       "schedule": {
         "title": "Daily Schedule",
-        "description": "Set your household schedule so Climate Advisor knows when to warm up, cool down, and send briefings.",
+        "description": "First choose where your wake-up time and bedtime come from. Only that one counts; the other is turned off. The next page sets the times, and nothing is saved before the last page.",
         "data": {
-          "wake_time": "Wake-up Time",
-          "sleep_time": "Bedtime",
-          "awake_schedule_entity": "Awake Schedule",
+          "wake_bed_from": "Wake-up and bedtime from",
           "awake_start_early": "Start Early for Wake-up",
           "briefing_time": "Daily Briefing Time"
         },
         "data_description": {
-          "wake_time": "When your household typically wakes up. Climate Advisor switches to your comfort temperature at this time.",
-          "sleep_time": "When your household typically goes to bed. Climate Advisor switches to your away/sleep temperature at this time.",
-          "awake_schedule_entity": "Optional. A Home Assistant schedule that is on while your household is awake, so each day can have its own times: the start of a block is that day's wake-up time and its end is the bedtime. For a bedtime after midnight, continue the block on the next day. Gaps under 3 hours are ignored. A day without a block uses the Wake-up Time and Bedtime.",
+          "wake_bed_from": "Same times every day: you set one wake-up time and one bedtime. A Home Assistant schedule: each day can have its own times, and Climate Advisor's own wake-up time and bedtime are turned off. Comfort Periods and the TOU Scheduler don't set wake-up or bedtime.",
           "awake_start_early": "Off: heating or cooling starts at the wake-up time. On: it starts ahead, so the house is at your comfort temperature when you wake up.",
           "briefing_time": "When to deliver the daily climate briefing notification with the day's forecast and HVAC plan."
         }
+      },
+      "schedule_times": {
+        "title": "Same Times Every Day",
+        "description": "These two times apply every day. If you used a Home Assistant schedule until now, it is turned off when you submit.",
+        "data": {
+          "wake_time": "Wake-up Time",
+          "sleep_time": "Bedtime"
+        },
+        "data_description": {
+          "wake_time": "When your household typically wakes up. Climate Advisor switches to your comfort temperature at this time.",
+          "sleep_time": "When your household typically goes to bed. Climate Advisor switches to your away/sleep temperature at this time."
+        }
+      },
+      "schedule_helper": {
+        "title": "A Home Assistant Schedule",
+        "description": "Pick a schedule you made in Home Assistant. It sets your wake-up time and bedtime for each day.\n\n**Draw the hours you are awake:** one block per day, from getting up to going to bed. **Everything you leave empty is night**, with your sleep temperatures. You don't draw the night.\n\nThe schedule sets only the times. The temperatures stay in Temperature Setpoints.\n\n{example}\n\n[How to make one, with examples]({docs_url}), also for a bedtime after midnight or if you sleep by day.\n\n{own_times} To change them, choose Same times every day, save, then switch back.",
+        "data": {
+          "awake_schedule_entity": "Awake Schedule"
+        },
+        "data_description": {
+          "awake_schedule_entity": "The Home Assistant schedule with the hours your household is awake. The next page reads your week back before anything is saved."
+        }
+      },
+      "schedule_review": {
+        "title": "Check Your Week",
+        "description": "Your week from {schedule}:\n\n{week}\n\n{check}\n\nSubmit to save. Not right? Close this window without saving, change the schedule in Home Assistant and come back."
       },
       "scheduler": {
         "title": "TOU Scheduler",
@@ -802,6 +824,8 @@
       "invalid_notify_service": "Must be in domain.service format (e.g. notify.mobile_app_phone)",
       "schedule_days_required": "Select at least one day",
       "schedule_start_end_equal": "Start and end time must be different",
+      "awake_schedule_empty": "This schedule is empty. Draw the hours you are awake in Home Assistant first, or pick another one.",
+      "awake_schedule_unreadable": "Home Assistant can't read this schedule right now. Check that it still exists, or pick another one.",
       "period_heat_not_below_cool": "The heating temperature must be below the cooling temperature.",
       "period_start_early_needs_schedule": "Start early needs a schedule helper, because only a schedule shows its times ahead.",
       "shadow_same_as_primary": "The comparison engine must be different from the prediction engine. Pick another engine or None.",
@@ -896,6 +920,10 @@
     "linked_main_removed": {
       "title": "A main zone was removed",
       "description": "{zone} was linked to {main}, which has been deleted. {zone} is an ordinary zone again and uses its own home, away and high-cost settings. To link it to another zone, open Configure, then Linked Zones."
+    },
+    "awake_schedule_check": {
+      "title": "{zone}: check your awake schedule",
+      "description": "{findings}\n\nDraw the hours you are awake: one block per day. Everything you leave empty is night, with your sleep temperatures. [How to draw it, with examples]({docs_url}).\n\nIs your week really like this? Choose Ignore. This notice comes back only if the schedule or your own times change."
     },
     "reload_needed": {
       "title": "Reload to apply config changes required.",
@@ -1495,6 +1523,12 @@
         "stay": "Stay with the plan",
         "comfort": "Go to comfort"
       }
+    },
+    "wake_bed_from": {
+      "options": {
+        "same_times": "Same times every day",
+        "ha_schedule": "A Home Assistant schedule"
+      }
     }
   },
   "services": {
@@ -1632,7 +1666,7 @@
       "message": "The heating temperature ({heat}) must be lower than the cooling temperature ({cool}) of the same setting. Nothing was changed."
     },
     "set_by_awake_schedule": {
-      "message": "The awake schedule {schedule} sets this time. Change it there, or clear Awake Schedule in this zone's Configure > Schedule to set the time here."
+      "message": "The awake schedule {schedule} sets this time. Change it there, or choose \"Same times every day\" in this zone's Configure > Schedule to set the time here."
     },
     "arrival_window_order": {
       "message": "The latest arrival time must be after the earliest one. Nothing was changed."

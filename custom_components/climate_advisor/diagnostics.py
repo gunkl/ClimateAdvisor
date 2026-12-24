@@ -25,6 +25,7 @@ from homeassistant.util import dt as dt_util
 
 from . import zone_registry
 from .assistant_helper import scrub
+from .awake_schedule_live import AwakeScheduleLive
 from .comfort_periods import CONF_COMFORT_PERIODS, saved_config
 from .const import CONF_AWAKE_SCHEDULE_ENTITY, CONFIG_METADATA, DOMAIN, REDACTED_CONFIG_KEYS, VERSION
 from .diagnostic_snapshot import async_build_diagnostic_snapshot, recent_hvac_events
@@ -88,6 +89,14 @@ def _room_for_diagnostics(room: Any, index: int) -> Any:
     if out.get(CONF_BALANCE_ENTITY):
         out[CONF_BALANCE_ENTITY] = f"balance_{index}"
     return out
+
+
+def _awake_schedule_check(coordinator: Any) -> dict[str, Any] | None:
+    """What looks wrong in the zone's awake schedule, as codes, weekdays and minutes: no name (they can be personal)."""
+    awake = getattr(coordinator, "awake", None)
+    if not isinstance(awake, AwakeScheduleLive) or not coordinator.config.get(CONF_AWAKE_SCHEDULE_ENTITY):
+        return None
+    return {"normal_times_stand_in": awake.standing_in, "findings": [f._asdict() for f in awake.findings()]}
 
 
 def _chart_data_summary(coordinator: Any) -> dict[str, Any]:
@@ -167,6 +176,7 @@ async def async_get_diagnostics_payload(hass: HomeAssistant, entry: ConfigEntry)
                 "zone_capability": _zone_capability(coordinator),
                 # Issue #1956: watched radiator / underfloor heating runs and the learned overshoot (None: forced air)
                 "emitter_observation": _call_dict(coordinator, "emitter_observation_diagnostics"),
+                "awake_schedule_check": _awake_schedule_check(coordinator),  # Issue #2055
                 "chart_data_summary": _chart_data_summary(coordinator),
                 "learning_summary": coordinator.learning.get_compliance_summary(),
                 "config": _config_for_diagnostics(coordinator.config),

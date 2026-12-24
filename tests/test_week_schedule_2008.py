@@ -155,8 +155,8 @@ def test_malformed_is_none(raw):
 
 def test_missing_weekdays_are_empty_and_extra_data_is_ignored():
     week = week_from_response({"monday": [{"from": "06:30", "to": "08:00", "data": {"t": 70}}]})
-    assert week is not None and week.has_block_on(datetime(2026, 12, 21).date())
-    assert not week.has_block_on(datetime(2026, 12, 22).date())
+    assert week is not None and week.days[0]
+    assert not any(week.days[1:])
 
 
 def test_naive_times_are_refused():

@@ -153,7 +153,7 @@ print "Close by 11:00 AM" today for a cutoff dated tomorrow.
 
 **One set of facts.** `generate_briefing()` calls `_gather_briefing_facts()` **once** at write time and builds
 a frozen `_BriefingFacts` (occupancy mode and `unoccupied`, the armed awake band and edges, `normal_bedtime`,
-`bedtime_target`, `windows_advice`, `near_miss`, the dated `close` fact, `evening_open`, `ceiling_breach`, the
+`windows_advice`, `near_miss`, the dated `close` fact, `evening_open`, `ceiling_breach`, the
 hot-day morning/evening flags and open time, the pre-cool targets, the economizer threshold). Every day-plan
 function, `_fresh_air_section()`, `_tonight_preview()` and `_generate_tldr_table()` reads from it (the TLDR
 gathers it through the same function when called directly without `facts=`). A value that is unknown or not

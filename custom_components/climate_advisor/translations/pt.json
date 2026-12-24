@@ -137,7 +137,7 @@
       },
       "schedule": {
         "title": "Horário diário",
-        "description": "Defina o horário da sua casa para que o Climate Advisor saiba quando aquecer, arrefecer e enviar resumos.",
+        "description": "Defina o horário da sua casa para que o Climate Advisor saiba quando aquecer, arrefecer e enviar resumos. Horas diferentes em dias diferentes? Depois da configuração inicial, escolha um horário do Home Assistant em Configurar > Horário.",
         "data": {
           "zone_name": "Nome da zona",
           "wake_time": "Hora de acordar",
@@ -518,21 +518,43 @@
       },
       "schedule": {
         "title": "Horário diário",
-        "description": "Defina o horário da sua casa para que o Climate Advisor saiba quando aquecer, arrefecer e enviar resumos.",
+        "description": "Escolha primeiro de onde vêm a hora de acordar e a hora de deitar. Só essa opção conta; a outra fica desligada. A página seguinte define as horas e nada é guardado antes da última página.",
         "data": {
-          "wake_time": "Hora de acordar",
-          "sleep_time": "Hora de deitar",
-          "awake_schedule_entity": "Horário acordado",
+          "wake_bed_from": "Acordar e deitar segundo",
           "awake_start_early": "Começar mais cedo para acordar",
           "briefing_time": "Hora do resumo diário"
         },
         "data_description": {
-          "wake_time": "Quando a sua casa costuma acordar. O Climate Advisor passa para a temperatura de conforto a esta hora.",
-          "sleep_time": "Quando a sua casa costuma ir dormir. O Climate Advisor passa para a temperatura de ausência/sono a esta hora.",
-          "awake_schedule_entity": "Opcional. Um horário do Home Assistant que está ligado enquanto a sua casa está acordada, para que cada dia possa ter as suas próprias horas: o início de um bloco é a hora de acordar desse dia e o fim é a hora de deitar. Se se deitar depois da meia-noite, continue o bloco no dia seguinte. Os intervalos inferiores a 3 horas são ignorados. Um dia sem bloco usa a hora de acordar e a hora de deitar.",
+          "wake_bed_from": "As mesmas horas todos os dias: define uma hora de acordar e uma hora de deitar. Um horário do Home Assistant: cada dia pode ter as suas próprias horas, e a hora de acordar e a hora de deitar do Climate Advisor ficam desligadas. Os Períodos de conforto e o Agendador de tarifas não definem quando acorda nem quando se deita.",
           "awake_start_early": "Desligado: o aquecimento ou arrefecimento começa à hora de acordar. Ligado: começa antes, para a casa estar à sua temperatura de conforto quando acorda.",
           "briefing_time": "Quando enviar a notificação do resumo climático diário com a previsão do dia e o plano do AVAC."
         }
+      },
+      "schedule_times": {
+        "title": "As mesmas horas todos os dias",
+        "description": "Estas duas horas aplicam-se todos os dias. Se até agora usava um horário do Home Assistant, este é desligado quando submeter.",
+        "data": {
+          "wake_time": "Hora de acordar",
+          "sleep_time": "Hora de deitar"
+        },
+        "data_description": {
+          "wake_time": "Quando a sua casa costuma acordar. O Climate Advisor passa para a temperatura de conforto a esta hora.",
+          "sleep_time": "Quando a sua casa costuma ir dormir. O Climate Advisor passa para a temperatura de ausência/sono a esta hora."
+        }
+      },
+      "schedule_helper": {
+        "title": "Um horário do Home Assistant",
+        "description": "Escolha um horário que criou no Home Assistant. Define a hora de acordar e a hora de deitar de cada dia.\n\n**Desenhe as horas em que está acordado:** um só bloco por dia, desde que se levanta até se deitar. **Tudo o que deixar vazio é noite**, com as suas temperaturas de sono. A noite não se desenha.\n\nO horário define apenas as horas. As temperaturas continuam em Temperaturas-alvo.\n\n{example}\n\n[Como criar um, com exemplos]({docs_url}), também para quem se deita depois da meia-noite ou dorme de dia.\n\n{own_times} Para as alterar, escolha As mesmas horas todos os dias, guarde e volte ao horário.",
+        "data": {
+          "awake_schedule_entity": "Horário acordado"
+        },
+        "data_description": {
+          "awake_schedule_entity": "O horário do Home Assistant com as horas em que a sua casa está acordada. A página seguinte mostra-lhe a sua semana antes de guardar."
+        }
+      },
+      "schedule_review": {
+        "title": "Verifique a sua semana",
+        "description": "A sua semana segundo {schedule}:\n\n{week}\n\n{check}\n\nSubmeta para guardar. Não está certo? Feche esta janela sem guardar, altere o horário no Home Assistant e volte."
       },
       "scheduler": {
         "title": "Agendador de tarifas",
@@ -802,6 +824,8 @@
       "invalid_notify_service": "Tem de estar no formato domínio.serviço (por exemplo, notify.mobile_app_phone)",
       "schedule_days_required": "Selecione pelo menos um dia",
       "schedule_start_end_equal": "A hora de início e a de fim têm de ser diferentes",
+      "awake_schedule_empty": "Este horário está vazio. Desenhe primeiro no Home Assistant as horas em que está acordado, ou escolha outro.",
+      "awake_schedule_unreadable": "O Home Assistant não consegue ler este horário neste momento. Verifique se ainda existe, ou escolha outro.",
       "period_heat_not_below_cool": "A temperatura de aquecimento tem de ser inferior à de arrefecimento.",
       "period_start_early_needs_schedule": "«Começar mais cedo» precisa de um auxiliar de horário, porque só um horário mostra as suas horas com antecedência.",
       "shadow_same_as_primary": "O motor de comparação tem de ser diferente do motor de previsão. Escolha outro motor ou Nenhum.",
@@ -896,6 +920,10 @@
     "linked_main_removed": {
       "title": "Uma zona principal foi removida",
       "description": "{zone} estava ligada a {main}, que foi eliminada. {zone} volta a ser uma zona normal e usa as suas próprias definições de presença e horas de ponta. Para a ligar a outra zona, abra Configurar e depois Zonas ligadas."
+    },
+    "awake_schedule_check": {
+      "title": "{zone}: verifique o seu horário acordado",
+      "description": "{findings}\n\nDesenhe as horas em que está acordado: um só bloco por dia. Tudo o que deixar vazio é noite, com as suas temperaturas de sono. [Como o desenhar, com exemplos]({docs_url}).\n\nA sua semana é mesmo assim? Escolha Ignorar. Este aviso só volta se o horário ou as suas próprias horas mudarem."
     },
     "reload_needed": {
       "title": "É necessário recarregar para aplicar as alterações.",
@@ -1495,6 +1523,12 @@
         "stay": "Manter o plano",
         "comfort": "Voltar ao conforto"
       }
+    },
+    "wake_bed_from": {
+      "options": {
+        "same_times": "As mesmas horas todos os dias",
+        "ha_schedule": "Um horário do Home Assistant"
+      }
     }
   },
   "services": {
@@ -1632,7 +1666,7 @@
       "message": "A temperatura de aquecimento ({heat}) tem de ser inferior à temperatura de arrefecimento ({cool}) da mesma definição. Nada foi alterado."
     },
     "set_by_awake_schedule": {
-      "message": "O horário acordado {schedule} define esta hora. Altere-a aí ou limpe «Horário acordado» nas definições desta zona (Configurar > Horário) para definir a hora aqui."
+      "message": "O horário acordado {schedule} define esta hora. Altere-a aí ou escolha «As mesmas horas todos os dias» nas definições desta zona (Configurar > Horário) para definir a hora aqui."
     },
     "arrival_window_order": {
       "message": "A hora de chegada mais tardia tem de ser depois da mais cedo. Nada foi alterado."

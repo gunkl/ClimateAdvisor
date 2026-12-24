@@ -137,7 +137,7 @@
       },
       "schedule": {
         "title": "Dagschema",
-        "description": "Stel het schema van je huishouden in, zodat Climate Advisor weet wanneer het moet opwarmen, afkoelen en briefings moet versturen.",
+        "description": "Stel het schema van je huishouden in, zodat Climate Advisor weet wanneer het moet opwarmen, afkoelen en briefings moet versturen. Op verschillende dagen andere tijden? Kies na de installatie een Home Assistant-schema bij Configureren > Schema.",
         "data": {
           "zone_name": "Zonenaam",
           "wake_time": "Wektijd",
@@ -518,21 +518,43 @@
       },
       "schedule": {
         "title": "Dagschema",
-        "description": "Stel het schema van je huishouden in, zodat Climate Advisor weet wanneer het moet opwarmen, afkoelen en briefings moet versturen.",
+        "description": "Kies eerst waar je wektijd en bedtijd vandaan komen. Alleen die keuze telt; de andere staat uit. Op de volgende pagina stel je de tijden in, en vóór de laatste pagina wordt niets opgeslagen.",
         "data": {
-          "wake_time": "Wektijd",
-          "sleep_time": "Bedtijd",
-          "awake_schedule_entity": "Wakker-schema",
+          "wake_bed_from": "Opstaan en slapen volgens",
           "awake_start_early": "Eerder starten voor het opstaan",
           "briefing_time": "Tijd dagelijkse briefing"
         },
         "data_description": {
-          "wake_time": "Wanneer je huishouden meestal opstaat. Climate Advisor schakelt op dit tijdstip over naar je comforttemperatuur.",
-          "sleep_time": "Wanneer je huishouden meestal naar bed gaat. Climate Advisor schakelt op dit tijdstip over naar je afwezigheids-/slaaptemperatuur.",
-          "awake_schedule_entity": "Optioneel. Een Home Assistant-schema dat aan staat zolang je huishouden wakker is, zodat elke dag eigen tijden kan hebben: het begin van een blok is de wektijd van die dag en het einde is de bedtijd. Ga je na middernacht naar bed, laat het blok dan doorlopen op de volgende dag. Gaten korter dan 3 uur worden genegeerd. Een dag zonder blok gebruikt de wektijd en bedtijd.",
+          "wake_bed_from": "Elke dag dezelfde tijden: je stelt één wektijd en één bedtijd in. Een Home Assistant-schema: elke dag kan eigen tijden hebben, en de wektijd en bedtijd van Climate Advisor staan uit. Comfortperiodes en de Tariefplanner (TOU) bepalen niet wanneer je opstaat of gaat slapen.",
           "awake_start_early": "Uit: verwarmen of koelen begint op de wektijd. Aan: het begint eerder, zodat het huis op je comforttemperatuur is als je opstaat.",
           "briefing_time": "Wanneer de dagelijkse klimaatnotificatie met de weersverwachting en het HVAC-plan wordt bezorgd."
         }
+      },
+      "schedule_times": {
+        "title": "Elke dag dezelfde tijden",
+        "description": "Deze twee tijden gelden elke dag. Gebruikte je tot nu toe een Home Assistant-schema, dan gaat dat uit zodra je verzendt.",
+        "data": {
+          "wake_time": "Wektijd",
+          "sleep_time": "Bedtijd"
+        },
+        "data_description": {
+          "wake_time": "Wanneer je huishouden meestal opstaat. Climate Advisor schakelt op dit tijdstip over naar je comforttemperatuur.",
+          "sleep_time": "Wanneer je huishouden meestal naar bed gaat. Climate Advisor schakelt op dit tijdstip over naar je afwezigheids-/slaaptemperatuur."
+        }
+      },
+      "schedule_helper": {
+        "title": "Een Home Assistant-schema",
+        "description": "Kies een schema dat je in Home Assistant hebt gemaakt. Het bepaalt je wektijd en bedtijd voor elke dag.\n\n**Teken de uren waarin je wakker bent:** één blok per dag, van opstaan tot naar bed gaan. **Alles wat je leeg laat is nacht**, met je slaaptemperaturen. De nacht teken je niet.\n\nHet schema bepaalt alleen de tijden. De temperaturen blijven bij Streeftemperaturen staan.\n\n{example}\n\n[Zo maak je er een, met voorbeelden]({docs_url}), ook voor een bedtijd na middernacht of als je overdag slaapt.\n\n{own_times} Wil je ze wijzigen, kies dan Elke dag dezelfde tijden, sla op en schakel weer terug.",
+        "data": {
+          "awake_schedule_entity": "Wakker-schema"
+        },
+        "data_description": {
+          "awake_schedule_entity": "Het Home Assistant-schema met de uren waarin je huishouden wakker is. De volgende pagina laat je week zien voordat er iets wordt opgeslagen."
+        }
+      },
+      "schedule_review": {
+        "title": "Controleer je week",
+        "description": "Je week volgens {schedule}:\n\n{week}\n\n{check}\n\nVerzend om op te slaan. Klopt het niet? Sluit dit venster zonder op te slaan, pas het schema aan in Home Assistant en kom terug."
       },
       "scheduler": {
         "title": "Tariefplanner (TOU)",
@@ -802,6 +824,8 @@
       "invalid_notify_service": "Moet het formaat domain.service hebben (bijv. notify.mobile_app_phone)",
       "schedule_days_required": "Selecteer minstens één dag",
       "schedule_start_end_equal": "Begin- en eindtijd moeten verschillen",
+      "awake_schedule_empty": "Dit schema is leeg. Teken eerst in Home Assistant de uren waarin je wakker bent, of kies een ander.",
+      "awake_schedule_unreadable": "Home Assistant kan dit schema nu niet lezen. Controleer of het nog bestaat, of kies een ander.",
       "period_heat_not_below_cool": "De verwarmingstemperatuur moet onder de koeltemperatuur liggen.",
       "period_start_early_needs_schedule": "'Eerder starten' heeft een schemahelper nodig, want alleen een schema toont zijn tijden vooraf.",
       "shadow_same_as_primary": "De vergelijkingsengine moet verschillen van de voorspellingsengine. Kies een andere engine of Geen.",
@@ -896,6 +920,10 @@
     "linked_main_removed": {
       "title": "Een hoofdzone is verwijderd",
       "description": "{zone} was gekoppeld aan {main}, die is verwijderd. {zone} is weer een gewone zone en gebruikt de eigen instellingen voor aanwezigheid en piekuren. Open Configureren en dan Gekoppelde zones om de kamer aan een andere zone te koppelen."
+    },
+    "awake_schedule_check": {
+      "title": "{zone}: controleer je wakker-schema",
+      "description": "{findings}\n\nTeken de uren waarin je wakker bent: één blok per dag. Alles wat je leeg laat is nacht, met je slaaptemperaturen. [Zo teken je het, met voorbeelden]({docs_url}).\n\nIs je week echt zo? Kies Negeren. Deze melding komt alleen terug als het schema of je eigen tijden veranderen."
     },
     "reload_needed": {
       "title": "Herladen vereist om configuratiewijzigingen toe te passen.",
@@ -1495,6 +1523,12 @@
         "stay": "Bij het plan blijven",
         "comfort": "Naar comfort gaan"
       }
+    },
+    "wake_bed_from": {
+      "options": {
+        "same_times": "Elke dag dezelfde tijden",
+        "ha_schedule": "Een Home Assistant-schema"
+      }
     }
   },
   "services": {
@@ -1632,7 +1666,7 @@
       "message": "De verwarmingstemperatuur ({heat}) moet lager zijn dan de koeltemperatuur ({cool}) van dezelfde instelling. Er is niets gewijzigd."
     },
     "set_by_awake_schedule": {
-      "message": "Het wakker-schema {schedule} bepaalt deze tijd. Wijzig hem daar, of maak ‘Wakker-schema’ leeg in de instellingen van deze zone (Configureren > Schema) om de tijd hier in te stellen."
+      "message": "Het wakker-schema {schedule} bepaalt deze tijd. Wijzig hem daar, of kies ‘Elke dag dezelfde tijden’ in de instellingen van deze zone (Configureren > Schema) om de tijd hier in te stellen."
     },
     "arrival_window_order": {
       "message": "De laatste aankomsttijd moet na de vroegste liggen. Er is niets gewijzigd."

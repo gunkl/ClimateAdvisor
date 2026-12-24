@@ -10328,6 +10328,27 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         value, _reason = read_sensor_state_f(st, unit)
         return value
 
+    def _fireplace_room_sensor_on_stove(self) -> bool:
+        """The Fireplace Room Sensor chosen now is on the stove, not in the room (Issue #1897): remembered from a fire,
+        or it reads like a stove now (Issue #2072: only a burning fire is remembered, the signal can be off)."""
+        entity = self._fireplace_room_entity()
+        if entity is None:
+            return False
+        room_f = self._fireplace_room_f()
+        return self._fireplace_session().stove_sensor == entity or (room_f is not None and room_f >= STOVE_SENSOR_F)
+
+    def _fireplace_heat_notice_room(self) -> tuple[bool, float | None]:
+        """Whether the heat notices read a sensor in the fireplace room, and its reading; False: the main sensor.
+
+        The Fireplace Room Sensor, or while that one is on the stove (Issue #1897) the fireplace room's own sensor
+        (Rooms) when it has another one that does not read like a stove. The status reads it too (Issue #2072)."""
+        entity = self._fireplace_room_entity()
+        if not self._fireplace_room_sensor_on_stove():
+            return entity is not None, self._fireplace_sensor_f(entity)
+        other = self._fireplace_tail_entity()
+        room_f = self._fireplace_sensor_f(other) if other != entity else None
+        return (True, room_f) if room_f is not None and room_f < STOVE_SENSOR_F else (False, None)
+
     def _fireplace_main_f(self) -> float | None:
         """The zone's main sensor (the always-primary reading, never the bedroom swap) in internal °F."""
         try:
@@ -10515,13 +10536,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """The Status / API / diagnostics / AI view of the fireplace, None when the zone has none configured.
 
         Temperatures (``held``, ``room``) are in the zone's display unit (``unit``), like the other status fields.
+        ``room`` is the room's temperature, never a stove's (Issue #2072). ``heat_alerts_read``: ``room`` or ``main``.
         """
         entity = self._fireplace_entity()
         session = self._fireplace_session()
         if entity is None and not session.active and session.off_at is None:
             return None
         unit = self.config.get("temp_unit", "fahrenheit")
-        held_f, room_f = self._fireplace_held_f(), self._fireplace_room_f()
+        held_f = self._fireplace_held_f()
+        has_room, room_f = self._fireplace_heat_notice_room()
         return {
             "entity": entity,
             "on": session.active,
@@ -10539,6 +10562,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "tail_from": session.off_at.isoformat() if session.off_at else None,
             "signal_unavailable": session.signal_lost_since is not None,
             "room": display_temp(room_f, unit) if room_f is not None else None,
+            "room_sensor_on_stove": self._fireplace_room_sensor_on_stove(),
+            "heat_alerts_read": "room" if has_room else "main",
         }
 
     def _subscribe_fireplace_listeners(self) -> None:
@@ -10692,11 +10717,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self._zone_log_id(),
             )
             await self._fireplace_notify("stove_sensor", entity=entity, temp=i18n.Temp(temp_f, unit))
-        has_room = entity is not None
-        if session.stove_sensor is not None:
-            other = self._fireplace_tail_entity()
-            temp_f = self._fireplace_sensor_f(other) if other != entity else None
-            has_room = temp_f is not None and temp_f < STOVE_SENSOR_F
+        has_room, temp_f = self._fireplace_heat_notice_room()
         if not has_room:
             temp_f = self._fireplace_main_f()
         ceiling_f = self._fireplace_ceiling_f(now)

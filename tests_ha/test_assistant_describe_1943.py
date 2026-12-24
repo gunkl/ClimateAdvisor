@@ -282,6 +282,22 @@ async def test_partial_views_and_failures_leave_only_their_field_out(make_house,
         "fire_room_temperature": 71.5,
         "signal_unavailable": True,
     }
+    # Issue #2072: the Fireplace Room Sensor is on the stove, and the heat alerts read another sensor
+    stove = {"on": False, "hold": False, "room": None, "room_sensor_on_stove": True}
+    for read, said in (("main", "main sensor"), ("room", "fireplace room's own sensor")):
+        stub.fireplace_status = lambda read=read: {**stove, "heat_alerts_read": read}
+        assert llm._describe(hass, entry, {})["fireplace"] == {
+            "burning": False,
+            "holds_heating": False,
+            "room_sensor_on_stove": True,
+            "heat_alerts_read": said,
+        }
+    stub.fireplace_status = lambda: {**stove, "room": 71.5, "room_sensor_on_stove": False, "heat_alerts_read": "room"}
+    assert llm._describe(hass, entry, {})["fireplace"] == {
+        "burning": False,
+        "holds_heating": False,
+        "fire_room_temperature": 71.5,
+    }, "a sensor in the room: nothing about a stove"
     assert "steering" not in zone and "plan_today" not in zone and "briefing" not in zone
     assert zone["holds"] == ["Held."], "a hold message that renders nothing: the payload's own text"
     assert zone["ventilator"] == {

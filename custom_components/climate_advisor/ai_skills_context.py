@@ -1572,6 +1572,9 @@ def _fireplace_line(coordinator: Any) -> str:
             parts.append(", blower left to the occupant")
         if status.get("signal_unavailable"):
             parts.append(", signal unavailable (lockout kept)")
+        if status.get("room_sensor_on_stove"):  # Issue #2072
+            read = "fireplace room's own" if status.get("heat_alerts_read") == "room" else "main"
+            parts.append(f", Fireplace Room Sensor is on the stove: heat alerts read the {read} sensor")
         if status.get("learning_masked"):
             parts.append(", learning masked (fire or its tail)")
         return "".join(parts)

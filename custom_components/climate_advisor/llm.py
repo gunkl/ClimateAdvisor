@@ -1063,6 +1063,11 @@ def _fireplace(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | 
         out["fire_room"] = str(room.get("name", ""))
     if status.get("room") is not None:
         out["fire_room_temperature"] = status["room"]
+    if status.get("room_sensor_on_stove") is True:  # Issue #2072
+        out["room_sensor_on_stove"] = True
+        out["heat_alerts_read"] = (
+            "fireplace room's own sensor" if status.get("heat_alerts_read") == "room" else "main sensor"
+        )
     if status.get("signal_unavailable") is True:
         out["signal_unavailable"] = True
     return out

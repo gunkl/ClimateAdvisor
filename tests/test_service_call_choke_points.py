@@ -44,7 +44,7 @@ ALLOWED_SITES: dict[tuple[str, str], str] = {
         "literal 'turn_off' (test_fireplace_site_is_off_only)."
     ),
     # docs/HA-BOUNDARY-EXCEPTIONS.md §7 (Issues #2004 and #2008, owner-approved 2026-12-23)
-    ("week_schedule.py", "_async_fetch"): (
+    ("week_schedule.py", "async_read_week"): (
         "READ-ONLY: asks a schedule helper the user picked for its weekly plan. Sends only the literal "
         "'schedule.get_schedule' and commands nothing (test_schedule_site_only_reads)."
     ),
@@ -55,7 +55,7 @@ EXPECTED_CALLS_PER_SITE = {
     ("automation.py", "_call_service_with_context"): 2,  # blocking and non-blocking branch
     ("coordinator.py", "_async_command_fan_entity"): 1,
     ("coordinator.py", "_fireplace_turn_off"): 1,  # off only (HA-BOUNDARY-EXCEPTIONS §6)
-    ("week_schedule.py", "_async_fetch"): 1,  # read only (HA-BOUNDARY-EXCEPTIONS §7)
+    ("week_schedule.py", "async_read_week"): 1,  # read only (HA-BOUNDARY-EXCEPTIONS §7)
 }
 
 

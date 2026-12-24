@@ -94,7 +94,7 @@ The standing allowed scope is in [claude.md, Home Assistant Boundary Rule](../cl
 
 - **Date**: 2026-12-23 (owner approval)
 - **What the occupant gets**: a Home Assistant schedule they picked can give each day its own times, and Climate Advisor knows next Saturday's times today.
-- **What**, and nothing more: `schedule.get_schedule` with `{"entity_id": <a picked schedule helper>}`, asking for its response (`week_schedule.WeekScheduleReader._async_fetch`). Only for `schedule.*` entities the user picked in Climate Advisor's settings. No other `schedule` service, nothing is written, and the helper is never changed.
+- **What**, and nothing more: `schedule.get_schedule` with `{"entity_id": <a picked schedule helper>}`, asking for its response (`week_schedule.async_read_week`). Only for `schedule.*` entities the user picked in Climate Advisor's settings. No other `schedule` service, nothing is written, and the helper is never changed.
 - **Why**: the helper's state only says on or off and when that changes next, which is not enough to plan a week. `get_schedule` is Home Assistant's own public way to read the whole week.
 - **Risk**: Low. The call only reads. If it fails, Climate Advisor logs it and uses the zone's normal times.
 - **Resolution plan**: None needed. If Home Assistant offers the week as state attributes, read those instead.

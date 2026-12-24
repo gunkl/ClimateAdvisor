@@ -6,6 +6,10 @@ name: Test badges
 # commit, force-pushed each time). The nightly badge is GitHub's own workflow status, so it is not built here.
 # Issue #1668: the quality-scale (quality_scale.yaml) and strict-typing (.strict-typing) badges are read from the
 # checkout, with no test run.
+# The unit tier runs in the PR checks' 10 slices: as one job it grew to 32 min and was cut off at its 45 min limit on
+# 2026-12-23, which left three badges "unknown". A slice without a report still gives "unknown", never a count that is
+# too low. To change the slice count, change the matrix list, both "/10", `--unit-slices` and the "-eq 10" check
+# (tests/test_badges_1343.py checks they agree).
 # A failing test still publishes: the badge turns red instead of keeping yesterday's green.
 # Once a day, not on every push to main (owner decision 2026-11-20): this run repeats both tiers with coverage
 # (about 13 min), and the badges are a README summary that changes little between merges. The required PR checks
@@ -22,10 +26,15 @@ concurrency:
 
 jobs:
   unit:
+    name: unit (${{ matrix.shard }}/10)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
     steps:
       - name: Checkout code
@@ -39,18 +48,19 @@ jobs:
       - name: Unit tier with coverage
         continue-on-error: true
         run: >
-          python3 scripts/test.py unit -q
+          python3 scripts/test.py unit -q --maxschedchunk 2
           --cov=custom_components/climate_advisor --cov-branch --cov-report=
-          --junitxml=reports/unit.xml
+          --junitxml=reports/unit.${{ matrix.shard }}.xml
         env:
           CA_UNIT_WORKERS: "4"
-          COVERAGE_FILE: reports/coverage.unit
+          CA_UNIT_SHARD: "${{ matrix.shard }}/10"
+          COVERAGE_FILE: "reports/coverage.unit.${{ matrix.shard }}"
 
       - name: Upload the unit reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: badge-reports-unit
+          name: badge-reports-unit-${{ matrix.shard }}
           path: reports/
           if-no-files-found: ignore
           retention-days: 7
@@ -120,6 +130,9 @@ jobs:
         continue-on-error: true
         run: |
           set -x
+          if [ "$(ls reports/coverage.unit.* | wc -l)" -eq 10 ]; then
+            uv run --locked --only-group test coverage combine --keep --data-file=reports/coverage.unit reports/coverage.unit.*
+          fi
           for tier in unit ha; do
             if [ -f "reports/coverage.$tier" ]; then
               uv run --locked --only-group test coverage json --data-file="reports/coverage.$tier" -o "reports/coverage-$tier.json"
@@ -135,7 +148,7 @@ jobs:
         run: python3 tools/coverage_ratchet.py report reports/coverage.json --summary "$GITHUB_STEP_SUMMARY"
 
       - name: Build the badge files
-        run: python3 tools/badges.py --out badges
+        run: python3 tools/badges.py --out badges --unit-slices 10
 
       - name: Push the badges branch
         env:

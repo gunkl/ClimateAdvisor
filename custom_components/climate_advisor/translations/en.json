@@ -530,7 +530,7 @@
           "wake_time": "When your household typically wakes up. Climate Advisor switches to your comfort temperature at this time.",
           "sleep_time": "When your household typically goes to bed. Climate Advisor switches to your away/sleep temperature at this time.",
           "awake_schedule_entity": "Optional. A Home Assistant schedule that is on while your household is awake, so each day can have its own times: the start of a block is that day's wake-up time and its end is the bedtime. For a bedtime after midnight, continue the block on the next day. Gaps under 3 hours are ignored. A day without a block uses the Wake-up Time and Bedtime.",
-          "awake_start_early": "Off: heating or cooling starts at the wake-up time. On: it starts ahead, so the house is at your comfort temperature when you wake up. Works only with an Awake Schedule.",
+          "awake_start_early": "Off: heating or cooling starts at the wake-up time. On: it starts ahead, so the house is at your comfort temperature when you wake up.",
           "briefing_time": "When to deliver the daily climate briefing notification with the day's forecast and HVAC plan."
         }
       },

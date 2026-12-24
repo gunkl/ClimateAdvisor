@@ -530,7 +530,7 @@
           "wake_time": "Haneniz genellikle ne zaman uyanır. Climate Advisor bu saatte konfor sıcaklığınıza geçer.",
           "sleep_time": "Haneniz genellikle ne zaman yatar. Climate Advisor bu saatte evde yokken/uyku sıcaklığınıza geçer.",
           "awake_schedule_entity": "İsteğe bağlı. Haneniz uyanıkken açık olan bir Home Assistant programı; böylece her günün kendi saatleri olabilir: bir bloğun başlangıcı o günün uyanma saati, bitişi ise yatma saatidir. Gece yarısından sonra yatıyorsanız bloğu ertesi güne devam ettirin. 3 saatten kısa boşluklar yok sayılır. Bloğu olmayan bir gün, uyanma saatini ve yatma saatini kullanır.",
-          "awake_start_early": "Kapalı: ısıtma veya soğutma uyanma saatinde başlar. Açık: daha önce başlar, böylece uyandığınızda ev konfor sıcaklığınızda olur. Yalnızca Uyanık olma programı ile çalışır.",
+          "awake_start_early": "Kapalı: ısıtma veya soğutma uyanma saatinde başlar. Açık: daha önce başlar, böylece uyandığınızda ev konfor sıcaklığınızda olur.",
           "briefing_time": "Günün tahmini ve HVAC planını içeren günlük iklim özeti bildiriminin ne zaman gönderileceği."
         }
       },

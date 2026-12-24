@@ -789,10 +789,10 @@ script:
 
 | Setting | What it does | Default | Values |
 |---|---|---|---|
-| **Wake-up Time** `wake_time` | When the household gets up. The comfort temperatures apply from this time; Climate Advisor does not heat or cool ahead of it, so set it a little earlier if you want the house comfortable when you get up. Also a `Wake-up time` entity that automations can set (see below); set a new time at least 2 hours before the bedtime that is currently set. | 06:30 | A time of day |
+| **Wake-up Time** `wake_time` | When the household gets up. The comfort temperatures apply from this time. To have the house comfortable when you get up, turn on **Start Early for Wake-up**. Also a `Wake-up time` entity that automations can set (see below); set a new time at least 2 hours before the bedtime that is currently set. | 06:30 | A time of day |
 | **Bedtime** `sleep_time` | When the household goes to bed. The sleep temperatures apply from here until wake-up. Also a `Bedtime` entity that automations can set (see below); set a new time at least 2 hours before the bedtime that is currently set. | 22:30 | A time of day |
 | **Awake Schedule** `awake_schedule_entity` | Gives each day its own wake-up time and bedtime, from a Home Assistant schedule that is on while the household is awake ([details](#different-times-per-day-with-a-schedule-issue-2008)). | Blank (the same times every day) | A Schedule helper |
-| **Start Early for Wake-up** `awake_start_early` | On: heating or cooling starts ahead, so the house is at your comfort temperature at the wake-up time ([details](#start-early)). Works only with an Awake Schedule. | Off (starts at the wake-up time) | On, Off |
+| **Start Early for Wake-up** `awake_start_early` | On: heating or cooling starts ahead, so the house is at your comfort temperature at the wake-up time ([details](#start-early)). Works with the Wake-up Time and with an Awake Schedule. | Off (starts at the wake-up time) | On, Off |
 | **Daily Briefing Time** `briefing_time` | When the daily briefing (today's forecast, the plan and what to do with windows) is built and sent. | 06:00 | A time of day |
 
 ### Different times per day with a schedule (Issue #2008)
@@ -815,7 +815,7 @@ For later weekends, shift work or any week where days differ:
 - **The comfort temperatures start at the wake-up time.** To have the house comfortable by then, turn on **Start Early for Wake-up** ([Start early](#start-early)).
 - **The Wake-up time and Bedtime entities** show the coming times while a schedule is in use. Setting them is refused with a message; change the schedule instead. The two times in Settings stay your normal times.
 - **Editing the schedule** never repeats or skips a wake-up or bedtime: a change that would put the house to sleep or wake it right now applies from the next wake-up or bedtime, also across a restart.
-- **If the schedule cannot be read** for 5 minutes (deleted, disabled), the normal times apply until it can, and the entity-problem notice says so.
+- **If the schedule cannot be read** for 5 minutes (deleted, disabled), the normal times apply until it can, and the entity-problem notice says so. Start Early for Wake-up then goes on with the normal Wake-up Time.
 
 Climate Advisor only reads the schedule; it never changes it.
 
@@ -959,9 +959,9 @@ Other comfort temperatures at set times, for example a warmer morning or a day w
 
 ### Start early
 
-Heating or cooling normally starts at the time you set. With **Start early** on, it starts ahead, so the house is ready at that time. It is off by default and chosen per schedule: once for the Awake Schedule and once for each comfort period that uses a schedule helper. An on/off entity shows no times ahead, so it can't start early.
+Heating or cooling normally starts at the time you set. With **Start early** on, it starts ahead, so the house is ready at that time. It is off by default and chosen separately for the wake-up (your Wake-up Time, or each day's own from an Awake Schedule) and for each comfort period that uses a schedule helper. A comfort period on an on/off entity shows no times ahead, so it can't start early.
 
-**How far ahead.** Climate Advisor works it out from the room temperature, the forecast and what it has learned about your home, between 30 minutes and 4 hours. A small change it expects to happen by itself gets no early start.
+**How far ahead.** Climate Advisor works it out from the room temperature, the forecast and what it has learned about your home, between 30 minutes and 4 hours. If you change the wake-up time, it aims at the new time from the morning that time first applies. A small change it expects to happen by itself gets no early start.
 
 **Until your home is learned well enough**, heating uses a fixed time, and Settings and Status say so:
 

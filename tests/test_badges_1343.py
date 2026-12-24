@@ -8,8 +8,11 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
+
+import yaml
 
 _PATH = Path(__file__).resolve().parent.parent / "tools" / "badges.py"
 _spec = importlib.util.spec_from_file_location("ca_badges", _PATH)
@@ -64,6 +67,30 @@ def test_missing_or_broken_reports_say_unknown(tmp_path):
     assert badges.tier_badge("unit tests", None, 90.0)["message"] == "unknown"
     assert badges.coverage_badge("coverage", None)["color"] == "lightgrey"
     assert badges.read_coverage_percent(tmp_path / "absent.json") is None
+
+
+def test_a_tier_run_in_parts_is_added_up_and_a_lost_part_is_unknown(tmp_path):
+    golden = "test_golden_passes_production_engine"
+    for number, kind in ((1, None), (2, "failure")):
+        _junit(tmp_path, [(f"{golden}[{number}]", kind), ("test_ok", None)]).rename(tmp_path / f"unit.{number}.xml")
+    counts = badges.read_junit_slices(tmp_path / "unit.xml", 2)
+    assert (counts.passed, counts.failed) == (3, 1)
+    assert counts.for_test(golden) == (1, 1)
+    # Part 3 never reported (a job was cut off): unknown, not "3 passed".
+    assert badges.read_junit_slices(tmp_path / "unit.xml", 3) is None
+
+
+def test_the_badge_run_covers_every_slice():
+    """The slice count is written in several places of badges.yml: one left behind would drop tests or say unknown."""
+    text = (_PATH.parent.parent / ".github" / "workflows" / "badges.yml").read_text(encoding="utf-8")
+    unit = yaml.safe_load(text)["jobs"]["unit"]
+    count = len(unit["strategy"]["matrix"]["shard"])
+    assert unit["strategy"]["matrix"]["shard"] == list(range(1, count + 1))
+    assert unit["name"].endswith(f"/{count})")
+    slices = [step["env"]["CA_UNIT_SHARD"] for step in unit["steps"] if "CA_UNIT_SHARD" in step.get("env", {})]
+    assert len(slices) == 1 and slices[0].endswith(f"/{count}")
+    assert re.findall(r"--unit-slices (\d+)", text) == [str(count)] * text.count("--unit-slices ")
+    assert re.findall(r"-eq (\d+) \]", text) == [str(count)]
 
 
 def test_coverage_colour_thresholds():

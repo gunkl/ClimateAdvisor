@@ -33,7 +33,7 @@ Climate Advisor runs your thermostat from the weather forecast, your daily sched
 
 ## Ask Home Assistant's assistant
 
-Ask about your heating and cooling in plain words, by voice or chat. Home Assistant's own assistant answers from what Climate Advisor knows about your house: today's plan, what it is doing and why, which registers to adjust, how to set up each feature, what you haven't set up yet and what to fix.
+Ask about your heating and cooling in plain words, by voice or chat. Home Assistant's own assistant answers from what Climate Advisor knows about your house: today's plan, what it is doing and why, which registers to adjust, how to set up each feature, what you haven't set up yet and what to fix. For a ventilator, smart vents or your heating cost, it also gives you a ready-made example with your zone's entity names filled in.
 
 ![Home Assistant's assistant answering six questions about a simulated house: what Climate Advisor does, today's plan for the Main floor zone, how to set up a fireplace, what is not configured yet, what room steering reports with which registers to adjust, and how to set up time-of-use electricity rates](docs/screenshots/assistant.gif)
 
@@ -52,7 +52,7 @@ It works with the AI conversation agent you already have; see [Assistant options
 - Save more while you're out or power is expensive: turn heating or cooling down or off, and it steps in at the lowest and highest temperatures you call safe. Set it for [away and vacation](docs/configuration-options.md#off-while-nobody-is-home-held-at-the-safe-temperatures-issue-1985) and for each [high-cost period](docs/configuration-options.md#tou-scheduler).
 - Come home to comfort: say when you expect to be back, and it warms or cools the empty house ahead of time. See [Arrival window](docs/configuration-options.md#arrival-window).
 - With radiators or underfloor heating it learns how far and how long each room keeps warming after the heat stops, and starts the bedtime turn-down early so the room lands on target. An early test option, off by default, also stops the heating sooner so the stored heat doesn't carry the room past your temperature; the Status tab says when it's acting. See [Radiant overshoot control](docs/configuration-options.md#learning--behavior).
-- It works with a fireplace or wood stove: while the fire burns it holds heating at your Away range, keeps cooling and its own fans off, and spreads the fire's heat with the furnace blower.
+- It works with a fireplace or wood stove: while the fire burns it keeps cooling and its own fans off, spreads the fire's heat with the furnace blower, and can hold heating at your Away temperature so the fire does the warming.
 - It balances your rooms: each room gets its own target, the rooms that matter steer the thermostat, and it tells you which register to open or close. On forced-air systems it learns when running the blower alone evens the house out, and does it for you.
 - It works with a ventilator (ERV or HRV): it learns what the ventilator does to the house and tells you when bringing outdoor air in would save energy.
 - It suits homes heated by a single room heater, such as a gas wall heater or a pellet stove. For a heat pump, boiler or valve that turns up and down, it tells your automation how much heat the house needs right now. See [Heating demand](docs/configuration-options.md#heating-demand-issue-1987).
@@ -110,7 +110,7 @@ Add an extra thermostat to a zone, for example a heat-pump split next to a boile
 
 Choose a "fireplace on" signal in the zone's settings: the fireplace's smart switch, a helper you toggle, or a sensor you build, for example from a smart plug's power. While the fire burns and someone is home:
 
-- Heating holds at your Away range so the fire does the warming.
+- Heating follows your comfort range, so rooms the fire doesn't reach stay warm. If the fire heats most of the house, turn on **Fire Holds Heating at Away** and the fire does the warming.
 - Cooling and Climate Advisor's fans wait until the fire is out. The whole-house fan stays off for the whole fire; whoever turns it on, Climate Advisor turns it off and tells you.
 - With a temperature sensor in the fireplace room and forced-air heating, the furnace blower runs to spread the fire's heat. You get one notice per fire when the fireplace room gets too warm, and another only if it keeps getting hotter; the Fireplace Heat Alerts switches under **Configure → Notifications** turn these off.
 - When everyone leaves, Climate Advisor turns the fireplace off (you can switch this off). A helper left on for 6 hours is turned off with a notice.

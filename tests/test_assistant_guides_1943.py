@@ -306,6 +306,18 @@ def test_fireplace_and_awake_schedule_guides_tell_what_v1_0_124_changed():
     assert ah.rank_guides("Stop the alerts that the room is getting too hot")[0][0] == "fireplace"
 
 
+def test_cost_and_fireplace_guides_explain_the_running_hours_and_the_single_very_hot_alert():
+    """v1.0.124 (Issues #2066, #1897): the cost guide says why the hours can be unknown, when they start over and what
+    the fan's hours are; the fireplace guide says the very hot alert comes once per fire."""
+    hours = " ".join(step.note for step in ah.FEATURE_GUIDES["cost_estimate"].steps)
+    assert "from zero every night" in hours
+    assert "unknown until the thermostat has reported" in hours
+    assert "whole-house fan's" in hours and "blower while it neither heats nor cools" in hours
+    alerts = next(s for s in ah.FEATURE_GUIDES["fireplace"].steps if "push_fireplace_heat" in s.settings)
+    assert "once per fire" in alerts.note
+    assert "5 degrees Fahrenheit (3 Celsius)" in alerts.note
+
+
 def test_every_guide_answer_is_small():
     config = {"rooms": [_room(f"Room {n}", f"sensor.r{n}") for n in range(10)]}
     for guide_id in ah.FEATURE_GUIDES:

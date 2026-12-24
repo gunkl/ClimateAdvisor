@@ -3,6 +3,12 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.128] — 2026-12-24
+
+### Changed
+- **#1943: Home Assistant's assistant answers more questions about running hours, cost and fireplace alerts.** "How long did the AC run today?", "What did heating cost this month?" and "Why is the heating runtime unknown?" now find the cost help. It says when the hours start over, why they can be unknown and what the fan's hours count. The fireplace help says the "very hot" alert comes once per fire, and again only if the room gets another 5 °F (3 °C) hotter.
+- The README says what a fire does to the heating: it follows your comfort range, and holds at your Away temperature only when **Fire Holds Heating at Away** is on.
+
 ## [1.0.127] — 2026-12-24
 
 ### Fixed

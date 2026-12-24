@@ -355,6 +355,22 @@ def test_release_115_questions_find_their_guide_first(question, guide_id):
     assert _finds(question, guide_id), ah.resolve_query(question, TEXTS)
 
 
+# v1.0.124 refresh: the running hours and the monthly cost (Issue #2066). Never copy these into a guide's questions.
+RELEASE_124_ASKED = (
+    ("Why does the heating runtime show unknown?", "cost_estimate"),
+    ("How long has the air conditioner been running today?", "cost_estimate"),
+    ("What does the fan runtime count?", "cost_estimate"),
+    ("How do I track my heating cost each month?", "cost_estimate"),
+)
+
+
+@pytest.mark.parametrize(("question", "guide_id"), RELEASE_124_ASKED)
+def test_release_124_questions_find_their_guide_first(question, guide_id):
+    seen = {q.casefold().rstrip("?") for g in ah.FEATURE_GUIDES.values() for q in g.questions}
+    assert question.casefold().rstrip("?") not in seen, "keep this question unseen: reword the guide's question"
+    assert _finds(question, guide_id), ah.resolve_query(question, TEXTS)
+
+
 def test_the_wake_up_time_guide_says_an_awake_schedule_sets_it():
     """'Why can't I change the wake-up time?' finds the wake-up time guide; it must say why it cannot be set."""
     notes = " ".join(step.note for step in ah.FEATURE_GUIDES["schedule"].steps)

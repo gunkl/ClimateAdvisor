@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.122] — 2026-12-23
+
+### Changed
+- **The README no longer shows the strict typing badge.** The whole code base passes strict type checks, and CI still fails any change that would break that.
+
 ## [1.0.121] — 2026-12-23
 
 **Read before updating:**

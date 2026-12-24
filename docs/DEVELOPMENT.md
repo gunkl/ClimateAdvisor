@@ -501,7 +501,9 @@ not a required check and never runs on PRs. (The PR jobs collect coverage too si
 - **Flow:** the ten `unit (K/10)` jobs (the PR checks' slices) and `ha` run `scripts/test.py` with `--cov=custom_components/climate_advisor
   --cov-branch --junitxml=...` (`COVERAGE_FILE` per tier) and upload `reports/`. `publish` writes a coverage JSON per
   tier and a combined one, runs `python tools/badges.py --out badges` and force-pushes the files as a single commit
-  to the `badges` branch. The README reads them through `img.shields.io/endpoint`.
+  to the `badges` branch. The README reads them through `img.shields.io/endpoint`. The README leaves out
+  `strict-typing.json` on purpose: the package is 100% strict and CI job `typing` keeps it so. The file is still
+  published, because the READMEs of older releases show it.
 - **Honest by design:** a failing test still publishes, and the badge turns red with the failure count. A missing
   report, or one missing unit slice, says `unknown` in grey; it never keeps an old green number.
 - **Colours:** coverage ≥90 brightgreen, ≥80 green, ≥70 yellowgreen, ≥60 yellow, ≥50 orange, below that red.

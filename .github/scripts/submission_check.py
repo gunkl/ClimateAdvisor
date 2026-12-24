@@ -23,6 +23,7 @@ Submission text is untrusted: it is never interpolated into a shell command or a
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -197,6 +198,32 @@ def ai_allowed(
     if len(mine_month) >= LIMIT_AUTHOR_PER_MONTH:
         return False, "your monthly limit"
     return True, ""
+
+
+#: The GitHub environment whose required reviewer approves the AI review of a first submission.
+APPROVAL_ENVIRONMENT = "ai-review-approval"
+KNOWN_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"}
+
+
+def is_known(item: dict[str, Any], repo: str) -> bool:
+    """Whether the author has merged work here, or an issue the maintainer closed as completed."""
+    if item.get("author_association") in KNOWN_ASSOCIATIONS:
+        return True
+    login = item["user"]["login"]
+    if not re.fullmatch(r"[A-Za-z0-9-]+", login):
+        return False
+    query = f"repo:{repo} is:issue is:closed reason:completed author:{login}"
+    try:
+        return _gh("api", "-X", "GET", "search/issues", "-f", f"q={query}").get("total_count", 0) > 0
+    except subprocess.CalledProcessError:
+        return False
+
+
+def fingerprint(repo: str, item: dict[str, Any], comments: list[dict[str, Any]]) -> str:
+    """Changes when the author changes anything the AI would read: title, text, replies or a pull request's code."""
+    mine = [c.get("body") or "" for c in comments if c["user"]["login"] == item["user"]["login"]]
+    code = _gh("api", f"repos/{repo}/pulls/{item['number']}")["head"]["sha"] if item.get("pull_request") else ""
+    return hashlib.sha256(json.dumps([item.get("title"), item.get("body"), mine, code]).encode()).hexdigest()
 
 
 # ------------------------------------------------------------------------------------------------ deterministic checks
@@ -791,6 +818,11 @@ def compose_comment(check: dict[str, Any], ai_review: dict[str, Any] | None, rep
         out.append(
             f"The automatic review of the text is paused ({check['ai_reason']}). The maintainer will look at it."
         )
+    elif not ai_ran and check.get("waits"):
+        out.append("")
+        out.append(
+            "For a first submission the maintainer starts the review of the text; only the form checks are above."
+        )
     elif not ai_ran:
         out.append("")
         out.append("The automatic review of the text could not run this time; only the form checks are above.")
@@ -967,6 +999,8 @@ def cmd_prepare() -> None:
             )
     allowed, reason = ai_allowed(ledger, now=now, number=number, kind=kind, author=author, recheck=trigger == "recheck")
 
+    # A first submission is read by the AI only after the maintainer approves it; /recheck is an approval too.
+    waits = allowed and trigger != "recheck" and not is_known(item, repo)
     author_comments = [c.get("body") or "" for c in comments if c["user"]["login"] == author]
     body = item.get("body") or ""
     submission: dict[str, Any] = {
@@ -1045,23 +1079,62 @@ def cmd_prepare() -> None:
         "labels": sorted(labels),
         "ai_allowed": allowed,
         "ai_reason": reason,
+        "waits": waits,
+        "fingerprint": fingerprint(repo, item, comments) if waits else "",
         # Issue #1852: the only issues the comment may say track related work
         "similar_open": [i["number"] for i in similar if i["state"] == "open"],
     }
     (out_dir / "check.json").write_text(json.dumps(check, indent=1), encoding="utf-8")
     (out_dir / "submission.json").write_text(json.dumps(submission, indent=1), encoding="utf-8")
-    _set_output(go="true", ai=str(allowed).lower())
+    _set_output(go="true", ai=str(allowed).lower(), waits=str(waits).lower())
+
+
+def cmd_approved() -> None:
+    """After the approval: was somebody really asked, and is the submission still what was approved?"""
+    repo = os.environ["GH_REPO"]
+    check = json.loads(Path(os.environ["CHECK_FILE"]).read_text(encoding="utf-8"))
+    number = check["number"]
+    # GitHub creates a missing environment by itself, without any reviewer: then nobody approved anything
+    rules = _gh("api", f"repos/{repo}/environments/{APPROVAL_ENVIRONMENT}").get("protection_rules") or []
+    asked = any(r.get("type") == "required_reviewers" and r.get("reviewers") for r in rules)
+    item = _gh("api", f"repos/{repo}/issues/{number}")
+    comments = _gh_paginated(f"repos/{repo}/issues/{number}/comments?per_page=100")
+    same = fingerprint(repo, item, comments) == check["fingerprint"]
+    if not asked:
+        sys.stderr.write(f"The environment {APPROVAL_ENVIRONMENT} has no required reviewer: no AI review.\n")
+    elif not same:
+        sys.stderr.write("The submission changed since this run read it: no AI review.\n")
+    _set_output(ok=str(asked and same and item.get("state") == "open").lower())
+
+
+def _waiting_comment(repo: str, check: dict[str, Any]) -> int | None:
+    """The comment that gave this round's form check while the AI review waited, or None."""
+    for c in reversed(_gh_paginated(f"repos/{repo}/issues/{check['number']}/comments?per_page=100")):
+        marker = parse_marker(c.get("body", "")) if c["user"]["login"] == BOT_LOGIN else None
+        if marker:
+            return c["id"] if marker.get("round") == str(check["round"]) and marker.get("ai") == "0" else None
+    return None
 
 
 def cmd_post() -> None:
+    """Post the comment. A first submission gets its form check at once; the review is added to it when approved."""
     repo = os.environ["GH_REPO"]
     check = json.loads(Path(os.environ["CHECK_FILE"]).read_text(encoding="utf-8"))
-    ai_review = read_ai_review(Path(os.environ.get("AI_FILE", ""))) if check["ai_allowed"] else None
-    text, complete = compose_comment(check, ai_review, repo)
+    first = os.environ.get("STAGE") == "first"
+    ai_review = read_ai_review(Path(os.environ.get("AI_FILE", ""))) if check["ai_allowed"] and not first else None
     number = str(check["number"])
-    subprocess.run(
-        ["gh", "issue", "comment", number, "--repo", repo, "--body-file", "-"], input=text, text=True, check=True
+    earlier = None
+    if check.get("waits") and not first:
+        earlier = _waiting_comment(repo, check)
+        if ai_review is None or earlier is None:
+            return  # nothing to add, or a later round has answered
+    text, complete = compose_comment(check, ai_review, repo)
+    command = (
+        ["gh", "issue", "comment", number, "--repo", repo, "--body-file", "-"]
+        if earlier is None
+        else ["gh", "api", "-X", "PATCH", f"repos/{repo}/issues/comments/{earlier}", "-F", "body=@-", "--silent"]
     )
+    subprocess.run(command, input=text, text=True, check=True)
     add = set(check["labels"]) | {LABEL_COMPLETE if complete else LABEL_NEEDS_INFO}
     remove = {LABEL_NEEDS_INFO if complete else LABEL_COMPLETE}
     # one call per label: removing a label the submission doesn't have fails, and must not stop the others
@@ -1082,7 +1155,9 @@ def cmd_filter() -> None:
 
 
 def main(argv: list[str]) -> None:
-    {"gate": cmd_gate, "prepare": cmd_prepare, "filter": cmd_filter, "post": cmd_post}[argv[1]]()
+    {"gate": cmd_gate, "prepare": cmd_prepare, "approved": cmd_approved, "filter": cmd_filter, "post": cmd_post}[
+        argv[1]
+    ]()
 
 
 if __name__ == "__main__":

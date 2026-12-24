@@ -4,10 +4,10 @@ Occupant view: somebody updates from v1.0.66 or v1.0.115. Their house must wake 
 before, and the thermostat must be told the same temperatures at the same times. The only homes that may notice
 anything are the ones in ``MAY_START_EARLY`` below, and the release notes must name exactly those.
 
-How it works: ``homes.json`` and ``zone_files.json.xz`` in ``tests_ha/upgrade_2055`` hold each home as the OLD release really saved it (settings
-entry and zone files) and the week the OLD release then gave it, both made by running that release
-(``tests_ha/upgrade_2055/make_saved_homes.py``). Here the current code starts from the same saved home and lives the
-same week on a simulated clock.
+How it works: ``homes.json`` and ``zone_files.json.xz`` in ``tests_ha/upgrade_2055`` hold each home as the OLD
+release really saved it (settings entry and zone files) and the week the OLD release then gave it, both made by running
+that release (``tests_ha/upgrade_2055/make_saved_homes.py``). Here the current code starts from the same saved home and
+lives the same week on a simulated clock.
 
 **A failure here is a breaking change for people who update.** Do not make those files again to get past it: either
 fix the change, or take it to the owner, who decides whether the release notes announce it.
@@ -126,23 +126,20 @@ def test_any_other_difference_is_refused(new) -> None:
         early_starts(_OLD_DAY, new)
 
 
-def _changes_off_schedule(week: dict) -> list[str]:
-    """When the thermostat was told something at another time than a wake-up or bedtime (the start aside)."""
-    return [when for when, _to in week["thermostat"][1:] if when not in (*week["wakes"], *week["beds"])]
+def _mornings_ready(week: dict) -> int:
+    """How many wake-ups found the thermostat already on that wake-up's temperature."""
+    return sum(_told(week, _moment(w) - timedelta(minutes=1)) == _told(week, _moment(w)) for w in week["wakes"])
 
 
 def test_the_table_names_exactly_the_homes_whose_start_early_did_nothing() -> None:
     """The two groups of the release notes, and proof from the old weeks that Start early was idle in them."""
     kept = h.load()
     assert list(kept) == list(h.HOMES)
-    idle = [
-        name
-        for name, home in h.HOMES.items()
-        if home.start_early and (home.week is None or home.schedule_deleted) and not _changes_off_schedule(kept[name]["week"])
-    ]
-    assert idle == list(MAY_START_EARLY)
+    ready = {name: _mornings_ready(kept[name]["week"]) for name, home in h.HOMES.items() if home.start_early}
+    assert [name for name, mornings in ready.items() if mornings == 0] == list(MAY_START_EARLY)
+    assert all(h.HOMES[name].week is None or h.HOMES[name].schedule_deleted for name in MAY_START_EARLY)
     # The simulation does show an early start: this home had it working before the update.
-    assert len(_changes_off_schedule(kept["every day drawn, start early"]["week"])) == 7
+    assert ready["every day drawn, start early"] == 7
 
 
 @pytest.mark.parametrize("name", h.HOMES)

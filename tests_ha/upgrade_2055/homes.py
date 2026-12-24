@@ -157,7 +157,9 @@ def store(homes: dict[str, Any]) -> None:
     homes = {name: homes[name] for name in HOMES if name in homes}
     files = {name: home["saved"]["files"] for name, home in homes.items()}
     ZONE_FILES.write_bytes(lzma.compress(json.dumps(files).encode("utf-8")))
-    plain = {n: {**home, "saved": {k: v for k, v in home["saved"].items() if k != "files"}} for n, home in homes.items()}
+    plain = {
+        n: {**home, "saved": {k: v for k, v in home["saved"].items() if k != "files"}} for n, home in homes.items()
+    }
     HOMES_FILE.write_text(json.dumps(plain, indent=1) + "\n", encoding="utf-8")
 
 
@@ -225,7 +227,9 @@ async def remove_schedule(hass: Any) -> None:
 
 async def start_house(hass: Any, freezer: Any, tmp_path: Path, home: Home, saved: dict[str, Any], start: datetime):
     """The house with Climate Advisor running on ``saved`` (settings entry, zone files, room and thermostat)."""
-    summer = home.start == SUMMER
+    summer = (
+        home.start == SUMMER
+    )  # warm nights, but no day hot enough for an overnight pre-cool, which outranks Start early
     hass.loop.set_debug(False)  # a traceback per callback doubles the run time
     async_mock_service(hass, "notify", "send_email")
     entry = saved["entry"]
@@ -260,9 +264,9 @@ async def start_house(hass: Any, freezer: Any, tmp_path: Path, home: Home, saved
             before_ca_setup=_thermostat_as_left,
             ca_config=entry["data"],
             sim_config={"tick_seconds": STEP_S, **sim_config},
-            outdoor_f=92.0 if summer else 30.0,
-            high_f=97.0 if summer else 34.0,
-            low_f=85.0 if summer else 24.0,
+            outdoor_f=77.5 if summer else 30.0,
+            high_f=86.0 if summer else 34.0,
+            low_f=70.0 if summer else 24.0,
         )
 
 
@@ -309,9 +313,14 @@ async def live_a_week(
         return patch.object(Coordinator, name, _noted)
 
     def _note_thermostat(event: Any) -> None:
+        if event.data["entity_id"] != builder.CLIMATE_ENTITY:
+            return
+        settings, now = seen["thermostat"], clock(dt_util.utcnow())
+        if len(settings) > 1 and settings[-1][0] == now:
+            settings.pop()  # of several commands in one minute only the last counts
         shown = _thermostat(event.data["new_state"])
-        if event.data["entity_id"] == builder.CLIMATE_ENTITY and shown != seen["thermostat"][-1][1]:
-            seen["thermostat"].append([clock(dt_util.utcnow()), shown])
+        if shown != settings[-1][1]:
+            settings.append([now, shown])
 
     if home.week is not None and not home.schedule_deleted:
         freezer.move_to(home.start)

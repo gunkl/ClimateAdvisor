@@ -1,4 +1,4 @@
-"""Makes ``homes.json`` and ``zone_files.json.xz``: the homes of the Issue #2055 upgrade test as v1.0.66 and v1.0.115 really left them.
+"""Makes ``homes.json`` and ``zone_files.json.xz``: homes as v1.0.66 and v1.0.115 really left them (Issue #2055).
 
 Not part of the test tier (pytest does not collect this file name on its own). To make the file again, unpack the two
 releases into a scratch folder and run this for each, with that release's integration in place of this one (first the
@@ -11,9 +11,9 @@ day before the update, then the week; about half an hour in all):
         done
     done
 
-Nothing in the two files is written by hand. For each home the OLD release's own setup wizard makes the settings entry and
-its own settings pages choose the schedule, "Start early" and the heating system; the home then runs for a day and a
-night on the old release, which is stopped as an update stops it, and its entry and its zone files are kept as they are.
+Nothing in the two files is written by hand. For each home the OLD release's own setup wizard makes the settings entry
+and its own settings pages choose the schedule, "Start early" and the heating system; the home then runs for a day and a
+night on the old release, which is stopped as an update stops it, and its entry and zone files are kept as they are.
 The expected week is that same saved home started again on the OLD release and lived for a week.
 """
 

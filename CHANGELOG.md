@@ -3,6 +3,29 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.119] — 2026-12-23
+
+**Read before updating:**
+- **Your wake-up times and bedtimes stay the same.** If you use an Awake Schedule and it misses a day, has two sleeps in a day, or looks like your sleep hours, you now get a notice. Nothing changes until you redraw it. If your week is really like that, choose Ignore.
+
+### Added
+- **#2055: Climate Advisor checks your awake schedule.** The dashboard shows a warning triangle beside the day, and a Repairs notice says what looks wrong: a day that isn't drawn, a second or very long sleep, a bedtime at midnight, no sleep at all, or a schedule that can't be read. It warns and never blocks.
+- **#2055: Your week is read back in plain words before you save it**, for example "Mon–Thu: up 6:15 AM, bed 8:30 PM".
+- **#2055: Examples for bedtimes after midnight and for people who sleep by day**, in the configuration guide.
+
+### Changed
+- **#2055: Configure > Schedule first asks where wake-up and bedtime come from**: the same times every day, or a Home Assistant schedule. The other one is turned off, and the page says so. Your current choice is preselected.
+- **#2055: One rule for drawing the schedule: draw the hours you are awake.** Everything you leave empty is night, with your sleep temperatures.
+- **#2055: Status, the week view and the briefing say where your wake-up time and bedtime come from.**
+- **#2055: An empty or unreadable schedule can no longer be newly chosen.** One you already use keeps working as before.
+- **#2055: With a schedule that leaves no sleep, the Wake-up Time and Bedtime entities show unknown** instead of times that never come.
+
+### Fixed
+- **#2055: Warning explanations in the dashboard cards open when you move to them from inside the card.**
+
+### Developer
+- #2055: `awake_schedule.check_week()` judges the nights `build_plan` makes, with `plain_days()` shared by both. `awake_schedule_text.finding_msg()` has the sentences, once, for the dashboard, the notice and the settings page. The choice of source is not stored: it is whether `awake_schedule_entity` is set.
+
 ## [1.0.118] — 2026-12-23
 
 **Read before updating:**

@@ -3,7 +3,7 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.120] — 2026-12-23
+## [1.0.119] — 2026-12-23
 
 **Read before updating:**
 - **Adaptive Bedtime Setback and Maximum Setback Depth are gone** from Settings, the settings API and the assistant. Your thermostat holds your Sleep Heating and Sleep Cooling temperatures overnight, as it did before. To change the night temperature, change those two in Configure.

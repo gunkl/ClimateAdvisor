@@ -176,10 +176,10 @@ def _scenario_matrix() -> list[tuple[str, dict]]:
         )
     )
 
-    # Cold day, heat mode, adaptive setback active — footer SHOULD appear (control case).
+    # Cold day, heat mode, home's heating learned — footer SHOULD appear (control case).
     scenarios.append(
         (
-            "cold_heat_day_adaptive_setback_active",
+            "cold_heat_day_heating_learned",
             dict(
                 classification=_make_classification("cold", today_high=38, today_low=22),
                 adaptive_thermal_active=True,

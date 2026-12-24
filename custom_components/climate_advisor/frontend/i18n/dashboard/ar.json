@@ -53,7 +53,6 @@
   "dashboard.analysis.days.row.windows_open": "النوافذ المفتوحة فعليًا",
   "dashboard.analysis.days.runtime_nosplit": "{tot, number} د (لم يُسجَّل توزيع التدفئة/التبريد لليوم كله)",
   "dashboard.analysis.days.runtime_split": "{tot, number} د (تدفئة {heat, number} · تبريد {cool, number})",
-  "dashboard.analysis.days.setback": "{depth}{adaptive, select, yes { (تكيفي)} other {}}",
   "dashboard.analysis.days.setback_skipped": "تم التخطي ({reason})",
   "dashboard.analysis.days.so_far": "{v} حتى الآن",
   "dashboard.analysis.days.sub": "يعرض الغد ما تعرفه الخطة اليوم؛ تمتلئ الخلايا الفارغة كلما نمت الخطة.",

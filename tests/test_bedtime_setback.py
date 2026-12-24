@@ -2,7 +2,7 @@
 
 Parts 1 + 2 of Issue #XXX:
   Part 1 — DailyRecord new fields (setback_heat_applied_f, setback_cool_applied_f,
-            setback_depth_f, setback_was_adaptive, setback_skipped_reason)
+            setback_depth_f, setback_skipped_reason)
   Part 2 — handle_bedtime() event emission and DailyRecord writes
 
 These tests are written BEFORE the implementation exists and are expected to fail
@@ -103,25 +103,23 @@ def _make_today_record() -> DailyRecord:
 
 
 class TestDailyRecordNewFields:
-    """DailyRecord must carry five new setback tracking fields."""
+    """DailyRecord must carry four setback tracking fields."""
 
     def test_default_values_are_none(self):
-        """All five new fields default to None on a freshly created record."""
+        """All four fields default to None on a freshly created record."""
         record = _make_today_record()
         assert record.setback_heat_applied_f is None
         assert record.setback_cool_applied_f is None
         assert record.setback_depth_f is None
-        assert record.setback_was_adaptive is None
         assert record.setback_skipped_reason is None
 
     def test_fields_are_serializable_via_asdict(self):
-        """dataclasses.asdict() must include all five new fields."""
+        """dataclasses.asdict() must include all four fields."""
         record = _make_today_record()
         d = dataclasses.asdict(record)
         assert "setback_heat_applied_f" in d
         assert "setback_cool_applied_f" in d
         assert "setback_depth_f" in d
-        assert "setback_was_adaptive" in d
         assert "setback_skipped_reason" in d
 
     def test_field_names_exact(self):
@@ -131,7 +129,6 @@ class TestDailyRecordNewFields:
             "setback_heat_applied_f",
             "setback_cool_applied_f",
             "setback_depth_f",
-            "setback_was_adaptive",
             "setback_skipped_reason",
         ):
             assert expected in field_names, f"DailyRecord missing field: {expected!r}"
@@ -142,14 +139,12 @@ class TestDailyRecordNewFields:
         record.setback_heat_applied_f = 65.0
         record.setback_cool_applied_f = 78.0
         record.setback_depth_f = 5.0
-        record.setback_was_adaptive = True
         record.setback_skipped_reason = "occupancy"
 
         d = dataclasses.asdict(record)
         assert d["setback_heat_applied_f"] == 65.0
         assert d["setback_cool_applied_f"] == 78.0
         assert d["setback_depth_f"] == 5.0
-        assert d["setback_was_adaptive"] is True
         assert d["setback_skipped_reason"] == "occupancy"
 
 
@@ -275,7 +270,6 @@ class TestHandleBedtimeHvacOffSkip:
         assert engine._today_record.setback_cool_applied_f is not None, (
             "Off-mode/ceiling-active sleep band must still populate setback_cool_applied_f"
         )
-        assert engine._today_record.setback_was_adaptive is False
 
 
 class TestHandleBedtimeManualOverrideSkip:
@@ -384,19 +378,6 @@ class TestHandleBedtimeHeatApplied:
         assert engine._today_record.setback_depth_f is not None
         assert engine._today_record.setback_depth_f > 0
 
-    def test_heat_writes_setback_was_adaptive(self):
-        """heat mode: _today_record.setback_was_adaptive must be True or False (not None)."""
-        engine = _make_engine()
-        engine._emit_event_callback = lambda *_: None
-        engine._today_record = _make_today_record()
-        engine.set_occupancy_mode(OCCUPANCY_HOME)
-        engine._current_classification = _make_classification(hvac_mode="heat")
-
-        asyncio.run(engine.handle_bedtime())
-
-        assert engine._today_record.setback_was_adaptive is not None
-        assert isinstance(engine._today_record.setback_was_adaptive, bool)
-
     def test_heat_does_not_write_cool_field(self):
         """heat mode: setback_cool_applied_f must remain None."""
         engine = _make_engine()
@@ -484,21 +465,6 @@ class TestHandleBedtimeCoolApplied:
 
         assert engine._today_record.setback_depth_f is not None
         assert engine._today_record.setback_depth_f > 0
-
-    def test_cool_writes_setback_was_adaptive(self):
-        """cool mode: _today_record.setback_was_adaptive must be True or False (not None)."""
-        engine = _make_engine()
-        engine._emit_event_callback = lambda *_: None
-        engine._today_record = _make_today_record()
-        engine.set_occupancy_mode(OCCUPANCY_HOME)
-        engine._current_classification = _make_classification(
-            hvac_mode="cool", day_type="warm", today_high=88.0, today_low=65.0
-        )
-
-        asyncio.run(engine.handle_bedtime())
-
-        assert engine._today_record.setback_was_adaptive is not None
-        assert isinstance(engine._today_record.setback_was_adaptive, bool)
 
     def test_cool_does_not_write_heat_field(self):
         """cool mode: setback_heat_applied_f must remain None."""
@@ -840,47 +806,3 @@ class TestEconomizerDeferredAtBedtime:
         asyncio.run(engine.handle_bedtime())
 
         engine._deactivate_economizer.assert_called_once()
-
-
-# ── Issue #1366: briefing/chart sleep value == the value the engine arms ──────
-
-
-class TestBriefingSleepValueMatchesArmedBand:
-    """Issue #1366: compute_bedtime_setback() (the briefing's and chart's sleep value) must equal the
-    sleep edge handle_bedtime() really arms, even when the occupant set sleep heat BELOW away heat or
-    sleep cool ABOVE away cool. Before the fix it clamped to the away setback, so the briefing said
-    60°F overnight while the thermostat held 58°F (heat), or 80°F while it held 82°F (cool)."""
-
-    @staticmethod
-    def _armed_band(config_overrides: dict, hvac_mode: str) -> tuple[dict, dict]:
-        engine = _make_engine(config_overrides)
-        emitted: list[tuple] = []
-        engine._emit_event_callback = lambda event, data: emitted.append((event, data))
-        engine.set_occupancy_mode(OCCUPANCY_HOME)
-        engine._current_classification = _make_classification(hvac_mode=hvac_mode)
-        asyncio.run(engine.handle_bedtime())
-        events = [d for e, d in emitted if e == "bedtime_setback"]
-        assert len(events) == 1, f"Expected one 'bedtime_setback' event, got {emitted}"
-        return engine.config, events[0]
-
-    def test_heat_sleep_below_away_quoted_as_armed(self):
-        from custom_components.climate_advisor.automation import compute_bedtime_setback
-
-        overrides = {"setback_heat": 60, "sleep_heat": 58, "sleep_cool": 78}
-        config, armed = self._armed_band(overrides, "heat")
-        assert armed["floor"] == 58.0
-        briefing_value = compute_bedtime_setback(config, {}, _make_classification(hvac_mode="heat"))
-        assert briefing_value == armed["floor"], (
-            f"Briefing/chart quote {briefing_value}°F but the thermostat holds {armed['floor']}°F"
-        )
-
-    def test_cool_sleep_above_away_quoted_as_armed(self):
-        from custom_components.climate_advisor.automation import compute_bedtime_setback
-
-        overrides = {"setback_cool": 80, "sleep_cool": 82, "sleep_heat": 66}
-        config, armed = self._armed_band(overrides, "cool")
-        assert armed["ceiling"] == 82.0
-        briefing_value = compute_bedtime_setback(config, {}, _make_classification(hvac_mode="cool"))
-        assert briefing_value == armed["ceiling"], (
-            f"Briefing/chart quote {briefing_value}°F but the thermostat holds {armed['ceiling']}°F"
-        )

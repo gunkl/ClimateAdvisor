@@ -53,7 +53,6 @@
   "dashboard.analysis.days.row.windows_open": "Вікна фактично відчинені",
   "dashboard.analysis.days.runtime_nosplit": "{tot, number} хв (поділ обігрів/охолодження не записано для всієї доби)",
   "dashboard.analysis.days.runtime_split": "{tot, number} хв (обігрів {heat, number} · охолодження {cool, number})",
-  "dashboard.analysis.days.setback": "{depth}{adaptive, select, yes { (адаптивне)} other {}}",
   "dashboard.analysis.days.setback_skipped": "пропущено ({reason})",
   "dashboard.analysis.days.so_far": "{v} поки що",
   "dashboard.analysis.days.sub": "Завтра показує те, що план знає сьогодні; порожні клітинки заповнюються в міру розвитку плану.",

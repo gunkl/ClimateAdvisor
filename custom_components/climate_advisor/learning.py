@@ -14,7 +14,7 @@ import os
 import sys
 import tempfile
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field, fields
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -1288,8 +1288,27 @@ class DailyRecord:
     setback_heat_applied_f: float | None = None
     setback_cool_applied_f: float | None = None
     setback_depth_f: float | None = None
-    setback_was_adaptive: bool | None = None
     setback_skipped_reason: str | None = None
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> DailyRecord:
+        """A saved record of today or yesterday, whichever release wrote it (``data`` is not changed).
+
+        A key this release does not know is left out (Issue #2058: ``setback_was_adaptive`` was removed), so the first
+        start after an update keeps the day under way. ``suggestion_sent`` was once a string or None: now a list.
+        A record without its required fields raises ``TypeError``.
+        """
+        known = {f.name for f in fields(cls)}
+        unknown = sorted(str(k) for k in data if k not in known)
+        if unknown:
+            _LOGGER.debug("Daily record %s: leaving out unknown keys: %s", data.get("date"), ", ".join(unknown))
+        kept = {k: v for k, v in data.items() if k in known}
+        sent = kept.get("suggestion_sent")
+        if sent is None:
+            kept["suggestion_sent"] = []
+        elif isinstance(sent, str):
+            kept["suggestion_sent"] = [sent]
+        return cls(**kept)
 
 
 @dataclass

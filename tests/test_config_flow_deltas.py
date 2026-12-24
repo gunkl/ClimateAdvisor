@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -12,7 +13,6 @@ from tests.test_config_flow import _make_config_flow, _make_options_flow
 pytestmark = pytest.mark.unit_sensitive
 
 DELTA_KEYS = (
-    "max_setback_depth_f",
     "comfort_deadband_hot_f",
     "comfort_deadband_warm_f",
     "comfort_deadband_mild_f",
@@ -95,20 +95,20 @@ def _form_values(entry_data: dict) -> dict:
 class TestDeltaFieldDisplay:
     def test_celsius_shows_converted_default_bounds_and_unit(self, real_number_selectors):
         result, _ = _advanced({"temp_unit": "celsius"})
-        marker, cfg = _field_config(result, "max_setback_depth_f")
-        assert marker.default() == 4.4  # 8.0 F delta -> 4.44 C
+        marker, cfg = _field_config(result, "comfort_deadband_hot_f")
+        assert marker.default() == 2.8  # 5.0 F delta -> 2.78 C
         assert cfg["unit_of_measurement"] == "°C"
-        assert cfg["min"] == 0.5  # 1 F delta = 0.556 C, rounded outward
-        assert cfg["max"] == 5.6
+        assert cfg["min"] == 1.1  # 2 F delta = 1.111 C, rounded outward
+        assert cfg["max"] == 4.5  # 8 F delta = 4.444 C
         assert cfg["step"] == 0.1
-        marker, _ = _field_config(result, "comfort_deadband_hot_f")
-        assert marker.default() == 2.8  # 5 F delta
+        marker, _ = _field_config(result, "comfort_deadband_warm_f")
+        assert marker.default() == 1.1  # 2 F delta
 
     def test_fahrenheit_unchanged(self, real_number_selectors):
-        result, _ = _advanced({"temp_unit": "fahrenheit", "max_setback_depth_f": 7.5})
-        marker, cfg = _field_config(result, "max_setback_depth_f")
+        result, _ = _advanced({"temp_unit": "fahrenheit", "comfort_deadband_hot_f": 7.5})
+        marker, cfg = _field_config(result, "comfort_deadband_hot_f")
         assert marker.default() == 7.5
-        assert (cfg["min"], cfg["max"], cfg["step"]) == (1.0, 10.0, 0.5)
+        assert (cfg["min"], cfg["max"], cfg["step"]) == (2.0, 8.0, 0.5)
         assert cfg["unit_of_measurement"] == "°F"
 
     def test_missing_key_uses_f_default(self):
@@ -124,32 +124,32 @@ class TestDeltaFieldRoundTrip:
         assert captured["data"][key] == 4.3
 
     def test_untouched_celsius_keeps_default_deltas_exact(self):
-        data = {"temp_unit": "celsius", "max_setback_depth_f": 8.0}
+        data = {"temp_unit": "celsius", "comfort_deadband_hot_f": 5.0}
         _, captured = _advanced(data, _form_values(data))
-        assert captured["data"]["max_setback_depth_f"] == 8.0
+        assert captured["data"]["comfort_deadband_hot_f"] == 5.0
 
     def test_changed_celsius_value_converts_to_fahrenheit_same_key(self):
         data = {"temp_unit": "celsius"}
         shown = _form_values(data)
-        shown["max_setback_depth_f"] = 5.0  # C delta
+        shown["comfort_deadband_hot_f"] = 4.0  # C delta
         _, captured = _advanced(data, shown)
-        assert captured["data"]["max_setback_depth_f"] == pytest.approx(9.0, abs=0.01)
+        assert captured["data"]["comfort_deadband_hot_f"] == pytest.approx(7.2, abs=0.01)
 
     def test_celsius_submit_clamped_to_fahrenheit_bounds(self):
         data = {"temp_unit": "celsius"}
         shown = _form_values(data)
-        shown["max_setback_depth_f"] = 0.5  # 0.9 F delta, below the 1.0 F floor
-        shown["comfort_deadband_hot_f"] = 4.4  # 7.92 F: in range
+        shown["comfort_deadband_hot_f"] = 1.0  # 1.8 F delta, below the 2.0 F floor
+        shown["comfort_deadband_cold_f"] = 4.4  # 7.92 F: in range
         _, captured = _advanced(data, shown)
-        assert captured["data"]["max_setback_depth_f"] == 1.0
-        assert captured["data"]["comfort_deadband_hot_f"] == pytest.approx(7.92, abs=0.01)
+        assert captured["data"]["comfort_deadband_hot_f"] == 2.0
+        assert captured["data"]["comfort_deadband_cold_f"] == pytest.approx(7.92, abs=0.01)
 
     def test_fahrenheit_submit_stored_as_entered(self):
         data = {"temp_unit": "fahrenheit"}
         shown = _form_values(data)
-        shown["max_setback_depth_f"] = 6.5
+        shown["comfort_deadband_hot_f"] = 6.5
         _, captured = _advanced(data, shown)
-        assert captured["data"]["max_setback_depth_f"] == 6.5
+        assert captured["data"]["comfort_deadband_hot_f"] == 6.5
 
 
 class TestAdvancedUnits:
@@ -270,7 +270,9 @@ class TestZoneRename:
         assert calls == []
 
 
-_REMOVED_PREHEAT_KEYS = (
+_REMOVED_KEYS = (
+    "adaptive_setback_enabled",  # Issue #2058
+    "max_setback_depth_f",  # Issue #2058
     "adaptive_preheat_enabled",
     "min_preheat_minutes",
     "max_preheat_minutes",
@@ -279,20 +281,37 @@ _REMOVED_PREHEAT_KEYS = (
 )
 
 
-class TestRemovedPreheatSettings:
-    """Issue #1377: five pre-heat settings that controlled nothing are gone from the Advanced form."""
+class TestRemovedSettings:
+    """Issues #1377 and #2058: settings that controlled nothing are gone from Settings, the settings API and the
+    assistant's list, in every language."""
+
+    def test_no_surface_names_them(self):
+        from custom_components.climate_advisor.const import CONFIG_METADATA
+
+        assert CONFIG_METADATA.keys().isdisjoint(_REMOVED_KEYS)
+        package = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor"
+        texts = [package / "strings.json", package / "assistant_helper.py", package / "config_flow.py"]
+        texts += [*package.glob("translations/*.json"), *package.glob("frontend/i18n/settings/*.json")]
+        texts += package.glob("frontend/*.js")
+        assert len(texts) > 2 * 17
+        for path in texts:
+            text = path.read_text(encoding="utf-8")
+            assert not [k for k in _REMOVED_KEYS if k in text], path.name
 
     def test_advanced_form_does_not_offer_them(self, real_number_selectors):
         result, _ = _advanced({})
         shown = {str(k) for k in result["data_schema"].schema}
-        assert shown.isdisjoint(_REMOVED_PREHEAT_KEYS)
+        assert shown.isdisjoint(_REMOVED_KEYS)
 
     def test_an_entry_with_the_old_keys_stored_still_opens_and_saves_and_keeps_them(self, real_number_selectors):
-        old = dict.fromkeys(_REMOVED_PREHEAT_KEYS, 1)
+        old = dict.fromkeys(_REMOVED_KEYS, 1)
         old.update(min_preheat_minutes=45, max_preheat_minutes=180, preheat_safety_margin=1.5)
+        old.update(adaptive_setback_enabled=False, max_setback_depth_f=6.5)
         result, _ = _advanced(old)
         assert result["type"] == "form"
         _, captured = _advanced(old, _form_values(old))
         # Downgrade-safe: the stored values are neither stripped nor used.
         assert captured["data"]["min_preheat_minutes"] == 45
         assert captured["data"]["preheat_safety_margin"] == 1.5
+        assert captured["data"]["adaptive_setback_enabled"] is False
+        assert captured["data"]["max_setback_depth_f"] == 6.5

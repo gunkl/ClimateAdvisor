@@ -621,7 +621,6 @@ def _display_default(
 # the SAME key regardless of the display unit and read raw by automation.py; only the options
 # form converts. These are DELTAS, so conversion is scale-only (``convert_delta``), never +/-32.
 _DELTA_FIELDS_F: dict[str, tuple[float, float, float]] = {
-    "max_setback_depth_f": (1.0, 10.0, 8.0),
     "comfort_deadband_hot_f": (2.0, 8.0, 5.0),
     "comfort_deadband_warm_f": (1.0, 5.0, 2.0),
     "comfort_deadband_mild_f": (1.0, 5.0, 2.0),
@@ -3787,10 +3786,6 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         default=current.get("learning_enabled", True),
                     ): selector.BooleanSelector(),
                     vol.Required(
-                        "adaptive_setback_enabled",
-                        default=current.get("adaptive_setback_enabled", True),
-                    ): selector.BooleanSelector(),
-                    vol.Required(
                         "weather_bias_enabled",
                         default=current.get("weather_bias_enabled", True),
                     ): selector.BooleanSelector(),
@@ -3806,10 +3801,6 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             mode=selector.NumberSelectorMode.BOX,
                         )
                     ),
-                    vol.Required(
-                        "max_setback_depth_f",
-                        default=_delta_selector("max_setback_depth_f")[0],
-                    ): _delta_selector("max_setback_depth_f")[1],
                     vol.Required(
                         "aggressive_savings",
                         default=current.get("aggressive_savings", False),

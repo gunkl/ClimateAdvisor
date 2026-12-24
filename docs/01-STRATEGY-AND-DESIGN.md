@@ -100,7 +100,7 @@ Leaving home clears a manual override. Returning home restores comfort unless an
 
 ## Scheduling and Optional Features
 
-- **Daily schedule:** warm up at wake time, set back at bedtime. With no sleep temperatures configured, the bedtime setback depth adapts to the learned thermal model. See [Computation Reference §5](08-COMPUTATION-REFERENCE.md#5-temperature-setpoints-by-context).
+- **Daily schedule:** warm up at wake time, set back at bedtime. The setback goes to the Sleep Heating and Sleep Cooling temperatures. See [Computation Reference §5](08-COMPUTATION-REFERENCE.md#5-temperature-setpoints-by-context).
 - **Bedroom (sleep) sensor:** while the sleep schedule is active, a separate sensor can drive comfort. CA then raises or lowers the hallway thermostat's setpoint in 2°F (1°C) steps, up to 4°F (2°C), so the equipment actually runs for the bedroom (#1194). See [Remote-sensor outer loop](08-COMPUTATION-REFERENCE.md#remote-sensor-outer-loop-on-the-thermostat-setpoint-issue-1194-increment-a).
 - **TOU pre-conditioning:** before a scheduled high-cost period, CA banks heat or cold toward the home's existing comfort-band edge using the learned thermal rate. There is no separate temperature setting for it (#786). See [Scheduler Spec](scheduler-spec.md).
 - **Multi-zone:** each thermostat is its own config entry, with its own learning, settings and dashboard. Nothing is shared between zones (#796). See [Multi-Zone Spec](multi-zone-spec.md).
@@ -128,7 +128,7 @@ If the occupants ignore the briefing, nothing uncomfortable happens. The armed c
 
 **Core principle:** if the system recommends something the occupants rarely do, it should work out a better alternative and ask.
 
-- **Thermal model v3:** parallel observation types (heating, cooling, passive decay, fan-only, ventilated and solar gain) learn the home's physics. The model feeds pre-heat timing, bedtime depth, TOU lead times and predictions. See [Thermal Model v3 Spec](thermal-model-v3-spec.md).
+- **Thermal model v3:** parallel observation types (heating, cooling, passive decay, fan-only, ventilated and solar gain) learn the home's physics. The model feeds pre-heat timing, TOU lead times and predictions. See [Thermal Model v3 Spec](thermal-model-v3-spec.md).
 - **Learned thermostat swing:** CA learns the thermostat's own hysteresis, as the median of recent heat-on or cool-on samples (#1234). See [Computation Reference §5e-vii](08-COMPUTATION-REFERENCE.md#5e-vii-thermostat-swing---the-thermostats-own-hysteresis-issue-102-redefined-by-issue-1234).
 - **Suggestions:** these start after 14 days of data, and every suggestion is advice ("Got it" or Dismiss; neither changes a setting). An acknowledged suggestion is held back 30 days, a dismissed one stays dismissed. The patterns are low window compliance, frequent overrides, high runtime on mild or warm days and short departures (Issue #1652 removed comfort violations and frequent door pauses). See [Learning Engine Design](05-LEARNING-ENGINE-DESIGN.md).
 

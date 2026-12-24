@@ -549,7 +549,7 @@ def keep_previous_model(
     not the sensor's).
 
     Occupant view: one night with too little data (a sensor outage, a gap in the chart log) or a calm week where the
-    refit cannot beat "no change" used to replace the learned model, so pre-heat, the time-of-use bank, setback depth
+    refit cannot beat "no change" used to replace the learned model, so pre-heat, the time-of-use bank
     and the ceiling guard fell back to the "not learned yet" defaults until a usable fit came back. An unusable fit is
     not evidence against the model (owner rule, D35: learned values give way only to new measured evidence). A home
     that never had a usable model stores the refit as before."""

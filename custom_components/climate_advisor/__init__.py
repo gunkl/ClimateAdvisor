@@ -397,22 +397,17 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
     if config_entry.version == 10:
         _LOGGER.info("Migrating Climate Advisor config entry from version 10 to 11")
         new_data = {**config_entry.data}
-        for key in ("adaptive_setback_enabled", "weather_bias_enabled"):
-            if key not in new_data or not isinstance(new_data[key], bool):
-                new_data[key] = True
+        # (The adaptive bedtime setback this step once defaulted is gone, Issue #2058; a stored value is left alone.)
+        if not isinstance(new_data.get("weather_bias_enabled"), bool):
+            new_data["weather_bias_enabled"] = True
         hass.config_entries.async_update_entry(config_entry, data=new_data, version=11)
         _LOGGER.info("Migration to version 11 complete")
 
     if config_entry.version == 11:
         _LOGGER.info("Migrating Climate Advisor config entry from version 11 to 12")
-        new_data = {**config_entry.data}
-        # (The five pre-heat settings this step once defaulted are gone, Issue #1377; stored values are left alone.)
-        new_data.setdefault("max_setback_depth_f", 8.0)
-        _float_defaults = {"max_setback_depth_f": 8.0}
-        for key, default in _float_defaults.items():
-            if not isinstance(new_data[key], (int, float)):
-                new_data[key] = default
-        hass.config_entries.async_update_entry(config_entry, data=new_data, version=12)
+        # (The five pre-heat settings and the maximum setback depth this step once defaulted are gone, Issues #1377 and
+        # #2058; stored values are left alone.)
+        hass.config_entries.async_update_entry(config_entry, data={**config_entry.data}, version=12)
         _LOGGER.info("Migration to version 12 complete")
 
     if config_entry.version == 12:

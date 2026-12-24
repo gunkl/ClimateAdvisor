@@ -53,7 +53,6 @@
   "dashboard.analysis.days.row.windows_open": "Gerçekte açık pencereler",
   "dashboard.analysis.days.runtime_nosplit": "{tot, number} dk (ısıtma/soğutma dağılımı tüm gün için kaydedilmedi)",
   "dashboard.analysis.days.runtime_split": "{tot, number} dk (ısıtma {heat, number} · soğutma {cool, number})",
-  "dashboard.analysis.days.setback": "{depth}{adaptive, select, yes { (uyarlanabilir)} other {}}",
   "dashboard.analysis.days.setback_skipped": "atlandı ({reason})",
   "dashboard.analysis.days.so_far": "şu ana dek {v}",
   "dashboard.analysis.days.sub": "Yarın, planın bugün bildiklerini gösterir; plan geliştikçe boş hücreler dolar.",

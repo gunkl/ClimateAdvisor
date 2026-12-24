@@ -394,7 +394,6 @@ class TestWatch:
 # Functions of the engine, coordinator and scheduler that read the SAVED comfort setting on purpose. A new reader must
 # use comfort_periods.comfort_setting (the temperature in force), or be added here with the reason.
 SAVED_READS = {
-    "automation.py:compute_bedtime_setback": "the night's setback is counted from the normal temperature",
     "automation.py:fallback_edges_without_classification": "only the fallback for unset sleep temperatures",
     "automation.py:handle_bedtime": "the logged setback depth, from the normal temperature",
     "coordinator.py:__init__": "startup log line",
@@ -404,7 +403,6 @@ SAVED_READS = {
     "coordinator.py:_classify_kwargs": "the day type is about the whole day",
     "coordinator.py:async_restore_state": "the day type again, after a restart",
     "coordinator.py:_compute_and_cache_nat_vent_plan": "the base temperatures; each hour reads its own",
-    "coordinator.py:_compute_target_band_schedule": "only the fallback for unset sleep temperatures",
     "coordinator.py:_tick_bedtime_windows_notice": "only the fallback for an unset sleep temperature",
     "coordinator.py:_timeline_snapshot": "the fallback cooling limit; the plan reads comfort_cool_at and band_at",
     "coordinator.py:_walk_forward_regime": "the base the hourly ceiling is counted from; each hour reads its own",

@@ -48,7 +48,6 @@ _LINK_KEYS = {
 _HELPER_BUILT_KEYS = {
     "options": {
         "advanced": {
-            "max_setback_depth_f",
             "comfort_deadband_hot_f",
             "comfort_deadband_warm_f",
             "comfort_deadband_mild_f",

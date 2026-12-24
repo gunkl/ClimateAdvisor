@@ -53,7 +53,6 @@
   "dashboard.analysis.days.row.windows_open": "Janelas realmente abertas",
   "dashboard.analysis.days.runtime_nosplit": "{tot, number} min (divisão aquecimento/arrefecimento não registada para o dia inteiro)",
   "dashboard.analysis.days.runtime_split": "{tot, number} min (aquecimento {heat, number} · arrefecimento {cool, number})",
-  "dashboard.analysis.days.setback": "{depth}{adaptive, select, yes { (adaptativa)} other {}}",
   "dashboard.analysis.days.setback_skipped": "ignorada ({reason})",
   "dashboard.analysis.days.so_far": "{v} até agora",
   "dashboard.analysis.days.sub": "Amanhã mostra o que o plano sabe hoje; as células vazias preenchem-se à medida que o plano evolui.",

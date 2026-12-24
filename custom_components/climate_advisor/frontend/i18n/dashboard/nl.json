@@ -53,7 +53,6 @@
   "dashboard.analysis.days.row.windows_open": "Ramen daadwerkelijk open",
   "dashboard.analysis.days.runtime_nosplit": "{tot, number} min (verdeling verwarmen/koelen niet geregistreerd voor de hele dag)",
   "dashboard.analysis.days.runtime_split": "{tot, number} min (verwarmen {heat, number} · koelen {cool, number})",
-  "dashboard.analysis.days.setback": "{depth}{adaptive, select, yes { (adaptief)} other {}}",
   "dashboard.analysis.days.setback_skipped": "overgeslagen ({reason})",
   "dashboard.analysis.days.so_far": "{v} tot nu",
   "dashboard.analysis.days.sub": "Morgen toont wat het plan vandaag weet; lege cellen worden gevuld naarmate het plan groeit.",

@@ -294,6 +294,18 @@ def test_radiant_overshoot_guide_says_what_it_needs_and_how_own_automations_foll
     assert answer["zones"][0]["current_values"]["heating_system"] == "radiators"
 
 
+def test_fireplace_and_awake_schedule_guides_tell_what_v1_0_124_changed():
+    """v1.0.120 and v1.0.123 (Issues #2055, #1897): "how do I set up the fireplace?" says a room sensor reading 120 °F
+    or more is taken as a sensor on the stove, and "how do I set up an awake schedule?" names every warning the
+    schedule check gives, also a week with no sleep and a schedule that cannot be read."""
+    fire = next(s for s in ah.FEATURE_GUIDES["fireplace"].steps if s.settings == ("fireplace_room_sensor",))
+    assert "120 degrees Fahrenheit (49 Celsius)" in fire.note
+    assert "on the stove" in fire.note and "another sensor" in fire.note
+    notes = " ".join(step.note for step in ah.FEATURE_GUIDES["awake_schedule"].steps)
+    assert "no sleep at all" in notes and "cannot be read" in notes
+    assert ah.rank_guides("Stop the alerts that the room is getting too hot")[0][0] == "fireplace"
+
+
 def test_every_guide_answer_is_small():
     config = {"rooms": [_room(f"Room {n}", f"sensor.r{n}") for n in range(10)]}
     for guide_id in ah.FEATURE_GUIDES:

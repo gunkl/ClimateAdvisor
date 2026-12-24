@@ -1197,9 +1197,6 @@ class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     # Class-level default so a flow built without __init__ (tests) still works; only ever re-assigned.
     _whf_acknowledged: dict[str, str] = {}
-    # Issue #2055: the Schedule pages' answers so far; saved together on the last page.
-    _schedule_answers: dict[str, Any] = {}
-    _schedule_picked: str = ""
 
     _setpoints_acknowledged: dict[str, Any] = {}
     _occupancy_acknowledged: dict[str, Any] = {}
@@ -1642,6 +1639,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
 
     # Class-level default so a flow built without __init__ (tests) still works; only ever re-assigned.
     _whf_acknowledged: dict[str, str] = {}
+    # Issue #2055: the Schedule pages' answers so far; saved together on the last page.
+    _schedule_answers: dict[str, Any] = {}
+    _schedule_picked: str = ""
     _setpoints_acknowledged: dict[str, Any] = {}
     _occupancy_acknowledged: dict[str, Any] = {}
     # Issue #1336: the failed AI limit checks shown by async_step_ai_limits_warning.
@@ -3091,9 +3091,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             data_schema=vol.Schema(
                 {
                     # Issue #2008: a schedule helper that is on while the household is awake: each day's own times.
-                    vol.Required(
-                        CONF_AWAKE_SCHEDULE_ENTITY, description={"suggested_value": picked}
-                    ): _entity_selector(self.hass, ["schedule"], keep=saved),
+                    vol.Required(CONF_AWAKE_SCHEDULE_ENTITY, description={"suggested_value": picked}): _entity_selector(
+                        self.hass, ["schedule"], keep=saved
+                    ),
                 }
             ),
             errors=errors,
@@ -3137,9 +3137,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
 
     async def _save_schedule(self, times: dict[str, Any]) -> config_entries.ConfigFlowResult:
         """Save every Schedule page at once: a choice without an Awake Schedule clears it, the two times stay."""
-        await self._commit_section(
-            {**self._schedule_answers, **times}, clearable_keys=(CONF_AWAKE_SCHEDULE_ENTITY,)
-        )
+        await self._commit_section({**self._schedule_answers, **times}, clearable_keys=(CONF_AWAKE_SCHEDULE_ENTITY,))
         return await self.async_step_init()
 
     def _own_minutes(self) -> tuple[int, int]:

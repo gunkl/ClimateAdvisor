@@ -7,6 +7,7 @@ day. The pages must say what an empty hour means, show the week as it will reall
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 from pathlib import Path
 from unittest.mock import patch
@@ -163,7 +164,9 @@ def test_the_example_draws_the_current_times(wake, bed, said):
 # --------------------------------------------------------------------------------------------- the documented examples
 
 _DOC = (ROOT / "docs" / "configuration-options.md").read_text(encoding="utf-8")
-_SECTION = _DOC[_DOC.index("### Different times per day with a schedule") : _DOC.index("### Wake-up time and Bedtime as")]
+_SECTION = _DOC[
+    _DOC.index("### Different times per day with a schedule") : _DOC.index("### Wake-up time and Bedtime as")
+]
 _NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 
@@ -240,6 +243,13 @@ def test_the_docs_link_points_at_the_section():
 
 # ------------------------------------------------------------------------------------------------------ the pages
 
+
+def _strings(lang: str) -> dict:
+    return json.loads(
+        (ROOT / "custom_components" / "climate_advisor" / "translations" / f"{lang}.json").read_text(encoding="utf-8")
+    )
+
+
 _HOME = {**FULL_CONFIG, "wake_time": "06:15:00", "sleep_time": "20:30:00", "briefing_time": "06:00:00"}
 
 
@@ -264,9 +274,7 @@ def _run(coro):
         return asyncio.run(coro)
 
 
-@pytest.mark.parametrize(
-    ("extra", "chosen"), [({}, "same_times"), ({"awake_schedule_entity": ENTITY}, "ha_schedule")]
-)
+@pytest.mark.parametrize(("extra", "chosen"), [({}, "same_times"), ({"awake_schedule_entity": ENTITY}, "ha_schedule")])
 def test_an_existing_home_opens_on_its_own_choice(extra, chosen):
     flow, captured, _ = _open({**_HOME, **extra})
     assert _default(_run(flow.async_step_schedule(None)), "wake_bed_from") == chosen
@@ -359,15 +367,27 @@ def test_going_back_and_forth_keeps_the_times_and_reopening_the_last_page_never_
 
 def test_the_page_answers_what_about_the_night():
     """The owner asked "if they only make schedules for awake hours, what about night?": the page must say it."""
-    step = i18n_json("translations/en.json")["options"]["step"]
+    step = _strings("en")["options"]["step"]
     text = step["schedule_helper"]["description"]
-    for said in ("Draw the hours you are awake", "Everything you leave empty is night", "sets only the times", "{docs_url}"):
+    for said in (
+        "Draw the hours you are awake",
+        "Everything you leave empty is night",
+        "sets only the times",
+        "{docs_url}",
+    ):
         assert said in text
     assert "don't set wake-up or bedtime" in step["schedule"]["data_description"]["wake_bed_from"]
     assert "turned off" in step["schedule"]["description"]
 
 
-def i18n_json(path: str) -> dict:
-    import json
-
-    return json.loads((ROOT / "custom_components" / "climate_advisor" / path).read_text(encoding="utf-8"))
+@pytest.mark.parametrize("lang", i18n.LANGUAGES)
+def test_the_pages_name_other_pages_as_they_are_shown(lang):
+    texts = _strings(lang)
+    options, choices = texts["options"]["step"], texts["selector"]["wake_bed_from"]["options"]
+    menu = options["init"]["menu_options"]
+    where = options["schedule"]["data_description"]["wake_bed_from"].casefold()
+    for name in (*choices.values(), menu["comfort_periods"], menu["scheduler"]):
+        assert name.casefold() in where, name
+    how = options["schedule_helper"]["description"].casefold()
+    for name in (choices["same_times"], menu["setpoints"]):
+        assert name.casefold() in how, name

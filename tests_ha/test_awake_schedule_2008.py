@@ -9,18 +9,27 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
-from custom_components.climate_advisor.awake_schedule import AWAKE_WEEK_KEY
+from custom_components.climate_advisor.awake_schedule import AWAKE_WEEK_KEY, build_plan
 
 ENTITY = "schedule.family_awake"
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 PICKED = {"awake_schedule_entity": ENTITY}
+# Issue #2068: the schedule drawn before noon and the one drawn after it. Each must leave a night of at least 3 hours
+# (a shorter gap is not a night, docs/configuration-options.md); 0:00-21:10 left 2 h 50 min, so before noon the
+# house read back as awake day and night.
+MORNING = (time(0, 0), time(20, 30))  # night 8:30 PM to midnight: 3 h 30 min
+AFTERNOON = (time(3, 20), time(23, 59))  # night 11:59 PM to 3:20 AM: 3 h 21 min
+
+
+def _seconds(clock: time) -> int:
+    return clock.hour * 3600 + clock.minute * 60
 
 
 @pytest.fixture
 async def helper(hass, hass_storage):
     """A schedule that is on right now and has its own times every day."""
     now = dt_util.now()
-    start, end = (time(0, 0), time(21, 10)) if now.hour < 12 else (time(3, 20), time(23, 59))
+    start, end = MORNING if now.hour < 12 else AFTERNOON
     block = [{"from": start.isoformat(), "to": end.isoformat()}]
     item = {"id": "awake", "name": "Family awake", **dict.fromkeys(DAYS, block)}
     hass_storage["schedule"] = {"key": "schedule", "version": 1, "minor_version": 1, "data": {"items": [item]}}
@@ -29,6 +38,14 @@ async def helper(hass, hass_storage):
     yield start, end
     for entity in list(hass.data["entity_components"]["schedule"].entities):
         await entity.async_remove()
+
+
+@pytest.mark.parametrize("drawn", [MORNING, AFTERNOON], ids=["morning", "afternoon"])
+def test_both_drawn_schedules_give_a_night_every_day(drawn):
+    """Issue #2068: whichever schedule the clock picks, the house sleeps seven nights a week, so the tests that read
+    the week back see one wake-up a day at any hour they run."""
+    week = (((_seconds(drawn[0]), _seconds(drawn[1])),),) * 7
+    assert len(build_plan(week, 6 * 60 + 30, 22 * 60 + 30).blocks) == 7
 
 
 async def _open_schedule(house, source):
@@ -64,9 +81,7 @@ async def test_pick_follow_refuse_and_clear(hass, helper, make_house):
     assert house.ca_entry.data["awake_schedule_entity"] == ENTITY
     assert AWAKE_WEEK_KEY not in house.ca_entry.data  # the week never reaches the saved settings
     assert coord.awake.sets_the_times
-    assert (coord.awake._waiting or coord.awake._in_use).week[0] == (
-        (helper[0].hour * 3600 + helper[0].minute * 60, helper[1].hour * 3600 + helper[1].minute * 60),
-    )
+    assert (coord.awake._waiting or coord.awake._in_use).week[0] == ((_seconds(helper[0]), _seconds(helper[1])),)
     entity_ids = [s.entity_id for s in hass.states.async_all("time")]
     assert len(entity_ids) == 2
     with pytest.raises(ServiceValidationError) as refused:

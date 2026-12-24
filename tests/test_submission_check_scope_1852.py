@@ -251,7 +251,7 @@ def test_the_prompt_applies_the_scope_page():
         assert needle in prompt, needle
     assert "${{" not in prompt
     # still read-only: the same four tools
-    assert '--allowedTools "Read,Glob,Grep,Write"' in step["with"]["claude_args"]
+    assert '--tools "Read,Glob,Grep,Write"' in step["with"]["claude_args"]
 
 
 def test_the_scope_verdict_keeps_its_slot_when_findings_fill_the_list():

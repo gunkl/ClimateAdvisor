@@ -530,6 +530,46 @@ def check_pr(body: str, files: list[str], issue: dict[str, Any] | None, issue_nu
 _URL_RE = re.compile(r"https?://[^\s)>\]]+")
 
 
+#: Text that looks like a login key: known prefixes, a private key, or one long run of mixed letters and digits.
+_KEY_RE = re.compile(
+    r"eyJ[A-Za-z0-9_-]{6,}|sk-ant-[\w-]{4,}|gh[a-z]_[A-Za-z0-9]{10,}|github_pat_\w{10,}|\bAKIA[0-9A-Z]{12,}"
+    r"|-----BEGIN [A-Z ]*PRIVATE KEY|(?<![\w/.-])(?=[\w+=-]*[a-z])(?=[\w+=-]*[A-Z])(?=[\w+=-]*[0-9])[\w+=-]{40,}"
+)
+
+
+#: The diagnostics download, which people are asked to attach: a long name with letters and digits, not a key.
+_DIAGNOSTICS_RE = re.compile(r"config_entry-climate_advisor-\w+")
+
+
+def looks_like_key(text: str) -> bool:
+    """Whether the text holds something like a login key, also when it was split by spaces, dots or line breaks."""
+    text = _DIAGNOSTICS_RE.sub("", text)
+    return bool(_KEY_RE.search(text) or re.search(r"eyJ[A-Za-z0-9_-]{16,}", re.sub(r"[\s.,`*|\u200b]+", "", text)))
+
+
+def _all_text(value: Any) -> str:
+    """Every string in a JSON value, one per line."""
+    if isinstance(value, dict):
+        return "\n".join(_all_text(v) for pair in value.items() for v in pair)
+    if isinstance(value, list):
+        return "\n".join(_all_text(v) for v in value)
+    return str(value)
+
+
+def read_ai_review(path: Path) -> dict[str, Any] | None:
+    """The AI's answer, or None when it is missing, unreadable, too large or holds something like a login key."""
+    try:
+        if not path.is_file() or path.is_symlink() or path.stat().st_size > AI_MAX_BYTES:
+            return None
+        raw = path.read_text(encoding="utf-8")
+        review = json.loads(raw)
+    except OSError, ValueError:
+        return None
+    if not isinstance(review, dict) or looks_like_key(raw) or looks_like_key(_all_text(review)):
+        return None
+    return review
+
+
 def sanitise_ai_text(text: str, repo: str, limit: int = 500) -> str:
     """AI text is derived from untrusted input: no mentions, no hidden markers, no links off this repository."""
     text = _COMMENT_RE.sub("", str(text or "")).replace("<!--", "").replace("-->", "")
@@ -543,6 +583,7 @@ def sanitise_ai_text(text: str, repo: str, limit: int = 500) -> str:
 
 # AI output caps (Issue #1683, #1700): the post step enforces them whatever the AI returns.
 AI_MAX_FINDINGS = 6
+AI_MAX_BYTES = 60_000  # a full answer is a few thousand
 AI_MAX_MISSING_LATER = 3  # round 2 on: only what still blocks the maintainer
 AI_MAX_ADDRESSED = 6
 AI_MAX_FOR_MAINTAINER = 3
@@ -1015,15 +1056,7 @@ def cmd_prepare() -> None:
 def cmd_post() -> None:
     repo = os.environ["GH_REPO"]
     check = json.loads(Path(os.environ["CHECK_FILE"]).read_text(encoding="utf-8"))
-    ai_review = None
-    ai_path = Path(os.environ.get("AI_FILE", ""))
-    if check["ai_allowed"] and ai_path.is_file():
-        try:
-            ai_review = json.loads(ai_path.read_text(encoding="utf-8"))
-            if not isinstance(ai_review, dict):
-                ai_review = None
-        except json.JSONDecodeError, UnicodeDecodeError:
-            ai_review = None
+    ai_review = read_ai_review(Path(os.environ.get("AI_FILE", ""))) if check["ai_allowed"] else None
     text, complete = compose_comment(check, ai_review, repo)
     number = str(check["number"])
     subprocess.run(
@@ -1038,8 +1071,18 @@ def cmd_post() -> None:
         subprocess.run(["gh", "issue", "edit", number, "--repo", repo, "--remove-label", name], check=False)
 
 
+def cmd_filter() -> None:
+    """Before the AI's answer leaves its job: keep only an answer that can be used."""
+    path = Path(os.environ["AI_FILE"])
+    review = read_ai_review(path)
+    if review is None:
+        path.unlink(missing_ok=True)
+        return
+    path.write_text(json.dumps(review, indent=1), encoding="utf-8")
+
+
 def main(argv: list[str]) -> None:
-    {"gate": cmd_gate, "prepare": cmd_prepare, "post": cmd_post}[argv[1]]()
+    {"gate": cmd_gate, "prepare": cmd_prepare, "filter": cmd_filter, "post": cmd_post}[argv[1]]()
 
 
 if __name__ == "__main__":

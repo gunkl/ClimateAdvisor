@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import importlib.util
+import json
 import re
 from pathlib import Path
 
@@ -421,7 +422,18 @@ class TestTemplatesMatchTheScript:
         assert "id-token" not in jobs["post"]["permissions"]
         assert all("ref" not in (s.get("with") or {}) for j in jobs.values() for s in j["steps"])  # never PR code
         step = next(s for s in jobs["ai-review"]["steps"] if "claude-code-action" in s.get("uses", ""))
-        assert '--allowedTools "Read,Glob,Grep,Write"' in step["with"]["claude_args"]
+        args = step["with"]["claude_args"]
+        assert '--tools "Read,Glob,Grep,Write"' in args
+        # only the checkout can be opened and only the answer's folder written
+        assert '--allowedTools "Read(./**),Edit(./ai-output/**)"' in args
+        for closed in ("Read(./.git/**)", "Read(//proc/**)", "Read(//home/runner/work/_temp/**)"):
+            assert closed in args.split("--disallowedTools", 1)[1]
+        # the answer is filtered before anybody can download it
+        names = [s.get("run", "") + s.get("uses", "") for s in jobs["ai-review"]["steps"]]
+        order = [
+            next(i for i, n in enumerate(names) if k in n) for k in ("code-action", "check.py filter", "upload-art")
+        ]
+        assert order == sorted(order)
         assert "${{" not in step["with"]["prompt"]  # no event text interpolated into the prompt
 
 
@@ -446,3 +458,50 @@ def test_artifact_paths_are_not_hidden_1685():
     assert f"Write ONLY the file {ai['path']}" in review["with"]["prompt"]
     env = next(s for s in wf["jobs"]["post"]["steps"] if "env" in s)["env"]
     assert env["AI_FILE"] == ai["path"]
+
+
+_JWT = "eyJ" + "hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9" + "abcDEF0123456789"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        _JWT,
+        "The field is " + " ".join(_JWT),
+        "The field is " + "\n".join(_JWT[i : i + 8] for i in range(0, len(_JWT), 8)),
+        "sk-ant-" + "oat01-abcd1234",
+        "gh" + "s_" + "a1B2c3D4e5F6g7H8i9J0",
+        "Ab1" * 20,
+    ],
+)
+def test_an_answer_with_something_like_a_key_is_never_used(tmp_path, monkeypatch, text):
+    path = tmp_path / "ai_review.json"
+    for review in ({"about": text}, {"findings": [{"level": "missing", "text": text}]}, {text: 1}):
+        path.write_text(json.dumps(review), encoding="utf-8")
+        assert sc.read_ai_review(path) is None
+        monkeypatch.setenv("AI_FILE", str(path))
+        sc.cmd_filter()
+        assert not path.exists()
+
+
+def test_an_escaped_or_oversized_or_broken_answer_is_not_used(tmp_path):
+    path = tmp_path / "ai_review.json"
+    assert sc.read_ai_review(path) is None
+    for raw in ('{"about": "\\u0065yJ' + _JWT[3:] + '"}', "[1]", "not json", '{"about": "' + "a " * 40_000 + '"}'):
+        path.write_text(raw, encoding="utf-8")
+        assert sc.read_ai_review(path) is None, raw[:30]
+
+
+def test_an_ordinary_answer_is_kept(tmp_path, monkeypatch):
+    review = {
+        "about": "Thanks! See docs/configuration-options.md and https://github.com/o/r/blob/main/docs/scope-and-extensions.md",
+        "findings": [
+            {"level": "missing", "text": "Attach config_entry-climate_advisor-01JH8Z2K4M6N8P0Q2R4S6T8V0W.json"}
+        ],
+        "for_maintainer": ["Broken since 35b9c106bfdb5b49432df165f1e8b59016ab984f, binary_sensor.livingroom_window."],
+    }
+    path = tmp_path / "ai_review.json"
+    path.write_text(json.dumps(review), encoding="utf-8")
+    monkeypatch.setenv("AI_FILE", str(path))
+    sc.cmd_filter()
+    assert sc.read_ai_review(path) == review

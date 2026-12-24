@@ -50,6 +50,9 @@ ENGLISH_NAMES = {
     ("sensor", "heat_threshold"): "Heat Threshold",
     ("sensor", "cool_threshold"): "Cool Threshold",
     ("sensor", "heating_demand"): "Heating demand",  # Issue #1987 (new entity, no hard-coded before)
+    ("sensor", "heating_runtime_today"): "Heating runtime today",  # Issue #2066 (new entities)
+    ("sensor", "cooling_runtime_today"): "Cooling runtime today",
+    ("sensor", "fan_runtime_today"): "Fan runtime today",
     ("switch", "automation_enabled"): "Automation",
     ("binary_sensor", "windows_recommended"): "Windows recommended",  # Issue #1749
     ("switch", "thermal_learning"): "Thermal learning",  # Issue #1545 (new entity, no hard-coded before)
@@ -129,7 +132,7 @@ class TestEntityNames:
         entities = _sensor_entities()
         # 22 sensors + 2 switches (automation, thermal learning #1545) + Windows recommended + 2 times (#890)
         # + 8 temperatures (#1915)
-        assert len(entities) == 35
+        assert len(entities) == 38
         for ent in entities:
             assert not hasattr(ent, "_attr_name"), type(ent).__name__
             assert ent._attr_has_entity_name is True

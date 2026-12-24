@@ -231,7 +231,7 @@ Up to two thermostats per zone. Registers, dampers and radiator valves are never
 
 ## Entities
 
-Each zone creates 22 sensors (21 in a zone that only cools), 1 binary sensor, 2 switches, 2 time entities and 8 number entities on a device named after the zone, plus two sensors per room you add. A zone with a room set to steer (other than the bedroom sensor) adds 2 sensors and 3 binary sensors, a zone with two thermostats adds the Heat source entity, linked zones add their order and House heating selectors, and the blower, ventilator and whole-house fan recommendations below each add a binary sensor where they apply. Entity IDs come from the zone name, for example `sensor.living_room_day_type`. Some sensors are diagnostic and are left out of auto-generated dashboards, and Trend and the room comfort delta sensors are disabled by default.
+Each zone creates 25 sensors (24 in a zone that only cools), 1 binary sensor, 2 switches, 2 time entities and 8 number entities on a device named after the zone, plus two sensors per room you add. A zone with a room set to steer (other than the bedroom sensor) adds 2 sensors and 3 binary sensors, a zone with two thermostats adds the Heat source entity, linked zones add their order and House heating selectors, and the blower, ventilator and whole-house fan recommendations below each add a binary sensor where they apply. Entity IDs come from the zone name, for example `sensor.living_room_day_type`. Some sensors are diagnostic and are left out of auto-generated dashboards, and Trend and the room comfort delta sensors are disabled by default.
 
 | Entity | What it shows |
 |---|---|
@@ -244,6 +244,7 @@ Each zone creates 22 sensors (21 in a zone that only cools), 1 binary sensor, 2 
 | Target Temperature | The temperature the house is aiming for now (the thermostat's own setpoint) |
 | Heat Threshold, Cool Threshold | The range Climate Advisor holds right now: it heats below one and cools above the other. The `context` attribute says which range (comfort, sleep, away, ...) is in force |
 | Heating demand | 0 to 100 %: how much of its full output the heating should give now, for a heat pump, boiler or valve that turns up and down. Your automation follows it; it learns by itself and is empty until it is accurate. See [Heating demand](docs/configuration-options.md#heating-demand-issue-1987). Not for cool-only zones |
+| Heating runtime today, Cooling runtime today, Fan runtime today | Hours the equipment ran today, from zero every night. For your own cost figures (electricity, gas or a changing price), see [Runtime today and your own cost figures](docs/configuration-options.md#runtime-today-and-your-own-cost-figures-issue-2066) |
 | Comfort Score | How much of the time the house stayed in range |
 | Occupancy Mode | Home, away, vacation or guest |
 | Last Action Time, Last Action Reason | The last thermostat change and why |

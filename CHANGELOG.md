@@ -3,6 +3,14 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.124] — 2026-12-23
+
+### Added
+- **#2066: Each zone has entities for how long its heating, cooling and fan ran today**, in hours. They start from zero every night, keep their value over a restart and work with Home Assistant's statistics. Heating and cooling stay unknown until your thermostat has reported a run.
+- **#2066: Ready-to-copy cost examples**, for today and this month: electricity at one price, gas per therm or CCF (#1822), and a price that changes through the day (#1855). Ask Home Assistant's assistant "What does heating cost me per day?" to get them with your own entities filled in.
+
+The cost estimate on the Analysis tab still works as before.
+
 ## [1.0.123] — 2026-12-23
 
 ### Added

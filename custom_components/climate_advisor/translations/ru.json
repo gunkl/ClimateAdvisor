@@ -1253,6 +1253,15 @@
           }
         }
       },
+      "heating_runtime_today": {
+        "name": "Время отопления сегодня"
+      },
+      "cooling_runtime_today": {
+        "name": "Время охлаждения сегодня"
+      },
+      "fan_runtime_today": {
+        "name": "Время работы вентилятора сегодня"
+      },
       "room_comfort_demand": {
         "name": "{room} потребность в комфорте",
         "state": {

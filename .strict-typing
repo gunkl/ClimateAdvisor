@@ -141,6 +141,7 @@ custom_components.climate_advisor.room_steering_live
 custom_components.climate_advisor.room_targets
 custom_components.climate_advisor.room_tracker
 custom_components.climate_advisor.rooms
+custom_components.climate_advisor.runtime_today
 custom_components.climate_advisor.safety_hold
 custom_components.climate_advisor.schedule_read_back
 custom_components.climate_advisor.schedule_times

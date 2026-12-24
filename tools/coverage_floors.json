@@ -142,6 +142,7 @@
     "room_targets.py": 100.0,
     "room_tracker.py": 100.0,
     "rooms.py": 100.0,
+    "runtime_today.py": 95.0,
     "safety_hold.py": 98.0,
     "schedule_read_back.py": 100.0,
     "schedule_times.py": 95.9,

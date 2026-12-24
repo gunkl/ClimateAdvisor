@@ -248,6 +248,107 @@ automation:
             "automation.",
         ),
     ),
+    "cost_estimate": (
+        GuideExample(
+            does="The cost of heating and cooling today and this month, for equipment that runs on electricity at "
+            "one price.",
+            doc="runtime-today-and-your-own-cost-figures-issue-2066",
+            yaml="""\
+template:
+  - sensor:
+      - name: Heating and cooling cost today
+        unique_id: heating_and_cooling_cost_today
+        device_class: monetary
+        unit_of_measurement: USD
+        availability: >
+          {{ has_value('[[sensor.heating_runtime_today]]')
+             and has_value('[[sensor.cooling_runtime_today]]') }}
+        state: >
+          {% set price_per_kwh = 0.30 %}
+          {% set heating_kw = 3.5 %}
+          {% set cooling_kw = 3.0 %}
+          {% set heating = states('[[sensor.heating_runtime_today]]') | float * heating_kw %}
+          {% set cooling = states('[[sensor.cooling_runtime_today]]') | float * cooling_kw %}
+          {{ ((heating + cooling) * price_per_kwh) | round(2) }}
+
+utility_meter:
+  heating_and_cooling_cost_this_month:
+    source: sensor.heating_and_cooling_cost_today
+    cycle: monthly
+""",
+            yours={},
+            note="Change the price per kWh, the kilowatts the heating and the cooling draw while they run (from "
+            "the nameplate or a power meter) and the currency.",
+        ),
+        GuideExample(
+            does="The cost of heating today and this month for a gas furnace or boiler.",
+            doc="runtime-today-and-your-own-cost-figures-issue-2066",
+            yaml="""\
+template:
+  - sensor:
+      - name: Gas heating cost today
+        unique_id: gas_heating_cost_today
+        device_class: monetary
+        unit_of_measurement: USD
+        availability: "{{ has_value('[[sensor.heating_runtime_today]]') }}"
+        state: >
+          {% set price_per_therm = 1.50 %}
+          {% set therms_per_hour = 0.8 %}
+          {{ (states('[[sensor.heating_runtime_today]]') | float * therms_per_hour * price_per_therm) | round(2) }}
+
+utility_meter:
+  gas_heating_cost_this_month:
+    source: sensor.gas_heating_cost_today
+    cycle: monthly
+""",
+            yours={},
+            note="Change the price, the currency and the gas used per hour: the BTU per hour input on the "
+            "nameplate divided by 100,000 is therms per hour. With a price per CCF, put the CCF per hour "
+            "(about therms divided by 1.04) and the price per CCF in the same two places. Equipment that "
+            "burns at more than one level uses less than this on its low level.",
+        ),
+        GuideExample(
+            does="The cost of heating and cooling with an electricity price that changes through the day, today "
+            "and this month.",
+            doc="runtime-today-and-your-own-cost-figures-issue-2066",
+            yaml="""\
+template:
+  - sensor:
+      - name: Heating and cooling cost per hour
+        unique_id: heating_and_cooling_cost_per_hour
+        unit_of_measurement: USD/h
+        state_class: measurement
+        availability: "{{ has_value('climate.your_thermostat') and has_value('sensor.your_electricity_price') }}"
+        state: >
+          {% set kw = {'heating': 3.5, 'cooling': 3.0} %}
+          {% set action = state_attr('climate.your_thermostat', 'hvac_action') %}
+          {{ (kw.get(action, 0) * states('sensor.your_electricity_price') | float) | round(4) }}
+
+sensor:
+  - platform: integration
+    name: Heating and cooling cost total
+    unique_id: heating_and_cooling_cost_total
+    source: sensor.heating_and_cooling_cost_per_hour
+    method: left
+    max_sub_interval:
+      minutes: 5
+
+utility_meter:
+  variable_heating_and_cooling_cost_today:
+    source: sensor.heating_and_cooling_cost_total
+    cycle: daily
+  variable_heating_and_cooling_cost_this_month:
+    source: sensor.heating_and_cooling_cost_total
+    cycle: monthly
+""",
+            yours={
+                "climate.your_thermostat": "the zone's thermostat",
+                "sensor.your_electricity_price": "the sensor with the current price per kWh",
+            },
+            note="Change the kilowatts and the currency. Each minute is counted at the price of that moment, so it"
+            " uses the thermostat itself and not the hours per day.",
+        ),
+    ),
     "schedule": (
         GuideExample(
             does="Every evening, sets tomorrow's wake-up time: earlier before a workday, later otherwise.",
@@ -364,7 +465,9 @@ EXAMPLE_EXCLUDED_SECTIONS: Final[dict[str, str]] = {
 _HOW_TO_USE: Final = (
     "Give the person this YAML unchanged, in a code block, and say which entity ids they must replace with their own. "
     "It is written for configuration.yaml. In Home Assistant's own editor (Settings > Automations & scenes, Edit in "
-    "YAML) use one automation or script at a time, without its first line and the list dash or script name."
+    "YAML) use one automation or script at a time, without its first line and the list dash or script name. An example "
+    "that starts with template: only works in configuration.yaml: add its parts to the template:, sensor: and "
+    "utility_meter: sections already there, then restart Home Assistant."
 )
 
 

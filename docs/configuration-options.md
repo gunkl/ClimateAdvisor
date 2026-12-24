@@ -1282,6 +1282,103 @@ automation:
 If your device turns itself off below a certain output, let your automation turn it off at a low demand (for example
 under 10 %) instead of holding the lowest temperature.
 
+### Runtime today and your own cost figures (Issue #2066)
+
+Climate Advisor doesn't calculate costs for you. It shares how long your equipment ran, and Home Assistant turns that into money with your own prices. Each zone has three entities, in hours:
+
+| Entity | What it counts |
+|---|---|
+| **Heating runtime today** `sensor.<zone>_heating_runtime_today` | The time your thermostat reported heating |
+| **Cooling runtime today** `sensor.<zone>_cooling_runtime_today` | The time your thermostat reported cooling |
+| **Fan runtime today** `sensor.<zone>_fan_runtime_today` | The whole-house fan's time. Without one, the time the thermostat's blower ran without heating or cooling |
+
+- They start again from zero every night, at 23:59, and keep their value when Home Assistant restarts. Home Assistant keeps their history and long-term statistics.
+- Heating and cooling are unknown until your thermostat has reported a heating or cooling run for the first time. A thermostat that never reports what it is doing can't be counted.
+- Time while Home Assistant is off isn't counted.
+- Leave their unit at hours: the examples below multiply by hours.
+
+The examples go in `configuration.yaml`. If you already have a `template:`, `sensor:` or `utility_meter:` section, add the parts to it, then restart Home Assistant. Change the prices, the usage and the currency to yours. You can also ask Home Assistant's assistant "What does heating cost me per day?" and it gives you these with your own zone's entities filled in.
+
+**Electricity at one price.** The kilowatts are what your heating and cooling draw while they run, from the nameplate or a power meter. If you have an energy sensor on that circuit, use it in Home Assistant's Energy dashboard instead: it is more exact.
+
+```yaml
+template:
+  - sensor:
+      - name: Heating and cooling cost today
+        unique_id: heating_and_cooling_cost_today
+        device_class: monetary
+        unit_of_measurement: USD
+        availability: >
+          {{ has_value('sensor.living_room_heating_runtime_today')
+             and has_value('sensor.living_room_cooling_runtime_today') }}
+        state: >
+          {% set price_per_kwh = 0.30 %}
+          {% set heating_kw = 3.5 %}
+          {% set cooling_kw = 3.0 %}
+          {% set heating = states('sensor.living_room_heating_runtime_today') | float * heating_kw %}
+          {% set cooling = states('sensor.living_room_cooling_runtime_today') | float * cooling_kw %}
+          {{ ((heating + cooling) * price_per_kwh) | round(2) }}
+
+utility_meter:
+  heating_and_cooling_cost_this_month:
+    source: sensor.heating_and_cooling_cost_today
+    cycle: monthly
+```
+
+**Gas.** The BTU per hour input on the nameplate, divided by 100,000, is the therms per hour: an 80,000 BTU furnace burns 0.8. If you pay per CCF, put the CCF per hour (about the therms divided by 1.04) and your price per CCF in the same two places. Equipment that burns at more than one level uses less than this on its low level, so the figure is then on the high side.
+
+```yaml
+template:
+  - sensor:
+      - name: Gas heating cost today
+        unique_id: gas_heating_cost_today
+        device_class: monetary
+        unit_of_measurement: USD
+        availability: "{{ has_value('sensor.living_room_heating_runtime_today') }}"
+        state: >
+          {% set price_per_therm = 1.50 %}
+          {% set therms_per_hour = 0.8 %}
+          {{ (states('sensor.living_room_heating_runtime_today') | float * therms_per_hour * price_per_therm) | round(2) }}
+
+utility_meter:
+  gas_heating_cost_this_month:
+    source: sensor.gas_heating_cost_today
+    cycle: monthly
+```
+
+**A price that changes through the day.** This one uses the thermostat and your price sensor directly, so every minute counts at the price of that moment.
+
+```yaml
+template:
+  - sensor:
+      - name: Heating and cooling cost per hour
+        unique_id: heating_and_cooling_cost_per_hour
+        unit_of_measurement: USD/h
+        state_class: measurement
+        availability: "{{ has_value('climate.your_thermostat') and has_value('sensor.your_electricity_price') }}"
+        state: >
+          {% set kw = {'heating': 3.5, 'cooling': 3.0} %}
+          {% set action = state_attr('climate.your_thermostat', 'hvac_action') %}
+          {{ (kw.get(action, 0) * states('sensor.your_electricity_price') | float) | round(4) }}
+
+sensor:
+  - platform: integration
+    name: Heating and cooling cost total
+    unique_id: heating_and_cooling_cost_total
+    source: sensor.heating_and_cooling_cost_per_hour
+    method: left
+    max_sub_interval:
+      minutes: 5
+
+utility_meter:
+  variable_heating_and_cooling_cost_today:
+    source: sensor.heating_and_cooling_cost_total
+    cycle: daily
+  variable_heating_and_cooling_cost_this_month:
+    source: sensor.heating_and_cooling_cost_total
+    cycle: monthly
+```
+
 ### Thermal learning switch (Issue #1545)
 
 Each zone's device has a **Thermal learning** switch (on by default; it is an entity, not an option, so there is no new setting). Turn it off while another heat source warms the house (a heat pump, a wood stove, a fireplace) so its heat is not learned as your furnace's.

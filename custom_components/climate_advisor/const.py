@@ -12,6 +12,10 @@ VERSION = "1.0.117"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
+# Issue #2055: the one place with the drawing rule and the examples (settings pages and the schedule notice link it).
+AWAKE_SCHEDULE_DOCS_URL = (
+    f"{GITHUB_REPO_URL}/blob/main/docs/configuration-options.md#different-times-per-day-with-a-schedule-issue-2008"
+)
 GITHUB_API_BASE = "https://api.github.com"
 GITHUB_CONTEXT_TIMEOUT = 5.0  # seconds — skip if API is slow
 GITHUB_ISSUES_LIMIT = 15  # max issues to include in context
@@ -2000,10 +2004,8 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
     CONF_AWAKE_SCHEDULE_ENTITY: {  # Issue #2008
         "label": "Awake Schedule",
         "description": (
-            "Optional. A Home Assistant schedule that is on while your household is awake, so each day can "
-            "have its own times: the start of a block is that day's wake-up time and its end is the bedtime. "
-            "For a bedtime after midnight, continue the block on the next day. Gaps under 3 hours are "
-            "ignored. A day without a block uses the Wake-up Time and Bedtime."
+            "A Home Assistant schedule with the hours your household is awake. While one is set, it replaces the "
+            "Wake-up Time and Bedtime, which are turned off. Hours left empty are night, with your sleep temperatures."
         ),
         "category": "schedule",
     },

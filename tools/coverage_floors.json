@@ -142,6 +142,7 @@
     "room_tracker.py": 100.0,
     "rooms.py": 100.0,
     "safety_hold.py": 98.0,
+    "schedule_read_back.py": 100.0,
     "schedule_times.py": 95.9,
     "schedule_week.py": 100.0,
     "scheduler.py": 98.8,

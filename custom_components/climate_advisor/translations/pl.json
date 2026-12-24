@@ -137,7 +137,7 @@
       },
       "schedule": {
         "title": "Harmonogram dnia",
-        "description": "Ustaw harmonogram domowników, aby Climate Advisor wiedział, kiedy nagrzewać, schładzać i wysyłać podsumowania.",
+        "description": "Ustaw harmonogram domowników, aby Climate Advisor wiedział, kiedy nagrzewać, schładzać i wysyłać podsumowania. Różne godziny w różne dni? Po konfiguracji wybierz harmonogram Home Assistant w Konfiguruj > Harmonogram.",
         "data": {
           "zone_name": "Nazwa strefy",
           "wake_time": "Godzina pobudki",
@@ -518,21 +518,43 @@
       },
       "schedule": {
         "title": "Harmonogram dnia",
-        "description": "Ustaw harmonogram domowników, aby Climate Advisor wiedział, kiedy nagrzewać, schładzać i wysyłać podsumowania.",
+        "description": "Najpierw wybierz, skąd biorą się godzina pobudki i pora snu. Liczy się tylko ten wybór, drugi jest wyłączony. Godziny ustawisz na następnej stronie, a przed ostatnią stroną nic nie jest zapisywane.",
         "data": {
-          "wake_time": "Godzina pobudki",
-          "sleep_time": "Pora snu",
-          "awake_schedule_entity": "Harmonogram czuwania",
+          "wake_bed_from": "Pobudka i sen według",
           "awake_start_early": "Zacznij wcześniej przed pobudką",
           "briefing_time": "Godzina codziennego podsumowania"
         },
         "data_description": {
-          "wake_time": "Kiedy domownicy zwykle wstają. Climate Advisor przełącza się o tej porze na temperaturę komfortu.",
-          "sleep_time": "Kiedy domownicy zwykle idą spać. Climate Advisor przełącza się o tej porze na temperaturę nieobecności/snu.",
-          "awake_schedule_entity": "Opcjonalne. Harmonogram Home Assistant, który jest włączony, gdy domownicy nie śpią, dzięki czemu każdy dzień może mieć własne godziny: początek bloku to godzina pobudki tego dnia, a jego koniec to pora snu. Jeśli pora snu wypada po północy, kontynuuj blok następnego dnia. Przerwy krótsze niż 3 godziny są pomijane. Dzień bez bloku używa godziny pobudki i pory snu.",
+          "wake_bed_from": "Codziennie te same godziny: ustawiasz jedną godzinę pobudki i jedną porę snu. Harmonogram Home Assistant: każdy dzień może mieć własne godziny, a godzina pobudki i pora snu z Climate Advisor są wyłączone. Okresy komfortu i Harmonogram taryf (TOU) nie ustalają pobudki ani pory snu.",
           "awake_start_early": "Wyłączone: ogrzewanie lub chłodzenie zaczyna się o godzinie pobudki. Włączone: zaczyna się wcześniej, aby dom miał temperaturę komfortu, gdy wstajesz. Działa tylko, gdy ustawiono „Harmonogram czuwania”.",
           "briefing_time": "Kiedy dostarczać codzienne powiadomienie z prognozą pogody i planem HVAC."
         }
+      },
+      "schedule_times": {
+        "title": "Codziennie te same godziny",
+        "description": "Te dwie godziny obowiązują codziennie. Jeśli dotąd działał harmonogram Home Assistant, zostanie wyłączony po zatwierdzeniu.",
+        "data": {
+          "wake_time": "Godzina pobudki",
+          "sleep_time": "Pora snu"
+        },
+        "data_description": {
+          "wake_time": "Kiedy domownicy zwykle wstają. Climate Advisor przełącza się o tej porze na temperaturę komfortu.",
+          "sleep_time": "Kiedy domownicy zwykle idą spać. Climate Advisor przełącza się o tej porze na temperaturę nieobecności/snu."
+        }
+      },
+      "schedule_helper": {
+        "title": "Harmonogram Home Assistant",
+        "description": "Wybierz harmonogram utworzony w Home Assistant. Ustala on godzinę pobudki i porę snu na każdy dzień.\n\n**Narysuj godziny, w których nie śpisz:** jeden odcinek na dzień, od wstania do pójścia spać. **Wszystko, co zostawisz puste, to noc**, z temperaturami snu. Nocy się nie rysuje.\n\nHarmonogram ustala tylko godziny. Temperatury pozostają na stronie Temperatury zadane.\n\n{example}\n\n[Jak go utworzyć, z przykładami]({docs_url}), także gdy kładziesz się po północy lub śpisz w dzień.\n\n{own_times} Aby je zmienić, wybierz Codziennie te same godziny, zapisz, a potem wróć do harmonogramu.",
+        "data": {
+          "awake_schedule_entity": "Harmonogram czuwania"
+        },
+        "data_description": {
+          "awake_schedule_entity": "Harmonogram Home Assistant z godzinami, w których domownicy nie śpią. Następna strona pokaże Twój tydzień, zanim cokolwiek zostanie zapisane."
+        }
+      },
+      "schedule_review": {
+        "title": "Sprawdź swój tydzień",
+        "description": "Twój tydzień według {schedule}:\n\n{week}\n\n{check}\n\nZatwierdź, aby zapisać. Coś się nie zgadza? Zamknij to okno bez zapisywania, zmień harmonogram w Home Assistant i wróć."
       },
       "scheduler": {
         "title": "Harmonogram taryf (TOU)",
@@ -806,6 +828,8 @@
       "invalid_notify_service": "Musi mieć format domena.usługa (np. notify.mobile_app_phone)",
       "schedule_days_required": "Wybierz co najmniej jeden dzień",
       "schedule_start_end_equal": "Godzina początku i końca muszą być różne",
+      "awake_schedule_empty": "Ten harmonogram jest pusty. Najpierw narysuj w Home Assistant godziny, w których nie śpisz, albo wybierz inny.",
+      "awake_schedule_unreadable": "Home Assistant nie może teraz odczytać tego harmonogramu. Sprawdź, czy nadal istnieje, albo wybierz inny.",
       "period_heat_not_below_cool": "Temperatura ogrzewania musi być niższa od temperatury chłodzenia.",
       "period_start_early_needs_schedule": "„Zacznij wcześniej” wymaga pomocnika „harmonogram”, bo tylko harmonogram pokazuje swoje godziny z wyprzedzeniem.",
       "shadow_same_as_primary": "Silnik porównawczy musi różnić się od silnika prognoz. Wybierz inny silnik lub Brak.",
@@ -900,6 +924,10 @@
     "linked_main_removed": {
       "title": "Usunięto strefę główną",
       "description": "{zone} była połączona ze strefą {main}, która została usunięta. {zone} jest znowu zwykłą strefą i używa własnych ustawień obecności i godzin szczytu. Aby połączyć ją z inną strefą, otwórz Konfiguruj, a potem Połączone strefy."
+    },
+    "awake_schedule_check": {
+      "title": "{zone}: sprawdź harmonogram czuwania",
+      "description": "{findings}\n\nNarysuj godziny, w których nie śpisz: jeden odcinek na dzień. Wszystko, co zostawisz puste, to noc, z temperaturami snu. [Jak go narysować, z przykładami]({docs_url}).\n\nTwój tydzień naprawdę tak wygląda? Wybierz Ignoruj. To powiadomienie wróci tylko wtedy, gdy zmieni się harmonogram lub Twoje własne godziny."
     },
     "reload_needed": {
       "title": "Wczytaj ponownie, aby zastosować zmiany konfiguracji.",
@@ -1499,6 +1527,12 @@
         "stay": "Trzymaj się planu",
         "comfort": "Wróć do komfortu"
       }
+    },
+    "wake_bed_from": {
+      "options": {
+        "same_times": "Codziennie te same godziny",
+        "ha_schedule": "Harmonogram Home Assistant"
+      }
     }
   },
   "services": {
@@ -1636,7 +1670,7 @@
       "message": "Temperatura ogrzewania ({heat}) musi być niższa niż temperatura chłodzenia ({cool}) tego samego ustawienia. Nic nie zostało zmienione."
     },
     "set_by_awake_schedule": {
-      "message": "Tę godzinę ustala harmonogram czuwania {schedule}. Zmień ją tam albo wyczyść „Harmonogram czuwania” w ustawieniach tej strefy (Konfiguruj > Harmonogram), aby ustawić godzinę tutaj."
+      "message": "Tę godzinę ustala harmonogram czuwania {schedule}. Zmień ją tam albo wybierz „Codziennie te same godziny” w ustawieniach tej strefy (Konfiguruj > Harmonogram), aby ustawić godzinę tutaj."
     },
     "arrival_window_order": {
       "message": "Najpóźniejsza godzina przyjazdu musi być po najwcześniejszej. Nic nie zmieniono."

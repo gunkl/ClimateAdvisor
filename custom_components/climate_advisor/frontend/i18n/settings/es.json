@@ -406,7 +406,7 @@
   "settings.tou_on_arrival": "Si alguien llega a casa",
   "settings.tou_arrival.stay": "Seguir con el plan",
   "settings.tou_arrival.comfort": "Volver al confort",
-  "settings.awake_schedule_entity.description": "Opcional. Un horario de Home Assistant que está activado mientras tu hogar está despierto, para que cada día tenga sus propias horas: el inicio de un bloque es la hora de despertarse de ese día y su final es la hora de dormir. Si la hora de dormir es después de medianoche, continúa el bloque en el día siguiente. Los huecos de menos de 3 horas se ignoran. Un día sin bloque usa la hora de despertarse y la hora de dormir.",
+  "settings.awake_schedule_entity.description": "Un horario de Home Assistant con las horas en que tu hogar está despierto. Mientras haya uno elegido, sustituye a la hora de despertarse y la hora de dormir, que se desactivan. Las horas vacías son noche, con tus temperaturas de sueño.",
   "settings.awake_schedule_entity.label": "Horario despierto",
   "settings.periods.entity": "Horario o entidad de encendido/apagado",
   "settings.periods.heat": "Temperatura de calefacción",
@@ -445,5 +445,18 @@
   "settings.linked_turns_when_home.label": "Probar cada calefactor por separado en casa",
   "settings.linked_turns_when_home.description": "Climate Advisor a veces prueba cada equipo de calefacción o refrigeración por separado durante cerca de una hora, para aprender qué hace cada uno, mientras la otra zona espera. Desactivado: solo cuando no hay nadie en casa, lo que en días normales suele significar ninguna prueba. Activado: también cuando estás en casa y despierto, hasta 4 veces al día. Aprender así puede llevar muchísimo tiempo y solo ayuda en algunas casas, sobre todo con bombas de calor y tiempo suave. La zona principal puede quedar demasiado fría con algo más de frecuencia.",
   "settings.arrival_grace_minutes.label": "Margen de la ventana de llegada",
-  "settings.arrival_grace_minutes.description": "Minutos que la casa sigue confortable cuando termina una ventana de llegada sin nadie en casa. Después vuelve a las temperaturas de Fuera o Vacaciones."
+  "settings.arrival_grace_minutes.description": "Minutos que la casa sigue confortable cuando termina una ventana de llegada sin nadie en casa. Después vuelve a las temperaturas de Fuera o Vacaciones.",
+  "settings.week.range": "{first}–{last}",
+  "settings.week.same_day": "{days}: despertar {wake}, dormir {bed}",
+  "settings.week.next_day": "{days}: despertar {wake}, dormir {bed} del día siguiente",
+  "settings.week.other_day": "{days}: despertar {wake}, dormir {bed} ({day})",
+  "settings.week.no_wake": "{days}: sin despertar",
+  "settings.week.always_awake": "Todos los días: despierto día y noche, así que tus temperaturas de sueño nunca se aplican",
+  "settings.week.night": "Todas las demás horas: noche, con tus temperaturas de sueño",
+  "settings.week.unreadable": "Este horario no se puede leer ahora mismo, así que no se puede mostrar tu semana. Aun así puedes guardar. Si no se puede leer durante 5 minutos, tus propias horas ({wake} y {bed}) se aplican todos los días hasta que se pueda.",
+  "settings.week.example": "Para mantener tus horas actuales, dibuja de {wake} a {bed} todos los días.",
+  "settings.week.example_midnight": "Para mantener tus horas actuales, dibuja de {wake} a medianoche todos los días.",
+  "settings.week.example_after_midnight": "Para mantener tus horas actuales, dibuja de medianoche a {bed} y de {wake} a medianoche todos los días.",
+  "settings.week.check": "Conviene revisarlo. Si tu semana es realmente así, puedes guardarla:",
+  "settings.week.check_ok": "Sin avisos. Comprueba que las horas de arriba son correctas."
 }

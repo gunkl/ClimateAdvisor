@@ -20,6 +20,7 @@ from homeassistant.helpers import selector, translation
 from . import (
     ai_settings_sync,
     forecast_source,
+    i18n,
     linked_group,
     linked_zones,
     linked_zones_live,
@@ -31,8 +32,11 @@ from . import (
     rooms,
     zone_registry,
 )
+from .awake_schedule import build_plan, check_week
+from .awake_schedule_text import finding_msg, own_times_msg
 from .comfort_periods import CONF_COMFORT_PERIODS, MAX_COMFORT_PERIODS, placed
 from .const import (
+    AWAKE_SCHEDULE_DOCS_URL,
     COMPANION_SENSOR_AUTO,
     COMPANION_SENSOR_OFF,
     CONF_AI_AUTO_REQUESTS_PER_DAY,
@@ -221,7 +225,14 @@ from .const import (
 )
 from .indoor_temp import discover_companion_temp_sensors, forced_air_thermostats
 from .safety_hold import AWAY_STRATEGY_OPTIONS, away_strategy
-from .schedule_times import SCHEDULE_TIME_KEYS
+from .schedule_read_back import example_msg, week_lines
+from .schedule_times import (
+    CONF_SLEEP_TIME,
+    CONF_WAKE_TIME,
+    DEFAULT_SCHEDULE_TIMES,
+    SCHEDULE_TIME_KEYS,
+    _normal_minute,
+)
 from .scheduler import (
     ALL_DAYS,
     APPLIES_TO_BOTH,
@@ -276,6 +287,7 @@ from .temperature import (
     to_fahrenheit,
 )
 from .temperature_settings import SAFETY_KEYS, TEMPERATURE_SETTING_KEYS, finite_settings, usable_settings
+from .week_schedule import Week, async_read_week
 from .zone_capability import lockout_thresholds_overlap
 
 if TYPE_CHECKING:
@@ -704,6 +716,10 @@ BACKUP_TAKEOVER_SELECTOR = "backup_takeover"  # Issue #1983: Right away / Only i
 AWAY_STRATEGY_SELECTOR = (
     "away_strategy"  # Issue #1985: Away temperatures / Off on vacation / Off when away or on vacation
 )
+# Issue #2055: where wake-up and bedtime come from. Not stored: it is whether an Awake Schedule is set.
+WAKE_BED_FROM = "wake_bed_from"  # the form field and the ``translation_key`` of its options
+WAKE_BED_FROM_SAME_TIMES = "same_times"
+WAKE_BED_FROM_HA_SCHEDULE = "ha_schedule"
 _AWAY_STRATEGY_KEYS: tuple[str, ...] = (CONF_AWAY_STRATEGY_MAIN, CONF_AWAY_STRATEGY_SECOND)
 
 
@@ -1181,6 +1197,9 @@ class ClimateAdvisorConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     # Class-level default so a flow built without __init__ (tests) still works; only ever re-assigned.
     _whf_acknowledged: dict[str, str] = {}
+    # Issue #2055: the Schedule pages' answers so far; saved together on the last page.
+    _schedule_answers: dict[str, Any] = {}
+    _schedule_picked: str = ""
 
     _setpoints_acknowledged: dict[str, Any] = {}
     _occupancy_acknowledged: dict[str, Any] = {}
@@ -2986,44 +3005,151 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             errors=errors,
         )
 
-    # ---- Schedule ----
+    # ---- Schedule (Issue #2055): where the times come from, then that choice's own page ----
+    #
+    # Nothing is saved before the last page (``_save_schedule``). No key stores the choice: an Awake Schedule that is
+    # set means "a Home Assistant schedule", a missing one "the same times every day".
 
     async def async_step_schedule(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
-        """Daily schedule configuration."""
+        """First page: where wake-up and bedtime come from, and what does not depend on that choice."""
         if user_input is not None:
-            await self._commit_section(user_input, clearable_keys=(CONF_AWAKE_SCHEDULE_ENTITY,))
-            return await self.async_step_init()
+            self._schedule_answers = {k: v for k, v in user_input.items() if k != WAKE_BED_FROM}
+            if user_input[WAKE_BED_FROM] == WAKE_BED_FROM_HA_SCHEDULE:
+                return await self.async_step_schedule_helper()
+            return await self.async_step_schedule_times()
 
         current = self.config_entry.data
-        _time_selector = selector.TimeSelector()
-
+        chosen = WAKE_BED_FROM_HA_SCHEDULE if current.get(CONF_AWAKE_SCHEDULE_ENTITY) else WAKE_BED_FROM_SAME_TIMES
         return self.async_show_form(
             step_id="schedule",
             data_schema=vol.Schema(
                 {
-                    vol.Required(
-                        "wake_time",
-                        default=current.get("wake_time", "06:30:00"),
-                    ): _time_selector,
-                    vol.Required(
-                        "sleep_time",
-                        default=current.get("sleep_time", "22:30:00"),
-                    ): _time_selector,
-                    # Issue #2008: a schedule helper that is on while the household is awake: each day's own times.
-                    vol.Optional(
-                        CONF_AWAKE_SCHEDULE_ENTITY,
-                        description={"suggested_value": current.get(CONF_AWAKE_SCHEDULE_ENTITY)},
-                    ): _entity_selector(self.hass, ["schedule"], keep=current.get(CONF_AWAKE_SCHEDULE_ENTITY)),
+                    vol.Required("wake_bed_from", default=chosen): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=[WAKE_BED_FROM_SAME_TIMES, WAKE_BED_FROM_HA_SCHEDULE],
+                            mode=selector.SelectSelectorMode.LIST,
+                            translation_key=WAKE_BED_FROM,
+                        )
+                    ),
                     vol.Optional(
                         CONF_AWAKE_START_EARLY, default=current.get(CONF_AWAKE_START_EARLY, False)
                     ): selector.BooleanSelector(),
                     vol.Required(
                         "briefing_time",
                         default=current.get("briefing_time", "06:00:00"),
-                    ): _time_selector,
+                    ): selector.TimeSelector(),
                 }
             ),
         )
+
+    async def async_step_schedule_times(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Last page for the same times every day: saving turns a Home Assistant schedule off."""
+        if user_input is not None:
+            return await self._save_schedule(user_input)
+        current = self.config_entry.data
+        return self.async_show_form(
+            step_id="schedule_times",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        "wake_time",
+                        default=current.get("wake_time", DEFAULT_SCHEDULE_TIMES[CONF_WAKE_TIME]),
+                    ): selector.TimeSelector(),
+                    vol.Required(
+                        "sleep_time",
+                        default=current.get("sleep_time", DEFAULT_SCHEDULE_TIMES[CONF_SLEEP_TIME]),
+                    ): selector.TimeSelector(),
+                }
+            ),
+        )
+
+    async def async_step_schedule_helper(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Pick the Home Assistant schedule; the page says how to draw it and that the two times are off."""
+        errors: dict[str, str] = {}
+        saved = self.config_entry.data.get(CONF_AWAKE_SCHEDULE_ENTITY)
+        picked = self._schedule_picked or saved
+        if user_input is not None:
+            picked = user_input[CONF_AWAKE_SCHEDULE_ENTITY]
+            week = await async_read_week(self.hass, picked)
+            if picked != saved:  # the saved one may be away for a moment: that must not lock these pages
+                if week is None:
+                    errors[CONF_AWAKE_SCHEDULE_ENTITY] = "awake_schedule_unreadable"
+                elif week.is_empty:
+                    errors[CONF_AWAKE_SCHEDULE_ENTITY] = "awake_schedule_empty"
+            if not errors:
+                self._schedule_picked = picked
+                return await self._show_schedule_review(week)
+            _LOGGER.info("Awake schedule not accepted: %s", errors[CONF_AWAKE_SCHEDULE_ENTITY])
+
+        wake, bed = self._own_minutes()
+        return self.async_show_form(
+            step_id="schedule_helper",
+            data_schema=vol.Schema(
+                {
+                    # Issue #2008: a schedule helper that is on while the household is awake: each day's own times.
+                    vol.Required(
+                        CONF_AWAKE_SCHEDULE_ENTITY, description={"suggested_value": picked}
+                    ): _entity_selector(self.hass, ["schedule"], keep=saved),
+                }
+            ),
+            errors=errors,
+            description_placeholders={
+                "example": self._words(example_msg(wake, bed)),
+                "own_times": self._words(own_times_msg(wake, bed)),
+                "docs_url": AWAKE_SCHEDULE_DOCS_URL,
+            },
+        )
+
+    async def async_step_schedule_review(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Last page for a Home Assistant schedule: the week read back; submitting it saves."""
+        if user_input is None:
+            return await self.async_step_schedule_helper()
+        return await self._save_schedule({CONF_AWAKE_SCHEDULE_ENTITY: self._schedule_picked})
+
+    async def _show_schedule_review(self, week: Week | None) -> config_entries.ConfigFlowResult:
+        """The picked schedule's week in words, with what looks wrong in it (it warns, it never blocks)."""
+        wake, bed = self._own_minutes()
+        if week is None:
+            lines = [i18n.Msg("settings.week.unreadable", wake=i18n.Clock(wake), bed=i18n.Clock(bed))]
+            check = ""
+        else:
+            lines = week_lines(build_plan(week.days, wake, bed))
+            findings = check_week(week.days, wake, bed)
+            check = self._words(i18n.Msg("settings.week.check" if findings else "settings.week.check_ok"))
+            check += "".join(f"\n- {self._words(finding_msg(finding))}" for finding in findings)
+            _LOGGER.info("Awake schedule read back before saving: %s", [f.kind for f in findings] or "no warnings")
+        state = self.hass.states.get(self._schedule_picked)
+        return self.async_show_form(
+            step_id="schedule_review",
+            data_schema=vol.Schema({}),
+            description_placeholders={
+                "schedule": state.name if state is not None else self._schedule_picked,
+                "week": "\n".join(f"- {self._words(line)}" for line in lines),
+                "check": check,
+            },
+        )
+
+    async def _save_schedule(self, times: dict[str, Any]) -> config_entries.ConfigFlowResult:
+        """Save every Schedule page at once: a choice without an Awake Schedule clears it, the two times stay."""
+        await self._commit_section(
+            {**self._schedule_answers, **times}, clearable_keys=(CONF_AWAKE_SCHEDULE_ENTITY,)
+        )
+        return await self.async_step_init()
+
+    def _own_minutes(self) -> tuple[int, int]:
+        """The zone's own wake-up time and bedtime, in minutes after midnight."""
+        data = self.config_entry.data
+        return _normal_minute(data, CONF_WAKE_TIME), _normal_minute(data, CONF_SLEEP_TIME)
+
+    def _words(self, msg: i18n.Msg) -> str:
+        """``msg`` in Home Assistant's language."""
+        return i18n.render(msg, i18n.hass_language(self.hass))
 
     # ---- Scheduler: TOU cost-period schedules (Issue #786) ----
     #

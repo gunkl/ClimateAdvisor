@@ -35,6 +35,7 @@ MENU_LINKED = "ha:options.step.init.menu_options.linked_zone"
 MENU_CORE = "ha:options.step.init.menu_options.core"
 MENU_SENSORS = "ha:options.step.init.menu_options.sensors"
 MENU_SCHEDULE = "ha:options.step.init.menu_options.schedule"
+SAME_TIMES = "ha:selector.wake_bed_from.options.same_times"  # Issue #2055
 MENU_GITHUB = "ha:options.step.init.menu_options.github_settings"
 MENU_LEARNING = "ha:options.step.init.menu_options.advanced"
 FIELD_FAN = "ha:options.step.sensors.data.fan_entity"
@@ -62,8 +63,17 @@ REFERENCES: dict[str, list[str]] = {
     "ha:issues.linked_main_removed.description": [MENU_LINKED],  # Issue #1986
     "ha:exceptions.set_by_awake_schedule.message": [
         MENU_SCHEDULE,
-        "ha:options.step.schedule.data.awake_schedule_entity",
+        SAME_TIMES,
     ],  # Issue #2008
+    # Issue #2055: the Schedule pages name each other, and the pages that hold what a schedule does not set
+    "ha:options.step.schedule.data_description.wake_bed_from": [
+        SAME_TIMES,
+        "ha:selector.wake_bed_from.options.ha_schedule",
+        "ha:options.step.init.menu_options.comfort_periods",
+        "ha:options.step.init.menu_options.scheduler",
+    ],
+    "ha:options.step.schedule_helper.description": [SAME_TIMES, "ha:options.step.init.menu_options.setpoints"],
+    "ha:config.step.schedule.description": [MENU_SCHEDULE],
     "ha:config.step.unit.description": [MENU_CORE],
     "ha:config.step.unit.data_description.temp_unit": [MENU_CORE],
     "ha:config.error.whf_command_only_warning": [MENU_SENSORS],

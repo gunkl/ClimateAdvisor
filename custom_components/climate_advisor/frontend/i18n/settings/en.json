@@ -406,7 +406,7 @@
   "settings.tou_on_arrival": "If someone comes home",
   "settings.tou_arrival.stay": "Stay with the plan",
   "settings.tou_arrival.comfort": "Go to comfort",
-  "settings.awake_schedule_entity.description": "Optional. A Home Assistant schedule that is on while your household is awake, so each day can have its own times: the start of a block is that day's wake-up time and its end is the bedtime. For a bedtime after midnight, continue the block on the next day. Gaps under 3 hours are ignored. A day without a block uses the Wake-up Time and Bedtime.",
+  "settings.awake_schedule_entity.description": "A Home Assistant schedule with the hours your household is awake. While one is set, it replaces the Wake-up Time and Bedtime, which are turned off. Hours left empty are night, with your sleep temperatures.",
   "settings.awake_schedule_entity.label": "Awake Schedule",
   "settings.periods.entity": "Schedule or on/off entity",
   "settings.periods.heat": "Heating temperature",
@@ -445,5 +445,18 @@
   "settings.linked_turns_when_home.label": "Test Each Heater While Home",
   "settings.linked_turns_when_home.description": "Climate Advisor sometimes tests each heater or cooler on its own for about an hour, to learn what each one does, while the other zone waits. Off: only while nobody is home, which on ordinary days usually means no tests. On: also while you are home and awake, up to 4 times a day. Learning this way may take a very long time and only helps in some homes, mostly heat pumps in mild weather. The main zone may be too cool slightly more often.",
   "settings.arrival_grace_minutes.label": "Arrival Window Grace",
-  "settings.arrival_grace_minutes.description": "Minutes to keep the house comfortable after an arrival window ends with nobody home. Then it goes back to the Away or Vacation temperatures."
+  "settings.arrival_grace_minutes.description": "Minutes to keep the house comfortable after an arrival window ends with nobody home. Then it goes back to the Away or Vacation temperatures.",
+  "settings.week.range": "{first}–{last}",
+  "settings.week.same_day": "{days}: up {wake}, bed {bed}",
+  "settings.week.next_day": "{days}: up {wake}, bed {bed} the next day",
+  "settings.week.other_day": "{days}: up {wake}, bed {bed} ({day})",
+  "settings.week.no_wake": "{days}: no wake-up",
+  "settings.week.always_awake": "Every day: awake day and night, so your sleep temperatures never apply",
+  "settings.week.night": "All other hours: night, with your sleep temperatures",
+  "settings.week.unreadable": "This schedule can't be read right now, so your week can't be shown. You can still save. If it can't be read for 5 minutes, your own times ({wake} and {bed}) apply every day until it can.",
+  "settings.week.example": "To match your current times, draw {wake} to {bed} on every day.",
+  "settings.week.example_midnight": "To match your current times, draw {wake} to midnight on every day.",
+  "settings.week.example_after_midnight": "To match your current times, draw midnight to {bed} and {wake} to midnight on every day.",
+  "settings.week.check": "Worth checking. If your week really is like this, you can save it:",
+  "settings.week.check_ok": "No warnings. Check that the times above are right."
 }

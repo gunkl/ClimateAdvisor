@@ -406,7 +406,7 @@
   "settings.tou_on_arrival": "Se qualcuno torna a casa",
   "settings.tou_arrival.stay": "Segui il piano",
   "settings.tou_arrival.comfort": "Torna al comfort",
-  "settings.awake_schedule_entity.description": "Facoltativo. Una pianificazione di Home Assistant attiva mentre la tua famiglia è sveglia, così ogni giorno può avere i propri orari: l’inizio di un blocco è l’ora della sveglia di quel giorno e la sua fine è l’ora di andare a letto. Se vai a letto dopo mezzanotte, continua il blocco nel giorno successivo. Gli intervalli inferiori a 3 ore vengono ignorati. Un giorno senza blocco usa l’ora della sveglia e l’ora di andare a letto.",
+  "settings.awake_schedule_entity.description": "Una pianificazione di Home Assistant con le ore in cui la tua famiglia è sveglia. Finché è scelta, sostituisce l’ora della sveglia e l’ora di andare a letto, che sono disattivate. Le ore vuote sono notte, con le tue temperature notturne.",
   "settings.awake_schedule_entity.label": "Pianificazione delle ore di veglia",
   "settings.periods.entity": "Pianificazione o entità on/off",
   "settings.periods.heat": "Temperatura di riscaldamento",
@@ -445,5 +445,18 @@
   "settings.linked_turns_when_home.label": "Prova ogni riscaldatore da solo in casa",
   "settings.linked_turns_when_home.description": "A volte Climate Advisor prova ogni apparecchio di riscaldamento o raffrescamento da solo per circa un’ora, per imparare che effetto ha ciascuno, mentre l’altra zona aspetta. Disattivato: solo quando non c’è nessuno in casa, cioè di solito nessuna prova nei giorni normali. Attivato: anche quando sei in casa e sveglio, fino a 4 volte al giorno. Imparare così può richiedere moltissimo tempo e aiuta solo in alcune case, soprattutto con pompe di calore e clima mite. La zona principale può essere troppo fresca un po’ più spesso.",
   "settings.arrival_grace_minutes.label": "Margine della finestra di arrivo",
-  "settings.arrival_grace_minutes.description": "Minuti in cui la casa resta confortevole dopo la fine di una finestra di arrivo senza nessuno in casa. Poi torna alle temperature Fuori casa o Vacanza."
+  "settings.arrival_grace_minutes.description": "Minuti in cui la casa resta confortevole dopo la fine di una finestra di arrivo senza nessuno in casa. Poi torna alle temperature Fuori casa o Vacanza.",
+  "settings.week.range": "{first}–{last}",
+  "settings.week.same_day": "{days}: sveglia {wake}, a letto {bed}",
+  "settings.week.next_day": "{days}: sveglia {wake}, a letto {bed} del giorno dopo",
+  "settings.week.other_day": "{days}: sveglia {wake}, a letto {bed} ({day})",
+  "settings.week.no_wake": "{days}: nessuna sveglia",
+  "settings.week.always_awake": "Ogni giorno: svegli giorno e notte, quindi le tue temperature notturne non valgono mai",
+  "settings.week.night": "Tutte le altre ore: notte, con le tue temperature notturne",
+  "settings.week.unreadable": "In questo momento la pianificazione non si può leggere, quindi la settimana non può essere mostrata. Puoi salvare lo stesso. Se non si può leggere per 5 minuti, i tuoi orari ({wake} e {bed}) valgono ogni giorno finché torna leggibile.",
+  "settings.week.example": "Per mantenere gli orari attuali, disegna {wake}–{bed} ogni giorno.",
+  "settings.week.example_midnight": "Per mantenere gli orari attuali, disegna da {wake} a mezzanotte ogni giorno.",
+  "settings.week.example_after_midnight": "Per mantenere gli orari attuali, disegna da mezzanotte a {bed} e da {wake} a mezzanotte ogni giorno.",
+  "settings.week.check": "Da controllare. Se la tua settimana è davvero così, puoi salvarla:",
+  "settings.week.check_ok": "Nessun avviso. Controlla che gli orari qui sopra siano giusti."
 }

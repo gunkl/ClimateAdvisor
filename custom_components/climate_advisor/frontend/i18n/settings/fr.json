@@ -406,7 +406,7 @@
   "settings.tou_on_arrival": "Si quelqu’un rentre",
   "settings.tou_arrival.stay": "Garder le plan",
   "settings.tou_arrival.comfort": "Revenir au confort",
-  "settings.awake_schedule_entity.description": "Facultatif. Un planning Home Assistant activé tant que votre foyer est éveillé, pour que chaque jour ait ses propres heures : le début d’un bloc est l’heure du réveil de ce jour et sa fin est l’heure du coucher. Pour un coucher après minuit, prolongez le bloc sur le jour suivant. Les trous de moins de 3 heures sont ignorés. Un jour sans bloc utilise l’heure du réveil et l’heure du coucher.",
+  "settings.awake_schedule_entity.description": "Un planning Home Assistant avec les heures où votre foyer est éveillé. Tant qu’il est choisi, il remplace l’heure du réveil et l’heure du coucher, qui sont désactivées. Les heures laissées vides sont la nuit, avec vos températures de nuit.",
   "settings.awake_schedule_entity.label": "Planning d’éveil",
   "settings.periods.entity": "Planning ou entité marche/arrêt",
   "settings.periods.heat": "Température de chauffage",
@@ -445,5 +445,18 @@
   "settings.linked_turns_when_home.label": "Tester chaque chauffage seul en présence",
   "settings.linked_turns_when_home.description": "Climate Advisor teste parfois chaque appareil de chauffage ou de climatisation seul pendant environ une heure, pour apprendre l’effet de chacun, pendant que l’autre zone attend. Désactivé : seulement quand personne n’est à la maison, donc le plus souvent aucun test les jours ordinaires. Activé : aussi quand vous êtes à la maison et éveillé, jusqu’à 4 fois par jour. Apprendre ainsi peut prendre très longtemps et n’aide que certaines maisons, surtout avec une pompe à chaleur par temps doux. La zone principale peut être trop fraîche un peu plus souvent.",
   "settings.arrival_grace_minutes.label": "Marge de la fenêtre d’arrivée",
-  "settings.arrival_grace_minutes.description": "Minutes pendant lesquelles la maison reste confortable après la fin d’une fenêtre d’arrivée sans personne à la maison. Elle revient ensuite aux températures Absent ou Vacances."
+  "settings.arrival_grace_minutes.description": "Minutes pendant lesquelles la maison reste confortable après la fin d’une fenêtre d’arrivée sans personne à la maison. Elle revient ensuite aux températures Absent ou Vacances.",
+  "settings.week.range": "{first}–{last}",
+  "settings.week.same_day": "{days} : lever {wake}, coucher {bed}",
+  "settings.week.next_day": "{days} : lever {wake}, coucher {bed} le lendemain",
+  "settings.week.other_day": "{days} : lever {wake}, coucher {bed} ({day})",
+  "settings.week.no_wake": "{days} : pas de lever",
+  "settings.week.always_awake": "Tous les jours : éveillé jour et nuit, vos températures de nuit ne s’appliquent donc jamais",
+  "settings.week.night": "Toutes les autres heures : la nuit, avec vos températures de nuit",
+  "settings.week.unreadable": "Ce planning est illisible pour le moment, votre semaine ne peut donc pas être affichée. Vous pouvez quand même enregistrer. S’il reste illisible pendant 5 minutes, vos propres heures ({wake} et {bed}) s’appliquent tous les jours jusqu’à ce qu’il soit de nouveau lisible.",
+  "settings.week.example": "Pour garder vos heures actuelles, dessinez de {wake} à {bed} chaque jour.",
+  "settings.week.example_midnight": "Pour garder vos heures actuelles, dessinez de {wake} à minuit chaque jour.",
+  "settings.week.example_after_midnight": "Pour garder vos heures actuelles, dessinez de minuit à {bed} et de {wake} à minuit chaque jour.",
+  "settings.week.check": "À vérifier. Si votre semaine est vraiment comme ça, vous pouvez l’enregistrer :",
+  "settings.week.check_ok": "Aucun avertissement. Vérifiez que les heures ci-dessus sont justes."
 }

@@ -111,6 +111,7 @@ ASKED: dict[str, tuple[str, ...]] = {
         "we light a wood stove in the evening",
         "what happens to the heating while the fire is burning",
         "spread heat from the fireplace",
+        "the wood stove keeps warning me the room is hot",
     ),
     "rooms": (
         "add a sensor for each bedroom",

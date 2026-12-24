@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.126] — 2026-12-24
+
+### Changed
+- **#1943: Home Assistant's assistant explains this release's fireplace and schedule changes.** Asked how to set up the fireplace, it says that a Fireplace Room Sensor reading 120 °F (49 °C) or more is taken as a sensor on the stove, and that the heat alerts then read another sensor. "Stop the alerts that the room is getting too hot" finds the fireplace help. Asked about the Awake Schedule, it also names the warnings for a week with no sleep and a schedule that can't be read.
+
 ## [1.0.125] — 2026-12-24
 
 ### Internal

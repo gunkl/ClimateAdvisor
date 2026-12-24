@@ -814,8 +814,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             ),
             GuideStep(
                 note="Change the times in the schedule itself. A warning on the dashboard and a repair notice say when "
-                "a day has no awake hours, there are two sleeps in a day, a sleep is longer than 12 hours, or a "
-                "bedtime is exactly midnight. If the week is right, choose Ignore on the notice."
+                "a day has no awake hours, there are two sleeps in a day, a sleep is longer than 12 hours, a "
+                "bedtime is exactly midnight, the week has no sleep at all, or the schedule cannot be read. If the "
+                "week is right, choose Ignore on the notice."
             ),
             GuideStep(
                 note="Working nights and sleeping by day follows the same rule. Asleep 8:00 to 16:00 every day: draw "
@@ -1106,7 +1107,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             GuideStep(("fireplace_entity",), "Choose the on/off signal of the fire."),
             GuideStep(
                 ("fireplace_room_sensor",),
-                "Optional: a temperature sensor in the fireplace room, so the blower can spread the fire's heat.",
+                "Optional: a temperature sensor in the fireplace room, so the blower can spread the fire's heat. A "
+                "reading of 120 degrees Fahrenheit (49 Celsius) or more is taken as a sensor on the stove: the blower "
+                "still runs from it, and the heat alerts read another sensor. Climate Advisor says so once.",
             ),
             GuideStep(
                 ("fireplace_heat_hold", "fireplace_blower_circulation", "fireplace_off_when_away"),
@@ -1129,6 +1132,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "We burn wood in the evening",
             "What does it do while the fire is on?",
             "Move the heat of the fire to other rooms",
+            "Stop the alerts that the room is getting too hot",
         ),
     ),
     "rooms": FeatureGuide(

@@ -21,7 +21,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import CONF_AWAKE_SCHEDULE_ENTITY, DOMAIN
 from .coordinator import ClimateAdvisorCoordinator
 from .entity import ClimateAdvisorEntity
-from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, parse_schedule_time
+from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, never_sleeps, parse_schedule_time
 from .zone_registry import ClimateAdvisorConfigEntry
 
 # Coordinator-driven; a set only writes the zone's own setting (quality scale, #1637).
@@ -62,10 +62,12 @@ class ClimateAdvisorScheduleTime(ClimateAdvisorEntity, TimeEntity):
     @property
     def native_value(self) -> time | None:
         """The time set in Settings (a change held for the next wake-up or bedtime included). While an awake schedule
-        decides the times (Issue #2008) it is the coming wake-up or bedtime."""
-        return parse_schedule_time(
-            cast(ClimateAdvisorCoordinator, self.coordinator).schedule_time_setting(self._setting)
-        )
+        decides the times (Issue #2008) it is the coming wake-up or bedtime; unknown when that schedule leaves no
+        sleep, so none is coming (Issue #2055)."""
+        coordinator = cast(ClimateAdvisorCoordinator, self.coordinator)
+        if never_sleeps(coordinator.config):
+            return None
+        return parse_schedule_time(coordinator.schedule_time_setting(self._setting))
 
     async def async_set_value(self, value: time) -> None:
         """Save the new time for good and plan from it (no reload); refused while an awake schedule decides it."""

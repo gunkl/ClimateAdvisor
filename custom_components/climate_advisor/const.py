@@ -1032,6 +1032,7 @@ ISSUE_THERMOSTAT_RECALIBRATION_NO_ALTERNATE = "thermostat_recalibration_no_alter
 RECAL_ISSUE_QUIET_DAYS = 7
 # Issue #1860: per-zone Repairs notice (``<this>_<entry_id>``) when the weather service offers no daily, twice-daily
 # or hourly forecast.
+ISSUE_AWAKE_SCHEDULE_CHECK = "awake_schedule_check"  # Issue #2055 (id + _<entry_id>_<mark of the week>)
 ISSUE_WEATHER_NO_FORECAST = "weather_no_forecast"
 ISSUE_LINKED_MAIN_REMOVED = "linked_main_removed"  # Issue #1986 (id + _<entry_id> of the room zone)
 

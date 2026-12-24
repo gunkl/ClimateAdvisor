@@ -111,6 +111,7 @@
   "briefing.tldr.occupancy_guest": "  Ocupación: invitados — confort mantenido",
   "briefing.tldr.occupancy_vacation": "  Ocupación: vacaciones — temperaturas de vacaciones activas",
   "briefing.tldr.occupancy_vacation_deep": "  Ocupación: vacaciones — ahorro profundo activo",
+  "briefing.tldr.sleep_source": "  {source}",
   "briefing.tldr.tomorrow": "  Mañana: {trend} ({high})",
   "briefing.tldr.windows_close_by": "  Ventanas: cerrar antes de {when}",
   "briefing.tldr.windows_closed": "  Ventanas: cerradas todo el día",

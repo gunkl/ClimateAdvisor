@@ -7,6 +7,7 @@
    CAWarn.tip(html, label, text)  any trigger (e.g. the Steering pill) with the same tooltip; `html` is trusted markup
    CAWarn.mark()       the decorative triangle that starts an action banner (no button, hidden from assistive tech)
    CAWarn.css          the rules above as a string, for a shadow root that does not see the page's stylesheet
+   CAWarn.follow(root) makes hover and focus work inside that shadow root
 
    The tooltip floats above the page (position: fixed, placed from the trigger's box, kept 8px inside the viewport,
    above the trigger when there is no room below, following scroll and resize), so showing it never changes the size of
@@ -52,10 +53,12 @@
       '.wi-tip{position:fixed;z-index:60;max-width:min(280px,calc(100vw - 16px));padding:8px 10px;border-radius:8px;' +
       'background:var(--panel,var(--card-background-color,#fff));color:var(--ink,var(--primary-text-color,#0b0b0b));' +
       'border:1px solid var(--warn,#8a4600);box-shadow:0 4px 14px rgba(0,0,0,.18);font-size:13px;font-weight:400;' +
-      'line-height:1.45;text-align:start;white-space:normal;overflow-wrap:anywhere}' +
+      'line-height:1.45;text-align:start;white-space:pre-line;overflow-wrap:anywhere}' +
       '.wi-info .wi-tip,.wi-tipw .wi-tip{border-color:var(--rule,var(--divider-color,#e4e3df))}' +
       '.wi-tip[hidden]{display:none}' +
       '.wi-mark{display:inline-flex;flex:none;align-self:flex-start;margin-block-start:1px}',
+    // tooltips in a card: call once with its shadow root
+    follow: function (node) { if (typeof ShadowRoot !== 'undefined' && node instanceof ShadowRoot) follow(node); },
     // for tests and the page: place / close the open tooltip
     place: function (w) { place(w || open); },
     hide: function () { if (open) hide(open); }
@@ -107,11 +110,11 @@
     var path = e.composedPath ? e.composedPath() : [e.target];
     return path.some(function (el) { return el && el.classList && el.classList.contains('wi-btn'); });
   }
-  function bind() {
-    if (bound || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
-    bound = true;
-    document.addEventListener('mouseover', function (e) { var w = wiOf(e); if (w && w !== open) show(w, false); });
-    document.addEventListener('mouseout', function (e) {
+  // A pointer or focus that moves inside one shadow root is never told to the page around it, so a card's root is
+  // followed itself (Issue #2055); hearing the same move twice changes nothing.
+  function follow(node) {
+    node.addEventListener('mouseover', function (e) { var w = wiOf(e); if (w && w !== open) show(w, false); });
+    node.addEventListener('mouseout', function (e) {
       var w = wiOf(e);
       if (!w || w !== open || w.classList.contains('pinned')) return;
       // the pointer may only have moved between the trigger's own parts: check once it has landed
@@ -120,11 +123,16 @@
         hide(w);
       }, 0);
     });
-    document.addEventListener('focusin', function (e) { var w = wiOf(e); if (w && w !== open) show(w, false); });
-    document.addEventListener('focusout', function (e) {
+    node.addEventListener('focusin', function (e) { var w = wiOf(e); if (w && w !== open) show(w, false); });
+    node.addEventListener('focusout', function (e) {
       var w = wiOf(e);
       if (w && w === open && !w.classList.contains('pinned') && !w.contains(e.relatedTarget) && !w.matches(':hover')) hide(w);
     });
+  }
+  function bind() {
+    if (bound || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    bound = true;
+    follow(document);
     document.addEventListener('click', function (e) {
       var w = wiOf(e);
       if (w && onBtn(e)) { // a tap or click toggles (a phone has no hover)

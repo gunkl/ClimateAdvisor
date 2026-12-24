@@ -54,3 +54,16 @@ def finding_msg(finding: WeekFinding) -> i18n.Msg:
 def own_times_msg(wake_minute: int, bed_minute: int) -> i18n.Msg:
     """The zone's own two times while a schedule is chosen: turned off, and when they still count."""
     return i18n.Msg("dashboard.week.own_times_off", wake=i18n.Clock(wake_minute), bed=i18n.Clock(bed_minute))
+
+
+def unreadable_msg(schedule: str) -> i18n.Msg:
+    """The picked schedule cannot be read, so the zone's own times stand in."""
+    return i18n.Msg("dashboard.week.check_unreadable", schedule=schedule)
+
+
+def source_msg(schedule: str, *, unreadable: bool = False) -> i18n.Msg:
+    """Where the wake-up time and bedtime come from; ``schedule`` is the picked schedule's name, "" for none."""
+    if not schedule:
+        return i18n.Msg("dashboard.week.source_plain")
+    key = "dashboard.week.source_unreadable" if unreadable else "dashboard.week.source_schedule"
+    return i18n.Msg(key, schedule=schedule)

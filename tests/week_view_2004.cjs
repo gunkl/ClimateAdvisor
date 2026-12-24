@@ -19,6 +19,16 @@ const LAUNCH = process.env.CA_CHROME ? { executablePath: process.env.CA_CHROME, 
 const FE = path.join(__dirname, '..', 'custom_components', 'climate_advisor', 'frontend');
 const read = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8'));
 const WEEK = read('schedule_week_2004.json');
+// Issue #2055: what awake_schedule_live.view sends; Thursday (3) and Friday (4) have a second sleep.
+const wire = (key, params) => ({ key, params: params || {} });
+const SLEEP_TIMES = {
+  from_schedule: true, source_msg: wire('dashboard.week.source_schedule', { schedule: 'Family awake' }),
+  own_times_msg: wire('dashboard.week.own_times_off', { wake: { $t: 'clock', at: '06:15' }, bed: { $t: 'clock', at: '20:30' } }),
+  problems: [
+    { days: [3, 4], msg: wire('dashboard.week.check_midnight_end', { days: { $t: 'msg', ...wire('dashboard.week.day_thu') } }) },
+    { days: [], msg: wire('dashboard.week.check_no_sleep') },
+  ],
+};
 const API = read('new_dashboard_api.json');
 const SHOTS = process.env.SHOT_DIR;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
@@ -138,10 +148,40 @@ const size = (page) => page.evaluate(() => {
         assert.ok(text.includes('Working from home 9:00 AM to 5:00 PM, 69 / 75°F'), text);
       }
       await shot(page, '#status-plan', name + '-day');
+      // Issue #2055: what looks wrong in the awake schedule: a triangle on its days, the rest under the calendar
+      extra.now = { schedule_week: WEEK, sleep_times: SLEEP_TIMES };
+      await page.evaluate(() => window.ND.loadExtra());
+      await view('week').click();
+      const cell = (i) => card.locator('.wk-dc').nth(i);
+      assert.deepEqual(await card.locator('.wk-dc').evaluateAll((all) => all.map((c) => c.querySelectorAll('.wi-btn').length)), [0, 1, 1, 0, 0, 0, 0]);
+      assert.equal(await card.locator('button .wi-btn').count(), 0, 'a button inside a button');
+      if (lang === 'en') {
+        const want = ['Thursday: bedtime is midnight.'];
+        await page.mouse.move(0, 0);
+        await tooltip(page, cell(1), want, phone ? 'tap' : 'hover');
+        assert.equal(await view('week').getAttribute('aria-pressed'), 'true', 'the triangle does not open the day');
+        await page.keyboard.press('Escape');
+        await tooltip(page, cell(2), want, 'focus');
+        await page.keyboard.press('Escape');
+        const src = card.locator('.wk-foot .wk-src');
+        assert.equal(flat(await src.evaluate((e) => e.firstChild.textContent)).trim(), 'Wake-up time and bedtime: from Family awake');
+        await tooltip(page, src, ['No gap of 3 hours or more'], phone ? 'tap' : 'hover');
+        await page.keyboard.press('Escape');
+      }
+      assert.equal(await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth), true, 'scrolls sideways');
+      await shot(page, '#status-plan', name + '-warned');
+      await view('list').click(); // the list has no days, so its one triangle says everything
+      const line = page.locator('#status-sleep-source');
+      assert.equal(await line.locator('.wi-btn').count(), 1);
+      if (lang === 'en') await tooltip(page, line, ['Thursday: bedtime is midnight.', 'No gap of 3 hours or more'], phone ? 'tap' : 'hover');
+      await page.evaluate(() => window.ND.loadExtra());
+      if (lang === 'en') assert.ok(await line.locator('.wi-tip').isVisible(), 'the refresh closed the tooltip');
+      await page.keyboard.press('Escape');
       // a zone with no schedule: the card as it always was
       extra.now = { schedule_week: null };
       await page.evaluate(() => window.ND.loadExtra());
       assert.equal(await card.locator('[data-view]').count(), 0);
+      assert.equal(await line.textContent(), '');
       assert.ok(await page.locator('#status-plan-24h').isVisible());
       const h = await page.locator('#status-plan-h').textContent();
       assert.equal(h, await page.evaluate(() => window.ND.t('dashboard.core.plan_title')));
@@ -163,6 +203,12 @@ const size = (page) => page.evaluate(() => {
       await page.locator('[data-view="week"]').click();
       assert.equal(await page.locator('.wk-col').count(), 7);
       if (narrow) await shot(page, 'ha-card', name + '-week');
+      await page.evaluate((times) => { window.answer = { week: window.answer.week, sleep_times: times }; const c = document.querySelector('climate-advisor-schedule-card'); c.setConfig({ entry_id: 'warned' }); }, SLEEP_TIMES);
+      await page.locator('.wk-src').waitFor({ timeout: 3000 }); // Issue #2055: the same triangles as the dashboard
+      await page.locator('[data-view="week"]').click();
+      assert.equal(await page.locator('.wk-dc .wi-btn').count(), 2);
+      if (lang === 'en') await tooltip(page, page.locator('.wk-dc').nth(1), ['Thursday: bedtime is midnight.'], 'hover');
+      await shot(page, 'ha-card', name + '-warned');
       // a zone with no schedule says so plainly
       await page.evaluate(() => { window.answer = { week: null }; const c = document.querySelector('climate-advisor-schedule-card'); c.setConfig({ entry_id: 'other' }); });
       await page.waitForFunction(() => !document.querySelector('climate-advisor-schedule-card').shadowRoot.querySelector('.wk-cal'));

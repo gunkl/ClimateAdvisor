@@ -21,7 +21,13 @@ from homeassistant.util import dt as dt_util
 
 from .automation import _in_sleep_window
 from .comfort_periods import LivePeriods, live_periods
-from .const import DEFAULT_COMFORT_COOL, DEFAULT_COMFORT_HEAT, DEFAULT_SLEEP_COOL, DEFAULT_SLEEP_HEAT
+from .const import (
+    CONF_AWAKE_SCHEDULE_ENTITY,
+    DEFAULT_COMFORT_COOL,
+    DEFAULT_COMFORT_HEAT,
+    DEFAULT_SLEEP_COOL,
+    DEFAULT_SLEEP_HEAT,
+)
 from .schedule_times import SCHEDULE_TIME_KEYS, parse_schedule_time, schedule_time, sleep_plan
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_temp
 from .week_schedule import SCHEDULE_DOMAIN
@@ -77,7 +83,9 @@ def _untimed(live: LivePeriods) -> list[dict[str, Any]]:
 def build_schedule_week(config: Mapping[str, Any], live: LivePeriods | None, now: datetime) -> dict[str, Any] | None:
     """The calendar's data, or None for a zone with no weekly schedule to show."""
     periods = live.periods if live is not None else ()
-    if sleep_plan(config) is None and not any(p.entity.startswith(f"{SCHEDULE_DOMAIN}.") for p in periods):
+    # (while a picked awake schedule cannot be read, the nights of the normal times that stand in are shown)
+    picked = bool(config.get(CONF_AWAKE_SCHEDULE_ENTITY)) or sleep_plan(config) is not None
+    if not picked and not any(p.entity.startswith(f"{SCHEDULE_DOMAIN}.") for p in periods):
         return None
     untimed = _untimed(live) if live is not None else []
     skipped = {u["period"] for u in untimed}

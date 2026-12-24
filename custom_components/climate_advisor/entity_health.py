@@ -131,7 +131,7 @@ def entity_health_consequence_msg(
         # Issue #1867 (owner decision): an unreadable "Outdoor air not suitable" entity never blocks.
         return i18n.Msg("notify.entity_consequence_outdoor_air")
     if issue.config_key == CONF_AWAKE_SCHEDULE_ENTITY:
-        # Issue #2008: the fixed times take over while the schedule cannot be read.
+        # Issue #2008: the fixed times take over once the schedule stayed unreadable (UNREADABLE_GRACE_MINUTES).
         return i18n.Msg("notify.entity_consequence_awake_schedule")
     if issue.config_key == THERMOSTAT_CONFIG_KEY and whf_running:
         return i18n.Msg("notify.entity_consequence_thermostat_whf")

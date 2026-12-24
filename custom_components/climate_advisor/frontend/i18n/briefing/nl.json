@@ -111,6 +111,7 @@
   "briefing.tldr.occupancy_guest": "  Aanwezigheid: Gasten — comfort behouden",
   "briefing.tldr.occupancy_vacation": "  Aanwezigheid: Vakantie — vakantietemperaturen actief",
   "briefing.tldr.occupancy_vacation_deep": "  Aanwezigheid: Vakantie — diepe verlaging actief",
+  "briefing.tldr.sleep_source": "  {source}",
   "briefing.tldr.tomorrow": "  Morgen: {trend} ({high})",
   "briefing.tldr.windows_close_by": "  Ramen: Sluiten vóór {when}",
   "briefing.tldr.windows_closed": "  Ramen: De hele dag dicht",

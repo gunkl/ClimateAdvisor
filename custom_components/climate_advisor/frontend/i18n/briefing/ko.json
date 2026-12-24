@@ -111,6 +111,7 @@
   "briefing.tldr.occupancy_guest": "  재실 상태: 손님 — 쾌적 온도 유지",
   "briefing.tldr.occupancy_vacation": "  재실 상태: 휴가 — 휴가 온도 적용 중",
   "briefing.tldr.occupancy_vacation_deep": "  재실 상태: 휴가 — 깊은 절약 온도 적용 중",
+  "briefing.tldr.sleep_source": "  {source}",
   "briefing.tldr.tomorrow": "  내일: {trend} ({high})",
   "briefing.tldr.windows_close_by": "  창문: {when}까지 닫기",
   "briefing.tldr.windows_closed": "  창문: 하루 종일 닫기",

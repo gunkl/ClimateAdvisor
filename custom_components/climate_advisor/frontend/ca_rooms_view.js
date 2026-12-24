@@ -597,6 +597,7 @@
     st.setAttribute('data-ca-rooms', '');
     st.textContent = (W() && W().css ? W().css : '') + CSS;
     host.appendChild(st);
+    if (W() && W().follow) W().follow(target);
   }
 
   function render(container, payload, opts) {

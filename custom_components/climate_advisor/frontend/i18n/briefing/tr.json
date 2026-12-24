@@ -111,6 +111,7 @@
   "briefing.tldr.occupancy_guest": "  Doluluk: misafir — konfor korunuyor",
   "briefing.tldr.occupancy_vacation": "  Doluluk: tatil — tatil sıcaklıkları etkin",
   "briefing.tldr.occupancy_vacation_deep": "  Doluluk: tatil — derin düşürme etkin",
+  "briefing.tldr.sleep_source": "  {source}",
   "briefing.tldr.tomorrow": "  Yarın: {trend} ({high})",
   "briefing.tldr.windows_close_by": "  Pencereler: {when} öncesinde kapat",
   "briefing.tldr.windows_closed": "  Pencereler: gün boyu kapalı",

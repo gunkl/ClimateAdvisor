@@ -269,10 +269,9 @@ def household_schedule_complete(config: dict) -> bool:
     """True when the sleep schedule and sleep temperatures are all configured.
 
     The config flow makes all four REQUIRED, so a real home always has them.  Several goldens omit
-    them (they test other things), and then the engine and the chart fall back to DIFFERENT built-in
-    defaults (engine 64/72 F from ``DEFAULT_SLEEP_*``; chart 66/77 F from comfort +/- setback depth)
-    - an input no installation can produce.  Sleep-sensitive surfaces are therefore compared only for
-    a complete household config; the disagreement is reported in the I6 handoff, not ledgered."""
+    them (they test other things) - an input no installation can produce.  Sleep-sensitive surfaces are
+    therefore compared only for a complete household config.  (Since Issue #2058 the engine, the chart and
+    the briefing also share one default for an unsaved sleep temperature, 64/72 F from ``DEFAULT_SLEEP_*``.)"""
     return all(config.get(k) not in (None, "") for k in _SCHEDULE_KEYS)
 
 

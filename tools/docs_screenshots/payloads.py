@@ -571,7 +571,6 @@ def day_record(day, stats, today=False):
         "setback_heat_applied_f": None if today else 65.0,
         "setback_cool_applied_f": None,
         "setback_depth_f": None if today else 3.0,
-        "setback_was_adaptive": None if today else False,
         "setback_skipped_reason": None,
         "pre_condition": True,
     }

@@ -53,7 +53,6 @@
   "dashboard.analysis.days.row.windows_open": "실제로 열린 창문",
   "dashboard.analysis.days.runtime_nosplit": "{tot, number}분(하루 전체의 난방/냉방 구분은 기록되지 않음)",
   "dashboard.analysis.days.runtime_split": "{tot, number}분(난방 {heat, number} · 냉방 {cool, number})",
-  "dashboard.analysis.days.setback": "{depth}{adaptive, select, yes {(적응형)} other {}}",
   "dashboard.analysis.days.setback_skipped": "건너뜀({reason})",
   "dashboard.analysis.days.so_far": "현재까지 {v}",
   "dashboard.analysis.days.sub": "내일 열에는 오늘 계획이 알고 있는 내용이 표시되며, 빈 칸은 계획이 늘어나면서 채워집니다.",

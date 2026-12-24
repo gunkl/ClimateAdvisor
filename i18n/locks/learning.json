@@ -7,7 +7,7 @@
     "learning.suggestion.humid_overcool": "a0ee218c0336",
     "learning.suggestion.low_window_compliance": "0d78876e16f5",
     "learning.suggestion.short_departures": "d3009398c7d5",
-    "learning.suggestion.thermal_model_ready": "797b904705ad"
+    "learning.suggestion.thermal_model_ready": "c4a461f4c0c7"
   },
   "de": {
     "learning.suggestion.forecast_bias_significant": "5e515d339d92",
@@ -17,7 +17,7 @@
     "learning.suggestion.humid_overcool": "a0ee218c0336",
     "learning.suggestion.low_window_compliance": "0d78876e16f5",
     "learning.suggestion.short_departures": "d3009398c7d5",
-    "learning.suggestion.thermal_model_ready": "797b904705ad"
+    "learning.suggestion.thermal_model_ready": "c4a461f4c0c7"
   },
   "es": {
     "learning.suggestion.forecast_bias_significant": "5e515d339d92",
@@ -27,7 +27,7 @@
     "learning.suggestion.humid_overcool": "a0ee218c0336",
     "learning.suggestion.low_window_compliance": "0d78876e16f5",
     "learning.suggestion.short_departures": "d3009398c7d5",
-    "learning.suggestion.thermal_model_ready": "797b904705ad"
+    "learning.suggestion.thermal_model_ready": "c4a461f4c0c7"
   },
   "fr": {
     "learning.suggestion.forecast_bias_significant": "5e515d339d92",
@@ -37,7 +37,7 @@
     "learning.suggestion.humid_overcool": "a0ee218c0336",
     "learning.suggestion.low_window_compliance": "0d78876e16f5",
     "learning.suggestion.short_departures": "d3009398c7d5",
-    "learning.suggestion.thermal_model_ready": "797b904705ad"
+    "learning.suggestion.thermal_model_ready": "c4a461f4c0c7"
   },
   "hi": {
     "learning.suggestion.forecast_bias_significant": "5e515d339d92",
@@ -47,7 +47,7 @@
     "learning.suggestion.humid_overcool": "a0ee218c0336",
     "learning.suggestion.low_window_compliance": "0d78876e16f5",
     "learning.suggestion.short_departures": "d3009398c7d5",
-    "learning.suggestion.thermal_model_ready": "797b904705ad"
+    "learning.suggestion.thermal_model_ready": "c4a461f4c0c7"
   },
   "it": {
     "learning.suggestion.forecast_bias_significant": "5e515d339d92",
@@ -57,7 +57,7 @@
     "learning.suggestion.humid_overcool": "a0ee218c0336",
     "learning.suggestion.low_window_compliance": "0d78876e16f5",
     "learning.suggestion.short_departures": "d3009398c7d5",
-    "learning.suggestion.thermal_model_ready": "797b904705ad"
+    "learning.suggestion.thermal_model_ready": "c4a461f4c0c7"
   },
   "ja": {
     "learning.suggestion.forecast_bias_significant": "5e515d339d92",
@@ -67,7 +67,7 @@
     "learning.suggestion.humid_overcool": "a0ee218c0336",
     "learning.suggestion.low_window_compliance": "0d78876e16f5",
     "learning.suggestion.short_departures": "d3009398c7d5",
-    "learning.suggestion.thermal_model_ready": "797b904705ad"
+    "learning.suggestion.thermal_model_ready": "c4a461f4c0c7"
   },
   "ko": {
     "learning.suggestion.forecast_bias_significant": "5e515d339d92",
@@ -77,7 +77,7 @@
     "learning.suggestion.humid_overcool": "a0ee218c0336",
     "learning.suggestion.low_window_compliance": "0d78876e16f5",
     "learning.suggestion.short_departures": "d3009398c7d5",
-    "learning.suggestion.thermal_model_ready": "797b904705ad"
+    "learning.suggestion.thermal_model_ready": "c4a461f4c0c7"
   },
   "nl": {
     "learning.suggestion.forecast_bias_significant": "5e515d339d92",
@@ -87,7 +87,7 @@
     "learning.suggestion.humid_overcool": "a0ee218c0336",
     "learning.suggestion.low_window_compliance": "0d78876e16f5",
     "learning.suggestion.short_departures": "d3009398c7d5",
-    "learning.suggestion.thermal_model_ready": "797b904705ad"
+    "learning.suggestion.thermal_model_ready": "c4a461f4c0c7"
   },
   "pl": {
     "learning.suggestion.forecast_bias_significant": "5e515d339d92",
@@ -97,7 +97,7 @@
     "learning.suggestion.humid_overcool": "a0ee218c0336",
     "learning.suggestion.low_window_compliance": "0d78876e16f5",
     "learning.suggestion.short_departures": "d3009398c7d5",
-    "learning.suggestion.thermal_model_ready": "797b904705ad"
+    "learning.suggestion.thermal_model_ready": "c4a461f4c0c7"
   },
   "pt": {
     "learning.suggestion.forecast_bias_significant": "5e515d339d92",
@@ -107,7 +107,7 @@
     "learning.suggestion.humid_overcool": "a0ee218c0336",
     "learning.suggestion.low_window_compliance": "0d78876e16f5",
     "learning.suggestion.short_departures": "d3009398c7d5",
-    "learning.suggestion.thermal_model_ready": "797b904705ad"
+    "learning.suggestion.thermal_model_ready": "c4a461f4c0c7"
   },
   "ru": {
     "learning.suggestion.forecast_bias_significant": "5e515d339d92",
@@ -117,7 +117,7 @@
     "learning.suggestion.humid_overcool": "a0ee218c0336",
     "learning.suggestion.low_window_compliance": "0d78876e16f5",
     "learning.suggestion.short_departures": "d3009398c7d5",
-    "learning.suggestion.thermal_model_ready": "797b904705ad"
+    "learning.suggestion.thermal_model_ready": "c4a461f4c0c7"
   },
   "tr": {
     "learning.suggestion.forecast_bias_significant": "5e515d339d92",
@@ -127,7 +127,7 @@
     "learning.suggestion.humid_overcool": "a0ee218c0336",
     "learning.suggestion.low_window_compliance": "0d78876e16f5",
     "learning.suggestion.short_departures": "d3009398c7d5",
-    "learning.suggestion.thermal_model_ready": "797b904705ad"
+    "learning.suggestion.thermal_model_ready": "c4a461f4c0c7"
   },
   "uk": {
     "learning.suggestion.forecast_bias_significant": "5e515d339d92",
@@ -137,7 +137,7 @@
     "learning.suggestion.humid_overcool": "a0ee218c0336",
     "learning.suggestion.low_window_compliance": "0d78876e16f5",
     "learning.suggestion.short_departures": "d3009398c7d5",
-    "learning.suggestion.thermal_model_ready": "797b904705ad"
+    "learning.suggestion.thermal_model_ready": "c4a461f4c0c7"
   },
   "zh-Hans": {
     "learning.suggestion.forecast_bias_significant": "5e515d339d92",
@@ -147,7 +147,7 @@
     "learning.suggestion.humid_overcool": "a0ee218c0336",
     "learning.suggestion.low_window_compliance": "0d78876e16f5",
     "learning.suggestion.short_departures": "d3009398c7d5",
-    "learning.suggestion.thermal_model_ready": "797b904705ad"
+    "learning.suggestion.thermal_model_ready": "c4a461f4c0c7"
   },
   "zh-Hant": {
     "learning.suggestion.forecast_bias_significant": "5e515d339d92",
@@ -157,6 +157,6 @@
     "learning.suggestion.humid_overcool": "a0ee218c0336",
     "learning.suggestion.low_window_compliance": "0d78876e16f5",
     "learning.suggestion.short_departures": "d3009398c7d5",
-    "learning.suggestion.thermal_model_ready": "797b904705ad"
+    "learning.suggestion.thermal_model_ready": "c4a461f4c0c7"
   }
 }

@@ -53,7 +53,6 @@
   "dashboard.analysis.days.row.windows_open": "Ventanas realmente abiertas",
   "dashboard.analysis.days.runtime_nosplit": "{tot, number} min (reparto calor/frío no registrado para todo el día)",
   "dashboard.analysis.days.runtime_split": "{tot, number} min (calor {heat, number} · frío {cool, number})",
-  "dashboard.analysis.days.setback": "{depth}{adaptive, select, yes { (adaptativo)} other {}}",
   "dashboard.analysis.days.setback_skipped": "omitido ({reason})",
   "dashboard.analysis.days.so_far": "{v} hasta ahora",
   "dashboard.analysis.days.sub": "Mañana muestra lo que el plan sabe hoy; las celdas vacías se rellenan a medida que el plan avanza.",

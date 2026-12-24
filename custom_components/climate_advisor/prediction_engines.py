@@ -10,7 +10,7 @@ chart payload's engine catalogue and the archive lookups all read this registry 
 proves it with a fake v5).
 
 CONTROL (Issue #1230 R6b). The PRIMARY engine drives every prediction-dependent decision (the ODE ceiling guard, the
-nat-vent plan's cutoff, the nat-vent start veto, the time-of-use bank's lead time, the adaptive setback depth). The
+nat-vent plan's cutoff, the nat-vent start veto, the time-of-use bank's lead time). The
 coordinator asks this module for the two things those decisions read, and hands them to the engine/scheduler as plain
 values, so no decision module imports this one or names an engine (``tests/test_v4_shadow_structural.py`` guards it):
 
@@ -610,7 +610,7 @@ def engine_state(source: Any, config: Mapping[str, Any] | None) -> dict[str, Any
         "fitting": fitting,
         "text": text,
         # Issue #1230 R6b: what runs the house. "defaults" = the primary has no usable fit, so pre-heat, the ceiling
-        # guard, the time-of-use bank and the setback depth use today's "learning not finished" behaviour.
+        # guard and the time-of-use bank use today's "learning not finished" behaviour.
         "control": {
             "engine": primary,
             "source": primary if ready else "defaults",

@@ -15,7 +15,7 @@ from custom_components.climate_advisor import awake_schedule_live as live
 from custom_components.climate_advisor import night_replay, v4_shadow
 from custom_components.climate_advisor import predictor_v4 as p4
 from custom_components.climate_advisor import schedule_times as st
-from custom_components.climate_advisor.automation import _in_sleep_window, compute_bedtime_setback, pre_cool_waking_date
+from custom_components.climate_advisor.automation import _in_sleep_window, pre_cool_waking_date
 from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
 from custom_components.climate_advisor.invariant_watchdog import PromiseConfig
 from custom_components.climate_advisor.prediction_accuracy import _sleep_boundaries
@@ -209,17 +209,6 @@ def test_chart_band_with_an_empty_schedule_matches_the_fixed_times():
     fixed = _compute_target_band_schedule(hours, config, "home", _at(21, "12:00"))
     empty = {**config, aw.AWAKE_WEEK_KEY: _days(*[""] * 7)}
     assert _compute_target_band_schedule(hours, empty, "home", _at(21, "12:00")) == fixed
-
-
-def test_setback_depth_uses_the_coming_nights_length(monkeypatch):
-    model = {"confidence": "high", "heating_rate_f_per_hour": 0.6, "observation_count_heat": 50}
-    plan = SimpleNamespace(hvac_mode="heat", setback_modifier=0.0)
-    short = _days(*["06:30-24:00"] * 7)
-    monkeypatch.setattr(st.dt_util, "now", lambda *_: _at(21, "18:00"))
-    base = {"comfort_heat": 70, "comfort_cool": 76, "setback_heat": 55}
-    long_night = compute_bedtime_setback({**base, **_config()}, model, plan)
-    short_night = compute_bedtime_setback({**base, **_config(**{aw.AWAKE_WEEK_KEY: short})}, model, plan)
-    assert short_night >= long_night
 
 
 # ---- the running zone ----

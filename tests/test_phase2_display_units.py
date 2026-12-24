@@ -212,7 +212,6 @@ class TestConfigViewTemperatureUnits:
         "humid_air_guard_ceiling_f",  # Issue #1691: an absolute dew point, not a delta despite the _f suffix
     )
     DELTA_KEYS = (
-        "max_setback_depth_f",
         "comfort_deadband_hot_f",
         "comfort_deadband_warm_f",
         "comfort_deadband_mild_f",
@@ -263,10 +262,10 @@ class TestConfigViewTemperatureUnits:
     def test_delta_settings_follow_the_users_unit(self):
         """Issue #1063 (supersedes the #1048 'deltas stay degF' rule): scale-only conversion, no +32."""
         cases = {"celsius": (1.1, 4.4, "\u00b0C"), "fahrenheit": (2.0, 8, "\u00b0F")}
-        for unit, (deadband, depth, symbol) in cases.items():
-            s = self._settings({"temp_unit": unit, "comfort_deadband_hot_f": 2.0, "max_setback_depth_f": 8})
+        for unit, (deadband, cold, symbol) in cases.items():
+            s = self._settings({"temp_unit": unit, "comfort_deadband_hot_f": 2.0, "comfort_deadband_cold_f": 8})
             assert (s["comfort_deadband_hot_f"]["value"], s["comfort_deadband_hot_f"]["unit"]) == (deadband, symbol)
-            assert s["max_setback_depth_f"]["value"] == depth
+            assert s["comfort_deadband_cold_f"]["value"] == cold
 
     def test_non_temperature_settings_carry_no_unit(self):
         s = self._settings({"temp_unit": "celsius"})

@@ -35,7 +35,7 @@ This spec covers the occupancy toggle listener, mode priority resolution, state-
 - Grace period mechanics for door/window pauses — see [Grace Periods](grace-periods-spec.md)
 - Thermal model and setback computation details — see [Thermal Model v3](thermal-model-v3-spec.md)
 - State file atomic write mechanics — see [State Persistence](state-persistence.md)
-- Bedtime setback temperature calculation (`compute_bedtime_setback`) — see [Computation Reference](08-COMPUTATION-REFERENCE.md)
+- Bedtime temperature — see [Computation Reference](08-COMPUTATION-REFERENCE.md)
 
 ## Occupancy Modes
 
@@ -203,7 +203,7 @@ The manual-override-first ordering means: if both `_manual_override_active` and 
 **`handle_bedtime()` (`automation.py:L6916`):**
 
 - If the gate resolves `DEFER_OCCUPANCY` (VACATION or AWAY): bedtime-specific sleep temps are still skipped (applying them would move the thermostat in the wrong direction), but as of Issue #505 the away/vacation setback is now **actively reapplied** here too — `handle_occupancy_vacation()`/`handle_occupancy_away()` is called before returning, exactly mirroring `apply_classification()`'s branch above. Inside the 15-minute away grace that call writes nothing (Issue #1433), so a bedtime landing in the grace does not set the house back early. This matters because grace-period expiry landing *inside* the sleep window routes here instead of to `apply_classification()` (see `_apply_current_scheduled_state()`), so the same "setback already active" assumption would otherwise be exposed to the same staleness bug on a narrower (≤30 min, until the next backstop cycle) but still real window.
-- For HOME/GUEST: clears manual override, deactivates fan if running, applies adaptive bedtime setback via `compute_bedtime_setback()`.
+- For HOME/GUEST: clears manual override, deactivates fan if running, applies the sleep band (Sleep Heating / Sleep Cooling).
 
 **`handle_morning_wakeup()` (`automation.py:L7271`):**
 

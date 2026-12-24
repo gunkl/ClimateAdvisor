@@ -3,7 +3,7 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.119] — 2026-12-23
+## [1.0.120] — 2026-12-23
 
 **Read before updating:**
 - **Your wake-up times and bedtimes stay the same.** If you use an Awake Schedule and it misses a day, has two sleeps in a day, or looks like your sleep hours, you now get a notice. Nothing changes until you redraw it. If your week is really like that, choose Ignore.
@@ -25,6 +25,22 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 ### Developer
 - #2055: `awake_schedule.check_week()` judges the nights `build_plan` makes, with `plain_days()` shared by both. `awake_schedule_text.finding_msg()` has the sentences, once, for the dashboard, the notice and the settings page. The choice of source is not stored: it is whether `awake_schedule_entity` is set.
+
+## [1.0.119] — 2026-12-23
+
+**Read before updating:**
+- **Adaptive Bedtime Setback and Maximum Setback Depth are gone** from Settings, the settings API and the assistant. Your thermostat holds your Sleep Heating and Sleep Cooling temperatures overnight, as it did before. To change the night temperature, change those two in Configure.
+- **If you read `/api/climate_advisor/learning` yourself**, `today_record` no longer has `setback_was_adaptive`.
+- **If you go back to an older version**, the two settings appear again, with the values you had.
+
+### Changed
+- **#2058: Two settings that didn't change your night temperature are removed.** Once a zone has saved sleep temperatures, which setup asks for, Adaptive Bedtime Setback and Maximum Setback Depth had nothing left to adjust.
+
+### Fixed
+- **#2058: The daily briefing and the chart show the bedtime temperature your thermostat really holds.** With a sleep temperature outside your safe temperatures they showed the saved number: "set back to 55 °F" in a house kept at 58 °F. Zones that only heat or only cool showed it on warm and mild days too, also in the sentence about cooling the home while you sleep.
+
+### Developer
+- #2058: `compute_bedtime_setback()` is removed; the briefing takes the sleep edge from `select_comfort_band()` and the chart from `temperature_setting_f()`. `DailyRecord.from_dict()` ignores stored fields a release does not know, so the first start after the update keeps the day's record. A saved briefing with the removed "conservative setback" sentence is shown with the plain one.
 
 ## [1.0.118] — 2026-12-23
 

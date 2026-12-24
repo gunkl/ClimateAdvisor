@@ -193,8 +193,10 @@ FULL_CONFIG_V10 = {
     if k not in ("adaptive_preheat_enabled", "adaptive_setback_enabled", "weather_bias_enabled")
 }
 # v11 = v10 + three adaptive keys; does NOT contain the five v12 preheat/setback threshold keys
-# The five Advanced settings removed in Issue #1377 (a stored value is left in place and ignored)
-_REMOVED_PREHEAT_KEYS = (
+# The Advanced settings removed in Issues #1377 and #2058 (a stored value is left in place and ignored)
+_REMOVED_KEYS = (
+    "adaptive_setback_enabled",
+    "max_setback_depth_f",
     "adaptive_preheat_enabled",
     "min_preheat_minutes",
     "max_preheat_minutes",
@@ -1343,22 +1345,20 @@ class TestMigrationV10ToV11:
     def _run_v10_to_v11_migration(self, v10_data: dict) -> dict:
         """Inline replication of v10→v11 migration logic for isolated testing."""
         new_data = {**v10_data}
-        new_data.setdefault("adaptive_setback_enabled", True)
         new_data.setdefault("weather_bias_enabled", True)
         return new_data
 
-    def test_v10_to_v11_adds_two_new_keys(self):
-        """v10 data without the two live adaptive keys gets them added with True defaults (Issue #1377)."""
+    def test_v10_to_v11_adds_the_forecast_correction_key(self):
+        """v10 data without the one live key gets it added with a True default (Issues #1377, #2058)."""
         result = self._run_v10_to_v11_migration(dict(FULL_CONFIG_V10))
         assert "adaptive_preheat_enabled" not in result
-        assert result["adaptive_setback_enabled"] is True
+        assert "adaptive_setback_enabled" not in result
         assert result["weather_bias_enabled"] is True
 
     def test_v10_to_v11_does_not_overwrite_existing_false_value(self):
-        """If adaptive_setback_enabled already exists as False, setdefault preserves it."""
-        v10_with_setback = {**FULL_CONFIG_V10, "adaptive_setback_enabled": False}
-        result = self._run_v10_to_v11_migration(v10_with_setback)
-        assert result["adaptive_setback_enabled"] is False
+        """If weather_bias_enabled already exists as False, setdefault preserves it."""
+        result = self._run_v10_to_v11_migration({**FULL_CONFIG_V10, "weather_bias_enabled": False})
+        assert result["weather_bias_enabled"] is False
 
     def test_v10_to_v11_preserves_other_fields(self):
         """All existing v10 fields survive migration unchanged."""
@@ -1387,7 +1387,7 @@ class TestMigrationV10ToV11:
         result = asyncio.run(async_migrate_entry(hass, entry))
         assert result is True
         assert "adaptive_preheat_enabled" not in final_data  # Issue #1377: no longer defaulted
-        assert final_data.get("adaptive_setback_enabled") is True
+        assert "adaptive_setback_enabled" not in final_data  # Issue #2058: no longer defaulted
         assert final_data.get("weather_bias_enabled") is True
         assert entry.version == 22
 
@@ -1396,7 +1396,7 @@ class TestMigrationV11ToV12:
     """Tests for config entry migration from version 11 to version 12."""
 
     def test_v11_to_v12_defaults_set(self):
-        """v11 entry with no threshold keys gets only max_setback_depth_f; no pre-heat keys (Issue #1377)."""
+        """v11 entry with no threshold keys gets none of the removed settings (Issues #1377, #2058)."""
         from custom_components.climate_advisor import async_migrate_entry
 
         entry = _make_config_entry(dict(FULL_CONFIG_V11), version=11)
@@ -1412,9 +1412,8 @@ class TestMigrationV11ToV12:
         hass.config_entries.async_update_entry.side_effect = capture_update
         result = asyncio.run(async_migrate_entry(hass, entry))
         assert result is True
-        for key in _REMOVED_PREHEAT_KEYS:  # nothing is added or changed; a stored value is just carried along
+        for key in _REMOVED_KEYS:  # nothing is added or changed; a stored value is just carried along
             assert final_data.get(key) == FULL_CONFIG_V11.get(key), key
-        assert final_data.get("max_setback_depth_f") == 8.0
         assert entry.version == 22
 
     def test_v11_to_v12_existing_values_preserved(self):
@@ -1450,10 +1449,10 @@ class TestMigrationV11ToV12:
         assert entry.version == 22
 
     def test_v11_to_v12_invalid_type_replaced(self):
-        """A stored min_preheat_minutes is ignored, not repaired or stripped (Issue #1377)."""
+        """A bad stored value of a removed setting is ignored, not repaired or stripped (Issues #1377, #2058)."""
         from custom_components.climate_advisor import async_migrate_entry
 
-        v11_bad = {**FULL_CONFIG_V11, "min_preheat_minutes": "bad"}
+        v11_bad = {**FULL_CONFIG_V11, "min_preheat_minutes": "bad", "max_setback_depth_f": "bad"}
         entry = _make_config_entry(v11_bad, version=11)
         hass = _make_hass()
         final_data: dict = {}
@@ -1468,10 +1467,11 @@ class TestMigrationV11ToV12:
         result = asyncio.run(async_migrate_entry(hass, entry))
         assert result is True
         assert final_data.get("min_preheat_minutes") == "bad"
+        assert final_data.get("max_setback_depth_f") == "bad"
         assert entry.version == 22
 
     def test_v11_to_v12_from_v10_chain(self):
-        """v10 entry chains through v11 and v12 migrations; only max_setback_depth_f gets a default."""
+        """v10 entry chains through v11 and v12 migrations; no removed setting gets a default."""
         from custom_components.climate_advisor import async_migrate_entry
 
         entry = _make_config_entry(dict(FULL_CONFIG_V10), version=10)
@@ -1488,9 +1488,8 @@ class TestMigrationV11ToV12:
         result = asyncio.run(async_migrate_entry(hass, entry))
         assert result is True
         assert entry.version == 22
-        for key in _REMOVED_PREHEAT_KEYS:
+        for key in _REMOVED_KEYS:
             assert key not in final_data, key
-        assert final_data.get("max_setback_depth_f") == 8.0
 
 
 class TestMigrationV12ToV13:

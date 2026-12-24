@@ -148,7 +148,7 @@ Owner decision: learning does not suggest a longer door/window pause because the
 
 ## Thermal Model
 
-The thermal model characterises how the house envelope and HVAC system move indoor temperature over time. Observations accumulate continuously from six parallel sources — passive temperature drift, fan operation, window ventilation, solar gain, and HVAC heating/cooling cycles — and are used to compute adaptive bedtime setback depth, pre-heat start time, and the physics-based predicted temperature curve shown in the dashboard.
+The thermal model characterises how the house envelope and HVAC system move indoor temperature over time. Observations accumulate continuously from six parallel sources — passive temperature drift, fan operation, window ventilation, solar gain, and HVAC heating/cooling cycles — and are used to compute the pre-heat start time and the physics-based predicted temperature curve shown in the dashboard.
 
 ### Physics Model (Issue #114 v2 / Issue #121 v3)
 
@@ -713,10 +713,10 @@ Called by `learning._commit_event_from_dict()` after parameter extraction. Appen
 `_build_predicted_indoor_future()` in `coordinator.py` accepts a `classification` parameter alongside `thermal_model`. When both are provided:
 
 - The target band schedule is computed once via `_compute_target_band_schedule(hourly_timestamps, config, occupancy_mode, now, thermal_model, classification)` (no `setback_modifier` since Issue #1076) before iterating forecast hours (pre-computed, not per-hour — Issue #119 B3 fix).
-- Sleep temperatures in the band are derived from `compute_bedtime_setback(config, thermal_model, classification)`, used by the chart band and the briefing. The automation engine arms the raw configured sleep temperatures instead (`select_comfort_band()`), and since Issue #1366 an explicit sleep temperature is returned unclamped, so the two agree even when it is set beyond the away setback (this closes the #1089 gap).
+- Sleep temperatures in the band are the configured Sleep Heating / Sleep Cooling temperatures within the safe temperatures (`temperatures.temperature_setting_f()`, defaults 64 / 72 °F), the same values the automation engine arms in `select_comfort_band()`. Nothing learned moves them (Issue #2058).
 - Occupancy mode is propagated: away today → setback setpoints for today's hours only; vacation → deep setback for all forecast days.
 
-When `thermal_model` or `classification` is absent, the band falls back to static sleep-temp defaults and the ramp interpolation path is used for the indoor prediction curve.
+When no thermal model is available, the ramp interpolation path is used for the indoor prediction curve; the band is the same.
 
 ### `get_thermal_model() -> dict`
 
@@ -765,7 +765,7 @@ Returns the current accumulated thermal model from `thermal_model_cache`.
 
 **Single implementation (Issue #1277):** the grades and the physics-eligibility rule live in the pure module `thermal_confidence.py` (no Home Assistant import), used by `learning.py`, `coordinator._build_predicted_indoor_future` and, loaded by path, by `tools/engine_status.py`, `tools/learning_db.py --model` and `tools/thermal_replay.py`. They are always computed live from the counts; the persisted `thermal_model_cache` no longer stores `confidence_k_passive` / `confidence_k_hvac` (they were seeded `"none"` and never refreshed, so the tools reported physics ineligible while the engine used it; `load_state()` drops them).
 
-The legacy `heating_rate_f_per_hour` and `cooling_rate_f_per_hour` fields are kept for backward compatibility with `compute_bedtime_setback()` and `_compute_ramp_hours()`.
+The legacy `heating_rate_f_per_hour` and `cooling_rate_f_per_hour` fields are kept for backward compatibility with `_compute_ramp_hours()`.
 
 ### `LearningState` Fields
 
@@ -807,7 +807,7 @@ Analyzes historical records where both forecast and observed temperatures are pr
 
 | Suggestion Key | Detection | Suggestion Text |
 |---|---|---|
-| `thermal_model_ready` | `get_thermal_model()` confidence transitions from `"none"` to `"low"` or better for both heat and cool | "Your home's thermal profile is ready. Bedtime setback depth and pre-heat timing are now tuned to your home's actual heating performance." |
+| `thermal_model_ready` | `get_thermal_model()` confidence transitions from `"none"` to `"low"` or better for both heat and cool | "I've now collected enough thermal observations to estimate your home's envelope and HVAC performance. Pre-heat timing will adjust automatically based on how your home actually behaves — no action needed." |
 | `forecast_bias_significant` | `get_weather_bias()` high or low bias magnitude exceeds 3°F at `"medium"` or higher confidence (threshold is internal °F) | "Your weather service appears to run [warm/cool] by about X on average. Climate Advisor has adjusted its timing calculations to compensate." -- X is `format_temp_delta(magnitude, temp_unit, 1)`, so a Celsius home sees °C (Issue #1050) |
 
 ### Sensor Attributes (Compliance Sensor)
@@ -843,7 +843,7 @@ A zone with a second thermostat (`second_climate_entity`) learns one house and t
 ## Future Learning Capabilities (v0.3+)
 
 ### ~~Thermal Model Learning~~ _(Complete — see Thermal Model section above)_
-~~Track how quickly the house heats/cools under different conditions to build a simple thermal model.~~ Implemented in Phase 5 (scalar rate model) and replaced with a two-parameter physics model in Issue #114 (`k_passive` + `k_active`). The thermal model drives adaptive bedtime setback depth, pre-heat start time, and the physics-based predicted temperature curve. Parameters are exposed via the compliance sensor.
+~~Track how quickly the house heats/cools under different conditions to build a simple thermal model.~~ Implemented in Phase 5 (scalar rate model) and replaced with a two-parameter physics model in Issue #114 (`k_passive` + `k_active`). The thermal model drives the pre-heat start time and the physics-based predicted temperature curve. Parameters are exposed via the compliance sensor.
 
 ### Seasonal Baselines
 After a full year of data, establish seasonal baselines for runtime, comfort scores, and energy use. Detect anomalies (e.g., "Your heating runtime this November is 30% higher than last November — possible insulation issue or thermostat drift").

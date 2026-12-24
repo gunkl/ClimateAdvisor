@@ -73,7 +73,6 @@ list-of-lines English views of them. See [i18n-spec.md](i18n-spec.md#briefing).
 | `learning_suggestions` | `self.learning.generate_suggestions()` |
 | `debounce_seconds`/`manual_grace_seconds`/`automation_grace_seconds` | `self.config`, falling back to `DEFAULT_*` constants |
 | `grace_active`/`grace_source` | `self.automation_engine._grace_active` / `._last_resume_source` |
-| `bedtime_setback_heat`/`bedtime_setback_cool` | `compute_bedtime_setback()` (`automation.py`), only computed for the matching `hvac_mode` |
 | `adaptive_thermal_active` | `thermal_model.get("confidence", "none") != "none"` from `self.learning.get_thermal_model()` |
 | `predicted_indoor_future`/`predicted_outdoor_future` | `self._last_predicted_indoor` / `_build_future_forecast_outdoor()` |
 | `occupancy_mode` | `self._occupancy_mode` |
@@ -154,7 +153,7 @@ print "Close by 11:00 AM" today for a cutoff dated tomorrow.
 
 **One set of facts.** `generate_briefing()` calls `_gather_briefing_facts()` **once** at write time and builds
 a frozen `_BriefingFacts` (occupancy mode and `unoccupied`, the armed awake band and edges, `normal_bedtime`,
-`bedtime_target`, `windows_advice`, `near_miss`, the dated `close` fact, `evening_open`, `ceiling_breach`, the
+`windows_advice`, `near_miss`, the dated `close` fact, `evening_open`, `ceiling_breach`, the
 hot-day morning/evening flags and open time, the pre-cool targets, the economizer threshold). Every day-plan
 function, `_fresh_air_section()`, `_tonight_preview()` and `_generate_tldr_table()` reads from it (the TLDR
 gathers it through the same function when called directly without `facts=`). A value that is unknown or not
@@ -173,15 +172,13 @@ at-home (#1211 had fixed only warm/mild):
 | TLDR HVAC Mode row, warm/mild (Issue #1253) | `Away band 60–80°F` / `Vacation band 57–83°F` — the band `select_comfort_band()` arms (`_band_text()` of `facts.band`), never `Off — away`: hvac_mode "off" on a warm/mild day still arms heat below the floor and cool above the ceiling, the same reasoning as #1211's at-home `Comfort band`. Hot/cold days keep `Cool at`/`Heat at`. TOU away/vacation widening only moves the edge matching hvac_mode cool/heat, so it never changes an off-mode band. |
 | Pre-cool, bedtime-tuning, "set back more aggressively tonight", awake-target quotes | omitted |
 
-**At home — one bedtime number.** `bedtime_target` is the adaptive value when the coordinator passes one
-(`bedtime_setback_heat`/`_cool`), else the engine's sleep-band edge: `select_comfort_band(...,
-in_sleep_window=True)` floor (heat) or ceiling (cool), the edge `handle_bedtime()` arms. Body and TLDR quote
-that one number. The cold-day sentence compares it against `normal_bedtime` (that same edge), **never**
-against `setback_heat` (the away setpoint). The engine arms that same edge every heating night, so when the two
-are equal there is no cold-day adjustment to describe and the body says plainly "At bedtime I'll set back to
-X." (owner decision, option A). Only a learned value that differs reads "Tonight I'm using a conservative
-setback — X instead of the usual Y". The old `comfort - DEFAULT_SETBACK_DEPTH_F` / `COLD_DAY_SETBACK_DEPTH_F` fallbacks are gone from the
-briefing.
+**At home — one bedtime number.** The bedtime number is the engine's sleep-band edge: `select_comfort_band(...,
+in_sleep_window=True)` floor (heat) or ceiling (cool), the edge `handle_bedtime()` arms. A zone that serves one family
+quotes its own side on warm and mild days too. Body, TLDR and the pre-cool sentence quote that one number, and a cold
+day says plainly "At bedtime I'll set back to X." (owner decision, option A). Never `setback_heat` (the away setpoint).
+A value sized from the learned rates, and the "conservative setback" sentence that announced it, were removed in Issue
+#2058: the thermostat never held it. A saved briefing that names the old sentence is shown with the plain one
+(`coordinator._BRIEFING_KEYS_REPLACED`).
 
 **Dated close times.** The close the briefing prints and the close the engine's window period uses come from
 one helper, `nat_vent_plan.effective_window_close(cutoff, already_reached, static_close, now)`: already
@@ -215,7 +212,7 @@ restored with `has_humidity` = no (`coordinator._BRIEFING_FULL_SLOTS_ADDED`), so
 `tools/briefing_review.py` renders `generate_briefing()` across a `day_type` x `hvac_mode` x
 setback-active scenario matrix and runs deterministic assertions: header/body window-close
 times must agree, the AC-safety-net sentence must never promise a fixed clock time or use
-"no action needed" boilerplate, the adaptive-setback footer must never appear when the header
+"no action needed" boilerplate, the pre-heat timing footer must never appear when the header
 says "No setback", and "I'll turn off the AC" must never appear without a preceding
 forecast/ceiling-breach sentence. Run it with `python tools/briefing_review.py -v` to see the
 full rendered text for every scenario. This is fully deterministic — no LLM is in the runtime
@@ -300,9 +297,7 @@ the sensor-level cap should rarely/never actually trigger in practice.
 day's forecast is unavailable. Within `generate_briefing()` itself, every optional input
 degrades gracefully rather than raising: missing `predicted_indoor_future`/`predicted_outdoor_future`
 falls back to the classifier's static window/close-time constants (see § Single Source of Truth
-above); `bedtime_setback_heat`/`bedtime_setback_cool` of `None` falls back to the engine's own
-sleep-band edge (`select_comfort_band(..., in_sleep_window=True)`, Issue #1231 — no
-`DEFAULT_SETBACK_DEPTH_F` arithmetic in the briefing); `learning_suggestions=None` simply omits that
+above); `learning_suggestions=None` simply omits that
 section. There is no explicit "data is stale" messaging in the briefing itself — staleness is
 prevented upstream by the coordinator's early-return, not communicated to the user.
 

@@ -760,20 +760,13 @@ def test_chart_activity_never_shows_cooling_on_a_heat_only_zone():
     assert data["band_advisory"] == {"family": "cool", "reason": "equipment"}
 
 
-def test_briefing_bedtime_uses_the_learned_setback_for_the_side_the_zone_holds():
-    """A heat-only zone on a hot day holds heat at bedtime: the learned heat-side set-back is the number quoted."""
-    from unittest.mock import patch
-
-    coord, scheduler = _headless(("off", "heat"))
+def test_briefing_bedtime_quotes_the_side_the_zone_holds():
+    """A heat-only zone on a hot day holds heat at bedtime: its Sleep Heating temperature is the number quoted."""
+    coord, scheduler = _headless(("off", "heat"), sleep_heat=63.0, sleep_cool=71.0)
     with scheduler.installed():
         coord._current_classification = _hot_classification()
-
-        def _setback(_config, _model, c):
-            return 64.0 if c.hvac_mode == "heat" else 71.0
-
-        with patch("custom_components.climate_advisor.coordinator.compute_bedtime_setback", side_effect=_setback):
-            full, _short = coord._build_briefing_text(coord._current_classification, suggestions=[])
-    assert "Bedtime Setback: 64°F" in full, full
+        full, _short = coord._build_briefing_text(coord._current_classification, suggestions=[])
+    assert "Bedtime Setback: 63°F" in full, full
 
 
 def test_briefing_zone_with_neither_family_says_off():

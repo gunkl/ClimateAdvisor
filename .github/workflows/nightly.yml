@@ -279,8 +279,8 @@ jobs:
 
   # Issue #1278: a failed scheduled run only shows in the Actions tab, so every failure is filed as an issue.
   # One issue per distinct failure (the signature is the sorted list of failing tests, or the failed job names
-  # when no test line is found); a later run with the same signature comments on that issue instead. The issue is
-  # what .github/workflows/nightly-autofix.yml diagnoses (it finds it by the hidden nightly-run marker). A runner
+  # when no test line is found); a later run with the same signature comments on that issue instead. The hidden
+  # nightly-run marker names the run. A runner
   # killed for memory reports "failure" or "cancelled", so both count.
   # Issue #1740: a job that hit its time limit is "cancelled" with no test line; it is reported as a timeout (with how
   # long it ran) and gets its own signature, "timeout:<job name>" with the shard suffix removed, so repeated
@@ -327,7 +327,8 @@ jobs:
           : > shutdown_lines.txt
           while IFS=$'\t' read -r id name conclusion secs; do
             [ -z "$id" ] && continue
-            gh run view --job "$id" --log 2>/dev/null > job.log || true
+            # gh api, not gh run view: that one shows no log while its own run is still going, which it always is here
+            gh api --allow-escape-sequences "repos/$GH_REPO/actions/jobs/$id/logs" 2>/dev/null > job.log || true
             # the job's annotations (a job's id is its check run's id): a lost runner is reported there, often with no log
             gh api "repos/$GH_REPO/check-runs/$id/annotations" --jq '.[].message' 2>/dev/null >> job.log || true
             if grep -qE 'The runner has received a shutdown signal|lost communication with the server' job.log; then
@@ -396,7 +397,6 @@ jobs:
           **What failed**
           $tests
 
-          The nightly auto-diagnosis (\`.github/workflows/nightly-autofix.yml\`) investigates this issue, posts its diagnosis here, and opens a draft PR when it finds a fix. Review it and merge it yourself; nothing merges or deploys automatically.
 
           <!-- nightly-signature: $sig -->
           <!-- nightly-run: $RUN_ID -->"
@@ -412,7 +412,7 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    continue-on-error: true  # a warning job: a failure here must not fail the run (and wake nightly-autofix)
+    continue-on-error: true  # a warning job: a failure here must not fail the run
     permissions:
       contents: read
       actions: read

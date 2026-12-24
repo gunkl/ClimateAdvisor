@@ -1,9 +1,9 @@
 """B5 (security hardening): the monthly quality-scale agent reads a snapshot of issue #1637 that holds only text by the
-repository owner and by the status bots, using the same shared code as the nightly auto-diagnosis (#1760).
+repository owner and by the status bots, using the shared trust filter (#1760).
 
 Occupant first: nothing here changes a house. `quality-scale-report.yml` runs Claude with issues: write; the tracking
 issue is public, so a stranger's comment must never reach that agent. These tests run the REAL snapshot step script from
-the workflow under bash against the fake ``gh`` of ``test_nightly_autofix_trusted_1760``, and pin the allowlist.
+the workflow under bash against a fake ``gh`` that fails on any call it does not expect, and pin the allowlist.
 """
 
 from __future__ import annotations
@@ -16,7 +16,6 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests.test_nightly_autofix_trusted_1760 import _FAKE_GH, _comment, _issue
 from tests.test_nightly_shards_1740 import _SHELL, _fake_env
 
 _ROOT = Path(__file__).resolve().parent.parent
@@ -24,6 +23,55 @@ _WF = yaml.safe_load((_ROOT / ".github/workflows/quality-scale-report.yml").read
 _STEPS = _WF["jobs"]["report"]["steps"]
 _SNAP = next(s for s in _STEPS if "Snapshot issue 1637" in s.get("name", ""))
 _OWNER = "gunkl"
+
+# gh api: GET only; --paginate returns every page (concatenated JSON arrays, as gh does), without it only the first
+# page; --jq is honoured per page. Anything else (writes, other endpoints, pr/issue subcommands) fails the script.
+_FAKE_GH = r"""#!/usr/bin/env bash
+d="$FAKE_DIR"; echo "$*" >> "$d/calls.log"
+paginate=false; jqexpr=""; pos=(); args=("$@")
+for ((i=0;i<${#args[@]};i++)); do
+  case "${args[$i]}" in
+    --paginate) paginate=true ;;
+    --jq) jqexpr="${args[$((i+1))]}"; i=$((i+1)) ;;
+    --json|--state|--search) i=$((i+1)) ;;
+    -*) echo "unexpected gh flag ${args[$i]}: $*" >&2; exit 1 ;;
+    *) pos+=("${args[$i]}") ;;
+  esac
+done
+emit() { if [ -n "$jqexpr" ]; then jq -r "$jqexpr" "$1"; else cat "$1"; fi; }
+pages() { # $1 = file prefix: p1, p2 ... ; first page only unless --paginate
+  local f="$d/$1_p1.json"; [ -f "$f" ] || { echo "HTTP 404: $1" >&2; exit 1; }
+  emit "$f"; $paginate || return 0
+  local k=2; while [ -f "$d/$1_p$k.json" ]; do emit "$d/$1_p$k.json"; k=$((k+1)); done
+}
+case "${pos[0]} ${pos[1]:-}" in
+  "label create") exit 0 ;;
+  "api repos/o/r/pulls"*) pages pulls ;;
+  "api repos/o/r/actions/workflows/nightly.yml/runs"*) emit "$d/runs.json" ;;
+  "api repos/o/r/actions/runs/"*"/jobs"*) n="${pos[1]#repos/o/r/actions/runs/}"; emit "$d/jobs_${n%%/*}.json" ;;
+  "api repos/o/r/actions/runs/"*) f="$d/run_${pos[1]#repos/o/r/actions/runs/}.json"
+        [ -f "$f" ] || { echo "HTTP 404" >&2; exit 1; }; emit "$f" ;;
+  "api repos/o/r/issues/"*"/comments"*) n="${pos[1]#repos/o/r/issues/}"; pages "comments_${n%%/*}" ;;
+  "api repos/o/r/issues/"*) f="$d/issue_${pos[1]#repos/o/r/issues/}.json"
+        [ -f "$f" ] || { echo "HTTP 404" >&2; exit 1; }; emit "$f" ;;
+  "api repos/o/r/issues?"*) pages list ;;
+  *) echo "unexpected gh $*" >&2; exit 1 ;;
+esac
+"""
+
+
+def _issue(n: int, login: str = _OWNER, labels=("nightly-failure",), body="", title="Nightly failure") -> dict:
+    return {
+        "number": n,
+        "title": title,
+        "body": body,
+        "user": {"login": login},
+        "labels": [{"name": x} for x in labels],
+    }
+
+
+def _comment(login: str, body: str) -> dict:
+    return {"user": {"login": login}, "body": body, "created_at": "2026-11-29T01:00:00Z"}
 
 
 def _snapshot(tmp_path: Path, issue: dict, comments: list[dict]) -> str:
@@ -93,12 +141,11 @@ def test_the_agent_reads_the_snapshot_and_has_no_tool_to_fetch_the_issue():
     assert names.index("Snapshot issue 1637 (trusted authors only)") < names.index("Re-assess and post the status")
 
 
-def test_both_workflows_share_one_filter_definition():
+def test_the_filter_is_defined_once_in_the_library():
     lib = (_ROOT / ".github/scripts/trusted_snapshot.sh").read_text(encoding="utf-8")
-    for wf in ("nightly-autofix.yml", "quality-scale-report.yml"):
-        text = (_ROOT / ".github/workflows" / wf).read_text(encoding="utf-8")
-        assert "trusted_snapshot.sh" in text
-        assert "def trusted:" not in text and "def comment_ok:" not in text, wf  # defined once, in the library
+    text = (_ROOT / ".github/workflows/quality-scale-report.yml").read_text(encoding="utf-8")
+    assert "trusted_snapshot.sh" in text
+    assert "def trusted:" not in text and "def comment_ok:" not in text
     assert "def trusted:" in lib and "def comment_ok:" in lib
 
 

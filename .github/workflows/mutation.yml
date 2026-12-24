@@ -17,7 +17,7 @@ name: Weekly mutation testing
 # tools/mutation_floors.json has "enforce": true the run only reports (step summary + the mutation-report artifact:
 # the catch rate per unit and the surviving mutants by function). Once enforcing, a catch rate below a unit's floor,
 # a stale waiver (tools/mutation_waivers.json), or a job that does not finish fails the run; report-failure then files
-# a nightly-failure issue and nightly-autofix.yml diagnoses it (survivors become missing-assertion tests or waivers).
+# a nightly-failure issue (survivors become missing-assertion tests or waivers).
 # While enforcement is off, a job that times out or is cancelled only goes into the step summary (no issue).
 #
 # By hand: Actions -> Weekly mutation testing -> Run workflow. slice=all runs all 74 slices at once (the quickest way
@@ -210,7 +210,7 @@ jobs:
           retention-days: 90
 
   # Files (or updates) the issue for a failed run, in the shape nightly.yml's report-failure uses (label
-  # nightly-failure, hidden nightly-signature and nightly-run markers), so nightly-autofix.yml finds it and diagnoses.
+  # nightly-failure, hidden nightly-signature and nightly-run markers).
   report-failure:
     needs: [plan, mutate, report]
     if: ${{ always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
@@ -247,7 +247,8 @@ jobs:
           hard_failures=0
           while IFS=$'\t' read -r id name conclusion secs; do
             [ -z "$id" ] && continue
-            gh run view --job "$id" --log 2>/dev/null > job.log || true
+            # gh api, not gh run view: that one shows no log while its own run is still going, which it always is here
+            gh api --allow-escape-sequences "repos/$GH_REPO/actions/jobs/$id/logs" 2>/dev/null > job.log || true
             [ "$conclusion" = "failure" ] && hard_failures=$((hard_failures + 1))
             if [ "$conclusion" = "cancelled" ]; then
               printf '%s\n' "$name" >> timeouts.txt
@@ -306,7 +307,7 @@ jobs:
           **What failed**
           $fails
 
-          Mutation testing changes one decision at a time in classifier.py and automation.py and checks that the unit tests notice. The per-unit catch rates and the surviving mutants by function are in the run's summary and its \`mutation-report\` artifact (\`mutation-result-*\` hold each job's raw outcome). A surviving mutant is either a missing assertion (add the test) or an equivalent mutant (waive it in \`tools/mutation_waivers.json\` with a reason). The auto-diagnosis (\`.github/workflows/nightly-autofix.yml\`) investigates this issue and opens a draft PR when it finds a fix. Review it and merge it yourself; nothing merges or deploys automatically.
+          Mutation testing changes one decision at a time in classifier.py and automation.py and checks that the unit tests notice. The per-unit catch rates and the surviving mutants by function are in the run's summary and its \`mutation-report\` artifact (\`mutation-result-*\` hold each job's raw outcome). A surviving mutant is either a missing assertion (add the test) or an equivalent mutant (waive it in \`tools/mutation_waivers.json\` with a reason).
 
           <!-- nightly-signature: $sig -->
           <!-- nightly-run: $RUN_ID -->"

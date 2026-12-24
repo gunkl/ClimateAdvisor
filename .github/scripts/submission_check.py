@@ -33,10 +33,9 @@ from typing import Any
 
 MARKER_PREFIX = "<!-- submission-check "
 BOT_LOGIN = "github-actions[bot]"
-# The nightly auto-diagnosis opens its fix PRs as claude[bot]; the owner reviews those directly (2026-11-28), and the
-# AI review refuses bot authors anyway, so the check stays out of them entirely.
-AUTOFIX_BOT_LOGIN = "claude[bot]"
-SKIP_AUTHORS = {"dependabot[bot]", BOT_LOGIN, AUTOFIX_BOT_LOGIN}
+# The project's own bots: the owner reviews their pull requests directly (2026-11-28), and the AI review refuses bots.
+PROJECT_BOTS = ("climate-advisor-nightly-fixer[bot]", "claude[bot]")
+SKIP_AUTHORS = {"dependabot[bot]", BOT_LOGIN, *PROJECT_BOTS}
 SKIP_LABELS = {"nightly-failure"}
 MAX_ROUNDS = 2
 

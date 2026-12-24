@@ -515,14 +515,6 @@ def test_the_slice_input_and_the_workflow_text_match_the_rotation_size():
     assert f"within {plan.ROTATION_WEEKS} weeks" in text and f"{plan.ROTATION_JOB_CAP:,} source lines" in text
 
 
-def test_the_failure_diagnosis_follows_the_weekly_workflow():
-    autofix = yaml.safe_load((REPO / ".github/workflows/nightly-autofix.yml").read_text(encoding="utf-8"))
-    assert "Weekly mutation testing" in autofix[True]["workflow_run"]["workflows"]
-    wf = yaml.safe_load((REPO / ".github/workflows/mutation.yml").read_text(encoding="utf-8"))
-    assert wf["name"] == "Weekly mutation testing"
-    assert ".github/workflows/mutation.yml" in autofix["jobs"]["diagnose"]["if"]
-
-
 def test_the_mutation_dependency_group_adds_mutmut_to_the_unit_test_group_and_is_locked():
     import tomllib
 

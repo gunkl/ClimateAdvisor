@@ -9,8 +9,8 @@ name: Nightly timezone and unit matrix
 # It is skipped, successfully, when main has not moved since the last successful run (tools/nightly_skip_check.py):
 # the answer depends only on the code. A manual run always runs.
 #
-# A failure files a nightly-failure issue that names the combination, and nightly-autofix.yml diagnoses it like any
-# nightly failure. The fix is: fix the cause, mark the test that caught it (@pytest.mark.tz_sensitive / unit_sensitive,
+# A failure files a nightly-failure issue that names the combination. The fix is: fix the cause, mark the test that
+# caught it (@pytest.mark.tz_sensitive / unit_sensitive,
 # tools/check_fix_markers.py enforces it for tagged fixes), and add the combination to the PR matrix (tools/tz_unit_matrix.py
 # PR_MATRIX and validate.yml tz-matrix; tests/test_tz_unit_matrix_1970.py keeps them equal).
 
@@ -128,8 +128,8 @@ jobs:
         if: failure()
         run: 'echo "::error title=Timezone/unit combination::golden-celsius - host TZ=UTC, Home Assistant TZ=UTC, unit=C"'
 
-  # Files (or updates) one nightly-failure issue that names the failing combination(s), so nightly-autofix.yml can
-  # diagnose it. Same markers as nightly.yml's report-failure (nightly-signature, nightly-run); a repeat failure with the
+  # Files (or updates) one nightly-failure issue that names the failing combination(s).
+  # Same markers as nightly.yml's report-failure (nightly-signature, nightly-run); a repeat failure with the
   # same failing tests and combinations comments on the open issue instead of filing another.
   report-failure:
     needs: [changes, unit-full, golden-celsius]
@@ -155,7 +155,8 @@ jobs:
           : > combos.txt
           while IFS=$'\t' read -r id name _conclusion; do
             [ -z "$id" ] && continue
-            gh run view --job "$id" --log 2>/dev/null > job.log || true
+            # gh api, not gh run view: that one shows no log while its own run is still going, which it always is here
+            gh api --allow-escape-sequences "repos/$GH_REPO/actions/jobs/$id/logs" 2>/dev/null > job.log || true
             # the combination is the text between "(" and the slice, or the job name itself
             combo=$(printf '%s\n' "$name" | sed -E 's/^unit-full \(([a-z-]+) [0-9]+\/[0-9]+\)$/\1/')
             printf '%s\n' "$combo" >> combos.txt
@@ -184,7 +185,7 @@ jobs:
           **What failed**
           $tests
 
-          A test that passes in UTC / Fahrenheit and fails only here depends on the timezone or the unit. Fix the cause, mark the test (\`@pytest.mark.tz_sensitive\` or \`@pytest.mark.unit_sensitive\`) and add this combination to the PR matrix (\`PR_MATRIX\` in \`tools/tz_unit_matrix.py\` and the \`tz-matrix\` job in \`validate.yml\`). The nightly auto-diagnosis (\`.github/workflows/nightly-autofix.yml\`) investigates this issue and opens a draft PR when it finds a fix; nothing merges or deploys automatically.
+          A test that passes in UTC / Fahrenheit and fails only here depends on the timezone or the unit. Fix the cause, mark the test (\`@pytest.mark.tz_sensitive\` or \`@pytest.mark.unit_sensitive\`) and add this combination to the PR matrix (\`PR_MATRIX\` in \`tools/tz_unit_matrix.py\` and the \`tz-matrix\` job in \`validate.yml\`).
 
           <!-- nightly-signature: $sig -->
           <!-- nightly-run: $RUN_ID -->"

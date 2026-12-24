@@ -1,12 +1,10 @@
 """#1848 (2026-12-07/08 nightlies): nightly failures that ended in silence.
 
 Occupant first: nothing here changes a house. The nightly is how a rare failure is found before a customer finds it,
-and three of its failures said nothing useful:
+and two of its failures said nothing useful:
 
-1. the auto-diagnosis of #1848 finished cleanly after 28 turns without posting anything, and the issue heard nothing;
-2. the four tool calls its permission rules refused were refused for their shell form (`cd`, `;`, `>`, `VAR=`);
-3. #1848 itself said "no failing test line found" when GitHub's test machine had shut down partway through;
-4. run 47900163342 never started (``startup_failure``, no job), so no issue was filed at all.
+1. #1848 said "no failing test line found" when GitHub's test machine had shut down partway through;
+2. run 47900163342 never started (``startup_failure``, no job), so no issue was filed at all.
 
 These tests run the real step scripts under bash with a fake ``gh`` (the harness of ``test_nightly_shards_1740``) and
 pin the wiring by parsing the YAML.
@@ -22,25 +20,15 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
 import yaml
 
-from tests.test_autodiag_failure_1625 import _result, autodiag
-from tests.test_nightly_autofix_trusted_1760 import _find, _issue, _marker
-from tests.test_nightly_shards_1740 import _AUTOFIX, _JOBS, _ROOT, _SHELL, _close, _fake_env, _report, _script, _sig
+from tests.test_nightly_shards_1740 import _JOBS, _ROOT, _SHELL, _close, _fake_env, _report, _script, _sig
 
-_DIAG = _AUTOFIX["jobs"]["diagnose"]
-_DIAG_STEPS = _DIAG["steps"]
-_NO_COMMENT_STEP = "Report a diagnosis that finished without a comment"
 _STARTUP_PATH = _ROOT / ".github/workflows/nightly-startup-check.yml"
 
 
 def _startup_wf() -> dict:
     return yaml.safe_load(_STARTUP_PATH.read_text(encoding="utf-8"))
-
-
-def _step(name: str) -> dict:
-    return next(s for s in _DIAG_STEPS if s.get("name") == name)
 
 
 def _write_gh(tmp_path: Path, body: str) -> dict[str, str]:
@@ -66,188 +54,7 @@ emit() {
 
 
 # ── 1. the diagnosis never ends silently ─────────────────────────────────────────────────────────────────────────
-def test_the_no_comment_text_names_the_refused_calls_and_the_run_but_never_the_transcript():
-    msgs = [
-        {"type": "assistant", "message": {"content": "private transcript text"}},
-        _result(
-            is_error=False,
-            num_turns=28,
-            permission_denials=[
-                {"tool_name": "Bash", "tool_input": {"command": "cd /w/r; gh run view 4812 --log-failed > /tmp/f.log"}},
-                {"tool_name": "Bash", "tool_input": {"command": "CA_HA_WORKERS=4 python3 scripts/test.py ha x"}},
-                {
-                    "tool_name": "Bash",
-                    "tool_input": {"command": "echo <!-- nightly-run: 5 --> sk-ant-oat01-" + "A" * 4},
-                },
-            ],
-        ),
-    ]
-    text = autodiag.no_comment_text(msgs, "https://example/runs/77")
-    assert text.startswith("The automatic diagnosis of this nightly failure finished after 28 turns without posting")
-    assert "refused 3 of its tool calls" in text
-    assert "- `Bash: cd /w/r; gh run view 4812 --log-failed > /tmp/f.log`" in text
-    assert "CA_HA_WORKERS=4 python3 scripts/test.py ha x" in text
-    assert "https://example/runs/77" in text
-    assert "private transcript" not in text and "sk-ant" not in text and "<!--" not in text
-
-
-def test_a_stopped_diagnosis_says_so_and_the_count_is_right_past_the_listed_50():
-    many = [{"tool_name": "Bash", "tool_input": {"command": f"c{i}"}} for i in range(60)]
-    msgs = [_result(is_error=False, num_turns=9, permission_denials=many)]
-    stopped = autodiag.no_comment_text(msgs, "u", "cancelled")
-    assert stopped.startswith("The automatic diagnosis of this nightly failure was stopped after 9 turns without")
-    assert "refused 60 of its tool calls (the first 50 are listed)" in stopped
-    assert stopped.count("\n- `Bash: c") == 50
-    assert autodiag.no_comment_text(msgs, "u", "failure").startswith(
-        "The automatic diagnosis of this nightly failure ended with an error"
-    )
-    assert "finished after 9 turns" in autodiag.no_comment_text(msgs, "u", "success")
-    assert "(the first" not in autodiag.no_comment_text([_result(permission_denials=many[:3])], "u")
-
-
-def test_the_no_comment_text_without_refusals_still_says_what_happened(tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv("EXEC_FILE", str(tmp_path / "missing.json"))
-    monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
-    monkeypatch.setenv("RUN_URL", "https://example/runs/78")
-    summary = tmp_path / "summary.md"
-    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
-    autodiag.main_no_comment()
-    out = capsys.readouterr().out
-    assert "finished without posting a diagnosis here" in out and "No tool call was refused" in out
-    assert "https://example/runs/78" in out and out in summary.read_text(encoding="utf-8")
-
-
-def test_the_no_comment_step_runs_after_every_diagnosis_and_after_the_failure_report():
-    names = [s.get("name") for s in _DIAG_STEPS]
-    i = names.index(_NO_COMMENT_STEP)
-    assert names.index("Diagnose and propose a fix") < names.index("Report why the diagnosis could not run") < i
-    step = _DIAG_STEPS[i]
-    # skipped when the failure report posted (its output, not a read of the comments that could fail)
-    assert step["if"] == "${{ always() && steps.find.outputs.issue && steps.report_failure.outputs.posted != '1' }}"
-    assert "--no-comment" in step["run"] and "needs-human" in step["run"]
-    assert step["env"]["STARTED"] == "${{ steps.find.outputs.started }}"
-    assert step["env"]["AGENT"] == "claude[bot]"  # only the agent's comment is a diagnosis
-    assert step["env"]["OUTCOME"] == "${{ steps.claude.outcome }}"
-    # the failure report still runs only on a real error
-    report = _step("Report why the diagnosis could not run")
-    assert report["id"] == "report_failure"
-    assert report["if"] == "${{ failure() && steps.find.outputs.issue }}"
-    # no new permission: the job's issues: write covers the comment and the label
-    assert _DIAG["permissions"]["issues"] == "write" and len(_DIAG["permissions"]) == 5
-
-
-@_SHELL
-def test_the_find_step_records_when_it_started_only_with_its_other_outputs(tmp_path):
-    issues = {7: _issue(7, body=_marker(900))}
-    proc, out, _, _ = _find(tmp_path / "a", event="workflow_run", run_id="900", issues=issues)
-    assert proc.returncode == 0, proc.stderr
-    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", out["started"])
-    proc, out, _, _ = _find(tmp_path / "b", event="workflow_dispatch", input_issue="7", issues={7: _issue(7)})
-    assert proc.returncode != 0 and not out  # a refused run still writes no output at all
-
-
-@_SHELL
-@pytest.mark.parametrize(("comment_ok", "posted"), [(True, True), (False, False)])
-def test_the_failure_report_says_posted_only_when_its_comment_went_up(tmp_path, comment_ok, posted):
-    e = _write_gh(
-        tmp_path,
-        _JQ_GH
-        + r"""case "${pos[0]} ${pos[1]:-}" in
-  "issue comment") [ -e "$d/comment_fails" ] && { echo "HTTP 502" >&2; exit 1; }; echo ok ;;
-  "issue edit") exit 0 ;;
-  *) echo "unexpected gh $*" >&2; exit 1 ;;
-esac
-""",
-    )
-    if not comment_ok:
-        (Path(e["FAKE_DIR"]) / "comment_fails").write_text("")
-    out = tmp_path / "out.txt"
-    out.write_text("")
-    env = {**e, "ISSUE": "7", "EXEC_FILE": str(tmp_path / "none.json"), "RUNNER_TEMP": str(tmp_path)}
-    env |= {"RUN_URL": "u", "GITHUB_OUTPUT": str(out)}
-    env.pop("GITHUB_STEP_SUMMARY", None)
-    step = _step("Report why the diagnosis could not run")
-    subprocess.run(["bash", "-c", step["run"]], env=env, cwd=_ROOT, check=True, capture_output=True)
-    assert ("posted=1" in out.read_text()) is posted
-
-
-def _no_comment(tmp_path: Path, comments: list[dict]) -> tuple[str, str]:
-    e = _write_gh(
-        tmp_path,
-        _JQ_GH
-        + r"""case "${pos[0]} ${pos[1]:-}" in
-  "api repos/o/r/issues/7/comments"*) emit "$d/comments.json" ;;
-  "issue comment") printf '%s\n' "$*" >> "$d/commented.txt" ;;
-  "issue edit") printf '%s\n' "$*" >> "$d/edited.txt" ;;
-  *) echo "unexpected gh $*" >&2; exit 1 ;;
-esac
-""",
-    )
-    fake = Path(e["FAKE_DIR"])
-    (fake / "comments.json").write_text(json.dumps(comments), encoding="utf-8")
-    exec_file = tmp_path / "exec.json"
-    exec_file.write_text(
-        json.dumps(
-            [_result(is_error=False, permission_denials=[{"tool_name": "Bash", "tool_input": {"command": "x"}}])]
-        ),
-    )
-    step = _step(_NO_COMMENT_STEP)
-    env = {
-        **e,
-        "ISSUE": "7",
-        "STARTED": "2026-12-08T19:03:30Z",
-        "AGENT": step["env"]["AGENT"],
-        "OUTCOME": "success",
-        "EXEC_FILE": str(exec_file),
-        "RUNNER_TEMP": str(tmp_path),
-        "RUN_URL": "https://example/runs/77",
-    }
-    env.pop("GITHUB_STEP_SUMMARY", None)
-    subprocess.run(["bash", "-c", step["run"]], env=env, cwd=_ROOT, check=True, capture_output=True)
-    read = lambda n: (fake / n).read_text() if (fake / n).exists() else ""  # noqa: E731
-    return read("commented.txt"), read("edited.txt")
-
-
-def _c(login: str, at: str, updated: str | None = None) -> dict:
-    return {"user": {"login": login}, "created_at": at, "updated_at": updated or at, "body": "b"}
-
-
-@_SHELL
-@pytest.mark.parametrize(
-    ("comments", "posts"),
-    [
-        ([], True),  # the #1848 case: nothing posted
-        ([_c("claude[bot]", "2026-12-08T19:40:00Z")], False),  # the diagnosis commented
-        # an unrelated bot comment (a re-run's "same failure again", close-resolved) is not a diagnosis; the failure
-        # report's own comment is handled by its posted output (the step's `if`)
-        ([_c("github-actions[bot]", "2026-12-08T19:41:00Z")], True),
-        ([_c("claude[bot]", "2026-12-08T10:00:00Z")], True),  # an earlier run's comment does not count
-        # the agent edited its earlier comment during this run (`gh issue comment --edit-last`)
-        ([_c("claude[bot]", "2026-12-08T10:00:00Z", "2026-12-08T19:50:00Z")], False),
-        ([_c("stranger", "2026-12-08T19:40:00Z")], True),  # nor does anyone else's
-    ],
-)
-def test_the_issue_hears_once_when_the_diagnosis_posted_nothing(tmp_path, comments, posts):
-    commented, edited = _no_comment(tmp_path, comments)
-    assert bool(commented) is posts and bool(edited) is posts
-    if posts:
-        assert "issue comment 7" in commented and "--add-label needs-human" in edited
-
-
 # ── 2. fewer refusals: the prompt says how to run commands ───────────────────────────────────────────────────────
-def test_the_prompt_asks_for_one_plain_command_per_call_and_the_grep_tool():
-    prompt = _step("Diagnose and propose a fix")["with"]["prompt"]
-    flat = " ".join(prompt.split())
-    assert "run ONE plain command per Bash call" in flat
-    for form in ("No `cd`", "`;`, `&&` or `|`", "redirection with `>`", "no `VAR=value` prefix"):
-        assert form in flat, form
-    assert "gh run view ${{ steps.find.outputs.run_id }} --log-failed" in flat
-    assert "gh run view ${{ steps.find.outputs.run_id }} --log --job <job id>" in flat
-    assert "with the Grep tool" in flat
-    # the rule comes before the method, so it is read first
-    assert flat.index("ONE plain command") < flat.index("1. Evidence first.")
-
-
 # ── 3. a machine that shut down is named as that ────────────────────────────────────────────────────────────────
 _SHUTDOWN_LOG = (
     "tests_ha/test_a.py ........ [ 96%]\n"
@@ -386,7 +193,7 @@ def test_a_scheduled_run_that_never_started_is_filed_without_a_diagnosis_marker(
     assert "--label nightly-failure" in r.created
     assert re.search(r"<!-- nightly-signature: [0-9a-f]{12} -->", r.created)
     assert "<!-- nightly-startup-failure: 47900163342 -->" in r.created
-    # no nightly-run marker: the auto-diagnosis never picks this issue (there is nothing to diagnose)
+    # no nightly-run marker: there are no logs
     assert "nightly-run:" not in r.created
 
 
@@ -471,16 +278,6 @@ def test_the_startup_check_is_scheduled_least_privilege_and_starts_no_diagnosis(
     assert job["permissions"] == {"issues": "write", "actions": "read"}
     assert wf["concurrency"]["cancel-in-progress"] is False
     assert int(job["steps"][0]["env"]["LOOKBACK_HOURS"]) >= 48  # well over the 6-hour interval
-    # the auto-diagnosis starts only from the nightly itself, never from this check
-    # (Issues #1970 and #1972 added scheduled workflows that file nightly-failure issues the same way;
-    # the startup check itself is never one.)
-    triggers = _AUTOFIX[True]["workflow_run"]["workflows"]
-    assert triggers[0] == "Nightly generated days and real-HA tier"
-    assert set(triggers) <= {
-        "Nightly generated days and real-HA tier",
-        "Weekly mutation testing",
-        "Nightly timezone and unit matrix",
-    }
 
 
 @_SHELL

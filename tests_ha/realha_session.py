@@ -107,8 +107,6 @@ _SIM_MODES = {"off", "heat", "cool"}
 _SEED_ONLY_KEYS = (
     "sleep_heat",
     "sleep_cool",
-    "max_setback_depth_f",
-    "adaptive_setback_enabled",
     "weather_bias_enabled",
     "welcome_home_debounce",
 )

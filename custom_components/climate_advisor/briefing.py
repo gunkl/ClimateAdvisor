@@ -71,7 +71,7 @@ from .nat_vent_plan import (
 from .safety_hold import HOLD_LINKED
 from .schedule_times import CONF_SLEEP_TIME, schedule_time
 from .setpoint_combinations import clamp_to_safety
-from .temperature import FAHRENHEIT, format_temp, free_cooling_direction_ok, from_fahrenheit
+from .temperature import FAHRENHEIT, free_cooling_direction_ok, from_fahrenheit
 from .timeline_surfaces import TimelineWindows, operations_msgs, timeline_windows
 
 _LOGGER = logging.getLogger(__name__)
@@ -187,7 +187,6 @@ class _BriefingFacts:
     awake_heat: float
     awake_cool: float
     normal_bedtime: float | None  # the edge the engine arms at bedtime at home (None: no setback / unoccupied)
-    bedtime_target: float | None  # adaptive value when learned, else normal_bedtime (None when unoccupied)
     windows_advice: bool  # warm/mild: windows recommended today AND someone home
     near_miss: bool
     close: _CloseFact | None  # warm/mild/hot-morning planned close; None when no window advice applies
@@ -357,8 +356,6 @@ def _gather_briefing_facts(
     config: dict,
     *,
     occupancy_mode: str = "home",
-    bedtime_setback_heat: float | None = None,
-    bedtime_setback_cool: float | None = None,
     warm_events: dict | None = None,
     mild_events: dict | None = None,
     hot_events: dict | None = None,
@@ -407,17 +404,14 @@ def _gather_briefing_facts(
         awake_edges if awake_edges is not None else awake_comfort_edges(config, aggressive_savings=savings)
     )
 
-    # Bedtime: the edge handle_bedtime() arms at home is the sleep band's edge on this day's side. The adaptive
-    # value (when learned) wins; unoccupied there is no at-home bedtime at all (the away setback is held).
+    # Bedtime: the edge handle_bedtime() arms at home is the sleep band's edge on this day's side; unoccupied there
+    # is no at-home bedtime at all (the away setback is held).
     normal_bedtime: float | None = None
-    bedtime_target: float | None = None
     if not unoccupied and c.hvac_mode in ("heat", "cool"):
         asleep = select_comfort_band(
             c, band_cfg, occupancy_mode="home", in_sleep_window=True, aggressive_savings=savings
         )
         normal_bedtime = asleep.floor if c.hvac_mode == "heat" else asleep.ceiling
-        adaptive = bedtime_setback_heat if c.hvac_mode == "heat" else bedtime_setback_cool
-        bedtime_target = adaptive if adaptive is not None else normal_bedtime
 
     windows_advice = _gives_window_advice(c, occupancy_mode)
     if windows is not None and not windows.periods and c.day_type in (DAY_TYPE_WARM, DAY_TYPE_MILD):
@@ -490,7 +484,7 @@ def _gather_briefing_facts(
             hot_evening = hot_evening_open is not None
 
     # Overnight pre-cool: only when it is actually expected to run tonight and someone is home to be promised it.
-    pre_cool_target = None if unoccupied else bedtime_setback_cool
+    pre_cool_target = normal_bedtime if c.hvac_mode == "cool" else None  # None when unoccupied, like normal_bedtime
     hot_pre_cool_target: float | None = None
     if c.day_type == DAY_TYPE_HOT and not unoccupied and runtime_config is not None:
         _modifier = resolve_pre_cool_modifier(c, runtime_config)
@@ -504,7 +498,6 @@ def _gather_briefing_facts(
         awake_heat=awake_heat,
         awake_cool=awake_cool,
         normal_bedtime=normal_bedtime,
-        bedtime_target=bedtime_target,
         windows_advice=windows_advice,
         near_miss=near_miss,
         close=close,
@@ -544,8 +537,6 @@ def generate_briefing_msg(
     fan_mode: str = FAN_MODE_DISABLED,
     occupancy_mode: str = "home",
     temp_unit: str = FAHRENHEIT,
-    bedtime_setback_heat: float | None = None,
-    bedtime_setback_cool: float | None = None,
     adaptive_thermal_active: bool = False,
     predicted_indoor_future: list[dict] | None = None,
     predicted_outdoor_future: list[dict] | None = None,
@@ -787,8 +778,6 @@ def generate_briefing_msg(
         c,
         config,
         occupancy_mode=occupancy_mode,
-        bedtime_setback_heat=bedtime_setback_heat,
-        bedtime_setback_cool=bedtime_setback_cool,
         warm_events=warm_events,
         mild_events=mild_events,
         hot_events=hot_events,
@@ -1098,8 +1087,6 @@ def _tldr_msg(
     c: DayClassification,
     config: dict,
     temp_unit: str = FAHRENHEIT,
-    bedtime_setback_heat: float | None = None,
-    bedtime_setback_cool: float | None = None,
     occupancy_mode: str = "home",
     warm_events: dict | None = None,
     mild_events: dict | None = None,
@@ -1117,18 +1104,16 @@ def _tldr_msg(
         facts: Issue #1231 — the briefing facts gathered once by ``generate_briefing()`` (every row reads
             from them, so the header can never disagree with the body). When omitted (direct calls, tests)
             they are gathered here from the remaining arguments, through the same function.
-        bedtime_setback_heat / bedtime_setback_cool, occupancy_mode, warm_events / mild_events / hot_events,
-        now: inputs to that gather; ignored when ``facts`` is given. The events are the result of
-            compute_nat_vent_plan(), pre-computed once in generate_briefing() (Issue #518) so the header's
-            window-close time always agrees with the conversational body.
+        occupancy_mode, warm_events / mild_events / hot_events, now: inputs to that gather; ignored when
+            ``facts`` is given. The events are the result of compute_nat_vent_plan(), pre-computed once in
+            generate_briefing() (Issue #518) so the header's window-close time always agrees with the
+            conversational body.
     """
     if facts is None:
         facts = _gather_briefing_facts(
             c,
             config,
             occupancy_mode=occupancy_mode,
-            bedtime_setback_heat=bedtime_setback_heat,
-            bedtime_setback_cool=bedtime_setback_cool,
             warm_events=warm_events,
             mild_events=mild_events,
             hot_events=hot_events,
@@ -1250,13 +1235,13 @@ def _tldr_msg(
         windows_row = i18n.Msg("briefing.tldr.windows_closed")
 
     # --- Bedtime Setback row ---
-    # Issue #1231: one bedtime number (adaptive when learned, else the normal bedtime setpoint) shared with the
-    # body; while away/vacation the engine holds the away setback all night, so that is what the row says.
+    # Issue #1231: one bedtime number (the edge the engine arms at bedtime) shared with the body;
+    # while away/vacation the engine holds the away setback all night, so that is what the row says.
     if facts.unoccupied:
         bedtime_row = i18n.Msg("briefing.tldr.bedtime_away")
-    elif facts.bedtime_target is not None:
+    elif facts.normal_bedtime is not None:
         bedtime_row = i18n.Msg(
-            "briefing.tldr.bedtime_target", target=i18n.Temp(facts.bedtime_target, temp_unit), time=_clock(sleep_time)
+            "briefing.tldr.bedtime_target", target=i18n.Temp(facts.normal_bedtime, temp_unit), time=_clock(sleep_time)
         )
     else:
         bedtime_row = i18n.Msg("briefing.tldr.bedtime_none")
@@ -1736,27 +1721,24 @@ def _cool_day_msg(c: DayClassification, facts: _BriefingFacts, temp_unit: str = 
 
     Issue #1231: an empty house (away/vacation) gets the lead line only -- the engine holds the away setback
     all day and night, so no hold temperature and no bedtime set-back is promised. At home the bedtime number is
-    the one the TLDR row shows (``facts.bedtime_target``).
+    the one the TLDR row shows (``facts.normal_bedtime``).
     """
     if facts.unoccupied:
         return i18n.Msg("briefing.cool.away")
     # Issue #1091: display-only armed floor (Prefer savings widens it).
     lead = i18n.Msg("briefing.cool.lead", hold=i18n.Temp(facts.awake_heat, temp_unit))
     bedtime = None
-    if facts.bedtime_target is not None:
-        bedtime = i18n.Msg("briefing.cool.bedtime", target=i18n.Temp(facts.bedtime_target, temp_unit))
+    if facts.normal_bedtime is not None:
+        bedtime = i18n.Msg("briefing.cool.bedtime", target=i18n.Temp(facts.normal_bedtime, temp_unit))
     return _slots("briefing.cool.plan", lead=lead, bedtime=bedtime)
 
 
 def _cold_day_msg(c: DayClassification, facts: _BriefingFacts, temp_unit: str = FAHRENHEIT) -> i18n.Msg:
     """Conversational plan for cold days (below 45°F).
 
-    Issue #1231: an empty house (away/vacation) gets the lead line only. At home, the bedtime target is compared
-    against the NORMAL bedtime setpoint (``facts.normal_bedtime``, the edge the engine arms at bedtime) -- never
-    against ``setback_heat``, which is the AWAY setpoint. The engine arms that same edge every heating night, so
-    when the two are the same number there is no cold-day adjustment to describe (owner decision, option A): the
-    plain "At bedtime I'll set back to X." Only a learned value that differs is a "conservative setback ... instead
-    of the usual" one. Body and TLDR quote the same number.
+    Issue #1231: an empty house (away/vacation) gets the lead line only. At home the bedtime number is
+    ``facts.normal_bedtime``, the edge the engine arms at bedtime every heating night, the one the TLDR row shows:
+    there is no cold-day adjustment to describe (owner decision, option A).
     """
     if facts.unoccupied:
         return i18n.Msg("briefing.cold.away")
@@ -1769,17 +1751,8 @@ def _cold_day_msg(c: DayClassification, facts: _BriefingFacts, temp_unit: str = 
         colder = i18n.Msg("briefing.cold.colder")
 
     bedtime = None
-    if facts.bedtime_target is not None:
-        _target = format_temp(facts.bedtime_target, temp_unit)
-        target = i18n.Temp(facts.bedtime_target, temp_unit)
-        if facts.normal_bedtime is None or format_temp(facts.normal_bedtime, temp_unit) == _target:
-            bedtime = i18n.Msg("briefing.cold.bedtime", target=target)
-        else:
-            bedtime = i18n.Msg(
-                "briefing.cold.bedtime_conservative",
-                target=target,
-                usual=i18n.Temp(facts.normal_bedtime, temp_unit),
-            )
+    if facts.normal_bedtime is not None:
+        bedtime = i18n.Msg("briefing.cold.bedtime", target=i18n.Temp(facts.normal_bedtime, temp_unit))
     return _slots("briefing.cold.plan", lead=lead, colder=colder, bedtime=bedtime)
 
 

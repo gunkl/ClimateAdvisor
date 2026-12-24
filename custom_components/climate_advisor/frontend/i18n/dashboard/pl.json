@@ -53,7 +53,6 @@
   "dashboard.analysis.days.row.windows_open": "Okna faktycznie otwarte",
   "dashboard.analysis.days.runtime_nosplit": "{tot, number} min (podziału grzanie/chłodzenie nie zapisano dla całego dnia)",
   "dashboard.analysis.days.runtime_split": "{tot, number} min (grzanie {heat, number} · chłodzenie {cool, number})",
-  "dashboard.analysis.days.setback": "{depth}{adaptive, select, yes { (adaptacyjne)} other {}}",
   "dashboard.analysis.days.setback_skipped": "pominięto ({reason})",
   "dashboard.analysis.days.so_far": "{v} dotąd",
   "dashboard.analysis.days.sub": "Jutro pokazuje to, co plan wie dziś; puste komórki wypełniają się w miarę rozwoju planu.",

@@ -80,8 +80,6 @@ def _briefing_kwargs(c, **kw):
         wake_time=time(6, 30),
         sleep_time=time(22, 30),
         now=_NOW,
-        bedtime_setback_heat=66.0,
-        bedtime_setback_cool=72.0,
         adaptive_thermal_active=True,
         learning_suggestions=["Try a wider band."],
     )

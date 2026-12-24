@@ -106,28 +106,12 @@ class TestPrintDailyRecords:
             hvac_mode_recommended="heat",
             setback_heat_applied_f=60.0,
             setback_depth_f=8.0,
-            setback_was_adaptive=True,
         )
         db = _make_db([record])
         _ldb._print_daily_records(db, n=30)
         out = capsys.readouterr().out
         assert "60.0" in out
         assert "8.0" in out
-
-    def test_setback_was_adaptive_true_shows_yes(self, capsys):
-        """A record with setback_was_adaptive=True must show 'yes' (or 'True') in output."""
-        record = _make_record(
-            date="2026-05-09",
-            day_type="cool",
-            hvac_mode_recommended="heat",
-            setback_heat_applied_f=60.0,
-            setback_depth_f=8.0,
-            setback_was_adaptive=True,
-        )
-        db = _make_db([record])
-        _ldb._print_daily_records(db, n=30)
-        out = capsys.readouterr().out
-        assert "yes" in out.lower() or "true" in out.lower()
 
     def test_n_limits_rows_to_last_n(self, capsys):
         """With 35 records and n=30, only 30 rows should be printed."""

@@ -203,7 +203,7 @@
         return T('days.outside_comfort', { avg: avg, min: Math.round(m), pct: Math.round(m / 1440 * 100) });
       }), function () { return ''; }, tip],
       [T('days.row.night_setback'), rec(function (r) {
-        if (r.setback_depth_f) return T('days.setback', { depth: nf(ND.dFToDisp(r.setback_depth_f), 1) + u, adaptive: r.setback_was_adaptive ? 'yes' : 'no' });
+        if (r.setback_depth_f) return nf(ND.dFToDisp(r.setback_depth_f), 1) + u;
         if (r.setback_skipped_reason) return T('days.setback_skipped', { reason: CAI18N.word('dashboard.analysis.days.skip_reason.', r.setback_skipped_reason, String(r.setback_skipped_reason).replace(/_/g, ' ')) });
         // Issue #1474: bedtime results were not recorded before 0.9.16
         return r === t ? T('days.after_bedtime') : T('days.not_recorded');

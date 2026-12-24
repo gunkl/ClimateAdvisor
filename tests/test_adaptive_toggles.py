@@ -1,4 +1,4 @@
-"""Tests for the three adaptive feature toggles: preheat, setback, weather-bias (Phase 5G)."""
+"""Tests for the weather-bias feature toggle (Phase 5G)."""
 
 from __future__ import annotations
 
@@ -16,13 +16,8 @@ if "homeassistant" not in sys.modules:
 
 from custom_components.climate_advisor.automation import (
     AutomationEngine,
-    compute_bedtime_setback,
 )
-from custom_components.climate_advisor.classifier import DayClassification
 from custom_components.climate_advisor.const import (
-    CONF_ADAPTIVE_SETBACK,
-    DEFAULT_SETBACK_DEPTH_COOL_F,
-    DEFAULT_SETBACK_DEPTH_F,
     MAX_WEATHER_BIAS_APPLY_F,
     MIN_WEATHER_BIAS_APPLY_F,
 )
@@ -45,46 +40,6 @@ _BASE_CONFIG = {
     "temp_unit": "fahrenheit",
     "learning_enabled": True,
 }
-
-_HIGH_CONFIDENCE_THERMAL_MODEL = {
-    "confidence": "high",
-    "heating_rate_f_per_hour": 5.0,
-    "cooling_rate_f_per_hour": 4.0,
-    "observation_count_heat": 25,
-    "observation_count_cool": 20,
-}
-
-
-def _make_classification(
-    *,
-    hvac_mode: str = "heat",
-    setback_modifier: float = 0.0,
-    trend_direction: str = "cooling",
-    pre_condition: bool = True,
-    pre_condition_target: float = 2.0,
-) -> DayClassification:
-    c = object.__new__(DayClassification)
-    c.__dict__.update(
-        {
-            "day_type": "cold",
-            "trend_direction": trend_direction,
-            "trend_magnitude": 10.0,
-            "today_high": 40.0,
-            "today_low": 25.0,
-            "tomorrow_high": 38.0,
-            "tomorrow_low": 22.0,
-            "hvac_mode": hvac_mode,
-            "pre_condition": pre_condition,
-            "pre_condition_target": pre_condition_target,
-            "windows_recommended": False,
-            "window_open_time": None,
-            "window_close_time": None,
-            "setback_modifier": setback_modifier,
-            "window_opportunity_morning": False,
-            "window_opportunity_evening": False,
-        }
-    )
-    return c
 
 
 def _make_hass() -> MagicMock:
@@ -127,64 +82,6 @@ def _make_complete_record(
         "forecast_low_f": forecast_low,
         "observed_low_f": observed_low,
     }
-
-
-def _default_preheat_time(config: dict, minutes: int) -> str:
-    """Compute the expected preheat start time string given sleep_time and minutes before it."""
-    sleep_str = config.get("sleep_time", "22:30")
-    sleep_parts = sleep_str.split(":")
-    sleep_total = int(sleep_parts[0]) * 60 + int(sleep_parts[1])
-    start_total = sleep_total - minutes
-    if start_total < 0:
-        start_total += 24 * 60
-    return f"{start_total // 60:02d}:{start_total % 60:02d}"
-
-
-# ---------------------------------------------------------------------------
-# Tests: Adaptive Preheat Toggle
-# ---------------------------------------------------------------------------
-
-
-class TestAdaptiveSetbackToggle:
-    """Tests for CONF_ADAPTIVE_SETBACK with learning_enabled=True."""
-
-    def test_setback_uses_default_when_adaptive_setback_disabled(self):
-        """adaptive_setback_enabled=False with high-confidence model → DEFAULT_SETBACK_DEPTH_F used."""
-        config = dict(_BASE_CONFIG, **{CONF_ADAPTIVE_SETBACK: False})
-        c = _make_classification(hvac_mode="heat")
-
-        result = compute_bedtime_setback(config, _HIGH_CONFIDENCE_THERMAL_MODEL, c)
-
-        # Toggle off → ignore model depth, use default
-        expected = config["comfort_heat"] - DEFAULT_SETBACK_DEPTH_F
-        assert result == pytest.approx(expected)
-
-    def test_setback_uses_default_cool_when_adaptive_setback_disabled(self):
-        """adaptive_setback_enabled=False in cool mode → DEFAULT_SETBACK_DEPTH_COOL_F used."""
-        config = dict(_BASE_CONFIG, **{CONF_ADAPTIVE_SETBACK: False})
-        c = _make_classification(hvac_mode="cool")
-
-        result = compute_bedtime_setback(config, _HIGH_CONFIDENCE_THERMAL_MODEL, c)
-
-        expected = config["comfort_cool"] + DEFAULT_SETBACK_DEPTH_COOL_F
-        assert result == pytest.approx(expected)
-
-    def test_setback_uses_model_when_adaptive_setback_enabled(self):
-        """adaptive_setback_enabled=True with fast house → model depth differs from default."""
-        config = dict(_BASE_CONFIG, **{CONF_ADAPTIVE_SETBACK: True})
-        c = _make_classification(hvac_mode="heat")
-
-        # Fast house: rate=10°F/hr, long overnight → depth will be capped at MAX_SETBACK_DEPTH_F
-        fast_model = {
-            "confidence": "high",
-            "heating_rate_f_per_hour": 10.0,
-        }
-
-        result = compute_bedtime_setback(config, fast_model, c)
-
-        default_target = config["comfort_heat"] - DEFAULT_SETBACK_DEPTH_F
-        # Fast house → deeper setback (lower target temp) than default
-        assert result < default_target
 
 
 # ---------------------------------------------------------------------------

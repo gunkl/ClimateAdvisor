@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.118"
+VERSION = "1.0.120"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -127,11 +127,7 @@ CONF_TEMP_UNIT = "temp_unit"
 DEFAULT_TEMP_UNIT = "fahrenheit"
 
 # Thermal learning feature toggles (Issue #61)
-CONF_ADAPTIVE_SETBACK = "adaptive_setback_enabled"
 CONF_WEATHER_BIAS = "weather_bias_enabled"
-
-# Thermal learning threshold config keys (Issue #62)
-CONF_MAX_SETBACK_DEPTH = "max_setback_depth_f"
 
 # TOU pre-conditioning fallback lead time (Issue #797) — used by resolve_tou_phase()
 # when the thermal model hasn't learned k_active_heat/k_active_cool yet. Bounds stay
@@ -2056,7 +2052,7 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         "description": (
             "Which prediction engine Climate Advisor uses: Standard model (v4) (default, a per-sensor model"
             " learned from your house) or v3 (the established model). It times pre-heat and pre-cool, the ceiling"
-            " guard, the window-close time and setback depth, and it is the main line on the Status chart and the"
+            " guard and the window-close time, and it is the main line on the Status chart and the"
             " Next 24 hours plan. While it is still learning, those decisions use their default behaviour (never the"
             " other engine) and the chart shows the schedule estimate. The Radiator / underfloor model appears here"
             " once Heating system (under Equipment) is set to radiators or underfloor. The same goes for a"
@@ -2082,15 +2078,10 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             "When on, Climate Advisor learns how your house heats and cools (every thermal model: v3, "
             "Standard model (v4), the heating and cooling cycle model and the radiator model) and how accurate the "
             "forecast is. When off, all of that stops: the models keep the values they have and keep "
-            "predicting, and adaptive bedtime setback and forecast bias correction are not applied. To "
+            "predicting, and forecast bias correction is not applied. To "
             "pause only the thermal learning for a while, use the Thermal learning switch."
         ),
         "category": "advanced",
-    },
-    "adaptive_setback_enabled": {
-        "category": "advanced",
-        "label": "Adaptive Bedtime Setback",
-        "description": "Use learned heating/cooling rate to compute maximum safe setback depth.",
     },
     "weather_bias_enabled": {
         "category": "advanced",
@@ -2134,12 +2125,6 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "advanced",
         "no_default": True,
-    },
-    "max_setback_depth_f": {
-        "label": "Maximum Setback Depth",
-        "description": "Largest overnight setback the adaptive engine may compute.",
-        "category": "advanced",
-        "display_transform": "temp_delta",
     },
     "comfort_mode_switch_min_interval_s": {
         "label": "Heat/Cool Switch Interval",
@@ -2502,8 +2487,9 @@ TOU_SETBACK_PRECOND_MAX_DELTA_F = 6.0
 TOU_LOWER_BY_DEFAULT_F = 4.0
 TOU_LOWER_BY_MIN_F = 1.0
 TOU_LOWER_BY_MAX_F = 10.0
-DEFAULT_SETBACK_DEPTH_F = 4.0  # preserved fallback (current heat setback)
-DEFAULT_SETBACK_DEPTH_COOL_F = 3.0  # preserved fallback (current cool setback)
+# Sleep temperatures the version 15 settings update gives a zone saved before they existed: this far from comfort.
+DEFAULT_SETBACK_DEPTH_F = 4.0
+DEFAULT_SETBACK_DEPTH_COOL_F = 3.0
 
 # Conservative heat setback on cold days (shallower than normal to aid morning recovery)
 COLD_DAY_SETBACK_DEPTH_F: float = 3.0
@@ -2929,8 +2915,6 @@ DEFAULT_SLEEP_COOL = 72.0  # a real, tuned installation's own value — NOT deri
 # direction — cooler for sleep, not warmer — so this is now an independent flat default,
 # matching the confirmed-correct P3 bedtime-application behavior (Issue #435/#436
 # investigation found production already applies this flat value, not the formula).
-MAX_SETBACK_DEPTH_F = 8.0  # never set back more than this
-SETBACK_RECOVERY_BUFFER_MINUTES = 30  # part of the night the adaptive setback depth leaves out of its sums
 
 # ---------------------------------------------------------------------------
 # Overnight Pre-Cool Phase (Issue #258)
@@ -3173,10 +3157,8 @@ _METADATA_DEFAULTS: dict[str, Any] = {
     "primary_engine": DEFAULT_PRIMARY_ENGINE,
     "shadow_engine": DEFAULT_SHADOW_ENGINE,
     "learning_enabled": True,
-    "adaptive_setback_enabled": True,
     "weather_bias_enabled": True,
     "default_tou_lead_minutes": DEFAULT_TOU_LEAD_MINUTES,
-    "max_setback_depth_f": 8.0,  # config_flow._DELTA_FIELDS_F (a degF delta; guarded by a test)
     "aggressive_savings": False,
     "humid_overcool_enabled": DEFAULT_HUMID_OVERCOOL_ENABLED,
     "emitter_overshoot_control": DEFAULT_EMITTER_OVERSHOOT_CONTROL,

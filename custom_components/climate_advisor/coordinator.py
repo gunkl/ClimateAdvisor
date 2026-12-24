@@ -100,7 +100,6 @@ from .automation import (
     claim_close_windows_notice,
     close_windows_advice_deferred,
     close_windows_notice_refusal,
-    compute_bedtime_setback,
     compute_pre_cool_target,
     fallback_edges_without_classification,
     hold_after_msg,
@@ -266,8 +265,6 @@ from .const import (
     DEFAULT_NATURAL_VENT_DELTA,
     DEFAULT_SENSOR_DEBOUNCE_SECONDS,
     DEFAULT_SETBACK_COOL,
-    DEFAULT_SETBACK_DEPTH_COOL_F,
-    DEFAULT_SETBACK_DEPTH_F,
     DEFAULT_SETBACK_HEAT,
     DEFAULT_THERMOSTAT_COMPANION_SENSOR,
     DEFAULT_THERMOSTAT_RECAL_GUARD,
@@ -1606,10 +1603,29 @@ def _briefing_msg_wire(text: Any) -> dict | None:
 _BRIEFING_FULL_SLOTS_ADDED: dict[str, str] = {"has_humidity": "no", "humidity": ""}
 
 
+# Issue #2058: a message removed from the catalog -> the one that says it now, so a briefing saved before the update
+# shows words after the restart, never the raw key.
+_BRIEFING_KEYS_REPLACED: dict[str, str] = {"briefing.cold.bedtime_conservative": "briefing.cold.bedtime"}
+
+
+def _current_briefing_keys(node: Any) -> Any:
+    """A stored briefing message with every removed key (nested messages included) replaced by its current one."""
+    if isinstance(node, dict):
+        out = {k: _current_briefing_keys(v) for k, v in node.items()}
+        key = out.get("key")
+        if isinstance(key, str) and key in _BRIEFING_KEYS_REPLACED:
+            out["key"] = _BRIEFING_KEYS_REPLACED[key]
+        return out
+    if isinstance(node, list):
+        return [_current_briefing_keys(v) for v in node]
+    return node
+
+
 def _restore_briefing_text(text: str, wire: Any) -> str:
     """A stored briefing: its English plus, when a message was stored, the message (a malformed one is dropped)."""
     if isinstance(wire, dict):
         try:
+            wire = _current_briefing_keys(wire)
             key = wire.get("key")
             params = wire.get("params")
             if isinstance(key, str) and key.startswith("briefing.full.") and isinstance(params, dict):
@@ -5514,14 +5530,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         with _restored_part("record of yesterday"):
             if state_date == yesterday_str and state.get("today_record"):
                 try:
-                    rec_data = state["today_record"]
-                    # Normalize suggestion_sent for backward compat
-                    sent = rec_data.get("suggestion_sent")
-                    if sent is None:
-                        rec_data["suggestion_sent"] = []
-                    elif isinstance(sent, str):
-                        rec_data["suggestion_sent"] = [sent]
-                    recovered = DailyRecord(**rec_data)
+                    recovered = DailyRecord.from_dict(state["today_record"])
                     self._apply_estimated_cost(recovered)
                     self.learning.record_day(recovered)
                     await self._executor_job(self.learning.save_state)
@@ -5813,13 +5822,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         with _restored_part("record of today"):
             if record_data:
                 try:
-                    # Normalize suggestion_sent for backward compat (was str|None, now list)
-                    sent = record_data.get("suggestion_sent")
-                    if sent is None:
-                        record_data["suggestion_sent"] = []
-                    elif isinstance(sent, str):
-                        record_data["suggestion_sent"] = [sent]
-                    self._today_record = DailyRecord(**record_data)
+                    self._today_record = DailyRecord.from_dict(record_data)
                 except (TypeError, KeyError) as err:
                     _LOGGER.warning("Failed to restore today's record: %s", err)
 
@@ -13741,7 +13744,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     ) -> None:
         """Say which model v4's decisions now read and why (Issue #1432). Never raises.
 
-        Occupant view: pre-heat, pre-cool, the ceiling guard and the setback depth read v4's forecast of the reading CA
+        Occupant view: pre-heat, pre-cool and the ceiling guard read v4's forecast of the reading CA
         uses. One INFO line on every fit names the model (the stitched CA reading, or each room separately) and the
         reason (which rooms qualified, a missing bedroom node, or the backtest scores); when the choice CHANGES between
         fits a ``forecast_model_changed`` Activity row says so in plain words. Temperatures in the user's unit."""
@@ -15771,8 +15774,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._control_mode = mode
         if mode == "defaults":
             _LOGGER.info(
-                "Prediction engine %s has no usable fit yet (%s): pre-heat, the ceiling guard, the time-of-use bank "
-                "and setback depth use their default behaviour until it has learned",
+                "Prediction engine %s has no usable fit yet (%s): pre-heat, the ceiling guard and the time-of-use "
+                "bank use their default behaviour until it has learned",
                 engine_id,
                 reason,
             )
@@ -15833,7 +15836,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self._engine_fallback_logged = True
                 _LOGGER.info(
                     "Prediction engine %s has no usable fit yet: the display shows the schedule estimate, and "
-                    "pre-heat, the ceiling guard, the time-of-use bank and setback depth use their default "
+                    "pre-heat, the ceiling guard and the time-of-use bank use their default "
                     "behaviour until it has learned (Issue #1398)",
                     out["primary"],
                 )
@@ -16562,30 +16565,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         thermal_model = {}
         if self.config.get("learning_enabled", True):
             thermal_model = self.learning.get_thermal_model(learning_health=self._build_learning_health())
-        # Issue #1230 R6b: the setback depth is sized with the PRIMARY engine's rates (blanked while it is learning).
+        # Issue #1230 R6b: whether the PRIMARY engine has learned the house (blanked while it is learning).
         thermal_model = self.control_thermal_model(thermal_model) or {}
         adaptive_thermal_active = thermal_model.get("confidence", "none") != "none"
 
-        bedtime_setback_heat: float | None = None
-        bedtime_setback_cool: float | None = None
-        # Issue #1488: the briefing describes only what this zone serves (equipment, lockouts, season), and its bedtime
-        # set-back is sized on the side the zone actually holds (a heat-only zone on a hot day: the sleep floor).
+        # Issue #1488: the briefing describes only what this zone serves (equipment, lockouts, season), its bedtime
+        # temperature included (a heat-only zone on a hot day: the sleep floor).
         service = ClimateAdvisorCoordinator.day_zone_service(self)
-        if classification is not None:
-            hvac_mode = service.shown_mode(classification.hvac_mode) or classification.hvac_mode
-            _shown_c = classification
-            if hvac_mode != classification.hvac_mode:
-                _shown_c = _with_hvac_mode(classification, hvac_mode)
-            if hvac_mode == "heat":
-                bedtime_setback_heat = compute_bedtime_setback(self.config, thermal_model, _shown_c)
-            elif hvac_mode == "cool":
-                bedtime_setback_cool = compute_bedtime_setback(self.config, thermal_model, _shown_c)
-
-        _LOGGER.debug(
-            "Bedtime setback: heat=%s cool=%s",
-            bedtime_setback_heat,
-            bedtime_setback_cool,
-        )
 
         briefing_kwargs = dict(
             classification=classification,
@@ -16602,8 +16588,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             grace_active=self.automation_engine._grace_active,
             grace_source=self.automation_engine._last_resume_source,
             temp_unit=self.config.get("temp_unit", "fahrenheit"),
-            bedtime_setback_heat=bedtime_setback_heat,
-            bedtime_setback_cool=bedtime_setback_cool,
             adaptive_thermal_active=adaptive_thermal_active,
             occupancy_mode=self._occupancy_mode,
             nat_vent_plan=self._nat_vent_plan,
@@ -18230,8 +18214,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         daily briefing previously called ``_build_predicted_indoor_future()`` without a
         ``band_schedule=`` argument, silently falling through to that function's internal
         fallback recompute — an independent, not-identical formula (different pre-cool
-        trigger-time logic, a ``sleep_heat``/``sleep_cool``-overridden config copy, a
-        dropped ``setback_modifier``, and a differently-filtered timestamp array) than the
+        trigger-time logic, a dropped ``setback_modifier``, and a differently-filtered timestamp array) than the
         canonical one ``get_chart_data()`` already used for the displayed band. Both the
         main cycle and the briefing now pass ``band_schedule=self._target_band_schedule``
         (cached here) to ``_build_predicted_indoor_future()``, so that fallback is never
@@ -18248,7 +18231,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self.early.resolve()  # Issues #2004 / #2008: the band below shows what starts early
         if self.arrival is not None:
             self.arrival.resolve()  # Issue #1981
-        # Issue #1230 R6b: the setback depth in the band is sized with the PRIMARY engine's rates.
         self._target_band_schedule = self._build_target_band_for(
             dt_util.now(),
             self.control_thermal_model(self._thermal_model if self.automation_engine else None),
@@ -28167,7 +28149,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _extended_forecast = _build_extended_hourly_forecast(
                 self._hourly_forecast_temps, getattr(self, "_daily_forecast_full", None), now, unit
             )
-            # Issue #1230 R6b: the band shown is the band the PRIMARY engine's rates arm (setback depth).
             _raw_band = self._build_target_band_for(
                 now, self.control_thermal_model(thermal_model), hourly_forecast_override=_extended_forecast
             )
@@ -29841,11 +29822,10 @@ def _compute_target_band_schedule(
     normalising sleep_h += 24 and h += 24 when h < wake_h, keeping comparisons
     in chronological order.
 
-    When thermal_model and classification are both provided, sleep_heat is derived
-    via compute_bedtime_setback() (the briefing's resolver). An explicitly configured sleep_heat/cool is
-    returned unclamped, so the chart shows the same raw sleep value the engine's select_comfort_band()
-    arms, even when sleep heat is below away heat or sleep cool above away cool (Issue #1366, closing
-    the #1089 divergence).
+    The sleep edges are the zone's Sleep Heating / Sleep Cooling temperatures, with the same defaults the
+    engine's select_comfort_band() arms, never clamped to the away setback, even when sleep heat is below away
+    heat or sleep cool above away cool (Issue #1366, closing the #1089 divergence). ``thermal_model`` is not
+    read (Issue #2058 removed the learned setback depth); it is kept so callers need not change.
 
     ``tou_precondition_window`` (Issue #786): ``(window_start, window_end, target, mode)``
     — when a timestamp falls in ``[window_start, window_end)``, the resolved TOU banking
@@ -29873,26 +29853,14 @@ def _compute_target_band_schedule(
     that trigger: no earlier hour gets the dip. ``pre_cool_held`` (``(since, wake, ceiling)``) is the pre-cool the
     thermostat holds now, drawn for the rest of tonight whatever the next night will do.
     """
-    comfort_heat = float(config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
-    comfort_cool = float(config.get("comfort_cool", DEFAULT_COMFORT_COOL))
     setback_heat = float(config.get("setback_heat", DEFAULT_SETBACK_HEAT))
     setback_cool = float(config.get("setback_cool", DEFAULT_SETBACK_COOL))
-    sleep_heat = float(config.get("sleep_heat", comfort_heat - DEFAULT_SETBACK_DEPTH_F))
-    sleep_cool = float(config.get("sleep_cool", comfort_cool + DEFAULT_SETBACK_DEPTH_COOL_F))
+    sleep_heat = temperature_setting_f(config, "sleep_heat")
+    sleep_cool = temperature_setting_f(config, "sleep_cool")
     # Issue #1087: the awake edges the thermostat is armed with (widened by aggressive savings) -- the
     # chart's wake/sleep ramps interpolate to/from THESE, not the plain comfort edges.
     # Issue #2004: read per timestamp, so a comfort period shows for exactly its hours.
     _savings = bool(config.get("aggressive_savings", False))
-
-    # G1/G2: use compute_bedtime_setback() when thermal model + classification available —
-    # the same sleep value the briefing quotes. Issue #1366: an explicit sleep_heat/sleep_cool comes back
-    # unclamped, matching the raw value the engine's select_comfort_band() arms (closes #1089).
-    if thermal_model is not None and classification is not None:
-        _hvac_mode = getattr(classification, "hvac_mode", None)
-        if _hvac_mode == "heat":
-            sleep_heat = compute_bedtime_setback(config, thermal_model, classification)
-        elif _hvac_mode == "cool":
-            sleep_cool = compute_bedtime_setback(config, thermal_model, classification)
 
     # Issue #1076: the away/vacation setback edges are the raw config values, exactly what the engine's
     # select_comfort_band() commands -- no trend setback_modifier (see docstring).
@@ -30259,8 +30227,8 @@ def _build_predicted_indoor_future(
     Otherwise falls back to the setpoint-schedule approach (mirrors automation plan).
 
     Fallback (setpoint-schedule):
-    - heat days: sleep_heat (or comfort_heat−4°F default) overnight, comfort_heat waking
-    - cool days: sleep_cool (or comfort_cool+3°F default) overnight, comfort_cool waking
+    - heat days: sleep_heat overnight, comfort_heat waking
+    - cool days: sleep_cool overnight, comfort_cool waking
     - off days: outdoor + 2°F buffer, floored at setback_heat
 
     Args:
@@ -30307,15 +30275,6 @@ def _build_predicted_indoor_future(
     comfort_heat = float(config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
     comfort_cool = float(config.get("comfort_cool", DEFAULT_COMFORT_COOL))
     setback_heat = float(config.get("setback_heat", DEFAULT_SETBACK_HEAT))  # absolute floor for heat
-    setback_cool = float(config.get("setback_cool", DEFAULT_SETBACK_COOL))  # absolute ceiling for cool
-
-    # Mirror automation engine (automation.py compute_setback_temp) — use
-    # sleep_heat/sleep_cool if configured; otherwise default to comfort ± DEFAULT_SETBACK_DEPTH_*F.
-    # setback_heat/setback_cool remain as hard floor/ceiling guards.
-    setback_temp_heat = float(config.get("sleep_heat", comfort_heat - DEFAULT_SETBACK_DEPTH_F))
-    setback_temp_heat = max(setback_temp_heat, setback_heat)
-    setback_temp_cool = float(config.get("sleep_cool", comfort_cool + DEFAULT_SETBACK_DEPTH_COOL_F))
-    setback_temp_cool = min(setback_temp_cool, setback_cool)
 
     # --- Classify each future day by forecast high (Issue #802: extracted to
     # _compute_day_hvac_modes() so the chart's forward regime prediction can reuse the
@@ -30407,21 +30366,10 @@ def _build_predicted_indoor_future(
     # Issue #470: when the caller (get_chart_data()) already computed this schedule
     # once via the canonical self._compute_pre_cool_trigger_time(), reuse it directly
     # instead of recomputing it here via an independent (and not identical) inline
-    # pre-cool trigger-time formula. This also fixes a pre-existing, unrelated
-    # divergence: the internal recompute pinned sleep_heat/sleep_cool to this
-    # function's own raw-clamped setback_temp_heat/cool before calling
-    # _compute_target_band_schedule(), which — via compute_bedtime_setback()'s
-    # "explicit value takes priority" branch — silently skipped the adaptive
-    # thermal-model-derived sleep floor the DISPLAYED chart band uses whenever
-    # sleep_heat/sleep_cool weren't explicitly configured. Reusing the caller's
-    # schedule (built from the real, unmodified config) makes the ODE prediction
-    # curve agree with the displayed band in that case, instead of silently disagreeing.
+    # pre-cool trigger-time formula. Both read the same configured sleep temperatures (Issue #2058).
     if band_schedule is not None:
         _band_lookup: dict[str, dict] = {b["ts"]: b for b in band_schedule}
     else:
-        _band_config = dict(config)
-        _band_config["sleep_heat"] = setback_temp_heat
-        _band_config["sleep_cool"] = setback_temp_cool
         _future_timestamps_for_band: list = []
         for _fc in hourly_forecast:
             _dt_s = _fc.get("datetime") or _fc.get("time")
@@ -30463,7 +30411,7 @@ def _build_predicted_indoor_future(
 
         _computed_band_schedule = _compute_target_band_schedule(
             _future_timestamps_for_band,
-            _band_config,
+            config,
             occupancy_mode,
             now,
             thermal_model=thermal_model,

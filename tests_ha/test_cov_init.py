@@ -3,7 +3,7 @@
 Occupant view: an owner upgrading from an old release whose weather entity was renamed keeps a working zone
 when Home Assistant has exactly one weather entity (it is picked up), and is told to pick one in the settings
 when it is ambiguous; stored toggles of the wrong type come back as the documented defaults instead of
-breaking the zone, and the removed pre-heat settings (#1377) are left alone. Deleting a zone never fails
+breaking the zone, and the removed settings (#1377, #2058) are left alone. Deleting a zone never fails
 because its files could not be removed.
 
 Real Home Assistant: real config entries and state machine; ``async_migrate_entry`` / ``async_remove_entry``
@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 from unittest.mock import patch
 
+import pytest
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -55,24 +56,31 @@ async def test_renamed_weather_entity_is_kept_and_warned_when_ambiguous(hass: Ho
     assert "cannot be auto-resolved" in caplog.text
 
 
-async def test_v10_learning_toggles_keep_valid_values_and_repair_bad_ones(hass: HomeAssistant) -> None:
+@pytest.mark.parametrize(("stored", "expected"), [(False, False), ("yes", True)])
+async def test_v10_forecast_correction_keeps_a_valid_value_and_repairs_a_bad_one(
+    hass: HomeAssistant, stored, expected
+) -> None:
+    """Issue #2058: the removed adaptive setback is neither defaulted nor repaired."""
     hass.states.async_set("weather.old_name", "sunny")
-    entry = _entry(hass, 10, weather_bias_enabled=False, adaptive_setback_enabled="yes")
+    entry = _entry(hass, 10, weather_bias_enabled=stored, adaptive_setback_enabled="yes")
     assert await async_migrate_entry(hass, entry) is True
-    assert entry.data["weather_bias_enabled"] is False  # a real bool the owner chose is kept
-    assert entry.data["adaptive_setback_enabled"] is True  # a wrong type falls back to the default
+    assert entry.version == 22
+    assert entry.data["weather_bias_enabled"] is expected
+    assert entry.data["adaptive_setback_enabled"] == "yes"
+    assert "max_setback_depth_f" not in entry.data
     assert "adaptive_preheat_enabled" not in entry.data  # Issue #1377: no longer defaulted
 
 
 async def test_v11_stored_preheat_values_are_left_alone(hass: HomeAssistant) -> None:
-    """Issue #1377: the removed pre-heat settings are neither defaulted nor repaired nor stripped."""
+    """Issues #1377 / #2058: the removed settings are neither defaulted nor repaired nor stripped."""
     hass.states.async_set("weather.old_name", "sunny")
-    entry = _entry(hass, 11, min_preheat_minutes="soon", max_preheat_minutes=200, max_setback_depth_f=6.0)
+    entry = _entry(hass, 11, min_preheat_minutes="soon", max_preheat_minutes=200, max_setback_depth_f="deep")
     assert await async_migrate_entry(hass, entry) is True
     assert entry.data["min_preheat_minutes"] == "soon"
     assert entry.data["max_preheat_minutes"] == 200
     assert "preheat_safety_margin" not in entry.data
-    assert entry.data["max_setback_depth_f"] == 6.0
+    assert entry.data["max_setback_depth_f"] == "deep"
+    assert "adaptive_setback_enabled" not in entry.data
 
 
 async def test_removing_a_zone_survives_a_failed_file_cleanup(hass: HomeAssistant, caplog) -> None:

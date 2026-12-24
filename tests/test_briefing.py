@@ -86,7 +86,6 @@ def _generate(classification: DayClassification, **kwargs) -> str:
         wake_time=kwargs.get("wake_time", DEFAULT_WAKE),
         sleep_time=kwargs.get("sleep_time", DEFAULT_SLEEP),
         learning_suggestions=kwargs.get("learning_suggestions"),
-        bedtime_setback_heat=kwargs.get("bedtime_setback_heat"),
         occupancy_mode=kwargs.get("occupancy_mode", "home"),
         predicted_indoor_future=kwargs.get("predicted_indoor_future"),
         predicted_outdoor_future=kwargs.get("predicted_outdoor_future"),
@@ -113,8 +112,6 @@ def _facts(
     mild_events=None,
     hot_events=None,
     savings: bool = False,
-    bedtime_setback_heat=None,
-    bedtime_setback_cool=None,
     runtime_config=None,
     now=None,
 ):
@@ -125,8 +122,6 @@ def _facts(
         c,
         cfg,
         occupancy_mode=occupancy_mode,
-        bedtime_setback_heat=bedtime_setback_heat,
-        bedtime_setback_cool=bedtime_setback_cool,
         warm_events=warm_events,
         mild_events=mild_events,
         hot_events=hot_events,
@@ -135,7 +130,7 @@ def _facts(
     )
 
 
-_FACT_KEYS = ("occupancy_mode", "savings", "bedtime_setback_heat", "bedtime_setback_cool", "runtime_config", "now")
+_FACT_KEYS = ("occupancy_mode", "savings", "runtime_config", "now")
 
 
 def _warm_plan(c, warm_events=None, **kw):
@@ -692,20 +687,10 @@ class TestColdDayBriefing:
         # Should NOT mention pre-heating
         assert "pre-heat" not in result.lower() or "bank extra heat" not in result.lower()
 
-    def test_cold_day_plan_uses_adaptive_setback_heat(self):
-        """_cold_day_plan uses bedtime_setback_heat when provided, not comfort_heat - 3."""
+    def test_cold_day_plan_quotes_sleep_heat(self):
+        """The bedtime number is the engine's bedtime edge (sleep_heat = 62), in the body AND the TLDR row."""
         c = _make_classification("cold", today_high=38, today_low=22)
-        result = _generate(c, comfort_heat=70.0, bedtime_setback_heat=65.0)
-        # The adaptive value 65 should appear; the default fallback 67 (70-3) should not
-        assert "65" in result
-        assert "67" not in result
-
-    def test_cold_day_plan_falls_back_to_default_when_setback_none(self):
-        """_cold_day_plan falls back to the normal bedtime setpoint (sleep_heat) when bedtime_setback_heat is None."""
-        c = _make_classification("cold", today_high=38, today_low=22)
-        # bedtime_setback_heat defaults to None in _generate when not supplied
         result = _generate(c, comfort_heat=70.0)
-        # Issue #1231: fallback is the engine's bedtime edge (sleep_heat = 62), in the body AND the TLDR row
         assert "At bedtime I'll set back to 62\u00b0F." in result
         assert "Bedtime Setback: 62\u00b0F at 10:30 PM" in result
 
@@ -1482,26 +1467,11 @@ class TestVerbosity:
 
 
 class TestAdaptiveThermalBriefing:
-    """Tests for bedtime_setback_heat and adaptive_thermal_active parameters."""
+    """Tests for the bedtime default and the adaptive_thermal_active parameter."""
 
-    def test_tldr_table_uses_passed_bedtime_setback_heat(self):
-        """generate_briefing with bedtime_setback_heat=62 on a heat day → 62 appears in output."""
-        c = _make_classification("cool", today_high=55, today_low=35)
-        result = generate_briefing(
-            classification=c,
-            comfort_heat=COMFORT_HEAT,
-            comfort_cool=COMFORT_COOL,
-            setback_heat=SETBACK_HEAT,
-            setback_cool=SETBACK_COOL,
-            wake_time=DEFAULT_WAKE,
-            sleep_time=DEFAULT_SLEEP,
-            bedtime_setback_heat=62.0,
-        )
-        assert "62" in result
-
-    def test_tldr_table_falls_back_to_default_when_none(self):
-        """generate_briefing with bedtime_setback_heat=None and no runtime config → the engine's default
-        bedtime edge (DEFAULT_SLEEP_HEAT), Issue #1231 -- not comfort_heat - 4."""
+    def test_tldr_table_quotes_the_default_sleep_temperature(self):
+        """No runtime config → the engine's default bedtime edge
+        (DEFAULT_SLEEP_HEAT), Issue #1231 -- not comfort_heat - 4."""
         from custom_components.climate_advisor.const import DEFAULT_SLEEP_HEAT
 
         c = _make_classification("cool", today_high=55, today_low=35)
@@ -1513,7 +1483,6 @@ class TestAdaptiveThermalBriefing:
             setback_cool=SETBACK_COOL,
             wake_time=DEFAULT_WAKE,
             sleep_time=DEFAULT_SLEEP,
-            bedtime_setback_heat=None,
         )
         assert f"{DEFAULT_SLEEP_HEAT:.0f}\u00b0F at 10:30 PM" in result
 
@@ -3109,8 +3078,8 @@ def _row(text: str, name: str) -> str:
 
 
 class TestColdDayBedtimeComparison1231:
-    """Cold day at home: the bedtime target is compared with the NORMAL bedtime setpoint (the sleep band edge the
-    engine arms), never with ``setback_heat`` (the AWAY setpoint); body and TLDR quote one number."""
+    """Cold day at home: the bedtime number is the sleep band edge the engine arms, never ``setback_heat`` (the AWAY
+    setpoint); body and TLDR quote one number."""
 
     def _cold(self):
         return _make_classification("cold", today_high=41, today_low=24)
@@ -3123,18 +3092,7 @@ class TestColdDayBedtimeComparison1231:
         assert "conservative setback" not in text and "instead of the usual" not in text
         assert _row(text, "Bedtime Setback") == "Bedtime Setback: 66°F at 10:30 PM"
 
-    def test_adaptive_value_differing_from_the_normal_bedtime_is_compared_with_it(self):
-        text = _ref(self._cold(), bedtime_setback_heat=67.0)
-        assert "conservative setback — 67°F instead of the usual 66°F." in text
-        assert _row(text, "Bedtime Setback") == "Bedtime Setback: 67°F at 10:30 PM"
-
-    def test_the_away_setback_is_never_the_usual_bedtime(self):
-        text = _ref(self._cold(), bedtime_setback_heat=65.0)
-        para = next(p for p in text.split("\n\n") if "conservative setback" in p)
-        assert "instead of the usual 66°F" in para
-        assert "60" not in para
-
-    def test_body_and_tldr_quote_the_same_number_without_an_adaptive_value(self):
+    def test_body_and_tldr_quote_the_same_number(self):
         text = _ref(self._cold())
         assert "set back to 66°F." in text and "66°F at" in text
         assert "67" not in text  # the old COLD_DAY_SETBACK_DEPTH_F (comfort - 3) split is gone
@@ -3147,7 +3105,7 @@ class TestAwayBriefingPromisesNothingAtHome1231:
     @pytest.mark.parametrize("occupancy", ["away", "vacation"])
     def test_hot_day(self, occupancy):
         c = _make_classification("hot", today_high=92, today_low=65, tomorrow_high=98, trend_direction="warming")
-        text = _ref(c, occupancy_mode=occupancy, bedtime_setback_cool=77.0)
+        text = _ref(c, occupancy_mode=occupancy)
         low = text.lower()
         assert "a hot day, and the house is empty" in low
         for phrase in (
@@ -3167,7 +3125,7 @@ class TestAwayBriefingPromisesNothingAtHome1231:
     @pytest.mark.parametrize("occupancy", ["away", "vacation"])
     def test_cool_day(self, occupancy):
         c = _make_classification("cool", today_high=52, today_low=40)
-        text = _ref(c, occupancy_mode=occupancy, bedtime_setback_heat=64.0)
+        text = _ref(c, occupancy_mode=occupancy)
         low = text.lower()
         assert "a cool day, and the house is empty" in low
         assert "i'll hold" not in low and "at bedtime" not in low and "set back to" not in low

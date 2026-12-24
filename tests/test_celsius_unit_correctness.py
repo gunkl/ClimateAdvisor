@@ -180,22 +180,6 @@ class TestThermalInterpolation:
 class TestSleepSetbackDefaults:
     """B1: DEFAULT_SETBACK_DEPTH_F and DEFAULT_SETBACK_DEPTH_COOL_F used in coordinator."""
 
-    def test_sleep_heat_default(self):
-        """Config missing sleep_heat → fallback = comfort_heat - DEFAULT_SETBACK_DEPTH_F."""
-        comfort_heat = 70.0
-        config = {"comfort_heat": comfort_heat, "comfort_cool": 75.0}
-        sleep_heat = float(config.get("sleep_heat", comfort_heat - DEFAULT_SETBACK_DEPTH_F))
-        assert sleep_heat == comfort_heat - DEFAULT_SETBACK_DEPTH_F
-        assert sleep_heat == 66.0  # 70 - 4
-
-    def test_sleep_cool_default(self):
-        """Config missing sleep_cool → fallback = comfort_cool + DEFAULT_SETBACK_DEPTH_COOL_F."""
-        comfort_cool = 75.0
-        config = {"comfort_heat": 70.0, "comfort_cool": comfort_cool}
-        sleep_cool = float(config.get("sleep_cool", comfort_cool + DEFAULT_SETBACK_DEPTH_COOL_F))
-        assert sleep_cool == comfort_cool + DEFAULT_SETBACK_DEPTH_COOL_F
-        assert sleep_cool == 78.0  # 75 + 3
-
     def test_cold_day_setback_depth_shallower_than_normal(self):
         """COLD_DAY_SETBACK_DEPTH_F is shallower than the normal heat setback."""
         assert COLD_DAY_SETBACK_DEPTH_F < DEFAULT_SETBACK_DEPTH_F

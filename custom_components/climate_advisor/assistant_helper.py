@@ -321,7 +321,7 @@ def _display(key: str, value: Any, unit: str) -> tuple[Any, str | None]:
         return value, None
     if transform == "temp_abs":
         return display_temp(float(value), unit), symbol
-    if transform == "temp_delta" or (key.endswith("_f") and "deadband" in key) or key == "max_setback_depth_f":
+    if transform == "temp_delta" or (key.endswith("_f") and "deadband" in key):
         return display_delta(float(value), unit), symbol
     if transform == "seconds_to_minutes":
         return int(value) // 60, "minutes"
@@ -1599,9 +1599,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         title="Learning and suggestions",
         summary="Climate Advisor learns how fast your house heats, cools and loses heat, and after about two weeks "
         "offers suggestions on the Analysis tab. The Thermal learning switch pauses the learning.",
-        steps=(
-            GuideStep(("learning_enabled", "adaptive_setback_enabled", "weather_bias_enabled", "max_setback_depth_f")),
-        ),
+        steps=(GuideStep(("learning_enabled", "weather_bias_enabled")),),
         doc="docs/configuration-options.md#learning--behavior",
         aliases=("learning", "suggestions", "thermal learning", "thermal model", "reset learning"),
         entities=("switch.thermal_learning",),

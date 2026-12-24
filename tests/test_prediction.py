@@ -674,11 +674,9 @@ class TestBuildPredictedIndoorFuture:
             assert e["temp"] >= 59.9, f"Floor should clamp to setback_heat=60, got {e['temp']}"
 
     def test_heat_day_sleep_hours_use_sleep_heat_default(self):
-        """Heat day, hour=2 (before wake_time=06:30) → default sleep setback = 66°F.
+        """Heat day, hour=2 (before wake_time=06:30) → the default sleep temperature, 64°F.
 
-        Without sleep_heat in config, Bug 4 fix computes:
-        max(comfort_heat(70) - DEFAULT_SETBACK_DEPTH_F(4), setback_heat(60)) = max(66, 60) = 66°F.
-        Old (buggy) code used setback_heat=60 directly.
+        Without sleep_heat in config the curve uses DEFAULT_SLEEP_HEAT, what the thermostat is set to (Issue #2058).
         """
         now = datetime(2026, 4, 10, 0, 0, 0, tzinfo=UTC)  # midnight
         entries = [_pred_entry(now + timedelta(hours=i), 40.0) for i in range(1, 49)]
@@ -687,12 +685,10 @@ class TestBuildPredictedIndoorFuture:
         sleep_entries = [e for e in result if datetime.fromisoformat(e["ts"]).hour == 2]
         assert sleep_entries, "Expected entries at hour=2 (pre-wake sleep period)"
         for e in sleep_entries:
-            assert e["temp"] == pytest.approx(66.0, abs=0.1), (
-                f"Default heat sleep setback should be comfort_heat-4=66°F, got {e['temp']}"
-            )
+            assert e["temp"] == pytest.approx(64.0, abs=0.1), f"Default sleep temperature is 64°F, got {e['temp']}"
 
     def test_heat_day_sleep_heat_config_respected(self):
-        """Explicit sleep_heat config overrides the default depth calculation."""
+        """Explicit sleep_heat config replaces the default."""
         config = {**_PRED_CONFIG, "sleep_heat": 63}  # explicit user preference
         now = datetime(2026, 4, 10, 0, 0, 0, tzinfo=UTC)
         entries = [_pred_entry(now + timedelta(hours=i), 40.0) for i in range(1, 25)]
@@ -701,7 +697,6 @@ class TestBuildPredictedIndoorFuture:
         sleep_entries = [e for e in result if datetime.fromisoformat(e["ts"]).hour == 2]
         assert sleep_entries
         for e in sleep_entries:
-            # sleep_heat=63 > setback_heat=60 → clamp to max(63, 60) = 63°F
             assert e["temp"] == pytest.approx(63.0, abs=0.1)
 
     def test_result_uses_ts_format(self):

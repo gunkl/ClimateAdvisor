@@ -380,7 +380,6 @@
    "setback_heat_applied_f": null,
    "setback_cool_applied_f": null,
    "setback_depth_f": null,
-   "setback_was_adaptive": null,
    "setback_skipped_reason": null
   },
   "yesterday_record": {
@@ -444,7 +443,6 @@
    "setback_heat_applied_f": null,
    "setback_cool_applied_f": null,
    "setback_depth_f": null,
-   "setback_was_adaptive": null,
    "setback_skipped_reason": null
   },
   "tomorrow_plan": {
@@ -1205,21 +1203,6 @@
     }
    },
    {
-    "key": "adaptive_setback_enabled",
-    "value": true,
-    "label": "Adaptive Bedtime Setback",
-    "description": "Use learned heating/cooling rate to compute maximum safe setback depth.",
-    "category": "advanced",
-    "label_msg": {
-     "key": "settings.adaptive_setback_enabled.label",
-     "params": {}
-    },
-    "description_msg": {
-     "key": "settings.adaptive_setback_enabled.description",
-     "params": {}
-    }
-   },
-   {
     "key": "weather_bias_enabled",
     "value": true,
     "label": "Weather Forecast Bias Correction",
@@ -1249,22 +1232,6 @@
      "params": {}
     },
     "time_unit": "min"
-   },
-   {
-    "key": "max_setback_depth_f",
-    "value": 8.0,
-    "label": "Maximum Setback Depth",
-    "description": "Largest overnight setback the adaptive engine may compute.",
-    "category": "advanced",
-    "unit": "\u00b0F",
-    "label_msg": {
-     "key": "settings.max_setback_depth_f.label",
-     "params": {}
-    },
-    "description_msg": {
-     "key": "settings.max_setback_depth_f.description",
-     "params": {}
-    }
    },
    {
     "key": "comfort_mode_switch_min_interval_s",

@@ -53,7 +53,6 @@
   "dashboard.analysis.days.row.windows_open": "Windows actually open",
   "dashboard.analysis.days.runtime_nosplit": "{tot, number} min (heat/cool split not recorded for the whole day)",
   "dashboard.analysis.days.runtime_split": "{tot, number} min (heat {heat, number} · cool {cool, number})",
-  "dashboard.analysis.days.setback": "{depth}{adaptive, select, yes { (adaptive)} other {}}",
   "dashboard.analysis.days.setback_skipped": "skipped ({reason})",
   "dashboard.analysis.days.so_far": "{v} so far",
   "dashboard.analysis.days.sub": "Tomorrow shows what the plan knows today; blank cells fill in as the plan grows.",

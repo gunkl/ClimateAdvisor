@@ -53,7 +53,6 @@
   "dashboard.analysis.days.row.windows_open": "実際に開いていた窓",
   "dashboard.analysis.days.runtime_nosplit": "{tot, number}分(1 日全体の暖房/冷房の内訳は記録されていません)",
   "dashboard.analysis.days.runtime_split": "{tot, number}分(暖房 {heat, number} · 冷房 {cool, number})",
-  "dashboard.analysis.days.setback": "{depth}{adaptive, select, yes {(自動調整)} other {}}",
   "dashboard.analysis.days.setback_skipped": "スキップ({reason})",
   "dashboard.analysis.days.so_far": "現在まで {v}",
   "dashboard.analysis.days.sub": "明日の列には、今日時点でプランがわかっている内容が表示されます。空欄は、プランが進むにつれて埋まります。",

@@ -3766,7 +3766,7 @@ def choose_control_model(
 ) -> ControlFit:
     """Fit the model the decisions will read: A (stitched ``_ca``) or B (per room), Issue #1432.
 
-    Occupant view: pre-heat, pre-cool, the ceiling guard and the setback depth read v4's forecast of the reading CA
+    Occupant view: pre-heat, pre-cool and the ceiling guard read v4's forecast of the reading CA
     uses (the thermostat by day, the bedroom in the sleep window). B forecasts each room with its own node, so it is
     used as soon as both rooms have ``NODE_MIN_HISTORY_DAYS`` of their own readings (:func:`resolve_control_nodes`) -
     but only when, on this home's own training rows, B's ``_ca`` replay is no worse than A's (:func:`ca_gate`). Until
@@ -4033,7 +4033,7 @@ def rates_from_house(
     parameters plus ``tau_e``: its decisions read the same scalars from the same arithmetic (parity, no emitter-aware
     control yet).
 
-    Occupant view: pre-heat, the time-of-use bank, the setback depth and the ceiling guard's lead time ask "how many
+    Occupant view: pre-heat, the time-of-use bank and the ceiling guard's lead time ask "how many
     degrees per hour does my heating (cooling) deliver?" and "how fast does the house drift to the outdoor
     temperature?". When v4 is the primary engine those answers come from v4's own fit, in the same keys the v3 thermal
     model uses, so no decision code names an engine.

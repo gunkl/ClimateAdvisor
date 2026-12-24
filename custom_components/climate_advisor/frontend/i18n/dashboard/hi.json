@@ -53,7 +53,6 @@
   "dashboard.analysis.days.row.windows_open": "वास्तव में खुली खिड़कियां",
   "dashboard.analysis.days.runtime_nosplit": "{tot, number} मिनट (पूरे दिन का हीट/कूल बंटवारा दर्ज नहीं)",
   "dashboard.analysis.days.runtime_split": "{tot, number} मिनट (हीट {heat, number} · कूल {cool, number})",
-  "dashboard.analysis.days.setback": "{depth}{adaptive, select, yes { (अनुकूली)} other {}}",
   "dashboard.analysis.days.setback_skipped": "छोड़ा गया ({reason})",
   "dashboard.analysis.days.so_far": "अब तक {v}",
   "dashboard.analysis.days.sub": "कल वह दिखाता है जो योजना आज जानती है; योजना बढ़ने पर खाली खानें भरती जाती हैं।",

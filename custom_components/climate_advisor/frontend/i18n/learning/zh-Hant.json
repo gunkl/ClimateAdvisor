@@ -6,5 +6,5 @@
   "learning.suggestion.humid_overcool": "過去兩週，在室內空氣潮濕（露點 {dew_point} 或更高）時，空調運轉了約 {hours, plural, other {# 小時}}。除濕額外冷房（預設關閉）開啟後，會在這樣悶熱的日子讓空調多運轉一會兒：把溫控器設到比您的冷房溫度最多低 {lowering}，仍在舒適溫度範圍內，以除去空氣中更多的水氣。如果覺得家裡悶濕，可以在設定中開啟。除非您開啟，否則不會有任何改變。",
   "learning.suggestion.low_window_compliance": "可選：在狀態頁提示時打開窗戶。狀態頁會顯示時間並傳送提醒。窗戶關著時，Climate Advisor 會用暖氣或冷氣維持舒適，只是會稍微多耗一點電。",
   "learning.suggestion.short_departures": "您經常外出 30–45 分鐘，節能溫度幾乎還來不及生效，您就回來了。如果回家時覺得室內太冷或太熱，請在設定中把離家溫度設得溫和一些。",
-  "learning.suggestion.thermal_model_ready": "我已收集到足夠的升降溫觀測資料，可以估算您住家的隔熱性能與空調系統的效能。預熱時機與就寢節能調溫會依住家的實際表現自動調整，您不需要做任何事。"
+  "learning.suggestion.thermal_model_ready": "我已收集到足夠的升降溫觀測資料，可以估算您住家的隔熱性能與空調系統的效能。預熱時機會依住家的實際表現自動調整，您不需要做任何事。"
 }

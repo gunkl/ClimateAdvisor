@@ -109,7 +109,7 @@ test.describe('Analysis tab in words (#1475)', () => {
   test('a recorded setback and a skipped one read in words', async ({ page }) => {
     const l = learning();
     await openAnalysis(page, { learning: {
-      yesterday_record: Object.assign({}, l.yesterday_record, { setback_depth_f: 2.0 }),
+      yesterday_record: Object.assign({}, l.yesterday_record, { setback_depth_f: 2.0, setback_was_adaptive: true }),
       today_record: Object.assign({}, l.today_record, { setback_skipped_reason: 'paused_by_door' }),
       cost_configured: true } });
     await expect(cells(page, 'Night setback').nth(0)).toHaveText('2.0°F');

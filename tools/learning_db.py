@@ -977,15 +977,7 @@ def _print_daily_records(db: dict, n: int = 30) -> None:
     last = records[-n:] if len(records) >= n else records
     print(f"Nightly Setback Records (last {len(last)} of {len(records)})")
     print("-" * 70)
-    header = (
-        _pad("Date", 12)
-        + _pad("DayType", 9)
-        + _pad("Mode", 6)
-        + _pad("Applied", 9)
-        + _pad("Depth", 8)
-        + _pad("Adaptive", 10)
-        + "Skipped"
-    )
+    header = _pad("Date", 12) + _pad("DayType", 9) + _pad("Mode", 6) + _pad("Applied", 9) + _pad("Depth", 8) + "Skipped"
     print(header)
     print("-" * 70)
 
@@ -1000,8 +992,6 @@ def _print_daily_records(db: dict, n: int = 30) -> None:
         applied = f"{heat:.1f}°F" if heat is not None else (f"{cool:.1f}°F" if cool is not None else "--")
         depth = rec.get("setback_depth_f")
         depth_str = f"{depth:.1f}°F" if depth is not None else "--"
-        adaptive = rec.get("setback_was_adaptive")
-        adaptive_str = "yes" if adaptive is True else ("no" if adaptive is False else "--")
         skipped = rec.get("setback_skipped_reason") or "--"
 
         row = (
@@ -1010,7 +1000,6 @@ def _print_daily_records(db: dict, n: int = 30) -> None:
             + _pad(str(mode), 6)
             + _pad(applied, 9)
             + _pad(depth_str, 8)
-            + _pad(adaptive_str, 10)
             + skipped
         )
         print(row)

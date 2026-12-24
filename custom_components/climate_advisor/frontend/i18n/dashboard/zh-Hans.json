@@ -53,7 +53,6 @@
   "dashboard.analysis.days.row.windows_open": "实际开着的窗户",
   "dashboard.analysis.days.runtime_nosplit": "{tot, number} 分钟（未记录全天的供暖/制冷拆分）",
   "dashboard.analysis.days.runtime_split": "{tot, number} 分钟（供暖 {heat, number} · 制冷 {cool, number}）",
-  "dashboard.analysis.days.setback": "{depth}{adaptive, select, yes {（自适应）} other {}}",
   "dashboard.analysis.days.setback_skipped": "已跳过（{reason}）",
   "dashboard.analysis.days.so_far": "目前 {v}",
   "dashboard.analysis.days.sub": "“明天”列显示计划今天已知的内容；空白单元格会随计划完善而补上。",

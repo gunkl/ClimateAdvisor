@@ -11,6 +11,7 @@ import asyncio
 import json
 import logging
 import sys
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -22,10 +23,10 @@ if "homeassistant" not in sys.modules:
 
     _install_ha_stubs()
 
+from custom_components.climate_advisor import briefing, i18n  # noqa: E402
 from custom_components.climate_advisor import coordinator as coord_mod  # noqa: E402
-from custom_components.climate_advisor import i18n  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
-from custom_components.climate_advisor.learning import LearningState  # noqa: E402
+from custom_components.climate_advisor.learning import DailyRecord, LearningState  # noqa: E402
 from tests.test_tou_away_vacation_coordinator import _build_coordinator as _build_tou_coordinator  # noqa: E402
 
 _MOD = "custom_components.climate_advisor.coordinator"
@@ -160,6 +161,54 @@ class TestRestoreState:
             with patch(f"{_MOD}.dt_util.now", return_value=_NOW):
                 asyncio.run(coord.async_restore_state())
             assert coord._today_record.suggestion_sent == expected
+
+    @pytest.mark.parametrize("adaptive", [True, False, None])
+    def test_today_record_saved_before_2058_keeps_its_day(self, adaptive):
+        """Issue #2058: the record of a day under way still holds the removed ``setback_was_adaptive`` on the first
+        start after the update. The day's runtime and night setback come back; the record is not dropped."""
+        rec = {
+            "date": "2026-07-11",
+            "day_type": "cool",
+            "trend_direction": "stable",
+            "suggestion_sent": None,
+            "hvac_runtime_minutes": 42.0,
+            "setback_depth_f": 6.0,
+            "setback_was_adaptive": adaptive,
+        }
+        saved = dict(rec)
+        coord = _restore_stub(_same_day_state(today_record=rec))
+        with patch(f"{_MOD}.dt_util.now", return_value=_NOW):
+            asyncio.run(coord.async_restore_state())
+        record = coord._today_record
+        assert isinstance(record, DailyRecord)
+        assert (record.hvac_runtime_minutes, record.setback_depth_f, record.suggestion_sent) == (42.0, 6.0, [])
+        assert "setback_was_adaptive" not in asdict(record)
+        assert rec == saved  # the loaded state itself is not rewritten
+
+    def test_briefing_saved_before_2058_shows_words_not_a_key(self):
+        """Issue #2058: a cold-day briefing saved with the removed "conservative setback" sentence still reads as
+        text in a home that does not run in English, after the restart that installs the update."""
+        old = i18n.Msg(
+            "briefing.cold.plan",
+            lead=i18n.Msg("briefing.cold.lead"),
+            has_colder="no",
+            colder="",
+            has_bedtime="yes",
+            bedtime=i18n.Msg(
+                "briefing.cold.bedtime_conservative",
+                target=i18n.Temp(55.0, "fahrenheit"),
+                usual=i18n.Temp(58.0, "fahrenheit"),
+            ),
+        )
+        state = {"last_text": "stored English", "last_msg": json.loads(json.dumps(old.to_wire()))}
+        coord = _restore_stub(_same_day_state(briefing_state=state))
+        with patch(f"{_MOD}.dt_util.now", return_value=_NOW):
+            asyncio.run(coord.async_restore_state())
+        briefing.ensure_catalogs()
+        assert coord._last_briefing == "stored English"
+        assert "At bedtime I'll set back to 55°F." in i18n.render(coord._last_briefing.msg, "en")
+        for lang in i18n.LANGUAGES:
+            assert "briefing.cold" not in coord._last_briefing.rendered(lang), lang
 
     def test_bad_today_record_and_bad_times_are_dropped(self, caplog):
         """A hand-edited or corrupt state file never stops the restore: the bad parts are dropped."""
@@ -359,6 +408,24 @@ class TestRestoreYesterdayRecord:
         recovered = coord.learning.record_day.call_args.args[0]
         assert recovered.suggestion_sent == ["x"]
         coord.learning.save_state.assert_called_once()
+
+    @pytest.mark.parametrize("adaptive", [True, False, None])
+    def test_yesterday_record_saved_before_2058_still_reaches_learning(self, adaptive):
+        """Issue #2058: updating overnight does not lose yesterday (its record holds a field that no longer exists)."""
+        rec = {
+            "date": "2026-07-10",
+            "day_type": "warm",
+            "trend_direction": "stable",
+            "hvac_runtime_minutes": 31.0,
+            "setback_depth_f": 3.0,
+            "setback_was_adaptive": adaptive,
+        }
+        coord = _restore_stub(self._yesterday_state(rec))
+        with patch(f"{_MOD}.dt_util.now", return_value=_NOW):
+            asyncio.run(coord.async_restore_state())
+        recovered = coord.learning.record_day.call_args.args[0]
+        assert (recovered.hvac_runtime_minutes, recovered.setback_depth_f) == (31.0, 3.0)
+        assert "setback_was_adaptive" not in asdict(recovered)
 
     def test_bad_yesterday_record_is_logged_not_raised(self, caplog):
         coord = _restore_stub(self._yesterday_state({"date": "2026-07-10", "nope": 1}))

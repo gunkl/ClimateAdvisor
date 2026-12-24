@@ -117,7 +117,6 @@ EXPECTED_KEYS = {
     "sleep_cool",
     "briefing_time",
     "learning_enabled",
-    "adaptive_setback_enabled",
     "weather_bias_enabled",
     "aggressive_savings",
     "home_toggle_entity",
@@ -129,7 +128,6 @@ EXPECTED_KEYS = {
     "temp_unit",
     "welcome_home_debounce_seconds",
     "default_tou_lead_minutes",
-    "max_setback_depth_f",
     "comfort_mode_switch_min_interval_s",
     "comfort_deadband_hot_f",
     "comfort_deadband_warm_f",
@@ -278,9 +276,6 @@ class TestDefaultsRegistry:
         """The few defaults that live as literals in the form must equal the registry value."""
         from custom_components.climate_advisor import config_flow  # noqa: PLC0415
 
-        assert (
-            CONFIG_METADATA["max_setback_depth_f"]["default"] == config_flow._DELTA_FIELDS_F["max_setback_depth_f"][2]
-        )
         for key in (
             "comfort_deadband_hot_f",
             "comfort_deadband_warm_f",

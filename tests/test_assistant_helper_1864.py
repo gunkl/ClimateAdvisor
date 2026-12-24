@@ -187,7 +187,7 @@ def test_explain_setting_gives_value_default_unit_and_where():
     assert ah.explain_setting("zone_name", TEXTS, {}, title="Upstairs")["current_value"] == "Upstairs"
     minutes = [k for k, m in CONFIG_METADATA.items() if m.get("display_transform") == "seconds_to_minutes"][0]
     assert ah.explain_setting(minutes, TEXTS, {minutes: 600})["current_unit"] == "minutes"
-    delta = ah.explain_setting("max_setback_depth_f", TEXTS, {"max_setback_depth_f": 9.0, "temp_unit": "celsius"})
+    delta = ah.explain_setting("comfort_deadband_hot_f", TEXTS, {"comfort_deadband_hot_f": 9.0, "temp_unit": "celsius"})
     assert delta["current_value"] == 5.0 and delta["current_unit"] == "celsius"
 
 

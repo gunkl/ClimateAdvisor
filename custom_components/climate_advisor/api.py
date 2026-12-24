@@ -716,8 +716,7 @@ class ClimateAdvisorStatusView(HomeAssistantView):
             # real setpoint-writing code path (apply_classification, handle_bedtime,
             # handle_pre_cool, handle_morning_wakeup, occupancy handlers) already uses — instead
             # of a third independent inline implementation of this branch. Deliberately NOT
-            # compute_bedtime_setback() (the chart/briefing's adaptive resolver, a different,
-            # documented split — see const.py's #333 changelog): this field exists to detect
+            # a formula of its own: this field exists to detect
             # divergence from what the thermostat is ACTUALLY being driven to, which is
             # select_comfort_band()'s job. Routing through it also fixes a real gap the old
             # inline branch had: it ignored occupancy mode entirely, so away/vacation setback

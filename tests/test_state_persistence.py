@@ -943,14 +943,7 @@ class TestBackwardCompatNewFields:
             "suggestion_sent": None,  # Old format was str | None
             "suggestion_response": None,
         }
-        # Normalize suggestion_sent (as coordinator does)
-        sent = old_data.get("suggestion_sent")
-        if sent is None:
-            old_data["suggestion_sent"] = []
-        elif isinstance(sent, str):
-            old_data["suggestion_sent"] = [sent]
-
-        record = DailyRecord(**old_data)
+        record = DailyRecord.from_dict(old_data)
         assert record.door_pause_by_sensor == {}
         assert record.override_details == []
         assert record.suggestion_sent == []
@@ -963,11 +956,5 @@ class TestBackwardCompatNewFields:
             "trend_direction": "stable",
             "suggestion_sent": "frequent_overrides",
         }
-        sent = old_data.get("suggestion_sent")
-        if sent is None:
-            old_data["suggestion_sent"] = []
-        elif isinstance(sent, str):
-            old_data["suggestion_sent"] = [sent]
-
-        record = DailyRecord(**old_data)
+        record = DailyRecord.from_dict(old_data)
         assert record.suggestion_sent == ["frequent_overrides"]

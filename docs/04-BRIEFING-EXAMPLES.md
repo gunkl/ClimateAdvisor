@@ -253,7 +253,7 @@ Reply ACCEPT or DISMISS to any suggestion, or ignore to keep current behavior.
 **When shown:** The thermal model has sufficient confidence (`"low"` or better) for both heating and cooling rates. The `adaptive_thermal_active=True` flag is set in the coordinator data. The adaptive timing sentence appears at the end of the briefing footer, after the "Looking ahead" paragraph.
 
 ```
-Bedtime setback and pre-heat timing are tuned to your home's actual heating performance.
+Pre-heat timing is tuned to your home's actual heating performance.
 ```
 
 This sentence is only included when `adaptive_thermal_active` is `True`. When the model is still collecting data (confidence `"none"`), the sentence is absent — no explanation of the absence is shown to avoid confusion.

@@ -48,7 +48,6 @@ from .const import (
     COMFORT_REACTIVE_RETRY_S,
     COMFORT_RECENT_COMMAND_WINDOW_S,
     COMPANION_SENSOR_OFF,
-    CONF_ADAPTIVE_SETBACK,
     CONF_AUTOMATION_GRACE_NOTIFY,
     CONF_AUTOMATION_GRACE_PERIOD,
     CONF_COMFORT_DEADBAND_COLD_F,
@@ -2362,112 +2361,6 @@ def _parse_forecast_dt(dt_str: str | None) -> datetime | None:
         return dt_util.parse_datetime(dt_str)
     except Exception:  # noqa: BLE001
         return None
-
-
-def compute_bedtime_setback(
-    config: dict,
-    thermal_model: dict | None,
-    c: DayClassification,
-) -> float:
-    """Compute bedtime setback target temperature using thermal model if available.
-
-    Uses learned heating/cooling rates to compute the maximum safe setback depth
-    that can be recovered from by wake_time. Falls back to hardcoded defaults when
-    the thermal model has insufficient data.
-
-    Returns the setback TARGET temperature (not the depth).
-
-    An explicitly configured ``sleep_heat`` / ``sleep_cool`` is returned as-is, never clamped to the
-    away setback (Issue #1366): the engine's ``select_comfort_band()`` arms the raw sleep value, and
-    the briefing and chart (this function's only consumers) must quote what the thermostat holds,
-    even when sleep heat is set below away heat or sleep cool above away cool.
-    """
-    from .const import (
-        CONF_MAX_SETBACK_DEPTH,
-        CONF_SLEEP_COOL,
-        CONF_SLEEP_HEAT,
-        DEFAULT_SETBACK_DEPTH_COOL_F,
-        DEFAULT_SETBACK_DEPTH_F,
-        MAX_SETBACK_DEPTH_F,
-        SETBACK_RECOVERY_BUFFER_MINUTES,
-    )
-
-    hvac_mode = c.hvac_mode
-
-    comfort: float  # config values are untyped (dict); the annotation types the arithmetic below
-    floor: float
-    if hvac_mode == "heat":
-        comfort = config.get("comfort_heat", DEFAULT_COMFORT_HEAT)
-        floor = config.get("setback_heat", DEFAULT_SETBACK_HEAT)
-        rate = (thermal_model or {}).get("heating_rate_f_per_hour")
-        default_depth = DEFAULT_SETBACK_DEPTH_F
-        # Explicit sleep temp takes priority over adaptive calculation
-        _explicit = config.get(CONF_SLEEP_HEAT)
-        if _explicit is not None:
-            return float(_explicit)  # Issue #1366: unclamped, the raw value select_comfort_band() arms
-    elif hvac_mode == "cool":
-        comfort = config.get("comfort_cool", DEFAULT_COMFORT_COOL)
-        floor = config.get("setback_cool", DEFAULT_SETBACK_COOL)
-        rate = (thermal_model or {}).get("cooling_rate_f_per_hour")
-        default_depth = DEFAULT_SETBACK_DEPTH_COOL_F
-        # Explicit sleep temp takes priority over adaptive calculation
-        # Note: warming-trend mid-night adjustment is handled separately by handle_pre_cool(),
-        # not here. compute_bedtime_setback() always returns the raw configured sleep temp.
-        _explicit = config.get(CONF_SLEEP_COOL)
-        if _explicit is not None:
-            return float(_explicit)  # Issue #1366: unclamped, the raw value select_comfort_band() arms
-    else:
-        _fallback: float = config.get("comfort_heat", DEFAULT_COMFORT_HEAT)
-        return _fallback
-
-    if not config.get("learning_enabled", True) or not config.get(CONF_ADAPTIVE_SETBACK, True):
-        _LOGGER.debug(
-            "Adaptive setback disabled — using default depth %.1f°F (%s mode)",
-            DEFAULT_SETBACK_DEPTH_F if hvac_mode == "heat" else DEFAULT_SETBACK_DEPTH_COOL_F,
-            hvac_mode,
-        )
-        thermal_model = {}
-        rate = None
-
-    confidence = (thermal_model or {}).get("confidence", "none")
-    if confidence == "none" or rate is None or rate <= 0:
-        depth = default_depth
-    else:
-        # Parse wake and sleep times to compute overnight duration
-        wake_str = schedule_time(config, CONF_WAKE_TIME, "06:30")
-        sleep_str = schedule_time(config, CONF_SLEEP_TIME, "22:30")
-        wake_parts = wake_str.split(":")
-        sleep_parts = sleep_str.split(":")
-        wake_minutes = int(wake_parts[0]) * 60 + int(wake_parts[1])
-        sleep_minutes = int(sleep_parts[0]) * 60 + int(sleep_parts[1])
-        if wake_minutes <= sleep_minutes:
-            wake_minutes += 24 * 60  # crosses midnight
-        overnight_minutes = wake_minutes - sleep_minutes
-        plan = sleep_plan(config)
-        night = plan.night(dt_util.now()) if plan is not None else None  # Issue #2008: the coming night's own length
-        if night is not None:
-            overnight_minutes = int((night[1] - night[0]).total_seconds() // 60)
-        available = overnight_minutes - SETBACK_RECOVERY_BUFFER_MINUTES
-        max_recoverable = rate * (available / 60.0)
-        max_depth = config.get(CONF_MAX_SETBACK_DEPTH, MAX_SETBACK_DEPTH_F)
-        _LOGGER.debug("Max setback depth: %.1f°F (config=%s)", max_depth, CONF_MAX_SETBACK_DEPTH in config)
-        depth = min(max(max_recoverable, 0.0), max_depth)
-        _adaptive_target = max(comfort - depth, floor) if hvac_mode == "heat" else min(comfort + depth, floor)
-        _LOGGER.debug(
-            "Adaptive setback: rate=%.2f°F/hr overnight=%.0fmin → depth=%.1f°F target=%.1f°F (%s mode)",
-            rate,
-            available,
-            depth,
-            _adaptive_target,
-            hvac_mode,
-        )
-
-    if hvac_mode == "heat":
-        raw = comfort - depth
-        return max(raw, floor)
-    else:  # cool
-        raw = comfort + depth
-        return min(raw, floor)
 
 
 # Issue #1371: "pre_cool" is deliberate too -- the spec (comfort-edge-selection-spec section 2) has always said a
@@ -16476,12 +16369,10 @@ class AutomationEngine:
                 self._today_record.setback_heat_applied_f = _sleep_band.floor
                 _comfort_heat_f = self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT)
                 self._today_record.setback_depth_f = abs(_comfort_heat_f - _sleep_band.floor)
-                self._today_record.setback_was_adaptive = False
             elif _sleep_band.active == "ceiling":
                 self._today_record.setback_cool_applied_f = _sleep_band.ceiling
                 _comfort_cool_f = self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)
                 self._today_record.setback_depth_f = abs(_comfort_cool_f - _sleep_band.ceiling)
-                self._today_record.setback_was_adaptive = False
         await self._apply_comfort_band(
             _sleep_band,
             reason=_R(

@@ -227,7 +227,6 @@ _AT_HOME_PROMISES = (
     "pre-cool",
     "cool the home to",
     "tonight i",
-    "conservative setback",
     "pull back down",
     "keep-it-sealed",
     "blinds",
@@ -366,10 +365,9 @@ def _violations(case: Case) -> list[str]:
                 problems.append(f"TLDR window time {t} does not reappear in the body")
         # bedtime / hold numbers: body and TLDR quote the same one
         bed_row = _TEMP_RE.findall(rows.get("Bedtime Setback", ""))
-        for pat in (r"conservative setback \u2014 (\d+)", r"set back to (\d+)"):
-            for m in re.findall(pat, body_only):
-                if not bed_row or m != bed_row[0][0]:
-                    problems.append(f"body bedtime {m} disagrees with TLDR row {rows.get('Bedtime Setback')!r}")
+        for m in re.findall(r"set back to (\d+)", body_only):
+            if not bed_row or m != bed_row[0][0]:
+                problems.append(f"body bedtime {m} disagrees with TLDR row {rows.get('Bedtime Setback')!r}")
         want_bed = {"heat": sleep_heat, "cool": sleep_cool}.get(c.hvac_mode)
         if want_bed is not None and bed_row and int(bed_row[0][0]) != round(want_bed):
             problems.append(f"Bedtime row {rows.get('Bedtime Setback')!r} is not the engine's bedtime edge {want_bed}")

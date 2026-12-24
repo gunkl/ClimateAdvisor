@@ -456,69 +456,6 @@ class TestBandScheduleReuse:
         assert result_internal, "internal computation path must still work (backward compatible)"
         assert result_with_param, "band_schedule path must produce a curve too"
 
-    def test_adaptive_sleep_floor_agrees_with_displayed_band_when_reused(self):
-        """Issue #470 bug fix: when sleep_heat/sleep_cool are NOT explicitly configured
-        and the thermal model has usable confidence, the internal recompute (pre-#470)
-        pinned sleep_heat to its own raw-clamped value, silently skipping the adaptive
-        compute_bedtime_setback() branch the DISPLAYED band uses. Passing the caller's
-        real band_schedule (built from unmodified config) must make the two agree."""
-        from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
-
-        coord_mod = _get_coordinator_module()
-        _build = coord_mod._build_predicted_indoor_future
-
-        # No sleep_heat/sleep_cool key -> compute_bedtime_setback()'s adaptive branch
-        # is reachable (not short-circuited by an "explicit" config value).
-        config = {
-            "comfort_heat": 68,
-            "comfort_cool": 76,
-            "setback_heat": 60,
-            "setback_cool": 80,
-            "wake_time": "06:30",
-            "sleep_time": "22:30",
-        }
-        solid_model = {
-            "confidence": "high",
-            "k_passive": -0.05,
-            "k_active_heat": 3.5,
-            "heating_rate_f_per_hour": 3.5,
-        }
-        from datetime import datetime
-
-        now = datetime(2026, 1, 13, 23, 0, 0, tzinfo=UTC)  # inside the sleep window
-        classification = self._classification(hvac_mode="heat", day_type="cold")
-        hourly_forecast = [{"datetime": "2026-01-14T05:00:00+00:00", "temperature": 40.0}]
-
-        with patch(
-            "custom_components.climate_advisor.coordinator.dt_util.as_local",
-            side_effect=lambda x: x,
-        ):
-            # The band get_chart_data() would actually display — built from unmodified config.
-            displayed_band = _compute_target_band_schedule(
-                [datetime(2026, 1, 14, 5, 0, 0, tzinfo=UTC)],
-                config,
-                "home",
-                now,
-                thermal_model=solid_model,
-                classification=classification,
-            )
-            _build(
-                hourly_forecast,
-                config,
-                now,
-                current_indoor_temp=65.0,
-                thermal_model=solid_model,
-                occupancy_mode="home",
-                classification=classification,
-                band_schedule=displayed_band,
-            )
-
-        # The adaptive branch must have actually run (sleep_heat != the flat default) —
-        # otherwise this test would pass vacuously without exercising the fix.
-        assert displayed_band[0]["lower"] != float(config["comfort_heat"]) - 4.0 or solid_model.get(
-            "heating_rate_f_per_hour"
-        ), "expected the adaptive compute_bedtime_setback() branch to be reachable for this scenario"
-
 
 # ---------------------------------------------------------------------------
 # TestSingleChokePointBandConsolidation  (Issue #514, Phase 2 steps 3-5)
@@ -533,11 +470,8 @@ class TestSingleChokePointBandConsolidation:
     once-per-cycle cache) must agree with the OLD internal recompute inside
     ``_build_predicted_indoor_future()`` (``band_schedule=None``, still present only
     for direct/standalone callers — see ``TestBandScheduleReuse`` above) wherever the
-    4 known divergences (config copy, dropped ``setback_modifier``, independent
-    trigger-time formula, timestamp filtering) don't actually change the result, and
-    must diverge from it in the scenario the investigation found broken — proving the
-    fix is real, not a no-op refactor. Mandatory pre-consolidation proof per the
-    plan's Assumption Audit #2.
+    known divergences (dropped ``setback_modifier``, independent trigger-time formula,
+    timestamp filtering) don't actually change the result.
     """
 
     def _classification(self, **overrides):
@@ -659,72 +593,6 @@ class TestSingleChokePointBandConsolidation:
         for ts in overlapping:
             assert new_band[ts]["lower"] == old_band[ts]["lower"], f"lower mismatch at {ts}"
             assert new_band[ts]["upper"] == old_band[ts]["upper"], f"upper mismatch at {ts}"
-
-    def test_new_resolution_diverges_from_old_fallback_when_config_copy_and_setback_modifier_matter(self):
-        """Reproduces the exact bug the investigation found: sleep_heat/sleep_cool NOT
-        explicitly configured (so the old fallback's sleep_heat/cool-overridden config
-        copy differs from the real config compute_bedtime_setback() would otherwise
-        see) plus a nonzero setback_modifier (silently dropped by the old internal
-        fallback, which never passes it to _compute_target_band_schedule() at all).
-        The new canonical resolution must NOT match the old internal fallback here —
-        the regression-catcher proving the fix changes behavior for the scenario it
-        was meant to fix, not just a no-op refactor."""
-        from datetime import datetime
-
-        coord_mod = _get_coordinator_module()
-
-        config = {
-            "comfort_heat": 68,
-            "comfort_cool": 76,
-            "setback_heat": 60,
-            "setback_cool": 80,
-            "wake_time": "06:30",
-            "sleep_time": "22:30",
-            # no sleep_heat/sleep_cool -> compute_bedtime_setback()'s adaptive branch reachable
-        }
-        classification = self._classification(setback_modifier=3.0)
-        solid_model = {
-            "confidence": "high",
-            "k_passive": -0.05,
-            "k_active_heat": 3.5,
-            "heating_rate_f_per_hour": 3.5,
-        }
-        now = datetime(2026, 1, 13, 23, 0, 0, tzinfo=UTC)  # inside the sleep window
-        hourly_forecast = [{"datetime": "2026-01-14T05:00:00+00:00", "temperature": 20.0}]
-
-        coord = self._make_coordinator(config, classification, hourly_forecast)
-
-        with patch.object(
-            coord_mod.dt_util,
-            "as_local",
-            side_effect=lambda x: x if x.tzinfo is not None else x.replace(tzinfo=UTC),
-        ):
-            old_band = self._capture_old_internal_band(
-                coord_mod,
-                hourly_forecast=hourly_forecast,
-                config=config,
-                now=now,
-                current_indoor_temp=60.0,
-                thermal_model=solid_model,
-                occupancy_mode="home",
-                classification=classification,
-            )
-            new_band = {b["ts"]: b for b in coord._build_target_band_for(now, solid_model)}
-
-        overlapping = set(old_band) & set(new_band)
-        assert overlapping, "old and new paths must share at least one timestamp to compare"
-        mismatches = [
-            ts
-            for ts in overlapping
-            if new_band[ts]["lower"] != old_band[ts]["lower"] or new_band[ts]["upper"] != old_band[ts]["upper"]
-        ]
-        assert mismatches, (
-            "expected the new canonical resolution to diverge from the OLD internal "
-            "fallback for this scenario (unmodified config + real setback_modifier vs "
-            "the fallback's sleep_heat/cool-overridden config copy + dropped modifier) "
-            "— if this now passes vacuously, the divergence-inducing inputs no longer "
-            "actually diverge and this test's premise needs re-checking"
-        )
 
     def test_resolve_target_band_schedule_caches_same_value_build_target_band_for_returns(self):
         """_resolve_target_band_schedule() (the once-per-cycle cache consumed by the

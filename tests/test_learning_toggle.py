@@ -17,12 +17,8 @@ if "homeassistant" not in sys.modules:
 
 from custom_components.climate_advisor.automation import (
     AutomationEngine,
-    compute_bedtime_setback,
 )
-from custom_components.climate_advisor.classifier import DayClassification
 from custom_components.climate_advisor.const import (
-    DEFAULT_SETBACK_DEPTH_COOL_F,
-    DEFAULT_SETBACK_DEPTH_F,
     MAX_WEATHER_BIAS_APPLY_F,
     MIN_WEATHER_BIAS_APPLY_F,
 )
@@ -46,46 +42,6 @@ _BASE_CONFIG = {
     "sleep_time": "22:00",
     "temp_unit": "fahrenheit",
 }
-
-_HIGH_CONFIDENCE_THERMAL_MODEL = {
-    "confidence": "high",
-    "heating_rate_f_per_hour": 5.0,
-    "cooling_rate_f_per_hour": 4.0,
-    "observation_count_heat": 25,
-    "observation_count_cool": 20,
-}
-
-
-def _make_classification(
-    *,
-    hvac_mode: str = "heat",
-    setback_modifier: float = 0.0,
-    trend_direction: str = "cooling",
-    pre_condition: bool = True,
-    pre_condition_target: float = 2.0,
-) -> DayClassification:
-    c = object.__new__(DayClassification)
-    c.__dict__.update(
-        {
-            "day_type": "cold",
-            "trend_direction": trend_direction,
-            "trend_magnitude": 10.0,
-            "today_high": 40.0,
-            "today_low": 25.0,
-            "tomorrow_high": 38.0,
-            "tomorrow_low": 22.0,
-            "hvac_mode": hvac_mode,
-            "pre_condition": pre_condition,
-            "pre_condition_target": pre_condition_target,
-            "windows_recommended": False,
-            "window_open_time": None,
-            "window_close_time": None,
-            "setback_modifier": setback_modifier,
-            "window_opportunity_morning": False,
-            "window_opportunity_evening": False,
-        }
-    )
-    return c
 
 
 def _make_hass() -> MagicMock:
@@ -157,30 +113,6 @@ class TestLearningEnabledToggle:
         assert coordinator._pending_observations == {}, (
             "_start_hvac_observation should not create any observation when learning_enabled=False"
         )
-
-    def test_compute_bedtime_setback_uses_default_when_learning_disabled(self):
-        """compute_bedtime_setback() returns default depth when learning_enabled=False."""
-        config = dict(_BASE_CONFIG, learning_enabled=False)
-        c = _make_classification(hvac_mode="heat")
-
-        result = compute_bedtime_setback(config, _HIGH_CONFIDENCE_THERMAL_MODEL, c)
-
-        # learning_enabled=False → ignore model, use DEFAULT_SETBACK_DEPTH_F=4.0
-        # target = comfort_heat(70) - DEFAULT_SETBACK_DEPTH_F(4.0) = 66.0
-        expected = config["comfort_heat"] - DEFAULT_SETBACK_DEPTH_F
-        assert result == pytest.approx(expected)
-
-    def test_compute_bedtime_setback_uses_default_when_learning_disabled_cool(self):
-        """compute_bedtime_setback() cool mode returns default depth when learning_enabled=False."""
-        config = dict(_BASE_CONFIG, learning_enabled=False)
-        c = _make_classification(hvac_mode="cool")
-
-        result = compute_bedtime_setback(config, _HIGH_CONFIDENCE_THERMAL_MODEL, c)
-
-        # learning_enabled=False → ignore model, use DEFAULT_SETBACK_DEPTH_COOL_F=3.0
-        # target = comfort_cool(75) + DEFAULT_SETBACK_DEPTH_COOL_F(3.0) = 78.0
-        expected = config["comfort_cool"] + DEFAULT_SETBACK_DEPTH_COOL_F
-        assert result == pytest.approx(expected)
 
     def test_weather_bias_skipped_when_learning_disabled(self, tmp_path: Path):
         """When learning_enabled=False, weather bias correction is not applied."""

@@ -2337,7 +2337,7 @@ SETUP_WARNING_EXCLUSIONS: Final[dict[str, str]] = {
     "schedule_start_end_equal": _BLOCKS_SAVE,
     # Issue #2055: only a newly picked schedule is refused; one that turns empty or unreadable later has its own notice.
     "awake_schedule_empty": "blocks a new pick; a saved schedule that turns empty raises awake_schedule_check",
-    "awake_schedule_unreadable": "blocks a new pick; a saved one that cannot be read is reported as a missing entity",
+    "awake_schedule_unreadable": "blocks a new pick; a saved one that turns unreadable raises awake_schedule_check",
     "schedule_on_arrival_choose": _BLOCKS_SAVE,
     "shadow_same_as_primary": _BLOCKS_SAVE,
     "thresholds_must_be_ascending": _BLOCKS_SAVE,

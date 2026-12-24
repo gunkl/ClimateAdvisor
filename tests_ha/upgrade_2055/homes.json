@@ -32,7 +32,23 @@
      "wake_time": "06:30:00",
      "sleep_time": "20:30:00",
      "briefing_time": "06:00:00",
-     "briefing_notifications_enabled": true
+     "briefing_notifications_enabled": true,
+     "primary_engine": "v4",
+     "shadow_engine": "none",
+     "learning_enabled": true,
+     "adaptive_setback_enabled": true,
+     "weather_bias_enabled": true,
+     "default_tou_lead_minutes": 45.0,
+     "max_setback_depth_f": 4.0,
+     "aggressive_savings": false,
+     "humid_overcool_enabled": false,
+     "comfort_mode_switch_min_interval_s": 600.0,
+     "comfort_deadband_hot_f": 5.0,
+     "comfort_deadband_warm_f": 2.0,
+     "comfort_deadband_mild_f": 2.0,
+     "comfort_deadband_cool_f": 2.0,
+     "comfort_deadband_cold_f": 5.0,
+     "comfort_family_recency_window_min": 120.0
     },
     "options": {}
    }
@@ -776,7 +792,24 @@
      "wake_time": "06:30:00",
      "sleep_time": "20:30:00",
      "briefing_time": "06:00:00",
-     "briefing_notifications_enabled": true
+     "briefing_notifications_enabled": true,
+     "primary_engine": "v4",
+     "shadow_engine": "none",
+     "learning_enabled": true,
+     "adaptive_setback_enabled": true,
+     "weather_bias_enabled": true,
+     "default_tou_lead_minutes": 45.0,
+     "max_setback_depth_f": 4.0,
+     "aggressive_savings": false,
+     "humid_overcool_enabled": false,
+     "emitter_overshoot_control": false,
+     "comfort_mode_switch_min_interval_s": 600.0,
+     "comfort_deadband_hot_f": 5.0,
+     "comfort_deadband_warm_f": 2.0,
+     "comfort_deadband_mild_f": 2.0,
+     "comfort_deadband_cool_f": 2.0,
+     "comfort_deadband_cold_f": 5.0,
+     "comfort_family_recency_window_min": 120.0
     },
     "options": {}
    }
@@ -1902,7 +1935,24 @@
      "briefing_time": "06:00:00",
      "briefing_notifications_enabled": true,
      "awake_start_early": true,
-     "awake_schedule_entity": "schedule.family_awake"
+     "awake_schedule_entity": "schedule.family_awake",
+     "primary_engine": "v4",
+     "shadow_engine": "none",
+     "learning_enabled": true,
+     "adaptive_setback_enabled": true,
+     "weather_bias_enabled": true,
+     "default_tou_lead_minutes": 45.0,
+     "max_setback_depth_f": 4.0,
+     "aggressive_savings": false,
+     "humid_overcool_enabled": false,
+     "emitter_overshoot_control": false,
+     "comfort_mode_switch_min_interval_s": 600.0,
+     "comfort_deadband_hot_f": 5.0,
+     "comfort_deadband_warm_f": 2.0,
+     "comfort_deadband_mild_f": 2.0,
+     "comfort_deadband_cool_f": 2.0,
+     "comfort_deadband_cold_f": 5.0,
+     "comfort_family_recency_window_min": 120.0
     },
     "options": {}
    }

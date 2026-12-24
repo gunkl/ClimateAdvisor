@@ -104,18 +104,19 @@ class Home:
     start: datetime = WINTER
     radiators: bool = False
     automation: tuple[tuple[int, str, str, str], ...] = field(default=())
+    learning_page: bool = False  # the learning settings page was saved once: Adaptive Setback on, depth 4 (Issue #2058)
 
 
 HOMES: dict[str, Home] = {
     # v1.0.66 has no Awake Schedule and no Start Early.
-    "v66 plain times": Home(V66),
+    "v66 plain times": Home(V66, learning_page=True),
     "v66 plain times, summer": Home(V66, start=SUMMER),
     "v66 plain times, radiators": Home(V66, radiators=True),
     "v66 automation sets the times": Home(V66, automation=AUTOMATION),
     "v66 clocks go forward": Home(V66, start=CLOCK_FORWARD),
     "v66 clocks go back": Home(V66, start=CLOCK_BACK),
     # v1.0.115, no Awake Schedule.
-    "plain times": Home(V115),
+    "plain times": Home(V115, learning_page=True),
     "plain times, start early": Home(V115, start_early=True),
     "plain times, start early, summer": Home(V115, start_early=True, start=SUMMER),
     "plain times, start early, radiators": Home(V115, start_early=True, radiators=True),
@@ -125,7 +126,7 @@ HOMES: dict[str, Home] = {
     "automation sets the times, start early": Home(V115, start_early=True, automation=AUTOMATION),
     # v1.0.115, Awake Schedule.
     "every day drawn": Home(V115, WEEKDAY_WEEKEND, automation=AUTOMATION[:1]),  # which is refused
-    "every day drawn, start early": Home(V115, WEEKDAY_WEEKEND, start_early=True),
+    "every day drawn, start early": Home(V115, WEEKDAY_WEEKEND, start_early=True, learning_page=True),
     "every day drawn, start early, summer": Home(V115, WEEKDAY_WEEKEND, start_early=True, start=SUMMER),
     "missing day": Home(V115, MISSING_SUNDAY),
     "missing day, start early": Home(V115, MISSING_SUNDAY, start_early=True),
@@ -184,11 +185,19 @@ async def _nothing(_self: Any) -> None:
 
 @contextmanager
 def without_record_keeping() -> Any:
-    """Leave out two things that only write records and are half of the run time: the check that Climate Advisor kept
-    its promises, and the archive of the shadow predictions. Neither decides anything."""
+    """Leave out what only shows or records things: the entities' states, the plan drawn on the dashboard, the check
+    that Climate Advisor kept its promises, the archive of the shadow predictions, and saving files during the week.
+    None of it decides anything: all 30 weeks came out the same with it left in, on the old releases and on 1.0.120."""
+    from custom_components.climate_advisor.chart_log import ChartStateLog
     from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator as Coordinator
+    from custom_components.climate_advisor.learning import LearningEngine
 
     with (
+        patch.object(Coordinator, "async_update_listeners", lambda _self: None),
+        patch.object(Coordinator, "_timeline_shadow_run", lambda _self, _trigger: None),
+        patch.object(Coordinator, "_async_save_state", _nothing),
+        patch.object(ChartStateLog, "save", lambda _self: None),
+        patch.object(LearningEngine, "save_state", lambda _self: None),
         patch.object(Coordinator, "_tick_household_promises", lambda _self: None),
         patch.object(Coordinator, "_v4_shadow_cycle", _nothing),
     ):
@@ -231,6 +240,7 @@ async def start_house(hass: Any, freezer: Any, tmp_path: Path, home: Home, saved
         home.start == SUMMER
     )  # warm nights, but no day hot enough for an overnight pre-cool, which outranks Start early
     number_timers(hass.loop)
+    hass.bus._debug = False  # noqa: SLF001 - read once, before ``quick`` switched debug lines off
     hass.loop.set_debug(False)  # a traceback per callback doubles the run time
     async_mock_service(hass, "notify", "send_email")
     entry = saved["entry"]
@@ -301,7 +311,8 @@ async def advance_to(house: Any, when: datetime) -> None:
     """Turn the clock on to ``when`` in steps of half an hour, one second past it.
 
     Every schedule time here is on a half hour, so wake-ups and bedtimes are met to the second; anything else (an early
-    start) is met within 30 minutes. A week is 336 steps instead of the 20,000 of ``House.advance``.
+    start) is met within 30 minutes. A week is 336 steps instead of the 20,000 of ``House.advance``. Longer steps do not
+    work: the simulated heating runs for a whole step and overshoots, which changes what the home does.
     """
     while (now := dt_util.utcnow()) < when:
         mark = datetime.fromtimestamp((now.timestamp() // STEP_S + 1) * STEP_S + 1, UTC)

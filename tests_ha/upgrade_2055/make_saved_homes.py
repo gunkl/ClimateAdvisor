@@ -2,7 +2,7 @@
 
 Not part of the test tier (pytest does not collect this file name on its own). To make the file again, unpack the two
 releases into a scratch folder and run this for each, with that release's integration in place of this one (first the
-day before the update, then the week; about half an hour in all):
+day before the update, then the week; about ten minutes in all):
 
     for tag in v1.0.66 v1.0.115; do
         mkdir -p $SCRATCH/$tag && git archive $tag custom_components | tar -x -C $SCRATCH/$tag
@@ -130,6 +130,8 @@ async def _save_on_the_old_release(hass, freezer, folder, hass_storage, home: h.
         schedule["awake_start_early"] = True
     if schedule:
         await _change_settings(hass, "schedule", schedule)
+    if home.learning_page:
+        await _change_settings(hass, "advanced", {"max_setback_depth_f": 4.0})
     if home.radiators:
         await _change_settings(hass, "core", {"heating_system": "radiators"})
         await house.restart(settle=True)  # the page asks for a reload

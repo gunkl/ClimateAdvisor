@@ -15,6 +15,7 @@ fix the change, or take it to the owner, who decides whether the release notes a
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import datetime, timedelta
 
 import pytest
@@ -24,10 +25,10 @@ from tests_ha.upgrade_2055.homes import quick  # noqa: F401 - a fixture
 
 pytestmark = [pytest.mark.house, pytest.mark.slow]
 
-NO_SCHEDULE = "Start early was on without an Awake Schedule and did nothing; it may now start before the wake-up time"
-UNREADABLE = "Start early was on and the schedule is gone; it may now start before the normal wake-up time"
+NO_SCHEDULE = "Start early was on without an Awake Schedule and did nothing; it now starts before the wake-up time"
+UNREADABLE = "Start early was on and the schedule is gone; it now starts before the normal wake-up time"
 
-# THE ONLY HOMES ALLOWED TO DIFFER once #2054 and #2055 are merged, and the only way they may: heating or cooling for a
+# THE ONLY HOMES ALLOWED TO DIFFER (Issues #2054 and #2055), and the only way they may: heating or cooling for a
 # wake-up may start 30 minutes to 4 hours before it. Their wake-ups and bedtimes may not move, nor may the temperature
 # at any other time. Every other home must not notice the update at all.
 MAY_START_EARLY: dict[str, str] = {
@@ -136,7 +137,7 @@ def test_the_table_names_exactly_the_homes_whose_start_early_did_nothing() -> No
     kept = h.load()
     assert list(kept) == list(h.HOMES)
     ready = {name: _mornings_ready(kept[name]["week"]) for name, home in h.HOMES.items() if home.start_early}
-    assert [name for name, mornings in ready.items() if mornings == 0] == list(MAY_START_EARLY)
+    assert {name for name, mornings in ready.items() if mornings == 0} == set(MAY_START_EARLY)
     assert all(h.HOMES[name].week is None or h.HOMES[name].schedule_deleted for name in MAY_START_EARLY)
     # The simulation does show an early start: this home had it working before the update.
     assert ready["every day drawn, start early"] == 7
@@ -153,9 +154,31 @@ def test_the_saved_homes_are_what_the_old_release_writes(name) -> None:
     else:
         assert awake == {"awake_schedule_entity": h.SCHEDULE, "awake_start_early": home.start_early}
     assert (data["wake_time"], data["sleep_time"]) == (h.WAKE, h.BED)
+    removed = {key: data[key] for key in ("adaptive_setback_enabled", "max_setback_depth_f") if key in data}
+    assert removed == ({"adaptive_setback_enabled": True, "max_setback_depth_f": 4.0} if home.learning_page else {})
 
 
-@pytest.mark.timeout(900)  # a loaded machine; about 20 s alone
+@pytest.mark.parametrize("name", [n for n, home in h.HOMES.items() if home.learning_page])
+async def test_the_day_under_way_is_kept(hass, freezer, tmp_path, quick, name) -> None:  # noqa: F811
+    """Settings and a day's record with the removed Adaptive Setback in them (Issue #2058) load, and the day goes on."""
+    saved = h.load()[name]["saved"]
+    state = next(f for n, f in saved["files"].items() if n.startswith("climate_advisor_state_"))
+    before = state["today_record"]
+    assert "setback_was_adaptive" in before
+    freezer.move_to(h.HOMES[name].start)
+    house = await h.start_house(hass, freezer, tmp_path, h.HOMES[name], saved, h.HOMES[name].start)
+    try:
+        after = asdict(house.coordinator._today_record)  # noqa: SLF001
+    finally:
+        await house.close()
+    assert after["date"] == before["date"]
+    assert before["hvac_runtime_minutes"] > 0, "nothing to lose: the home had not heated yet"
+    lost = {k: v for k, v in before.items() if k in after and isinstance(v, int | float) and after[k] < v}
+    assert not lost, "the day started again from nothing"
+    assert set(before) - set(after) == {"setback_was_adaptive"}
+
+
+@pytest.mark.timeout(900)  # a loaded machine; 5 s alone, radiators 25 s
 @pytest.mark.parametrize("name", h.HOMES)
 async def test_the_week_after_the_update(hass, freezer, tmp_path, hass_storage, quick, name) -> None:  # noqa: F811
     kept = h.load()[name]
@@ -166,6 +189,6 @@ async def test_the_week_after_the_update(hass, freezer, tmp_path, hass_storage, 
     assert new["beds"] == old["beds"], "a bedtime moved: nobody's may"
     assert new["refused"] == old["refused"]
     if name in MAY_START_EARLY:
-        early_starts(old, new)
+        assert early_starts(old, new), "Start early is on and still does nothing"
     else:
         assert new["thermostat"] == old["thermostat"], "the thermostat was told something else, or at another time"

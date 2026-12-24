@@ -45,6 +45,7 @@
   "notify.fireplace_margin": "{where, select, room {壁爐房間} other {室內}}目前為 {temp}，高於舒適溫度範圍（{ceiling}）。打開通往其他房間的門或讓爐火變小即可降溫。",
   "notify.fireplace_rising": "{where, select, room {壁爐房間} other {室內}}目前為 {temp}，而且仍在上升，高於舒適溫度範圍（{ceiling}）。",
   "notify.fireplace_signal_lost": "Climate Advisor 無法讀取壁爐訊號（{entity}）。{locked, select, yes {在重新讀取到之前，Climate Advisor 會將壁爐視為仍在燃燒：暖氣維持離家溫度，不開冷氣，不開全屋換氣扇。} burning {在重新讀取到之前，Climate Advisor 會將壁爐視為仍在燃燒：不開冷氣，不開全屋換氣扇。} other {在重新讀取到之前，Climate Advisor 會將壁爐視為已關閉。}}請檢查該訊號。",
+  "notify.fireplace_stove_sensor": "壁爐房間感測器（{entity}）顯示 {temp}，看起來它裝在爐子上，而不是在房間裡。Climate Advisor 現在改用另一個感測器來發出高溫提醒。如需該房間的提醒，請選擇遠離爐火的感測器。",
   "notify.grace_expired_automation": "自動化寬限期（{minutes, plural, other {# 分鐘}}）已結束。空調系統現在會正常回應門窗感測器的變化。",
   "notify.grace_expired_manual": "您對溫控器的手動變更已到期，Climate Advisor 已恢復自動控制。",
   "notify.grace_repause": "寬限期已結束，但仍有門窗開著，空調系統已再次暫停。",

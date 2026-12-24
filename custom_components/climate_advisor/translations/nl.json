@@ -682,6 +682,7 @@
           "push_grace_expired": "Push: pauze verlopen",
           "push_grace_repause": "Push: HVAC opnieuw gepauzeerd",
           "push_fireplace": "Push: haard",
+          "push_fireplace_heat": "Push: hittemeldingen haard",
           "push_hvac_output_stall": "Push: huis buiten comfort",
           "push_override_self_resolved": "Push: korte wijziging genegeerd",
           "push_indoor_blind_fan": "Push: ventilator zonder meting",
@@ -692,6 +693,7 @@
           "email_occupancy_home": "E-mail: welkom thuis",
           "email_entity_health": "E-mail: entiteit niet gevonden",
           "email_fireplace": "E-mail: haard",
+          "email_fireplace_heat": "E-mail: hittemeldingen haard",
           "email_override_self_resolved": "E-mail: korte wijziging genegeerd",
           "email_indoor_blind_fan": "E-mail: ventilator zonder meting"
         },
@@ -706,6 +708,7 @@
           "push_grace_expired": "Stuur een pushnotificatie als een pauze afloopt. De instellingen voor handmatige en automatische pauze kiezen welke pauzes überhaupt melden.",
           "push_grace_repause": "Stuur een pushnotificatie als de HVAC opnieuw pauzeert omdat een deur of raam nog open is.",
           "push_fireplace": "Stuur een pushnotificatie over de haard: de kamer bij of boven de bovengrens van je comfortbereik, erg warm, het vuursignaal kwijt of de haard uitgezet. Geldt voor elke haardmelding.",
+          "push_fireplace_heat": "Stuur een pushnotificatie als de kamer te warm of erg heet wordt terwijl het vuur brandt. Zet dit uit om alleen deze meldingen te stoppen en de andere haardmeldingen te houden. 'Push: haard' moet aan staan.",
           "push_hvac_output_stall": "Stuur een pushnotificatie als het huis al uren buiten je comfortbereik is en verwarming of koeling niet heeft gedraaid. Deze melding wordt nooit gemaild.",
           "push_override_self_resolved": "Stuur een pushnotificatie als een thermostaatwijziging binnen de bevestigingstijd vanzelf terugging, zodat Climate Advisor die niet als jouw wijziging zag.",
           "push_indoor_blind_fan": "Stuur een pushnotificatie als de ventilator draait zonder binnentemperatuur, als Climate Advisor hem daarom stopt en als de meting terugkomt.",
@@ -716,6 +719,7 @@
           "email_occupancy_home": "Stuur een e-mail als iemand thuiskomt.",
           "email_entity_health": "Stuur een e-mail als een geconfigureerde entiteit (thermostaat, weerbron, sensor, ventilator, schakelaar of notificatieservice) wordt verwijderd of niet meer reageert.",
           "email_fireplace": "Stuur een e-mail bij elke haardmelding (dezelfde meldingen als de push).",
+          "email_fireplace_heat": "Stuur een e-mail bij dezelfde hittemeldingen. 'E-mail: haard' moet aan staan.",
           "email_override_self_resolved": "Stuur een e-mail als een thermostaatwijziging binnen de bevestigingstijd vanzelf terugging.",
           "email_indoor_blind_fan": "Stuur een e-mail bij dezelfde meldingen over de ventilator zonder binnenmeting als de push."
         }

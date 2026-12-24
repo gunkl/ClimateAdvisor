@@ -146,6 +146,7 @@ from .const import (
     NAT_VENT_REACTIVATION_LOCKOUT_S,
     NAT_VENT_RECENT_HEAT_WINDOW_H,
     NOTIFICATION_ALWAYS_ON,
+    NOTIFICATION_PARENTS,
     OCCUPANCY_AWAY,
     OCCUPANCY_GUEST,
     OCCUPANCY_HOME,
@@ -4345,8 +4346,10 @@ class AutomationEngine:
         # Issue #1881: the per-type switches (const.NOTIFICATION_SWITCHES), missing = on. Safety notices
         # (NOTIFICATION_ALWAYS_ON) have no switch and are always sent.
         always_on = notification_type in NOTIFICATION_ALWAYS_ON
-        push_on = always_on or bool(self.config.get(f"push_{notification_type}", True))
-        email_on = always_on or bool(self.config.get(f"email_{notification_type}", True))
+        # Issue #1897: a type under a wider one is sent only while the wider switch is on too.
+        types = (notification_type, NOTIFICATION_PARENTS.get(notification_type, notification_type))
+        push_on = always_on or all(bool(self.config.get(f"push_{t}", True)) for t in types)
+        email_on = always_on or all(bool(self.config.get(f"email_{t}", True)) for t in types)
         service_name = self.notify_service.split(".")[-1] if "." in self.notify_service else self.notify_service
         # Issue #1133 M3: a notification is never load-bearing. A failing notify service used to raise out of
         # _pause_for_door_window_action() AFTER set_hvac_mode(off) and BEFORE the pause was recorded, leaving

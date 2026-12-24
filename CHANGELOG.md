@@ -3,6 +3,16 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.123] — 2026-12-23
+
+### Added
+- **Switches for the fireplace heat alerts** (#1897). Turn off Push or Email: Fireplace Heat Alerts to stop only the "getting hot" alerts and keep the other fireplace notices. If you had turned the Fireplace notices off, nothing changes.
+
+### Fixed
+- **A wood stove no longer sends "very hot" alerts all evening** (#1897). A small dip in the reading used to cancel the 30-minute limit. The alert now comes once per fire, and again only if the room gets 5 °F (3 °C) hotter.
+- **A sensor on the stove is recognised** (#1897). When the Fireplace Room Sensor reads 120 °F (49 °C) or more, Climate Advisor explains it once and uses another sensor for the heat alerts. The blower still runs from it.
+- **A fireplace signal that keeps dropping out is announced at most once an hour** (#1897), not at every dropout.
+
 ## [1.0.122] — 2026-12-23
 
 ### Changed

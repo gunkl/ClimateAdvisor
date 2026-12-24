@@ -45,6 +45,7 @@
   "notify.fireplace_margin": "It's {temp} {where, select, room {in the fireplace room} other {in the house}}, above your comfort range ({ceiling}). Opening the doors to other rooms or letting the fire burn down will cool it.",
   "notify.fireplace_rising": "It's {temp} {where, select, room {in the fireplace room} other {in the house}} and still rising, above your comfort range ({ceiling}).",
   "notify.fireplace_signal_lost": "Climate Advisor can't read the fireplace signal ({entity}). {locked, select, yes {Until it reads again, Climate Advisor treats the fireplace as still burning: heating at the Away temperature, no cooling, no whole-house fan.} burning {Until it reads again, Climate Advisor treats the fireplace as still burning: no cooling, no whole-house fan.} other {Until it reads again, Climate Advisor treats the fireplace as off.}} Please check the signal.",
+  "notify.fireplace_stove_sensor": "The Fireplace Room Sensor ({entity}) reads {temp}, so it seems to be on the stove, not in the room. Climate Advisor now reads another sensor for its heat alerts. For alerts about that room, choose a sensor away from the fire.",
   "notify.grace_expired_automation": "Automation grace period expired ({minutes, plural, one {# minute} other {# minutes}}). HVAC will now respond normally to door/window sensor changes.",
   "notify.grace_expired_manual": "Your manual thermostat override has expired. Climate Advisor has resumed automated control.",
   "notify.grace_repause": "Grace period expired but a door/window is still open. HVAC has been paused again.",

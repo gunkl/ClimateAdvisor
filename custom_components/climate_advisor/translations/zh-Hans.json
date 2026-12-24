@@ -682,6 +682,7 @@
           "push_grace_expired": "推送：暂停期已结束",
           "push_grace_repause": "推送：空调再次暂停",
           "push_fireplace": "推送：壁炉",
+          "push_fireplace_heat": "推送：壁炉高温提醒",
           "push_hvac_output_stall": "推送：室温偏离舒适范围",
           "push_override_self_resolved": "推送：短暂更改已忽略",
           "push_indoor_blind_fan": "推送：风扇无室内读数",
@@ -692,6 +693,7 @@
           "email_occupancy_home": "邮件：欢迎回家",
           "email_entity_health": "邮件：未找到实体",
           "email_fireplace": "邮件：壁炉",
+          "email_fireplace_heat": "邮件：壁炉高温提醒",
           "email_override_self_resolved": "邮件：短暂更改已忽略",
           "email_indoor_blind_fan": "邮件：风扇无室内读数"
         },
@@ -706,6 +708,7 @@
           "push_grace_expired": "暂停期结束时发送推送通知。哪些暂停期会通知，由手动和自动暂停结束的设置决定。",
           "push_grace_repause": "因门窗仍然打开而再次暂停空调时，发送推送通知。",
           "push_fireplace": "发送有关壁炉的推送通知：房间接近或超过舒适范围上限、非常热、火焰信号丢失或壁炉被关闭。涵盖所有壁炉通知。",
+          "push_fireplace_heat": "炉火燃烧时，如果房间过热或非常热，发送推送通知。关闭后只停止这些提醒，其他壁炉通知仍会发送。需要开启“推送：壁炉”。",
           "push_hvac_output_stall": "房屋数小时偏离舒适范围而制热或制冷没有运行时，发送推送通知。此通知从不通过电子邮件发送。",
           "push_override_self_resolved": "温控器的更改在确认时间内自行恢复，因此 Climate Advisor 未将其视为您的更改时，发送推送通知。",
           "push_indoor_blind_fan": "风扇在无法读取室内温度时运行、Climate Advisor 因此将其停止，以及读数恢复时，发送推送通知。",
@@ -716,6 +719,7 @@
           "email_occupancy_home": "有人到家时，发送电子邮件。",
           "email_entity_health": "已配置的实体（恒温器、天气来源、传感器、风扇、开关或通知服务）被移除或停止响应时，发送电子邮件。",
           "email_fireplace": "每条壁炉通知都发送电子邮件（与推送相同的通知）。",
+          "email_fireplace_heat": "同样的高温提醒也发送电子邮件。需要开启“邮件：壁炉”。",
           "email_override_self_resolved": "温控器的更改在确认时间内自行恢复时，发送电子邮件。",
           "email_indoor_blind_fan": "以电子邮件发送与推送相同的风扇无室内读数通知。"
         }

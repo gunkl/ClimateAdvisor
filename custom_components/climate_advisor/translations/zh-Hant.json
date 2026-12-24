@@ -682,6 +682,7 @@
           "push_grace_expired": "推播：寬限期結束",
           "push_grace_repause": "推播：空調再次暫停",
           "push_fireplace": "推播：壁爐",
+          "push_fireplace_heat": "推播：壁爐高溫提醒",
           "push_hvac_output_stall": "推播：室溫超出舒適範圍",
           "push_override_self_resolved": "推播：短暫變更已忽略",
           "push_indoor_blind_fan": "推播：風扇無室內讀數",
@@ -692,6 +693,7 @@
           "email_occupancy_home": "電子郵件：歡迎回家",
           "email_entity_health": "電子郵件：找不到實體",
           "email_fireplace": "電子郵件：壁爐",
+          "email_fireplace_heat": "電子郵件：壁爐高溫提醒",
           "email_override_self_resolved": "電子郵件：短暫變更已忽略",
           "email_indoor_blind_fan": "電子郵件：風扇無室內讀數"
         },
@@ -706,6 +708,7 @@
           "push_grace_expired": "寬限期結束時傳送推播通知。哪些寬限期會通知，由手動與自動寬限期結束的設定決定。",
           "push_grace_repause": "因門窗仍然開著而再次暫停空調時，傳送推播通知。",
           "push_fireplace": "傳送有關壁爐的推播通知：房間接近或超過舒適範圍上限、非常熱、火焰訊號遺失或壁爐被關閉。涵蓋所有壁爐通知。",
+          "push_fireplace_heat": "爐火燃燒時，如果房間過熱或非常熱，傳送推播通知。關閉後只停止這些提醒，其他壁爐通知仍會傳送。需要開啟「推播：壁爐」。",
           "push_hvac_output_stall": "房屋數小時超出舒適範圍，而暖氣或冷氣沒有運轉時，傳送推播通知。此通知一律不以電子郵件傳送。",
           "push_override_self_resolved": "溫控器的變更在確認時間內自行恢復，因此 Climate Advisor 未將其視為您的變更時，傳送推播通知。",
           "push_indoor_blind_fan": "風扇在無法讀取室內溫度時運轉、Climate Advisor 因此將其停止，以及讀數恢復時，傳送推播通知。",
@@ -716,6 +719,7 @@
           "email_occupancy_home": "當有人回到家時，傳送電子郵件。",
           "email_entity_health": "當已設定的實體（溫控器、氣象來源、感測器、風扇、開關或通知服務）被移除或停止回應時，傳送電子郵件。",
           "email_fireplace": "每則壁爐通知都傳送電子郵件（與推播相同的通知）。",
+          "email_fireplace_heat": "同樣的高溫提醒也傳送電子郵件。需要開啟「電子郵件：壁爐」。",
           "email_override_self_resolved": "溫控器的變更在確認時間內自行恢復時，傳送電子郵件。",
           "email_indoor_blind_fan": "以電子郵件傳送與推播相同的風扇無室內讀數通知。"
         }

@@ -1123,7 +1123,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             GuideStep(("push_fireplace", "email_fireplace"), "Optional: the fireplace notices."),
             GuideStep(
                 ("push_fireplace_heat", "email_fireplace_heat"),
-                "Optional: turn off only the alerts that the room is getting hot.",
+                "Optional: turn off only the alerts that the room is getting hot. The very hot alert comes once per "
+                "fire, and again only if the room gets another 5 degrees Fahrenheit (3 Celsius) hotter.",
             ),
         ),
         doc="docs/configuration-options.md#fireplace-or-wood-stove-issue-1545",
@@ -1768,6 +1769,12 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "in your own price and what your equipment uses per hour."
             ),
             GuideStep(
+                note="The hours start from zero every night. Heating and cooling show unknown until the thermostat has "
+                "reported a heating or cooling run; a thermostat that never reports one cannot be counted. The fan's "
+                "hours are the whole-house fan's, or without one the thermostat's blower while it neither heats nor "
+                "cools."
+            ),
+            GuideStep(
                 ("energy_rate", "heat_power_kw", "cool_power_kw"),
                 note="Only for a quick electricity figure on the Analysis tab, at one price: fill in these three.",
             ),
@@ -1781,6 +1788,10 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "How much money did it use today?",
             "How do I work out my gas cost?",
             "How many hours did the heating run today?",
+            "How long did the AC run today?",
+            "How many hours did the fan run today?",
+            "Why is the heating runtime unknown?",
+            "What did heating cost this month?",
             "My electricity price changes every hour",
         ),
     ),

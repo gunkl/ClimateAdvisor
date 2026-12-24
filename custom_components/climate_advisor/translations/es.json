@@ -530,7 +530,7 @@
           "wake_time": "La hora a la que tu hogar suele despertarse. A esa hora, Climate Advisor cambia a tu temperatura de confort.",
           "sleep_time": "La hora a la que tu hogar suele irse a dormir. A esa hora, Climate Advisor cambia a tu temperatura de ausencia/sueño.",
           "awake_schedule_entity": "Opcional. Un horario de Home Assistant que está activado mientras tu hogar está despierto, para que cada día tenga sus propias horas: el inicio de un bloque es la hora de despertarse de ese día y su final es la hora de dormir. Si la hora de dormir es después de medianoche, continúa el bloque en el día siguiente. Los huecos de menos de 3 horas se ignoran. Un día sin bloque usa la hora de despertarse y la hora de dormir.",
-          "awake_start_early": "Desactivado: la calefacción o la refrigeración empieza a la hora de despertarse. Activado: empieza antes, para que la casa esté a tu temperatura de confort cuando te despiertes. Solo funciona con un Horario despierto.",
+          "awake_start_early": "Desactivado: la calefacción o la refrigeración empieza a la hora de despertarse. Activado: empieza antes, para que la casa esté a tu temperatura de confort cuando te despiertes.",
           "briefing_time": "Cuándo enviar la notificación del resumen climático diario con la previsión del día y el plan de climatización."
         }
       },

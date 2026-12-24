@@ -752,13 +752,18 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
     "schedule": FeatureGuide(
         title="Wake-up time and bedtime",
         summary="The sleep range applies from bedtime to wake-up time; the comfort temperatures start at the wake-up "
-        "time. To have the house comfortable by then, use an Awake schedule with Start early for wake-up on. "
+        "time. To have the house comfortable by then, turn on Start early for wake-up. "
         "Automations can set both times through the zone's time entities.",
         steps=(
             GuideStep(
                 ("wake_time", "sleep_time"),
                 "While an Awake schedule is chosen, both times come from it and cannot be set here or by hand: change "
                 "the schedule instead.",
+            ),
+            GuideStep(
+                ("awake_start_early",),
+                "Optional, off by default: start ahead, so the house is comfortable by the wake-up time. Works with "
+                "the plain wake-up time and with an Awake schedule.",
             ),
         ),
         doc="docs/configuration-options.md#wake-up-time-and-bedtime-as-entities-issue-890",
@@ -768,6 +773,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "When does the night temperature start?",
             "What time do we get up?",
             "Change the time we go to bed",
+            "Have the house warm by the time we get up",
+            "Start heating before the wake-up time",
         ),
     ),
     "awake_schedule": FeatureGuide(
@@ -802,8 +809,6 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Different bedtime on Friday",
             "I work shifts, so I sleep at different hours",
             "Can each day have its own wake-up time?",
-            "Have the house warm by the time we get up",
-            "Start heating before the wake-up time",
             "Why can't I set the wake-up time any more?",
         ),
     ),

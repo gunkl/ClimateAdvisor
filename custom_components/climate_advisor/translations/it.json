@@ -530,7 +530,7 @@
           "wake_time": "L’ora in cui la tua famiglia di solito si sveglia. A quest’ora Climate Advisor passa alla temperatura di comfort.",
           "sleep_time": "L’ora in cui la tua famiglia di solito va a letto. A quest’ora Climate Advisor passa alla temperatura di assenza/notturna.",
           "awake_schedule_entity": "Facoltativo. Una pianificazione di Home Assistant attiva mentre la tua famiglia è sveglia, così ogni giorno può avere i propri orari: l’inizio di un blocco è l’ora della sveglia di quel giorno e la sua fine è l’ora di andare a letto. Se vai a letto dopo mezzanotte, continua il blocco nel giorno successivo. Gli intervalli inferiori a 3 ore vengono ignorati. Un giorno senza blocco usa l’ora della sveglia e l’ora di andare a letto.",
-          "awake_start_early": "Disattivato: il riscaldamento o il raffrescamento inizia all’ora della sveglia. Attivato: inizia prima, così la casa è alla tua temperatura di comfort quando ti svegli. Funziona solo con una Pianificazione delle ore di veglia.",
+          "awake_start_early": "Disattivato: il riscaldamento o il raffrescamento inizia all’ora della sveglia. Attivato: inizia prima, così la casa è alla tua temperatura di comfort quando ti svegli.",
           "briefing_time": "Quando inviare la notifica del riepilogo climatico giornaliero con le previsioni del giorno e il piano di climatizzazione."
         }
       },

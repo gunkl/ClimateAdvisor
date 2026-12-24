@@ -3,6 +3,21 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.118] — 2026-12-23
+
+**Read before updating:**
+- **Start Early for Wake-up now works with your plain Wake-up Time.** If you turned it on in v1.0.115 or later without an Awake Schedule, it did nothing. Now heating or cooling can start up to 4 hours before your wake-up time. To keep things as they were, turn it off in Configure > Schedule.
+- **If you use an Awake Schedule and it is deleted or can't be read, early starts go on with your plain Wake-up Time.** Until now they stopped after 5 minutes.
+
+### Changed
+- **#2054: Start Early for Wake-up works without an Awake Schedule.** Turn it on and the house is comfortable by the time you get up, instead of starting to warm up or cool down then. It is off by default. If you change the wake-up time, it aims at the new one. Comfort periods still need a Schedule helper to start early.
+
+### Fixed
+- **#2054: On the nights the clocks change, an early start gets its full warm-up time.** It could begin up to an hour late or early when the change fell between the start and the wake-up.
+
+### Developer
+- #2054: `EarlyStartLive` no longer asks for a `sleep_plan`; the wake-up comes from `schedule_times.coming_wake_up()`, which counts a held change. `resolve_early_start`, `EarlyStarts.edges` and the timer count in UTC, so the five-minute check of a waiting start can't be armed in the past during the repeated hour.
+
 ## [1.0.117] — 2026-12-23
 
 ### Added

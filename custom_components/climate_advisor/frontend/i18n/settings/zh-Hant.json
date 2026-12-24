@@ -422,7 +422,7 @@
   "settings.group.linked.title": "連結區域",
   "settings.group.linked.blurb": "此房間所屬的主要區域，以及從該區域沿用的設定。",
   "settings.awake_start_early.label": "起床前提早開始",
-  "settings.awake_start_early.description": "關閉：在起床時間開始供暖或製冷。開啟：提早開始，讓您起床時家裡已達到舒適溫度。僅在設定了清醒時間排程時有效。",
+  "settings.awake_start_early.description": "關閉：在起床時間開始供暖或製冷。開啟：提早開始，讓您起床時家裡已達到舒適溫度。",
   "settings.periods.start_early": "提早開始",
   "settings.start_early.learning": "Climate Advisor 還不夠了解這個家，因此「提早開始」對供暖使用固定的 {minutes} 分鐘。在此之前，家裡可能過早或過晚達到溫度。",
   "settings.switch_back_delay_seconds.description": "另一台溫控器接手後，原來那台必須持續回應這麼久才能恢復工作。如果再次中斷，則重新開始等待。在此期間由另一台保持室內舒適。0 表示立即切換回來。立即生效。",

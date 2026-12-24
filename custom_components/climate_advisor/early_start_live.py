@@ -1,7 +1,8 @@
-"""Start early in the running zone (Issues #2004, #2008): the schedules that ask for it, and when it may run.
+"""Start early in the running zone (Issues #2004, #2008, #2054): what asks for it, and when it may run.
 
-Occupant view: with "Start early" on for a comfort period or for the awake schedule, heating or cooling starts ahead,
-so the zone is already comfortable at the set time. Off, nothing here does anything and the set time is when it starts.
+Occupant view: with "Start early" on for a comfort period or for the wake-up (the plain Wake-up Time or an awake
+schedule's), heating or cooling starts ahead, so the zone is already comfortable at the set time. Off, nothing here does
+anything and the set time is when it starts.
 
 ``early_start`` decides how long ahead; this module knows the household. An early start never runs
 
@@ -52,7 +53,8 @@ from .early_start import (
     fixed_lead_minutes,
     resolve_early_start,
 )
-from .schedule_times import CONF_WAKE_TIME, next_schedule_event, sleep_plan
+from .schedule_times import coming_wake_up
+from .time_utils import instant_after
 
 if TYPE_CHECKING:
     from .coordinator import ClimateAdvisorCoordinator
@@ -90,10 +92,10 @@ class EarlyStartLive:
 
     @property
     def asked_for(self) -> bool:
-        """Whether any schedule of this zone has "Start early" on."""
+        """Whether the wake-up or a comfort period of this zone has "Start early" on."""
         config = self._coord.config
         live = live_periods(config)
-        return (config.get(CONF_AWAKE_START_EARLY) is True and sleep_plan(config) is not None) or (
+        return config.get(CONF_AWAKE_START_EARLY) is True or (
             live is not None and any(p.start_early for p in live.periods)
         )
 
@@ -146,7 +148,7 @@ class EarlyStartLive:
         return [[*key, since.isoformat()] for key, since in self._since.items()]
 
     def apply_setting(self, data: Mapping[str, Any]) -> None:
-        """The awake schedule's "Start early" was saved: it applies at once, without a reload."""
+        """ "Start Early for Wake-up" was saved: it applies at once, without a reload."""
         on = data.get(CONF_AWAKE_START_EARLY) is True
         if on == (self._coord.config.get(CONF_AWAKE_START_EARLY) is True):
             return
@@ -160,22 +162,39 @@ class EarlyStartLive:
 
     # ---- the decision ----
 
-    def _targets(self, now: datetime, band: Callable[[datetime, str], Any]) -> list[EarlyTarget]:
+    def _band(self, config: Mapping[str, Any]) -> Callable[[datetime, str], Any]:
+        """The band at any instant with ``config``'s times, without any early start."""
+        c = self._coord
+        day = c._current_classification  # noqa: SLF001
+        assert day is not None  # narrowing: ``_resolve`` has checked
+        return band_resolver_for(
+            day,
+            {k: v for k, v in config.items() if k != EARLY_KEY},
+            hold_at=c._hold_at(),  # noqa: SLF001
+            peak_at=c._tou_peak_now,  # noqa: SLF001
+        )
+
+    def _targets(self, now: datetime) -> list[tuple[EarlyTarget, Mapping[str, Any], Any]]:
+        """What to be ready for: ``(target, the settings in force by then, the band held until then)``."""
         config = self._coord.config
-        at: dict[datetime, str] = {}
+        at: dict[datetime, tuple[str, Mapping[str, Any]]] = {}
         live = live_periods(config)
         if live is not None and any(p.start_early for p in live.periods):
             for start, _end, period in live.windows(now, now + HORIZON):
                 if period.start_early and start > now:
-                    at.setdefault(start, period.id)
-        if config.get(CONF_AWAKE_START_EARLY) is True and sleep_plan(config) is not None:
-            wake = next_schedule_event(config, CONF_WAKE_TIME, now)
+                    at.setdefault(start, (period.id, config))
+        if config.get(CONF_AWAKE_START_EARLY) is True:
+            wake, then = coming_wake_up(config, self._coord._pending_schedule_times, now)  # noqa: SLF001
             if wake is not None and wake <= now + HORIZON:
-                at[wake] = SOURCE_WAKE
+                at[wake] = (SOURCE_WAKE, then)
+        normal = self._band(config) if at else None
         out = []
         for ready_at in sorted(at):
+            source, then = at[ready_at]
+            band = normal if normal is not None and then is config else self._band(then)
             goal = band(ready_at, OCCUPANCY_HOME)
-            out.append(EarlyTarget(at[ready_at], ready_at, goal.floor, goal.ceiling))
+            held = band(ready_at - _BEFORE, OCCUPANCY_HOME)
+            out.append((EarlyTarget(source, ready_at, goal.floor, goal.ceiling), then, held))
         return out
 
     def _blocked(self, now: datetime) -> str | None:
@@ -197,11 +216,11 @@ class EarlyStartLive:
             return "high_cost"
         return None
 
-    def _pre_cool_keeps(self, start: EarlyStart, now: datetime) -> bool:
+    def _pre_cool_keeps(self, start: EarlyStart, now: datetime, then: Mapping[str, Any]) -> bool:
         """Whether the start would fall in a night that an overnight pre-cool keeps."""
         c = self._coord
         at = start.start_at or now
-        if not _in_sleep_window(at, c.config):
+        if not _in_sleep_window(at, dict(then)):
             return False
         trigger = c._pre_cool_trigger_dt  # noqa: SLF001
         planned = trigger is not None and now <= trigger < start.target.ready_at
@@ -209,12 +228,12 @@ class EarlyStartLive:
             _in_sleep_window(now, c.config) and c.automation_engine._pre_cool_band_in_force_now() is not None  # noqa: SLF001
         )
 
-    def _allowed(self, start: EarlyStart, now: datetime) -> EarlyStart | None:
+    def _allowed(self, start: EarlyStart, now: datetime, then: Mapping[str, Any]) -> EarlyStart | None:
         """``start`` as the household's other rules leave it: dropped, moved past a high-cost period, or unchanged."""
         c = self._coord
         if start.state == STATE_NONE or not c._tou_bank_family_allowed(start.mode):  # noqa: SLF001
             return None
-        if self._pre_cool_keeps(start, now):
+        if self._pre_cool_keeps(start, now, then):
             return None
         if start.state != STATE_PLANNED or start.start_at is None:
             return start
@@ -245,18 +264,11 @@ class EarlyStartLive:
             self._store((), None)
             return
         now = dt_util.now()
-        band = band_resolver_for(
-            c._current_classification,  # noqa: SLF001
-            {k: v for k, v in c.config.items() if k != EARLY_KEY},  # the band without any early start
-            hold_at=c._hold_at(),  # noqa: SLF001
-            peak_at=c._tou_peak_now,  # noqa: SLF001
-        )
         blocked = self._blocked(now)
         model, stepper = c.control_thermal_model(c._thermal_model), c.control_house_stepper()  # noqa: SLF001
         kept: list[EarlyStart] = []
         since: dict[Key, datetime] = {}
-        for target in self._targets(now, band):
-            held = band(target.ready_at - _BEFORE, OCCUPANCY_HOME)
+        for target, then, held in self._targets(now):
             ran = next((k for k in self._since if k[:2] == (target.source, target.ready_at.isoformat())), None)
             found = resolve_early_start(
                 target,
@@ -271,7 +283,7 @@ class EarlyStartLive:
                 blocked=blocked,
                 heating_system=c.config.get(CONF_HEATING_SYSTEM),
             )
-            start = self._allowed(found, now)
+            start = self._allowed(found, now, then)
             if start is None:
                 continue
             key = start.key
@@ -323,8 +335,13 @@ class EarlyStartLive:
     def _arm(self, now: datetime) -> None:
         self.unload()
         starts = self.starts
+        # In UTC: in the hour that comes twice when the clocks go back, local "now + 5 minutes" can be an hour ago.
         due = [
-            now + RECHECK if s.state == STATE_BLOCKED else s.start_at
+            instant_after(RECHECK.total_seconds(), now=now)
+            if s.state == STATE_BLOCKED
+            else dt_util.as_utc(s.start_at)
+            if s.start_at is not None
+            else None
             for s in (starts.starts if starts is not None else ())
             if s.state in (STATE_PLANNED, STATE_BLOCKED)
         ]

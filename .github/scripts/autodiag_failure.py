@@ -5,9 +5,7 @@ reads the action's execution file and takes out JUST the final error message -- 
 anything token-like, names the kind of failure and what to do, appends that to the job summary, and prints the
 comment on stdout.
 
-Issue #1764: with ``--denials`` it instead lists the tool calls the permission rules refused (tool name and a short,
-redacted form of the attempted input -- never their output or the transcript) in the job summary and the log, so the
-agent's allow-list can be tuned. It always exits 0.
+It always exits 0.
 
 Inputs (environment): EXEC_FILE (the action's ``execution_file`` output; falls back to
 ``$RUNNER_TEMP/claude-execution-output.json``), ISSUE, RUN_URL, GITHUB_STEP_SUMMARY. Standard library only.
@@ -113,41 +111,11 @@ def summarize(messages: list[dict]) -> dict[str, str]:
     }
 
 
-def _denial_records(messages: list[dict]) -> list[dict]:
-    result = next((m for m in reversed(messages) if m.get("type") == "result"), {})
-    return [d for d in result.get("permission_denials") or [] if isinstance(d, dict)]
-
-
-def denials(messages: list[dict], limit: int = 50) -> list[str]:
-    """Issue #1764: the refused tool calls of the last result message, as "Tool: input" lines (redacted, short)."""
-    lines = []
-    for d in _denial_records(messages)[:limit]:
-        tool = redact(str(d.get("tool_name") or "?"), 60)
-        inp = d.get("tool_input")
-        if isinstance(inp, dict):
-            inp = inp.get("command") or inp.get("file_path") or inp.get("pattern") or json.dumps(inp, sort_keys=True)
-        lines.append(f"{tool}: {redact(str(inp or ''), 200)}")
-    return lines
-
-
 def _exec_path() -> Path:
     path = Path(os.environ.get("EXEC_FILE") or "")
     if not path.is_file():
         path = Path(os.environ.get("RUNNER_TEMP", ".")) / "claude-execution-output.json"
     return path
-
-
-def main_denials() -> None:
-    lines = denials(load_messages(_exec_path()))
-    text = f"### {len(lines)} tool call(s) refused by the allow-list\n\n" + "".join(f"- `{line}`\n" for line in lines)
-    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary_path:
-        with open(summary_path, "a", encoding="utf-8") as fh:
-            fh.write(text)
-    sys.stdout.write(text)
-
-
-# the Claude step's outcome (steps.claude.outcome) -> how the note says the diagnosis ended
 
 
 def main() -> None:
@@ -170,7 +138,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    if "--denials" in sys.argv[1:]:
-        main_denials()
-    else:
-        main()
+    main()

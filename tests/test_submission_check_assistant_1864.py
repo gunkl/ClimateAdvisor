@@ -53,7 +53,7 @@ def test_the_pr_template_and_claude_md_say_the_same():
     line = next(t for t in template.splitlines() if "Assistant helper" in t)
     assert "FEATURE_GUIDES" in line and "describe_zone" in line and "live state" in line and "excluded" in line
     rules = (_ROOT / "claude.md").read_text(encoding="utf-8")
-    assert "also gets a `describe_zone` field" in rules and "assistant_refresh_gate.py" in rules
+    assert "also gets a `describe_zone` field" in rules
 
 
 def test_the_scope_page_says_the_same():

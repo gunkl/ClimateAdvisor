@@ -6,8 +6,7 @@ answer holds the documentation's own example, with their zone's entity ids fille
 
 These guards keep it that way: a documentation section with an example automation that no guide returns, a guide that
 sends people to their own automations without giving one, and an example that differs from the documentation all fail,
-and say what to add. (The name of this file leaves out the word "assistant" on purpose: the release-time refresh job
-may change tests with that word by itself.)
+and say what to add.
 """
 
 from __future__ import annotations

@@ -100,58 +100,6 @@ def test_the_posted_text_cannot_carry_a_nightly_run_marker_or_any_html_comment_1
 
 
 # Issue #1764: the refused tool calls are listed (name + short redacted input), never their output or the transcript.
-def test_denials_lists_tool_and_short_input_only():
-    msgs = [
-        {"type": "assistant", "message": {"content": "private transcript text"}},
-        _result(
-            is_error=False,
-            permission_denials=[
-                {"tool_name": "Bash", "tool_use_id": "t1", "tool_input": {"command": "jq -r .x f.json"}},
-                {"tool_name": "Read", "tool_use_id": "t2", "tool_input": {"file_path": "/etc/passwd"}},
-                {"tool_name": "Bash", "tool_input": {"command": "echo sk-ant-oat01-" + "A" * 40}},
-                "not a dict",
-            ],
-        ),
-    ]
-    lines = autodiag.denials(msgs)
-    assert lines[:2] == ["Bash: jq -r .x f.json", "Read: /etc/passwd"]
-    assert "sk-ant" not in lines[2] and "[redacted]" in lines[2]
-    assert len(lines) == 3 and not any("private transcript" in line for line in lines)
-
-
-def test_denials_without_any_are_an_empty_list():
-    assert autodiag.denials([_result(is_error=False)]) == []
-    assert autodiag.denials([]) == []
-
-
-def test_denials_mode_writes_the_summary_and_exits_cleanly(tmp_path, monkeypatch, capsys):
-    exec_file = tmp_path / "exec.json"
-    exec_file.write_text(
-        json.dumps([_result(permission_denials=[{"tool_name": "Bash", "tool_input": {"command": "find . -name x"}}])]),
-        encoding="utf-8",
-    )
-    summary = tmp_path / "summary.md"
-    monkeypatch.setenv("EXEC_FILE", str(exec_file))
-    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
-    autodiag.main_denials()
-    out = capsys.readouterr().out
-    assert "1 tool call(s) refused" in out and "`Bash: find . -name x`" in out
-    assert summary.read_text(encoding="utf-8") == out
-
-
-def test_the_docs_refresh_lists_denials_after_every_run():
-    import yaml
-
-    wf = yaml.safe_load((_SCRIPT.parent.parent / "workflows" / "docs-refresh.yml").read_text(encoding="utf-8"))
-    steps = wf["jobs"]["refresh"]["steps"]
-    names = [s.get("name") for s in steps]
-    i = names.index("Report what the agent was refused")
-    assert names.index("Update the docs and open a pull request") < i
-    step = steps[i]
-    assert "always()" in step["if"] and "--denials" in step["run"]
-    assert step["env"]["EXEC_FILE"] == "${{ steps.claude.outputs.execution_file }}"
-
-
 # B7: the agent's / the log's text goes inside an inline code span of a public comment. It must not be able to close
 # the span (then links, images and Markdown render) or mention a user.
 _BREAKOUT = (
@@ -176,25 +124,15 @@ def test_a_backtick_in_the_agent_text_cannot_close_the_code_span_nor_mention_any
     assert "@octocat" not in line and "@org/team" not in line and line.count("@") == line.count("@​") == 2
 
 
-def test_the_same_holds_for_the_denial_list_and_the_job_summary(tmp_path, monkeypatch, capsys):
+def test_the_same_holds_for_the_job_summary(tmp_path, monkeypatch):
     f = tmp_path / "exec.json"
     summary = tmp_path / "summary.md"
     f.write_text(
-        json.dumps(
-            [
-                _result(
-                    result=_BREAKOUT, permission_denials=[{"tool_name": "Bash", "tool_input": {"command": _BREAKOUT}}]
-                )
-            ]
-        ),
+        json.dumps([_result(result=_BREAKOUT)]),
         encoding="utf-8",
     )
     monkeypatch.setenv("EXEC_FILE", str(f))
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
-    autodiag.main_denials()
-    denial = _only_code_span_line(capsys.readouterr().out, "- `")
-    assert denial.count("`") == 2 and "@octocat" not in denial
-    summary.write_text("", encoding="utf-8")
     autodiag.main()
     err = _only_code_span_line(summary.read_text(encoding="utf-8"), "- Error: ")
     assert err.count("`") == 2 and "@octocat" not in err

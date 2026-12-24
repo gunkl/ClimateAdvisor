@@ -1,8 +1,7 @@
-"""Issue #1943: the release-time assistant refresh's coverage report (``tools/assistant_coverage.py``).
+"""Issue #1943: what a release range added for the assistant (``tools/assistant_coverage.py``).
 
 It lists the settings, entities, services, repair notices and setup warnings a release range added, and what covers
 each one now: a feature guide (with the describe_zone fields named like it), check_setup, an exclusion, or nothing.
-This file's name has no "assistant" in it on purpose: a refresh PR that edits it is outside the auto-merge allowlist.
 """
 
 from __future__ import annotations

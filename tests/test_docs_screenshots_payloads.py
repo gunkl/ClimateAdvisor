@@ -1,6 +1,6 @@
 """The README screenshots' data (tools/docs_screenshots/payloads.py) is valid JSON and carries nothing from a real home.
 
-payloads.py writes one API answer per file for the screenshot page; the nightly docs refresh publishes pictures made
+payloads.py writes one API answer per file for the screenshot page, and the README shows pictures made
 from them. This runs it into a temporary folder and checks every file: valid JSON, the endpoints the screenshots need,
 no location (a latitude or longitude other than 0), no e-mail address, no Home Assistant access token, and the zone is
 the made-up "Main floor".

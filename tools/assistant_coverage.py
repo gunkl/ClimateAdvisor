@@ -1,11 +1,11 @@
 """What a release range added that Home Assistant's assistant should know about, and what covers each (Issue #1943).
 
-For the release-time assistant refresh (``.github/workflows/docs-refresh.yml``, job ``assistant``). Lists the settings,
-entities, services, repair notices and setup warnings added between two git revisions, and for each one what covers it
+Lists the settings, entities, services, repair notices and setup warnings added between two git revisions, and for
+each one what covers it
 on the working tree: the feature guide(s) of ``assistant_helper.FEATURE_GUIDES`` (and the ``describe_zone`` fields
 named like that guide, from the field table in ``docs/assistant-helper.md``), the ``check_setup`` coverage list, or an
 exclusion with its reason; then those guides' example questions. "NOT COVERED" marks an item nothing covers. It only
-reports: the agent judges each item.
+reports: somebody judges each item.
 
 Usage (from the repository root):
     python tools/assistant_coverage.py --base v1.0.54 --head v1.0.58 [--out report.md]

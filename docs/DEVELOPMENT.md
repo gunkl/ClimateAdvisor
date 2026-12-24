@@ -405,14 +405,13 @@ stored token (the submission check's federation use needs this workflow allowed 
 access token that expires in about 10 minutes. The federation rule, organization, service account and workspace IDs in
 the workflow are identifiers, not credentials: what the rule allows (this repository and its workflows) is configured
 in the Claude Console. No Claude secret is stored in the repository or its Actions secrets.
-(The `anthropic-wif-test.yml` check that exchanged a token on every push was removed; to test the rule, run
-**Actions → Docs refresh → Run workflow**.)
+(The `anthropic-wif-test.yml` check that exchanged a token on every push was removed.)
 
 **When a workflow's Claude step fails** (Issue #1625). `claude-code-action` hides Claude's output because the repo is
 public. `.github/scripts/autodiag_failure.py` reads only the final error message from the action's `execution_file`
 (never the transcript), redacts anything token-like, and names the kind of failure: **authentication** (the federation login was
 refused), **out of credit** (the Anthropic organization behind the federation rule needs credit; #1764), **usage limit**, **API unavailable**, **turn limit** or
-**unknown**. With `--denials` it lists the tool calls the allow-list refused, in a short, redacted form (#1764).
+**unknown**.
 
 **Pinned actions.** Every `uses:` is pinned to a full commit SHA with the version in a comment
 (`tests/test_ci_hardening_wiring.py` enforces it); Dependabot's weekly github-actions update moves the tagged ones.

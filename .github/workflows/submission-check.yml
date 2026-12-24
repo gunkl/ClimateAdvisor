@@ -85,6 +85,7 @@ jobs:
     outputs:
       go: ${{ steps.prepare.outputs.go }}
       ai: ${{ steps.prepare.outputs.ai }}
+      waits: ${{ steps.prepare.outputs.waits }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -104,11 +105,70 @@ jobs:
           name: submission
           path: submission-data/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
+
+  # A first submission: the form check is posted at once, and the AI reads the text only after the approval.
+  first-answer:
+    needs: prepare
+    if: ${{ needs.prepare.outputs.go == 'true' && needs.prepare.outputs.waits == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: submission
+          path: submission-data/
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          CHECK_FILE: submission-data/check.json
+          STAGE: first
+        run: |
+          gh label create "needs-info" --color D93F0B --description "The submission check found something missing" 2>/dev/null || true
+          gh label create "submission: complete" --color 0E8A16 --description "The submission check found nothing missing" 2>/dev/null || true
+          gh label create "hypothesis" --color C5DEF5 --description "Reported without data from a real house or the harness" 2>/dev/null || true
+          python3 .github/scripts/submission_check.py post
+
+  approve:
+    needs: [prepare, first-answer]
+    runs-on: ubuntu-latest
+    # Its required reviewer is set in the repository settings. Without one, the step below says no.
+    environment: ai-review-approval
+    permissions:
+      actions: read
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      ok: ${{ steps.approved.outputs.ok }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: submission
+          path: submission-data/
+      - id: approved
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          CHECK_FILE: submission-data/check.json
+        run: python3 .github/scripts/submission_check.py approved
 
   ai-review:
-    needs: [gate, prepare]
-    if: ${{ needs.prepare.outputs.go == 'true' && needs.prepare.outputs.ai == 'true' }}
+    needs: [gate, prepare, approve]
+    if: >-
+      ${{ !cancelled() && needs.prepare.outputs.go == 'true' && needs.prepare.outputs.ai == 'true'
+      && (needs.prepare.outputs.waits == 'false' || needs.approve.outputs.ok == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     continue-on-error: true
@@ -292,8 +352,10 @@ jobs:
           retention-days: 7
 
   post:
-    needs: [gate, prepare, ai-review]
-    if: ${{ always() && needs.prepare.outputs.go == 'true' }}
+    needs: [gate, prepare, approve, ai-review]
+    if: >-
+      ${{ always() && needs.prepare.outputs.go == 'true'
+      && (needs.prepare.outputs.waits == 'false' || needs.approve.outputs.ok == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

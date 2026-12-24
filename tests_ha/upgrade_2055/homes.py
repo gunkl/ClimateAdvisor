@@ -230,6 +230,7 @@ async def start_house(hass: Any, freezer: Any, tmp_path: Path, home: Home, saved
     summer = (
         home.start == SUMMER
     )  # warm nights, but no day hot enough for an overnight pre-cool, which outranks Start early
+    number_timers(hass.loop)
     hass.loop.set_debug(False)  # a traceback per callback doubles the run time
     async_mock_service(hass, "notify", "send_email")
     entry = saved["entry"]
@@ -270,6 +271,32 @@ async def start_house(hass: Any, freezer: Any, tmp_path: Path, home: Home, saved
         )
 
 
+def number_timers(loop: Any) -> None:
+    """Remember the order in which timers are set, for ``_fire_in_order``."""
+    if hasattr(loop, "_timer_order"):
+        return
+    loop._timer_order = {}
+    call_at = loop.call_at
+
+    def _call_at(*args: Any, **kwargs: Any) -> Any:
+        handle = call_at(*args, **kwargs)
+        loop._timer_order[id(handle)] = (len(loop._timer_order), handle)
+        return handle
+
+    loop.call_at = _call_at
+
+
+def _fire_in_order(hass: Any) -> None:
+    """Fire what is due, earliest first, as a real clock does.
+
+    ``async_fire_time_changed`` takes the loop's timers in the order of its heap, so with half an hour in one step any
+    extra timer (a Repairs notice saved later, say) would reshuffle the thermostat's and Climate Advisor's own checks.
+    """
+    order = hass.loop._timer_order  # noqa: SLF001
+    hass.loop._scheduled.sort(key=lambda h: (h.when(), order.get(id(h), (-1,))[0]))  # noqa: SLF001 - sorted is a heap
+    async_fire_time_changed(hass)
+
+
 async def advance_to(house: Any, when: datetime) -> None:
     """Turn the clock on to ``when`` in steps of half an hour, one second past it.
 
@@ -279,7 +306,7 @@ async def advance_to(house: Any, when: datetime) -> None:
     while (now := dt_util.utcnow()) < when:
         mark = datetime.fromtimestamp((now.timestamp() // STEP_S + 1) * STEP_S + 1, UTC)
         house.freezer.move_to(min(mark, when))
-        async_fire_time_changed(house.hass)
+        _fire_in_order(house.hass)
         await house._drain()  # noqa: SLF001
 
 

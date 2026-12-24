@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.127] — 2026-12-24
+
+### Fixed
+- **#2072: Home Assistant's assistant knows when your Fireplace Room Sensor is on the stove.** Ask why the heat alerts use another sensor, and it can say that the sensor is on the stove and which sensor the alerts read instead. It no longer gives the stove's temperature as the temperature of the room. The AI Investigator is told the same.
+
 ## [1.0.126] — 2026-12-24
 
 ### Changed

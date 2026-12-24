@@ -117,7 +117,7 @@ the zone does not use it, never sent as null. One zone with every feature stays 
 | `briefing` | text | `coordinator.briefing_short_en()`: today's short daily briefing |
 | `forecast_high_tomorrow`, `forecast_low_tomorrow` | number | `coordinator.data` |
 | `holds` | list of text | as before; the hold sentence is rendered in English from its message (`text_msg`) |
-| `fireplace` | `burning`, `holds_heating`, `heating_held_at`, `effect` (the Status line), `blower_spreading_heat`, `fire_room`, `fire_room_temperature`, `signal_unavailable` | `coordinator.fireplace_status()`, `rooms.fire_room()` |
+| `fireplace` | `burning`, `holds_heating`, `heating_held_at`, `effect` (the Status line), `blower_spreading_heat`, `fire_room`, `fire_room_temperature` (never a stove's: left out when no sensor in the room can be read), `signal_unavailable`; while the Fireplace Room Sensor is on the stove (Issue #2072): `room_sensor_on_stove`, `heat_alerts_read` (main sensor / fireplace room's own sensor) | `coordinator.fireplace_status()`, `rooms.fire_room()` |
 | `steering` | `who_steers` (rooms / bedroom sensor / remote sensor / main sensor / nobody: away setback), `rooms` (names), `push`, `thermostat_set_to`, `reading`, `held_to`, `until`, `rooms_not_steering_because` | the Rooms payload's `steering_now` (`room_balance.steering_now` on `api._steering_now_inputs`), reasons from the Rooms card's catalog text. Present with a steering room, or while a sensor steers |
 | `outdoor_air_blocked_by` | list of text | `coordinator.outdoor_air_blocks()` (Humid-Air Guard, "Outdoor air not suitable"), the Windows recommended reason names |
 | `fan_held` | text | `coordinator.nat_vent_fan_held()`, the Status fan line's text (humid air, outdoor air, fireplace, ...) |
@@ -139,7 +139,7 @@ the zone does not use it, never sent as null. One zone with every feature stays 
 | `safety_limits` | `low`, `high` (the zone's unit), `unit`, `low_set`, `high_set` | `setpoint_combinations.safety_limits()` (Issue #1983): the lowest / highest safe temperatures in force; a side not set is the vacation temperature in force and bounds no band; always |
 | `learning` | `thermal_learning_switch`, `learning_now`, `not_learning_because`, `pending_suggestions` (count) | `coordinator.thermal_learning_status()`, `coordinator.data["pending_suggestions"]`; always |
 
-Tests: `tests_ha/test_assistant_describe_1943.py`, `tests_ha/test_assistant_radiator_runs_1956.py`, `tests/test_safety_limits_1983.py`.
+Tests: `tests_ha/test_assistant_describe_1943.py`, `tests_ha/test_assistant_radiator_runs_1956.py`, `tests/test_safety_limits_1983.py`, `tests/test_stove_alerts_1897.py`.
 
 ## Keeping it complete (Issue #1943)
 

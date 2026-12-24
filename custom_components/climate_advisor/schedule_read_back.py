@@ -30,7 +30,7 @@ def _line(first: int, last: int, stretch: tuple[int, int, int]) -> i18n.Msg:
     params = {"days": _days_label(first, last), "wake": i18n.Clock(wake), "bed": i18n.Clock(bed)}
     if not later:
         return i18n.Msg("settings.week.same_day", **params)
-    if first != last:
+    if first != last:  # two days that both start a stretch: neither can last longer than to the next day
         return i18n.Msg("settings.week.next_day", **params)
     return i18n.Msg("settings.week.other_day", day=days_msg(((first + later) % 7,)), **params)
 
@@ -47,8 +47,7 @@ def week_lines(plan: SleepPlan) -> list[i18n.Msg]:
         shapes.append(tuple((s - base, (e - base) // _DAY, (e - base) % _DAY) for s, e in own))
     groups: list[tuple[int, int]] = []
     for day, shape in enumerate(shapes):
-        # "the next day" is only true for a bedtime one day later, so a longer stretch keeps a line of its own.
-        if groups and shapes[groups[-1][0]] == shape and all(later < 2 for _wake, later, _bed in shape):
+        if groups and shapes[groups[-1][0]] == shape:
             groups[-1] = (groups[-1][0], day)
         else:
             groups.append((day, day))

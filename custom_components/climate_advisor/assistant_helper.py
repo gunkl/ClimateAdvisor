@@ -757,9 +757,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
     ),
     "schedule": FeatureGuide(
         title="Wake-up time and bedtime",
-        summary="The sleep range applies from bedtime to wake-up time; the comfort temperatures start at the wake-up "
-        "time. Both come from one place: the same times every day, or a Home Assistant schedule (Awake schedule). "
-        "Choosing one turns the other off. Comfort periods and the TOU scheduler don't set them.",
+        summary="The sleep range applies from bedtime to wake-up time. Both times come from one place: the same every "
+        "day, or a Home Assistant schedule (Awake schedule). Choosing one turns the other off. To have the house "
+        "comfortable by the wake-up time, turn on Start early for wake-up.",
         steps=(
             GuideStep(
                 ("wake_time", "sleep_time"),
@@ -767,7 +767,10 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "schedule is chosen, both times come from it and cannot be set here or by hand: change the schedule "
                 "instead.",
             ),
-            GuideStep(note="Automations can set both times through the zone's time entities."),
+            GuideStep(
+                note="Automations can set both times through the zone's time entities. Comfort periods and the TOU "
+                "scheduler don't set them."
+            ),
             GuideStep(
                 ("awake_start_early",),
                 "Optional, off by default: start ahead, so the house is comfortable by the wake-up time. Works with "

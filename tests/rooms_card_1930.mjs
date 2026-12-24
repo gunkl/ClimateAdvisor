@@ -401,7 +401,7 @@ await check('Issue #2004: the schedule card asks its own service, loads only its
   assert.equal(Card.getConfigElement().tagName, 'CLIMATE-ADVISOR-SCHEDULE-CARD-EDITOR');
   assert.deepEqual({ ...Card.getStubConfig(fakeHass()) }, { type: 'custom:' + TYPE, entry_id: ZONE });
   let week = { days: [] };
-  const hass = fakeHass({ services: { climate_advisor: { get_schedule_week: {} } }, answer: () => ({ response: { week } }) });
+  const hass = fakeHass({ services: { climate_advisor: { get_schedule_week: {} } }, answer: () => ({ response: { week, sleep_times: { problems: [] } } }) });
   hass.entities['schedule.morning'] = { platform: 'schedule' };
   hass.states['schedule.morning'] = { last_updated: 't0' };
   const card = page.sb.document.createElement(TYPE);
@@ -410,7 +410,7 @@ await check('Issue #2004: the schedule card asks its own service, loads only its
   await flush();
   assert.equal(hass.calls[0].service, 'get_schedule_week');
   assert.deepEqual(page.loads.map((u) => u.split('/').pop().split('?')[0]), ['intl-messageformat.iife.js', 'i18n.js', 'ca_warn.js', 'ca_week_view.js']);
-  assert.equal(page.views[0].payload, week);
+  assert.deepEqual({ ...page.views[0].payload }, { days: [], sleep_times: { problems: [] } }); // Issue #2055
   assert.equal(page.views[0].opts.styleRoot, card.shadowRoot);
   assert.equal(page.views[0].opts.head.rootNode, card.shadowRoot);
   assert.ok(text(card).startsWith(EN['dashboard.week.title']));

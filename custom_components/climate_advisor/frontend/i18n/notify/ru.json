@@ -127,7 +127,7 @@
   "notify.heat_source_away_off_lifted": "Температура в комнате вышла за {limit}, поэтому {other}, выключенный, пока никого нет дома, теперь {side, select, cool {охлаждает} other {греет}}, чтобы удержать её, пока {source} снова не ответит.",
   "notify.heat_source_full_off_held": "{source} не отвечает. {other} полностью выключен, пока никого нет дома, поэтому эту зону ничто не обогревает и не охлаждает, пока {source} снова не ответит или кто-то не вернётся домой. Зимой трубы могут замёрзнуть.",
   "notify.entity.awake_schedule_entity": "Расписание бодрствования",
-  "notify.entity_consequence_awake_schedule": "Пока Climate Advisor не может его прочитать, действуют обычные время подъёма и время отхода ко сну.",
+  "notify.entity_consequence_awake_schedule": "Если так продлится 5 минут, будут использоваться ваши собственные время подъёма и время отхода ко сну, пока Climate Advisor не сможет снова его прочитать.",
   "notify.entity.comfort_period": "Расписание периода комфорта",
   "notify.entity_consequence_comfort_period": "Climate Advisor не может определить, включено ли оно, поэтому до следующего ответа действуют обычные комфортные температуры.",
   "notify.entity.heating_output_entity": "Объект «мощность отопления»",

@@ -127,7 +127,7 @@
   "notify.heat_source_away_off_lifted": "A divisão passou {limit}, por isso {other}, em Desligado enquanto não há ninguém em casa, agora {side, select, cool {arrefece} other {aquece}} para a manter até {source} voltar a responder.",
   "notify.heat_source_full_off_held": "{source} não responde. {other} está totalmente desligado enquanto não há ninguém em casa, por isso nada aquece ou arrefece esta zona até {source} voltar a responder ou haver alguém em casa. Os canos podem congelar no inverno.",
   "notify.entity.awake_schedule_entity": "Horário acordado",
-  "notify.entity_consequence_awake_schedule": "Até o Climate Advisor o conseguir ler, aplicam-se a sua hora de acordar e a sua hora de deitar normais.",
+  "notify.entity_consequence_awake_schedule": "Se continuar assim durante 5 minutos, são usadas a sua própria hora de acordar e hora de deitar até o Climate Advisor o conseguir ler de novo.",
   "notify.entity.comfort_period": "Horário do período de conforto",
   "notify.entity_consequence_comfort_period": "O Climate Advisor não consegue saber se está ligado, por isso aplicam-se as suas temperaturas de conforto normais até voltar a responder.",
   "notify.entity.heating_output_entity": "Entidade «potência do aquecimento»",

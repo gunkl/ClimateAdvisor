@@ -71,6 +71,13 @@ def sleep_plan(config: Mapping[str, Any]) -> SleepPlan | None:
     return build_plan(days, _normal_minute(config, CONF_WAKE_TIME), _normal_minute(config, CONF_SLEEP_TIME))
 
 
+def never_sleeps(config: Mapping[str, Any]) -> bool:
+    """The awake schedule in use has no night at all (Issue #2055): no wake-up or bedtime is coming, so nothing may
+    show one (``schedule_time`` answers with the normal times, which the planning code can still parse)."""
+    plan = sleep_plan(config)
+    return plan is not None and not plan.blocks
+
+
 def next_schedule_event(config: Mapping[str, Any], key: str, now: datetime) -> datetime | None:
     """The first wake-up or bedtime (``key``) after ``now``, or None when there is none."""
     plan = sleep_plan(config)

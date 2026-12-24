@@ -127,7 +127,7 @@
   "notify.heat_source_away_off_lifted": "室温已越过 {limit}，因此设为离家时关闭的 {other} 现在{side, select, cool {制冷} other {供暖}}以保持该温度，直到 {source} 再次响应。",
   "notify.heat_source_full_off_held": "{source} 无响应。{other} 在家中无人期间完全关闭，因此在 {source} 恢复响应或有人在家之前，此区域既不供暖也不制冷。冬季水管可能冻结。",
   "notify.entity.awake_schedule_entity": "清醒时间表",
-  "notify.entity_consequence_awake_schedule": "在 Climate Advisor 能够读取它之前，使用您平常的起床时间和就寝时间。",
+  "notify.entity_consequence_awake_schedule": "如果持续 5 分钟，将使用您自己设置的起床时间和就寝时间，直到 Climate Advisor 能重新读取它。",
   "notify.entity.comfort_period": "舒适时段日程",
   "notify.entity_consequence_comfort_period": "Climate Advisor 无法判断它是否开启，因此在它恢复之前使用您平时的舒适温度。",
   "notify.entity.heating_output_entity": "“供暖输出”实体",

@@ -196,6 +196,7 @@ from .const import (
     COMPANION_SENSOR_REFRESH_SECONDS,
     CONF_AI_ENABLED,
     CONF_AUTOMATION_GRACE_PERIOD,
+    CONF_AWAKE_SCHEDULE_ENTITY,
     CONF_AWAY_STRATEGY_MAIN,
     CONF_AWAY_STRATEGY_SECOND,
     CONF_BACKUP_TAKEOVER,
@@ -16641,6 +16642,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1876: the bedtime window advice, when it holds as the briefing is written
             bedtime_close_windows_f=self._bedtime_close_windows_f(),
             bedtime_room=self._bedtime_room(),
+            # Issue #2055: names the awake schedule the bedtime comes from (nothing for the same times every day)
+            sleep_source=self.awake.source()
+            if self.awake is not None and self.config.get(CONF_AWAKE_SCHEDULE_ENTITY)
+            else None,
             comfort_periods=live_periods(self.config),  # Issue #2004: today's periods, listed with their temperatures
         )
         return generate_briefing(**briefing_kwargs), generate_briefing(**briefing_kwargs, verbosity="tldr_only")

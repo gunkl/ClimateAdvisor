@@ -4,6 +4,8 @@
 
    CAWeekView.render(container, week, opts) -> { update(week), show(view), view() }
      week            the server's calendar (schedule_week.py): today first, times in household minutes after midnight
+                     week.sleep_times (optional, awake_schedule_live.view): where the wake-up and bedtime come from and
+                     what looks wrong in that schedule: a triangle on the day it is about, or under the calendar
      opts.styleRoot  the document or shadow root that gets the styles
      opts.head       the element that gets the view switch (default: a row above the calendar)
      opts.list       an element that is a third view, "Next 24 hours", and the one shown first
@@ -63,6 +65,20 @@
     return '<div class="wk-col">' + w.days[n].blocks.map(function (b) { return block(w, w.days[n], n, b, big); }).join('') +
       (n ? '' : '<i class="wk-now" style="top:' + w.minute / 14.4 + '%"></i>') + '</div>';
   }
+  function problems(w) { return (w.sleep_times && w.sleep_times.problems) || []; }
+  // The triangle beside a day's name (never inside its button), for the problems about that weekday (Monday is 0).
+  function dayWarning(w, n) {
+    var p = w.days[n].date.split('-'), weekday = (new Date(Date.UTC(+p[0], p[1] - 1, +p[2])).getUTCDay() + 6) % 7;
+    var mine = problems(w).filter(function (x) { return x.days.indexOf(weekday) >= 0; });
+    return mine.length ? root.CAWarn.icon(mine.map(function (x) { return root.CAI18N.tw(x.msg); }).join('\n')) : '';
+  }
+  // "Wake-up time and bedtime: from Family awake", with the problems that are about no single day.
+  function source(sleepTimes) {
+    if (!sleepTimes) return '';
+    var rest = (sleepTimes.problems || []).filter(function (x) { return !x.days.length; });
+    return '<div class="wk-src">' + esc(root.CAI18N.tw(sleepTimes.source_msg)) +
+      (rest.length ? ' ' + root.CAWarn.icon(rest.map(function (x) { return root.CAI18N.tw(x.msg); }).join('\n')) : '') + '</div>';
+  }
   function dayButton(w, n, chosen, label) {
     return '<button type="button" class="wk-d' + (n ? '' : ' today') + '" data-day="' + n + '"' +
       (chosen == null ? '' : ' aria-pressed="' + (chosen === n) + '"') + (n ? '' : ' aria-current="date"') +
@@ -84,9 +100,11 @@
       return '<span style="top:' + h / 0.24 + '%">' + esc(clock(h * 60)) + '</span>';
     }).join('') + '</div>';
     var name = function (n) { return n || big || narrow ? dayName(w.days[n].date, 'short') : t('dashboard.week.today'); };
-    return '<div class="wk-days ' + kind + '">' + all.map(function (n) { return dayButton(w, n, big ? day : null, name(n)); }).join('') + '</div>' +
+    return '<div class="wk-days ' + kind + '">' + all.map(function (n) {
+      return '<div class="wk-dc">' + dayButton(w, n, big ? day : null, name(n)) + dayWarning(w, n) + '</div>';
+    }).join('') + '</div>' +
       '<div class="wk-cal ' + kind + '">' + hours + (big ? [day] : all).map(function (n) { return column(w, n, big); }).join('') + '</div>' +
-      '<div class="wk-foot">' + untimed(w) + '<div>' + esc(t('dashboard.week.other', { temps: pair(w, w.other) })) +
+      '<div class="wk-foot">' + source(w.sleep_times) + untimed(w) + '<div>' + esc(t('dashboard.week.other', { temps: pair(w, w.other) })) +
       ' <a href="/config/helpers" target="_top">' + esc(t('dashboard.week.edit')) + '</a></div></div>';
   }
 
@@ -98,8 +116,10 @@
     ':root[data-theme=dark] .wk,:host([dark]) .wk{--wk-home:#2f2f2c;--wk-sleep:#474a5c;--wk-now:#f2867f}' +
     '@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .wk{--wk-home:#2f2f2c;--wk-sleep:#474a5c;--wk-now:#f2867f}}' +
     '.wk-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-block:8px 4px}.wk-days.week{padding-inline-start:56px}' +
-    '.wk-d{font:inherit;font-size:13px;min-width:0;border:0;background:none;color:var(--ink2);padding:5px 0;border-radius:6px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-    '.wk-d:hover{background:var(--chip)}.wk-d.today{font-weight:700;color:var(--ink)}.wk-d[aria-pressed=true]{background:var(--s1);color:var(--on-s1)}' +
+    '.wk-dc{display:flex;align-items:center;justify-content:center;min-width:0}.wk.narrow .wk-dc{flex-direction:column;justify-content:flex-start}' +
+    '.wk-dc .wi-btn::after{inset:-2px -8px -12px}' + // the wide tap area must not cover the day's own button
+    '.wk-d{font:inherit;font-size:13px;min-width:0;flex:1 1 auto;border:0;background:none;color:var(--ink2);padding:5px 0;border-radius:6px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.wk-d:hover{background:var(--chip)}.wk-d.today{font-weight:700;color:var(--ink)}.wk.narrow .wk-d{flex:none;width:100%}.wk-d[aria-pressed=true]{background:var(--s1);color:var(--on-s1)}' +
     '.wk-seg button:focus-visible,.wk-d:focus-visible{outline:2px solid var(--s1);outline-offset:1px}' +
     '.wk-cal{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));gap:4px;height:' + HEIGHT.week + 'px}' +
     '.wk-cal.day{grid-template-columns:52px minmax(0,1fr);height:' + HEIGHT.day + 'px}' +
@@ -122,6 +142,7 @@
     st.setAttribute('data-ca-week', '');
     st.textContent = root.CAWarn.css + CSS;
     (target.head || target).appendChild(st);
+    if (root.CAWarn.follow) root.CAWarn.follow(target);
   }
 
   function render(container, week, opts) {
@@ -193,5 +214,5 @@
     };
   }
 
-  root.CAWeekView = { render: render, html: html, css: CSS };
+  root.CAWeekView = { render: render, html: html, source: source, css: CSS };
 })();

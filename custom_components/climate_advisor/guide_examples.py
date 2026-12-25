@@ -348,6 +348,25 @@ utility_meter:
             " uses the thermostat itself and not the hours per day.",
         ),
     ),
+    "time_of_use": (
+        GuideExample(
+            does="A helper that is on only from June to September, so a time-of-use schedule applies only in those "
+            "months.",
+            doc="only-in-certain-months-issue-2085",
+            yaml="""\
+template:
+  - binary_sensor:
+      - name: Summer TOU months
+        unique_id: summer_tou_months
+        state: "{{ now().month in [6, 7, 8, 9] }}"
+""",
+            yours={},
+            note="No YAML needed: the same can be made in Settings > Devices & services > Helpers > Create helper > "
+            "Template > Binary sensor, with the text between the quotes as the state template. Change the month "
+            "numbers (1 is January). Then pick the helper as Only while this is on in the TOU schedule; one helper "
+            "can serve several schedules and zones.",
+        ),
+    ),
     "schedule": (
         GuideExample(
             does="Every evening, sets tomorrow's wake-up time: earlier before a workday, later otherwise.",

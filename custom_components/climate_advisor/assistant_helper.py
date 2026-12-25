@@ -1560,7 +1560,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             GuideStep(
                 ("name", "days", "start", "end", "applies_to", "condition_entity", "preheat_max", "precool_min"),
                 "Add a schedule (TOU Scheduler > Add) per high-rate period, up to 5. Optional, per schedule: how far "
-                "its pre-heat or pre-cool may go.",
+                "its pre-heat or pre-cool may go. For a rate that applies only in some months, choose a helper that is "
+                "on in those months as Only while this is on.",
             ),
             GuideStep(
                 ("during_period", "lower_by_f", "on_arrival"),
@@ -1579,6 +1580,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Cool the house before the rate goes up",
             "Use less electricity in the high-cost hours",
             "Limit how far it pre-heats",
+            "How do I use a TOU schedule only in summer?",
+            "Use a time-of-use schedule only in certain months",
             "What does it do while the price is high?",
             "Warm the house again when I get home during peak hours",
             "I came home and the heating is still lowered for the expensive hours",

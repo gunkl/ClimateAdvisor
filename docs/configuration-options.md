@@ -1007,13 +1007,38 @@ Time-of-use schedules mark when electricity is expensive. Before a high-cost per
 | **Starts** `start` | When the high-cost period starts. Pre-conditioning begins before this. | 16:00 | A time of day |
 | **Ends** `end` | When the high-cost period ends. Must differ from the start. | 21:00 | A time of day |
 | **TOU changes this setpoint** `applies_to` | Which setpoint the schedule may move: cooling on cooling days, heating on heating days. Choose Cooling only if your heating is not electric (a gas furnace), so heating is never changed. | Cooling and heating | Cooling and heating, Cooling only, Heating only |
-| **Only while this is on** `condition_entity` | The schedule applies only while this entity is on, for example a "peak season" helper. If the entity is missing or unavailable, the schedule still applies. | Blank (always applies) | A `binary_sensor`, `input_boolean` or `switch` |
+| **Only while this is on** `condition_entity` | The schedule applies only while this entity is on, for example a helper that is on [only in certain months](#only-in-certain-months-issue-2085). If the entity is missing or unavailable, the schedule still applies. | Blank (always applies) | A `binary_sensor`, `input_boolean` or `switch` |
 | **Pre-heat no higher than** `preheat_max` | On heating days, the pre-heat before this period stops at this temperature instead of the top of your comfort range. At or below your Comfort heating temperature there is no pre-heat (the form warns; submit again to keep it). While away it limits the pre-heat above the Away or Vacation heating temperature the same way. | Blank (no limit) | A temperature in the zone's unit |
 | **Pre-cool no lower than** `precool_min` | On cooling days, the pre-cool before this period stops at this temperature instead of the bottom of your comfort range. At or above your Comfort cooling temperature there is no pre-cool (the form warns; submit again to keep it). While away it limits the pre-cool below the Away or Vacation cooling temperature the same way. | Blank (no limit) | A temperature in the zone's unit |
 | **During the period** `during_period` | What happens during this high-cost period. Normal: your comfort range as usual. Lower: at home, heating is set lower (cooling higher) by "Lower by" for the whole period, never past your lowest (highest) safe temperature; the normal range comes back when the period ends. Off: heating stays off down to your lowest safe temperature on a heating day (cooling up to your highest on a cooling day; when they are not set, the Vacation temperatures): the thermostat is set to heat (cool) there, so it guards that temperature itself even if Wi-Fi or Home Assistant is down. Off also applies while you are away, only when the safe temperature is further out than the Away or Vacation temperature. The normal range comes back on time when the period ends. | Normal | Normal, Lower, Off |
 | **Lower by** `lower_by_f` | Used only when During the period is Lower: how much lower heating is set (or higher cooling) during this period. | 2.2 °C (4 °F) | 0.6–5.6 °C (1–10 °F) |
 | **If someone comes home** `on_arrival` | Shown when During the period is Lower or Off. What happens when Away or Vacation ends during this period, however short the absence was. Stay with the plan: Lower or Off continues until the period ends. Go to comfort: your usual temperatures come back right away (the sleep temperatures at night) until the period ends, and Status says why. If everyone leaves again, the Away or Vacation temperatures and Lower or Off apply again. Coming home before the period starts changes nothing. | Stay with the plan | Stay with the plan, Go to comfort |
 | **Delete this schedule** `delete_schedule` | Turn on and submit to delete the schedule you are editing. Shown only when editing. | Off | On, Off |
+
+### Only in certain months (Issue #2085)
+
+Many rates have high-cost hours only part of the year. Make a helper that is on in those months, and choose it as **Only while this is on** in the schedule:
+
+1. Go to Settings, Devices & services, Helpers, and choose Create helper, Template, Binary sensor.
+2. Name it, for example "Summer TOU months", and paste this as the state template. The numbers are the months: 6 is June, 9 is September.
+
+   ```jinja
+   {{ now().month in [6, 7, 8, 9] }}
+   ```
+
+3. In Climate Advisor, open Configure, TOU Scheduler and your schedule, and choose the helper under **Only while this is on**.
+
+Outside those months the schedule does nothing. One helper can serve several schedules and zones. For winter months, list them the same way: `[11, 12, 1, 2, 3]`.
+
+If you prefer `configuration.yaml`, this makes the same helper:
+
+```yaml
+template:
+  - binary_sensor:
+      - name: Summer TOU months
+        unique_id: summer_tou_months
+        state: "{{ now().month in [6, 7, 8, 9] }}"
+```
 
 ## Comfort Periods
 

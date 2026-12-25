@@ -24,7 +24,7 @@ class Hub:
     def __init__(self, tmp_path, monkeypatch, **item):
         self.item = {"number": 7, "state": "open", "title": "Window open", "body": "It is cold.", "labels": []}
         self.item |= {"user": {"login": "new-one"}, "author_association": "NONE"} | item
-        self.comments, self.completed, self.environment, self.sha = [], 0, REVIEWER, "a1"
+        self.comments, self.earlier, self.environment, self.sha = [], [], REVIEWER, "a1"
         self.commands, self.out, self.dir = [], tmp_path / "out", tmp_path
         monkeypatch.setattr(sc, "_gh", self.gh)
         monkeypatch.setattr(sc, "_gh_paginated", lambda p: self.comments if "/issues/7/comments" in p else [])
@@ -36,7 +36,7 @@ class Hub:
     def gh(self, *args):
         path = " ".join(args)
         if "search/issues" in path:
-            return {"items": [], "total_count": self.completed if "author:" in path else 0}
+            return {"items": self.earlier if "author:" in path else []}
         if "/environments/" in path:
             return self.environment
         return {"head": {"sha": self.sha}} if "/pulls/" in path else self.item
@@ -63,15 +63,40 @@ def hub(tmp_path, monkeypatch):
     return lambda **item: Hub(tmp_path, monkeypatch, **item)
 
 
-def test_who_waits(hub):
-    assert hub().step("prepare")["waits"] == "true"
-    assert hub(author_association="CONTRIBUTOR").step("prepare")["waits"] == "false"
-    known = hub()
-    known.completed = 1
-    assert known.step("prepare")["waits"] == "false"
-    asked = hub()
-    asked.env(TRIGGER="recheck")  # only the owner can
-    assert asked.step("prepare")["waits"] == "false"
+def _done(day, reason="completed", locked=False):
+    return {"number": 1, "created_at": f"{day}T00:00:00Z", "state_reason": reason, "locked": locked}
+
+
+@pytest.mark.parametrize(
+    ("association", "earlier", "waits"),
+    [
+        ("NONE", [], "true"),
+        ("NONE", [_done("2026-01-01")], "true"),  # one closed issue is no record
+        ("NONE", [_done("2026-01-01")] * 3, "false"),
+        ("NONE", [_done("2026-01-01", "not_planned")] * 5, "true"),
+        ("NONE", [_done("2999-01-01")] * 3, "true"),  # all of it is recent
+        ("NONE", [*[_done("2026-01-01")] * 5, _done("2026-01-01", locked=True)], "true"),
+        ("CONTRIBUTOR", [], "false"),
+        ("CONTRIBUTOR", [_done("2026-01-01", locked=True)], "true"),
+        ("COLLABORATOR", [], "false"),
+    ],
+)
+def test_who_waits(hub, association, earlier, waits):
+    h = hub(author_association=association)
+    h.earlier = earlier
+    assert h.step("prepare")["waits"] == waits
+
+
+def test_a_failed_lookup_waits_and_a_recheck_does_not(hub, monkeypatch):
+    h = hub()
+    h.env(TRIGGER="recheck")  # only the owner can
+    assert h.step("prepare")["waits"] == "false"
+
+    def broken(*args):
+        raise sc.subprocess.CalledProcessError(1, "gh")
+
+    monkeypatch.setattr(sc, "_gh", broken)
+    assert not sc.is_known(h.item | {"author_association": "CONTRIBUTOR"}, REPO, sc.dt.datetime.now(sc.dt.UTC))
 
 
 def test_the_form_check_comes_at_once_and_the_review_joins_it(hub):

@@ -65,7 +65,7 @@ Every fix in this project follows this method, whether a person or an AI assista
 A workflow (`.github/workflows/submission-check.yml`) reads every new issue and pull request and posts one comment. The comment either lists what's missing and how to complete it, or says the submission is complete. It helps you finish a submission; it never closes or blocks anything.
 
 - **When it runs:** at most twice per submission. The first time is when you open it. The second is after your first revision (an edit, a push or a reply). Each time it waits 5 minutes for further edits first. After that it stays quiet; the maintainer can comment `/recheck` to run it again.
-- **Your first submission:** the form check answers right away. The review of the text starts once the maintainer approves it, and is added to the same comment. After you have a merged pull request or an issue closed as completed, it starts by itself.
+- **When you are new here:** the form check answers right away. The review of the text starts once the maintainer approves it, and is added to the same comment. Once you have a record here (merged work or several resolved issues), it starts by itself.
 - **What the comment says:**
   - **First round:** what's **Missing** and **Suggestions**.
   - **Second round:** it builds on the first. It reads your edits and replies, lists **what your update settled**, then what's **still missing** (at most three items from the AI review). Your replies count: if a comment gives the form's parts, it doesn't ask for the form again.

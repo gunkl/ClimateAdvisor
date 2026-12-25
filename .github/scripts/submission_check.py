@@ -202,21 +202,32 @@ def ai_allowed(
 
 #: The GitHub environment whose required reviewer approves the AI review of a first submission.
 APPROVAL_ENVIRONMENT = "ai-review-approval"
-KNOWN_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"}
+TEAM = {"OWNER", "MEMBER", "COLLABORATOR"}
+KNOWN_RESOLVED = 3  # issues closed as completed
+KNOWN_DAYS = 30  # since the first of them
 
 
-def is_known(item: dict[str, Any], repo: str) -> bool:
-    """Whether the author has merged work here, or an issue the maintainer closed as completed."""
-    if item.get("author_association") in KNOWN_ASSOCIATIONS:
+def is_known(item: dict[str, Any], repo: str, now: dt.datetime) -> bool:
+    """Whether the author has a record here: merged work, or several resolved issues over some time.
+
+    Nobody keeps a list. One closed issue is not enough, and an author with a locked issue always waits.
+    """
+    if item.get("author_association") in TEAM:
         return True
     login = item["user"]["login"]
-    if not re.fullmatch(r"[A-Za-z0-9-]+", login):
+    if item.get("locked") or not re.fullmatch(r"[A-Za-z0-9-]+", login):
         return False
-    query = f"repo:{repo} is:issue is:closed reason:completed author:{login}"
+    query = f"repo:{repo} is:issue author:{login}"
     try:
-        return _gh("api", "-X", "GET", "search/issues", "-f", f"q={query}").get("total_count", 0) > 0
+        found = _gh("api", "-X", "GET", "search/issues", "-f", f"q={query}", "-f", "per_page=100").get("items") or []
     except subprocess.CalledProcessError:
         return False
+    if any(i.get("locked") for i in found):
+        return False
+    if item.get("author_association") == "CONTRIBUTOR":
+        return True
+    resolved = [_parse_time(i["created_at"]) for i in found if i.get("state_reason") == "completed"]
+    return len(resolved) >= KNOWN_RESOLVED and now - min(resolved) >= dt.timedelta(days=KNOWN_DAYS)
 
 
 def fingerprint(repo: str, item: dict[str, Any], comments: list[dict[str, Any]]) -> str:
@@ -1000,7 +1011,7 @@ def cmd_prepare() -> None:
     allowed, reason = ai_allowed(ledger, now=now, number=number, kind=kind, author=author, recheck=trigger == "recheck")
 
     # A first submission is read by the AI only after the maintainer approves it; /recheck is an approval too.
-    waits = allowed and trigger != "recheck" and not is_known(item, repo)
+    waits = allowed and trigger != "recheck" and not is_known(item, repo, now)
     author_comments = [c.get("body") or "" for c in comments if c["user"]["login"] == author]
     body = item.get("body") or ""
     submission: dict[str, Any] = {

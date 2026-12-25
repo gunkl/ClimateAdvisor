@@ -1358,9 +1358,8 @@ def select_comfort_band(
     actuation primitive's job.
 
     Band logic:
-    - vacation: deep setback on both edges; ``active="ceiling"`` (a cool-capable unit defends
-      the wide ceiling, the dominant concern in an empty home).
-    - away: standard setback on both edges; ``active="ceiling"`` for the same reason.
+    - vacation: deep setback on both edges; active follows day type (Issue #2081).
+    - away: standard setback on both edges; active follows day type (Issue #2081).
     - sleep: ``sleep_heat``/``sleep_cool`` band; active follows day type. Overnight pre-cool
       banking (below sleep_cool) is applied separately by ``handle_pre_cool()`` — see
       ``compute_pre_cool_target()`` — not by this function.
@@ -1414,21 +1413,20 @@ def select_comfort_band(
     sleep_heat = float(config.get(CONF_SLEEP_HEAT, DEFAULT_SLEEP_HEAT))
     sleep_cool = float(config.get(CONF_SLEEP_COOL, DEFAULT_SLEEP_COOL))
 
+    # The day's dominant edge for a single-setpoint thermostat, in every occupancy mode (Issue #2081: Away and Vacation
+    # were always "ceiling", so a thermostat switched Off in winter came back in cooling with nobody home).
+    active = "floor" if classification.hvac_mode == "heat" else "ceiling"
     if occupancy_mode == OCCUPANCY_VACATION:
         floor, ceiling = vacation_edges(config)  # Issue #1347: optional vacation setpoints, else away -/+ 3
-        active = "ceiling"
         ctx = "vacation"
     elif occupancy_mode == OCCUPANCY_AWAY:
-        floor, ceiling, active, ctx = setback_heat, setback_cool, "ceiling", "away"
+        floor, ceiling, ctx = setback_heat, setback_cool, "away"
     elif in_sleep_window:
-        active = "floor" if classification.hvac_mode == "heat" else "ceiling"
         floor, ceiling, ctx = sleep_heat, sleep_cool, "sleep"
     else:
         # Occupied + awake (home/guest): the "lazy" comfort band — hold BOTH edges at comfort so the
         # thermostat pre-heats the morning to comfort_heat and cools the afternoon to comfort_cool.
-        # (Suppression to a setback edge happens only away/asleep.) `active` is the day's dominant
-        # edge for single-mode devices: floor on a heat day, ceiling otherwise.
-        active = "floor" if classification.hvac_mode == "heat" else "ceiling"
+        # (Suppression to a setback edge happens only away/asleep.)
         floor, ceiling = awake_comfort_edges(config, aggressive_savings=aggressive_savings, at=at)
         ctx = "comfort"
 
@@ -21152,8 +21150,9 @@ class AutomationEngine:
                 _ago = self._minutes_since_family_ran(_fam, now)
                 if _ago is not None and (opposite_ran is None or _ago < opposite_ran):
                     settling_from, opposite_ran = _fam, _ago  # newest wins
+        _outdoor = self._fresh_outdoor_for_selector(now)
         inputs = ComfortFamilyFsmInputs(
-            default_family="heating" if day_mode == "heat" else "cooling",
+            default_family=self._default_family(day_mode, day_type=day_type, indoor=_indoor, outdoor=_outdoor),
             indoor=_indoor,
             floor=floor,
             ceiling=ceiling,
@@ -21176,9 +21175,30 @@ class AutomationEngine:
             ),
             settling_from_family=settling_from,
             # Issue #1541: the CURRENT outdoor reading (not the forecast) for the mild-day passive-drift rule.
-            outdoor=self._fresh_outdoor_for_selector(now),
+            outdoor=_outdoor,
         )
         return inputs, current_state
+
+    def _default_family(
+        self, day_mode: str, *, day_type: str | None, indoor: float | None, outdoor: float | None
+    ) -> str:
+        """The side to arm between the margins when the thermostat's own mode is unknown (Off, unavailable).
+
+        The band's edge decides. Issue #2081: a mild day has no side of its own, so with nobody home (Away / Vacation)
+        colder air outside than inside means heating: the empty house can only drift toward its lower limit. At home
+        the edge stands, so a ventilation session ends as before (#1541).
+        """
+        if day_mode == "heat":
+            return ComfortFamilyState.HEATING.value
+        if (
+            self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
+            and _native_family(day_type) is None
+            and indoor is not None
+            and outdoor is not None
+            and outdoor < indoor
+        ):
+            return ComfortFamilyState.HEATING.value
+        return ComfortFamilyState.COOLING.value
 
     def _fresh_outdoor_for_selector(self, now: datetime) -> float | None:
         """Issue #1541: the cached outdoor reading for the mild-day drift rule, or None when it is stale.

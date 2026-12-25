@@ -43,8 +43,8 @@ Every context that changes the band or owns the thermostat. "Band owner" is the 
 |---|---|---|---|
 | Hot / warm / mild / cool / cold day, home or guest, awake | `automation.py :: select_comfort_band()` (`[comfort_heat, comfort_cool]`) | Nearest edge (R-margin), tie-break `ComfortBand.active` only when thermostat mode unknown | Guard as in section 1; native side tolerance 0 |
 | Home vs guest | same; guest dispatches to `handle_occupancy_home()` | Same as home | Same as home (R6) |
-| Away | `select_comfort_band()` setback branch; `handle_occupancy_away()` / `_apply_occupancy_away_vacation_decision()` | Selector on setback band (empty house below setback floor heats) | Same guard; tolerance applies to the setback edge |
-| Vacation | `select_comfort_band()` deep setback; `handle_occupancy_vacation()` / `_apply_occupancy_away_vacation_decision()` | Selector on deep-setback band | Same guard |
+| Away | `select_comfort_band()` setback branch; `handle_occupancy_away()` / `_apply_occupancy_away_vacation_decision()` | Selector on setback band (empty house below setback floor heats; thermostat mode unknown: the day's edge, or on a mild day heating when it is colder outside than inside, Issue #2081) | Same guard; tolerance applies to the setback edge |
+| Vacation | `select_comfort_band()` deep setback; `handle_occupancy_vacation()` / `_apply_occupancy_away_vacation_decision()` | Selector on deep-setback band (mode unknown: as Away) | Same guard |
 | Sleep window | `select_comfort_band()` sleep branch (`sleep_heat`/`sleep_cool`); `nat_vent_gate.py :: resolve_comfort_heat/resolve_comfort_cool` for sleep-aware edges | Nearest edge of sleep band | Same guard; tolerance size unchanged by the band move (R6) |
 | Wake-up (band step up) | `automation.py :: handle_morning_wakeup()` -> `select_comfort_band()` | Selector | Edge moves; tolerance applies to the new edge. Accepted residual: see section 6 |
 | Bedtime setback | `automation.py :: handle_bedtime()` | Selector on sleep band | Same guard |

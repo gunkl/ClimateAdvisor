@@ -33,7 +33,7 @@ Climate Advisor runs your thermostat from the weather forecast, your daily sched
 
 ## Ask Home Assistant's assistant
 
-Ask about your heating and cooling in plain words, by voice or chat. Home Assistant's own assistant answers from what Climate Advisor knows about your house: today's plan, what it is doing and why, which registers to adjust, how to set up each feature, what you haven't set up yet and what to fix. For a ventilator, smart vents or your heating cost, it also gives you a ready-made example with your zone's entity names filled in.
+Ask about your heating and cooling in plain words, by voice or chat. Home Assistant's own assistant answers from what Climate Advisor knows about your house: today's plan, what it is doing and why, how long the heating ran today, which registers to adjust, how to set up each feature, what you haven't set up yet and what to fix. For a ventilator, smart vents or your heating cost, it also gives you a ready-made example with your zone's entity names filled in.
 
 ![Home Assistant's assistant answering six questions about a simulated house: what Climate Advisor does, today's plan for the Main floor zone, how to set up a fireplace, what is not configured yet, what room steering reports with which registers to adjust, and how to set up time-of-use electricity rates](docs/screenshots/assistant.gif)
 
@@ -203,7 +203,7 @@ To use [Home Assistant's assistant](#ask-home-assistants-assistant) with Climate
 - tick **Device control** to ask what a zone is doing and why ("why is the heating off?"). It covers the zones whose thermostat you expose to the assistant. Works on Home Assistant 2026.10 and later.
 - tick **Home Assistant** (administrators, on Home Assistant versions that offer it) to also ask what Climate Advisor does, whether it is set up right, what is not configured yet, and what a setting does. The assistant lists missing or unavailable entities, a weather service without a forecast, settings that contradict each other, radiator and underfloor settings on a zone heated another way, and open Repairs notices, each with what to do.
 
-The assistant only reads. You change settings yourself, in Climate Advisor's settings or from the Repairs notice. It sees setting values, entity names, room names, temperatures and what the zone is doing, including whether it is on its night temperatures, whether somebody is home and when you're expected back; never your GitHub token or other keys, your exact location or any log.
+The assistant only reads. You change settings yourself, in Climate Advisor's settings or from the Repairs notice. It sees setting values, entity names, room names, temperatures and what the zone is doing, including how long heating, cooling and the fan ran today, whether it is on its night temperatures, whether somebody is home and when you're expected back; never your GitHub token or other keys, your exact location or any log.
 
 ### Privacy
 

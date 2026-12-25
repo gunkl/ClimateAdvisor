@@ -3,10 +3,15 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.132] — 2026-12-25
+## [1.0.133] — 2026-12-25
 
 ### Added
 - **#891: time-of-use schedules can take their hours from Home Assistant.** Pick a **Schedule helper** or a **sensor with a list of periods** as **High-cost hours from**, and the house is prepared before each period as usual. That covers prices that change every day (Nord Pool, Tibber, EMHASS), calendars and tariffs with holidays. The typed days and times stay as the backup, and Climate Advisor tells you when the source can't be read. The documentation has examples to copy, and Home Assistant's assistant gives them when you ask "Use my Nord Pool prices".
+
+## [1.0.132] — 2026-12-25
+
+### Changed
+- **#1943: Home Assistant's assistant explains why a thermostat you switched off comes back on.** Ask "Why is the thermostat on cooling in winter while nobody is home?" and it says when the thermostat comes back on, and whether it then heats or cools. "Why do the heat alerts use another sensor?" and "How often does the very hot alert come?" now find the fireplace help first.
 
 ## [1.0.131] — 2026-12-24
 

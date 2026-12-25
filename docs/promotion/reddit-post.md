@@ -24,7 +24,7 @@ Built a custom integration over the past several months that automates HVAC base
 - Radiators and underfloor heating: learns how long the stored heat keeps warming the room after the boiler stops
 - Single room heaters, fireplace/wood stove, ERV/HRV, two-thermostat zones and rooms with their own mini-split linked to the main zone
 - Daily briefing explaining *why*, not just what — plus a dashboard with prediction-vs-actual charts
-- Ask Home Assistant's assistant about it: today's plan, why the heat is off, how to set up a feature
+- Ask Home Assistant's assistant about it: today's plan, why the heat is off, how long the heating ran today, how to set up a feature
 - Optional "AI Investigator" that writes reports through whichever AI provider you already use in Home Assistant
 
 Now in the **HACS default store** — no custom repository step, just search "Climate Advisor" in HACS.

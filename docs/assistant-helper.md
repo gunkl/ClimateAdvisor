@@ -72,7 +72,7 @@ doc sections exist; every Rooms and TOU form field has its reader. Each failure 
 
 `guide_examples.GUIDE_EXAMPLES`: for a feature that only publishes a signal or a setting (ventilator, dampers and smart
 vents, heat source, House Heating, heating demand, temperatures, wake-up time, arrival window, whole-house fan
-recommended, thermal learning), the working automation or script its guide returns as `example_automations`: what it
+recommended, thermal learning, the months a time-of-use schedule applies), the working automation, script or helper its guide returns as `example_automations`: what it
 does, the YAML, the zone it is filled in for, the ids to replace, the entities the zone does not have yet, and a note.
 
 - **One source.** `docs/configuration-options.md` prints the same text in the section the example names (`doc`), for a

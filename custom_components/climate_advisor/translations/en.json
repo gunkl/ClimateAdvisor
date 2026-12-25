@@ -589,7 +589,7 @@
           "start": "When the High-cost period starts. Climate Advisor begins pre-conditioning before this time.",
           "end": "When the High-cost period ends. Must differ from the start time.",
           "applies_to": "Which setpoint this schedule may change, before and during its High-cost period: the cooling setpoint on cooling days, the heating setpoint on heating days. Choose Cooling only if your heating is not electric (e.g. a gas furnace), so the heating setpoint is never changed. Default: cooling and heating.",
-          "condition_entity": "Optional. The schedule applies only while this binary sensor, input boolean or switch is on (for example a peak-season helper). Leave blank to always apply. If the entity is missing or unavailable, the schedule still applies.",
+          "condition_entity": "Optional. The schedule applies only while this binary sensor, input boolean or switch is on (for example a helper that is on only from June to September). Leave blank to always apply. If the entity is missing or unavailable, the schedule still applies.",
           "preheat_max": "Optional. On heating days Climate Advisor pre-heats before this period, up to the top of your comfort range. Set a temperature to stop lower. At or below your comfort heating temperature there is no pre-heat. Leave blank for no limit.",
           "precool_min": "Optional. On cooling days Climate Advisor pre-cools before this period, down to the bottom of your comfort range. Set a temperature to stop higher. At or above your comfort cooling temperature there is no pre-cool. Leave blank for no limit.",
           "delete_schedule": "Turn on and submit to delete this schedule.",

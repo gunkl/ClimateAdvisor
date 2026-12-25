@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.131] — 2026-12-24
+
+### Changed
+- **#2085: how to use a TOU schedule only in certain months.** A schedule's **Only while this is on** setting already does this with a small helper, but nothing said so. Its help text now gives months as the example, the documentation has a helper to copy, and Home Assistant's assistant gives the same one when you ask "How do I use a TOU schedule only in summer?"
+
 ## [1.0.130] — 2026-12-24
 
 ### Fixed

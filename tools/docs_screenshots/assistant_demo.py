@@ -395,7 +395,7 @@ def _reply_tou(answer: dict[str, Any]) -> list[dict[str, Any]]:
             'If the periods change with the season, set "Only while this is on" to a helper or switch your own '
             "automation turns on, e.g. a peak-season helper.",
             "Only while this is on",
-            "binary sensor, input boolean or switch is on (for example a peak-season helper)",
+            "input boolean or switch is on (for example a helper that is on only from June to September)",
         ),
         _line(
             f"Optional: {lead['settings'][0]['label']} ({lead['where_to_change'].rsplit(' > ', 1)[-1]}, now "

@@ -23,6 +23,7 @@ CONFIG = {
 DAYS = {
     "cool_day": (39.0, 54.0, 33.0, 66.7, 1, "heat"),
     "mild_day_cold_outside": (45.0, 66.0, 40.0, 68.0, 1, "heat"),
+    "mild_day_warm_room": (58.0, 70.0, 50.0, 74.0, 7, "cool"),
     "mild_day_warmer_outside": (74.0, 74.0, 60.0, 66.0, 7, "cool"),
     "hot_day": (88.0, 97.0, 72.0, 72.0, 7, "cool"),
 }

@@ -21152,7 +21152,7 @@ class AutomationEngine:
                     settling_from, opposite_ran = _fam, _ago  # newest wins
         _outdoor = self._fresh_outdoor_for_selector(now)
         inputs = ComfortFamilyFsmInputs(
-            default_family=self._default_family(day_mode, day_type=day_type, indoor=_indoor, outdoor=_outdoor),
+            default_family=self._default_family(day_mode, day_type, (floor, ceiling), indoor=_indoor, outdoor=_outdoor),
             indoor=_indoor,
             floor=floor,
             ceiling=ceiling,
@@ -21180,14 +21180,21 @@ class AutomationEngine:
         return inputs, current_state
 
     def _default_family(
-        self, day_mode: str, *, day_type: str | None, indoor: float | None, outdoor: float | None
+        self,
+        day_mode: str,
+        day_type: str | None,
+        edges: tuple[float | None, float | None],
+        *,
+        indoor: float | None,
+        outdoor: float | None,
     ) -> str:
         """The side to arm between the margins when the thermostat's own mode is unknown (Off, unavailable).
 
         The band's edge decides. Issue #2081: a mild day has no side of its own, so with nobody home (Away / Vacation)
-        colder air outside than inside means heating: the empty house can only drift toward its lower limit. At home
-        the edge stands, so a ventilation session ends as before (#1541).
+        a room nearer its lower limit with colder air outside means heating. A warmer room keeps cooling (it may just
+        have been ventilated), and at home the edge stands, so a ventilation session ends as before (#1541).
         """
+        floor, ceiling = edges
         if day_mode == "heat":
             return ComfortFamilyState.HEATING.value
         if (
@@ -21195,7 +21202,9 @@ class AutomationEngine:
             and _native_family(day_type) is None
             and indoor is not None
             and outdoor is not None
-            and outdoor < indoor
+            and floor is not None
+            and ceiling is not None
+            and outdoor < indoor < (floor + ceiling) / 2.0
         ):
             return ComfortFamilyState.HEATING.value
         return ComfortFamilyState.COOLING.value

@@ -1605,9 +1605,12 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "public holidays",
             "workday",
             "tariff sensor",
+            "pg&e",
+            "pge",
         ),
         questions=(
             "Use my Nord Pool prices",
+            "Use my PG&E peak hours",
             "Follow my hourly electricity prices",
             "Electricity is cheap on public holidays",
             "Take the peak hours from a calendar",

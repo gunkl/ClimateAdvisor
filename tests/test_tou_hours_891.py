@@ -13,7 +13,12 @@ import pytest
 
 from custom_components.climate_advisor import config_flow, entity_health, scheduler
 from custom_components.climate_advisor.scheduler import Schedule, schedule_from_dict, schedule_to_dict
-from custom_components.climate_advisor.tou_hours import keep_start, periods_from_attribute, read_periods
+from custom_components.climate_advisor.tou_hours import (
+    async_read_hours,
+    keep_start,
+    periods_from_attribute,
+    read_periods,
+)
 from custom_components.climate_advisor.week_schedule import Week
 
 TZ = ZoneInfo("Europe/Madrid")
@@ -195,6 +200,18 @@ def test_an_unavailable_helper_is_reported():
 
 
 # ---- the settings form ----
+
+
+def test_the_form_reads_a_sensor_or_a_schedule_helper():
+    hass = _hass(sensor__peak=SimpleNamespace(state="ok", attributes={"periods": [item(at(10), at(14))]}))
+
+    async def week(_hass, entity):
+        return SOURCES["helper"] if entity == "schedule.peak" else None
+
+    with patch("custom_components.climate_advisor.tou_hours.async_read_week", week):
+        assert found(asyncio.run(async_read_hours(hass, "sensor.peak"))) == [(at(10), at(14))]
+        assert asyncio.run(async_read_hours(hass, "sensor.gone")) is None
+        assert asyncio.run(async_read_hours(hass, "schedule.peak")) == SOURCES["helper"]
 
 
 def _submit(saved: str | None, picked: str | None, readable: bool) -> tuple[dict, dict]:

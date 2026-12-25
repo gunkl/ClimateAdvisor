@@ -399,6 +399,7 @@ def test_the_list_offers_the_features():
 SWEPT = set(entity_health.ENTITY_HEALTH_REGISTRY) | {
     entity_health.DOOR_WINDOW_SENSORS_CONFIG_KEY,
     entity_health.TOU_CONDITION_CONFIG_KEY.rpartition(".")[2],  # each schedule's condition_entity
+    entity_health.TOU_HOURS_CONFIG_KEY.rpartition(".")[2],  # Issue #891: where a schedule's hours come from
     "period_entity",  # Issue #2004: entity_health.COMFORT_PERIOD_CONFIG_KEY, each comfort period's schedule
 }
 
@@ -500,7 +501,7 @@ def test_features_not_set_up_from_the_saved_settings():
         "rooms": [{"id": "a" * 32, "name": "Den", "sensor": "sensor.den", room_steering.CONF_DRIVES: "heat"}],
         "sleep_indoor_temp_entity": "sensor.bed",
         "second_climate_entity": "climate.split",
-        "schedules": [{"name": "Peak"}],
+        "schedules": [{"name": "Peak", "hours_entity": "schedule.peak"}],
         "awake_schedule_entity": "schedule.awake",
         "comfort_periods": [{"id": "m", "name": "Morning", "entity": "schedule.am", "heat": 71, "cool": 77}],
         "energy_rate": 0.21,

@@ -326,6 +326,7 @@
   "settings.tou_applies.heat": "Heating only",
   "settings.tou_applies_to": "Setpoint TOU changes",
   "settings.tou_condition": "Only while on",
+  "settings.tou_hours_from": "High-cost hours from",
   "settings.tou_preheat_max": "Pre-heat limit",
   "settings.tou_precool_min": "Pre-cool limit",
   "settings.vacation_cool.description": "Temperature when cooling and on vacation. When not set, vacation uses the away cool temperature plus 3°F.",

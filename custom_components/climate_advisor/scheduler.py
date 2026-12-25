@@ -172,6 +172,12 @@ class Schedule:
     lower_by_f: float = LOWER_BY_DEFAULT_F
     # Issue #1984: what an arrival (Away / Vacation ending) during a Lower or Off period does; unused by Normal.
     on_arrival: str = ON_ARRIVAL_STAY
+    # Issue #891: "High-cost hours from" -- a Schedule helper or a sensor with a list of periods. While it can be read,
+    # its hours replace ``days`` / ``start`` / ``end``, which stay as the backup.
+    hours_entity: str | None = None
+    # What ``hours_entity`` gives now (``tou_hours``), put here by the coordinator and never stored. None = the typed
+    # hours apply.
+    hours: Any = None
 
 
 # Issue #1984: the schedule fields that are absolute temperatures (°F stored, shown in the zone's unit).
@@ -179,7 +185,7 @@ SCHEDULE_TEMP_FIELDS: tuple[str, ...] = ("preheat_max", "precool_min")
 
 # Issues #1558/#1565: the single list of schedule fields. Required fields are always stored; optional ones only when
 # they differ from their default, so a schedule the occupant never changed is stored exactly as before.
-SCHEDULE_FIELDS: tuple[str, ...] = tuple(f.name for f in fields(Schedule))
+SCHEDULE_FIELDS: tuple[str, ...] = tuple(f.name for f in fields(Schedule) if f.name != "hours")
 SCHEDULE_OPTIONAL_DEFAULTS: dict[str, Any] = {
     "applies_to": APPLIES_TO_BOTH,
     "condition_entity": None,
@@ -188,6 +194,7 @@ SCHEDULE_OPTIONAL_DEFAULTS: dict[str, Any] = {
     "during_period": DURING_NORMAL,
     "lower_by_f": LOWER_BY_DEFAULT_F,
     "on_arrival": ON_ARRIVAL_STAY,
+    "hours_entity": None,
 }
 SCHEDULE_REQUIRED_FIELDS: tuple[str, ...] = tuple(f for f in SCHEDULE_FIELDS if f not in SCHEDULE_OPTIONAL_DEFAULTS)
 
@@ -213,8 +220,9 @@ def schedule_from_dict(raw: Any) -> Schedule | None:
     values["days"] = tuple(days) if isinstance(days, (list, tuple)) else (str(days),)
     if values.get("applies_to") not in APPLIES_TO_VALUES:
         values["applies_to"] = APPLIES_TO_BOTH
-    entity = values.get("condition_entity")
-    values["condition_entity"] = entity if isinstance(entity, str) and entity else None
+    for key in ("condition_entity", "hours_entity"):
+        entity = values.get(key)
+        values[key] = entity if isinstance(entity, str) and entity else None
     for key in SCHEDULE_TEMP_FIELDS:
         values[key] = _limit_value(values.get(key))  # Issue #1984: anything but a finite number = no limit
     # Issue #1984 (part B): an unknown choice is Normal (nothing changes); "Lower by" outside its range is clamped
@@ -501,6 +509,25 @@ def _days_match(days: tuple[str, ...], weekday: str) -> bool:
     return ALL_DAYS in days or weekday in days
 
 
+def _listed_window_at(schedule: Schedule, at: datetime) -> tuple[datetime, datetime] | None:
+    """The window covering ``at`` of a schedule whose hours come from an entity (Issue #891), or None."""
+    block = next(iter(schedule.hours.blocks(at, at + timedelta(microseconds=1))), None)
+    return (block.start, block.end) if block is not None else None
+
+
+def _window_at(schedule: Schedule, at: datetime) -> tuple[datetime, datetime]:
+    """``(start, end)`` of the window covering ``at``. Caller must have confirmed the schedule is active then."""
+    if schedule.hours is not None and (window := _listed_window_at(schedule, at)) is not None:
+        return window
+    end = _schedule_end_datetime(schedule, at)
+    return end - timedelta(hours=_schedule_duration_hours(schedule)), end
+
+
+def has_window_from(schedule: Schedule, start: datetime) -> bool:
+    """True when one of the schedule's windows begins at ``start`` (Issue #891: listed hours can move)."""
+    return any(begins == start for begins, _end in _occurrences(schedule, start, timedelta(minutes=1)))
+
+
 def is_schedule_active_at(schedule: Schedule, now: datetime) -> bool:
     """Is ``schedule`` active at ``now`` — civil-time, day-of-week aware, midnight-safe.
 
@@ -509,6 +536,8 @@ def is_schedule_active_at(schedule: Schedule, now: datetime) -> bool:
     civil-time convention (schedule boundaries are civil-time definitions, not elapsed
     durations).
     """
+    if schedule.hours is not None:
+        return _listed_window_at(schedule, now) is not None
     if not schedule.days:
         return False
     start_h = _parse_hhmm(schedule.start)
@@ -528,7 +557,7 @@ def is_schedule_active_at(schedule: Schedule, now: datetime) -> bool:
 
 
 def _schedule_duration_hours(schedule: Schedule) -> float:
-    """Civil-time duration of ``schedule``'s window, midnight-safe (Issue #899).
+    """Civil-time duration of ``schedule``'s typed window, midnight-safe (Issue #899).
 
     Unlike ``_schedule_end_datetime()``, this needs no ``now`` and doesn't require the
     schedule to already be active — it's a pure property of the schedule's own start/end,
@@ -575,7 +604,7 @@ def resolve_active_schedules(schedules: list[Schedule], now: datetime) -> Schedu
     return ScheduleResolution(
         cost_tag=winner.cost_tag,
         active_schedule_ids=tuple(s.id for s in active),
-        schedule_end=_schedule_end_datetime(winner, now),
+        schedule_end=_window_at(winner, now)[1],
     )
 
 
@@ -583,6 +612,8 @@ def _occurrences(schedule: Schedule, now: datetime, horizon: timedelta) -> list[
     """``(start, end)`` of each window of ``schedule`` that is under way at ``now`` or starts before ``now + horizon``
     (Issue #1984). Civil time, midnight-safe: a window belongs to the weekday it starts on, as in
     ``is_schedule_active_at``."""
+    if schedule.hours is not None:
+        return [(b.start, b.end) for b in schedule.hours.blocks(now, now + horizon)]
     if not schedule.days:
         return []
     start_h = _parse_hhmm(schedule.start)
@@ -612,8 +643,7 @@ def peak_at(schedules: Iterable[Schedule], at: datetime) -> TouPeak:
             continue
         if schedule.during_period == DURING_NORMAL:
             return TOU_PEAK_NONE
-        end = _schedule_end_datetime(schedule, at)
-        start = end - timedelta(hours=_schedule_duration_hours(schedule))
+        start, end = _window_at(schedule, at)
         return TouPeak(
             during=schedule.during_period,
             schedule_id=schedule.id,
@@ -656,8 +686,17 @@ def peak_edges(schedules: Iterable[Schedule], now: datetime, horizon: timedelta)
     return tuple(sorted(edges))
 
 
+def _next_window_within(schedule: Schedule, now: datetime, lookahead: timedelta) -> tuple[datetime, datetime] | None:
+    """``(start, end)`` of ``schedule``'s next window that *begins* within ``[now, now + lookahead]``; else ``None``."""
+    if schedule.hours is not None:
+        ahead = schedule.hours.blocks(now, now + lookahead + timedelta(microseconds=1))
+        return next(((b.start, b.end) for b in ahead if b.start >= now), None)
+    start = _next_start_within(schedule, now, lookahead)
+    return (start, start + timedelta(hours=_schedule_duration_hours(schedule))) if start is not None else None
+
+
 def _next_start_within(schedule: Schedule, now: datetime, lookahead: timedelta) -> datetime | None:
-    """The next datetime (today or tomorrow) ``schedule``'s window *begins*, if it falls
+    """The next datetime (today or tomorrow) ``schedule``'s typed window *begins*, if it falls
     within ``[now, now + lookahead]``; else ``None``. Only considers future starts —
     pre-conditioning only matters before a window begins, not while already active."""
     if not schedule.days:
@@ -725,9 +764,9 @@ def resolve_tou_phase(
     for schedule in schedules:
         if schedule.cost_tag != COST_TAG_HIGH:
             continue
-        start_at = _next_start_within(schedule, now, _LOOKAHEAD)
-        if start_at is not None:
-            candidates.append((start_at, schedule))
+        window = _next_window_within(schedule, now, _LOOKAHEAD)
+        if window is not None:
+            candidates.append((window[0], schedule))
 
     if not candidates:
         return TOUPhaseResolution(TOUPhase.NONE, None, None, None, None, None)
@@ -898,23 +937,21 @@ def resolve_tou_away_vacation_phase(
     )
     if active_schedule is not None:
         schedule = active_schedule
-        window_end = _schedule_end_datetime(schedule, now)
-        schedule_start = window_end - timedelta(hours=_schedule_duration_hours(schedule))
+        schedule_start, window_end = _window_at(schedule, now)
     else:
-        candidates: list[tuple[datetime, Schedule]] = []
+        candidates: list[tuple[datetime, datetime, Schedule]] = []
         for schedule in schedules:
             if schedule.cost_tag != COST_TAG_HIGH:
                 continue
-            start_at = _next_start_within(schedule, now, _LOOKAHEAD)
-            if start_at is not None:
-                candidates.append((start_at, schedule))
+            window = _next_window_within(schedule, now, _LOOKAHEAD)
+            if window is not None:
+                candidates.append((*window, schedule))
 
         if not candidates:
             return TOUPhaseResolution(TOUPhase.NONE, None, None, None, None, None)
 
-        candidates.sort(key=lambda pair: pair[0])
-        schedule_start, schedule = candidates[0]
-        window_end = schedule_start + timedelta(hours=_schedule_duration_hours(schedule))
+        candidates.sort(key=lambda found: found[0])
+        schedule_start, window_end, schedule = candidates[0]
 
     setback_heat = float(config.get("setback_heat", DEFAULT_SETBACK_HEAT))
     setback_cool = float(config.get("setback_cool", DEFAULT_SETBACK_COOL))
@@ -933,7 +970,7 @@ def resolve_tou_away_vacation_phase(
         and current_outdoor_temp is not None
     ):
         passive_rate = k_passive * (current_indoor_temp - current_outdoor_temp)  # °F/hr
-        required_delta = abs(passive_rate) * _schedule_duration_hours(schedule)
+        required_delta = abs(passive_rate) * (window_end - schedule_start).total_seconds() / 3600.0
     else:
         # No confident passive rate — reuse the cap itself as the fallback degree value
         # (see docstring above) rather than doing nothing.

@@ -1006,6 +1006,7 @@ Time-of-use schedules mark when electricity is expensive. Before a high-cost per
 | **Days** `days` | The days the schedule applies to. | None (pick at least one) | Mon–Sun, several allowed |
 | **Starts** `start` | When the high-cost period starts. Pre-conditioning begins before this. | 16:00 | A time of day |
 | **Ends** `end` | When the high-cost period ends. Must differ from the start. | 21:00 | A time of day |
+| **High-cost hours from** `hours_entity` | Take the days and times from Home Assistant instead: a schedule helper that is on while power is expensive, or a sensor with a list of periods ([details and examples](#high-cost-hours-from-home-assistant-issue-891)). While it can't be read, the typed days and times apply. | Blank (the typed days and times) | A `schedule` or `sensor` |
 | **TOU changes this setpoint** `applies_to` | Which setpoint the schedule may move: cooling on cooling days, heating on heating days. Choose Cooling only if your heating is not electric (a gas furnace), so heating is never changed. | Cooling and heating | Cooling and heating, Cooling only, Heating only |
 | **Only while this is on** `condition_entity` | The schedule applies only while this entity is on, for example a helper that is on [only in certain months](#only-in-certain-months-issue-2085). If the entity is missing or unavailable, the schedule still applies. | Blank (always applies) | A `binary_sensor`, `input_boolean` or `switch` |
 | **Pre-heat no higher than** `preheat_max` | On heating days, the pre-heat before this period stops at this temperature instead of the top of your comfort range. At or below your Comfort heating temperature there is no pre-heat (the form warns; submit again to keep it). While away it limits the pre-heat above the Away or Vacation heating temperature the same way. | Blank (no limit) | A temperature in the zone's unit |
@@ -1039,6 +1040,178 @@ template:
         unique_id: summer_tou_months
         state: "{{ now().month in [6, 7, 8, 9] }}"
 ```
+
+### High-cost hours from Home Assistant (Issue #891)
+
+A schedule can take its days and hours from an entity instead of the typed ones. Pick it as **High-cost hours from**:
+
+| Source | Good for |
+|---|---|
+| A **Schedule helper** that is on while power is expensive | Fixed weekly hours, with several periods a day in one schedule |
+| A **sensor with a list of periods** | Hours that change: prices, a tariff, a calendar |
+
+Don't pick a comfort schedule here: that one is on when you want comfort, this one when power is expensive.
+
+Pre-heating, pre-cooling, Lower, Off, the limits and **Only while this is on** work as they do for typed hours. If the entity can't be read, the typed days and times apply and Climate Advisor tells you.
+
+**Public holidays with fixed hours** need no list. Add Home Assistant's [Workday](https://www.home-assistant.io/integrations/workday/) integration and pick its sensor as **Only while this is on**. Check its holidays against your contract; you can add or remove some in its options. It changes at midnight, so a high-cost period in the first hours of a holiday can still be prepared for the evening before.
+
+**The list** is an attribute named `periods`:
+
+```json
+[
+  {"start": "2026-12-28T10:00:00+01:00", "end": "2026-12-28T14:00:00+01:00"},
+  {"start": "2026-12-28T18:00:00+01:00", "end": "2026-12-28T22:00:00+01:00"}
+]
+```
+
+- An empty list means no expensive hours are coming.
+- A time without a time zone is your Home Assistant's local time.
+- Periods up to 30 minutes apart are joined, and one still shorter than 30 minutes is skipped, so a jumpy price doesn't keep starting and stopping your heating.
+- Keep a period in the list until it has ended.
+- One entry without a readable start and end makes the whole list unreadable.
+- No prices go in: your template decides what is expensive.
+
+The examples below make a sensor called `sensor.high_cost_periods`. Paste one in `configuration.yaml` and restart Home Assistant. Their limit is a price: change `0.25` to yours. To use the 6 most expensive entries instead, replace the limit line in the Tibber example with `{% set limit = (answer.prices.values() | first | map(attribute='price') | sort(reverse=true) | list)[6] %}`.
+
+#### Nord Pool
+
+Lists every period today and tomorrow in which the Nord Pool price is above a limit you set.
+
+```yaml
+template:
+  - triggers:
+      - trigger: time_pattern
+        minutes: "/15"
+      - trigger: homeassistant
+        event: start
+    actions:
+      - action: nordpool.get_prices_for_date
+        data:
+          config_entry: YOUR_NORD_POOL_ENTRY
+          date: "{{ now().date() }}"
+        response_variable: today
+      - action: nordpool.get_prices_for_date
+        data:
+          config_entry: YOUR_NORD_POOL_ENTRY
+          date: "{{ now().date() + timedelta(days=1) }}"
+        response_variable: tomorrow
+    sensor:
+      - name: High-cost periods
+        unique_id: high_cost_periods
+        state: "{{ now().date() }}"
+        attributes:
+          periods: >
+            {% set limit = 0.25 %}
+            {% set ns = namespace(found=[]) %}
+            {% for p in today.values() | first + tomorrow.values() | first if p.price / 1000 > limit %}
+              {% set ns.found = ns.found + [{'start': p.start, 'end': p.end}] %}
+            {% endfor %}
+            {{ ns.found }}
+```
+
+Change 0.25 to your own limit, in your currency per kWh, before taxes and fees. Replace `YOUR_NORD_POOL_ENTRY`: in Settings → Tools → Actions choose Nord Pool: Get prices for date, pick your Nord Pool entry, and read it in the YAML view. Uses Home Assistant's own Nord Pool integration, first price area.
+
+#### Tibber
+
+Lists every period today and tomorrow in which the Tibber price is above a limit you set.
+
+```yaml
+template:
+  - triggers:
+      - trigger: time_pattern
+        minutes: "/15"
+      - trigger: homeassistant
+        event: start
+    actions:
+      - action: tibber.get_prices
+        data:
+          start: "{{ today_at('00:00') }}"
+          end: "{{ today_at('00:00') + timedelta(days=2) }}"
+        response_variable: answer
+    sensor:
+      - name: High-cost periods
+        unique_id: high_cost_periods
+        state: "{{ now().date() }}"
+        attributes:
+          periods: >
+            {% set limit = 0.25 %}
+            {% set prices = answer.prices.values() | first %}
+            {% set ns = namespace(found=[]) %}
+            {% for p in prices %}
+              {% set start = p.start_time | as_datetime %}
+              {% set next = prices[loop.index].start_time | as_datetime if not loop.last else none %}
+              {% set end = next or start + timedelta(minutes=15) %}
+              {% if p.price > limit %}
+                {% set ns.found = ns.found + [{'start': start.isoformat(), 'end': end.isoformat()}] %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.found }}
+```
+
+Change 0.25 to your own limit, in your currency per kWh. It uses the first Tibber home.
+
+#### EMHASS
+
+Lists every period ahead in which EMHASS expects electricity to cost more than a limit you set.
+
+```yaml
+template:
+  - sensor:
+      - name: High-cost periods
+        unique_id: high_cost_periods
+        state: "{{ now().date() }}"
+        attributes:
+          periods: >
+            {% set limit = 0.25 %}
+            {% set prices = state_attr('sensor.your_unit_load_cost', 'unit_load_cost_forecasts') %}
+            {% set ns = namespace(found=[]) %}
+            {% for p in prices %}
+              {% set start = p.date | as_datetime %}
+              {% set next = prices[loop.index].date | as_datetime if not loop.last else none %}
+              {% set end = next or start + timedelta(minutes=30) %}
+              {% if (p.values() | list)[1] | float > limit %}
+                {% set ns.found = ns.found + [{'start': start.isoformat(), 'end': end.isoformat()}] %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.found }}
+```
+
+Change 0.25 to your own limit, in your currency per kWh. EMHASS must publish its forecast lists (its setting `publish_horizon_attributes` on, the default). Use EMHASS only for the hours: if it also plans the heating, two systems decide when to heat.
+
+#### A calendar
+
+Uses the events of a calendar as the high-cost periods, for example a local calendar with one event per expensive period.
+
+```yaml
+template:
+  - triggers:
+      - trigger: time_pattern
+        minutes: "/15"
+      - trigger: homeassistant
+        event: start
+    actions:
+      - action: calendar.get_events
+        target:
+          entity_id: calendar.your_high_cost_calendar
+        data:
+          duration:
+            hours: 48
+        response_variable: agenda
+    sensor:
+      - name: High-cost periods
+        unique_id: high_cost_periods
+        state: "{{ now().date() }}"
+        attributes:
+          periods: >
+            {% set ns = namespace(found=[]) %}
+            {% for event in agenda['calendar.your_high_cost_calendar'].events %}
+              {% set ns.found = ns.found + [{'start': event.start, 'end': event.end}] %}
+            {% endfor %}
+            {{ ns.found }}
+```
+
+Every event counts, so use a calendar only for this. A day without events is all low-cost.
 
 ## Comfort Periods
 

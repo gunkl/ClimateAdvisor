@@ -193,6 +193,7 @@ _NOT_SETTINGS = {
     # Issues #1558/#1565: fields of one TOU schedule (inside "schedules"), not zone settings
     "applies_to",
     "condition_entity",
+    "hours_entity",  # Issue #891
     # Issue #1984: a schedule's pre-heat / pre-cool limits (inside "schedules"), not zone settings
     "preheat_max",
     "precool_min",

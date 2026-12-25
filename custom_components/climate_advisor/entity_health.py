@@ -54,6 +54,7 @@ from .const import (
     TEMP_SOURCE_SENSOR,
     UNAVAILABLE_STATES,
 )
+from .tou_hours import SENSOR_DOMAIN, read_periods
 
 _UNAVAILABLE_STATES = UNAVAILABLE_STATES  # back-compat alias; rule lives in const.py
 
@@ -70,12 +71,18 @@ NOTIFY_SERVICE_PLACEHOLDER = "notify"  # the domain only: language-neutral, like
 TOU_CONDITION_CONFIG_KEY = "schedules.condition_entity"
 TOU_CONDITION_NAME = i18n.Msg("notify.entity.tou_schedule_condition")  # the translatable "friendly name"
 TOU_CONDITION_CRITICALITY = "optional"
+# Issue #891: each entity a TOU schedule takes its high-cost hours from.
+TOU_HOURS_CONFIG_KEY = "schedules.hours_entity"
+TOU_HOURS_NAME = i18n.Msg("notify.entity.tou_schedule_hours")
+TOU_HOURS_CRITICALITY = "degraded"
 # Issue #2004: each comfort period's schedule or on/off entity.
 COMFORT_PERIOD_CONFIG_KEY = "comfort_periods.entity"
 COMFORT_PERIOD_NAME = i18n.Msg("notify.entity.comfort_period")
 COMFORT_PERIOD_CRITICALITY = "degraded"
 # The list-valued keys: every member gets its own transition/debounce slot (Issue #1181).
-_LIST_CONFIG_KEYS = frozenset({DOOR_WINDOW_SENSORS_CONFIG_KEY, TOU_CONDITION_CONFIG_KEY, COMFORT_PERIOD_CONFIG_KEY})
+_LIST_CONFIG_KEYS = frozenset(
+    {DOOR_WINDOW_SENSORS_CONFIG_KEY, TOU_CONDITION_CONFIG_KEY, TOU_HOURS_CONFIG_KEY, COMFORT_PERIOD_CONFIG_KEY}
+)
 
 
 @dataclass(frozen=True)
@@ -125,6 +132,8 @@ def entity_health_consequence_msg(
     if issue.config_key == TOU_CONDITION_CONFIG_KEY:
         # Issue #1565: a schedule's enable entity that cannot be read fails open.
         return i18n.Msg("notify.entity_consequence_tou_condition")
+    if issue.config_key == TOU_HOURS_CONFIG_KEY:
+        return i18n.Msg("notify.entity_consequence_tou_hours")  # Issue #891: the typed hours apply
     if issue.config_key == COMFORT_PERIOD_CONFIG_KEY:
         return i18n.Msg("notify.entity_consequence_comfort_period")  # Issue #2004: the normal temperatures apply
     if issue.config_key == CONF_OUTDOOR_AIR_BLOCK_ENTITY:
@@ -368,6 +377,7 @@ def run_entity_health_sweep(hass: Any, config: dict) -> list[EntityHealthIssue]:
             TOU_CONDITION_CRITICALITY,
         )
     )
+    issues.extend(_sweep_tou_hours(hass, config))
     issues.extend(
         _sweep_entity_list(
             hass,
@@ -379,6 +389,21 @@ def run_entity_health_sweep(hass: Any, config: dict) -> list[EntityHealthIssue]:
     )
 
     return issues
+
+
+def _sweep_tou_hours(hass: Any, config: dict) -> list[EntityHealthIssue]:
+    """Issue #891: the entities that give the high-cost hours. A sensor is judged by its list, not its state: one with
+    no readable ``periods`` is as good as unavailable, and a readable list is enough whatever the state says."""
+    entities = [s.get("hours_entity") for s in config.get("schedules") or [] if isinstance(s, dict)]
+    listed = list(dict.fromkeys(e for e in entities if isinstance(e, str) and e))
+    sensors = [e for e in listed if e.startswith(f"{SENSOR_DOMAIN}.")]
+    what = (TOU_HOURS_CONFIG_KEY, TOU_HOURS_NAME, TOU_HOURS_CRITICALITY)
+    out = _sweep_entity_list(hass, [e for e in listed if e not in sensors], *what)
+    for entity_id in sensors:
+        if read_periods(hass, entity_id) is None:
+            status = "missing" if hass.states.get(entity_id) is None else "unavailable"
+            out.append(_issue(TOU_HOURS_CONFIG_KEY, entity_id, TOU_HOURS_NAME, TOU_HOURS_CRITICALITY, status))
+    return out
 
 
 def _sweep_entity_list(

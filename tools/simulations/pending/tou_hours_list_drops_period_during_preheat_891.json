@@ -1,0 +1,274 @@
+{
+  "name": "tou_hours_list_drops_period_during_preheat_891",
+  "description": "Issue #891: the house is being pre-heated for a listed 11:00-13:00 period when a new list no longer has it. The pre-heat stops at once.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 76,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 64,
+    "sleep_cool": 72,
+    "sleep_time": "22:30",
+    "wake_time": "06:30",
+    "primary_engine": "v3",
+    "thermostat_reports_hvac_action": true,
+    "schedules": [
+      {
+        "id": "peak",
+        "name": "Peak",
+        "days": [
+          "all"
+        ],
+        "start": "16:15",
+        "end": "18:00",
+        "cost_tag": "high",
+        "preheat_max": 70.0,
+        "during_period": "lower",
+        "lower_by_f": 4.0,
+        "hours_entity": "sensor.high_cost_periods"
+      }
+    ]
+  },
+  "thermal_model": {
+    "confidence": "high",
+    "confidence_k_passive": "high",
+    "k_passive": -0.05,
+    "k_active_cool": -5.0,
+    "k_active_heat": 5.0
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "capture_next_action": true,
+  "events": [
+    {
+      "time": "2026-01-13T08:00:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T08:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T08:01:00",
+      "type": "external_entity_state_change",
+      "entity": "sensor.high_cost_periods",
+      "state": "ok",
+      "attributes": {
+        "periods": [
+          {
+            "start": "2026-01-13T11:00:00",
+            "end": "2026-01-13T13:00:00"
+          }
+        ]
+      },
+      "note": "One expensive period."
+    },
+    {
+      "time": "2026-01-13T08:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T09:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T09:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T10:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T10:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T10:52:00",
+      "type": "external_entity_state_change",
+      "entity": "sensor.high_cost_periods",
+      "state": "ok",
+      "attributes": {
+        "periods": []
+      },
+      "note": "The new prices have no expensive period."
+    },
+    {
+      "time": "2026-01-13T11:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T11:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T12:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T12:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T14:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T14:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T15:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T15:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T16:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T16:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T17:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T17:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T18:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T18:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T19:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T19:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-13T10:51:00",
+      "expect": "commanded_setpoint_at",
+      "value": 70.0,
+      "reason": "Pre-heating."
+    },
+    {
+      "at": "2026-01-13T10:53:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "The pre-heat ends with the period."
+    },
+    {
+      "at": "2026-01-13T11:30:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "Not lowered."
+    }
+  ],
+  "verdict": {
+    "type": "positive",
+    "alignment": "docs/configuration-options.md (High-cost hours from Home Assistant).",
+    "summary": "A period that disappears ends its pre-heat",
+    "observed_behavior": "70 F at 10:51, 68 F at 10:53 and after.",
+    "expected_behavior": "Occupant view: no extra heating for a period that is no longer expensive.",
+    "effectiveness": "Fails if the pre-heat goes on until the next cycle or the old start.",
+    "user_outcome": "If this regressed, the house would be pre-heated for nothing."
+  },
+  "source": "synthetic: Issue #891",
+  "issue": 891
+}

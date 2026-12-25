@@ -367,6 +367,153 @@ template:
             "can serve several schedules and zones.",
         ),
     ),
+    "high_cost_hours": (
+        GuideExample(
+            does="Lists every period today and tomorrow in which the Nord Pool price is above a limit you set.",
+            doc="nord-pool",
+            yaml="""\
+template:
+  - triggers:
+      - trigger: time_pattern
+        minutes: "/15"
+      - trigger: homeassistant
+        event: start
+    actions:
+      - action: nordpool.get_prices_for_date
+        data:
+          config_entry: YOUR_NORD_POOL_ENTRY
+          date: "{{ now().date() }}"
+        response_variable: today
+      - action: nordpool.get_prices_for_date
+        data:
+          config_entry: YOUR_NORD_POOL_ENTRY
+          date: "{{ now().date() + timedelta(days=1) }}"
+        response_variable: tomorrow
+    sensor:
+      - name: High-cost periods
+        unique_id: high_cost_periods
+        state: "{{ now().date() }}"
+        attributes:
+          periods: >
+            {% set limit = 0.25 %}
+            {% set ns = namespace(found=[]) %}
+            {% for p in today.values() | first + tomorrow.values() | first if p.price / 1000 > limit %}
+              {% set ns.found = ns.found + [{'start': p.start, 'end': p.end}] %}
+            {% endfor %}
+            {{ ns.found }}
+""",
+            yours={},
+            note="Change 0.25 to your own limit, in your currency per kWh, before taxes and fees. Replace "
+            "YOUR_NORD_POOL_ENTRY: in Settings > Tools > Actions choose Nord Pool: Get prices for "
+            "date, pick your Nord Pool entry, and read it in the YAML view. Uses Home Assistant's own"
+            " Nord Pool integration, first price area. Then pick sensor.high_cost_periods as High-"
+            "cost hours from in the TOU schedule. ",
+        ),
+        GuideExample(
+            does="Lists every period today and tomorrow in which the Tibber price is above a limit you set.",
+            doc="tibber",
+            yaml="""\
+template:
+  - triggers:
+      - trigger: time_pattern
+        minutes: "/15"
+      - trigger: homeassistant
+        event: start
+    actions:
+      - action: tibber.get_prices
+        data:
+          start: "{{ today_at('00:00') }}"
+          end: "{{ today_at('00:00') + timedelta(days=2) }}"
+        response_variable: answer
+    sensor:
+      - name: High-cost periods
+        unique_id: high_cost_periods
+        state: "{{ now().date() }}"
+        attributes:
+          periods: >
+            {% set limit = 0.25 %}
+            {% set prices = answer.prices.values() | first %}
+            {% set ns = namespace(found=[]) %}
+            {% for p in prices %}
+              {% set start = p.start_time | as_datetime %}
+              {% set next = prices[loop.index].start_time | as_datetime if not loop.last else none %}
+              {% set end = next or start + timedelta(minutes=15) %}
+              {% if p.price > limit %}
+                {% set ns.found = ns.found + [{'start': start.isoformat(), 'end': end.isoformat()}] %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.found }}
+""",
+            yours={},
+            note="Change 0.25 to your own limit, in your currency per kWh. It uses the first Tibber home. "
+            "Then pick sensor.high_cost_periods as High-cost hours from in the TOU schedule. ",
+        ),
+        GuideExample(
+            does="Lists every period ahead in which EMHASS expects electricity to cost more than a limit you set.",
+            doc="emhass",
+            yaml="""\
+template:
+  - sensor:
+      - name: High-cost periods
+        unique_id: high_cost_periods
+        state: "{{ now().date() }}"
+        attributes:
+          periods: >
+            {% set limit = 0.25 %}
+            {% set prices = state_attr('sensor.your_unit_load_cost', 'unit_load_cost_forecasts') %}
+            {% set ns = namespace(found=[]) %}
+            {% for p in prices %}
+              {% set start = p.date | as_datetime %}
+              {% set next = prices[loop.index].date | as_datetime if not loop.last else none %}
+              {% set end = next or start + timedelta(minutes=30) %}
+              {% if (p.values() | list)[1] | float > limit %}
+                {% set ns.found = ns.found + [{'start': start.isoformat(), 'end': end.isoformat()}] %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.found }}
+""",
+            yours={"sensor.your_unit_load_cost": "EMHASS's unit load cost sensor, normally sensor.unit_load_cost"},
+            note="Change 0.25 to your own limit, in your currency per kWh. EMHASS must publish its "
+            "forecast lists (its setting publish_horizon_attributes on, the default). Use EMHASS only"
+            " for the hours: if it also plans the heating, two systems decide when to heat. Then pick"
+            " sensor.high_cost_periods as High-cost hours from in the TOU schedule. ",
+        ),
+        GuideExample(
+            does="Uses the events of a calendar as the high-cost periods, for example a local calendar "
+            "with one event per expensive period.",
+            doc="a-calendar",
+            yaml="""\
+template:
+  - triggers:
+      - trigger: time_pattern
+        minutes: "/15"
+      - trigger: homeassistant
+        event: start
+    actions:
+      - action: calendar.get_events
+        target:
+          entity_id: calendar.your_high_cost_calendar
+        data:
+          duration:
+            hours: 48
+        response_variable: agenda
+    sensor:
+      - name: High-cost periods
+        unique_id: high_cost_periods
+        state: "{{ now().date() }}"
+        attributes:
+          periods: >
+            {% set ns = namespace(found=[]) %}
+            {% for event in agenda['calendar.your_high_cost_calendar'].events %}
+              {% set ns.found = ns.found + [{'start': event.start, 'end': event.end}] %}
+            {% endfor %}
+            {{ ns.found }}
+""",
+            yours={"calendar.your_high_cost_calendar": "a calendar that has an event for each expensive period"},
+            note="Every event counts, so use a calendar only for this. A day without events is all low-"
+            "cost. Then pick sensor.high_cost_periods as High-cost hours from in the TOU schedule. ",
+        ),
+    ),
     "schedule": (
         GuideExample(
             does="Every evening, sets tomorrow's wake-up time: earlier before a workday, later otherwise.",

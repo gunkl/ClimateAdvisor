@@ -650,6 +650,7 @@ from .scheduler import (
     Schedule,
     TOUPhase,
     filter_schedules,
+    has_window_from,
     peak_edges,
     resolve_active_schedules,
     resolve_tou_away_vacation_phase,
@@ -757,6 +758,7 @@ from .timeline_surfaces import (
     window_card_text,
 )
 from .timeline_surfaces import windows_recommendation as plan_windows_recommendation
+from .tou_hours import TouHoursWatch
 from .v4_archive import V3Archive, V4Archive, V4ModelStore
 from .ventilation_signal import (
     VentilationRecommendation,
@@ -1826,6 +1828,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._tou_filter_logged: tuple[Any, ...] | None = None
         self._tou_unreadable_logged: tuple[Any, ...] | None = None
         self._unsub_tou_condition: list[Callable[[], None]] = []
+        self._tou_hours_watch: TouHoursWatch | None = None  # Issue #891: schedules whose hours come from an entity
         # Target-band single-choke-point resolution (Issue #514): resolved once per cycle
         # by _resolve_target_band_schedule(), cached here, consumed by the main-cycle and
         # daily-briefing calls to _build_predicted_indoor_future() via band_schedule=.
@@ -4604,6 +4607,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._subscribe_occupancy_listeners()
         # Issue #1565: each TOU schedule's enable entity (a change re-resolves the schedules at once)
         self._subscribe_tou_condition_listeners()
+        await self._async_start_tou_hours()  # Issue #891: before the first plan
         await self._comfort_period_watch.async_start()  # Issue #2004: before the first plan
         _restored_engine_mode = self.automation_engine._occupancy_mode
         self._seed_unresolved_toggles_from_restored_mode()  # Issue #1739
@@ -6517,6 +6521,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         return True
 
     async def _async_main_zone_settings_changed(self) -> None:
+        await self._async_start_tou_hours()  # Issue #891
         await self._apply_confirmed_occupancy_change("main_zone")
         await self.async_request_refresh()
 
@@ -6532,6 +6537,32 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         if entities:
             _LOGGER.info("TOU schedule enable entities watched: %s", entities)
+
+    async def _async_start_tou_hours(self) -> None:
+        """Issue #891: read and follow every entity a schedule takes its high-cost hours from. None: does nothing."""
+        schedules = self._stored_schedules(self.config.get("schedules") or [])
+        entities = sorted({s.hours_entity for s in schedules if s.hours_entity})
+        self._stop_tou_hours()
+        if not entities:
+            return
+        self._tou_hours_watch = TouHoursWatch(self.hass, self._on_tou_hours_changed)
+        await self._tou_hours_watch.async_start(entities)
+        _LOGGER.info("High-cost hours read from: %s", entities)
+
+    def _stop_tou_hours(self) -> None:
+        watch = getattr(self, "_tou_hours_watch", None)
+        self._tou_hours_watch = None
+        if watch is not None:
+            watch.unload()
+
+    @callback
+    def _on_tou_hours_changed(self, entity_id: str) -> None:
+        self._spawn(self._async_tou_hours_changed(entity_id))
+
+    async def _async_tou_hours_changed(self, entity_id: str) -> None:
+        """Issue #891: the high-cost hours an entity gives changed -- act now, then bring the plan and chart along."""
+        await self._async_tou_schedules_changed(f"high-cost hours from {entity_id}")
+        await self.async_request_refresh()
 
     def _unsubscribe_tou_condition_listeners(self) -> None:
         for unsub in getattr(self, "_unsub_tou_condition", None) or []:
@@ -6552,27 +6583,34 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         new = event.data.get("new_state")
         if (getattr(old, "state", None)) == (getattr(new, "state", None)):
             return  # attributes only
-        if self.automation_engine is None or self._current_classification is None:
-            return
-        if self._suppress_during_startup_coalescing("time-of-use schedule enable entity"):
-            return
-        now = dt_util.now()
-        before = getattr(self, "_tou_phase_resolution", None)
-        peak_before = self._tou_peak_now(now)  # Issue #1984
-        bank_before = self._tou_bank_in_force(now) is not None
-        widening_before = self._tou_av_widening_active(before, now)
         _LOGGER.info(
             "TOU schedule enable entity changed: entity=%s %s -> %s; re-resolving the schedules",
             event.data.get("entity_id"),
             getattr(old, "state", None),
             getattr(new, "state", None),
         )
+        await self._async_tou_schedules_changed("enable entity")
+
+    async def _async_tou_schedules_changed(self, source: str) -> None:
+        """Which schedules apply, or their hours, changed: resolve again and write only what that changes."""
+        if self.automation_engine is None or self._current_classification is None:
+            return
+        if self._suppress_during_startup_coalescing(f"time-of-use schedule {source}"):
+            return
+        now = dt_util.now()
+        before = getattr(self, "_tou_phase_resolution", None)
+        peak_before = self._tou_peak_now(now)  # Issue #1984
+        bank_before = self._tou_bank_in_force(now) is not None
+        widening_before = self._tou_av_widening_active(before, now)
         self._resolve_tou_schedule_state()
         after = self._tou_phase_resolution
         skipped_ids = {s.id for s, _r in (getattr(self._tou_schedule_filter, "skipped", None) or ())}
-        # Only the schedule that was banking/widening becoming skipped ends it -- not another schedule's entity, and
-        # not a resolve that lands in a lead-window gap (the regular cycle handles those, as before).
-        own_schedule_skipped = before is not None and getattr(before, "schedule_id", None) in skipped_ids
+        # Only the schedule that was banking/widening becoming skipped, or its period moving or going (Issue #891),
+        # ends it -- not another schedule's entity, and not a resolve that lands in a lead-window gap (the regular
+        # cycle handles those, as before).
+        own_schedule_skipped = before is not None and (
+            getattr(before, "schedule_id", None) in skipped_ids or self._tou_period_gone(before)
+        )
         widening_after = self._tou_av_widening_active(after, now)
         if after is not None and after.phase == TOUPhase.PRECONDITIONING:
             same_bank = (
@@ -6588,8 +6626,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             await self._reapply_classification_after_tou_change()  # an Away/Vacation period starts applying: widen
         elif self._tou_peak_now(now) != peak_before:
             # Issue #1984: a "Lower" (or "Off") period starts or stops applying (its enable entity): the band now
-            await self._async_tou_peak_check(source="enable entity")
+            await self._async_tou_peak_check(source=source)
         self._push_tou_bank_card_status()
+
+    def _tou_period_gone(self, res: Any) -> bool:
+        """Issue #891: the high-cost period ``res`` prepared for no longer begins when it did, or is off the list."""
+        start = getattr(res, "schedule_start", None)
+        own = next((s for s in self._tou_kept_schedules or () if s.id == getattr(res, "schedule_id", None)), None)
+        return own is not None and start is not None and not has_window_from(own, start)
 
     @staticmethod
     def _tou_window_in_progress(res: Any, now: datetime) -> bool:
@@ -17157,11 +17201,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """
         out: list[Schedule] = []
         unreadable: list[Any] = []
+        watch = getattr(self, "_tou_hours_watch", None)
         for raw in raw_schedules:
             schedule = schedule_from_dict(raw)
             if schedule is None:
                 unreadable.append(raw.get("id") if isinstance(raw, dict) else repr(raw)[:40])
             else:
+                if schedule.hours_entity and watch is not None:  # Issue #891
+                    schedule = replace(schedule, hours=watch.hours(schedule.hours_entity))
                 out.append(schedule)
         key = tuple(unreadable)
         if key != getattr(self, "_tou_unreadable_logged", None):
@@ -29204,6 +29251,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # handles are in _unsub_listeners below).
             self._unsubscribe_occupancy_listeners()
             self._unsubscribe_tou_condition_listeners()  # Issue #1565
+            self._stop_tou_hours()  # Issue #891
             self._comfort_period_watch.stop()  # Issue #2004
             self._cancel_fan_remote_burst(reason="shutdown")
             self._cancel_pre_cool_trigger()

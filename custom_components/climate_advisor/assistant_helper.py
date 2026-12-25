@@ -409,6 +409,7 @@ SCHEDULE_FIELDS: Final[tuple[str, ...]] = (
     "days",
     "start",
     "end",
+    "hours_entity",
     "applies_to",
     "condition_entity",
     "preheat_max",
@@ -1551,6 +1552,53 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Warmer on the days I work from home",
         ),
     ),
+    "high_cost_hours": FeatureGuide(
+        title="High-cost hours from a price source, tariff or calendar",
+        summary="A time-of-use schedule can take its days and hours from Home Assistant instead of typed ones, so "
+        "holidays and prices that change every day are followed. The house is prepared before each period as usual.",
+        needs=(
+            "Either a Schedule helper that is on during high rates (fixed weekly hours), or a sensor with a "
+            "list of the coming periods (prices or a calendar).",
+        ),
+        steps=(
+            GuideStep(
+                ("hours_entity",),
+                "In TOU Scheduler, add or edit a schedule and pick the helper or sensor as High-cost hours from. The "
+                "days and times typed there stay as the backup while it can't be read.",
+            ),
+            GuideStep(
+                (),
+                "A sensor needs an attribute named periods: a list in which each item has a start and an end time. An "
+                "empty list means none are coming. Prices stay out of it: the sensor's template decides "
+                "what counts as high-cost. Keep a period in the list until it has ended.",
+            ),
+            GuideStep(
+                (),
+                "For public holidays with fixed hours, no list is needed: add Home Assistant's Workday integration "
+                "and pick its sensor as Only while this is on. Check its holidays against your contract.",
+            ),
+        ),
+        doc="docs/configuration-options.md#high-cost-hours-from-home-assistant-issue-891",
+        aliases=(
+            "nord pool",
+            "nordpool",
+            "tibber",
+            "emhass",
+            "dynamic prices",
+            "hourly electricity prices",
+            "spot price",
+            "public holidays",
+            "workday",
+            "tariff sensor",
+        ),
+        questions=(
+            "Use my Nord Pool prices",
+            "Follow my hourly electricity prices",
+            "Electricity is cheap on public holidays",
+            "Take the peak hours from a calendar",
+            "Use EMHASS with Climate Advisor",
+        ),
+    ),
     "time_of_use": FeatureGuide(
         title="Time-of-use electricity rates",
         summary="Add your high-rate periods; Climate Advisor pre-heats or pre-cools before each one, using how fast "
@@ -1573,7 +1621,16 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             GuideStep(("default_tou_lead_minutes",), "Optional: how long before a period to start."),
         ),
         doc="docs/configuration-options.md#tou-scheduler",
-        aliases=("time of use", "tou", "peak hours", "electricity rate", "high-cost period", "pre-cool", "pre-heat"),
+        aliases=(
+            "time of use",
+            "tou",
+            "peak hours",
+            "expensive hours",
+            "electricity rate",
+            "high-cost period",
+            "pre-cool",
+            "pre-heat",
+        ),
         questions=(
             "Don't heat during peak hours",
             "Power is expensive in the evening",
@@ -1914,6 +1971,9 @@ OPTIONAL_FEATURES: Final[dict[str, Callable[[Mapping[str, Any]], bool]]] = {
     "awake_schedule": _any_set("awake_schedule_entity"),
     "comfort_periods": _any_set("comfort_periods"),
     "time_of_use": _any_set("schedules"),
+    "high_cost_hours": lambda config: any(
+        isinstance(s, Mapping) and s.get("hours_entity") for s in config.get("schedules") or []
+    ),
     "cost_estimate": lambda config: config.get("energy_rate") not in (None, "", 0),
 }
 
@@ -2375,6 +2435,7 @@ SETUP_WARNING_EXCLUSIONS: Final[dict[str, str]] = {
     "period_start_early_needs_schedule": _BLOCKS_SAVE,
     "schedule_days_required": _BLOCKS_SAVE,
     "schedule_start_end_equal": _BLOCKS_SAVE,
+    "schedule_hours_unreadable": "blocks a new pick; one that turns unreadable later raises an entity problem",
     # Issue #2055: only a newly picked schedule is refused; one that turns empty or unreadable later has its own notice.
     "awake_schedule_empty": "blocks a new pick; a saved schedule that turns empty raises awake_schedule_check",
     "awake_schedule_unreadable": "blocks a new pick; a saved one that turns unreadable raises awake_schedule_check",

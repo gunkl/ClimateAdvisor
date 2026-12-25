@@ -146,7 +146,7 @@ def test_every_entity_is_the_zones_own_or_a_clear_placeholder(guide_id, example)
     text = ge.render(example, {}, "fahrenheit")
     assert "[[" not in text and (_is_automation(text) or _is_template(text))
     domains = "|".join({v.partition(".")[0] for v in (*example.yours, *entities)} | {"sensor", "binary_sensor"})
-    used = set(re.findall(rf"\b(?:{domains})\.(?!turn_|set_|select_|open_|close_)[a-z]\w+", text))
+    used = set(re.findall(rf"\b(?:{domains})\.(?!turn_|set_|get_|select_|open_|close_)[a-z]\w+", text))
     zone_own = {v for v in used if v.partition(".")[2].startswith("your_zone_")}
     assert used - zone_own - _made_by(text) == set(example.yours)
     assert all(v.partition(".")[2].startswith("your_") for v in example.yours)

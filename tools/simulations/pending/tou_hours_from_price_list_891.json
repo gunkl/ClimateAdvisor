@@ -1,0 +1,282 @@
+{
+  "name": "tou_hours_from_price_list_891",
+  "description": "Issue #891: a time-of-use schedule takes its hours from a sensor that lists today's expensive periods, 11:00-13:00. The house is prepared before 11:00, heating is lowered until 13:00, and the hours typed in the schedule (16:15-18:00) are not used.",
+  "config": {
+    "comfort_heat": 68,
+    "comfort_cool": 76,
+    "setback_heat": 60,
+    "setback_cool": 80,
+    "sleep_heat": 64,
+    "sleep_cool": 72,
+    "sleep_time": "22:30",
+    "wake_time": "06:30",
+    "primary_engine": "v3",
+    "thermostat_reports_hvac_action": true,
+    "schedules": [
+      {
+        "id": "peak",
+        "name": "Peak",
+        "days": [
+          "all"
+        ],
+        "start": "16:15",
+        "end": "18:00",
+        "cost_tag": "high",
+        "preheat_max": 70.0,
+        "during_period": "lower",
+        "lower_by_f": 4.0,
+        "hours_entity": "sensor.high_cost_periods"
+      }
+    ]
+  },
+  "thermal_model": {
+    "confidence": "high",
+    "confidence_k_passive": "high",
+    "k_passive": -0.05,
+    "k_active_cool": -5.0,
+    "k_active_heat": 5.0
+  },
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "capture_next_action": true,
+  "events": [
+    {
+      "time": "2026-01-13T08:00:00",
+      "type": "temp_update",
+      "indoor_f": 68.0,
+      "outdoor_f": 30.0
+    },
+    {
+      "time": "2026-01-13T08:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T08:01:00",
+      "type": "external_entity_state_change",
+      "entity": "sensor.high_cost_periods",
+      "state": "ok",
+      "attributes": {
+        "periods": [
+          {
+            "start": "2026-01-13T11:00:00",
+            "end": "2026-01-13T13:00:00"
+          }
+        ]
+      },
+      "note": "The price sensor lists one expensive period."
+    },
+    {
+      "time": "2026-01-13T08:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T09:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T09:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T10:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T10:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T11:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T11:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T12:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T12:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T13:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T14:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T14:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T15:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T15:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T16:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T16:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T17:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T17:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T18:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T18:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T19:00:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    },
+    {
+      "time": "2026-01-13T19:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-13T08:20:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "Hours before the period: the comfort temperature."
+    },
+    {
+      "at": "2026-01-13T10:55:00",
+      "expect": "commanded_setpoint_at",
+      "value": 70.0,
+      "reason": "Prepared before the listed period, up to the schedule's limit."
+    },
+    {
+      "at": "2026-01-13T11:05:00",
+      "expect": "commanded_setpoint_at",
+      "value": 64.0,
+      "reason": "Lowered during the listed period."
+    },
+    {
+      "at": "2026-01-13T12:55:00",
+      "expect": "commanded_setpoint_at",
+      "value": 64.0,
+      "reason": "Still lowered."
+    },
+    {
+      "at": "2026-01-13T13:05:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "Back to comfort when it ends."
+    },
+    {
+      "at": "2026-01-13T17:00:00",
+      "expect": "commanded_setpoint_at",
+      "value": 68.0,
+      "reason": "The typed hours are not used."
+    }
+  ],
+  "verdict": {
+    "type": "positive",
+    "alignment": "docs/configuration-options.md (High-cost hours from Home Assistant).",
+    "summary": "The expensive hours come from the sensor's list",
+    "observed_behavior": "70 F before 11:00, 64 F from 11:00 to 13:00, 68 F after, also at 17:00.",
+    "expected_behavior": "Occupant view: the house follows the day's real expensive hours.",
+    "effectiveness": "Fails if the list is ignored or the typed hours still apply.",
+    "user_outcome": "If this regressed, the heating would run through the expensive hours."
+  },
+  "source": "synthetic: Issue #891",
+  "issue": 891
+}

@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.132] — 2026-12-25
+
+### Changed
+- **#1943: Home Assistant's assistant explains why a thermostat you switched off comes back on.** Ask "Why is the thermostat on cooling in winter while nobody is home?" and it says when the thermostat comes back on, and whether it then heats or cools. "Why do the heat alerts use another sensor?" and "How often does the very hot alert come?" now find the fireplace help first.
+
 ## [1.0.131] — 2026-12-24
 
 ### Changed

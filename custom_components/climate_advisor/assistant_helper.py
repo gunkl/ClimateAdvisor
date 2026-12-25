@@ -903,6 +903,13 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "choice, never the default: that thermostat never starts while nobody is home, not even as a backup, "
                 "so nothing protects against frozen pipes in winter or an overheated house in summer.",
             ),
+            GuideStep(
+                note="A thermostat you switched off by hand, and did not set to Off above, comes back on 15 minutes "
+                "after everyone leaves (at once on vacation), or after the Manual Change Pause if nobody was home "
+                "already. If the room is inside the away or vacation range, it comes back in heating on a cold day "
+                "and in cooling on a hot one. On a mild day it picks heating when it is colder outside than inside "
+                "and the room is nearer its lower limit, else cooling."
+            ),
             # Issue #1981
             GuideStep(
                 ("arrival_grace_minutes",),
@@ -944,6 +951,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Is it safe to switch the heating off completely while nobody is home?",
             "Can the house be left unheated while we are gone?",
             "We are not coming home tonight after all, cancel the arrival",
+            "Why is the thermostat on cooling in winter while nobody is home?",
+            "We left with the thermostat switched off, will the heating start?",
         ),
     ),
     "doors_windows": FeatureGuide(
@@ -965,13 +974,17 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         title="When you change the thermostat yourself",
         summary="A change you make at the thermostat is left alone for a while before Climate Advisor goes back to "
         "its plan, and Climate Advisor waits between its own changes.",
-        steps=(GuideStep(("manual_grace_seconds", "override_confirm_seconds", "automation_grace_seconds")),),
+        steps=(
+            GuideStep(("manual_grace_seconds", "override_confirm_seconds", "automation_grace_seconds")),
+            GuideStep(note="Switching the thermostat off counts as a change too: it comes back on after the pause."),
+        ),
         doc="docs/configuration-options.md#sensors--fan",
         aliases=("manual change", "manual setting", "override", "grace period", "cooldown", "changed it back"),
         questions=(
             "I changed the thermostat and it changed back",
             "How long does it keep a temperature I set myself?",
             "When does it take over again after I turn it up?",
+            "Why did the thermostat come back on by itself after I turned it off?",
         ),
     ),
     "whole_house_fan": FeatureGuide(
@@ -1134,6 +1147,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "What does it do while the fire is on?",
             "Move the heat of the fire to other rooms",
             "Stop the alerts that the room is getting too hot",
+            "Which sensor do the fireplace heat alerts read?",
+            "How many times does the very hot alert come?",
         ),
     ),
     "rooms": FeatureGuide(

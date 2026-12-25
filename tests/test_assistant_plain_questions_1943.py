@@ -371,6 +371,24 @@ def test_release_124_questions_find_their_guide_first(question, guide_id):
     assert _finds(question, guide_id), ah.resolve_query(question, TEXTS)
 
 
+# v1.0.130 refresh: a thermostat switched off by hand comes back on (Issue #2081), and the stove alerts (Issues #1897,
+# #2072). Never copy these into a guide's questions.
+RELEASE_130_ASKED = (
+    ("Why did the thermostat come back in cooling in winter while we were away?", "occupancy"),
+    ("Is the heating ready when nobody is home in winter?", "occupancy"),
+    ("I turned the thermostat off and it came back on", "manual_changes"),
+    ("Why do the heat alerts use another sensor?", "fireplace"),
+    ("How often does the very hot alert come?", "fireplace"),
+)
+
+
+@pytest.mark.parametrize(("question", "guide_id"), RELEASE_130_ASKED)
+def test_release_130_questions_find_their_guide_first(question, guide_id):
+    seen = {q.casefold().rstrip("?") for g in ah.FEATURE_GUIDES.values() for q in g.questions}
+    assert question.casefold().rstrip("?") not in seen, "keep this question unseen: reword the guide's question"
+    assert _finds(question, guide_id), ah.resolve_query(question, TEXTS)
+
+
 def test_the_wake_up_time_guide_says_an_awake_schedule_sets_it():
     """'Why can't I change the wake-up time?' finds the wake-up time guide; it must say why it cannot be set."""
     notes = " ".join(step.note for step in ah.FEATURE_GUIDES["schedule"].steps)

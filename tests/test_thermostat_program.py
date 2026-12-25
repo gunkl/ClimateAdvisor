@@ -158,9 +158,9 @@ class TestSelectComfortBandOccupancy:
         assert (b.floor, b.ceiling) == (60.0, 80.0)
 
     def test_away_cold_day_same_setback_band(self):
-        """Away overrides day-type — cold day still gets setback band, active="ceiling"."""
+        """Away keeps the setback band on a cold day; Issue #2081: its edge is the floor, as at home."""
         b = _band(DAY_TYPE_COLD, occupancy=OCCUPANCY_AWAY)
-        assert b.active == "ceiling"
+        assert b.active == "floor"
         assert (b.floor, b.ceiling) == (60.0, 80.0)
 
     def test_vacation_uses_deeper_setback_band(self):

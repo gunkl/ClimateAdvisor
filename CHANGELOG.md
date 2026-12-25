@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.130] — 2026-12-24
+
+### Fixed
+- **#2081: a thermostat you switched off comes back in heating, not cooling, when nobody is home in winter.** On Away and Vacation, Climate Advisor always came back in cooling when the house was between its two limits, whatever the season, so heating was not standing by in an empty house. It now follows the day, as it already did at home: heating on a cold day, cooling on a hot one. On a mild day with nobody home, it picks heating when it is colder outside than inside and the room is nearer its lower limit.
+
 ## [1.0.129] — 2026-12-24
 
 ### Added

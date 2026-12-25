@@ -25,7 +25,7 @@ Hi all — I've been building **Climate Advisor**, a custom integration that man
 - Suits a single room heater (gas wall heater, pellet stove), and tells a heat pump, boiler or valve that turns up and down how much heat the house needs right now.
 - Works with a fireplace or wood stove, a ventilator (ERV/HRV), two thermostats in one zone (for example a boiler and a heat-pump split), and rooms with their own mini-split.
 - Sends a daily briefing (email/notification) explaining *why* it's doing what it's doing, plus a dashboard with prediction-vs-actual charts, and Rooms and Schedule cards for any dashboard.
-- Ask Home Assistant's assistant about it by voice or chat: today's plan, why the heat is off, whether to run the whole-house fan, how to set up a feature, which registers to adjust.
+- Ask Home Assistant's assistant about it by voice or chat: today's plan, why the heat is off, how long the heating ran today, whether to run the whole-house fan, how to set up a feature, which registers to adjust.
 - Optional AI Investigator writes reports through the AI provider you already use in Home Assistant (OpenAI, Google, Anthropic, Ollama and others).
 
 **Screenshots:**

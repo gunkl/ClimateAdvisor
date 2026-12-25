@@ -893,7 +893,7 @@ The check can't know when you sleep. If you drew sleep hours of 12 hours or more
 - **Gaps under 3 hours are ignored.** A longer gap is a night, also by day.
 - **A day without a block of its own** uses your own Wake-up Time and Bedtime. A late evening that ends the next morning, before your own wake-up time, does not count as that day's block.
 - **The comfort temperatures start at the wake-up time.** To have the house comfortable by then, turn on **Start Early for Wake-up** ([Start early](#start-early)).
-- **The Wake-up time and Bedtime entities** show the coming times while a schedule is in use. Setting them is refused with a message; change the schedule instead.
+- **The Wake-up time and Bedtime entities** show the coming times while a schedule is in use, or unknown when the schedule leaves no time for sleep. Setting them is refused with a message; change the schedule instead.
 - **Editing the schedule** never repeats or skips a wake-up or bedtime: a change that would put the house to sleep or wake it right now applies from the next wake-up or bedtime, also across a restart.
 - **If the schedule can't be read** for 5 minutes (deleted, disabled), your own times apply every day until it can, and a notice says so. Start Early for Wake-up then goes on with your own Wake-up Time. You can still open the Schedule pages and change the briefing time.
 - **Only a newly picked schedule can be refused:** one that is empty or can't be read.
@@ -1321,6 +1321,7 @@ Climate Advisor doesn't calculate costs for you. It shares how long your equipme
 - Heating and cooling are unknown until your thermostat has reported a heating or cooling run for the first time. A thermostat that never reports what it is doing can't be counted.
 - Time while Home Assistant is off isn't counted.
 - Leave their unit at hours: the examples below multiply by hours.
+- Ask Home Assistant's assistant "How long did the heating run today?" and it answers with these hours.
 
 The examples go in `configuration.yaml`. If you already have a `template:`, `sensor:` or `utility_meter:` section, add the parts to it, then restart Home Assistant. Change the prices, the usage and the currency to yours. You can also ask Home Assistant's assistant "What does heating cost me per day?" and it gives you these with your own zone's entities filled in.
 

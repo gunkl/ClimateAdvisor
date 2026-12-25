@@ -1177,5 +1177,30 @@
     "sha256": "5284701827ed33197e2feeef7882ac9bee732060a055bb110b1d8ccc95d141d0",
     "signed": "2026-12-23",
     "issue": 1986
+  },
+  "tou_hours_from_price_list_891": {
+    "sha256": "3ac8d3f31fcca99d5c5745b481ac00795bab108e380f8f2710de969fd17755e4",
+    "signed": "2026-12-25",
+    "issue": 891
+  },
+  "tou_hours_from_schedule_helper_891": {
+    "sha256": "438da33570a216d6d807f1c2dbf9cf688fa47dfecdea4b1c22d75d77920ff259",
+    "signed": "2026-12-25",
+    "issue": 891
+  },
+  "tou_hours_list_drops_period_during_preheat_891": {
+    "sha256": "7358e43b09802c2a62e25cd412f3f01c43cb0b37043d9dca16eba702f795d68d",
+    "signed": "2026-12-25",
+    "issue": 891
+  },
+  "tou_hours_list_empty_holiday_891": {
+    "sha256": "198bf8897b5341ca68f499f859b04bd70ef55a90b3154cc72012773ee8b051b7",
+    "signed": "2026-12-25",
+    "issue": 891
+  },
+  "tou_hours_list_unreadable_uses_typed_hours_891": {
+    "sha256": "9cf038fc8a142480e969b4169f40108b5652e9be3ad679a5f7ef8a79cb15f251",
+    "signed": "2026-12-25",
+    "issue": 891
   }
 }

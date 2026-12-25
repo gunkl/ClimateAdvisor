@@ -62,42 +62,24 @@ Every fix in this project follows this method, whether a person or an AI assista
 
 ## The automatic submission check
 
-A workflow (`.github/workflows/submission-check.yml`) reads every new issue and pull request and posts one comment. The comment either lists what's missing and how to complete it, or says the submission is complete. It helps you finish a submission; it never closes or blocks anything.
+A script (`.github/workflows/submission-check.yml`) looks at every new issue and pull request and posts one comment. It says what's missing and how to complete it, or that the submission is complete. It helps you finish a submission; it never closes or blocks anything.
 
-- **When it runs:** at most twice per submission. The first time is when you open it. The second is after your first revision (an edit, a push or a reply). Each time it waits 5 minutes for further edits first. After that it stays quiet; the maintainer can comment `/recheck` to run it again.
-- **When you are new here:** the form check answers right away. The review of the text starts once the maintainer approves it, and is added to the same comment. Once you have a record here (merged work or several resolved issues), it starts by itself.
-- **What the comment says:**
-  - **First round:** what's **Missing** and **Suggestions**.
-  - **Second round:** it builds on the first. It reads your edits and replies, lists **what your update settled**, then what's **still missing** (at most three items from the AI review). Your replies count: if a comment gives the form's parts, it doesn't ask for the form again.
-  - **Next step:** the one most useful thing to do now, such as a file to attach.
-  - **For the maintainer:** decisions that are the maintainer's, not gaps in your submission: whether to split it, whether it's a bug or a feature, and its scope. They never count as missing.
-- **Feature requests** (and bug reports that turn out to be requests): the check follows [Scope and extensions](docs/scope-and-extensions.md).
-  - **About your request:** it starts with a short, friendly paragraph in plain words: what Climate Advisor focuses on, how it handles requests like yours and why, what you can do now, and a link to the scope page.
-  - **How to do it today:** then up to three ways to get what you asked for with what already exists (a feature, a setting, an entity, or an example automation or template), as steps you can follow, with a link to the guide that explains it. Planned work is never described as available.
-  - **What it asks you:** what you want to get at home and how you handle it today. It doesn't ask a feature request for measured data, logs or versions, unless the request changes how Climate Advisor controls the heating, cooling or fans. If you didn't use the feature form, it points you to that form's two questions, not the bug form's.
-  - **Related work:** when an open issue already tracks something related, it says "Related work is tracked in #N". No dates, no promises.
-  - **Scope, for the maintainer:** a short note on where the request fits (owned, signal, input or out of scope) and which part of the scope page says so. For a pull request that adds a feature, it also notes a simpler signal or automation that would do, and anything Home Assistant core would turn down.
-  - It never says yes or no and never promises a feature: the maintainer decides.
+- **When it runs:** when you open the submission, and once more after your first revision (an edit, a push or a reply). Each time it waits 5 minutes for further edits first. The maintainer can comment `/recheck` to run it again.
+- **What it checks:**
+  - the form fields are filled in;
+  - the issue says whether it's evidence or a hypothesis;
+  - the issue says whether it still happens on the latest version, and what was checked;
+  - the PR links an issue, and for a feature that issue has `approach agreed`;
+  - the PR template sections are filled in;
+  - the version, changelog and fix-history entries are present.
+- **Your replies count:** if a comment gives the form's parts, it doesn't ask for the form again. A feature request is asked for the feature form's two questions, not the bug form's.
 - **Labels:**
   - `needs-info` while something is missing;
   - `submission: complete` once nothing is missing;
   - `hypothesis` when the issue form says so.
-- **What it checks:**
-  - **A script:**
-    - the form fields are filled in;
-    - the issue says whether it's evidence or a hypothesis;
-    - the issue says whether it still happens on the latest version, and what was checked;
-    - the PR links an issue, and for a feature that issue has `approach agreed`;
-    - the PR template sections are filled in;
-    - the version, changelog and fix-history entries are present.
-  - **An AI review (read-only):**
-    - does the submission start with the person at home;
-    - is a hypothesis presented as a finding;
-    - do the analysis sections say something real;
-    - does it match a closed `wontfix` issue, or duplicate another issue?
-  - **What the AI review knows:** the round, what the previous check said, and the names of the files you attached. Climate Advisor's diagnostics already hold your settings, setpoints, thermostat capabilities and versions, so it doesn't ask for those once the diagnostics are attached. It checks the docs before asking about a setting, and only calls two statements a conflict when it quotes both and they can't both be true.
-- **Limits:** the AI review runs for at most 10 submissions a day across the project. Each contributor gets at most 3 issues and 3 PRs a day, and 30 of each a month. Past a limit, the script checks still run, and the comment says the AI review is paused.
 - **Skipped:** the maintainer's own submissions, Dependabot, the project's bots, and the nightly-failure issues.
+
+A separate reply about what you wrote can follow later. Feature requests are answered from [Scope and extensions](docs/scope-and-extensions.md): how to do it today with what already exists, and what the maintainer has to decide. No reply promises a feature; the maintainer decides.
 
 ## Branches and where a change goes
 

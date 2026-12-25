@@ -3,27 +3,16 @@
 Run by .github/workflows/submission-check.yml in three steps:
 
 - ``gate``: is this event one the check answers? (Reads only the event payload.)
-- ``prepare``: after the 5-minute settle, fetch the submission as it is now, decide the round (at most two),
-  run the deterministic checks, decide whether the AI review may run (rate limits), and write
-  ``check.json`` (for ``post``) and ``submission.json`` (the only input the AI review sees).
-- ``post``: compose the comment from ``check.json`` and the AI's ``ai_review.json`` (if any), sanitise the AI
-  text, post it and set the labels. This step has write access and runs no AI.
+- ``prepare``: after the 5-minute settle, fetch the submission as it is now, decide the round (at most two), run the
+  form checks and write ``check.json``. The author's replies count towards the form's parts (Issue #1700); a free-form
+  feature request is asked for the feature form's own parts, never for the bug form's (Issue #1857).
+- ``post``: write the comment and set the labels.
 
-Issue #1700: round 2 builds on round 1. ``prepare`` also writes the round, what the previous check said (read back
-from its own comment) and the attached files; the author's replies count towards the form's parts. The AI may
-return ``addressed``, ``next_step`` and ``for_maintainer`` next to ``findings``.
-
-Issue #1857: a feature request is answered in friendly, plain words. The AI may return ``about``: one short
-paragraph to the person, on how Climate Advisor handles requests like theirs and why, which opens the comment. A
-free-form feature request is asked for the feature form's own parts, never for the bug form's.
-
-Submission text is untrusted: it is never interpolated into a shell command or a prompt, only written to files.
+Submission text is untrusted: it is never interpolated into a shell command, only written to files.
 """
 
 from __future__ import annotations
 
-import datetime as dt
-import hashlib
 import json
 import os
 import re
@@ -34,7 +23,7 @@ from typing import Any
 
 MARKER_PREFIX = "<!-- submission-check "
 BOT_LOGIN = "github-actions[bot]"
-# The project's own bots: the owner reviews their pull requests directly (2026-11-28), and the AI review refuses bots.
+# The project's own bots: the owner reviews their pull requests directly (2026-11-28).
 PROJECT_BOTS = ("climate-advisor-nightly-fixer[bot]", "claude[bot]")
 SKIP_AUTHORS = {"dependabot[bot]", BOT_LOGIN, *PROJECT_BOTS}
 SKIP_LABELS = {"nightly-failure"}
@@ -45,10 +34,6 @@ LABEL_COMPLETE = "submission: complete"
 LABEL_HYPOTHESIS = "hypothesis"
 LABEL_APPROACH_AGREED = "approach agreed"
 
-# Rate limits on the AI review (owner decision, #1683). The deterministic checks always run.
-LIMIT_GLOBAL_PER_DAY = 10
-LIMIT_AUTHOR_PER_DAY = 3  # per kind (issue / pr)
-LIMIT_AUTHOR_PER_MONTH = 30  # per kind
 
 # The issue-form labels (must match .github/ISSUE_TEMPLATE/*.yml; tests/test_submission_check_1683.py checks).
 F_EVIDENCE_KIND = "Evidence or hypothesis?"
@@ -155,8 +140,8 @@ def parse_marker(body: str) -> dict[str, str] | None:
     return dict(part.split("=", 1) for part in m.group(1).split() if "=" in part)
 
 
-def make_marker(round_no: int, ai: bool, kind: str, author: str) -> str:
-    return f"{MARKER_PREFIX}round={round_no} ai={int(ai)} kind={kind} author={author} -->"
+def make_marker(round_no: int, kind: str, author: str) -> str:
+    return f"{MARKER_PREFIX}round={round_no} kind={kind} author={author} -->"
 
 
 def decide_round(own_comment_count: int, trigger: str) -> int | None:
@@ -168,73 +153,6 @@ def decide_round(own_comment_count: int, trigger: str) -> int | None:
     if own_comment_count == 1 and trigger == "revision":
         return 2
     return None
-
-
-def ai_allowed(
-    ledger: list[dict[str, Any]],
-    *,
-    now: dt.datetime,
-    number: int,
-    kind: str,
-    author: str,
-    recheck: bool,
-) -> tuple[bool, str]:
-    """May the AI review run? ``ledger`` holds the check's past comments that ran it: number, kind, author, at.
-
-    A submission counts once: its second round (or a recheck) never counts again.
-    """
-    if recheck:
-        return True, ""
-    if any(entry["number"] == number for entry in ledger):
-        return True, ""
-    day = [e for e in ledger if now - e["at"] < dt.timedelta(hours=24)]
-    month = [e for e in ledger if now - e["at"] < dt.timedelta(days=30)]
-    if len({e["number"] for e in day}) >= LIMIT_GLOBAL_PER_DAY:
-        return False, "the project's daily limit"
-    mine = {e["number"] for e in day if e["author"] == author and e["kind"] == kind}
-    if len(mine) >= LIMIT_AUTHOR_PER_DAY:
-        return False, "your daily limit"
-    mine_month = {e["number"] for e in month if e["author"] == author and e["kind"] == kind}
-    if len(mine_month) >= LIMIT_AUTHOR_PER_MONTH:
-        return False, "your monthly limit"
-    return True, ""
-
-
-#: The GitHub environment whose required reviewer approves the AI review of a first submission.
-APPROVAL_ENVIRONMENT = "ai-review-approval"
-TEAM = {"OWNER", "MEMBER", "COLLABORATOR"}
-KNOWN_RESOLVED = 3  # issues closed as completed
-KNOWN_DAYS = 30  # since the first of them
-
-
-def is_known(item: dict[str, Any], repo: str, now: dt.datetime) -> bool:
-    """Whether the author has a record here: merged work, or several resolved issues over some time.
-
-    Nobody keeps a list. One closed issue is not enough, and an author with a locked issue always waits.
-    """
-    if item.get("author_association") in TEAM:
-        return True
-    login = item["user"]["login"]
-    if item.get("locked") or not re.fullmatch(r"[A-Za-z0-9-]+", login):
-        return False
-    query = f"repo:{repo} is:issue author:{login}"
-    try:
-        found = _gh("api", "-X", "GET", "search/issues", "-f", f"q={query}", "-f", "per_page=100").get("items") or []
-    except subprocess.CalledProcessError:
-        return False
-    if any(i.get("locked") for i in found):
-        return False
-    if item.get("author_association") == "CONTRIBUTOR":
-        return True
-    resolved = [_parse_time(i["created_at"]) for i in found if i.get("state_reason") == "completed"]
-    return len(resolved) >= KNOWN_RESOLVED and now - min(resolved) >= dt.timedelta(days=KNOWN_DAYS)
-
-
-def fingerprint(repo: str, item: dict[str, Any], comments: list[dict[str, Any]]) -> str:
-    """Changes when the author changes anything the AI would read: title, text, replies or a pull request's code."""
-    mine = [c.get("body") or "" for c in comments if c["user"]["login"] == item["user"]["login"]]
-    code = _gh("api", f"repos/{repo}/pulls/{item['number']}")["head"]["sha"] if item.get("pull_request") else ""
-    return hashlib.sha256(json.dumps([item.get("title"), item.get("body"), mine, code]).encode()).hexdigest()
 
 
 # ------------------------------------------------------------------------------------------------ deterministic checks
@@ -565,375 +483,9 @@ def check_pr(body: str, files: list[str], issue: dict[str, Any] | None, issue_nu
 # ------------------------------------------------------------------------------------------------ comment
 
 
-_URL_RE = re.compile(r"https?://[^\s)>\]]+")
-
-
-#: Text that looks like a login key: known prefixes, a private key, or one long run of mixed letters and digits.
-_KEY_RE = re.compile(
-    r"eyJ[A-Za-z0-9_-]{6,}|sk-ant-[\w-]{4,}|gh[a-z]_[A-Za-z0-9]{10,}|github_pat_\w{10,}|\bAKIA[0-9A-Z]{12,}"
-    r"|-----BEGIN [A-Z ]*PRIVATE KEY|(?<![\w/.-])(?=[\w+=-]*[a-z])(?=[\w+=-]*[A-Z])(?=[\w+=-]*[0-9])[\w+=-]{40,}"
-)
-
-
-#: The diagnostics download, which people are asked to attach: a long name with letters and digits, not a key.
-_DIAGNOSTICS_RE = re.compile(r"config_entry-climate_advisor-\w+")
-
-
-def looks_like_key(text: str) -> bool:
-    """Whether the text holds something like a login key, also when it was split by spaces, dots or line breaks."""
-    text = _DIAGNOSTICS_RE.sub("", text)
-    return bool(_KEY_RE.search(text) or re.search(r"eyJ[A-Za-z0-9_-]{16,}", re.sub(r"[\s.,`*|\u200b]+", "", text)))
-
-
-def _all_text(value: Any) -> str:
-    """Every string in a JSON value, one per line."""
-    if isinstance(value, dict):
-        return "\n".join(_all_text(v) for pair in value.items() for v in pair)
-    if isinstance(value, list):
-        return "\n".join(_all_text(v) for v in value)
-    return str(value)
-
-
-def read_ai_review(path: Path) -> dict[str, Any] | None:
-    """The AI's answer, or None when it is missing, unreadable, too large or holds something like a login key."""
-    try:
-        if not path.is_file() or path.is_symlink() or path.stat().st_size > AI_MAX_BYTES:
-            return None
-        raw = path.read_text(encoding="utf-8")
-        review = json.loads(raw)
-    except OSError, ValueError:
-        return None
-    if not isinstance(review, dict) or looks_like_key(raw) or looks_like_key(_all_text(review)):
-        return None
-    return review
-
-
-def sanitise_ai_text(text: str, repo: str, limit: int = 500) -> str:
-    """AI text is derived from untrusted input: no mentions, no hidden markers, no links off this repository."""
-    text = _COMMENT_RE.sub("", str(text or "")).replace("<!--", "").replace("-->", "")
-    text = text.replace("@", "@​")
-    text = _URL_RE.sub(
-        lambda m: m.group(0) if m.group(0).startswith(f"https://github.com/{repo}") else "(link removed)", text
-    )
-    text = " ".join(text.split())
-    return text[:limit]
-
-
-# AI output caps (Issue #1683, #1700): the post step enforces them whatever the AI returns.
-AI_MAX_FINDINGS = 6
-AI_MAX_BYTES = 60_000  # a full answer is a few thousand
-AI_MAX_MISSING_LATER = 3  # round 2 on: only what still blocks the maintainer
-AI_MAX_ADDRESSED = 6
-AI_MAX_FOR_MAINTAINER = 3
-# Issue #1852: a feature or enhancement request is answered first with how to do it today, and related open issues.
-AI_MAX_HOW_TODAY = 3
-# Issue #1857: step-by-step plain wording needs more room than other AI text
-AI_HOW_TODAY_CHARS = 700
-AI_MAX_RELATED = 3
-AI_MAX_DOC_LINKS = 3  # doc paths turned into links, per item
-# Issue #1857: the friendly paragraph to the person who asked, at most this many characters
-AI_MAX_ABOUT_CHARS = 800
-
-# Issue #1700: headings of the comment's sections (parse_previous_check reads them back on the next round).
-H_SETTLED = "What your update settled"
 H_MISSING = "Missing"
 H_STILL_MISSING = "Still missing"
-H_NEXT = "Next step:"
 H_SUGGESTIONS = "Suggestions"
-H_MAINTAINER = "For the maintainer"
-H_HOW_TODAY = "How to do it today"
-H_ABOUT = "About your request"
-RELATED_PREFIX = "Related work is tracked in"
-
-# Issue #1700: splitting, bug vs feature and scope are the maintainer's calls, never the author's gap.
-_MAINTAINER_CALL_RE = re.compile(
-    r"\bsplit(?:ting)?\b|separate issues?|(?:its|their) own issues?|\bbug or (?:a )?feature\b|"
-    r"\bfeature or (?:a )?bug\b|\bscope\b(?! facts?\b)",
-    re.IGNORECASE,
-)
-# Issue #1700: a claimed contradiction must quote both statements.
-_CONFLICT_RE = re.compile(r"conflict|contradict|inconsisten|doesn't match|does not match", re.IGNORECASE)
-_QUOTE_RE = re.compile(r'"[^"]{3,}"|\u201c[^\u201d]{3,}\u201d')
-
-
-def _ai_strings(value: Any, repo: str, cap: int, limit: int | None = None) -> list[str]:
-    """A list of AI strings, each sanitised, empty ones dropped, at most ``cap``; anything else gives []."""
-    if not isinstance(value, list):
-        return []
-    kw = {} if limit is None else {"limit": limit}
-    out = [sanitise_ai_text(v, repo, **kw) for v in value if isinstance(v, str)]
-    return [t for t in out if t][:cap]
-
-
-# Issue #1852: a bare doc path (docs/name.md, optionally #anchor, optionally in backticks) becomes a link into this
-# repository. Only these characters, and no "..", so the link can't leave the repository's docs folder.
-_DOC_PATH_RE = re.compile(
-    r"(?<![\w/.\[(#-])(`?)(docs/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.md)(#[A-Za-z0-9_-]+)?\1(?![\w/\])])"
-)
-
-
-def _link_docs(text: str, repo: str) -> str:
-    """Turn up to AI_MAX_DOC_LINKS bare doc paths in already-sanitised text into links to this repository's docs."""
-
-    def link(m: re.Match[str]) -> str:
-        path, anchor = m.group(2), m.group(3) or ""
-        return f"[{path}](https://github.com/{repo}/blob/main/{path}{anchor})"
-
-    return _DOC_PATH_RE.sub(link, text, count=AI_MAX_DOC_LINKS)
-
-
-def _related_issues(value: Any, check: dict[str, Any]) -> list[int]:
-    """Issue #1852: at most AI_MAX_RELATED distinct positive issue numbers, never the submission itself.
-
-    When the check lists the open similar issues (``similar_open``), only those count: the AI can't send a
-    cross-reference to an issue that wasn't among the ones it was given.
-    """
-    if not isinstance(value, list):
-        return []
-    allowed = check.get("similar_open")
-    out: list[int] = []
-    for n in value:
-        if type(n) is not int or n <= 0 or n == check.get("number") or n in out:
-            continue
-        if isinstance(allowed, list) and n not in allowed:
-            continue
-        out.append(n)
-    return out[:AI_MAX_RELATED]
-
-
-def related_line(numbers: list[int]) -> str:
-    refs = [f"#{n}" for n in numbers]
-    joined = refs[0] if len(refs) == 1 else ", ".join(refs[:-1]) + " and " + refs[-1]
-    return f"{RELATED_PREFIX} {joined}."
-
-
-def _unquoted_conflict(text: str) -> bool:
-    return bool(_CONFLICT_RE.search(text)) and len(_QUOTE_RE.findall(text)) < 2
-
-
-def compose_comment(check: dict[str, Any], ai_review: dict[str, Any] | None, repo: str) -> tuple[str, bool]:
-    """The comment text and whether the submission is complete.
-
-    Issue #1700: the AI may also return ``addressed`` (what the author's update settled), ``next_step`` (one
-    concrete action) and ``for_maintainer`` (decisions that are the maintainer's, not gaps). An older
-    ``ai_review.json`` without them renders as before. From round 2 on, the comment opens with what the update
-    settled and keeps at most three AI items under "Still missing".
-
-    Issue #1852: for a feature or enhancement request the AI may also return ``how_today`` (how to do it today
-    with what exists) and ``related_issues`` (open issues tracking related work). They open the comment, before
-    anything missing. An ``ai_review.json`` without them renders exactly as before.
-
-    Issue #1857: ``about`` (one friendly paragraph to the person, for a request) opens the comment, before "How to
-    do it today". Absent, empty or not a string, the comment is exactly as before.
-    """
-    round_no = check["round"]
-    later = round_no > 1
-    findings = list(check["findings"])
-    ai_ran = ai_review is not None
-    addressed: list[str] = []
-    for_maintainer: list[str] = []
-    next_step = ""
-    how_today: list[str] = []
-    related: list[int] = []
-    about = ""
-    if ai_review:
-        ai_missing = 0
-        raw = ai_review.get("findings")
-        for item in (raw if isinstance(raw, list) else [])[:AI_MAX_FINDINGS]:
-            if not isinstance(item, dict):
-                continue
-            level = "missing" if item.get("level") == "missing" else "suggestion"
-            text = sanitise_ai_text(item.get("text", ""), repo)
-            if not text or _unquoted_conflict(text):
-                continue
-            if _MAINTAINER_CALL_RE.search(text):
-                for_maintainer.append(text)
-                continue
-            if level == "missing":
-                ai_missing += 1
-                if later and ai_missing > AI_MAX_MISSING_LATER:
-                    continue
-            findings.append({"level": level, "text": text})
-        addressed = _ai_strings(ai_review.get("addressed"), repo, AI_MAX_ADDRESSED) if later else []
-        ai_for_maintainer = _ai_strings(ai_review.get("for_maintainer"), repo, AI_MAX_FOR_MAINTAINER)
-        # Issue #1852: the scope verdict always keeps its slot, ahead of findings moved here.
-        verdict = [t for t in ai_for_maintainer if t.lower().startswith("scope:")][:1]
-        rest = [t for t in ai_for_maintainer if t not in verdict]
-        for_maintainer = (verdict + for_maintainer + rest)[:AI_MAX_FOR_MAINTAINER]
-        step = ai_review.get("next_step")
-        next_step = sanitise_ai_text(step, repo) if isinstance(step, str) else ""
-        how_today = [
-            _link_docs(t, repo)
-            for t in _ai_strings(ai_review.get("how_today"), repo, AI_MAX_HOW_TODAY, AI_HOW_TODAY_CHARS)
-        ]
-        related = _related_issues(ai_review.get("related_issues"), check)
-        raw_about = ai_review.get("about")
-        if isinstance(raw_about, str):
-            about = _link_docs(sanitise_ai_text(raw_about, repo, AI_MAX_ABOUT_CHARS), repo)
-    missing = [f["text"] for f in findings if f["level"] == "missing"]
-    suggestions = [f["text"] for f in findings if f["level"] == "suggestion"]
-    complete = not missing
-    out = [make_marker(round_no, check["ai_allowed"] and ai_ran, check["kind"], check["author"])]
-    out.append(
-        f"### Submission check ({min(round_no, MAX_ROUNDS)} of {MAX_ROUNDS})"
-        if round_no <= MAX_ROUNDS
-        else "### Submission check (recheck)"
-    )
-    out.append("")
-
-    def section(heading: str, items: list[str]) -> None:
-        if items:
-            out.append("")
-            out.append(f"**{heading}**")
-            out.extend(f"- {t}" for t in items)
-
-    # Issue #1857: the friendly explanation comes first of all
-    if about:
-        out.append(f"**{H_ABOUT}**")
-        out.append(about)
-        out.append("")
-    # Issue #1852: how to do it today, and where related work is tracked, come first
-    if how_today:
-        out.append(f"**{H_HOW_TODAY}**")
-        out.extend(f"- {t}" for t in how_today)
-        out.append("")
-    if related:
-        out.append(related_line(related))
-        out.append("")
-    if later:
-        out.append("Thanks for the update.")
-        section(H_SETTLED, addressed)
-        out.append("")
-        if complete:
-            out.append(
-                "**This submission looks complete.** Nothing is blocking: the maintainer will take it from here."
-            )
-        else:
-            out.append(f"**{H_STILL_MISSING}**")
-            out.extend(f"- {t}" for t in missing)
-    elif complete:
-        out.append("**This submission looks complete.** Thanks: the maintainer will take it from here.")
-    else:
-        # Issue #1857: the paragraph above already thanked them
-        out.append(("" if about else "Thanks for this. ") + "A few things would let the maintainer pick it up:")
-        out.append("")
-        out.append(f"**{H_MISSING}**")
-        out.extend(f"- {t}" for t in missing)
-    if next_step:
-        out.append("")
-        out.append(f"**{H_NEXT}** {next_step}")
-    section(H_SUGGESTIONS, suggestions)
-    section(H_MAINTAINER, for_maintainer)
-    if not check["ai_allowed"]:
-        out.append("")
-        out.append(
-            f"The automatic review of the text is paused ({check['ai_reason']}). The maintainer will look at it."
-        )
-    elif not ai_ran and check.get("waits"):
-        out.append("")
-        out.append(
-            "For a first submission the maintainer starts the review of the text; only the form checks are above."
-        )
-    elif not ai_ran:
-        out.append("")
-        out.append("The automatic review of the text could not run this time; only the form checks are above.")
-    out.append("")
-    if round_no == 1:
-        tail = "It checks once more after your next edit, push or reply, then stops."
-    else:
-        tail = "That was its last automatic check."
-    out.append(f"<sub>An automatic check ([how it works]({GUIDE}#the-automatic-submission-check)). {tail}</sub>")
-    return "\n".join(out), complete
-
-
-# ------------------------------------------------------------------------------------------------ round context
-
-
-_SECTION_KEYS = {
-    H_SETTLED: "addressed",
-    H_MISSING: "missing",
-    H_STILL_MISSING: "missing",
-    H_SUGGESTIONS: "suggestions",
-    H_MAINTAINER: "for_maintainer",
-    H_HOW_TODAY: "how_today",
-}
-_HEADING_RE = re.compile(r"^\*\*(.+?)\*\*\s*(.*)$")
-
-
-def parse_previous_check(body: str) -> dict[str, Any] | None:
-    """Issue #1700: what one of the check's own comments said, read back from its sections, or None.
-
-    Reads both the round-1 layout (Missing / Suggestions) and the later one (settled / Still missing / Next step
-    / For the maintainer), so round 2 can build on round 1. Issue #1852: also "How to do it today" and the
-    "Related work is tracked in" line. Issue #1857: also the "About your request" paragraph.
-    """
-    marker = parse_marker(body)
-    if marker is None:
-        return None
-    prev: dict[str, Any] = {
-        "round": int(marker["round"]) if marker.get("round", "").isdigit() else None,
-        "complete": "looks complete" in body,
-        "addressed": [],
-        "missing": [],
-        "suggestions": [],
-        "for_maintainer": [],
-        "next_step": "",
-        "how_today": [],
-        "related_issues": [],
-        "about": "",
-    }
-    key: str | None = None
-    for line in body.splitlines():
-        m = _HEADING_RE.match(line.strip())
-        if m:
-            heading, rest = m.group(1).strip(), m.group(2).strip()
-            if heading == H_NEXT:
-                prev["next_step"], key = rest, None
-            elif heading == H_ABOUT:
-                key = "about"
-            else:
-                key = _SECTION_KEYS.get(heading)
-        elif key == "about" and line.strip():
-            prev["about"] = line.strip()
-            key = None
-        elif key and line.startswith("- "):
-            prev[key].append(line[2:].strip())
-        elif not line.strip():
-            continue
-        else:
-            key = None
-            if line.startswith(RELATED_PREFIX):
-                prev["related_issues"] = [int(n) for n in re.findall(r"#(\d+)", line)]
-    return prev
-
-
-_ATTACH_LINK_RE = re.compile(
-    r"!?\[([^\]]*)\]\((https://github\.com/(?:user-attachments/[^)\s]+|[^/\s]+/[^/\s]+/files/\d+/[^)\s]+))\)"
-)
-_ATTACH_BARE_RE = re.compile(r"https://github\.com/(?:user-attachments/|[^/\s]+/[^/\s]+/files/\d+/)[^\s)>\]]+")
-MAX_ATTACHMENTS = 30
-
-
-def list_attachments(body: str, author_comments: list[str]) -> list[dict[str, str]]:
-    """Issue #1700: the files attached to the body and the author's comments: name, url and where it is.
-
-    The AI review can't open them, so it gets their names (a diagnostics file holds the settings, setpoints,
-    capabilities and versions) and doesn't ask for what is already attached.
-    """
-    found: list[dict[str, str]] = []
-    seen: set[str] = set()
-    sources = [("body", body or "")] + [(f"comment {i}", c or "") for i, c in enumerate(author_comments, 1)]
-    for where, text in sources:
-        text = _COMMENT_RE.sub("", text)
-        for name, url in _ATTACH_LINK_RE.findall(text):
-            if url not in seen:
-                seen.add(url)
-                found.append({"name": name.strip() or url.rsplit("/", 1)[-1], "url": url, "where": where})
-        for url in _ATTACH_BARE_RE.findall(text):
-            if url not in seen:
-                seen.add(url)
-                found.append({"name": url.rsplit("/", 1)[-1], "url": url, "where": where})
-    return found[:MAX_ATTACHMENTS]
 
 
 # ------------------------------------------------------------------------------------------------ I/O (GitHub CLI)
@@ -961,8 +513,30 @@ def _set_output(**values: Any) -> None:
         sys.stdout.write(lines)
 
 
-def _parse_time(value: str) -> dt.datetime:
-    return dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+def compose_comment(check: dict[str, Any]) -> tuple[str, bool]:
+    """The comment text and whether the form is complete."""
+    round_no, later = check["round"], check["round"] > 1
+    missing = [f["text"] for f in check["findings"] if f["level"] == "missing"]
+    suggestions = [f["text"] for f in check["findings"] if f["level"] == "suggestion"]
+    title = f"({round_no} of {MAX_ROUNDS})" if round_no <= MAX_ROUNDS else "(recheck)"
+    out = [make_marker(round_no, check["kind"], check["author"]), f"### Submission check {title}", ""]
+    if later:
+        out += ["Thanks for the update.", ""]
+    if not missing:
+        out.append(
+            "**This submission looks complete.** "
+            + ("Nothing is blocking" if later else "Thanks")
+            + ": the maintainer will take it from here."
+        )
+    else:
+        if not later:
+            out += ["Thanks for this. A few things would let the maintainer pick it up:", ""]
+        out += [f"**{H_STILL_MISSING if later else H_MISSING}**", *(f"- {t}" for t in missing)]
+    if suggestions:
+        out += ["", f"**{H_SUGGESTIONS}**", *(f"- {t}" for t in suggestions)]
+    tail = "That was its last automatic check." if later else "It checks once more after your next edit, push or reply."
+    out += ["", f"<sub>An automatic check ([how it works]({GUIDE}#the-automatic-submission-check)). {tail}</sub>"]
+    return "\n".join(out), not missing
 
 
 def cmd_gate() -> None:
@@ -978,7 +552,6 @@ def cmd_prepare() -> None:
     repo, number = os.environ["GH_REPO"], int(os.environ["NUMBER"])
     trigger, out_dir = os.environ["TRIGGER"], Path(os.environ.get("OUT_DIR", "submission-data"))
     out_dir.mkdir(parents=True, exist_ok=True)
-    now = dt.datetime.now(dt.UTC)
 
     item = _gh("api", f"repos/{repo}/issues/{number}")
     kind = "pr" if item.get("pull_request") else "issue"
@@ -992,40 +565,8 @@ def cmd_prepare() -> None:
     if round_no is None:
         _set_output(go="false")
         return
-
-    since = (now - dt.timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    ledger = []
-    for c in _gh_paginated(f"repos/{repo}/issues/comments?since={since}&per_page=100"):
-        if c["user"]["login"] != BOT_LOGIN:
-            continue
-        marker = parse_marker(c.get("body", ""))
-        if marker and marker.get("ai") == "1":
-            ledger.append(
-                {
-                    "number": int(c["issue_url"].rsplit("/", 1)[1]),
-                    "kind": marker.get("kind", ""),
-                    "author": marker.get("author", ""),
-                    "at": _parse_time(c["created_at"]),
-                }
-            )
-    allowed, reason = ai_allowed(ledger, now=now, number=number, kind=kind, author=author, recheck=trigger == "recheck")
-
-    # A first submission is read by the AI only after the maintainer approves it; /recheck is an approval too.
-    waits = allowed and trigger != "recheck" and not is_known(item, repo, now)
     author_comments = [c.get("body") or "" for c in comments if c["user"]["login"] == author]
     body = item.get("body") or ""
-    submission: dict[str, Any] = {
-        "kind": kind,
-        "number": number,
-        "title": item.get("title", ""),
-        "body": body,
-        "labels": [lbl["name"] for lbl in item.get("labels") or []],
-        "author_comments": author_comments[-10:],
-        # Issue #1700: the round, what the previous check said, and what is attached
-        "round": round_no,
-        "previous_check": parse_previous_check(own[-1].get("body", "")) if own else None,
-        "attachments": list_attachments(body, author_comments),
-    }
     labels: set[str] = set()
     if kind == "issue":
         findings, labels = check_issue(
@@ -1034,7 +575,7 @@ def cmd_prepare() -> None:
             comments=author_comments,
             round_no=round_no,
             title=item.get("title", ""),
-            labels_now=submission["labels"],
+            labels_now=[lbl["name"] for lbl in item.get("labels") or []],
         )
     else:
         files = [f["filename"] for f in _gh_paginated(f"repos/{repo}/pulls/{number}/files?per_page=100")]
@@ -1046,41 +587,6 @@ def cmd_prepare() -> None:
             except subprocess.CalledProcessError:
                 issue = None
         findings = check_pr(body, files, issue, issue_number)
-        diff = subprocess.run(["gh", "pr", "diff", str(number), "--repo", repo], capture_output=True, text=True).stdout
-        submission.update(
-            files=files,
-            diff=diff[:60000],
-            linked_issue=(
-                {
-                    "number": issue_number,
-                    "title": issue.get("title"),
-                    "body": (issue.get("body") or "")[:8000],
-                    "labels": [lbl["name"] for lbl in issue.get("labels") or []],
-                }
-                if issue
-                else None
-            ),
-        )
-    words = [w for w in re.findall(r"[A-Za-z][A-Za-z-]{3,}", item.get("title", ""))][:6]
-    similar = []
-    if words:
-        query = f"repo:{repo} is:issue " + " ".join(words)
-        try:
-            found = _gh("api", "-X", "GET", "search/issues", "-f", f"q={query}", "-f", "per_page=10")
-            similar = [
-                {
-                    "number": i["number"],
-                    "title": i["title"],
-                    "state": i["state"],
-                    "labels": [lbl["name"] for lbl in i.get("labels") or []],
-                }
-                for i in found.get("items", [])
-                if i["number"] != number
-            ]
-        except subprocess.CalledProcessError:
-            similar = []
-    submission["similar_issues"] = similar
-
     check = {
         "number": number,
         "kind": kind,
@@ -1088,64 +594,20 @@ def cmd_prepare() -> None:
         "round": round_no,
         "findings": findings,
         "labels": sorted(labels),
-        "ai_allowed": allowed,
-        "ai_reason": reason,
-        "waits": waits,
-        "fingerprint": fingerprint(repo, item, comments) if waits else "",
-        # Issue #1852: the only issues the comment may say track related work
-        "similar_open": [i["number"] for i in similar if i["state"] == "open"],
     }
     (out_dir / "check.json").write_text(json.dumps(check, indent=1), encoding="utf-8")
-    (out_dir / "submission.json").write_text(json.dumps(submission, indent=1), encoding="utf-8")
-    _set_output(go="true", ai=str(allowed).lower(), waits=str(waits).lower())
-
-
-def cmd_approved() -> None:
-    """After the approval: was somebody really asked, and is the submission still what was approved?"""
-    repo = os.environ["GH_REPO"]
-    check = json.loads(Path(os.environ["CHECK_FILE"]).read_text(encoding="utf-8"))
-    number = check["number"]
-    # GitHub creates a missing environment by itself, without any reviewer: then nobody approved anything
-    rules = _gh("api", f"repos/{repo}/environments/{APPROVAL_ENVIRONMENT}").get("protection_rules") or []
-    asked = any(r.get("type") == "required_reviewers" and r.get("reviewers") for r in rules)
-    item = _gh("api", f"repos/{repo}/issues/{number}")
-    comments = _gh_paginated(f"repos/{repo}/issues/{number}/comments?per_page=100")
-    same = fingerprint(repo, item, comments) == check["fingerprint"]
-    if not asked:
-        sys.stderr.write(f"The environment {APPROVAL_ENVIRONMENT} has no required reviewer: no AI review.\n")
-    elif not same:
-        sys.stderr.write("The submission changed since this run read it: no AI review.\n")
-    _set_output(ok=str(asked and same and item.get("state") == "open").lower())
-
-
-def _waiting_comment(repo: str, check: dict[str, Any]) -> int | None:
-    """The comment that gave this round's form check while the AI review waited, or None."""
-    for c in reversed(_gh_paginated(f"repos/{repo}/issues/{check['number']}/comments?per_page=100")):
-        marker = parse_marker(c.get("body", "")) if c["user"]["login"] == BOT_LOGIN else None
-        if marker:
-            return c["id"] if marker.get("round") == str(check["round"]) and marker.get("ai") == "0" else None
-    return None
+    _set_output(go="true")
 
 
 def cmd_post() -> None:
-    """Post the comment. A first submission gets its form check at once; the review is added to it when approved."""
+    """Post the comment and set the labels."""
     repo = os.environ["GH_REPO"]
     check = json.loads(Path(os.environ["CHECK_FILE"]).read_text(encoding="utf-8"))
-    first = os.environ.get("STAGE") == "first"
-    ai_review = read_ai_review(Path(os.environ.get("AI_FILE", ""))) if check["ai_allowed"] and not first else None
     number = str(check["number"])
-    earlier = None
-    if check.get("waits") and not first:
-        earlier = _waiting_comment(repo, check)
-        if ai_review is None or earlier is None:
-            return  # nothing to add, or a later round has answered
-    text, complete = compose_comment(check, ai_review, repo)
-    command = (
-        ["gh", "issue", "comment", number, "--repo", repo, "--body-file", "-"]
-        if earlier is None
-        else ["gh", "api", "-X", "PATCH", f"repos/{repo}/issues/comments/{earlier}", "-F", "body=@-", "--silent"]
+    text, complete = compose_comment(check)
+    subprocess.run(
+        ["gh", "issue", "comment", number, "--repo", repo, "--body-file", "-"], input=text, text=True, check=True
     )
-    subprocess.run(command, input=text, text=True, check=True)
     add = set(check["labels"]) | {LABEL_COMPLETE if complete else LABEL_NEEDS_INFO}
     remove = {LABEL_NEEDS_INFO if complete else LABEL_COMPLETE}
     # one call per label: removing a label the submission doesn't have fails, and must not stop the others
@@ -1155,20 +617,8 @@ def cmd_post() -> None:
         subprocess.run(["gh", "issue", "edit", number, "--repo", repo, "--remove-label", name], check=False)
 
 
-def cmd_filter() -> None:
-    """Before the AI's answer leaves its job: keep only an answer that can be used."""
-    path = Path(os.environ["AI_FILE"])
-    review = read_ai_review(path)
-    if review is None:
-        path.unlink(missing_ok=True)
-        return
-    path.write_text(json.dumps(review, indent=1), encoding="utf-8")
-
-
 def main(argv: list[str]) -> None:
-    {"gate": cmd_gate, "prepare": cmd_prepare, "approved": cmd_approved, "filter": cmd_filter, "post": cmd_post}[
-        argv[1]
-    ]()
+    {"gate": cmd_gate, "prepare": cmd_prepare, "post": cmd_post}[argv[1]]()
 
 
 if __name__ == "__main__":

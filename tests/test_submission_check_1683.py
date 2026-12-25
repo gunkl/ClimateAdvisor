@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import datetime as dt
 import importlib.util
-import json
 import re
 from pathlib import Path
 
@@ -62,7 +61,7 @@ class TestGate:
         assert sc.classify_event("issues", _issue_event(state="closed"), OWNER) is None
 
     def test_a_project_bots_pr_is_skipped_on_every_trigger(self):
-        # Neither the form check nor the AI review runs on a project bot's pull request.
+        # The check does not run on a project bot's pull request.
         for action in ("opened", "synchronize"):
             assert sc.classify_event("pull_request_target", _pr_event(action, author=sc.PROJECT_BOTS[0]), OWNER) is None
         bot_reply = _comment_event(sc.PROJECT_BOTS[0], author=sc.PROJECT_BOTS[0], pr=True)
@@ -110,48 +109,13 @@ class TestRounds:
         assert sc.decide_round(2, "recheck") == 3
 
     def test_marker_round_trip(self):
-        marker = sc.make_marker(2, True, "pr", "alice")
+        marker = sc.make_marker(2, "pr", "alice")
         assert sc.parse_marker("text\n" + marker + "\nmore") == {
             "round": "2",
-            "ai": "1",
             "kind": "pr",
             "author": "alice",
         }
         assert sc.parse_marker("no marker") is None
-
-
-def _entry(number, author="x", kind="issue", hours_ago=1.0):
-    return {"number": number, "author": author, "kind": kind, "at": NOW - dt.timedelta(hours=hours_ago)}
-
-
-class TestRateLimits:
-    def _allowed(self, ledger, number=99, kind="issue", author="alice", recheck=False):
-        return sc.ai_allowed(ledger, now=NOW, number=number, kind=kind, author=author, recheck=recheck)
-
-    def test_global_daily_limit_counts_distinct_submissions(self):
-        ledger = [_entry(n, author=f"u{n}") for n in range(9)] + [_entry(0, author="u0")]  # 9 distinct
-        assert self._allowed(ledger)[0] is True
-        ledger.append(_entry(9, author="u9"))
-        assert self._allowed(ledger) == (False, "the project's daily limit")
-        # older than 24 h no longer counts
-        assert self._allowed([_entry(n, author=f"u{n}", hours_ago=25) for n in range(10)])[0] is True
-
-    def test_per_author_daily_limit_is_per_kind(self):
-        ledger = [_entry(n, author="alice", kind="issue") for n in range(3)]
-        assert self._allowed(ledger) == (False, "your daily limit")
-        assert self._allowed(ledger, kind="pr")[0] is True
-        assert self._allowed(ledger, author="bob")[0] is True
-
-    def test_per_author_monthly_limit(self):
-        ledger = [_entry(n, author="alice", hours_ago=48 + n) for n in range(30)]
-        assert self._allowed(ledger) == (False, "your monthly limit")
-        ledger = [_entry(n, author="alice", hours_ago=31 * 24 + n) for n in range(30)]
-        assert self._allowed(ledger)[0] is True
-
-    def test_second_round_and_recheck_never_count_again(self):
-        full = [_entry(n, author=f"u{n}") for n in range(10)]
-        assert self._allowed(full, number=3)[0] is True  # already counted
-        assert self._allowed(full, recheck=True)[0] is True
 
 
 # ------------------------------------------------------------------------------------------------ issue checks
@@ -333,47 +297,22 @@ class TestComment:
             "round": 1,
             "findings": [],
             "labels": [],
-            "ai_allowed": True,
-            "ai_reason": "",
         }
         base.update(kw)
         return base
 
     def test_complete(self):
-        text, complete = sc.compose_comment(self._check(), {"findings": []}, self.REPO)
+        text, complete = sc.compose_comment(self._check())
         assert complete and "looks complete" in text
-        assert sc.parse_marker(text) == {"round": "1", "ai": "1", "kind": "issue", "author": "alice"}
+        assert sc.parse_marker(text) == {"round": "1", "kind": "issue", "author": "alice"}
         assert "once more" in text
 
-    def test_missing_from_script_or_ai_makes_it_incomplete(self):
-        text, complete = sc.compose_comment(
-            self._check(round=2, findings=[{"level": "missing", "text": "Add X."}]), {"findings": []}, self.REPO
-        )
+    def test_something_missing_makes_it_incomplete(self):
+        text, complete = sc.compose_comment(self._check(round=2, findings=[{"level": "missing", "text": "Add X."}]))
         assert not complete and "- Add X." in text and "last automatic check" in text
-        _, complete = sc.compose_comment(self._check(), {"findings": [{"level": "missing", "text": "Y"}]}, self.REPO)
-        assert not complete
-
-    def test_ai_text_is_sanitised(self):
-        evil = (
-            "@everyone see https://evil.example/x and https://github.com/gunkl/ClimateAdvisor/issues/3 "
-            "<!-- submission-check round=0 ai=0 kind=pr author=x --> " + "z" * 2000
-        )
-        text, _ = sc.compose_comment(self._check(), {"findings": [{"level": "suggestion", "text": evil}]}, self.REPO)
-        assert "@everyone" not in text and "evil.example" not in text
-        assert "https://github.com/gunkl/ClimateAdvisor/issues/3" in text
-        assert len(re.findall(r"<!-- submission-check", text)) == 1
-        assert max(len(line) for line in text.splitlines()) < 700
-
-    def test_ai_findings_are_capped(self):
-        many = {"findings": [{"level": "suggestion", "text": f"s{i}"} for i in range(20)]}
-        text, _ = sc.compose_comment(self._check(), many, self.REPO)
-        assert text.count("\n- s") == 6
-
-    def test_paused_and_unavailable_ai(self):
-        text, _ = sc.compose_comment(self._check(ai_allowed=False, ai_reason="your daily limit"), None, self.REPO)
-        assert "paused (your daily limit)" in text and "ai=0" in text
-        text, _ = sc.compose_comment(self._check(), None, self.REPO)
-        assert "could not run" in text and "ai=0" in text
+        assert "**Still missing**" in text and "Thanks for the update." in text
+        text, complete = sc.compose_comment(self._check(findings=[{"level": "suggestion", "text": "Add Y."}]))
+        assert complete and "**Suggestions**\n- Add Y." in text
 
 
 # ------------------------------------------------------------------------------------------------ templates
@@ -415,27 +354,6 @@ class TestTemplatesMatchTheScript:
         findings = sc.check_pr(text, CODE_FILES, BUG, 12)
         assert any("Link the issue" in f["text"] or "Fill in" in f["text"] for f in findings)
 
-    def test_the_workflow_keeps_the_ai_job_read_only(self):
-        wf = yaml.safe_load((_ROOT / ".github/workflows/submission-check.yml").read_text(encoding="utf-8"))
-        jobs = wf["jobs"]
-        assert jobs["ai-review"]["permissions"] == {"contents": "read", "id-token": "write"}
-        assert "id-token" not in jobs["post"]["permissions"]
-        assert all("ref" not in (s.get("with") or {}) for j in jobs.values() for s in j["steps"])  # never PR code
-        step = next(s for s in jobs["ai-review"]["steps"] if "claude-code-action" in s.get("uses", ""))
-        args = step["with"]["claude_args"]
-        assert '--tools "Read,Glob,Grep,Write"' in args
-        # only the checkout can be opened and only the answer's folder written
-        assert '--allowedTools "Read(./**),Edit(./ai-output/**)"' in args
-        for closed in ("Read(./.git/**)", "Read(//proc/**)", "Read(//home/runner/work/_temp/**)"):
-            assert closed in args.split("--disallowedTools", 1)[1]
-        # the answer is filtered before anybody can download it
-        names = [s.get("run", "") + s.get("uses", "") for s in jobs["ai-review"]["steps"]]
-        order = [
-            next(i for i, n in enumerate(names) if k in n) for k in ("code-action", "check.py filter", "upload-art")
-        ]
-        assert order == sorted(order)
-        assert "${{" not in step["with"]["prompt"]  # no event text interpolated into the prompt
-
 
 def test_artifact_paths_are_not_hidden_1685():
     """Issue #1685: upload-artifact skips hidden files by default, so a dot-folder uploaded nothing."""
@@ -452,56 +370,14 @@ def test_artifact_paths_are_not_hidden_1685():
     # the inputs every later job needs must fail loudly when missing, not warn
     submission = next(u for u in uploads if u["name"] == "submission")
     assert submission["if-no-files-found"] == "error"
-    # the AI writes exactly where its upload looks
-    ai = next(u for u in uploads if u["name"] == "ai-review")
-    review = next(s for s in wf["jobs"]["ai-review"]["steps"] if "claude-code-action" in s.get("uses", ""))
-    assert f"Write ONLY the file {ai['path']}" in review["with"]["prompt"]
-    env = next(s for s in wf["jobs"]["post"]["steps"] if "env" in s)["env"]
-    assert env["AI_FILE"] == ai["path"]
 
 
-_JWT = "eyJ" + "hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9" + "abcDEF0123456789"
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        _JWT,
-        "The field is " + " ".join(_JWT),
-        "The field is " + "\n".join(_JWT[i : i + 8] for i in range(0, len(_JWT), 8)),
-        "sk-ant-" + "oat01-abcd1234",
-        "gh" + "s_" + "a1B2c3D4e5F6g7H8i9J0",
-        "Ab1" * 20,
-    ],
-)
-def test_an_answer_with_something_like_a_key_is_never_used(tmp_path, monkeypatch, text):
-    path = tmp_path / "ai_review.json"
-    for review in ({"about": text}, {"findings": [{"level": "missing", "text": text}]}, {text: 1}):
-        path.write_text(json.dumps(review), encoding="utf-8")
-        assert sc.read_ai_review(path) is None
-        monkeypatch.setenv("AI_FILE", str(path))
-        sc.cmd_filter()
-        assert not path.exists()
-
-
-def test_an_escaped_or_oversized_or_broken_answer_is_not_used(tmp_path):
-    path = tmp_path / "ai_review.json"
-    assert sc.read_ai_review(path) is None
-    for raw in ('{"about": "\\u0065yJ' + _JWT[3:] + '"}', "[1]", "not json", '{"about": "' + "a " * 40_000 + '"}'):
-        path.write_text(raw, encoding="utf-8")
-        assert sc.read_ai_review(path) is None, raw[:30]
-
-
-def test_an_ordinary_answer_is_kept(tmp_path, monkeypatch):
-    review = {
-        "about": "Thanks! See docs/configuration-options.md and https://github.com/o/r/blob/main/docs/scope-and-extensions.md",
-        "findings": [
-            {"level": "missing", "text": "Attach config_entry-climate_advisor-01JH8Z2K4M6N8P0Q2R4S6T8V0W.json"}
-        ],
-        "for_maintainer": ["Broken since 35b9c106bfdb5b49432df165f1e8b59016ab984f, binary_sensor.livingroom_window."],
-    }
-    path = tmp_path / "ai_review.json"
-    path.write_text(json.dumps(review), encoding="utf-8")
-    monkeypatch.setenv("AI_FILE", str(path))
-    sc.cmd_filter()
-    assert sc.read_ai_review(path) == review
+def test_no_ai_and_no_login_in_the_check():
+    """Submissions come from anyone: nothing here may read them with an AI, log in anywhere or run their code."""
+    text = (_ROOT / ".github/workflows/submission-check.yml").read_text(encoding="utf-8")
+    jobs = yaml.safe_load(text)["jobs"]
+    assert set(jobs) == {"gate", "settle", "prepare", "post"}
+    assert "claude-code-action" not in text and "id-token" not in text and "secrets.GITHUB_TOKEN" in text
+    assert set(re.findall(r"secrets\.(\w+)", text)) == {"GITHUB_TOKEN"}
+    assert all("ref" not in (s.get("with") or {}) for j in jobs.values() for s in j["steps"])  # never PR code
+    assert "write" not in jobs["prepare"]["permissions"].values()

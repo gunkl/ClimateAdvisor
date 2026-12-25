@@ -1,8 +1,8 @@
 # Scope and extensions: what Climate Advisor builds, and what you build on it
 
 Owner decisions, 2026-12-09 (Issue #1852). This page decides whether a request is built into Climate Advisor, answered with
-what already exists, or met with the smallest helper that lets every home do it themselves. The submission check
-uses it to answer feature requests, and every reply, review and issue triage follows it.
+what already exists, or met with the smallest helper that lets every home do it themselves. Feature requests
+are answered from it, and every reply, review and issue triage follows it.
 
 **Today and planned.** Some of what this page describes already exists and some is planned. Where it matters, the
 page says which: "today" is in Climate Advisor now; "planned" is decided but not built, and an answer to a request
@@ -108,12 +108,11 @@ feature built for their house alone.
   "no off value" refusal (#1566), whole-house fan firmware quirks, the notice for a thermostat that never reports
   heating.
 
-## 4. The submission check's answers
+## 4. How requests are answered
 
-The submission check (`.github/workflows/submission-check.yml`, see CONTRIBUTING.md) applies this page to feature
-and enhancement requests, including bugs that are really requests:
+Feature and enhancement requests, including bugs that are really requests, are answered from this page:
 
-- It opens with **a short, friendly paragraph** in plain words to the person who asked: what Climate Advisor
+- The answer opens with **a short, friendly paragraph** in plain words to the person who asked: what Climate Advisor
   focuses on, how it handles this kind of request and why, what they can do now, and a link to this page.
 - Then **how to do it today**: existing features, settings and entities, or an example automation or template,
   linking the doc. Only what exists today; planned work is pointed to its issue instead.

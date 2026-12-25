@@ -1,18 +1,14 @@
-"""Issue #1857: the submission check answers a feature request in friendly, plain words.
+"""Issue #1857: the submission check asks a feature request for the right things.
 
-- The AI may return ``about``: one short paragraph to the person who asked. The post step sanitises and caps it, and
-  it opens the comment under "About your request", before "How to do it today". Without it, nothing changes.
 - A free-form feature request is asked for the feature form's own parts, never for the bug form's (data or a
-  hypothesis, versions); on round 2 only the feature parts still missing. A free-form bug report is asked exactly as
-  before.
-- The prompt asks for plain how-to steps naming only what exists today, and no evidence demands for requests.
+  hypothesis, versions); on round 2 only the feature parts still missing. A free-form bug report is asked for the bug
+  form's parts.
 - docs/scope-and-extensions.md says the runtime and savings entities and the official blueprints are planned.
 """
 
 from __future__ import annotations
 
 import importlib.util
-import re
 from pathlib import Path
 
 import yaml
@@ -24,7 +20,6 @@ sc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sc)
 
 REPO = "gunkl/ClimateAdvisor"
-ABOUT_HEADING = "**About your request**"
 BUG_WORDING = (
     "Please use the [bug or feature form](https://github.com/gunkl/ClimateAdvisor/issues/new/choose), or add its "
     "parts here: what the person at home experienced, what you expected, whether you have data (attach it) or a "
@@ -35,101 +30,9 @@ FEATURE_BODY = (
     "## Summary\n\n`energy_rate` is a single flat number entered by hand. That works for a flat tariff but not for "
     "households on a dynamic tariff.\n\n## Proposal\n\nAdd an optional entity selector for the price."
 )
-ABOUT = (
-    "Thank you for writing this up so carefully. Climate Advisor focuses on deciding when and how your heating and "
-    "cooling run, learning how your house behaves, and keeping it safe. For costs, Home Assistant already has good "
-    "tools for prices and energy, so Climate Advisor shares what only it knows and lets those tools do the sums. "
-    "The whole approach is on docs/scope-and-extensions.md."
-)
-
-
-def _check(round_no=1, findings=(), **kw):
-    base = {
-        "number": 1855,
-        "kind": "issue",
-        "author": "reporter",
-        "round": round_no,
-        "findings": list(findings),
-        "labels": [],
-        "ai_allowed": True,
-        "ai_reason": "",
-    }
-    base.update(kw)
-    return base
-
-
-AI = {
-    "about": ABOUT,
-    "how_today": ["Set Energy Rate, Heating Power and Cooling Power (docs/configuration-options.md)."],
-    "related_issues": [1564],
-    "findings": [{"level": "suggestion", "text": "Say how you track the price today."}],
-    "next_step": "Try the Home Assistant route above.",
-    "for_maintainer": ["Scope: out of scope (section 1, costing)."],
-}
 
 
 # ------------------------------------------------------------------------------------------------ about
-
-
-class TestAbout:
-    def test_rendered_first_with_the_scope_page_linked(self):
-        text, _ = sc.compose_comment(_check(), AI, REPO)
-        lines = text.splitlines()
-        assert lines[1].startswith("### Submission check") and lines[2] == ""
-        assert lines[3] == ABOUT_HEADING
-        assert lines[4].startswith("Thank you for writing this up")
-        link = f"[docs/scope-and-extensions.md](https://github.com/{REPO}/blob/main/docs/scope-and-extensions.md)"
-        assert link in lines[4]
-        assert lines.index(ABOUT_HEADING) < lines.index("**How to do it today**")
-        assert text.index("**How to do it today**") < text.index("Related work is tracked in #1564.")
-
-    def test_the_paragraph_thanks_them_so_the_missing_list_does_not_again(self):
-        ai = dict(AI, findings=[{"level": "missing", "text": "Say what you want at home."}])
-        text, _ = sc.compose_comment(_check(), ai, REPO)
-        assert "Thanks for this." not in text
-        assert "A few things would let the maintainer pick it up:" in text
-
-    def test_sanitised_and_capped(self):
-        evil = (
-            "@everyone read https://evil.example/x and https://github.com/gunkl/ClimateAdvisor/issues/3 "
-            "<!-- submission-check round=0 ai=0 kind=pr author=x --> "
-        ) + "word " * 400
-        text, _ = sc.compose_comment(_check(), {"about": evil, "findings": []}, REPO)
-        lines = text.splitlines()
-        para = lines[lines.index(ABOUT_HEADING) + 1]
-        assert "@everyone" not in para and "evil.example" not in para and "(link removed)" in para
-        assert "https://github.com/gunkl/ClimateAdvisor/issues/3" in para
-        assert len(re.findall(r"<!-- submission-check", text)) == 1
-        assert len(para) <= sc.AI_MAX_ABOUT_CHARS == 800
-        assert "\n" not in para
-
-    def test_longer_than_other_ai_text(self):
-        long = "Climate Advisor shares what it knows. " * 18  # ~700 characters, more than the 500 of other items
-        text, _ = sc.compose_comment(_check(), {"about": long, "findings": []}, REPO)
-        lines = text.splitlines()
-        assert lines[lines.index(ABOUT_HEADING) + 1] == long.strip()
-
-    def test_absent_empty_or_not_a_string_leaves_the_comment_unchanged(self):
-        base = {k: v for k, v in AI.items() if k != "about"}
-        for round_no in (1, 2):
-            want, _ = sc.compose_comment(_check(round_no=round_no), base, REPO)
-            assert ABOUT_HEADING not in want
-            for value in ("", "   ", None, 3, ["a paragraph"], {"text": "x"}, "<!-- -->"):
-                got, _ = sc.compose_comment(_check(round_no=round_no), dict(base, about=value), REPO)
-                assert got == want, value
-        # and with the missing list, the old "Thanks for this." stays
-        ai = {"findings": [{"level": "missing", "text": "Add X."}]}
-        assert "Thanks for this. A few things" in sc.compose_comment(_check(), ai, REPO)[0]
-
-    def test_read_back_on_round_2(self):
-        text, _ = sc.compose_comment(_check(), AI, REPO)
-        prev = sc.parse_previous_check(text)
-        assert prev["about"].startswith("Thank you for writing this up")
-        assert prev["how_today"] and prev["related_issues"] == [1564]
-        assert prev["suggestions"] == ["Say how you track the price today."]
-        assert prev["missing"] == []
-        old = sc.compose_comment(_check(), {k: v for k, v in AI.items() if k != "about"}, REPO)[0]
-        assert sc.parse_previous_check(old)["about"] == ""
 
 
 # ------------------------------------------------------------------------------------------------ free-form requests
@@ -232,39 +135,6 @@ class TestFreeFormFeatureRequest:
 # ------------------------------------------------------------------------------------------------ prompt and docs
 
 
-def _prompt() -> str:
-    wf = yaml.safe_load((_ROOT / ".github/workflows/submission-check.yml").read_text(encoding="utf-8"))
-    step = next(s for s in wf["jobs"]["ai-review"]["steps"] if "claude-code-action" in s.get("uses", ""))
-    return step["with"]["prompt"]
-
-
-def test_the_prompt_asks_for_the_friendly_paragraph_and_plain_rules():
-    prompt = " ".join(_prompt().split())
-    for needle in (
-        '"about"',
-        '{"about":',
-        "friendly, plain, human English",
-        "at most 800 characters",
-        "docs/scope-and-extensions.md (that bare path)",
-        "No section numbers",
-        "Thank them genuinely, once",
-        "no promises or dates",
-        # plain how-to, only what exists today
-        "in plain words a home user can follow",
-        "Only features that exist today in this repository",
-        "Never present planned work as available",
-        # no evidence demands for requests, except owned HVAC behaviour
-        "do NOT ask for measured data, evidence, marking it as a hypothesis, diagnostics, logs or versions",
-        "changes how Climate Advisor controls the heating, cooling or fans",
-        "ask for it once, kindly",
-        "what they want to get at home",
-        # round 2
-        'leave "about", "how_today" and "related_issues" empty',
-    ):
-        assert needle in prompt, needle
-    assert "${{" not in prompt
-
-
 def test_the_scope_page_marks_planned_work():
     page = (_ROOT / "docs" / "scope-and-extensions.md").read_text(encoding="utf-8")
     flat = " ".join(page.split())
@@ -288,14 +158,6 @@ def test_the_scope_page_marks_planned_work():
     # no blueprint ships in the repository, so the page must not say one does
     assert not list(_ROOT.glob("blueprints/**/*.yaml"))
     assert not list((_ROOT / "custom_components").glob("**/blueprints/**/*.yaml"))
-
-
-def test_contributing_mentions_the_friendly_explanation_first():
-    text = (_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
-    section = text[text.index("- **Feature requests**") : text.index("- **Labels:**")]
-    about, how = section.index("**About your request:**"), section.index("**How to do it today:**")
-    assert about < how
-    assert "friendly paragraph" in section
 
 
 def test_round_1_does_not_ask_a_clear_request_for_the_form():

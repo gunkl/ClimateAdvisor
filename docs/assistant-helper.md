@@ -149,8 +149,7 @@ has a live state, in a `describe_zone` field (the table above), or it is exclude
 `tests/test_assistant_helper_1864.py`, `tests/test_assistant_guides_1943.py` and
 `tests/test_assistant_plain_questions_1943.py` (every guide's `questions` find it first; questions no guide has seen, and
 questions about something else) catch settings, entities, services,
-repair notices, setup warnings and entity settings; a missing `describe_zone` field is a review item (PR template,
-submission check).
+repair notices, setup warnings and entity settings; a missing `describe_zone` field is a review item (PR template).
 
 `python tools/assistant_coverage.py --base <tag>` lists what was added since a release and what covers it
 (`tests/test_release_coverage_report_1943.py`).

@@ -318,6 +318,17 @@ def test_cost_and_fireplace_guides_explain_the_running_hours_and_the_single_very
     assert "5 degrees Fahrenheit (3 Celsius)" in alerts.note
 
 
+def test_guides_explain_a_thermostat_switched_off_by_hand_coming_back_on():
+    """v1.0.130 (Issue #2081): the away guide says when a thermostat switched off by hand comes back on and whether it
+    then heats or cools; the manual changes guide says switching it off counts as a change."""
+    away = " ".join(step.note for step in ah.FEATURE_GUIDES["occupancy"].steps)
+    assert "switched off by hand" in away and "after everyone leaves" in away
+    assert "heating on a cold day and in cooling on a hot one" in away
+    assert "colder outside than inside and the room is nearer its lower limit" in away
+    manual = " ".join(step.note for step in ah.FEATURE_GUIDES["manual_changes"].steps)
+    assert "Switching the thermostat off counts as a change too" in manual
+
+
 def test_every_guide_answer_is_small():
     config = {"rooms": [_room(f"Room {n}", f"sensor.r{n}") for n in range(10)]}
     for guide_id in ah.FEATURE_GUIDES:

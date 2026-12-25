@@ -326,6 +326,7 @@
   "settings.tou_applies.heat": "Только отопление",
   "settings.tou_applies_to": "Уставка, меняемая TOU",
   "settings.tou_condition": "Только когда включено",
+  "settings.tou_hours_from": "Часы высокой стоимости из",
   "settings.tou_preheat_max": "Граница прогрева",
   "settings.tou_precool_min": "Граница предохлаждения",
   "settings.vacation_cool.description": "Температура при охлаждении в отпуске. Если не задано, в отпуске используется температура охлаждения во время отсутствия плюс 3°F.",

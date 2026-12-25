@@ -326,6 +326,7 @@
   "settings.tou_applies.heat": "暖房のみ",
   "settings.tou_applies_to": "TOU が変更する設定温度",
   "settings.tou_condition": "オンのときのみ",
+  "settings.tou_hours_from": "料金の高い時間帯の取得元",
   "settings.tou_preheat_max": "予熱の上限",
   "settings.tou_precool_min": "予冷の下限",
   "settings.vacation_cool.description": "休暇中で冷房しているときの温度です。未設定の場合は、外出時の冷房温度に 3°F を足した温度になります。",

@@ -289,6 +289,7 @@ from .temperature import (
     to_fahrenheit,
 )
 from .temperature_settings import SAFETY_KEYS, TEMPERATURE_SETTING_KEYS, finite_settings, usable_settings
+from .tou_hours import HOURS_ENTITY_DOMAINS, async_read_hours
 from .week_schedule import Week, async_read_week
 from .zone_capability import lockout_thresholds_overlap
 
@@ -3181,6 +3182,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         )
         name = schedule.get("name") or _text(texts, "schedule_unnamed")
         window = f"{schedule.get('start')}-{schedule.get('end')}"
+        if schedule.get("hours_entity"):
+            days_label, window = "", schedule["hours_entity"]  # Issue #891: the entity gives the days and hours
         # Issues #1558/#1565: which days it pre-conditions on, and the entity that enables it -- read the way the
         # engine reads it (an unrecognised applies_to means both), so a stray stored value never breaks this page.
         # One whole sentence per combination (HA text has plain placeholders only; no joined fragments).
@@ -3189,7 +3192,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         entity = parsed.condition_entity if parsed is not None else None
         key = "schedule_summary" + {APPLIES_TO_COOL: "_cool", APPLIES_TO_HEAT: "_heat"}.get(applies_to, "")
         key += "_entity" if entity else ""
-        return _text(texts, key, name=name, days=days_label, window=window, cost=tag_label, entity=entity or "")
+        text = _text(texts, key, name=name, days=days_label, window=window, cost=tag_label, entity=entity or "")
+        return " ".join(text.split())  # no gap where the days were
 
     @staticmethod
     def _schedule_limit_f(typed: Any, stored_f: float | None, shown: float | None, unit: str) -> float | None:
@@ -3277,6 +3281,14 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             # near-24-hour-active window this validation exists to prevent.
             if start_raw is not None and end_raw is not None and _parse_hhmm(start_raw) == _parse_hhmm(end_raw):
                 errors["end"] = "schedule_start_end_equal"
+            # Issue #891: a newly picked source must give hours; the saved one may be away for a moment.
+            hours_entity = user_input.get("hours_entity") or None
+            if (
+                hours_entity
+                and hours_entity != (existing or {}).get("hours_entity")
+                and await async_read_hours(self.hass, hours_entity) is None
+            ):
+                errors["hours_entity"] = "schedule_hours_unreadable"
             if not errors and asks_arrival and "on_arrival" not in user_input:
                 # Issue #1984: the choice belongs to Lower and Off, so it appears once one of them is chosen.
                 errors["on_arrival"] = "schedule_on_arrival_choose"
@@ -3302,6 +3314,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     "cost_tag": COST_TAG_HIGH,
                     "applies_to": user_input.get("applies_to") or APPLIES_TO_BOTH,
                     "condition_entity": user_input.get("condition_entity") or None,
+                    "hours_entity": hours_entity,  # Issue #891
                     # Issue #1984: blank (omitted) = no limit; a value left as shown keeps the stored °F exactly.
                     **{
                         k: self._schedule_limit_f(user_input.get(k), stored_limits[k], shown_limits.get(k), unit)
@@ -3367,6 +3380,10 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             ),
             vol.Required("start", default=defaults.get("start", "16:00:00")): selector.TimeSelector(),
             vol.Required("end", default=defaults.get("end", "21:00:00")): selector.TimeSelector(),
+            # Issue #891: the entity that gives the hours instead (suggested, not default, so it can be cleared).
+            vol.Optional(
+                "hours_entity", description={"suggested_value": defaults.get("hours_entity")}
+            ): selector.EntitySelector(selector.EntitySelectorConfig(domain=list(HOURS_ENTITY_DOMAINS))),
             # cost_tag selector removed from the form (Issue #786 follow-up) — see the
             # commit-path comment above. Always hardcoded to COST_TAG_HIGH there.
             # Issue #1558: the days this schedule pre-conditions on (default both = before #1558).

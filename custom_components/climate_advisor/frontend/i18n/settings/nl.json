@@ -326,6 +326,7 @@
   "settings.tou_applies.heat": "Alleen verwarmen",
   "settings.tou_applies_to": "Setpoint dat TOU wijzigt",
   "settings.tou_condition": "Alleen als aan",
+  "settings.tou_hours_from": "Uren met hoge kosten uit",
   "settings.tou_preheat_max": "Limiet voorverwarmen",
   "settings.tou_precool_min": "Limiet voorkoelen",
   "settings.vacation_cool.description": "Temperatuur tijdens koelen op vakantie. Indien niet ingesteld, gebruikt vakantie de afwezigheidskoeltemperatuur plus 3 °F.",

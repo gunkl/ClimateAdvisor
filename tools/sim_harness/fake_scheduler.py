@@ -439,10 +439,13 @@ class FakeScheduler:
                 "custom_components.climate_advisor.coordinator.async_track_state_change_event",
                 side_effect=_fake_async_track_state_change_event,
             ),
-            # Issue #2004: the comfort periods' own listener.
-            patch(
-                "custom_components.climate_advisor.comfort_period_runtime.async_track_state_change_event",
-                side_effect=_fake_async_track_state_change_event,
+            # Issue #2004: the comfort periods' own listener. Issue #891: the sensors that list high-cost periods.
+            _patch_each(
+                (
+                    "custom_components.climate_advisor.comfort_period_runtime.async_track_state_change_event",
+                    "custom_components.climate_advisor.tou_hours.async_track_state_change_event",
+                ),
+                _fake_async_track_state_change_event,
             ),
             # When an early start is due (Issues #2004 / #2008), the awake schedule's own wake-ups and bedtimes, and
             # when the empty house starts getting ready for an arrival or gives up on it (Issue #1981).

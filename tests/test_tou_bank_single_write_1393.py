@@ -269,7 +269,7 @@ class TestCoordinatorWiring:
             for node in ast.walk(fn)
             if isinstance(node, ast.Attribute) and node.attr == "_reapply_classification_after_tou_change"
         }
-        assert {"_fire_tou_home_bank_end", "_async_tou_condition_changed"} <= callers
+        assert {"_fire_tou_home_bank_end", "_async_tou_schedules_changed"} <= callers
 
     def test_every_call_site_is_accounted_for(self):
         """A new apply_classification() call site must be added to the lists above on purpose."""

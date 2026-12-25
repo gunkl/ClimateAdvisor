@@ -90,10 +90,10 @@ The standing allowed scope is in [claude.md, Home Assistant Boundary Rule](../cl
 - **Resolution plan**: None needed. Review whether the occupant still wants it at each quarterly review.
 - **Status**: Active. Detail: `docs/configuration-options.md` (Fireplace or wood stove) and `docs/08-COMPUTATION-REFERENCE.md` (Fireplace).
 
-### 7. Reading a Schedule Helper (Issues #2004 and #2008)
+### 7. Reading a Schedule Helper (Issues #2004, #2008 and #891)
 
 - **Date**: 2026-12-23 (owner approval)
-- **What the occupant gets**: a Home Assistant schedule they picked can give each day its own times, and Climate Advisor knows next Saturday's times today.
+- **What the occupant gets**: a Home Assistant schedule they picked (comfort periods, awake hours, high-cost hours) can give each day its own times, and Climate Advisor knows next Saturday's times today.
 - **What**, and nothing more: `schedule.get_schedule` with `{"entity_id": <a picked schedule helper>}`, asking for its response (`week_schedule.async_read_week`). Only for `schedule.*` entities the user picked in Climate Advisor's settings. No other `schedule` service, nothing is written, and the helper is never changed.
 - **Why**: the helper's state only says on or off and when that changes next, which is not enough to plan a week. `get_schedule` is Home Assistant's own public way to read the whole week.
 - **Risk**: Low. The call only reads. If it fails, Climate Advisor logs it and uses the zone's normal times.

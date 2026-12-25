@@ -43,8 +43,8 @@ feature built for their house alone.
 - **Personal policy:** which heat source runs (the Heat source selector, set by the home's automations), when a fire
   is lit (a signal the home chooses), and prices.
 - **Prices:** the decision is Climate Advisor's, the hours are the home's. Climate Advisor owns what to do before and
-  during an expensive period, such as pre-cooling. Which hours are expensive comes from the home, as a setting or any
-  on/off entity. No price figures or tariffs live inside Climate Advisor.
+  during an expensive period, such as pre-cooling. Which hours are expensive comes from the home: typed, a schedule
+  helper, or a sensor that lists the coming periods. No price figures or tariffs live inside Climate Advisor.
 - **Schedules:** each zone has one wake-up time and one bedtime, both entities, plus occupancy. Workday sensors,
   calendars and schedule helpers set them through automations. The zone's comfort, away, sleep and vacation
   temperatures are entities too, so different temperatures at different times of the day while people are home, per
@@ -161,7 +161,7 @@ was the first.
 | Balancing follow-up, damper blueprint, damper positions (#1847) | Follow-up report: in, only Climate Advisor knows the before and after. Blueprint: in, planned for the official set. Damper positions as an input: waits until a home asks | — |
 | Rooms with their own ranges and priority (#1587) | Owned HVAC decision; needs the data bar | — |
 | Gas furnace cost (#1822) | Costing isn't owned; the runtime is shared | The gas example in docs/configuration-options.md, "Runtime today and your own cost figures": the zone's Heating runtime today times the furnace's therms per hour and the price, into a utility meter |
-| Time-of-use from a price integration (#891) | Generic input for the expensive hours: in | Today the time-of-use schedule can be switched on and off by an entity you pick |
+| Time-of-use from a price integration (#891) | Generic input for the expensive hours: in | A time-of-use schedule takes its hours from a schedule helper or a sensor that lists the periods; any price integration can fill that list with a template |
 | Savings (#1564) | In: runtime saved is part of the costing plan (planned, not built yet) | — |
 | Schedules for workdays, shifts and holidays | No schedule engine | An automation sets the zone's Wake-up time, Bedtime and temperatures from a workday sensor, calendar or schedule helper (an official blueprint is planned, none ships yet) |
 | Different temperatures at different times of the day while home, per weekday, with a 7-day view (#2004) | Yes: Comfort Periods, a Schedule helper with its own two temperatures, up to 5 per zone (docs/configuration-options.md, "Comfort Periods"). No schedule editor in Climate Advisor; a 7-day view is planned, not built yet | Without comfort periods: a Schedule helper holds the week and each slot's temperature; one automation sets the comfort temperature entities (docs/configuration-options.md, "Different temperatures through the day"). Away is for an empty house, so it is not the answer |

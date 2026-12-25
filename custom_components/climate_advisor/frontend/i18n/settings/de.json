@@ -326,6 +326,7 @@
   "settings.tou_applies.heat": "Nur Heizen",
   "settings.tou_applies_to": "Vom Tarif geänderter Sollwert",
   "settings.tou_condition": "Nur wenn an",
+  "settings.tou_hours_from": "Hochpreiszeiten von",
   "settings.tou_preheat_max": "Grenze Vorheizen",
   "settings.tou_precool_min": "Grenze Vorkühlen",
   "settings.vacation_cool.description": "Temperatur beim Kühlen im Urlaub. Ist sie nicht gesetzt, nutzt der Urlaub die Abwesenheits-Kühltemperatur plus 3 °F.",

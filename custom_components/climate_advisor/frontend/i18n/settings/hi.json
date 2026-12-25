@@ -326,6 +326,7 @@
   "settings.tou_applies.heat": "केवल हीटिंग",
   "settings.tou_applies_to": "TOU द्वारा बदला सेटपॉइंट",
   "settings.tou_condition": "केवल चालू रहने पर",
+  "settings.tou_hours_from": "ज़्यादा लागत वाले घंटे यहाँ से",
   "settings.tou_preheat_max": "पहले से गर्म की सीमा",
   "settings.tou_precool_min": "पहले से ठंडा की सीमा",
   "settings.vacation_cool.description": "छुट्टी पर और कूलिंग के समय तापमान। सेट न होने पर छुट्टी में बाहर होने के कूल तापमान से 3°F अधिक उपयोग होता है।",

@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.134] — 2026-12-25
+
+### Added
+- **#891: an example that follows your PG&E peak hours.** Home Assistant fetches them from California's public rate service, holidays included, with no account, and your time-of-use schedule follows. It's in the documentation, or ask Home Assistant's assistant "Use my PG&E peak hours".
+
 ## [1.0.133] — 2026-12-25
 
 ### Added

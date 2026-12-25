@@ -479,6 +479,72 @@ template:
             " sensor.high_cost_periods as High-cost hours from in the TOU schedule. ",
         ),
         GuideExample(
+            does="Fetches your PG&E plan's peak hours from California's public rate service every 6 hours,"
+            " holidays included. It needs no account or key.",
+            doc="pge",
+            yaml="""\
+rest_command:
+  california_rate:
+    url: "https://midasapi.energy.ca.gov/api/valuedata?id={{ rate_id }}&querytype=alldata"
+    timeout: 60
+
+template:
+  - triggers:
+      - trigger: time_pattern
+        hours: "/6"
+        minutes: 17
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+    actions:
+      - action: rest_command.california_rate
+        data:
+          rate_id: USCA-PGPG-0200-0000
+        response_variable: answer
+        continue_on_error: true
+    sensor:
+      - name: High-cost periods
+        unique_id: high_cost_periods
+        state: "{{ now().date() }}"
+        attributes:
+          periods: >
+            {% set rows = answer.content.ValueInformation if answer is defined and answer.status == 200 else [] %}
+            {% set today = now().date() | string %}
+            {% if rows and rows[-1].DateEnd > today %}
+              {% set ns = namespace(days={}, usual=[], found=[]) %}
+              {% for r in rows if r.ValueName | lower is search('peak')
+                   and not r.ValueName | lower is search('off|part') %}
+                {% set t = as_local(as_datetime(r.DateStart ~ 'T' ~ r.TimeStart ~ '+00:00')) %}
+                {% set day = t.date() | string %}
+                {% set ns.days = dict(ns.days, **{day: ns.days.get(day, []) + [t.hour]}) %}
+              {% endfor %}
+              {% for day, hours in ns.days.items() %}
+                {# PG&E's hours can be an hour off from a clock change to the month's end: keep the ones before #}
+                {% set clock = as_local(as_datetime(day ~ 'T12:00:00')).utcoffset() %}
+                {% set sure = clock == as_local(as_datetime(day[:8] ~ '01T00:00:00')).utcoffset() %}
+                {% set ns.usual = hours if sure or not ns.usual else ns.usual %}
+                {% for hour in ns.usual if day >= today %}
+                  {% set start = as_local(as_datetime('%sT%02d:00:00' | format(day, hour))) %}
+                  {% set end = start + timedelta(hours=1) %}
+                  {% set ns.found = ns.found + [{'start': start.isoformat(), 'end': end.isoformat()}] %}
+                {% endfor %}
+              {% endfor %}
+              {{ ns.found }}
+            {% else %}
+              {% set last = this.attributes.get('periods') or [] %}
+              {{ last if last and as_datetime(last[-1].end) > now() else none }}
+            {% endif %}
+""",
+            yours={},
+            note="The rate ID is E-TOU-D's. For another plan use USCA-PGPG-0100-0000 (E-TOU-C), USCA-"
+            "PGPG-0400-0000 (EV2-A) or USCA-PGPG-0500-0000 (E-ELEC). Partial-peak hours are left out;"
+            " to count them, change 'off|part' to 'off'. If the service can't be reached, the last "
+            "hours stay until none are ahead, then the typed hours apply. Home Assistant's time zone "
+            "must be Pacific. Then pick sensor.high_cost_periods as High-cost hours from in the TOU "
+            "schedule.",
+        ),
+        GuideExample(
             does="Uses the events of a calendar as the high-cost periods, for example a local calendar "
             "with one event per expensive period.",
             doc="a-calendar",

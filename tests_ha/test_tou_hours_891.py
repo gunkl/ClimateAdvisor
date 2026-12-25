@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 import yaml
@@ -163,3 +164,104 @@ async def test_the_calendar_example(make_house, expected_lingering_timers) -> No
     await _example(house.hass, "a-calendar")
     await house.advance(minutes=16)
     assert _windows(house) == EXPECTED
+
+
+PACIFIC = ZoneInfo("America/Los_Angeles")
+RATE_URL = "https://midasapi.energy.ca.gov/api/valuedata?id=USCA-PGPG-0200-0000&querytype=alldata"
+
+
+def _rate(now: datetime, *, corrected: bool = False) -> dict[str, Any]:
+    """E-TOU-D as published: 5-8 PM on weekdays, in UTC, with the clock of the first of the month all month long
+    (November 2026 was an hour early until December), or ``corrected`` as it should be."""
+    rows = []
+    first = now.astimezone(PACIFIC).date() - timedelta(days=60)
+    for day in (first + timedelta(days=n) for n in range(63)):
+        for hour in range(24):
+            clock = datetime(day.year, day.month, day.day if corrected else 1, 12 if corrected else 0, tzinfo=PACIFIC)
+            start = datetime(day.year, day.month, day.day, hour, tzinfo=UTC) - clock.utcoffset()
+            peak = day.weekday() < 5 and 17 <= hour < 20
+            rows.append(
+                {
+                    "ValueName": "winter peak" if peak else "winter off peak",
+                    "DateStart": f"{start:%Y-%m-%d}",
+                    "DateEnd": f"{start:%Y-%m-%d}",
+                    "TimeStart": f"{start:%H:%M:%S}",
+                    "TimeEnd": f"{start:%H}:59:59",
+                    "Value": 0.39 if peak else 0.35,
+                }
+            )
+    return {"RateID": "USCA-PGPG-0200-0000", "ValueInformation": rows}
+
+
+async def _pge(make_house, mock, start: datetime, **answer: Any):
+    house = await make_house(
+        outdoor_f=45.0,
+        high_f=55.0,
+        low_f=40.0,
+        initial_indoor_f=68.0,
+        start=start.astimezone(UTC),
+        time_zone="America/Los_Angeles",
+        ca_config={"schedules": [{**PEAK, "hours_entity": SENSOR}]},
+    )
+    mock.get(RATE_URL, headers={"Content-Type": "application/json"}, **answer)
+    (example,) = [e for e in ge.GUIDE_EXAMPLES["high_cost_hours"] if e.doc == "pge"]
+    config = yaml.safe_load(ge.render(example, {}, "celsius"))
+    assert await async_setup_component(house.hass, "rest_command", config)
+    await _example(house.hass, "pge")
+    house.hass.bus.async_fire("event_template_reloaded")
+    await house.hass.async_block_till_done()
+    return house
+
+
+def _evenings(house) -> list[tuple[int, int, int]]:
+    """(day, first hour, last hour) of each period on the household's clock."""
+    return [
+        (a.astimezone(PACIFIC).day, a.astimezone(PACIFIC).hour, b.astimezone(PACIFIC).hour) for a, b in _windows(house)
+    ]
+
+
+@pytest.mark.parametrize("expected_lingering_timers", [True])
+@pytest.mark.parametrize("corrected", [False, True])
+@pytest.mark.parametrize(
+    "now",
+    [
+        datetime(2026, 10, 20, 10, tzinfo=PACIFIC),
+        datetime(2026, 11, 3, 10, tzinfo=PACIFIC),  # the clocks went back on 1 November
+        datetime(2026, 11, 24, 10, tzinfo=PACIFIC),
+        datetime(2027, 3, 16, 10, tzinfo=PACIFIC),  # and forward on 14 March
+    ],
+    ids=str,
+)
+async def test_the_pge_example_keeps_the_real_hours_through_a_clock_change(
+    make_house, aioclient_mock, now, corrected, expected_lingering_timers
+) -> None:
+    house = await _pge(make_house, aioclient_mock, now, json=_rate(now, corrected=corrected))
+    assert _evenings(house) == [(now.day, 17, 20), (now.day + 1, 17, 20)]
+
+
+@pytest.mark.parametrize("expected_lingering_timers", [True])
+async def test_the_pge_example_keeps_its_hours_while_the_service_is_down(
+    make_house, aioclient_mock, expected_lingering_timers
+) -> None:
+    now = datetime(2027, 1, 14, 10, tzinfo=PACIFIC)  # a Thursday
+    house = await _pge(make_house, aioclient_mock, now, json=_rate(now))
+    before = _evenings(house)
+    assert before == [(14, 17, 20), (15, 17, 20)]
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(RATE_URL, exc=TimeoutError())
+    house.hass.bus.async_fire("event_template_reloaded")
+    await house.hass.async_block_till_done()
+    assert _evenings(house) == before
+
+
+@pytest.mark.parametrize("expected_lingering_timers", [True])
+@pytest.mark.parametrize(
+    "answer",
+    [{"status": 404, "json": {"detail": "RIN not found"}}, {"json": {"ValueInformation": []}}],
+    ids=["unknown", "retired"],
+)
+async def test_the_pge_example_with_a_rate_that_has_no_hours_uses_the_typed_ones(
+    make_house, aioclient_mock, answer, expected_lingering_timers
+) -> None:
+    house = await _pge(make_house, aioclient_mock, datetime(2027, 1, 14, 10, tzinfo=PACIFIC), **answer)
+    assert house.coordinator._tou_hours_watch.hours(SENSOR) is None

@@ -12,13 +12,13 @@ test = [
     "pytest-cov>=4.0",
     # optional parallel unit tier: CA_UNIT_WORKERS (scripts/test.py)
     "pytest-xdist>=3.5",
-    "ruff>=0.17.7,<0.18",
+    "ruff>=0.17.8,<0.18",
     "pre-commit>=4.0",
     # zoneinfo needs a tz database; absent on Windows (Issue #906)
     "tzdata>=2024.1",
     "voluptuous>=0.14",
     # property-based random-day generator (Issue #1128 Step 3, I3)
-    "hypothesis>=6.176.1",
+    "hypothesis>=6.177.3",
     # JSON store reads/writes one element per line (store_json.py, Issue #1730). Home Assistant core brings orjson, so
     # production always has it; the stubbed unit tier needs it named here. No orjson release fixes CVE-2026-120506,
     # CVE-2026-111182 and CVE-2026-111189, so like Home Assistant 2026.12.2 and later the tests use the patched fork:
@@ -35,7 +35,7 @@ test-ha = [
     "pytest-cov>=4.0",
     # Strict typing ratchet (Issue #1645, tools/typing_ratchet.py). In this group, not `test`, because mypy has to see
     # the real Home Assistant package: under `test` homeassistant is only a runtime stub.
-    "mypy>=2.4",
+    "mypy>=2.5.0",
     # stands in for the orjson that Home Assistant asks for: see the test group
     "meteorjson[orjson]>=3.13,<4",
 ]

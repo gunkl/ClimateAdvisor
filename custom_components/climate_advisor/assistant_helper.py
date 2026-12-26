@@ -906,7 +906,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "past a safe temperature, is really off too, and Climate Advisor starts it only once the room "
                 "passes the lowest or highest safe temperature: nothing does while Home Assistant or Wi-Fi is down. "
                 "It then makes one run, a few degrees past that temperature, and is off again, so a heat pump does "
-                "not keep starting and stopping. A warning triangle on the thermostat's card on the Status tab, and "
+                "not keep starting and stopping. If the room temperature cannot be read, it holds the safe "
+                "temperatures until it can. A warning triangle on the thermostat's card on the Status tab, and "
                 "beside the choice in Settings, says what is not protected.",
             ),
             GuideStep(
@@ -1883,6 +1884,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Turn the compressor frequency in Hz into a percentage",
             "My heat pump only reports its mode",
             "My heat pump says heat but never heating or idle",
+            "My mini split does not tell when it is running",
             "Why does it not learn how quickly my heat pump warms the house?",
         ),
     ),
@@ -2603,6 +2605,20 @@ def night_temperatures(band: Any, *, in_control: bool, unit: str) -> dict[str, A
 # --------------------------------------------------------------------------------------------------------------------
 # Blower balancing (Issue #1587 step 5): describe_zone's account and check_setup's fan-mode check
 # --------------------------------------------------------------------------------------------------------------------
+
+
+def no_heating_report_problem(thermostat: str) -> dict[str, Any]:
+    """The zone's thermostat has spent days in a heating or cooling mode without ever reporting a run."""
+    return problem(
+        "setting",
+        f"The thermostat ({thermostat}) never says when it is heating or cooling (its hvac_action), only its mode. "
+        "Climate Advisor then counts no running hours and does not learn how fast the home heats or cools.",
+        "If the heat pump has a compressor frequency sensor, a template thermostat can report it: ask how to set up a "
+        "thermostat that does not report heating. Otherwise heating and cooling still work, from default rates.",
+        setting="climate_entity",
+        check="thermostat_never_reports",
+        entity_id=thermostat,
+    )
 
 
 def blower_fan_modes_problem(thermostat: str) -> dict[str, Any]:

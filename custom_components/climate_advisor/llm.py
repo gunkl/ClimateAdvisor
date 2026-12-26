@@ -265,6 +265,7 @@ def _setting_problems(hass: HomeAssistant, entry: ConfigEntry, texts: Mapping[st
     out.extend(_schedule_limit_problems(config, texts))
     out.extend(_period_problems(hass, config, texts))
     out.extend(_blower_problems(hass, entry))
+    out.extend(_no_report_problems(entry))
     out.extend(ah.radiant_only_setting_problems(config))
     out.extend(ah.assistant_entity_problems(config, lambda entity_id: _state(hass, entity_id), texts))
     return out
@@ -296,6 +297,14 @@ def _blower_problems(hass: HomeAssistant, entry: ConfigEntry) -> list[dict[str, 
     ):
         return []
     return [ah.blower_fan_modes_problem(thermostat)]
+
+
+def _no_report_problems(entry: ConfigEntry) -> list[dict[str, Any]]:
+    """The Status notice for a thermostat that has never reported when it heats or cools (Issue #1350), as a finding."""
+    coordinator = getattr(entry, "runtime_data", None) if entry.state is ConfigEntryState.LOADED else None
+    if not _read(coordinator, "thermostat_action_notice"):
+        return []
+    return [ah.no_heating_report_problem(str(entry.data.get("climate_entity")))]
 
 
 def _room_offset_problems(config: Mapping[str, Any], texts: Mapping[str, str]) -> list[dict[str, Any]]:
@@ -924,12 +933,16 @@ def _away_off(
     if extra is not None:
         out["extra"] = _word(extra)
     if view and view.get("full_off"):
-        # completely off: never started; ``unprotected``: what nothing in the zone can do now
+        # completely off: never started; ``unprotected``: what nothing in the zone can do now. A side a thermostat
+        # restarts for is protected, but only while Home Assistant runs: said apart, as the warning triangle does.
         roles = view["roles"]
+        exposure = _read(coordinator, "away_off_exposure")
+        needs_ha = exposure[1] if exposure else []
+        sides = {"heat": "freezing", "cool": "overheating"}
         out["never_started"] = [r for r, e in zip(roles, view["sources_off"], strict=False) if e in view["full_off"]]
-        out["unprotected"] = [
-            {"heat": "freezing", "cool": "overheating"}[f] for f in view["unprotected"] if f in ("heat", "cool")
-        ]
+        out["unprotected"] = [sides[f] for f in view["unprotected"] if f in sides and f not in needs_ha]
+        if needs_ha:
+            out["protected_only_while_home_assistant_and_wifi_work"] = [sides[f] for f in needs_ha]
     if view and view.get("restart"):
         # off, and started once the room passes a safe temperature (needs Home Assistant); why it runs now, if it does
         restarts = view["restart"]["sources"]

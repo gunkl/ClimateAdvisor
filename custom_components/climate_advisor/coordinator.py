@@ -4135,9 +4135,19 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """What the warning triangle beside the Status line says (Issue #1985): the side (freezing, overheating) nothing
         in the zone protects while a thermostat is completely off, and the side only Home Assistant can restart one for.
         Empty when a thermostat that answers does the job, and while a restarted one runs."""
+        never, needs_ha = self.away_off_exposure()
+        return [
+            i18n.Msg(key, side="both" if len(sides) == 2 else sides[0])
+            for key, sides in (("status.hold.warn_full_off", never), ("status.hold.warn_restart", needs_ha))
+            if sides
+        ]
+
+    def away_off_exposure(self) -> tuple[list[str], list[str]]:
+        """The sides (``heat``: freezing, ``cool``: overheating) nothing in the zone protects now, and those only Home
+        Assistant can restart a thermostat for (Issue #1985): for the warning triangle and the assistant."""
         view = decide_sync(self, self.automation_engine.away_off_view)
         if not isinstance(view, dict) or not view.get("full_off"):
-            return []
+            return [], []
         router = self._source_router()
         sources = router.sources if router is not None else view["full_off"]
         live = {e: SourceView.from_state(e, self.hass.states.get(e)) for e in sources}
@@ -4151,11 +4161,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 needs_ha.append(family)
             elif any(live[e].can_do(family) for e in view["full_off"]):
                 never.append(family)
-        return [
-            i18n.Msg(key, side="both" if len(sides) == 2 else sides[0])
-            for key, sides in (("status.hold.warn_full_off", never), ("status.hold.warn_restart", needs_ha))
-            if sides
-        ]
+        return never, needs_ha
 
     def source_outage_view(self) -> dict[str, Any] | None:
         """The zone's backup takeover right now, for Status, Next Automation, describe_zone and diagnostics (None:

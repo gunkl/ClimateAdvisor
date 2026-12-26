@@ -1634,8 +1634,8 @@ def _away_strategy_lines(cfg: Mapping[str, Any]) -> list[str]:
         if restart:
             out.append(
                 f"  {key}: {restart} — the {who} is really off while nobody is home; when no other thermostat can heat"
-                " (cool), Climate Advisor starts it once the room passes the lowest (highest) safe temperature, holds"
-                " that temperature, and turns it off again when the room is back inside; nothing restarts it while"
+                " (cool), Climate Advisor starts it once the room passes the lowest (highest) safe temperature, makes"
+                " one run a few degrees past it, and turns it off again; nothing restarts it while"
                 " Home Assistant or Wi-Fi is down, by the user's choice"
             )
     return out

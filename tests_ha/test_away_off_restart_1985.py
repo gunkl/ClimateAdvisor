@@ -30,6 +30,10 @@ async def test_really_off_then_restarted_below_the_safe_temperature_then_off_aga
     assert house.coordinator._occupancy_mode == "vacation"
     assert house.thermostat.mode == "off"
     assert house.coordinator.automation_engine.full_off_now()
+    # asked "is the house protected?", the assistant says it is, but only while Home Assistant and Wi-Fi work
+    off = llm._describe(house.hass, house.ca_entry, {})["away_off"]
+    assert "freezing" not in off["unprotected"]
+    assert "freezing" in off["protected_only_while_home_assistant_and_wifi_work"]
 
     async def run_until(mode: str, *, hours: int) -> float:
         """The coldest room reading until the thermostat goes to ``mode``."""

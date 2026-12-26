@@ -12,6 +12,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 
 ### Changed
 - **#1943: Home Assistant's assistant answers more questions about these choices.** Ask "What is the warning triangle on the thermostat card?" or "Stop the heat pump from turning on and off all day while nobody is home" and it explains the new choices, and what isn't protected. A question about a heat pump that doesn't report heating now finds that example instead of the help for two thermostats.
+- **Ask "Is my Climate Advisor set up right?"** and it also tells you when your thermostat never says that it is heating or cooling, and what to do about it.
 
 ### Upgrade notes
 - Older versions don't know the new choices and use the Away temperatures.

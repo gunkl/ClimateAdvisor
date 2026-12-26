@@ -110,24 +110,29 @@
   //   o.html    the card's own markup (trusted: .l / .v / .n blocks, built by the caller)
   //   o.id, o.cls, o.title  the card's id, extra classes, tooltip; o.filter  a view filter for the target (Debug's
   //   event log: 'doors_fan', 'manual')
-  // The card must not hold another interactive element (a button or link inside a link is invalid).
+  //   o.aside   a control that belongs to the card, such as its warning triangle: beside the link, in the card's corner
+  // The card must not hold another interactive element (a button or link inside a link is invalid, and a tap on it would
+  // follow the link): that is what `aside` is for.
   var CHEVRON = '<svg class="go-chev" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   ND.cardLink = function (o) {
     var e = I.esc;
-    return '<a class="tile tile-link' + (o.cls ? ' ' + e(o.cls) : '') + '"' + (o.id ? ' id="' + e(o.id) + '"' : '') +
+    var link = '<a class="tile tile-link' + (o.cls ? ' ' + e(o.cls) : '') + '"' + (o.id ? ' id="' + e(o.id) + '"' : '') +
       ' href="#' + e(o.tab) + '/' + e(o.target) + '" data-go-tab="' + e(o.tab) + '" data-go="' + e(o.target) + '"' +
       (o.filter ? ' data-go-filter="' + e(o.filter) + '"' : '') + (o.title ? ' title="' + e(o.title) + '"' : '') + '>' +
       '<span class="go-chev-w dir-arrow">' + CHEVRON + '</span>' + o.html +
       '<span class="go-dest" aria-hidden="true">' + e(o.place) + '</span>' +
       '<span class="sr-only">' + e(ND.t('dashboard.core.card_opens', { place: o.place, tab: o.tab })) + '</span></a>';
+    return o.aside ? '<div class="tile-wrap">' + link + '<span class="tile-aside">' + o.aside + '</span></div>' : link;
   };
   // Re-render a host only when its markup changed, keeping keyboard focus on the card that had it (the Status cards are
   // redrawn on every status poll; a card link that is focused stays focused).
   ND.setHtml = function (host, html) {
-    if (!host || host._ndHtml === html) return;
+    // a tooltip's id is new on every call: it is no change, and redrawing would close the open tooltip
+    var same = String(html).replace(/wi-tip-\d+/g, 'wi-tip');
+    if (!host || host._ndHtml === same) return;
     var a = document.activeElement, fid = a && a.id && host.contains && host.contains(a) ? a.id : null;
     host.innerHTML = html;
-    host._ndHtml = html;
+    host._ndHtml = same;
     var again = fid ? ND.$(fid) : null;
     if (again) { try { again.focus({ preventScroll: true }); } catch (e) { /* not focusable */ } }
   };

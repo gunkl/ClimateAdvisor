@@ -91,7 +91,7 @@
   // is the status in the viewer's language; the prose field (backend language) is all there is when the backend sent no
   // message (a plain-text status): it is shown as sent.
   function wireText(w) { return w == null ? '' : CAI18N.tw(w); }
-  // Issue #1985: while a thermostat is really off with nobody home, the warning triangle beside the line says what
+  // Issue #1985: while a thermostat is really off with nobody home, the warning triangle on its card says what
   // nothing protects, so the line leaves its own "no protection from ..." out (never the same words twice).
   function awayOffWarnings(d) {
     return /^away_(full_off|restart_off|off_outage)/.test(d.status_code || '') ? (d.away_off_warnings || []) : [];
@@ -264,9 +264,9 @@
   ND.statusWords = { lockoutMatters: lockoutMatters, forecastLine: forecastLine, steerWords: steerWords, trendWords: trendWords, automationPhrase: automationPhrase, awayOffTriangle: awayOffTriangle, fanSentence: fanSentence, hvacSentence: hvacSentence, coastSentence: coastSentence };
   // label is plain text (escaped here); value and notes are trusted HTML built by the callers. `link` ({tab, target,
   // place[, filter]}): the card is one link to that section (Issue #1939, ND.cardLink); without it a plain card.
-  function tile(id, label, value, notes, title, link) {
+  function tile(id, label, value, notes, title, link, aside) {
     var inner = '<div class="l" title="' + esc(label) + '">' + esc(label) + '</div><div class="v">' + value + '</div>' + (notes || '');
-    if (link) return ND.cardLink(Object.assign({ id: id, title: title, html: inner }, link));
+    if (link) return ND.cardLink(Object.assign({ id: id, title: title, html: inner, aside: aside }, link));
     return '<div class="tile" id="' + id + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + inner + '</div>';
   }
   // Where each card leads (Issue #1939): the section that has its detail.
@@ -306,8 +306,8 @@
     // line only says whether automation is on; this says what it is doing (nat-vent, a grace period, a pause).
     // Issue #1939: "following today's plan" is not said: CA next shows the plan's next step.
     var following = /^active(?:_(?:away|vacation|guest))?$/.test(d.status_code || '');
-    var statusLine = following ? '' : '<div class="n" id="status-automation-line">' + ND.iso(t('automation_line', { phrase: automationPhrase(d) })) +
-      awayOffTriangle(d) + '</div>';
+    var statusLine = following ? '' : '<div class="n" id="status-automation-line">' + ND.iso(t('automation_line', { phrase: automationPhrase(d) })) + '</div>';
+    var warning = awayOffTriangle(d); // on the thermostat's card, beside its link (a tap on it must not follow the link)
     // Issue #1699: an outdoor lockout or the season setting takes a side away ("Cooling off: outdoor 3 °C (below 16 °C)").
     // Shown only when it matters now: not a cooling lock while the thermostat heats, nor a heating lock while it cools
     // (the chart's target band still says which edge is advice). Branches on the message key, never its text.
@@ -371,7 +371,7 @@
     }
     if (!metas.length) {
       cards.push(tile('status-card-hallway', t('card_indoor_hvac'), indoor, hvacNote + statusLine +
-        (d.sleep_indoor_sensor_active && !sw ? '<div class="n" id="status-sleep-sensor">' + esc(t('reads_bedroom_sleep')) + '</div>' : ''), '', GO.ran()));
+        (d.sleep_indoor_sensor_active && !sw ? '<div class="n" id="status-sleep-sensor">' + esc(t('reads_bedroom_sleep')) + '</div>' : ''), '', GO.ran(), warning));
     } else {
       var holder = metas.filter(function (m) { return m.role_code === 'thermostat'; })[0] || metas.filter(function (m) { return m.primary; })[0] || metas[0];
       var hr = sensorReading(d, cd, holder.id) || {};
@@ -396,7 +396,7 @@
         lines += sensorLine('status-sensor-line-' + i, m, name, r, reads);
       });
       cards.push(tile('status-card-hallway', t('sensor_head', { name: holder.name, role: roleText(holder) }), temp1(hr.temp),
-        hvacNote + lines + (sw ? '' : bedLine) + statusLine, hr.time ? t('logged_at', { time: ND.fmtTime(hr.time) }) : '', GO.ran()));
+        hvacNote + lines + (sw ? '' : bedLine) + statusLine, hr.time ? t('logged_at', { time: ND.fmtTime(hr.time) }) : '', GO.ran(), warning));
       if (!sw) bedLine = '';
       more.forEach(function (m, k) {
         var r = sensorReading(d, cd, m.id) || {};

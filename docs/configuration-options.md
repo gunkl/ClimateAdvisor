@@ -832,7 +832,7 @@ A change to a toggle takes effect after it has held for about a minute, so a swi
   - With two thermostats, it stays off while the other one can do the job.
   - **If Home Assistant or Wi-Fi is down, nothing restarts it, so nothing protects the home from freezing or overheating.** Saving it asks you to confirm.
   - An open door or window still keeps heating off, and high-cost hours never pre-heat with it.
-  - Status says whether it is off or was restarted, and why. A warning triangle beside the Status line, and beside the choice on the Settings tab, says what isn't protected. **Completely off** shows one too.
+  - Status says whether it is off or was restarted, and why. A warning triangle on the thermostat's card on the Status tab, and beside the choice on the Settings tab, says what isn't protected. **Completely off** shows one too.
   - Older versions of Climate Advisor do not know this choice and use the Away temperatures.
 - **Completely off (no protection)** is a separate choice, never the default. Climate Advisor turns that thermostat off and never starts it while nobody is home: not past a safe temperature, not as a backup, not before high-cost hours, and not for its own blower. **Pipes can freeze in winter, and the house can overheat in summer.** Saving it asks you to confirm, and Status says what is left without protection.
   - It ends when someone is home (or has guests), or when an arrival window begins to get the house ready.

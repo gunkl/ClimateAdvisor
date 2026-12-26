@@ -84,6 +84,9 @@ AWAY_OFF_STRATEGIES: tuple[str, ...] = ("off_vacation", "off_away_vacation")
 # Completely off (``AWAY_STRATEGY_FULL_OFF_*``): no safe temperature is held, so its own warning names the risk.
 AWAY_FULL_OFF_STRATEGIES: tuple[str, ...] = ("full_off_vacation", "full_off_away_vacation")
 WARN_AWAY_FULL_OFF = "away_full_off_warning"
+# Off, restarts past a safe temperature (``AWAY_STRATEGY_RESTART_*``): it needs Home Assistant and Wi-Fi to restart.
+AWAY_RESTART_STRATEGIES: tuple[str, ...] = ("off_restart_vacation", "off_restart_away_vacation")
+WARN_AWAY_RESTART = "away_restart_warning"
 AWAY_STRATEGY_FIELDS: tuple[str, ...] = ("away_strategy_main", "away_strategy_second")
 
 # Issue #1983: hard errors (they block saving). A lowest safe temperature at or above a cooling temperature in force
@@ -353,14 +356,19 @@ def setpoint_combination_findings(
 
 
 def away_off_chosen(values: Mapping[str, Any]) -> bool:
-    """Issue #1985: whether a "When away" choice (``away_strategy_main`` / ``away_strategy_second``) is an Off."""
-    return any(values.get(key) in AWAY_OFF_STRATEGIES for key in AWAY_STRATEGY_FIELDS)
+    """Issue #1985: whether a "When away" choice (``away_strategy_main`` / ``away_strategy_second``) is an Off that uses
+    the safe temperatures (completely off does not)."""
+    return any(values.get(key) in (*AWAY_OFF_STRATEGIES, *AWAY_RESTART_STRATEGIES) for key in AWAY_STRATEGY_FIELDS)
 
 
 def away_full_off_warnings(values: Mapping[str, Any]) -> dict[str, str]:
-    """Issue #1985: ``{strategy field: warning}`` for each thermostat set to completely off while nobody is home: with
-    nothing else running the pipes can freeze in winter and the house can overheat in summer. Never blocks."""
-    return {k: WARN_AWAY_FULL_OFF for k in AWAY_STRATEGY_FIELDS if values.get(k) in AWAY_FULL_OFF_STRATEGIES}
+    """Issue #1985: ``{strategy field: warning}`` for each thermostat that is really off while nobody is home:
+    completely off (with nothing else running the pipes can freeze in winter, the house can overheat in summer), or
+    restarted by Home Assistant past a safe temperature (nothing protects the house while it or Wi-Fi is down). Never
+    blocks."""
+    out = {k: WARN_AWAY_FULL_OFF for k in AWAY_STRATEGY_FIELDS if values.get(k) in AWAY_FULL_OFF_STRATEGIES}
+    out.update({k: WARN_AWAY_RESTART for k in AWAY_STRATEGY_FIELDS if values.get(k) in AWAY_RESTART_STRATEGIES})
+    return out
 
 
 def away_off_blank_limit_warnings(values: Mapping[str, Any]) -> dict[str, str]:

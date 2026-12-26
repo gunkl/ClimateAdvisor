@@ -923,6 +923,18 @@ def _away_off(
         out["unprotected"] = [
             {"heat": "freezing", "cool": "overheating"}[f] for f in view["unprotected"] if f in ("heat", "cool")
         ]
+    if view and view.get("restart"):
+        # off, and started once the room passes a safe temperature (needs Home Assistant); why it runs now, if it does
+        restarts = view["restart"]["sources"]
+        mine = [r for r, e in zip(view["roles"], view["sources_off"], strict=False) if e in restarts]
+        out["restarts_past_safe_temperature"] = mine
+        out["restarted_because"] = {
+            "low": "room below the lowest safe temperature",
+            "high": "room above the highest safe temperature",
+            "unread": "room temperature cannot be read",
+        }.get(str(view["restart"]["why"]))
+        if "never_started" in out:
+            out["never_started"] = [r for r in out["never_started"] if r not in mine]
     return out
 
 

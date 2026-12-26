@@ -836,6 +836,19 @@ When multiple toggles are active simultaneously, the highest-priority mode wins.
 
 Completely off (`full_off_vacation` / `full_off_away_vacation`, never the default) is held out of every job with `HOLD_FULL_OFF`, which no release limit lifts (`RELEASE_LIMITS` returns None) and no backup takeover ignores. It is no carrier in the table above, so nothing is held at a safe temperature on its account; the families only it could do are unserved with reason `away_off` (`zone_capability.REASON_AWAY_OFF`, no safety release). `AutomationEngine._refuse_full_off_start` is the last check before a climate command leaves: only Off and fan commands pass, and its blower is not started. The forms warn with `away_full_off_warning`. Tests: `tests/test_away_full_off_1985.py`.
 
+Off with a restart (`off_restart_vacation` / `off_restart_away_vacation`, never the default) is Completely off while the room is inside the safe temperatures and Off once it is past one. `safety_hold.next_restart` decides, stepped by `AutomationEngine.step_away_restart` on every indoor reading and update:
+
+| Now | Room | Next |
+|---|---|---|
+| Off | below the lowest safe temperature | restarted for heating only (`RESTART_LOW`) |
+| Off | above the highest safe temperature | restarted for cooling only (`RESTART_HIGH`) |
+| Off | unreadable for `SOURCE_FAILOVER_CONFIRM_S` (120 s) | restarted for what it can do (`RESTART_UNREAD`) |
+| Restarted | back inside by `RESTART_RELEASE_MARGIN_F` (1.8 °F), and on for `comfort_mode_switch_min_interval_s` | off |
+| Restarted | another thermostat can do the job, same minimum time | off |
+| Not decided (just left, or Home Assistant restarted) | any | the live reading decides at once; unreadable counts as restarted |
+
+A restart starts only a family no other available thermostat can do. Nothing changes while a door or window pauses the zone, in observe-only mode, or during a manual change. The state is in memory only. While restarted, the thermostat is left out of `AutomationEngine._full_off_set`, so everything above for Off applies unchanged. The form warns with `away_restart_warning`. Tests: `tests/test_away_off_restart_1985.py`, `tests_ha/test_away_off_restart_1985.py`.
+
 The safe temperatures are `setpoint_combinations.safety_limits(config)` (a blank one is the Vacation temperature in force; the forms warn, `away_off_safety_heat_blank_warning` / `away_off_safety_cool_blank_warning`, saved on resubmit). The active edge is the ceiling on a `cool` day, else the floor. An open door or window still pauses heating, even below the safety minimum (owner decision). With the other thermostat unavailable, the one set to Off is released only when the room passes the safety minimum (maximum when cooling), whatever the Backup takeover choice (`RELEASE_LIMITS["away_off"]`), and goes back to Off when the other one returns. Tests: `tests/test_safety_hold_1985.py`, `tests/test_band_safety_hold_1985.py`, `tests/test_away_off_1985.py`.
 
 ### 6a. Occupancy-Aware Automation Guards (Issue #85)

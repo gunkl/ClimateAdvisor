@@ -616,6 +616,7 @@
   "activity.heat_source_hold_lifted": "{other}이(가) 보류 중에도 시작됨{why, select, low { (실내 {room}, {limit} 미만)} high { (실내 {room}, {limit} 초과)} other {}}",
   "activity.occupancy_setback_sources_off": "{label}; {sources, select, main {메인 온도조절기} second {추가 온도조절기} other {두 온도조절기 모두}} 꺼짐",
   "activity.occupancy_setback_full_off": "{label}; {sources, select, main {메인 온도조절기} second {추가 온도조절기} other {두 온도조절기 모두}} 완전히 꺼짐",
+  "activity.occupancy_setback_restart": "{label}; {sources, select, main {메인 온도조절기} second {추가 온도조절기} other {두 온도조절기 모두}} {why, select, low {다시 켜짐: 실내 {room}, 최저 안전 온도 {low} 미만} high {다시 켜짐: 실내 {room}, 최고 안전 온도 {high} 초과} unread {다시 켜짐: 실내 온도를 읽을 수 없음} other {꺼짐, {low} 미만 또는 {high} 초과 시 다시 켜짐}}",
   "activity.occupancy_setback_safety_hold": "{band}, 안전 온도로 유지",
   "activity.reason_band_safety_hold": "안전 온도 범위 [{floor}/{ceiling}] (집에 아무도 없음, 활성={active})",
   "activity.reason_tou_peak_lower": "고요금 시간대: {mode, select, cool {냉방 높임} other {난방 낮춤}} {by} [{floor}/{ceiling}]",

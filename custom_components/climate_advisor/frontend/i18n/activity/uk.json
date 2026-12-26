@@ -616,6 +616,7 @@
   "activity.heat_source_hold_lifted": "{other} запустився попри блокування{why, select, low { (кімната {room}, нижче {limit})} high { (кімната {room}, вище {limit})} other {}}",
   "activity.occupancy_setback_sources_off": "{label}; {sources, select, main {основний термостат} second {додатковий термостат} other {обидва термостати}} вимкнено",
   "activity.occupancy_setback_full_off": "{label}; {sources, select, main {основний термостат} second {додатковий термостат} other {обидва термостати}} повністю вимкнено",
+  "activity.occupancy_setback_restart": "{label}; {sources, select, main {основний термостат} second {додатковий термостат} other {обидва термостати}} {why, select, low {знову ввімкнено: у кімнаті {room}, нижче найнижчої безпечної температури {low}} high {знову ввімкнено: у кімнаті {room}, вище найвищої безпечної температури {high}} unread {знову ввімкнено: температуру кімнати не вдається прочитати} other {вимкнено, увімкнеться знову нижче {low} або вище {high}}}",
   "activity.occupancy_setback_safety_hold": "{band}, у межах безпечних температур",
   "activity.reason_band_safety_hold": "діапазон безпечних температур [{floor}/{ceiling}] (нікого вдома, активний={active})",
   "activity.reason_tou_peak_lower": "період високого тарифу: {mode, select, cool {охолодження піднято} other {опалення знижено}} на {by} [{floor}/{ceiling}]",

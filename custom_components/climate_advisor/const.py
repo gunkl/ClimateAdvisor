@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.135"
+VERSION = "1.0.136"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -450,8 +450,8 @@ DEFAULT_BACKUP_TAKEOVER = "immediate"  # source_router.DEFAULT_BACKUP_TAKEOVER
 CONF_BACKUP_TAKEOVER_MARGIN_F = "backup_takeover_margin_f"
 DEFAULT_BACKUP_TAKEOVER_MARGIN_F = 4.0
 # Issue #1985: what each thermostat does while nobody is home ("When away"; ``safety_hold.AWAY_STRATEGY_OPTIONS``:
-# Away temperatures / Off on vacation / Off when away or on vacation). Options only (Configure -> Occupancy); the
-# second one is shown once an extra thermostat is saved and removed with it. Default: Away temperatures (today).
+# Away temperatures / Off / Off, restarts past a safe temperature / Completely off). Options only (Configure ->
+# Occupancy); the second one is shown once an extra thermostat is saved and removed with it. Default: Away temperatures.
 CONF_AWAY_STRATEGY_MAIN = "away_strategy_main"
 CONF_AWAY_STRATEGY_SECOND = "away_strategy_second"
 DEFAULT_AWAY_STRATEGY = "setback"  # safety_hold.DEFAULT_AWAY_STRATEGY
@@ -1360,7 +1360,9 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             "safe temperatures are set under Temperature Setpoints; a blank one uses the Vacation temperature. "
             "Applies at once. Completely off: never started while nobody is home, not even as a backup or past a "
             "safe temperature, so pipes can freeze in winter and the house can overheat in summer. It ends when "
-            "someone is home or an arrival window begins."
+            "someone is home or an arrival window begins. Off, restarts past a safe temperature: really off, and "
+            "started again only when the room passes your lowest or highest safe temperature. That needs Home "
+            "Assistant: if it or Wi-Fi is down, nothing protects the home from freezing or overheating."
         ),
         "category": "occupancy",
         "default": "setback",

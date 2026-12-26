@@ -538,6 +538,17 @@ def _current_hold_payload(coordinator: Any) -> dict | None:
     return out if isinstance(out, dict) else None
 
 
+def _away_off_warnings_payload(coordinator: Any) -> list[dict]:
+    """``coordinator.away_off_warnings()`` as message wires (Issue #1985), empty when there is nothing to warn about."""
+    fn = getattr(coordinator, "away_off_warnings", None)
+    try:
+        out = fn() if callable(fn) else None
+    except Exception:  # noqa: BLE001 - a display field never breaks the status body
+        _LOGGER.debug("away_off_warnings payload unavailable", exc_info=True)
+        return []
+    return [m.to_wire() for m in out] if isinstance(out, list) else []
+
+
 def _live_status_payload(coordinator: Any, method: str) -> dict | None:
     """``coordinator.<method>()`` read live, or None when unavailable (a dict only)."""
     fn = getattr(coordinator, method, None)
@@ -830,6 +841,9 @@ class ClimateAdvisorStatusView(HomeAssistantView):
                 # viewer's language, and ``status_code`` (stable) for anything that branches on the state.
                 **_text_fields("automation_status", data.get(ATTR_AUTOMATION_STATUS, "unknown"), _lang),
                 "status_code": code_of(data.get(ATTR_AUTOMATION_STATUS)),
+                # Issue #1985: the messages of the warning triangle beside the Status line while a thermostat is really
+                # off with nobody home (what nothing protects); empty otherwise.
+                "away_off_warnings": _away_off_warnings_payload(coordinator),
                 # Issue #1404: the time-of-use bank holding the house right now (target, mode, end, the band it
                 # goes back to, and the one sentence every surface quotes), live; null when no bank owns the
                 # thermostat. ca_target_heat/ca_target_cool already quote the bank band while it does.

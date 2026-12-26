@@ -716,7 +716,7 @@ HEATING_SYSTEM_SELECTOR = "heating_system"  # Issue #1775: forced air / radiator
 HEAT_SOURCE_SELECTOR = "heat_source"  # Issue #1546: Main / Second / Both
 BACKUP_TAKEOVER_SELECTOR = "backup_takeover"  # Issue #1983: Right away / Only if too cold or hot / Never
 AWAY_STRATEGY_SELECTOR = (
-    "away_strategy"  # Issue #1985: Away temperatures / Off on vacation / Off when away or on vacation
+    "away_strategy"  # Issue #1985: Away temperatures / Off / Off, restarts past a safe temperature / Completely off
 )
 # Issue #2055: where wake-up and bedtime come from. Not stored: it is whether an Awake Schedule is set.
 WAKE_BED_FROM = "wake_bed_from"  # the form field and the ``translation_key`` of its options
@@ -2921,7 +2921,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                     self._occupancy_acknowledged = acknowledged
                     errors.update(full_off)
                     if blank:
-                        field = next(k for k in _AWAY_STRATEGY_KEYS if merged.get(k) in AWAY_OFF_STRATEGIES)
+                        # a restart choice's own warning keeps its field: the blank one then goes above the form
+                        field = next((k for k in _AWAY_STRATEGY_KEYS if merged.get(k) in AWAY_OFF_STRATEGIES), "base")
                         errors[field] = next(iter(blank.values()))
             if not errors:
                 self._occupancy_acknowledged = {}

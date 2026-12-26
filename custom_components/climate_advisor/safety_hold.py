@@ -10,7 +10,12 @@ it, not as a backup and not past a safe temperature. It is held out of every job
 that never releases), and a family only completely-off thermostats can do is taken away from the zone
 (``zone_capability.REASON_AWAY_OFF``); nothing is held at the safety limits for it.
 
-Two pieces:
+**Off, restarts past a safe temperature** switches between those two: completely off while the room is inside the safe
+temperatures, then exactly the **Off** above for the side that was passed (:func:`next_restart`, stepped by the
+coordinator on each indoor reading and each update), until the room is back inside by ``RESTART_RELEASE_MARGIN_F``. A
+room temperature that cannot be read is **Off** too, so the thermostat guards the house by itself.
+
+Three pieces:
 
 * :class:`SafetyHold` -- which band edges are held at the safety limits and why (``HOLD_AWAY_OFF`` here,
   ``HOLD_PEAK_OFF`` for #1984's high-cost period set to Off, :func:`peak_off_hold`).
@@ -20,6 +25,7 @@ Two pieces:
   occupancy (:func:`off_while`), which thermostats are Off (:func:`away_off_sources`), the families each Off one is
   held out of (:func:`away_off_source_modes`, fed to the router as ``SourceHold(..., HOLD_AWAY_OFF, modes=...)``) and
   the edges to hold (:func:`away_off_hold`).
+* the restart choice: :func:`restart_sources` and the families it runs now (:class:`RestartState`).
 
 The safety limits always come from ``setpoint_combinations.safety_limits`` (the occupant's values, else the Vacation
 temperatures in force); this module adds no fallback of its own. When a held-out thermostat may start anyway (every
@@ -33,9 +39,11 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
-from .source_router import HOLD_AWAY_OFF, HOLD_FULL_OFF, SourceView
+from .source_router import HOLD_AWAY_OFF, HOLD_FULL_OFF, SOURCE_FAILOVER_CONFIRM_S, ReleaseLimit, SourceView
+from .time_utils import seconds_since
 
 __all__ = [
     "AWAY_STRATEGY_FULL_OFF_AWAY_VACATION",
@@ -43,6 +51,8 @@ __all__ = [
     "AWAY_STRATEGY_OFF_AWAY_VACATION",
     "AWAY_STRATEGY_OFF_VACATION",
     "AWAY_STRATEGY_OPTIONS",
+    "AWAY_STRATEGY_RESTART_AWAY_VACATION",
+    "AWAY_STRATEGY_RESTART_VACATION",
     "AWAY_STRATEGY_SETBACK",
     "DEFAULT_AWAY_STRATEGY",
     "FAMILY_MODES",
@@ -50,6 +60,11 @@ __all__ = [
     "HOLD_LINKED",
     "HOLD_FULL_OFF",
     "HOLD_PEAK_OFF",
+    "RESTART_HIGH",
+    "RESTART_LOW",
+    "RESTART_RELEASE_MARGIN_F",
+    "RESTART_UNREAD",
+    "RestartState",
     "SafetyHold",
     "away_off_hold",
     "away_off_source_modes",
@@ -60,8 +75,12 @@ __all__ = [
     "full_off_while",
     "held_active_edge",
     "held_edges",
+    "next_restart",
     "off_while",
     "peak_off_hold",
+    "restart_off",
+    "restart_sources",
+    "restart_while",
 ]
 
 #: Issue #1984: the hold reason of the peak-hours Off (``_peak_off_hold``); reasons are listed in this order.
@@ -79,10 +98,16 @@ AWAY_STRATEGY_OFF_AWAY_VACATION = "off_away_vacation"  # Off when away or on vac
 # two reads them as Away temperatures).
 AWAY_STRATEGY_FULL_OFF_VACATION = "full_off_vacation"
 AWAY_STRATEGY_FULL_OFF_AWAY_VACATION = "full_off_away_vacation"
+# Really off while the room is inside the safe temperatures; past one, Off (it runs at that safe temperature). An older
+# version reads these two as Away temperatures too.
+AWAY_STRATEGY_RESTART_VACATION = "off_restart_vacation"
+AWAY_STRATEGY_RESTART_AWAY_VACATION = "off_restart_away_vacation"
 AWAY_STRATEGY_OPTIONS: tuple[str, ...] = (
     AWAY_STRATEGY_SETBACK,
     AWAY_STRATEGY_OFF_VACATION,
     AWAY_STRATEGY_OFF_AWAY_VACATION,
+    AWAY_STRATEGY_RESTART_VACATION,
+    AWAY_STRATEGY_RESTART_AWAY_VACATION,
     AWAY_STRATEGY_FULL_OFF_VACATION,
     AWAY_STRATEGY_FULL_OFF_AWAY_VACATION,
 )
@@ -199,14 +224,12 @@ def away_strategy(config: Mapping[str, Any], key: str) -> str:
 
 def off_while(strategy: str, occupancy_mode: str) -> bool:
     """Whether ``strategy`` turns the thermostat Off for ``occupancy_mode``: Off on vacation (Vacation only), Off when
-    away or on vacation (both), completely off included; never at home or with guests."""
+    away or on vacation (both), completely off and the restart choice included; never at home or with guests."""
+    if full_off_while(strategy, occupancy_mode) or restart_while(strategy, occupancy_mode):
+        return True
     if occupancy_mode == _VACATION:
-        return strategy in (AWAY_STRATEGY_OFF_VACATION, AWAY_STRATEGY_OFF_AWAY_VACATION) or full_off_while(
-            strategy, occupancy_mode
-        )
-    if occupancy_mode == _AWAY:
-        return strategy == AWAY_STRATEGY_OFF_AWAY_VACATION or full_off_while(strategy, occupancy_mode)
-    return False
+        return strategy in (AWAY_STRATEGY_OFF_VACATION, AWAY_STRATEGY_OFF_AWAY_VACATION)
+    return occupancy_mode == _AWAY and strategy == AWAY_STRATEGY_OFF_AWAY_VACATION
 
 
 def full_off_while(strategy: str, occupancy_mode: str) -> bool:
@@ -214,6 +237,13 @@ def full_off_while(strategy: str, occupancy_mode: str) -> bool:
     if occupancy_mode == _VACATION:
         return strategy in (AWAY_STRATEGY_FULL_OFF_VACATION, AWAY_STRATEGY_FULL_OFF_AWAY_VACATION)
     return occupancy_mode == _AWAY and strategy == AWAY_STRATEGY_FULL_OFF_AWAY_VACATION
+
+
+def restart_while(strategy: str, occupancy_mode: str) -> bool:
+    """Whether ``strategy`` turns the thermostat off for ``occupancy_mode`` and restarts it past a safe temperature."""
+    if occupancy_mode == _VACATION:
+        return strategy in (AWAY_STRATEGY_RESTART_VACATION, AWAY_STRATEGY_RESTART_AWAY_VACATION)
+    return occupancy_mode == _AWAY and strategy == AWAY_STRATEGY_RESTART_AWAY_VACATION
 
 
 def full_off_sources(
@@ -232,6 +262,107 @@ def full_off_sources(
     if second is not None and full_off_while(away_strategy(config, second_key), occupancy_mode):
         out.add(second)
     return frozenset(out)
+
+
+def restart_sources(
+    config: Mapping[str, Any],
+    occupancy_mode: str,
+    *,
+    main: str,
+    second: str | None,
+    main_key: str = "away_strategy_main",
+    second_key: str = "away_strategy_second",
+) -> frozenset[str]:
+    """The thermostats that are off for ``occupancy_mode`` and restart past a safe temperature (a subset of
+    :func:`away_off_sources`, none of them in :func:`full_off_sources`)."""
+    out: set[str] = set()
+    if restart_while(away_strategy(config, main_key), occupancy_mode):
+        out.add(main)
+    if second is not None and restart_while(away_strategy(config, second_key), occupancy_mode):
+        out.add(second)
+    return frozenset(out)
+
+
+# ---- the restart choice: when it runs ------------------------------------------------------------------------------
+
+#: How far back inside the safe temperature the room must be before the thermostat is really off again: 1 °C, more than
+#: a sensor's step, so a room at the limit does not switch it on and off. The least time it stays on is the zone's
+#: ``comfort_mode_switch_min_interval_s``.
+RESTART_RELEASE_MARGIN_F = 1.8
+RESTART_LOW = "low"  # the room went below the lowest safe temperature
+RESTART_HIGH = "high"  # above the highest
+RESTART_UNREAD = "unread"  # the room temperature cannot be read
+
+
+@dataclass(frozen=True)
+class RestartState:
+    """What the restart choice does now. ``families``: those it runs (empty: really off)."""
+
+    families: frozenset[str] = frozenset()
+    why: str | None = None  # RESTART_LOW / RESTART_HIGH / RESTART_UNREAD while it runs
+    since: datetime | None = None  # when it started
+    room_f: float | None = None  # the reading that started it
+    unread_since: datetime | None = None  # off, and the room temperature has been missing since then
+
+
+def next_restart(
+    prev: RestartState | None,
+    *,
+    room_f: float | None,
+    limits_f: tuple[float, float],
+    can_start: frozenset[str],
+    guarded: frozenset[str] = frozenset(),
+    now: datetime,
+    min_on_s: float,
+) -> RestartState:
+    """The restart choice after one reading. ``prev`` None: not decided yet (just left, or Home Assistant restarted),
+    so the room temperature alone decides.
+
+    ``limits_f``: (lowest, highest) safe temperature. ``can_start``: the families a thermostat with this choice may
+    start now (it can do them, no other thermostat of the zone can, no open door or window). ``guarded``: the families
+    another thermostat can do now, which end a run.
+
+    Past a safe temperature it starts at once. It stops once the room is back inside by ``RESTART_RELEASE_MARGIN_F``
+    (or another thermostat can do the job), not before ``min_on_s``. A missing reading starts it after the takeover's
+    confirmation time (at once when nothing was decided yet) and never stops it."""
+    low, high = limits_f
+    crossed = None if room_f is None else ReleaseLimit(low, high, "safety").crossed(room_f)
+    family = {"low": "heat", "high": "cool"}.get(crossed or "")
+    started = (
+        RestartState(frozenset({family}), RESTART_LOW if family == "heat" else RESTART_HIGH, now, room_f)
+        if family in can_start and family is not None
+        else None
+    )
+    if prev is None or not prev.families:
+        if started is not None:
+            return started
+        if room_f is not None:
+            return RestartState()
+        since = now if prev is None or prev.unread_since is None else prev.unread_since
+        confirmed = prev is None or seconds_since(since, now=now) >= SOURCE_FAILOVER_CONFIRM_S
+        if confirmed and can_start:
+            return RestartState(can_start, RESTART_UNREAD, now)
+        return RestartState(unread_since=since)
+    if prev.why == RESTART_UNREAD and started is not None:
+        return started  # the room is readable again and past a safe temperature
+    held = prev.since is not None and seconds_since(prev.since, now=now) < min_on_s
+    if held:
+        return prev
+    if prev.families <= guarded:
+        return RestartState()
+    if room_f is None:
+        return prev
+    back = {
+        RESTART_LOW: room_f >= low + RESTART_RELEASE_MARGIN_F,
+        RESTART_HIGH: room_f <= high - RESTART_RELEASE_MARGIN_F,
+    }.get(str(prev.why), True)
+    return (started or RestartState()) if back else prev
+
+
+def restart_off(full: frozenset[str], restart: frozenset[str], state: RestartState) -> dict[str, frozenset[str]]:
+    """Per family, the thermostats that never start for it now: ``full`` (completely off) and, unless the restart choice
+    runs that family, ``restart``."""
+    return {f: full if f in state.families else full | restart for f in FAMILY_MODES}
 
 
 def full_off_families(full: frozenset[str], views: Mapping[str, SourceView]) -> frozenset[str]:

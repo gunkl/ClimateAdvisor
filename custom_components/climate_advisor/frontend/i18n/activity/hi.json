@@ -616,6 +616,7 @@
   "activity.heat_source_hold_lifted": "{other} रोक के बावजूद शुरू हुआ{why, select, low { (कमरा {room}, {limit} से नीचे)} high { (कमरा {room}, {limit} से ऊपर)} other {}}",
   "activity.occupancy_setback_sources_off": "{label}; {sources, select, main {मुख्य थर्मोस्टैट} second {अतिरिक्त थर्मोस्टैट} other {दोनों थर्मोस्टैट}} बंद",
   "activity.occupancy_setback_full_off": "{label}; {sources, select, main {मुख्य थर्मोस्टैट} second {अतिरिक्त थर्मोस्टैट} other {दोनों थर्मोस्टैट}} पूरी तरह बंद",
+  "activity.occupancy_setback_restart": "{label}; {sources, select, main {मुख्य थर्मोस्टैट} second {अतिरिक्त थर्मोस्टैट} other {दोनों थर्मोस्टैट}} {why, select, low {फिर चालू: कमरा {room}, न्यूनतम सुरक्षित तापमान {low} से नीचे} high {फिर चालू: कमरा {room}, अधिकतम सुरक्षित तापमान {high} से ऊपर} unread {फिर चालू: कमरे का तापमान पढ़ा नहीं जा सकता} other {बंद, {low} से नीचे या {high} से ऊपर फिर चालू होगा}}",
   "activity.occupancy_setback_safety_hold": "{band}, सुरक्षित तापमानों पर रखा गया",
   "activity.reason_band_safety_hold": "सुरक्षित तापमान सीमा [{floor}/{ceiling}] (घर पर कोई नहीं, सक्रिय={active})",
   "activity.reason_tou_peak_lower": "उच्च-दर अवधि: {mode, select, cool {कूलिंग बढ़ाई} other {हीटिंग घटाई}} {by} [{floor}/{ceiling}]",

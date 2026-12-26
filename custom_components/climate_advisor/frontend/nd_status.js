@@ -91,9 +91,25 @@
   // is the status in the viewer's language; the prose field (backend language) is all there is when the backend sent no
   // message (a plain-text status): it is shown as sent.
   function wireText(w) { return w == null ? '' : CAI18N.tw(w); }
+  // Issue #1985: while a thermostat is really off with nobody home, the warning triangle beside the line says what
+  // nothing protects, so the line leaves its own "no protection from ..." out (never the same words twice).
+  function awayOffWarnings(d) {
+    return /^away_(full_off|restart_off|off_outage)/.test(d.status_code || '') ? (d.away_off_warnings || []) : [];
+  }
+  function awayOffTriangle(d) {
+    var w = awayOffWarnings(d);
+    return w.length ? ' ' + ND.warnIcon(w.map(wireText).join('\n')) : '';
+  }
+  function withoutGap(w) {
+    if (!w || typeof w !== 'object' || !w.params) return w;
+    var p = {};
+    Object.keys(w.params).forEach(function (k) { p[k] = k === 'gap' && /^status\.hold\.full_off_/.test(w.key) ? 'none' : withoutGap(w.params[k]); });
+    return Object.assign({}, w, { params: p });
+  }
   function automationPhrase(d) {
     d = d || {};
-    var code = d.status_code, shown = ND.text(d, 'automation_status');
+    var code = d.status_code, shown = awayOffWarnings(d).length && d.automation_status_msg
+      ? wireText(withoutGap(d.automation_status_msg)) : ND.text(d, 'automation_status');
     var act = /^active(?:_(away|vacation|guest))?$/.exec(code || '');
     if (act) { // "active" plus the fan requests that ride on it (with_fan_requests) is still "following the plan"
       var w = d.automation_status_msg, rest = w && w.key === 'status.auto.with_fan_requests' && w.params ? wireText(w.params.requests) : '';
@@ -245,7 +261,7 @@
     if (!push && !sw.line) return '';
     return '<div class="n" id="status-steering-line">' + push + (push && sw.line ? ' · ' + ND.iso(sw.line) : ND.iso(cap(sw.line))) + '</div>';
   }
-  ND.statusWords = { lockoutMatters: lockoutMatters, forecastLine: forecastLine, steerWords: steerWords, trendWords: trendWords, automationPhrase: automationPhrase, fanSentence: fanSentence, hvacSentence: hvacSentence, coastSentence: coastSentence };
+  ND.statusWords = { lockoutMatters: lockoutMatters, forecastLine: forecastLine, steerWords: steerWords, trendWords: trendWords, automationPhrase: automationPhrase, awayOffTriangle: awayOffTriangle, fanSentence: fanSentence, hvacSentence: hvacSentence, coastSentence: coastSentence };
   // label is plain text (escaped here); value and notes are trusted HTML built by the callers. `link` ({tab, target,
   // place[, filter]}): the card is one link to that section (Issue #1939, ND.cardLink); without it a plain card.
   function tile(id, label, value, notes, title, link) {
@@ -290,7 +306,8 @@
     // line only says whether automation is on; this says what it is doing (nat-vent, a grace period, a pause).
     // Issue #1939: "following today's plan" is not said: CA next shows the plan's next step.
     var following = /^active(?:_(?:away|vacation|guest))?$/.test(d.status_code || '');
-    var statusLine = following ? '' : '<div class="n" id="status-automation-line">' + ND.iso(t('automation_line', { phrase: automationPhrase(d) })) + '</div>';
+    var statusLine = following ? '' : '<div class="n" id="status-automation-line">' + ND.iso(t('automation_line', { phrase: automationPhrase(d) })) +
+      awayOffTriangle(d) + '</div>';
     // Issue #1699: an outdoor lockout or the season setting takes a side away ("Cooling off: outdoor 3 °C (below 16 °C)").
     // Shown only when it matters now: not a cooling lock while the thermostat heats, nor a heating lock while it cools
     // (the chart's target band still says which edge is advice). Branches on the message key, never its text.

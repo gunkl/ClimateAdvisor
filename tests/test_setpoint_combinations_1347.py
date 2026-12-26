@@ -237,8 +237,8 @@ class TestCombinationMatrix:
 
     def test_every_warning_has_a_priority(self):
         keys = {v for k, v in vars(sc).items() if k.startswith("WARN_")}
-        # away_full_off_warning is about the "When away" choice itself, not a temperature (Issue #1985)
-        assert keys - {sc.WARN_AWAY_FULL_OFF} == set(WARNING_PRIORITY)
+        # away_full_off_warning and away_restart_warning are about the choice, not a temperature (Issue #1985)
+        assert keys - {sc.WARN_AWAY_FULL_OFF, sc.WARN_AWAY_RESTART} == set(WARNING_PRIORITY)
 
 
 class TestCelsiusRounding:

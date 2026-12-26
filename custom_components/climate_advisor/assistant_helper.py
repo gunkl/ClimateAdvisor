@@ -902,7 +902,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "(Temperature Setpoints); left blank, the Vacation temperatures are used instead. An open door or "
                 "window still turns heating off, even below the lowest safe temperature. Completely off is a separate "
                 "choice, never the default: that thermostat never starts while nobody is home, not even as a backup, "
-                "so nothing protects against frozen pipes in winter or an overheated house in summer.",
+                "so nothing protects against frozen pipes in winter or an overheated house in summer. Off, restarts "
+                "past a safe temperature, is really off too, and Climate Advisor starts it only once the room "
+                "passes the lowest or highest safe temperature: nothing does while Home Assistant or Wi-Fi is down.",
             ),
             GuideStep(
                 note="A thermostat you switched off by hand, and did not set to Off above, comes back on 15 minutes "
@@ -2431,6 +2433,7 @@ SETUP_WARNING_COVERAGE: Final[dict[str, str]] = {
     "away_off_safety_heat_blank_warning": "saved setpoints and When away choices re-checked (setpoint_combinations)",
     "away_off_safety_cool_blank_warning": "saved setpoints and When away choices re-checked (setpoint_combinations)",
     "away_full_off_warning": "saved When away choices re-checked (setpoint_combinations.away_full_off_warnings)",
+    "away_restart_warning": "saved When away choices re-checked (setpoint_combinations.away_full_off_warnings)",
     "weather_no_forecast_warning": "the weather service's forecasts are checked (forecast_source)",
     "whf_no_sensors_warning": "the whole-house fan safety checks are re-run on the saved settings",
     "whf_command_only_warning": "the whole-house fan safety checks are re-run on the saved settings",

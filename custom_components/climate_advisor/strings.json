@@ -511,7 +511,7 @@
           "guest_toggle_entity": "An entity that indicates guests are present. Overrides vacation and away modes — comfort temperature is maintained.",
           "guest_toggle_invert": "Enable if your toggle reports ON when guests are NOT present.",
           "welcome_home_debounce_seconds": "Minimum time between welcome home notifications. If you leave and return within this window, the notification is suppressed. Set to 0 to always notify.",
-          "away_strategy_main": "What the main thermostat does while nobody is home. Away temperatures: as before. Off: turned off while away (or only on vacation); if no other thermostat can heat or cool, it is kept at your lowest or highest safe temperature instead, so the house stays protected even if Wi-Fi or Home Assistant is down. An open door or window still turns heating off, even below the lowest safe temperature. The safe temperatures are set under Temperature Setpoints; a blank one uses the Vacation temperature. Applies at once. Completely off: never started while nobody is home, not even as a backup or past a safe temperature, so pipes can freeze in winter and the house can overheat in summer. It ends when someone is home or an arrival window begins.",
+          "away_strategy_main": "What the main thermostat does while nobody is home. Away temperatures: as before. Off: turned off while away (or only on vacation); if no other thermostat can heat or cool, it is kept at your lowest or highest safe temperature instead, so the house stays protected even if Wi-Fi or Home Assistant is down. An open door or window still turns heating off, even below the lowest safe temperature. The safe temperatures are set under Temperature Setpoints; a blank one uses the Vacation temperature. Applies at once. Completely off: never started while nobody is home, not even as a backup or past a safe temperature, so pipes can freeze in winter and the house can overheat in summer. It ends when someone is home or an arrival window begins. Off, restarts past a safe temperature: really off, and started again only when the room passes your lowest or highest safe temperature. That needs Home Assistant: if it or Wi-Fi is down, nothing protects the home from freezing or overheating.",
           "away_strategy_second": "The same for the extra thermostat. Example: the boiler Off, the heat pump keeping the Away temperatures; if the heat pump stops responding, the boiler starts only below the lowest safe temperature. Applies at once.",
           "arrival_grace_minutes": "Minutes to keep the house comfortable after an arrival window ends with nobody home. Then it goes back to the Away or Vacation temperatures. An arrival window is set with the action Set arrival window. Applies at once."
         }
@@ -883,6 +883,7 @@
       "away_off_safety_heat_blank_warning": "A thermostat is set to Off while nobody is home and Lowest Safe Temperature is blank, so it is held at the Vacation heating temperature instead. Set a lowest safe temperature to save more. Submit again to keep this.",
       "away_off_safety_cool_blank_warning": "A thermostat is set to Off while nobody is home and Highest Safe Temperature is blank, so it is held at the Vacation cooling temperature instead. Set a highest safe temperature to save more. Submit again to keep this.",
       "away_full_off_warning": "Completely off: Climate Advisor will not start this thermostat while nobody is home, not even as a backup or past a safe temperature. Pipes can freeze in winter, and the house can overheat in summer. Submit again to keep this.",
+      "away_restart_warning": "Off, restarts past a safe temperature: only Home Assistant can start this thermostat again while nobody is home. If Home Assistant or Wi-Fi is down, nothing protects the home from freezing or overheating. Submit again to keep this.",
       "schedule_on_arrival_choose": "Choose what happens if someone comes home during this period, then submit again."
     }
   },
@@ -1516,6 +1517,8 @@
         "setback": "Away temperatures",
         "off_vacation": "Off on vacation",
         "off_away_vacation": "Off when away or on vacation",
+        "off_restart_vacation": "Off on vacation, restarts past a safe temperature (needs Home Assistant running)",
+        "off_restart_away_vacation": "Off when away or on vacation, restarts past a safe temperature (needs Home Assistant running)",
         "full_off_vacation": "Completely off on vacation (no protection)",
         "full_off_away_vacation": "Completely off when away or on vacation (no protection)"
       }

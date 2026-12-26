@@ -1,0 +1,92 @@
+{
+  "name": "off_restart_stays_off_inside_limits_1985",
+  "issue": 1985,
+  "source": "Issue #1985: off while nobody is home, restarted past a safe temperature",
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "description": "A single heat pump set to Off with a restart, on a cold day: the room falls to 57 F, still above the lowest safe temperature (55 F), and the heat pump stays really off instead of idling in heat.",
+  "config": {
+    "comfort_heat": 68.0,
+    "comfort_cool": 75.0,
+    "setback_heat": 62.0,
+    "setback_cool": 80.0,
+    "safety_heat": 55.0,
+    "safety_cool": 85.0,
+    "fan_mode": "disabled",
+    "initial_thermostat_mode": "heat",
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ],
+    "away_strategy_main": "off_restart_away_vacation"
+  },
+  "events": [
+    {
+      "time": "2026-01-14T06:00:00",
+      "type": "temp_update",
+      "indoor_f": 66.0,
+      "outdoor_f": 15.0
+    },
+    {
+      "time": "2026-01-14T06:30:00",
+      "type": "classification",
+      "day_type": "cold",
+      "hvac_mode": "heat",
+      "windows_recommended": false,
+      "today_high": 30.0,
+      "today_low": 15.0,
+      "tomorrow_high": 30.0,
+      "tomorrow_low": 15.0
+    },
+    {
+      "time": "2026-01-14T08:00:00",
+      "type": "occupancy_away"
+    },
+    {
+      "time": "2026-01-14T11:00:00",
+      "type": "temp_update",
+      "indoor_f": 60.0,
+      "outdoor_f": 15.0
+    },
+    {
+      "time": "2026-01-14T14:00:00",
+      "type": "temp_update",
+      "indoor_f": 57.0,
+      "outdoor_f": 15.0
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-01-14T16:59:00",
+      "since": "2026-01-14T07:59:00",
+      "expect": "hvac_mode_writes",
+      "values": [
+        "off"
+      ],
+      "reason": "Inside the safe temperatures it is really off, not in heat at 55 F",
+      "track": "integration"
+    },
+    {
+      "at": "2026-01-14T16:59:00",
+      "since": "2026-01-14T08:00:01",
+      "expect": "hvac_mode_never_commanded",
+      "forbidden_modes": [
+        "heat",
+        "cool",
+        "heat_cool",
+        "auto",
+        "fan_only"
+      ],
+      "reason": "Nothing starts it while the room is inside the safe temperatures",
+      "track": "integration"
+    }
+  ],
+  "notes": [
+    "Pending: authored with #1985 (off with a restart); review before promoting to golden."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "A single heat pump set to Off with a restart, on a cold day: the room falls to 57 F, still above the lowest safe temperature (55 F), and the heat pump stays really off instead of idling in heat."
+  }
+}

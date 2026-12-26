@@ -676,6 +676,21 @@ def peak_windows(
     return tuple(sorted(found, key=lambda p: p.start or now))
 
 
+def coming_high_periods(
+    schedules: Iterable[Schedule], now: datetime, horizon: timedelta
+) -> list[tuple[datetime, datetime]]:
+    """``(start, end)`` of every high-cost period under way at ``now`` or starting within ``horizon``, in time order,
+    whatever its schedule does during it (Issue #2098). The same period of two schedules is listed once."""
+    found = {
+        occ
+        for schedule in schedules
+        if schedule.cost_tag == COST_TAG_HIGH
+        for occ in _occurrences(schedule, now, horizon)
+        if occ[1] > now
+    }
+    return sorted(found)
+
+
 def peak_edges(schedules: Iterable[Schedule], now: datetime, horizon: timedelta) -> tuple[datetime, ...]:
     """Every future start and end of a ``high`` window within ``horizon`` -- the instants at which the period's band
     can change (Issue #1984: the precise edge timer). Empty when no schedule has a non-Normal choice."""

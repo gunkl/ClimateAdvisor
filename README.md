@@ -33,7 +33,7 @@ Climate Advisor runs your thermostat from the weather forecast, your daily sched
 
 ## Ask Home Assistant's assistant
 
-Ask about your heating and cooling in plain words, by voice or chat. Home Assistant's own assistant answers from what Climate Advisor knows about your house: today's plan, what it is doing and why, how long the heating ran today, which registers to adjust, how to set up each feature, what you haven't set up yet and what to fix. For a ventilator, smart vents, changing electricity prices or your heating cost, it also gives you a ready-made example with your zone's entity names filled in.
+Ask about your heating and cooling in plain words, by voice or chat. Home Assistant's own assistant answers from what Climate Advisor knows about your house: today's plan, what it is doing and why, how long the heating ran today, when the next high-cost hours are, which registers to adjust, how to set up each feature, what you haven't set up yet and what to fix. For a ventilator, smart vents, changing electricity prices or your heating cost, it also gives you a ready-made example with your zone's entity names filled in.
 
 ![Home Assistant's assistant answering six questions about a simulated house: what Climate Advisor does, today's plan for the Main floor zone, how to set up a fireplace, what is not configured yet, what room steering reports with which registers to adjust, and how to set up time-of-use electricity rates](docs/screenshots/assistant.gif)
 
@@ -49,8 +49,8 @@ It works with the AI conversation agent you already have; see [Assistant options
 - When the outside air can do the job, it runs a whole-house fan or the thermostat's fan instead of the AC. Any fan can be the whole-house fan, through your own automation.
 - Give it an on/off entity that is on while the outdoor air is poor (air quality, pollen, smoke) and it keeps the windows shut and its fan off for outdoor air while it is on. See [Outdoor air not suitable](docs/configuration-options.md#outdoor-air-not-suitable-issue-1867).
 - It learns how fast your house heats, cools and loses heat, predicts the indoor temperature, and uses that to time pre-heating, pre-cooling and setbacks. After about two weeks it offers suggestions on the Analysis tab.
-- Save more while you're out or power is expensive: turn heating or cooling down or off, and it steps in at the lowest and highest temperatures you call safe. Set it for [away and vacation](docs/configuration-options.md#off-while-nobody-is-home-held-at-the-safe-temperatures-issue-1985) and for each [high-cost period](docs/configuration-options.md#tou-scheduler).
-- Follow your real electricity prices: high-cost hours can come from Nord Pool, Tibber, EMHASS or a calendar instead of fixed times, and the house is warmed or cooled ahead of each one. See [High-cost hours from Home Assistant](docs/configuration-options.md#high-cost-hours-from-home-assistant-issue-891).
+- Save more while you're out or power is expensive: turn heating or cooling down or off, and it steps in at the lowest and highest temperatures you call safe. Set it for [away and vacation](docs/configuration-options.md#off-while-nobody-is-home-held-at-the-safe-temperatures-issue-1985) and for each [high-cost period](docs/configuration-options.md#tou-scheduler). While you're out, a thermostat can also be really off, so a heat pump doesn't keep starting and stopping; it restarts only when the house gets too cold or too hot. That choice needs Home Assistant running to protect your home, and a warning triangle on the Status tab reminds you.
+- Follow your real electricity prices: high-cost hours can come from Nord Pool, Tibber, EMHASS, your PG&E plan or a calendar instead of fixed times, and the house is warmed or cooled ahead of each one. See [High-cost hours from Home Assistant](docs/configuration-options.md#high-cost-hours-from-home-assistant-issue-891).
 - Come home to comfort: say when you expect to be back, and it warms or cools the empty house ahead of time. See [Arrival window](docs/configuration-options.md#arrival-window).
 - With radiators or underfloor heating it learns how far and how long each room keeps warming after the heat stops, and starts the bedtime turn-down early so the room lands on target. An early test option, off by default, also stops the heating sooner so the stored heat doesn't carry the room past your temperature; the Status tab says when it's acting. See [Radiant overshoot control](docs/configuration-options.md#learning--behavior).
 - It works with a fireplace or wood stove: while the fire burns it keeps cooling and its own fans off, spreads the fire's heat with the furnace blower, and can hold heating at your Away temperature so the fire does the warming.
@@ -187,6 +187,8 @@ The thermostat must keep the setpoints Climate Advisor sends:
 
 Any `climate` entity that supports heat and/or cool and setting a target temperature should work, as should any `weather` entity with a forecast and any `fan`, `switch` or `input_boolean` helper for a whole-house fan. Only Ecobee thermostats (through Home Assistant's Ecobee integration) have been tested. If you use something else, please open an issue saying whether it worked.
 
+Some heat pumps never say when they are heating, so Climate Advisor can't learn from them. If yours has a compressor frequency sensor, a ready-made example adds what is missing (Home Assistant 2026.10 or newer). See [Thermostat that does not report heating](docs/configuration-options.md#thermostat-that-does-not-report-heating).
+
 ### AI Investigator
 
 The optional AI Investigator reads what Climate Advisor did and why, and writes a report in your Home Assistant language. It uses an AI provider you have set up in Home Assistant; Climate Advisor stores no AI key of its own.
@@ -204,7 +206,7 @@ To use [Home Assistant's assistant](#ask-home-assistants-assistant) with Climate
 - tick **Device control** to ask what a zone is doing and why ("why is the heating off?"). It covers the zones whose thermostat you expose to the assistant. Works on Home Assistant 2026.10 and later.
 - tick **Home Assistant** (administrators, on Home Assistant versions that offer it) to also ask what Climate Advisor does, whether it is set up right, what is not configured yet, and what a setting does. The assistant lists missing or unavailable entities, a weather service without a forecast, settings that contradict each other, radiator and underfloor settings on a zone heated another way, and open Repairs notices, each with what to do.
 
-The assistant only reads. You change settings yourself, in Climate Advisor's settings or from the Repairs notice. It sees setting values, entity names, room names, temperatures and what the zone is doing, including how long heating, cooling and the fan ran today, whether it is on its night temperatures, whether somebody is home and when you're expected back; never your GitHub token or other keys, your exact location or any log.
+The assistant only reads. You change settings yourself, in Climate Advisor's settings or from the Repairs notice. It sees setting values, entity names, room names, temperatures and what the zone is doing, including how long heating, cooling and the fan ran today, whether it is on its night temperatures, when your next high-cost hours start and end, whether somebody is home and when you're expected back; never your GitHub token or other keys, your exact location or any log.
 
 ### Privacy
 

@@ -1,0 +1,105 @@
+{
+  "name": "off_restart_above_safe_maximum_1985",
+  "issue": 1985,
+  "source": "Issue #1985: off while nobody is home, restarted past a safe temperature",
+  "use_coordinator": true,
+  "skip_startup_coalesce": true,
+  "description": "A single heat pump set to Off with a restart, on a hot day: the room climbs to 87 F, above the highest safe temperature (85 F), and cooling starts again, set to 80 F (the Away temperature caps it), never heating.",
+  "config": {
+    "comfort_heat": 68.0,
+    "comfort_cool": 75.0,
+    "setback_heat": 62.0,
+    "setback_cool": 80.0,
+    "safety_heat": 55.0,
+    "safety_cool": 85.0,
+    "fan_mode": "disabled",
+    "initial_thermostat_mode": "cool",
+    "thermostat_hvac_modes": [
+      "off",
+      "heat",
+      "cool"
+    ],
+    "away_strategy_main": "off_restart_away_vacation"
+  },
+  "events": [
+    {
+      "time": "2026-07-14T06:00:00",
+      "type": "temp_update",
+      "indoor_f": 74.0,
+      "outdoor_f": 80.0
+    },
+    {
+      "time": "2026-07-14T06:30:00",
+      "type": "classification",
+      "day_type": "hot",
+      "hvac_mode": "cool",
+      "windows_recommended": false,
+      "today_high": 102.0,
+      "today_low": 76.0,
+      "tomorrow_high": 102.0,
+      "tomorrow_low": 76.0
+    },
+    {
+      "time": "2026-07-14T08:00:00",
+      "type": "occupancy_away"
+    },
+    {
+      "time": "2026-07-14T12:00:00",
+      "type": "temp_update",
+      "indoor_f": 83.0,
+      "outdoor_f": 98.0
+    },
+    {
+      "time": "2026-07-14T15:00:00",
+      "type": "temp_update",
+      "indoor_f": 87.0,
+      "outdoor_f": 102.0
+    }
+  ],
+  "assertions": [
+    {
+      "at": "2026-07-14T14:59:00",
+      "since": "2026-07-14T07:59:00",
+      "expect": "hvac_mode_writes",
+      "values": [
+        "off"
+      ],
+      "reason": "Off until the room passes the limit",
+      "track": "integration"
+    },
+    {
+      "at": "2026-07-14T15:20:00",
+      "since": "2026-07-14T14:59:00",
+      "expect": "hvac_mode_writes",
+      "values": [
+        "cool"
+      ],
+      "reason": "Above the highest safe temperature it cools again",
+      "track": "integration"
+    },
+    {
+      "at": "2026-07-14T15:20:00",
+      "expect": "commanded_setpoint_at",
+      "value": 80.0,
+      "reason": "Set past the stop point, never below the Away temperature (80 F)",
+      "track": "integration"
+    },
+    {
+      "at": "2026-07-14T16:59:00",
+      "since": "2026-07-14T08:00:01",
+      "expect": "hvac_mode_never_commanded",
+      "forbidden_modes": [
+        "heat"
+      ],
+      "reason": "Never heats on the hot side",
+      "track": "integration"
+    }
+  ],
+  "notes": [
+    "Authored with #1985 (off with a restart). Signed on the owner's instruction, 2026-12-26."
+  ],
+  "verdict": {
+    "type": "positive",
+    "summary": "A single heat pump set to Off with a restart, on a hot day: the room climbs to 87 F, above the highest safe temperature (85 F), and cooling starts again, set to 80 F (the Away temperature caps it), never heating."
+  }
+}

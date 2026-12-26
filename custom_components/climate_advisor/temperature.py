@@ -7,7 +7,7 @@ This module provides the only conversion boundary used throughout the integratio
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import datetime
 from typing import Any, NamedTuple
 
@@ -146,6 +146,19 @@ def read_attribute_temp_f(state: Any, attr: str, unit: str) -> tuple[float | Non
     if not math.isfinite(value_f):
         return None, "non_finite"
     return value_f, None
+
+
+def first_thermostat_room_f(hass: Any, entities: Iterable[str], unit: str) -> float | None:
+    """The first ``current_temperature`` (°F) the thermostats ``entities`` report, in their order; None when none that
+    answers has one (Issue #1983: the zone's own reading was the silent thermostat's)."""
+    for entity in entities:
+        state = hass.states.get(entity)
+        if state is None or state.state in ("unavailable", "unknown"):
+            continue
+        value_f, _reason = read_attribute_temp_f(state, "current_temperature", unit)
+        if value_f is not None:
+            return value_f
+    return None
 
 
 def stale_check_applies(entity_id: str | None, configured_source: str | None = None) -> bool:

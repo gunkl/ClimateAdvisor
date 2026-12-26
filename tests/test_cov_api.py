@@ -161,6 +161,29 @@ class TestHelpers:
         coord.current_hold_payload.return_value = {"kind": "door"}
         assert api._current_hold_payload(coord) == {"kind": "door"}
 
+    def test_away_off_warnings_survive_a_failing_coordinator(self):
+        """A failing warning triangle never breaks the Status body: there is just no triangle (Issue #1985)."""
+        coord = MagicMock()
+        coord.away_off_warnings.side_effect = RuntimeError("boom")
+        assert api._away_off_warnings_payload(coord) == []
+
+    def test_away_off_warnings_are_sent_as_messages(self):
+        coord = MagicMock()
+        coord.away_off_warnings.return_value = "not a list"
+        assert api._away_off_warnings_payload(coord) == []
+        coord.away_off_warnings.return_value = [MagicMock(to_wire=lambda: {"key": "k"})]
+        assert api._away_off_warnings_payload(coord) == [{"key": "k"}]
+
+    def test_humid_air_line_survives_a_failing_engine_and_missing_readings(self):
+        engine = MagicMock()
+        engine.humid_air_verdict.side_effect = RuntimeError("boom")
+        assert api.humid_air_view(engine, "fahrenheit") is None
+        engine.humid_air_verdict.side_effect = None
+        engine.humid_air_verdict.return_value = MagicMock(
+            blocks=True, outdoor_dp_f=66.0, indoor_dp_f=None, ceiling_f=None, reason="wetter"
+        )
+        assert api.humid_air_view(engine, "fahrenheit") is None
+
 
 # ---------------------------------------------------------------------------
 # Read views

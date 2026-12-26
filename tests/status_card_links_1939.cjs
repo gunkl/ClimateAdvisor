@@ -93,6 +93,25 @@ const card = (page, id) => page.evaluate((id) => {
       checks++;
     }
 
+    // ---- Issue #1985: the triangle on the thermostat card is beside the link: a click shows the warning, never the
+    // Analysis tab, and a redraw of the cards leaves the open tooltip alone ----
+    {
+      const { page, errors } = await open(browser, STATUS.steering, 700, { occupancy_mode: 'away', status_code: 'away_full_off',
+        automation_status_msg: { key: 'status.hold.full_off_all_lc', params: { gap: 'both' } },
+        away_off_warnings: [{ key: 'status.hold.warn_full_off', params: { side: 'both' } }] });
+      const n = await page.evaluate(() => [document.querySelectorAll('#status-grid a button').length, document.querySelectorAll('#status-grid .tile-wrap > .tile-aside .wi-btn').length]);
+      if (n.join() !== '0,1') fail('the triangle is not beside the card link: ' + n);
+      await page.click('#status-grid .tile-aside .wi-btn');
+      await page.evaluate(() => ND.emit('status', ND.status));
+      await page.waitForTimeout(200);
+      const tip = await page.evaluate(() => { const t = document.querySelector('#status-grid .wi-tip'); return t.hidden ? '' : t.textContent; });
+      if (tip !== 'The system will not protect the home from freezing or overheating while nobody is home.') fail('the triangle\'s warning: ' + tip);
+      if (/analysis/.test(page.url())) fail('the triangle followed the card link: ' + page.url());
+      if (errors.length) fail('page errors: ' + errors.join(' | '));
+      await page.close();
+      checks++;
+    }
+
     // ---- the rooms steer: the card, the links, Back ----
     {
       const { page, errors } = await open(browser, STATUS.steering);

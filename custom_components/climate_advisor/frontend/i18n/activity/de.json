@@ -616,6 +616,7 @@
   "activity.heat_source_hold_lifted": "{other} ist trotz Sperre gestartet{why, select, low { (Raum {room}, unter {limit})} high { (Raum {room}, über {limit})} other {}}",
   "activity.occupancy_setback_sources_off": "{label}; {sources, select, main {Hauptthermostat} second {zusätzliches Thermostat} other {beide Thermostate}} aus",
   "activity.occupancy_setback_full_off": "{label}; {sources, select, main {Hauptthermostat} second {zusätzliches Thermostat} other {beide Thermostate}} komplett aus",
+  "activity.occupancy_setback_restart": "{label}; {sources, select, main {Hauptthermostat} second {zusätzliches Thermostat} other {beide Thermostate}} {why, select, low {wieder gestartet: Raum {room}, unter der niedrigsten sicheren Temperatur {low}{run, select, yes { (auf {target} eingestellt, bei {stop} wieder aus)} other {}}} high {wieder gestartet: Raum {room}, über der höchsten sicheren Temperatur {high}{run, select, yes { (auf {target} eingestellt, bei {stop} wieder aus)} other {}}} unread {wieder gestartet: die Raumtemperatur ist nicht lesbar} other {aus, startet wieder unter {low} oder über {high}}}",
   "activity.occupancy_setback_safety_hold": "{band}, auf den sicheren Temperaturen gehalten",
   "activity.reason_band_safety_hold": "Bereich der sicheren Temperaturen [{floor}/{ceiling}] (niemand zu Hause, aktiv={active})",
   "activity.reason_tou_peak_lower": "Hochtarifzeitraum: {mode, select, cool {Kühlung angehoben} other {Heizung abgesenkt}} um {by} [{floor}/{ceiling}]",

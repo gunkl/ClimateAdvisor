@@ -511,7 +511,7 @@
           "guest_toggle_entity": "Een entiteit die aangeeft dat er gasten zijn. Gaat boven de vakantie- en afwezigheidsmodus — de comforttemperatuur blijft behouden.",
           "guest_toggle_invert": "Schakel in als je schakelaar AAN meldt als er GEEN gasten zijn.",
           "welcome_home_debounce_seconds": "Minimale tijd tussen ‘Welkom thuis’-notificaties. Als je vertrekt en binnen dit venster terugkeert, wordt de notificatie onderdrukt. Stel in op 0 om altijd te melden.",
-          "away_strategy_main": "Wat de hoofdthermostaat doet zolang er niemand thuis is. Afwezigheidstemperaturen: zoals voorheen. Uit: uitgezet bij afwezigheid (of alleen op vakantie); kan geen andere thermostaat verwarmen of koelen, dan blijft hij op uw laagste of hoogste veilige temperatuur, zodat het huis beschermd blijft, ook zonder wifi of Home Assistant. Een open deur of raam zet de verwarming nog steeds uit, ook onder de laagste veilige temperatuur. De veilige temperaturen stelt u in bij Temperatuurinstellingen; is er een leeg, dan geldt de vakantietemperatuur. Geldt meteen. Helemaal uit: start nooit zolang er niemand thuis is, ook niet als reserve of voorbij een veilige temperatuur, dus in de winter kunnen leidingen bevriezen en in de zomer kan het huis oververhit raken. Het eindigt als er iemand thuis is of een aankomstvenster begint.",
+          "away_strategy_main": "Wat de hoofdthermostaat doet zolang er niemand thuis is. Afwezigheidstemperaturen: zoals voorheen. Uit: uitgezet bij afwezigheid (of alleen op vakantie); kan geen andere thermostaat verwarmen of koelen, dan blijft hij op uw laagste of hoogste veilige temperatuur, zodat het huis beschermd blijft, ook zonder wifi of Home Assistant. Een open deur of raam zet de verwarming nog steeds uit, ook onder de laagste veilige temperatuur. De veilige temperaturen stelt u in bij Temperatuurinstellingen; is er een leeg, dan geldt de vakantietemperatuur. Geldt meteen. Helemaal uit: start nooit zolang er niemand thuis is, ook niet als reserve of voorbij een veilige temperatuur, dus in de winter kunnen leidingen bevriezen en in de zomer kan het huis oververhit raken. Het eindigt als er iemand thuis is of een aankomstvenster begint. Uit met herstart voorbij een veilige temperatuur: echt uit, en pas weer gestart als de kamer je laagste of hoogste veilige temperatuur passeert. Daarvoor moet Home Assistant draaien: valt dat of de wifi uit, dan beschermt niets het huis tegen bevriezing of oververhitting.",
           "away_strategy_second": "Hetzelfde voor de extra thermostaat. Voorbeeld: de ketel op Uit, de warmtepomp houdt de afwezigheidstemperaturen; reageert de warmtepomp niet meer, dan start de ketel alleen onder de laagste veilige temperatuur. Geldt meteen.",
           "arrival_grace_minutes": "Minuten dat het huis comfortabel blijft nadat een aankomstvenster eindigt zonder dat er iemand thuis is. Daarna gelden weer de temperaturen voor Afwezig of Vakantie. Een aankomstvenster stel je in met de actie ‘Aankomstvenster instellen’. Geldt meteen."
         }
@@ -883,6 +883,7 @@
       "away_off_safety_heat_blank_warning": "Een thermostaat staat op Uit zolang er niemand thuis is en de laagste veilige temperatuur is leeg, dus hij wordt op de vakantie-verwarmingstemperatuur gehouden. Stel een laagste veilige temperatuur in om meer te besparen. Verstuur opnieuw om dit te behouden.",
       "away_off_safety_cool_blank_warning": "Een thermostaat staat op Uit zolang er niemand thuis is en de hoogste veilige temperatuur is leeg, dus hij wordt op de vakantie-koeltemperatuur gehouden. Stel een hoogste veilige temperatuur in om meer te besparen. Verstuur opnieuw om dit te behouden.",
       "away_full_off_warning": "Helemaal uit: Climate Advisor start deze thermostaat niet zolang er niemand thuis is, ook niet als reserve of voorbij een veilige temperatuur. In de winter kunnen leidingen bevriezen en in de zomer kan het huis oververhit raken. Verstuur opnieuw om dit te behouden.",
+      "away_restart_warning": "Uit met herstart voorbij een veilige temperatuur: alleen Home Assistant kan deze thermostaat weer starten zolang er niemand thuis is. Als Home Assistant of de wifi uitvalt, beschermt niets het huis tegen bevriezing of oververhitting. Verstuur opnieuw om dit te behouden.",
       "schedule_on_arrival_choose": "Kies wat er gebeurt als iemand tijdens deze periode thuiskomt en verstuur opnieuw."
     }
   },
@@ -1516,6 +1517,8 @@
         "setback": "Afwezigheidstemperaturen",
         "off_vacation": "Uit op vakantie",
         "off_away_vacation": "Uit bij afwezigheid of vakantie",
+        "off_restart_vacation": "Uit op vakantie, start weer voorbij een veilige temperatuur (Home Assistant moet draaien)",
+        "off_restart_away_vacation": "Uit bij afwezigheid of vakantie, start weer voorbij een veilige temperatuur (Home Assistant moet draaien)",
         "full_off_vacation": "Helemaal uit op vakantie (geen bescherming)",
         "full_off_away_vacation": "Helemaal uit bij afwezigheid of vakantie (geen bescherming)"
       }

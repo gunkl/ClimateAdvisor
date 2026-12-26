@@ -616,6 +616,7 @@
   "activity.heat_source_hold_lifted": "{other} bekletmeye rağmen başladı{why, select, low { (oda {room}, {limit} altında)} high { (oda {room}, {limit} üstünde)} other {}}",
   "activity.occupancy_setback_sources_off": "{label}; {sources, select, main {ana termostat} second {ek termostat} other {iki termostat}} kapalı",
   "activity.occupancy_setback_full_off": "{label}; {sources, select, main {ana termostat} second {ek termostat} other {iki termostat}} tamamen kapalı",
+  "activity.occupancy_setback_restart": "{label}; {sources, select, main {ana termostat} second {ek termostat} other {iki termostat}} {why, select, low {yeniden çalıştırıldı: oda {room}, en düşük güvenli sıcaklık {low} altında{run, select, yes { ({target} olarak ayarlı, {stop} olduğunda yeniden kapanır)} other {}}} high {yeniden çalıştırıldı: oda {room}, en yüksek güvenli sıcaklık {high} üstünde{run, select, yes { ({target} olarak ayarlı, {stop} olduğunda yeniden kapanır)} other {}}} unread {yeniden çalıştırıldı: oda sıcaklığı okunamıyor} other {kapalı, {low} altında veya {high} üstünde yeniden çalışır}}",
   "activity.occupancy_setback_safety_hold": "{band}, güvenli sıcaklıklarda tutuluyor",
   "activity.reason_band_safety_hold": "güvenli sıcaklık aralığı [{floor}/{ceiling}] (evde kimse yok, etkin={active})",
   "activity.reason_tou_peak_lower": "yüksek tarifeli dönem: {mode, select, cool {soğutma yükseltildi} other {ısıtma düşürüldü}} {by} [{floor}/{ceiling}]",

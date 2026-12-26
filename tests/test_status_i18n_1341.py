@@ -580,6 +580,17 @@ class TestSmallSinks:
         assert notice["text_msg"]["key"] == "status.thermostat_notice.text"
         assert notice["text_msg"]["params"]["use"]["key"] == "status.thermostat_notice.use_defaults"
 
+    def test_thermostat_notice_points_to_the_documentation_section_in_every_language(self) -> None:
+        import json
+
+        title, page = "Thermostat that does not report heating", "docs/configuration-options.md"
+        assert f"\n### {title}\n" in (_PKG.parent.parent / page).read_text(encoding="utf-8")
+        catalogs = [p for p in (_PKG / "frontend" / "i18n" / "status").glob("*.json") if p.stem != "_notes"]
+        assert len(catalogs) == 17
+        for path in catalogs:
+            text = json.loads(path.read_text(encoding="utf-8"))["status.thermostat_notice.text"]
+            assert title in text and page in text, path.stem
+
 
 # -- the catalog and the code agree ----------------------------------------------------------------------------
 _PKG = __import__("pathlib").Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor"

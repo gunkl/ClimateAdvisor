@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from custom_components.climate_advisor import llm
 from tests_ha.house.sim_profile import COMPANION_ENTITY, SimProfile
 
 pytestmark = pytest.mark.house
@@ -253,6 +254,7 @@ async def test_a_thermostat_that_never_reports_runs(make_sim, mode) -> None:
     assert coord._today_record.hvac_runtime_minutes == 0.0
     assert coord._cycle_store.cycles(mode) == []
     assert coord.thermostat_action_notice() is None  # not before 3 days
+    assert llm._no_report_problems(house.ca_entry) == []
     watch = coord._hvac_report_watch
     assert watch["ever_reported"] is False and watch["unreported_s"] >= 7 * 3600
     # The 8 real hours above proved the watch accrues mode time. Stepping 66 more virtual hours took ~45 s locally
@@ -263,4 +265,9 @@ async def test_a_thermostat_that_never_reports_runs(make_sim, mode) -> None:
     await house.advance(hours=1)  # past 3 days in the mode
     rows = [r for r in coord.decision_rates_summary() if r.get("source") == "notice"]
     assert rows and rows[0]["rate_in_use"] in ("default", "learned") and "has not reported" in rows[0]["text"]
+    # and "Is my Climate Advisor set up right?" says so too, naming the thermostat (Issue #1350)
+    (problem,) = llm._no_report_problems(house.ca_entry)
+    assert (
+        problem["check"] == "thermostat_never_reports" and house.ca_entry.data["climate_entity"] in problem["problem"]
+    )
     assert coord._cycle_store.cycles(mode) == []

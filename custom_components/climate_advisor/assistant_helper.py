@@ -902,7 +902,13 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "(Temperature Setpoints); left blank, the Vacation temperatures are used instead. An open door or "
                 "window still turns heating off, even below the lowest safe temperature. Completely off is a separate "
                 "choice, never the default: that thermostat never starts while nobody is home, not even as a backup, "
-                "so nothing protects against frozen pipes in winter or an overheated house in summer.",
+                "so nothing protects against frozen pipes in winter or an overheated house in summer. Off, restarts "
+                "past a safe temperature, is really off too, and Climate Advisor starts it only once the room "
+                "passes the lowest or highest safe temperature: nothing does while Home Assistant or Wi-Fi is down. "
+                "It then makes one run, a few degrees past that temperature, and is off again, so a heat pump does "
+                "not keep starting and stopping. If the room temperature cannot be read, it holds the safe "
+                "temperatures until it can. A warning triangle on the thermostat's card on the Status tab, and "
+                "beside the choice in Settings, says what is not protected.",
             ),
             GuideStep(
                 note="A thermostat you switched off by hand, and did not set to Off above, comes back on 15 minutes "
@@ -933,6 +939,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "guest",
             "occupancy",
             "presence",
+            "off when away",
+            "warning triangle",
+            "restarts past a safe temperature",
         ),
         entities=("sensor.occupancy_mode",),
         services=("set_arrival_window", "clear_arrival_window"),
@@ -954,6 +963,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "We are not coming home tonight after all, cancel the arrival",
             "Why is the thermostat on cooling in winter while nobody is home?",
             "We left with the thermostat switched off, will the heating start?",
+            "Turn the heat pump completely off while we are away, but start it again if the house gets too cold",
+            "Stop the heat pump from turning on and off all day while nobody is home",
+            "Why is there a triangle with an exclamation mark on the thermostat?",
+            "Does anything protect the house if Home Assistant or Wi-Fi is down while we are away?",
+            "The heating restarted while we were away, when will it be off again?",
         ),
     ),
     "doors_windows": FeatureGuide(
@@ -1373,7 +1387,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "second thermostat",
             "extra thermostat",
             "heat source",
-            "heat pump",
+            "heat pump and boiler",
             "boiler",
             "backup thermostat",
             "backup heat",
@@ -1829,6 +1843,49 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Set the water temperature of my heat pump",
             "Why is the heating demand empty?",
             "Tell it how much power the boiler uses",
+        ),
+    ),
+    "heating_feedback": FeatureGuide(
+        title="Thermostat that does not report heating",
+        summary="Climate Advisor counts heating and cooling only when the thermostat says it is running (hvac_action). "
+        "For a heat pump that reports only its mode, Home Assistant can add this from the compressor frequency.",
+        needs=(
+            "Home Assistant 2026.10 or newer, for its template thermostat.",
+            "A sensor with the heat pump's compressor frequency, on an outdoor unit with one indoor unit.",
+        ),
+        steps=(
+            GuideStep(note="Add the example to configuration.yaml with your own entities, and restart Home Assistant."),
+            GuideStep(
+                note="Choose the new thermostat as the zone's Thermostat (Configure > Core Settings). From then on "
+                "control the heat pump only through it, never through the real thermostat as well."
+            ),
+            GuideStep(
+                ("heating_output_entity",),
+                "Optional, early test: the example's compressor output sensor. It applies only to the zone's main "
+                "thermostat.",
+            ),
+            GuideStep(
+                note="While the frequency sensor is unavailable nothing is reported, so that time is not counted. A "
+                "defrost counts as heating unless the unit reports it; the documentation shows how to add that."
+            ),
+        ),
+        doc="docs/configuration-options.md#thermostat-that-does-not-report-heating",
+        aliases=(
+            "hvac_action",
+            "compressor frequency",
+            "inverter frequency",
+            "template thermostat",
+            "daikin",
+            "faikin",
+        ),
+        questions=(
+            "My thermostat does not say when it is heating",
+            "Why is no runtime counted for my Daikin?",
+            "Turn the compressor frequency in Hz into a percentage",
+            "My heat pump only reports its mode",
+            "My heat pump says heat but never heating or idle",
+            "My mini split does not tell when it is running",
+            "Why does it not learn how quickly my heat pump warms the house?",
         ),
     ),
     "comfort_tuning": FeatureGuide(
@@ -2431,6 +2488,7 @@ SETUP_WARNING_COVERAGE: Final[dict[str, str]] = {
     "away_off_safety_heat_blank_warning": "saved setpoints and When away choices re-checked (setpoint_combinations)",
     "away_off_safety_cool_blank_warning": "saved setpoints and When away choices re-checked (setpoint_combinations)",
     "away_full_off_warning": "saved When away choices re-checked (setpoint_combinations.away_full_off_warnings)",
+    "away_restart_warning": "saved When away choices re-checked (setpoint_combinations.away_full_off_warnings)",
     "weather_no_forecast_warning": "the weather service's forecasts are checked (forecast_source)",
     "whf_no_sensors_warning": "the whole-house fan safety checks are re-run on the saved settings",
     "whf_command_only_warning": "the whole-house fan safety checks are re-run on the saved settings",
@@ -2547,6 +2605,20 @@ def night_temperatures(band: Any, *, in_control: bool, unit: str) -> dict[str, A
 # --------------------------------------------------------------------------------------------------------------------
 # Blower balancing (Issue #1587 step 5): describe_zone's account and check_setup's fan-mode check
 # --------------------------------------------------------------------------------------------------------------------
+
+
+def no_heating_report_problem(thermostat: str) -> dict[str, Any]:
+    """The zone's thermostat has spent days in a heating or cooling mode without ever reporting a run."""
+    return problem(
+        "setting",
+        f"The thermostat ({thermostat}) never says when it is heating or cooling (its hvac_action), only its mode. "
+        "Climate Advisor then counts no running hours and does not learn how fast the home heats or cools.",
+        "If the heat pump has a compressor frequency sensor, a template thermostat can report it: ask how to set up a "
+        "thermostat that does not report heating. Otherwise heating and cooling still work, from default rates.",
+        setting="climate_entity",
+        check="thermostat_never_reports",
+        entity_id=thermostat,
+    )
 
 
 def blower_fan_modes_problem(thermostat: str) -> dict[str, Any]:

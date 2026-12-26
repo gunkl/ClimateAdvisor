@@ -64,8 +64,8 @@ A modulating boiler or an inverter heat pump can run for hours at a third of its
 "heating", so Climate Advisor counts that as full power and learns a heater that is far too weak. If your equipment
 reports how hard it works (often called modulation level, compressor load or relative power), choose that entity as
 **Heating Output**. It must read 0 to 100, where 100 is the most the equipment can give; if yours reports watts or a
-frequency, make a template sensor that turns it into a percentage. Leave the setting blank for heating that is simply on
-or off.
+frequency, make a template sensor that turns it into a percentage ([example](#thermostat-that-does-not-report-heating)).
+Leave the setting blank for heating that is simply on or off.
 
 What changes:
 
@@ -88,6 +88,115 @@ Why it is an early test feature:
   its usual output, not its full power.
 - A forced-air home held at one temperature day and night gives little to learn from: the output and the room hardly
   move. The learned house can then be well off. A night setback helps a lot.
+
+### Thermostat that does not report heating
+
+Climate Advisor counts heating and cooling only when the thermostat itself says so, in its `hvac_action` attribute
+(`heating` or `cooling`). Some heat pumps, for example a Daikin connected through Faikin and MQTT, report only the mode
+they are set to. The house is still kept comfortable, but there is no runtime and nothing is learned about how fast
+the house heats and cools. Climate Advisor never guesses this from the mode, the fan or the temperature.
+
+If the heat pump has a sensor for its **compressor frequency**, Home Assistant can add what is missing. The example below
+makes two things: a thermostat entity that passes everything on to the real one and reports `hvac_action`, and a sensor
+with the compressor's output in percent for [Heating output](#heating-output-alpha-issue-1987).
+
+**You need Home Assistant 2026.10 or newer**, the first version with template thermostats. On an older version, update
+Home Assistant first.
+
+```yaml
+template:
+  - climate:
+      - name: Reporting heat pump
+        unique_id: reporting_heat_pump
+        availability: "{{ has_value('climate.your_heat_pump') }}"
+        hvac_modes: "{{ state_attr('climate.your_heat_pump', 'hvac_modes') | map('lower') | list }}"
+        hvac_mode: "{{ states('climate.your_heat_pump') }}"
+        hvac_action: >
+          {% set mode = states('climate.your_heat_pump') %}
+          {% set frequency = states('sensor.your_compressor_frequency') %}
+          {% if mode == 'off' %}
+            off
+          {% elif not is_number(frequency) %}
+            {{ none }}
+          {% elif frequency | float <= 0 %}
+            idle
+          {% else %}
+            {{ {'heat': 'heating', 'cool': 'cooling', 'dry': 'drying'}.get(mode) }}
+          {% endif %}
+        current_temperature: "{{ state_attr('climate.your_heat_pump', 'current_temperature') }}"
+        target_temperature: "{{ state_attr('climate.your_heat_pump', 'temperature') }}"
+        min_temperature: 61
+        max_temperature: 86
+        set_hvac_mode:
+          - action: climate.set_hvac_mode
+            target:
+              entity_id: climate.your_heat_pump
+            data:
+              hvac_mode: "{{ hvac_mode }}"
+        set_temperature:
+          - action: climate.set_temperature
+            target:
+              entity_id: climate.your_heat_pump
+            data:
+              temperature: "{{ temperature }}"
+  - sensor:
+      - name: Compressor output
+        unique_id: compressor_output
+        unit_of_measurement: "%"
+        state_class: measurement
+        availability: "{{ is_number(states('sensor.your_compressor_frequency')) }}"
+        state: >
+          {% set maximum_hz = 100 %}
+          {% set frequency = states('sensor.your_compressor_frequency') | float %}
+          {{ [0, [frequency / maximum_hz * 100, 100] | min] | max | round(0) }}
+```
+
+**Setting it up**
+
+1. Copy the example into `configuration.yaml`. If you already have a `template:` section, add the two parts to it: a
+   second `template:` line would replace the first.
+2. Replace `climate.your_heat_pump` and `sensor.your_compressor_frequency` with your own entities.
+3. Set `min_temperature` and `max_temperature` to the `min_temp` and `max_temp` your real thermostat shows in
+   **Settings > Tools > States**, in the unit Home Assistant uses (the example is in °F). If it also shows a
+   `target_temp_step`, add `target_temperature_step:` with that number.
+4. Set `maximum_hz` to the highest frequency your unit reaches. Look in its data sheet, or at the sensor's history on a
+   very cold day. 100 is only an example.
+5. Restart Home Assistant and check that the new thermostat shows heating while the compressor runs.
+6. Choose the new thermostat as the zone's **Thermostat** in Core Settings, and `sensor.compressor_output` as **Heating
+   Output**.
+
+**What it reports**
+
+| Heat pump | Compressor | `hvac_action` |
+|---|---|---|
+| Off | Any | `off` |
+| Heat, Cool or Dry | Running | `heating`, `cooling` or `drying` |
+| Any other mode, such as Auto | Running | Nothing: the mode does not say which of the two it is doing |
+| On, any mode | Stopped (0 Hz) | `idle` |
+| On, any mode | Sensor unavailable | Nothing, never `idle`. That time is not counted as heating, and you can still control the heat pump |
+| Unavailable | Any | The new thermostat is unavailable too, also after a restart until the heat pump is back |
+
+**Good to know**
+
+- **One outdoor unit, one indoor unit.** With several indoor units on one outdoor unit, the compressor may be running for
+  another room, and this example would then report heating in a room that gets none. Use a sensor that belongs to the
+  indoor unit instead, if there is one.
+- **Defrost.** While a heat pump melts ice off its outdoor unit, the compressor runs but the room gets no heat. That looks
+  like heating here. If your unit reports defrosting, add these two lines before the `{% elif not is_number` line, with
+  your own sensor; that time is then not counted as heating:
+
+  ```jinja
+  {% elif is_state('binary_sensor.your_defrost_sensor', 'on') %}
+    defrosting
+  ```
+
+- **Control it from one place.** Use the new thermostat in dashboards, automations and voice assistants. Do not choose the
+  real one in another zone or as the Extra thermostat, and turn off schedules in the maker's app and automations that set
+  it: two controllers would undo each other. A change with the remote still shows on the new thermostat, and Climate
+  Advisor treats it as a change by hand.
+- **Heating Output applies only to a zone's main thermostat.** An extra thermostat's heating counts as full power, so a
+  heat pump whose output should count needs to be the main thermostat of its own zone.
+- **Fan speed, swing and presets** stay on the real thermostat; the example passes on only mode and temperature.
 
 ### Two thermostats in one zone: the Heat source selector (Issue #1546)
 
@@ -705,14 +814,26 @@ A change to a toggle takes effect after it has held for about a minute, so a swi
 | **Guest Mode Toggle** `guest_toggle_entity` | While on, comfort temperatures are kept even when the house is marked away or on vacation. | Blank | An `input_boolean`, `binary_sensor` or `switch` |
 | **Invert Guest Toggle** `guest_toggle_invert` | Turn on if your toggle is on when there are no guests. | Off | On, Off |
 | **Welcome Home Quiet Period** `welcome_home_debounce_seconds` | The shortest time between two "welcome home" notifications. Coming back within this window sends none. 0 always notifies. Configure only. | 60 minutes | 0–480 minutes, in steps of 5 |
-| **Main thermostat when away** `away_strategy_main` | What the main thermostat does while nobody is home (Issue #1985). **Away temperatures**: as before. **Off on vacation** / **Off when away or on vacation**: the thermostat is turned off, 15 minutes after everyone leaves (at once for Vacation). If no other thermostat can heat (or cool) right now, it is kept at your lowest (or highest) safe temperature instead of truly off, so the house stays protected even if Wi-Fi or Home Assistant goes down. An open door or window still turns heating off, even below the lowest safe temperature. The safe temperatures are set under Temperature Setpoints; left blank, the Vacation heating (cooling) temperature is used instead and the form warns (saved on a second submit). **Completely off on vacation** / **Completely off when away or on vacation**: never started while nobody is home, with no protection; see [below](#off-while-nobody-is-home-held-at-the-safe-temperatures-issue-1985). Applies at once. | Away temperatures | Away temperatures, Off on vacation, Off when away or on vacation, Completely off on vacation, Completely off when away or on vacation |
-| **Extra thermostat when away** `away_strategy_second` | The same for the extra thermostat (only with an extra thermostat). Example: the boiler Off and the heat pump keeping the Away temperatures; if the heat pump stops responding, the boiler starts only below the lowest safe temperature and stops once the room is back above it. | Away temperatures | Away temperatures, Off on vacation, Off when away or on vacation, Completely off on vacation, Completely off when away or on vacation |
+| **Main thermostat when away** `away_strategy_main` | What the main thermostat does while nobody is home (Issue #1985). **Away temperatures**: as before. **Off on vacation** / **Off when away or on vacation**: the thermostat is turned off, 15 minutes after everyone leaves (at once for Vacation). If no other thermostat can heat (or cool) right now, it is kept at your lowest (or highest) safe temperature instead of truly off, so the house stays protected even if Wi-Fi or Home Assistant goes down. An open door or window still turns heating off, even below the lowest safe temperature. The safe temperatures are set under Temperature Setpoints; left blank, the Vacation heating (cooling) temperature is used instead and the form warns (saved on a second submit). **Off …, restarts past a safe temperature**: really off, and started again only when the room passes a safe temperature, which needs Home Assistant running. **Completely off on vacation** / **Completely off when away or on vacation**: never started while nobody is home, with no protection; see [below](#off-while-nobody-is-home-held-at-the-safe-temperatures-issue-1985). Applies at once. | Away temperatures | Away temperatures, Off on vacation, Off when away or on vacation, Off on vacation, restarts past a safe temperature, Off when away or on vacation, restarts past a safe temperature, Completely off on vacation, Completely off when away or on vacation |
+| **Extra thermostat when away** `away_strategy_second` | The same for the extra thermostat (only with an extra thermostat). Example: the boiler Off and the heat pump keeping the Away temperatures; if the heat pump stops responding, the boiler starts only below the lowest safe temperature and stops once the room is back above it. | Away temperatures | Away temperatures, Off on vacation, Off when away or on vacation, Off on vacation, restarts past a safe temperature, Off when away or on vacation, restarts past a safe temperature, Completely off on vacation, Completely off when away or on vacation |
 | **Arrival Window Grace** `arrival_grace_minutes` | How long the house stays comfortable after an [arrival window](#arrival-window) ends with nobody home. Then the Away or Vacation temperatures come back. Applies at once. | 15 minutes | 0–120 minutes, in steps of 5 |
 
 ### Off while nobody is home, held at the safe temperatures (Issue #1985)
 
 - **One thermostat**: set to Off, it cannot be truly off (nothing else heats), so its band becomes the safe temperatures: heating only below the lowest safe temperature, cooling only above the highest. Status reads "Heating held at the lowest safe temperature, … while nobody is home".
 - **Two thermostats**: the one set to Off is turned off while the other can do the job, and the other keeps the Away (or Vacation) temperatures. If the other stops responding, the one set to Off starts only once the room passes a safe temperature, whatever the Backup takeover choice, and is released again when the other is back. A notification says so.
+- **Off, restarts past a safe temperature (needs Home Assistant running)** is really off, so a heat pump doesn't keep starting and stopping to hold a low temperature. Climate Advisor starts it again only when the room passes a safe temperature, for one real run, and then it is off again. The choice comes for vacation only, or for away and vacation.
+  - Below the lowest safe temperature it only heats; above the highest it only cools.
+  - A run ends once the room is 3.6°F (2°C) back inside the safe temperature. The thermostat is set 1.8°F (1°C) further, so the room really gets there. With a lowest safe temperature of 55°F it is set to about 60°F and turned off at about 59°F. In steady cold that gives a few runs a day with hours off in between. Status shows both temperatures.
+  - It is never set above your Away (or Vacation) temperature when heating, or below it when cooling, so a run is shorter when that is close to the safe temperature. A run always has at least 2.7°F (1.5°C) to go: with a blank safe temperature, or one within 2.7°F of the Away or Vacation temperature, it goes a little past that temperature.
+  - A run also ends when the thermostat stops heating by itself with the room back inside the safe temperature, but never sooner than the shortest time between heating and cooling changes (10 minutes unless you changed it).
+  - If the room temperature can't be read for two minutes, the thermostat is started and holds your safe temperatures by itself until the reading is back.
+  - After a restart of Home Assistant, the room temperature at that moment decides.
+  - With two thermostats, it stays off while the other one can do the job.
+  - **If Home Assistant or Wi-Fi is down, nothing restarts it, so nothing protects the home from freezing or overheating.** Saving it asks you to confirm.
+  - An open door or window still keeps heating off, and high-cost hours never pre-heat with it.
+  - Status says whether it is off or was restarted, and why. A warning triangle on the thermostat's card on the Status tab, and beside the choice on the Settings tab, says what isn't protected. **Completely off** shows one too.
+  - Older versions of Climate Advisor do not know this choice and use the Away temperatures.
 - **Completely off (no protection)** is a separate choice, never the default. Climate Advisor turns that thermostat off and never starts it while nobody is home: not past a safe temperature, not as a backup, not before high-cost hours, and not for its own blower. **Pipes can freeze in winter, and the house can overheat in summer.** Saving it asks you to confirm, and Status says what is left without protection.
   - It ends when someone is home (or has guests), or when an arrival window begins to get the house ready.
   - The other thermostat, if you have one, carries on as you set it. If it stops responding, nothing takes over; a notification says so.
@@ -1396,7 +1517,7 @@ automation:
 
 The three values are `each_zone`, `main_zone` and `rooms`.
 
-While the main zone or the rooms heat the house, each room's Heating Order is kept but not used. Whatever you choose, every zone still heats at its lowest safe temperature. The one exception is a thermostat you set to **Completely off (no protection)** while nobody is home: no House Heating choice and no missing room heater starts it, and the rooms heat themselves instead of waiting for it.
+While the main zone or the rooms heat the house, each room's Heating Order is kept but not used. Whatever you choose, every zone still heats at its lowest safe temperature. The one exception is a thermostat you set to **Completely off (no protection)** while nobody is home: no House Heating choice and no missing room heater starts it, and the rooms heat themselves instead of waiting for it. One set to **Off, restarts past a safe temperature** is treated the same until the room passes a safe temperature.
 
 **When the chosen equipment stops responding,** the other takes over, using the [Backup takeover](#two-thermostats-in-one-zone-the-heat-source-selector-issue-1546) settings on the same page: how long to wait, whether to take over right away, only when it gets too cold, or never, and how long to wait before switching back. One room's device that is offline is enough: the main zone then heats the whole house. You get a notice, and Status says which zone is not responding.
 

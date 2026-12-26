@@ -409,6 +409,10 @@ from .safety_hold import (
     HOLD_FULL_OFF,
     HOLD_LINKED,
     HOLD_PEAK_OFF,
+    RESTART_HIGH,
+    RESTART_LOW,
+    RestartRun,
+    RestartState,
     SafetyHold,
     away_off_hold,
     away_off_source_modes,
@@ -417,7 +421,11 @@ from .safety_hold import (
     held_active_edge,
     held_edges,
     merge_holds,
+    next_restart,
     peak_off_hold,
+    restart_off,
+    restart_run,
+    restart_sources,
 )
 from .safety_hold import full_off_families as families_lost_to_full_off
 from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, next_schedule_event, schedule_time, sleep_plan
@@ -445,6 +453,7 @@ from .swing import measured_swing_f
 from .temperature import (
     display_delta,
     display_temp,
+    first_thermostat_room_f,
     format_temp,
     format_temp_delta,
     from_fahrenheit,
@@ -2090,6 +2099,13 @@ def safety_hold_sentence_msg(hold: CurrentHold | None, unit: str, *, lowercase: 
             return i18n.Msg(key, cool=i18n.Temp(band.ceiling, unit))
         key = "status.hold.peak_off_heat_lc" if lowercase else "status.hold.peak_off_heat"
         return i18n.Msg(key, heat=i18n.Temp(band.floor, unit))
+    if held.run is not None:  # restarted past a safe temperature: one run, then off again
+        return i18n.Msg(
+            "status.hold.restart_run",
+            side=held.run.side,
+            target=i18n.Temp(held.run.target_f, unit),
+            stop=i18n.Temp(held.run.stop_f, unit),
+        )
     if held.heat and held.cool:
         key = "status.hold.safety_both_lc" if lowercase else "status.hold.safety_both"
         return i18n.Msg(key, range=_hold_band_range_msg(band, unit))
@@ -3040,20 +3056,150 @@ class AutomationEngine:
         return away_off_sources(config, occupancy_mode, main=main, second=router.second if router is not None else None)
 
     def _full_off_set(self, occupancy_mode: str) -> frozenset[str]:
-        """The thermostats set to completely off for ``occupancy_mode`` (entity ids; Issue #1985)."""
+        """The thermostats really off for ``occupancy_mode`` (entity ids; Issue #1985): set to completely off, or to
+        restart past a safe temperature while the room is inside them (``_restart_state``)."""
+        full, restart = self._choice_sets(occupancy_mode)
+        return full if not restart or self._restart_state(occupancy_mode).families else full | restart
+
+    def _choice_sets(self, occupancy_mode: str) -> tuple[frozenset[str], frozenset[str]]:
+        """``(completely off, off with a restart)`` for ``occupancy_mode``, by the choices alone (entity ids)."""
         config = getattr(self, "config", None)
         if not isinstance(config, dict):
-            return frozenset()
+            return frozenset(), frozenset()
         router = self.source_router
         try:
             main = self.main_climate_entity
         except AttributeError:
-            return frozenset()
-        return full_off_sources(config, occupancy_mode, main=main, second=router.second if router is not None else None)
+            return frozenset(), frozenset()
+        second = router.second if router is not None else None
+        return (
+            full_off_sources(config, occupancy_mode, main=main, second=second),
+            restart_sources(config, occupancy_mode, main=main, second=second),
+        )
+
+    #: Issue #1985: what the choice "Off, restarts past a safe temperature" does now (``safety_hold.next_restart``).
+    #: None: not decided yet, the live room temperature decides (just left, or a restart of Home Assistant: in memory
+    #: only on purpose). Stepped by ``step_away_restart``.
+    _away_restart: RestartState | None = None
+
+    def _restart_state(self, occupancy_mode: str) -> RestartState:
+        """The restart choice's state for ``occupancy_mode``; really off when that is not in force now (a plan)."""
+        occ = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
+        if occupancy_mode != occ or not self._away_off_in_force(occ):
+            return RestartState()
+        return self._away_restart if self._away_restart is not None else self._decide_restart(None)
+
+    def _decide_restart(self, prev: RestartState | None) -> RestartState:
+        """``next_restart`` with the zone's inputs now (read-only). Off sources that another thermostat of the zone can
+        stand in for are not started: the other one heats (cools), as with Off."""
+        occ = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
+        full, restart = self._choice_sets(occ)
+        router = self.source_router
+        if router is not None:
+            views, caps = self._source_views(router), self._capability_views(router)
+        else:
+            main = self.main_climate_entity
+            views = caps = {main: SourceView.from_state(main, self.hass.states.get(main))}
+        guards = [v for e, v in views.items() if e not in full | restart and v.available]
+        guarded = frozenset(f for f in FAMILY_MODES if any(v.can_do(f) for v in guards))
+        able = frozenset(
+            f for f in FAMILY_MODES if any(caps[e].can_do(f) for e in restart if e in views and views[e].available)
+        )
+        limits = safety_limits(self.config)
+        return next_restart(
+            prev,
+            room_f=self._restart_room_f(router, views),
+            limits_f=(limits.low_f, limits.high_f),
+            can_start=frozenset() if self._paused_by_door else able - guarded,
+            guarded=guarded,
+            stops_f=(self._restart_run("heat").stop_f, self._restart_run("cool").stop_f),
+            action=self.zone_hvac_action(),
+            now=dt_util.now(),
+            min_on_s=float(
+                self.config.get(CONF_COMFORT_MODE_SWITCH_MIN_INTERVAL_S, COMFORT_MODE_SWITCH_MIN_INTERVAL_S)
+            ),
+        )
+
+    def _restart_run(self, side: str) -> RestartRun:
+        """The run of the restart choice on ``side`` (``safety_hold.restart_run``), capped at the Away (Vacation)
+        temperature in force: the band without any hold or high-cost widening."""
+        limits = safety_limits(self.config)
+        limit = limits.low_f if side == "heat" else limits.high_f
+        c = getattr(self, "_current_classification", None)
+        if c is None:
+            return restart_run(side, limit, limit)
+        occ = str(getattr(self, "_occupancy_mode", OCCUPANCY_HOME))
+        band = resolve_active_band(c, self.config, occupancy_mode=occ, now=dt_util.now(), safety_hold=None)
+        return restart_run(side, limit, band.floor if side == "heat" else band.ceiling)
+
+    def restart_run_now(self) -> RestartRun | None:
+        """The run in force of a thermostat that is off while nobody is home and restarted past a safe temperature;
+        None while it is off, and while the room cannot be read (it then holds the safe temperatures)."""
+        occ = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
+        if not self._choice_sets(occ)[1]:
+            return None
+        side = {RESTART_LOW: "heat", RESTART_HIGH: "cool"}.get(str(self._restart_state(occ).why))
+        return self._restart_run(side) if side is not None else None
+
+    def _restart_room_f(self, router: SourceRouter | None, views: Mapping[str, SourceView]) -> float | None:
+        """The room temperature the restart choice reads: the zone's, else what an answering thermostat reports."""
+        room = self._get_indoor_temp_f()
+        if room is not None or router is None:
+            return room
+        answering = [e for e in router.sources if views[e].available]
+        return first_thermostat_room_f(self.hass, answering, self._temp_unit)
+
+    def _restart_payload(self, occupancy_mode: str, roles: list[str]) -> dict[str, Any] | None:
+        """The ``restart`` part of the ``occupancy_setback`` row (None without that choice): which thermostats have it
+        (roles), why they run now (``why``: None while off), the reading that started them, the limits and, for a run,
+        what the thermostat is set to and the room temperature that ends it, °F."""
+        entities = self._choice_sets(occupancy_mode)[1]
+        router = self.source_router
+        second = router.second if router is not None else None
+        mine = [r for r in roles if (self.main_climate_entity if r == "main" else second) in entities]
+        if not mine:
+            return None
+        state = self._restart_state(occupancy_mode)
+        run = self.restart_run_now()
+        limits = safety_limits(self.config)
+        return {
+            "sources": mine,
+            "why": state.why,
+            "room_f": state.room_f,
+            "low_f": limits.low_f,
+            "high_f": limits.high_f,
+            **({"target_f": run.target_f, "stop_f": run.stop_f} if run is not None else {}),
+        }
+
+    def step_away_restart(self) -> tuple[RestartState | None, bool]:
+        """One step of the restart choice (each indoor reading and each update): ``(state, whether the thermostats must
+        be planned again)``. State None: the choice is not in force. Nothing changes in observe-only, nor while a change
+        made by hand is respected (its end is followed by a step)."""
+        occ = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
+        if not self._choice_sets(occ)[1] or not self._away_off_in_force(occ):
+            self._away_restart = None
+            return None, False
+        prev = self._away_restart
+        if self.dry_run or self._manual_override_active or self._override_confirm_pending:
+            return prev, False
+        state = self._away_restart = self._decide_restart(prev)
+        changed = (state.families, state.why) != (
+            (prev.families, prev.why) if prev is not None else (frozenset(), None)
+        )
+        if changed:
+            _LOGGER.info(
+                "Off with a restart: %s (why=%s, room=%s, zone=%s)",
+                f"started for {sorted(state.families)}" if state.families else "really off again",
+                state.why,
+                state.room_f,
+                self.climate_entity,
+            )
+        return state, changed
 
     def full_off_now(self) -> frozenset[str]:
-        """The thermostats completely off right now (entity ids): Climate Advisor never starts one. Empty at home,
-        with guests, before the away timer ends and while the house gets ready for an arrival. Never raises."""
+        """The thermostats really off right now (entity ids), so Climate Advisor starts none of them: completely off, or
+        off with a restart while the room is inside the safe temperatures. Empty at home, with guests, before the away
+        timer ends and while the house gets ready for an arrival. Never raises."""
         try:
             occ = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
             full = self._full_off_set(occ)
@@ -3076,12 +3222,20 @@ class AutomationEngine:
             return False
 
     def full_off_families(self) -> frozenset[str]:
-        """The families (heat / cool) the zone loses while its completely-off thermostats are off (Issue #1985)."""
-        full = self.full_off_now()
-        if not full:
+        """The families (heat / cool) the zone loses while its completely-off thermostats are off (Issue #1985), and
+        the side a restart choice does not run: past the lowest safe temperature it heats, it never cools."""
+        try:
+            occ = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
+            full, restart = self._choice_sets(occ)
+            if not full | restart or not self._away_off_in_force(occ):
+                return frozenset()
+            off = restart_off(full, restart, self._restart_state(occ) if restart else RestartState())
+        except Exception:  # noqa: BLE001 - a policy read must never break a command
+            _LOGGER.warning("Completely off: read failed", exc_info=True)
             return frozenset()
         router = self.source_router
-        return families_lost_to_full_off(full, self._capability_views(router) if router is not None else {})
+        views = self._capability_views(router) if router is not None else {}
+        return frozenset(f for f, entities in off.items() if f in families_lost_to_full_off(entities, views))
 
     def _capability_views(self, router: SourceRouter) -> dict[str, SourceView]:
         """Both thermostats with the modes they can do: an unavailable one keeps the modes it reported last."""
@@ -3180,6 +3334,9 @@ class AutomationEngine:
         occ = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
         try:
             away = self._away_off_hold_for(occ, planned=False)  # the away hold follows the live occupancy
+            run = self.restart_run_now() if away is not None else None
+            if away is not None and run is not None and (away.heat if run.side == "heat" else away.cool):
+                away = replace(away, run=run)
         except Exception:  # noqa: BLE001 - a display / band read must never break
             _LOGGER.debug("Away off: hold read failed", exc_info=True)
             away = None
@@ -3263,7 +3420,11 @@ class AutomationEngine:
     def away_off_view(self) -> dict[str, Any] | None:
         """The "When away" state for Status, describe_zone and diagnostics (None when nothing is Off now):
         ``sources_off`` (entity ids), ``roles``, ``held`` (``heat`` / ``cool`` / ``both`` / None), and, only while a
-        thermostat is completely off, ``full_off`` (entity ids) and ``unprotected`` (the families nothing can do)."""
+        thermostat is really off, ``full_off`` (entity ids) and ``unprotected`` (the families nothing can do), and, only
+        with a thermostat that restarts past a safe temperature, ``restart`` (``sources``, ``why`` it runs now: ``low``
+        / ``high`` / ``unread``, None while off, ``room_f``, the reading that started it, and for a
+        run ``target_f``, what it is set to, and
+        ``stop_f``, the room temperature that ends it)."""
         roles = self.away_off_roles()
         if not roles:
             return None
@@ -3282,6 +3443,17 @@ class AutomationEngine:
             zone = self._zone_capability()
             view["full_off"] = [e for e in view["sources_off"] if e in full]
             view["unprotected"] = [f for f in zc.FAMILIES if zone.family(f).reason == zc.REASON_AWAY_OFF]
+        occ = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
+        restart = self._choice_sets(occ)[1]
+        if restart:
+            state = self._restart_state(occ)
+            run = self.restart_run_now()
+            view["restart"] = {
+                "sources": [e for e in view["sources_off"] if e in restart],
+                "why": state.why,  # None while off
+                "room_f": state.room_f,
+                **({"target_f": run.target_f, "stop_f": run.stop_f} if run is not None else {}),
+            }
         return view
 
     def _source_name(self, entity_id: str) -> str:
@@ -4479,6 +4651,8 @@ class AutomationEngine:
                 self._away_setback_sent = False  # Issue #1425: a new away period; nothing sent for it yet
         if mode != OCCUPANCY_AWAY:
             self._away_setback_pending = False  # Issue #1433: only an Away waits for the away timer
+        if mode not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
+            self._away_restart = None  # Issue #1985: the next absence is decided from the room temperature then
         self._occupancy_mode = mode
 
     def set_away_setback_pending(self, pending: bool) -> None:
@@ -22285,6 +22459,7 @@ class AutomationEngine:
         ]
         _held = _engine_safety_hold(self)
         _held_edges = _held.edges if _held is not None else None
+        _restart = self._restart_payload(_occ_mode_const, _off_roles)
         _sig = (
             *_sig,
             _write_fields["outcome"],
@@ -22292,6 +22467,7 @@ class AutomationEngine:
             tuple(_off_roles),
             tuple(_full_roles),
             _held_edges,
+            *((_restart["why"],) if _restart else ()),
         )
         if self._emit_event_callback and not self._recent_duplicate("occupancy_setback", _sig, window_seconds=600):
             _payload: dict[str, Any] = {
@@ -22309,6 +22485,8 @@ class AutomationEngine:
                 _payload["safety_hold"] = _held_edges
             if _full_roles:
                 _payload["sources_full_off"] = _full_roles
+            if _restart:
+                _payload["restart"] = _restart
             if _bank_write is not None:
                 _payload.update(
                     {
@@ -23422,7 +23600,7 @@ class AutomationEngine:
         if data.get("hvac_mode") == "off" or data.get("entity_id") not in self.full_off_now():
             return False
         _LOGGER.info(
-            "Not sent: %s is completely off while nobody is home (climate.%s %s)",
+            "Not sent: %s is off while nobody is home (climate.%s %s)",
             data.get("entity_id"),
             service,
             {k: v for k, v in data.items() if k != "entity_id"},

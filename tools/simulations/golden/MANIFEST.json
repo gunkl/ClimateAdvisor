@@ -1202,5 +1202,30 @@
     "sha256": "9cf038fc8a142480e969b4169f40108b5652e9be3ad679a5f7ef8a79cb15f251",
     "signed": "2026-12-25",
     "issue": 891
+  },
+  "off_restart_above_safe_maximum_1985": {
+    "sha256": "f7bc7c4d1a35ecab32bc0bf044043b8b441bd14b5c5ec34d069cfc232bfd72cb",
+    "signed": "2026-12-26",
+    "issue": 1985
+  },
+  "off_restart_below_safe_minimum_1985": {
+    "sha256": "711d9b2ea6c0ccb43653e58aa978f4c9d0bcd6fe2d7564c3d52a9dc5ca1a8bf9",
+    "signed": "2026-12-26",
+    "issue": 1985
+  },
+  "off_restart_off_again_after_margin_1985": {
+    "sha256": "7dd8e336c2fd598b975c2ad31aa2cb16f92091eb5777a6e30c7dba68e9e49824",
+    "signed": "2026-12-26",
+    "issue": 1985
+  },
+  "off_restart_stays_off_inside_limits_1985": {
+    "sha256": "f31f734ea354acb8d1bb3480c308d91b142f5196a8cd5f1e7ea396ca27d7f1a4",
+    "signed": "2026-12-26",
+    "issue": 1985
+  },
+  "off_restart_steady_cold_separate_runs_1985": {
+    "sha256": "550990b7e342d4a7a5e320920d1b393477edebe97b058eeaecaa467d3f623481",
+    "signed": "2026-12-26",
+    "issue": 1985
   }
 }

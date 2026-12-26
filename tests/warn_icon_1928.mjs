@@ -68,4 +68,60 @@ await check('CAWarn.info and CAWarn.tip share the tooltip: a real button, an esc
   assert.match(sb.CAWarn.css, /\.wi-tip\{position:fixed/);
 });
 
+// Issue #1985: a thermostat that is really off with nobody home. The triangle says what is not protected, and the Status
+// line then leaves its own "no protection from ..." out.
+async function bootTab(file) {
+  const rt = loadRuntime({});
+  await rt.CAI18N.init({});
+  const sb = rt.sandbox;
+  sb.addEventListener = () => {};
+  sb.CAI18N = rt.CAI18N;
+  for (const f of ['ca_warn.js', 'nd_core.js']) vm.runInContext(fs.readFileSync(path.join(FRONTEND, f), 'utf8'), sb, { filename: f });
+  const mods = {}, els = {}, any = () => new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => '' : any()), set: () => true, apply: () => any() });
+  Object.assign(sb.ND, { register: (name, mod) => { mods[name] = mod; }, on() {}, $: (id) => (els[id] = els[id] || new Proxy({ innerHTML: '', value: '', checked: false }, { get: (o, k) => (k in o ? o[k] : any()) })) });
+  sb.document = { getElementById: sb.ND.$, querySelectorAll: () => [], querySelector: () => null, createElement: any, addEventListener() {} };
+  vm.runInContext(fs.readFileSync(path.join(FRONTEND, file), 'utf8'), sb, { filename: file });
+  return { ND: sb.ND, mods, els };
+}
+const fullOff = (gap) => ({ key: 'status.hold.full_off_all_lc', params: { gap } });
+
+await check('Status: Completely off shows the triangle and never the same words twice', async () => {
+  const W = (await bootTab('nd_status.js')).ND.statusWords;
+  const warn = [{ key: 'status.hold.warn_full_off', params: { side: 'heat' } }];
+  const d = { status_code: 'away_full_off', automation_status_msg: fullOff('heat'), away_off_warnings: warn };
+  assert.equal(W.automationPhrase(d), 'completely off while nobody is home');
+  assert.match(W.awayOffTriangle(d), /The system will not protect the home from freezing while nobody is home\./);
+  // the same line inside the fan-request wrapper
+  const wrapped = { key: 'status.auto.with_fan_requests', params: { base: { $t: 'msg', ...fullOff('heat') }, requests: '' } };
+  assert.doesNotMatch(W.automationPhrase({ ...d, automation_status_msg: wrapped }), /no protection/);
+  // without a triangle the words stay in the line
+  const bare = { ...d, away_off_warnings: [] };
+  assert.match(W.automationPhrase(bare), /no protection from freezing/);
+  assert.equal(W.awayOffTriangle(bare), '');
+  // another status never shows it
+  assert.equal(W.awayOffTriangle({ status_code: 'active_away', away_off_warnings: warn }), '');
+});
+
+await check('Status: off with a restart names Home Assistant and Wi-Fi', async () => {
+  const W = (await bootTab('nd_status.js')).ND.statusWords;
+  const d = { status_code: 'away_restart_off', automation_status_msg: { key: 'status.hold.restart_off_lc', params: { named: 'no', sources: '', side: 'heat', low: '60°F', high: '85°F', has_rest: 'no', rest: '' } },
+    away_off_warnings: [{ key: 'status.hold.warn_restart', params: { side: 'both' } }] };
+  assert.equal(W.automationPhrase(d), 'off while nobody is home — restarts if the room goes below 60°F');
+  assert.match(W.awayOffTriangle(d), /If Home Assistant or Wi-Fi is down, nothing restarts the thermostat/);
+});
+
+await check('Settings: the triangle is beside a choice that leaves the home unprotected, and beside no other', async () => {
+  const { ND, mods, els } = await bootTab('nd_settings.js');
+  const row = async (key, value) => {
+    ND.api = async (p) => (p.startsWith('config') ? { settings: [{ key, value }] } : p.startsWith('settings_extra') ? {} : {});
+    await mods.settings.refresh();
+    return els['set-groups'].innerHTML;
+  };
+  for (const key of ['away_strategy_main', 'away_strategy_second']) {
+    assert.match(await row(key, 'full_off_vacation'), /role="tooltip"[^>]*>The system will not protect the home from freezing or overheating while nobody is home\.</);
+    assert.match(await row(key, 'off_restart_away_vacation'), /role="tooltip"[^>]*>If Home Assistant or Wi-Fi is down, nothing restarts the thermostat, so nothing protects the home from freezing or overheating\.</);
+    for (const v of ['off_vacation', 'off_away_vacation', 'setback']) assert.doesNotMatch(await row(key, v), /role="tooltip"/);
+  }
+});
+
 console.log('warn_icon_1928: ' + n + ' checks passed');

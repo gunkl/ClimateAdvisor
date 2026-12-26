@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.135] — 2026-12-26
+
+### Changed
+- **#1943: Home Assistant's assistant answers more questions about high-cost hours.** Ask "Skip the peak hours on holidays", "Get my peak hours from a sensor" or "Can it work with day-ahead prices?" and it explains how to set that up. It also says why the hours you typed are used instead of your sensor's, and why a short expensive period is skipped. "TOU only in winter months" now finds the time-of-use help.
+
 ## [1.0.134] — 2026-12-25
 
 ### Added

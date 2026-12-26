@@ -4,7 +4,7 @@
   "source": "Issue #1985: off while nobody is home, restarted past a safe temperature",
   "use_coordinator": true,
   "skip_startup_coalesce": true,
-  "description": "A single heat pump set to Off with a restart, on a cold day: the room falls to 54 F, below the lowest safe temperature (55 F), and heating starts again at 55 F.",
+  "description": "A single heat pump set to Off with a restart, on a cold day: the room falls to 54 F, below the lowest safe temperature (55 F), and heating starts again, set to 60.4 F so the run really ends.",
   "config": {
     "comfort_heat": 68.0,
     "comfort_cool": 75.0,
@@ -80,8 +80,8 @@
     {
       "at": "2026-01-14T15:20:00",
       "expect": "commanded_setpoint_at",
-      "value": 55.0,
-      "reason": "It holds the lowest safe temperature, not the Away temperature",
+      "value": 60.4,
+      "reason": "Set past the stop point (58.6 F), below the Away temperature (62 F)",
       "track": "integration"
     }
   ],
@@ -90,6 +90,6 @@
   ],
   "verdict": {
     "type": "positive",
-    "summary": "A single heat pump set to Off with a restart, on a cold day: the room falls to 54 F, below the lowest safe temperature (55 F), and heating starts again at 55 F."
+    "summary": "A single heat pump set to Off with a restart, on a cold day: the room falls to 54 F, below the lowest safe temperature (55 F), and heating starts again, set to 60.4 F so the run really ends."
   }
 }

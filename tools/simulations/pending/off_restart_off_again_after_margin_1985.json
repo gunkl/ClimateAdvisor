@@ -4,7 +4,7 @@
   "source": "Issue #1985: off while nobody is home, restarted past a safe temperature",
   "use_coordinator": true,
   "skip_startup_coalesce": true,
-  "description": "A heat pump restarted below the lowest safe temperature (55 F) runs on at 55.5 F and is turned off again once the room is well back inside (57.5 F).",
+  "description": "A heat pump restarted below the lowest safe temperature (55 F) runs on at 57 F and is turned off again once the room is well back inside (59 F).",
   "config": {
     "comfort_heat": 68.0,
     "comfort_cool": 75.0,
@@ -52,13 +52,13 @@
     {
       "time": "2026-01-14T13:00:00",
       "type": "temp_update",
-      "indoor_f": 55.5,
+      "indoor_f": 57.0,
       "outdoor_f": 15.0
     },
     {
       "time": "2026-01-14T15:00:00",
       "type": "temp_update",
-      "indoor_f": 57.5,
+      "indoor_f": 59.0,
       "outdoor_f": 15.0
     }
   ],
@@ -79,7 +79,7 @@
       "since": "2026-01-14T12:20:00",
       "expect": "hvac_mode_writes",
       "values": [],
-      "reason": "55.5 F is not far enough back: no rapid on and off",
+      "reason": "57 F is short of the stop point (58.6 F): the run goes on",
       "track": "integration"
     },
     {
@@ -89,7 +89,7 @@
       "values": [
         "off"
       ],
-      "reason": "Back inside by the margin: really off again",
+      "reason": "Past the stop point: really off again",
       "track": "integration"
     }
   ],
@@ -98,6 +98,6 @@
   ],
   "verdict": {
     "type": "positive",
-    "summary": "A heat pump restarted below the lowest safe temperature (55 F) runs on at 55.5 F and is turned off again once the room is well back inside (57.5 F)."
+    "summary": "A heat pump restarted below the lowest safe temperature (55 F) runs on at 57 F and is turned off again once the room is well back inside (59 F)."
   }
 }

@@ -1,15 +1,15 @@
 """Real-HA tests for Issue #1985: off while nobody is home, restarted past a safe temperature.
 
 Occupant story: on vacation the heat pump is really off, so its compressor does not keep starting and stopping. When the
-house falls below the lowest safe temperature Home Assistant starts it again, and turns it off once the house is safely
-back inside. A restart of Home Assistant goes by the room as it is then.
+house falls below the lowest safe temperature Home Assistant starts it again for one real run past it, then turns it off. A restart of Home Assistant goes by the room as it is then.
 """
 
 from __future__ import annotations
 
 import pytest
 
-from custom_components.climate_advisor.safety_hold import RESTART_LOW, RESTART_RELEASE_MARGIN_F
+from custom_components.climate_advisor import llm
+from custom_components.climate_advisor.safety_hold import RESTART_LOW
 from tests_ha.test_away_full_off_1985 import _COLD, _VAC, _starts
 
 pytestmark = pytest.mark.house
@@ -41,10 +41,15 @@ async def test_really_off_then_restarted_below_the_safe_temperature_then_off_aga
 
     assert _LOW - 2.0 < await run_until("heat", hours=12) < _LOW, "started as soon as the room passed the limit"
     assert house.coordinator.automation_engine._away_restart.why == RESTART_LOW
-    # a mild spell warms the house well back inside the safe temperatures: really off again
-    house.set_outdoor(75.0, high_f=78.0, low_f=70.0)
+    run = house.coordinator.automation_engine.restart_run_now()
+    assert run is not None and _LOW + 1.0 < run.stop_f < run.target_f
+    status = llm._describe(house.hass, house.ca_entry, {})["away_off"]
+    assert status["restarted_target"] == round(run.target_f, 1) and status["off_again_at"] == round(run.stop_f, 1)
+    # steady cold: the heating itself brings the room to the stop point, and it is really off again
+    house.set_outdoor(45.0, high_f=47.0, low_f=43.0)
     await run_until("off", hours=24)
-    assert house.thermostat.indoor_f >= _LOW + RESTART_RELEASE_MARGIN_F
+    assert house.thermostat.indoor_f >= run.stop_f - 0.5
+    await run_until("heat", hours=24)  # and one more run when the room is cold again
 
 
 @pytest.mark.parametrize(("indoor_f", "mode"), [(66.0, "off"), (58.0, "heat")])

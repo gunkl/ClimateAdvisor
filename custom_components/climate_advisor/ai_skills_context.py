@@ -2567,18 +2567,19 @@ def _render_occupancy_setback(p: dict, unit: str) -> tuple[Cell, Cell]:
     if restart:
         temps = {
             k: _tp(float(restart[f"{k}_f"]), unit, 1) if restart.get(f"{k}_f") is not None else ""
-            for k in ("room", "low", "high")
+            for k in ("room", "low", "high", "target", "stop")
         }
         label = _m(
             "occupancy_setback_restart",
             label=label,
             sources=restart["sources"][0] if len(restart["sources"]) == 1 else "both",
             why=restart.get("why") or "off",
+            run=_yn(restart.get("target_f") is not None),  # a row from before 1.0.137 has no target
             **temps,
         )
     if (full or restart) and p.get("held_reason") == "no_capable_mode":
         return label, ""  # nothing in the zone holds the band, by the user's choice: not a failed write
-    if p.get("safety_hold"):
+    if p.get("safety_hold") and not (restart and restart.get("target_f") is not None):  # a run is not held there
         settings = _m("occupancy_setback_safety_hold", band=settings)
     return _band_write_not_sent(label, p), settings
 

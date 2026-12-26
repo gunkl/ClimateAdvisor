@@ -933,6 +933,9 @@ def _away_off(
             "high": "room above the highest safe temperature",
             "unread": "room temperature cannot be read",
         }.get(str(view["restart"]["why"]))
+        for key, name in (("target_f", "restarted_target"), ("stop_f", "off_again_at")):
+            if view["restart"].get(key) is not None:
+                out[name] = display_temp(view["restart"][key], unit)
         if "never_started" in out:
             out["never_started"] = [r for r in out["never_started"] if r not in mine]
     return out

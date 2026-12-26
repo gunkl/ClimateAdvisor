@@ -2,8 +2,8 @@
 
 Occupant story (Sergio): on vacation his Daikins must really be off, because in heat at the lowest safe temperature
 their compressors keep starting and stopping. The house must still not freeze: once the room is below the lowest safe
-temperature (60 °F here) the thermostat is started and holds it, and it is really off again when the room is back
-inside. Past the highest (85 °F) it cools. Nothing restarts it while Home Assistant or Wi-Fi is down, so the form asks
+temperature (60 °F here) the thermostat is started and warms it a little past that, then it is really off again for
+hours. Past the highest (85 °F) it cools. Nothing restarts it while Home Assistant or Wi-Fi is down, so the form asks
 twice and the Status tab shows the warning triangle.
 """
 
@@ -73,7 +73,7 @@ def test_when_a_choice_restarts(strategy, away, vacation):
         assert sh.off_while(strategy, "vacation") and not sh.full_off_while(strategy, "vacation")
 
 
-def _next(prev, room, *, after=0.0, can=BOTH, guarded=frozenset()):
+def _next(prev, room, *, after=0.0, can=BOTH, guarded=frozenset(), action=None):
     return sh.next_restart(
         prev,
         room_f=room,
@@ -81,7 +81,9 @@ def _next(prev, room, *, after=0.0, can=BOTH, guarded=frozenset()):
         can_start=can,
         guarded=guarded,
         now=NOW + timedelta(seconds=after),
+        stops_f=(63.6, 81.4),
         min_on_s=600.0,
+        action=action,
     )
 
 
@@ -101,12 +103,51 @@ def test_the_room_alone_decides_at_first(room, families, why):
     assert state.families == families and state.why == why
 
 
-@pytest.mark.parametrize(("start", "inside", "back"), [(59.0, 61.7, 61.8), (86.0, 83.3, 83.2)])
+@pytest.mark.parametrize(("start", "inside", "back"), [(59.0, 63.5, 63.6), (86.0, 81.5, 81.4)])
 def test_it_stops_only_well_inside_and_not_before_the_least_time(start, inside, back):
     on = _next(None, start)
     assert _next(on, back, after=599) == on
     assert _next(on, inside, after=3600) == on
     assert _next(on, back, after=600).families == frozenset()
+
+
+@pytest.mark.parametrize(
+    ("side", "limit", "cap", "target", "stop"),
+    [
+        ("heat", 60.0, 70.0, 65.4, 63.6),  # room to run: the full run
+        ("heat", 60.0, 64.0, 64.0, 62.2),  # never above the Away temperature
+        ("heat", 60.0, 63.0, 63.0, 61.5),  # little room: the stop is halfway
+        ("heat", 60.0, 60.0, 62.7, 61.35),  # none (blank safe temperature): the least run
+        ("heat", 60.0, 57.0, 62.7, 61.35),
+        ("cool", 85.0, 75.0, 79.6, 81.4),
+        ("cool", 85.0, 81.0, 81.0, 82.8),
+        ("cool", 85.0, 85.0, 82.3, 83.65),
+    ],
+)
+def test_a_run_is_capped_at_the_away_temperature_but_always_possible(side, limit, cap, target, stop):
+    run = sh.restart_run(side, limit, cap)
+    assert (run.target_f, run.stop_f) == (pytest.approx(target), pytest.approx(stop))
+
+
+def test_a_thermostat_that_settles_short_ends_its_run_by_itself():
+    on = _next(None, 59.0)
+    assert _next(on, 61.0, after=900, action="idle").families  # it never reported heating: it may never do
+    ran = _next(on, 59.0, after=60, action="heating")
+    assert ran.ran and _next(ran, 61.0, after=900, action="heating").families
+    assert _next(ran, 60.0, after=900, action="idle").families  # not back inside yet
+    assert not _next(ran, 61.0, after=900, action="idle").families
+    hot = _next(_next(None, 86.0), 86.0, after=60, action="cooling")
+    assert not _next(hot, 84.0, after=900, action="idle").families
+
+
+def test_a_hold_on_the_same_side_wins_over_a_run():
+    run = sh.restart_run("heat", 60.0, 70.0)
+    away = sh.SafetyHold(heat=True, cool=True, reasons=(sh.HOLD_AWAY_OFF,), run=run)
+    assert sh.held_edges(62.0, 80.0, away, (60.0, 85.0)) == (65.4, 85.0) and away.edges == "cool"
+    for other in (sh.peak_off_hold("heat"), sh.SafetyHold(heat=True, reasons=(sh.HOLD_LINKED,))):
+        for merged in (away.merge(other), other.merge(away)):
+            assert merged.run is None and sh.held_edges(62.0, 80.0, merged, (60.0, 85.0)) == (60.0, 85.0)
+    assert away.merge(sh.peak_off_hold("cool")).run == run
 
 
 def test_past_the_other_side_it_changes_over_after_the_least_time():
@@ -160,41 +201,44 @@ def test_really_off_inside_the_safe_temperatures(strategy, mode):
     assert _status(coord) == "off while nobody is home — restarts if the room goes below 60°F or above 85°F"
 
 
-def test_below_the_lowest_safe_temperature_it_heats_to_it_and_stops_again():
-    coord, hass, scheduler = _one(away_strategy_main=RESTART)
+def test_below_the_lowest_safe_temperature_it_heats_past_it_and_stops_again():
+    coord, hass, scheduler = _one(away_strategy_main=RESTART, vacation_heat=68.0, vacation_cool=76.0)
     _occupancy(coord, scheduler, "vacation")
     start = len(hass.action_log)
     _read(coord, hass, scheduler, 59.0, state="off")
     sent = [s for s in _sent(hass, DAIKIN, start) if s[1] is not None]
-    assert sent and sent[-1][1] == pytest.approx(60.0, abs=0.6)
+    assert sent and sent[-1][1] == pytest.approx(65.4)  # above the limit, or the room never gets back to the stop
     assert ("set_hvac_mode", "heat") in _to(hass, DAIKIN, start) or sent[-1][0] == "heat"
     assert not any(m == "cool" for m, _t in _sent(hass, DAIKIN, start))
     ae = coord.automation_engine
     assert ae.full_off_now() == frozenset() and ae.full_off_families() == {"cool"}
-    assert _status(coord).startswith("restarted while nobody is home — the room went below 60°F")
+    assert _status(coord) == (
+        "restarted while nobody is home — the room went below 60°F; it is set to 65°F and turns off again at 64°F"
+    )
     # inside the margin, and before the least time: it keeps running
     start = len(hass.action_log)
-    _read(coord, hass, scheduler, 62.5, state="heat", wait=60)
-    _read(coord, hass, scheduler, 61.0, state="heat", wait=1200)
+    _read(coord, hass, scheduler, 64.0, state="heat", wait=60)
+    _read(coord, hass, scheduler, 63.0, state="heat", wait=1200)
     assert ("set_hvac_mode", "off") not in _to(hass, DAIKIN, start)
-    _read(coord, hass, scheduler, 62.0, state="heat")
+    _read(coord, hass, scheduler, 64.0, state="heat")
     assert ("set_hvac_mode", "off") in _to(hass, DAIKIN, start)
     assert ae.full_off_now() == {DAIKIN}
 
 
 def test_above_the_highest_safe_temperature_it_cools():
-    coord, hass, scheduler = _one(away_strategy_main=RESTART)
+    coord, hass, scheduler = _one(away_strategy_main=RESTART, vacation_heat=68.0, vacation_cool=76.0)
     _occupancy(coord, scheduler, "vacation")
     start = len(hass.action_log)
     # a cold day (heating family) with an overheated house: still only cooling may start
     _read(coord, hass, scheduler, 86.0, state="off")
     sent = _sent(hass, DAIKIN, start)
     assert any(m == "cool" for m, _t in sent) and not any(m == "heat" for m, _t in sent)
-    assert [t for _m, t in sent if t is not None][-1] == pytest.approx(85.0, abs=0.6)
+    assert [t for _m, t in sent if t is not None][-1] == pytest.approx(79.6)
     assert coord.automation_engine.full_off_families() == {"heat"}
     assert "above 85°F" in _status(coord)
-    _read(coord, hass, scheduler, 83.0, state="cool", wait=700)
-    _read(coord, hass, scheduler, 83.0, state="cool")
+    _read(coord, hass, scheduler, 82.0, state="cool", wait=700)
+    assert coord.automation_engine.full_off_now() == frozenset()
+    _read(coord, hass, scheduler, 81.0, state="cool")
     assert coord.automation_engine.full_off_now() == {DAIKIN}
 
 
@@ -359,6 +403,56 @@ def test_blank_safe_temperatures_use_the_vacation_ones():
     assert coord.automation_engine.full_off_now() == frozenset()
 
 
+def _house(*, two: bool, celsius: bool = False, short_f: float = 0.0, hours: int = 48, **config):
+    """Steady cold with a simple house around the real coordinator: the minutes of every run and of every time off.
+    The thermostat works in whole degrees, and settles ``short_f`` under its setpoint."""
+    unit = {"temp_unit": "celsius"} if celsius else {}
+    other = {"away_strategy_second": RESTART} if two else {}
+    coord, hass, scheduler = (_two if two else _one)(away_strategy_main=RESTART, **unit, **other, **config)
+    show = (lambda f: round((f - 32) * 5 / 9)) if celsius else round
+    fahrenheit = (lambda v: v * 9 / 5 + 32) if celsius else float
+    room, heating, setpoint, since, runs, offs = 61.0, False, None, 0, [], []
+    entities = [DAIKIN, BOILER] if two else [DAIKIN]
+    mode = dict.fromkeys(entities, "off")
+    _occupancy(coord, scheduler, "vacation")
+    seen = len(hass.action_log)
+    on = False
+    with scheduler.installed():
+        for minute in range(0, hours * 60, 3):
+            for call in hass.action_log[seen:]:
+                data = call["data"]
+                if call["domain"] == "climate" and data.get("entity_id") in mode:
+                    mode[data["entity_id"]] = data.get("hvac_mode") or mode[data["entity_id"]]
+                    setpoint = data.get("temperature", setpoint)
+            seen = len(hass.action_log)
+            if ("heat" in mode.values()) is not on:
+                (runs if on else offs).append(minute - since)
+                on, since = not on, minute
+            goal = fahrenheit(round(setpoint)) - short_f if on and setpoint is not None else None
+            heating = goal is not None and room < (goal if heating else goal - 1.0)
+            room += (0.025 * (20.0 - room) + (5.0 if heating else 0.0)) / 20
+            for e in entities:
+                attrs = {"hvac_modes": BOILER_MODES if e == BOILER else SPLIT_MODES, "temperature": setpoint}
+                attrs["hvac_action"] = ("heating" if heating else "idle") if mode[e] == "heat" else "off"
+                hass.states.async_set(e, mode[e], {**attrs, "current_temperature": show(room)})
+            scheduler.advance_by(1)
+            asyncio.run(coord._async_source_hold_check("house"))
+            scheduler.advance_by(179)
+    return runs, offs[1:]
+
+
+@pytest.mark.parametrize("two", [False, True])
+@pytest.mark.parametrize(
+    ("celsius", "short_f", "vacation_heat"),
+    [(False, 0.0, 68.0), (False, 1.0, 68.0), (False, 1.0, 60.0), (True, 0.0, 68.0), (True, 1.0, 60.0)],
+)
+def test_steady_cold_gives_separate_runs_with_hours_off(two, celsius, short_f, vacation_heat):
+    runs, offs = _house(two=two, celsius=celsius, short_f=short_f, vacation_heat=vacation_heat)
+    assert 4 <= len(runs) <= 24, "separate runs, neither one endless hold nor rapid cycling"
+    assert min(runs) >= 15 and max(runs) <= 120
+    assert min(offs) >= 45
+
+
 # ------------------------------------------------------------------------------------------------- two thermostats
 
 
@@ -465,9 +559,13 @@ def test_the_activity_rows_say_off_then_restarted_and_why():
     )
     assert settings == ""
     _read(coord, hass, scheduler, 59.0, state="off")
-    label, _settings = ctx._render_occupancy_setback(_rows(coord)[-1], "fahrenheit")
+    label, settings = ctx._render_occupancy_setback(_rows(coord)[-1], "fahrenheit")
     text = i18n.render_en(label)
-    assert "main thermostat restarted: room 59.0°F, below the lowest safe temperature 60.0°F" in text
+    assert (
+        "main thermostat restarted: room 59.0°F, below the lowest safe temperature 60.0°F "
+        "(set to 62.7°F, off again at 61.4°F)"
+    ) in text
+    assert "held at the safe temperatures" not in i18n.render_en(settings)
     assert "completely off" not in text
 
 
@@ -502,3 +600,40 @@ def test_the_form_asks_twice_and_names_a_blank_safe_temperature_too():
         "away_strategy_main": sc.WARN_AWAY_RESTART,
         "base": sc.WARN_AWAY_OFF_SAFETY_HEAT_BLANK,
     }
+
+
+def test_every_surface_gives_the_temperature_it_is_set_to_and_where_it_stops():
+    from custom_components.climate_advisor.automation import safety_hold_sentence_msg
+
+    config = {"away_strategy_main": RESTART, "vacation_heat": 68.0, "vacation_cool": 76.0}
+    coord, hass, scheduler = _one(**config)
+    _occupancy(coord, scheduler, "vacation")
+    _read(coord, hass, scheduler, 59.0, state="off")
+    hold = coord.current_hold()
+    assert hold.band.floor == pytest.approx(65.4) and hold.band.active == "floor"
+    # the briefing's line, in both units
+    assert [i18n.render_en(safety_hold_sentence_msg(hold, u)) for u in ("fahrenheit", "celsius")] == [
+        "Restarted for heating while nobody is home: set to 65°F, off again at 64°F",
+        "Restarted for heating while nobody is home: set to 19°C, off again at 18°C",
+    ]
+    view = coord.automation_engine.away_off_view()
+    assert (view["restart"]["target_f"], view["restart"]["stop_f"], view["held"]) == (65.4, 63.6, "cool")
+    # the chart: the hour in force at the run's target, later hours at the safe temperatures that restart it
+    now = NOW.replace(year=2026, month=12, day=22, hour=7)
+    band = [{"ts": (now + timedelta(hours=h)).isoformat(), "lower": 68.0, "upper": 76.0} for h in (0, 1)]
+    from custom_components.climate_advisor.chart_setback import SetbackHours, setback_band
+
+    ae = coord.automation_engine
+    drawn = setback_band(
+        band,
+        SetbackHours(
+            now=now,
+            occupancy_mode="vacation",
+            config=coord.config,
+            day_mode="heat",
+            hold_now=hold.safety_hold,
+            hold_at=lambda at: ae.planned_safety_hold("vacation", at),
+        ),
+        lambda: band,
+    )
+    assert [(e["lower"], e["upper"]) for e in drawn] == [(65.4, 85.0), (60.0, 85.0)]

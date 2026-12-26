@@ -627,7 +627,7 @@ from .room_targets import ComfortTally, restored_tally, room_comfort_from_state,
 from .room_tracker import RoomDemandTracker, read_room_temps_f
 from .rooms import fire_room, main_indoor_entity, stored_rooms
 from .runtime_today import RuntimeToday
-from .safety_hold import HOLD_AWAY_OFF, HOLD_FULL_OFF, RESTART_LOW, RESTART_RELEASE_MARGIN_F, SafetyHold
+from .safety_hold import HOLD_AWAY_OFF, HOLD_FULL_OFF, RESTART_UNREAD, SafetyHold
 from .schedule_times import (
     CONF_SLEEP_TIME,
     CONF_WAKE_TIME,
@@ -4112,17 +4112,18 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         safety = hold.safety_hold if hold is not None else None
         if not restart or restart["why"] is None or safety is None or HOLD_AWAY_OFF not in safety.reasons:
             return None
-        limits = safety_limits(self.config)
-        back = limits.high_f - RESTART_RELEASE_MARGIN_F
-        if restart["why"] == RESTART_LOW:
-            back = limits.low_f + RESTART_RELEASE_MARGIN_F
+        run = safety.run
+        if run is None and restart["why"] != RESTART_UNREAD:
+            return None  # a high-cost period or a linked zone holds it at the safe temperature for now
+        unit = self._zone_unit()
         names = self._restart_names(view)
         return i18n.Msg(
             "status.hold.restart_on_lc",
             named="yes" if names else "no",
             sources=names,
             why=restart["why"],
-            back=i18n.Temp(back, self._zone_unit()),
+            target=i18n.Temp(run.target_f, unit) if run is not None else "",
+            back=i18n.Temp(run.stop_f, unit) if run is not None else "",
             **self._restart_limits(),
         )
 

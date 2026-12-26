@@ -4,7 +4,7 @@
   "source": "Issue #1985: off while nobody is home, restarted past a safe temperature",
   "use_coordinator": true,
   "skip_startup_coalesce": true,
-  "description": "A single heat pump set to Off with a restart, on a hot day: the room climbs to 87 F, above the highest safe temperature (85 F), and cooling starts at 85 F, never heating.",
+  "description": "A single heat pump set to Off with a restart, on a hot day: the room climbs to 87 F, above the highest safe temperature (85 F), and cooling starts again, set to 80 F (the Away temperature caps it), never heating.",
   "config": {
     "comfort_heat": 68.0,
     "comfort_cool": 75.0,
@@ -80,8 +80,8 @@
     {
       "at": "2026-07-14T15:20:00",
       "expect": "commanded_setpoint_at",
-      "value": 85.0,
-      "reason": "It holds the highest safe temperature",
+      "value": 80.0,
+      "reason": "Set past the stop point, never below the Away temperature (80 F)",
       "track": "integration"
     },
     {
@@ -100,6 +100,6 @@
   ],
   "verdict": {
     "type": "positive",
-    "summary": "A single heat pump set to Off with a restart, on a hot day: the room climbs to 87 F, above the highest safe temperature (85 F), and cooling starts at 85 F, never heating."
+    "summary": "A single heat pump set to Off with a restart, on a hot day: the room climbs to 87 F, above the highest safe temperature (85 F), and cooling starts again, set to 80 F (the Away temperature caps it), never heating."
   }
 }

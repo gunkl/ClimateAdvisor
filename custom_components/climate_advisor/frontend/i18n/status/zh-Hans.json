@@ -280,7 +280,7 @@
   "status.sensor_role.thermostat": "恒温器",
   "status.source_role.dedicated_sensor": "专用室内传感器",
   "status.source_role.sleep_sensor": "睡眠传感器",
-  "status.thermostat_notice.text": "您的恒温器没有上报何时在制热或制冷（只上报了模式或风扇），因此 Climate Advisor 无法统计制热和制冷的运行时长，也无法了解您家升温和降温的速度；{use}。风扇运行，或制热、制冷模式处于开启状态，都不会被计为一次运行。",
+  "status.thermostat_notice.text": "您的恒温器没有上报何时在制热或制冷（只上报了模式或风扇），因此 Climate Advisor 无法统计制热和制冷的运行时长，也无法了解您家升温和降温的速度；{use}。风扇运行，或制热、制冷模式处于开启状态，都不会被计为一次运行。解决方法：请查看 GitHub 上 docs/configuration-options.md 中的“Thermostat that does not report heating”。",
   "status.thermostat_notice.use_defaults": "将采用典型住宅的制热和制冷速率（默认值）",
   "status.thermostat_notice.use_defaults_learning": "在 {engine} 学习期间，决策采用典型住宅的制热和制冷速率（默认值）",
   "status.thermostat_notice.use_engine": "决策采用 {engine} 引擎自身的制热和制冷速率",

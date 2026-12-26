@@ -280,7 +280,7 @@
   "status.sensor_role.thermostat": "Thermostat",
   "status.source_role.dedicated_sensor": "eigener Innensensor",
   "status.source_role.sleep_sensor": "Schlafsensor",
-  "status.thermostat_notice.text": "Dein Thermostat meldet nicht, wann es heizt oder kühlt (nur seinen Modus oder seinen Ventilator). Climate Advisor kann deshalb weder die Heiz- und Kühllaufzeit messen noch lernen, wie schnell sich dein Haus aufheizt und abkühlt; {use}. Ein laufender Ventilator oder ein eingeschalteter Heiz- oder Kühlmodus wird nie als Lauf gezählt.",
+  "status.thermostat_notice.text": "Dein Thermostat meldet nicht, wann es heizt oder kühlt (nur seinen Modus oder seinen Ventilator). Climate Advisor kann deshalb weder die Heiz- und Kühllaufzeit messen noch lernen, wie schnell sich dein Haus aufheizt und abkühlt; {use}. Ein laufender Ventilator oder ein eingeschalteter Heiz- oder Kühlmodus wird nie als Lauf gezählt. So behebst du das: „Thermostat that does not report heating“ in docs/configuration-options.md auf GitHub.",
   "status.thermostat_notice.use_defaults": "es verwendet die Aufheiz- und Abkühlraten eines typischen Hauses (Standardwerte)",
   "status.thermostat_notice.use_defaults_learning": "die Entscheidungen verwenden die Aufheiz- und Abkühlraten eines typischen Hauses (Standardwerte), während {engine} lernt",
   "status.thermostat_notice.use_engine": "die Entscheidungen verwenden die eigenen Aufheiz- und Abkühlraten der {engine}-Engine",

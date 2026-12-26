@@ -280,7 +280,7 @@
   "status.sensor_role.thermostat": "termóstato",
   "status.source_role.dedicated_sensor": "sensor interior dedicado",
   "status.source_role.sleep_sensor": "sensor do quarto",
-  "status.thermostat_notice.text": "O seu termóstato não indica quando está a aquecer ou a arrefecer (apenas o modo ou a ventoinha), pelo que o Climate Advisor não consegue medir o tempo de funcionamento do aquecimento e do arrefecimento nem aprender a rapidez com que a casa aquece e arrefece; {use}. Uma ventoinha a funcionar, ou o modo de aquecimento ou arrefecimento ligado, nunca é contado como um funcionamento.",
+  "status.thermostat_notice.text": "O seu termóstato não indica quando está a aquecer ou a arrefecer (apenas o modo ou a ventoinha), pelo que o Climate Advisor não consegue medir o tempo de funcionamento do aquecimento e do arrefecimento nem aprender a rapidez com que a casa aquece e arrefece; {use}. Uma ventoinha a funcionar, ou o modo de aquecimento ou arrefecimento ligado, nunca é contado como um funcionamento. Como resolver: “Thermostat that does not report heating” em docs/configuration-options.md no GitHub.",
   "status.thermostat_notice.use_defaults": "usa as velocidades de aquecimento e arrefecimento de uma casa típica (valores predefinidos)",
   "status.thermostat_notice.use_defaults_learning": "as decisões usam as velocidades de aquecimento e arrefecimento de uma casa típica (valores predefinidos) enquanto {engine} aprende",
   "status.thermostat_notice.use_engine": "as decisões usam as velocidades de aquecimento e arrefecimento próprias do motor {engine}",

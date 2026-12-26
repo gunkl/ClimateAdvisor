@@ -280,7 +280,7 @@
   "status.sensor_role.thermostat": "termostat",
   "status.source_role.dedicated_sensor": "dedykowany czujnik wewnętrzny",
   "status.source_role.sleep_sensor": "czujnik snu",
-  "status.thermostat_notice.text": "Termostat nie zgłasza, kiedy grzeje lub chłodzi (tylko swój tryb lub wentylator), więc Climate Advisor nie może mierzyć czasu pracy grzania i chłodzenia ani uczyć się, jak szybko dom się nagrzewa i ochładza; {use}. Praca wentylatora ani włączony tryb grzania lub chłodzenia nigdy nie są liczone jako czas pracy.",
+  "status.thermostat_notice.text": "Termostat nie zgłasza, kiedy grzeje lub chłodzi (tylko swój tryb lub wentylator), więc Climate Advisor nie może mierzyć czasu pracy grzania i chłodzenia ani uczyć się, jak szybko dom się nagrzewa i ochładza; {use}. Praca wentylatora ani włączony tryb grzania lub chłodzenia nigdy nie są liczone jako czas pracy. Jak to naprawić: „Thermostat that does not report heating” w docs/configuration-options.md na GitHubie.",
   "status.thermostat_notice.use_defaults": "korzysta z typowego tempa grzania i chłodzenia domu (wartości domyślne)",
   "status.thermostat_notice.use_defaults_learning": "decyzje opierają się na typowym tempie grzania i chłodzenia domu (wartości domyślne), dopóki {engine} się uczy",
   "status.thermostat_notice.use_engine": "decyzje opierają się na własnym tempie grzania i chłodzenia silnika {engine}",

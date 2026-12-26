@@ -280,7 +280,7 @@
   "status.sensor_role.thermostat": "termostato",
   "status.source_role.dedicated_sensor": "sensor interior dedicado",
   "status.source_role.sleep_sensor": "sensor del dormitorio",
-  "status.thermostat_notice.text": "Tu termostato no informa de cuándo está calentando o enfriando (solo de su modo o su ventilador), así que Climate Advisor no puede medir el tiempo de funcionamiento de la calefacción y la refrigeración ni aprender a qué velocidad se calienta y se enfría tu casa; {use}. Un ventilador en marcha, o el modo de calefacción o refrigeración activado, nunca cuenta como un funcionamiento.",
+  "status.thermostat_notice.text": "Tu termostato no informa de cuándo está calentando o enfriando (solo de su modo o su ventilador), así que Climate Advisor no puede medir el tiempo de funcionamiento de la calefacción y la refrigeración ni aprender a qué velocidad se calienta y se enfría tu casa; {use}. Un ventilador en marcha, o el modo de calefacción o refrigeración activado, nunca cuenta como un funcionamiento. Cómo solucionarlo: «Thermostat that does not report heating» en docs/configuration-options.md en GitHub.",
   "status.thermostat_notice.use_defaults": "usa las velocidades de calentamiento y enfriamiento de una casa típica (valores predeterminados)",
   "status.thermostat_notice.use_defaults_learning": "las decisiones usan las velocidades de calentamiento y enfriamiento de una casa típica (valores predeterminados) mientras {engine} aprende",
   "status.thermostat_notice.use_engine": "las decisiones usan las velocidades de calentamiento y enfriamiento propias del motor {engine}",

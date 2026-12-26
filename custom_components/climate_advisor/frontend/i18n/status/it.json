@@ -280,7 +280,7 @@
   "status.sensor_role.thermostat": "termostato",
   "status.source_role.dedicated_sensor": "sensore interno dedicato",
   "status.source_role.sleep_sensor": "sensore della camera da letto",
-  "status.thermostat_notice.text": "Il termostato non segnala quando sta riscaldando o raffreddando (solo la modalità o la ventola), quindi Climate Advisor non può misurare il tempo di funzionamento di riscaldamento e raffreddamento né imparare con che rapidità la casa si scalda e si raffredda; {use}. Una ventola in funzione, o la modalità di riscaldamento o raffreddamento attiva, non viene mai conteggiata come un ciclo di funzionamento.",
+  "status.thermostat_notice.text": "Il termostato non segnala quando sta riscaldando o raffreddando (solo la modalità o la ventola), quindi Climate Advisor non può misurare il tempo di funzionamento di riscaldamento e raffreddamento né imparare con che rapidità la casa si scalda e si raffredda; {use}. Una ventola in funzione, o la modalità di riscaldamento o raffreddamento attiva, non viene mai conteggiata come un ciclo di funzionamento. Come risolvere: “Thermostat that does not report heating” in docs/configuration-options.md su GitHub.",
   "status.thermostat_notice.use_defaults": "usa le velocità di riscaldamento e raffreddamento di una casa tipo (valori predefiniti)",
   "status.thermostat_notice.use_defaults_learning": "le decisioni usano le velocità di riscaldamento e raffreddamento di una casa tipo (valori predefiniti) mentre {engine} impara",
   "status.thermostat_notice.use_engine": "le decisioni usano le velocità di riscaldamento e raffreddamento proprie del motore {engine}",

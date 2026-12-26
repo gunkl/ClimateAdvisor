@@ -212,6 +212,11 @@ ASKED: dict[str, tuple[str, ...]] = {
         "what water temperature should I use",
         "tell it how much power the boiler is giving",
     ),
+    "heating_feedback": (
+        "climate advisor never sees my heat pump heating",
+        "my mitsubishi only shows heat mode and not if the compressor is on",
+        "convert compressor hz to percent",
+    ),
     "comfort_tuning": (
         "it switches between heating and cooling too often",
         "save more money at the cost of comfort",

@@ -1833,6 +1833,46 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Tell it how much power the boiler uses",
         ),
     ),
+    "heating_feedback": FeatureGuide(
+        title="Thermostat that does not report heating",
+        summary="Climate Advisor counts heating and cooling only when the thermostat says it is running (hvac_action). "
+        "For a heat pump that reports only its mode, Home Assistant can add this from the compressor frequency.",
+        needs=(
+            "Home Assistant 2026.10 or newer, for its template thermostat.",
+            "A sensor with the heat pump's compressor frequency, on an outdoor unit with one indoor unit.",
+        ),
+        steps=(
+            GuideStep(note="Add the example to configuration.yaml with your own entities, and restart Home Assistant."),
+            GuideStep(
+                note="Choose the new thermostat as the zone's Thermostat (Configure > Core Settings). From then on "
+                "control the heat pump only through it, never through the real thermostat as well."
+            ),
+            GuideStep(
+                ("heating_output_entity",),
+                "Optional, early test: the example's compressor output sensor. It applies only to the zone's main "
+                "thermostat.",
+            ),
+            GuideStep(
+                note="While the frequency sensor is unavailable nothing is reported, so that time is not counted. A "
+                "defrost counts as heating unless the unit reports it; the documentation shows how to add that."
+            ),
+        ),
+        doc="docs/configuration-options.md#thermostat-that-does-not-report-heating",
+        aliases=(
+            "hvac_action",
+            "compressor frequency",
+            "inverter frequency",
+            "template thermostat",
+            "daikin",
+            "faikin",
+        ),
+        questions=(
+            "My thermostat does not say when it is heating",
+            "Why is no runtime counted for my Daikin?",
+            "Turn the compressor frequency in Hz into a percentage",
+            "My heat pump only reports its mode",
+        ),
+    ),
     "comfort_tuning": FeatureGuide(
         title="Fine-tuning heating and cooling",
         summary="Advanced tolerances: how far past a comfort edge the house may go before switching between heating "

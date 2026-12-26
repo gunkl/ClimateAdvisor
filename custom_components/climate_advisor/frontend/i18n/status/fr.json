@@ -280,7 +280,7 @@
   "status.sensor_role.thermostat": "thermostat",
   "status.source_role.dedicated_sensor": "capteur intérieur dédié",
   "status.source_role.sleep_sensor": "capteur de nuit",
-  "status.thermostat_notice.text": "Votre thermostat n’indique pas quand il chauffe ou refroidit (seulement son mode ou son ventilateur) : Climate Advisor ne peut donc pas mesurer la durée de fonctionnement du chauffage et de la climatisation, ni apprendre la vitesse à laquelle votre maison chauffe et refroidit ; {use}. Un ventilateur en marche, ou le mode chauffage ou climatisation activé, n’est jamais compté comme un fonctionnement.",
+  "status.thermostat_notice.text": "Votre thermostat n’indique pas quand il chauffe ou refroidit (seulement son mode ou son ventilateur) : Climate Advisor ne peut donc pas mesurer la durée de fonctionnement du chauffage et de la climatisation, ni apprendre la vitesse à laquelle votre maison chauffe et refroidit ; {use}. Un ventilateur en marche, ou le mode chauffage ou climatisation activé, n’est jamais compté comme un fonctionnement. Pour y remédier : « Thermostat that does not report heating » dans docs/configuration-options.md sur GitHub.",
   "status.thermostat_notice.use_defaults": "il utilise les vitesses de chauffe et de refroidissement d’une maison type (valeurs par défaut)",
   "status.thermostat_notice.use_defaults_learning": "les décisions utilisent les vitesses de chauffe et de refroidissement d’une maison type (valeurs par défaut) pendant que {engine} apprend",
   "status.thermostat_notice.use_engine": "les décisions utilisent les vitesses de chauffe et de refroidissement propres au moteur {engine}",

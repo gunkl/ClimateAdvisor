@@ -280,7 +280,7 @@
   "status.sensor_role.thermostat": "サーモスタット",
   "status.source_role.dedicated_sensor": "専用の室内センサー",
   "status.source_role.sleep_sensor": "睡眠用センサー",
-  "status.thermostat_notice.text": "お使いのサーモスタットは、暖房または冷房の動作中かどうか（モードまたはファンのみ）を報告していないため、Climate Advisor は暖房・冷房の運転時間を測定できず、家の暖まりやすさ・冷えやすさも学習できません。{use}。ファンの運転や、暖房・冷房モードがオンであることは、運転としてカウントされません。",
+  "status.thermostat_notice.text": "お使いのサーモスタットは、暖房または冷房の動作中かどうか（モードまたはファンのみ）を報告していないため、Climate Advisor は暖房・冷房の運転時間を測定できず、家の暖まりやすさ・冷えやすさも学習できません。{use}。ファンの運転や、暖房・冷房モードがオンであることは、運転としてカウントされません。解決方法：GitHub の docs/configuration-options.md の「Thermostat that does not report heating」をご覧ください。",
   "status.thermostat_notice.use_defaults": "一般的な住宅の暖房・冷房の速度（デフォルト）を使用します",
   "status.thermostat_notice.use_defaults_learning": "{engine}が学習する間は、一般的な住宅の暖房・冷房の速度（デフォルト）で判断します",
   "status.thermostat_notice.use_engine": "{engine}エンジン独自の暖房・冷房の速度で判断します",

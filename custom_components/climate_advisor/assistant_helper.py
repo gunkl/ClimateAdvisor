@@ -904,7 +904,10 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "choice, never the default: that thermostat never starts while nobody is home, not even as a backup, "
                 "so nothing protects against frozen pipes in winter or an overheated house in summer. Off, restarts "
                 "past a safe temperature, is really off too, and Climate Advisor starts it only once the room "
-                "passes the lowest or highest safe temperature: nothing does while Home Assistant or Wi-Fi is down.",
+                "passes the lowest or highest safe temperature: nothing does while Home Assistant or Wi-Fi is down. "
+                "It then makes one run, a few degrees past that temperature, and is off again, so a heat pump does "
+                "not keep starting and stopping. A warning triangle on the thermostat's card on the Status tab, and "
+                "beside the choice in Settings, says what is not protected.",
             ),
             GuideStep(
                 note="A thermostat you switched off by hand, and did not set to Off above, comes back on 15 minutes "
@@ -935,6 +938,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "guest",
             "occupancy",
             "presence",
+            "off when away",
+            "warning triangle",
+            "restarts past a safe temperature",
         ),
         entities=("sensor.occupancy_mode",),
         services=("set_arrival_window", "clear_arrival_window"),
@@ -956,6 +962,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "We are not coming home tonight after all, cancel the arrival",
             "Why is the thermostat on cooling in winter while nobody is home?",
             "We left with the thermostat switched off, will the heating start?",
+            "Turn the heat pump completely off while we are away, but start it again if the house gets too cold",
+            "Stop the heat pump from turning on and off all day while nobody is home",
+            "Why is there a triangle with an exclamation mark on the thermostat?",
+            "Does anything protect the house if Home Assistant or Wi-Fi is down while we are away?",
+            "The heating restarted while we were away, when will it be off again?",
         ),
     ),
     "doors_windows": FeatureGuide(
@@ -1375,7 +1386,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "second thermostat",
             "extra thermostat",
             "heat source",
-            "heat pump",
+            "heat pump and boiler",
             "boiler",
             "backup thermostat",
             "backup heat",
@@ -1871,6 +1882,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Why is no runtime counted for my Daikin?",
             "Turn the compressor frequency in Hz into a percentage",
             "My heat pump only reports its mode",
+            "My heat pump says heat but never heating or idle",
+            "Why does it not learn how quickly my heat pump warms the house?",
         ),
     ),
     "comfort_tuning": FeatureGuide(

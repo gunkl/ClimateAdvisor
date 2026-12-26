@@ -10,6 +10,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 - **#1985: a warning triangle shows when the home isn't protected.** It is on the thermostat's card on the Status tab and beside the choice on the Settings tab, for **Completely off** and for the new choices. Hover over it or tap it to see what isn't protected.
 - **#1350: an example for a thermostat that doesn't report when it is heating.** Some heat pumps only say which mode they are in, so nothing is learned about how your home heats. The documentation now has a template thermostat that reports heating from the compressor frequency, and a sensor that turns Hz into percent for **Heating Output**. It needs Home Assistant 2026.10 or newer. Status and Home Assistant's assistant point to it.
 
+### Changed
+- **#1943: Home Assistant's assistant answers more questions about these choices.** Ask "What is the warning triangle on the thermostat card?" or "Stop the heat pump from turning on and off all day while nobody is home" and it explains the new choices, and what isn't protected. A question about a heat pump that doesn't report heating now finds that example instead of the help for two thermostats.
+
 ### Upgrade notes
 - Older versions don't know the new choices and use the Away temperatures.
 

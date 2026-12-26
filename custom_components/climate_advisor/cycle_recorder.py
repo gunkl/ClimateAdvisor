@@ -249,7 +249,8 @@ class CycleRecorder:
         start: float | None = None
         samples = c["samples"]
         last_t = samples[-1][0] if samples else 0.0
-        for s in [*samples, [last_t, 0.0, 0]]:  # a closing sentinel ends a span still open at the last sample
+        closing: list[Any] = [last_t, 0.0, 0]  # ends a span still open at the last sample
+        for s in [*samples, closing]:
             if s[2] & CYCLE_FLAG_WINDOWS:
                 if start is None:
                     start = max(s[0], t_on)

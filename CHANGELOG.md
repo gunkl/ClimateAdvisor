@@ -13,6 +13,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) co
 ### Upgrade notes
 - Older versions don't know the new choices and use the Away temperatures.
 
+## [1.0.136] — 2026-12-26
+
+### Added
+- **#2098: Home Assistant's assistant can say when the next high-cost hours are.** Ask "When are the expensive hours today?" and it gives the coming periods, up to six in the next week, and whether they come from your sensor or helper or are the hours you typed. The start and end times go to the AI service your assistant uses; schedule names and prices do not.
+
+### Fixed
+- **#2097: the assistant's setup check no longer blames a working sensor.** When the list of high-cost hours in a sensor can't be read, it now says to check the sensor's `periods` attribute, and that the typed hours apply until then. A sensor that is really unavailable still gets the advice to check the device.
+
 ## [1.0.135] — 2026-12-26
 
 ### Changed

@@ -649,6 +649,7 @@ from .scheduler import (
     COST_TAG_HIGH,
     Schedule,
     TOUPhase,
+    coming_high_periods,
     filter_schedules,
     has_window_from,
     peak_edges,
@@ -779,6 +780,9 @@ from .whf_safety_decision import (
 from .whf_signal import WhfSignal, decide_whf_signal
 
 _LOGGER = logging.getLogger(__name__)
+
+#: Issue #2098: how far ahead the assistant is told the high-cost periods (a weekday schedule spans a long weekend).
+HIGH_COST_HOURS_AHEAD = timedelta(days=7)
 
 # Issue #1532: cycle exclusions that say the house cannot be learned from, not that something broke.
 _STRUCTURAL_CYCLE_REASONS = frozenset({REJECT_CYCLE_TOO_SHORT, REJECT_CYCLE_SIGNAL_BELOW_RESOLUTION})
@@ -17379,6 +17383,22 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001
             _LOGGER.debug("TOU period windows unavailable", exc_info=True)
             return ()
+
+    def high_cost_hours_ahead(self) -> dict[str, Any] | None:
+        """Issue #2098: the high-cost periods under way or coming in the next week, for the assistant. ``periods``:
+        ``(start, end)`` in time order; ``typed_backup``: a schedule's source of hours cannot be read, so its typed days
+        and times apply. None when no high-cost schedule applies now. Read-only."""
+        kept = [s for s in getattr(self, "_tou_kept_schedules", None) or () if s.cost_tag == COST_TAG_HIGH]
+        if not kept:
+            return None
+        return {
+            "periods": [
+                (dt_util.as_local(start), dt_util.as_local(end))
+                for start, end in coming_high_periods(kept, dt_util.now(), HIGH_COST_HOURS_AHEAD)
+            ],
+            "from_entity": any(s.hours is not None for s in kept),
+            "typed_backup": any(s.hours_entity and s.hours is None for s in kept),
+        }
 
     def _stored_schedules(self, raw_schedules: list[Any]) -> list[Schedule]:
         """The stored schedules as ``Schedule`` objects (Issues #1558/#1565: tolerant of fields this build lacks).

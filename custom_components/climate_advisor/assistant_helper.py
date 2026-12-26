@@ -1593,9 +1593,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             ),
             GuideStep(
                 (),
-                "If the typed hours are used instead, the helper or sensor can't be read. One item without a proper "
-                "start and end makes the whole list unreadable. The setup check then calls the sensor unavailable even "
-                "when it is on, so look at its periods attribute, not at the device.",
+                "If the typed hours are used instead, the helper or sensor is unavailable or can't be read. One item "
+                "without a proper start and end makes the whole list unreadable. The setup check says which it is; for "
+                "a sensor that is on, look at its periods attribute, not at the device.",
             ),
             GuideStep(
                 (),
@@ -2553,11 +2553,21 @@ def problem(kind: str, summary: str, what_to_do: str, **extra: Any) -> dict[str,
     return {"kind": kind, "problem": summary, "what_to_do": what_to_do, **extra}
 
 
+#: Issue #2097: the ``entity_problem`` status of a working sensor whose list of high-cost periods cannot be read.
+UNREADABLE_LIST: Final = "unreadable_list"
+
+
 def entity_problem(config_key: str, entity_id: str, name: str, criticality: str, status: str) -> dict[str, Any]:
     """A configured entity that is missing or unavailable (from the entity health sweep), with what to do."""
     if status == "missing":
         summary = f"The {name} ({entity_id}) does not exist in Home Assistant."
         todo = "Choose an existing entity for this setting, or restore the device or integration that provided it."
+    elif status == UNREADABLE_LIST:
+        summary = f"No high-cost hours can be read from the {name} ({entity_id}). The sensor itself is working."
+        todo = (
+            "Check the sensor's periods attribute, not the device: it must be a list in which every item has a start "
+            "and an end time (an empty list means none are coming). Until then the typed days and times apply."
+        )
     else:
         summary = f"The {name} ({entity_id}) is unavailable."
         todo = "Check the device and its integration in Home Assistant; it may be offline or need its batteries."

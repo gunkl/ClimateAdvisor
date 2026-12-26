@@ -229,9 +229,13 @@ def _setting_problems(hass: HomeAssistant, entry: ConfigEntry, texts: Mapping[st
     config = dict(entry.data)
     out: list[dict[str, Any]] = []
     for issue in entity_health.run_entity_health_sweep(hass, config):
-        out.append(
-            ah.entity_problem(issue.config_key, issue.entity_id, issue.friendly_name, issue.criticality, issue.status)
-        )
+        status = issue.status
+        if issue.config_key == entity_health.TOU_HOURS_CONFIG_KEY and status == "unavailable":
+            # Issue #2097: the sweep judges this sensor by its list, so one that works may be reported too
+            source = hass.states.get(issue.entity_id)
+            if issue.entity_id.startswith("sensor.") and source is not None and source.state != "unavailable":
+                status = ah.UNREADABLE_LIST
+        out.append(ah.entity_problem(issue.config_key, issue.entity_id, issue.friendly_name, issue.criticality, status))
     findings: dict[str, str] = {}
     weather = config.get("weather_entity")
     state = hass.states.get(weather) if isinstance(weather, str) and weather else None
@@ -646,6 +650,7 @@ def _blower_balancing(hass: HomeAssistant, entry: ConfigEntry, coordinator: Any)
 # Issue #1943: describe_zone's plan for today and each configured feature's live state. Every read is tolerant (a
 # description never fails on one field) and each feature's field is left out when the zone does not use it.
 
+HIGH_COST_PERIODS_MAX = 6  # Issue #2098: enough for two days of several periods, small in the answer
 PLAN_TODAY_MAX_LINES = 12  # the briefing's operations list is short already; a cap keeps an odd day's answer small
 _ENTITY_PREFIX = f"{ah.DOMAIN_PREFIX}entity."
 _WINDOW_REASON_OF_BLOCK = {"humid_air": "humid_outside", "outdoor_air": "outdoor_air"}  # outdoor_air_blocks() codes
@@ -779,6 +784,8 @@ def _feature_states(
         out.update(limited)
     if (period := _tou_period(coordinator, config)) is not None:
         out["time_of_use_period"] = period
+    if (ahead := _high_cost_hours(coordinator)) is not None:
+        out["high_cost_hours"] = ahead
     # Issue #2004: only while one is in force
     if (comfort := active_period(getattr(coordinator, "config", None))) is not None:
         unit = str(config.get("temp_unit", "fahrenheit"))
@@ -1033,6 +1040,29 @@ def _tou_period(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] |
     }
 
 
+def _high_cost_hours(coordinator: Any) -> dict[str, Any] | None:
+    """Issue #2098: when power is expensive next (the first ``HIGH_COST_PERIODS_MAX`` periods of the coming week) and
+    whether those hours come from the chosen helper or sensor or are the typed ones. No schedule name, no price."""
+    view = _read(coordinator, "high_cost_hours_ahead")
+    if not isinstance(view, dict):
+        return None
+    periods = view["periods"]
+    out: dict[str, Any] = {
+        "coming": [
+            {"start": s.isoformat(timespec="minutes"), "end": e.isoformat(timespec="minutes")}
+            for s, e in periods[:HIGH_COST_PERIODS_MAX]
+        ],
+        "more_after_these": len(periods) > HIGH_COST_PERIODS_MAX,
+    }
+    if view["typed_backup"]:
+        out["hours_from"] = "typed days and times, as the backup: the chosen helper or sensor can't be read"
+    elif view["from_entity"]:
+        out["hours_from"] = "the chosen helper or sensor"
+    else:
+        out["hours_from"] = "typed days and times"
+    return out
+
+
 def _radiant_overshoot(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any]:
     """Issue #1956: Radiant overshoot control (alpha) on a radiator / underfloor zone: on or off, and while it lets the
     heating coast, why (``overshoot`` / ``bedtime``), by how much (the zone's unit) and until when."""
@@ -1279,7 +1309,8 @@ class DescribeZoneTool(Tool):
         "temperature it is aiming for, the indoor and outdoor temperature, the day type, occupancy, any pause, "
         "hold or manual override with its reason, whether it runs the furnace blower to even out the rooms, today's "
         "plan and short briefing, tomorrow's forecast, the live state of each feature the zone uses (comfort "
-        "period, night temperatures, high-cost period, off while away, safe temperatures, fireplace, room steering, "
+        "period, night temperatures, high-cost hours now and coming, "
+        "off while away, safe temperatures, fireplace, room steering, "
         "outdoor air blocks, heat source and backup, heating demand, ventilator, bedroom sensor, learning), how many "
         "hours the heating, the cooling and the fan ran today and, for a zone with rooms, the Rooms card's "
         "register (or valve) advice per room. Changes nothing."

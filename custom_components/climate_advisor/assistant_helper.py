@@ -1579,13 +1579,21 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             GuideStep(
                 ("hours_entity",),
                 "In TOU Scheduler, add or edit a schedule and pick the helper or sensor as High-cost hours from. The "
-                "days and times typed there stay as the backup while it can't be read.",
+                "days and times typed there stay as the backup while it can't be read. One helper can hold several "
+                "periods a day. Do not pick a comfort or awake schedule: this one is on while power is expensive.",
             ),
             GuideStep(
                 (),
                 "A sensor needs an attribute named periods: a list in which each item has a start and an end time. An "
                 "empty list means none are coming. Prices stay out of it: the sensor's template decides "
-                "what counts as high-cost. Keep a period in the list until it has ended.",
+                "what counts as high-cost. Keep a period in the list until it has ended. Periods up to 30 minutes "
+                "apart are joined, and one still shorter than 30 minutes is skipped.",
+            ),
+            GuideStep(
+                (),
+                "If the typed hours are used instead, the helper or sensor can't be read. One item without a proper "
+                "start and end makes the whole list unreadable. The setup check then calls the sensor unavailable even "
+                "when it is on, so look at its periods attribute, not at the device.",
             ),
             GuideStep(
                 (),
@@ -1605,6 +1613,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "public holidays",
             "workday",
             "tariff sensor",
+            "dynamic tariff",
+            "day-ahead prices",
+            "variable electricity price",
+            "peak hours on holidays",
+            "peak hours calendar",
             "pg&e",
             "pge",
         ),
@@ -1615,6 +1628,12 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Electricity is cheap on public holidays",
             "Take the peak hours from a calendar",
             "Use EMHASS with Climate Advisor",
+            "My peak hours do not apply on holidays",
+            "Read the peak hours from a sensor",
+            "Get the prices from my energy supplier",
+            "Why are the hours I typed used and not the sensor's?",
+            "Why was a short expensive period skipped?",
+            "What should the periods attribute of my sensor contain?",
         ),
     ),
     "time_of_use": FeatureGuide(
@@ -1643,6 +1662,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "time of use",
             "tou",
             "peak hours",
+            "peak rates",
             "expensive hours",
             "electricity rate",
             "high-cost period",
@@ -1657,6 +1677,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Limit how far it pre-heats",
             "How do I use a TOU schedule only in summer?",
             "Use a time-of-use schedule only in certain months",
+            "My high rates apply only from May to October",
+            "Use the TOU schedule only in the winter months",
             "What does it do while the price is high?",
             "Warm the house again when I get home during peak hours",
             "I came home and the heating is still lowered for the expensive hours",

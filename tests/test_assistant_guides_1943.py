@@ -329,6 +329,20 @@ def test_guides_explain_a_thermostat_switched_off_by_hand_coming_back_on():
     assert "Switching the thermostat off counts as a change too" in manual
 
 
+def test_high_cost_hours_guide_explains_an_unreadable_list_and_skipped_short_periods():
+    """v1.0.133 (Issue #891): the guide says which schedule not to pick, that short periods are joined or skipped, and
+    where to look when the typed hours are used instead of the sensor's."""
+    from datetime import timedelta
+
+    from custom_components.climate_advisor import tou_hours
+
+    notes = " ".join(step.note for step in ah.FEATURE_GUIDES["high_cost_hours"].steps)
+    assert "Do not pick a comfort or awake schedule" in notes
+    assert tou_hours.JOIN_GAP == tou_hours.MIN_PERIOD == timedelta(minutes=30), "the guide says 30 minutes twice"
+    assert "up to 30 minutes apart are joined" in notes and "shorter than 30 minutes is skipped" in notes
+    assert "makes the whole list unreadable" in notes and "look at its periods attribute" in notes
+
+
 def test_every_guide_answer_is_small():
     config = {"rooms": [_room(f"Room {n}", f"sensor.r{n}") for n in range(10)]}
     for guide_id in ah.FEATURE_GUIDES:

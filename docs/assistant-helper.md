@@ -51,7 +51,7 @@ not guess". Form controls (`manage`, `room_manage`,
 occupancy, doors and windows, manual changes, whole-house fan, HVAC fan, Humid-Air Guard, outdoor air, ventilator,
 fireplace, rooms, room steering, blower balancing, Rooms card, bedroom sensor, temperature sources, main sensor away,
 two thermostats, single room heater, awake schedule, comfort periods, which temperature comes first, schedule card,
-heating demand, time of use, notifications, Automation switch, learning, prediction engines, fine-tuning, cost
+heating demand, high-cost hours from a price source or calendar, time of use, notifications, Automation switch, learning, prediction engines, fine-tuning, cost
 estimate, AI Investigator, GitHub, troubleshooting). Each has a summary (at most 300 characters), at least three example `questions` in people's own words, what it needs, the
 steps in order (each naming setting keys, all changed in one place, with an optional note), its entities
 (`<platform>.<key>`) and services, and a doc section. The answer renders each setting with the form's label and help
@@ -72,7 +72,7 @@ doc sections exist; every Rooms and TOU form field has its reader. Each failure 
 
 `guide_examples.GUIDE_EXAMPLES`: for a feature that only publishes a signal or a setting (ventilator, dampers and smart
 vents, heat source, House Heating, heating demand, temperatures, wake-up time, arrival window, whole-house fan
-recommended, thermal learning, the months a time-of-use schedule applies), the working automation, script or helper its guide returns as `example_automations`: what it
+recommended, thermal learning, the months a time-of-use schedule applies, high-cost hours from prices or a calendar), the working automation, script or helper its guide returns as `example_automations`: what it
 does, the YAML, the zone it is filled in for, the ids to replace, the entities the zone does not have yet, and a note.
 
 - **One source.** `docs/configuration-options.md` prints the same text in the section the example names (`doc`), for a

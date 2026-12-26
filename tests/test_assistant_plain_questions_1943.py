@@ -389,6 +389,28 @@ def test_release_130_questions_find_their_guide_first(question, guide_id):
     assert _finds(question, guide_id), ah.resolve_query(question, TEXTS)
 
 
+# v1.0.133 refresh: high-cost hours from a sensor, a helper or a price source (Issue #891), and a schedule for certain
+# months only (Issue #2085). Never copy these into a guide's questions.
+RELEASE_133_ASKED = (
+    ("Skip the peak hours on holidays", "high_cost_hours"),
+    ("Get my peak hours from a sensor", "high_cost_hours"),
+    ("Can it work with day-ahead prices?", "high_cost_hours"),
+    ("What does the periods attribute look like?", "high_cost_hours"),
+    ("Why does it use the typed hours instead of my sensor?", "high_cost_hours"),
+    ("What happens when the price sensor is unavailable?", "high_cost_hours"),
+    ("Why is a short price peak ignored?", "high_cost_hours"),
+    ("TOU only in winter months", "time_of_use"),
+    ("My peak rates are only from June to September", "time_of_use"),
+)
+
+
+@pytest.mark.parametrize(("question", "guide_id"), RELEASE_133_ASKED)
+def test_release_133_questions_find_their_guide_first(question, guide_id):
+    seen = {q.casefold().rstrip("?") for g in ah.FEATURE_GUIDES.values() for q in g.questions}
+    assert question.casefold().rstrip("?") not in seen, "keep this question unseen: reword the guide's question"
+    assert _finds(question, guide_id), ah.resolve_query(question, TEXTS)
+
+
 def test_the_wake_up_time_guide_says_an_awake_schedule_sets_it():
     """'Why can't I change the wake-up time?' finds the wake-up time guide; it must say why it cannot be set."""
     notes = " ".join(step.note for step in ah.FEATURE_GUIDES["schedule"].steps)

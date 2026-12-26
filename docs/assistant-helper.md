@@ -71,7 +71,7 @@ doc sections exist; every Rooms and TOU form field has its reader. Each failure 
 ## Example automations (Issue #2052)
 
 `guide_examples.GUIDE_EXAMPLES`: for a feature that only publishes a signal or a setting (ventilator, dampers and smart
-vents, heat source, House Heating, heating demand, temperatures, wake-up time, arrival window, whole-house fan
+vents, heat source, House Heating, heating demand, a thermostat that does not report heating, temperatures, wake-up time, arrival window, whole-house fan
 recommended, thermal learning, the months a time-of-use schedule applies, high-cost hours from prices or a calendar), the working automation, script or helper its guide returns as `example_automations`: what it
 does, the YAML, the zone it is filled in for, the ids to replace, the entities the zone does not have yet, and a note.
 
@@ -85,7 +85,8 @@ does, the YAML, the zone it is filled in for, the ids to replace, the entities t
 Guard (`tests/test_example_automations_2052.py`): a section of the configuration page with an example automation that no
 guide returns, a guide that mentions people's own automations without an example, and a difference between docs and
 guide each fail; `EXAMPLE_EXCLUDED_SECTIONS` / `EXAMPLE_EXCLUDED_GUIDES` hold the exceptions with their reason.
-`tests_ha/test_example_automations_2052.py` loads every example in Home Assistant and runs most of them.
+`tests_ha/test_example_automations_2052.py` loads every example in Home Assistant and runs most of them;
+`tests_ha/test_heating_feedback_example.py` runs the one for a thermostat that does not report heating.
 
 ## Check setup: entity settings the sweep does not watch (Issue #1943)
 

@@ -280,7 +280,7 @@
   "status.sensor_role.thermostat": "thermostaat",
   "status.source_role.dedicated_sensor": "aparte binnensensor",
   "status.source_role.sleep_sensor": "slaapsensor",
-  "status.thermostat_notice.text": "Je thermostaat meldt niet wanneer hij verwarmt of koelt (alleen zijn modus of zijn ventilator), dus Climate Advisor kan de draaitijd van verwarming en koeling niet meten en niet leren hoe snel je huis opwarmt en afkoelt; {use}. Een draaiende ventilator of een ingeschakelde verwarmings- of koelmodus telt nooit als draaitijd.",
+  "status.thermostat_notice.text": "Je thermostaat meldt niet wanneer hij verwarmt of koelt (alleen zijn modus of zijn ventilator), dus Climate Advisor kan de draaitijd van verwarming en koeling niet meten en niet leren hoe snel je huis opwarmt en afkoelt; {use}. Een draaiende ventilator of een ingeschakelde verwarmings- of koelmodus telt nooit als draaitijd. Zo los je het op: “Thermostat that does not report heating” in docs/configuration-options.md op GitHub.",
   "status.thermostat_notice.use_defaults": "hij gebruikt de opwarm- en afkoelsnelheden van een typisch huis (standaardwaarden)",
   "status.thermostat_notice.use_defaults_learning": "de beslissingen gebruiken de opwarm- en afkoelsnelheden van een typisch huis (standaardwaarden) terwijl {engine} leert",
   "status.thermostat_notice.use_engine": "de beslissingen gebruiken de eigen opwarm- en afkoelsnelheden van de {engine}-engine",

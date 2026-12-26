@@ -62,7 +62,8 @@ async def test_home_assistant_accepts_every_example(make_house) -> None:
     hass = house.hass
     texts = [ge.render(example, {}, "celsius") for found in ge.GUIDE_EXAMPLES.values() for example in found]
     await _load(hass, *(text for text in texts if text.startswith("automation:")))
-    # the template sensors are run in test_runtime_today_2066.py (costs) and test_tou_hours_891.py (high-cost hours)
+    # the template examples are run in test_runtime_today_2066.py (costs), test_tou_hours_891.py (high-cost hours) and
+    # test_heating_feedback_example.py (a thermostat that does not report heating)
     (script,) = [yaml.safe_load(text) for text in texts if text.startswith("script:")]
     assert all(text.startswith(("automation:", "script:", "template:", "rest_command:")) for text in texts)
     assert await async_setup_component(hass, "script", script)

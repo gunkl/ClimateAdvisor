@@ -190,6 +190,70 @@ automation:
             "third choice is rooms (rooms heat themselves).",
         ),
     ),
+    "heating_feedback": (
+        GuideExample(
+            does="A thermostat entity that passes mode and temperature on to the real one and says when it heats or "
+            "cools, from the compressor frequency; and a sensor with the compressor's output from 0 to 100 %.",
+            doc="thermostat-that-does-not-report-heating",
+            yaml="""\
+template:
+  - climate:
+      - name: Reporting heat pump
+        unique_id: reporting_heat_pump
+        availability: "{{ has_value('climate.your_heat_pump') }}"
+        hvac_modes: "{{ state_attr('climate.your_heat_pump', 'hvac_modes') | map('lower') | list }}"
+        hvac_mode: "{{ states('climate.your_heat_pump') }}"
+        hvac_action: >
+          {% set mode = states('climate.your_heat_pump') %}
+          {% set frequency = states('sensor.your_compressor_frequency') %}
+          {% if mode == 'off' %}
+            off
+          {% elif not is_number(frequency) %}
+            {{ none }}
+          {% elif frequency | float <= 0 %}
+            idle
+          {% else %}
+            {{ {'heat': 'heating', 'cool': 'cooling', 'dry': 'drying'}.get(mode) }}
+          {% endif %}
+        current_temperature: "{{ state_attr('climate.your_heat_pump', 'current_temperature') }}"
+        target_temperature: "{{ state_attr('climate.your_heat_pump', 'temperature') }}"
+        min_temperature: [[temp:61]]
+        max_temperature: [[temp:86]]
+        set_hvac_mode:
+          - action: climate.set_hvac_mode
+            target:
+              entity_id: climate.your_heat_pump
+            data:
+              hvac_mode: "{{ hvac_mode }}"
+        set_temperature:
+          - action: climate.set_temperature
+            target:
+              entity_id: climate.your_heat_pump
+            data:
+              temperature: "{{ temperature }}"
+  - sensor:
+      - name: Compressor output
+        unique_id: compressor_output
+        unit_of_measurement: "%"
+        state_class: measurement
+        availability: "{{ is_number(states('sensor.your_compressor_frequency')) }}"
+        state: >
+          {% set maximum_hz = 100 %}
+          {% set frequency = states('sensor.your_compressor_frequency') | float %}
+          {{ [0, [frequency / maximum_hz * 100, 100] | min] | max | round(0) }}
+""",
+            yours={
+                "climate.your_heat_pump": "the heat pump's own thermostat, which reports only its mode",
+                "sensor.your_compressor_frequency": "the sensor with the compressor frequency in Hz, 0 when it stands "
+                "still",
+            },
+            note="Needs Home Assistant 2026.10 or newer. Set maximum_hz to the highest frequency the unit reaches, and "
+            "min_temperature and max_temperature to the real thermostat's min_temp and max_temp, in Home Assistant's "
+            "own unit. Then choose climate.reporting_heat_pump as the zone's Thermostat and sensor.compressor_output "
+            "as Heating Output. Only for an outdoor unit with one indoor unit: with several, the compressor may be "
+            "running for another room. A defrost looks like heating unless the unit reports it.",
+        ),
+    ),
     "heating_demand": (
         GuideExample(
             does="Sets the heating's water temperature from the heating demand, between a lowest and a highest value.",

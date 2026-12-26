@@ -64,8 +64,8 @@ A modulating boiler or an inverter heat pump can run for hours at a third of its
 "heating", so Climate Advisor counts that as full power and learns a heater that is far too weak. If your equipment
 reports how hard it works (often called modulation level, compressor load or relative power), choose that entity as
 **Heating Output**. It must read 0 to 100, where 100 is the most the equipment can give; if yours reports watts or a
-frequency, make a template sensor that turns it into a percentage. Leave the setting blank for heating that is simply on
-or off.
+frequency, make a template sensor that turns it into a percentage ([example](#thermostat-that-does-not-report-heating)).
+Leave the setting blank for heating that is simply on or off.
 
 What changes:
 
@@ -88,6 +88,115 @@ Why it is an early test feature:
   its usual output, not its full power.
 - A forced-air home held at one temperature day and night gives little to learn from: the output and the room hardly
   move. The learned house can then be well off. A night setback helps a lot.
+
+### Thermostat that does not report heating
+
+Climate Advisor counts heating and cooling only when the thermostat itself says so, in its `hvac_action` attribute
+(`heating` or `cooling`). Some heat pumps, for example a Daikin connected through Faikin and MQTT, report only the mode
+they are set to. The house is still kept comfortable, but there is no runtime and nothing is learned about how fast
+the house heats and cools. Climate Advisor never guesses this from the mode, the fan or the temperature.
+
+If the heat pump has a sensor for its **compressor frequency**, Home Assistant can add what is missing. The example below
+makes two things: a thermostat entity that passes everything on to the real one and reports `hvac_action`, and a sensor
+with the compressor's output in percent for [Heating output](#heating-output-alpha-issue-1987).
+
+**You need Home Assistant 2026.10 or newer**, the first version with template thermostats. On an older version, update
+Home Assistant first.
+
+```yaml
+template:
+  - climate:
+      - name: Reporting heat pump
+        unique_id: reporting_heat_pump
+        availability: "{{ has_value('climate.your_heat_pump') }}"
+        hvac_modes: "{{ state_attr('climate.your_heat_pump', 'hvac_modes') | map('lower') | list }}"
+        hvac_mode: "{{ states('climate.your_heat_pump') }}"
+        hvac_action: >
+          {% set mode = states('climate.your_heat_pump') %}
+          {% set frequency = states('sensor.your_compressor_frequency') %}
+          {% if mode == 'off' %}
+            off
+          {% elif not is_number(frequency) %}
+            {{ none }}
+          {% elif frequency | float <= 0 %}
+            idle
+          {% else %}
+            {{ {'heat': 'heating', 'cool': 'cooling', 'dry': 'drying'}.get(mode) }}
+          {% endif %}
+        current_temperature: "{{ state_attr('climate.your_heat_pump', 'current_temperature') }}"
+        target_temperature: "{{ state_attr('climate.your_heat_pump', 'temperature') }}"
+        min_temperature: 61
+        max_temperature: 86
+        set_hvac_mode:
+          - action: climate.set_hvac_mode
+            target:
+              entity_id: climate.your_heat_pump
+            data:
+              hvac_mode: "{{ hvac_mode }}"
+        set_temperature:
+          - action: climate.set_temperature
+            target:
+              entity_id: climate.your_heat_pump
+            data:
+              temperature: "{{ temperature }}"
+  - sensor:
+      - name: Compressor output
+        unique_id: compressor_output
+        unit_of_measurement: "%"
+        state_class: measurement
+        availability: "{{ is_number(states('sensor.your_compressor_frequency')) }}"
+        state: >
+          {% set maximum_hz = 100 %}
+          {% set frequency = states('sensor.your_compressor_frequency') | float %}
+          {{ [0, [frequency / maximum_hz * 100, 100] | min] | max | round(0) }}
+```
+
+**Setting it up**
+
+1. Copy the example into `configuration.yaml`. If you already have a `template:` section, add the two parts to it: a
+   second `template:` line would replace the first.
+2. Replace `climate.your_heat_pump` and `sensor.your_compressor_frequency` with your own entities.
+3. Set `min_temperature` and `max_temperature` to the `min_temp` and `max_temp` your real thermostat shows in
+   **Settings > Tools > States**, in the unit Home Assistant uses (the example is in °F). If it also shows a
+   `target_temp_step`, add `target_temperature_step:` with that number.
+4. Set `maximum_hz` to the highest frequency your unit reaches. Look in its data sheet, or at the sensor's history on a
+   very cold day. 100 is only an example.
+5. Restart Home Assistant and check that the new thermostat shows heating while the compressor runs.
+6. Choose the new thermostat as the zone's **Thermostat** in Core Settings, and `sensor.compressor_output` as **Heating
+   Output**.
+
+**What it reports**
+
+| Heat pump | Compressor | `hvac_action` |
+|---|---|---|
+| Off | Any | `off` |
+| Heat, Cool or Dry | Running | `heating`, `cooling` or `drying` |
+| Any other mode, such as Auto | Running | Nothing: the mode does not say which of the two it is doing |
+| On, any mode | Stopped (0 Hz) | `idle` |
+| On, any mode | Sensor unavailable | Nothing, never `idle`. That time is not counted as heating, and you can still control the heat pump |
+| Unavailable | Any | The new thermostat is unavailable too, also after a restart until the heat pump is back |
+
+**Good to know**
+
+- **One outdoor unit, one indoor unit.** With several indoor units on one outdoor unit, the compressor may be running for
+  another room, and this example would then report heating in a room that gets none. Use a sensor that belongs to the
+  indoor unit instead, if there is one.
+- **Defrost.** While a heat pump melts ice off its outdoor unit, the compressor runs but the room gets no heat. That looks
+  like heating here. If your unit reports defrosting, add these two lines before the `{% elif not is_number` line, with
+  your own sensor; that time is then not counted as heating:
+
+  ```jinja
+  {% elif is_state('binary_sensor.your_defrost_sensor', 'on') %}
+    defrosting
+  ```
+
+- **Control it from one place.** Use the new thermostat in dashboards, automations and voice assistants. Do not choose the
+  real one in another zone or as the Extra thermostat, and turn off schedules in the maker's app and automations that set
+  it: two controllers would undo each other. A change with the remote still shows on the new thermostat, and Climate
+  Advisor treats it as a change by hand.
+- **Heating Output applies only to a zone's main thermostat.** An extra thermostat's heating counts as full power, so a
+  heat pump whose output should count needs to be the main thermostat of its own zone.
+- **Fan speed, swing and presets** stay on the real thermostat; the example passes on only mode and temperature.
 
 ### Two thermostats in one zone: the Heat source selector (Issue #1546)
 

@@ -280,7 +280,7 @@
   "status.sensor_role.thermostat": "الثرموستات",
   "status.source_role.dedicated_sensor": "مستشعر داخلي مخصص",
   "status.source_role.sleep_sensor": "مستشعر النوم",
-  "status.thermostat_notice.text": "لا يرسل الثرموستات لديك متى يقوم بالتدفئة أو التبريد (يرسل وضعه أو مروحته فقط)، لذلك لا يستطيع Climate Advisor قياس مدة تشغيل التدفئة والتبريد، ولا معرفة سرعة تسخّن منزلك وتبرّده؛ {use}. تشغيل المروحة، أو تفعيل وضع التدفئة أو التبريد، لا يُحتسب أبدًا على أنه تشغيل.",
+  "status.thermostat_notice.text": "لا يرسل الثرموستات لديك متى يقوم بالتدفئة أو التبريد (يرسل وضعه أو مروحته فقط)، لذلك لا يستطيع Climate Advisor قياس مدة تشغيل التدفئة والتبريد، ولا معرفة سرعة تسخّن منزلك وتبرّده؛ {use}. تشغيل المروحة، أو تفعيل وضع التدفئة أو التبريد، لا يُحتسب أبدًا على أنه تشغيل. طريقة الحل: القسم «Thermostat that does not report heating» في docs/configuration-options.md على GitHub.",
   "status.thermostat_notice.use_defaults": "يستخدم معدلات التدفئة والتبريد لمنزل نموذجي (القيم الافتراضية)",
   "status.thermostat_notice.use_defaults_learning": "تعتمد القرارات على معدلات التدفئة والتبريد لمنزل نموذجي (القيم الافتراضية) إلى أن يتعلم {engine}",
   "status.thermostat_notice.use_engine": "تعتمد القرارات على معدلات التدفئة والتبريد الخاصة بمحرك {engine}",

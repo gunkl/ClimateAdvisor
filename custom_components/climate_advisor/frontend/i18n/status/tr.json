@@ -280,7 +280,7 @@
   "status.sensor_role.thermostat": "termostat",
   "status.source_role.dedicated_sensor": "özel iç mekân sensörü",
   "status.source_role.sleep_sensor": "uyku sensörü",
-  "status.thermostat_notice.text": "Termostatınız ne zaman ısıttığını veya soğuttuğunu bildirmiyor (yalnızca modunu veya fanını), bu yüzden Climate Advisor ısıtma ve soğutma çalışma süresini ölçemez ve evinizin ne kadar hızlı ısınıp soğuduğunu öğrenemez; {use}. Çalışan bir fan ya da açık ısıtma veya soğutma modu hiçbir zaman çalışma olarak sayılmaz.",
+  "status.thermostat_notice.text": "Termostatınız ne zaman ısıttığını veya soğuttuğunu bildirmiyor (yalnızca modunu veya fanını), bu yüzden Climate Advisor ısıtma ve soğutma çalışma süresini ölçemez ve evinizin ne kadar hızlı ısınıp soğuduğunu öğrenemez; {use}. Çalışan bir fan ya da açık ısıtma veya soğutma modu hiçbir zaman çalışma olarak sayılmaz. Çözüm için: GitHub’da docs/configuration-options.md içindeki “Thermostat that does not report heating” bölümü.",
   "status.thermostat_notice.use_defaults": "tipik bir evin ısınma ve soğuma hızları (varsayılanlar) kullanılır",
   "status.thermostat_notice.use_defaults_learning": "kararlar, {engine} öğrenirken tipik bir evin ısınma ve soğuma hızlarını (varsayılanlar) kullanır",
   "status.thermostat_notice.use_engine": "kararlar {engine} motorunun kendi ısınma ve soğuma hızlarını kullanır",

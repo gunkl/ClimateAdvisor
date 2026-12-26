@@ -280,7 +280,7 @@
   "status.sensor_role.thermostat": "溫控器",
   "status.source_role.dedicated_sensor": "專用室內感測器",
   "status.source_role.sleep_sensor": "睡眠感測器",
-  "status.thermostat_notice.text": "您的溫控器沒有回報何時正在送暖氣或冷氣（只回報模式或風扇），因此 Climate Advisor 無法測量您家暖氣與冷氣的運轉時間，也無法學習您家升溫和降溫的速度；{use}。風扇運轉，或暖氣、冷氣模式開著，都不會算作一次運轉。",
+  "status.thermostat_notice.text": "您的溫控器沒有回報何時正在送暖氣或冷氣（只回報模式或風扇），因此 Climate Advisor 無法測量您家暖氣與冷氣的運轉時間，也無法學習您家升溫和降溫的速度；{use}。風扇運轉，或暖氣、冷氣模式開著，都不會算作一次運轉。解決方法：請參閱 GitHub 上 docs/configuration-options.md 的「Thermostat that does not report heating」。",
   "status.thermostat_notice.use_defaults": "目前改用一般住家的升降溫速率（預設值）",
   "status.thermostat_notice.use_defaults_learning": "在 {engine} 學習期間，決策會使用一般住家的升降溫速率（預設值）",
   "status.thermostat_notice.use_engine": "決策會使用 {engine} 引擎本身的升降溫速率",

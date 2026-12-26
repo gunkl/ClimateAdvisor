@@ -280,7 +280,7 @@
   "status.sensor_role.thermostat": "온도 조절기",
   "status.source_role.dedicated_sensor": "전용 실내 센서",
   "status.source_role.sleep_sensor": "수면 센서",
-  "status.thermostat_notice.text": "온도 조절기가 난방이나 냉방 중인지(모드나 팬 상태만)를 보고하지 않아 Climate Advisor가 난방·냉방 작동 시간을 측정할 수 없고, 집이 얼마나 빨리 데워지고 식는지도 학습할 수 없습니다. {use}. 팬이 작동하거나 난방 또는 냉방 모드가 켜져 있는 것은 작동으로 계산하지 않습니다.",
+  "status.thermostat_notice.text": "온도 조절기가 난방이나 냉방 중인지(모드나 팬 상태만)를 보고하지 않아 Climate Advisor가 난방·냉방 작동 시간을 측정할 수 없고, 집이 얼마나 빨리 데워지고 식는지도 학습할 수 없습니다. {use}. 팬이 작동하거나 난방 또는 냉방 모드가 켜져 있는 것은 작동으로 계산하지 않습니다. 해결 방법: GitHub의 docs/configuration-options.md에서 “Thermostat that does not report heating”을(를) 확인하세요.",
   "status.thermostat_notice.use_defaults": "일반적인 주택의 난방·냉방 속도(기본값)를 사용합니다",
   "status.thermostat_notice.use_defaults_learning": "{engine}이(가) 학습하는 동안에는 일반적인 주택의 난방·냉방 속도(기본값)로 판단합니다",
   "status.thermostat_notice.use_engine": "{engine} 엔진 자체의 난방·냉방 속도로 판단합니다",

@@ -280,7 +280,7 @@
   "status.sensor_role.thermostat": "thermostat",
   "status.source_role.dedicated_sensor": "dedicated indoor sensor",
   "status.source_role.sleep_sensor": "sleep sensor",
-  "status.thermostat_notice.text": "Your thermostat has not reported when it is heating or cooling (only its mode or its fan), so Climate Advisor cannot measure your heating and cooling runtime or learn how fast your home heats and cools; {use}. A fan running, or the heat or cool mode being on, is never counted as a run.",
+  "status.thermostat_notice.text": "Your thermostat has not reported when it is heating or cooling (only its mode or its fan), so Climate Advisor cannot measure your heating and cooling runtime or learn how fast your home heats and cools; {use}. A fan running, or the heat or cool mode being on, is never counted as a run. How to fix it: “Thermostat that does not report heating” in docs/configuration-options.md on GitHub.",
   "status.thermostat_notice.use_defaults": "it uses a typical home's heating and cooling rates (defaults)",
   "status.thermostat_notice.use_defaults_learning": "the decisions use a typical home's heating and cooling rates (defaults) while {engine} learns",
   "status.thermostat_notice.use_engine": "the decisions use the {engine} engine's own heating and cooling rates",

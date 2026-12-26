@@ -102,7 +102,7 @@ Leaving home clears a manual override. Returning home restores comfort unless an
 
 - **Daily schedule:** warm up at wake time, set back at bedtime. The setback goes to the Sleep Heating and Sleep Cooling temperatures. See [Computation Reference §5](08-COMPUTATION-REFERENCE.md#5-temperature-setpoints-by-context).
 - **Bedroom (sleep) sensor:** while the sleep schedule is active, a separate sensor can drive comfort. CA then raises or lowers the hallway thermostat's setpoint in 2°F (1°C) steps, up to 4°F (2°C), so the equipment actually runs for the bedroom (#1194). See [Remote-sensor outer loop](08-COMPUTATION-REFERENCE.md#remote-sensor-outer-loop-on-the-thermostat-setpoint-issue-1194-increment-a).
-- **TOU pre-conditioning:** before a scheduled high-cost period, CA banks heat or cold toward the home's existing comfort-band edge using the learned thermal rate. There is no separate temperature setting for it (#786). See [Scheduler Spec](scheduler-spec.md).
+- **TOU pre-conditioning:** before a scheduled high-cost period, CA banks heat or cold toward the home's existing comfort-band edge using the learned thermal rate. Each schedule can limit how far it goes (#1984), and can take its hours from Home Assistant, such as prices that change every day (#891). See [Scheduler Spec](scheduler-spec.md).
 - **Multi-zone:** each thermostat is its own config entry, with its own learning, settings and dashboard. Nothing is shared between zones (#796). See [Multi-Zone Spec](multi-zone-spec.md).
 - **Observe-only mode:** with the automation switch off, CA keeps planning and reporting but sends no commands, and it records nothing it did not send. See [Architecture Reference](02-ARCHITECTURE-REFERENCE.md#observe-only-mode-disable-automation).
 

@@ -20,6 +20,7 @@ Hi all — I've been building **Climate Advisor**, a custom integration that man
 - Balances your rooms: each room gets its own target, the rooms that matter steer the thermostat, and it tells you which register to open or close.
 - Follows your week: comfort periods, wake-up and bedtime from your Home Assistant schedules, shown as a calendar on any dashboard. Say when you'll be back, and it warms or cools the empty house ahead of time.
 - Saves more while you're out or power is expensive: turns heating or cooling down or off while away and during high-cost hours, and never goes past the lowest and highest temperatures you call safe.
+- Follows your real electricity prices: high-cost hours can come from Nord Pool, Tibber, EMHASS or a calendar, and the house is warmed or cooled ahead of each one.
 - Shows how long your heating, cooling and fan ran today, with ready-to-copy examples that turn it into today's and this month's cost.
 - Works with radiators and underfloor heating: it learns how long the stored heat keeps warming each room and times the bedtime turn-down for it.
 - Suits a single room heater (gas wall heater, pellet stove), and tells a heat pump, boiler or valve that turns up and down how much heat the house needs right now.

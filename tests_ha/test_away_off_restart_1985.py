@@ -1,7 +1,9 @@
 """Real-HA tests for Issue #1985: off while nobody is home, restarted past a safe temperature.
 
 Occupant story: on vacation the heat pump is really off, so its compressor does not keep starting and stopping. When the
-house falls below the lowest safe temperature Home Assistant starts it again for one real run past it, then turns it off. A restart of Home Assistant goes by the room as it is then.
+house falls below the lowest safe temperature Home Assistant starts it again for one real run past
+it, then turns it off.
+A restart of Home Assistant goes by the room as it is then.
 """
 
 from __future__ import annotations

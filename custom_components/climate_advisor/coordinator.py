@@ -4130,7 +4130,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     def away_off_warnings(self) -> list[i18n.Msg]:
         """What the warning triangle beside the Status line says (Issue #1985): the side (freezing, overheating) nothing
         in the zone protects while a thermostat is completely off, and the side only Home Assistant can restart one for.
-        Empty when a thermostat that answers does the job, and while a restarted one runs (it holds the limit)."""
+        Empty when a thermostat that answers does the job, and while a restarted one runs."""
         view = self.automation_engine.away_off_view()
         if not isinstance(view, dict) or not view.get("full_off"):
             return []

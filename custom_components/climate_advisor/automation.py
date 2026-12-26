@@ -3422,7 +3422,8 @@ class AutomationEngine:
         ``sources_off`` (entity ids), ``roles``, ``held`` (``heat`` / ``cool`` / ``both`` / None), and, only while a
         thermostat is really off, ``full_off`` (entity ids) and ``unprotected`` (the families nothing can do), and, only
         with a thermostat that restarts past a safe temperature, ``restart`` (``sources``, ``why`` it runs now: ``low``
-        / ``high`` / ``unread``, None while off, ``room_f``, the reading that started it, and for a run ``target_f``, what it is set to, and
+        / ``high`` / ``unread``, None while off, ``room_f``, the reading that started it, and for a
+        run ``target_f``, what it is set to, and
         ``stop_f``, the room temperature that ends it)."""
         roles = self.away_off_roles()
         if not roles:

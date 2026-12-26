@@ -3,11 +3,12 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.0.136] — 2026-12-26
+## [1.0.137] — 2026-12-26
 
 ### Added
-- **#1985: a thermostat can be really off while nobody is home, and restart if the house gets too cold or too hot.** Under **When away** in Configure > Occupancy, each thermostat has two more choices: **Off on vacation, restarts past a safe temperature** and **Off when away or on vacation, restarts past a safe temperature**. The thermostat is turned off, so a heat pump doesn't keep starting and stopping, and it is started again only when the room goes below your lowest safe temperature or above your highest. It is turned off again once the room is 1.8°F (1°C) back inside. **This needs Home Assistant: if it or Wi-Fi is down, nothing protects the home.** You are asked to confirm, and Status says whether it is off or was restarted, and why.
+- **#1985: a thermostat can be really off while nobody is home, and restart if the house gets too cold or too hot.** Under **When away** in Configure > Occupancy, each thermostat has two more choices: **Off on vacation, restarts past a safe temperature** and **Off when away or on vacation, restarts past a safe temperature**. The thermostat is turned off, so a heat pump doesn't keep starting and stopping, and it is started again only when the room goes below your lowest safe temperature or above your highest. It then makes one real run, up to 3.6°F (2°C) past that temperature, and is really off again, usually for hours, instead of holding the limit all day. **This needs Home Assistant: if it or Wi-Fi is down, nothing protects the home.** You are asked to confirm, and Status says whether it is off or was restarted, and why.
 - **#1985: a warning triangle shows when the home isn't protected.** It is beside the Status line and beside the choice on the Settings tab, for **Completely off** and for the new choices. Hover over it or tap it to see what isn't protected.
+- **#1350: an example for a thermostat that doesn't report when it is heating.** Some heat pumps only say which mode they are in, so nothing is learned about how your home heats. The documentation now has a template thermostat that reports heating from the compressor frequency, and a sensor that turns Hz into percent for **Heating Output**. It needs Home Assistant 2026.10 or newer. Status and Home Assistant's assistant point to it.
 
 ### Upgrade notes
 - Older versions don't know the new choices and use the Away temperatures.

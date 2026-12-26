@@ -5395,11 +5395,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         own entry (it would wait on itself) or for the EVENT_HOMEASSISTANT_STOP listener.
         """
         entry = getattr(self, "config_entry", None)
-        if entry is None:
-            return self.hass.async_create_task(coro)
         name = f"climate_advisor {getattr(coro, '__qualname__', 'task')}"
         task: asyncio.Task[Any]
-        if background:
+        if entry is None:
+            task = self.hass.async_create_task(coro)
+        elif background:
             task = entry.async_create_background_task(self.hass, coro, name)
         else:
             task = entry.async_create_task(self.hass, coro, name)
@@ -15020,7 +15020,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             and (sleep_entity in (model_dict.get("sensors") or []) or (isinstance(primary, str) and primary != "_ca"))
             else None
         )
-        return (sleep_node, *(sleep_window_times(self.config) if sleep_node else (None, None)))
+        bedtime, wake = sleep_window_times(self.config) if sleep_node else (None, None)
+        return sleep_node, bedtime, wake
 
     def _v4_main_node(self, model_dict: Mapping[str, Any]) -> dict[str, Any]:
         """``ca_main_node`` / ``ca_main_rest_window`` for the v4 display forecast (Issue #1838), or ``{}``.

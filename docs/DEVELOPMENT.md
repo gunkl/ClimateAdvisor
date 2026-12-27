@@ -537,7 +537,9 @@ stored state):
 Each job is its own runner (limit 300 minutes of the hosted 360). Sizing: about 11 s per mutant with one child process and about 1.3 mutants per source line, so a job capped at 1,000 source lines needs about 238 minutes with one child and about 80 with the three the workflow uses. A weekly run is at most 10 jobs (8 slices, the changed functions, `classifier`). It runs only the unit-test files that import its
 module (`tools/mutation_tests.py` computes them, so a new test that imports `classifier` joins by itself), minus the
 files in `tools/mutation_tests.json` that cannot run against a mutated tree, each with its reason: tests that read the
-production source as text, and the golden/pending scenario runners. A guard test fails if an excluded file is still
+production source with `inspect.getsource` or name the module's file, and the golden/pending scenario runners. Any other
+test that reads `automation.py` or `classifier.py` as text is given the real file instead of the mutated copy
+(`tools/mutation_real_source.py`, installed by `tests/conftest.py`; Issue #2101), so it needs no entry. A guard test fails if an excluded file is still
 selected or an exclusion no longer matches anything. mutmut first runs those files once to record which tests cover
 which function, then runs per mutant only the tests that cover that function; the real-HA tier is not part of it.
 mutmut makes every mutant of a file before it runs any, which does not fit in memory for the whole of `automation.py`, so

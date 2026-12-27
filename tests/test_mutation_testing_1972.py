@@ -12,6 +12,7 @@ from __future__ import annotations
 import ast
 import configparser
 import importlib.util
+import io
 import json
 import os
 import re
@@ -639,3 +640,30 @@ def test_skip_all_but_on_the_real_automation_source_leaves_a_parseable_file_and_
     out = plan.skip_all_but(src, keep)
     ast.parse(out)
     assert out.count("pragma: no mutate block") == len(funcs) - len(keep)
+
+
+def test_a_test_that_reads_a_mutated_module_as_text_gets_the_real_file(tmp_path):
+    """Issue #2101: which tests failed depended on the functions of the week, so a list of them was always behind."""
+    from tools import mutation_real_source as real_source
+
+    package = "custom_components/climate_advisor"
+    for root, text in ((tmp_path, "real"), (tmp_path / "mutants", "mutated")):
+        (root / package).mkdir(parents=True)
+        for name in ("automation.py", "classifier.py", "coordinator.py"):
+            (root / package / name).write_text(text, encoding="utf-8")
+    copy = tmp_path / "mutants" / package
+    before = open, io.open
+    undo = real_source.install(tmp_path / "mutants")
+    try:
+        assert (copy / "automation.py").read_text(encoding="utf-8") == "real"
+        with open(str(copy / "classifier.py"), encoding="utf-8") as f:
+            assert f.read() == "real"
+        assert (copy / "coordinator.py").read_text(encoding="utf-8") == "mutated"  # never mutated: left alone
+        (copy / "automation.py").write_text("mutated again", encoding="utf-8")  # a write stays in the copy
+    finally:
+        undo()
+    assert (open, io.open) == before
+    assert (copy / "automation.py").read_text(encoding="utf-8") == "mutated again"
+    assert (tmp_path / package / "automation.py").read_text(encoding="utf-8") == "real"
+    real_source.install(tmp_path)()  # an ordinary checkout: nothing is redirected
+    assert (open, io.open) == before

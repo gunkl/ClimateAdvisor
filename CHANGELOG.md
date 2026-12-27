@@ -3,6 +3,12 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.138] — 2026-12-27
+
+### Changed
+- **#1943: Home Assistant's assistant answers more questions about the latest features.** Ask "Why does Climate Advisor say my home isn't protected?", "Can I turn the AC off while we're at work?" or "I have a heat pump and a furnace" and it explains how that works. "When does the next peak period start?" now finds the time-of-use help, which says how to get the coming hours.
+- **If your thermostat never says when it is heating,** the assistant's help about running costs and about learning now tells you what to do about it.
+
 ## [1.0.137] — 2026-12-26
 
 ### Added

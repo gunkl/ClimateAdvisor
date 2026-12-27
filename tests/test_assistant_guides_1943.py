@@ -343,6 +343,29 @@ def test_high_cost_hours_guide_explains_an_unreadable_list_and_skipped_short_per
     assert "makes the whole list unreadable" in notes and "look at its periods attribute" in notes
 
 
+def test_cost_and_learning_guides_point_to_the_help_for_a_thermostat_that_does_not_report_heating():
+    """v1.0.137 (Issue #1350): without reported runs there is no runtime and nothing is learned; both guides say what
+    to ask, and those words find the guide with the example."""
+    ask = "how to set up a thermostat that does not report heating"
+    for guide_id in ("cost_estimate", "learning"):
+        assert ask in " ".join(step.note for step in ah.FEATURE_GUIDES[guide_id].steps), guide_id
+    assert ah.resolve_query(ask, TEXTS).items[0] == "heating_feedback"
+
+
+def test_time_of_use_guide_says_where_the_coming_high_cost_hours_are():
+    """v1.0.137 (Issue #2098): describe_zone lists the coming periods; the guide says so, with the same number."""
+    notes = " ".join(step.note for step in ah.FEATURE_GUIDES["time_of_use"].steps)
+    assert "climate_advisor__describe_zone" in notes and "up to six in the next 7 days" in notes
+    llm = (ROOT / "custom_components/climate_advisor/llm.py").read_text(encoding="utf-8")
+    assert "HIGH_COST_PERIODS_MAX = 6 " in llm, "the guide says six"
+
+
+def test_occupancy_guide_says_a_restarting_thermostat_waits_for_the_other_one():
+    """v1.0.137 (Issue #1985): with two thermostats, Off, restarts past a safe temperature, starts only when needed."""
+    notes = " ".join(step.note for step in ah.FEATURE_GUIDES["occupancy"].steps)
+    assert "it stays off while the other one can do the job" in notes
+
+
 def test_every_guide_answer_is_small():
     config = {"rooms": [_room(f"Room {n}", f"sensor.r{n}") for n in range(10)]}
     for guide_id in ah.FEATURE_GUIDES:

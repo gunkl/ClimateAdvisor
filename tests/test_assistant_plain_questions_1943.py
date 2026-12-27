@@ -452,6 +452,25 @@ def test_the_away_guide_explains_the_warning_triangle_and_the_restart():
     assert "off again" in notes
 
 
+# v1.0.137 refresh: the off choices' protection and short runs (Issue #1985), a heat pump next to a furnace, and the
+# coming high-cost hours (Issue #2098). Never copy these into a guide's questions.
+RELEASE_137_REFRESH_ASKED = (
+    ("Why does Climate Advisor say my home isn't protected?", "occupancy"),
+    ("Can I turn the AC off while we're at work?", "occupancy"),
+    ("Short cycling of the heat pump when nobody is home", "occupancy"),
+    ("I have a heat pump and a furnace", "two_thermostats"),
+    ("When is electricity expensive tomorrow?", "time_of_use"),
+    ("When does the next peak period start?", "time_of_use"),
+)
+
+
+@pytest.mark.parametrize(("question", "guide_id"), RELEASE_137_REFRESH_ASKED)
+def test_release_137_refresh_questions_find_their_guide_first(question, guide_id):
+    seen = {q.casefold().rstrip("?") for g in ah.FEATURE_GUIDES.values() for q in g.questions}
+    assert question.casefold().rstrip("?") not in seen, "keep this question unseen: reword the guide's question"
+    assert _finds(question, guide_id), ah.resolve_query(question, TEXTS)
+
+
 def test_the_wake_up_time_guide_says_an_awake_schedule_sets_it():
     """'Why can't I change the wake-up time?' finds the wake-up time guide; it must say why it cannot be set."""
     notes = " ".join(step.note for step in ah.FEATURE_GUIDES["schedule"].steps)

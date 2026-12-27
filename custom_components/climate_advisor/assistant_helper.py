@@ -907,8 +907,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "passes the lowest or highest safe temperature: nothing does while Home Assistant or Wi-Fi is down. "
                 "It then makes one run, a few degrees past that temperature, and is off again, so a heat pump does "
                 "not keep starting and stopping. If the room temperature cannot be read, it holds the safe "
-                "temperatures until it can. A warning triangle on the thermostat's card on the Status tab, and "
-                "beside the choice in Settings, says what is not protected.",
+                "temperatures until it can. With two thermostats, it stays off while the other one can do the job. A "
+                "warning triangle on the thermostat's card on the Status tab, and beside the choice in Settings, says "
+                "what is not protected.",
             ),
             GuideStep(
                 note="A thermostat you switched off by hand, and did not set to Off above, comes back on 15 minutes "
@@ -968,6 +969,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Why is there a triangle with an exclamation mark on the thermostat?",
             "Does anything protect the house if Home Assistant or Wi-Fi is down while we are away?",
             "The heating restarted while we were away, when will it be off again?",
+            "Why does it say that my home is not protected?",
+            "Turn off the AC while everyone is at work",
+            "The heat pump short cycles while the house is empty",
         ),
     ),
     "doors_windows": FeatureGuide(
@@ -1388,6 +1392,7 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "extra thermostat",
             "heat source",
             "heat pump and boiler",
+            "heat pump and furnace",
             "boiler",
             "backup thermostat",
             "backup heat",
@@ -1670,6 +1675,10 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 "comes home during it: stay with the plan, or go to comfort (your usual temperatures).",
             ),
             GuideStep(("default_tou_lead_minutes",), "Optional: how long before a period to start."),
+            GuideStep(
+                note="To hear when the coming high-cost periods are, ask what the zone is doing "
+                "(climate_advisor__describe_zone): it lists up to six in the next 7 days."
+            ),
         ),
         doc="docs/configuration-options.md#tou-scheduler",
         aliases=(
@@ -1697,6 +1706,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Warm the house again when I get home during peak hours",
             "I came home and the heating is still lowered for the expensive hours",
             "Go back to normal temperatures if someone comes home during the high-cost period",
+            "When is power expensive tomorrow?",
+            "When does the next high-cost period begin?",
         ),
     ),
     "notifications": FeatureGuide(
@@ -1752,7 +1763,13 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
         title="Learning and suggestions",
         summary="Climate Advisor learns how fast your house heats, cools and loses heat, and after about two weeks "
         "offers suggestions on the Analysis tab. The Thermal learning switch pauses the learning.",
-        steps=(GuideStep(("learning_enabled", "weather_bias_enabled")),),
+        steps=(
+            GuideStep(("learning_enabled", "weather_bias_enabled")),
+            GuideStep(
+                note="How fast the house heats and cools is learned only from runs the thermostat reports. If yours "
+                "never says that it is heating or cooling, ask how to set up a thermostat that does not report heating."
+            ),
+        ),
         doc="docs/configuration-options.md#learning--behavior",
         aliases=("learning", "suggestions", "thermal learning", "thermal model", "reset learning"),
         entities=("switch.thermal_learning",),
@@ -1927,9 +1944,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             ),
             GuideStep(
                 note="The hours start from zero every night. Heating and cooling show unknown until the thermostat has "
-                "reported a heating or cooling run; a thermostat that never reports one cannot be counted. The fan's "
-                "hours are the whole-house fan's, or without one the thermostat's blower while it neither heats nor "
-                "cools."
+                "reported a heating or cooling run. A thermostat that never reports one cannot be counted: ask how to "
+                "set up a thermostat that does not report heating. The fan's hours are the whole-house fan's, or "
+                "without one the thermostat's blower while it neither heats nor cools."
             ),
             GuideStep(
                 ("energy_rate", "heat_power_kw", "cool_power_kw"),

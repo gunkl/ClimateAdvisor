@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.139] — 2026-12-27
+
+### Fixed
+- **#2104: Home Assistant's assistant says when heating and cooling speed can't be learned.** Asked whether it is learning your house, it now tells you if your thermostat never reports when it heats or cools, and what is still learned.
+
 ## [1.0.137] — 2026-12-26
 
 ### Added

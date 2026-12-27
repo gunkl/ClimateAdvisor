@@ -17,6 +17,8 @@
   "files": {
     "tests/test_pending_scenarios.py": "scenario runner: one test per pending scenario, each driving the whole engine",
     "tests/test_sim_generator.py": "generated-household runner: replays whole generated days",
-    "tests/test_promise_surfaces.py": "generated-days surface comparison: runs whole days per test"
+    "tests/test_promise_surfaces.py": "generated-days surface comparison: runs whole days per test",
+    "tests/test_zone_surfaces_1544.py": "scenario runner: every golden day through the engine for several devices; its memory use stopped the classifier job's runner (Issue #2107)",
+    "tests/test_cooling_periods_surfaces_2004.py": "scenario runner: whole days with every surface compared, minutes and hundreds of megabytes per run"
   }
 }

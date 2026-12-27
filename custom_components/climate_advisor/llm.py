@@ -679,6 +679,13 @@ _NOT_LEARNING_BECAUSE = {
 }
 
 
+# Only heating and cooling runs are lost: without them the home's heat loss is still learned (Issue #1536).
+_CANNOT_LEARN_SPEED = (
+    "how fast the home heats or cools, because the thermostat never reports when it is heating or cooling. How fast "
+    "the home loses heat can still be learned while the thermostat is off or reports that it is idle."
+)
+
+
 def _read(obj: Any, name: str, *args: Any, **kwargs: Any) -> Any:
     """``obj.name(*args, **kwargs)``, or None when it is missing or fails (a description never fails on one field)."""
     fn = getattr(obj, name, None)
@@ -1214,7 +1221,8 @@ def _ventilator(
 
 
 def _learning(coordinator: Any, data: Mapping[str, Any]) -> dict[str, Any]:
-    """Learning: the Thermal learning switch, whether it learns now (and why not), and the pending suggestions."""
+    """Learning: the Thermal learning switch, whether it learns now (and why not), what it can never learn from this
+    thermostat, and the pending suggestions."""
     out: dict[str, Any] = {}
     status = _read(coordinator, "thermal_learning_status")
     if isinstance(status, dict):
@@ -1223,6 +1231,8 @@ def _learning(coordinator: Any, data: Mapping[str, Any]) -> dict[str, Any]:
         out["learning_now"] = not reasons
         if reasons:
             out["not_learning_because"] = [_NOT_LEARNING_BECAUSE.get(r, r) for r in reasons]
+    if _read(coordinator, "thermostat_action_notice"):
+        out["cannot_learn"] = _CANNOT_LEARN_SPEED  # Issue #2104, as the setup check says
     suggestions = data.get(ATTR_LEARNING_SUGGESTIONS)
     out["pending_suggestions"] = len(suggestions) if isinstance(suggestions, list) else 0
     return out

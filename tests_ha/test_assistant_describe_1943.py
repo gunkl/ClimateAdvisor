@@ -23,6 +23,7 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor import api, i18n, llm
 from custom_components.climate_advisor import assistant_helper as ah
+from custom_components.climate_advisor.const import THERMOSTAT_NO_ACTION_NOTICE_S
 from custom_components.climate_advisor.runtime_today import KEY_COOLING, KEY_FAN, KEY_HEATING
 from custom_components.climate_advisor.ventilation_signal import VentilationRecommendation
 from custom_components.climate_advisor.whf_signal import WhfSignal
@@ -466,3 +467,21 @@ async def test_check_setup_lists_what_is_not_set_up_and_explain_setting_says_wha
     assert "register_advice" not in await _describe(house), "no rooms: no register advice"
     listed = (await _call(house.hass, tools["climate_advisor__explain_setting"])).data
     assert listed["about"] == list(ah.ABOUT) and listed["features"] and listed["settings"]
+
+
+async def test_a_thermostat_that_never_reports_heating_is_named_where_learning_is_described(make_house) -> None:
+    """Issue #2104: "is it learning my house?" says what cannot be learned, and that the rest still is."""
+    house = await _with_llm(await _house(make_house))
+    co = house.coordinator
+    assert "cannot_learn" not in (await _describe(house))["learning"]
+    co._hvac_report_watch = {
+        "entity": house.ca_entry.data["climate_entity"],
+        "unreported_s": THERMOSTAT_NO_ACTION_NOTICE_S,
+        "ever_reported": False,
+    }
+    learning = (await _describe(house))["learning"]
+    assert learning["learning_now"] is True and "not_learning_because" not in learning
+    assert learning["cannot_learn"].startswith("how fast the home heats or cools, because the thermostat never reports")
+    assert "loses heat can still be learned" in learning["cannot_learn"]
+    co._hvac_report_watch["ever_reported"] = True  # it reported a run after all
+    assert "cannot_learn" not in (await _describe(house))["learning"]

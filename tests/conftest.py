@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
 
 # Ensure the project root is on sys.path so imports from
 # custom_components.climate_advisor resolve correctly.
@@ -15,6 +16,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tools.sim_harness.ha_stubs import install_ha_stubs  # noqa: E402
 
 install_ha_stubs()
+
+# Issue #2101: in a mutation job, a test that reads automation.py or classifier.py as text gets the real file.
+from tools.mutation_real_source import install as _read_real_source  # noqa: E402
+
+_stop_reading_real_source = _read_real_source(Path(__file__).resolve().parent.parent)
 
 # Issue #1970: a TZ set in the environment takes effect for this process (tools/tz_unit_matrix.py); the HA zone and the
 # temperature unit are applied per test below and by the shared stub.
@@ -41,6 +47,11 @@ def _reset_ha_dt():
     dt_mod.reset()
     yield
     dt_mod.reset()
+
+
+def pytest_unconfigure(config):
+    """mutmut goes on in this process after the tests (Issue #2101)."""
+    _stop_reading_real_source()
 
 
 def pytest_report_header(config):

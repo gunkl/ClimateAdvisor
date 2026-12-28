@@ -21,7 +21,6 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.util import dt as dt_util
 
-from .automation import _call_later
 from .const import (
     CONF_SWITCH_BACK_DELAY,
     DEFAULT_SWITCH_BACK_DELAY_SECONDS,
@@ -38,7 +37,7 @@ from .source_router import (
 from .time_utils import seconds_since
 
 if TYPE_CHECKING:
-    from .coordinator import ClimateAdvisorCoordinator
+    from .heat_sources_live import HeatSourcesLive
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -58,15 +57,16 @@ def switch_back_delay_s(config: Mapping[str, Any]) -> float:
 class SwitchBack:
     """One zone's wait before the returned thermostat gets its job back."""
 
-    def __init__(self, coordinator: ClimateAdvisorCoordinator) -> None:
+    def __init__(self, sources: HeatSourcesLive) -> None:
         """Nothing is waiting."""
-        self._coord = coordinator
+        self._sources = sources
+        self._host = sources.host
         self._entity: str | None = None
         self._since: datetime | None = None
         self._cancel_timer: Callable[[], None] | None = None
         self._at_once: str | None = None  # back with a wait of 0: handed over by the change being handled
 
-    # ---- what the coordinator asks ----
+    # ---- what the zone's sources ask ----
 
     @property
     def waiting(self) -> bool:
@@ -82,16 +82,16 @@ class SwitchBack:
         """When the wait ends (None: none running)."""
         if self._since is None:
             return None
-        return self._since + timedelta(seconds=switch_back_delay_s(self._coord.config))
+        return self._since + timedelta(seconds=switch_back_delay_s(self._host.config))
 
     def view(self) -> dict[str, Any] | None:
-        """The wait as ``coordinator.source_outage_view`` reports it, else None."""
+        """The wait as ``HeatSourcesLive.outage_view`` reports it, else None."""
         router, at = self._router(), self.switches_back_at
         if router is None or self._entity is None or self._since is None or at is None:
             return None
         return {
             "source": self._entity,
-            "other": self._coord._other_source(router, self._entity),
+            "other": self._sources.other_source(router, self._entity),
             "state": "switching_back",
             "since": self._since.isoformat(),
             "switches_back_at": at.isoformat(),
@@ -102,7 +102,7 @@ class SwitchBack:
         at = self.switches_back_at
         if at is None or at <= now or self._entity is None:
             return None
-        return at, self._coord.automation_engine._source_name(self._entity)
+        return at, self._host.engine._source_name(self._entity)
 
     # ---- what happened ----
 
@@ -112,11 +112,11 @@ class SwitchBack:
         router = self._router()
         if router is None or not self._backup_took_over(router, entity):
             return
-        delay = switch_back_delay_s(self._coord.config)
+        delay = switch_back_delay_s(self._host.config)
         if delay <= 0:
             self._at_once = entity
             return
-        other = self._coord._other_source(router, entity)
+        other = self._sources.other_source(router, entity)
         self._entity, self._since = entity, dt_util.now()
         router.set_hold(
             # only for jobs the backup can do: one it cannot do goes to the returned thermostat at once
@@ -129,7 +129,7 @@ class SwitchBack:
             entity,
             other,
             int(delay),
-            self._coord._zone_log_id(),
+            self._host.log_id,
         )
 
     def take_at_once(self, entity: str) -> bool:
@@ -146,7 +146,7 @@ class SwitchBack:
             "Switch back: %s stopped responding during the wait for %s (zone=%s)",
             entity,
             self._entity,
-            self._coord._zone_log_id(),
+            self._host.log_id,
         )
         if entity == self._entity:
             self.cancel()
@@ -160,13 +160,13 @@ class SwitchBack:
         if entity is None or router is None:
             return
         self.cancel()
-        self._coord._source_outage_notices.pop(entity, None)
+        self._sources.outage_notices.pop(entity, None)
         if selection == HEAT_SOURCE_BOTH or is_first_choice(selection, entity, router.main, router.second):
-            self._coord._announce_source_back(entity)
+            self._sources.announce_back(entity)
 
     def apply_setting(self, data: Mapping[str, Any]) -> bool:
         """A changed wait takes effect at once; one that is running keeps the time already waited."""
-        config = self._coord.config
+        config = self._host.config
         new = data.get(CONF_SWITCH_BACK_DELAY)
         if new == config.get(CONF_SWITCH_BACK_DELAY):
             return False
@@ -175,10 +175,10 @@ class SwitchBack:
         else:
             config[CONF_SWITCH_BACK_DELAY] = new
         delay = switch_back_delay_s(config)
-        _LOGGER.info("Switch back: the wait is now %ds (zone=%s)", int(delay), self._coord._zone_log_id())
+        _LOGGER.info("Switch back: the wait is now %ds (zone=%s)", int(delay), self._host.log_id)
         if self._since is not None:
             self._arm(max(0.0, delay - seconds_since(self._since, now=dt_util.now())))
-        self._coord.async_update_listeners()
+        self._host.refresh_entities()
         return True
 
     async def async_finish(self, why: str) -> None:
@@ -187,16 +187,16 @@ class SwitchBack:
         if entity is None or router is None:
             return
         self.cancel()
-        self._coord._source_outage_notices.pop(entity, None)
-        await self._coord._async_reroute_heat_sources(f"{entity} is available again ({why})")
+        self._sources.outage_notices.pop(entity, None)
+        await self._sources.async_reroute(f"{entity} is available again ({why})")
         if router.lead == entity:
-            self._coord._announce_source_back(entity)
+            self._sources.announce_back(entity)
         else:
-            _LOGGER.info("Switch back: %s has no job now, no notice (zone=%s)", entity, self._coord._zone_log_id())
-        self._coord.async_update_listeners()
+            _LOGGER.info("Switch back: %s has no job now, no notice (zone=%s)", entity, self._host.log_id)
+        self._host.refresh_entities()
 
     def cancel(self) -> None:
-        """End the wait without handing anything over (also the unload sweep's entry)."""
+        """End the wait without handing anything over (also on unload)."""
         entity, router = self._entity, self._router()
         self._entity = self._since = None
         if self._cancel_timer is not None:
@@ -208,19 +208,18 @@ class SwitchBack:
     # ---- internals ----
 
     def _router(self) -> SourceRouter | None:
-        return self._coord._source_router()
+        return self._sources.router
 
     def _backup_took_over(self, router: SourceRouter, entity: str) -> bool:
         """The other thermostat has the job, can keep it, and ``entity`` would take it back now."""
-        coord = self._coord
-        engine = coord.automation_engine
+        engine = self._host.engine
         selection = engine.heat_source_selection()
-        other = coord._other_source(router, entity)
+        other = self._sources.other_source(router, entity)
         if router.lead != other or not is_first_choice(selection, entity, router.main, router.second):
             return False
         if selection == HEAT_SOURCE_BOTH:
             return False  # the one that kept responding ran on its own; the returned one simply joins it
-        if coord._startup_coalesce_active and not coord._source_outage_notices.get(entity):
+        if self._host.settling and not self._sources.outage_notices.get(entity):
             return False  # thermostats still loading after a restart: the startup re-route decides
         views = engine._source_views(router)
         if not views[other].available or other in router.held_out(selection, router.job or MODE_OFF):
@@ -230,7 +229,7 @@ class SwitchBack:
     def _arm(self, seconds: float) -> None:
         if self._cancel_timer is not None:
             self._cancel_timer()
-        self._cancel_timer = _call_later(self._coord, seconds, self._coord._zone_scoped(self._async_wait_over))
+        self._cancel_timer = self._host.call_later(seconds, self._host.scoped(self._async_wait_over))
 
     async def _async_wait_over(self, _now: Any) -> None:
         self._cancel_timer = None

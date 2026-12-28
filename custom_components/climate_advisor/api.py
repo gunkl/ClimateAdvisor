@@ -539,8 +539,8 @@ def _current_hold_payload(coordinator: Any) -> dict | None:
 
 
 def _away_off_warnings_payload(coordinator: Any) -> list[dict]:
-    """``coordinator.away_off_warnings()`` as message wires (Issue #1985), empty when there is nothing to warn about."""
-    fn = getattr(coordinator, "away_off_warnings", None)
+    """``coordinator.away_off.warnings()`` as message wires (Issue #1985), empty when there is nothing to warn about."""
+    fn = getattr(getattr(coordinator, "away_off", None), "warnings", None)
     try:
         out = fn() if callable(fn) else None
     except Exception:  # noqa: BLE001 - a display field never breaks the status body

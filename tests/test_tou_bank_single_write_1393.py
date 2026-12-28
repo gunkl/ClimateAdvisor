@@ -22,6 +22,7 @@ import pytest  # noqa: E402
 from custom_components.climate_advisor.const import OCCUPANCY_AWAY, OCCUPANCY_HOME, OCCUPANCY_VACATION  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.scheduler import TOUPhase  # noqa: E402
+from tests.helpers.part_files import zone_files  # noqa: E402
 from tests.test_tou_precondition import _make_cool_day_classification, _make_engine  # noqa: E402
 
 
@@ -204,7 +205,7 @@ def _apply_classification_sites() -> dict[tuple[str, str], list[str]]:
 
     root = Path(__file__).parent.parent / "custom_components" / "climate_advisor"
     sites: dict[tuple[str, str], list[str]] = {}
-    for name in ("coordinator.py", "api.py", "automation.py"):
+    for name in (*zone_files(), "api.py", "automation.py"):
         tree = ast.parse((root / name).read_text(encoding="utf-8"))
         for fn in ast.walk(tree):
             if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef):

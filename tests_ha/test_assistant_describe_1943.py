@@ -171,7 +171,7 @@ async def test_every_other_feature_only_when_configured_and_within_budget(make_h
             "sleep_indoor_sensor_active": True,
             "pending_suggestions": ["Lower the comfort target", "Close the windows earlier"],
         },
-        heat_source_setting=lambda: "second",
+        sources=SimpleNamespace(heat_source_setting=lambda: "second"),
         outdoor_air_blocks=lambda: ["humid_air", "outdoor_air"],
         nat_vent_fan_held=lambda: "humid_air",
         whole_house_fan_recommendation=lambda: WhfSignal(

@@ -57,7 +57,7 @@ def _room(hass, scheduler, entity, temp, modes, state="off", wait=1):
 
 
 def _status(coord) -> str:
-    coded = coord._away_off_status()
+    coded = coord.away_off.status_line()
     assert coded is not None
     return i18n.render_en(coded.msg)
 
@@ -468,7 +468,7 @@ def test_leaving_during_the_switch_back_wait_hands_the_job_back_at_once():
             DAIKIN, "off", {"current_temperature": 58.0, "hvac_modes": SPLIT_MODES, "temperature": 68.0}
         )
         scheduler.advance_by(1)
-    assert coord.switch_back.waiting
+    assert coord.sources.switch_back.waiting
     start = len(hass.action_log)
     _occupancy(coord, scheduler, "vacation")
     assert ae.climate_entity == DAIKIN
@@ -488,7 +488,7 @@ def test_a_completely_off_thermostat_that_comes_back_is_not_started():
         )
         scheduler.advance_by(1)
         scheduler.advance_by(1800)
-    assert not coord.switch_back.waiting
+    assert not coord.sources.switch_back.waiting
     assert _starts(hass, DAIKIN, start) == []
 
 

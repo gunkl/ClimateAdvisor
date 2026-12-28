@@ -158,7 +158,7 @@ class TestCoordinator:
     def test_the_occupancy_change_records_it_before_the_band_is_written(self, mode, empty, checked):
         c = self._arrived()
         c._peak_arrival = PeakArrival(empty=not empty)
-        c._source_router = lambda: None
+        c.sources.router = lambda: None
         c._async_tou_peak_check = AsyncMock()
         seen = []
         for name in ("handle_occupancy_home", "handle_occupancy_away", "handle_occupancy_vacation"):

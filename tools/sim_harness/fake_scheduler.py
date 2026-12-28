@@ -440,10 +440,12 @@ class FakeScheduler:
                 side_effect=_fake_async_track_state_change_event,
             ),
             # Issue #2004: the comfort periods' own listener. Issue #891: the sensors that list high-cost periods.
+            # Issue #1546: both thermostats of a zone that has two.
             _patch_each(
                 (
                     "custom_components.climate_advisor.comfort_period_runtime.async_track_state_change_event",
                     "custom_components.climate_advisor.tou_hours.async_track_state_change_event",
+                    "custom_components.climate_advisor.heat_sources_live.async_track_state_change_event",
                 ),
                 _fake_async_track_state_change_event,
             ),

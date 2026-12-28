@@ -1549,7 +1549,7 @@ def _fireplace_line(coordinator: Any) -> str:
     hold Status quotes; only with the heat-hold option on, Issue #1892), Climate Advisor's blower circulation and the
     learning mask (the fire plus its tail)."""
     try:
-        status = coordinator.fireplace_status()
+        status = coordinator.fireplace.status()
         if not isinstance(status, dict):
             return "  fireplace: none configured"
         parts = [f"  fireplace: {'on' if status.get('on') else 'off'} (signal {status.get('entity') or 'none'})"]

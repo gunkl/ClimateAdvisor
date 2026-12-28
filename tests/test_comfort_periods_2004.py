@@ -49,6 +49,7 @@ from custom_components.climate_advisor.invariant_watchdog import PromiseConfig  
 from custom_components.climate_advisor.operation_timeline import build_timeline  # noqa: E402
 from custom_components.climate_advisor.timeline_surfaces import next_automation_label  # noqa: E402
 from custom_components.climate_advisor.week_schedule import week_from_response  # noqa: E402
+from tests.helpers.part_files import zone_files  # noqa: E402
 from tests.test_config_flow import FULL_CONFIG, _make_options_flow  # noqa: E402
 from tests.timeline_fixtures import CONFIG, TZ, classification, make_snapshot  # noqa: E402
 
@@ -432,7 +433,7 @@ def _saved_reads(module: str) -> set[str]:
 
 
 def test_every_reader_of_the_saved_comfort_setting_is_a_decision():
-    found = set().union(*(_saved_reads(m) for m in ("automation.py", "coordinator.py", "scheduler.py")))
+    found = set().union(*(_saved_reads(m) for m in ("automation.py", *zone_files(), "scheduler.py")))
     assert found == set(SAVED_READS), sorted(found ^ set(SAVED_READS))
 
 

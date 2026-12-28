@@ -38,7 +38,7 @@ ALLOWED_SITES: dict[tuple[str, str], str] = {
     ),
     # docs/HA-BOUNDARY-EXCEPTIONS.md §6 (Issue #1545): routing is impossible, because the engine sender journals every
     # switch command as a whole-house-fan command and records its context as a fan command.
-    ("coordinator.py", "_fireplace_turn_off"): (
+    ("fireplace_live.py", "_turn_off"): (
         "OFF-ONLY choke point for the zone's fireplace signal (switch / input_boolean, HA-BOUNDARY-EXCEPTIONS §6). It "
         "honors the shut-down latch and observe-only itself, is never a fan or thermostat command, and sends only the "
         "literal 'turn_off' (test_fireplace_site_is_off_only)."
@@ -54,7 +54,7 @@ ALLOWED_SITES: dict[tuple[str, str], str] = {
 EXPECTED_CALLS_PER_SITE = {
     ("automation.py", "_call_service_with_context"): 2,  # blocking and non-blocking branch
     ("coordinator.py", "_async_command_fan_entity"): 1,
-    ("coordinator.py", "_fireplace_turn_off"): 1,  # off only (HA-BOUNDARY-EXCEPTIONS §6)
+    ("fireplace_live.py", "_turn_off"): 1,  # off only (HA-BOUNDARY-EXCEPTIONS §6)
     ("week_schedule.py", "async_read_week"): 1,  # read only (HA-BOUNDARY-EXCEPTIONS §7)
 }
 
@@ -155,8 +155,8 @@ class TestProductionCallSites:
 
     def test_fireplace_site_is_off_only(self):
         """HA-BOUNDARY-EXCEPTIONS §6: the fireplace choke point never sends anything but the literal ``turn_off``."""
-        tree = ast.parse((PKG_DIR / "coordinator.py").read_text(encoding="utf-8"))
-        fn = next(n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == "_fireplace_turn_off")
+        tree = ast.parse((PKG_DIR / "fireplace_live.py").read_text(encoding="utf-8"))
+        fn = next(n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == "_turn_off")
         calls = [n for n in ast.walk(fn) if isinstance(n, ast.Call) and _is_services_call(n)]
         assert len(calls) == 1
         service = calls[0].args[1] if len(calls[0].args) > 1 else None

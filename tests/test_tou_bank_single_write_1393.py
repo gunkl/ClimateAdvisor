@@ -22,6 +22,7 @@ import pytest  # noqa: E402
 from custom_components.climate_advisor.const import OCCUPANCY_AWAY, OCCUPANCY_HOME, OCCUPANCY_VACATION  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.scheduler import TOUPhase  # noqa: E402
+from tests.helpers.part_files import zone_files  # noqa: E402
 from tests.test_tou_precondition import _make_cool_day_classification, _make_engine  # noqa: E402
 
 
@@ -204,7 +205,7 @@ def _apply_classification_sites() -> dict[tuple[str, str], list[str]]:
 
     root = Path(__file__).parent.parent / "custom_components" / "climate_advisor"
     sites: dict[tuple[str, str], list[str]] = {}
-    for name in ("coordinator.py", "api.py", "automation.py"):
+    for name in (*zone_files(), "api.py", "automation.py"):
         tree = ast.parse((root / name).read_text(encoding="utf-8"))
         for fn in ast.walk(tree):
             if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef):
@@ -218,6 +219,12 @@ def _apply_classification_sites() -> dict[tuple[str, str], list[str]]:
                             and node.func.id in ("decide", "decide_sync")
                             and len(node.args) > 1
                             and getattr(node.args[1], "attr", None) == "apply_classification"
+                        )
+                        or (  # a zone part: host.decide(engine.apply_classification, ...)
+                            isinstance(node.func, ast.Attribute)
+                            and node.func.attr in ("decide", "decide_sync")
+                            and node.args
+                            and getattr(node.args[0], "attr", None) == "apply_classification"
                         )
                     ):
                         kw = [k for k in node.keywords if k.arg == "tou_bank_owns_setpoint"]

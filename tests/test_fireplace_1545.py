@@ -458,14 +458,14 @@ def test_the_blower_spreads_the_fires_heat_with_hysteresis(fires):
     f.room(35, 70.5)  # 2.5 F over the hall: not yet
     assert f.fan_modes() == []
     f.room(40, 71.2)  # 3.2 F: on
-    assert f.fan_modes() == ["on"] and f.coord._fireplace_session().blower_on
+    assert f.fan_modes() == ["on"] and f.coord.fireplace._session.blower_on
     assert f.engine._fireplace_circulating is True
     assert f.coord._compute_hvac_fan_status() == "running (fireplace)"
     assert f.events("fireplace_circulation_started")[0]["gap_f"] == pytest.approx(3.2)
     f.room(45, 68.8)  # 0.8 F but inside the 10-minute dwell
     assert f.fan_modes() == ["on"]
     f.room(51, 68.9)
-    assert f.fan_modes() == ["on", "auto"] and not f.coord._fireplace_session().blower_on
+    assert f.fan_modes() == ["on", "auto"] and not f.coord.fireplace._session.blower_on
     f.room(70, 72.0)
     assert f.fan_modes() == ["on", "auto", "on"]
     f.set_signal(80, "off")  # the fire ends: the blower goes back off with it
@@ -507,11 +507,11 @@ def test_the_occupant_taking_the_blower_hands_it_over_until_the_fire_ends(fires)
     f.s.advance_to(_at(44))
     f.hass.states.async_set("climate.test_thermostat", f.hass.states.get("climate.test_thermostat").state, attrs)
     f.room(45, 72.5)
-    assert f.coord._fireplace_session().blower_declined and f.events("fireplace_circulation_released")
+    assert f.coord.fireplace._session.blower_declined and f.events("fireplace_circulation_released")
     f.room(80, 73.0)
     assert f.fan_modes() == ["on"]  # left alone
     f.set_signal(90, "off")
-    assert not f.coord._fireplace_session().blower_declined
+    assert not f.coord.fireplace._session.blower_declined
 
 
 def test_learning_is_masked_for_the_fire_and_its_tail(fires):
@@ -608,7 +608,7 @@ def test_an_unavailable_signal_keeps_the_lockout_and_tells_the_household(fires):
     assert len(lost) == 1 and "still burning" in lost[0]
     f.go(90)
     assert len([n for n in f.notices() if "can't read" in n]) == 1
-    assert f.coord.fireplace_status()["signal_unavailable"] is True
+    assert f.coord.fireplace.status()["signal_unavailable"] is True
     f.set_signal(95, "off")
     assert not f.engine._fireplace_lock
 
@@ -640,7 +640,7 @@ def test_restart_mid_fire_rebuilds_the_hold_the_blower_and_the_mask_exactly(fire
     f.set_signal(30, "on")
     f.room(40, 77.5)  # blower on, margin notice sent
     assert f.fan_modes() == ["on"] and len(f.notices()) == 1
-    before = f.coord._fireplace_session().to_state()
+    before = f.coord.fireplace._session.to_state()
     run_coro(f.coord._async_save_state())
     saved = Path(f.hass.config.config_dir)
     state_files = [p for p in saved.rglob("*.json") if "fireplace" in p.read_text(errors="ignore")]
@@ -650,7 +650,7 @@ def test_restart_mid_fire_rebuilds_the_hold_the_blower_and_the_mask_exactly(fire
         config=cfg, climate_state="heat", start_time=_at(41), config_dir=str(saved), skip_startup_coalesce=True
     )
     try:
-        session = co._fireplace_session()
+        session = co.fireplace._session
         kept = ("active", "on_since", "blower_on", "blower_changed_at", "alert_level", "alert_temp_f", "alert_at")
         after = session.to_state()
         assert {k: after[k] for k in kept} == {k: before[k] for k in kept}  # signal and room not loaded yet
@@ -671,8 +671,8 @@ def test_restart_mid_fire_rebuilds_the_hold_the_blower_and_the_mask_exactly(fire
 
 def test_restored_state_from_before_the_feature_has_no_fireplace(tmp_path):
     co, _fh, _sch, _ev = build_headless_coordinator(config=_config(fireplace_entity=None), skip_startup_coalesce=True)
-    assert co._fireplace_session() == fp.FireplaceSession()
-    assert co.fireplace_status() is None and not co.automation_engine._fireplace_lock
+    assert co.fireplace._session == fp.FireplaceSession()
+    assert co.fireplace.status() is None and not co.automation_engine._fireplace_lock
     assert "fireplace" not in co.learning_exclusion()
     assert _fireplace_line(co) == "  fireplace: none configured"
 
@@ -690,10 +690,10 @@ def test_two_zones_keep_their_fireplaces_apart():
     with scheduler.installed():
         hass.states.async_set(SIGNAL, "on", {})
         scheduler.advance_to(scheduler.now() + timedelta(seconds=5))
-        assert a._fireplace_session().active and a.automation_engine._fireplace_lock
-        assert not b._fireplace_session().active and not b.automation_engine._fireplace_lock
+        assert a.fireplace._session.active and a.automation_engine._fireplace_lock
+        assert not b.fireplace._session.active and not b.automation_engine._fireplace_lock
         assert "fireplace" in a.learning_exclusion() and "fireplace" not in b.learning_exclusion()
-        assert b.fireplace_status() is None
+        assert b.fireplace.status() is None
 
 
 def test_status_api_ai_and_activity_surfaces(fires):
@@ -701,7 +701,7 @@ def test_status_api_ai_and_activity_surfaces(fires):
     assert "fireplace: off" in _fireplace_line(f.coord)
     f.set_signal(30, "on")
     f.room(40, 72.0)
-    st = f.coord.fireplace_status()
+    st = f.coord.fireplace.status()
     assert st["on"] and st["hold"] and st["circulating"] and st["learning_masked"]
     line = _fireplace_line(f.coord)
     assert "heating held at the Away range" in line and "blower circulating" in line
@@ -721,12 +721,12 @@ def test_status_api_ai_and_activity_surfaces(fires):
         label, _detail = EVENT_RENDERERS[name]({"why": "away_off", "sent": True, "fan_stopped": True}, "fahrenheit")
         assert str(label)
     f.set_signal(60, "off")
-    assert f.coord.fireplace_status()["on"] is False
+    assert f.coord.fireplace.status()["on"] is False
 
 
 def test_no_fireplace_configured_changes_nothing(fires):
     f = fires(fireplace_entity=None, fireplace_room_sensor=None)
-    assert f.coord.fireplace_status() is None
+    assert f.coord.fireplace.status() is None
     f.feed(30, type="external_entity_state_change", entity=SIGNAL, state="on")
     assert not f.engine._fireplace_lock and f.setpoints(30) == []
 
@@ -832,7 +832,7 @@ def test_a_blower_off_that_cannot_be_sent_is_kept_and_sent_when_the_thermostat_i
     assert f.fan_modes() == ["on"]
     _thermostat(f, 50, "unavailable")  # the cloud thermostat drops out ...
     f.set_signal(55, "off")  # ... and the fire goes out meanwhile
-    session = f.coord._fireplace_session()
+    session = f.coord.fireplace._session
     assert f.fan_modes() == ["on"] and session.blower_off_pending and not session.blower_on
     assert session.to_state()["blower_off_pending"] is True  # survives a restart
     _thermostat(f, 70, "heat", fan_mode="on")  # back, still circulating: the owed off goes out at once
@@ -846,7 +846,7 @@ def test_a_blower_off_owed_is_dropped_when_the_blower_already_reads_off(fires):
     _thermostat(f, 50, "unavailable")
     f.set_signal(55, "off")
     _thermostat(f, 70, "heat", fan_mode="auto")
-    assert f.fan_modes() == ["on"] and not f.coord._fireplace_session().blower_off_pending
+    assert f.fan_modes() == ["on"] and not f.coord.fireplace._session.blower_off_pending
 
 
 def test_restart_after_the_fire_went_out_while_home_assistant_was_down(fires):
@@ -869,7 +869,7 @@ def test_restart_after_the_fire_went_out_while_home_assistant_was_down(fires):
             fh.states.async_set(thermostat, "unavailable", {})
             fh.states.async_set(SIGNAL, "off", {})
             sch.advance_to(_at(121))
-            session = co._fireplace_session()
+            session = co.fireplace._session
             assert not session.active and session.blower_off_pending
             fh.states.async_set(thermostat, "heat", {"fan_modes": ["auto", "on"], "fan_mode": "on"})
             sch.advance_to(_at(122))
@@ -883,7 +883,7 @@ def test_clearing_the_fireplace_in_settings_while_circulating_turns_the_blower_o
     f = fires()
     f.set_signal(30, "on")
     f.room(40, 72.0)
-    assert f.coord._fireplace_session().blower_on
+    assert f.coord.fireplace._session.blower_on
     run_coro(f.coord._async_save_state())
     saved = str(Path(f.hass.config.config_dir))
     cfg = dict(f.coord.config)
@@ -892,7 +892,7 @@ def test_clearing_the_fireplace_in_settings_while_circulating_turns_the_blower_o
         config=cfg, climate_state="heat", start_time=_at(41), config_dir=saved, skip_startup_coalesce=True
     )
     try:
-        session = co._fireplace_session()
+        session = co.fireplace._session
         assert not session.active and not session.blower_on and session.blower_off_pending
         assert not co.automation_engine._fireplace_lock
         with sch.installed():
@@ -952,9 +952,9 @@ def test_two_zones_sharing_one_signal_send_one_turn_off_and_one_notice():
     with scheduler.installed():
         hass.states.async_set(HELPER, "on", {})
         scheduler.advance_to(scheduler.now() + timedelta(seconds=5))
-        assert a._fireplace_session().active and b._fireplace_session().active
+        assert a.fireplace._session.active and b.fireplace._session.active
         for co in (a, b):  # everyone leaves: both zones see it
-            run_coro(co._fireplace_everyone_left())
+            run_coro(co.fireplace.everyone_left())
     offs = [c for c in hass.action_log if c.get("domain") == "input_boolean" and c.get("service") == "turn_off"]
     notes = [
         c
@@ -980,8 +980,8 @@ def test_two_zones_sharing_one_signal_send_one_signal_lost_notice():
         hass.states.async_set(SIGNAL, "unavailable", {})
         scheduler.advance_to(scheduler.now() + timedelta(minutes=6))
         for co in (a, b):  # both zones reach the 5-minute mark
-            run_coro(co._async_fireplace_update("test"))
-        assert a._fireplace_session().signal_lost_notified and b._fireplace_session().signal_lost_notified
+            run_coro(co.fireplace._async_update("test"))
+        assert a.fireplace._session.signal_lost_notified and b.fireplace._session.signal_lost_notified
     lost = [
         c
         for c in hass.action_log
@@ -998,10 +998,10 @@ def test_observe_only_logs_a_pending_blower_off_once(fires, caplog):
     f.engine.dry_run = True  # observe-only from here
     with caplog.at_level("INFO"):
         f.set_signal(55, "off")
-        session = f.coord._fireplace_session()
+        session = f.coord.fireplace._session
         assert session.blower_off_pending
         for m in range(60, 180, 5):  # many steps while the off stays owed
-            run_coro(f.coord._async_fireplace_update("tick"))
+            run_coro(f.coord.fireplace._async_update("tick"))
             f.go(m)
     dry = [r for r in caplog.records if "[DRY RUN] Would set the blower" in r.getMessage()]
     assert session.blower_off_pending and len(dry) == 1
@@ -1083,7 +1083,7 @@ def test_fireplace_status_reports_temperatures_in_the_display_unit(fires):
     f = fires(temp_unit="celsius")
     f.set_signal(30, "on")
     f.room(40, 71.6)  # 22 C
-    st = f.coord.fireplace_status()
+    st = f.coord.fireplace.status()
     assert st["unit"] == "celsius" and st["room"] == pytest.approx(22.0, abs=0.1)
     assert st["held"] == pytest.approx((62.0 - 32) / 1.8, abs=0.1)  # the Away floor, 16.7 C
     assert "held_f" not in st and "room_f" not in st
@@ -1098,10 +1098,10 @@ def test_removing_the_fireplace_mid_fire_ends_the_hold_and_turns_the_blower_off(
     f = fires()
     f.set_signal(30, "on")
     f.room(40, 71.2)
-    assert f.coord._fireplace_session().blower_on and f.fan_modes() == ["on"]
+    assert f.coord.fireplace._session.blower_on and f.fan_modes() == ["on"]
     f.coord.config.pop("fireplace_entity")  # removed in the options while the fire burns
-    run_coro(f.coord._fireplace_step("options"))
-    session = f.coord._fireplace_session()
+    run_coro(f.coord.fireplace._step("options"))
+    session = f.coord.fireplace._session
     assert not session.active and not session.blower_on
     assert f.fan_modes() == ["on", "auto"] and not f.engine._fireplace_lock
 
@@ -1112,17 +1112,25 @@ def test_a_listener_refresh_without_a_fireplace_clears_a_left_over_session(fires
     assert f.engine._fireplace_lock
     f.coord.config.pop("fireplace_entity")
     f.coord.config.pop("fireplace_room_sensor")
-    f.coord._subscribe_fireplace_listeners()
-    assert not f.coord._fireplace_session().active and not f.engine._fireplace_lock
+    run_coro(f.coord.fireplace.async_start())
+    assert not f.coord.fireplace._session.active and not f.engine._fireplace_lock
+
+
+def test_an_unloaded_zone_no_longer_follows_the_signal(fires):
+    f = fires()
+    f.coord.fireplace.stop()
+    f.set_signal(30, "on")
+    assert not f.coord.fireplace.burning and not f.engine._fireplace_lock
+    f.coord.fireplace.stop()  # a second call is harmless
 
 
 def test_a_blower_left_on_after_the_fire_is_turned_off_at_the_next_step(fires):
 
     f = fires()
     f.go(30)
-    f.coord._fireplace_session().blower_on = True  # e.g. restored on, the fire already out
-    run_coro(f.coord._fireplace_step("tick"))
-    assert f.fan_modes() == ["auto"] and not f.coord._fireplace_session().blower_on
+    f.coord.fireplace._session.blower_on = True  # e.g. restored on, the fire already out
+    run_coro(f.coord.fireplace._step("tick"))
+    assert f.fan_modes() == ["auto"] and not f.coord.fireplace._session.blower_on
 
 
 def test_leaving_with_an_unreadable_signal_sends_no_turn_off_and_a_failure_is_only_logged(fires, caplog):
@@ -1130,16 +1138,16 @@ def test_leaving_with_an_unreadable_signal_sends_no_turn_off_and_a_failure_is_on
     f = fires(home_toggle_entity="input_boolean.home")
     f.set_signal(30, "on")
     f.set_signal(35, "unavailable")  # the lockout stays; the switch cannot be read
-    run_coro(f.coord._fireplace_everyone_left())
+    run_coro(f.coord.fireplace.everyone_left())
     assert f.calls("switch", "turn_off") == []
 
     async def boom(why):
         raise RuntimeError("service gone")
 
     f.set_signal(40, "on")
-    f.coord._fireplace_turn_off = boom
+    f.coord.fireplace._turn_off = boom
     with caplog.at_level("WARNING"):
-        run_coro(f.coord._fireplace_everyone_left())  # does not raise
+        run_coro(f.coord.fireplace.everyone_left())  # does not raise
     assert any("Fireplace turn-off on leaving failed" in r.getMessage() for r in caplog.records)
 
 
@@ -1148,18 +1156,18 @@ def test_the_chart_draws_the_schedule_band_without_a_classification_or_when_the_
     f.set_signal(30, "on")
     now = _at(31)
     band = [{"ts": now.replace(minute=0).isoformat(), "lower": 68.0, "upper": 74.0}]
-    drawn = f.coord._chart_fireplace_band(band, now)
+    drawn = f.coord.fireplace.chart_band(band, now)
     assert drawn != band  # the fire hold is drawn for the hour in force
     classification = f.coord._current_classification
     f.coord._current_classification = None
-    assert f.coord._chart_fireplace_band(band, now) is band
+    assert f.coord.fireplace.chart_band(band, now) is band
     f.coord._current_classification = classification
 
     def boom(*a, **k):
         raise RuntimeError("band")
 
     monkeypatch.setattr(f.engine, "_resolved_comfort_band", boom)
-    assert f.coord._chart_fireplace_band(band, now) is band
+    assert f.coord.fireplace.chart_band(band, now) is band
 
 
 def test_status_says_the_fire_burns_in_an_empty_house_when_the_fireplace_stays_on(fires):
@@ -1169,7 +1177,7 @@ def test_status_says_the_fire_burns_in_an_empty_house_when_the_fireplace_stays_o
     f.set_signal(30, "on")
     assert f.coord._compute_automation_status().code == "fireplace_hold"
     _leave(f, 40)
-    assert f.coord._fireplace_session().active
+    assert f.coord.fireplace._session.active
     assert f.coord._compute_automation_status().code == "fireplace_away"
 
 
@@ -1191,10 +1199,10 @@ def test_an_observe_only_zone_sharing_the_signal_never_stops_the_live_zone_turni
     observing.automation_engine.dry_run = True
     with scheduler.installed():
         hass.states.async_set(SIGNAL, "on", {})
-        assert run_coro(observing._fireplace_turn_off("away_off")) is False  # observe-only: nothing sent
-        assert run_coro(live._fireplace_turn_off("away_off")) is True, "the observe-only zone took the turn-off"
+        assert run_coro(observing.fireplace._turn_off("away_off")) is False  # observe-only: nothing sent
+        assert run_coro(live.fireplace._turn_off("away_off")) is True, "the observe-only zone took the turn-off"
         assert len(_turn_offs(hass, SIGNAL)) == 1
-        assert run_coro(observing._fireplace_turn_off("away_off")) is False  # stands aside once the live zone sent it
+        assert run_coro(observing.fireplace._turn_off("away_off")) is False  # stands aside once the live zone sent it
 
 
 @pytest.mark.parametrize(
@@ -1217,5 +1225,5 @@ def test_a_fireplace_signal_that_is_a_control_entity_is_never_turned_off(signal,
     with scheduler.installed():
         hass.states.async_set(signal, "on", {})
         before = len(_turn_offs(hass, signal))  # (a fan as the signal: the fire's own whole-house-fan stop may run)
-        assert run_coro(coord._fireplace_turn_off("auto_off")) is False
+        assert run_coro(coord.fireplace._turn_off("auto_off")) is False
     assert len(_turn_offs(hass, signal)) == before

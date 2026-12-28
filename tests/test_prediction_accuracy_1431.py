@@ -108,8 +108,8 @@ def test_empty_archive_flags_every_sensor_without_v4(tmp_path: Path) -> None:
 def test_view_passes_the_zones_sleep_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("custom_components.climate_advisor.api.dt_util.now", lambda: _NOW, raising=False)
     c = _coordinator(tmp_path)
-    c.v4_accuracy_inputs.return_value["chart_rows"] = _rows_with_band()
-    c.v4_accuracy_inputs.return_value["archive"] = _archive(tmp_path, days=2.0)
+    c.v4.accuracy_inputs.return_value["chart_rows"] = _rows_with_band()
+    c.v4.accuracy_inputs.return_value["archive"] = _archive(tmp_path, days=2.0)
     c.config = {"sleep_indoor_temp_entity": _BED, "sleep_time": "22:00", "wake_time": "06:00"}
     resp, _ = _get(c, {"zone": "zoneA", "range": "24h"})
     body = _payload(resp)

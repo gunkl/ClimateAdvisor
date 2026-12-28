@@ -16,6 +16,7 @@ from custom_components.climate_advisor import coordinator as coord_mod
 from custom_components.climate_advisor import predictor_v4 as p4
 from custom_components.climate_advisor import v4_shadow
 from custom_components.climate_advisor import zone_capability as zc
+from custom_components.climate_advisor.v4_live import V4Live
 
 from .test_predictor_v4 import HALL, T0, TZ, simulate
 
@@ -110,7 +111,7 @@ class TestCoordinatorModes:
         monkeypatch.setattr(coord_mod, "_zone_service_of", lambda c: c.zone_service())
 
     def call(self, coord):
-        return coord_mod.ClimateAdvisorCoordinator._v4_equipment_modes(coord)
+        return V4Live(coord)._equipment_modes()
 
     def test_equipment_missing_cooling(self):
         assert self.call(_coord(cool=False, cool_reason=zc.REASON_EQUIPMENT)) == ["heat"]
@@ -166,10 +167,10 @@ def _stub(service_kwargs, *, climate_modes=("heat", "cool"), stored_fit=None):
     stub = SimpleNamespace(
         config={"climate_entity": "climate.t"},
         hass=SimpleNamespace(states=SimpleNamespace(get=lambda _e: state)),
-        _v4_store=SimpleNamespace(v4_model={"fit": stored_fit} if stored_fit is not None else None),
         zone_service=lambda: zc.ZoneService(**service_kwargs),
     )
-    stub._v4_thermostat_modes_unknown = lambda: coord_mod.ClimateAdvisorCoordinator._v4_thermostat_modes_unknown(stub)
+    stub.v4 = V4Live(stub)
+    stub.v4.store = SimpleNamespace(v4_model={"fit": stored_fit} if stored_fit is not None else None)
     return stub
 
 
@@ -179,7 +180,7 @@ class TestStickyServedModes:
         monkeypatch.setattr(coord_mod, "_zone_service_of", lambda c: c.zone_service())
 
     def call(self, stub):
-        return coord_mod.ClimateAdvisorCoordinator._v4_equipment_modes(stub)
+        return stub.v4._equipment_modes()
 
     def test_unavailable_thermostat_keeps_the_stored_modes(self):
         stub = _stub({}, climate_modes=None, stored_fit={"served_modes": ["heat"]})
@@ -218,16 +219,18 @@ class TestRunFitWiring:
         lock.__aexit__ = AsyncMock(return_value=False)
         stub = MagicMock()
         stub.zone_label = "z"
-        stub._v4_persist_attempt = AsyncMock()
-        stub._v4_node_inputs.return_value = {
+        v4 = V4Live(stub)
+        v4.store = MagicMock()
+        v4._persist_attempt = AsyncMock()
+        v4.node_inputs = lambda: {
             "primary": HALL, "sensors": [HALL], "aliases": [], "sleep_window": None,
         }  # fmt: skip
-        stub._v4_fit_lock.return_value = lock
+        v4.fit_lock = lambda: lock
         stub._process_job = process_job
         stub._executor_job = AsyncMock()
         stub._chart_log.raw_entries.return_value = []
         stub.config = {}
-        stub._v4_equipment_modes.return_value = ["heat"]
-        asyncio.run(coord_mod.ClimateAdvisorCoordinator._v4_run_fit(stub, "nightly"))
+        v4._equipment_modes = lambda: ["heat"]
+        asyncio.run(v4._run_fit("nightly"))
         fn = captured["fn"]
         assert isinstance(fn, functools.partial) and fn.keywords["served_modes"] == ["heat"]

@@ -37,7 +37,7 @@ V3_MODEL = {
 
 
 def _src(model: dict | None) -> SimpleNamespace:
-    return SimpleNamespace(_v4_store=SimpleNamespace(v4_model=model), _v4_fit_running=False)
+    return SimpleNamespace(v4=SimpleNamespace(store=SimpleNamespace(v4_model=model), fit_running=False))
 
 
 # --------------------------------------------------------------------------------------------- registry, pure
@@ -157,7 +157,7 @@ def _ready(coord, scheduler, primary: str = "v4", model: dict | None = None, *, 
     coord.config["shadow_engine"] = shadow
     coord._hourly_forecast_temps = _hourly(now, base=55.0)
     coord._target_band_schedule = _bands(now)
-    coord._v4_store.v4_model = model
+    coord.v4.store.v4_model = model
 
 
 def _refresh(coord, scheduler) -> None:
@@ -233,7 +233,7 @@ def test_switching_v3_to_v4_without_a_model_defaults_then_v4_when_the_fit_lands_
         assert coord.control_predicted_indoor() is not v3_curve
         assert coord.control_thermal_model(dict(V3_MODEL))["k_active_heat"] is None
         # the first fit lands
-        coord._v4_store.v4_model = v4_model_from_spec(
+        coord.v4.store.v4_model = v4_model_from_spec(
             {"confidence": "low", "primary": coord.config["climate_entity"], "house": {"a_o": 0.05}}
         )
         _refresh(coord, scheduler)
@@ -281,7 +281,7 @@ def test_a_failed_pre_decision_prediction_falls_back_to_the_schedule_estimate_fo
 
     monkeypatch.setattr(v4_shadow, "run_cycle", boom)
     _refresh(coord, scheduler)
-    assert coord._v4_control_future is None
+    assert coord.v4.control_future is None
     assert coord._control_path is not None  # the schedule estimate, never an exception into the cycle
 
 
@@ -289,13 +289,13 @@ def test_the_pre_decision_prediction_writes_no_shadow_state_and_costs_millisecon
     coord, _hass, scheduler = _build()
     model = v4_model_from_spec({"confidence": "ok", "primary": coord.config["climate_entity"]})
     _ready(coord, scheduler, "v4", model)
-    store = coord._v4_store
-    before = (store.v4_mass_f, store.v4_mass_at, store.dirty, coord._v4_last_future, coord._v4_archive.dirty)
+    store = coord.v4.store
+    before = (store.v4_mass_f, store.v4_mass_at, store.dirty, coord.v4.last_future, coord.v4.archive.dirty)
     t0 = time.perf_counter()
     for _ in range(20):
         _refresh(coord, scheduler)
     per_cycle_ms = (time.perf_counter() - t0) * 1000.0 / 20
-    assert (store.v4_mass_f, store.v4_mass_at, store.dirty, coord._v4_last_future, coord._v4_archive.dirty) == before
+    assert (store.v4_mass_f, store.v4_mass_at, store.dirty, coord.v4.last_future, coord.v4.archive.dirty) == before
     assert per_cycle_ms < 150.0, f"control refresh cost {per_cycle_ms:.1f} ms per cycle"
     print(f"control refresh: {per_cycle_ms:.1f} ms per cycle (headless, real predictor)")
 

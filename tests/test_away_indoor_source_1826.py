@@ -385,10 +385,10 @@ class TestReviewFollowUps:
         monkeypatch.setattr(coord_mod.v4_shadow, "night_inputs", _stop)
         co = object.__new__(ClimateAdvisorCoordinator)
         co.config = {"sleep_indoor_temp_entity": "sensor.bedroom"}
-        co._v4_last_future = {"corrected": [1]}
+        co.v4.last_future = {"corrected": [1]}
         co._chart_log = MagicMock()
         co._chart_log.last_entry.return_value = {}
-        co._v4_store = MagicMock()
+        co.v4.store = MagicMock()
         co._timeline_latch = MagicMock()
         co._timeline_latch.timeline = None
         snap = MagicMock()

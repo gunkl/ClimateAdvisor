@@ -291,11 +291,11 @@ class ZoneHost:
 
     def fit_node_inputs(self) -> dict[str, Any]:
         """Which sensors a fit reads and how the history's rows map onto them."""
-        return self._c._v4_node_inputs()
+        return self._c.v4.node_inputs()
 
     def fit_lock(self) -> asyncio.Lock:
         """One fit at a time in the whole Home Assistant."""
-        return self._c._v4_fit_lock()
+        return self._c.v4.fit_lock()
 
     @property
     def executor_job(self) -> Callable[..., Any]:

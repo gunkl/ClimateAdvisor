@@ -221,20 +221,20 @@ class TestStopFlush:
 
         install(monkeypatch)
         coord, fake_hass, scheduler = _build()
-        coord._v4_store.v4_model = _fake_model_dict(coord, primary="_ca", sensors=["_ca"])
-        path = coord._v4_archive._path
+        coord.v4.store.v4_model = _fake_model_dict(coord, primary="_ca", sensors=["_ca"])
+        path = coord.v4.archive._path
         _seed_cycle_inputs(coord, scheduler)
         _cycle(coord, scheduler)  # the first cycle after start writes the file at once
         _tick(scheduler, 1800)
         _seed_cycle_inputs(coord, scheduler, indoor=71.0)
         _cycle(coord, scheduler)  # within the hour: memory only
-        assert coord._v4_archive.dirty is True
-        held = coord._v4_archive.slot_count()
+        assert coord.v4.archive.dirty is True
+        held = coord.v4.archive.slot_count()
         assert json.loads(path.read_text())["sensors"][CA].__len__() < held[CA]
         with scheduler.installed():
             fake_hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
             scheduler.advance_by(0)
-        assert coord._v4_archive.dirty is False, "the stop listener flushed the archive"
+        assert coord.v4.archive.dirty is False, "the stop listener flushed the archive"
         assert len(json.loads(path.read_text())["sensors"][CA]) == held[CA]
 
 

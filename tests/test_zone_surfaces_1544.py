@@ -607,7 +607,7 @@ class TestHeadlessCoordinator:
 
         with scheduler.installed():
             snap = coord._timeline_snapshot(_hot_classification())
-            coord._v4_last_future = {"corrected": [(NOW, 90.0)], "predictions": None}
+            coord.v4.last_future = {"corrected": [(NOW, 90.0)], "predictions": None}
             coord._chart_log = MagicMock()
             coord._chart_log.last_entry.return_value = {}
             coord._timeline_latch = MagicMock(timeline=None)

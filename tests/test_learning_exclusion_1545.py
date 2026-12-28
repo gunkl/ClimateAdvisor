@@ -454,13 +454,13 @@ def test_cycle_startup_refit_is_skipped_while_paused():
 def _v4_env(**kw):
     env = Env(**kw)
     c = env.coord
-    c._v4_fit_running = False
-    c._v4_night_replay_running = False
-    c._v4_last_fit_attempt = None
+    c.v4.fit_running = False
+    c.v4._night_replay_running = False
+    c.v4._last_fit_attempt = None
     c.engine_running = lambda engine: True  # type: ignore[method-assign]
-    c._v4_stamp_attempt = MagicMock()
-    c._v4_run_fit = MagicMock(return_value=SimpleNamespace(close=MagicMock()))
-    c._v4_night_replay_task = MagicMock(return_value=SimpleNamespace(close=MagicMock()))
+    c.v4._stamp_attempt = MagicMock()
+    c.v4._run_fit = MagicMock(return_value=SimpleNamespace(close=MagicMock()))
+    c.v4._night_replay_task = MagicMock(return_value=SimpleNamespace(close=MagicMock()))
     c._spawn = MagicMock(return_value="task")
     c.emitter.active = lambda: True  # type: ignore[method-assign]
     c.emitter.store = MagicMock()
@@ -481,22 +481,22 @@ def test_no_v4_refit_of_any_kind_while_paused_or_learning_is_off(kw):
             "retry",
             "v4_display",
         ):  # the nightly timer, first fit, retry and display fit
-            assert c._v4_start_fit(reason) is False
-        assert c._v4_start_night_replay("night_replay") is False
+            assert c.v4.start_fit(reason) is False
+        assert c.v4._start_night_replay("night_replay") is False
         assert c.emitter.start_fit("nightly") is False
     c._spawn.assert_not_called()
-    assert c._v4_last_fit_attempt is None  # nothing stamped: the first fit after the pause is prompt
-    c._v4_stamp_attempt.assert_not_called()
+    assert c.v4._last_fit_attempt is None  # nothing stamped: the first fit after the pause is prompt
+    c.v4._stamp_attempt.assert_not_called()
 
 
 def test_the_same_v4_and_emitter_fits_run_when_learning_is_on():
     env = _v4_env()
     c = env.coord
     with patch(f"{COORD}.v4_shadow.predictor_available", return_value=True), env.patches()[0]:
-        assert c._v4_start_fit("nightly") is True
-        c._v4_fit_running = False
-        assert c._v4_start_night_replay("night_replay") is True
-        c._v4_night_replay_running = False
+        assert c.v4.start_fit("nightly") is True
+        c.v4.fit_running = False
+        assert c.v4._start_night_replay("night_replay") is True
+        c.v4._night_replay_running = False
         assert c.emitter.start_fit("nightly") is True
 
 
@@ -505,7 +505,7 @@ def test_the_nightly_timer_skips_both_fits_while_paused():
     c = env.coord
     c.emitter.start_fit = MagicMock(wraps=c.emitter.start_fit)
     with patch(f"{COORD}.v4_shadow.predictor_available", return_value=True), env.patches()[0]:
-        env.run(c._v4_nightly_fit())
+        env.run(c.v4._nightly_fit())
     c._spawn.assert_not_called()
 
 

@@ -127,7 +127,9 @@ def test_while_the_model_is_learning_the_decisions_read_the_defaults_and_the_cha
     for model in (None, {"schema_version": 1, "confidence": "none"}):
         src = SimpleNamespace(
             emitter=SimpleNamespace(store=SimpleNamespace(model=model), fit_running=False),
-            _v4_store=SimpleNamespace(v4_model={"confidence": "ok", "primary": "x"}),  # a fitted v4 must NOT stand in
+            v4=SimpleNamespace(
+                store=SimpleNamespace(v4_model={"confidence": "ok", "primary": "x"})
+            ),  # a fitted v4 must NOT stand in
         )
         state = pe.engine_state(src, cfg)
         assert state["fallback"] is True and state["primary_state"] == "learning"
@@ -452,7 +454,7 @@ def test_an_emitter_primary_with_a_fit_feeds_the_decisions_its_own_path(
     with scheduler.installed():
         grid = coord._control_grid()
     assert {e["ts"] for e in path} <= {g.isoformat() for g in grid}
-    assert coord.emitter.control_future is not None and coord._v4_control_future is None, "v4 did not run"
+    assert coord.emitter.control_future is not None and coord.v4.control_future is None, "v4 did not run"
     model = coord.control_thermal_model({"confidence": "none"})
     assert model["confidence"] in ("low", "medium") and model["k_active_heat"] > 0
     assert "Decisions now use prediction engine emitter (was: startup)" in caplog.text
@@ -495,13 +497,13 @@ def test_an_emitter_primary_still_learning_runs_the_defaults_and_never_borrows_v
 ) -> None:
     coord, _hass, scheduler = _build()
     _ready(coord, scheduler, {})
-    coord._v4_store.v4_model = v4_model_from_spec(
+    coord.v4.store.v4_model = v4_model_from_spec(
         {"confidence": "ok", "primary": coord.config["climate_entity"], "house": {"a_o": 0.08}}
     )  # a fitted v4 sits there and must not be consulted
     with caplog.at_level(logging.INFO):
         for _ in range(3):
             _refresh(coord, scheduler)
-    assert coord.emitter.control_future is None and coord._v4_control_future is None
+    assert coord.emitter.control_future is None and coord.v4.control_future is None
     assert coord._control_path is not None, "the schedule estimate"
     assert coord.control_thermal_model(dict(base_v3 := {"k_passive": -0.2, "k_active_heat": 2.0}))["k_passive"] is None
     assert base_v3["k_passive"] == -0.2
@@ -521,7 +523,7 @@ def test_switching_to_forced_air_falls_back_to_v4_and_switching_back_restores_th
 ) -> None:
     coord, _hass, scheduler = _build()
     _ready(coord, scheduler, fitted)
-    coord._v4_store.v4_model = v4_model_from_spec(
+    coord.v4.store.v4_model = v4_model_from_spec(
         {"confidence": "ok", "primary": coord.config["climate_entity"], "house": {"a_o": 0.08}}
     )
     _refresh(coord, scheduler)
@@ -533,7 +535,7 @@ def test_switching_to_forced_air_falls_back_to_v4_and_switching_back_restores_th
         _refresh(coord, scheduler)
         _refresh(coord, scheduler)
     assert coord.primary_engine_id() == "v4" and coord.engine_running("v4") and not coord.engine_running("emitter")
-    assert coord._v4_control_future is not None and coord.emitter.control_future is None
+    assert coord.v4.control_future is not None and coord.emitter.control_future is None
     assert coord.config["primary_engine"] == "emitter"
     assert coord.control_thermal_model({})["k_passive"] == pytest.approx(-0.08)
     assert len([r for r in caplog.records if "not available" in r.getMessage()]) == 1, "logged once"
@@ -611,7 +613,7 @@ def test_the_sleep_loop_is_added_only_when_the_model_separates_the_bedroom_node(
     fitted: dict[str, Any],  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """v4's rule (``_v4_sleep_node``): the outer loop is emulated only when the sleep sensor is a node of the model.
+    """v4's rule (``V4Live.sleep_node``): the outer loop is emulated only when the sleep sensor is a node of the model.
     The emitter model's one ``_ca`` node never is, so the same sensor and window leave it without the loop; a model
     that lists the sensor as a node gets the loop with the window."""
     coord, _hass, scheduler = _build()

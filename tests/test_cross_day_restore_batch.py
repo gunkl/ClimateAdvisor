@@ -116,6 +116,7 @@ def _coord(persisted_state: dict, *, claude_client=None, config=None):
     coord._ai_client_config = None  # a MagicMock attribute would otherwise build a real API client
     coord.async_load_investigation_reports = AsyncMock()  # Issue #1415: the async wrapper owns the zone list
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
+    coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
     coord._rejection_log = {}
     coord._state_persistence = MagicMock()

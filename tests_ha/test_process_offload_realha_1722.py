@@ -155,7 +155,7 @@ async def test_reload_during_a_v4_fit_kills_and_reaps_the_worker_promptly(
     coord, entry, hass = house.coordinator, house.ca_entry, house.hass
     sleeping_job("v4_fit")
     _process_mode(monkeypatch)
-    assert coord._v4_start_fit("nightly") is True
+    assert coord.v4.start_fit("nightly") is True
     await _wait_real(lambda: spawned, "the v4 fit worker to start")
     proc = spawned[0]
     assert proc.returncode is None
@@ -180,12 +180,12 @@ async def _stop_home_assistant(hass) -> None:
 
 async def test_ha_stop_kills_a_running_v4_fit_worker(make_house, spawned, sleeping_job, monkeypatch) -> None:
     """A restart never unloads the entry, so HA does not cancel the fit's background task: only the stop handler's own
-    ``_v4_cancel_fit`` ends the worker (the unload test above passes without it, HA cancels that task itself)."""
+    ``V4Live.cancel_fit`` ends the worker (the unload test above passes without it, HA cancels that task itself)."""
     house = await make_house(**{**_HOUSE, "ca_config": {"primary_engine": "v4"}})
     coord = house.coordinator
     sleeping_job("v4_fit")
     _process_mode(monkeypatch)
-    assert coord._v4_start_fit("nightly") is True
+    assert coord.v4.start_fit("nightly") is True
     await _wait_real(lambda: spawned, "the v4 fit worker to start")
 
     await _stop_home_assistant(house.hass)
@@ -194,7 +194,7 @@ async def test_ha_stop_kills_a_running_v4_fit_worker(make_house, spawned, sleepi
     assert spawned[0].returncode == -9
     with pytest.raises(ProcessLookupError):
         os.kill(spawned[0].pid, 0)
-    assert coord._v4_start_fit("nightly") is False  # and no new worker starts while HA is stopping
+    assert coord.v4.start_fit("nightly") is False  # and no new worker starts while HA is stopping
     assert len(spawned) == 1
 
 

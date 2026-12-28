@@ -221,9 +221,9 @@ class _HouseModelEngine(ABC):
     label: str
     state_file: str
     archive_file: str
-    # Where the source keeps this engine's things: an attribute, or one of a zone part ("emitter.store")
+    # Where the source keeps this engine's things: an attribute, or one of a zone part ("v4.store")
     fit_running_attr: str  # the source's flag that is True while this engine's fit runs
-    store_attr: str  # the source's model store (a coordinator attribute) ...
+    store_attr: str  # the source's model store ...
     model_attr: str  # ... and the attribute of that store holding the fitted model dict
     future_attr: str  # the source's newest display forecast ({"predictions": ...})
     control_future_attr: str  # the source's forecast computed this cycle before the decisions
@@ -312,12 +312,12 @@ class V4Engine(_HouseModelEngine):
     label = "Standard model (v4)"
     state_file = V4_MODEL_FILE
     archive_file = V4_ARCHIVE_FILE
-    fit_running_attr = "_v4_fit_running"
-    store_attr = "_v4_store"
+    fit_running_attr = "v4.fit_running"
+    store_attr = "v4.store"
     model_attr = "v4_model"
-    future_attr = "_v4_last_future"
-    control_future_attr = "_v4_control_future"
-    archive_attr = "_v4_archive"
+    future_attr = "v4.last_future"
+    control_future_attr = "v4.control_future"
+    archive_attr = "v4.archive"
 
     def _shadow(self) -> Any:
         from . import v4_shadow  # noqa: PLC0415
@@ -353,7 +353,7 @@ class V4Engine(_HouseModelEngine):
         line from the first one (with the count)."""
         from . import v4_shadow  # noqa: PLC0415
 
-        rec = getattr(getattr(source, "_v4_store", None), "unusable_fit", None)
+        rec = getattr(_of(source, self.store_attr), "unusable_fit", None)
         notice = v4_shadow.unusable_fit_notice(rec)
         refit_note = ""
         if isinstance(rec, dict):

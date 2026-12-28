@@ -67,7 +67,7 @@ async def test_nightly_timer_fits_the_zone_and_unload_leaves_nothing(
     engine = _install(monkeypatch)
     entry = await _setup_zone(hass, tmp_path)
     coordinator = entry.runtime_data
-    assert coordinator._v4_store.v4_model is None
+    assert coordinator.v4.store.v4_model is None
 
     # The real nightly timer fires the fit through HA's own scheduler: 03:15 local plus this zone's stable offset
     # (fit_offset_s, from the entry id, which is new on every run). Firing at 03:15:01 only reached the timer when
@@ -83,13 +83,13 @@ async def test_nightly_timer_fits_the_zone_and_unload_leaves_nothing(
     # under load the assertions below used to run before the executor fit had started. Wait for its completion
     # (bounded, event-driven), then assert exactly what this test always proved.
     for _ in range(400):
-        if engine.fit_calls and not coordinator._v4_fit_running:
+        if engine.fit_calls and not coordinator.v4.fit_running:
             break
         await asyncio.sleep(0.05)
         await hass.async_block_till_done()
     assert engine.fit_calls == 1
-    assert coordinator._v4_store.v4_model["confidence"] == "ok"
-    assert coordinator._v4_fit_running is False
+    assert coordinator.v4.store.v4_model["confidence"] == "ok"
+    assert coordinator.v4.fit_running is False
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
@@ -105,17 +105,17 @@ async def test_unload_during_a_running_fit_drops_its_result_and_cancels_the_task
     coordinator = entry.runtime_data
 
     engine.release.clear()  # the next fit blocks in the executor
-    assert coordinator._v4_start_fit("nightly") is True
-    task = coordinator._v4_fit_task
+    assert coordinator.v4.start_fit("nightly") is True
+    task = coordinator.v4._fit_task
     assert task is not None and task in entry._background_tasks  # HA cancels it on unload instead of waiting a minute
     await hass.async_add_executor_job(engine.started.wait, 5)
-    assert coordinator._v4_start_fit("nightly") is False  # never two at once
+    assert coordinator.v4.start_fit("nightly") is False  # never two at once
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     engine.release.set()  # the executor thread now finishes; its result has nowhere to go
     await hass.async_block_till_done()
     assert task.done()
-    assert coordinator._v4_store.v4_model is None
+    assert coordinator.v4.store.v4_model is None
     assert engine.fit_calls == 1
 
 
@@ -227,7 +227,7 @@ async def test_a_ca_only_model_is_visible_on_the_chart_and_the_accuracy_page(
             pred_indoor=69.0,
             ts=(now - timedelta(minutes=30 * k)).isoformat(),
         )
-    coordinator._v4_store.v4_model = {
+    coordinator.v4.store.v4_model = {
         "schema_version": 1,
         "fitted_at": now.isoformat(),
         "primary": "_ca",
@@ -236,7 +236,7 @@ async def test_a_ca_only_model_is_visible_on_the_chart_and_the_accuracy_page(
         "fit": {"n_anchors": 50, "span_days": 1.0, "mae_by_lead": {"4h": 0.7}},
     }
     future = [(now + timedelta(minutes=15 * (k + 1)), 68.5) for k in range(96)]
-    coordinator._v4_last_future = {
+    coordinator.v4.last_future = {
         "at": now.isoformat(),
         "predictions": {"_ca": future},
         "corrected": [],

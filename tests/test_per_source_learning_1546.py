@@ -318,7 +318,7 @@ def test_model_rates_grades_and_overlays():
 
 def test_the_stepper_takes_the_planning_sources_gain_and_after_heat():
     source = type("S", (), {})()
-    source._v4_store = type("V", (), {"v4_model": _model(7.0)})()
+    source.v4.store = type("V", (), {"v4_model": _model(7.0)})()
     plain = pe.control_stepper(source, {"primary_engine": "v4"})
     assert plain is not None and plain.heat_gain == 7.0 and plain.step_heat is None
     same = pe.control_stepper(source, {"primary_engine": "v4"}, gains=None, heat_tau_e=None)
@@ -327,7 +327,7 @@ def test_the_stepper_takes_the_planning_sources_gain_and_after_heat():
     assert split is not None and (split.heat_gain, split.cool_gain) == (12.0, 9.0)
     radiators = pe.control_stepper(source, {"primary_engine": "v4"}, gains={"heat": 6.0}, heat_tau_e=1.5)
     assert radiators is not None and radiators.step_heat is not None and radiators.coast is not None
-    assert pe.control_state(source, {"primary_engine": "v4"}) is source._v4_store.v4_model
+    assert pe.control_state(source, {"primary_engine": "v4"}) is source.v4.store.v4_model
     assert pe.control_state(source, {"primary_engine": "v3"}) is None
 
 
@@ -373,7 +373,7 @@ def test_the_store_keeps_both_models_across_a_restart_and_drops_another_thermost
 
 def _with_models(coord, *, main: dict | None, second: dict | None, kind: str = "v4") -> None:
     coord.config.setdefault("primary_engine", "v4")
-    coord._v4_store.v4_model = main
+    coord.v4.store.v4_model = main
     store = coord.source_learning.store
     store.adopt_second(SECOND, T0)
     store.models[kind] = second
@@ -390,7 +390,7 @@ def test_a_one_thermostat_zone_is_unchanged():
         start_time=NOW,
         skip_startup_coalesce=True,
     )
-    coord._v4_store.v4_model = _model(7.0)
+    coord.v4.store.v4_model = _model(7.0)
     assert coord.source_learning._active_store() is None and coord.source_learning.status() is None
     assert coord.control_thermal_model({"x": 1}) == pe.control_model(coord, coord.config, {"x": 1})
     plain = coord.control_house_stepper()
@@ -407,7 +407,7 @@ def test_old_single_model_files_load_as_the_main_source():
     assert coord.control_thermal_model({}) == pe.control_model(coord, coord.config, {})
     stepper = coord.control_house_stepper()
     assert stepper is not None and stepper.heat_gain == 7.0
-    assert coord._v4_store.v4_model["house"]["q_h"] == 7.0  # the main source's file is the main source's model
+    assert coord.v4.store.v4_model["house"]["q_h"] == 7.0  # the main source's file is the main source's model
 
 
 def test_planning_follows_the_selected_source_and_a_switch_re_plans(monkeypatch):
@@ -436,8 +436,8 @@ def test_planning_follows_the_selected_source_and_a_switch_re_plans(monkeypatch)
     # the chart follows the source in use: the split's gain on the main source's house
     with scheduler.installed():
         coord.sources.apply_heat_source("second")
-    chart = coord.source_learning._planning_model(coord._v4_store.v4_model)
-    assert chart["house"]["q_h"] == 12.0 and chart["house"]["a_o"] == coord._v4_store.v4_model["house"]["a_o"]
+    chart = coord.source_learning._planning_model(coord.v4.store.v4_model)
+    assert chart["house"]["q_h"] == 12.0 and chart["house"]["a_o"] == coord.v4.store.v4_model["house"]["a_o"]
 
 
 def test_cooling_is_planned_from_the_split_even_with_the_boiler_selected():
@@ -472,7 +472,7 @@ def test_a_source_that_has_not_learned_its_mode_plans_on_the_defaults():
         )
 
     assert lead(False) is None and lead(True) is not None
-    chart = coord.source_learning._planning_model(coord._v4_store.v4_model)
+    chart = coord.source_learning._planning_model(coord.v4.store.v4_model)
     assert chart["house"]["q_h"] == 5.0  # the chart keeps the main source's heating line until the split learns
 
 
@@ -537,7 +537,7 @@ def test_switching_never_overwrites_either_model():
         with scheduler.installed():
             coord.sources.apply_heat_source(option)
             scheduler.advance_by(5)
-    assert coord._v4_store.v4_model is main_model and coord.source_learning.store.models["v4"] is second_model
+    assert coord.v4.store.v4_model is main_model and coord.source_learning.store.models["v4"] is second_model
 
 
 def test_the_second_sources_fit_trains_on_its_own_view_and_stores_apart(monkeypatch):
@@ -564,7 +564,7 @@ def test_the_second_sources_fit_trains_on_its_own_view_and_stores_apart(monkeypa
     assert seen["job"] == "v4_fit" and seen["payload"]["climate_entity"] == SECOND
     rows = seen["payload"]["chart_entries"]
     assert "other_source" in rows[0]["learn_excl"] and "learn_excl" not in rows[1]
-    assert store.models["v4"]["house"]["q_h"] == 12.0 and coord._v4_store.v4_model["house"]["q_h"] == 5.0
+    assert store.models["v4"]["house"]["q_h"] == 12.0 and coord.v4.store.v4_model["house"]["q_h"] == 5.0
     assert store.last_fit["ok"] is True and store.last_fit["kind"] == "v4"
 
     # an unusable refit keeps the model in use
@@ -773,9 +773,9 @@ def _display_setup(monkeypatch, *, emitter: bool):
     coord._current_classification = None
     monkeypatch.setattr(coord._chart_log, "last_entry", lambda: {"ts": now.isoformat(), "outdoor": 40.0})
     monkeypatch.setattr(
-        coord,
-        "_v4_cycle_kwargs",
-        lambda now_, row, model_dict, state, week=False: {
+        coord.v4,
+        "prediction_inputs",
+        lambda now_, row, model_dict, week=False: {
             "model_dict": model_dict,
             "inputs": [object()],
             "readings": {},
@@ -789,7 +789,7 @@ def _display_setup(monkeypatch, *, emitter: bool):
         },
     )
     recorded: list[Any] = []
-    archive = coord.emitter.archive if emitter else coord._v4_archive
+    archive = coord.emitter.archive if emitter else coord.v4.archive
     monkeypatch.setattr(archive, "record", lambda at, predictions, node: recorded.append(predictions) or 1)
     monkeypatch.setattr(archive, "save", lambda: True)
     return coord, scheduler, recorded
@@ -804,12 +804,12 @@ def test_the_main_v4_files_keep_the_main_model_while_the_chart_follows_the_split
 
     monkeypatch.setattr(coordinator_mod.v4_shadow, "run_cycle", run_cycle)
     monkeypatch.setattr(coordinator_mod.v4_shadow, "chart_extras", lambda **kw: ([], {}))
-    monkeypatch.setattr(coord._v4_store, "save", lambda: True)
-    coord._v4_store.night_validation = {}
+    monkeypatch.setattr(coord.v4.store, "save", lambda: True)
+    coord.v4.store.night_validation = {}
     with scheduler.installed():
-        asyncio.run(coord._v4_shadow_cycle_impl())
-    assert coord._v4_store.v4_mass_f == 5.0 and recorded == [[5.0]]  # the main source's mass state and archive
-    assert coord._v4_last_future["predictions"] == [12.0]  # the chart / Next 24 hours: the split's forecast
+        asyncio.run(coord.v4._shadow_cycle_impl())
+    assert coord.v4.store.v4_mass_f == 5.0 and recorded == [[5.0]]  # the main source's mass state and archive
+    assert coord.v4.last_future["predictions"] == [12.0]  # the chart / Next 24 hours: the split's forecast
 
 
 def test_the_main_radiator_files_keep_the_main_model_while_the_chart_follows_the_split(monkeypatch):
@@ -952,14 +952,14 @@ def test_models_learned_for_another_thermostat_or_no_store_plan_from_the_main_so
     coord.source_learning.store.second_entity = "climate.old_split"  # learned for the thermostat that was replaced
     assert coord.source_learning._model() is None and coord.source_learning._rates() is None
     assert (
-        coord.source_learning._planning_model(coord._v4_store.v4_model)["house"]["q_h"] == 5.0
+        coord.source_learning._planning_model(coord.v4.store.v4_model)["house"]["q_h"] == 5.0
     )  # the chart keeps the main gain
     coord.source_learning.store = None  # no store: nothing per source
     assert coord.source_learning._active_store() is None
     assert coord.source_learning._planning() is None and coord.source_learning.status() is None
     assert coord.source_learning.second_running() is False  # the split is off and no after-heat can be read
     assert coord.source_learning.start_fit("nightly") is False
-    assert coord.source_learning._planning_model(coord._v4_store.v4_model) is coord._v4_store.v4_model
+    assert coord.source_learning._planning_model(coord.v4.store.v4_model) is coord.v4.store.v4_model
 
 
 def test_the_second_sources_rates_use_its_own_fit_while_the_main_source_has_no_house(monkeypatch):
@@ -1071,7 +1071,7 @@ def test_the_v4_shutdown_flush_also_writes_the_per_source_store(monkeypatch):
     written: list[dict] = []
     monkeypatch.setattr(coord.source_learning.store, "write", lambda data: written.append(data) or True)
     with scheduler.installed():
-        asyncio.run(coord._v4_flush_on_shutdown())
+        asyncio.run(coord._flush_prediction_files())
     assert written and written[0]["second"]["climate_entity"] == SECOND
 
 
@@ -1101,14 +1101,14 @@ def test_the_nightly_timer_keeps_the_main_fit_when_the_second_sources_start_rais
 
     coord, hass, scheduler = _two()
     started: list[str] = []
-    monkeypatch.setattr(coord, "_v4_start_fit", lambda reason: started.append(reason) or True)
+    monkeypatch.setattr(coord.v4, "start_fit", lambda reason: started.append(reason) or True)
 
     def boom(reason):
         raise RuntimeError("no loop")
 
     monkeypatch.setattr(coord.source_learning, "start_fit", boom)
     with scheduler.installed(), caplog.at_level("WARNING"):
-        run_coro(coord._v4_nightly_fit())
+        run_coro(coord.v4._nightly_fit())
     assert started == ["nightly"]
     assert any("second source fit (nightly): could not start" in r.getMessage() for r in caplog.records)
 
@@ -1158,7 +1158,7 @@ def test_a_planning_failure_reads_the_main_sources_models(monkeypatch, caplog):
     monkeypatch.setattr(coord.automation_engine, "_source_views", boom)
     assert coord.source_learning._planning() is None
     assert coord.control_thermal_model({}) == main_only
-    assert coord.source_learning._planning_model(coord._v4_store.v4_model) is coord._v4_store.v4_model
+    assert coord.source_learning._planning_model(coord.v4.store.v4_model) is coord.v4.store.v4_model
     stepper = coord.control_house_stepper()
     assert stepper is not None and stepper.heat_gain == 5.0  # the main source's own house model
     assert coord.source_learning.status()["planning"] == {}
@@ -1177,7 +1177,7 @@ def test_a_stepper_failure_falls_back_to_the_formula(monkeypatch):
 
 def test_the_chart_model_overlay_failure_draws_the_main_model(monkeypatch):
     coord, hass, scheduler = _two()
-    main = coord._v4_store.v4_model
+    main = coord.v4.store.v4_model
     assert coord.source_learning._planning_model(main)["house"]["q_h"] == 12.0
     real = sl.overlay_house
 
@@ -1195,14 +1195,14 @@ def test_a_combined_rate_scales_the_main_sources_gain_on_the_chart(monkeypatch):
     coord, hass, scheduler = _two(selection="both")
     choice = sl.PlanningChoice("main", "combined", 1.5)
     monkeypatch.setattr(coord.source_learning, "_planning", lambda: {"heat": choice, "cool": sl.PlanningChoice("main")})
-    main = coord._v4_store.v4_model
+    main = coord.v4.store.v4_model
     chart = coord.source_learning._planning_model(main)
     assert chart["house"]["q_h"] == pytest.approx(5.0 * 1.5) and chart["house"]["q_c"] == main["house"]["q_c"]
 
 
 def test_the_planning_forecast_shows_the_main_forecast_when_nothing_changes_or_the_run_fails(monkeypatch, caplog):
     coord, hass, scheduler = _two(selection="main")
-    model = coord._v4_store.v4_model
+    model = coord.v4.store.v4_model
     calls: list[dict] = []
 
     def run(**kw):
@@ -1301,7 +1301,7 @@ def test_a_coordinator_without_a_per_source_store_restores_cycles_and_flushes_wi
     monkeypatch.setattr(store, "load", lambda: touched.append("load"))
     with scheduler.installed():
         run_coro(coord.async_restore_state())
-        asyncio.run(coord._v4_flush_on_shutdown())
+        asyncio.run(coord._flush_prediction_files())
     assert touched == []
     one, hass1, scheduler1, _ = build_headless_coordinator(
         config={"fan_mode": "disabled"}, climate_entity=MAIN, start_time=NOW, skip_startup_coalesce=True
@@ -1334,11 +1334,11 @@ def test_a_v4_cycle_that_ends_after_shutdown_records_nothing_and_failed_chart_ex
 
     monkeypatch.setattr(coordinator_mod.v4_shadow, "run_cycle", run_cycle)
     monkeypatch.setattr(coordinator_mod.v4_shadow, "chart_extras", extras_fail)
-    monkeypatch.setattr(coord._v4_store, "save", lambda: True)
-    coord._v4_store.night_validation = {}
+    monkeypatch.setattr(coord.v4.store, "save", lambda: True)
+    coord.v4.store.night_validation = {}
     with scheduler.installed():
-        asyncio.run(coord._v4_shadow_cycle_impl())
-    future = coord._v4_last_future
+        asyncio.run(coord.v4._shadow_cycle_impl())
+    future = coord.v4.last_future
     assert future["predictions"] == [12.0] and future["corrected"] == [] and future["baseline"] == {}
     assert recorded == [[5.0]]
 
@@ -1347,20 +1347,20 @@ def test_a_v4_cycle_that_ends_after_shutdown_records_nothing_and_failed_chart_ex
         return run_cycle(**kw)
 
     monkeypatch.setattr(coordinator_mod.v4_shadow, "run_cycle", late_run)
-    mass_before = coord._v4_store.v4_mass_f
+    mass_before = coord.v4.store.v4_mass_f
     with scheduler.installed():
-        asyncio.run(coord._v4_shadow_cycle_impl())
-    assert recorded == [[5.0]] and coord._v4_last_future is future  # nothing recorded or redrawn after shutdown
-    assert coord._v4_store.v4_mass_f == mass_before
+        asyncio.run(coord.v4._shadow_cycle_impl())
+    assert recorded == [[5.0]] and coord.v4.last_future is future  # nothing recorded or redrawn after shutdown
+    assert coord.v4.store.v4_mass_f == mass_before
 
 
 def test_the_radiator_decision_forecast_needs_a_usable_model_and_a_live_zone(monkeypatch):
     coord, scheduler, _recorded = _display_setup(monkeypatch, emitter=True)
     monkeypatch.setattr(coord.emitter, "_filter_state", lambda now, store: (66.0, 66.0, 0))
     monkeypatch.setattr(
-        coord,
-        "_v4_cycle_kwargs",
-        lambda now_, row, model_dict, state, week=False: {
+        coord.v4,
+        "prediction_inputs",
+        lambda now_, row, model_dict, week=False: {
             "tz": UTC,
             "readings": {"_ca": 66.0},
             "sample_fields": {},

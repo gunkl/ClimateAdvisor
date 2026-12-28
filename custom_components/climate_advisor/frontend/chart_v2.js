@@ -152,6 +152,8 @@
     "ov.plan_title": "What Climate Advisor will do (circles) and what you are asked to do (diamonds), from the plan",
     "ov.events": "Events",
     "ds.band": "Target Band",
+    "ds.restart_low": "Restarts below",
+    "ds.restart_high": "Restarts above",
     "ds.band_advisory": "Target Band ({family, select, cool {cooling} other {heating}} edge advisory: {reason, select, equipment {no equipment} outdoor_lockout {outdoor lockout} season {Heating and cooling allowed setting} other {unavailable}})",
     "ds.plan_path": "Plan path",
     "strip.heating.label": "Heating",
@@ -203,6 +205,8 @@
     "event.setpoint_change": "setpoint change",
     "event.occupancy_change": "occupancy change",
     "event.occupancy_setback": "occupancy setback",
+    "event.linked_zone_change": "linked zone change",
+    "event.heating_output_change": "heating output change",
     "readout.now": "Now · {time}",
     "readout.end_week": "{weekday} {time} (end of view)",
     "readout.end_date": "{date}, {time} (end of view)",
@@ -1344,7 +1348,8 @@
     const w = _viewWindow();
     const span = _spanMs(w);
     if (span <= 36 * 3600000) return _clock(ms);
-    if (span <= 8 * 86400000) return _fmtT(ms, { weekday: 'short' }) + ' ' + _fmtT(ms, { hour: 'numeric' });
+    // (ticks rarely fall on a whole hour: the hour alone would read up to an hour early)
+    if (span <= 8 * 86400000) return _fmtT(ms, { weekday: 'short' }) + ' ' + _clock(ms);
     return _fmtT(ms, { month: 'short', day: 'numeric' });
   }
 
@@ -1417,6 +1422,7 @@
           ctx.restore();
         }
         if (isIndoor) _drawPlanMarkers(ctx, xs, ys);
+        if (isIndoor) _drawRestartLabels(chart, ctx, xs, ys);
         if (!isIndoor || !_stripOn('events')) return;
         log.forEach(e => {
           if (!e.event || !['override', 'classification_change'].includes(e.event)) return;
@@ -1433,6 +1439,26 @@
         });
       },
     };
+  }
+
+  // Issue #1985: each restart line says what it is, at the start of its last stretch in view.
+  function _drawRestartLabels(chart, ctx, xs, ys) {
+    chart.data.datasets.filter(d => /^restart_/.test(d.caPart || '') && !d.hidden).forEach(d => {
+      let from = null, to = null, y = null;
+      d.data.forEach((p, i) => {
+        if (p.y == null || p.x > xs.max) return;
+        if (from == null || (d.data[i - 1] && d.data[i - 1].y == null)) from = p.x;
+        to = p.x; y = p.y;
+      });
+      if (from == null) return;
+      const x0 = Math.max(xs.left, xs.getPixelForValue(from)) + 4;
+      ctx.save();
+      ctx.font = '10px sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = _cssVar('--text-secondary');
+      if (xs.getPixelForValue(to) - x0 >= ctx.measureText(d.label).width) {
+        ctx.fillText(d.label, x0, ys.getPixelForValue(y) + (d.caPart === 'restart_low' ? -5 : 12));
+      }
+      ctx.restore();
+    });
   }
 
   function _isolated(pts, i) {
@@ -1516,6 +1542,18 @@
         borderDash: advLower ? [1, 6] : [3, 3], backgroundColor: 'transparent', fill: false, pointRadius: 0, tension: 0, yAxisID: 'y', hidden: !bandOn, order: 6 });
       if (adv) datasets[datasets.length - 2].label = _t('ds.band_advisory', { family: adv.family, reason: adv.reason });
     }
+
+    // Issue #1985: off, but started again past a safe temperature: a line at each such temperature where there is no band
+    // (past rows carry theirs; from now to the next hour with a band, an arrival, or the end of the view).
+    const restartNow = chartData.band_off ? chartData.restart_limits || {} : {};
+    const restartEnd = futBandUpper.length ? Math.min(...futBandUpper.map(p => p.x)) : Math.max(win.max, nowMs);
+    [['restart_low', 'hold_lower', 'lower'], ['restart_high', 'hold_upper', 'upper']].forEach(([part, key, side]) => {
+      const pts = log.map(e => ({ x: _parseTs(e.ts), y: e.band_off && e[key] != null ? e[key] : null })).filter(p => p.x <= nowMs);
+      if (restartNow[side] != null) pts.push({ x: nowMs, y: restartNow[side] }, { x: restartEnd, y: restartNow[side] });
+      if (!pts.some(p => p.y != null)) return;
+      datasets.push({ caId: 'ov:band', caPart: part, label: _t('ds.' + part), type: 'line', data: _stepHeld(pts), borderColor: _cssVar('--text-secondary'), borderWidth: 1.5,
+        borderDash: [8, 5], backgroundColor: 'transparent', fill: false, pointRadius: 0, tension: 0, spanGaps: false, yAxisID: 'y', hidden: !bandOn, order: 5 });
+    });
 
     // The plan path (R3 timeline): where the house is predicted to go under the plan, from NOW on.
     const planPathPts = _planPath();
@@ -1953,6 +1991,10 @@
           { value: '<strong>' + escapeHtml(_t('readout.band_value', { lo: Math.round(lw) || 0, hi: Math.round(hi) || 0, unit: sym })) + '</strong>' }));
       }
     }
+    if (_tempChart && _isOn('ov:band')) _tempChart.data.datasets.filter(d => /^restart_/.test(d.caPart || '')).forEach(d => {
+      const v = _valueAt({ data: d.data, tol: 90 * 60000 }, ms);
+      if (v != null) overlay += _chpItem('var(--text-secondary)', _tH('readout.value', { name: d.label }, { value: '<strong>' + escapeHtml(_num(v, 1) + sym) + '</strong>' }));
+    });
     const planStep = ms >= Date.now() - 60000 ? _planNear(ms) : null;   // NOW itself (a minute's slack) counts as ahead
     if (planStep) overlay += _chpItem(planStep.actor === 'you' ? 'var(--c-target)' : 'var(--c-plan)',
       _tH('readout.plan_step', { actor: _t(planStep.actor === 'you' ? 'readout.actor_you' : 'readout.actor_ca'), time: _clock(planStep._ms) },

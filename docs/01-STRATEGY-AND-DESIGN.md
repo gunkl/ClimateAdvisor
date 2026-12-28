@@ -92,7 +92,7 @@ Occupancy comes from optional toggle entities (`home_toggle_entity`, `vacation_t
 ```
 Guest     →  treated as home (comfort); overrides away and vacation
 Vacation  →  the optional vacation setpoints, else setback plus VACATION_SETBACK_EXTRA (3°F), applied immediately (Issue #1347)
-Away      →  standard setback, after a fixed 15 min delay
+Away      →  standard setback, after a delay (15 min unless changed)
 Default   →  home (when no toggle is configured)
 ```
 

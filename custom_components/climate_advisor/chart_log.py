@@ -151,7 +151,8 @@ def _bucket_hold(group: list[dict[str, Any]]) -> dict[str, Any]:
     """
     drawn = [e for e in group if not e.get("band_off")]
     if not drawn:
-        return {"band_off": True} if group else {}
+        # the safe temperatures that start a thermostat again (Issue #1985), one or both sides
+        return {"band_off": True, **_bucket_optional_means(group, ("hold_lower", "hold_upper"))} if group else {}
     group = drawn
     if not any(e.get("hold_lower") is not None and e.get("hold_upper") is not None for e in group):
         return {}
@@ -490,6 +491,8 @@ class ChartStateLog:
             entry["hold_upper"] = hold_upper
         if band_off:
             entry["band_off"] = True
+            # Issue #1985: here the pair is where a thermostat that is off starts again; it may have one side only
+            entry |= {k: v for k, v in (("hold_lower", hold_lower), ("hold_upper", hold_upper)) if v is not None}
         if windows_planned is not None:
             entry["windows_planned"] = bool(windows_planned)
         for key, val in (

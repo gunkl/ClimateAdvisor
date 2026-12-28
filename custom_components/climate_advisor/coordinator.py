@@ -318,7 +318,6 @@ from .const import (
     OCCUPANCY_AWAY,
     OCCUPANCY_GUEST,
     OCCUPANCY_HOME,
-    OCCUPANCY_SETBACK_MINUTES,
     OCCUPANCY_TOGGLE_CONFIRM_SECONDS,
     OCCUPANCY_VACATION,
     OUTDOOR_SENSOR_STALE_HOURS,
@@ -627,7 +626,7 @@ from .room_targets import ComfortTally, restored_tally, room_comfort_from_state,
 from .room_tracker import RoomDemandTracker, read_room_temps_f
 from .rooms import fire_room, main_indoor_entity, stored_rooms
 from .runtime_today import RuntimeToday
-from .safety_hold import HOLD_AWAY_OFF, HOLD_FULL_OFF, RESTART_UNREAD, SafetyHold
+from .safety_hold import HOLD_AWAY_OFF, HOLD_FULL_OFF, RESTART_UNREAD, SafetyHold, away_delay_minutes
 from .schedule_times import (
     CONF_SLEEP_TIME,
     CONF_WAKE_TIME,
@@ -7442,7 +7441,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Leaving home
             self._occupancy_away_since = now
             # Issue #1984: until the away timer sets the house back, an arrival's usual temperatures stay
-            self._peak_arrivals().left(now + timedelta(minutes=OCCUPANCY_SETBACK_MINUTES))
+            self._peak_arrivals().left(now + timedelta(minutes=away_delay_minutes(self.config)))
         elif not was_present and is_present:
             # Cancel pending away setback timer
             self._cancel_occupancy_away_timer()
@@ -7486,10 +7485,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self._cancel_occupancy_away_timer()
                 await self._run_occupancy_handler(OCCUPANCY_VACATION)
             elif new_mode == OCCUPANCY_AWAY:
-                delay_seconds = OCCUPANCY_SETBACK_MINUTES * 60
+                delay_minutes = away_delay_minutes(self.config)
+                delay_seconds = delay_minutes * 60
                 _LOGGER.info(
                     "Starting %d-minute occupancy away timer before applying setback",
-                    OCCUPANCY_SETBACK_MINUTES,
+                    delay_minutes,
                 )
                 self._cancel_occupancy_away_timer()
 
@@ -16873,6 +16873,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             sleep_time=sleep_time,
             learning_suggestions=suggestions if suggestions else None,
             debounce_seconds=self.config.get(CONF_SENSOR_DEBOUNCE, DEFAULT_SENSOR_DEBOUNCE_SECONDS),
+            away_delay=away_delay_minutes(self.config),
             manual_grace_seconds=self.config.get(CONF_MANUAL_GRACE_PERIOD, DEFAULT_MANUAL_GRACE_SECONDS),
             automation_grace_seconds=self.config.get(CONF_AUTOMATION_GRACE_PERIOD, DEFAULT_AUTOMATION_GRACE_SECONDS),
             grace_active=self.automation_engine._grace_active,
@@ -18388,7 +18389,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     ) -> list[dict]:
         """``_chart_display_band``'s away-timer layer (Issue #1425), DISPLAY ONLY.
 
-        Occupant view: after everyone leaves, Climate Advisor waits ``OCCUPANCY_SETBACK_MINUTES`` before it sends the
+        Occupant view: after everyone leaves, Climate Advisor waits ``away_delay_minutes`` before it sends the
         setback, so the thermostat is still on the home band; the band schedule (the zone's occupancy is already away)
         drew the setback from the moment you left. While that timer is pending the hour in force now is drawn as the
         home band. The band schedule itself (prediction, comfort score, chart_log ``lower``/``upper``) is unchanged.
@@ -18825,14 +18826,31 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         off = getattr(getattr(self, "automation_engine", None), "nothing_runs_away", None)
         return callable(off) and off(getattr(self, "_occupancy_mode", OCCUPANCY_HOME)) is True
 
+    def _chart_restart_limits(self) -> tuple[float | None, float | None]:
+        """The safe temperatures (internal F) past which a thermostat that is off now starts again (Issue #1985), each
+        None when nothing starts there: the chart draws them while there is no band. DISPLAY ONLY. Never raises."""
+        try:
+            view = self.automation_engine.away_off_view() if self._chart_band_off() else None
+            if not view or not (view.get("restart") or {}).get("sources"):
+                return None, None
+            limits = safety_limits(self.config)
+            side = self._restart_side(view)
+            return (limits.low_f if side != "cool" else None, limits.high_f if side != "heat" else None)
+        except Exception:  # noqa: BLE001 - a display read must never break the chart
+            _LOGGER.debug("chart: restart temperatures unavailable", exc_info=True)
+            return None, None
+
     def _read_chart_hold(self) -> dict[str, Any]:
-        """``band_off`` while every thermostat is completely off (Issue #1985: no band is drawn), else
+        """``band_off`` while every thermostat is completely off (Issue #1985: no band is drawn; the pair then holds the
+        safe temperatures that start one again, if any does), else
         chart_log's ``hold_lower``/``hold_upper`` for this row (Issue #1406), or {} when the chart draws the band
         schedule itself (``lower``/``upper``), so ordinary rows stay as small as before. See
         ``_chart_hold_lower_upper_now()``. Equal within 0.05 F (the display band rounds a bank hour to 1 dp) counts as
         the same band; the pair is stored to 2 dp (at most ~42 bytes a row, the chart-log size budget)."""
         if self._chart_band_off():
-            return {"band_off": True}
+            low, high = self._chart_restart_limits()
+            pair = {"hold_lower": low, "hold_upper": high}
+            return {"band_off": True, **{k: round(v, 2) for k, v in pair.items() if v is not None}}
         lower, upper = self._target_band_lower_upper_now()
         hold_lower, hold_upper = self._chart_hold_lower_upper_now()
         if lower is None or upper is None or hold_lower is None or hold_upper is None:
@@ -28833,6 +28851,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "target_band": _conv_band,
             # Issue #1985: hours with every thermostat completely off have no band; the chart breaks its line there
             "band_off": False if is_historical else self._chart_band_off(),
+            # Issue #1985: the safe temperatures that start a thermostat again while there is no band
+            "restart_limits": (
+                None
+                if is_historical
+                else dict(zip(("lower", "upper"), map(_conv, self._chart_restart_limits()), strict=True))
+            ),
             "predicted_setpoint": _derive_predicted_setpoint(_conv_band, _hvac_mode),
             "historical_setpoint": [
                 {"ts": e["ts"], "setpoint": _conv(e["setpoint"])} for e in _extract_historical_setpoint(log_entries)

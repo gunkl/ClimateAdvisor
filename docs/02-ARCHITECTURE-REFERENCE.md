@@ -433,7 +433,7 @@ Note: `config_flow.VERSION` (config entry schema) and `state.STATE_VERSION` (sta
 - Sensor debounce: 300 seconds (5 min)
 - Manual grace period: 1800 seconds (30 min)
 - Automation grace period: 300 seconds (5 min)
-- Occupancy setback delay: 15 minutes
+- Occupancy setback delay: `away_delay_minutes`, 15 minutes by default (Issue #1985)
 - Max continuous runtime alert: 3 hours
 
 ### Learning Parameters

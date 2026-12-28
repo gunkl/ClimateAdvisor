@@ -50,6 +50,7 @@ from .const import (
     CONF_AUTOMATION_GRACE_PERIOD,
     CONF_AWAKE_SCHEDULE_ENTITY,
     CONF_AWAKE_START_EARLY,
+    CONF_AWAY_DELAY_MINUTES,
     CONF_AWAY_STRATEGY_MAIN,
     CONF_AWAY_STRATEGY_SECOND,
     CONF_BACKUP_TAKEOVER,
@@ -212,7 +213,9 @@ from .const import (
     MAIN_SENSOR_AT_THERMOSTAT,
     MAIN_SENSOR_REMOTE,
     MAX_ARRIVAL_GRACE_MINUTES,
+    MAX_AWAY_DELAY_MINUTES,
     MAX_HUMID_AIR_GUARD_CEILING_F,
+    MIN_AWAY_DELAY_MINUTES,
     MIN_HUMID_AIR_GUARD_CEILING_F,
     OUTDOOR_AIR_BLOCK_DOMAINS,
     TEMP_SOURCE_CLIMATE_FALLBACK,
@@ -226,7 +229,7 @@ from .const import (
     github_repo_valid,
 )
 from .indoor_temp import discover_companion_temp_sensors, forced_air_thermostats
-from .safety_hold import AWAY_STRATEGY_OPTIONS, away_strategy
+from .safety_hold import AWAY_STRATEGY_OPTIONS, away_delay_minutes, away_strategy
 from .schedule_read_back import example_msg, week_lines
 from .schedule_times import (
     CONF_SLEEP_TIME,
@@ -733,6 +736,7 @@ LIVE_SETTING_KEYS: frozenset[str] = frozenset(
         CONF_AWAKE_SCHEDULE_ENTITY,  # Issue #2008
         CONF_AWAKE_START_EARLY,
         CONF_ARRIVAL_GRACE_MINUTES,  # Issue #1981
+        CONF_AWAY_DELAY_MINUTES,  # Issue #1985
         CONF_HEAT_SOURCE,
         CONF_BACKUP_TAKEOVER,  # Issue #1983
         CONF_BACKUP_TAKEOVER_DELAY,  # Issue #1983
@@ -2899,8 +2903,9 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         current = self.config_entry.data
         has_second = bool(current.get(CONF_SECOND_CLIMATE_ENTITY))
         if user_input is not None:
-            if CONF_ARRIVAL_GRACE_MINUTES in user_input:
-                user_input[CONF_ARRIVAL_GRACE_MINUTES] = int(user_input[CONF_ARRIVAL_GRACE_MINUTES])
+            for key in (CONF_ARRIVAL_GRACE_MINUTES, CONF_AWAY_DELAY_MINUTES):
+                if key in user_input:
+                    user_input[key] = int(user_input[key])
             if CONF_WELCOME_HOME_DEBOUNCE in user_input:
                 user_input[CONF_WELCOME_HOME_DEBOUNCE] = int(user_input[CONF_WELCOME_HOME_DEBOUNCE] * 60)
             # Issue #1985: the "When away" choices, normalized. Off with a safe temperature blank is a warning (saved on
@@ -2986,6 +2991,18 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                             min=0,
                             max=480,
                             step=5,
+                            unit_of_measurement="minutes",
+                            mode=selector.NumberSelectorMode.BOX,
+                        )
+                    ),
+                    vol.Optional(
+                        CONF_AWAY_DELAY_MINUTES,
+                        default=away_delay_minutes(current),
+                    ): selector.NumberSelector(
+                        selector.NumberSelectorConfig(
+                            min=MIN_AWAY_DELAY_MINUTES,
+                            max=MAX_AWAY_DELAY_MINUTES,
+                            step=1,
                             unit_of_measurement="minutes",
                             mode=selector.NumberSelectorMode.BOX,
                         )

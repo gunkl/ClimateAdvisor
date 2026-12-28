@@ -35,6 +35,7 @@ if TYPE_CHECKING:
     from .fireplace_live import FireplaceLive
     from .forecast_archive import ForecastArchive
     from .heat_sources_live import HeatSourcesLive
+    from .humidity_facts import HumidAirVerdict
     from .learning import LearningEngine
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
@@ -139,6 +140,14 @@ class ZoneHost:
         """Whether a monitored door or window is open now."""
         return self._c._any_sensor_open()
 
+    def any_sensor_settled_open(self) -> bool:
+        """Whether a monitored door or window reads open now and has been open longer than its delay."""
+        return self._c._any_sensor_open_and_settled()
+
+    def thermostat_mode(self) -> str | None:
+        """The mode the thermostat reports now."""
+        return self._c._thermostat_hvac_mode()
+
     @property
     def away_delay_running(self) -> bool:
         """Everybody just left and the away temperatures are not in force yet."""
@@ -155,6 +164,33 @@ class ZoneHost:
     def thresholds(self) -> dict[str, Any]:
         """The Heat and Cool Threshold in force."""
         return active_thresholds_for(self._c)
+
+    # ---- the outdoor air ----
+
+    def humid_blocks(self, now: datetime | None = None) -> HumidAirVerdict | None:
+        """The verdict while humid outdoor air is kept out, None when it is not."""
+        return self._c._humid_blocks(now)
+
+    def outdoor_air_blocked(self) -> bool:
+        """The zone's "Outdoor air not suitable" entity reads on."""
+        return self._c._outdoor_air_blocked()
+
+    def outdoor_curve(self, classification: DayClassification | None) -> list[dict[str, Any]]:
+        """The coming hours' outdoor temperatures; the day's high and low stand in without an hourly forecast."""
+        from .coordinator import _build_future_forecast_outdoor
+
+        return _build_future_forecast_outdoor(self._c._hourly_forecast_temps, classification)
+
+    def forecast_temps(self, start: datetime, end: datetime) -> list[float]:
+        """The hourly forecast's outdoor temperatures from ``start`` to ``end``, both included."""
+        from .coordinator import _aware_le, _parse_forecast_entries
+
+        entries = _parse_forecast_entries(getattr(self._c, "_hourly_forecast_temps", None))
+        return [t for d, t in entries if _aware_le(start, d) and _aware_le(d, end)]
+
+    def check_planned_window_end(self) -> None:
+        """The planned window time may have ended: a window left open then pauses the thermostat."""
+        self._c._schedule_planned_window_exit_check()
 
     # ---- the zone's thermostats (docs/zone-parts-spec.md) ----
 
@@ -220,6 +256,10 @@ class ZoneHost:
     def safety_hold_now(self, now: datetime) -> SafetyHold | None:
         """The hold at the safe temperatures in force now ("When away: Off", or a linked zone's turn)."""
         return self._c._engine_safety_hold_now(now)
+
+    def predicted_indoor(self) -> list[dict[str, Any]] | None:
+        """The predicted indoor curve every decision of this cycle reads."""
+        return self._c.control_predicted_indoor()
 
     def learned_model(self) -> dict[str, Any] | None:
         """The learned rates that lead times may use now."""
@@ -338,9 +378,12 @@ class ZoneHost:
         """The zone was unloaded, or Home Assistant is stopping: nothing new may begin."""
         return _latched(self._c)
 
-    def notify(self, title: i18n.Msg, message: i18n.Msg, kind: str) -> None:
-        """Tell the user, through the notification settings for ``kind``."""
-        self._c._notify_in_background(title, message, kind)
+    def notify(self, title: i18n.Msg, message: i18n.Msg, kind: str, *, email: bool = True) -> None:
+        """Tell the user, through the notification settings for ``kind``. ``email=False``: never by email."""
+        if email:
+            self._c._notify_in_background(title, message, kind)
+        else:
+            self._c._notify_in_background(title, message, kind, email=False)
 
     async def apply_away_choice(self) -> None:
         """Plan the temperatures and the thermostats again for the "When away" choice in force."""

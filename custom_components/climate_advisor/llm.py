@@ -1103,8 +1103,8 @@ def _radiant_overshoot(coordinator: Any, config: Mapping[str, Any]) -> dict[str,
 
 def _radiator_runs(coordinator: Any) -> dict[str, Any] | None:
     """Radiator / underfloor zones (Issue #1956): the heating runs watched after each stop and what was learned from
-    them (``coordinator.emitter_runs_view``, the Debug tab's numbers); None on a forced-air zone."""
-    view = _read(coordinator, "emitter_runs_view")
+    them (``EmitterLive.runs_view``, the Debug tab's numbers); None on a forced-air zone."""
+    view = _read(getattr(coordinator, "emitter", None), "runs_view")
     if not isinstance(view, dict):
         return None
     out: dict[str, Any] = {"runs_watched": view.get("runs", 0), "undisturbed_runs": view.get("clean_runs", 0)}

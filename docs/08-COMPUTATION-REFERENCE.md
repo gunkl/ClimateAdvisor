@@ -4781,7 +4781,7 @@ default** (owner decision D3); never in the sleep window (D5).
   is never held there by a grace, and not left for the next 30-minute cycle).
 - **Cycle learning (#1512):** a setpoint change that is CA's own write changing ONLY the overcool term (same comfort
   target, same remote offset; `AutomationEngine.overcool_adjustment_echo`, within 15 min and 0.3 °F) does not close or
-  split the cycle (`coordinator._cycle_overcool_echo` in `_cycle_thermostat_event`), so engaging, stepping and
+  split the cycle (`CycleRecordingLive.overcool_echo` in `CycleRecordingLive.thermostat_event`), so engaging, stepping and
   restoring never cut a run or its coast. Swing on-samples stay valid; the off-point of an overcooled run is dropped
   (setpoint moved mid-run, `swing.py`).
 - **Chart (Chart Coverage rule):** `_read_chart_comfort_target` returns the comfort target while overcool lowers the

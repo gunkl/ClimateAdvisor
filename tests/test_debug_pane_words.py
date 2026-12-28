@@ -20,6 +20,7 @@ from custom_components.climate_advisor.const import (
     WINDOWS_RECOMMENDED_HYSTERESIS_F,
 )
 from custom_components.climate_advisor.coordinator import _REJECTION_LOG_CAP, ClimateAdvisorCoordinator
+from custom_components.climate_advisor.cycle_recording_live import CycleRecordingLive
 
 from .test_nat_vent_dashboard_target import _make_nat_vent_coord_stub
 
@@ -96,7 +97,7 @@ class TestDecisionRates:
         coord.sources = SimpleNamespace(router=None)  # one thermostat
         coord.control_thermal_model = lambda base: ClimateAdvisorCoordinator.control_thermal_model(coord, base)
         # Issue #1512: decision_rates_summary also appends the cycle model's rows (real method, no learning on the stub)
-        coord._cycle_model_rows = lambda unit, **kw: ClimateAdvisorCoordinator._cycle_model_rows(coord, unit, **kw)
+        coord.cycles = CycleRecordingLive(coord)
         monkeypatch.setattr(prediction_engines, "control_ready", lambda source, config: ready)
         v4 = prediction_engines.ENGINES["v4"]
         monkeypatch.setattr(v4, "state_of", lambda source: {})
@@ -107,13 +108,13 @@ class TestDecisionRates:
     def test_the_coarse_sensor_notice_names_the_engine_actually_in_control(self, monkeypatch):
         """Issue #1512 re-check: the notice said "v4" while v4 was still learning and v3's rates drove the decisions."""
         seen = []
-        orig = ClimateAdvisorCoordinator._cycle_model_rows
+        orig = CycleRecordingLive.model_rows
 
         def spy(coord, unit, **kw):
             seen.append(kw)
             return orig(coord, unit, **kw)
 
-        monkeypatch.setattr(ClimateAdvisorCoordinator, "_cycle_model_rows", spy)
+        monkeypatch.setattr(CycleRecordingLive, "model_rows", spy)
         # ready: v4's own rates; still learning: the blank default model (named as the defaults, not "learned")
         for ready, decisions, learning in ((True, "v4", None), (False, None, "v4")):
             seen.clear()

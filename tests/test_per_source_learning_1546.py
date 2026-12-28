@@ -29,7 +29,10 @@ if "homeassistant" not in sys.modules:
 import pytest  # noqa: E402
 
 from custom_components.climate_advisor import coordinator as coordinator_mod  # noqa: E402
-from custom_components.climate_advisor import fireplace_live  # noqa: E402
+from custom_components.climate_advisor import (
+    emitter_shadow,  # noqa: E402
+    fireplace_live,  # noqa: E402
+)
 from custom_components.climate_advisor import prediction_engines as pe  # noqa: E402
 from custom_components.climate_advisor import source_learning as sl  # noqa: E402
 from custom_components.climate_advisor.const import ENTRY_SCOPED_FILES, SOURCE_LEARNING_FILE  # noqa: E402
@@ -765,7 +768,7 @@ def _display_setup(monkeypatch, *, emitter: bool):
     main = _model(5.0, tau_e=1.0) if emitter else _model(5.0)
     _with_models(coord, main=main, second=_model(12.0))
     if emitter:
-        coord._emitter_store.model = main
+        coord.emitter.store.model = main
     now = scheduler.now()
     coord._current_classification = None
     monkeypatch.setattr(coord._chart_log, "last_entry", lambda: {"ts": now.isoformat(), "outdoor": 40.0})
@@ -786,7 +789,7 @@ def _display_setup(monkeypatch, *, emitter: bool):
         },
     )
     recorded: list[Any] = []
-    archive = coord._emitter_archive if emitter else coord._v4_archive
+    archive = coord.emitter.archive if emitter else coord._v4_archive
     monkeypatch.setattr(archive, "record", lambda at, predictions, node: recorded.append(predictions) or 1)
     monkeypatch.setattr(archive, "save", lambda: True)
     return coord, scheduler, recorded
@@ -816,14 +819,14 @@ def test_the_main_radiator_files_keep_the_main_model_while_the_chart_follows_the
         q_h = kw["model_dict"]["house"]["q_h"]
         return [q_h], q_h, q_h  # predictions, mass and emitter filter states
 
-    monkeypatch.setattr(coordinator_mod.emitter_shadow, "run_cycle", run_cycle)
-    monkeypatch.setattr(coord, "_emitter_refresh_scores", lambda now: asyncio.sleep(0))
-    monkeypatch.setattr(coord._emitter_store, "save", lambda: True)
+    monkeypatch.setattr(emitter_shadow, "run_cycle", run_cycle)
+    monkeypatch.setattr(coord.emitter, "_refresh_scores", lambda now: asyncio.sleep(0))
+    monkeypatch.setattr(coord.emitter.store, "save", lambda: True)
     with scheduler.installed():
-        asyncio.run(coord._emitter_shadow_cycle_impl())
-    store = coord._emitter_store
+        asyncio.run(coord.emitter._shadow_cycle_impl())
+    store = coord.emitter.store
     assert store.mass_f == 5.0 and store.emitter_f == 5.0 and recorded == [[5.0]]
-    assert coord._emitter_last_future["predictions"] == [12.0]
+    assert coord.emitter.last_future["predictions"] == [12.0]
 
 
 def test_the_operation_timeline_steps_the_source_in_use(monkeypatch):
@@ -1353,7 +1356,7 @@ def test_a_v4_cycle_that_ends_after_shutdown_records_nothing_and_failed_chart_ex
 
 def test_the_radiator_decision_forecast_needs_a_usable_model_and_a_live_zone(monkeypatch):
     coord, scheduler, _recorded = _display_setup(monkeypatch, emitter=True)
-    monkeypatch.setattr(coord, "_emitter_filter_state", lambda now, store: (66.0, 66.0, 0))
+    monkeypatch.setattr(coord.emitter, "_filter_state", lambda now, store: (66.0, 66.0, 0))
     monkeypatch.setattr(
         coord,
         "_v4_cycle_kwargs",
@@ -1376,22 +1379,22 @@ def test_the_radiator_decision_forecast_needs_a_usable_model_and_a_live_zone(mon
             raise result
         return result
 
-    monkeypatch.setattr(coordinator_mod.emitter_shadow, "run_cycle", run_cycle)
+    monkeypatch.setattr(emitter_shadow, "run_cycle", run_cycle)
     with scheduler.installed():
-        asyncio.run(coord._emitter_control_cycle())
-    assert coord._emitter_control_future["predictions"] == {"_ca": [66.0]}
+        asyncio.run(coord.emitter.control_cycle())
+    assert coord.emitter.control_future["predictions"] == {"_ca": [66.0]}
     outcome[0] = ({}, 66.0, 66.0)  # the model predicted nothing
     with scheduler.installed():
-        asyncio.run(coord._emitter_control_cycle())
-    assert coord._emitter_control_future is None  # the decisions use the schedule estimate
+        asyncio.run(coord.emitter.control_cycle())
+    assert coord.emitter.control_future is None  # the decisions use the schedule estimate
     outcome[0] = asyncio.CancelledError()
     with scheduler.installed(), pytest.raises(asyncio.CancelledError):
-        asyncio.run(coord._emitter_control_cycle())
-    coord._emitter_store.model = {**coord._emitter_store.model, "confidence": "none"}
+        asyncio.run(coord.emitter.control_cycle())
+    coord.emitter.store.model = {**coord.emitter.store.model, "confidence": "none"}
     outcome[0] = ({"_ca": [66.0]}, 66.0, 66.0)
     with scheduler.installed():
-        asyncio.run(coord._emitter_control_cycle())
-    assert coord._emitter_control_future is None  # still learning: no radiator forecast for the decisions
+        asyncio.run(coord.emitter.control_cycle())
+    assert coord.emitter.control_future is None  # still learning: no radiator forecast for the decisions
 
 
 def test_the_runs_are_pruned_when_a_run_changes_or_on_the_tick_not_on_every_thermostat_change():
@@ -1434,7 +1437,7 @@ def test_a_source_change_replans_the_early_turn_down_from_the_new_sources_own_af
     coord.config["primary_engine"] = "emitter"
     main = _model(5.0, tau_e=3.0)
     _with_models(coord, main=main, second=_model(12.0, tau_e=second_tau), kind=kind)
-    coord._emitter_store.model = main
+    coord.emitter.store.model = main
     engine = coord.automation_engine
     engine._current_classification = _classification("heat")
     engine._last_outdoor_temp = 40.0

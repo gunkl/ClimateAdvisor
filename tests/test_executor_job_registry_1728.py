@@ -36,7 +36,7 @@ Id scheme (one, stable under line moves and call-site moves): ``"<file>:<callabl
   ``log_capture.bind_zone_for_executor(f)`` to ``f``: ``"self._chart_log.save"``, ``"v4_shadow.run_cycle"``.
   Many call sites of one callable are ONE entry: the classification belongs to the callable, not the site.
 * a local ``def`` or a ``lambda`` is ``"<qualified enclosing function>.<local name>"`` or ``"....<lambda>"``:
-  ``"ClimateAdvisorCoordinator._cycle_judge._job"``. Its entry also carries ``calls``: the dotted names it calls
+  ``"CycleRecordingLive._judge._job"``. Its entry also carries ``calls``: the dotted names it calls
   (builtins left out), so a job that starts calling something heavier makes the entry stale and forces a re-read.
 * a bare parameter of the enclosing function (a forwarding wrapper such as ``_executor_job(self, fn)``) is
   ``"<qualified enclosing function>(param <name>)"`` and is class ``forwarder``: its callers are scanned instead.
@@ -327,6 +327,7 @@ REGISTRY: dict[str, dict[str, Any]] = {
     "coordinator.py:self._chart_log.load": io("chart log JSON read", cpu_ms=45, at=_MAX_LOG),
     "coordinator.py:self._chart_log.save": io("chart log atomic JSON write", cpu_ms=20, at=_MAX_LOG),
     "coordinator.py:self.learning.load_state": io("learning state JSON read"),
+    "cycle_recording_live.py:self.host.learning.save_state": io(_LEARN, cpu_ms=85, at="max learning state"),
     "coordinator.py:self.learning.save_state": io(_LEARN, cpu_ms=85, at="max learning state"),
     "coordinator.py:self._state_persistence.load": io("small state JSON read"),
     "coordinator.py:self._state_persistence.save": io("small state JSON atomic write"),
@@ -350,27 +351,27 @@ REGISTRY: dict[str, dict[str, Any]] = {
         at="3 sensors x 7 leads x 400 days (2 sensors: 200-265 ms)",
         near_budget=True,
     ),
-    "coordinator.py:self._cycle_store.load": io(
+    "cycle_recording_live.py:self.store.load": io(
         "cycle store JSON read (a fast decode of the stored cycles; 1.4-1.5 s before Issue #1730). NEAR BUDGET (94%): "
         "a Pi holds the GIL ~2.3 s. Tracked for moving to a worker",
         cpu_ms=470,
         at="3,000 cycles x 400 samples = the store cap (medians 430-465, one loaded run 504; 72 samples: 100-110 ms)",
         near_budget=True,
     ),
-    "coordinator.py:self._cycle_store.save": io(
+    "cycle_recording_live.py:self.store.save": io(
         "cycle store atomic JSON write (compacts every cycle). NEAR BUDGET (80%, worst case): a Pi holds the GIL "
         "~2 s. Tracked for moving to a worker",
         cpu_ms=400,
         at="3,000 cycles x 400 samples = the store cap with every cycle at the sample cap (72 samples: 65-70 ms)",
         near_budget=True,
     ),
-    "coordinator.py:store.save": io(
-        "cycle store atomic JSON write at shutdown (see self._cycle_store.save). Tracked for moving to a worker",
+    "cycle_recording_live.py:store.save": io(
+        "cycle store atomic JSON write at shutdown (see self.store.save). Tracked for moving to a worker",
         cpu_ms=400,
         at="store cap, 400 samples",
         near_budget=True,
     ),
-    "coordinator.py:store.set_weights": io(
+    "cycle_recording_live.py:store.set_weights": io(
         "waits for the cycle store lock a running save holds during its write; 0.7 ms of work for 1,500 weights"
     ),
     "coordinator.py:self._load_investigation_reports": io("investigation report history JSON read"),
@@ -396,7 +397,7 @@ REGISTRY: dict[str, dict[str, Any]] = {
     "coordinator.py:v4_shadow.chart_extras": short_cpu(
         4.3, "672 grid steps, 1 sensor", "the two display-only extra lines of the Status chart"
     ),
-    "coordinator.py:ClimateAdvisorCoordinator._cycle_judge._job": short_cpu(
+    "cycle_recording_live.py:CycleRecordingLive._judge._job": short_cpu(
         420,
         "3 just-closed cycles x 400 samples each (the sample cap): 7 runs on a quiet box 331-418 ms, median 357 (an "
         "earlier 227 ms was a lighter input; verifier 313-379 ms at 3 x 404). One realistic cycle of 65-73 samples is "
@@ -407,7 +408,7 @@ REGISTRY: dict[str, dict[str, Any]] = {
         calls=("cycle_model.fit_cycles", "cycle_model.prior_from_cache"),
         near_budget=True,
     ),
-    "coordinator.py:ClimateAdvisorCoordinator._cycle_refit._payload": short_cpu(
+    "cycle_recording_live.py:CycleRecordingLive._refit._payload": short_cpu(
         195,
         "1,500 cycles x 400 samples (the per-mode store cap; GC off). With GC on a first call reached 380-730 ms: "
         "that is a GC pass over the allocation, a process-wide cost the budget does not charge here (module docstring)",
@@ -435,26 +436,26 @@ REGISTRY: dict[str, dict[str, Any]] = {
     ),
     "coordinator.py:process_job:v4_fit": worker("the v4 fit (21-24 s on x86)"),
     "coordinator.py:process_job:v4_display_fit": worker("the v4 display-only fit"),
-    "coordinator.py:emitter_shadow.fit_job_payload": short_cpu(
+    "emitter_live.py:emitter_shadow.fit_job_payload": short_cpu(
         10,
         f"train_days=30 (production), {_MAX_LOG}, no forecast snapshots (the chart window scan, no bisection)",
         "the same windowing and snapshot encoding as v4_shadow.fit_job_payload (3 ms there with bisection); the "
         "emitter_fit worker does the fit",
     ),
-    "coordinator.py:emitter_shadow.run_cycle": short_cpu(
+    "emitter_live.py:emitter_shadow.run_cycle": short_cpu(
         1.7,
         "96 filter steps, 672 forecast inputs (168 h), 1 node (the stitched reading)",
         "emitter model predict, linear in forecast steps; one node only",
     ),
-    "coordinator.py:emitter_scores.compute_scores": short_cpu(
+    "emitter_live.py:emitter_scores.compute_scores": short_cpu(
         200,
         f"400-day window (the whole archive) over a {_MAX_LOG}, emitter and v4 archives 1 line x 4 leads x 400 days "
         "(188 ms measured, GC off; 64 ms at 120 days, 30 ms at 30). The post-start/stop bias scan bisects the slots",
         "heating-day scoring at 1/4/12 h for the emitter, v4 and no-change on the same points; hourly at most (the "
         "cycle's throttled save), never on the event loop",
     ),
-    "coordinator.py:self._emitter_store.load": io("emitter model file JSON read (one model dict plus scores)"),
-    "coordinator.py:self._emitter_store.save": io("emitter model file atomic JSON write (one model dict, under 1 ms)"),
+    "emitter_live.py:self.store.load": io("emitter model file JSON read (one model dict plus scores)"),
+    "emitter_live.py:store.save": io("emitter model file atomic JSON write (one model dict, under 1 ms)"),
     # Issue #1546 (part 2): the second thermostat's own learning (source_learning.py, source_learning_store.py)
     "source_learning_live.py:src_store.load": io(
         "per-source learning file JSON read",
@@ -483,15 +484,13 @@ REGISTRY: dict[str, dict[str, Any]] = {
         f"{_MAX_LOG}, 6,000 runs per source, both modes",
         "parses every row's timestamp once per mode, a sweep over the merged runs, a bisection per overlap",
     ),
-    "coordinator.py:self._emitter_archive.load": io(
-        "emitter archive JSON read", cpu_ms=25, at="1 line x 4 leads x 400 days"
-    ),
-    "coordinator.py:self._emitter_archive.save": io(
+    "emitter_live.py:self.archive.load": io("emitter archive JSON read", cpu_ms=25, at="1 line x 4 leads x 400 days"),
+    "emitter_live.py:archive.save": io(
         "emitter archive atomic JSON write", cpu_ms=55, at="1 line x 4 leads x 400 days"
     ),
     "coordinator.py:process_job:v4_night_replay": worker("the recorded-night replay (34 s on x86)"),
-    "coordinator.py:process_job:emitter_fit": worker("the emitter fit (about 1 s on x86 for 26 days)"),
-    "coordinator.py:process_job:cycle_refit": worker("the pooled cycle-model refit (1.2-1.5 s on x86)"),
+    "emitter_live.py:process_job:emitter_fit": worker("the emitter fit (about 1 s on x86 for 26 days)"),
+    "cycle_recording_live.py:process_job:cycle_refit": worker("the pooled cycle-model refit (1.2-1.5 s on x86)"),
     # ---- process_offload.py: the callables async_run_job hands to its ``executor_job`` parameter ---------------------
     "process_offload.py:_encode": short_cpu(
         150,
@@ -542,11 +541,11 @@ _ALLOWED_FALLBACK = frozenset({"process_offload.py:_thread_run"})
 _EXPECTED_NEAR_BUDGET = frozenset(
     {
         "api.py:coordinator.get_chart_data",
-        "coordinator.py:ClimateAdvisorCoordinator._cycle_judge._job",
-        "coordinator.py:self._cycle_store.load",
-        "coordinator.py:self._cycle_store.save",
+        "cycle_recording_live.py:CycleRecordingLive._judge._job",
+        "cycle_recording_live.py:self.store.load",
+        "cycle_recording_live.py:self.store.save",
         "coordinator.py:self._v4_archive.save",
-        "coordinator.py:store.save",
+        "cycle_recording_live.py:store.save",
     }
 )
 
@@ -779,7 +778,7 @@ def test_near_budget_entries_are_listed_and_marked_both_ways() -> None:
     assert any("near_budget must be True" in p for p in budget_problems(scan_package(), unmarked))
     overmarked = {**REGISTRY, "fix_history.py:search_records": short_cpu(9, "x", "r", near_budget=True)}
     assert any("near_budget must be False" in p for p in budget_problems(scan_package(), overmarked))
-    io_unmarked = {**REGISTRY, "coordinator.py:store.save": io("r", cpu_ms=464, at="x")}
+    io_unmarked = {**REGISTRY, "cycle_recording_live.py:store.save": io("r", cpu_ms=464, at="x")}
     assert any("near_budget must be True" in p for p in budget_problems(scan_package(), io_unmarked))
     io_overmarked = {**REGISTRY, "coordinator.py:self._v3_archive.save": io("r", cpu_ms=70, at="x", near_budget=True)}
     assert any("near_budget must be False" in p for p in budget_problems(scan_package(), io_overmarked))

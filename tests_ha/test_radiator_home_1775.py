@@ -197,7 +197,7 @@ async def test_a_long_radiator_cycle_is_recorded_not_rejected(radiator_house) ->
     assert run["peak_after"] > run["trace"][int(run["stopped_min"] // 5) - 1][1] + 0.3, "no post-stop rise"
 
     coord = house.coordinator
-    (cycle,) = coord._cycle_store.cycles("heat")
+    (cycle,) = coord.cycles.store.cycles("heat")
     assert cycle["t_off"] is not None and cycle["cut"] is None
     assert (cycle["t_off"] - cycle["t_on"]) / 60.0 > 120
     assert cycle_model.door_cut_time(cycle) is None
@@ -214,7 +214,7 @@ async def test_a_brief_door_opening_inside_a_long_cycle_keeps_the_cycle(radiator
     house = await radiator_house(precision="tenth", automation=False)
     await _heat_run(house, door_open_s=30)
     coord = house.coordinator
-    (cycle,) = coord._cycle_store.cycles("heat")
+    (cycle,) = coord.cycles.store.cycles("heat")
     assert cycle["t_off"] is not None and cycle["cut"] is None
     assert cycle_model.door_cut_time(cycle) is None
     assert _rejections(coord) == []
@@ -228,7 +228,7 @@ async def test_a_three_minute_opening_cuts_the_cycle_at_the_opening(radiator_hou
     house = await radiator_house(precision="tenth", automation=False)
     run = await _heat_run(house, door_open_s=180)
     coord = house.coordinator
-    (cycle,) = coord._cycle_store.cycles("heat")
+    (cycle,) = coord.cycles.store.cycles("heat")
     cut = cycle_model.door_cut_time(cycle)
     assert cut is not None and abs(cut - run["door_epoch"]) < 60, (cut, run["door_epoch"])
     fit = coord.learning._state.thermal_model_cache["cycle_fit_heat"]
@@ -419,8 +419,8 @@ def _seed_history(house, monkeypatch, *, tau_e_min: float = 60.0) -> None:
 
 
 async def _emitter_fit(coord) -> None:
-    assert coord._emitter_start_fit("nightly") is True
-    await coord._emitter_fit_task
+    assert coord.emitter.start_fit("nightly") is True
+    await coord.emitter._fit_task
 
 
 def _plan_commands(house) -> list[tuple]:
@@ -442,14 +442,14 @@ async def test_emitter_shadow_runs_beside_v4_and_changes_no_control(radiator_hou
     house = await radiator_house(ca_config={"heating_system": system})
     coord = house.coordinator
     assert house.ca_entry.data["heating_system"] == system and coord.config["heating_system"] == system
-    assert coord._emitter_active() is True
-    assert coord.emitter_model_summary()["confidence"] == "none"  # nothing learned yet: the shadow starts empty
+    assert coord.emitter.active() is True
+    assert coord.emitter.model_summary()["confidence"] == "none"  # nothing learned yet: the shadow starts empty
 
     _seed_history(house, monkeypatch)
     await _emitter_fit(coord)
     assert coord._v4_start_fit("nightly") is True
     await coord._v4_fit_task
-    emitter, v4 = coord.emitter_model_summary(), coord.v4_model_summary()
+    emitter, v4 = coord.emitter.model_summary(), coord.v4_model_summary()
     assert v4["has_model"] and emitter["has_model"], (v4.get("confidence"), emitter)
     assert emitter["heating_system"] == system and emitter["label"].endswith("(shadow)")
     assert emitter["confidence"] != "none" and emitter["last_fit"]["ok"] is True
@@ -459,7 +459,7 @@ async def test_emitter_shadow_runs_beside_v4_and_changes_no_control(radiator_hou
     assert emitter["diagnostics"]["cost_cut"] > 0.5, emitter["diagnostics"]
 
     await house.advance(hours=2)  # the 30-minute cycles now archive the shadow's forecasts beside v4's
-    assert sum(coord.emitter_model_summary()["archive_slots"].values()) > 0
+    assert sum(coord.emitter.model_summary()["archive_slots"].values()) > 0
     assert _plan_commands(house) == _PLAN_COMMANDS, _plan_commands(house)  # no control change
     assert _emitter_files(house), "the shadow writes its own files for an emitter zone"
 
@@ -470,16 +470,16 @@ async def test_forced_air_default_runs_and_stores_no_shadow(radiator_house, monk
     house = await radiator_house()
     coord = house.coordinator
     assert "heating_system" not in house.ca_entry.data  # an entry from before the option
-    assert coord._emitter_active() is False and coord.emitter_model_summary() is None
+    assert coord.emitter.active() is False and coord.emitter.model_summary() is None
     _seed_history(house, monkeypatch)
-    assert coord._emitter_start_fit("nightly") is False
+    assert coord.emitter.start_fit("nightly") is False
     await house.advance(hours=2)
-    assert coord.emitter_model_summary() is None and _emitter_files(house) == []
+    assert coord.emitter.model_summary() is None and _emitter_files(house) == []
     assert _plan_commands(house) == _PLAN_COMMANDS, _plan_commands(house)
 
     # choosing radiators later (the settings save reloads the zone) switches the shadow on
     await house.reload_zone(heating_system="radiators")
-    assert house.coordinator._emitter_active() is True and house.coordinator.emitter_model_summary() is not None
+    assert house.coordinator.emitter.active() is True and house.coordinator.emitter.model_summary() is not None
 
 
 async def test_the_emitter_shadow_survives_a_restart(radiator_house, monkeypatch) -> None:
@@ -490,15 +490,15 @@ async def test_the_emitter_shadow_survives_a_restart(radiator_house, monkeypatch
     _seed_history(house, monkeypatch)
     await _emitter_fit(coord)
     await house.advance(hours=2)
-    before = coord.emitter_model_summary()
+    before = coord.emitter.model_summary()
     assert before["has_model"] and sum(before["archive_slots"].values()) > 0
 
     await house.restart()
-    after = house.coordinator.emitter_model_summary()
+    after = house.coordinator.emitter.model_summary()
     assert after["has_model"] and after["fitted_at"] == before["fitted_at"], after
     assert after["diagnostics"]["tau_e_h"] == before["diagnostics"]["tau_e_h"]
     assert sum(after["archive_slots"].values()) >= sum(before["archive_slots"].values())
-    assert house.coordinator._emitter_fit_running is False  # no refit was needed to get the model back
+    assert house.coordinator.emitter.fit_running is False  # no refit was needed to get the model back
 
 
 # ---- (g) the Radiator / underfloor model as the prediction engine (#1775 phase 3) ----
@@ -526,7 +526,7 @@ async def test_the_emitter_model_as_primary_drives_the_plan_and_the_chart_once_i
     # learned
     _seed_history(house, monkeypatch)
     await _emitter_fit(coord)
-    assert coord.emitter_model_summary()["confidence"] != "none"
+    assert coord.emitter.model_summary()["confidence"] != "none"
     await house.advance(hours=2)
     payload = coord.prediction_engines_payload()
     assert payload["fallback"] is False and payload["control"] == {
@@ -534,14 +534,14 @@ async def test_the_emitter_model_as_primary_drives_the_plan_and_the_chart_once_i
         "source": "emitter",
         "ready": True,
     }
-    assert coord._emitter_control_future is not None and coord._control_path
+    assert coord.emitter.control_future is not None and coord._control_path
     rates = coord.control_thermal_model({"k_active_heat": 2.0})
     assert rates["k_active_heat"] not in (None, 2.0) and rates["k_active_heat"] > 0
     chart = coord.get_chart_data("24h")
     assert chart["prediction_engines"]["primary"] == "emitter" and chart["schedule_estimate"] == []
     assert chart["emitter"]["ready"] is True and chart["emitter"]["future"]["_ca"], chart["emitter"]
     assert chart["v4"]["reason"] == "not_running"
-    assert coord.emitter_model_summary()["label"] == "Radiator / underfloor model"  # no "(shadow)": it is in charge
+    assert coord.emitter.model_summary()["label"] == "Radiator / underfloor model"  # no "(shadow)": it is in charge
     assert _plan_commands(house) == [("set_temperature", "heat", 21.11)] * 7, _plan_commands(house)
 
 
@@ -553,14 +553,14 @@ async def test_switching_the_heating_system_to_forced_air_falls_back_and_switchi
     _seed_history(house, monkeypatch)
     await _emitter_fit(coord)
     await house.advance(hours=2)
-    fitted_at = coord.emitter_model_summary()["fitted_at"]
+    fitted_at = coord.emitter.model_summary()["fitted_at"]
     assert coord.prediction_engines_payload()["fallback"] is False
 
     await house.reload_zone(heating_system="forced_air")
     coord = house.coordinator
     assert house.ca_entry.data["primary_engine"] == "emitter", "the stored choice is kept"
     assert coord.primary_engine_id() == "v4" and coord.engine_running("v4") and not coord.engine_running("emitter")
-    assert coord.emitter_model_summary() is None and _emitter_files(house), "the shadow stops; its files stay"
+    assert coord.emitter.model_summary() is None and _emitter_files(house), "the shadow stops; its files stay"
     await house.advance(hours=1)  # a cycle runs without crashing
     chart = coord.get_chart_data("24h")
     assert chart["prediction_engines"]["primary"] == "v4"
@@ -569,7 +569,7 @@ async def test_switching_the_heating_system_to_forced_air_falls_back_and_switchi
 
     await house.reload_zone(heating_system="radiators")
     coord = house.coordinator
-    assert coord.primary_engine_id() == "emitter" and coord.emitter_model_summary()["fitted_at"] == fitted_at
+    assert coord.primary_engine_id() == "emitter" and coord.emitter.model_summary()["fitted_at"] == fitted_at
     assert coord.prediction_engines_payload()["fallback"] is False, "the stored model came back with the choice"
 
 
@@ -603,7 +603,7 @@ async def test_the_bank_starts_earlier_on_the_emitter_model_than_on_a_house_with
     await _emitter_fit(coord)
     stepper = coord.control_house_stepper()
     assert stepper is not None, "the model has learned this home"
-    tau_e = coord._emitter_store.model["house"]["tau_e"]
+    tau_e = coord.emitter.store.model["house"]["tau_e"]
     assert (tau_e > 0.7) if lag else (tau_e < 0.2), tau_e  # fitted from the plant: ~1 h radiators, or minutes
 
     await house.advance_to(datetime(2026, 1, 15, 17, 0, tzinfo=UTC))

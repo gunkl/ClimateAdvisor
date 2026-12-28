@@ -74,10 +74,10 @@ def test_cycle_refit_does_not_start_once_ha_is_stopping(tmp_path, flag: str) -> 
     rig = _Rig(tmp_path)
     try:
         setattr(rig.c, flag, True)
-        rig.c._cycle_spawn_refit(startup=True)
+        rig.c.cycles._spawn_refit(startup=True)
         assert rig.tasks == []  # nothing scheduled
         setattr(rig.c, flag, False)  # control
-        rig.c._cycle_spawn_refit(startup=True)
+        rig.c.cycles._spawn_refit(startup=True)
         assert len(rig.tasks) == 1
     finally:
         rig.close()
@@ -87,14 +87,14 @@ def test_cycle_refit_does_not_start_once_ha_is_stopping(tmp_path, flag: str) -> 
 def test_a_cycle_closed_during_the_stop_is_stored_but_not_refitted(
     monkeypatch: pytest.MonkeyPatch, tmp_path, flag: str
 ) -> None:
-    """The other refit start path: ``_cycle_collect`` -> ``_cycle_process`` of a just-closed cycle (stop or unload)."""
+    """The other refit start path: ``_collect`` -> ``_process`` of a just-closed cycle (stop or unload)."""
     rig = _Rig(tmp_path)
     try:
         spy = Spy(cycle_refit=RuntimeError("must not start"))
         monkeypatch.setattr(process_offload, "async_run_job", spy)
         setattr(rig.c, flag, True)
         _heat_cycle(rig)  # the cycle closes and is processed
-        assert len(rig.c._cycle_store.cycles("heat")) == 1
+        assert len(rig.c.cycles.store.cycles("heat")) == 1
         assert spy.calls == [], "a refit worker was started while Home Assistant was stopping"
     finally:
         rig.close()
@@ -110,11 +110,11 @@ def test_two_zones_cycle_refit_workers_run_one_after_the_other(monkeypatch: pyte
     (tmp_path / "z2").mkdir()
     rig1 = _Rig(tmp_path / "z1")
     _heat_cycle(rig1)
-    rig1.patch.stop()  # each rig patches the coordinator module's clock; one at a time
+    rig1.patch.stop()  # each rig patches the modules' clock; one at a time
     rig2 = _Rig(tmp_path / "z2")
     try:
         _heat_cycle(rig2)
-        assert rig1.c._cycle_store.cycles("heat") and rig2.c._cycle_store.cycles("heat")
+        assert rig1.c.cycles.store.cycles("heat") and rig2.c.cycles.store.cycles("heat")
         rig2.c.hass = rig1.c.hass  # one Home Assistant, two zones
         real = process_offload.async_run_job
         state: dict[str, Any] = {"running": 0, "max": 0, "done": 0}
@@ -132,7 +132,7 @@ def test_two_zones_cycle_refit_workers_run_one_after_the_other(monkeypatch: pyte
         monkeypatch.setattr(process_offload, "async_run_job", slow)
 
         async def both() -> None:
-            await asyncio.gather(rig1.c._cycle_refit("heat", 1e9), rig2.c._cycle_refit("heat", 1e9))
+            await asyncio.gather(rig1.c.cycles._refit("heat", 1e9), rig2.c.cycles._refit("heat", 1e9))
 
         asyncio.run(both())
         assert state["done"] == 2
@@ -156,9 +156,9 @@ def test_a_cycle_refit_result_that_returns_after_unload_is_dropped(monkeypatch: 
 
         monkeypatch.setattr(process_offload, "async_run_job", _job)
         rig.c.learning.apply_cycle_fit = MagicMock()
-        rig.c._cycle_store.set_weights = MagicMock()
-        run_coro(rig.c._cycle_refit("heat", time.time()))
+        rig.c.cycles.store.set_weights = MagicMock()
+        run_coro(rig.c.cycles._refit("heat", time.time()))
         rig.c.learning.apply_cycle_fit.assert_not_called()
-        rig.c._cycle_store.set_weights.assert_not_called()
+        rig.c.cycles.store.set_weights.assert_not_called()
     finally:
         rig.close()

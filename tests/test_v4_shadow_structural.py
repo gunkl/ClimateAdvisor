@@ -36,6 +36,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers.part_files import part_files, zone_files
+
 _PKG = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor"
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -89,20 +91,6 @@ _COORDINATOR_WIRING = {
     "async_shutdown",
     # Issue #1423/#1438: the EVENT_HOMEASSISTANT_STOP write task flushes the v4 archive like async_shutdown does.
     "_persist_on_ha_stop",
-    # Issue #1775 phase 2: the radiator / underfloor shadow reuses v4's inputs, fit lock and archive. Shadow only: it
-    # writes its own files and fields and nothing reads them to decide (tests/test_emitter_shadow_1775.py).
-    "_emitter_restore_attempt_throttle",
-    "_emitter_start_fit",  # waits for v4's fit / replay flags (the fit order)
-    "_emitter_run_fit",
-    "_emitter_shadow_cycle_impl",
-    "_emitter_refresh_scores",
-    # Issue #1775 phase 3: the radiator / underfloor model as a selectable engine. The same inputs v4's cycles read
-    # (``_v4_cycle_kwargs`` / ``_v4_live_row``), its own filter state, its pre-decision cycle (the control feed calls it
-    # through ``_control_cyclers`` exactly like v4's) and its chart block (display only).
-    "_emitter_filter_state",
-    "_emitter_sleep_window",  # v4's own rule for adding the bedroom loop (``_v4_sleep_node``)
-    "_emitter_control_cycle",
-    "emitter_chart_series",
     "_async_update_data_impl",
     "get_debug_state",
     # Issue #1230 R2: the Status chart DISPLAYS v4 (when v4 has data or the occupant selected it). Display only:
@@ -124,6 +112,25 @@ _COORDINATOR_WIRING = {
     "shadow_engine_id",
     "engine_running",
     "prediction_engines_payload",
+}
+# The radiator / underfloor part (emitter_live.py): v4 only through ``EmitterHost`` (its one list of what it asks v4
+# for) and in these methods, for the same reasons as the coordinator's above. Its checks that stop the heating ahead
+# (``check_early_stop`` / ``check_overshoot_limit``) are decisions and are not listed.
+_EMITTER_PART_METHODS = {
+    # Issue #1775 phase 2: the radiator / underfloor shadow reuses v4's inputs, fit lock and archive. Shadow only: it
+    # writes its own files and fields and nothing reads them to decide (tests/test_emitter_shadow_1775.py).
+    "_restore_attempt_throttle",
+    "start_fit",  # waits for v4's fit / replay flags (the fit order)
+    "_run_fit",
+    "_shadow_cycle_impl",
+    "_refresh_scores",
+    # Issue #1775 phase 3: the radiator / underfloor model as a selectable engine. The same inputs v4's cycles read
+    # (``_v4_cycle_kwargs`` / ``_v4_live_row``), its own filter state, its pre-decision cycle (the control feed calls it
+    # through ``_control_cyclers`` exactly like v4's) and its chart block (display only).
+    "_filter_state",
+    "_sleep_window",  # v4's own rule for adding the bedroom loop (``_v4_sleep_node``)
+    "control_cycle",
+    "chart_series",
 }
 
 
@@ -210,7 +217,7 @@ def test_no_module_outside_the_shadow_wiring_mentions_v4() -> None:
             | _HEATING_DEMAND_MODULES
             | _RUNNER_MODULES
             | _SOURCE_LEARNING_MODULES
-            | {"coordinator.py"}
+            | {"coordinator.py", "emitter_live.py"}  # each checked method by method below
         ):
             continue
         for node, name, where in _references(_tree(path)):
@@ -322,6 +329,15 @@ def test_coordinator_mentions_v4_only_in_the_shadow_methods_and_fixed_wiring_poi
             continue
         stray.append(f"line {getattr(node, 'lineno', '?')} {name} in {'.'.join(where)} ({func})")
     assert stray == [], "coordinator code outside the v4 wiring references v4:\n" + "\n".join(stray)
+
+
+def test_the_emitter_part_mentions_v4_only_in_its_host_and_the_shadow_methods() -> None:
+    stray = [
+        f"line {getattr(node, 'lineno', '?')} {name} in {'.'.join(where)}"
+        for node, name, where in _references(_tree(_PKG / "emitter_live.py"))
+        if where and where[0] != "EmitterHost" and not set(where) & _EMITTER_PART_METHODS
+    ]
+    assert stray == [], "radiator / underfloor code outside the shadow methods references v4:\n" + "\n".join(stray)
 
 
 def _method(name: str) -> ast.AST:
@@ -452,14 +468,9 @@ _SELECTION_COORDINATOR_METHODS = {
     # Issue #1529: AI investigator only - the engine block's read-only "last refit unusable; decisions still use the
     # model from <date>" line. No decision reads it.
     "prediction_refit_note",
-    # Issue #1512 finding 8: learning bookkeeping, not a decision - whether the cycle model's fit is written into the
-    # rates v3 reads (on a v4 zone v4's own rates drive the decisions and the fit is only shown), read the way
-    # decision_rates_summary reads it instead of an identity probe of control_thermal_model.
-    "_cycle_primary_is_v3",
     "primary_engine_id",
     "shadow_engine_id",
     "effective_engines",  # Issue #1775: the read-only Settings view's "engine in force" (display only)
-    "_emitter_active",  # Issue #1775: is the zone radiators / underfloor (prediction_engines.is_emitter_system)
     "engine_running",
     "prediction_engines_payload",
     "control_thermal_model",
@@ -467,15 +478,29 @@ _SELECTION_COORDINATOR_METHODS = {
     "_refresh_control_prediction",
     "control_house_stepper",  # Issue #1517: hands the primary's own house model to the lead-time decisions
     "_v3_curve_wanted",
+}
+# The same for a zone part's methods: a part is zone code, never a decision module by its file name alone.
+_SELECTION_PART_METHODS = {
+    # Issue #1512 finding 8: learning bookkeeping, not a decision - whether the cycle model's fit is written into the
+    # rates v3 reads (on a v4 zone v4's own rates drive the decisions and the fit is only shown), read the way
+    # decision_rates_summary reads it instead of an identity probe of control_thermal_model.
+    ("cycle_recording_live.py", "_primary_is_v3"),
+    # What the coordinator's own ``engine_running`` / ``primary_engine_id`` (above) answer, for the two display reads.
+    ("emitter_live.py", "engine_running"),
+    ("emitter_live.py", "primary_engine_id"),
+    (
+        "emitter_live.py",
+        "active",
+    ),  # Issue #1775: is the zone radiators / underfloor (prediction_engines.is_emitter_system)
     # Issue #1775 phase 3: display only - the emitter's forecast runs a week while it is shown (primary / comparison)
     # and its debug group drops "(shadow)" while it is the primary; no decision reads either.
-    "_emitter_shadow_cycle_impl",
-    "emitter_model_summary",
-    "emitter_chart_series",
+    ("emitter_live.py", "_shadow_cycle_impl"),
+    ("emitter_live.py", "model_summary"),
+    ("emitter_live.py", "chart_series"),
     # Issue #1956: Radiant overshoot control reads the radiator / underfloor model itself, never the engine selection:
     # the coast if the heating stopped now (the limiter), its stepper (the early stop on a zone with another primary).
-    "_emitter_coast_now",
-    "_emitter_alpha_stepper",
+    ("emitter_live.py", "coast_now"),
+    ("emitter_live.py", "stepper"),
 }
 # The control feed: the only coordinator methods that decide which engine's numbers the decisions read.
 # Issue #1517: control_house_stepper joins the feed. It hands the primary's house model (an engine-neutral HouseStepper)
@@ -538,6 +563,10 @@ def test_no_decision_path_reads_the_primary_or_shadow_engine_setting_or_the_regi
         if path.name in _SELECTION_MODULES:
             continue
         for line, name, where in _selection_refs(_tree(path)):
+            if path.name in part_files() and (
+                not where or any((path.name, scope) in _SELECTION_PART_METHODS for scope in where)
+            ):
+                continue  # the import, or a method listed with its reason
             if _in_zone_host(path, where, _ZONE_HOST_SELECTION) or (path.name == "zone_part.py" and not where):
                 continue  # the module-level import, as for the coordinator
             offenders.append(f"{path.name}:{line} {name} in {'.'.join(where) or '<module>'}")
@@ -561,10 +590,9 @@ def test_every_predicted_indoor_handed_to_control_comes_from_the_registry_primar
     That method reads either v3's own curve (v3 primary) or the control path ``_refresh_control_prediction`` built from
     the registry (``prediction_engines.control_path`` -> ``primary_path``), never a v4/shadow name directly.
     """
-    tree = _tree(_PKG / "coordinator.py")
     seen = 0
     bad = []
-    for node in ast.walk(tree):
+    for node in (n for name in zone_files() for n in ast.walk(_tree(_PKG / name))):
         if not isinstance(node, ast.Call):
             continue
         for kw in node.keywords:
@@ -658,7 +686,8 @@ def test_the_coordinator_imports_the_registry_only_as_a_module() -> None:
 
     An alias (``from .prediction_engines import control_stepper as _cs``) hides a registry read from
     ``_selection_refs``, which only sees the module name; 73d1af9 removed exactly that pattern."""
-    assert _registry_from_imports(_tree(_PKG / "coordinator.py")) == []
+    for name in zone_files():
+        assert _registry_from_imports(_tree(_PKG / name)) == [], name
     # the check itself: a synthetic alias import in an unlisted method is caught
     synthetic = ast.parse("from .prediction_engines import control_stepper as _cs\n")
     assert _registry_from_imports(synthetic) == ["line 1: from .prediction_engines import control_stepper"]

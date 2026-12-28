@@ -14,12 +14,12 @@ Hi all — I've been building **Climate Advisor**, a custom integration that man
 **What it does:**
 
 - Pulls tomorrow's forecast every morning, classifies the day (hot/warm/mild/cool/cold), and picks an HVAC strategy — pre-cooling on hot days, natural ventilation windows on mild days, pre-heating ahead of a cold snap, etc.
-- Tracks occupancy (home/away/vacation/guest) and applies setback temperatures automatically.
+- Tracks occupancy (home/away/vacation/guest) and applies setback temperatures automatically. You choose how long it waits after everyone leaves.
 - Supports whole-house fan and HVAC fan-only ventilation, coordinated with an economizer two-phase cooling strategy (cool with AC, maintain with free ventilation).
 - Builds a physics-based thermal model of your house from real HVAC/ventilation/solar behavior — not fixed rate-of-change numbers — so predictions get more accurate the longer it runs.
 - Balances your rooms: each room gets its own target, the rooms that matter steer the thermostat, and it tells you which register to open or close.
 - Follows your week: comfort periods, wake-up and bedtime from your Home Assistant schedules, shown as a calendar on any dashboard. Say when you'll be back, and it warms or cools the empty house ahead of time.
-- Saves more while you're out or power is expensive: turns heating or cooling down or off while away and during high-cost hours, and steps in at the lowest and highest temperatures you call safe. While you're out, a heat pump can also be really off and restart only when the house gets too cold or too hot (this needs Home Assistant running).
+- Saves more while you're out or power is expensive: turns heating or cooling down or off while away and during high-cost hours, and steps in at the lowest and highest temperatures you call safe. While you're out, a heat pump or AC can also be really off and restart only when the house gets too cold or too hot (this needs Home Assistant running).
 - Follows your real electricity prices: high-cost hours can come from Nord Pool, Tibber, EMHASS, your PG&E plan or a calendar, and the house is warmed or cooled ahead of each one.
 - Shows how long your heating, cooling and fan ran today, with ready-to-copy examples that turn it into today's and this month's cost.
 - Works with radiators and underfloor heating: it learns how long the stored heat keeps warming each room and times the bedtime turn-down for it.

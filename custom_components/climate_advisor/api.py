@@ -476,7 +476,7 @@ def live_readings_view(coordinator: Any, unit: str) -> dict[str, Any]:
 
     - ``indoor_sensors_now``: ``{entity_id: temp | None}``, every indoor sensor a chart row records, read under the
       chart rows' own parse / plausibility / stale rules (``_read_chart_indoor_sensors``);
-    - ``indoor_sensors_meta``: those sensors named like the chart names them (``v4_indoor_sensors_meta``: name, role,
+    - ``indoor_sensors_meta``: those sensors named like the chart names them (``V4Live.sensors_meta``: name, role,
       role_code, role_msg, primary), so the cards are the same before and after the chart data arrives;
     - ``indoor_sensors_now_at``: when they were read (now, ISO);
     - ``weather_service_now``: the weather service's forecast for this hour (what a chart row's ``pred_outdoor`` holds).

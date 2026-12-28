@@ -167,11 +167,11 @@ Sample (trimmed; full fixture `tests/fixtures/prediction_accuracy_sample.json`):
                   "end": "2026-11-09T12:00:00-08:00", "min_n": 72, "passed": 2, "scored": 4, "with_v3": 4, "total": 8}}
 ```
 
-Errors: 400 several zones loaded and no `zone`/`entry_id` given (body `{message, zone_selection_required: true, zones, zone_count}`, the zone-resolution Repairs issue is raised on every such request); 503 Climate Advisor not loaded or an unknown `zone`. The payload is built in the executor (it reads the backtest file and walks the chart log); the view itself only calls `coordinator.v4_accuracy_inputs()` on the loop.
+Errors: 400 several zones loaded and no `zone`/`entry_id` given (body `{message, zone_selection_required: true, zones, zone_count}`, the zone-resolution Repairs issue is raised on every such request); 503 Climate Advisor not loaded or an unknown `zone`. The payload is built in the executor (it reads the backtest file and walks the chart log); the view itself only calls `coordinator.v4.accuracy_inputs()` on the loop.
 
 ### Engines and debug keys for v4
 
-- `GET /api/climate_advisor/engines` -> existing engine status plus `v4` = `coordinator.v4_model_summary()` (`api.py`, `ClimateAdvisorEnginesView`).
+- `GET /api/climate_advisor/engines` -> existing engine status plus `v4` = `coordinator.v4.model_summary()` (`api.py`, `ClimateAdvisorEnginesView`).
 - The same payload carries `emitter` = `EmitterLive.model_summary()` (Issue #1775, phase 2) only for a zone whose `heating_system` is radiators or underfloor (the key is absent otherwise): `label` ("Radiator / underfloor model (shadow)"), `has_model`, `confidence`, `fitted_at`, `diagnostics` (`tau_e_h`, `confidence`, `cost_cut`, `post_stop_rise_min`, `post_stop_runs`), `scores` (errors in the user's unit; per lead 1h/4h/12h `n`, `emitter_mae`, `v4_mae`, `flat_mae`, `delta`, `emitter_bias`, `v4_bias`; `post_start` / `post_stop`; `heating_days` against `min_heating_days`), `last_fit`, `last_fit_error`, `fit_running`, `archive_slots`. Read-only; nothing decides from it.
 - `GET /api/climate_advisor/automation_state` (debug state) -> `v4_model` = the same dict (`coordinator.py`).
 - Keys (temperatures/errors in the user's unit; `unit` carries the symbol): `has_model`, `confidence`, `fitted_at`, `span_days`, `n_anchors`, `mae_by_lead` (`{"1h","4h","12h"}` training MAE), `primary`, `sensors`, `schema_version`, `unit`, `engine_available`, `mass` (hidden thermal-mass estimate), `fit_running`, `last_fit` (`{at, reason: nightly|first, seconds, ok}`), `last_cycle` (`{at, ms, predicted, archived, inputs}`), `archive_slots` (slots per sensor line). Failure yields `{has_model: false, confidence: "none", error: true}`. Debug visibility only; nothing consumes it for a decision.
@@ -319,7 +319,7 @@ Every occupant-facing prose field keeps its name and its meaning. It is rendered
 
 ## Coordinator Access Pattern
 
-- **Prediction accuracy (Issue #1230 R1)**: the view calls the public `coordinator.v4_accuracy_inputs()` once on the event loop (shallow copies plus the archive object) and builds the payload in the executor, so no coordinator attribute is read off the loop.
+- **Prediction accuracy (Issue #1230 R1)**: the view calls the public `coordinator.v4.accuracy_inputs()` once on the event loop (shallow copies plus the archive object) and builds the payload in the executor, so no coordinator attribute is read off the loop.
 - **Primary**: `coordinator.data.get(key, default)` — reads from the last 30-minute update cycle snapshot.
 - **Freshness bypass**: `hass.states.get(climate_entity_id)` is called directly for live HVAC state to avoid serving stale data between update cycles.
 - **Private attribute access**: `api.py` reads these coordinator attributes directly by name: `coordinator._last_briefing`, `coordinator._briefing_sent_today`, `coordinator._occupancy_mode`, `coordinator._event_log`, `coordinator._current_classification`, `coordinator._last_outdoor_temp`, `coordinator.automation_engine` (and the engine's private fields).

@@ -124,8 +124,8 @@ _EMITTER_PART_METHODS = {
     "_shadow_cycle_impl",
     "_refresh_scores",
     # Issue #1775 phase 3: the radiator / underfloor model as a selectable engine. The same inputs v4's cycles read
-    # (``V4Live.prediction_inputs`` / ``V4Live.live_row``), its own filter state, its pre-decision cycle (the control feed
-    # calls it through ``_control_cyclers`` exactly like v4's) and its chart block (display only).
+    # (``V4Live.prediction_inputs`` / ``V4Live.live_row``), its own filter state, its pre-decision cycle (the control
+    # feed calls it through ``_control_cyclers`` exactly like v4's) and its chart block (display only).
     "_filter_state",
     "_sleep_window",  # v4's own rule for adding the bedroom loop (``V4Live.sleep_node``)
     "control_cycle",

@@ -162,7 +162,7 @@ class CycleRecordingLive(ZonePart):
             # never fitted, now or in a later refit); ``recal`` is not stamped: its readings are withheld instead
             excluded = bool(self.host.learning_exclusion(now) - {REASON_RECAL})
             self._collect(self._rec.flags(now.timestamp(), win, fan, nat, excluded=excluded))
-            self.host.observe_run("feed", "flags", now.timestamp(), win, fan, nat, excluded=excluded)  # Issue #1956
+            self.host.emitter.observe("flags", now.timestamp(), win, fan, nat, excluded=excluded)  # Issue #1956
         except Exception:  # noqa: BLE001 - recording must never break a listener
             _LOGGER.debug("cycle recorder flags failed", exc_info=True)
 
@@ -170,7 +170,7 @@ class CycleRecordingLive(ZonePart):
         out = self.host.outdoor_temp
         if isinstance(out, int | float) and not isinstance(out, bool):
             self._collect(self._rec.outdoor(ts, float(out)))
-            self.host.observe_run("feed", "outdoor", ts, float(out))  # Issue #1956
+            self.host.emitter.observe("outdoor", ts, float(out))  # Issue #1956
 
     def reading(self, source: str | None = None) -> None:
         """The band sensor changed: record the reading with its seconds (flags first). Never raises.
@@ -187,7 +187,7 @@ class CycleRecordingLive(ZonePart):
             ts = dt_util.now().timestamp()
             self.flags()
             self._collect(self._rec.reading(ts, self.indoor_f(), self.host.primary_indoor_entity()))
-            self.host.observe_run("feed", "reading", ts, self.indoor_f(), self.host.primary_indoor_entity())  # #1956
+            self.host.emitter.observe("reading", ts, self.indoor_f(), self.host.primary_indoor_entity())  # #1956
         except Exception:  # noqa: BLE001
             _LOGGER.debug("cycle recorder reading failed", exc_info=True)
 
@@ -200,8 +200,8 @@ class CycleRecordingLive(ZonePart):
             self.flags()
             self._outdoor(ts)
             self._collect(self._rec.tick(ts))
-            self.host.observe_run("feed", "tick", ts)  # Issue #1956
-            self.host.observe_run("note")
+            self.host.emitter.observe("tick", ts)  # Issue #1956
+            self.host.emitter.note()
             self._sync_companion_listener()
             if self._refit_due_modes(ts) or self._save_due(ts):
                 self._spawn_refit()
@@ -264,7 +264,7 @@ class CycleRecordingLive(ZonePart):
         try:
             ts = dt_util.now().timestamp()
             self._collect(self._rec.gap(ts, reason))
-            self.host.observe_run("feed", "gap", ts, reason)  # Issue #1956
+            self.host.emitter.observe("gap", ts, reason)  # Issue #1956
         except Exception:  # noqa: BLE001
             _LOGGER.debug("cycle recorder gap failed", exc_info=True)
 
@@ -296,7 +296,7 @@ class CycleRecordingLive(ZonePart):
                 self.host.thermostat_setpoint(climate_state, mode),
             )
             self._collect(self._rec.on_edge(*on_args))
-            self.host.observe_run("on_edge", on_args)  # Issue #1956
+            self.host.emitter.run_started(on_args)  # Issue #1956
         except Exception:  # noqa: BLE001
             _LOGGER.debug("cycle recorder mid-run start failed", exc_info=True)
 
@@ -339,11 +339,11 @@ class CycleRecordingLive(ZonePart):
                     rec.setpoint_change(ts, self.host.thermostat_setpoint(new_state, sp_dir) if sp_dir else None)
                 )
             if not unavail_old:
-                self.host.observe_run("setpoint", ts, old_state, new_state, sp_dir)  # Issue #1956: its own open cycles
+                self.host.emitter.setpoint_changed(ts, old_state, new_state, sp_dir)  # Issue #1956: its own open cycles
             if old_dir != new_dir:
                 if new_dir is None:
                     self._collect(rec.off_edge(ts, self.indoor_f()))
-                    self.host.observe_run("off_edge", ts, old_state, new_state)  # Issue #1956
+                    self.host.emitter.run_stopped(ts, old_state, new_state)  # Issue #1956
                 else:
                     on_args = (
                         ts,
@@ -353,8 +353,8 @@ class CycleRecordingLive(ZonePart):
                         self.host.thermostat_setpoint(new_state, new_dir),
                     )
                     self._collect(rec.on_edge(*on_args))
-                    self.host.observe_run("on_edge", on_args)  # Issue #1956
-            self.host.observe_run("note", new_state)
+                    self.host.emitter.run_started(on_args)  # Issue #1956
+            self.host.emitter.note(new_state)
             if self.host.config.get(
                 "indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK
             ) == TEMP_SOURCE_CLIMATE_FALLBACK and (

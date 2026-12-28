@@ -7,7 +7,7 @@ decision, setpoint, Status number or chart line reads the model. An error here i
 logged. A forced-air zone (the default) runs and stores nothing.
 
 This module holds no state and touches no Home Assistant objects, so every function is safe to run in an executor thread
-or a worker process. The coordinator (``_emitter_*`` methods) owns scheduling and the stored files
+or a worker process. ``EmitterLive`` (emitter_live.py) owns scheduling and the stored files
 (``emitter_archive``); the scores are ``emitter_scores``. Spec: ``docs/predictor-emitter-spec.md``.
 
 * ``run_fit_job``   - chart log + forecast archive snapshots -> ``predictor_emitter.fit`` -> model dict (worker job).

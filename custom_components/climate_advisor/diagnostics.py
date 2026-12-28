@@ -175,7 +175,7 @@ async def async_get_diagnostics_payload(hass: HomeAssistant, entry: ConfigEntry)
                 # season setting); thermostat_snapshot keeps showing the equipment's own capabilities.
                 "zone_capability": _zone_capability(coordinator),
                 # Issue #1956: watched radiator / underfloor heating runs and the learned overshoot (None: forced air)
-                "emitter_observation": _call_dict(coordinator, "emitter_observation_diagnostics"),
+                "emitter_observation": _call_dict(getattr(coordinator, "emitter", None), "observation_diagnostics"),
                 "awake_schedule_check": _awake_schedule_check(coordinator),  # Issue #2055
                 "chart_data_summary": _chart_data_summary(coordinator),
                 "learning_summary": coordinator.learning.get_compliance_summary(),

@@ -4,7 +4,7 @@ Occupant view: a radiator or underfloor home keeps warming after the heating sto
 heating run end to see how far and how long the room kept rising, compares that with what the radiator / underfloor
 model expected, and learns how much to trust that expectation. This module changes nothing in the house: it builds
 records and learned numbers. The alpha actions (overshoot limiter, bedtime early stop) read the two learned numbers
-through the coordinator (``emitter_overshoot_k`` / ``emitter_early_stop_fraction``).
+through ``EmitterLive`` (``overshoot_k`` / ``early_stop_fraction``).
 
 Pure: no Home Assistant import, no I/O. The coordinator feeds a second ``CycleRecorder`` (heat runs with a two-hour
 coast, ``keep_coast_after_setpoint``) and hands each closed heat cycle with an off edge to :func:`build_run`, with the

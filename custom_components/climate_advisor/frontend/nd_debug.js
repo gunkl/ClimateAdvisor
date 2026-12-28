@@ -177,7 +177,7 @@
   }
 
   // ---------- Radiator / underfloor model (Issue #1775, phases 2-3) ----------
-  // em = engines.emitter (coordinator.emitter_model_summary(); absent for a forced-air zone). Shadow unless em.primary
+  // em = engines.emitter (EmitterLive.model_summary(); absent for a forced-air zone). Shadow unless em.primary
   // (chosen in Settings, phase 3): then it is the model in charge and the group is named for it, without "(shadow)".
   // Until then nothing reads this model to decide anything. Errors arrive in the user's unit (em.unit); every word comes from the catalog.
   function emitterRows(em) {
@@ -199,7 +199,7 @@
       rows.push([T('emitter.row.post_stop'), d.post_stop_rise_min == null ? T('emitter.v.not_enough_runs') : T('emitter.v.post_stop', { minutes: ND.num(d.post_stop_rise_min, 0), runs: d.post_stop_runs })]);
     }
     // Issue #1956: the heating runs watched after each stop and what was learned (observation only; em.observed is
-    // coordinator.emitter_runs_view(), degrees already in the user's unit).
+    // EmitterLive.runs_view(), degrees already in the user's unit).
     var ob = em.observed || null;
     if (ob) {
       rows.push([T('emitter.row.runs'), T('emitter.v.runs', { runs: ob.runs || 0, clean: ob.clean_runs || 0 })]);

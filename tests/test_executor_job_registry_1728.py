@@ -436,26 +436,26 @@ REGISTRY: dict[str, dict[str, Any]] = {
     ),
     "coordinator.py:process_job:v4_fit": worker("the v4 fit (21-24 s on x86)"),
     "coordinator.py:process_job:v4_display_fit": worker("the v4 display-only fit"),
-    "coordinator.py:emitter_shadow.fit_job_payload": short_cpu(
+    "emitter_live.py:emitter_shadow.fit_job_payload": short_cpu(
         10,
         f"train_days=30 (production), {_MAX_LOG}, no forecast snapshots (the chart window scan, no bisection)",
         "the same windowing and snapshot encoding as v4_shadow.fit_job_payload (3 ms there with bisection); the "
         "emitter_fit worker does the fit",
     ),
-    "coordinator.py:emitter_shadow.run_cycle": short_cpu(
+    "emitter_live.py:emitter_shadow.run_cycle": short_cpu(
         1.7,
         "96 filter steps, 672 forecast inputs (168 h), 1 node (the stitched reading)",
         "emitter model predict, linear in forecast steps; one node only",
     ),
-    "coordinator.py:emitter_scores.compute_scores": short_cpu(
+    "emitter_live.py:emitter_scores.compute_scores": short_cpu(
         200,
         f"400-day window (the whole archive) over a {_MAX_LOG}, emitter and v4 archives 1 line x 4 leads x 400 days "
         "(188 ms measured, GC off; 64 ms at 120 days, 30 ms at 30). The post-start/stop bias scan bisects the slots",
         "heating-day scoring at 1/4/12 h for the emitter, v4 and no-change on the same points; hourly at most (the "
         "cycle's throttled save), never on the event loop",
     ),
-    "coordinator.py:self._emitter_store.load": io("emitter model file JSON read (one model dict plus scores)"),
-    "coordinator.py:self._emitter_store.save": io("emitter model file atomic JSON write (one model dict, under 1 ms)"),
+    "emitter_live.py:self.store.load": io("emitter model file JSON read (one model dict plus scores)"),
+    "emitter_live.py:store.save": io("emitter model file atomic JSON write (one model dict, under 1 ms)"),
     # Issue #1546 (part 2): the second thermostat's own learning (source_learning.py, source_learning_store.py)
     "coordinator.py:src_store.load": io(
         "per-source learning file JSON read",
@@ -482,13 +482,12 @@ REGISTRY: dict[str, dict[str, Any]] = {
         f"{_MAX_LOG}, 6,000 runs per source, both modes",
         "parses every row's timestamp once per mode, a sweep over the merged runs, a bisection per overlap",
     ),
-    "coordinator.py:self._emitter_archive.load": io(
-        "emitter archive JSON read", cpu_ms=25, at="1 line x 4 leads x 400 days"
-    ),
-    "coordinator.py:self._emitter_archive.save": io(
+    "emitter_live.py:self.archive.load": io("emitter archive JSON read", cpu_ms=25, at="1 line x 4 leads x 400 days"),
+    "emitter_live.py:archive.save": io(
         "emitter archive atomic JSON write", cpu_ms=55, at="1 line x 4 leads x 400 days"
     ),
     "coordinator.py:process_job:v4_night_replay": worker("the recorded-night replay (34 s on x86)"),
+    "emitter_live.py:process_job:emitter_fit": worker("the emitter fit (about 1 s on x86 for 26 days)"),
     "coordinator.py:process_job:emitter_fit": worker("the emitter fit (about 1 s on x86 for 26 days)"),
     "cycle_recording_live.py:process_job:cycle_refit": worker("the pooled cycle-model refit (1.2-1.5 s on x86)"),
     # ---- process_offload.py: the callables async_run_job hands to its ``executor_job`` parameter ---------------------

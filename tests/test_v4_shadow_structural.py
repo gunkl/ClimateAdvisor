@@ -72,20 +72,6 @@ _COORDINATOR_WIRING = {
     "async_shutdown",
     # Issue #1423/#1438: the EVENT_HOMEASSISTANT_STOP write task flushes the v4 archive like async_shutdown does.
     "_persist_on_ha_stop",
-    # Issue #1775 phase 2: the radiator / underfloor shadow reuses v4's inputs, fit lock and archive. Shadow only: it
-    # writes its own files and fields and nothing reads them to decide (tests/test_emitter_shadow_1775.py).
-    "_emitter_restore_attempt_throttle",
-    "_emitter_start_fit",  # waits for v4's fit / replay flags (the fit order)
-    "_emitter_run_fit",
-    "_emitter_shadow_cycle_impl",
-    "_emitter_refresh_scores",
-    # Issue #1775 phase 3: the radiator / underfloor model as a selectable engine. The same inputs v4's cycles read
-    # (``_v4_cycle_kwargs`` / ``_v4_live_row``), its own filter state, its pre-decision cycle (the control feed calls it
-    # through ``_control_cyclers`` exactly like v4's) and its chart block (display only).
-    "_emitter_filter_state",
-    "_emitter_sleep_window",  # v4's own rule for adding the bedroom loop (``_v4_sleep_node``)
-    "_emitter_control_cycle",
-    "emitter_chart_series",
     # Issue #1546 (part 2): the second source's own model is fitted like v4's (v4's inputs, fit lock, retry interval
     # and worker job) and stored apart; the decisions read it only through the control feed.
     "_second_model_kind",
@@ -114,6 +100,25 @@ _COORDINATOR_WIRING = {
     "shadow_engine_id",
     "engine_running",
     "prediction_engines_payload",
+}
+# The radiator / underfloor part (emitter_live.py): v4 only through ``EmitterHost`` (its one list of what it asks v4
+# for) and in these methods, for the same reasons as the coordinator's above. Its checks that stop the heating ahead
+# (``check_early_stop`` / ``check_overshoot_limit``) are decisions and are not listed.
+_EMITTER_PART_METHODS = {
+    # Issue #1775 phase 2: the radiator / underfloor shadow reuses v4's inputs, fit lock and archive. Shadow only: it
+    # writes its own files and fields and nothing reads them to decide (tests/test_emitter_shadow_1775.py).
+    "_restore_attempt_throttle",
+    "start_fit",  # waits for v4's fit / replay flags (the fit order)
+    "_run_fit",
+    "_shadow_cycle_impl",
+    "_refresh_scores",
+    # Issue #1775 phase 3: the radiator / underfloor model as a selectable engine. The same inputs v4's cycles read
+    # (``_v4_cycle_kwargs`` / ``_v4_live_row``), its own filter state, its pre-decision cycle (the control feed calls it
+    # through ``_control_cyclers`` exactly like v4's) and its chart block (display only).
+    "_filter_state",
+    "_sleep_window",  # v4's own rule for adding the bedroom loop (``_v4_sleep_node``)
+    "control_cycle",
+    "chart_series",
 }
 
 
@@ -200,7 +205,7 @@ def test_no_module_outside_the_shadow_wiring_mentions_v4() -> None:
             | _HEATING_DEMAND_MODULES
             | _RUNNER_MODULES
             | _SOURCE_LEARNING_MODULES
-            | {"coordinator.py"}
+            | {"coordinator.py", "emitter_live.py"}  # each checked method by method below
         ):
             continue
         for node, name, where in _references(_tree(path)):
@@ -310,6 +315,15 @@ def test_coordinator_mentions_v4_only_in_the_shadow_methods_and_fixed_wiring_poi
             continue
         stray.append(f"line {getattr(node, 'lineno', '?')} {name} in {'.'.join(where)} ({func})")
     assert stray == [], "coordinator code outside the v4 wiring references v4:\n" + "\n".join(stray)
+
+
+def test_the_emitter_part_mentions_v4_only_in_its_host_and_the_shadow_methods() -> None:
+    stray = [
+        f"line {getattr(node, 'lineno', '?')} {name} in {'.'.join(where)}"
+        for node, name, where in _references(_tree(_PKG / "emitter_live.py"))
+        if where and where[0] != "EmitterHost" and not set(where) & _EMITTER_PART_METHODS
+    ]
+    assert stray == [], "radiator / underfloor code outside the shadow methods references v4:\n" + "\n".join(stray)
 
 
 def _method(name: str) -> ast.AST:
@@ -443,7 +457,6 @@ _SELECTION_COORDINATOR_METHODS = {
     "primary_engine_id",
     "shadow_engine_id",
     "effective_engines",  # Issue #1775: the read-only Settings view's "engine in force" (display only)
-    "_emitter_active",  # Issue #1775: is the zone radiators / underfloor (prediction_engines.is_emitter_system)
     "engine_running",
     "prediction_engines_payload",
     "control_thermal_model",
@@ -457,15 +470,6 @@ _SELECTION_COORDINATOR_METHODS = {
     # rates, the house stepper and the chart step one house.
     "_second_source_rates",
     "_v3_curve_wanted",
-    # Issue #1775 phase 3: display only - the emitter's forecast runs a week while it is shown (primary / comparison)
-    # and its debug group drops "(shadow)" while it is the primary; no decision reads either.
-    "_emitter_shadow_cycle_impl",
-    "emitter_model_summary",
-    "emitter_chart_series",
-    # Issue #1956: Radiant overshoot control reads the radiator / underfloor model itself, never the engine selection:
-    # the coast if the heating stopped now (the limiter), its stepper (the early stop on a zone with another primary).
-    "_emitter_coast_now",
-    "_emitter_alpha_stepper",
 }
 # The same for a zone part's methods: a part is zone code, never a decision module by its file name alone.
 _SELECTION_PART_METHODS = {
@@ -473,6 +477,22 @@ _SELECTION_PART_METHODS = {
     # rates v3 reads (on a v4 zone v4's own rates drive the decisions and the fit is only shown), read the way
     # decision_rates_summary reads it instead of an identity probe of control_thermal_model.
     ("cycle_recording_live.py", "_primary_is_v3"),
+    # What the coordinator's own ``engine_running`` / ``primary_engine_id`` (above) answer, for the two display reads.
+    ("emitter_live.py", "engine_running"),
+    ("emitter_live.py", "primary_engine_id"),
+    (
+        "emitter_live.py",
+        "active",
+    ),  # Issue #1775: is the zone radiators / underfloor (prediction_engines.is_emitter_system)
+    # Issue #1775 phase 3: display only - the emitter's forecast runs a week while it is shown (primary / comparison)
+    # and its debug group drops "(shadow)" while it is the primary; no decision reads either.
+    ("emitter_live.py", "_shadow_cycle_impl"),
+    ("emitter_live.py", "model_summary"),
+    ("emitter_live.py", "chart_series"),
+    # Issue #1956: Radiant overshoot control reads the radiator / underfloor model itself, never the engine selection:
+    # the coast if the heating stopped now (the limiter), its stepper (the early stop on a zone with another primary).
+    ("emitter_live.py", "coast_now"),
+    ("emitter_live.py", "stepper"),
 }
 # The control feed: the only coordinator methods that decide which engine's numbers the decisions read.
 # Issue #1517: control_house_stepper joins the feed. It hands the primary's house model (an engine-neutral HouseStepper)

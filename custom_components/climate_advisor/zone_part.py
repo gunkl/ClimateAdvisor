@@ -23,7 +23,9 @@ if TYPE_CHECKING:
     from .automation import AutomationEngine
     from .classifier import DayClassification
     from .coordinator import ClimateAdvisorCoordinator
+    from .cycle_recording_live import CycleRecordingLive
     from .early_start_live import EarlyStartLive
+    from .emitter_live import EmitterLive
     from .learning import LearningEngine
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
@@ -115,6 +117,14 @@ class ZoneHost:
     def early(self) -> EarlyStartLive | None:
         return self._c.early
 
+    @property
+    def cycles(self) -> CycleRecordingLive:
+        return self._c.cycles
+
+    @property
+    def emitter(self) -> EmitterLive:
+        return self._c.emitter
+
     def hold_at(self) -> Callable[[datetime, str], SafetyHold | None]:
         return self._c._hold_at()
 
@@ -156,10 +166,6 @@ class ZoneHost:
 
     def append_rejection(self, obs_type: str, event: dict[str, Any]) -> None:
         self._c._append_rejection(obs_type, event)
-
-    def observe_run(self, event: str, *args: Any, **kwargs: Any) -> None:
-        """Tell the radiator / underfloor run observer the same event."""
-        getattr(self._c, f"_emitter_obs_{event}")(*args, **kwargs)
 
     # ---- high-cost periods ----
 
@@ -226,8 +232,9 @@ class ZoneHost:
         """Status and the next steps follow now. Nothing is written to the thermostat."""
         self._c._push_tou_bank_card_status()
 
-    def spawn(self, coro: Coroutine[Any, Any, Any]) -> asyncio.Task[Any]:
-        return self._c._spawn(coro)
+    def spawn(self, coro: Coroutine[Any, Any, Any], *, background: bool = False) -> asyncio.Task[Any]:
+        """Start a task of this zone. ``background``: unload cancels it instead of waiting for it."""
+        return self._c._spawn(coro, background=True) if background else self._c._spawn(coro)
 
     def scoped(self, callback: Callable[..., Any]) -> Callable[..., Any]:
         """Wrap every async timer or listener callback in this: it refuses to run once the zone is shut down."""

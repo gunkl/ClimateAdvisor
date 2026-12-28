@@ -462,11 +462,11 @@ def _v4_env(**kw):
     c._v4_run_fit = MagicMock(return_value=SimpleNamespace(close=MagicMock()))
     c._v4_night_replay_task = MagicMock(return_value=SimpleNamespace(close=MagicMock()))
     c._spawn = MagicMock(return_value="task")
-    c._emitter_active = lambda: True  # type: ignore[method-assign]
-    c._emitter_store = MagicMock()
-    c._emitter_fit_running = False
-    c._emitter_fit_pending = None
-    c._emitter_run_fit = MagicMock(return_value=SimpleNamespace(close=MagicMock()))
+    c.emitter.active = lambda: True  # type: ignore[method-assign]
+    c.emitter.store = MagicMock()
+    c.emitter.fit_running = False
+    c.emitter._fit_pending = None
+    c.emitter._run_fit = MagicMock(return_value=SimpleNamespace(close=MagicMock()))
     return env
 
 
@@ -483,7 +483,7 @@ def test_no_v4_refit_of_any_kind_while_paused_or_learning_is_off(kw):
         ):  # the nightly timer, first fit, retry and display fit
             assert c._v4_start_fit(reason) is False
         assert c._v4_start_night_replay("night_replay") is False
-        assert c._emitter_start_fit("nightly") is False
+        assert c.emitter.start_fit("nightly") is False
     c._spawn.assert_not_called()
     assert c._v4_last_fit_attempt is None  # nothing stamped: the first fit after the pause is prompt
     c._v4_stamp_attempt.assert_not_called()
@@ -497,13 +497,13 @@ def test_the_same_v4_and_emitter_fits_run_when_learning_is_on():
         c._v4_fit_running = False
         assert c._v4_start_night_replay("night_replay") is True
         c._v4_night_replay_running = False
-        assert c._emitter_start_fit("nightly") is True
+        assert c.emitter.start_fit("nightly") is True
 
 
 def test_the_nightly_timer_skips_both_fits_while_paused():
     env = _v4_env(paused=True)
     c = env.coord
-    c._emitter_start_fit = MagicMock(wraps=c._emitter_start_fit)
+    c.emitter.start_fit = MagicMock(wraps=c.emitter.start_fit)
     with patch(f"{COORD}.v4_shadow.predictor_available", return_value=True), env.patches()[0]:
         env.run(c._v4_nightly_fit())
     c._spawn.assert_not_called()

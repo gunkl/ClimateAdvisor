@@ -109,6 +109,7 @@ def _make_real_coordinator(*, whf_physically_on, fan_mode, is_duplicate: bool = 
     coord.automation_engine._recent_duplicate = MagicMock(return_value=is_duplicate)
     coord.automation_engine._notify = MagicMock(side_effect=lambda *a, **kw: _noop())
     coord._notify_in_background = types.MethodType(ClimateAdvisorCoordinator._notify_in_background, coord)
+    coord.watch._journal = None  # no evidence to confirm an overlap with: the reading of the moment counts
     return coord
 
 

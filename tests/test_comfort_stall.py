@@ -32,6 +32,7 @@ from custom_components.climate_advisor.comfort_stall_decision import (  # noqa: 
     decide_comfort_stall,
     stall_margins,
 )
+from tools.sim_harness._loop import run_coro  # noqa: E402
 
 T0 = datetime(2026, 10, 4, 11, 0, tzinfo=UTC)
 SUSTAIN = 3 * 3600
@@ -194,7 +195,7 @@ class _Rig:
         self.refreshes = 0
         coord.async_request_refresh = self._count_refresh
         coord.hass = MagicMock()
-        coord.hass.async_create_task = lambda coro: coro
+        coord.hass.async_create_task = run_coro
         coord._any_sensor_open = lambda: False
         coord._event_log = []
         self.events: list[tuple[str, dict]] = []
@@ -224,7 +225,7 @@ class _Rig:
         self.dt = self._patch.start()
         self.now = T0
 
-    def _count_refresh(self):
+    async def _count_refresh(self):
         self.refreshes += 1
 
     def set_thermostat(self, *, mode="off", action="idle", modes=None):
@@ -670,7 +671,7 @@ class TestStallHonoursTheThermostatSwing:
     def test_swing_exclusion_is_logged_as_thermostat_swing_not_nat_vent(self, caplog):
         r = _rig(day_type="cold", mode="heat")
         try:
-            with caplog.at_level("DEBUG", logger="custom_components.climate_advisor.coordinator"):
+            with caplog.at_level("DEBUG", logger="custom_components.climate_advisor.comfort_stall_live"):
                 r.tick(0, 66.8)  # 1.2 F under 68, inside the default 1.5 F swing, thermostat in heat
             msgs = [m for m in caplog.messages if "Comfort stall check skipped" in m]
             assert msgs == ["Comfort stall check skipped: excluded_by=thermostat_swing"]
@@ -681,7 +682,7 @@ class TestStallHonoursTheThermostatSwing:
         r = _rig(hysteresis=3.0, mode="heat")
         try:
             r.ae._natural_vent_active = True
-            with caplog.at_level("DEBUG", logger="custom_components.climate_advisor.coordinator"):
+            with caplog.at_level("DEBUG", logger="custom_components.climate_advisor.comfort_stall_live"):
                 r.tick(0, 66.8)  # inside both tolerances: nat-vent is the reported reason
             msgs = [m for m in caplog.messages if "Comfort stall check skipped" in m]
             assert msgs == ["Comfort stall check skipped: excluded_by=nat_vent_tolerated"]

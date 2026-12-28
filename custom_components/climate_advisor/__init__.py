@@ -131,6 +131,7 @@ from .schedule_times import SCHEDULE_TIME_KEYS
 from .services import _resolve_zone_coordinator as _resolve_zone_coordinator  # re-exported for callers and tests
 from .services import async_setup_services
 from .storage_paths import remove_entry_scoped_files
+from .zone_part import zone_parts
 from .zone_registry import ClimateAdvisorConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
@@ -978,10 +979,8 @@ async def _async_apply_schedule_times(hass: HomeAssistant, entry: ClimateAdvisor
     coordinator = entry.runtime_data
     if coordinator.awake is not None:
         coordinator.awake.apply_setting(entry.data)  # Issue #2008: before the normal times behind it
-    if coordinator.early is not None:
-        coordinator.early.apply_setting(entry.data)
-    if coordinator.arrival is not None:
-        coordinator.arrival.apply_setting(entry.data)
+    for part in zone_parts(coordinator):
+        part.apply_setting(entry.data)
     for key in SCHEDULE_TIME_KEYS:
         value = entry.data.get(key)
         if value:

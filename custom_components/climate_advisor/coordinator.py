@@ -25,7 +25,7 @@ from pathlib import Path
 from time import monotonic as _monotonic
 from time import perf_counter as _perf_counter
 from time import thread_time as _thread_time
-from typing import TYPE_CHECKING, Any, Final, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Final, cast
 
 if TYPE_CHECKING:
     from .ai_skills import AISkillRegistry
@@ -70,7 +70,6 @@ from . import source_learning as srcl
 from . import ventilation as vent_input  # Issue #1914
 from . import zone_capability as zc
 from .ai_settings_sync import is_ai_configured
-from .arrival_window import STATE_KEY as ARRIVAL_STATE_KEY
 from .arrival_window import arrival_span
 from .arrival_window_live import ArrivalWindowLive
 from .automation import (
@@ -440,7 +439,6 @@ from .const import (
 )
 from .cycle_recorder import CUT_LEARNING_EXCLUDED, CycleRecorder
 from .cycle_store import CycleStore
-from .early_start_live import STATE_KEY as EARLY_STATE_KEY
 from .early_start_live import EarlyStartLive
 from .emitter_archive import EmitterArchive, EmitterModelStore
 from .engine_inputs import (
@@ -778,6 +776,7 @@ from .whf_safety_decision import (
     sensor_reading,
 )
 from .whf_signal import WhfSignal, decide_whf_signal
+from .zone_part import PartSlot, async_start_parts, load_parts, save_parts, stop_parts, update_parts, zone_parts
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -1683,6 +1682,12 @@ def _restored_part(name: str) -> Iterator[None]:
 class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     """Coordinate all Climate Advisor activities."""
 
+    # The zone's features, each owning its rules, state and timers (docs/zone-parts-spec.md). They are restored,
+    # started, updated, saved and stopped in this order: "Start early" before the arrival window, which plans around it.
+    ZONE_PARTS: ClassVar[tuple[str, ...]] = ("early", "arrival")
+    early = PartSlot(EarlyStartLive)  # Issues #2004 / #2008: "Start early"
+    arrival = PartSlot(ArrivalWindowLive)  # Issue #1981
+
     # Issue #1545: a class-level default so a coordinator built without ``__init__`` (test stubs) reads "switch on,
     # nothing paused". ``__init__`` always assigns the instance's own pause state; nothing mutates this one.
     _thermal_learning: ThermalLearningPause = ThermalLearningPause()
@@ -1704,9 +1709,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     # #1230 R5c: heat/cool also accumulate into a per-mode field so the optional daily cost estimate can use
     # each mode's own power rating. hvac_runtime_minutes stays the combined total.
-    arrival: ArrivalWindowLive | None = None  # Issue #1981; class default as below
     runtime_today: RuntimeToday | None = None  # Issue #2066: set by the sensor platform; class default as below
-    early: EarlyStartLive | None = None  # Issues #2004 / #2008: "Start early"; class default as below
     awake: AwakeScheduleLive | None = None  # Issue #2008; class default for partially built coordinators in tests
     _RUNTIME_MODE_FIELD: dict[str, str] = {
         "heat": "hvac_heat_runtime_minutes",
@@ -1791,8 +1794,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._unsub_bed_timer: Any | None = None
         self._pending_schedule_times: dict[str, str] = {}
         self.awake = AwakeScheduleLive(self)  # Issue #2008
-        self.early = EarlyStartLive(self)
-        self.arrival = ArrivalWindowLive(self)
+        self._parts = tuple(zone_parts(self))  # built now, on the event loop
         self._held_schedule_at: dict[str, str] = {}  # when each held change was held (saved with it, Issue #890)
         self._restored_held_schedule_times: Any = None  # the stored waiting changes, applied by async_setup
         self._unsub_dw_listeners: list[Any] = []
@@ -4861,6 +4863,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # before the startup re-route or any command can hand the job over.
             self._arm_source_outages_at_start()
 
+        await async_start_parts(self)
         # Listeners: the fireplace signal and the fireplace-room sensor (Issue #1545)
         self._subscribe_fireplace_listeners()
         # Listener: the zone's thermostats for the blower balancing learning (Issue #1587 step 4)
@@ -5694,12 +5697,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self.awake.restore((state or {}).get(AWAKE_STATE_KEY))  # Issue #2008
         with _restored_part("high-cost period arrival"):
             self._peak_arrivals().restore((state or {}).get(PEAK_ARRIVAL_STATE_KEY), dt_util.parse_datetime)  # #1984
-        with _restored_part("early start"):
-            if self.early is not None:
-                self.early.restore((state or {}).get(EARLY_STATE_KEY))
-        with _restored_part("arrival window"):
-            if self.arrival is not None:
-                self.arrival.restore((state or {}).get(ARRIVAL_STATE_KEY))
+        load_parts(self, state or {})
 
         if not state:
             _LOGGER.debug("No persisted state found — starting fresh")
@@ -6242,8 +6240,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             **({AWAKE_STATE_KEY: in_use} if self.awake is not None and (in_use := self.awake.to_state()) else {}),
             # Issue #1984: additive, and written only while the house is empty or an arrival is remembered.
             **({PEAK_ARRIVAL_STATE_KEY: arrival} if (arrival := self._peak_arrivals().to_state()) else {}),
-            **({EARLY_STATE_KEY: begun} if self.early is not None and (begun := self.early.to_state()) else {}),
-            **({ARRIVAL_STATE_KEY: w} if self.arrival is not None and (w := self.arrival.to_state()) else {}),
+            **save_parts(self),
             "vent_window_k_backfill_v2": self._vent_window_k_backfill_v2,
             "vent_fan_k_backfill_v2": self._vent_fan_k_backfill_v2,
             "vent_k_relearn_1505": getattr(self, "_vent_k_relearn_1505", False),
@@ -7461,8 +7458,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #85: sync occupancy mode to engine immediately so guards
         # take effect even before the delayed away timer fires
         self.automation_engine.set_occupancy_mode(new_mode)
-        if self.arrival is not None:
-            self.arrival.occupancy_changed(old_mode, new_mode)  # Issue #1981
+        self.arrival.occupancy_changed(old_mode, new_mode)  # Issue #1981
         self._emit_occupancy_mode_changed(old_mode, new_mode, trigger_entity)  # Issue #1826 (observability)
         if was_present and not is_present:
             await self._fireplace_everyone_left()  # Issue #1545: everyone left with the fireplace on
@@ -14469,8 +14465,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 if p.start is not None and p.end is not None
             ),
             comfort_periods=self.comfort_period_windows(now, timedelta(hours=48)),  # Issue #2004
-            early_starts=self.early.planned_steps() if self.early is not None else (),
-            arrival=self.arrival.times() if self.arrival is not None else None,
+            early_starts=self.early.planned_steps(),
+            arrival=self.arrival.times(),
             ceiling_breach=ceiling_breach if isinstance(ceiling_breach, datetime) else None,
             nat_vent_predicted_start=_nv_predicted[0],
             nat_vent_predicted_fan_starts_at=_nv_predicted[1],  # Issue #1876: the start would begin idle
@@ -18556,10 +18552,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         chart request arrives, not the last 30-min cycle's snapshot.
         """
         self._occupancy_restore_held()  # refresh the loop-side cache the executor path reads
-        if self.early is not None:
-            self.early.resolve()  # Issues #2004 / #2008: the band below shows what starts early
-        if self.arrival is not None:
-            self.arrival.resolve()  # Issue #1981
+        update_parts(self)  # the band below shows what they plan
         self._target_band_schedule = self._build_target_band_for(
             dt_util.now(),
             self.control_thermal_model(self._thermal_model if self.automation_engine else None),
@@ -27088,9 +27081,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _linked = self._linked_status()
         if _linked is not None:
             return _linked
-        if self.early is not None and (_early := self.early.status_params()) is not None:
+        if (_early := self.early.status_params()) is not None:
             return _status("early_start", **_early)
-        if self.arrival is not None and (_arrival := self.arrival.status_params()) is not None:
+        if (_arrival := self.arrival.status_params()) is not None:
             return _status("arrival", **_arrival)
         # Investigation D / Phase 3d: the active cost_period window itself (not just the
         # PRECONDITIONING lead-time before it) — previously invisible on the Status card
@@ -29482,10 +29475,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if self.awake is not None:
                 self.awake.unload()  # Issue #2008
             self.linked_group.stop()  # Issue #1986
-            if self.early is not None:
-                self.early.unload()
-            if self.arrival is not None:
-                self.arrival.shutdown()
+            stop_parts(self)
             self._perf_stop()  # Issue #1730: the loop-lag probe's reference (the last zone cancels it)
             self._v4_cancel_fit()  # Issue #1230 R1: a running fit's result is dropped; the executor thread just ends
             # Cancel any pending occupancy away setback timer

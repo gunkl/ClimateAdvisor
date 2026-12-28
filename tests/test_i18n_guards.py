@@ -85,6 +85,7 @@ def test_every_ratchet_has_a_committed_baseline_that_matches_a_real_count():
             "async_create_issue.placeholder[reason]",
         ),
         ("self._emit_event('x', {'summary': 'Fan stopped early'})", "_emit_event[summary]"),
+        ("self.host.emit_event('x', {'summary': 'Fan stopped early'})", "_emit_event[summary]"),
         ("Violation(detail='The fan ran too long today')", "detail="),
         ("x = dt.strftime('%H:%M')", "strftime"),
         ("label = f'{t}°F'", "unit-symbol"),

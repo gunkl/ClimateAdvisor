@@ -54,7 +54,8 @@ custom_components/climate_advisor/
 ├── const.py             # Constants: thresholds, defaults, attribute names
 ├── config_flow.py       # Setup flow (user → unit → setpoints → temperature_sources → sensors → occupancy → schedule) + options menu
 ├── strings.json         # UI text for config flow steps
-├── coordinator.py       # Central brain: scheduling, events, data flow, state
+├── coordinator.py       # Runs the zone: startup, the planning cycle, shutdown; the features not yet moved to parts
+├── zone_part.py         # Issue #2113: ZonePart (one feature's life cycle), ZoneHost (what it may ask of the zone), PartSlot; docs/zone-parts-spec.md
 ├── classifier.py        # Day type + trend classification from forecast
 ├── briefing.py          # Daily email/notification text generation
 ├── automation.py        # HVAC service calls, door/window pause, occupancy

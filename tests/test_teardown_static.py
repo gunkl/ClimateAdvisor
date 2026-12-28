@@ -25,6 +25,10 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
+
+from tests.helpers.part_files import zone_files
+
 _PKG = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor"
 
 _HANDLE_RETURNING = {
@@ -108,7 +112,7 @@ def _service_call_sites(filename: str):
 def test_every_service_call_is_behind_the_shutdown_latch():
     unlatched = []
     seen = 0
-    for filename in ("automation.py", "coordinator.py"):
+    for filename in ("automation.py", *zone_files()):
         for fn, call in _service_call_sites(filename):
             seen += 1
             if (filename, fn.name) in _SERVICE_CALL_ALLOWLIST:
@@ -147,7 +151,7 @@ def test_every_service_call_honours_observe_only_mode():
     """
     ungated = []
     seen = 0
-    for filename in ("automation.py", "coordinator.py"):
+    for filename in ("automation.py", *zone_files()):
         for fn, call in _service_call_sites(filename):
             seen += 1
             if (filename, fn.name) in _SERVICE_CALL_ALLOWLIST:
@@ -290,6 +294,10 @@ _UNWRAPPED_REGISTRATION_ALLOWLIST = {
 }
 
 
+# The coordinator's wrappers and the names ``ZoneHost`` gives them.
+_ZONE_WRAPPERS = ("_zone_scoped", "_zone_scoped_sync", "scoped", "scoped_sync")
+
+
 def _registered_callback_name(arg: ast.AST) -> str | None:
     if isinstance(arg, ast.Name):
         return arg.id
@@ -298,8 +306,9 @@ def _registered_callback_name(arg: ast.AST) -> str | None:
     return None
 
 
-def test_every_coordinator_timer_and_listener_is_zone_wrapped():
-    tree = ast.parse((_PKG / "coordinator.py").read_text(encoding="utf-8"))
+@pytest.mark.parametrize("filename", zone_files())
+def test_every_coordinator_timer_and_listener_is_zone_wrapped(filename):
+    tree = ast.parse((_PKG / filename).read_text(encoding="utf-8"))
     offenders = []
     guard_calls = {
         id(n)
@@ -313,10 +322,8 @@ def test_every_coordinator_timer_and_listener_is_zone_wrapped():
         callbacks = node.args[1:]  # args[0] is hass (or the event type for bus.async_listen)
         if _call_name(node) in ("async_listen", "async_listen_once"):
             callbacks = node.args[1:2]
-        wrapped = any(
-            isinstance(a, ast.Call) and _call_name(a) in ("_zone_scoped", "_zone_scoped_sync") for a in callbacks
-        )
+        wrapped = any(isinstance(a, ast.Call) and _call_name(a) in _ZONE_WRAPPERS for a in callbacks)
         names = {_registered_callback_name(a) for a in callbacks}
         if not wrapped and not names & _UNWRAPPED_REGISTRATION_ALLOWLIST:
-            offenders.append(f"coordinator.py:{node.lineno} {ast.unparse(node)[:100]}")
+            offenders.append(f"{filename}:{node.lineno} {ast.unparse(node)[:100]}")
     assert offenders == [], "register through self._zone_scoped/_zone_scoped_sync:\n" + "\n".join(offenders)

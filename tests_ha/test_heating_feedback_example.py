@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 import yaml
 from homeassistant.components.climate import HVACMode
-from homeassistant.core import CoreState, State
+from homeassistant.core import CoreState, State, callback
 from homeassistant.setup import async_setup_component
 from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
 from pytest_homeassistant_custom_component.common import mock_restore_cache_with_extra_data
@@ -109,6 +109,7 @@ async def test_mode_and_temperature_pass_both_ways(hass) -> None:
     # climate itself is the real integration here: record what reaches the real thermostat instead of mocking it
     sent: list[tuple[str, dict[str, Any]]] = []
 
+    @callback  # without it the listener runs in threads, and two calls can be recorded in the wrong order
     def _record(event) -> None:
         data = event.data["service_data"]
         if event.data["domain"] == "climate" and data.get("entity_id") in (REAL, [REAL]):

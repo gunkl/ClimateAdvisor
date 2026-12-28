@@ -5,6 +5,9 @@ __pycache__/
 .venv/
 .mypy_cache/
 .pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
 .ruff_cache/
 logs/
 backups/

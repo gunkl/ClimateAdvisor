@@ -155,7 +155,7 @@ class HeatSourcesLive(ZonePart):
             self.switch_back.selection_changed(new)
             self.host.spawn(self.async_reroute(f"heat source {before} -> {new}"))
             self._replan(before, new)  # Issue #1546 (part 2): planning follows the new source
-        self.host.refresh_entities()
+        self.host.update_entities()
         return True
 
     async def async_reroute(self, why: str) -> bool:
@@ -492,7 +492,7 @@ class HeatSourcesLive(ZonePart):
             if self.switch_back.waiting_for(entity):
                 # the backup keeps the job; the returned one is turned off once if it came back running
                 await self.async_reroute(f"{entity} is responding again, waiting to switch back")
-                self.host.refresh_entities()
+                self.host.update_entities()
                 return
             at_once = self.switch_back.take_at_once(entity)
             sent = self.outage_notices.pop(entity, None)
@@ -633,7 +633,7 @@ class HeatSourcesLive(ZonePart):
             )
             return
         self._notify_takeover_once(missing, other, room_f=room_f)
-        self.host.refresh_entities()
+        self.host.update_entities()
 
     def _notify_takeover_once(self, missing: str, other: str, *, room_f: float | None = None) -> None:
         """Tell the user, once per outage, that ``other`` now heats and cools this zone until ``missing`` is back
@@ -770,7 +770,7 @@ class HeatSourcesLive(ZonePart):
                 "entity_health",
             )
             self._emit_hold_event(other, missing, phase="held", cause="wait_over")
-        self.host.refresh_entities()
+        self.host.update_entities()
         await self.async_hold_check("wait over")
 
     def announce_back(self, entity: str) -> None:
@@ -904,7 +904,7 @@ class HeatSourcesLive(ZonePart):
             if hold.reason == HOLD_AWAY_OFF:
                 self._notify_away_off_lifted(hold.entity, missing, limit_f, crossed)
             await self.async_reroute(f"{hold.entity} lifted ({cause})")
-            self.host.refresh_entities()
+            self.host.update_entities()
             return
 
     # ---- Issue #1985: a thermostat set to Off while nobody is home -----------------------------------------------
@@ -1128,7 +1128,7 @@ class HeatSourcesLive(ZonePart):
         if new == config.get(CONF_BACKUP_TAKEOVER_DELAY):
             if policy_changed:
                 self.host.spawn(self.async_hold_check("setting"))
-                self.host.refresh_entities()
+                self.host.update_entities()
             return policy_changed
         before = self.backup_delay_s()
         if new is None:
@@ -1152,7 +1152,7 @@ class HeatSourcesLive(ZonePart):
             _LOGGER.warning("Backup takeover: re-arming the wait failed", exc_info=True)
         if policy_changed:
             self.host.spawn(self.async_hold_check("setting"))
-        self.host.refresh_entities()
+        self.host.update_entities()
         return True
 
     def _apply_backup_policy(self, config: dict[str, Any], data: Mapping[str, Any]) -> bool:

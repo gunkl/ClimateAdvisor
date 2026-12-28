@@ -68,7 +68,7 @@ class AwayOffLive(ZonePart):
                 return False
             _LOGGER.info("Off with a restart: planned again (%s, zone=%s)", why, self.host.log_id)
             await self.host.apply_away_choice()
-            self.host.refresh_entities()
+            self.host.update_entities()
             return True
         except Exception:  # noqa: BLE001 - a safety check must never break a listener
             _LOGGER.warning("Off with a restart: check failed (%s)", why, exc_info=True)

@@ -220,6 +220,12 @@ def _apply_classification_sites() -> dict[tuple[str, str], list[str]]:
                             and len(node.args) > 1
                             and getattr(node.args[1], "attr", None) == "apply_classification"
                         )
+                        or (  # a zone part: host.decide(engine.apply_classification, ...)
+                            isinstance(node.func, ast.Attribute)
+                            and node.func.attr in ("decide", "decide_sync")
+                            and node.args
+                            and getattr(node.args[0], "attr", None) == "apply_classification"
+                        )
                     ):
                         kw = [k for k in node.keywords if k.arg == "tou_bank_owns_setpoint"]
                         sites[(name, fn.name)] = [ast.unparse(k.value) for k in kw]

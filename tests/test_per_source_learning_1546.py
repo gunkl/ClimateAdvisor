@@ -29,6 +29,7 @@ if "homeassistant" not in sys.modules:
 import pytest  # noqa: E402
 
 from custom_components.climate_advisor import coordinator as coordinator_mod  # noqa: E402
+from custom_components.climate_advisor import fireplace_live  # noqa: E402
 from custom_components.climate_advisor import prediction_engines as pe  # noqa: E402
 from custom_components.climate_advisor import source_learning as sl  # noqa: E402
 from custom_components.climate_advisor.const import ENTRY_SCOPED_FILES, SOURCE_LEARNING_FILE  # noqa: E402
@@ -701,7 +702,7 @@ def test_a_re_route_during_a_fire_heats_to_the_fire_bands_floor_never_more():
 def test_the_fireplace_listener_watches_a_forced_air_second_thermostat(monkeypatch):
     coord, hass, scheduler, _ = _coordinator(selection="main")
     coord.config.update({"heating_system": "radiators", "second_heating_system": "forced_air"})
-    monkeypatch.setattr(coord, "_fireplace_entity", lambda: "binary_sensor.fire")
+    monkeypatch.setattr(coord.fireplace, "_entity", lambda: "binary_sensor.fire")
     subscribed: list[list[str]] = []
 
     def track(hass_, entities, action):
@@ -709,13 +710,13 @@ def test_the_fireplace_listener_watches_a_forced_air_second_thermostat(monkeypat
         return lambda: None
 
     with scheduler.installed():  # the scheduler installs its own tracker: patch inside it
-        monkeypatch.setattr(coordinator_mod, "async_track_state_change_event", track)
-        coord._subscribe_fireplace_listeners()
+        monkeypatch.setattr(fireplace_live, "async_track_state_change_event", track)
+        asyncio.run(coord.fireplace.async_start())
     assert subscribed and SECOND in subscribed[-1] and MAIN in subscribed[-1]
     coord.config["second_heating_system"] = "radiators"
     with scheduler.installed():
-        monkeypatch.setattr(coordinator_mod, "async_track_state_change_event", track)
-        coord._subscribe_fireplace_listeners()
+        monkeypatch.setattr(fireplace_live, "async_track_state_change_event", track)
+        asyncio.run(coord.fireplace.async_start())
     assert SECOND not in subscribed[-1]
 
 

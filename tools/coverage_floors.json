@@ -75,6 +75,7 @@
     "fan_toggle_rate_limit.py": 100.0,
     "feels_like.py": 97.2,
     "fireplace.py": 98.0,
+    "fireplace_live.py": 95.0,
     "fix_history.py": 100.0,
     "forecast_archive.py": 99.1,
     "forecast_source.py": 100.0,

@@ -995,11 +995,11 @@ async def _async_apply_schedule_times(hass: HomeAssistant, entry: ClimateAdvisor
     coordinator.apply_away_delay(entry.data)
     coordinator.apply_linked_settings(entry.data)  # Issue #1986: who goes first, what heats the house
     # Issue #1882: the fireplace blower option applies live too.
-    coordinator.apply_fireplace_blower_circulation(
+    coordinator.fireplace.apply_blower_circulation(
         entry.data.get(CONF_FIREPLACE_BLOWER_CIRCULATION, DEFAULT_FIREPLACE_BLOWER_CIRCULATION)
     )
     # Issue #1892: the fireplace heat-hold option applies live too (re-planned at once mid-fire).
-    coordinator.apply_fireplace_heat_hold(entry.data.get(CONF_FIREPLACE_HEAT_HOLD, DEFAULT_FIREPLACE_HEAT_HOLD))
+    coordinator.fireplace.apply_heat_hold(entry.data.get(CONF_FIREPLACE_HEAT_HOLD, DEFAULT_FIREPLACE_HEAT_HOLD))
     # Issue #1915: the comfort, away, sleep and vacation temperatures (Configure or their number entities) apply live.
     coordinator.apply_temperature_settings(entry.data)
 

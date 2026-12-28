@@ -178,7 +178,7 @@ class SwitchBack:
         _LOGGER.info("Switch back: the wait is now %ds (zone=%s)", int(delay), self._host.log_id)
         if self._since is not None:
             self._arm(max(0.0, delay - seconds_since(self._since, now=dt_util.now())))
-        self._host.refresh_entities()
+        self._host.update_entities()
         return True
 
     async def async_finish(self, why: str) -> None:
@@ -193,7 +193,7 @@ class SwitchBack:
             self._sources.announce_back(entity)
         else:
             _LOGGER.info("Switch back: %s has no job now, no notice (zone=%s)", entity, self._host.log_id)
-        self._host.refresh_entities()
+        self._host.update_entities()
 
     def cancel(self) -> None:
         """End the wait without handing anything over (also on unload)."""

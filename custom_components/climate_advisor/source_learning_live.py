@@ -63,7 +63,9 @@ class SourceLearningLive(ZonePart):
         # (``async_load``).
         config_dir = getattr(getattr(getattr(self.host, "hass", None), "config", None), "config_dir", None)
         self.store: SourceLearningStore | None = (
-            SourceLearningStore(Path(config_dir), entry_id=self.host.entry_id) if isinstance(config_dir, str) else None
+            SourceLearningStore(Path(config_dir), entry_id=getattr(self.host, "entry_id", ""))
+            if isinstance(config_dir, str)
+            else None
         )
         self._fit_running = False
         self._fit_task: asyncio.Task[Any] | None = None

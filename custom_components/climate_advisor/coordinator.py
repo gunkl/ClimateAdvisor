@@ -196,6 +196,7 @@ from .const import (
     CONF_AI_ENABLED,
     CONF_AUTOMATION_GRACE_PERIOD,
     CONF_AWAKE_SCHEDULE_ENTITY,
+    CONF_AWAY_DELAY_MINUTES,
     CONF_AWAY_STRATEGY_MAIN,
     CONF_AWAY_STRATEGY_SECOND,
     CONF_BACKUP_TAKEOVER,
@@ -10637,6 +10638,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """The zone's "hold heating at Away while the fire burns" option (Issue #1892; off by default, existing zones
         included). Only a stored True turns it on."""
         return self._fireplace_config().get(CONF_FIREPLACE_HEAT_HOLD, DEFAULT_FIREPLACE_HEAT_HOLD) is True
+
+    def apply_away_delay(self, data: Mapping[str, Any]) -> None:
+        """The saved delay after leaving (Issue #1985), used the next time everyone leaves; a wait already running keeps
+        its time."""
+        if isinstance(getattr(self, "config", None), dict):
+            self.config[CONF_AWAY_DELAY_MINUTES] = away_delay_minutes(data)
 
     def apply_away_strategy(self, data: Mapping[str, Any]) -> bool:
         """Make a changed "When away" choice take effect at once (Issue #1985, no reload); False when unchanged.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import math
 import re
 from pathlib import Path
@@ -10,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from custom_components.climate_advisor import _async_apply_schedule_times
 from custom_components.climate_advisor.briefing import _leaving_home_msg
 from custom_components.climate_advisor.chart_log import _bucket_hold
 from custom_components.climate_advisor.const import CONF_HOME_TOGGLE
@@ -108,3 +110,14 @@ def test_the_briefing_says_the_delay():
     for mode in ("heat", "cool", "off"):
         msg = _leaving_home_msg(SimpleNamespace(hvac_mode=mode), 60.0, 80.0, away_delay=5)
         assert msg.params["minutes"] == 5
+
+
+def test_a_saved_delay_reaches_the_running_zone_and_leaves_a_running_wait_alone():
+    coord, _hass, scheduler = _one(away_delay_minutes=15)
+    waiting = coord._occupancy_away_timer_cancel = MagicMock()
+    entry = SimpleNamespace(runtime_data=coord, data={**coord.config, "away_delay_minutes": 5})
+    with scheduler.installed():
+        asyncio.run(_async_apply_schedule_times(coord.hass, entry))
+    assert away_delay_minutes(coord.config) == 5
+    waiting.assert_not_called()
+    assert coord._occupancy_away_timer_cancel is waiting

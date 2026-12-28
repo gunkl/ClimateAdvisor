@@ -1137,9 +1137,9 @@ def _whf_recommended(coordinator: Any, texts: Mapping[str, str]) -> dict[str, An
 
 
 def _fireplace(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
-    """The fireplace (``coordinator.fireplace_status``): burning, holding the heating, spreading its heat, the fire
+    """The fireplace (``coordinator.fireplace.status``): burning, holding the heating, spreading its heat, the fire
     room; None without a fireplace."""
-    status = _read(coordinator, "fireplace_status")
+    status = _read(getattr(coordinator, "fireplace", None), "status")
     if not isinstance(status, dict):
         return None
     on = status.get("on") is True

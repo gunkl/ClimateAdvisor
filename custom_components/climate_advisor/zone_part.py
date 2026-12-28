@@ -11,9 +11,12 @@ How to write one and how to move an older feature out: ``docs/zone-parts-spec.md
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Coroutine, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Iterator, Mapping
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar, overload
+
+from .automation import _refuse_if_shut_down
+from .engine_inputs import decide, decide_sync
 
 if TYPE_CHECKING:
     import asyncio
@@ -62,8 +65,26 @@ class ZoneHost:
     def classification(self) -> DayClassification | None:
         return self._c._current_classification
 
+    @property
+    def entry_id(self) -> str:
+        return self._c._entry_id
+
+    @property
+    def title(self) -> str:
+        """The zone's name, for notices and Activity."""
+        return self._c._indoor_zone_title()
+
+    @property
+    def log_id(self) -> str:
+        """What log lines call the zone."""
+        return self._c._zone_log_id()
+
     def indoor_temp(self) -> float | None:
         return self._c._get_indoor_temp()
+
+    def main_sensor_f(self) -> float | None:
+        """The main sensor's own reading, never the bedroom sensor's."""
+        return self._c._get_indoor_temp_with_provenance().primary_value
 
     def outdoor_at(self, when: datetime) -> float | None:
         return self._c._outdoor_forecast_at(when)
@@ -128,6 +149,24 @@ class ZoneHost:
         """True (and logged) while the zone settles after a restart: the first write then reads the band itself."""
         return self._c._suppress_during_startup_coalescing(what)
 
+    @property
+    def settling(self) -> bool:
+        """The zone settles after a restart (``starting_up`` without the log line)."""
+        return bool(getattr(self._c, "_startup_coalesce_active", False))
+
+    def refuse_if_shut_down(self, action: str) -> bool:
+        """True (and logged) when the zone is shut down or Home Assistant stops. Ask it before every service call."""
+        from .coordinator import _coordinator_label  # noqa: PLC0415 - the coordinator imports the parts
+
+        return _refuse_if_shut_down(self._c, action, label=_coordinator_label)
+
+    async def decide(self, method: Callable[..., Awaitable[Any]], *args: Any, **kwargs: Any) -> Any:
+        """Call an engine decision method with the zone's facts passed in (``engine_inputs.decide``)."""
+        return await decide(self._c, method, *args, **kwargs)
+
+    def decide_sync(self, method: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+        return decide_sync(self._c, method, *args, **kwargs)
+
     async def apply_band(self) -> None:
         """Tell the thermostat the temperatures in force now, as the next planning cycle would."""
         await self._c._reapply_classification_after_tou_change()
@@ -139,12 +178,40 @@ class ZoneHost:
         """Status and the next steps follow now. Nothing is written to the thermostat."""
         self._c._push_tou_bank_card_status()
 
+    def update_entities(self) -> None:
+        """The zone's entities show their values again; nothing is planned."""
+        self._c.async_update_listeners()
+
+    def add_chart_row(self) -> None:
+        """The band changes now: the chart's history gets a row at this minute."""
+        self._c._append_occupancy_chart_row(None)
+
+    def chart_entry_at(self, band: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
+        """The hour of a chart band that is in force at ``now``."""
+        from .coordinator import _band_entry_at  # noqa: PLC0415 - the coordinator imports the parts
+
+        return _band_entry_at(band, now)
+
+    def close_learning_windows(self, why: str) -> None:
+        """Nothing learned before now is completed with what happens from now on."""
+        self._c._learning_close_windows(why)
+
     def spawn(self, coro: Coroutine[Any, Any, Any]) -> asyncio.Task[Any]:
         return self._c._spawn(coro)
 
     def scoped(self, callback: Callable[..., Any]) -> Callable[..., Any]:
         """Wrap every async timer or listener callback in this: it refuses to run once the zone is shut down."""
         return self._c._zone_scoped(callback)
+
+    def scoped_sync(self, callback: Callable[..., Any]) -> Callable[..., Any]:
+        """``scoped`` for a callback that is not async."""
+        return self._c._zone_scoped_sync(callback)
+
+    def call_later(self, delay: float, callback: Callable[..., Any]) -> Callable[[], None]:
+        """A one-time timer (wrap ``callback`` in ``scoped``); none is armed once the zone is shut down."""
+        from .coordinator import _call_later  # noqa: PLC0415 - the coordinator imports the parts
+
+        return _call_later(self._c, delay, callback)
 
     def emit_event(self, event: str, payload: dict[str, Any]) -> None:
         self._c._emit_event(event, payload)

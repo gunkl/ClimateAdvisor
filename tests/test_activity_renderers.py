@@ -33,6 +33,7 @@ if "homeassistant" not in sys.modules:
 # rather than MagicMock objects (same pattern as test_coordinator.py).
 import custom_components.climate_advisor.ai_skills_context as _act_mod  # noqa: E402
 import custom_components.climate_advisor.automation as _auto_mod  # noqa: E402
+from tests.helpers.part_files import part_files  # noqa: E402
 
 _REAL_NOW = datetime.datetime(2026, 6, 17, 14, 0, 0, tzinfo=datetime.UTC)
 
@@ -596,15 +597,14 @@ class TestEventRenderersCoverage:
         extraction regex covers both call shapes.
         """
         emitted: set[str] = set()
-        pattern = re.compile(r'_emit_event(?:_callback)?\s*\(\s*["\'](\w+)["\']')
+        pattern = re.compile(r'(?:_emit_event(?:_callback)?|\.emit_event)\s*\(\s*["\'](\w+)["\']')
         event_type_kwarg_pattern = re.compile(r'event_type\s*=\s*["\'](\w+)["\']')
         for fname in (
             "custom_components/climate_advisor/automation.py",
             "custom_components/climate_advisor/coordinator.py",
             # Issue #1587 step 4: the blower balancing tests emit through the coordinator (self._co._emit_event)
             "custom_components/climate_advisor/blower_balance_live.py",
-            "custom_components/climate_advisor/early_start_live.py",  # Issues #2004 / #2008
-            "custom_components/climate_advisor/arrival_window_live.py",  # Issue #1981
+            *(f"custom_components/climate_advisor/{name}" for name in part_files()),
         ):
             with open(fname, encoding="utf-8") as f:
                 content = f.read()

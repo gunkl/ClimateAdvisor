@@ -7,7 +7,7 @@ thermal model's learning, and says when a room gets too warm. Climate Advisor ne
 turns a fireplace on and never regulates it; it only turns a switch or helper off when everyone leaves (on by default)
 or when a manual helper has been left on for six hours.
 
-This module is pure (no Home Assistant import, no clock, no logging). The coordinator owns one
+This module is pure (no Home Assistant import, no clock, no logging). The zone part (``fireplace_live``) owns one
 :class:`FireplaceSession` per zone (persisted under ``STATE_KEY`` in the zone's state file, additive), feeds it the
 signal and the readings, and acts on the answers. Spec: ``docs/08-COMPUTATION-REFERENCE.md`` "Fireplace".
 

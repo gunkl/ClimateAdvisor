@@ -42,6 +42,7 @@ _NOTIFY_FILES = (
     "whf_safety_decision.py",
     "linked_group_live.py",
     "arrival_window_live.py",  # Issue #1981
+    "fireplace_live.py",  # Issue #1545
 )
 
 

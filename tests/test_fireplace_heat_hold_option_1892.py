@@ -82,11 +82,11 @@ def test_the_entry_update_listener_applies_the_option_live():
     co = MagicMock()
     entry = SimpleNamespace(runtime_data=co, data={KEY: True})
     run_coro(_async_apply_schedule_times(MagicMock(), entry))
-    co.apply_fireplace_heat_hold.assert_called_once_with(True)
+    co.fireplace.apply_heat_hold.assert_called_once_with(True)
     co.reset_mock()
     entry.data = {}  # an entry without the key (every zone from before the option) reads as off
     run_coro(_async_apply_schedule_times(MagicMock(), entry))
-    co.apply_fireplace_heat_hold.assert_called_once_with(False)
+    co.fireplace.apply_heat_hold.assert_called_once_with(False)
 
 
 @pytest.mark.parametrize(("stored", "on"), [(None, False), (False, False), (True, True), ("yes", False), (1, False)])
@@ -146,14 +146,14 @@ def test_option_off_mid_fire_heating_follows_the_comfort_range_and_the_rest_of_t
     assert hold is not None and not hold.fireplace
     assert f.coord.current_hold_payload() is None
     assert f.coord._compute_automation_status().code != "fireplace_hold"
-    st = f.coord.fireplace_status()
+    st = f.coord.fireplace.status()
     assert st["on"] and not st["hold"] and st["held"] is None and st["heat_hold_option"] is False and st["home"]
     line = _fireplace_line(f.coord)
     assert "heating held" not in line and "nobody home" not in line and "heating follows the comfort range" in line
-    assert f.coord._promise_fireplace_hold() is False
+    assert f.coord.fireplace.hold_in_force() is False
     now = _at(60)
     chart = [{"ts": now.replace(minute=0).isoformat(), "lower": COMFORT_HEAT, "upper": COMFORT_COOL}]
-    assert f.coord._chart_fireplace_band(chart, now) is chart  # the chart draws no hold
+    assert f.coord.fireplace.chart_band(chart, now) is chart  # the chart draws no hold
     # the Activity line: someone home, heating as usual
     ev = f.events("fireplace_on")[0]
     assert ev["held_f"] is None and ev["home"] is True
@@ -169,7 +169,7 @@ def test_option_on_mid_fire_holds_heating_at_away_and_says_so(fires):
     assert f.setpoints(30) == [AWAY_HEAT]
     assert f.coord.current_hold().fireplace and f.coord.current_hold_payload()["kind"] == "fireplace"
     assert f.coord._compute_automation_status().code == "fireplace_hold"
-    st = f.coord.fireplace_status()
+    st = f.coord.fireplace.status()
     assert st["hold"] and st["held"] == AWAY_HEAT and st["heat_hold_option"] is True
     assert "heating held at the Away range" in _fireplace_line(f.coord)
     assert f.engine._remote_offset_gate_and_reason()[1] == "fireplace"
@@ -184,7 +184,7 @@ def test_nobody_home_the_away_band_applies_either_way(fires, hold):
     f.feed(40, type="external_entity_state_change", entity="input_boolean.home", state="off")
     f.go(55)
     assert not f.engine.fireplace_hold_active() and not f.engine.fireplace_burning_with_someone_home()
-    assert f.coord.fireplace_status()["home"] is False
+    assert f.coord.fireplace.status()["home"] is False
     assert "nobody home" in _fireplace_line(f.coord)
 
 
@@ -196,11 +196,11 @@ def test_switching_it_on_mid_fire_holds_heating_at_once(fires):
     f.set_signal(30, "on")
     f.go(40)
     assert f.setpoints(30) in ([], [COMFORT_HEAT])
-    assert f.coord.apply_fireplace_heat_hold(True) is True
+    assert f.coord.fireplace.apply_heat_hold(True) is True
     f.go(41)
     assert f.setpoints(40) == [AWAY_HEAT], "re-planned at once, not at the next 30-minute cycle"
     assert f.coord.current_hold().fireplace
-    assert f.coord.apply_fireplace_heat_hold(True) is False  # unchanged
+    assert f.coord.fireplace.apply_heat_hold(True) is False  # unchanged
 
 
 def test_switching_it_off_mid_fire_returns_heating_to_the_comfort_range_at_once(fires):
@@ -208,7 +208,7 @@ def test_switching_it_off_mid_fire_returns_heating_to_the_comfort_range_at_once(
     f.set_signal(30, "on")
     assert f.setpoints(30) == [AWAY_HEAT]
     f.go(40)
-    assert f.coord.apply_fireplace_heat_hold(False) is True
+    assert f.coord.fireplace.apply_heat_hold(False) is True
     f.go(41)
     assert f.setpoints(40) == [COMFORT_HEAT]
     assert not f.coord.current_hold().fireplace and f.coord.current_hold_payload() is None
@@ -219,7 +219,7 @@ def test_switching_it_with_no_fire_writes_nothing_now(fires):
     f = fires()
     f.go(20)
     n = len(f.setpoints(0))
-    assert f.coord.apply_fireplace_heat_hold(True) is True
+    assert f.coord.fireplace.apply_heat_hold(True) is True
     f.go(25)
     assert len(f.setpoints(0)) == n and f.coord.config[KEY] is True
     f.set_signal(30, "on")

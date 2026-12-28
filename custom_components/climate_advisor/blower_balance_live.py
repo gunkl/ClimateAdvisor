@@ -231,8 +231,8 @@ class BlowerBalanceLive:
 
     def _fire(self) -> bool:
         try:
-            return bool(self._co._fireplace_session().active)
-        except Exception:  # noqa: BLE001 - no fireplace session: no fire
+            return bool(self._co.fireplace.burning)
+        except Exception:  # noqa: BLE001 - no fireplace known: no fire
             return False
 
     def _main_f(self) -> float | None:
@@ -245,7 +245,7 @@ class BlowerBalanceLive:
     def _fire_room_left_out(self) -> str | None:
         """Issue #1920: the fireplace room's id while the fire burns and its heat fades, else None."""
         try:
-            room_id = self._co.fire_room_excluded_id()
+            room_id = self._co.fireplace.excluded_room_id()
         except Exception:  # noqa: BLE001 - no fireplace room known: every room counts
             return None
         return room_id if isinstance(room_id, str) and room_id else None

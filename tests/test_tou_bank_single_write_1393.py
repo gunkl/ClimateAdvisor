@@ -220,8 +220,7 @@ def _apply_classification_sites() -> dict[tuple[str, str], list[str]]:
                             and len(node.args) > 1
                             and getattr(node.args[1], "attr", None) == "apply_classification"
                         )
-                        # A zone part asks through its host: self.host.decide(engine.apply_classification, ...)
-                        or (
+                        or (  # a zone part: host.decide(engine.apply_classification, ...)
                             isinstance(node.func, ast.Attribute)
                             and node.func.attr in ("decide", "decide_sync")
                             and node.args

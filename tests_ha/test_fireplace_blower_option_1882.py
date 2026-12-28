@@ -65,7 +65,7 @@ async def test_turning_the_blower_off_mid_fire_stops_climate_advisors_blower_wit
     await house._drain()
     await house.advance(seconds=5)
     co = house.coordinator
-    assert co._fireplace_session().blower_on and house.thermostat.fan_mode == "on"
+    assert co.fireplace._session.blower_on and house.thermostat.fan_mode == "on"
 
     await _sensors_step(house, {**fields, "fireplace_blower_circulation": False})
     await house.advance(seconds=5)
@@ -73,7 +73,7 @@ async def test_turning_the_blower_off_mid_fire_stops_climate_advisors_blower_wit
     assert house.coordinator is co, "applied live: the zone was not reloaded"
     assert ir.async_get(hass).async_get_issue(CA_DOMAIN, f"reload_needed_{entry.entry_id}") is None
     assert entry.data["fireplace_blower_circulation"] is False
-    session = co._fireplace_session()
+    session = co.fireplace._session
     assert not session.blower_on and not session.blower_off_pending
     assert house.thermostat.fan_mode != "on"  # Climate Advisor's blower is off
     assert co.automation_engine._fireplace_circulating is False
@@ -84,4 +84,4 @@ async def test_turning_the_blower_off_mid_fire_stops_climate_advisors_blower_wit
     assert "fireplace" in co.learning_exclusion()
     # the room stays hot over the next ticks: the blower is not started again
     await house.advance(minutes=15)
-    assert house.thermostat.fan_mode != "on" and not co._fireplace_session().blower_on
+    assert house.thermostat.fan_mode != "on" and not co.fireplace._session.blower_on

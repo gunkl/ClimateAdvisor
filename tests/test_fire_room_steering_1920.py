@@ -179,13 +179,13 @@ def test_the_fire_room_is_left_out_while_it_burns_and_until_it_cools_back() -> N
     try:
         _office(f, 0, 65.0)
         f.room(0, 68.0)
-        assert f.coord.fire_room_excluded_id() is None
+        assert f.coord.fireplace.excluded_room_id() is None
         assert _heat_ids(f) == ((LIVING, OFFICE), ()), "no fire: both rooms steer"
         f.set_signal(10, "on")
         f.room(60, 78.0)
         _office(f, 60, 65.0)
         f.go(65)
-        assert f.coord.fire_room_excluded_id() == LIVING
+        assert f.coord.fireplace.excluded_room_id() == LIVING
         assert _heat_ids(f) == ((OFFICE,), (LIVING,)), "the fire burns: the office steers"
         assert f.engine.room_group_reading("heat").average_f == pytest.approx(65.0)
         f.set_signal(120, "off")
@@ -196,7 +196,7 @@ def test_the_fire_room_is_left_out_while_it_burns_and_until_it_cools_back() -> N
         f.room(150, 68.5)  # back within 1 F of the main sensor (68)
         _office(f, 150, 65.0)
         f.go(160)
-        assert f.coord.fire_room_excluded_id() is None
+        assert f.coord.fireplace.excluded_room_id() is None
         assert _heat_ids(f) == ((LIVING, OFFICE), ()), "back near the main sensor: it steers again"
     finally:
         f.close()
@@ -212,11 +212,11 @@ def test_a_room_that_stays_warm_comes_back_after_six_hours_at_most() -> None:
             f.room(minute, 75.0)
             _office(f, minute, 65.0)
         f.go(40 + 355)
-        assert f.coord.fire_room_excluded_id() == LIVING
+        assert f.coord.fireplace.excluded_room_id() == LIVING
         f.room(40 + 365, 75.0)
         _office(f, 40 + 365, 65.0)
         f.go(40 + 370)
-        assert f.coord.fire_room_excluded_id() is None, "six hours after the fire went out it counts again"
+        assert f.coord.fireplace.excluded_room_id() is None, "six hours after the fire went out it counts again"
     finally:
         f.close()
 
@@ -230,13 +230,13 @@ def test_the_marked_room_is_judged_on_its_own_sensor() -> None:
         f.feed(20, type="remote_sensor_report", entity=far_wall, value_f=76.0, unit="°F")
         _office(f, 20, 65.0)
         f.go(25)
-        assert f.coord.fire_room_excluded_id() == LIVING
+        assert f.coord.fireplace.excluded_room_id() == LIVING
         assert _heat_ids(f) == ((OFFICE,), (LIVING,))
         f.set_signal(60, "off")
         f.room(70, 80.0)  # the sensor next to the fire is still hot ...
         f.feed(70, type="remote_sensor_report", entity=far_wall, value_f=68.5, unit="°F")  # ... the room is not
         f.go(75)
-        assert f.coord.fire_room_excluded_id() is None
+        assert f.coord.fireplace.excluded_room_id() is None
     finally:
         f.close()
 
@@ -269,7 +269,7 @@ def test_with_the_heat_hold_on_steering_still_stands_down_entirely() -> None:
         assert f.engine.fireplace_hold_active()
         _gate, reason = f.engine._remote_offset_gate_and_reason()
         assert reason == "fireplace"
-        assert f.coord.fire_room_excluded_id() == LIVING
+        assert f.coord.fireplace.excluded_room_id() == LIVING
     finally:
         f.close()
 

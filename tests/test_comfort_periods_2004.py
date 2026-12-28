@@ -49,7 +49,7 @@ from custom_components.climate_advisor.invariant_watchdog import PromiseConfig  
 from custom_components.climate_advisor.operation_timeline import build_timeline  # noqa: E402
 from custom_components.climate_advisor.timeline_surfaces import next_automation_label  # noqa: E402
 from custom_components.climate_advisor.week_schedule import week_from_response  # noqa: E402
-from tests.helpers.part_files import zone_files
+from tests.helpers.part_files import zone_files  # noqa: E402
 from tests.test_config_flow import FULL_CONFIG, _make_options_flow  # noqa: E402
 from tests.timeline_fixtures import CONFIG, TZ, classification, make_snapshot  # noqa: E402
 

@@ -40,7 +40,7 @@ from custom_components.climate_advisor.automation import (
 from custom_components.climate_advisor.const import OCCUPANCY_AWAY, OCCUPANCY_HOME, OCCUPANCY_VACATION
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 from custom_components.climate_advisor.scheduler import TOUPhase, TOUPhaseResolution
-from tests.helpers.part_files import zone_files
+from tests.helpers.part_files import zone_files  # noqa: E402
 from tests.test_tou_precondition import _make_cool_day_classification, _make_engine
 
 # Issue #1982: the sentences quote Home Assistant's local clock, so the instants are wall-clock times in the household's

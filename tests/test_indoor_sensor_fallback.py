@@ -301,7 +301,7 @@ class TestDesignRule:
             emitters = []
             for py in sorted(pkg.glob("*.py")):
                 text = py.read_text(encoding="utf-8")
-                if re.search(rf"""_emit_event\(\s*["']{name}["']""", text):
+                if re.search(rf"""_?emit_event\(\s*["']{name}["']""", text):
                     emitters.append(py.name)
             assert emitters == ["coordinator.py"], (name, emitters)
 

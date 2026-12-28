@@ -932,3 +932,4 @@
 {"issue": 2113, "version_fixed": "1.1.2", "title": "Heat sources, per-source learning and off-while-away moved out of the coordinator into zone parts", "scope_covered": "heat_sources_live.py, source_learning_live.py, away_off_live.py, source_switch_back.py, zone_part.py (host members), coordinator.py. Behaviour, saved data and events unchanged."}
 {"issue": 2113, "version_fixed": "1.1.3", "title": "Heating-run recording and radiators are zone parts", "scope_covered": "cycles, emitter"}
 {"issue": 2113, "version_fixed": "1.1.4", "title": "High-cost periods are a zone part", "scope_covered": "tou"}
+{"issue": 1943, "version_fixed": "1.1.5", "title": "Assistant answers more questions about the delay after leaving and the chart's restart lines", "scope_covered": "assistant_helper.FEATURE_GUIDES occupancy guide: delay and restart line notes, five questions"}

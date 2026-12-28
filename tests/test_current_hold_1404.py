@@ -40,7 +40,7 @@ from custom_components.climate_advisor.automation import (
 from custom_components.climate_advisor.const import OCCUPANCY_AWAY, OCCUPANCY_HOME, OCCUPANCY_VACATION
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 from custom_components.climate_advisor.scheduler import TOUPhase, TOUPhaseResolution
-from tests.helpers.part_files import zone_files  # noqa: E402
+from tests.helpers.part_files import zone_files
 from tests.test_tou_precondition import _make_cool_day_classification, _make_engine
 
 # Issue #1982: the sentences quote Home Assistant's local clock, so the instants are wall-clock times in the household's
@@ -321,7 +321,7 @@ DISPLAY_CALLERS = {
     "active_thresholds_for",
     "_current_hold_payload",
     "generate_briefing_msg",  # Issue #1341: the Msg builder (generate_briefing renders it)
-    "_away_off_status",  # Issue #1985: the Status sentence for a thermostat set to Off while nobody is home
+    "status_line",  # Issue #1985: the Status sentence for a thermostat set to Off while nobody is home
     "_full_off_status",  # Issue #1985: the same line while a thermostat is completely off
     "_others_msg",  # Issue #1985: the part of those lines about the thermostats that are not off (text only)
     "_tldr_msg",

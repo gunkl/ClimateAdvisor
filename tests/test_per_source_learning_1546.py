@@ -371,7 +371,7 @@ def test_the_store_keeps_both_models_across_a_restart_and_drops_another_thermost
 def _with_models(coord, *, main: dict | None, second: dict | None, kind: str = "v4") -> None:
     coord.config.setdefault("primary_engine", "v4")
     coord._v4_store.v4_model = main
-    store = coord._source_learning
+    store = coord.source_learning.store
     store.adopt_second(SECOND, T0)
     store.models[kind] = second
 
@@ -388,13 +388,13 @@ def test_a_one_thermostat_zone_is_unchanged():
         skip_startup_coalesce=True,
     )
     coord._v4_store.v4_model = _model(7.0)
-    assert coord._source_store() is None and coord.heat_source_learning_status() is None
+    assert coord.source_learning._active_store() is None and coord.source_learning.status() is None
     assert coord.control_thermal_model({"x": 1}) == pe.control_model(coord, coord.config, {"x": 1})
     plain = coord.control_house_stepper()
     assert plain is not None and plain.heat_gain == 7.0
-    coord._source_observe(NOW)
-    assert coord._source_learning.runs.since is None  # nothing recorded, no file
-    assert coord._chart_source_entity() == MAIN
+    coord.source_learning.observe(NOW)
+    assert coord.source_learning.store.runs.since is None  # nothing recorded, no file
+    assert coord.sources.chart_entity() == MAIN
 
 
 def test_old_single_model_files_load_as_the_main_source():
@@ -412,11 +412,11 @@ def test_planning_follows_the_selected_source_and_a_switch_re_plans(monkeypatch)
     _with_models(coord, main=_model(5.0), second=_model(12.0))
     main_rate = _heat_rate(coord)
     with scheduler.installed():
-        coord.apply_heat_source("second")
+        coord.sources.apply_heat_source("second")
     second_rate = _heat_rate(coord)
     assert second_rate is not None and main_rate is not None and second_rate > main_rate * 2
     assert coord.control_house_stepper().heat_gain == 12.0  # the lead's house model carries the split's gain
-    plan = coord._source_planning()
+    plan = coord.source_learning._planning()
     assert plan["heat"] == sl.PlanningChoice("second") and plan["cool"] == sl.PlanningChoice("second")
     calls: list[str] = []
     monkeypatch.setattr(
@@ -425,22 +425,22 @@ def test_planning_follows_the_selected_source_and_a_switch_re_plans(monkeypatch)
         lambda now, **kw: calls.append(f"stop {kw}") or "kept",
     )
     with scheduler.installed():
-        coord.apply_heat_source("main")
+        coord.sources.apply_heat_source("main")
     assert calls == [
         "stop {'source_changed': True}"
     ]  # the early turn-down is re-evaluated for the new source, like a bedtime change
     assert _heat_rate(coord) == main_rate
     # the chart follows the source in use: the split's gain on the main source's house
     with scheduler.installed():
-        coord.apply_heat_source("second")
-    chart = coord._planning_model_dict(coord._v4_store.v4_model)
+        coord.sources.apply_heat_source("second")
+    chart = coord.source_learning._planning_model(coord._v4_store.v4_model)
     assert chart["house"]["q_h"] == 12.0 and chart["house"]["a_o"] == coord._v4_store.v4_model["house"]["a_o"]
 
 
 def test_cooling_is_planned_from_the_split_even_with_the_boiler_selected():
     coord, hass, scheduler, _ = _coordinator(selection="main", main_modes=["off", "heat"])
     _with_models(coord, main=_model(5.0), second=_model(12.0, q_c=11.0))
-    plan = coord._source_planning()
+    plan = coord.source_learning._planning()
     assert plan["heat"].source == "main" and plan["cool"].source == "second"
     rates = coord.control_thermal_model({})
     assert rates["cooling_rate_f_per_hour"] == sl.model_rates(_model(12.0, q_c=11.0))["cooling_rate_f_per_hour"]
@@ -469,20 +469,20 @@ def test_a_source_that_has_not_learned_its_mode_plans_on_the_defaults():
         )
 
     assert lead(False) is None and lead(True) is not None
-    chart = coord._planning_model_dict(coord._v4_store.v4_model)
+    chart = coord.source_learning._planning_model(coord._v4_store.v4_model)
     assert chart["house"]["q_h"] == 5.0  # the chart keeps the main source's heating line until the split learns
 
 
 def test_both_is_planned_from_the_slower_source_then_the_combined_effect():
     coord, hass, scheduler, _ = _coordinator(selection="both", main_modes=SPLIT_MODES)
     _with_models(coord, main=_model(5.0), second=_model(12.0))
-    assert coord._source_planning()["heat"] == sl.PlanningChoice("main", "slower")
+    assert coord.source_learning._planning()["heat"] == sl.PlanningChoice("main", "slower")
     slow = _heat_rate(coord)
     assert slow == pe.control_model(coord, coord.config, {})["heating_rate_f_per_hour"]
     main_r = slow
     second_r = sl.model_rates(_model(12.0))["heating_rate_f_per_hour"]
-    coord._source_learning.both["heat"] = sl.BothStats(runs=5, hours=6.0, rate=main_r + second_r - 1.0)
-    choice = coord._source_planning()["heat"]
+    coord.source_learning.store.both["heat"] = sl.BothStats(runs=5, hours=6.0, rate=main_r + second_r - 1.0)
+    choice = coord.source_learning._planning()["heat"]
     assert choice.basis == "combined" and choice.source == "main"
     assert _heat_rate(coord) == pytest.approx(main_r + second_r - 1.0, abs=0.02)
     assert coord.control_house_stepper().heat_gain == pytest.approx(5.0 * choice.scale)
@@ -492,12 +492,12 @@ def test_attribution_and_the_mask_with_a_radiator_second_source():
     coord, hass, scheduler, _ = _coordinator(selection="second", sec="heat", sec_attrs={"hvac_action": "heating"})
     coord.config["second_heating_system"] = "radiators"
     with scheduler.installed():
-        coord._source_observe(scheduler.now())
-        assert coord._source_learning.runs.running("second") == "heat"
+        coord.source_learning.observe(scheduler.now())
+        assert coord.source_learning.store.runs.running("second") == "heat"
         assert "second_source" in coord.learning_exclusion()
         hass.states.async_set(SECOND, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "idle"})
         scheduler.advance_by(1)
-        assert coord._source_learning.runs.running("second") is None
+        assert coord.source_learning.store.runs.running("second") is None
         # its stored heat keeps the main source's learning masked for three time constants (the 1 h prior)
         assert "second_source" in coord.learning_exclusion()
         scheduler.advance_by(int(2.9 * H))
@@ -505,7 +505,7 @@ def test_attribution_and_the_mask_with_a_radiator_second_source():
         scheduler.advance_by(int(0.2 * H))
         assert "second_source" not in coord.learning_exclusion()
     coord.config["second_heating_system"] = "forced_air"
-    assert coord._source_tails()["second"] == 0.0
+    assert coord.source_learning._tails()["second"] == 0.0
 
 
 def test_an_auto_reporting_source_is_credited_by_the_selector_and_the_last_command():
@@ -513,17 +513,17 @@ def test_an_auto_reporting_source_is_credited_by_the_selector_and_the_last_comma
     router = coord.automation_engine.source_router
     router.note_sent(SECOND, "heat", scheduler.now())
     with scheduler.installed():
-        coord._source_observe(scheduler.now())
-    assert coord._source_learning.runs.running("second") == "heat"
+        coord.source_learning.observe(scheduler.now())
+    assert coord.source_learning.store.runs.running("second") == "heat"
     router.note_sent(SECOND, "cool", scheduler.now())  # the last command decides, not the zone's job
     with scheduler.installed():
-        coord._source_observe(scheduler.now() + timedelta(minutes=2))
-    assert coord._source_learning.runs.running("second") == "cool"
+        coord.source_learning.observe(scheduler.now() + timedelta(minutes=2))
+    assert coord.source_learning.store.runs.running("second") == "cool"
     router.note_sent(SECOND, "off", scheduler.now())
     with scheduler.installed():
-        coord._source_observe(scheduler.now() + timedelta(minutes=5))
-    assert coord._source_learning.runs.running("second") is None
-    assert coord._source_run_mode(router, MAIN) is None
+        coord.source_learning.observe(scheduler.now() + timedelta(minutes=5))
+    assert coord.source_learning.store.runs.running("second") is None
+    assert coord.source_learning._run_mode(router, MAIN) is None
 
 
 def test_switching_never_overwrites_either_model():
@@ -532,15 +532,15 @@ def test_switching_never_overwrites_either_model():
     _with_models(coord, main=main_model, second=second_model)
     for option in ("second", "both", "main", "second"):
         with scheduler.installed():
-            coord.apply_heat_source(option)
+            coord.sources.apply_heat_source(option)
             scheduler.advance_by(5)
-    assert coord._v4_store.v4_model is main_model and coord._source_learning.models["v4"] is second_model
+    assert coord._v4_store.v4_model is main_model and coord.source_learning.store.models["v4"] is second_model
 
 
 def test_the_second_sources_fit_trains_on_its_own_view_and_stores_apart(monkeypatch):
     coord, hass, scheduler, _ = _coordinator(selection="second", main_modes=SPLIT_MODES)
     _with_models(coord, main=_model(5.0), second=None)
-    store = coord._source_learning
+    store = coord.source_learning.store
     store.runs = _runs(("main", -4 * H, -3 * H, "heat"), ("second", -2 * H, -H, "heat"), since=T0 - 5 * H)
     coord._chart_log._entries = [
         _row(-3.5 * H, hvac="heating"),
@@ -556,7 +556,7 @@ def test_the_second_sources_fit_trains_on_its_own_view_and_stores_apart(monkeypa
     monkeypatch.setattr(coord, "_process_job", fake_job)
     monkeypatch.setattr(coordinator_mod.v4_shadow, "predictor_available", lambda: True)
     with scheduler.installed():
-        assert coord._source_start_fit("first") is True
+        assert coord.source_learning.start_fit("first") is True
         scheduler.advance_by(5)
     assert seen["job"] == "v4_fit" and seen["payload"]["climate_entity"] == SECOND
     rows = seen["payload"]["chart_entries"]
@@ -571,14 +571,14 @@ def test_the_second_sources_fit_trains_on_its_own_view_and_stores_apart(monkeypa
 
     monkeypatch.setattr(coord, "_process_job", none_job)
     with scheduler.installed():
-        assert coord._source_start_fit("nightly") is True
+        assert coord.source_learning.start_fit("nightly") is True
         scheduler.advance_by(5)
     assert store.models["v4"]["house"]["q_h"] == 12.0 and store.last_fit.get("unusable") is True
     # a radiator second source learns the radiator / underfloor model
     coord.config["second_heating_system"] = "underfloor"
     monkeypatch.setattr(coord, "_process_job", fake_job)
     with scheduler.installed():
-        assert coord._source_start_fit("nightly") is True
+        assert coord.source_learning.start_fit("nightly") is True
         scheduler.advance_by(5)
     assert seen["job"] == "emitter_fit" and seen["payload"]["heating_system"] == "underfloor"
     assert store.models["emitter"] is not None and store.models["v4"]["house"]["q_h"] == 12.0
@@ -594,15 +594,15 @@ def test_a_failed_fit_keeps_the_model_and_a_blocked_or_running_fit_does_not_star
     monkeypatch.setattr(coord, "_process_job", boom)
     monkeypatch.setattr(coordinator_mod.v4_shadow, "predictor_available", lambda: True)
     with scheduler.installed():
-        assert coord._source_start_fit("nightly") is True
+        assert coord.source_learning.start_fit("nightly") is True
         scheduler.advance_by(5)
-    assert coord._source_learning.models["v4"]["house"]["q_h"] == 12.0
-    assert coord._source_learning.last_fit["ok"] is False
-    coord._source_fit_running = True
-    assert coord._source_start_fit("nightly") is False
-    coord._source_fit_running = False
+    assert coord.source_learning.store.models["v4"]["house"]["q_h"] == 12.0
+    assert coord.source_learning.store.last_fit["ok"] is False
+    coord.source_learning._fit_running = True
+    assert coord.source_learning.start_fit("nightly") is False
+    coord.source_learning._fit_running = False
     monkeypatch.setattr(coord, "_learning_fits_blocked", lambda: True)
-    assert coord._source_start_fit("nightly") is False
+    assert coord.source_learning.start_fit("nightly") is False
 
 
 def test_restart_keeps_both_models_and_the_run_history(tmp_path):
@@ -617,34 +617,36 @@ def test_restart_keeps_both_models_and_the_run_history(tmp_path):
         )
 
     coord, hass, scheduler, _ = build()
-    store = coord._source_learning
+    store = coord.source_learning.store
     store.adopt_second(SECOND, T0)
     store.models["v4"] = _model(12.0)
     store.runs.observe(T0, {"second": "heat"})
     with scheduler.installed():
-        asyncio.run(coord._source_flush_on_shutdown())
+        asyncio.run(coord.source_learning.async_flush())
     again, hass2, scheduler2, _ = build()
     with scheduler2.installed():
-        asyncio.run(again._source_load())
-    assert again._source_learning.models["v4"]["house"]["q_h"] == 12.0
-    assert again._source_learning.runs.runs["second"][0][0] == T0
-    assert again._source_learning.runs.running("second") is None  # closed at the last observation, nothing inferred
+        asyncio.run(again.source_learning.async_load())
+    assert again.source_learning.store.models["v4"]["house"]["q_h"] == 12.0
+    assert again.source_learning.store.runs.runs["second"][0][0] == T0
+    assert (
+        again.source_learning.store.runs.running("second") is None
+    )  # closed at the last observation, nothing inferred
 
 
 def test_the_debug_view_and_the_planning_log(caplog):
     coord, hass, scheduler, _ = _coordinator(selection="second", main_modes=SPLIT_MODES)
     _with_models(coord, main=_model(5.0), second=_model(12.0, modes={"heat": "ok", "cool": "unseen"}))
-    status = coord.heat_source_learning_status()
+    status = coord.source_learning.status()
     assert status["second_model"] == "v4" and status["second_learned"] == ["heat"]
     assert status["planning"]["heat"] == {"source": "second", "basis": "in_use", "scale": 1.0}
     assert status["both_needed"] == {"runs": sl.BOTH_MIN_RUNS, "hours": sl.BOTH_MIN_HOURS}
     assert "heat_source_learning" in coord.get_debug_state()
     # Issue #1983: setup may already have logged the planning source (the second thermostat reports after setup, so
     # the main one is held for it meanwhile and planning already follows it); start from a clean log memory
-    coord._source_planning_logged.clear()
+    coord.source_learning._planning_logged.clear()
     with caplog.at_level("INFO"):
-        coord._note_source_planning()
-        coord._note_source_planning()
+        coord.source_learning.note_planning()
+        coord.source_learning.note_planning()
     lines = [r.message for r in caplog.records if "is planned from" in r.message]
     assert len(lines) == 2  # one per mode, once
 
@@ -652,17 +654,17 @@ def test_the_debug_view_and_the_planning_log(caplog):
 def test_the_learning_cycle_starts_the_first_fit_and_saves(monkeypatch):
     coord, hass, scheduler, _ = _coordinator(selection="second", main_modes=SPLIT_MODES)
     started: list[str] = []
-    monkeypatch.setattr(coord, "_source_start_fit", lambda reason: started.append(reason) or True)
+    monkeypatch.setattr(coord.source_learning, "start_fit", lambda reason: started.append(reason) or True)
     saved: list[bool] = []
-    monkeypatch.setattr(coord._source_learning, "write", lambda data: saved.append(True) or True)
-    coord._source_learning.dirty = True  # a run was recorded since the last save
+    monkeypatch.setattr(coord.source_learning.store, "write", lambda data: saved.append(True) or True)
+    coord.source_learning.store.dirty = True  # a run was recorded since the last save
     with scheduler.installed():
-        asyncio.run(coord._source_learning_cycle())
+        asyncio.run(coord.source_learning.async_cycle())
     assert started == ["first"] and saved == [True]
-    coord._source_last_fit_attempt = None
-    coord._source_learning.models["v4"] = {**_model(1.0), "confidence": "none"}
+    coord.source_learning._last_fit_attempt = None
+    coord.source_learning.store.models["v4"] = {**_model(1.0), "confidence": "none"}
     with scheduler.installed():
-        asyncio.run(coord._source_learning_cycle())
+        asyncio.run(coord.source_learning.async_cycle())
     assert started == ["first", "retry"]
 
 
@@ -729,7 +731,7 @@ def test_a_source_change_ends_a_started_early_turn_down_the_new_source_cannot_ca
     with scheduler.installed():
         engine._stop_early_until = scheduler.now() + timedelta(minutes=60)
         assert engine.stop_early_active(scheduler.now())
-        coord.apply_heat_source("second")
+        coord.sources.apply_heat_source("second")
     assert engine._stop_early_until is None  # the split stores no heat: the day band holds the room until bedtime
     # a bedtime change alone still keeps it (Issue #890 unchanged)
     with scheduler.installed():
@@ -843,7 +845,7 @@ def test_the_chart_row_setpoint_is_the_running_sources_and_the_display_hold_read
         )
         scheduler.advance_by(1)
     assert (
-        coord._chart_source_entity() == SECOND and coord._read_chart_setpoint() == 71.0
+        coord.sources.chart_entity() == SECOND and coord._read_chart_setpoint() == 71.0
     )  # the row's run is the split's
     lead = coord._control_climate_entity()
     assert lead == MAIN
@@ -893,10 +895,10 @@ def test_the_second_sources_rates_roll_out_on_the_shared_house(monkeypatch):
     own["house"] = {**own["house"], "a_o": 0.2, "c_mh": 0.5}  # its own fit found other house terms
     _with_models(coord, main=_model(5.0), second=own)
     shared = sl.overlay_house(_model(5.0), {"heat": (own, 1.0), "cool": (own, 1.0)}, heat_tau_e=None)
-    assert coord._second_source_rates() == sl.model_rates(shared) != sl.model_rates(own)
+    assert coord.source_learning._rates() == sl.model_rates(shared) != sl.model_rates(own)
     assert coord.control_house_stepper().heat_gain == 12.0  # the stepper steps the same house with the same gain
     monkeypatch.setattr(coordinator_mod.prediction_engines, "control_state", lambda source, config: None)
-    assert coord._second_source_rates() == sl.model_rates(own)  # no main house model: its own fit's terms
+    assert coord.source_learning._rates() == sl.model_rates(own)  # no main house model: its own fit's terms
 
 
 def test_the_second_sources_served_modes_survive_it_going_unavailable():
@@ -907,13 +909,13 @@ def test_the_second_sources_served_modes_survive_it_going_unavailable():
     with scheduler.installed():
         hass.states.async_set(SECOND, "cool", {"hvac_modes": ["off", "cool"]})
         scheduler.advance_by(1)
-    assert coord._second_served_modes() == ["cool"]
+    assert coord.source_learning._served_modes() == ["cool"]
     with scheduler.installed():
         hass.states.async_set(SECOND, "unavailable", {})
         scheduler.advance_by(1)
-    assert coord._second_served_modes() == ["cool"]  # the modes it was fitted on, not "both"
-    coord._source_learning.models["v4"] = _model(12.0)
-    assert coord._second_served_modes() is None
+    assert coord.source_learning._served_modes() == ["cool"]  # the modes it was fitted on, not "both"
+    coord.source_learning.store.models["v4"] = _model(12.0)
+    assert coord.source_learning._served_modes() is None
 
 
 def test_a_save_writes_a_snapshot_taken_before_the_loop_records_more(tmp_path):
@@ -943,44 +945,44 @@ def _two(selection: str = "second"):
 
 def test_models_learned_for_another_thermostat_or_no_store_plan_from_the_main_source():
     coord, hass, scheduler = _two()
-    assert coord._second_source_rates() is not None
-    coord._source_learning.second_entity = "climate.old_split"  # learned for the thermostat that was replaced
-    assert coord._second_model() is None and coord._second_source_rates() is None
-    assert coord._planning_model_dict(coord._v4_store.v4_model)["house"]["q_h"] == 5.0  # the chart keeps the main gain
-    coord._source_learning = None  # no store: nothing per source
-    assert coord._source_store() is None
-    assert coord._source_planning() is None and coord.heat_source_learning_status() is None
-    assert coord._second_source_running() is False  # the split is off and no after-heat can be read
-    assert coord._source_start_fit("nightly") is False
-    assert coord._planning_model_dict(coord._v4_store.v4_model) is coord._v4_store.v4_model
+    assert coord.source_learning._rates() is not None
+    coord.source_learning.store.second_entity = "climate.old_split"  # learned for the thermostat that was replaced
+    assert coord.source_learning._model() is None and coord.source_learning._rates() is None
+    assert (
+        coord.source_learning._planning_model(coord._v4_store.v4_model)["house"]["q_h"] == 5.0
+    )  # the chart keeps the main gain
+    coord.source_learning.store = None  # no store: nothing per source
+    assert coord.source_learning._active_store() is None
+    assert coord.source_learning._planning() is None and coord.source_learning.status() is None
+    assert coord.source_learning.second_running() is False  # the split is off and no after-heat can be read
+    assert coord.source_learning.start_fit("nightly") is False
+    assert coord.source_learning._planning_model(coord._v4_store.v4_model) is coord._v4_store.v4_model
 
 
 def test_the_second_sources_rates_use_its_own_fit_while_the_main_source_has_no_house(monkeypatch):
     coord, hass, scheduler = _two()
-    shared = coord._second_source_rates()
+    shared = coord.source_learning._rates()
     monkeypatch.setattr(coordinator_mod.prediction_engines, "control_state", lambda *a, **k: None)
-    own = coord._second_source_rates()
-    assert own == sl.model_rates(coord._second_model()) and own is not None
+    own = coord.source_learning._rates()
+    assert own == sl.model_rates(coord.source_learning._model()) and own is not None
     monkeypatch.setattr(coordinator_mod.prediction_engines, "control_state", lambda *a, **k: {"house": {}})
-    monkeypatch.setattr(coordinator_mod.srcl, "overlay_house", lambda *a, **k: {"house": {}})
+    monkeypatch.setattr(sl, "overlay_house", lambda *a, **k: {"house": {}})
     calls: list[Any] = []
     real = sl.model_rates
-    monkeypatch.setattr(
-        coordinator_mod.srcl, "model_rates", lambda m: calls.append(m) or (None if m == {"house": {}} else real(m))
-    )
-    assert coord._second_source_rates() == own  # the shared house rolls out nothing: the split's own fit
+    monkeypatch.setattr(sl, "model_rates", lambda m: calls.append(m) or (None if m == {"house": {}} else real(m)))
+    assert coord.source_learning._rates() == own  # the shared house rolls out nothing: the split's own fit
     assert calls[0] == {"house": {}} and shared is not None
-    coord._source_learning.models["v4"] = {**_model(12.0), "confidence": "none"}
-    assert coord._second_source_rates() is None  # an unusable fit plans nothing
+    coord.source_learning.store.models["v4"] = {**_model(12.0), "confidence": "none"}
+    assert coord.source_learning._rates() is None  # an unusable fit plans nothing
 
 
 def test_the_first_observation_adopts_the_second_thermostat_and_a_failure_records_nothing(monkeypatch, caplog):
     coord, hass, scheduler, _ = _coordinator(selection="second", main_modes=SPLIT_MODES, sec="heat")
-    store = coord._source_learning
+    store = coord.source_learning.store
     store.second_entity = "climate.old_split"  # a model learned for the split that was replaced
     store.models["v4"] = _model(9.0)
     with caplog.at_level("INFO"):
-        coord._source_observe(NOW)
+        coord.source_learning.observe(NOW)
     assert store.second_entity == SECOND and store.models["v4"] is None
     assert any("its own models learn afresh" in r.getMessage() for r in caplog.records)
     before = store.runs.to_dict()
@@ -989,13 +991,13 @@ def test_the_first_observation_adopts_the_second_thermostat_and_a_failure_record
         raise RuntimeError("bad record")
 
     monkeypatch.setattr(store.runs, "observe", boom)
-    coord._source_observe(NOW + timedelta(minutes=5))  # does not raise
+    coord.source_learning.observe(NOW + timedelta(minutes=5))  # does not raise
     assert store.runs.to_dict() == before
 
 
 def test_loading_adopts_a_new_thermostat_restores_the_fit_throttle_and_survives_a_broken_store(monkeypatch, caplog):
     coord, hass, scheduler, _ = _coordinator(selection="second", main_modes=SPLIT_MODES)
-    store = coord._source_learning
+    store = coord.source_learning.store
 
     def load_old():
         store.second_entity = "climate.old_split"
@@ -1003,12 +1005,12 @@ def test_loading_adopts_a_new_thermostat_restores_the_fit_throttle_and_survives_
         store.fit_attempt_at = NOW.isoformat()
 
     monkeypatch.setattr(store, "load", load_old)
-    coord._source_last_fit_attempt = None
+    coord.source_learning._last_fit_attempt = None
     with scheduler.installed(), caplog.at_level("INFO"):
-        asyncio.run(coord._source_load())
+        asyncio.run(coord.source_learning.async_load())
     assert store.second_entity == SECOND and store.models["v4"] is None  # the old split's model is not this one's
     assert any("its own models learn afresh" in r.getMessage() for r in caplog.records)
-    assert coord._source_last_fit_attempt is not None  # a restart does not refit at once
+    assert coord.source_learning._last_fit_attempt is not None  # a restart does not refit at once
 
     def broken():
         raise OSError("disk gone")
@@ -1016,7 +1018,7 @@ def test_loading_adopts_a_new_thermostat_restores_the_fit_throttle_and_survives_
     monkeypatch.setattr(store, "load", broken)
     caplog.clear()
     with scheduler.installed(), caplog.at_level("WARNING"):
-        asyncio.run(coord._source_load())  # does not raise
+        asyncio.run(coord.source_learning.async_load())  # does not raise
     assert any("could not load the per-source learning" in r.getMessage() for r in caplog.records)
 
 
@@ -1029,7 +1031,7 @@ def test_the_restore_at_setup_loads_the_per_source_store(monkeypatch):
     async def load():
         loads.append(True)
 
-    monkeypatch.setattr(coord, "_source_load", load)
+    monkeypatch.setattr(coord.source_learning, "async_load", load)
     with scheduler.installed():
         run_coro(coord.async_restore_state())
     assert loads == [True]
@@ -1037,16 +1039,16 @@ def test_the_restore_at_setup_loads_the_per_source_store(monkeypatch):
 
 def test_a_failed_save_at_shutdown_or_in_the_cycle_is_logged_and_a_cancel_passes_through(monkeypatch, caplog):
     coord, hass, scheduler = _two()
-    store = coord._source_learning
+    store = coord.source_learning.store
 
     def fail(data):
         raise OSError("read-only")  # the real write catches its own errors; anything else must not escape either
 
     monkeypatch.setattr(store, "write", fail)
     with scheduler.installed(), caplog.at_level("DEBUG"):
-        asyncio.run(coord._source_flush_on_shutdown())
+        asyncio.run(coord.source_learning.async_flush())
         store.dirty = True  # a run was recorded since the last save
-        asyncio.run(coord._source_learning_cycle())
+        asyncio.run(coord.source_learning.async_cycle())
     messages = [r.getMessage() for r in caplog.records]
     assert any("could not save the per-source learning on shutdown" in m for m in messages)
     assert any("per-source learning cycle failed" in m for m in messages)
@@ -1055,7 +1057,7 @@ def test_a_failed_save_at_shutdown_or_in_the_cycle_is_logged_and_a_cancel_passes
         raise asyncio.CancelledError
 
     monkeypatch.setattr(store, "write", cancel)
-    for job in (coord._source_flush_on_shutdown, coord._source_learning_cycle):
+    for job in (coord.source_learning.async_flush, coord.source_learning.async_cycle):
         store.dirty = True
         with scheduler.installed(), pytest.raises(asyncio.CancelledError):
             asyncio.run(job())
@@ -1064,7 +1066,7 @@ def test_a_failed_save_at_shutdown_or_in_the_cycle_is_logged_and_a_cancel_passes
 def test_the_v4_shutdown_flush_also_writes_the_per_source_store(monkeypatch):
     coord, hass, scheduler = _two()
     written: list[dict] = []
-    monkeypatch.setattr(coord._source_learning, "write", lambda data: written.append(data) or True)
+    monkeypatch.setattr(coord.source_learning.store, "write", lambda data: written.append(data) or True)
     with scheduler.installed():
         asyncio.run(coord._v4_flush_on_shutdown())
     assert written and written[0]["second"]["climate_entity"] == SECOND
@@ -1073,10 +1075,10 @@ def test_the_v4_shutdown_flush_also_writes_the_per_source_store(monkeypatch):
 def test_a_fit_does_not_start_while_shutting_down_without_the_predictor_or_when_spawning_fails(monkeypatch):
     coord, hass, scheduler = _two()
     monkeypatch.setattr(coordinator_mod.v4_shadow, "predictor_available", lambda: False)
-    assert coord._source_start_fit("nightly") is False
+    assert coord.source_learning.start_fit("nightly") is False
     monkeypatch.setattr(coordinator_mod.v4_shadow, "predictor_available", lambda: True)
     coord._shut_down = True
-    assert coord._source_start_fit("nightly") is False
+    assert coord.source_learning.start_fit("nightly") is False
     coord._shut_down = False
     closed: list[Any] = []
 
@@ -1086,8 +1088,8 @@ def test_a_fit_does_not_start_while_shutting_down_without_the_predictor_or_when_
 
     monkeypatch.setattr(coord, "_spawn", spawn)
     with pytest.raises(RuntimeError):
-        coord._source_start_fit("nightly")
-    assert coord._source_fit_running is False  # the next fit can start
+        coord.source_learning.start_fit("nightly")
+    assert coord.source_learning._fit_running is False  # the next fit can start
     assert closed and closed[0].cr_frame is None  # the coroutine was closed, never left pending
 
 
@@ -1101,7 +1103,7 @@ def test_the_nightly_timer_keeps_the_main_fit_when_the_second_sources_start_rais
     def boom(reason):
         raise RuntimeError("no loop")
 
-    monkeypatch.setattr(coord, "_source_start_fit", boom)
+    monkeypatch.setattr(coord.source_learning, "start_fit", boom)
     with scheduler.installed(), caplog.at_level("WARNING"):
         run_coro(coord._v4_nightly_fit())
     assert started == ["nightly"]
@@ -1118,8 +1120,10 @@ def test_a_fit_that_ends_after_shutdown_stores_nothing_and_a_cancel_passes_throu
 
     monkeypatch.setattr(coord, "_process_job", late)
     with scheduler.installed():
-        asyncio.run(coord._source_run_fit("nightly"))
-    assert coord._source_learning.models["v4"]["house"]["q_h"] == 12.0 and coord._source_fit_running is False
+        asyncio.run(coord.source_learning._run_fit("nightly"))
+    assert (
+        coord.source_learning.store.models["v4"]["house"]["q_h"] == 12.0 and coord.source_learning._fit_running is False
+    )
     coord._shut_down = False
 
     async def cancelled(job, payload_fn, _timeout):
@@ -1127,15 +1131,17 @@ def test_a_fit_that_ends_after_shutdown_stores_nothing_and_a_cancel_passes_throu
 
     monkeypatch.setattr(coord, "_process_job", cancelled)
     with scheduler.installed(), pytest.raises(asyncio.CancelledError):
-        asyncio.run(coord._source_run_fit("nightly"))
-    assert coord._source_fit_running is False and coord._source_learning.models["v4"]["house"]["q_h"] == 12.0
+        asyncio.run(coord.source_learning._run_fit("nightly"))
+    assert (
+        coord.source_learning._fit_running is False and coord.source_learning.store.models["v4"]["house"]["q_h"] == 12.0
+    )
 
 
 def test_the_served_modes_need_a_second_thermostat():
     coord, hass, scheduler, _ = build_headless_coordinator(
         config={"fan_mode": "disabled"}, climate_entity=MAIN, start_time=NOW, skip_startup_coalesce=True
     )
-    assert coord._second_served_modes() is None
+    assert coord.source_learning._served_modes() is None
 
 
 def test_a_planning_failure_reads_the_main_sources_models(monkeypatch, caplog):
@@ -1147,12 +1153,12 @@ def test_a_planning_failure_reads_the_main_sources_models(monkeypatch, caplog):
         raise RuntimeError("bad view")
 
     monkeypatch.setattr(coord.automation_engine, "_source_views", boom)
-    assert coord._source_planning() is None
+    assert coord.source_learning._planning() is None
     assert coord.control_thermal_model({}) == main_only
-    assert coord._planning_model_dict(coord._v4_store.v4_model) is coord._v4_store.v4_model
+    assert coord.source_learning._planning_model(coord._v4_store.v4_model) is coord._v4_store.v4_model
     stepper = coord.control_house_stepper()
     assert stepper is not None and stepper.heat_gain == 5.0  # the main source's own house model
-    assert coord.heat_source_learning_status()["planning"] == {}
+    assert coord.source_learning.status()["planning"] == {}
 
 
 def test_a_stepper_failure_falls_back_to_the_formula(monkeypatch):
@@ -1162,14 +1168,14 @@ def test_a_stepper_failure_falls_back_to_the_formula(monkeypatch):
     def boom(main_dict):
         raise RuntimeError("bad gains")
 
-    monkeypatch.setattr(coord, "_planning_gains", boom)
+    monkeypatch.setattr(coord.source_learning, "planning_gains", boom)
     assert coord.control_house_stepper() is None  # no house model: the leak-aware formula applies
 
 
 def test_the_chart_model_overlay_failure_draws_the_main_model(monkeypatch):
     coord, hass, scheduler = _two()
     main = coord._v4_store.v4_model
-    assert coord._planning_model_dict(main)["house"]["q_h"] == 12.0
+    assert coord.source_learning._planning_model(main)["house"]["q_h"] == 12.0
     real = sl.overlay_house
 
     def chart_only_failure(model, gains, *, heat_tau_e):
@@ -1177,17 +1183,17 @@ def test_the_chart_model_overlay_failure_draws_the_main_model(monkeypatch):
             raise RuntimeError("bad overlay")
         return real(model, gains, heat_tau_e=heat_tau_e)
 
-    monkeypatch.setattr(coordinator_mod.srcl, "overlay_house", chart_only_failure)
-    assert coord._source_planning()["heat"].source == "second"  # planning itself still works
-    assert coord._planning_model_dict(main) is main
+    monkeypatch.setattr(sl, "overlay_house", chart_only_failure)
+    assert coord.source_learning._planning()["heat"].source == "second"  # planning itself still works
+    assert coord.source_learning._planning_model(main) is main
 
 
 def test_a_combined_rate_scales_the_main_sources_gain_on_the_chart(monkeypatch):
     coord, hass, scheduler = _two(selection="both")
     choice = sl.PlanningChoice("main", "combined", 1.5)
-    monkeypatch.setattr(coord, "_source_planning", lambda: {"heat": choice, "cool": sl.PlanningChoice("main")})
+    monkeypatch.setattr(coord.source_learning, "_planning", lambda: {"heat": choice, "cool": sl.PlanningChoice("main")})
     main = coord._v4_store.v4_model
-    chart = coord._planning_model_dict(main)
+    chart = coord.source_learning._planning_model(main)
     assert chart["house"]["q_h"] == pytest.approx(5.0 * 1.5) and chart["house"]["q_c"] == main["house"]["q_c"]
 
 
@@ -1201,27 +1207,29 @@ def test_the_planning_forecast_shows_the_main_forecast_when_nothing_changes_or_t
         return [kw["model_dict"]["house"]["q_h"]], None
 
     with scheduler.installed():
-        assert asyncio.run(coord._planning_display_run(model, [5.0], run, {"model_dict": model})) == [5.0]
+        assert asyncio.run(coord.source_learning.async_display_run(model, [5.0], run, {"model_dict": model})) == [5.0]
     assert calls == []  # Main plans from the main model: no second run
     with scheduler.installed():
-        coord.apply_heat_source("second")
-        assert asyncio.run(coord._planning_display_run(model, [5.0], run, {"model_dict": model})) == [12.0]
-        assert asyncio.run(coord._planning_display_run(model, [], run, {"model_dict": model})) == []
-        empty = asyncio.run(coord._planning_display_run(model, [5.0], lambda **kw: ([], None), {"model_dict": model}))
+        coord.sources.apply_heat_source("second")
+        assert asyncio.run(coord.source_learning.async_display_run(model, [5.0], run, {"model_dict": model})) == [12.0]
+        assert asyncio.run(coord.source_learning.async_display_run(model, [], run, {"model_dict": model})) == []
+        empty = asyncio.run(
+            coord.source_learning.async_display_run(model, [5.0], lambda **kw: ([], None), {"model_dict": model})
+        )
     assert empty == [5.0]  # the planning run gave nothing: the main forecast shows
 
     def boom(**kw):
         raise RuntimeError("worker")
 
     with scheduler.installed(), caplog.at_level("DEBUG"):
-        assert asyncio.run(coord._planning_display_run(model, [5.0], boom, {"model_dict": model})) == [5.0]
+        assert asyncio.run(coord.source_learning.async_display_run(model, [5.0], boom, {"model_dict": model})) == [5.0]
     assert any("planning forecast failed" in r.getMessage() for r in caplog.records)
 
     def cancel(**kw):
         raise asyncio.CancelledError
 
     with scheduler.installed(), pytest.raises(asyncio.CancelledError):
-        asyncio.run(coord._planning_display_run(model, [5.0], cancel, {"model_dict": model}))
+        asyncio.run(coord.source_learning.async_display_run(model, [5.0], cancel, {"model_dict": model}))
 
 
 def test_a_switch_whose_re_plan_fails_still_switches_and_refreshes(monkeypatch, caplog):
@@ -1234,7 +1242,7 @@ def test_a_switch_whose_re_plan_fails_still_switches_and_refreshes(monkeypatch, 
     refreshed: list[bool] = []
     monkeypatch.setattr(coord, "async_request_refresh", lambda: refreshed.append(True) or asyncio.sleep(0))
     with scheduler.installed(), caplog.at_level("INFO"):
-        coord.apply_heat_source("second")
+        coord.sources.apply_heat_source("second")
         scheduler.advance_by(1)
     messages = [r.getMessage() for r in caplog.records]
     assert any("Heat source main -> second: planning follows the new source" in m for m in messages)
@@ -1244,15 +1252,15 @@ def test_a_switch_whose_re_plan_fails_still_switches_and_refreshes(monkeypatch, 
 
 def test_the_debug_view_reports_an_error_instead_of_failing(monkeypatch):
     coord, hass, scheduler = _two()
-    monkeypatch.setattr(coord, "_source_tails", lambda: 1 / 0)
-    assert coord.heat_source_learning_status() == {"error": True}
+    monkeypatch.setattr(coord.source_learning, "_tails", lambda: 1 / 0)
+    assert coord.source_learning.status() == {"error": True}
 
 
 def test_a_combined_rate_scales_the_main_sources_gain_in_the_lead_times(monkeypatch):
     coord, hass, scheduler = _two(selection="both")
     monkeypatch.setattr(
-        coord,
-        "_source_planning",
+        coord.source_learning,
+        "_planning",
         lambda: {"heat": sl.PlanningChoice("main", "combined", 1.5), "cool": sl.PlanningChoice("main")},
     )
     stepper = coord.control_house_stepper()
@@ -1264,18 +1272,18 @@ def test_a_switch_with_no_turn_down_running_logs_only_the_new_source(monkeypatch
     monkeypatch.setattr(coord.automation_engine, "reconcile_stop_early", lambda now, **kw: None)
     monkeypatch.setattr(coord, "_replan_pre_cool_for_new_times", lambda: [])
     with scheduler.installed(), caplog.at_level("INFO"):
-        coord.apply_heat_source("second")
+        coord.sources.apply_heat_source("second")
     lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("Heat source main -> second")]
     assert lines == ["Heat source main -> second: planning follows the new source"]
 
 
 def test_a_fit_with_its_store_gone_is_recorded_as_failed_and_frees_the_next_fit(caplog):
     coord, hass, scheduler = _two()
-    coord._source_learning = None  # the zone lost its second thermostat while the fit was queued
-    coord._source_fit_running = True
+    coord.source_learning.store = None  # the zone lost its second thermostat while the fit was queued
+    coord.source_learning._fit_running = True
     with scheduler.installed(), caplog.at_level("WARNING"):
-        asyncio.run(coord._source_run_fit("nightly"))
-    assert coord._source_fit_running is False
+        asyncio.run(coord.source_learning._run_fit("nightly"))
+    assert coord.source_learning._fit_running is False
     assert any("second source fit (nightly) failed" in r.getMessage() for r in caplog.records)
 
 
@@ -1283,8 +1291,8 @@ def test_a_coordinator_without_a_per_source_store_restores_cycles_and_flushes_wi
     from tools.sim_harness._loop import run_coro  # noqa: PLC0415
 
     coord, hass, scheduler = _two()
-    store = coord._source_learning
-    coord._source_learning = None
+    store = coord.source_learning.store
+    coord.source_learning.store = None
     touched: list[str] = []
     monkeypatch.setattr(store, "write", lambda data: touched.append("write") or True)
     monkeypatch.setattr(store, "load", lambda: touched.append("load"))
@@ -1295,9 +1303,9 @@ def test_a_coordinator_without_a_per_source_store_restores_cycles_and_flushes_wi
     one, hass1, scheduler1, _ = build_headless_coordinator(
         config={"fan_mode": "disabled"}, climate_entity=MAIN, start_time=NOW, skip_startup_coalesce=True
     )
-    monkeypatch.setattr(one._source_learning, "write", lambda data: touched.append("write") or True)
+    monkeypatch.setattr(one.source_learning.store, "write", lambda data: touched.append("write") or True)
     with scheduler1.installed():
-        asyncio.run(one._source_flush_on_shutdown())  # one thermostat: no per-source file is written
+        asyncio.run(one.source_learning.async_flush())  # one thermostat: no per-source file is written
     assert touched == []
 
 
@@ -1390,12 +1398,12 @@ def test_the_runs_are_pruned_when_a_run_changes_or_on_the_tick_not_on_every_ther
     """Security review N2: a chatty thermostat's state events do not rebuild the stored run lists each time."""
     coord, hass, scheduler, _ = _coordinator(selection="second", sec="heat", sec_attrs={"hvac_action": "heating"})
     pruned: list = []
-    runs = coord._source_learning.runs
+    runs = coord.source_learning.store.runs
     real = runs.prune
     runs.prune = lambda now_ts: (pruned.append(now_ts), real(now_ts))[1]
     with scheduler.installed():
         assert runs.running("second") == "heat"  # the run started when the split reported (at setup)
-        coord._source_observe(scheduler.now())  # the tick prunes
+        coord.source_learning.observe(scheduler.now())  # the tick prunes
         assert len(pruned) == 1
         for i in range(5):  # temperature ticks of the running split: nothing starts or ends
             attrs = {"hvac_modes": SPLIT_MODES, "hvac_action": "heating", "current_temperature": 66.0 + i / 10}
@@ -1405,7 +1413,7 @@ def test_the_runs_are_pruned_when_a_run_changes_or_on_the_tick_not_on_every_ther
         hass.states.async_set(SECOND, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "idle"})
         scheduler.advance_by(1)
         assert len(pruned) == 2  # the run ended
-        coord._source_observe(scheduler.now())  # the tick
+        coord.source_learning.observe(scheduler.now())  # the tick
         assert len(pruned) == 3
 
 
@@ -1437,7 +1445,7 @@ def test_a_source_change_replans_the_early_turn_down_from_the_new_sources_own_af
         scheduler.advance_by(1)
         engine._stop_early_until = until = scheduler.now() + timedelta(minutes=30)
         assert engine.stop_early_active(scheduler.now())
-        coord.apply_heat_source("second")
+        coord.sources.apply_heat_source("second")
         scheduler.advance_by(1)
     assert (engine._stop_early_until == until) is kept, "the turn-down did not follow the new source's after-heat"
 
@@ -1451,6 +1459,6 @@ def test_an_unavailable_second_source_that_still_lists_its_modes_keeps_the_fitte
     with scheduler.installed():
         hass.states.async_set(SECOND, "unavailable", {"hvac_modes": SPLIT_MODES})
         scheduler.advance_by(1)
-    view = coord.automation_engine._source_views(coord._source_router())[SECOND]
+    view = coord.automation_engine._source_views(coord.sources.router)[SECOND]
     assert view.hvac_modes and not view.available
-    assert coord._second_served_modes() == ["cool"], "an unavailable thermostat's listed modes were trusted"
+    assert coord.source_learning._served_modes() == ["cool"], "an unavailable thermostat's listed modes were trusted"

@@ -109,6 +109,7 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | Arrival window | `arrival` |
 | Time-of-use (high-cost periods) | `tou` |
 | Fireplace | `fireplace` |
-| Heat sources and backup, radiator and heating-run recording | moving, in this order |
+| Heat sources and backup | `sources`, `source_learning`, `away_off` |
+| Radiator and heating-run recording | moving, in this order |
 | Awake schedule, blower balancing, comfort periods, linked zones, room steering | own modules; switch to `ZonePart` when next worked on |
 | Status text, v3 learning, forecast, chart, occupancy, fan remote, incident watch | in the coordinator |

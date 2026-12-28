@@ -12,6 +12,7 @@ import json
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -158,7 +159,7 @@ class TestCoordinator:
     def test_the_occupancy_change_records_it_before_the_band_is_written(self, mode, empty, checked):
         c = self._arrived()
         c.tou._arrivals = PeakArrival(empty=not empty)
-        c._source_router = lambda: None
+        c.sources = SimpleNamespace(router=None)
         c.tou.async_check_period = AsyncMock()
         seen = []
         for name in ("handle_occupancy_home", "handle_occupancy_away", "handle_occupancy_vacation"):

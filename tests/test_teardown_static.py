@@ -40,7 +40,7 @@ _HANDLE_RETURNING = {
     # Issue #1580: the latch-aware guards every engine/coordinator timer now goes through (same handle contract)
     "_call_later",
     "_track_point_in_time",
-    # what ``ZoneHost`` calls them (Issue #2113)
+    # the same guards as a zone part reaches them (``ZoneHost``)
     "call_later",
     "call_at",
 }

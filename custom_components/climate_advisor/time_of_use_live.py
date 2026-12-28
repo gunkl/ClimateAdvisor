@@ -841,7 +841,7 @@ class TimeOfUseLive(ZonePart):
         that reports neither, for which the answer is whether OUR last bank write in this window was accepted, so it is
         written once rather than every five minutes. Unreadable counts as not held.
         """
-        cs = self.host.thermostat_state()
+        cs = self.host.hass.states.get(self.host.controlled_thermostat())
         if cs is None or resolution.target is None:
             return False
         unit = self.host.config.get("temp_unit", "fahrenheit")

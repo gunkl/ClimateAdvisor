@@ -96,7 +96,7 @@ def holds_for(share: lg.Share) -> tuple[SafetyHold | None, SafetyHold | None]:
 
 def thermostats_answer(coordinator: ClimateAdvisorCoordinator) -> bool:
     """Whether at least one thermostat of the zone responds."""
-    router = coordinator._source_router()
+    router = coordinator.sources.router
     entities = router.sources if router is not None else (coordinator.config.get("climate_entity"),)
     states = [coordinator.hass.states.get(e) for e in entities if e]
     return any(s is not None and not is_unavailable_state(s.state) for s in states)
@@ -298,9 +298,9 @@ class LinkedGroupRunner:
             views,
             links,
             house=self.house,
-            policy=self._main._backup_policy(),
-            delay_s=self._main._backup_delay_s(),
-            margin_f=self._main._backup_margin_f(),
+            policy=self._main.sources.backup_policy(),
+            delay_s=self._main.sources.backup_delay_s(),
+            margin_f=self._main.sources.backup_margin_f(),
             back_s=switch_back_delay_s(self._main.config),
             now=now,
         )

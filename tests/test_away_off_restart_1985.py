@@ -40,7 +40,7 @@ def _read(coord, hass, scheduler, temp, *, entity=DAIKIN, modes=None, wait=1, st
             attrs["current_temperature"] = temp
         hass.states.async_set(entity, live, attrs)
         scheduler.advance_by(1)
-        asyncio.run(coord._async_source_hold_check("test"))
+        asyncio.run(coord.sources.async_hold_check("test"))
         scheduler.advance_by(wait)
 
 
@@ -282,7 +282,7 @@ def test_vacation_only_keeps_the_away_temperatures_when_away():
     coord, hass, scheduler = _one(away_strategy_main=RESTART_VAC)
     _occupancy(coord, scheduler, "away")
     ae = coord.automation_engine
-    assert ae.full_off_now() == frozenset() and ae.away_off_view() is None and coord.away_off_warnings() == []
+    assert ae.full_off_now() == frozenset() and ae.away_off_view() is None and coord.away_off.warnings() == []
 
 
 def test_the_away_timer_comes_first():
@@ -436,7 +436,7 @@ def _house(*, two: bool, celsius: bool = False, short_f: float = 0.0, hours: int
                 attrs["hvac_action"] = ("heating" if heating else "idle") if mode[e] == "heat" else "off"
                 hass.states.async_set(e, mode[e], {**attrs, "current_temperature": show(room)})
             scheduler.advance_by(1)
-            asyncio.run(coord._async_source_hold_check("house"))
+            asyncio.run(coord.sources.async_hold_check("house"))
             scheduler.advance_by(179)
     return runs, offs[1:]
 
@@ -474,7 +474,7 @@ def test_an_outage_starts_it_only_past_the_safe_temperature_and_says_so_once():
     with scheduler.installed():
         hass.states.async_set(DAIKIN, "unavailable", {})
         scheduler.advance_by(30)
-        assert coord.source_outage_view()["low_f"] == 60.0
+        assert coord.sources.outage_view()["low_f"] == 60.0
         scheduler.advance_by(870)
     _read(coord, hass, scheduler, 65.0, entity=BOILER, state="off", wait=1800)
     assert _starts(hass, BOILER, start) == []
@@ -524,30 +524,30 @@ def test_both_restart_together_past_the_limit():
 def test_the_triangle_names_what_only_home_assistant_protects():
     coord, hass, scheduler = _one(away_strategy_main=RESTART)
     _occupancy(coord, scheduler, "vacation")
-    (msg,) = coord.away_off_warnings()
+    (msg,) = coord.away_off.warnings()
     assert i18n.render_en(msg) == (
         "If Home Assistant or Wi-Fi is down, nothing restarts the thermostat, so nothing protects the home from "
         "freezing or overheating."
     )
     assert _away_off_warnings_payload(coord) == [msg.to_wire()]
     _read(coord, hass, scheduler, 59.0, state="off")
-    assert coord.away_off_warnings() == []  # it runs and holds the limit by itself
+    assert coord.away_off.warnings() == []  # it runs and holds the limit by itself
 
 
 def test_the_triangle_for_completely_off_names_the_side():
     coord, hass, scheduler = _one(away_strategy_main=FULL)
     _occupancy(coord, scheduler, "vacation")
-    assert [i18n.render_en(m) for m in coord.away_off_warnings()] == [
+    assert [i18n.render_en(m) for m in coord.away_off.warnings()] == [
         "The system will not protect the home from freezing or overheating while nobody is home."
     ]
     coord, hass, scheduler = _two(away_strategy_main=FULL)  # the boiler still heats: only cooling is lost
     _occupancy(coord, scheduler, "vacation")
-    assert [i18n.render_en(m) for m in coord.away_off_warnings()] == [
+    assert [i18n.render_en(m) for m in coord.away_off.warnings()] == [
         "The system will not protect the home from overheating while nobody is home."
     ]
     coord, hass, scheduler = _two(away_strategy_second=FULL)  # the Daikin does both
     _occupancy(coord, scheduler, "vacation")
-    assert coord.away_off_warnings() == []
+    assert coord.away_off.warnings() == []
 
 
 def test_the_activity_rows_say_off_then_restarted_and_why():

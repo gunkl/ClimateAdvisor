@@ -94,7 +94,7 @@ class TestCoordinator:
         c.config = dict(cfg)
         states = {OUT: SimpleNamespace(state=value), MAIN: SimpleNamespace(attributes={"hvac_action": action})}
         c.hass = SimpleNamespace(states=SimpleNamespace(get=states.get))
-        c._chart_source_entity = lambda: MAIN
+        c.sources.chart_entity = lambda: MAIN
         c._chart_log = SimpleNamespace(last_entry=lambda: {"heat_out": 0.4})
         rows: list[tuple] = []
 

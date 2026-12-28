@@ -175,7 +175,7 @@ class Env:
         coord._coast_candidates = {"heat": {"off_dt": T0}}
         coord._swing_candidates = {"heat": {"ts": T0.isoformat()}}
         coord._pending_observations = {"hvac_heat": {"obs_id": "a"}}
-        coord._cycle_gap = MagicMock()
+        coord.cycles.gap = MagicMock()
         coord._spawn = MagicMock()
         coord._async_save_state = MagicMock(return_value="save-coro")
         coord._shut_down = False
@@ -239,7 +239,7 @@ def test_learning_inputs_read_nothing_while_excluded():
     env.coord._get_indoor_temp_with_provenance = lambda: reading  # type: ignore[method-assign]
     with patch(f"{COORD}.dt_util.now", return_value=T0):
         assert env.coord._learning_indoor_f() is None
-        assert env.coord._cycle_indoor_f() == 68.0  # the recorder still sees the real reading, flagged excluded
+        assert env.coord.cycles.indoor_f() == 68.0  # the recorder still sees the real reading, flagged excluded
         env.coord._thermal_learning.turn_on(T0)
         assert env.coord._learning_indoor_f() is None  # the tail
     with patch(f"{COORD}.dt_util.now", return_value=_at(61)):
@@ -247,7 +247,7 @@ def test_learning_inputs_read_nothing_while_excluded():
     recal = Env(recal=True)
     recal.coord._get_indoor_temp_with_provenance = lambda: reading  # type: ignore[method-assign]
     with patch(f"{COORD}.dt_util.now", return_value=T0):
-        assert recal.coord._learning_indoor_f() is None and recal.coord._cycle_indoor_f() is None
+        assert recal.coord._learning_indoor_f() is None and recal.coord.cycles.indoor_f() is None
 
 
 def test_switch_off_pauses_closes_windows_announces_and_saves():
@@ -262,7 +262,7 @@ def test_switch_off_pauses_closes_windows_announces_and_saves():
         and env.coord._pending_observations == {}
     )
     # a distinct cut reason: the recorder must not claim the thermostat went unavailable
-    env.coord._cycle_gap.assert_called_once_with("learning_excluded")
+    env.coord.cycles.gap.assert_called_once_with("learning_excluded")
     env.coord._append_occupancy_chart_row.assert_called_once_with(None)  # a marked row at the moment of the pause
     env.coord._spawn.assert_called_once_with("save-coro")
     env.run(env.coord.async_set_thermal_learning(False))  # a repeat does nothing
@@ -418,37 +418,37 @@ def test_coast_feed_drops_open_windows_while_excluded():
 def test_cycle_recorder_stamps_the_excluded_flag_only_for_pause_and_learning_off():
     for kw, want in ((dict(paused=True), True), (dict(learning=False), True), (dict(recal=True), False), ({}, False)):
         env = Env(**kw)
-        env.coord._cycle_recorder = MagicMock()
-        env.coord._cycles_enabled = lambda: True  # type: ignore[method-assign]
-        env.coord._cycle_flag_state = lambda: (False, False, False)  # type: ignore[method-assign]
-        env.coord._cycle_collect = MagicMock()
+        env.coord.cycles.recorder = MagicMock()
+        env.coord.cycles.enabled = lambda: True  # type: ignore[method-assign]
+        env.coord.cycles._flag_state = lambda: (False, False, False)  # type: ignore[method-assign]
+        env.coord.cycles._collect = MagicMock()
         with env.patches()[0]:
-            env.coord._cycle_flags()
-        assert env.coord._cycle_recorder.flags.call_args.kwargs == {"excluded": want}, kw
+            env.coord.cycles.flags()
+        assert env.coord.cycles.recorder.flags.call_args.kwargs == {"excluded": want}, kw
 
 
 def test_cycle_refits_wait_while_blocked_and_run_when_not():
     for env, due in ((Env(), ["heat"]), (Env(paused=True), []), (Env(learning=False), [])):
-        env.coord._cycle_pending = {"heat": {"n": 3, "eligible": 3}}
-        env.coord._cycle_last_refit = {}
+        env.coord.cycles._pending = {"heat": {"n": 3, "eligible": 3}}
+        env.coord.cycles._last_refit = {}
         env.coord.learning = SimpleNamespace(_state=SimpleNamespace(thermal_model_cache={}))
         with env.patches()[0]:
-            assert env.coord._cycle_refit_due_modes(T0.timestamp()) == due
+            assert env.coord.cycles._refit_due_modes(T0.timestamp()) == due
 
 
 def test_cycle_startup_refit_is_skipped_while_paused():
     for env, ran in ((Env(), True), (Env(paused=True), False)):
         c = env.coord
-        c._cycle_lock = lambda: asyncio.Lock()  # type: ignore[method-assign]
-        c._cycle_store = MagicMock()
-        c._cycle_store.has_cycles.return_value = True
-        c._cycle_pending, c._cycle_last_refit = {}, {}
-        c._cycle_refit = AsyncMock()
-        c._cycle_save_due = lambda ts: False  # type: ignore[method-assign]
+        c.cycles._lock = lambda: asyncio.Lock()  # type: ignore[method-assign]
+        c.cycles.store = MagicMock()
+        c.cycles.store.has_cycles.return_value = True
+        c.cycles._pending, c.cycles._last_refit = {}, {}
+        c.cycles._refit = AsyncMock()
+        c.cycles._save_due = lambda ts: False  # type: ignore[method-assign]
         c._executor_job = AsyncMock()
         c.learning = SimpleNamespace(_state=SimpleNamespace(thermal_model_cache={}))
-        env.run(c._cycle_process([], startup=True))
-        assert c._cycle_refit.await_count == (2 if ran else 0)
+        env.run(c.cycles._process([], startup=True))
+        assert c.cycles._refit.await_count == (2 if ran else 0)
 
 
 def _v4_env(**kw):
@@ -462,11 +462,11 @@ def _v4_env(**kw):
     c._v4_run_fit = MagicMock(return_value=SimpleNamespace(close=MagicMock()))
     c._v4_night_replay_task = MagicMock(return_value=SimpleNamespace(close=MagicMock()))
     c._spawn = MagicMock(return_value="task")
-    c._emitter_active = lambda: True  # type: ignore[method-assign]
-    c._emitter_store = MagicMock()
-    c._emitter_fit_running = False
-    c._emitter_fit_pending = None
-    c._emitter_run_fit = MagicMock(return_value=SimpleNamespace(close=MagicMock()))
+    c.emitter.active = lambda: True  # type: ignore[method-assign]
+    c.emitter.store = MagicMock()
+    c.emitter.fit_running = False
+    c.emitter._fit_pending = None
+    c.emitter._run_fit = MagicMock(return_value=SimpleNamespace(close=MagicMock()))
     return env
 
 
@@ -483,7 +483,7 @@ def test_no_v4_refit_of_any_kind_while_paused_or_learning_is_off(kw):
         ):  # the nightly timer, first fit, retry and display fit
             assert c._v4_start_fit(reason) is False
         assert c._v4_start_night_replay("night_replay") is False
-        assert c._emitter_start_fit("nightly") is False
+        assert c.emitter.start_fit("nightly") is False
     c._spawn.assert_not_called()
     assert c._v4_last_fit_attempt is None  # nothing stamped: the first fit after the pause is prompt
     c._v4_stamp_attempt.assert_not_called()
@@ -497,13 +497,13 @@ def test_the_same_v4_and_emitter_fits_run_when_learning_is_on():
         c._v4_fit_running = False
         assert c._v4_start_night_replay("night_replay") is True
         c._v4_night_replay_running = False
-        assert c._emitter_start_fit("nightly") is True
+        assert c.emitter.start_fit("nightly") is True
 
 
 def test_the_nightly_timer_skips_both_fits_while_paused():
     env = _v4_env(paused=True)
     c = env.coord
-    c._emitter_start_fit = MagicMock(wraps=c._emitter_start_fit)
+    c.emitter.start_fit = MagicMock(wraps=c.emitter.start_fit)
     with patch(f"{COORD}.v4_shadow.predictor_available", return_value=True), env.patches()[0]:
         env.run(c._v4_nightly_fit())
     c._spawn.assert_not_called()

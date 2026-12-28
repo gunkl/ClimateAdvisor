@@ -6,7 +6,7 @@ opposite edge). An Away pre-heat to 63 F read 60-63 F, so a house at 70 F, well 
 uncomfortable. During a bank a minute now counts only when the house is outside BOTH the hold (what the thermostat
 is told, ``tou_bank_band()``) and the schedule band (home / sleep / Away / Vacation): a pre-cool pulling the house
 from 74 F toward 68 F is inside the 68-76 F comfort range, so the person is comfortable and those minutes must not
-feed the ``comfort_violations`` suggestion. The score reads the CONTROL source ``_tou_bank_in_force()``, never the
+feed the ``comfort_violations`` suggestion. The score reads the CONTROL source ``tou.bank_in_force()``, never the
 display resolver. Score only: no thermostat write.
 """
 
@@ -63,7 +63,7 @@ class TestBankBands:
 
     def test_a_fault_falls_back(self) -> None:
         coord = _scored()
-        coord._tou_bank_in_force = MagicMock(side_effect=RuntimeError("boom"))
+        coord.tou.bank_in_force = MagicMock(side_effect=RuntimeError("boom"))
         assert coord._comfort_score_bank_bands(NOW) is None
 
     def test_celsius_install_scores_in_internal_fahrenheit(self) -> None:

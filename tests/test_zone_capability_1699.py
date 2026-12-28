@@ -981,7 +981,7 @@ def test_coordinator_tou_bank_in_a_locked_family_owns_nothing():
     from custom_components.climate_advisor.scheduler import TOUPhase
 
     coord, hass, scheduler, _ = _coordinator({"cool_lockout_outdoor_temp": 60.8})
-    coord._tou_phase_resolution = SimpleNamespace(
+    coord.tou._phase = SimpleNamespace(
         phase=TOUPhase.PRECONDITIONING,
         mode="cool",
         target=68.0,
@@ -991,11 +991,11 @@ def test_coordinator_tou_bank_in_a_locked_family_owns_nothing():
         window_end=NOW + timedelta(hours=5),
     )
     with scheduler.installed():
-        assert coord._tou_bank_owns_setpoint() is True
-        assert coord._tou_bank_in_force(NOW) is not None
+        assert coord.tou.bank_owns_setpoint() is True
+        assert coord.tou.bank_in_force(NOW) is not None
         coord.automation_engine.update_outdoor_temp(44.6)
-        assert coord._tou_bank_owns_setpoint() is False  # the band pass writes the band edge
-        assert coord._tou_bank_in_force(NOW) is None  # current_hold shows the schedule band
+        assert coord.tou.bank_owns_setpoint() is False  # the band pass writes the band edge
+        assert coord.tou.bank_in_force(NOW) is None  # current_hold shows the schedule band
 
 
 def test_tou_suppression_logged_once_per_window(caplog):

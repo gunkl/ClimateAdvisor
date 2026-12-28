@@ -40,6 +40,9 @@ _HANDLE_RETURNING = {
     # Issue #1580: the latch-aware guards every engine/coordinator timer now goes through (same handle contract)
     "_call_later",
     "_track_point_in_time",
+    # the same guards as a zone part reaches them (``ZoneHost``)
+    "call_later",
+    "call_at",
 }
 # Issue #1580: the guards themselves pass the caller's (already zone-wrapped) callback through to HA.
 _TIMER_GUARD_FUNCTIONS = {"_call_later", "_track_point_in_time"}
@@ -89,8 +92,22 @@ def _is_services_async_call(call: ast.Call) -> bool:
     )
 
 
+# The latch check and the name ``ZoneHost`` gives it (test_the_hosts_latch_check_is_the_real_one).
+_LATCH_CHECKS = ("_refuse_if_shut_down", "refuse_if_shut_down")
+
+
 def _calls_latch(fn: ast.AST) -> bool:
-    return any(isinstance(n, ast.Call) and _call_name(n) == "_refuse_if_shut_down" for n in ast.walk(fn))
+    return any(isinstance(n, ast.Call) and _call_name(n) in _LATCH_CHECKS for n in ast.walk(fn))
+
+
+def test_the_hosts_latch_check_is_the_real_one():
+    """A part asks ``host.refuse_if_shut_down``: it must be the engine's latch check, asked about the coordinator."""
+    tree = ast.parse((_PKG / "zone_part.py").read_text(encoding="utf-8"))
+    host = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "ZoneHost")
+    fn = next(n for n in host.body if isinstance(n, ast.FunctionDef) and n.name == "refuse_if_shut_down")
+    returned = fn.body[-1]
+    assert isinstance(returned, ast.Return)
+    assert ast.unparse(returned.value).startswith("_refuse_if_shut_down(self._c, action")
 
 
 def _service_call_sites(filename: str):
@@ -230,8 +247,8 @@ _BARE_TASK_RATCHET = {
     ("coordinator.py", "_on_post_grace_fan_check"): 1,
     ("coordinator.py", "_on_startup_coalesce_timer"): 1,
     ("coordinator.py", "_schedule_retry"): 1,
-    ("coordinator.py", "_tou_av_window_start"): 1,
     ("coordinator.py", "_update_comfort_stall"): 2,
+    ("time_of_use_live.py", "_tou_av_window_start"): 1,
 }
 
 

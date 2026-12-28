@@ -535,7 +535,7 @@ def _emitter_source(tau_e=1.0, confidence="ok"):
     from tools.sim_harness.scenario_model import emitter_model_from_spec
 
     model = emitter_model_from_spec({"confidence": confidence, "house": {"q_h": 5, "tau_e": tau_e}})
-    return SimpleNamespace(_emitter_store=SimpleNamespace(model=model)), model
+    return SimpleNamespace(emitter=SimpleNamespace(store=SimpleNamespace(model=model))), model
 
 
 class TestEmitterReaders:

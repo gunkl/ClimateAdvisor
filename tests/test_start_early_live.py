@@ -134,7 +134,7 @@ def test_nothing_is_planned_for_an_empty_house(mode):
         ("manual", lambda c: setattr(c.automation_engine, "_manual_override_active", True)),
         ("window", lambda c: setattr(c, "_any_sensor_open", lambda: True)),
         ("fireplace", lambda c: setattr(c.automation_engine, "fireplace_hold_active", lambda: True)),
-        ("high_cost", lambda c: setattr(c, "_tou_peak_now", lambda _now: SimpleNamespace(adjusts=True))),
+        ("high_cost", lambda c: setattr(c.tou, "peak_at", lambda _now: SimpleNamespace(adjusts=True))),
     ],
 )
 def test_it_waits_while_something_else_comes_first(why, arrange):
@@ -177,7 +177,7 @@ def test_a_high_cost_period_moves_the_start_to_its_end():
 
     def _zone(schedule):
         zone = Zone({"schedules": [schedule]})
-        zone.c._tou_kept_schedules = zone.c._stored_schedules([schedule])  # as each update cycle leaves them
+        zone.c.tou._schedules = zone.c.tou._stored_schedules([schedule])  # as each update cycle leaves them
         return zone
 
     zone = _zone(peak)
@@ -188,7 +188,7 @@ def test_a_high_cost_period_moves_the_start_to_its_end():
 
 def test_a_side_the_zone_cannot_use_never_starts():
     zone = Zone()
-    zone.c._tou_bank_family_allowed = lambda _mode: False
+    zone.c.tou.bank_allowed = lambda _mode: False
     assert zone.resolve() is None
 
 
@@ -245,7 +245,7 @@ def test_the_setting_applies_at_once():
     zone = Zone(_awake(awake_start_early=False), start=START.replace(hour=3), indoor=64.0)
     assert not zone.early.asked_for
     spawned = []
-    zone.c._spawn = lambda coro: (spawned.append(1), coro.close())
+    zone.c._spawn = lambda coro, background=False: (spawned.append(1), coro.close())
     zone.early.apply_setting({"awake_start_early": False})
     assert spawned == []
     zone.early.apply_setting({"awake_start_early": True})

@@ -128,7 +128,7 @@ def test_back_within_the_wait_sends_nothing_to_the_backup():
         scheduler.advance_by(40)
         _back(hass, scheduler)
         assert coord.automation_engine.source_router.holds() == ()
-        assert coord._source_failover_unsubs == {}
+        assert coord.sources._failover_unsubs == {}
         scheduler.advance_by(300)
     assert _to(hass, BOILER, n) == []
     assert _takeover_notices(hass, n) == []
@@ -160,7 +160,7 @@ def test_after_the_wait_the_backup_takes_over_and_the_user_is_told_once():
     assert engine.climate_entity == DAIKIN
     assert _to(hass, BOILER, k).count(("set_hvac_mode", "off", None)) == 1
     assert hass.states.get(BOILER).state == "off"
-    assert coord._source_outage_notices == {}
+    assert coord.sources.outage_notices == {}
 
 
 def test_the_notice_is_sent_once_per_outage_and_again_for_the_next():
@@ -170,7 +170,7 @@ def test_the_notice_is_sent_once_per_outage_and_again_for_the_next():
     with scheduler.installed():
         _drop(hass, scheduler)
         scheduler.advance_by(130)
-        asyncio.run(coord._async_source_failover_check(DAIKIN)(None))  # a second run of the check: no new notice
+        asyncio.run(coord.sources._failover_check(DAIKIN)(None))  # a second run of the check: no new notice
         scheduler.advance_by(5)
         assert len(_takeover_notices(hass, n)) == 1
         _back(hass, scheduler)
@@ -197,7 +197,7 @@ def test_the_delay_is_read_within_its_limits(stored, expected):
     coord, _hass, _scheduler, _ = _zone()
     if stored is not None:
         coord.config["backup_takeover_delay_seconds"] = stored
-    assert coord._backup_delay_s() == expected
+    assert coord.sources.backup_delay_s() == expected
 
 
 def test_each_new_outage_restarts_the_wait():
@@ -227,10 +227,10 @@ def test_a_restart_with_the_thermostat_offline_waits_too():
     router = engine.source_router
     hold = router.hold(BOILER, sr.HOLD_TAKEOVER)
     assert hold is not None and hold.stands_in_for == DAIKIN  # held from setup
-    assert DAIKIN in coord._source_failover_unsubs
+    assert DAIKIN in coord.sources._failover_unsubs
     n = len(hass.action_log)
     with scheduler.installed():
-        asyncio.run(coord._async_reroute_heat_sources("start"))  # the startup re-route honours the hold
+        asyncio.run(coord.sources.async_reroute("start"))  # the startup re-route honours the hold
         asyncio.run(engine._set_temperature(69.0, reason="the day's plan", mode="heat"))
         scheduler.advance_by(60)
         assert engine.climate_entity == DAIKIN
@@ -247,13 +247,13 @@ def test_a_thermostat_with_no_state_at_start_holds_the_backup_until_it_reports()
     with scheduler.installed():
         hass.states._states.pop(DAIKIN, None)  # the Daikin's integration has not loaded yet
         router.lead = None
-        coord._arm_source_outages_at_start()
+        coord.sources._arm_outages_at_start()
         assert router.hold(BOILER, sr.HOLD_TAKEOVER) is not None
         n = len(hass.action_log)
         # the Daikin's integration loads later and reports for the first time: the hold and the wait end
         hass.states.async_set(DAIKIN, "off", {"hvac_modes": SPLIT_MODES, "current_temperature": 66.0})
         scheduler.advance_by(200)
-    assert router.holds() == () and coord._source_failover_unsubs == {}
+    assert router.holds() == () and coord.sources._failover_unsubs == {}
     assert _to(hass, BOILER, n) == []
 
 
@@ -261,13 +261,13 @@ def test_a_backup_already_running_at_start_is_not_held():
     coord, hass, scheduler, _ = _zone(daikin="unavailable", boiler="heat")
     router = coord.automation_engine.source_router
     router.clear_hold(BOILER, sr.HOLD_TAKEOVER)
-    coord._cancel_source_failover()
-    coord._arm_source_outages_at_start()  # setup again, now that the boiler shows Heat
+    coord.sources._cancel_failover()
+    coord.sources._arm_outages_at_start()  # setup again, now that the boiler shows Heat
     assert router.holds() == ()
-    assert coord._source_failover_unsubs == {}
+    assert coord.sources._failover_unsubs == {}
     n = len(hass.action_log)
     with scheduler.installed():
-        asyncio.run(coord._async_reroute_heat_sources("start"))
+        asyncio.run(coord.sources.async_reroute("start"))
         scheduler.advance_by(5)
     assert ("set_hvac_mode", "off", None) not in _to(hass, BOILER, n)  # a running boiler is not stopped
     assert hass.states.get(BOILER).state == "heat"
@@ -284,7 +284,7 @@ def test_choosing_the_backup_explicitly_runs_it_at_once():
         with scheduler.installed():
             _drop(hass, scheduler)
             scheduler.advance_by(10)
-            assert coord.apply_heat_source(choice) is True
+            assert coord.sources.apply_heat_source(choice) is True
             scheduler.advance_by(5)
         assert BOILER in engine.source_router.active, choice
         assert hass.states.get(BOILER).state == "heat", choice
@@ -324,7 +324,7 @@ def test_the_source_not_in_use_going_out_re_routes_at_once_as_before():
     with scheduler.installed():
         _drop(hass, scheduler, BOILER)
         assert coord.automation_engine.source_router.holds() == ()
-        assert coord._source_failover_unsubs == {}
+        assert coord.sources._failover_unsubs == {}
     assert coord.automation_engine.climate_entity == DAIKIN
 
 
@@ -335,8 +335,8 @@ def test_a_delay_change_mid_wait_re_arms_for_the_time_left():
     with scheduler.installed():
         _drop(hass, scheduler)
         scheduler.advance_by(100)
-        assert coord.apply_backup_takeover({"backup_takeover_delay_seconds": 180}) is True
-        assert coord.apply_backup_takeover({"backup_takeover_delay_seconds": 180}) is False  # unchanged
+        assert coord.sources.apply_backup_takeover({"backup_takeover_delay_seconds": 180}) is True
+        assert coord.sources.apply_backup_takeover({"backup_takeover_delay_seconds": 180}) is False  # unchanged
         scheduler.advance_by(75)
         assert engine.climate_entity == DAIKIN  # 176 s of 180
         scheduler.advance_by(10)
@@ -347,15 +347,15 @@ def test_a_delay_change_mid_wait_re_arms_for_the_time_left():
     with scheduler.installed():
         _drop(hass, scheduler)
         scheduler.advance_by(200)
-        coord.apply_backup_takeover({"backup_takeover_delay_seconds": 60})
+        coord.sources.apply_backup_takeover({"backup_takeover_delay_seconds": 60})
         scheduler.advance_by(2)
     assert coord.automation_engine.climate_entity == BOILER
 
 
 def test_clearing_the_delay_returns_to_the_default():
     coord, _hass, _scheduler, _ = _zone(delay_s=600)
-    assert coord.apply_backup_takeover({}) is True
-    assert "backup_takeover_delay_seconds" not in coord.config and coord._backup_delay_s() == 120.0
+    assert coord.sources.apply_backup_takeover({}) is True
+    assert "backup_takeover_delay_seconds" not in coord.config and coord.sources.backup_delay_s() == 120.0
 
 
 def test_a_failing_re_arm_never_breaks_the_settings_save(monkeypatch):
@@ -367,14 +367,14 @@ def test_a_failing_re_arm_never_breaks_the_settings_save(monkeypatch):
         def boom(*_a, **_k):
             raise RuntimeError("timer")
 
-        monkeypatch.setattr(coord, "_arm_source_failover", boom)
-        assert coord.apply_backup_takeover({"backup_takeover_delay_seconds": 300}) is True
+        monkeypatch.setattr(coord.sources, "_arm_failover", boom)
+        assert coord.sources.apply_backup_takeover({"backup_takeover_delay_seconds": 300}) is True
 
 
 def test_apply_backup_takeover_without_a_config_dict_does_nothing():
     coord, _hass, _scheduler, _ = _zone()
     coord.config = None
-    assert coord.apply_backup_takeover({"backup_takeover_delay_seconds": 300}) is False
+    assert coord.sources.apply_backup_takeover({"backup_takeover_delay_seconds": 300}) is False
 
 
 def test_observe_only_sends_nothing():
@@ -406,13 +406,13 @@ def test_a_one_thermostat_zone_is_untouched():
     coord, hass, scheduler, _ = build_headless_coordinator(
         config={"fan_mode": "disabled"}, climate_entity=DAIKIN, start_time=NOW, skip_startup_coalesce=True
     )
-    assert coord._source_router() is None
-    coord._arm_source_outages_at_start()
+    assert coord.sources.router is None
+    coord.sources._arm_outages_at_start()
     with scheduler.installed():
         hass.states.async_set(DAIKIN, "unavailable", {})
         scheduler.advance_by(200)
-    assert coord._source_failover_unsubs == {} and coord._takeover_hold_for(DAIKIN) is None
-    assert coord._hold_backup_for(DAIKIN, NOW) is False
+    assert coord.sources._failover_unsubs == {} and coord.sources._takeover_hold_for(DAIKIN) is None
+    assert coord.sources._hold_backup_for(DAIKIN, NOW) is False
 
 
 def test_two_zones_hold_only_their_own_backup():
@@ -444,7 +444,7 @@ def test_the_update_listener_applies_a_saved_delay():
     coordinator = MagicMock()
     entry = SimpleNamespace(data={"backup_takeover_delay_seconds": 300}, runtime_data=coordinator)
     asyncio.run(_async_apply_schedule_times(MagicMock(), entry))
-    coordinator.apply_backup_takeover.assert_called_once_with(entry.data)
+    coordinator.sources.apply_backup_takeover.assert_called_once_with(entry.data)
 
 
 def test_the_delay_alone_is_a_live_setting():
@@ -536,15 +536,15 @@ def test_the_settings_save_logs_the_backup_takeover_as_live(caplog):
 
 def test_the_failover_check_without_a_router_or_after_recovery_does_nothing():
     coord, hass, scheduler, _ = _zone()
-    coord._async_reroute_heat_sources = AsyncMock(return_value=True)
+    coord.sources.async_reroute = AsyncMock(return_value=True)
     with scheduler.installed():
-        asyncio.run(coord._async_source_failover_check(DAIKIN)(None))  # the Daikin responds: nothing
-    coord._async_reroute_heat_sources.assert_not_called()
+        asyncio.run(coord.sources._failover_check(DAIKIN)(None))  # the Daikin responds: nothing
+    coord.sources.async_reroute.assert_not_called()
     coord.automation_engine.__dict__["_source_router"] = None
     with scheduler.installed():
-        asyncio.run(coord._async_authorize_takeover(DAIKIN, cause="wait_over"))
-    assert coord._hold_backup_for(DAIKIN, NOW) is False
-    assert coord._note_source_availability(SimpleNamespace(data={"entity_id": DAIKIN})) == []
+        asyncio.run(coord.sources._async_authorize_takeover(DAIKIN, cause="wait_over"))
+    assert coord.sources._hold_backup_for(DAIKIN, NOW) is False
+    assert coord.sources._note_availability(SimpleNamespace(data={"entity_id": DAIKIN})) == []
 
 
 def test_a_router_already_planned_during_setup_is_re_planned_with_the_start_hold():
@@ -554,11 +554,11 @@ def test_a_router_already_planned_during_setup_is_re_planned_with_the_start_hold
     engine = coord.automation_engine
     router = engine.source_router
     router.clear_hold(BOILER, sr.HOLD_TAKEOVER)
-    coord._cancel_source_failover()
+    coord.sources._cancel_failover()
     router.initialize("main", engine._source_views(router))
     assert router.lead == BOILER
     n = len(hass.action_log)
-    coord._arm_source_outages_at_start()
+    coord.sources._arm_outages_at_start()
     assert router.lead == DAIKIN and router.hold(BOILER, sr.HOLD_TAKEOVER) is not None
     assert hass.action_log[n:] == []
 
@@ -567,26 +567,26 @@ def test_no_hold_when_the_backup_already_runs_or_does_not_stand_in():
     coord, hass, scheduler, _ = _zone()
     router = coord.automation_engine.source_router
     router.active, router.lead = (BOILER,), BOILER  # the boiler already does the job (e.g. cooling routed to it)
-    assert coord._hold_backup_for(DAIKIN, NOW) is False
+    assert coord.sources._hold_backup_for(DAIKIN, NOW) is False
     router.active = ()  # Off job, the boiler leads: nothing to stand in for
-    assert coord._hold_backup_for(DAIKIN, NOW) is False
+    assert coord.sources._hold_backup_for(DAIKIN, NOW) is False
     assert router.holds() == ()
     other = SimpleNamespace(data={"entity_id": "climate.elsewhere", "old_state": None, "new_state": None})
-    assert coord._note_source_availability(other) == []
+    assert coord.sources._note_availability(other) == []
 
 
 def test_a_thermostat_first_reporting_unavailable_changes_nothing_and_one_notice_per_outage():
     coord, hass, scheduler, _ = _zone()
-    coord._async_reroute_heat_sources = AsyncMock(return_value=True)
+    coord.sources.async_reroute = AsyncMock(return_value=True)
     event = SimpleNamespace(
         data={"entity_id": DAIKIN, "old_state": None, "new_state": SimpleNamespace(state="unavailable")}
     )
     with scheduler.installed():
-        asyncio.run(coord._async_source_availability_changed(event))
+        asyncio.run(coord.sources._async_availability_changed(event))
         n = len(hass.action_log)
-        coord._notify_takeover_once(DAIKIN, BOILER)
-        coord._notify_takeover_once(DAIKIN, BOILER)
+        coord.sources._notify_takeover_once(DAIKIN, BOILER)
+        coord.sources._notify_takeover_once(DAIKIN, BOILER)
         scheduler.advance_by(5)
-    coord._async_reroute_heat_sources.assert_not_called()
-    assert coord._source_failover_unsubs == {}
+    coord.sources.async_reroute.assert_not_called()
+    assert coord.sources._failover_unsubs == {}
     assert len(_takeover_notices(hass, n)) == 1

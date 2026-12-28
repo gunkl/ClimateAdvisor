@@ -1323,13 +1323,13 @@ Accepted cost (the same as #1232's "same value"): an occupant who, as the first 
 never showed, sets exactly CA's value is read as the echo. The plan already holds that temperature, so there is nothing
 to override. No activity-log row is added: the `setpoint_rejected` row stays as history.
 
-*Second thermostat (Issue #1546).* The source not in use (`coordinator._async_other_source_changed`) used only the
+*Second thermostat (Issue #1546).* The source not in use (`coordinator.sources._async_other_changed`) used only the
 router's 120 s windows (`SourceRouter.wrote_recently`, `is_own_echo`), so a late echo there started that source's
 manual-change grace. A setpoint change there now also asks `recognise_own_setpoint_echo(..., entity_id=<that
 source>)` (the engine remembers every routed write per entity), and a mode change also asks
 `SourceRouter.is_late_own_echo`: the last mode sent to that source, when it is the first mode change the source
 reports since (`_unanswered_mode`, cleared by `note_shown_mode` on every mode change of either thermostat in
-`_async_source_state_changed`).
+`sources._async_state_changed`).
 
 *Mirror audit.* Mode writes on the thermostat in use: the plain mode-override branch already compares a new mode with
 CA's LAST commanded mode with no time limit (`ca_expected_mode`), so a late echo of CA's last mode was never an

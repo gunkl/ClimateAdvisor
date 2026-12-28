@@ -129,8 +129,8 @@ class TestResolver:
 
 def _coord(occupancy: str = OCCUPANCY_AWAY, step: object = None) -> ClimateAdvisorCoordinator:
     coord = _build_coordinator(occupancy)
-    coord._tou_av_frozen = None
-    coord._tou_precondition_sticky = None
+    coord.tou._away_frozen = None
+    coord.tou._bank_sticky = None
     coord._last_outdoor_temp = 90.0
     coord.control_thermal_model = lambda _m: dict(_MODEL)
     attrs = {} if step is None else {"target_temp_step": step}
@@ -144,18 +144,18 @@ def _cycle(coord, now: datetime, indoor: float):
         patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now),
         patch("custom_components.climate_advisor.coordinator.async_call_later", return_value=MagicMock()),
     ):
-        coord._resolve_tou_schedule_state()
-    return coord._tou_phase_resolution
+        coord.tou.resolve()
+    return coord.tou._phase
 
 
 class TestCoordinatorFreeze:
     def test_indoor_change_does_not_move_the_bank_or_the_widening(self):
         coord = _coord()
-        assert (_cycle(coord, _dt(14), 79.0).target, coord._tou_av_frozen.expansion_f) == (77.0, 2.0)
+        assert (_cycle(coord, _dt(14), 79.0).target, coord.tou._away_frozen.expansion_f) == (77.0, 2.0)
         assert _cycle(coord, _dt(15), 77.0).target == 77.0  # unfrozen: 76
         res = _cycle(coord, _dt(17), 77.0)  # inside the period
         assert res.expansion_f == 2.0  # unfrozen: 3
-        assert coord._tou_av_window.expansion_f == 2.0  # what the band write widens by
+        assert coord.tou._away_window.expansion_f == 2.0  # what the band write widens by
 
     def test_not_frozen_before_the_window_opens(self):
         coord = _coord()
@@ -163,13 +163,13 @@ class TestCoordinatorFreeze:
         # noticed 1 F/h could not hold 77 F against a 90 F outdoor); at 3 F/h the lead is ~77 min, so 12:00 is early.
         coord.control_thermal_model = lambda _m: {**_MODEL, "k_active_cool": -3.0}
         assert _cycle(coord, _dt(12), 79.0).phase == TOUPhase.NONE
-        assert coord._tou_av_frozen is None
+        assert coord.tou._away_frozen is None
 
     def test_window_end_drops_the_freeze(self):
         coord = _coord()
         _cycle(coord, _dt(14), 79.0)
         _cycle(coord, _dt(20, 30), 77.0)  # period over, the next one is outside the lookahead
-        assert coord._tou_av_frozen is None
+        assert coord.tou._away_frozen is None
         assert _cycle(coord, _dt(14, day=6), 77.0).target == 76.0  # the next window re-derives
 
     def test_occupancy_change_drops_the_freeze(self):
@@ -177,7 +177,7 @@ class TestCoordinatorFreeze:
         _cycle(coord, _dt(14), 79.0)
         coord._occupancy_mode = "home"
         _cycle(coord, _dt(14, 30), 77.0)
-        assert coord._tou_av_frozen is None
+        assert coord.tou._away_frozen is None
         coord._occupancy_mode = OCCUPANCY_AWAY
         assert _cycle(coord, _dt(15), 77.0).target == 76.0  # re-derived for the new away period
 
@@ -210,5 +210,5 @@ class TestHomeGuestUnchanged:
         coord = _coord(occupancy="home")
         coord.config["comfort_heat"] = 68.4
         res = _cycle(coord, _dt(15, 30), 76.0)
-        assert coord._tou_av_frozen is None and res.split_key is None
+        assert coord.tou._away_frozen is None and res.split_key is None
         assert res.target == 68.4

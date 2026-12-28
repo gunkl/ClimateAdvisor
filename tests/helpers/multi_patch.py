@@ -1,0 +1,21 @@
+"""One replacement for the same name in several modules (the coordinator and the zone parts import their own)."""
+
+from __future__ import annotations
+
+from typing import Any
+from unittest.mock import patch
+
+
+class MultiPatch:
+    """``patch`` for ``<module>.<name>`` in every module of the package given, started and stopped together."""
+
+    def __init__(self, modules: tuple[str, ...], name: str, new: Any) -> None:
+        self._patches = [patch(f"custom_components.climate_advisor.{m}.{name}", new) for m in modules]
+
+    def start(self) -> None:
+        for p in self._patches:
+            p.start()
+
+    def stop(self) -> None:
+        for p in reversed(self._patches):
+            p.stop()

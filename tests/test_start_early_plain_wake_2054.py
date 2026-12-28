@@ -191,7 +191,7 @@ def test_a_high_cost_period_comes_first(end, starts):
         "preheat_max": 68.0, "during_period": "lower",
     }  # fmt: skip
     zone = _zone(schedules=[peak])
-    zone.c._tou_kept_schedules = zone.c._stored_schedules([peak])
+    zone.c.tou._schedules = zone.c.tou._stored_schedules([peak])
     if starts:
         assert zone.one().start_at == WAKE.replace(hour=6, minute=0)
     else:

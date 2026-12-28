@@ -986,20 +986,20 @@ async def _async_apply_schedule_times(hass: HomeAssistant, entry: ClimateAdvisor
         if value:
             coordinator.apply_schedule_time(key, value)
     # Issue #1546: the heat source selector, saved in Settings or by the select entity, also applies live.
-    coordinator.apply_heat_source(entry.data.get(CONF_HEAT_SOURCE))
+    coordinator.sources.apply_heat_source(entry.data.get(CONF_HEAT_SOURCE))
     # Issue #1983: the backup takeover delay applies live too (a running wait is re-armed for the time left).
-    coordinator.apply_backup_takeover(entry.data)
-    coordinator.switch_back.apply_setting(entry.data)  # and the wait before switching back
+    coordinator.sources.apply_backup_takeover(entry.data)
+    coordinator.sources.switch_back.apply_setting(entry.data)  # and the wait before switching back
     # Issue #1985: each thermostat's "When away" choice applies live too (re-planned at once while nobody is home).
     coordinator.apply_away_strategy(entry.data)
     coordinator.apply_away_delay(entry.data)
     coordinator.apply_linked_settings(entry.data)  # Issue #1986: who goes first, what heats the house
     # Issue #1882: the fireplace blower option applies live too.
-    coordinator.apply_fireplace_blower_circulation(
+    coordinator.fireplace.apply_blower_circulation(
         entry.data.get(CONF_FIREPLACE_BLOWER_CIRCULATION, DEFAULT_FIREPLACE_BLOWER_CIRCULATION)
     )
     # Issue #1892: the fireplace heat-hold option applies live too (re-planned at once mid-fire).
-    coordinator.apply_fireplace_heat_hold(entry.data.get(CONF_FIREPLACE_HEAT_HOLD, DEFAULT_FIREPLACE_HEAT_HOLD))
+    coordinator.fireplace.apply_heat_hold(entry.data.get(CONF_FIREPLACE_HEAT_HOLD, DEFAULT_FIREPLACE_HEAT_HOLD))
     # Issue #1915: the comfort, away, sleep and vacation temperatures (Configure or their number entities) apply live.
     coordinator.apply_temperature_settings(entry.data)
 

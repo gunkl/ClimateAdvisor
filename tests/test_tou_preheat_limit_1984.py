@@ -205,7 +205,7 @@ class TestCoordinator:
         from unittest.mock import patch  # noqa: PLC0415
 
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
-            c._resolve_tou_schedule_state()
+            c.tou.resolve()
 
     def test_skip_is_recorded_once_and_draws_no_bank(self, caplog):
         from tests.test_tou_schedule_gates_1558_1565 import LEAD  # noqa: PLC0415
@@ -217,7 +217,7 @@ class TestCoordinator:
         events = [e for e in c._event_log if e.get("type") == "tou_bank_limited"]
         assert len(events) == 1 and events[0]["skipped"] is True and events[0]["target"] is None
         assert sum("TOU bank skipped" in r.message for r in caplog.records) == 1
-        assert c._tou_precondition_window_tuple() is None
+        assert c.tou.bank_window() is None
 
     def test_capped_bank_is_recorded_with_its_target(self):
         from tests.test_tou_schedule_gates_1558_1565 import LEAD  # noqa: PLC0415
@@ -226,8 +226,8 @@ class TestCoordinator:
         self._resolve(c, LEAD)
         (event,) = [e for e in c._event_log if e.get("type") == "tou_bank_limited"]
         assert event["target"] == 72.0 and event["skipped"] is False and event["mode"] == "heat"
-        assert c._tou_phase_resolution.phase is TOUPhase.PRECONDITIONING
-        assert c._tou_precondition_window_tuple()[2] == 72.0  # the chart band and the prediction bank to 72
+        assert c.tou._phase.phase is TOUPhase.PRECONDITIONING
+        assert c.tou.bank_window()[2] == 72.0  # the chart band and the prediction bank to 72
 
     def test_no_limit_records_nothing(self):
         from tests.test_tou_schedule_gates_1558_1565 import LEAD  # noqa: PLC0415

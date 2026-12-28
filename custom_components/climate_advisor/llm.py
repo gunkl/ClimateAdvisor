@@ -768,7 +768,7 @@ def _feature_states(
     climate = config.get("climate_entity")
     second = second_source_of(config, climate if isinstance(climate, str) else "", CONF_SECOND_CLIMATE_ENTITY)
     if second is not None:
-        use = _read(coordinator, "heat_source_setting")
+        use = _read(getattr(coordinator, "sources", None), "heat_source_setting")
         policy = normalize_backup_takeover(config.get(CONF_BACKUP_TAKEOVER))
         out["heat_source"] = {
             "use": _entity_text(texts, "select.heat_source.state", str(use)) if use else None,
@@ -943,7 +943,7 @@ def _away_off(
         # completely off: never started; ``unprotected``: what nothing in the zone can do now. A side a thermostat
         # restarts for is protected, but only while Home Assistant runs: said apart, as the warning triangle does.
         roles = view["roles"]
-        exposure = _read(coordinator, "away_off_exposure")
+        exposure = _read(getattr(coordinator, "away_off", None), "exposure")
         needs_ha = exposure[1] if exposure else []
         sides = {"heat": "freezing", "cool": "overheating"}
         out["never_started"] = [r for r, e in zip(roles, view["sources_off"], strict=False) if e in view["full_off"]]
@@ -969,11 +969,11 @@ def _away_off(
 
 
 def _outage(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
-    """Issue #1983: the backup takeover right now (``coordinator.source_outage_view``) in the zone's unit: which
+    """Issue #1983: the backup takeover right now (``coordinator.sources.outage_view``) in the zone's unit: which
     thermostat stopped responding, the one held, the state (``confirming`` / ``held`` / ``taken_over``), when it takes
     over (Right away) and the room temperatures that would start it. ``switching_back``: it is responding again and gets
     its job back at ``switches_back_at``. None when nothing is out."""
-    view = _read(coordinator, "source_outage_view")
+    view = _read(getattr(coordinator, "sources", None), "outage_view")
     if not isinstance(view, dict):
         return None
     if view.get("state") == "switching_back":
@@ -1034,18 +1034,18 @@ def _tou_period(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] |
     temperature heating or cooling is off to). When someone came home during it and the schedule says "Go to comfort",
     that the usual temperatures are back, and why. None otherwise."""
     try:
-        came_home = coordinator._tou_peak_relaxed()
+        came_home = coordinator.tou.relaxed_peak()
         if came_home is not None:  # "Go to comfort": back to the usual temperatures until the period ends
             return {
                 "during": came_home.during,
                 "until": came_home.end.isoformat() if came_home.end is not None else None,
                 "usual_temperatures_because": "someone_came_home",
             }
-        peak = coordinator._tou_peak_now()
+        peak = coordinator.tou.peak_at()
         if not getattr(peak, "adjusts", False):
             return None
         mode = getattr(getattr(coordinator, "_current_classification", None), "hvac_mode", None)
-        reader = coordinator._tou_peak_off_edge if peak.during == DURING_OFF else coordinator._tou_peak_lowered_edge
+        reader = coordinator.tou.off_edge if peak.during == DURING_OFF else coordinator.tou.lowered_edge
         edge = reader(mode) if mode in ("heat", "cool") else None
     except Exception:  # noqa: BLE001 - a description never fails on one field
         return None
@@ -1063,7 +1063,7 @@ def _tou_period(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] |
 def _high_cost_hours(coordinator: Any) -> dict[str, Any] | None:
     """Issue #2098: when power is expensive next (the first ``HIGH_COST_PERIODS_MAX`` periods of the coming week) and
     whether those hours come from the chosen helper or sensor or are the typed ones. No schedule name, no price."""
-    view = _read(coordinator, "high_cost_hours_ahead")
+    view = _read(getattr(coordinator, "tou", None), "high_cost_hours_ahead")
     if not isinstance(view, dict):
         return None
     periods = view["periods"]
@@ -1103,8 +1103,8 @@ def _radiant_overshoot(coordinator: Any, config: Mapping[str, Any]) -> dict[str,
 
 def _radiator_runs(coordinator: Any) -> dict[str, Any] | None:
     """Radiator / underfloor zones (Issue #1956): the heating runs watched after each stop and what was learned from
-    them (``coordinator.emitter_runs_view``, the Debug tab's numbers); None on a forced-air zone."""
-    view = _read(coordinator, "emitter_runs_view")
+    them (``EmitterLive.runs_view``, the Debug tab's numbers); None on a forced-air zone."""
+    view = _read(getattr(coordinator, "emitter", None), "runs_view")
     if not isinstance(view, dict):
         return None
     out: dict[str, Any] = {"runs_watched": view.get("runs", 0), "undisturbed_runs": view.get("clean_runs", 0)}
@@ -1137,9 +1137,9 @@ def _whf_recommended(coordinator: Any, texts: Mapping[str, str]) -> dict[str, An
 
 
 def _fireplace(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
-    """The fireplace (``coordinator.fireplace_status``): burning, holding the heating, spreading its heat, the fire
+    """The fireplace (``coordinator.fireplace.status``): burning, holding the heating, spreading its heat, the fire
     room; None without a fireplace."""
-    status = _read(coordinator, "fireplace_status")
+    status = _read(getattr(coordinator, "fireplace", None), "status")
     if not isinstance(status, dict):
         return None
     on = status.get("on") is True

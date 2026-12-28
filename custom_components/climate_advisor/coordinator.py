@@ -48,11 +48,8 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from . import emitter_limiter as el
 from . import (
-    cycle_model,
-    emitter_runs,
-    emitter_scores,
-    emitter_shadow,
     forecast_source,
     heating_output,  # Issue #1987
     i18n,
@@ -65,18 +62,13 @@ from . import (
     v4_shadow,
     window_span,
 )
-from . import emitter_limiter as el
-from . import source_learning as srcl
 from . import ventilation as vent_input  # Issue #1914
 from . import zone_capability as zc
 from .ai_settings_sync import is_ai_configured
 from .arrival_window import arrival_span
 from .arrival_window_live import ArrivalWindowLive
 from .automation import (
-    BAND_CONTEXT_TOU_PEAK_LOWER,
-    BAND_CONTEXT_TOU_PEAK_OFF,
     NAT_VENT_START_PREDICTION,
-    TOU_PEAK_BAND_CONTEXTS,
     AutomationEngine,
     AutomationEngineCallbacks,
     ComfortBand,
@@ -84,14 +76,11 @@ from .automation import (
     HvacCommandResult,
     OccupancyBankWrite,
     PreCoolDecision,
-    TouBankHold,
     _fan_device_label,
-    _hold_band_range_msg,
     _in_sleep_window,
     _latched,
     _noop_cancel,
     _refuse_if_shut_down,
-    active_thresholds_for,
     apply_tou_peak,
     arrival_edges,
     awake_comfort_edges,
@@ -102,7 +91,6 @@ from .automation import (
     compute_pre_cool_target,
     fallback_edges_without_classification,
     hold_after_msg,
-    hold_band_label_msg,
     hold_sentence_msg,
     hvac_outcome_label,
     indoor_resolver_kwargs,
@@ -112,12 +100,12 @@ from .automation import (
     resolve_active_band,
     resolve_pre_cool_modifier,
     resolve_pre_cool_modifier_for_night,
-    safety_hold_sentence_msg,
     sleep_sensor_counts,
     tou_bank_band,
 )
 from .awake_schedule_live import STATE_KEY as AWAKE_STATE_KEY
 from .awake_schedule_live import AwakeScheduleLive
+from .away_off_live import AwayOffLive
 from .bedtime_window_advice import (
     BedtimeWindowAdvice,
     BedtimeWindowInputs,
@@ -198,9 +186,6 @@ from .const import (
     CONF_AWAY_DELAY_MINUTES,
     CONF_AWAY_STRATEGY_MAIN,
     CONF_AWAY_STRATEGY_SECOND,
-    CONF_BACKUP_TAKEOVER,
-    CONF_BACKUP_TAKEOVER_DELAY,
-    CONF_BACKUP_TAKEOVER_MARGIN_F,
     CONF_BRIEFING_NOTIFICATIONS_ENABLED,
     CONF_COOL_POWER_KW,
     CONF_ENERGY_RATE,
@@ -209,16 +194,10 @@ from .const import (
     CONF_FAN_REMOTE_ENTITY,
     CONF_FAN_STATE_ENTITY,
     CONF_FAN_STATE_FEEDBACK,
-    CONF_FIREPLACE_BLOWER_CIRCULATION,
-    CONF_FIREPLACE_ENTITY,
-    CONF_FIREPLACE_HEAT_HOLD,
-    CONF_FIREPLACE_OFF_WHEN_AWAY,
     CONF_FIREPLACE_ROOM_SENSOR,
     CONF_GUEST_TOGGLE,
     CONF_GUEST_TOGGLE_INVERT,
     CONF_HEAT_POWER_KW,
-    CONF_HEAT_SOURCE,
-    CONF_HEATING_SYSTEM,
     CONF_HOME_TOGGLE,
     CONF_HOME_TOGGLE_INVERT,
     CONF_INDOOR_HUMIDITY_ENTITY,
@@ -228,8 +207,6 @@ from .const import (
     CONF_NATURAL_VENT_DELTA,
     CONF_OUTDOOR_AIR_BLOCK_ENTITY,
     CONF_OUTDOOR_HUMIDITY_ENTITY,
-    CONF_SECOND_CLIMATE_ENTITY,
-    CONF_SECOND_HEATING_SYSTEM,
     CONF_SENSOR_DEBOUNCE,
     CONF_SENSOR_POLARITY_INVERTED,
     CONF_SLEEP_HEAT,
@@ -243,25 +220,15 @@ from .const import (
     CONF_VACATION_TOGGLE,
     CONF_VACATION_TOGGLE_INVERT,
     CONF_WEATHER_BIAS,
-    CYCLE_FILE,
-    CYCLE_REFIT_MIN_INTERVAL_S,
-    CYCLE_REFIT_MIN_NEW_ELIGIBLE,
-    CYCLE_STORE_SAVE_INTERVAL_S,
     DAY_TYPE_COLD,
     DAY_TYPE_HOT,
     DAY_TYPE_MILD,
     DAY_TYPE_WARM,
     DEFAULT_AUTOMATION_GRACE_SECONDS,
     DEFAULT_AWAY_STRATEGY,
-    DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS,
-    DEFAULT_BACKUP_TAKEOVER_MARGIN_F,
     DEFAULT_COMFORT_COOL,
     DEFAULT_COMFORT_HEAT,
     DEFAULT_FAN_MODE,
-    DEFAULT_FIREPLACE_BLOWER_CIRCULATION,
-    DEFAULT_FIREPLACE_HEAT_HOLD,
-    DEFAULT_FIREPLACE_OFF_WHEN_AWAY,
-    DEFAULT_HEATING_SYSTEM,
     DEFAULT_MANUAL_GRACE_SECONDS,
     DEFAULT_NATURAL_VENT_DELTA,
     DEFAULT_SENSOR_DEBOUNCE_SECONDS,
@@ -278,9 +245,6 @@ from .const import (
     DROPPED_CHANGE_RECHECK_S,
     ECONOMIZER_EVENING_START_HOUR,
     ECONOMIZER_TEMP_DELTA,
-    EMITTER_ENGINE_LABEL,
-    EMITTER_HEATING_SYSTEMS,
-    ENGINE_EMITTER,
     ENGINE_V3,
     EVENT_LOG_CAP,
     EVENT_LOG_MAX_AGE_HOURS,
@@ -288,7 +252,6 @@ from .const import (
     FAN_MODE_DISABLED,
     FAN_MODE_HVAC,
     FAN_MODE_WHOLE_HOUSE,
-    HEATING_SYSTEM_UNDERFLOOR,
     HUMID_WINDOWS_NOTICE_MIN_INTERVAL_MINUTES,
     HUMIDITY_INDOOR_FRESHNESS_MINUTES,
     HUMIDITY_MEDIAN_WINDOW_MINUTES,
@@ -299,10 +262,8 @@ from .const import (
     ISSUE_THERMOSTAT_RECALIBRATION,
     ISSUE_THERMOSTAT_RECALIBRATION_NO_ALTERNATE,
     ISSUE_WEATHER_NO_FORECAST,
-    MAX_BACKUP_TAKEOVER_DELAY_SECONDS,
     MAX_PLAUSIBLE_OUTDOOR_F,
     MAX_WEATHER_BIAS_APPLY_F,
-    MIN_BACKUP_TAKEOVER_DELAY_SECONDS,
     MIN_PLAUSIBLE_OUTDOOR_F,
     MIN_WEATHER_BIAS_APPLY_F,
     NAT_VENT_CUTOFF_REASON_SUSTAIN_S,
@@ -368,7 +329,6 @@ from .const import (
     THERMAL_CHART_LOG_VENT_MIN_MINUTES,
     THERMAL_COAST_MAX_S,
     THERMAL_COLD_BUCKET_LIMIT_F,
-    THERMAL_CYCLE_MOVE_WINDOW_AFTER_OFF_MIN,
     THERMAL_DUAL_AGREE_REL,
     THERMAL_DUAL_OLS_GOOD,
     THERMAL_DUAL_OLS_OK,
@@ -429,24 +389,19 @@ from .const import (
     WAKE_STEP_GRACE_S,
     WINDOW_OPPORTUNITY_MAX_LOW_F,
     WINDOWS_RECOMMENDED_HYSTERESIS_F,
-    WORKER_TIMEOUT_CYCLE_REFIT_S,
-    WORKER_TIMEOUT_EMITTER_FIT_S,
     WORKER_TIMEOUT_V4_DISPLAY_FIT_S,
     WORKER_TIMEOUT_V4_FIT_S,
     WORKER_TIMEOUT_V4_NIGHT_REPLAY_S,
     is_availability_recovery,
     is_unavailable_state,
 )
-from .cycle_recorder import CUT_LEARNING_EXCLUDED, CycleRecorder
-from .cycle_store import CycleStore
+from .cycle_recorder import CUT_LEARNING_EXCLUDED
+from .cycle_recording_live import CycleRecordingLive
 from .early_start_live import EarlyStartLive
-from .emitter_archive import EmitterArchive, EmitterModelStore
+from .emitter_live import EmitterLive
 from .engine_inputs import (
-    TOU_AV_INACTIVE,
-    TOU_PEAK_NONE,
     CoordinatorEngineInputs,
     EngineFacts,
-    TouAvWindow,
     TouPeak,
     build_engine_facts,
     decide,
@@ -476,18 +431,9 @@ from .fan_status import (
     resolve_untracked_fan_status,
 )
 from .feels_like import feels_like_f, wind_speed_to_mph
-from .fireplace import (
-    ALERT_EXTREME,
-    ALERT_KINDS,
-    CONTROLLABLE_DOMAINS,
-    STOVE_SENSOR_F,
-    FireplaceSession,
-    circulation_next,
-    signal_domain,
-    signal_reading,
-)
-from .fireplace import STATE_KEY as FIREPLACE_STATE_KEY
+from .fireplace_live import FireplaceLive
 from .forecast_archive import ForecastArchive
+from .heat_sources_live import HeatSourcesLive
 from .humidity_facts import (
     HUMID_AIR_CEILING_LATCH,
     HUMID_AIR_WETTER_LATCH,
@@ -596,7 +542,6 @@ from .operation_timeline import (
 from .operation_timeline import detail_dict as timeline_detail_dict
 from .operation_timeline import to_dict as timeline_to_dict
 from .override_confirm_split import ca_expected_mode
-from .peak_arrival import STATE_KEY as PEAK_ARRIVAL_STATE_KEY
 from .peak_arrival import PeakArrival
 from .prediction_accuracy import RANGES as CHART_RANGE_DAYS
 from .prediction_accuracy import build_chart_v4, ca_swap_epochs, load_backtest
@@ -625,7 +570,7 @@ from .room_targets import ComfortTally, restored_tally, room_comfort_from_state,
 from .room_tracker import RoomDemandTracker, read_room_temps_f
 from .rooms import fire_room, main_indoor_entity, stored_rooms
 from .runtime_today import RuntimeToday
-from .safety_hold import HOLD_AWAY_OFF, HOLD_FULL_OFF, RESTART_UNREAD, SafetyHold, away_delay_minutes
+from .safety_hold import SafetyHold, away_delay_minutes
 from .schedule_times import (
     CONF_SLEEP_TIME,
     CONF_WAKE_TIME,
@@ -643,21 +588,6 @@ from .schedule_times import (
     sleep_window_times,
     time_for_next_event,
 )
-from .scheduler import (
-    COST_TAG_HIGH,
-    Schedule,
-    TOUPhase,
-    coming_high_periods,
-    filter_schedules,
-    has_window_from,
-    peak_edges,
-    resolve_active_schedules,
-    resolve_tou_away_vacation_phase,
-    resolve_tou_phase,
-    schedule_from_dict,
-    schedule_skip_list,
-    schedule_skip_sentence,
-)
 from .setpoint_combinations import (
     BAND_LABELS,
     MIN_HEAT_COOL_GAP_F,
@@ -667,26 +597,7 @@ from .setpoint_combinations import (
     safety_limits,
     vacation_edges,
 )
-from .source_learning_store import SourceLearningStore
-from .source_router import (
-    BACKUP_TAKEOVER_IMMEDIATE,
-    HEAT_SOURCE_BOTH,
-    HOLD_TAKEOVER,
-    MODE_OFF,
-    SOURCE_FAILOVER_CONFIRM_S,
-    LimitInputs,
-    ReleaseLimit,
-    SourceHold,
-    SourceRouter,
-    SourceView,
-    normalize_backup_takeover,
-    normalize_heat_source,
-    order_for,
-    release_limit,
-    second_source_of,
-    source_running,
-)
-from .source_switch_back import SwitchBack
+from .source_learning_live import SourceLearningLive
 from .state import StatePersistence
 from .status_text import CodedText, code_of, fan_status_text, msg_of, wire_of
 from .storage_paths import resolve_entry_scoped_path, split_shared_list_file
@@ -705,13 +616,11 @@ from .swing import (
     within_thermostat_hysteresis,
 )
 from .temperature import (
-    FAHRENHEIT,
     UNIT_SYMBOL,
     convert_delta,
     display_delta,
     display_temp,
     find_temperature_crossing,
-    first_thermostat_room_f,
     format_temp_delta,
     ha_system_unit,
     is_sensor_stale,
@@ -742,6 +651,7 @@ from .thermostat_profile import (
 from .thermostat_recal import STARTED as RECAL_STARTED
 from .thermostat_recal import TIMED_OUT as RECAL_TIMED_OUT
 from .thermostat_recal import RecalStep, ThermostatRecal
+from .time_of_use_live import TimeOfUseLive
 from .time_utils import instant_after, restored_attempt_age, seconds_since
 from .timeline_surfaces import (
     CardLive,
@@ -759,7 +669,6 @@ from .timeline_surfaces import (
     window_card_text,
 )
 from .timeline_surfaces import windows_recommendation as plan_windows_recommendation
-from .tou_hours import TouHoursWatch
 from .v4_archive import V3Archive, V4Archive, V4ModelStore
 from .ventilation_signal import (
     VentilationRecommendation,
@@ -780,13 +689,10 @@ from .zone_part import PartSlot, async_start_parts, load_parts, save_parts, stop
 
 _LOGGER = logging.getLogger(__name__)
 
-#: Issue #2098: how far ahead the assistant is told the high-cost periods (a weekday schedule spans a long weekend).
-HIGH_COST_HOURS_AHEAD = timedelta(days=7)
 
 # Issue #1532: cycle exclusions that say the house cannot be learned from, not that something broke.
 _STRUCTURAL_CYCLE_REASONS = frozenset({REJECT_CYCLE_TOO_SHORT, REJECT_CYCLE_SIGNAL_BELOW_RESOLUTION})
 _V4_FIT_LOCK_KEY = "climate_advisor_v4_fit_lock"  # hass.data key of the domain-wide v4 fit lock (Issue #1230 R1b, M5)
-_CYCLE_FIT_LOCK_KEY = "climate_advisor_cycle_fit_lock"  # hass.data key: domain-wide cycle refit worker lock (#1722)
 # Issue #1422: the off-cycle fit that only folds newly qualified display-only sensor nodes into the stored model.
 V4_DISPLAY_FIT_REASON = "display_nodes"
 # Issue #1415: the one-time split of the old shared investigation-reports file runs in executor threads; two zones
@@ -1137,37 +1043,6 @@ def _run_extremum(obs_type: str, current: float | None, reading: float | None) -
     return min(current, reading) if obs_type == OBS_TYPE_HVAC_COOL else max(current, reading)
 
 
-def _cycle_values(cycle: dict, resolution_f: float | None = None) -> dict:
-    """The numbers behind a cycle's exclusion record: run minutes, robust reading movement and its resolution steps.
-
-    Movement is measured in [on, off + ``THERMAL_CYCLE_MOVE_WINDOW_AFTER_OFF_MIN``] with one extreme dropped each
-    side. Only labelling values: WHY a cycle did not qualify comes from ``cycle_model.fit_cycles``' own ``reasons``.
-    """
-    samples = cycle.get("samples") or []
-    t_on = cycle.get("t_on")
-    t_off = cycle.get("t_off")
-    if t_on is None or not samples:
-        return {"minutes": 0.0, "signal_f": 0.0, "steps": None, "resolution_f": None, "cut": cycle.get("cut")}
-    end = t_off if t_off is not None else samples[-1][0]
-    door_cut = cycle_model.door_cut_time(cycle)  # Issue #1775: a door cut shows the part that was kept
-    cut = cycle.get("cut")
-    if door_cut is not None:
-        end, cut = min(end, door_cut), "door_open"
-    res = cycle.get("res") or resolution_f
-    window_end = end + THERMAL_CYCLE_MOVE_WINDOW_AFTER_OFF_MIN * 60.0
-    readings = sorted(s[1] for s in samples if t_on <= s[0] <= window_end)
-    if len(readings) >= 6:  # the model's own rule (cycle_model._moved_steps): one extreme each side from 6 readings
-        readings = readings[1:-1]
-    signal = (readings[-1] - readings[0]) if readings else 0.0
-    return {
-        "minutes": round(max(0.0, (end - t_on) / 60.0), 1),
-        "signal_f": round(signal, 2),
-        "steps": round(signal / res, 1) if res else None,
-        "resolution_f": res,
-        "cut": cut,
-    }
-
-
 def _swing_debug_for_display(summary: dict[str, Any], unit: str) -> dict[str, Any]:
     """The learning engine's swing audit summary (all degF) in the user's display unit (Issue #1233)."""
     out: dict[str, Any] = {"definition": summary.get("definition")}
@@ -1240,9 +1115,6 @@ _AUTO_STATUS_KEYS: Final[dict[str, str]] = {
     "paused_away": "status.auto.paused_away",
     "paused_vacation": "status.auto.paused_vacation",
     "paused_door_window": "status.auto.paused_door_window",
-    "heat_source_takeover_soon": "status.auto.heat_source_takeover_soon",  # Issue #1983
-    "heat_source_held": "status.auto.heat_source_held",  # Issue #1983
-    "heat_source_held_blind": "status.auto.heat_source_held_blind",  # Issue #1983
     "override_pending": "status.auto.override_pending",
     "override_stuck": "status.auto.override_stuck",
     "resumed_door_window": "status.auto.resumed_door_window",
@@ -1647,29 +1519,6 @@ def _restore_briefing_text(text: str, wire: Any) -> str:
     return text
 
 
-# Issue #1545: zones that share one fireplace signal send one turn-off and one notice (hass.data, keyed by entity, why).
-_FIREPLACE_TURN_OFF_KEY = "climate_advisor_fireplace_turn_off"
-_FIREPLACE_TURN_OFF_DEDUPE_S = 600.0
-
-# Issue #1545: the fireplace notices, spelled out so the catalog check sees every key in use.
-_FIREPLACE_NOTIFY_KEYS: dict[str, str] = {
-    "ceiling": "notify.fireplace_ceiling",
-    "margin": "notify.fireplace_margin",
-    "rising": "notify.fireplace_rising",
-    "extreme": "notify.fireplace_extreme",
-    "stove_sensor": "notify.fireplace_stove_sensor",
-    "signal_lost": "notify.fireplace_signal_lost",
-    "auto_off": "notify.fireplace_auto_off",
-    "away_off": "notify.fireplace_away_off",
-}
-
-
-def _zone_source_router(coord: Any) -> SourceRouter | None:
-    """``coord``'s engine source router (None: one thermostat, or no engine yet; Issue #1546)."""
-    router = getattr(getattr(coord, "automation_engine", None), "source_router", None)
-    return router if isinstance(router, SourceRouter) else None
-
-
 @contextlib.contextmanager
 def _restored_part(name: str) -> Iterator[None]:
     """One part of the saved state: when it cannot be read it is dropped and logged, and the zone loads the rest."""
@@ -1683,10 +1532,30 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     """Coordinate all Climate Advisor activities."""
 
     # The zone's features, each owning its rules, state and timers (docs/zone-parts-spec.md). They are restored,
-    # started, updated, saved and stopped in this order: "Start early" before the arrival window, which plans around it.
-    ZONE_PARTS: ClassVar[tuple[str, ...]] = ("early", "arrival")
+    # started, updated, saved and stopped in this order. The thermostats come first: the wait for one that is out at
+    # start is armed before anything else can send a command (Issue #1983). "Start early" comes before the arrival
+    # window, which plans around it. Both plan around the high-cost periods, which the cycle resolves before any part is
+    # updated (``tou.resolve``).
+    ZONE_PARTS: ClassVar[tuple[str, ...]] = (
+        "sources",
+        "source_learning",
+        "away_off",
+        "tou",
+        "early",
+        "arrival",
+        "fireplace",
+        "cycles",
+        "emitter",
+    )
+    sources = PartSlot(HeatSourcesLive)  # Issues #1546 / #1983: two thermostats, and the backup takeover
+    source_learning = PartSlot(SourceLearningLive)  # Issue #1546 (part 2): each source learned on its own
+    away_off = PartSlot(AwayOffLive)  # Issue #1985: a thermostat that is off while nobody is home
+    tou = PartSlot(TimeOfUseLive)  # Issue #786: high-cost periods
     early = PartSlot(EarlyStartLive)  # Issues #2004 / #2008: "Start early"
     arrival = PartSlot(ArrivalWindowLive)  # Issue #1981
+    fireplace = PartSlot(FireplaceLive)  # Issue #1545
+    cycles = PartSlot(CycleRecordingLive)  # Issues #1512 / #1516: heating and cooling runs, and the rates from them
+    emitter = PartSlot(EmitterLive)  # Issues #1775 / #1956: radiators and underfloor heating
 
     # Issue #1545: a class-level default so a coordinator built without ``__init__`` (test stubs) reads "switch on,
     # nothing paused". ``__init__`` always assigns the instance's own pause state; nothing mutates this one.
@@ -1742,7 +1611,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     # each decision call, see engine_facts and engine_inputs.decide; no engine copy). Class-level defaults so
     # object.__new__ stubs work.
     _thermal_model: dict = {}  # learning.get_thermal_model()'s last answer; replaced, never mutated in place
-    _tou_av_window: TouAvWindow = TOU_AV_INACTIVE  # the active Away/Vacation TOU window (Issue #899)
     # Issue #1234: swing sampling state (class-level defaults so object.__new__ test stubs work).
     # Open heat/cool cycles awaiting their off-transition ("heat"/"cool" -> candidate dict); and when
     # the thermostat's setpoint or HVAC mode last changed. Not persisted: setup stamps it instead (Issue #1256).
@@ -1798,45 +1666,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._held_schedule_at: dict[str, str] = {}  # when each held change was held (saved with it, Issue #890)
         self._restored_held_schedule_times: Any = None  # the stored waiting changes, applied by async_setup
         self._unsub_dw_listeners: list[Any] = []
-        # Issue #1546 / #1983: one pending takeover wait per source that stopped responding (and when it started),
-        # and the outage notices already sent per source (cleared when it is back).
-        self._source_failover_unsubs: dict[str, Callable[[], None]] = {}
-        self._source_failover_since: dict[str, datetime] = {}
-        self._source_outage_notices: dict[str, set[str]] = {}
-        self._source_grace_timers: dict[str, Callable[[], None]] = {}
         self._resolved_sensors: list[str] = []
         # Restart-cause diagnostics (Issue #403): set True when a homeassistant.restart/stop
         # service call is observed before shutdown, so async_shutdown() can distinguish a
         # user-initiated restart from a crash.
         self._user_initiated_shutdown = False
-        # TOU scheduler (Issue #786): resolved once per apply_classification() cycle by
-        # _apply_tou_schedule() — cached (not recomputed per-request) so chart rendering
-        # (get_chart_data(), _build_predicted_indoor_future()) and status/API reads all see
-        # the same resolution, matching the project's "computed once, not per-hour"
-        # invariant already established for _compute_target_band_schedule().
-        self._tou_phase_resolution: Any = None
-        # Issue #1066 (review fix 1): sticky key of the TOU precondition window last pushed to the engine
-        # (schedule_id, schedule_start, mode, away/vacation class). Not persisted: cleared on restart.
-        self._tou_precondition_sticky: tuple[Any, ...] | None = None
-        # Issue #1410 (C23): the Away/Vacation split resolved when its bank window opened, reused (same target and
-        # widening) until the period ends or the occupancy, schedule, setback edge or thermostat step changes. Not
-        # persisted (no TOU state is): the first cycle after a restart re-derives it once and freezes that.
-        self._tou_av_frozen: Any = None
-        self._tou_active_cost_resolution: Any = None
-        # Phase 3d (Investigation D): dedup guard for the tou_schedule_window_active
-        # Activity Record event — True while a resolved high-cost schedule window
-        # currently covers `now`, reset when it no longer does, so the event fires once
-        # per window-becomes-active transition rather than once every 30-min cycle.
-        self._tou_active_window_notified: Any = False  # Issues #1558/#1565: the (ids, applied) key last recorded
-        # Issues #1558/#1565: this cycle's schedule filter (which schedules apply, which are skipped and why), the
-        # skipped schedules' active window (display only: never read by banking), the last filter state logged, the
-        # stored records that could not be read, and the condition-entity listeners.
-        self._tou_schedule_filter: Any = None
-        self._tou_skipped_resolution: Any = None
-        self._tou_filter_logged: tuple[Any, ...] | None = None
-        self._tou_unreadable_logged: tuple[Any, ...] | None = None
-        self._unsub_tou_condition: list[Callable[[], None]] = []
-        self._tou_hours_watch: TouHoursWatch | None = None  # Issue #891: schedules whose hours come from an entity
         # Target-band single-choke-point resolution (Issue #514): resolved once per cycle
         # by _resolve_target_band_schedule(), cached here, consumed by the main-cycle and
         # daily-briefing calls to _build_predicted_indoor_future() via band_schedule=.
@@ -1865,49 +1699,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._v3_last_archive_save: float | None = None
         self._v4_store = V4ModelStore(Path(hass.config.config_dir), entry_id=self._entry_id)
         self._v4_fit_running = False
-        # Issue #1775 (phase 2): the radiator / underfloor model in shadow. The objects exist for every zone but are
-        # only loaded, written and fitted while ``heating_system`` is radiators or underfloor (``_emitter_active``): a
-        # forced-air zone creates no file. load() is blocking -> async_restore_state(). No decision reads any of it.
-        self._emitter_archive = EmitterArchive(Path(hass.config.config_dir), entry_id=self._entry_id)
-        self._emitter_store = EmitterModelStore(Path(hass.config.config_dir), entry_id=self._entry_id)
-        self._emitter_fit_running = False
-        self._emitter_fit_task: asyncio.Task[Any] | None = None
-        self._emitter_fit_pending: str | None = None
-        self._emitter_last_fit_attempt: float | None = None
-        self._emitter_last_archive_save: float | None = None
-        self._emitter_cycle_failed_logged = False
-        # Issue #1546 (part 2): the second heat source's own models and when each source ran. Loaded, written and
-        # fitted only for a zone with a second thermostat (``_source_store``): a one-thermostat zone creates no file.
-        self._source_learning = SourceLearningStore(Path(hass.config.config_dir), entry_id=self._entry_id)
-        self._source_fit_running = False
-        self._source_fit_task: asyncio.Task[Any] | None = None
-        self._source_last_fit_attempt: float | None = None
-        self._source_last_save: float | None = None
-        self._source_planning_logged: dict[str, tuple[str | None, str]] = {}
-        # Issue #1512/#1516: the pooled cycle model's raw material. The recorder is a pure state machine fed from the
-        # thermostat/sensor listeners and the 5-minute tick; the store keeps the closed cycles (90 days) so every
-        # closed cycle refits the heat/cool rate from all of them. load() is blocking -> async_restore_state().
-        self._cycle_recorder = CycleRecorder(True)
-        # Issue #1956: a second recorder, used only on a radiator / underfloor zone (``_emitter_obs_recorder``): heat
-        # runs with a two-hour coast that a commanded stop keeps, for the run observer (``emitter_runs``). Fed beside
-        # the main recorder, never instead of it (the main recorder and its cycles are unchanged). No effect on control.
-        self._emitter_cycle_recorder = CycleRecorder(
-            True, window_s=emitter_runs.EMITTER_OBS_WINDOW_S, keep_coast_after_setpoint=True
-        )
-        self._emitter_obs_ctx: dict[str, dict[str, Any]] = {}
-        self._emitter_obs_last_sp_ts: float | None = None
-        self._cycle_store = CycleStore(
-            resolve_entry_scoped_path(Path(hass.config.config_dir), CYCLE_FILE, self._entry_id)
-        )
-        self._cycle_fit_lock: asyncio.Lock | None = None
-        # Refit throttle and save debounce (Issue #1512 verifier findings 5 and 7): per-mode new cycles waiting for a
-        # refit and the last refit time; the last cycle-file save. Event loop only.
-        self._cycle_pending: dict[str, dict[str, int]] = {}
-        self._cycle_last_refit: dict[str, float] = {}
-        self._cycle_last_save: float | None = None
-        # Finding 1: the climate-fallback companion sensors the recorder listens to (entity ids, unsubscribe).
-        self._cycle_companion_entities: tuple[str, ...] = ()
-        self._cycle_companion_unsub: Any = None
+        self.emitter.open_files(Path(hass.config.config_dir), self._entry_id)
+        self.cycles.open_files(Path(hass.config.config_dir), self._entry_id)
         self._v4_fit_task: asyncio.Task[Any] | None = None
         self._v4_last_fit_attempt: float | None = None
         self._v4_last_display_check: float | None = None  # Issue #1422: newly qualified display nodes, every 6 h
@@ -1923,12 +1716,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._v4_control_future: dict[str, Any] | None = None
         self._control_path: list[dict] | None = None
         self._control_mode: str | None = None  # last logged: "defaults" | "<engine id>"
-        # Issue #1775 (phase 3): the radiator / underfloor model's ``_v4_last_future`` / ``_v4_control_future``
-        self._emitter_last_future: dict[str, Any] | None = None
-        self._emitter_control_future: dict[str, Any] | None = None
         self._control_cyclers: dict[str, Any] = {
             "v4": self._v4_control_cycle,
-            "emitter": self._emitter_control_cycle,
+            "emitter": self.emitter.control_cycle,
         }
         # Issue #1230 R3a: the operation timeline in shadow. Computed beside the plan every cycle and on triggers,
         # shown only in the debug payload; nothing on a decision or display path reads it.
@@ -1949,7 +1739,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._v4_night_replay_failed_logged = False
         self._v4_night_replay_running = False
         self._v4_night_replay_task_handle: asyncio.Task[Any] | None = None  # Issue #1722: unload cancels it
-        self._cycle_refit_task: asyncio.Task[Any] | None = None  # Issue #1722: the running cycle refit's task
         self.learning = LearningEngine(
             Path(hass.config.config_dir),
             entry_id=self._entry_id,
@@ -1991,10 +1780,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1956 (Radiant overshoot control, alpha): the emitter model's live coast, learned numbers and stops.
         self.automation_engine.set_emitter_alpha_hooks(
             el.EmitterAlphaHooks(
-                coast=self._emitter_coast_now,
-                k=self.emitter_overshoot_k,
-                fraction=self.emitter_early_stop_fraction,
-                stepper=self._emitter_alpha_stepper,
+                coast=self.emitter.coast_now,
+                k=self.emitter.overshoot_k,
+                fraction=self.emitter.early_stop_fraction,
+                stepper=self.emitter.stepper,
             )
         )
         # Issue #1556/#1566: and this zone's learned thermostat fan profile for every fan_mode read/write.
@@ -2142,7 +1931,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._indoor_temp_history: list[tuple[str, float]] = []
         self._hourly_forecast_temps: list[dict] = []
         self._thermal_model: dict = {}
-        self._tou_av_window: TouAvWindow = TOU_AV_INACTIVE
         # Full multi-day daily forecast (Issue #906) — cached by _get_forecast()
         # for chart-only forecast extension via _build_extended_hourly_forecast().
         self._daily_forecast_full: list[dict] = []
@@ -2178,9 +1966,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._automation_enabled: bool = True
         # Issue #1545: the "Thermal learning" switch (default on) and its after-heat tail; persisted like the flag above
         self._thermal_learning = ThermalLearningPause()
-        # Issue #1545: the zone's fireplace session (persisted under FIREPLACE_STATE_KEY; mirrored into the engine)
-        self._fireplace = FireplaceSession()
-        self._fireplace_circ_refused_at: datetime | None = None
         self._thermal_learning_reminded = False  # the 7-day Repairs reminder is raised (in memory; re-derived at start)
         # Issue #1880: the recalibration notice's last trip and "Ignore forever" flag (saved, RECAL_NOTICE_STATE_KEY)
         self._recal_notice = RecalNotice()
@@ -2347,29 +2132,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._occupancy_toggle_confirm_entity: str | None = None
         self._occupancy_toggle_confirm_mode: str | None = None  # the mode the pending confirmation would move to
 
-        # Issue #899: precise T_start guard timer for away/vacation TOU pre-conditioning —
-        # stops precool/preheat exactly when the TOU window begins, rather than waiting up
-        # to 30 minutes for the next regular cycle. See _sync_tou_away_vacation_state().
-        self._tou_av_stop_timer_cancel: Any | None = None
-        self._tou_av_stop_timer_schedule_start: datetime | None = None
-        # Issue #1405: the Home/Guest mirror of the T_start guard timer (the bank ends at the cost window's start).
-        self._tou_home_end_timer_cancel: Any | None = None
-        # Issue #1984 (part B): the high-cost period edge timer, the schedules that apply this cycle, and the last
-        # period band the checks re-applied (once per period and band).
-        self._tou_peak_timer_cancel: Any | None = None
-        self._tou_peak_timer_key: datetime | None = None
-        self._tou_kept_schedules: tuple[Schedule, ...] = ()
-        self._tou_peak_reapplied_key: tuple[Any, ...] | None = None
-        self._tou_peak_floor_noted: tuple[Any, ...] | None = None  # Issue #1984 (part C): once per Off period
-        self._tou_home_end_timer_key: tuple | None = None
-        # Issue #899: cycle-summary observability (snapshot-and-diff of the existing
-        # hvac_runtime_minutes/fan-runtime counters across one TOU window's active span).
-        self._tou_av_window_was_active: bool = False
-        self._tou_av_cycle_start_hvac_runtime: float | None = None
-        self._tou_av_cycle_start_fan_runtime: float | None = None
-        self._tou_av_cycle_schedule_id: str | None = None
-        self._tou_av_cycle_capped_delta: float | None = None
-
         # Coordinator health observability (Issue #480): durable record of the most
         # recent _async_update_data() failure, persisted to survive HA restarts and
         # Docker log rotation — see async_restore_state()/_build_state_dict() below.
@@ -2432,21 +2194,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             spawn=self._spawn,
         )
 
-    # ---- Issue #1546: a second thermostat and the heat source selector ----
-
-    def _second_climate_entity(self) -> str | None:
-        """The zone's second thermostat, or None (a one-thermostat zone, every pre-#1546 entry)."""
-        config = getattr(self, "config", None) or {}
-        return second_source_of(config, str(config.get("climate_entity") or ""), CONF_SECOND_CLIMATE_ENTITY)
-
-    def _source_router(self) -> SourceRouter | None:
-        """The engine's source router (None: one thermostat, or no engine yet)."""
-        return _zone_source_router(self)
+    # ---- "the thermostat" of the zone: the one in use when there are two (Issue #1546; ``sources`` owns the rest) ----
 
     def _guard_climate_state(self) -> Any:
         """The thermostat state the house-protecting reads use: with a second thermostat the most active source
         (``AutomationEngine.zone_guard_state``), else the controlled thermostat's state."""
-        if self._source_router() is not None:
+        if self.sources.router is not None:
             return self.automation_engine.zone_guard_state()
         return self.hass.states.get(self._control_climate_entity())
 
@@ -2454,713 +2207,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """The thermostat Climate Advisor drives now: the engine's lead source with a second thermostat, else the
         main thermostat (``climate_entity``). Mode, setpoint, fan and hvac_action reads of "the thermostat" use it;
         the room temperature and the main source's learning keep reading the main thermostat."""
-        if self._source_router() is not None:
+        if self.sources.router is not None:
             return str(self.automation_engine.climate_entity)
         return str((getattr(self, "config", None) or {}).get("climate_entity", ""))
 
-    def heat_source_setting(self) -> str:
-        """The heat source selector (Main / Second / Both): what ``select.<zone>_heat_source`` shows."""
-        return normalize_heat_source((getattr(self, "config", None) or {}).get(CONF_HEAT_SOURCE))
-
-    async def async_set_heat_source(self, option: str) -> None:
-        """Set the heat source for good (the select entity's setter): written to the zone's config entry exactly as
-        Settings writes it, then applied to the running zone. Never reloads."""
-        new = normalize_heat_source(option)
-        entry = self.hass.config_entries.async_get_entry(self._entry_id) if self._entry_id else None
-        if entry is not None and entry.data.get(CONF_HEAT_SOURCE) != new:
-            self.hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_HEAT_SOURCE: new})
-        self.apply_heat_source(new)
-
-    def apply_heat_source(self, raw: Any) -> bool:
-        """Make a changed heat source selection take effect at once (no reload); False when nothing changed.
-
-        The source being left is turned off once and the selected one takes over the current job
-        (``AutomationEngine.reroute_heat_sources``). Never raises.
-        """
-        new = normalize_heat_source(raw)
-        before = self.heat_source_setting()
-        if new == before:
-            return False
-        self.config[CONF_HEAT_SOURCE] = new
-        _LOGGER.info("Heat source changed %s -> %s (zone=%s)", before, new, self._zone_log_id())
-        if self._source_router() is not None:
-            self.switch_back.selection_changed(new)
-            self._spawn(self._async_reroute_heat_sources(f"heat source {before} -> {new}"))
-            self._replan_for_heat_source(before, new)  # Issue #1546 (part 2): planning follows the new source
-        self.async_update_listeners()
-        return True
-
-    async def _async_reroute_heat_sources(self, why: str) -> bool:
-        """Re-route the current job to the sources the selection and availability now pick; a refresh follows a
-        change so the planner re-applies its setpoint to the new source. Never raises."""
-        try:
-            changed = bool(await decide(self, self.automation_engine.reroute_heat_sources, why=why))
-        except Exception:  # noqa: BLE001 - a re-route must never break a listener
-            _LOGGER.warning("Heat sources: re-route failed (%s)", why, exc_info=True)
-            return False
-        if changed:
-            self._spawn(self.async_request_refresh())
-        return changed
-
-    def _second_source_running(self) -> bool:
-        """True while the second source's heat is in the room (the main source's learning mask, Issue #1546).
-
-        The main thermostat's learning describes the main source alone, so it is masked while:
-
-        * the second thermostat runs, whatever the selection (Second, Both, a failover, cooling routed to it, or a
-          change by hand);
-        * a radiator / underfloor second source still gives off the heat it stored after it stopped (part 2: its
-          after-heat, ``source_learning.after_heat_s``), so that heat is credited to it, not to the main source.
-
-        Each source's own ``hvac_action`` decides; one that reports neither heating nor idle (``auto`` or nothing,
-        #1756) is credited by the mode it was last left in: the last mode Climate Advisor sent it, the mode the user
-        set by hand, else (after a restart) the mode it shows. The main thermostat running on its own (also switched
-        on by hand while Second is selected) is the main source's own heat: since part 2 it teaches the main source
-        and is masked out of the second source's learning instead (``source_learning.source_view``).
-        """
-        router = self._source_router()
-        if router is None:
-            return False
-        if self._source_runs(router, router.second):
-            return True
-        store = self._source_store()
-        if store is None:
-            return False
-        now_ts = dt_util.now().timestamp()
-        return srcl.after_heat_present(store.runs, srcl.SOURCE_SECOND, now_ts, self._source_tails()[srcl.SOURCE_SECOND])
-
-    def _source_runs(self, router: SourceRouter, entity: str) -> bool:
-        """Whether ``entity`` heats or cools now (its hvac_action, else the mode it was last left in)."""
-        state = self.hass.states.get(entity)
-        if state is None or is_unavailable_state(state.state) or state.state == "off":
-            return False
-        last = router.credited_mode(entity, state.state)
-        return source_running(state.attributes.get("hvac_action"), auto_credit=last not in (None, "off"))
-
-    def _source_entity_states(self) -> list[tuple[str, Any]]:
-        """``(entity, state)`` of the zone's thermostats that have a state, the source in use first."""
-        lead = self._control_climate_entity()
-        router = self._source_router()
-        entities = [lead] if router is None else [lead, *(e for e in router.sources if e != lead)]
-        return [(e, st) for e, st in ((e, self.hass.states.get(e)) for e in entities) if st is not None]
-
-    def _source_states(self) -> list[Any]:
-        """The live states of the zone's thermostats, the source in use first (one thermostat: just it)."""
-        return [st for _e, st in self._source_entity_states()]
-
-    def _running_source(self) -> tuple[str | None, Any]:
-        """``(entity, state)`` of the source that heats or cools now (the lead first), else the lead's.
-
-        The cycle's equipment reads (activity stamps, the late-start session, the invariant watchdog) use it, so a
-        source that is not the lead is never invisible."""
-        pairs = self._source_entity_states()
-        for entity, st in pairs:
-            if is_hvac_compressor_active(str(st.attributes.get("hvac_action", "") or "")):
-                return entity, st
-        return pairs[0] if pairs else (None, None)
-
-    def _running_source_state(self) -> Any:
-        """The state half of ``_running_source``."""
-        return self._running_source()[1]
-
-    def _chart_source_entity(self) -> str:
-        """The thermostat a chart row's ``hvac`` and ``setpoint`` describe (Issue #1546, part 2): the one source that
-        runs (credited as the learning mask credits it), else the source in use. So a row where the main source runs
-        on its own (also switched on by hand while Second is selected) records ITS run, which teaches the main source,
-        and a row where only the second source runs records the second's. One thermostat: that thermostat."""
-        lead = self._control_climate_entity()
-        router = self._source_router()
-        if router is None:
-            return lead
-        running = [e for e in router.sources if self._source_runs(router, e)]
-        return running[0] if len(running) == 1 else lead
-
-    def _adopt_source_grace(self) -> None:
-        """Keep the manual-change grace deadlines across a reload of the zone, and arm the end of any still running."""
-        router = self._source_router()
-        if router is None or not self._entry_id:
-            return
-        stores = self.hass.data.setdefault(f"{DOMAIN}_source_grace", {})
-        router.adopt_grace_store(stores.setdefault(self._entry_id, {}))
-        now = dt_util.now()
-        for entity, until in list(router._grace_until.items()):
-            if router.in_grace(entity, now):
-                self._arm_source_grace_end(entity, seconds_since(now, now=until))
-
-    def _arm_source_grace_end(self, entity: str, seconds: float) -> None:
-        """When the grace on ``entity`` ends, Climate Advisor takes the source back (``revisit_heat_sources``)."""
-        old = self._source_grace_timers.pop(entity, None)
-        if old is not None:
-            old()
-
-        async def _grace_over(_now: Any) -> None:
-            self._source_grace_timers.pop(entity, None)
-            try:
-                await decide(self, self.automation_engine.revisit_heat_sources, why=f"grace on {entity} ended")
-            except Exception:  # noqa: BLE001 - a timer must never raise
-                _LOGGER.warning("Heat sources: revisit after the grace failed", exc_info=True)
-
-        self._source_grace_timers[entity] = _call_later(self, max(1.0, seconds + 1.0), self._zone_scoped(_grace_over))
-
-    def _cancel_source_grace_timers(self) -> None:
-        """Cancel the grace-end timers (the unload sweep's entry)."""
-        timers = getattr(self, "_source_grace_timers", None) or {}
-        for unsub in list(timers.values()):
-            unsub()
-        timers.clear()
-
-    # ---- Issue #1546 (part 2): each source learned on its own; planning from the source in use ----
-    #
-    # Occupant view: the house is learned once (heat loss, sun, the building's thermal mass: the main source's models,
-    # unchanged) and each source's own response on top (the second source's own v4 or radiator / underfloor model,
-    # fitted on the history when it ran alone). Pre-heat, the early turn-down before bedtime, the time-of-use pre-heat
-    # and the chart's prediction use the source in use for each job; with Both the slower one until enough time with
-    # both running has been seen (``source_learning.BOTH_MIN_RUNS`` / ``BOTH_MIN_HOURS``). A source that has not learned
-    # a mode yet plans that mode on the "still learning" defaults, as a new home does. One thermostat: none of this.
-
-    def _source_store(self) -> SourceLearningStore | None:
-        """The per-source learning store while the zone has a second thermostat (None: one thermostat)."""
-        if self._second_climate_entity() is None:
-            return None
-        src_store = getattr(self, "_source_learning", None)
-        return src_store if isinstance(src_store, SourceLearningStore) else None
-
-    def _second_model_kind(self) -> str:
-        """The model the second source learns: the radiator / underfloor model for radiators or underfloor (its
-        after-heat), else v4."""
-        system = (getattr(self, "config", None) or {}).get(CONF_SECOND_HEATING_SYSTEM)
-        return "emitter" if system in EMITTER_HEATING_SYSTEMS else "v4"
-
-    def _second_model(self) -> dict[str, Any] | None:
-        """The second source's stored model (None: not fitted yet, or learned for another thermostat)."""
-        src_store = self._source_store()
-        if src_store is None or src_store.second_entity != self._second_climate_entity():
-            return None
-        model = src_store.models.get(self._second_model_kind())
-        return model if isinstance(model, dict) else None
-
-    def _source_tails(self) -> dict[str, float]:
-        """Seconds of after-heat credited to each source after it stops (radiators / underfloor; 0 for forced air)."""
-        config = getattr(self, "config", None) or {}
-        main_model = getattr(getattr(self, "_emitter_store", None), "model", None) if self._emitter_active() else None
-        return {
-            srcl.SOURCE_MAIN: srcl.after_heat_s(
-                str(config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM)), srcl.model_tau_e(main_model)
-            ),
-            srcl.SOURCE_SECOND: srcl.after_heat_s(
-                config.get(CONF_SECOND_HEATING_SYSTEM), srcl.model_tau_e(self._second_model())
-            ),
-        }
-
-    def _source_run_mode(self, router: SourceRouter, entity: str) -> str | None:
-        """``heat`` / ``cool`` while ``entity`` runs (credited as the learning mask credits it), else None."""
-        if not self._source_runs(router, entity):
-            return None
-        state = self.hass.states.get(entity)
-        action = str(state.attributes.get("hvac_action", "") or "").lower() if state is not None else ""
-        if action in ("heating", "cooling"):
-            return "heat" if action == "heating" else "cool"
-        last = router.credited_mode(entity, state.state if state else None)
-        if last in srcl.MODES:
-            return str(last)
-        return router.job if router.job in srcl.MODES else None
-
-    def _source_observe(self, now: datetime, *, tick: bool = True) -> None:
-        """Record which source runs now (the 5-minute tick and every thermostat change). Never raises.
-
-        The stored runs are pruned when a run started or ended, and on the tick (``tick``), not on every thermostat
-        state change (security review N2: a chatty thermostat must not rebuild the run lists each time)."""
-        try:
-            router = self._source_router()
-            src_store = self._source_store()
-            if router is None or src_store is None:
-                return
-            if src_store.second_entity != router.second and src_store.adopt_second(router.second, now.timestamp()):
-                _LOGGER.info(
-                    "Heat sources: the second thermostat is now %s; its own models learn afresh", router.second
-                )
-            running = {
-                srcl.SOURCE_MAIN: self._source_run_mode(router, router.main),
-                srcl.SOURCE_SECOND: self._source_run_mode(router, router.second),
-            }
-            changed = src_store.runs.observe(now.timestamp(), running)
-            if changed:
-                src_store.dirty = True
-                _LOGGER.debug(
-                    "Heat sources: running now main=%s second=%s (zone=%s)",
-                    running[srcl.SOURCE_MAIN],
-                    running[srcl.SOURCE_SECOND],
-                    self._zone_log_id(),
-                )
-            if changed or tick:
-                src_store.runs.prune(now.timestamp())
-        except Exception:  # noqa: BLE001 - attribution must never break a listener or the tick
-            _LOGGER.debug("Heat sources: run attribution failed", exc_info=True)
-
-    async def _source_load(self) -> None:
-        """Load the per-source store at setup (a two-thermostat zone only). Never raises."""
-        try:
-            src_store = self._source_store()
-            second = self._second_climate_entity()
-            if src_store is None or second is None:
-                return
-            await self._executor_job(src_store.load)
-            if src_store.adopt_second(second, dt_util.now().timestamp()):
-                _LOGGER.info("Heat sources: the second thermostat is now %s; its own models learn afresh", second)
-            age_s = restored_attempt_age(
-                src_store.fit_attempt_at, now=dt_util.now(), within_s=V4_FIT_RETRY_MIN_INTERVAL_S
-            )
-            if age_s is not None:
-                self._source_last_fit_attempt = _monotonic() - age_s
-        except Exception:  # noqa: BLE001 - a broken store means "nothing learned yet"
-            _LOGGER.warning("Heat sources: could not load the per-source learning", exc_info=True)
-
-    async def _source_flush_on_shutdown(self) -> None:
-        """Write the per-source store once more on unload (its last observation closes an open run). Never raises."""
-        try:
-            src_store = self._source_store()
-            if src_store is not None:
-                self._source_observe(dt_util.now())
-                await self._executor_job(src_store.write, src_store.snapshot())
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - shutdown must continue
-            _LOGGER.warning("Heat sources: could not save the per-source learning on shutdown", exc_info=True)
-
-    async def _source_learning_cycle(self) -> None:
-        """Per 30-minute cycle: the second source's first fit / retry, the planning log line, a throttled save."""
-        try:
-            src_store = self._source_store()
-            if src_store is None:
-                return
-            model = self._second_model()
-            usable = isinstance(model, dict) and model.get("confidence", "none") != "none"
-            if not usable and getattr(self, "_startup_coalesce_active", False) is not True:
-                last = self._source_last_fit_attempt
-                if last is None or _monotonic() - last >= V4_FIT_RETRY_MIN_INTERVAL_S:
-                    self._source_start_fit("first" if model is None else "retry")
-            self._note_source_planning()
-            last_save = self._source_last_save
-            if src_store.dirty or last_save is None or _monotonic() - last_save >= 1800.0:
-                self._source_last_save = _monotonic()
-                await self._executor_job(src_store.write, src_store.snapshot())
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - never crash the cycle
-            _LOGGER.debug("Heat sources: per-source learning cycle failed", exc_info=True)
-
-    def _second_served_modes(self) -> list[str] | None:
-        """The modes the second thermostat reports (the v4 fit's confidence gates); None: both, or unknown."""
-        router = self._source_router()
-        if router is None:
-            return None
-        view = self.automation_engine._source_views(router).get(router.second)
-        if view is None or not view.hvac_modes or not view.available:
-            # unknown while the thermostat is unavailable: keep the modes the stored model was fitted on (as the main
-            # source's ``_v4_equipment_modes``), so a heat-only second source does not fall to "low" for a night
-            model = self._second_model()
-            fit = model.get("fit") if isinstance(model, dict) else None
-            stored = fit.get("served_modes") if isinstance(fit, dict) else None
-            if isinstance(stored, list) and len(stored) == 1 and stored[0] in srcl.MODES:
-                return [str(stored[0])]
-            return None
-        modes = [m for m in srcl.MODES if view.can_do(m)]
-        return modes if len(modes) == 1 else None
-
-    def _source_start_fit(self, reason: str) -> bool:
-        """Start one background fit of the second source's model unless one runs. True when started."""
-        if getattr(self, "_shut_down", False) is True or getattr(self, "_ha_stopping", False) is True:
-            return False
-        if self._source_store() is None:
-            return False
-        if self._learning_fits_blocked():
-            _LOGGER.debug("second source fit (%s): skipped, thermal learning is excluded", reason)
-            return False
-        if self._source_fit_running:
-            _LOGGER.debug("second source fit (%s): skipped, a fit is already running", reason)
-            return False
-        if not v4_shadow.predictor_available():
-            return False
-        self._source_fit_running = True
-        self._source_last_fit_attempt = _monotonic()
-        coro = self._source_run_fit(reason)
-        try:
-            self._source_fit_task = self._spawn(coro, background=True)  # HA cancels it on unload
-        except Exception:
-            coro.close()
-            self._source_fit_running = False
-            raise
-        return True
-
-    async def _source_run_fit(self, reason: str) -> None:
-        """Fit the second source's model on its own view of the history (a worker process) and measure the combined
-        effect of both running; on any failure the previous model is kept."""
-        started = _monotonic()
-        src_store = self._source_store()
-        second = self._second_climate_entity()
-        kind = self._second_model_kind()
-        try:
-            assert src_store is not None and second is not None  # narrowing: _source_start_fit checked the store
-            with log_capture.zone_scope(self.zone_label):
-                now = dt_util.now()
-                src_store.fit_attempt_at = now.isoformat()  # before any work: a restart does not refit at once
-                src_store.dirty = True
-                await self._executor_job(src_store.write, src_store.snapshot())
-                node = self._v4_node_inputs()
-                runs = srcl.SourceRuns.from_dict(src_store.runs.to_dict())  # a copy: the executor never reads the store
-                common: dict[str, Any] = {
-                    "rows": self._chart_log.raw_entries(),
-                    "runs": runs,
-                    "tails": self._source_tails(),
-                    "now": now,
-                    "tz": _aware_tz(now),
-                    "train_days": V4_FIT_TRAIN_DAYS,
-                    "snapshots_fn": self._forecast_archive.get_snapshots,
-                    "raw_snapshots_fn": self._forecast_archive.get_snapshots_raw,
-                    "primary_aliases": node["aliases"],
-                    "sleep_window": node["sleep_window"],
-                }
-                if kind == "v4":
-                    extra: dict[str, Any] = {
-                        "primary": node["primary"],
-                        "sensors": node["sensors"],
-                        "previous_model": src_store.models.get("v4"),
-                        "sleep_sensor": node.get("sleep_sensor"),
-                        "climate_entity": second,  # the same-HVAC rule, per source: never another thermostat's model
-                        "served_modes": self._second_served_modes(),
-                    }
-                else:
-                    extra = {"heating_system": str(self.config.get(CONF_SECOND_HEATING_SYSTEM))}
-                async with self._v4_fit_lock():
-                    if kind == "v4":
-                        model_dict, seconds, fit_line = await self._process_job(
-                            "v4_fit",
-                            functools.partial(srcl.second_fit_payload, kind, **common, **extra),
-                            WORKER_TIMEOUT_V4_FIT_S,
-                        )
-                    else:
-                        model_dict, seconds, fit_line = await self._process_job(
-                            "emitter_fit",
-                            functools.partial(srcl.second_fit_payload, kind, **common, **extra),
-                            WORKER_TIMEOUT_EMITTER_FIT_S,
-                        )
-                if getattr(self, "_shut_down", False) is True:
-                    return
-                previous = src_store.models.get(kind)
-                usable_before = isinstance(previous, dict) and previous.get("confidence", "none") != "none"
-                kept = usable_before and model_dict.get("confidence", "none") == "none"
-                if not kept:  # an unusable refit is not evidence against the model in use (as the main source's)
-                    src_store.models[kind] = model_dict
-                k_passive = (self.control_thermal_model(dict(self._thermal_model or {})) or {}).get("k_passive")
-                src_store.both = await self._executor_job(
-                    functools.partial(
-                        srcl.both_stats_all,
-                        self._chart_log.raw_entries(),
-                        runs,
-                        k_passive=(
-                            float(k_passive)
-                            if isinstance(k_passive, (int, float)) and math.isfinite(k_passive)
-                            else None
-                        ),
-                        now_ts=now.timestamp(),
-                    )
-                )
-                src_store.last_fit = {
-                    "at": now.isoformat(),
-                    "reason": reason,
-                    "seconds": round(seconds, 1),
-                    "ok": True,
-                    "kind": kind,
-                    **({"unusable": True} if kept else {}),
-                }
-                src_store.last_fit_error = None
-                src_store.dirty = True
-                _LOGGER.info(
-                    "second source fit (%s, %s, %s): %s%s took %.1fs; both running: %s",
-                    reason,
-                    kind,
-                    second,
-                    "kept the previous model; " if kept else "",
-                    fit_line,
-                    seconds,
-                    {m: src_store.both[m].to_dict() for m in srcl.MODES},
-                )
-                await self._executor_job(src_store.write, src_store.snapshot())
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - a failed fit keeps the previous model; the main source is unaffected
-            if src_store is not None:
-                src_store.last_fit = {
-                    "at": dt_util.now().isoformat(),
-                    "reason": reason,
-                    "seconds": round(_monotonic() - started, 1),
-                    "ok": False,
-                    "kind": kind,
-                }
-                src_store.last_fit_error = "fit failed; see the log"
-                src_store.dirty = True
-            _LOGGER.warning("second source fit (%s) failed; keeping its previous model", reason, exc_info=True)
-        finally:
-            self._source_fit_running = False
-            self._source_fit_task = None
-
-    def _second_source_rates(self) -> dict[str, Any] | None:
-        """The second source's rates for the decisions (None: no usable model).
-
-        One house for every planning reader: the primary's usable house model (``control_state``, what the stepper
-        and the chart step) with the second source's own heating / cooling gains swapped in, so the rates, the house
-        stepper and the chart agree. Only while the main source has no house model (a v3 primary, or still learning)
-        are the rates rolled out from the second source's own fit (its own house terms)."""
-        second = self._second_model()
-        if second is None or second.get("confidence", "none") == "none":
-            return None
-        main_dict = prediction_engines.control_state(self, self.config)
-        if isinstance(main_dict, Mapping) and isinstance(main_dict.get("house"), Mapping):
-            shared = srcl.overlay_house(dict(main_dict), {m: (second, 1.0) for m in srcl.MODES}, heat_tau_e=None)
-            rates = srcl.model_rates(shared)
-            if rates is not None:
-                return rates
-        return srcl.model_rates(second)
-
-    def _source_planning(self) -> dict[str, srcl.PlanningChoice] | None:
-        """Per mode, which source it is planned from now (None: one thermostat). Never raises."""
-        try:
-            router = self._source_router()
-            store = self._source_store()
-            if router is None or store is None:
-                return None
-            engine = self.automation_engine
-            views = engine._source_views(router)
-            selection = engine.heat_source_selection()
-            labels = {router.main: srcl.SOURCE_MAIN, router.second: srcl.SOURCE_SECOND}
-            second = self._second_model()
-            second_rates = self._second_source_rates()
-            main_rates = prediction_engines.control_model(self, self.config, dict(self._thermal_model or {}))
-            out: dict[str, srcl.PlanningChoice] = {}
-            for mode in srcl.MODES:
-                plan = router.plan(selection, views, mode)
-                active = [labels[e] for e in plan.active if e in labels]
-                rates = {
-                    srcl.SOURCE_MAIN: main_rates,
-                    srcl.SOURCE_SECOND: second_rates if srcl.mode_learned(second, mode) else None,
-                }
-                out[mode] = srcl.choose_planning(active, mode, rates, store.both.get(mode))
-            return out
-        except Exception:  # noqa: BLE001 - planning then reads the main source's models, as one thermostat does
-            _LOGGER.debug("Heat sources: planning source failed", exc_info=True)
-            return None
-
-    @staticmethod
-    def _planning_unchanged(choices: Mapping[str, srcl.PlanningChoice] | None) -> bool:
-        """True when every mode plans from the main source's own models (nothing to lay over)."""
-        return not choices or all(c.source in (None, srcl.SOURCE_MAIN) and c.scale == 1.0 for c in choices.values())
-
-    def _planning_overlay_rates(self, model: dict[str, Any] | None) -> dict[str, Any] | None:
-        """``model`` (the rates the decisions read) with each mode's rates from its planning source."""
-        choices = self._source_planning()
-        if self._planning_unchanged(choices):
-            return model
-        assert choices is not None  # narrowing: _planning_unchanged is True for None
-        second = self._second_model()
-        second_rates = self._second_source_rates()
-        out: dict[str, Any] = dict(model or {})
-        main_rates = dict(model or {})
-        for mode, choice in choices.items():
-            if choice.source == srcl.SOURCE_SECOND:
-                learned = second_rates if srcl.mode_learned(second, mode) else None
-                out = srcl.overlay_rates(out, mode, learned, choice.scale)
-            elif choice.source == srcl.SOURCE_MAIN and choice.scale != 1.0:
-                out = srcl.overlay_rates(out, mode, main_rates, choice.scale)
-        return out
-
-    def _planning_gains(self, main_dict: Mapping[str, Any] | None) -> tuple[dict[str, float], float | None]:
-        """``({mode: house gain}, heat tau_e)`` for the house model of the planning sources; ``({}, None)`` when
-        nothing changes. Per mode: a planning source that has not learned that mode gives it no house-model gain (0),
-        so that mode's lead times fall back to the formula on the starting values, as its rates do, while the other
-        mode keeps the house model."""
-        choices = self._source_planning()
-        if self._planning_unchanged(choices) or not isinstance(main_dict, Mapping):
-            return {}, None
-        assert choices is not None  # narrowing: _planning_unchanged is True for None
-        second = self._second_model()
-        gains: dict[str, float] = {}
-        tau: float | None = None
-        main_house = main_dict.get("house") if isinstance(main_dict.get("house"), Mapping) else {}
-        for mode, choice in choices.items():
-            key = srcl.GAIN_KEYS[mode]
-            if choice.source == srcl.SOURCE_SECOND:
-                if not srcl.mode_learned(second, mode) or second is None:
-                    gains[mode] = 0.0  # not learned: this mode plans on the starting values
-                    if mode == "heat":
-                        tau = 0.0
-                    continue
-                gains[mode] = float(second["house"][key]) * choice.scale
-                if mode == "heat":
-                    tau = srcl.model_tau_e(second) if self._second_model_kind() == "emitter" else 0.0
-            elif choice.source == srcl.SOURCE_MAIN and choice.scale != 1.0 and isinstance(main_house, Mapping):
-                gains[mode] = float(main_house[key]) * choice.scale
-        return gains, tau
-
-    async def _planning_display_run(
-        self, model_dict: dict[str, Any], predictions: Any, run: Any, kwargs: Mapping[str, Any]
-    ) -> Any:
-        """The forecast the chart and the "Next 24 hours" plan show (Issue #1546, part 2): ``predictions`` (the main
-        model's own run, which alone feeds the main source's archive, scores and filter state), or, while a mode is
-        planned from another source, ``run(**kwargs)`` again on the planning model (``_planning_model_dict``) from the
-        same start. Nothing of that second run is stored. Never raises: the main forecast then shows."""
-        if not predictions or self._source_router() is None:
-            return predictions
-        try:
-            planned = self._planning_model_dict(model_dict)
-            if planned is model_dict:
-                return predictions
-            out = await self._executor_job(functools.partial(run, **{**kwargs, "model_dict": planned}))
-            return out[0] if out and out[0] else predictions
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - display only: the main model's forecast shows
-            _LOGGER.debug("Heat sources: planning forecast failed", exc_info=True)
-            return predictions
-
-    def _planning_model_dict(self, main_dict: dict[str, Any]) -> dict[str, Any]:
-        """The model the chart's prediction runs: the shared house (``main_dict``) with each mode's gain from its
-        planning source (a mode whose source has not learned keeps the main source's gain on the chart)."""
-        try:
-            choices = self._source_planning()
-            if self._planning_unchanged(choices):
-                return main_dict
-            assert choices is not None  # narrowing: _planning_unchanged is True for None
-            second = self._second_model()
-            gains: dict[str, tuple[Mapping[str, Any], float]] = {}
-            tau: float | None = None
-            for mode, choice in choices.items():
-                if choice.source == srcl.SOURCE_SECOND and second is not None and srcl.mode_learned(second, mode):
-                    gains[mode] = (second, choice.scale)
-                    if mode == "heat":
-                        own = srcl.model_tau_e(second) if self._second_model_kind() == "emitter" else None
-                        tau = own if own is not None else float(main_dict.get("tau_bounds", [0.05])[0])
-                elif choice.source == srcl.SOURCE_MAIN and choice.scale != 1.0:
-                    gains[mode] = (main_dict, choice.scale)
-            return srcl.overlay_house(main_dict, gains, heat_tau_e=tau) if gains else main_dict
-        except Exception:  # noqa: BLE001 - display only: the main source's model draws
-            _LOGGER.debug("Heat sources: chart model overlay failed", exc_info=True)
-            return main_dict
-
-    def _note_source_planning(self) -> None:
-        """One INFO line when the source a mode is planned from changes (and why)."""
-        choices = self._source_planning() or {}
-        for mode, choice in choices.items():
-            key = (choice.source, choice.basis)
-            if self._source_planning_logged.get(mode) == key:
-                continue
-            self._source_planning_logged[mode] = key
-            _LOGGER.info(
-                "Heat sources: %s is planned from the %s source (%s)%s (zone=%s)",
-                "heating" if mode == "heat" else "cooling",
-                choice.source or "no",
-                choice.basis,
-                f", combined rate x{choice.scale:.2f}" if choice.basis == "combined" else "",
-                self._zone_log_id(),
-            )
-
-    def _replan_for_heat_source(self, before: str, new: str) -> None:
-        """A selector change re-plans like a wake-up / bedtime change (Issue #890): the early turn-down is re-evaluated
-        on the new source's after-heat, a planned overnight pre-cool is re-planned, and the cycle that follows re-plans
-        pre-heat and the time-of-use bank. Logs one INFO line. Never raises."""
-        decided: list[str] = []
-        try:
-            engine = getattr(self, "automation_engine", None)
-            if engine is not None:
-                outcome = engine.reconcile_stop_early(dt_util.now(), source_changed=True)
-                if outcome == "restarted":
-                    decided.append("the early turn-down had started and ends: the new source cannot carry the room")
-                elif outcome == "kept":
-                    decided.append("the early turn-down had started and stays: the new source carries the room")
-            decided.extend(self._replan_pre_cool_for_new_times())
-            self._note_source_planning()
-        except Exception:  # noqa: BLE001 - a plan read must never fail a selector change
-            _LOGGER.debug("Re-planning after a heat source change failed", exc_info=True)
-        _LOGGER.info(
-            "Heat source %s -> %s: planning follows the new source%s",
-            before,
-            new,
-            f"; {'; '.join(decided)}" if decided else "",
-        )
-        self._spawn(self.async_request_refresh())
-
-    def heat_source_learning_status(self) -> dict[str, Any] | None:
-        """Debug / diagnostics view of the per-source learning (None: one thermostat). Rates in the user's unit.
-        Never raises."""
-        try:
-            store = self._source_store()
-            if store is None:
-                return None
-            unit = self.config.get("temp_unit", "fahrenheit")
-            second = self._second_model()
-            rates = self._second_source_rates() or {}
-            choices = self._source_planning() or {}
-            return {
-                "second_model": self._second_model_kind(),
-                "second_confidence": (second or {}).get("confidence", "none"),
-                "second_learned": [m for m in srcl.MODES if srcl.mode_learned(second, m)],
-                "second_rates": {
-                    m: display_delta(r, unit, 2)
-                    for m in srcl.MODES
-                    if (r := srcl.mode_rate(rates, m)) is not None and srcl.mode_learned(second, m)
-                },
-                "after_heat_minutes": {k: round(v / 60.0) for k, v in self._source_tails().items()},
-                "planning": {
-                    m: {"source": c.source, "basis": c.basis, "scale": round(c.scale, 3)} for m, c in choices.items()
-                },
-                "both_running": {m: store.both[m].to_dict() for m in srcl.MODES},
-                "both_needed": {"runs": srcl.BOTH_MIN_RUNS, "hours": srcl.BOTH_MIN_HOURS},
-                "fit_running": self._source_fit_running,
-                "last_fit": dict(store.last_fit or {}),
-                "last_fit_error": store.last_fit_error,
-            }
-        except Exception:  # noqa: BLE001 - a debug field must never break the debug payload
-            _LOGGER.debug("heat_source_learning_status failed", exc_info=True)
-            return {"error": True}
-
-    async def _async_source_state_changed(self, event: Event) -> None:
-        """A state change of either thermostat of a two-source zone (Issue #1546): the source in use gets today's
-        handling (``_async_thermostat_changed``), the other one ``_async_other_source_changed``; then availability.
-
-        Issue #1983: a source that stopped responding (or is back) changes the takeover holds FIRST, before any handler
-        of this change can send a command, so a command sent during the wait never lands on the backup."""
-        ended = self._note_source_availability(event)
-        entity = event.data.get("entity_id")
-        if entity == self.automation_engine.climate_entity:
-            await self._async_thermostat_changed(event)
-        else:
-            await self._async_other_source_changed(event)
-        old_state, new_state = event.data.get("old_state"), event.data.get("new_state")
-        router = self._source_router()
-        if (
-            router is not None
-            and old_state is not None
-            and new_state is not None
-            and old_state.state != new_state.state
-        ):
-            router.note_shown_mode(str(entity))  # Issue #1862: only the first mode change after a write is its echo
-        await self._async_source_availability_changed(event, ended=ended)
-        self._source_observe(dt_util.now(), tick=False)  # Issue #1546 (part 2): a run starting or ending on a source
-        await self._async_source_hold_check("source state")  # Issue #1983: the other thermostat's reading counts
-
-    @_whf_safety_after_event(_whf_after_thermostat_event)
-    async def _async_other_source_changed(self, event: Event) -> None:
-        """The thermostat NOT in use changed: equipment facts, a session that ran on it ending, and a manual change.
-
-        A mode or setpoint change the user makes by hand on it gets the zone's manual-change grace: Climate Advisor
-        leaves that source alone (never turns it off) until the grace ends. Its own writes coming back are ignored.
-        """
-        self._linked_thermostat_changed(event)  # Issue #1986
-        new_state = event.data.get("new_state")
-        old_state = event.data.get("old_state")
-        router = self._source_router()
-        if not new_state or not old_state or router is None:
-            return
-        entity = str(event.data.get("entity_id"))
+    async def _async_other_thermostat_ran(self, entity: str, old_state: Any, new_state: Any) -> None:
+        """The thermostat not in use changed: the equipment's running times, a session that ran on it ending, and the
+        room reading. What the change means for that thermostat (made by hand, or its own) is decided by ``sources``."""
         new_action = str(new_state.attributes.get("hvac_action", "") or "").lower()
         old_action = str(old_state.attributes.get("hvac_action", "") or "").lower()
         self._note_equipment_activity(new_state.attributes.get("hvac_action"), old_state.attributes.get("hvac_action"))
@@ -3185,1167 +2238,18 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 if self.config.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK) == TEMP_SOURCE_CLIMATE_FALLBACK:
                     self._refresh_indoor_sensor_health()
                 await self._async_run_temp_reactive_checks()
-        mode_changed = old_state.state != new_state.state
-        setpoint_changed = any(
-            old_state.attributes.get(a) != new_state.attributes.get(a)
-            for a in ("temperature", "target_temp_low", "target_temp_high")
-        )
-        if not (mode_changed or setpoint_changed):
-            return
-        if is_unavailable_state(new_state.state) or is_availability_recovery(old_state):
-            return
-        if self._suppress_during_startup_coalescing(f"heat source manual-change detection on {entity}"):
-            return
-        now = dt_util.now()
-        ctx = getattr(event, "context", None)
+
+    def _whf_check_after_other_thermostat(self, event: Event) -> None:
+        """The whole-house fan's safety check once ``sources`` has handled a change of the thermostat not in use, as
+        ``_whf_safety_after_event`` runs it after the coordinator's own listeners. Never raises."""
         try:
-            own = (
-                self.automation_engine.command_context_matches(
-                    "climate", getattr(ctx, "id", None), getattr(ctx, "parent_id", None)
-                )
-                is True
-            )
-        except TypeError:
-            own = False
-        # Issue #1862: a throttled cloud thermostat shows a write after the 120 s window. The engine's echo memory
-        # (in-window, then the late echo of its latest write to this source) is asked for every setpoint change, so a
-        # change to another value also ends the wait for that write's late echo.
-        own_setpoint = False
-        if setpoint_changed:
-            own_setpoint = (
-                self.automation_engine.recognise_own_setpoint_echo(
-                    {
-                        a: new_state.attributes.get(a)
-                        for a in ("temperature", "target_temp_low", "target_temp_high")
-                        if old_state.attributes.get(a) != new_state.attributes.get(a)
-                    },
-                    step=new_state.attributes.get("target_temp_step"),
-                    event_context_id=getattr(ctx, "id", None),
-                    event_context_parent_id=getattr(ctx, "parent_id", None),
-                    event_context_user_id=getattr(ctx, "user_id", None),
-                    entity_id=entity,
-                )
-                is True
-            )
-        if mode_changed:
-            # a mode change is Climate Advisor's own only when it is the mode it sent (a recent write of another kind
-            # does not make the user's mode change its own); the first mode change after that write, however late, is
-            # its echo too (Issue #1862)
-            own = (
-                own
-                or router.is_own_echo(entity, new_state.state, now)
-                or router.is_late_own_echo(entity, new_state.state)
-            )
-        else:
-            own = own or router.wrote_recently(entity, now) or own_setpoint
-        if own:
-            return
-        grace_s = float(self.config.get(CONF_MANUAL_GRACE_PERIOD, DEFAULT_MANUAL_GRACE_SECONDS))
-        if mode_changed:
-            self.automation_engine.note_source_hand_mode(str(new_state.state))  # rule 2: their newer action
-        router.start_grace(entity, now, grace_s, mode=str(new_state.state))
-        self._arm_source_grace_end(entity, grace_s)
-        _LOGGER.info(
-            "Manual change on heat source %s (%s -> %s): left alone for %ds, then taken back (zone=%s)",
-            entity,
-            old_state.state,
-            new_state.state,
-            int(grace_s),
-            self._zone_log_id(),
-        )
-
-    @cached_property
-    def switch_back(self) -> SwitchBack:
-        """The wait before a returned thermostat gets its job back (Issue #1983; built on first use)."""
-        return SwitchBack(self)
-
-    # ---- Issue #1983: the backup takeover (the strict wait) -------------------------------------------------------
-
-    def _backup_delay_s(self) -> float:
-        """The zone's backup takeover delay in seconds (``backup_takeover_delay_seconds``, 1-60 min, default 2 min)."""
-        raw = (getattr(self, "config", None) or {}).get(
-            CONF_BACKUP_TAKEOVER_DELAY, DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS
-        )
-        try:
-            value = float(raw)
-        except TypeError, ValueError:
-            return float(DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS)
-        if not math.isfinite(value) or value <= 0:
-            return float(DEFAULT_BACKUP_TAKEOVER_DELAY_SECONDS)
-        return min(max(value, float(MIN_BACKUP_TAKEOVER_DELAY_SECONDS)), float(MAX_BACKUP_TAKEOVER_DELAY_SECONDS))
-
-    @staticmethod
-    def _other_source(router: SourceRouter, entity: str) -> str:
-        """The zone's other thermostat."""
-        return router.second if entity == router.main else router.main
-
-    def _takeover_hold_for(self, missing: str) -> SourceHold | None:
-        """The takeover hold waiting for ``missing`` to come back, or None."""
-        router = self._source_router()
-        if router is None:
-            return None
-        hold = router.hold(self._other_source(router, missing), HOLD_TAKEOVER)
-        return hold if hold is not None and hold.stands_in_for == missing else None
-
-    def _hold_backup_for(self, missing: str, now: datetime, *, at_start: bool = False) -> bool:
-        """Hold the other thermostat while ``missing`` is out (Issue #1983), when it would stand in for it: the
-        selection is not Both, ``missing`` comes first in it and leads (or the job is not decided yet), and the other
-        one is not in use already (``at_start``: whoever the router made the lead from the live states). True when
-        held (new or kept)."""
-        router = self._source_router()
-        if router is None:
-            return False
-        selection = self.automation_engine.heat_source_selection()
-        other = self._other_source(router, missing)
-        if selection == HEAT_SOURCE_BOTH or order_for(selection, router.main, router.second)[0] != missing:
-            return False
-        if other in router.active:
-            return False
-        if not at_start and router.lead is not None and router.lead != missing and missing not in router.active:
-            return False
-        router.set_hold(SourceHold(other, HOLD_TAKEOVER, stands_in_for=missing, since=now))
-        return True
-
-    def _note_source_availability(self, event: Event) -> list[SourceHold]:
-        """Set or clear the takeover holds for a source that stopped responding or is back (Issue #1983). Synchronous,
-        so it runs before any handler of the same change can command. Returns the holds a return ended."""
-        router = self._source_router()
-        if router is None:
-            return []
-        entity = str(event.data.get("entity_id"))
-        if entity not in router.sources:
-            return []
-        old_state, new_state = event.data.get("old_state"), event.data.get("new_state")
-        was_ok = old_state is not None and not is_unavailable_state(old_state.state)
-        is_ok = new_state is not None and not is_unavailable_state(new_state.state)
-        if is_ok and not was_ok:
-            ended = router.clear_holds_for(entity)
-            self._cancel_source_failover(entity)
-            self.switch_back.source_back(entity)
-            if ended:
-                _LOGGER.info(
-                    "Backup takeover: %s is responding again within the wait; %s stays off (zone=%s)",
-                    entity,
-                    ", ".join(h.entity for h in ended),
-                    self._zone_log_id(),
-                )
-            return ended
-        if was_ok and not is_ok:
-            self.switch_back.source_lost(entity)
-            router.note_views({entity: SourceView.from_state(entity, old_state)})  # the modes it last reported
-            now = dt_util.now()
-            if self._hold_backup_for(entity, now) and entity not in self._source_failover_unsubs:
-                # the wait starts here, in the same synchronous step as the hold, so no check that runs before the
-                # availability handler (a reactive check of this same change) can read the hold as "wait over"
-                self._arm_source_failover(entity, self._backup_delay_s(), since=now)
-        return []
-
-    async def _async_source_availability_changed(self, event: Event, *, ended: list[SourceHold] | None = None) -> None:
-        """A source went unavailable or came back (Issue #1546). The source in use going unavailable is confirmed
-        after the zone's backup takeover delay (a short cloud blip is not a failure), then the other source takes over
-        and the user is told; a source coming back is routed to again once
-        it has responded for the zone's wait before switching back (``source_switch_back``; at once when the other one
-        never took over).
-
-        Issue #1983: while the wait runs the other source is held (``_note_source_availability``), so nothing starts
-        it early, whatever command is sent meanwhile; a source that reports for the first time (no earlier state) is
-        routed to only when it ended a hold."""
-        new_state = event.data.get("new_state")
-        old_state = event.data.get("old_state")
-        entity = str(event.data.get("entity_id"))
-        was_ok = old_state is not None and not is_unavailable_state(old_state.state)
-        is_ok = new_state is not None and not is_unavailable_state(new_state.state)
-        if was_ok == is_ok:
-            return
-        if is_ok:
-            if self.switch_back.waiting_for(entity):
-                # the backup keeps the job; the returned one is turned off once if it came back running
-                await self._async_reroute_heat_sources(f"{entity} is responding again, waiting to switch back")
-                self.async_update_listeners()
-                return
-            at_once = self.switch_back.take_at_once(entity)
-            sent = self._source_outage_notices.pop(entity, None)
-            # a first report at start: the startup re-route decides
-            if old_state is not None or at_once or (ended and not self._startup_coalesce_active):
-                await self._async_reroute_heat_sources(f"{entity} is available again")
-            if sent or at_once:
-                self._announce_source_back(entity)
-            return
-        if self.switch_back.waiting:  # still set after source_lost: the backup is the one that dropped
-            await self.switch_back.async_finish("the backup stopped responding")
-            return
-        if old_state is None:
-            return
-        delay = self._backup_delay_s()
-        if self._takeover_hold_for(entity) is not None:
-            _LOGGER.info(
-                "Backup takeover: %s stopped responding; the other thermostat stays off for %ds (zone=%s)",
-                entity,
-                int(delay),
-                self._zone_log_id(),
-            )
-            if entity not in self._source_failover_unsubs:
-                self._arm_source_failover(entity, delay)
-            return
-        if entity != self.automation_engine.climate_entity:
-            await self._async_reroute_heat_sources(f"{entity} is unavailable")
-            return
-        self._arm_source_failover(entity, delay)
-
-    def _arm_source_failover(self, entity: str, seconds: float, *, since: datetime | None = None) -> None:
-        """(Re)start the takeover wait for ``entity``: the check runs in ``seconds``. ``since``: when the wait began
-        (default now; a delay change re-arms for the time left)."""
-        self._cancel_source_failover(entity)
-        self._source_failover_since[entity] = since or dt_util.now()
-        self._source_failover_unsubs[entity] = _call_later(
-            self, max(0.0, seconds), self._zone_scoped(self._async_source_failover_check(entity))
-        )
-
-    def _arm_source_outages_at_start(self) -> None:
-        """At start (setup, restart, reload; Issue #1983): each source that is unavailable or has no state yet holds the
-        other one for the whole wait, from now, unless the other one already shows a heating/cooling mode (it is
-        already doing the job: it took over before the restart, or Both)."""
-        router = self._source_router()
-        if router is None:
-            return
-        now = dt_util.now()
-        for missing in router.sources:
-            state = self.hass.states.get(missing)
-            if state is not None and not is_unavailable_state(state.state):
-                continue
-            other_state = self.hass.states.get(self._other_source(router, missing))
-            if (
-                other_state is not None
-                and not is_unavailable_state(other_state.state)
-                and other_state.state != MODE_OFF
-            ):
-                continue
-            if not self._hold_backup_for(missing, now, at_start=True):
-                continue
-            if router.lead is not None:
-                # the router already planned from the live states (a read during setup): re-plan with the hold, so
-                # the missing source leads again; the other one is off or unavailable, so nothing is sent
-                engine = self.automation_engine
-                router.refresh(engine.heat_source_selection(), engine._source_views(router))
-            delay = self._backup_delay_s()
-            _LOGGER.info(
-                "Backup takeover: %s is not responding at start; the other thermostat stays off for %ds (zone=%s)",
-                missing,
-                int(delay),
-                self._zone_log_id(),
-            )
-            self._arm_source_failover(missing, delay, since=now)
-
-    def _async_source_failover_check(self, entity: str) -> Callable[[Any], Any]:
-        """The wait's callback: still unavailable, so the other source takes over (re-route) and the user is told once
-        per outage."""
-
-        async def _check(_now: Any) -> None:
-            self._source_failover_unsubs.pop(entity, None)
-            self._source_failover_since.pop(entity, None)
-            state = self.hass.states.get(entity)
-            if state is not None and not is_unavailable_state(state.state):
-                return
-            if self._takeover_hold_for(entity) is not None:
-                if self._backup_policy() == BACKUP_TAKEOVER_IMMEDIATE:
-                    await self._async_authorize_takeover(entity, cause="wait_over")
-                else:
-                    await self._async_keep_backup_held(entity)
-                return
-            changed = await self._async_reroute_heat_sources(f"{entity} is unavailable")
-            router = self._source_router()
-            other = self._other_source(router, entity) if router is not None else ""
-            if router is not None and (changed or self._away_off_held(other) or self._full_off(other)):
-                # Issue #1985: the other thermostat set to Off while nobody is home stays off: say so instead
-                self._notify_takeover_once(entity, other)
-
-        return _check
-
-    async def _async_authorize_takeover(
-        self, missing: str, *, cause: str, room_f: float | None = None, limit_f: float | None = None
-    ) -> None:
-        """The wait is over and ``missing`` is still out: release the hold and re-route, so the other thermostat takes
-        the job at the carried target; tell the user once (whether or not the re-route changed anything).
-
-        Issue #1983 (policies): ``cause`` is ``wait_over`` (Right away), ``setting`` (the choice was changed to Right
-        away after the wait), or ``room_low`` / ``room_high`` / ``safety_low`` / ``safety_high`` with the room
-        temperature and the limit it passed (Only if too cold or hot, Never). The release is latched: the other
-        thermostat keeps the job until ``missing`` is back."""
-        router = self._source_router()
-        if router is None:
-            return
-        other = self._other_source(router, missing)
-        if self._notify_full_off_outage_once(missing, other) and not self._restarts(other):
-            return  # Issue #1985: completely off while nobody is home: it takes nothing over
-        router.clear_hold(other, HOLD_TAKEOVER)
-        log = _LOGGER.warning if room_f is not None else _LOGGER.info
-        log(
-            "Backup takeover: %s still not responding after the wait; %s takes over (cause=%s, policy=%s, room=%s,"
-            " limit=%s, delay=%ds, zone=%s)",
-            missing,
-            other,
-            cause,
-            self._backup_policy(),
-            room_f,
-            limit_f,
-            int(self._backup_delay_s()),
-            self._zone_log_id(),
-        )
-        self._emit_hold_event(other, missing, phase="released", cause=cause, room_f=room_f, limit_f=limit_f)
-        await self._async_reroute_heat_sources(f"{missing} is unavailable")
-        other_state = self.hass.states.get(other)
-        if other_state is None or is_unavailable_state(other_state.state):
-            _LOGGER.warning(
-                "Backup takeover: %s is not responding either; nothing can take over (zone=%s)",
-                other,
-                self._zone_log_id(),
-            )
-            return
-        self._notify_takeover_once(missing, other, room_f=room_f)
-        self.async_update_listeners()
-
-    def _notify_takeover_once(self, missing: str, other: str, *, room_f: float | None = None) -> None:
-        """Tell the user, once per outage, that ``other`` now heats and cools this zone until ``missing`` is back
-        (with ``room_f``: because the room passed its limit, Issue #1983).
-
-        Issue #1985: when ``other`` is set to Off while nobody is home it does not take over (it starts only past a
-        safety limit): the user is told that instead, once."""
-        if self._notify_full_off_outage_once(missing, other) or self._notify_away_off_outage_once(missing, other):
-            return
-        sent = self._source_outage_notices.setdefault(missing, set())
-        if "takeover" in sent:
-            return
-        sent.add("takeover")
-        engine = self.automation_engine
-        names = {"source": engine._source_name(missing), "other": engine._source_name(other)}
-        body = (
-            i18n.Msg("notify.heat_source_takeover", **names)
-            if room_f is None
-            else i18n.Msg("notify.heat_source_takeover_limit", temp=i18n.Temp(room_f, self._zone_unit()), **names)
-        )
-        self._notify_in_background(i18n.Msg("notify.title.entity_unavailable"), body, "entity_health")
-
-    # ---- Issue #1983 (policies): Only if too cold or hot / Never, the release limits, the notices -----------------
-
-    def _backup_policy(self) -> str:
-        """The zone's Backup takeover choice (``backup_takeover``; unknown or unset: Right away)."""
-        return normalize_backup_takeover((getattr(self, "config", None) or {}).get(CONF_BACKUP_TAKEOVER))
-
-    def _backup_margin_f(self) -> float:
-        """The Only if too cold or hot margin, °F (``backup_takeover_margin_f``, 1-10 °F, default 4 °F)."""
-        raw = (getattr(self, "config", None) or {}).get(CONF_BACKUP_TAKEOVER_MARGIN_F, DEFAULT_BACKUP_TAKEOVER_MARGIN_F)
-        try:
-            value = float(raw)
-        except TypeError, ValueError:
-            return DEFAULT_BACKUP_TAKEOVER_MARGIN_F
-        if not math.isfinite(value) or value <= 0:
-            return DEFAULT_BACKUP_TAKEOVER_MARGIN_F
-        return min(max(value, 1.0), 10.0)
+            _whf_after_thermostat_event(self, event)
+        except Exception:  # noqa: BLE001 - a safety hook must never break the listener it follows
+            _LOGGER.debug("WHF safety post-listener hook failed", exc_info=True)
 
     def _zone_unit(self) -> str:
         """The zone's temperature unit (``temp_unit``)."""
         return str((getattr(self, "config", None) or {}).get("temp_unit", "fahrenheit"))
-
-    def _hold_limit_inputs(self) -> LimitInputs:
-        """What the release-limit table reads now: the thresholds in force (the Heat / Cool Threshold sensors' numbers),
-        the safety limits in force (``safety_limits``: the occupant's values, else the Vacation temperatures in force)
-        and the margin."""
-        heat: float | None = None
-        cool: float | None = None
-        try:
-            thresholds = active_thresholds_for(self)
-            heat = float(thresholds["heat"]) if thresholds.get("heat") is not None else None
-            cool = float(thresholds["cool"]) if thresholds.get("cool") is not None else None
-        except Exception:  # noqa: BLE001 - no threshold: the safety limits still apply
-            _LOGGER.debug("Backup takeover: thresholds in force unavailable", exc_info=True)
-        limits = safety_limits(self.config)
-        return LimitInputs(heat, cool, limits.low_f, limits.high_f, self._backup_margin_f())
-
-    def _source_outage_room_f(self, views: Mapping[str, SourceView] | None = None) -> float | None:
-        """The room temperature for the release limits, °F: the zone's indoor reading, else (that reading is the
-        silent thermostat's own) the ``current_temperature`` an available thermostat of the zone reports; None when
-        neither can be read (the hold then stays, and Status says so)."""
-        indoor = self._get_indoor_temp()
-        if indoor is not None:
-            return float(indoor)
-        router = self._source_router()
-        if router is None:
-            return None
-        ordered = (*(h.entity for h in router.holds()), *router.sources)
-        answering = [e for e in ordered if views is None or (views.get(e) is not None and views[e].available)]
-        # Issue #1983: the thermostat reports in the zone's unit; the release limits are internal F
-        return first_thermostat_room_f(self.hass, answering, self._zone_unit())
-
-    def _outage_side(self, other: str) -> str:
-        """Which way a held ``other`` could be let run, for the notices and Status: the job's family (``heat`` /
-        ``cool``), else (an Off job) what ``other`` can do: ``heat``, ``cool`` or ``both``."""
-        router = self._source_router()
-        job = (router.job if router is not None else None) or MODE_OFF
-        if job in ("heat", "cool"):
-            return job
-        view = SourceView.from_state(other, self.hass.states.get(other))
-        heats, cools = view.can_do("heat"), view.can_do("cool")
-        if heats and not cools:
-            return "heat"
-        if cools and not heats:
-            return "cool"
-        return "both"
-
-    def _outage_limits(self, other: str) -> tuple[str, ReleaseLimit | None]:
-        """The side (``_outage_side``) and the takeover's release limit for it under the zone's choice."""
-        side = self._outage_side(other)
-        job = {"heat": "heat", "cool": "cool"}.get(side, "heat_cool")
-        return side, release_limit(HOLD_TAKEOVER, self._backup_policy(), job, self._hold_limit_inputs())
-
-    def _limit_params(self, other: str) -> dict[str, Any]:
-        """``side`` / ``low`` / ``high`` message params of the held notice and the Status line."""
-        side, limit = self._outage_limits(other)
-        unit = self._zone_unit()
-        limits = safety_limits(self.config)
-        low = limit.low_f if limit is not None and limit.low_f is not None else limits.low_f
-        high = limit.high_f if limit is not None and limit.high_f is not None else limits.high_f
-        return {"side": side, "low": i18n.Temp(low, unit), "high": i18n.Temp(high, unit)}
-
-    async def _async_keep_backup_held(self, missing: str) -> None:
-        """The wait is over under Only if too cold or hot / Never: the other thermostat stays held. Tell the user once
-        per outage what would still start it, record it, then check the room (it may be past the limit already)."""
-        router = self._source_router()
-        if router is None:
-            return
-        other = self._other_source(router, missing)
-        params = self._limit_params(other)
-        _LOGGER.info(
-            "Backup takeover: %s still not responding after the wait; %s stays off (policy=%s, side=%s, zone=%s)",
-            missing,
-            other,
-            self._backup_policy(),
-            params["side"],
-            self._zone_log_id(),
-        )
-        sent = self._source_outage_notices.setdefault(missing, set())
-        if self._notify_full_off_outage_once(missing, other):
-            pass  # completely off while nobody is home: nothing starts it
-        elif self._notify_away_off_outage_once(missing, other):
-            pass  # Issue #1985: set to Off while nobody is home; only a safety limit starts it (its own notice)
-        elif "held" not in sent:
-            sent.add("held")
-            engine = self.automation_engine
-            self._notify_in_background(
-                i18n.Msg("notify.title.entity_unavailable"),
-                i18n.Msg(
-                    "notify.heat_source_held",
-                    source=engine._source_name(missing),
-                    other=engine._source_name(other),
-                    **params,
-                ),
-                "entity_health",
-            )
-            self._emit_hold_event(other, missing, phase="held", cause="wait_over")
-        self.async_update_listeners()
-        await self._async_source_hold_check("wait over")
-
-    def _announce_source_back(self, entity: str) -> None:
-        """``entity`` has its job back after an outage that outlasted the takeover wait: record it and tell the user,
-        whatever the Backup takeover choice (once per outage: the callers clear its notices)."""
-        router = self._source_router()
-        if router is None:
-            return
-        other = self._other_source(router, entity)
-        self._emit_hold_event(other, entity, phase="back", cause="back")
-        _LOGGER.info(
-            "Backup takeover: %s is responding again and has its job back (policy=%s, zone=%s)",
-            entity,
-            self._backup_policy(),
-            self._zone_log_id(),
-        )
-        engine = self.automation_engine
-        self._notify_in_background(
-            i18n.Msg("notify.title.heat_source_back"),
-            i18n.Msg("notify.heat_source_back", source=engine._source_name(entity)),
-            "entity_health",
-        )
-
-    def _emit_hold_event(
-        self,
-        entity: str,
-        stands_in_for: str | None,
-        *,
-        phase: str,
-        cause: str,
-        reason: str = HOLD_TAKEOVER,
-        room_f: float | None = None,
-        limit_f: float | None = None,
-    ) -> None:
-        """The Activity row of a hold (``heat_source_hold``; one type for every hold reason). Only after a wait is
-        over, so a short blip leaves a log line and nothing else."""
-        self._emit_event(
-            "heat_source_hold",
-            {
-                "entity": entity,
-                "for": stands_in_for,
-                "reason": reason,
-                "phase": phase,
-                "cause": cause,
-                "policy": self._backup_policy(),
-                "room_f": round(room_f, 1) if room_f is not None else None,
-                "limit_f": round(limit_f, 1) if limit_f is not None else None,
-            },
-        )
-
-    async def _async_source_hold_check(self, why: str) -> None:
-        """The one safety check for every hold reason (Issue #1983; ``source_router.RELEASE_LIMITS``).
-
-        While a hold is in force and no source still allowed is available and able to do the job, a held source that
-        can do it is let run once the room is past its release limit (the takeover: the margin or the safety limit by
-        the zone's choice; any other reason: the safety limits). A takeover hold counts only once its wait is over (the
-        wait is strict, with no exception) and is then released for good (``_async_authorize_takeover``); any other
-        reason's source is lifted until a missing allowed source is back. A Right away hold whose wait is over (the
-        choice was changed after it) is released at once. Runs on each state change of either thermostat, each
-        indoor reading and each update; never raises."""
-        replanned = await self._async_away_restart_check(why)
-        router = self._source_router()
-        if router is None or not router.holds():
-            return
-        try:
-            await self._async_source_hold_check_locked(router, why)
-            if replanned and router.holds():  # one pass ends the takeover's hold, the next one lets the thermostat run
-                await self._async_source_hold_check_locked(router, why)
-        except Exception:  # noqa: BLE001 - a safety check must never break a listener
-            _LOGGER.warning("Backup takeover: hold check failed (%s)", why, exc_info=True)
-
-    async def _async_source_hold_check_locked(self, router: SourceRouter, why: str) -> None:
-        """``_async_source_hold_check`` without its guard."""
-        waiting = getattr(self, "_source_failover_unsubs", {})
-        policy = self._backup_policy()
-        if policy == BACKUP_TAKEOVER_IMMEDIATE:
-            for hold in router.holds():
-                if hold.reason == HOLD_TAKEOVER and hold.stands_in_for and hold.stands_in_for not in waiting:
-                    await self._async_authorize_takeover(hold.stands_in_for, cause="setting")
-                    return
-        engine = self.automation_engine
-        selection = engine.heat_source_selection()
-        job = router.job or MODE_OFF
-        blocked = router.held_out(selection, job)
-        if not blocked:
-            return
-        views = engine._source_views(router)
-        allowed = [e for e in order_for(selection, router.main, router.second) if e not in blocked]
-        if any(views[e].available and views[e].can_do(job) for e in allowed):
-            return
-        candidates = [
-            h
-            for h in router.holds()
-            if h.entity in blocked
-            and views[h.entity].available
-            and views[h.entity].can_do(job)
-            and not self._full_off(h.entity)  # Issue #1985: never started, whatever other hold it has
-            and not (h.reason == HOLD_TAKEOVER and h.stands_in_for in waiting)
-        ]
-        if not candidates:
-            return
-        room = self._source_outage_room_f(views)
-        if room is None:
-            _LOGGER.debug("Backup takeover: the room temperature cannot be read; held sources stay off (%s)", why)
-            return
-        inputs = self._hold_limit_inputs()
-        for hold in candidates:
-            limit = release_limit(hold.reason, policy, job, inputs)
-            crossed = limit.crossed(room) if limit is not None else None
-            if limit is None or crossed is None:
-                continue
-            limit_f = limit.low_f if crossed == "low" else limit.high_f
-            cause = f"{'room' if limit.basis == 'margin' else 'safety'}_{crossed}"
-            if hold.reason == HOLD_TAKEOVER and hold.stands_in_for:
-                await self._async_authorize_takeover(hold.stands_in_for, cause=cause, room_f=room, limit_f=limit_f)
-                return
-            missing = frozenset(e for e in allowed if not views[e].available)
-            router.lift(hold.entity, missing)
-            _LOGGER.warning(
-                "Source hold lifted: %s runs despite its %s hold (cause=%s, room=%.1f, limit=%.1f, zone=%s)",
-                hold.entity,
-                hold.reason,
-                cause,
-                room,
-                limit_f,
-                self._zone_log_id(),
-            )
-            self._emit_hold_event(
-                hold.entity, None, phase="lifted", cause=cause, reason=hold.reason, room_f=room, limit_f=limit_f
-            )
-            if hold.reason == HOLD_AWAY_OFF:
-                self._notify_away_off_lifted(hold.entity, missing, limit_f, crossed)
-            await self._async_reroute_heat_sources(f"{hold.entity} lifted ({cause})")
-            self.async_update_listeners()
-            return
-
-    # ---- Issue #1985: a thermostat set to Off while nobody is home -----------------------------------------------
-
-    #: The check at the end of a missing reading's confirmation time, while it runs.
-    _away_restart_unsub: Callable[[], None] | None = None
-
-    async def _async_away_restart_check(self, why: str) -> bool:
-        """Off with a restart past a safe temperature: one step of the choice (``AutomationEngine.step_away_restart``),
-        and the thermostats planned again when it starts or stops. Runs with the hold check above, also in a zone with
-        one thermostat. True when it changed; never raises."""
-        ae = getattr(self, "automation_engine", None)
-        step = getattr(ae, "step_away_restart", None)
-        if not callable(step) or getattr(self, "_startup_coalesce_active", False):
-            return False
-        if getattr(self, "_current_classification", None) is None:
-            return False
-        try:
-            result = step()
-            if not isinstance(result, tuple):  # a stubbed engine
-                return False
-            state, changed = result
-            self._cancel_away_restart_timer()
-            if state is not None and state.unread_since is not None and not state.families:
-                left = SOURCE_FAILOVER_CONFIRM_S - seconds_since(state.unread_since, now=dt_util.now())
-                self._away_restart_unsub = _call_later(
-                    self, max(1.0, left), self._zone_scoped(self._async_away_restart_unread)
-                )
-            if not changed:
-                return False
-            _LOGGER.info("Off with a restart: planned again (%s, zone=%s)", why, self._zone_log_id())
-            await self._async_away_strategy_replan(self._occupancy_mode)
-            self.async_update_listeners()
-            return True
-        except Exception:  # noqa: BLE001 - a safety check must never break a listener
-            _LOGGER.warning("Off with a restart: check failed (%s)", why, exc_info=True)
-            return False
-
-    def _cancel_away_restart_timer(self) -> None:
-        """Cancel the missing reading's confirmation (also the unload sweep's entry)."""
-        if self._away_restart_unsub is not None:
-            self._away_restart_unsub()
-            self._away_restart_unsub = None
-
-    async def _async_away_restart_unread(self, _now: Any) -> None:
-        """The room temperature has been missing for the confirmation time."""
-        self._away_restart_unsub = None
-        await self._async_source_hold_check("reading missing")
-
-    def _restart_choices(self) -> frozenset[str]:
-        """The thermostats set to be off for the occupancy now and to restart past a safe temperature."""
-        choices = getattr(self.automation_engine, "_choice_sets", None)
-        sets = choices(self._occupancy_mode) if callable(choices) else None
-        return sets[1] if isinstance(sets, tuple) else frozenset()
-
-    def _restarts(self, entity: str) -> bool:
-        """Whether ``entity`` is set to be off while nobody is home and to restart past a safe temperature."""
-        return entity in self._restart_choices()
-
-    def _away_off_held(self, entity: str) -> bool:
-        """True while ``entity`` is held off because it is set to Off while nobody is home (and not let through)."""
-        router = self._source_router()
-        if router is None:
-            return False
-        sync = getattr(self.automation_engine, "sync_away_off_holds", None)
-        if callable(sync):
-            sync()
-        return router.hold(entity, HOLD_AWAY_OFF) is not None and entity not in router.lifted()
-
-    def _full_off(self, entity: str) -> bool:
-        """True while ``entity`` is completely off because nobody is home (never started, Issue #1985)."""
-        full = getattr(self.automation_engine, "full_off_now", None)
-        now = full() if callable(full) else None
-        return isinstance(now, frozenset) and entity in now
-
-    def _notify_full_off_outage_once(self, missing: str, other: str) -> bool:
-        """``missing`` stopped responding and ``other`` is completely off while nobody is home: tell the user once per
-        outage that nothing heats or cools until ``missing`` responds or somebody is home. True when ``other`` is
-        completely off (whether or not the notice was sent now)."""
-        if not self._full_off(other):
-            return False
-        if self._restarts(other):  # off now, and it does restart past a safe temperature: the Off notice says so
-            return self._notify_away_off_outage_once(missing, other, off=True)
-        sent = self._source_outage_notices.setdefault(missing, set())
-        if "full_off" in sent:
-            return True
-        sent.add("full_off")
-        engine = self.automation_engine
-        _LOGGER.warning(
-            "Completely off: %s is not responding and %s is not started while nobody is home (zone=%s)",
-            missing,
-            other,
-            self._zone_log_id(),
-        )
-        self._notify_in_background(
-            i18n.Msg("notify.title.entity_unavailable"),
-            i18n.Msg(
-                "notify.heat_source_full_off_held",
-                source=engine._source_name(missing),
-                other=engine._source_name(other),
-            ),
-            "entity_health",
-        )
-        self._emit_hold_event(other, missing, phase="held", cause="wait_over", reason=HOLD_FULL_OFF)
-        return True
-
-    def _notify_away_off_outage_once(self, missing: str, other: str, *, off: bool = False) -> bool:
-        """``missing`` stopped responding and ``other`` is set to Off while nobody is home: tell the user once per
-        outage that ``other`` stays off and starts only past the lowest (or highest) safe temperature. True when
-        ``other`` is held that way (whether or not the notice was sent now). ``off``: known to be, by its restart
-        choice."""
-        if not off and not self._away_off_held(other):
-            return False
-        sent = self._source_outage_notices.setdefault(missing, set())
-        if "away_off" in sent:
-            return True
-        sent.add("away_off")
-        limits = safety_limits(self.config)
-        unit = self._zone_unit()
-        engine = self.automation_engine
-        side = self._outage_side(other)
-        _LOGGER.info(
-            "Away off: %s is not responding; %s stays off while nobody is home (side=%s, low=%.1f, high=%.1f, zone=%s)",
-            missing,
-            other,
-            side,
-            limits.low_f,
-            limits.high_f,
-            self._zone_log_id(),
-        )
-        self._notify_in_background(
-            i18n.Msg("notify.title.entity_unavailable"),
-            i18n.Msg(
-                "notify.heat_source_away_off_held",
-                source=engine._source_name(missing),
-                other=engine._source_name(other),
-                side=side,
-                low=i18n.Temp(limits.low_f, unit),
-                high=i18n.Temp(limits.high_f, unit),
-            ),
-            "entity_health",
-        )
-        self._emit_hold_event(other, missing, phase="held", cause="wait_over", reason=HOLD_AWAY_OFF)
-        return True
-
-    def _notify_away_off_lifted(
-        self, entity: str, missing: frozenset[str], limit_f: float | None, crossed: str | None
-    ) -> None:
-        """A thermostat set to Off while nobody is home was let run because the room passed a safe temperature
-        (Issue #1985): tell the user once per outage."""
-        key = next(iter(sorted(missing)), entity)
-        sent = self._source_outage_notices.setdefault(key, set())
-        if "away_off_lifted" in sent:
-            return
-        sent.add("away_off_lifted")
-        engine = self.automation_engine
-        unit = self._zone_unit()
-        self._notify_in_background(
-            i18n.Msg("notify.title.entity_unavailable"),
-            i18n.Msg(
-                "notify.heat_source_away_off_lifted",
-                other=engine._source_name(entity),
-                source=", ".join(engine._source_name(e) for e in sorted(missing)) or engine._source_name(entity),
-                side="cool" if crossed == "high" else "heat",
-                limit=i18n.Temp(float(limit_f), unit) if limit_f is not None else "",
-            ),
-            "entity_health",
-        )
-
-    def _away_off_status(self) -> CodedText | None:
-        """The Status line while a thermostat is set to Off with nobody home (Issue #1985), else None: the outage
-        line (the thermostat in use is out, the Off one starts only past a safe temperature), the hold line (an edge
-        held at a safe temperature), or the sources line (which thermostats are off and which keep the band)."""
-        ae: Any = getattr(self, "automation_engine", None)  # absent while the coordinator is being built
-        view_fn = getattr(ae, "away_off_view", None)
-        view = view_fn() if callable(view_fn) else None
-        if not isinstance(view, dict):
-            return None
-        unit = self._zone_unit()
-        router = self._source_router()
-        restart = view.get("restart")
-        if view.get("full_off"):
-            if restart and restart["why"] is None:
-                return self._restart_off_status(view)
-            return self._full_off_status(view)
-        names_off = [ae._source_name(e) for e in view["sources_off"]]
-        if router is not None:
-            others = [e for e in router.sources if e not in view["sources_off"]]
-            out = [e for e in others if is_unavailable_state(getattr(self.hass.states.get(e), "state", None))]
-            held = [e for e in view["sources_off"] if self._away_off_held(e)]
-            if out and held:
-                limits = safety_limits(self.config)
-                return CodedText(
-                    "away_off_outage",
-                    i18n.Msg(
-                        "status.auto.away_off_outage",
-                        source=ae._source_name(out[0]),
-                        other=ae._source_name(held[0]),
-                        side=self._outage_side(held[0]),
-                        low=i18n.Temp(limits.low_f, unit),
-                        high=i18n.Temp(limits.high_f, unit),
-                    ),
-                )
-        hold = self.current_hold()
-        running = self._restart_running_msg(view, hold)
-        if running is not None:
-            return CodedText("away_restart_on", running)
-        msg = safety_hold_sentence_msg(hold, unit, lowercase=True)
-        if msg is not None:
-            return CodedText("away_off_hold", msg)
-        if router is None or hold is None or hold.bank is not None or hold.fireplace:
-            return None
-        names_on = [ae._source_name(e) for e in router.sources if e not in view["sources_off"]]
-        if not names_on:
-            return None
-        return CodedText(
-            "away_off_sources",
-            i18n.Msg(
-                "status.hold.away_off_sources_lc",
-                sources=", ".join(names_off),
-                others=", ".join(names_on),
-                label=hold_band_label_msg(hold.band, self._occupancy_mode),
-                range=_hold_band_range_msg(hold.band, unit),
-            ),
-        )
-
-    def _full_off_status(self, view: Mapping[str, Any]) -> CodedText:
-        """The Status line while a thermostat is completely off with nobody home (Issue #1985). It always names what is
-        left without protection (freezing, overheating), and says so when the other thermostat stopped responding."""
-        ae = self.automation_engine
-        router = self._source_router()
-        full = [e for e in view["full_off"]]
-        lost = view.get("unprotected") or []
-        gap = "both" if len(lost) == 2 else (lost[0] if lost else "none")
-        others = [e for e in router.sources if e not in full] if router is not None else []
-        names = ", ".join(ae._source_name(e) for e in full)
-        if not others:
-            return CodedText("away_full_off", i18n.Msg("status.hold.full_off_all_lc", gap=gap))
-        out = [e for e in others if is_unavailable_state(getattr(self.hass.states.get(e), "state", None))]
-        if out:
-            return CodedText(
-                "away_full_off_outage",
-                i18n.Msg("status.hold.full_off_outage_lc", source=ae._source_name(out[0]), other=names),
-            )
-        rest = self._others_msg(view, others)
-        return CodedText(
-            "away_full_off_sources",
-            i18n.Msg(
-                "status.hold.full_off_sources_lc",
-                sources=names,
-                has_rest="yes" if rest is not None else "no",
-                rest=rest if rest is not None else "",
-                gap=gap,
-            ),
-        )
-
-    def _others_msg(self, view: Mapping[str, Any], others: list[str]) -> i18n.Msg | None:
-        """What the thermostats that are not off (``others``) do: held at the safe temperatures, restarted, or keeping
-        their band. None while a bank or a fire decides."""
-        ae = self.automation_engine
-        unit = self._zone_unit()
-        hold = self.current_hold()
-        rest = self._restart_running_msg(view, hold) or safety_hold_sentence_msg(hold, unit, lowercase=True)
-        if rest is None and others and hold is not None and hold.bank is None and not hold.fireplace:
-            rest = i18n.Msg(
-                "status.hold.full_off_others_lc",
-                others=", ".join(ae._source_name(e) for e in others),
-                label=hold_band_label_msg(hold.band, self._occupancy_mode),
-                range=_hold_band_range_msg(hold.band, unit),
-            )
-        return rest
-
-    def _restart_names(self, view: Mapping[str, Any]) -> str:
-        """The thermostats with the restart choice, by name; empty in a zone with one thermostat."""
-        if self._source_router() is None:
-            return ""
-        return ", ".join(self.automation_engine._source_name(e) for e in view["restart"]["sources"])
-
-    def _restart_side(self, view: Mapping[str, Any]) -> str:
-        """Which way the restart choice can start: ``heat``, ``cool`` or ``both`` (what its thermostats can do)."""
-        states = [SourceView.from_state(e, self.hass.states.get(e)) for e in view["restart"]["sources"]]
-        sides = [f for f in ("heat", "cool") if any(s.can_do(f) for s in states)]
-        return sides[0] if len(sides) == 1 else "both"
-
-    def _restart_limits(self) -> dict[str, Any]:
-        """``low`` / ``high`` message params: the safe temperatures that restart it."""
-        limits = safety_limits(self.config)
-        unit = self._zone_unit()
-        return {"low": i18n.Temp(limits.low_f, unit), "high": i18n.Temp(limits.high_f, unit)}
-
-    def _restart_off_status(self, view: Mapping[str, Any]) -> CodedText:
-        """The Status line while a thermostat is off and restarts past a safe temperature (Issue #1985): what restarts
-        it, and what the other thermostat does."""
-        ae = self.automation_engine
-        router = self._source_router()
-        mine = view["restart"]["sources"]
-        limits = self._restart_limits()
-        others = [e for e in router.sources if e not in view["full_off"]] if router is not None else []
-        out = [e for e in others if is_unavailable_state(getattr(self.hass.states.get(e), "state", None))]
-        if out:
-            return CodedText(
-                "away_off_outage",
-                i18n.Msg(
-                    "status.auto.away_off_outage",
-                    source=ae._source_name(out[0]),
-                    other=self._restart_names(view),
-                    side=self._restart_side(view),
-                    **limits,
-                ),
-            )
-        never = [e for e in view["full_off"] if e not in mine]
-        rest = (
-            i18n.Msg(
-                "status.hold.full_off_sources_lc",
-                sources=", ".join(ae._source_name(e) for e in never),
-                has_rest="no",
-                rest="",
-                gap="none",
-            )
-            if never
-            else self._others_msg(view, others)
-        )
-        names = self._restart_names(view)
-        return CodedText(
-            "away_restart_off_sources" if others else "away_restart_off",
-            i18n.Msg(
-                "status.hold.restart_off_lc",
-                named="yes" if names else "no",
-                sources=names,
-                side=self._restart_side(view),
-                has_rest="yes" if rest is not None else "no",
-                rest=rest if rest is not None else "",
-                **limits,
-            ),
-        )
-
-    def _restart_running_msg(self, view: Mapping[str, Any], hold: CurrentHold | None) -> i18n.Msg | None:
-        """Why a thermostat that is off while nobody is home runs now (Issue #1985), or None when it does not."""
-        restart = view.get("restart")
-        safety = hold.safety_hold if hold is not None else None
-        if not restart or restart["why"] is None or safety is None or HOLD_AWAY_OFF not in safety.reasons:
-            return None
-        run = safety.run
-        if run is None and restart["why"] != RESTART_UNREAD:
-            return None  # a high-cost period or a linked zone holds it at the safe temperature for now
-        unit = self._zone_unit()
-        names = self._restart_names(view)
-        return i18n.Msg(
-            "status.hold.restart_on_lc",
-            named="yes" if names else "no",
-            sources=names,
-            why=restart["why"],
-            target=i18n.Temp(run.target_f, unit) if run is not None else "",
-            back=i18n.Temp(run.stop_f, unit) if run is not None else "",
-            **self._restart_limits(),
-        )
-
-    def away_off_warnings(self) -> list[i18n.Msg]:
-        """What the warning triangle beside the Status line says (Issue #1985): the side (freezing, overheating) nothing
-        in the zone protects while a thermostat is completely off, and the side only Home Assistant can restart one for.
-        Empty when a thermostat that answers does the job, and while a restarted one runs."""
-        never, needs_ha = self.away_off_exposure()
-        return [
-            i18n.Msg(key, side="both" if len(sides) == 2 else sides[0])
-            for key, sides in (("status.hold.warn_full_off", never), ("status.hold.warn_restart", needs_ha))
-            if sides
-        ]
-
-    def away_off_exposure(self) -> tuple[list[str], list[str]]:
-        """The sides (``heat``: freezing, ``cool``: overheating) nothing in the zone protects now, and those only Home
-        Assistant can restart a thermostat for (Issue #1985): for the warning triangle and the assistant."""
-        view = decide_sync(self, self.automation_engine.away_off_view)
-        if not isinstance(view, dict) or not view.get("full_off"):
-            return [], []
-        router = self._source_router()
-        sources = router.sources if router is not None else view["full_off"]
-        live = {e: SourceView.from_state(e, self.hass.states.get(e)) for e in sources}
-        restarts = (view.get("restart") or {}).get("sources") or []
-        never: list[str] = []
-        needs_ha: list[str] = []
-        for family in ("heat", "cool"):
-            if any(v.available and v.can_do(family) for e, v in live.items() if e not in view["full_off"]):
-                continue
-            if any(live[e].can_do(family) for e in restarts):
-                needs_ha.append(family)
-            elif any(live[e].can_do(family) for e in view["full_off"]):
-                never.append(family)
-        return never, needs_ha
-
-    def source_outage_view(self) -> dict[str, Any] | None:
-        """The zone's backup takeover right now, for Status, Next Automation, describe_zone and diagnostics (None:
-        no outage). ``state``: ``confirming`` (the wait runs), ``held`` (the wait is over and the other thermostat
-        stays off by the zone's choice), ``taken_over`` or ``switching_back`` (``SwitchBack.view``); ``low_f`` /
-        ``high_f``: when the other one would be let run (°F)."""
-        router = self._source_router()
-        if router is None:
-            return None
-        if (back := self.switch_back.view()) is not None:
-            return back
-        waiting = getattr(self, "_source_failover_unsubs", {})
-        selection = self.automation_engine.heat_source_selection()
-        blocked = router.held_out(selection, router.job or MODE_OFF)
-        missing = other = None
-        state = ""
-        since: datetime | None = None
-        for hold in router.holds():
-            if hold.reason == HOLD_TAKEOVER and hold.stands_in_for and hold.entity in blocked:
-                missing, other = hold.stands_in_for, hold.entity
-                state = "confirming" if missing in waiting else "held"
-                since = getattr(self, "_source_failover_since", {}).get(missing) or hold.since
-                break
-        if missing is None:
-            for entity, sent in getattr(self, "_source_outage_notices", {}).items():
-                live = self.hass.states.get(entity)
-                if "takeover" in sent and (live is None or is_unavailable_state(live.state)):
-                    missing, other, state = entity, self._other_source(router, entity), "taken_over"
-                    break
-        if missing is None or other is None:
-            return None
-        side, limit = self._outage_limits(other)
-        if self._full_off(other):
-            state, limit = "held", None  # Issue #1985: completely off while nobody is home: nothing starts it
-            if self._restarts(other):
-                job = side if side in ("heat", "cool") else "heat_cool"
-                limit = release_limit(HOLD_AWAY_OFF, self._backup_policy(), job, self._hold_limit_inputs())
-        takes_over_at = (
-            since + timedelta(seconds=self._backup_delay_s()) if state == "confirming" and since is not None else None
-        )
-        return {
-            "source": missing,
-            "other": other,
-            "state": state,
-            "since": since.isoformat() if since is not None else None,
-            "takes_over_at": takes_over_at.isoformat() if takes_over_at is not None else None,
-            "policy": self._backup_policy(),
-            "side": side,
-            "low_f": limit.low_f if limit is not None else None,
-            "high_f": limit.high_f if limit is not None else None,
-            "room_readable": self._source_outage_room_f() is not None,
-        }
-
-    def _source_outage_status(self) -> CodedText | None:
-        """The Status line while the thermostat in use is out and the other one is held (Issue #1983), else None."""
-        view = self.source_outage_view()
-        if view is None or view["state"] in ("taken_over", "switching_back"):
-            return None
-        engine = self.automation_engine
-        names = {"source": engine._source_name(view["source"]), "other": engine._source_name(view["other"])}
-        if view["state"] == "confirming" and view["policy"] == BACKUP_TAKEOVER_IMMEDIATE and view["takes_over_at"]:
-            at = dt_util.parse_datetime(view["takes_over_at"])
-            if at is not None:
-                return CodedText(
-                    "heat_source_takeover_soon",
-                    i18n.Msg(_AUTO_STATUS_KEYS["heat_source_takeover_soon"], time=_clock_time(at), **names),
-                )
-        if not view["room_readable"]:
-            return CodedText("heat_source_held_blind", i18n.Msg(_AUTO_STATUS_KEYS["heat_source_held_blind"], **names))
-        return CodedText(
-            "heat_source_held",
-            i18n.Msg(_AUTO_STATUS_KEYS["heat_source_held"], **names, **self._limit_params(view["other"])),
-        )
-
-    def _source_outage_debug(self) -> dict[str, Any] | None:
-        """The Debug / diagnostics view of the backup takeover (Issue #1983): the outage, the holds, the lifts and the
-        waits running (None: one thermostat)."""
-        router = self._source_router()
-        if router is None:
-            return None
-        return {
-            "outage": self.source_outage_view(),
-            "holds": [
-                {
-                    "entity": h.entity,
-                    "reason": h.reason,
-                    "for": h.stands_in_for,
-                    "since": h.since.isoformat() if h.since is not None else None,
-                }
-                for h in router.holds()
-            ],
-            "lifted": sorted(router.lifted()),
-            "waits": sorted(getattr(self, "_source_failover_unsubs", {})),
-            "policy": self._backup_policy(),
-        }
-
-    def _backup_takeover_at(self, now: datetime) -> tuple[datetime, str] | None:
-        """When the held thermostat takes over under Right away, or the returned one gets its job back, and its name (a
-        Next Automation step); else None."""
-        if (back := self.switch_back.next_step(now)) is not None:
-            return back
-        view = self.source_outage_view()
-        if view is None or view["state"] != "confirming" or view["policy"] != BACKUP_TAKEOVER_IMMEDIATE:
-            return None
-        at = dt_util.parse_datetime(view["takes_over_at"]) if view["takes_over_at"] else None
-        if at is None or at <= now:
-            return None
-        return at, self.automation_engine._source_name(view["other"])
-
-    def apply_backup_takeover(self, data: Mapping[str, Any]) -> bool:
-        """Make a changed backup takeover delay take effect at once (Issue #1983, no reload); False when unchanged.
-
-        A wait that is running is re-armed for the time left: the new delay minus the time already waited (at least
-        0, so a shorter delay that has already passed lets the other thermostat take over now). Never raises."""
-        config = getattr(self, "config", None)
-        if not isinstance(config, dict):
-            return False
-        policy_changed = self._apply_backup_policy(config, data)
-        new = data.get(CONF_BACKUP_TAKEOVER_DELAY)
-        if new == config.get(CONF_BACKUP_TAKEOVER_DELAY):
-            if policy_changed:
-                self._spawn(self._async_source_hold_check("setting"))
-                self.async_update_listeners()
-            return policy_changed
-        before = self._backup_delay_s()
-        if new is None:
-            config.pop(CONF_BACKUP_TAKEOVER_DELAY, None)
-        else:
-            config[CONF_BACKUP_TAKEOVER_DELAY] = new
-        delay = self._backup_delay_s()
-        _LOGGER.info(
-            "Backup takeover delay changed %ds -> %ds (zone=%s, waits running=%d)",
-            int(before),
-            int(delay),
-            self._zone_log_id(),
-            len(self._source_failover_unsubs),
-        )
-        try:
-            now = dt_util.now()
-            for entity in list(self._source_failover_unsubs):
-                since = self._source_failover_since.get(entity) or now
-                self._arm_source_failover(entity, max(0.0, delay - seconds_since(since, now=now)), since=since)
-        except Exception:  # noqa: BLE001 - a setting change must never break the update listener
-            _LOGGER.warning("Backup takeover: re-arming the wait failed", exc_info=True)
-        if policy_changed:
-            self._spawn(self._async_source_hold_check("setting"))
-        self.async_update_listeners()
-        return True
-
-    def _apply_backup_policy(self, config: dict[str, Any], data: Mapping[str, Any]) -> bool:
-        """Copy a changed Backup takeover choice or margin into the live config (Issue #1983); True when changed. A
-        change to Right away after the wait releases a held thermostat at once (the hold check); a stricter choice
-        never stops one that has already taken over (its hold is gone)."""
-        changed = False
-        for key in (CONF_BACKUP_TAKEOVER, CONF_BACKUP_TAKEOVER_MARGIN_F):
-            new = data.get(key)
-            if new == config.get(key):
-                continue
-            changed = True
-            if new is None:
-                config.pop(key, None)
-            else:
-                config[key] = new
-        if changed:
-            _LOGGER.info(
-                "Backup takeover choice applied: policy=%s margin=%.1fF (zone=%s)",
-                self._backup_policy(),
-                self._backup_margin_f(),
-                self._zone_log_id(),
-            )
-        return changed
-
-    def _cancel_source_failover(self, entity: str | None = None) -> None:
-        """Cancel the takeover wait of ``entity``, or every wait (the unload sweep's entry)."""
-        unsubs = getattr(self, "_source_failover_unsubs", None)
-        if not unsubs:
-            return
-        for key in [entity] if entity is not None else list(unsubs):
-            unsub = unsubs.pop(key, None)
-            self._source_failover_since.pop(key, None)
-            if unsub is not None:
-                unsub()
 
     def _current_hvac_mode(self) -> str | None:
         """Live thermostat mode read, shared by the door/window FSM evaluation
@@ -4758,7 +2662,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._unsub_listeners.append(
             async_track_time_interval(
                 self.hass,
-                self._zone_scoped(self._async_tou_bank_tick),
+                self._zone_scoped(self._async_five_minute_check),
                 timedelta(minutes=5),
             )
         )
@@ -4800,19 +2704,20 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Listeners: occupancy toggles
         self._subscribe_occupancy_listeners()
-        self._unsub_listeners.append(self._cancel_away_restart_timer)  # Issue #1985
-        # Issue #1565: each TOU schedule's enable entity (a change re-resolves the schedules at once)
-        self._subscribe_tou_condition_listeners()
-        await self._async_start_tou_hours()  # Issue #891: before the first plan
+        # Issue #1565: each TOU schedule's enable entity (a change re-resolves the schedules at once). Started here and
+        # not with the other parts: reading the hours waits for Home Assistant, and that must stay before the
+        # thermostat listeners below are on.
+        self.tou.watch_conditions()
+        await self.tou.async_start_hours()  # Issue #891: before the first plan
         await self._comfort_period_watch.async_start()  # Issue #2004: before the first plan
         _restored_engine_mode = self.automation_engine._occupancy_mode
         self._seed_unresolved_toggles_from_restored_mode()  # Issue #1739
         self._occupancy_mode = self._compute_occupancy_mode()
         # Issue #1984: a change of occupancy while Home Assistant was off counts from now
         if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
-            self._peak_arrivals().left()
+            self.tou.left()
         else:
-            self._peak_arrivals().arrived(dt_util.now())
+            self.tou.arrived(dt_util.now())
         # Issue #1354: the live toggles win over a restored mode (the engine is single, no shadow engine to sync).
         # A restore from another day no longer carries the mode, and a same-day one may be stale.
         self.automation_engine.set_occupancy_mode(self._occupancy_mode)
@@ -4827,17 +2732,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Issue #1256: startup counts as a setpoint change for swing sampling (before the listener exists).
         self._stamp_setpoint_change_at_startup(dt_util.now())
-        # Issue #1512 (#1437): in-flight cycles are not persisted; the first reading after startup carries gap_before.
-        self._cycle_gap("restart")
-        # Issue #1512 finding 7: one refit of each mode with stored cycles at startup (the current prior, the stored
-        # cycles), then refits are throttled. Finding 1: listen to the companion sensor when it is the band reading.
-        self._cycle_spawn_refit(startup=True)
-        self._cycle_sync_companion_listener()
-        self._unsub_listeners.append(self._cycle_unsub_companion)
+        self.cycles.start_recording()  # Issue #1512: before the thermostat's listener exists
 
         # Listeners: thermostat state (for tracking manual overrides and runtime)
-        _second_source = self._second_climate_entity()
-        if _second_source is None:
+        if self.sources.second_entity is None:
             self._unsub_listeners.append(
                 async_track_state_change_event(
                     self.hass,
@@ -4845,27 +2743,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     self._zone_scoped(self._async_thermostat_changed),
                 )
             )
-        else:
-            # Issue #1546: both thermostats; the source in use (the engine's lead) gets today's handling, the other one
-            # the second-source handling (manual-change grace, availability take-over).
-            self._unsub_listeners.append(
-                async_track_state_change_event(
-                    self.hass,
-                    [self.config["climate_entity"], _second_source],
-                    self._zone_scoped(self._async_source_state_changed),
-                )
-            )
-            self._unsub_listeners.append(self._cancel_source_failover)
-            self._unsub_listeners.append(self.switch_back.cancel)
-            self._unsub_listeners.append(self._cancel_source_grace_timers)
-            self._adopt_source_grace()
-            # Issue #1983: a source that is out at start holds the other one for the whole wait (the strict wait),
-            # before the startup re-route or any command can hand the job over.
-            self._arm_source_outages_at_start()
-
+        # Issue #1546: with two thermostats ``sources`` listens to both. It is the first part to start, so the strict
+        # takeover wait (Issue #1983) is armed here, before the startup re-route or any command.
         await async_start_parts(self)
-        # Listeners: the fireplace signal and the fireplace-room sensor (Issue #1545)
-        self._subscribe_fireplace_listeners()
         # Listener: the zone's thermostats for the blower balancing learning (Issue #1587 step 4)
         self._blower_balance_live().subscribe()
         # Listener: the "Outdoor air not suitable" entity (Issue #1867)
@@ -4951,9 +2831,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                         self._spawn(self._save_learning_state())
                 except Exception:  # noqa: BLE001
                     _LOGGER.warning("Coast tracking on indoor sensor change failed", exc_info=True)
-                self._cycle_reading()  # Issue #1512: every band-sensor change, with seconds
-                if self._restart_choices():  # Issue #1985: this sensor may be what restarts a thermostat that is off
-                    self._spawn(self._async_source_hold_check("indoor sensor"))
+                self.cycles.reading()  # Issue #1512: every band-sensor change, with seconds
+                # Issue #1985: this sensor may be what restarts a thermostat that is off
+                if self.away_off.restart_choices():
+                    self._spawn(self.sources.async_hold_check("indoor sensor"))
                 if _main_steers:
                     # Issue #1838: a remote main sensor steers the thermostat all day; each of its reports is a check
                     # of the outer loop, exactly as every bedroom-sensor report is (``_on_sleep_indoor_temp_changed``).
@@ -5438,8 +3319,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.warning("Blind-fan recovery check failed on thermal tick; sampling continues", exc_info=True)
         self._tick_heating_output()  # Issue #1987 (never raises)
         self._tick_neighbour()  # Issue #1986 (never raises)
-        self._cycle_tick()  # Issue #1512: coast windows that elapsed, outdoor, flags
-        self._source_observe(dt_util.now())  # Issue #1546 (part 2): which source runs (never raises)
+        self.cycles.tick()  # Issue #1512: coast windows that elapsed, outdoor, flags
+        self.source_learning.observe(dt_util.now())  # Issue #1546 (part 2): which source runs (never raises)
         self._tick_thermal_learning(dt_util.now())  # Issue #1545: end of the after-heat tail, the 7-day reminder
         self._tick_recal_notice(dt_util.now())  # Issue #1880: delete the recalibration notice after a quiet week
         try:  # Issue #1880: the install-wide "Ambiguous zone selection" notice, deleted after a quiet week
@@ -5450,13 +3331,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             expire_ambiguous_issue(self.hass)
         except Exception:  # noqa: BLE001 - a notice must never break thermal sampling
             _LOGGER.debug("ambiguous-zone notice expiry failed", exc_info=True)
-        if (
-            self._fireplace_entity()
-            or self._fireplace_session().active
-            or self._fireplace_session().off_at is not None
-            or self._fireplace_session().blower_off_pending
-        ):
-            self._spawn(self._async_fireplace_update("tick"))  # Issue #1545: notices, the blower, the tail, 6 h rule
+        self.fireplace.tick()  # Issue #1545: notices, the blower, the tail, 6 h rule
         try:  # Issue #1587 step 4: the blower balancing learning's sample, its tests (the step itself never raises)
             _blower_live = self._blower_balance_live()
             if _blower_live.wanted():
@@ -5660,19 +3535,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             await self._executor_job(self._v4_archive.load)
         if getattr(self, "_v3_archive", None) is not None:  # Issue #1492: same contract (load() never raises)
             await self._executor_job(self._v3_archive.load)
-        if getattr(self, "_cycle_store", None) is not None:  # Issue #1512: same contract (load() never raises)
-            await self._executor_job(self._cycle_store.load)
+        await self.cycles.async_load()  # Issue #1512: same contract
         if getattr(self, "_v4_store", None) is not None:
             await self._executor_job(self._v4_store.load)
             self._v4_last_fit = dict(self._v4_store.last_fit or {})
             self._v4_restore_attempt_throttle()  # Issue #1722: a restart does not refit at once
-        if self._emitter_active() and getattr(self, "_emitter_store", None) is not None:
-            # Issue #1775: only a radiators / underfloor zone reads (or writes) the emitter files; loads never raise
-            await self._executor_job(self._emitter_archive.load)
-            await self._executor_job(self._emitter_store.load)
-            self._emitter_restore_attempt_throttle()
-        if isinstance(getattr(self, "_source_learning", None), SourceLearningStore):
-            await self._source_load()  # Issue #1546 (part 2): never raises; a one-thermostat zone reads nothing
+        await self.emitter.async_load()  # Issue #1775: a no-op for a forced-air zone
+        if isinstance(self.source_learning, SourceLearningLive):
+            await self.source_learning.async_load()  # Issue #1546 (part 2): never raises; one thermostat: reads nothing
         await self._executor_job(self.learning.load_state)
         # Restore rejection_log from LearningState (load_state() already validated and capped it)
         loaded_rl: object = self.learning._state.rejection_log  # restored JSON: may not be a dict
@@ -5695,8 +3565,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         with _restored_part("awake schedule"):
             if self.awake is not None:
                 self.awake.restore((state or {}).get(AWAKE_STATE_KEY))  # Issue #2008
-        with _restored_part("high-cost period arrival"):
-            self._peak_arrivals().restore((state or {}).get(PEAK_ARRIVAL_STATE_KEY), dt_util.parse_datetime)  # #1984
         load_parts(self, state or {})
 
         if not state:
@@ -5809,27 +3677,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # regardless of date (a fire burning across midnight, or an outage, must not drop the lockout or re-notify);
         # the live signal is read again at setup and wins.
         with _restored_part("fireplace"):
-            self._fireplace = FireplaceSession.from_state(state.get(FIREPLACE_STATE_KEY))
-            if self._fireplace_entity() is None:
-                self._fireplace_reset_session()  # the fireplace was removed from the options: nothing else to restore
-            elif self._fireplace_session().blower_on and not self._fireplace_blower_enabled():
-                # Issue #1882: the blower option was turned off while Home Assistant was down (or before the restart):
-                # the restored circulation is released, its blower-off is sent by the first step (retried until
-                # it is sent).
-                self._fireplace_session().blower_on = False
-                self._fireplace_session().blower_off_pending = True
-                _LOGGER.info(
-                    "Fireplace blower option is off: the restored circulation is released (blower-off sent next)"
-                )
-            self._fireplace_push_engine()
-            if self._fireplace_session().active or self._fireplace_session().off_at is not None:
-                _LOGGER.info(
-                    "Fireplace session restored: active=%s tail_from=%s blower=%s (state saved %s)",
-                    self._fireplace_session().active,
-                    self._fireplace_session().off_at,
-                    self._fireplace_session().blower_on,
-                    state.get("last_saved"),
-                )
+            self.fireplace.restore_session(state)
 
         # Issue #1587 step 4: the blower balancing learning (verdicts, trial counts, a blower-off still owed), whatever
         # the date
@@ -6209,7 +4057,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "automation_enabled": self._automation_enabled,
             THERMAL_LEARNING_STATE_KEY: self._thermal_learning.to_state(),  # Issue #1545 (additive key)
             RECAL_NOTICE_STATE_KEY: self._recal_notice_state().to_state(),  # Issue #1880 (additive key)
-            FIREPLACE_STATE_KEY: self._fireplace_state_for_save(),  # Issue #1545 Release 2 (additive key)
             BLOWER_BALANCE_STATE_KEY: self._blower_balance_state_for_save(),  # Issue #1587 step 4 (additive key)
             "occupancy_mode": self._occupancy_mode,
             "occupancy_away_since": (self._occupancy_away_since.isoformat() if self._occupancy_away_since else None),
@@ -6238,8 +4085,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ),
             # Issue #2008: additive too, and written only while an awake schedule is in use.
             **({AWAKE_STATE_KEY: in_use} if self.awake is not None and (in_use := self.awake.to_state()) else {}),
-            # Issue #1984: additive, and written only while the house is empty or an arrival is remembered.
-            **({PEAK_ARRIVAL_STATE_KEY: arrival} if (arrival := self._peak_arrivals().to_state()) else {}),
             **save_parts(self),
             "vent_window_k_backfill_v2": self._vent_window_k_backfill_v2,
             "vent_fan_k_backfill_v2": self._vent_fan_k_backfill_v2,
@@ -6708,143 +4553,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._cancel_occupancy_toggle_confirm()
         self._unsubscribe_occupancy_listeners()
         self._subscribe_occupancy_listeners()
-        self._unsubscribe_tou_condition_listeners()
-        self._subscribe_tou_condition_listeners()
+        self.tou.watch_conditions()
         self._spawn(self._async_main_zone_settings_changed())
         return True
 
     async def _async_main_zone_settings_changed(self) -> None:
-        await self._async_start_tou_hours()  # Issue #891
+        await self.tou.async_start_hours()  # Issue #891
         await self._apply_confirmed_occupancy_change("main_zone")
         await self.async_request_refresh()
-
-    def _subscribe_tou_condition_listeners(self) -> None:
-        """Issue #1565: listen to every TOU schedule's enable entity (schedules change only through a reload)."""
-        schedules = self._stored_schedules(self.config.get("schedules") or [])
-        entities = sorted({s.condition_entity for s in schedules if s.condition_entity})
-        for entity_id in entities:
-            self._unsub_tou_condition.append(
-                async_track_state_change_event(
-                    self.hass, entity_id, self._zone_scoped(self._async_tou_condition_changed)
-                )
-            )
-        if entities:
-            _LOGGER.info("TOU schedule enable entities watched: %s", entities)
-
-    async def _async_start_tou_hours(self) -> None:
-        """Issue #891: read and follow every entity a schedule takes its high-cost hours from. None: does nothing."""
-        schedules = self._stored_schedules(self.config.get("schedules") or [])
-        entities = sorted({s.hours_entity for s in schedules if s.hours_entity})
-        self._stop_tou_hours()
-        if not entities:
-            return
-        self._tou_hours_watch = TouHoursWatch(self.hass, self._on_tou_hours_changed)
-        await self._tou_hours_watch.async_start(entities)
-        _LOGGER.info("High-cost hours read from: %s", entities)
-
-    def _stop_tou_hours(self) -> None:
-        watch = getattr(self, "_tou_hours_watch", None)
-        self._tou_hours_watch = None
-        if watch is not None:
-            watch.unload()
-
-    @callback
-    def _on_tou_hours_changed(self, entity_id: str) -> None:
-        self._spawn(self._async_tou_hours_changed(entity_id))
-
-    async def _async_tou_hours_changed(self, entity_id: str) -> None:
-        """Issue #891: the high-cost hours an entity gives changed -- act now, then bring the plan and chart along."""
-        await self._async_tou_schedules_changed(f"high-cost hours from {entity_id}")
-        await self.async_request_refresh()
-
-    def _unsubscribe_tou_condition_listeners(self) -> None:
-        for unsub in getattr(self, "_unsub_tou_condition", None) or []:
-            unsub()
-        self._unsub_tou_condition = []
-
-    async def _async_tou_condition_changed(self, event: Event) -> None:
-        """Issue #1565: a schedule's enable entity changed -- act now, not at the next 30-minute cycle.
-
-        Occupant view: the peak-season helper turning ON during the lead time starts the pre-cool/pre-heat within
-        seconds (the 5-minute bank check only opens a bank it already knows about), and during an Away/Vacation
-        high-cost period it widens the band at once; turning OFF during a bank (any occupancy) or a widened period
-        writes the regular band now instead of keeping the house banked for up to 30 more minutes. A change of
-        another schedule's entity never ends or rewrites a healthy bank. Uses the paths that already do each job:
-        ``_apply_tou_schedule`` (the bank check's write) and the regular classification pass (the #1405 bank end).
-        """
-        old = event.data.get("old_state")
-        new = event.data.get("new_state")
-        if (getattr(old, "state", None)) == (getattr(new, "state", None)):
-            return  # attributes only
-        _LOGGER.info(
-            "TOU schedule enable entity changed: entity=%s %s -> %s; re-resolving the schedules",
-            event.data.get("entity_id"),
-            getattr(old, "state", None),
-            getattr(new, "state", None),
-        )
-        await self._async_tou_schedules_changed("enable entity")
-
-    async def _async_tou_schedules_changed(self, source: str) -> None:
-        """Which schedules apply, or their hours, changed: resolve again and write only what that changes."""
-        if self.automation_engine is None or self._current_classification is None:
-            return
-        if self._suppress_during_startup_coalescing(f"time-of-use schedule {source}"):
-            return
-        now = dt_util.now()
-        before = getattr(self, "_tou_phase_resolution", None)
-        peak_before = self._tou_peak_now(now)  # Issue #1984
-        bank_before = self._tou_bank_in_force(now) is not None
-        widening_before = self._tou_av_widening_active(before, now)
-        self._resolve_tou_schedule_state()
-        after = self._tou_phase_resolution
-        skipped_ids = {s.id for s, _r in (getattr(self._tou_schedule_filter, "skipped", None) or ())}
-        # Only the schedule that was banking/widening becoming skipped, or its period moving or going (Issue #891),
-        # ends it -- not another schedule's entity, and not a resolve that lands in a lead-window gap (the regular
-        # cycle handles those, as before).
-        own_schedule_skipped = before is not None and (
-            getattr(before, "schedule_id", None) in skipped_ids or self._tou_period_gone(before)
-        )
-        widening_after = self._tou_av_widening_active(after, now)
-        if after is not None and after.phase == TOUPhase.PRECONDITIONING:
-            same_bank = (
-                before is not None
-                and before.phase == TOUPhase.PRECONDITIONING
-                and (before.schedule_id, before.schedule_start) == (after.schedule_id, after.schedule_start)
-            )
-            if not (same_bank and self._thermostat_holds_tou_bank(after)):  # a healthy bank is never rewritten
-                await self._apply_tou_schedule()
-        elif (bank_before or widening_before) and own_schedule_skipped:
-            await self._reapply_classification_after_tou_change()  # the bank/widening stops applying: band now
-        elif widening_after and not widening_before:
-            await self._reapply_classification_after_tou_change()  # an Away/Vacation period starts applying: widen
-        elif self._tou_peak_now(now) != peak_before:
-            # Issue #1984: a "Lower" (or "Off") period starts or stops applying (its enable entity): the band now
-            await self._async_tou_peak_check(source=source)
-        self._push_tou_bank_card_status()
-
-    def _tou_period_gone(self, res: Any) -> bool:
-        """Issue #891: the high-cost period ``res`` prepared for no longer begins when it did, or is off the list."""
-        start = getattr(res, "schedule_start", None)
-        own = next((s for s in self._tou_kept_schedules or () if s.id == getattr(res, "schedule_id", None)), None)
-        return own is not None and start is not None and not has_window_from(own, start)
-
-    @staticmethod
-    def _tou_window_in_progress(res: Any, now: datetime) -> bool:
-        """The resolved high-cost period (``schedule_start <= now < window_end``) is under way, per ``res``."""
-        start, end = getattr(res, "schedule_start", None), getattr(res, "window_end", None)
-        try:
-            return start is not None and end is not None and start <= now < end
-        except TypeError:
-            return False
-
-    def _tou_av_widening_active(self, res: Any, now: datetime) -> bool:
-        """An Away/Vacation high-cost period is widening the band right now (Issue #899), per ``res``."""
-        return bool(
-            res is not None
-            and self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
-            and (getattr(res, "expansion_f", None) or 0.0) > 0
-            and self._tou_window_in_progress(res, now)
-        )
 
     async def _reapply_classification_after_tou_change(self) -> None:
         """The regular cycle's classification pass, run now because the time-of-use bank/widening ended early.
@@ -6857,7 +4573,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._current_classification,
             predicted_indoor=self.control_predicted_indoor(),
             indoor_temp=self._get_indoor_temp(),
-            tou_bank_owns_setpoint=self._tou_bank_owns_setpoint(),
+            tou_bank_owns_setpoint=self.tou.bank_owns_setpoint(),
             nat_vent_cutoff=(getattr(self, "_nat_vent_plan", None) or {}).get("nat_vent_cutoff"),
             nat_vent_cutoff_already_reached=bool(
                 (getattr(self, "_nat_vent_plan", None) or {}).get("nat_vent_cutoff_already_reached", False)
@@ -6889,421 +4605,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._occupancy_toggle_confirm_cancel = None
         self._occupancy_toggle_confirm_entity = None
         self._occupancy_toggle_confirm_mode = None
-
-    def _cancel_tou_av_stop_timer(self) -> None:
-        """Cancel any pending away/vacation TOU T_start guard timer (Issue #899).
-
-        ``getattr`` with a default: several tests partially-instantiate the coordinator
-        via ``object.__new__()`` + bound methods, bypassing ``__init__`` — see
-        ``_tou_precondition_window_tuple()``'s matching note.
-        """
-        cancel = getattr(self, "_tou_av_stop_timer_cancel", None)
-        if cancel:
-            cancel()
-            _LOGGER.debug("TOU away/vacation T_start guard timer cancelled")
-        self._tou_av_stop_timer_cancel = None
-        self._tou_av_stop_timer_schedule_start = None
-
-    def _cancel_tou_home_end_timer(self) -> None:
-        """Cancel any pending Home/Guest bank-end timer (Issue #1405; getattr: partially built coordinators)."""
-        cancel = getattr(self, "_tou_home_end_timer_cancel", None)
-        if cancel:
-            cancel()
-            _LOGGER.debug("TOU home bank-end timer cancelled")
-        self._tou_home_end_timer_cancel = None
-        self._tou_home_end_timer_key = None
-
-    def _sync_tou_home_end_timer(self, resolution: Any, is_away_vacation: bool, now: datetime) -> None:
-        """Arm the Home/Guest bank-end timer for the instant the cost window starts (Issue #1405).
-
-        Occupant view: a home pre-cooled to 68 F for a 4:15 PM peak used to stay at 68 F until the next 30-minute
-        cycle wrote the comfort band (up to 4:45 PM); Away/Vacation already had a precise timer at the window start
-        (``_sync_tou_away_vacation_state`` Responsibility 2). Same mechanism: armed while the Home/Guest phase is
-        ``PRECONDITIONING``, keyed by (schedule, start, mode), cancelled when the phase is no longer a Home/Guest bank,
-        on an occupancy change and on unload. A restart loses it and the first cycle re-arms it from the fresh
-        resolution (or, past the start, writes the band as before). It only schedules; the band write at the start
-        is ``_fire_tou_home_bank_end``.
-        """
-        wants = (
-            not is_away_vacation
-            and resolution is not None
-            and resolution.phase == TOUPhase.PRECONDITIONING
-            and resolution.schedule_start is not None
-        )
-        if not wants:
-            self._cancel_tou_home_end_timer()
-            return
-        key = (resolution.schedule_id, resolution.schedule_start, resolution.mode)
-        if getattr(self, "_tou_home_end_timer_key", None) == key:
-            return  # already armed for this bank
-        self._cancel_tou_home_end_timer()
-        try:
-            delay = (resolution.schedule_start - now).total_seconds()
-        except TypeError:  # naive vs aware: leave it to the regular cycle
-            return
-        if delay <= 0:
-            return
-
-        @callback
-        def _tou_home_bank_end(_now: Any) -> None:
-            self._tou_home_end_timer_cancel = None
-            self._tou_home_end_timer_key = None
-            _LOGGER.info("TOU window starting for schedule=%s — ending the home pre-conditioning bank on time", key[0])
-            # Issue #1113: a config-entry background task, cancelled with the entry on unload.
-            self._spawn(self._fire_tou_home_bank_end(key), background=True)
-
-        self._tou_home_end_timer_cancel = _call_later(self, delay, self._zone_scoped_sync(_tou_home_bank_end))
-        self._tou_home_end_timer_key = key
-
-    async def _fire_tou_home_bank_end(self, key: tuple) -> None:
-        """The Home/Guest bank ends at the cost window's start: write the band now (Issue #1405).
-
-        Runs the regular cycle's own classification pass (``apply_classification`` with the bank no longer owning the
-        setpoint), the same write the next 30-minute cycle would make, only on time. Writes nothing when the bank is
-        not what the thermostat holds (deferred by an override, door/window, nat-vent or fan, or already replaced):
-        whatever holds it is left alone and the regular cycle decides, as before. Suppressed during start-up
-        coalescing and when occupancy is no longer Home/Guest.
-        """
-        engine = self.automation_engine
-        c = self._current_classification
-        if engine is None or c is None or self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
-            return
-        if self._suppress_during_startup_coalescing("time-of-use bank end"):
-            return
-        previous = getattr(self, "_tou_phase_resolution", None)
-        if previous is None or (previous.schedule_id, previous.schedule_start, previous.mode) != key:
-            return
-        if not self._thermostat_holds_tou_bank(previous):
-            _LOGGER.info(
-                "TOU home bank end: the thermostat does not hold the bank (schedule=%s), nothing written", key[0]
-            )
-            return
-        self._resolve_tou_schedule_state()  # the window has started: phase NONE, the engine's bank window lapses
-        await self._reapply_classification_after_tou_change()
-        self._push_tou_bank_card_status()
-
-    # ── Issue #1984 (parts B and C): a "Lower" or "Off" high-cost period starts and ends on time ──────────────────────
-    # Occupant view: a schedule set to Lower heats the house 2.2 °C (4 °F) cooler from the period's start, and the
-    # normal range comes back at its end on time, not at the next 30-minute cycle. One precise timer for the next
-    # start or end of a high-cost period (only while a schedule has a non-Normal choice), and the 5-minute bank tick
-    # as the backstop. Both run the regular classification pass (``_reapply_classification_after_tou_change``), which
-    # writes the band through the engine's one choke point, so door / window pauses, overrides and the fans keep
-    # precedence exactly as for any band write.
-
-    _TOU_PEAK_TIMER_HORIZON = timedelta(hours=24)
-
-    def _cancel_tou_peak_timer(self) -> None:
-        """Cancel the high-cost period edge timer (getattr: partially built coordinators)."""
-        cancel = getattr(self, "_tou_peak_timer_cancel", None)
-        if cancel:
-            cancel()
-            _LOGGER.debug("TOU period edge timer cancelled")
-        self._tou_peak_timer_cancel = None
-        self._tou_peak_timer_key = None
-
-    def _sync_tou_peak_timer(self, now: datetime) -> None:
-        """Arm the one timer for the next start or end of a high-cost period, when any schedule that applies says
-        Lower (``scheduler.peak_edges``); cancel it otherwise. Re-armed from each resolve, so a restart, an edited
-        schedule or an enable entity is picked up at the next cycle. It only schedules: the write is
-        ``_fire_tou_peak_edge``."""
-        schedules = getattr(self, "_tou_kept_schedules", None) or ()
-        try:
-            edges = peak_edges(schedules, now, self._TOU_PEAK_TIMER_HORIZON) if schedules else ()
-        except Exception:  # noqa: BLE001 - no timer: the 5-minute tick still ends the period
-            edges = ()
-        if not edges:
-            self._cancel_tou_peak_timer()
-            return
-        at = edges[0]
-        if getattr(self, "_tou_peak_timer_key", None) == at:
-            return  # already armed for this edge
-        self._cancel_tou_peak_timer()
-        delay = (at - now).total_seconds()
-        if delay <= 0:
-            return
-
-        @callback
-        def _tou_peak_edge(_now: Any) -> None:
-            self._tou_peak_timer_cancel = None
-            self._tou_peak_timer_key = None
-            _LOGGER.info("TOU period edge reached at %s — re-checking the band for the high-cost period", at)
-            # Issue #1113: a config-entry background task, cancelled with the entry on unload.
-            self._spawn(self._fire_tou_peak_edge(), background=True)
-
-        self._tou_peak_timer_cancel = _call_later(self, delay, self._zone_scoped_sync(_tou_peak_edge))
-        self._tou_peak_timer_key = at
-        _LOGGER.debug("TOU period edge timer armed: at=%s (in %.0f s)", at, delay)
-
-    async def _fire_tou_peak_edge(self) -> None:
-        """A high-cost period starts or ends now: re-resolve and write the band when it changes (Issue #1984)."""
-        if self.automation_engine is None or self._current_classification is None:
-            return
-        if self._suppress_during_startup_coalescing("time-of-use period edge"):
-            return  # the coalesced first write applies the band of the moment
-        # The away / vacation bank's own end timer (#899) is due at this same instant when the period starts. The
-        # re-resolve below sees the period under way and cancels it, so its band write would be lost until the next
-        # cycle (the bank held up to 30 minutes into the high-cost period). Run it here instead, once.
-        av_start = getattr(self, "_tou_av_stop_timer_schedule_start", None)
-        av_due = isinstance(av_start, datetime) and av_start <= dt_util.now()
-        self._resolve_tou_schedule_state()  # re-arms the timer for the following edge
-        if av_due and getattr(self, "_tou_av_stop_timer_schedule_start", None) is None:
-            occ = self._occupancy_mode
-            if occ in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
-                _LOGGER.info("TOU period start: ending the away/vacation bank on time (schedule start %s)", av_start)
-                await self._fire_tou_av_window_start(occ)
-        await self._async_tou_peak_check(source="edge timer")
-        self._push_tou_bank_card_status()
-
-    def _tou_peak_band_pair(self) -> tuple[ComfortBand | None, ComfortBand | None]:
-        """(the band the engine would arm now, the band it last applied), for the period checks. Never raises."""
-        ae = self.automation_engine
-        c = self._current_classification
-        if ae is None or c is None:
-            return None, None
-        try:
-            expected = decide_sync(self, ae._resolved_comfort_band, c)
-        except Exception:  # noqa: BLE001
-            return None, None
-        last = getattr(ae, "_last_comfort_band", None)
-        return (expected if isinstance(expected, ComfortBand) else None), (
-            last if isinstance(last, ComfortBand) else None
-        )
-
-    async def _async_tou_peak_check(self, *, source: str) -> bool:
-        """Write the band now when a "Lower" or "Off" high-cost period started or ended since the band was last applied
-        (Issue #1984). Data-driven: the band the engine would arm now against the one it last applied, judged only on
-        the period (the lowered context and, inside a period, its edges), so nothing else ever triggers it. Once per
-        (period, band): a write the engine defers (a door / window pause, an override) is not retried every tick.
-        Returns True when it re-applied."""
-        expected, last = self._tou_peak_band_pair()
-        if expected is None:
-            return False
-        # Part C: a period set to Off (the band held at the safe temperature) counts the same as Lower.
-        lowered_now = expected.context in TOU_PEAK_BAND_CONTEXTS
-        lowered_last = last is not None and last.context in TOU_PEAK_BAND_CONTEXTS
-        if lowered_now == lowered_last and not (
-            lowered_now and last is not None and (expected.floor, expected.ceiling) != (last.floor, last.ceiling)
-        ):
-            return False
-        peak = self._tou_peak_now()
-        key = (peak.schedule_id, peak.start, peak.during, expected.floor, expected.ceiling, expected.context)
-        if getattr(self, "_tou_peak_reapplied_key", None) == key:
-            return False
-        self._tou_peak_reapplied_key = key
-        _LOGGER.info(
-            "TOU period band %s (%s): schedule=%s during=%s floor=%.1f ceiling=%.1f context=%s",
-            "applied" if lowered_now else "ended",
-            source,
-            peak.schedule_id,
-            peak.during,
-            expected.floor,
-            expected.ceiling,
-            expected.context,
-        )
-        await self._reapply_classification_after_tou_change()
-        return True
-
-    def _tou_precondition_push(
-        self, resolution: Any, is_away_vacation: bool, now: datetime
-    ) -> tuple[datetime | None, str | None]:
-        """Issue #1066 (review fix 1): the (until, mode) TOU precondition window to push to the engine.
-
-        STICKY: the scheduler recomputes the lead time every cycle (delta / rate * 1.3), and as the
-        house banks the lead shrinks faster than the time remaining, so the phase can fall back to
-        NONE for a cycle or more before the window opens. Dropping the engine's window then lets the
-        comfort-edge selector resume with the house banked near the opposite edge, flip the thermostat
-        (cool -> heat -> cool) and run the furnace. Once PRECONDITIONING has been seen for a key
-        (schedule_id, schedule_start, mode, away/vacation class) the same ``until`` (= schedule_start)
-        keeps being pushed while the phase is NONE, until it lapses at schedule_start. It is dropped
-        when the resolution disappears, or the schedule id / start / mode / occupancy class changes.
-        """
-        if (
-            resolution is None
-            or resolution.schedule_id is None
-            or resolution.schedule_start is None
-            or resolution.mode is None
-        ):
-            self._tou_precondition_sticky = None
-            return None, None
-        key = (resolution.schedule_id, resolution.schedule_start, resolution.mode, bool(is_away_vacation))
-        if resolution.phase == TOUPhase.PRECONDITIONING:
-            self._tou_precondition_sticky = key
-            return resolution.schedule_start, resolution.mode
-        if getattr(self, "_tou_precondition_sticky", None) == key:
-            try:
-                lapsed = not now < resolution.schedule_start
-            except TypeError:  # naive vs aware mix: treat the window as lapsed
-                lapsed = True
-            if not lapsed:
-                _LOGGER.debug(
-                    "TOU precondition window held: phase gap before window start (mode=%s start=%s)",
-                    resolution.mode,
-                    resolution.schedule_start,
-                )
-                return resolution.schedule_start, resolution.mode
-        self._tou_precondition_sticky = None
-        return None, None
-
-    def _sync_tou_away_vacation_state(self) -> None:
-        """Push this cycle's away/vacation TOU state to the automation engine and
-        (re)schedule the precise T_start guard timer (Issue #899).
-
-        Three responsibilities, all driven by ``self._tou_phase_resolution`` (already
-        resolved this cycle by ``_resolve_tou_schedule_state()``): live expansion state,
-        cycle-summary observability (snapshot/diff of existing runtime counters across one
-        window's active span), and the T_start guard timer.
-
-        1. **Live expansion state** — while ``now`` sits inside the resolved window itself
-           (``schedule_start <= now < window_end``), push ``expansion_f``/``schedule_id``/
-           ``target`` onto ``self.automation_engine`` so ANY call to
-           ``handle_occupancy_away()``/``handle_occupancy_vacation()`` this cycle or later
-           (the regular 30-min cycle, the T_start timer, or any other trigger) picks up the
-           currently active window's band expansion via
-           ``_apply_occupancy_away_vacation_decision()``. Zero outside an active window.
-        2. **The T_start guard timer** — while the resolution is ``PRECONDITIONING``
-           (before the window starts), ensures a precise ``async_call_later`` callback is
-           armed for the exact instant the window begins (fixing the up-to-30-minute gap a
-           plain reliance on the next regular cycle would leave — see the design plan's
-           "stop-before-TOU-starts guard" section). Re-scheduling is a no-op when a timer is
-           already armed for the same ``schedule_start`` (dedup via
-           ``self._tou_av_stop_timer_schedule_start``), and the timer is cancelled outright
-           whenever this cycle's resolution no longer calls for one (occupancy left away/
-           vacation, the schedule was removed, or the window already started).
-        """
-        resolution = self._tou_phase_resolution
-        occupancy_mode = self._occupancy_mode
-        is_away_vacation = occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
-        now = dt_util.now()
-
-        # --- Responsibility 1: live expansion state ---
-        window_active = is_away_vacation and resolution is not None and self._tou_window_in_progress(resolution, now)
-        if self.automation_engine is not None:
-            # Issue #1066 (F1): tell the engine whether a TOU precondition (banking toward the
-            # cost window) owns the thermostat, so the comfort-edge selector defers until the
-            # window starts instead of flipping the bank back. Home/Guest and Away/Vacation alike.
-            _bank_until, _bank_mode = self._tou_precondition_push(resolution, is_away_vacation, now)
-            if _bank_until is not None:
-                self.automation_engine.set_tou_precondition_window(_bank_until, _bank_mode)
-            else:
-                self.automation_engine.set_tou_precondition_window(None)
-            # Issue #1443: this coordinator owns the window; it reaches the engine in the facts passed in (decide).
-            if window_active:
-                self._tou_av_window = TouAvWindow(
-                    expansion_f=resolution.expansion_f or 0.0,
-                    schedule_id=resolution.schedule_id,
-                    precondition_target=resolution.target,
-                )
-            else:
-                self._tou_av_window = TOU_AV_INACTIVE
-
-        # --- Cycle-summary observability (Issue #899, Requirement 3): snapshot the
-        # existing hvac_runtime_minutes/fan-runtime counters when the window becomes
-        # active, diff them when it ends — no new runtime-tracking mechanism, just a
-        # diff of counters _flush_hvac_runtime()/_get_fan_runtime_minutes() already
-        # maintain. ``getattr`` with a default (not a plain attribute read): several tests
-        # partially-instantiate the coordinator via ``object.__new__()`` + bound methods,
-        # bypassing ``__init__`` — see ``_tou_precondition_window_tuple()``'s matching note.
-        # ---
-        _was_active = getattr(self, "_tou_av_window_was_active", False)
-        if window_active and not _was_active:
-            self._flush_hvac_runtime()
-            self._tou_av_cycle_start_hvac_runtime = (
-                self._today_record.hvac_runtime_minutes if self._today_record else 0.0
-            )
-            self._tou_av_cycle_start_fan_runtime = (
-                self.automation_engine._get_fan_runtime_minutes() if self.automation_engine else 0.0
-            )
-            self._tou_av_cycle_schedule_id = resolution.schedule_id if resolution else None
-            self._tou_av_cycle_capped_delta = self._tou_av_split_delta(resolution)
-        elif not window_active and _was_active:
-            self._flush_hvac_runtime()
-            _end_hvac = self._today_record.hvac_runtime_minutes if self._today_record else 0.0
-            _end_fan = self.automation_engine._get_fan_runtime_minutes() if self.automation_engine else 0.0
-            _hvac_delta = round(_end_hvac - (getattr(self, "_tou_av_cycle_start_hvac_runtime", None) or 0.0), 1)
-            _fan_delta = round(_end_fan - (getattr(self, "_tou_av_cycle_start_fan_runtime", None) or 0.0), 1)
-            _hvac_ran = _hvac_delta > 0.5
-            _cycle_schedule_id = getattr(self, "_tou_av_cycle_schedule_id", None)
-            _cycle_capped_delta = getattr(self, "_tou_av_cycle_capped_delta", None)
-            _LOGGER.info(
-                "TOU precondition cycle summary: schedule=%s capped_delta=%s hvac_ran_during_window=%s "
-                "precool_runtime_minutes=%.1f whf_runtime_minutes=%.1f",
-                _cycle_schedule_id,
-                _cycle_capped_delta,
-                _hvac_ran,
-                _hvac_delta,
-                _fan_delta,
-            )
-            self._emit_event(
-                "tou_precondition_cycle_summary",
-                {
-                    "schedule_id": _cycle_schedule_id,
-                    "capped_delta_f": _cycle_capped_delta,
-                    "precool_runtime_minutes": _hvac_delta,
-                    "whf_runtime_minutes": _fan_delta,
-                    "hvac_ran_during_window": _hvac_ran,
-                },
-            )
-            self._tou_av_cycle_start_hvac_runtime = None
-            self._tou_av_cycle_start_fan_runtime = None
-            self._tou_av_cycle_schedule_id = None
-            self._tou_av_cycle_capped_delta = None
-        self._tou_av_window_was_active = window_active
-
-        # Issue #1405: the Home/Guest bank's end gets the same precise timer.
-        self._sync_tou_home_end_timer(resolution, is_away_vacation, now)
-
-        # --- Responsibility 2: the T_start guard timer ---
-        wants_timer = (
-            is_away_vacation
-            and resolution is not None
-            and resolution.phase == TOUPhase.PRECONDITIONING
-            and resolution.schedule_start is not None
-        )
-        if not wants_timer:
-            self._cancel_tou_av_stop_timer()
-            return
-        if getattr(self, "_tou_av_stop_timer_schedule_start", None) == resolution.schedule_start:
-            return  # already armed for the correct instant
-        self._cancel_tou_av_stop_timer()
-        delay = (resolution.schedule_start - now).total_seconds()
-        if delay <= 0:
-            return  # window already started this instant — the regular cycle handles it
-
-        schedule_id = resolution.schedule_id
-        mode_at_schedule = occupancy_mode
-
-        @callback
-        def _tou_av_window_start(_now: Any) -> None:
-            self._tou_av_stop_timer_cancel = None
-            self._tou_av_stop_timer_schedule_start = None
-            _LOGGER.info(
-                "TOU window starting for schedule=%s — stopping away/vacation pre-conditioning precisely on time",
-                schedule_id,
-            )
-            self.hass.async_create_task(self._fire_tou_av_window_start(mode_at_schedule))
-
-        self._tou_av_stop_timer_cancel = _call_later(self, delay, self._zone_scoped_sync(_tou_av_window_start))
-        self._tou_av_stop_timer_schedule_start = resolution.schedule_start
-
-    async def _fire_tou_av_window_start(self, mode: str) -> None:
-        """T_start guard timer callback body (Issue #899) — invokes the EXISTING away/
-        vacation occupancy handler early, rather than a second, parallel way to write a
-        setpoint. One implementation of "apply the band," triggered either by this precise
-        timer or the regular 30-min cycle.
-        """
-        engine: AutomationEngine | None = self.automation_engine  # None on a partially built coordinator (tests)
-        if engine is None:
-            return
-        # Re-resolve so the live expansion state (Responsibility 1 above) reflects "window
-        # now active" before the handler reads it — this fires between regular cycles, so
-        # _resolve_tou_schedule_state() won't run again on its own until the next 30-min
-        # tick.
-        self._resolve_tou_schedule_state()
-        if mode == OCCUPANCY_VACATION:
-            await decide(self, self.automation_engine.handle_occupancy_vacation)
-        else:
-            await decide(self, self.automation_engine.handle_occupancy_away)
-        self._push_tou_bank_card_status()
 
     async def _async_occupancy_toggle_changed(self, event: Event) -> None:
         """Handle an occupancy toggle state change (Issue #1739: a change must hold for 60 s before it acts).
@@ -7439,11 +4740,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Leaving home
             self._occupancy_away_since = now
             # Issue #1984: until the away timer sets the house back, an arrival's usual temperatures stay
-            self._peak_arrivals().left(now + timedelta(minutes=away_delay_minutes(self.config)))
+            self.tou.left(now + timedelta(minutes=away_delay_minutes(self.config)))
         elif not was_present and is_present:
             # Cancel pending away setback timer
             self._cancel_occupancy_away_timer()
-            self._peak_arrivals().arrived(now)  # Issue #1984: before any band is resolved for the new occupancy
+            self.tou.arrived(now)  # Issue #1984: before any band is resolved for the new occupancy
             # Returning home
             if self._occupancy_away_since and self._today_record:
                 elapsed = seconds_since(self._occupancy_away_since, now=now) / 60.0
@@ -7461,7 +4762,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self.arrival.occupancy_changed(old_mode, new_mode)  # Issue #1981
         self._emit_occupancy_mode_changed(old_mode, new_mode, trigger_entity)  # Issue #1826 (observability)
         if was_present and not is_present:
-            await self._fireplace_everyone_left()  # Issue #1545: everyone left with the fireplace on
+            await self.fireplace.everyone_left()  # Issue #1545: everyone left with the fireplace on
         # Issue #1826: the bedroom sensor stops (or starts) counting with the occupancy: switch the room's reading
         # and announce it now, so the next decision (the remote loop's step on a return home) reads the right sensor.
         try:
@@ -7472,7 +4773,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._timeline_shadow_run("occupancy")
 
         # Issue #1405: a Home/Guest bank's end timer never fires into another occupancy.
-        self._cancel_tou_home_end_timer()
+        self.tou.cancel_home_end()
 
         # Issue #1826: the welcome-home log line names the toggle whose confirmed change this is
         self.automation_engine.occupancy_trigger_entity = trigger_entity
@@ -7515,7 +4816,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 # Issue #899: occupancy left away/vacation — cancel any pending TOU T_start
                 # guard timer rather than leaving it to fire later against a mode it no longer
                 # applies to.
-                self._cancel_tou_av_stop_timer()
+                self.tou.cancel_away_start()
                 await self._run_occupancy_handler(new_mode)
         finally:
             self.automation_engine.occupancy_trigger_entity = None
@@ -8219,7 +5520,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return False
         try:
             # Issue #1546: with a second thermostat, either source can cool
-            caps = ae._source_capabilities() if self._source_router() is not None else ae._get_thermostat_capabilities()
+            caps = ae._source_capabilities() if self.sources.router is not None else ae._get_thermostat_capabilities()
             if caps is not None and caps.supports_heat and not caps.supports_cool:
                 return False
             mode = self._thermostat_hvac_mode()
@@ -8658,9 +5959,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             await self._do_startup_coalesce()
         self._refresh_thermal_model_cache()
         if c is not None:
-            self._resolve_tou_schedule_state()
+            self.tou.resolve()
             self._resolve_target_band_schedule()
-            await self._apply_tou_schedule()
+            await self.tou.async_apply_bank()
         self._check_stuck_grace()
         self._check_orphaned_grace()
         indoor = self._get_indoor_temp()
@@ -8889,10 +6190,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 "fan_archetype": self.config.get("fan_mode"),
             },
         )
-        if self._source_router() is not None:
+        if self.sources.router is not None:
             # Issue #1546: apply the selection at start (a restart or reload, also one in the middle of a switch):
             # a source not in use that still runs is turned off once, the source(s) in use take the job over.
-            await self._async_reroute_heat_sources("start")
+            await self.sources.async_reroute("start")
         self._startup_coalesce_active = False
         self.check_linked_zones("start")  # Issue #1986
         _LOGGER.info("Startup coalescing complete — startup grace period ended")
@@ -9201,8 +6502,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
             # Issue #786: resolve TOU schedule state before the ODE prediction executor
             # call below, which computes its own internal band (see
-            # _resolve_tou_schedule_state()'s docstring on why the ordering matters).
-            self._resolve_tou_schedule_state()
+            # tou.resolve()'s docstring on why the ordering matters).
+            self.tou.resolve()
             # Issue #514: resolve and cache this cycle's target-band schedule (same
             # timing reason as above) so the executor call below reuses the canonical
             # band instead of falling through to its own divergent internal recompute.
@@ -9224,7 +6525,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                         occupancy_mode=self._occupancy_mode,
                         classification=self._current_classification,
                         band_schedule=self._target_band_schedule,
-                        tou_precondition_window=self._tou_precondition_window_tuple(),
+                        tou_precondition_window=self.tou.bank_window(),
                         zone_service=_zone_service_of(self),
                         ventilation=self._ventilation_forecast(),  # Issue #1914
                     )
@@ -9275,7 +6576,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     self._current_classification,
                     predicted_indoor=self.control_predicted_indoor(),
                     indoor_temp=self._get_indoor_temp(),
-                    tou_bank_owns_setpoint=self._tou_bank_owns_setpoint(),
+                    tou_bank_owns_setpoint=self.tou.bank_owns_setpoint(),
                     nat_vent_cutoff=(getattr(self, "_nat_vent_plan", None) or {}).get("nat_vent_cutoff"),
                     nat_vent_cutoff_already_reached=bool(
                         (getattr(self, "_nat_vent_plan", None) or {}).get("nat_vent_cutoff_already_reached", False)
@@ -9287,7 +6588,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # pre-conditioning window is active, drive the banking setpoint. Runs after
             # apply_classification() regardless of which branch above ran it, so
             # self._current_classification is always fresh.
-            await self._apply_tou_schedule()
+            await self.tou.async_apply_bank()
 
             # Reset startup retry state on success (Issue #1337: a real fetch, not the kept forecast)
             if forecast.from_kept_forecast is not True and self._startup_retries_remaining < 5:
@@ -9374,8 +6675,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # session, the invariant watchdog) from whichever source runs, so a second source is never invisible.
         _climate_entity_id = self._control_climate_entity()
         _cs = self.hass.states.get(_climate_entity_id) if _climate_entity_id else None
-        _run_entity, _cs_run = self._running_source() if self._source_router() is not None else (None, _cs)
-        if self._source_router() is not None:
+        _run_entity, _cs_run = self.sources.running() if self.sources.router is not None else (None, _cs)
+        if self.sources.router is not None:
             hvac_action = self.automation_engine.zone_hvac_action() or ""
         else:
             hvac_action = _cs_run.attributes.get("hvac_action", "") if _cs_run else ""
@@ -9405,8 +6706,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # persists these stamps; this cycle only reports what it read.
         if self.automation_engine:
             self.automation_engine.note_cycle_activity(hvac_action, dt_util.now())
-            if self._source_router() is not None:  # Issue #1546: each source's heating / cooling is stamped
-                for _src in self._source_states():
+            if self.sources.router is not None:  # Issue #1546: each source's heating / cooling is stamped
+                for _src in self.sources.states():
                     _act = str(_src.attributes.get("hvac_action", "") or "")
                     if _act and _act.lower() != str(hvac_action).lower():
                         self.automation_engine.note_cycle_activity(_act, dt_util.now())
@@ -9474,7 +6775,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1546: the zone action comes from whichever source runs, so it is judged against that source's mode
         # (the most active source), not the lead's: a source run by hand while the lead is off is no contradiction.
         _contradiction_mode = hvac_mode
-        if self._source_router() is not None:
+        if self.sources.router is not None:
             _contradiction_mode = str(getattr(self.automation_engine.zone_guard_state(), "state", hvac_mode) or "")
         if _contradiction_mode == "off" and is_hvac_action_active(hvac_action):
             # Suppress when CA's own fan activity explains the reading (Issue #458 —
@@ -9915,12 +7216,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         await self._v4_shadow_cycle()
         # Issue #1775 (phase 2): the radiator / underfloor model in shadow, for radiators / underfloor zones only. After
         # v4 and fully isolated from it: it has its own try/except and never raises into the cycle.
-        await self._emitter_shadow_cycle()
+        await self.emitter.shadow_cycle()
         # Issue #1546 (part 2): the second source's first fit / retry and the store's throttled save (never raises).
-        if isinstance(getattr(self, "_source_learning", None), SourceLearningStore):
-            await self._source_learning_cycle()
+        if isinstance(self.source_learning, SourceLearningLive):
+            await self.source_learning.async_cycle()
         # Issue #1983: a held backup thermostat may have to start (never raises; no-op without holds)
-        await self._async_source_hold_check("update")
+        await self.sources.async_hold_check("update")
 
         # Detect and emit post-cycle incidents
         self._detect_and_emit_incidents()
@@ -10200,13 +7501,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return None
         return self._get_indoor_temp_with_provenance().primary_value
 
-    def _cycle_indoor_f(self) -> float | None:
-        """The reading the cycle recorder is fed: the real one while learning is only paused or off (the cycles it
-        records then carry the excluded flag, Issue #1545), None while the thermostat recalibrates (false reading)."""
-        if self._thermostat_recal_active():
-            return None
-        return self._get_indoor_temp_with_provenance().primary_value
-
     # ------------------------------------------------------------------
     # Issue #1545: the one thermal-learning exclusion resolver
     # ------------------------------------------------------------------
@@ -10223,8 +7517,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 now or dt_util.now(),
                 learning_enabled=bool(self.config.get("learning_enabled", True)),
                 recal_active=self._thermostat_recal_active(),
-                second_source_running=self._second_source_running(),
-                fireplace=self._fireplace_masks_learning(now or dt_util.now()),
+                second_source_running=self.source_learning.second_running(),
+                fireplace=self.fireplace.masks_learning(now or dt_util.now()),
             )
         except Exception:  # noqa: BLE001 - a resolver failure must never break a listener; learning reads as allowed
             _LOGGER.debug("learning exclusion resolver failed", exc_info=True)
@@ -10368,49 +7662,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Thermal learning Repairs reminder removal failed", exc_info=True)
 
-    # ---- Issue #1545 Release 2: the fireplace -------------------------------------------------------------------
-    #
-    # One FireplaceSession per zone (fireplace.py holds the rules; this is the glue). While the signal is on: heating
-    # holds at the Away range when the zone's heat-hold option is on (Issue #1892, off by default; the engine's band,
-    # ``_fireplace_band``, which widens the ceiling either way), cooling and the fans are locked out (zone
-    # capability and ``_activate_fan``), the blower may circulate the fire's heat (forced air with a room sensor),
-    # learning is masked until the tail ends, and the heat notices run. Climate Advisor never turns a fireplace on.
-
-    def _fireplace_session(self) -> FireplaceSession:
-        """The zone's fireplace session (created on first use for a coordinator built without ``__init__``)."""
-        session = getattr(self, "_fireplace", None)
-        if not isinstance(session, FireplaceSession):
-            session = FireplaceSession()
-            self._fireplace = session
-        return session
-
-    def _fireplace_reset_session(self) -> None:
-        """Forget the fireplace session (the signal was removed from the options), keeping one thing: a blower that
-        Climate Advisor's circulation left on (or could not yet turn off) still gets its off command, retried on the
-        tick until it is sent or the blower reads off."""
-        old = self._fireplace_session()
-        fresh = FireplaceSession()
-        fresh.blower_off_pending = old.blower_on or old.blower_off_pending
-        self._fireplace = fresh
-        if fresh.blower_off_pending:
-            _LOGGER.info("Fireplace removed from the options while circulating: the blower-off is sent next")
-
-    def _fireplace_config(self) -> Mapping[str, Any]:
-        """The zone's config, or an empty one for a coordinator built without ``__init__`` (tests, partial stubs)."""
-        config = getattr(self, "config", None)
-        return config if isinstance(config, Mapping) else {}
-
-    def _fireplace_entity(self) -> str | None:
-        entity = self._fireplace_config().get(CONF_FIREPLACE_ENTITY)
-        return entity if isinstance(entity, str) and entity else None
-
-    def _fireplace_room_entity(self) -> str | None:
-        entity = self._fireplace_config().get(CONF_FIREPLACE_ROOM_SENSOR)
-        return entity if isinstance(entity, str) and entity else None
-
-    def _fireplace_state_for_save(self) -> dict[str, Any]:
-        return self._fireplace_session().to_state()
-
     def _blower_balance_live(self) -> BlowerBalanceLive:
         """The zone's blower balancing learning (Issue #1587 step 4), built on first use (bare test coordinators)."""
         live = getattr(self, "_blower_balance", None)
@@ -10497,144 +7748,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         live = getattr(self, "_blower_balance", None)
         return isinstance(live, BlowerBalanceLive) and live.run is not None
 
-    def _fireplace_push_engine(self) -> None:
-        """Mirror the session into the engine (the lockout, Climate Advisor's blower circulation, and the fireplace room
-        left out of room steering, Issue #1920)."""
-        engine = getattr(self, "automation_engine", None)
-        if engine is not None:
-            engine.set_fireplace_state(
-                lock=self._fireplace_session().active, circulating=self._fireplace_session().blower_on
-            )
-            setter = getattr(engine, "set_fire_room_excluded", None)
-            if callable(setter):
-                setter(self.fire_room_excluded_id())
-
-    def _fire_room(self) -> Mapping[str, Any] | None:
-        """Issue #1920: the room the fireplace is in (the room marked "Has the fireplace", else the room whose sensor is
-        the Fireplace Room Sensor), or None."""
-        return fire_room(stored_rooms(self._fireplace_config()), self._fireplace_room_entity())
-
-    def _fireplace_tail_entity(self) -> str | None:
-        """The sensor the fire's after-heat is judged on: the fireplace room's own sensor (Issue #1920), else the
-        Fireplace Room Sensor. Unchanged for a zone with no room marked: its fire room is the Fireplace Room
-        Sensor's."""
-        room = self._fire_room()
-        sensor = room.get("sensor") if room is not None else None
-        if isinstance(sensor, str) and sensor:
-            return sensor
-        return self._fireplace_room_entity()
-
-    def fire_room_excluded_id(self, now: datetime | None = None) -> str | None:
-        """Issue #1920: the fireplace room's id while it is left out of room steering and blower balancing, else None.
-
-        Left out while the fire burns and for the after-heat that follows: until the room is back within about 1 °F of
-        the main sensor, at most 6 hours (the learning tail, ``FireplaceSession.masks_learning``, one rule for both).
-        Never raises."""
-        try:
-            room = self._fire_room()
-            if room is None or not self._fireplace_masks_learning(now or dt_util.now()):
-                return None
-            return str(room.get("id"))
-        except Exception:  # noqa: BLE001 - a lookup failure leaves every room in
-            _LOGGER.debug("fireplace room lookup failed", exc_info=True)
-            return None
-
-    def _fireplace_read_signal(self) -> bool | None:
-        """The signal now: True / False, None when it is missing or unavailable."""
-        entity = self._fireplace_entity()
-        if entity is None or signal_domain(entity) is None:
-            return None
-        st = self.hass.states.get(entity)
-        return signal_reading(st.state if st is not None else None)
-
-    def _fireplace_room_f(self) -> float | None:
-        """The fireplace-room sensor in internal °F, None when unset or unreadable."""
-        return self._fireplace_sensor_f(self._fireplace_room_entity())
-
-    def _fireplace_sensor_f(self, entity: str | None) -> float | None:
-        """A fireplace sensor's reading in internal °F, None when unset or unreadable."""
-        if entity is None:
-            return None
-        st = self.hass.states.get(entity)
-        if st is None:
-            return None
-        # the sensor's own unit when it reports one, else the zone's
-        unit = unit_key_from_attr(st.attributes.get("unit_of_measurement")) or self.config.get(
-            "temp_unit", "fahrenheit"
-        )
-        value, _reason = read_sensor_state_f(st, unit)
-        return value
-
-    def _fireplace_room_sensor_on_stove(self) -> bool:
-        """The Fireplace Room Sensor chosen now is on the stove, not in the room (Issue #1897): remembered from a fire,
-        or it reads like a stove now (Issue #2072: only a burning fire is remembered, the signal can be off)."""
-        entity = self._fireplace_room_entity()
-        if entity is None:
-            return False
-        room_f = self._fireplace_room_f()
-        return self._fireplace_session().stove_sensor == entity or (room_f is not None and room_f >= STOVE_SENSOR_F)
-
-    def _fireplace_heat_notice_room(self) -> tuple[bool, float | None]:
-        """Whether the heat notices read a sensor in the fireplace room, and its reading; False: the main sensor.
-
-        The Fireplace Room Sensor, or while that one is on the stove (Issue #1897) the fireplace room's own sensor
-        (Rooms) when it has another one that does not read like a stove. The status reads it too (Issue #2072)."""
-        entity = self._fireplace_room_entity()
-        if not self._fireplace_room_sensor_on_stove():
-            return entity is not None, self._fireplace_sensor_f(entity)
-        other = self._fireplace_tail_entity()
-        room_f = self._fireplace_sensor_f(other) if other != entity else None
-        return (True, room_f) if room_f is not None and room_f < STOVE_SENSOR_F else (False, None)
-
-    def _fireplace_main_f(self) -> float | None:
-        """The zone's main sensor (the always-primary reading, never the bedroom swap) in internal °F."""
-        try:
-            return self._get_indoor_temp_with_provenance().primary_value
-        except Exception:  # noqa: BLE001 - an unreadable sensor reads as no reading
-            return None
-
-    def _fireplace_blower_enabled(self) -> bool:
-        """The zone's "run the furnace blower to spread the fire's heat" option (Issue #1882; on by default, so an entry
-        from before the option circulates as before). Only a stored False turns it off."""
-        return (
-            self._fireplace_config().get(CONF_FIREPLACE_BLOWER_CIRCULATION, DEFAULT_FIREPLACE_BLOWER_CIRCULATION)
-            is not False
-        )
-
-    def apply_fireplace_blower_circulation(self, raw: Any) -> bool:
-        """Make a changed fireplace blower option take effect at once (Issue #1882, no reload); False when unchanged.
-
-        Off during a fire: the next fireplace step (run now) stops the blower Climate Advisor started for the fire and
-        leaves one the occupant runs alone. On during a fire: the step may start circulation when the gap allows (the
-        blower dwell still applies). Every other fireplace rule is untouched. Never raises.
-        """
-        new = raw is not False
-        before = self._fireplace_blower_enabled()
-        if new == before:
-            return False
-        config = getattr(self, "config", None)
-        if not isinstance(config, dict):
-            return False
-        config[CONF_FIREPLACE_BLOWER_CIRCULATION] = new
-        session = self._fireplace_session()
-        _LOGGER.info(
-            "Fireplace blower option changed %s -> %s (zone=%s, fire=%s, blower=%s)",
-            "on" if before else "off",
-            "on" if new else "off",
-            self._zone_log_id(),
-            "on" if session.active else "off",
-            "Climate Advisor's" if session.blower_on else ("occupant's" if session.blower_declined else "idle"),
-        )
-        if session.active or session.blower_on:
-            self._spawn(self._async_fireplace_update("setting"))
-        self.async_update_listeners()
-        return True
-
-    def _fireplace_heat_hold_enabled(self) -> bool:
-        """The zone's "hold heating at Away while the fire burns" option (Issue #1892; off by default, existing zones
-        included). Only a stored True turns it on."""
-        return self._fireplace_config().get(CONF_FIREPLACE_HEAT_HOLD, DEFAULT_FIREPLACE_HEAT_HOLD) is True
-
     def apply_away_delay(self, data: Mapping[str, Any]) -> None:
         """The saved delay after leaving (Issue #1985), used the next time everyone leaves; a wait already running keeps
         its time."""
@@ -10686,480 +7799,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             await self._run_occupancy_handler(occupancy_mode)
         except Exception:  # noqa: BLE001 - a setting change must never break the update listener
             _LOGGER.warning("When away: re-plan failed", exc_info=True)
-        if self._source_router() is not None:
-            await self._async_reroute_heat_sources("when away changed")
+        if self.sources.router is not None:
+            await self.sources.async_reroute("when away changed")
         self._append_occupancy_chart_row(None)  # the chart's band starts or ends here
         self._push_occupancy_card_status()
-
-    def apply_fireplace_heat_hold(self, raw: Any) -> bool:
-        """Make a changed heat-hold option take effect at once (Issue #1892, no reload); False when unchanged.
-
-        The engine reads the option live from the shared config (``fireplace_heat_hold_enabled``). During a fire the
-        band is re-planned now (``_fireplace_reapply``): switched on, heating is held at the Away floor; switched off,
-        heating returns to the normal comfort floor (cooling still waits). No fire: nothing is written now; the option
-        applies at the next fire. Every other fireplace rule is untouched. Never raises.
-        """
-        new = raw is True
-        before = self._fireplace_heat_hold_enabled()
-        if new == before:
-            return False
-        config = getattr(self, "config", None)
-        if not isinstance(config, dict):
-            return False
-        config[CONF_FIREPLACE_HEAT_HOLD] = new
-        session = self._fireplace_session()
-        _LOGGER.info(
-            "Fireplace heat-hold option changed %s -> %s (zone=%s, fire=%s, occupancy=%s)",
-            "on" if before else "off",
-            "on" if new else "off",
-            self._zone_log_id(),
-            "on" if session.active else "off",
-            getattr(self, "_occupancy_mode", None),
-        )
-        if session.active:
-            self._spawn(self._async_fireplace_heat_hold_replan())
-        self.async_update_listeners()
-        return True
-
-    async def _async_fireplace_heat_hold_replan(self) -> None:
-        """Write the band now after the heat-hold option changed mid-fire (Issue #1892), then refresh so Status, Next
-        Action and the other surfaces show (or drop) the hold at once. Never raises."""
-        try:
-            await self._fireplace_reapply()
-        except Exception:  # noqa: BLE001 - a setting change must never break the update listener
-            _LOGGER.warning("Fireplace heat-hold re-plan failed", exc_info=True)
-        self._spawn(self.async_request_refresh())
-
-    def _fireplace_circulation_possible(self) -> bool:
-        """Blower circulation needs the option on (Issue #1882), a fireplace-room sensor and a forced-air thermostat
-        (Issue #1545): the main one, or the zone's second thermostat when that one is the forced-air system (#1546)."""
-        if not self._fireplace_blower_enabled():
-            return False
-        if self._fireplace_room_entity() is None:
-            return False
-        return self.automation_engine.fireplace_forced_air_thermostat() is not None
-
-    def _fireplace_masks_learning(self, now: datetime) -> bool:
-        """True while the fire burns or its learning tail runs (the room back within about 1 °F of the main sensor,
-        or ``TAIL_FIXED_S`` without a room reading). The room is the fireplace room (Issue #1920, ``_fire_room``) when
-        the zone has one, else the Fireplace Room Sensor. Never raises."""
-        session = getattr(self, "_fireplace", None)
-        if not isinstance(session, FireplaceSession) or (not session.active and session.off_at is None):
-            return False
-        tail_entity = self._fireplace_tail_entity()  # Issue #1920: the fireplace room's own sensor when it has one
-        has_room = tail_entity is not None
-        return session.masks_learning(
-            now,
-            room_f=self._fireplace_sensor_f(tail_entity) if has_room else None,
-            main_f=self._fireplace_main_f() if has_room else None,
-            has_room_sensor=has_room,
-        )
-
-    def _fireplace_held_f(self) -> float | None:
-        """The heating floor the fireplace hold keeps now (internal degF), None when no hold applies (nobody home).
-
-        Read from the decision band itself (``AutomationEngine._resolved_comfort_band``, which applies the fire hold),
-        never from the display resolver ``current_hold`` (Issue #1404 rule)."""
-        c = getattr(self, "_current_classification", None)
-        ae = getattr(self, "automation_engine", None)
-        if c is None or ae is None:
-            return None
-        try:
-            if ae.fireplace_hold_active() is not True:
-                return None
-            band = decide_sync(self, ae._resolved_comfort_band, c)
-        except Exception:  # noqa: BLE001 - a surface value, never fatal
-            return None
-        return float(band.floor) if isinstance(band, ComfortBand) else None
-
-    def _fireplace_zone_has_whf(self) -> bool:
-        return self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED) in (FAN_MODE_WHOLE_HOUSE, FAN_MODE_BOTH)
-
-    def fireplace_status(self) -> dict[str, Any] | None:
-        """The Status / API / diagnostics / AI view of the fireplace, None when the zone has none configured.
-
-        Temperatures (``held``, ``room``) are in the zone's display unit (``unit``), like the other status fields.
-        ``room`` is the room's temperature, never a stove's (Issue #2072). ``heat_alerts_read``: ``room`` or ``main``.
-        """
-        entity = self._fireplace_entity()
-        session = self._fireplace_session()
-        if entity is None and not session.active and session.off_at is None:
-            return None
-        unit = self.config.get("temp_unit", "fahrenheit")
-        held_f = self._fireplace_held_f()
-        has_room, room_f = self._fireplace_heat_notice_room()
-        return {
-            "entity": entity,
-            "on": session.active,
-            "since": session.on_since.isoformat() if session.on_since else None,
-            "hold": self.automation_engine.fireplace_hold_active() is True,
-            "held": display_temp(held_f, unit) if held_f is not None else None,
-            "unit": unit,
-            "whf": self._fireplace_zone_has_whf(),
-            "circulating": session.blower_on,
-            "blower_option": self._fireplace_blower_enabled(),  # Issue #1882
-            "heat_hold_option": self._fireplace_heat_hold_enabled(),  # Issue #1892
-            "home": self._occupancy_mode not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION),
-            "blower_left_to_occupant": session.blower_declined,
-            "learning_masked": session.active or session.off_at is not None,
-            "tail_from": session.off_at.isoformat() if session.off_at else None,
-            "signal_unavailable": session.signal_lost_since is not None,
-            "room": display_temp(room_f, unit) if room_f is not None else None,
-            "room_sensor_on_stove": self._fireplace_room_sensor_on_stove(),
-            "heat_alerts_read": "room" if has_room else "main",
-        }
-
-    def _subscribe_fireplace_listeners(self) -> None:
-        """Listen to the signal and the room sensor (Issue #1545). None configured: nothing subscribed."""
-        entities = [e for e in (self._fireplace_entity(), self._fireplace_room_entity()) if e]
-        if not entities:
-            if self._fireplace_session().active or self._fireplace_session().blower_on:
-                self._fireplace_reset_session()  # the fireplace was removed from the options
-                self._fireplace_push_engine()
-            if not self._fireplace_session().blower_off_pending:
-                return
-        # The thermostat too: a blower-off still owed is sent as soon as the thermostat loads (it is ignored otherwise).
-        # Issue #1546: the forced-air thermostat, which may be the zone's second one.
-        climate = self.config.get("climate_entity")
-        if climate:
-            entities.append(str(climate))
-        blower = self.automation_engine.fireplace_forced_air_thermostat()
-        if isinstance(blower, str) and blower not in entities:
-            entities.append(blower)
-        self._unsub_listeners.append(
-            async_track_state_change_event(self.hass, entities, self._zone_scoped(self._async_fireplace_changed))
-        )
-
-        @callback
-        def _initial_read(_now: Any) -> None:
-            # the live signal read once setup is done (a fire lit while Home Assistant was down; the restored session
-            # already holds the lockout it had)
-            self._spawn(self._async_fireplace_update("setup"))
-
-        self._unsub_listeners.append(_call_later(self, 1, self._zone_scoped_sync(_initial_read)))
-
-    async def _async_fireplace_changed(self, event: Event) -> None:
-        entity_id = event.data.get("entity_id")
-        if entity_id == self._fireplace_entity():
-            trigger = "signal"
-        elif entity_id == self._fireplace_room_entity():
-            trigger = "room"
-        elif self._fireplace_session().blower_off_pending:
-            trigger = "thermostat"
-        else:
-            return  # a thermostat update with no blower-off owed
-        await self._async_fireplace_update(trigger)
-
-    async def _async_fireplace_update(self, trigger: str) -> None:
-        """One fireplace step: the signal, the six-hour helper rule, the heat notices, the blower. Never raises."""
-        try:
-            await self._fireplace_step(trigger)
-        except Exception:  # noqa: BLE001 - the fireplace must never break a listener or the tick
-            _LOGGER.warning("Fireplace step failed (trigger=%s)", trigger, exc_info=True)
-
-    async def _fireplace_step(self, trigger: str) -> None:
-        now = dt_util.now()
-        session = self._fireplace_session()
-        entity = self._fireplace_entity()
-        changed = False
-        if session.blower_off_pending:
-            changed = await self._fireplace_retry_blower_off(now)
-        if entity is None:
-            if session.active or session.blower_on:
-                if session.blower_on:
-                    await self._fireplace_set_blower(False, now)
-                session.stop(now)
-                changed = True
-        else:
-            outcome = session.note_signal(self._fireplace_read_signal(), now)
-            if outcome is not None:
-                changed = True
-                _LOGGER.info("Fireplace signal %s (zone=%s, trigger=%s)", outcome, self._zone_log_id(), trigger)
-            if outcome == "started":
-                await self._fireplace_started(now)
-            elif outcome == "ended":
-                await self._fireplace_ended(now)
-            if session.signal_lost_due(now):
-                session.signal_lost_notified = True
-                session.signal_lost_said_at = now
-                changed = True
-                if self._fireplace_claim_shared(entity, "signal_lost"):  # one notice for zones sharing the signal
-                    # Issue #1892: the Away-temperature clause only while the heat-hold option is on
-                    locked = ("yes" if self._fireplace_heat_hold_enabled() else "burning") if session.active else "no"
-                    await self._fireplace_notify("signal_lost", entity=entity, locked=locked)
-            if session.auto_off_due(signal_domain(entity), now):
-                session.auto_off_sent = True
-                changed = True
-                await self._fireplace_turn_off("auto_off")
-        if session.active:
-            changed = await self._fireplace_alerts(now) or changed
-            changed = await self._fireplace_blower_step(now) or changed
-        elif session.blower_on:
-            changed = await self._fireplace_set_blower(False, now) or changed
-        self._fireplace_push_engine()
-        if changed:
-            self._spawn(self._async_save_state())
-            self.async_update_listeners()
-
-    async def _fireplace_started(self, now: datetime) -> None:
-        self._fireplace_push_engine()
-        stopped = bool(await decide(self, self.automation_engine.stop_fan_for_fireplace))
-        self._learning_close_windows("fireplace on")
-        self._append_occupancy_chart_row(None)
-        self._emit_event(
-            "fireplace_on",
-            {
-                "zone": self._indoor_zone_title(),
-                "fan_stopped": stopped,
-                "since": now.isoformat(),
-                "held_f": self._fireplace_held_f(),
-                "home": self._occupancy_mode not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION),  # Issue #1892
-                "whf": self._fireplace_zone_has_whf(),
-            },
-        )
-        await self._fireplace_reapply()
-
-    async def _fireplace_ended(self, now: datetime) -> None:
-        if self._fireplace_session().blower_on:
-            await self._fireplace_set_blower(False, now)
-        self._fireplace_push_engine()
-        self._append_occupancy_chart_row(None)
-        self._emit_event("fireplace_off", {"zone": self._indoor_zone_title()})
-        await self._fireplace_reapply()
-
-    async def _fireplace_reapply(self) -> None:
-        """Write the band now (the fire hold starts or ends). During startup the coalesced first write does it."""
-        if getattr(self, "_startup_coalesce_active", False) or self._current_classification is None:
-            return
-        await self._reapply_classification_after_tou_change()
-
-    def _fireplace_ceiling_f(self, now: datetime) -> float | None:
-        """The ceiling the heat notices count from: the zone's own band, as it would be without the fire."""
-        try:
-            c = self._current_classification
-            if c is not None:
-                return float(resolve_active_band(c, self.config, occupancy_mode=self._occupancy_mode, now=now).ceiling)
-            return float(comfort_setting(self.config, "comfort_cool"))
-        except Exception:  # noqa: BLE001 - no ceiling: only the extreme alert runs
-            return None
-
-    async def _fireplace_alerts(self, now: datetime) -> bool:
-        """The heat notices, from the fireplace-room sensor when set, else the main sensor.
-
-        Issue #1897: a room sensor that reads like a stove is said once and no longer used for the notices; the
-        fireplace room's own sensor (Rooms) is read instead when it has one, else the main sensor."""
-        session = self._fireplace_session()
-        unit = self.config.get("temp_unit", "fahrenheit")
-        entity = self._fireplace_room_entity()
-        temp_f = self._fireplace_room_f()
-        found = session.note_room_sensor(entity, temp_f)
-        if found and temp_f is not None:
-            _LOGGER.info(
-                "Fireplace room sensor reads %.1fF, so it is on the stove: zone=%s; heat notices read another sensor",
-                temp_f,
-                self._zone_log_id(),
-            )
-            await self._fireplace_notify("stove_sensor", entity=entity, temp=i18n.Temp(temp_f, unit))
-        has_room, temp_f = self._fireplace_heat_notice_room()
-        if not has_room:
-            temp_f = self._fireplace_main_f()
-        ceiling_f = self._fireplace_ceiling_f(now)
-        due = session.step_alerts(temp_f, ceiling_f, unit=unit, now=now)
-        if temp_f is None:
-            return found or bool(due)
-        for kind in due:
-            _LOGGER.info(
-                "Fireplace heat notice %s: zone=%s reading=%.1fF ceiling=%s source=%s",
-                kind,
-                self._zone_log_id(),
-                temp_f,
-                f"{ceiling_f:.1f}F" if ceiling_f is not None else "none",
-                "room" if has_room else "main",
-            )
-            await self._fireplace_notify(
-                kind,
-                temp=i18n.Temp(temp_f, unit),
-                ceiling=i18n.Temp(ceiling_f, unit) if ceiling_f is not None else i18n.Temp(temp_f, unit),
-                where="room" if has_room else "house",
-                # Issue #1892: the ceiling notice says "Heating stays at the Away temperature" only while the hold is
-                # in force
-                **(
-                    {"hold": "yes" if self.automation_engine.fireplace_hold_active() is True else "no"}
-                    if kind == "ceiling"
-                    else {}
-                ),
-            )
-        return found or bool(due)
-
-    async def _fireplace_notify(self, kind: str, **params: Any) -> None:
-        title_key = "notify.title.fireplace_extreme" if kind == ALERT_EXTREME else "notify.title.fireplace"
-        message = i18n.Msg(_FIREPLACE_NOTIFY_KEYS[kind], zone=self._indoor_zone_title(), **params)
-        title = i18n.Msg(title_key, zone=self._indoor_zone_title())
-        source = self._fireplace_entity()
-        if kind in ALERT_KINDS:  # Issue #1897: the heat notices have their own switch, under the fireplace one
-            await self.automation_engine._notify(
-                message, title, "fireplace_heat", observe_only_ok=True, log_trigger=source
-            )
-        else:
-            await self.automation_engine._notify(message, title, "fireplace", observe_only_ok=True, log_trigger=source)
-
-    def _fireplace_claim_shared(self, entity: str, what: str, *, claim: bool = True) -> bool:
-        """Zones sharing one fireplace signal: the first zone acts on ``what`` (a turn-off, the signal-lost notice) and
-        the others stand aside for ``_FIREPLACE_TURN_OFF_DEDUPE_S``. True when this zone acts. ``claim`` False: only
-        check (the zone acts without taking the claim from the others)."""
-        shared: dict[tuple[str, str], datetime] = self.hass.data.setdefault(_FIREPLACE_TURN_OFF_KEY, {})
-        now = dt_util.now()
-        done_at = shared.get((entity, what))
-        if isinstance(done_at, datetime) and 0 <= seconds_since(done_at, now=now) < _FIREPLACE_TURN_OFF_DEDUPE_S:
-            _LOGGER.info("Fireplace %s: zone=%s already handled by another zone", what, self._zone_log_id())
-            return False
-        if claim:
-            shared[(entity, what)] = now
-        return True
-
-    async def _fireplace_turn_off(self, why: str) -> bool:
-        """Turn a switch / input_boolean fireplace off (the six-hour helper rule, everyone left) and say so.
-
-        Climate Advisor only ever turns a fireplace OFF (HA-BOUNDARY-EXCEPTIONS). Observe-only: nothing is sent and
-        the notice says the fireplace is still on. True when the command was sent.
-        """
-        entity = self._fireplace_entity()
-        domain = signal_domain(entity)
-        if entity is None or domain not in CONTROLLABLE_DOMAINS:
-            return False
-        if _refuse_if_shut_down(self, "turn the fireplace off", label=_coordinator_label):
-            return False
-        from .zone_registry import fireplace_signal_is_control_entity  # noqa: PLC0415
-
-        if fireplace_signal_is_control_entity(self.hass, entity, self.config, self._entry_id):
-            # an older entry can hold the overlap the Sensors step now refuses: never switch off a fan, an occupancy
-            # toggle or a thermostat as if it were the fireplace
-            _LOGGER.warning(
-                "Fireplace turn-off (%s) refused: zone=%s entity=%s is also a fan, occupancy toggle or thermostat of"
-                " a Climate Advisor zone; pick a separate fireplace signal",
-                why,
-                self._zone_log_id(),
-                entity,
-            )
-            return False
-        observing = self.automation_engine.dry_run is True
-        # Zones sharing one signal: only a zone that will send claims the turn-off (an observe-only zone that went
-        # first would otherwise stop a live zone from sending it); an observe-only zone stands aside once it is done.
-        if not self._fireplace_claim_shared(entity, why, claim=not observing):
-            return False
-        _LOGGER.info(
-            "Fireplace turn-off (%s): zone=%s entity=%s%s",
-            why,
-            self._zone_log_id(),
-            entity,
-            " skipped (observe only)" if observing else "",
-        )
-        if not observing:
-            # sent directly (not through the engine's thermostat / fan sender: this is neither, and must not be
-            # journaled as a fan command)
-            await self.hass.services.async_call(str(domain), "turn_off", {"entity_id": entity}, blocking=False)
-        self._emit_event("fireplace_turned_off", {"zone": self._indoor_zone_title(), "why": why, "sent": not observing})
-        await self._fireplace_notify(why, entity=entity, sent="yes" if not observing else "no")
-        return not observing
-
-    async def _fireplace_everyone_left(self) -> None:
-        """Everyone left while a switch / input_boolean fireplace is on: turn it off (the option, on by default)."""
-        try:
-            if not self._fireplace_session().active or not bool(
-                self.config.get(CONF_FIREPLACE_OFF_WHEN_AWAY, DEFAULT_FIREPLACE_OFF_WHEN_AWAY)
-            ):
-                return
-            if self._fireplace_read_signal() is not True:
-                return  # only a fireplace that reads on now
-            await self._fireplace_turn_off("away_off")
-        except Exception:  # noqa: BLE001 - must never break the occupancy handler
-            _LOGGER.warning("Fireplace turn-off on leaving failed", exc_info=True)
-
-    def _fireplace_blower_live_on(self) -> bool | None:
-        """Whether the forced-air thermostat's blower runs now, by its attributes (None: no thermostat state or
-        unavailable). Issue #1546: the thermostat the circulation commands, whichever source is in use."""
-        cs = self.hass.states.get(self.automation_engine._fireplace_blower_thermostat())
-        if cs is None or cs.state in ("unavailable", "unknown"):
-            return None  # a thermostat dropping out is not the occupant changing the blower
-        return is_thermostat_fan_physically_active(
-            str(cs.attributes.get("fan_mode") or ""),
-            str(cs.attributes.get("hvac_action") or ""),
-            self.automation_engine._fan_profile(),
-        )
-
-    async def _fireplace_blower_step(self, now: datetime) -> bool:
-        """Blower circulation while the fire burns (forced air + a room sensor): on while the fire room is
-        ``CIRC_START_GAP_F`` above the main sensor, off at ``CIRC_STOP_GAP_F``. The occupant changing the blower during
-        a fire hands it to them until the fire ends."""
-        session = self._fireplace_session()
-        if not self._fireplace_circulation_possible():
-            if not session.blower_on:
-                return False  # never started, or the occupant's own blower (declined): left alone
-            if not self._fireplace_blower_enabled():
-                _LOGGER.info("Fireplace circulation: the blower option is off; stopping Climate Advisor's blower")
-            return await self._fireplace_set_blower(False, now)
-        if session.blower_declined or session.blower_off_pending:
-            return False  # theirs; or Climate Advisor's own off is still to be sent (retried first, every step)
-        live = self._fireplace_blower_live_on()
-        settled = session.blower_changed_at is None or seconds_since(session.blower_changed_at, now=now) >= 120
-        if live is not None and settled and live != session.blower_on:
-            # the occupant (or the thermostat's own schedule) changed the blower: theirs until the fire ends
-            session.blower_declined = True
-            session.set_blower(False, now)
-            _LOGGER.info(
-                "Fireplace circulation: the blower was changed outside Climate Advisor (now %s); left to the occupant",
-                "on" if live else "off",
-            )
-            self._emit_event("fireplace_circulation_released", {"zone": self._indoor_zone_title()})
-            return True
-        room_f, main_f = self._fireplace_room_f(), self._fireplace_main_f()
-        gap = room_f - main_f if room_f is not None and main_f is not None else None
-        want = circulation_next(session.blower_on, gap, now=now, changed_at=session.blower_changed_at)
-        if want == session.blower_on:
-            return False
-        if (
-            want
-            and self._fireplace_circ_refused_at is not None
-            and seconds_since(self._fireplace_circ_refused_at, now=now) < 1800
-        ):
-            return False  # refused recently (no usable fan mode, observe only): retried every 30 minutes
-        return await self._fireplace_set_blower(want, now, gap=gap)
-
-    async def _fireplace_retry_blower_off(self, now: datetime) -> bool:
-        """Send the blower-off that Climate Advisor's circulation still owes. True when the pending off cleared."""
-        session = self._fireplace_session()
-        off = self.automation_engine.fireplace_blower_reads_off()
-        if off is None:
-            return False  # the thermostat is not loaded yet: the next step (tick, or the thermostat appearing) retries
-        if not off and not await decide(self, self.automation_engine.command_fireplace_circulation, False, retry=True):
-            return False
-        session.blower_off_pending = False
-        _LOGGER.info("Fireplace circulation: the pending blower-off is done (%s)", "already off" if off else "sent")
-        if not off:
-            self._emit_event("fireplace_circulation_stopped", {"zone": self._indoor_zone_title(), "gap_f": None})
-        return True
-
-    async def _fireplace_set_blower(self, on: bool, now: datetime, *, gap: float | None = None) -> bool:
-        session = self._fireplace_session()
-        sent = bool(await decide(self, self.automation_engine.command_fireplace_circulation, on))
-        if on and not sent:
-            self._fireplace_circ_refused_at = now
-            return False
-        self._fireplace_circ_refused_at = None
-        session.set_blower(on, now)
-        self._fireplace_push_engine()
-        if not on and not sent:
-            # The circulation is over but the off could not be sent (the thermostat is not loaded yet, offers no usable
-            # fan mode, or observe-only): keep it pending and retry it on every step until it is sent.
-            session.blower_off_pending = True
-            _LOGGER.info("Fireplace circulation ended; the blower-off could not be sent yet and is retried")
-            return True
-        _payload = {"zone": self._indoor_zone_title(), "gap_f": round(gap, 1) if gap is not None else None}
-        if on:
-            self._emit_event("fireplace_circulation_started", _payload)
-        else:
-            self._emit_event("fireplace_circulation_stopped", _payload)
-        return True
 
     def _learning_close_windows(self, why: str) -> None:
         """Drop the learning windows open when learning becomes excluded, so nothing learned before the change is
@@ -11176,7 +7819,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         pending = getattr(self, "_pending_observations", None)
         if isinstance(pending, dict):
             pending.clear()
-        self._cycle_gap(CUT_LEARNING_EXCLUDED)
+        self.cycles.gap(CUT_LEARNING_EXCLUDED)
         _LOGGER.info("Thermal learning windows closed (%s): coast_windows_dropped=%s", why, dropped or "none")
 
     def _chart_recal_false(self) -> list[str] | None:
@@ -11437,7 +8080,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         dropped = sorted(coast_candidates or {}) if isinstance(coast_candidates, dict) else []
         if dropped and isinstance(coast_candidates, dict):
             coast_candidates.clear()
-        self._cycle_gap("unavailable")
+        self.cycles.gap("unavailable")
         _LOGGER.info(
             "Thermal learning paused for the thermostat recalibration: coast_windows_dropped=%s", dropped or "none"
         )
@@ -12453,7 +9096,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if heating_output.output_entity(getattr(self, "config", None)) is None:
             return {}
         return heating_output.row_column(
-            self.hass.states.get, self.config, action=self._read_chart_hvac_action(), source=self._chart_source_entity()
+            self.hass.states.get, self.config, action=self._read_chart_hvac_action(), source=self.sources.chart_entity()
         )
 
     def _tick_heating_output(self) -> None:
@@ -12858,15 +9501,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """03:15 local timer: refit this zone's v4 model (skipped when a fit is already running).
 
         Issue #1775: a radiators / underfloor zone also refits its emitter model from this timer, but only AFTER this
-        zone's v4 fit and night replay finish (``_emitter_run_pending``), so it never delays v4; an emitter failure is
-        caught here and never reaches the v4 fit."""
+        zone's v4 fit and night replay finish (``EmitterLive.run_pending_fit``), so it never delays v4; an emitter
+        failure is caught here and never reaches the v4 fit."""
         self._v4_start_fit("nightly")
         try:
-            self._emitter_start_fit("nightly")
+            self.emitter.start_fit("nightly")
         except Exception:  # noqa: BLE001 - the shadow model must never affect v4 or the timer
             _LOGGER.warning("emitter fit (nightly): could not start; v4 is unaffected", exc_info=True)
         try:
-            self._source_start_fit("nightly")  # Issue #1546 (part 2): the second source's own model
+            self.source_learning.start_fit("nightly")  # Issue #1546 (part 2): the second source's own model
         except Exception:  # noqa: BLE001 - the second source's fit must never affect the main source's
             _LOGGER.warning("second source fit (nightly): could not start", exc_info=True)
 
@@ -12926,12 +9569,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             replay.cancel()
         self._v4_night_replay_task_handle = None
         self._v4_night_replay_running = False
-        emitter_task = getattr(self, "_emitter_fit_task", None)  # Issue #1775: the emitter fit worker is killed too
-        if emitter_task is not None and not emitter_task.done():
-            emitter_task.cancel()
-        self._emitter_fit_task = None
-        self._emitter_fit_running = False
-        self._emitter_fit_pending = None
+        self.emitter.cancel_fit()  # Issue #1775: the emitter fit worker is killed too
 
     def _v4_node_inputs(self) -> dict[str, Any]:
         """What ``v4_shadow.build_samples`` needs, captured on the event loop: the fit's node choice and row mapping.
@@ -13095,7 +9733,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         finally:
             self._v4_night_replay_running = False
             self._v4_night_replay_task_handle = None
-            self._emitter_run_pending()
+            self.emitter.run_pending_fit()
 
     async def _v4_run_fit(self, reason: str) -> None:
         """Fit off the event loop and store the model; on any failure the previous model is kept."""
@@ -13226,777 +9864,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         finally:
             self._v4_fit_running = False
             self._v4_fit_task = None
-            self._emitter_run_pending()
-
-    # ------------------------------------------------------------------
-    # Radiator / underfloor model in shadow (Issue #1775, phases 1-2)
-    #
-    # Occupant view: for a zone whose heating_system option is radiators or underfloor, Climate Advisor fits a model of
-    # how slowly that heat reaches the room every night (beside v4, on the same history), and scores its forecasts
-    # against the real house. It has ZERO effect on how the house is run or what Status shows: nothing reads it, every
-    # failure is caught and logged here, and a forced-air zone (the default) runs and stores nothing. The pure halves
-    # live in emitter_shadow.py / emitter_scores.py, the files in emitter_archive.py, the model in the pure emitter
-    # module.
-    # ------------------------------------------------------------------
-
-    def _emitter_active(self) -> bool:
-        """True when this zone's ``heating_system`` is radiators or underfloor (no option stored: forced air)."""
-        return prediction_engines.is_emitter_system(getattr(self, "config", None))
-
-    def _emitter_start_fit(self, reason: str) -> bool:
-        """Start one background emitter fit unless one is running or the zone is not a radiators / underfloor zone.
-
-        The check-and-set of ``_emitter_fit_running`` happens on the event loop, so two emitter fits never overlap; the
-        fit itself waits for the domain-wide fit lock (one fit at a time across v4 and emitter fits, every zone)."""
-        if getattr(self, "_shut_down", False) is True or getattr(self, "_ha_stopping", False) is True:
-            return False  # no worker is started once Home Assistant is stopping
-        if not self._emitter_active() or getattr(self, "_emitter_store", None) is None:
-            return False
-        if self._learning_fits_blocked():  # Issue #1545: paused / learning off: no emitter refit either
-            _LOGGER.debug("emitter fit (%s): skipped, thermal learning is excluded", reason)
-            return False
-        if self._emitter_fit_running:
-            _LOGGER.debug("emitter fit (%s): skipped, a fit is already running", reason)
-            return False
-        if self._v4_fit_running or getattr(self, "_v4_night_replay_running", False):
-            # Never ahead of this zone's v4 work (it would take the shared FIFO lock first and delay v4 and the other
-            # zones' fits): remembered, and started by the tail of the v4 fit / replay (``_emitter_run_pending``).
-            self._emitter_fit_pending = reason
-            _LOGGER.debug("emitter fit (%s): waits for this zone's v4 fit or replay to finish", reason)
-            return False
-        self._emitter_fit_running = True
-        self._emitter_last_fit_attempt = _monotonic()
-        coro = self._emitter_run_fit(reason)
-        try:
-            self._emitter_fit_task = self._spawn(coro, background=True)  # HA cancels it on unload
-        except Exception:
-            coro.close()
-            self._emitter_fit_running = False
-            raise
-        return True
-
-    def _emitter_run_pending(self) -> None:
-        """The tail of a v4 fit or night replay: start the emitter fit that was waiting for it. Never raises."""
-        reason = getattr(self, "_emitter_fit_pending", None)
-        if reason is None:
-            return
-        self._emitter_fit_pending = None
-        try:
-            self._emitter_start_fit(reason)  # waits again when the other v4 task (fit vs replay) is still running
-        except Exception:  # noqa: BLE001 - the shadow model must never affect v4
-            _LOGGER.warning("emitter fit (%s): could not start; v4 is unaffected", reason, exc_info=True)
-
-    def _emitter_restore_attempt_throttle(self) -> None:
-        """Seed the 6 h fit-retry throttle from the stored attempt stamp after a restart (as v4's): no refit at once."""
-        raw = getattr(getattr(self, "_emitter_store", None), "fit_attempt_at", None)
-        age_s = restored_attempt_age(raw, now=dt_util.now(), within_s=V4_FIT_RETRY_MIN_INTERVAL_S)
-        if age_s is not None:
-            self._emitter_last_fit_attempt = _monotonic() - age_s
-
-    async def _emitter_run_fit(self, reason: str) -> None:
-        """Fit off the event loop (a worker process) and store the model; on any failure the previous model is kept."""
-        started = _monotonic()
-        store = self._emitter_store
-        try:
-            with log_capture.zone_scope(self.zone_label):
-                now = dt_util.now()
-                store.fit_attempt_at = now.isoformat()  # before any work: a restart does not refit at once
-                store.dirty = True
-                await self._executor_job(self._emitter_store.save)
-                node = self._v4_node_inputs()
-                async with self._v4_fit_lock():
-                    model_dict, seconds, fit_line = await self._process_job(
-                        "emitter_fit",
-                        functools.partial(
-                            emitter_shadow.fit_job_payload,
-                            chart_entries=self._chart_log.raw_entries(),
-                            snapshots_fn=self._forecast_archive.get_snapshots,
-                            raw_snapshots_fn=self._forecast_archive.get_snapshots_raw,
-                            chart_window_fn=self._chart_log.rows_between,
-                            tz=_aware_tz(now),
-                            now=now,
-                            heating_system=str(self.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM)),
-                            primary_aliases=node["aliases"],
-                            sleep_window=node["sleep_window"],
-                            train_days=V4_FIT_TRAIN_DAYS,
-                        ),
-                        WORKER_TIMEOUT_EMITTER_FIT_S,
-                    )
-                if getattr(self, "_shut_down", False) is True:
-                    return  # unloaded while fitting: drop the result
-                previous = store.model
-                usable_before = isinstance(previous, dict) and previous.get("confidence", "none") != "none"
-                kept = usable_before and model_dict.get("confidence", "none") == "none"
-                if not kept:  # an unusable refit is not evidence against the model in use (as v4's)
-                    store.model = model_dict
-                    store.mass_f = store.emitter_f = store.state_at = None  # the filters re-seed from the next reading
-                store.last_fit = {
-                    "at": now.isoformat(),
-                    "reason": reason,
-                    "seconds": round(seconds, 1),
-                    "ok": True,
-                    **({"unusable": True} if kept else {}),
-                }
-                store.last_fit_error = None
-                store.dirty = True
-                _LOGGER.info(
-                    "emitter fit (%s): %s%s took %.1fs",
-                    reason,
-                    "kept the previous model; " if kept else "",
-                    fit_line,
-                    seconds,
-                )
-                await self._executor_job(self._emitter_store.save)
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - a failed shadow fit keeps the previous model; v4 and the house are unaffected
-            store.last_fit = {
-                "at": dt_util.now().isoformat(),
-                "reason": reason,
-                "seconds": round(_monotonic() - started, 1),
-                "ok": False,
-            }
-            store.last_fit_error = "fit failed; see the log"
-            store.dirty = True
-            _LOGGER.warning(
-                "emitter fit (%s) failed; keeping the previous model (v4 is unaffected)", reason, exc_info=True
-            )
-            if getattr(self, "_shut_down", False) is not True:
-                try:
-                    await self._executor_job(self._emitter_store.save)
-                except Exception:  # noqa: BLE001 - save() never raises; this only guards a closing executor
-                    _LOGGER.debug("emitter fit: could not save the failure record", exc_info=True)
-        finally:
-            self._emitter_fit_running = False
-            self._emitter_fit_task = None
-
-    async def _emitter_shadow_cycle(self) -> None:
-        """Per 30-minute cycle: predict 24 h with the emitter model, archive 1/4/12/24 h. Never raises into the cycle.
-
-        Does nothing unless the zone's heating_system is radiators or underfloor."""
-        if not self._emitter_active():
-            return
-        try:
-            await self._emitter_shadow_cycle_impl()
-            self._emitter_cycle_failed_logged = False
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - the shadow model must never affect the cycle, v4 or the house
-            if not getattr(self, "_emitter_cycle_failed_logged", False):
-                self._emitter_cycle_failed_logged = True
-                _LOGGER.warning("emitter shadow cycle failed (v4 and the house are unaffected)", exc_info=True)
-            else:
-                _LOGGER.debug("emitter shadow cycle failed again", exc_info=True)
-
-    async def _emitter_shadow_cycle_impl(self) -> None:
-        if getattr(self, "_shut_down", False) is True:
-            return
-        store = getattr(self, "_emitter_store", None)
-        archive = getattr(self, "_emitter_archive", None)
-        if store is None or archive is None:
-            return  # a partially built coordinator (tests via __new__, headless tools): the shadow is simply off
-        model_dict = store.model
-        if not isinstance(model_dict, dict) or model_dict.get("confidence", "none") == "none":
-            # First fit once startup coalescing is over; a stored "none" model (too little history yet) is retried at
-            # most every 6 h instead of waiting for the 03:15 refit, like v4's.
-            self._emitter_last_future = None  # nothing usable to draw from
-            if getattr(self, "_startup_coalesce_active", False) is not True and not self._emitter_fit_running:
-                last = self._emitter_last_fit_attempt
-                if last is None or _monotonic() - last >= V4_FIT_RETRY_MIN_INTERVAL_S:
-                    self._emitter_start_fit("first" if not isinstance(model_dict, dict) else "retry")
-            return
-        started = _perf_counter()
-        now = dt_util.now()
-        row = self._chart_log.last_entry()  # the row this cycle just wrote: the fit trains on exactly these fields
-        row_ts = dt_util.parse_datetime(row.get("ts", "")) if row else None
-        if row is None or row.get("event") is not None or row_ts is None or abs(seconds_since(row_ts, now=now)) > 120:
-            _LOGGER.debug("emitter shadow: no chart row for this cycle; skipped")
-            return
-        # The inputs v4's display cycle predicts from (same forecast, band, windows and hold), so the two are scored on
-        # the same plan. 24 h is the longest look-ahead the archive keeps; while the model is the primary or the
-        # comparison engine the display line runs as far as v4's does (a week, Issue #1483).
-        shown = self.engine_running(ENGINE_EMITTER)
-        cycle = self._v4_cycle_kwargs(now, row, {}, self._v4_store, week=shown)
-        inputs = cycle["inputs"]
-        hold = self._v4_override_hold()
-        if self._current_classification is not None:
-            inputs = v4_shadow.with_armed_band(
-                inputs,
-                band_at=band_resolver_for(
-                    self._current_classification,
-                    self.config,
-                    self._stop_early_bedtime,
-                    hold_at=self._hold_at(),
-                    peak_at=self._tou_peak_now,
-                ),
-                occupancy_mode=self._occupancy_mode,
-                hold=hold,
-            )
-        inputs = self._v4_observe_inputs(inputs, hold)
-        # Issue #1553 / #1775 (phase 3): v4 emulates the bedroom-sensor loop only when the sleep sensor is a node of its
-        # model (``_v4_sleep_node``); the radiator / underfloor model has the one ``_ca`` node and no such node, so the
-        # same rule leaves it with the plain forecast. The hook stays so a model with a bedroom node can use it.
-        sleep_time, wake_time = self._emitter_sleep_window(model_dict)
-        held = sum(1 for i in inputs if hold is not None and hold.holds(i.ts))
-        sleep_loop = self._v4_live_sleep_loop(now, gated_steps=held) if sleep_time else None
-        mass, emitter, steps = self._emitter_filter_state(now, store)
-        run_kwargs: dict[str, Any] = {
-            "model_dict": model_dict,
-            "now": now,
-            "tz": _aware_tz(now),
-            "reading": cycle["readings"].get("_ca"),
-            "mass_f": mass,
-            "emitter_f": emitter,
-            "steps": steps,
-            "sample_fields": cycle["sample_fields"],
-            "inputs": inputs,
-            "outdoor_now_f": row.get("outdoor"),
-            "forecast_now_f": row.get("pred_outdoor"),
-            "hvac_action_now": cycle["hvac_action_now"],
-            "run_elapsed_min": cycle["run_elapsed_min"],
-            "step_min": v4_shadow.step_minutes(),
-            "ca_sleep_time": sleep_time,
-            "ca_wake_time": wake_time,
-            "sleep_loop": sleep_loop,
-        }
-        predictions, new_mass, new_emitter = await self._executor_job(
-            functools.partial(emitter_shadow.run_cycle, **run_kwargs)
-        )
-        # Issue #1546 (part 2): the filter states and the archive stay the main model's own; the planning source's
-        # forecast (the chart, the "Next 24 hours" plan) is a second run from the same start, shown only.
-        two = self._source_router() is not None
-        shown_loop = self._v4_live_sleep_loop(now, gated_steps=held) if sleep_time and two else None  # a fresh one
-        shown = await self._planning_display_run(
-            model_dict, predictions, emitter_shadow.run_cycle, {**run_kwargs, "sleep_loop": shown_loop}
-        )
-        if getattr(self, "_shut_down", False) is True or store.model is not model_dict:
-            return  # unloaded, or a refit replaced the model meanwhile: these filter states belong to the old one
-        store.mass_f, store.emitter_f, store.state_at = new_mass, new_emitter, now.isoformat()
-        store.dirty = True
-        # What the Status chart and the "Next 24 hours" plan read while the model is the primary or comparison engine.
-        self._emitter_last_future = (
-            {"at": now.isoformat(), "predictions": shown, "hourly_until": self._v4_hourly_until(now)}
-            if predictions and inputs
-            else None
-        )
-        added = archive.record(now, predictions, str(model_dict.get("primary") or "_ca")) if predictions else 0
-        # The files are rewritten at most hourly (and once at shutdown); the scores are refreshed just before.
-        mono = _monotonic()
-        last_save = self._emitter_last_archive_save
-        if (archive.dirty or store.dirty) and (last_save is None or mono - last_save >= V4_ARCHIVE_SAVE_MIN_INTERVAL_S):
-            self._emitter_last_archive_save = mono
-            await self._emitter_refresh_scores(now)
-            if archive.dirty:
-                await self._executor_job(self._emitter_archive.save)
-            if store.dirty:
-                await self._executor_job(self._emitter_store.save)
-        _LOGGER.debug(
-            "emitter shadow: predicted=%s inputs=%d archived=%d cost=%.1fms",
-            bool(predictions),
-            len(inputs),
-            added,
-            (_perf_counter() - started) * 1000.0,
-        )
-
-    def _emitter_filter_state(self, now: datetime, store: Any) -> tuple[float | None, float | None, int]:
-        """``(mass_f, emitter_f, steps)`` to start from: the stored filter states and the 15-minute steps to
-        advance them to ``now``, or ``(None, None, 1)`` to re-seed from the reading after a long gap (as v4's mass).
-
-        Deliberately not shared with v4's inline mass-gap block in ``_v4_cycle_kwargs``: that one subtracts the two
-        datetimes raw (wall-clock across a DST change), this one uses ``seconds_since`` (the exact elapsed time), so
-        folding them together would change one engine's stepping around a clock change."""
-        at = dt_util.parse_datetime(store.state_at) if store.state_at else None
-        step_s = v4_shadow.step_minutes() * 60
-        gap = seconds_since(at, now=now) if at is not None else None
-        if store.mass_f is None or gap is None or gap < 0 or gap > V4_MASS_MAX_GAP_S:
-            return None, None, 1
-        return store.mass_f, store.emitter_f, max(1, round(gap / step_s))
-
-    def _emitter_alpha_stepper(self) -> Any:
-        """The radiator / underfloor model's own ``HouseStepper`` whatever the primary engine (Issue #1956: the bedtime
-        early stop with Radiant overshoot control on), or None without a usable fit."""
-        return prediction_engines.emitter_stepper(self, self.config)
-
-    def _emitter_coast_now(self, reading_f: float, now: datetime) -> el.CoastView | None:
-        """What the radiator / underfloor model expects if the heating stopped now (Issue #1956): the first peak and
-        the minutes to it, from the stored filter states advanced to ``now`` with the heating minutes since. None
-        without a usable model, with a time constant too small to matter, or a filter state older than an hour.
-        Cheap (at most 24 model steps); never raises."""
-        try:
-            store = getattr(self, "_emitter_store", None)
-            model_dict = getattr(store, "model", None)
-            if store is None or not isinstance(model_dict, dict) or model_dict.get("confidence", "none") == "none":
-                return None
-            at = dt_util.parse_datetime(store.state_at) if store.state_at else None
-            if at is None or store.emitter_f is None:
-                return None
-            elapsed_min = seconds_since(at, now=now) / 60.0
-            if elapsed_min < 0 or elapsed_min > 60.0:
-                return None
-            engine = self.automation_engine
-            on_min = min(elapsed_min, engine.heating_minutes_in_window(now, hours=max(elapsed_min, 1e-3) / 60.0))
-            outdoor = self._outdoor_forecast_at(now)
-            if outdoor is None:
-                return None
-            local = dt_util.as_local(now)
-            coast = prediction_engines.emitter_coast_from_state(
-                model_dict,
-                reading_f=float(reading_f),
-                mass_f=store.mass_f,
-                emitter_f=float(store.emitter_f),
-                elapsed_min=elapsed_min,
-                on_min=on_min,
-                outdoor_f=float(outdoor),
-                hour=local.hour + local.minute / 60.0,
-            )
-            if coast is None:
-                return None
-            minutes, peak = coast
-            return el.CoastView(peak_f=float(peak), coast_min=float(minutes), confidence=model_dict.get("confidence"))
-        except Exception:  # noqa: BLE001 - no prediction: the limiter does not start
-            _LOGGER.debug("emitter coast view failed", exc_info=True)
-            return None
-
-    def _emitter_sleep_window(self, model_dict: Mapping[str, Any]) -> tuple[str | None, str | None]:
-        """``(sleep_time, wake_time)`` when the sleep sensor is a node of the model, else ``(None, None)``: v4's
-        own rule (``_v4_sleep_node``). The radiator / underfloor model has only the ``_ca`` node, so today this is
-        always ``(None, None)`` and its forecast carries no bedroom-loop emulation."""
-        _node, sleep_time, wake_time = self._v4_sleep_node(model_dict)
-        return sleep_time, wake_time
-
-    async def _emitter_control_cycle(self) -> None:
-        """Before the decisions: predict 24 h with the radiator / underfloor model from the live readings, as
-        ``_v4_control_cycle`` does for v4 (Issue #1775, phase 3). Same baseline (the house's own drift, no thermostat
-        acting), same inputs, same freshness rule; writes no filter state, archive or chart extras (the post-chart cycle
-        owns those). A failure leaves ``_emitter_control_future`` unset: the decisions use the schedule estimate."""
-        self._emitter_control_future = None
-        store = getattr(self, "_emitter_store", None)
-        model_dict = store.model if store is not None else None
-        if (
-            not self._emitter_active()
-            or not isinstance(model_dict, dict)
-            or model_dict.get("confidence", "none") == "none"
-        ):
-            return
-        started = _perf_counter()
-        try:
-            now = dt_util.now()
-            cycle = self._v4_cycle_kwargs(now, self._v4_live_row(now), {}, self._v4_store)
-            mass, emitter, steps = self._emitter_filter_state(now, store)
-            predictions, _mass, _emitter = await self._executor_job(
-                functools.partial(
-                    emitter_shadow.run_cycle,
-                    model_dict=model_dict,
-                    now=now,
-                    tz=cycle["tz"],
-                    reading=cycle["readings"].get("_ca"),
-                    mass_f=mass,
-                    emitter_f=emitter,
-                    steps=steps,
-                    sample_fields=cycle["sample_fields"],
-                    inputs=cycle["inputs"],
-                    outdoor_now_f=cycle["outdoor_now_f"],
-                    forecast_now_f=cycle["forecast_now_f"],
-                    hvac_action_now=cycle["hvac_action_now"],
-                    run_elapsed_min=cycle["run_elapsed_min"],
-                    step_min=v4_shadow.step_minutes(),
-                    baseline=True,
-                )
-            )
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - the decisions use the schedule estimate for this cycle
-            _LOGGER.warning(
-                "radiator / underfloor model prediction for the decisions failed; using the schedule estimate",
-                exc_info=True,
-            )
-            return
-        if getattr(self, "_shut_down", False) is True or not predictions or not cycle["inputs"]:
-            return
-        self._emitter_control_future = {"at": now.isoformat(), "predictions": predictions}
-        _LOGGER.debug(
-            "emitter control prediction: %d points, cost=%.1fms",
-            len(next(iter(predictions.values()), [])),
-            (_perf_counter() - started) * 1000.0,
-        )
-
-    async def _emitter_refresh_scores(self, now: datetime) -> None:
-        """Recompute the running scores in the executor and keep them in the model file. Never raises."""
-        try:
-            v4_archive = self._v4_archive  # empty when v4 does not run: its numbers are then simply absent
-            scores = await self._executor_job(
-                functools.partial(
-                    emitter_scores.compute_scores,
-                    now=now,
-                    chart_rows=self._chart_log.raw_entries(),
-                    emitter_archive=self._emitter_archive,
-                    v4_archive=v4_archive,
-                )
-            )
-            self._emitter_store.scores = scores
-            self._emitter_store.dirty = True
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - the previous scores stay; scoring is information only
-            _LOGGER.debug("emitter scores: could not be computed this time", exc_info=True)
-
-    async def _emitter_flush_on_shutdown(self) -> None:
-        """Write the emitter archive and model file once more on unload if they changed. Never raises."""
-        try:
-            if not self._emitter_active():
-                return
-            archive = getattr(self, "_emitter_archive", None)
-            store = getattr(self, "_emitter_store", None)
-            if archive is not None and archive.dirty:
-                await self._executor_job(self._emitter_archive.save)
-            if store is not None and store.dirty:
-                await self._executor_job(self._emitter_store.save)
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - shutdown must continue
-            _LOGGER.warning("emitter shadow: could not flush on shutdown", exc_info=True)
-
-    def emitter_model_summary(self) -> dict[str, Any] | None:
-        """Debug view of the emitter model in shadow, or ``None`` when this zone is not radiators / underfloor.
-
-        Errors are shown in the user's unit. Never raises (a bad stored model reads as no model)."""
-        if not self._emitter_active():
-            return None
-        try:
-            unit = self.config.get("temp_unit", "fahrenheit")
-            store = self._emitter_store
-            out = emitter_shadow.model_summary(store.model)
-            # "(shadow)" only while it is not the engine in charge: as the primary it is the model, not a shadow of it
-            out["primary"] = self.primary_engine_id() == ENGINE_EMITTER
-            out["label"] = EMITTER_ENGINE_LABEL if out["primary"] else emitter_shadow.SHADOW_LABEL
-            out["heating_system"] = self.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM)
-            out["unit"] = UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT])
-            out["fit_running"] = self._emitter_fit_running
-            out["last_fit"] = dict(store.last_fit or {})
-            out["last_fit_error"] = store.last_fit_error
-            out["archive_slots"] = self._emitter_archive.slot_count()
-            out["scores"] = emitter_shadow.display_scores(store.scores, lambda f: display_delta(f, unit, 2))
-            out["observed"] = self.emitter_runs_view()  # Issue #1956: watched runs and what was learned
-            return out
-        except Exception:  # noqa: BLE001 - a debug field must never break the debug payload
-            _LOGGER.debug("emitter_model_summary failed", exc_info=True)
-            return {"has_model": False, "confidence": "none", "error": True, "label": emitter_shadow.SHADOW_LABEL}
-
-    # ------------------------------------------------------------------
-    # Issue #1956 (parts 1-2): watch every radiator / underfloor heating stop and learn the overshoot. Observation
-    # only: nothing here changes what the house does. The alpha actions read the two learned numbers through
-    # ``emitter_overshoot_k`` / ``emitter_early_stop_fraction`` and say they stopped the heating with
-    # ``record_ca_stop``. Records and the learned numbers live in the emitter model file (``EmitterModelStore``), which
-    # the shadow cycle saves at most hourly and the unload flush once more.
-    # ------------------------------------------------------------------
-
-    def record_ca_stop(
-        self,
-        t: datetime | float,
-        reason: str,
-        *,
-        drop_at: datetime | float | None = None,
-        predicted_at_drop_f: float | None = None,
-    ) -> None:
-        """Climate Advisor stopped the heating itself (``"ca_early_stop"`` / ``"ca_limiter"``): forwarded to
-        ``AutomationEngine.record_ca_stop`` (writers in the engine call that directly). Never raises."""
-        engine = getattr(self, "automation_engine", None)
-        fn = getattr(engine, "record_ca_stop", None)
-        if not callable(fn):
-            return
-        try:
-            fn(t, reason, drop_at=drop_at, predicted_at_drop_f=predicted_at_drop_f)
-        except Exception:  # noqa: BLE001 - a record must never break a writer
-            _LOGGER.debug("record_ca_stop failed", exc_info=True)
-
-    def emitter_overshoot_k(self) -> float:
-        """The learned overshoot correction for the overshoot limiter: the factor on the model's predicted rise after a
-        stop. 1.0 until 5 clean runs were learned against a model like the current one, then 0.5-1.5; 1.0 on a
-        forced-air zone or on any doubt. Never raises."""
-        try:
-            store = getattr(self, "_emitter_store", None)
-            if store is None or not self._emitter_active():
-                return 1.0
-            return emitter_runs.overshoot_k(store.overshoot, store.model)
-        except Exception:  # noqa: BLE001
-            return 1.0
-
-    def emitter_early_stop_fraction(self) -> float:
-        """The share of the expected coast a bedtime early stop uses: 0.75, or 0.5 once 5 early stops were measured and
-        the room at the drop missed the model's expectation by more than 0.25 F on average. Never raises."""
-        try:
-            store = getattr(self, "_emitter_store", None)
-            if store is None or not self._emitter_active():
-                return emitter_runs.EARLY_FRACTION
-            return emitter_runs.early_stop_fraction(store.early_stop)
-        except Exception:  # noqa: BLE001
-            return emitter_runs.EARLY_FRACTION
-
-    def _emitter_obs_recorder(self) -> CycleRecorder | None:
-        """The run observer's recorder while this zone is radiators / underfloor and learning records cycles."""
-        rec = getattr(self, "_emitter_cycle_recorder", None)
-        if rec is None or getattr(self, "_emitter_store", None) is None:
-            return None
-        try:
-            return rec if self._emitter_active() and self._cycles_enabled() else None
-        except Exception:  # noqa: BLE001
-            return None
-
-    def _emitter_obs_feed(self, method: str, *args: Any, **kwargs: Any) -> None:
-        """Feed one event to the observer's recorder (same events as the main one). Never raises."""
-        rec = self._emitter_obs_recorder()
-        if rec is None:
-            return
-        try:
-            self._emitter_obs_collect(getattr(rec, method)(*args, **kwargs))
-        except Exception:  # noqa: BLE001 - the observer must never break the main recorder or a listener
-            _LOGGER.debug("emitter run observer: %s failed", method, exc_info=True)
-
-    def _emitter_obs_new_ctx(self) -> dict[str, Any]:
-        return {
-            "fireplace": False,
-            "occupancy": getattr(self, "_occupancy_mode", None),
-            "occupancy_changed": False,
-            "manual": False,
-            "defrost": False,
-        }
-
-    def _emitter_obs_on_edge(self, on_args: tuple[Any, ...]) -> None:
-        """A run started: feed it and open its context (heat runs only). Never raises."""
-        rec = self._emitter_obs_recorder()
-        if rec is None:
-            return
-        try:
-            self._emitter_obs_collect(rec.on_edge(*on_args))
-            c = rec.open_cycle("heat")
-            if on_args[1] == "heat" and c is not None and c.get("t_off") is None:
-                ctx = self._emitter_obs_ctx.setdefault(str(c["id"]), self._emitter_obs_new_ctx())
-                self._emitter_obs_note_ctx(ctx, None, coasting=False)
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("emitter run observer: on edge failed", exc_info=True)
-
-    def _emitter_obs_setpoint(self, ts: float, old_state: Any, new_state: Any, sp_dir: str | None) -> None:
-        """A setpoint change for the observer's own open cycles (the coast can outlive the main recorder's). The
-        humid-overcool echo is not a change, as for the main recorder. Never raises."""
-        rec = self._emitter_obs_recorder()
-        if rec is None:
-            return
-        try:
-            modes = set(rec.open_modes) | ({sp_dir} if sp_dir else set())
-            changed = any(
-                self._read_thermostat_setpoint_f(old_state, m) != self._read_thermostat_setpoint_f(new_state, m)
-                for m in sorted(modes)
-            )
-            if not changed or self._cycle_overcool_echo(new_state):
-                return
-            self._emitter_obs_last_sp_ts = ts
-            self._emitter_obs_collect(
-                rec.setpoint_change(ts, self._read_thermostat_setpoint_f(new_state, sp_dir or "heat"))
-            )
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("emitter run observer: setpoint change failed", exc_info=True)
-
-    def _emitter_obs_off_edge(self, ts: float, old_state: Any, new_state: Any) -> None:
-        """A run stopped: feed the edge, then note why it stopped and what the model expects of the coast (the filter
-        state is the shadow cycle's, carried to the stop). Never raises."""
-        rec = self._emitter_obs_recorder()
-        if rec is None:
-            return
-        try:
-            before = rec.open_cycle("heat")
-            running_id = before.get("id") if before is not None and before.get("t_off") is None else None
-            self._emitter_obs_collect(rec.off_edge(ts, self._cycle_indoor_f()))
-            c = rec.open_cycle("heat")
-            if running_id is None or c is None or c.get("id") != running_id or c.get("t_off") is None:
-                return
-            ctx = self._emitter_obs_ctx.setdefault(str(running_id), self._emitter_obs_new_ctx())
-            engine = getattr(self, "automation_engine", None)
-            mark_fn = getattr(engine, "ca_stop_mark", None)
-            mark = mark_fn() if callable(mark_fn) else None
-            mark = mark if isinstance(mark, dict) else None
-            sp_times = [v for v in (c.get("stop_sp"), self._emitter_obs_last_sp_ts) if isinstance(v, int | float)]
-            reason = emitter_runs.classify_stop(
-                t_off=ts,
-                ca_mark=mark,
-                mode_changed=str(getattr(old_state, "state", "")) != str(getattr(new_state, "state", "")),
-                last_setpoint_ts=max(sp_times) if sp_times else None,
-            )
-            level = emitter_runs.stop_level(c.get("samples") or [], ts)
-            store = self._emitter_store
-            at = dt_util.parse_datetime(store.state_at) if isinstance(store.state_at, str) else None
-            local = dt_util.as_local(dt_util.now())
-            outdoor = getattr(self, "_last_outdoor_temp", None)
-            pred = (
-                emitter_runs.predict_coast(
-                    store.model,
-                    emitter_f=store.emitter_f,
-                    mass_f=store.mass_f,
-                    state_at_ts=at.timestamp() if at is not None else None,
-                    t_on=float(c["t_on"]),
-                    t_off=ts,
-                    level=level,
-                    outdoor_f=outdoor if isinstance(outdoor, int | float) else None,
-                    hour=local.hour + local.minute / 60.0,
-                )
-                if level is not None
-                else None
-            )
-            ctx.update(
-                {
-                    "stop_reason": reason,
-                    "sp_after": self._read_thermostat_setpoint_f(new_state, "heat"),
-                    "pred": pred,
-                    "outdoor_f": outdoor if isinstance(outdoor, int | float) else None,
-                    "ca": mark if reason in emitter_runs.CA_STOP_REASONS else None,
-                }
-            )
-            if reason == emitter_runs.STOP_CA_EARLY and mark is not None and mark.get("drop_at") is not None:
-                ctx["drop"] = {"at": mark.get("drop_at"), "pred_f": mark.get("pred_f")}
-            _LOGGER.debug(
-                "emitter run observer: heating stopped reason=%s level=%s predicted_rise=%s coast_min=%s",
-                reason,
-                None if level is None else round(level, 2),
-                None if pred is None else pred.get("rise_f"),
-                None if pred is None else pred.get("coast_min"),
-            )
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("emitter run observer: off edge failed", exc_info=True)
-
-    def _emitter_obs_note(self, climate_state: Any = None) -> None:
-        """Note what happened during the open heat run or its coast (fireplace, occupancy, an occupant's change,
-        defrost) on its context. Called from the 5-minute tick and every thermostat event. Never raises."""
-        rec = self._emitter_obs_recorder()
-        if rec is None:
-            return
-        try:
-            c = rec.open_cycle("heat")
-            if c is None:
-                return
-            ctx = self._emitter_obs_ctx.get(str(c.get("id")))
-            if ctx is not None:
-                self._emitter_obs_note_ctx(ctx, climate_state, coasting=c.get("t_off") is not None)
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("emitter run observer: note failed", exc_info=True)
-
-    def _emitter_obs_note_ctx(self, ctx: dict[str, Any], climate_state: Any, *, coasting: bool) -> None:
-        fireplace = getattr(self, "_fireplace", None)
-        if fireplace is not None and (getattr(fireplace, "active", False) is True or fireplace.off_at is not None):
-            ctx["fireplace"] = True
-        if getattr(self, "_occupancy_mode", None) != ctx.get("occupancy"):
-            ctx["occupancy_changed"] = True
-        engine = getattr(self, "automation_engine", None)
-        if (
-            coasting
-            and engine is not None
-            and (
-                getattr(engine, "_manual_override_active", False) is True
-                or getattr(engine, "_override_confirm_pending", False) is True
-            )
-        ):
-            ctx["manual"] = True
-        attrs = getattr(climate_state, "attributes", None)
-        if isinstance(attrs, Mapping) and str(attrs.get("hvac_action", "")).lower() == "defrosting":
-            ctx["defrost"] = True
-
-    def _emitter_obs_collect(self, closed: list[dict[str, Any]] | None) -> None:
-        """Turn each closed heat run of the observer's recorder into a record, learn from it, keep it. Never raises.
-
-        Cheap (a few hundred minute steps over prefix sums), so it runs on the event loop; the file is written by
-        the existing hourly / unload saves."""
-        if not closed:
-            return
-        store = getattr(self, "_emitter_store", None)
-        for cyc in closed:
-            ctx = self._emitter_obs_ctx.pop(str(cyc.get("id")), None)
-            if store is None or cyc.get("mode") != "heat" or cyc.get("t_off") is None:
-                continue
-            try:
-                prev = store.runs[-1].get("t_stop") if store.runs else None
-                run = emitter_runs.build_run(cyc, ctx, prev_t_stop=prev)
-                if run is None:
-                    continue
-                k_before = self.emitter_overshoot_k()
-                frac_before = self.emitter_early_stop_fraction()
-                underfloor = self.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) == HEATING_SYSTEM_UNDERFLOOR
-                store.overshoot = emitter_runs.learn_overshoot(store.overshoot, run, underfloor=underfloor)
-                store.early_stop = emitter_runs.learn_early_stop(store.early_stop, run)
-                store.add_run(run, dt_util.now().timestamp())
-                _LOGGER.debug(
-                    "emitter run observed: label=%s reasons=%s stop=%s rise=%s predicted=%s overshoot=%s end=%s",
-                    run["label"],
-                    ",".join(run["reasons"]) or "-",
-                    run["stop_reason"],
-                    run["rise_f"],
-                    (run.get("pred") or {}).get("rise_f"),
-                    run["overshoot_f"],
-                    run["window_end"],
-                )
-                k_after = self.emitter_overshoot_k()
-                frac_after = self.emitter_early_stop_fraction()
-                if abs(k_after - k_before) >= 0.05 or (k_before == 1.0) != (k_after == 1.0):
-                    _LOGGER.info("Radiator overshoot correction updated: k=%.2f (was %.2f)", k_after, k_before)
-                if frac_after != frac_before:
-                    _LOGGER.info(
-                        "Bedtime early stop fraction changed: %.2f (was %.2f, mean drop miss %s F)",
-                        frac_after,
-                        frac_before,
-                        (store.early_stop or {}).get("ewma_abs_f"),
-                    )
-            except Exception:  # noqa: BLE001 - observation must never break the recorder or a listener
-                _LOGGER.debug("emitter run observer: could not build a run record", exc_info=True)
-        rec = getattr(self, "_emitter_cycle_recorder", None)
-        if len(self._emitter_obs_ctx) > 8 and rec is not None:  # contexts of cycles closed elsewhere (a gap)
-            open_ids = {str(c.get("id")) for m in ("heat", "cool") if (c := rec.open_cycle(m)) is not None}
-            self._emitter_obs_ctx = {k: v for k, v in self._emitter_obs_ctx.items() if k in open_ids}
-
-    def emitter_runs_view(self) -> dict[str, Any] | None:
-        """Watched runs and the learned numbers in the user's unit (Debug tab, assistant), or None when this zone is
-        not radiators / underfloor. Never raises."""
-        if not self._emitter_active():
-            return None
-        try:
-            store = self._emitter_store
-            unit = self.config.get("temp_unit", "fahrenheit")
-            raw = emitter_runs.summary(store.runs, store.overshoot, store.early_stop, store.model)
-
-            def conv(key: str) -> float | None:
-                v = raw.get(key)
-                return display_delta(v, unit, 2) if isinstance(v, int | float) else None
-
-            return {
-                "runs": raw.get("runs", 0),
-                "clean_runs": raw.get("clean_runs", 0),
-                "mean_overshoot": conv("mean_overshoot_f"),
-                "mean_rise": conv("mean_rise_f"),
-                "mean_time_to_peak_min": raw.get("mean_time_to_peak_min"),
-                "overshoot_k": raw.get("overshoot_k", 1.0),
-                "overshoot_k_learned": raw.get("overshoot_k_learned") is True,
-                "overshoot_runs_used": raw.get("overshoot_runs_used", 0),
-                "overshoot_min_runs": emitter_runs.K_MIN_RUNS,
-                "early_stop_fraction": raw.get("early_stop_fraction", emitter_runs.EARLY_FRACTION),
-                "early_stop_events": raw.get("early_stop_events", 0),
-                "early_stop_resid": conv("early_stop_resid_f"),
-                "unit": UNIT_SYMBOL.get(unit, UNIT_SYMBOL[FAHRENHEIT]),
-            }
-        except Exception:  # noqa: BLE001 - a debug field must never break the payload
-            _LOGGER.debug("emitter_runs_view failed", exc_info=True)
-            return None
-
-    def emitter_observation_diagnostics(self) -> dict[str, Any] | None:
-        """The diagnostics block (degrees F): the learned numbers and the last 50 run records; None on a forced-air
-        zone. Never raises."""
-        if not self._emitter_active():
-            return None
-        try:
-            store = self._emitter_store
-            out = emitter_runs.summary(store.runs, store.overshoot, store.early_stop, store.model)
-            out.pop("last_run", None)
-            out["overshoot_state"] = store.overshoot
-            out["early_stop_state"] = store.early_stop
-            out["recent_runs"] = [dict(r) for r in store.runs[-50:]]
-            return out
-        except Exception:  # noqa: BLE001
-            return None
+            self.emitter.run_pending_fit()
 
     def _v4_equipment_modes(self) -> list[str] | None:
         """The modes the zone's EQUIPMENT can provide, for the v4 fit's confidence gates (Issue #1775), or None (both).
@@ -14275,7 +10143,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         ):
             if start is not None and end is not None:
                 opportunity.append((start, end))
-        tou = getattr(self, "_tou_phase_resolution", None)
+        tou = self.tou.phase
         tou_ok = tou is not None and getattr(tou, "precondition_start", None) is not None
         reading = self._get_indoor_temp_with_provenance()
         # Issue #1230 R6 (X6): the plan list's window periods are judged on the PRIMARY engine's rates, exactly as the
@@ -14284,7 +10152,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # It never reads v3's learned rates behind a v4 primary's back (O3), so every surface tells one story.
         model = dict(self.control_thermal_model(dict(self._thermal_model or {})) or {})
         band_schedule = self._target_band_schedule
-        tou_window = self._tou_precondition_window_tuple()
+        tou_window = self.tou.bank_window()
         config = self.config
         occupancy = self._occupancy_mode
         thermal_model = model
@@ -14434,7 +10302,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             sleep_gap_f=self._sleep_gap_f(reading.primary_value, sleep_entity),
             primary_sensor_label="thermostat",
             band_at=band_resolver_for(
-                c, self.config, self._stop_early_bedtime, hold_at=self._hold_at(), peak_at=self._tou_peak_now
+                c, self.config, self.emitter.early_stop_until, hold_at=self._hold_at(), peak_at=self.tou.peak_at
             ),
             occupancy_mode=self._occupancy_mode,
             day_modes=day_modes,
@@ -14461,7 +10329,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1984: the "Lower" high-cost periods ahead (the band during them comes from band_at)
             tou_peaks=tuple(
                 (p.start, p.end)
-                for p in self._tou_peak_windows(now, timedelta(hours=48))
+                for p in self.tou.peak_windows(now, timedelta(hours=48))
                 if p.start is not None and p.end is not None
             ),
             comfort_periods=self.comfort_period_windows(now, timedelta(hours=48)),  # Issue #2004
@@ -15429,9 +11297,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 band_at=band_resolver_for(
                     self._current_classification,
                     self.config,
-                    self._stop_early_bedtime,
+                    self.emitter.early_stop_until,
                     hold_at=self._hold_at(),
-                    peak_at=self._tou_peak_now,
+                    peak_at=self.tou.peak_at,
                 ),
                 occupancy_mode=self._occupancy_mode,
                 hold=hold,
@@ -15448,9 +11316,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1546 (part 2): the chart and the "Next 24 hours" plan follow the source in use. The main source's
         # files (mass state, archive, scores) keep the main model's own run above; the planning source's forecast is a
         # second run from the same start, shown only.
-        two = self._source_router() is not None
+        two = self.sources.router is not None
         shown_loop = self._v4_live_sleep_loop(now, gated_steps=held) if steered and two else None  # a fresh one
-        shown = await self._planning_display_run(
+        shown = await self.source_learning.async_display_run(
             model_dict, predictions, v4_shadow.run_cycle, {**cycle, "display": True, "sleep_loop": shown_loop}
         )
         state.v4_mass_f = new_mass
@@ -15569,9 +11437,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 break
         except Exception:  # noqa: BLE001 - shutdown must continue
             _LOGGER.warning("v4: could not flush on shutdown", exc_info=True)
-        await self._emitter_flush_on_shutdown()  # Issue #1775: own try/except; a no-op for a forced-air zone
-        if isinstance(getattr(self, "_source_learning", None), SourceLearningStore):
-            await self._source_flush_on_shutdown()  # Issue #1546 (part 2): own try/except; no-op with one thermostat
+        await self.emitter.flush()  # Issue #1775: own try/except; a no-op for a forced-air zone
+        if isinstance(self.source_learning, SourceLearningLive):
+            await self.source_learning.async_flush()  # Issue #1546 (part 2): own try/except; no-op with one thermostat
 
     def v4_accuracy_inputs(self) -> dict[str, Any]:
         """Everything the prediction-accuracy endpoint needs from this zone, read on the event loop (Issue #1230 R1).
@@ -15741,44 +11609,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("v4 chart series failed", exc_info=True)
             return {**off, "reason": "error"}
 
-    def emitter_chart_series(
-        self,
-        *,
-        now: datetime,
-        start: float,
-        end: float,
-        range_str: str,
-        unit: str,
-        historical: bool,
-        raw_log: Sequence[dict[str, Any]],
-    ) -> dict[str, Any]:
-        """The ``emitter`` block of ``get_chart_data()`` (Issue #1775, phase 3): the v4 block's shape for the radiator /
-        underfloor model's one line (``_ca``), drawn while it is the primary or comparison engine. Runs in the
-        chart-data executor job. DISPLAY ONLY; never raises (a failure reads as "not ready")."""
-        off: dict[str, Any] = {"ready": False, "reason": "not_running", "leads": [], "sensors": []}
-        try:
-            store = getattr(self, "_emitter_store", None)
-            archive = getattr(self, "_emitter_archive", None)
-            if store is None or archive is None or not self.engine_running(ENGINE_EMITTER):
-                return off
-            return build_chart_v4(
-                now=now,
-                start=start,
-                end=end,
-                range_str=range_str,
-                unit=unit,
-                historical=historical,
-                archive=archive,
-                backtest=None,
-                model=emitter_shadow.model_summary(store.model),
-                last_future=getattr(self, "_emitter_last_future", None),
-                sensor_ids=[],
-                ca_swaps=self._chart_ca_swaps(raw_log, start, end, now=now, historical=historical),
-            )
-        except Exception:  # noqa: BLE001 - display only; a failure must never break chart_data
-            _LOGGER.debug("emitter chart series failed", exc_info=True)
-            return {**off, "reason": "error"}
-
     # ------------------------------------------------------------------------------------------------------------
     # Issue #1230 R6b: the PRIMARY prediction engine drives the prediction-dependent decisions.
     #
@@ -15804,8 +11634,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             now,
             hourly_forecast=getattr(self, "_hourly_forecast_temps", None),
             outdoor_history=getattr(self, "_outdoor_temp_history", None),
-            tou_av=getattr(self, "_tou_av_window", None),
-            tou_peak=self._tou_peak_now(now),  # Issue #1984: the high-cost period's "during the period" choice
+            tou_av=self.tou.away_window,
+            tou_peak=self.tou.peak_at(now),  # Issue #1984: the high-cost period's "during the period" choice
             # Issue #1690: the filtered dew points and the humid latches (no decision reads them yet).
             indoor_dew_point_f=getattr(indoor, "dp_f", None),
             outdoor_dew_point_f=getattr(outdoor, "dp_f", None),
@@ -15823,14 +11653,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     def control_house_stepper(self) -> Any:
         """The primary engine's own house model for lead times (Issue #1517): an engine-neutral ``HouseStepper``, or
         None on a v3 zone or while the primary is still learning (the leak-aware formula then applies). Never raises."""
-        if _zone_source_router(self) is None:
+        if self.sources.router is None:
             main = self._neighbour_forecast(dt_util.now())  # Issue #1986: None for a zone without a link
             if main is None:
                 return prediction_engines.control_stepper(self, self.config)
             return prediction_engines.control_stepper(self, self.config, near=main.at_hour)
         # Issue #1546 (part 2): the shared house with the planning sources' own gains and after-heat
         try:
-            planned = self._planning_gains(prediction_engines.control_state(self, self.config))
+            planned = self.source_learning.planning_gains(prediction_engines.control_state(self, self.config))
         except Exception:  # noqa: BLE001 - the formula then applies
             _LOGGER.debug("Heat sources: planning stepper failed", exc_info=True)
             planned = None
@@ -15848,7 +11678,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         try:
             model: dict | None = prediction_engines.control_model(self, self.config, base)
             # Issue #1546 (part 2): each mode's rates from the source it is planned from (one thermostat: unchanged)
-            return self._planning_overlay_rates(model) if _zone_source_router(self) is not None else model
+            return self.source_learning.overlay_rates(model) if self.sources.router is not None else model
         except Exception:  # noqa: BLE001 - a decision never crashes on the engine layer; defaults apply
             _LOGGER.debug("control_thermal_model failed", exc_info=True)
             return {**dict(base or {}), **prediction_engines.CONTROL_BLANK_MODEL}
@@ -15896,7 +11726,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             in_control = engine if engine != ENGINE_V3 and ready else None
             learning_engine = engine if engine != ENGINE_V3 and not ready else None
             rows.extend(
-                self._cycle_model_rows(
+                self.cycles.model_rows(
                     unit, decisions=in_control, fit_applied=engine == ENGINE_V3, engine_learning=learning_engine
                 )
             )
@@ -15911,43 +11741,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a debug field must never break the debug payload
             _LOGGER.debug("decision_rates_summary failed", exc_info=True)
             return []
-
-    def _cycle_model_rows(
-        self, unit: str, decisions: str | None = None, fit_applied: bool = True, engine_learning: str | None = None
-    ) -> list[dict[str, Any]]:
-        """The pooled cycle model's rows for the Debug/Analysis/AI surfaces, source ``"cycle"`` (Issue #1512).
-
-        One row per mode, every field on the row and ``mode`` set. ``q`` / ``sd_q`` are rates in the user's DISPLAY
-        unit (``display_delta``, like the other rate rows here); ``coast_area_f`` stays a degF delta (the front end
-        converts it) and ``k_p_cycle`` is per hour. Shown whichever engine is primary (v3 primary: ``q`` IS the
-        decisions' ``k_active_*``). Never raises."""
-        cache = getattr(getattr(getattr(self, "learning", None), "_state", None), "thermal_model_cache", None)
-        rows: list[dict[str, Any]] = []
-        if not isinstance(cache, dict):
-            return rows
-
-        def _num(v: Any) -> bool:
-            return isinstance(v, int | float) and not isinstance(v, bool)
-
-        for mode in ("heat", "cool"):
-            fit = cache.get(f"cycle_fit_{mode}")
-            if not isinstance(fit, dict):
-                continue
-            row: dict[str, Any] = {"key": f"cycle_{mode}", "mode": mode, "kind": "cycle", "source": "cycle"}
-            for field in ("q", "sd_q"):
-                raw = fit.get(field)
-                row[field] = display_delta(raw, unit, 3) if _num(raw) else None
-            for field in ("grade", "coast_area_f", "k_p_cycle", "ne", "n_cycles", "resolution_f", "applied"):
-                row[field] = fit.get(field)
-            # Issue #1512 reopened: the sensor class, the sensor lag, and why the grade is held down
-            for field in ("sensor_class", "lag_min", "lag_identified", "k_source", "grade_caps"):
-                row[field] = fit.get(field)
-            notice = cycle_model.coarse_sensor_notice(
-                fit, mode, decisions=decisions, fit_applied=fit_applied, engine_learning=engine_learning
-            )
-            row["coarse_sensor"] = notice
-            rows.append(row)
-        return rows
 
     def control_predicted_indoor(self) -> list[dict] | None:
         """The predicted indoor curve every decision reads (``predicted_indoor=``): the primary engine's, this cycle's.
@@ -15995,7 +11788,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 occupancy_mode=self._occupancy_mode,
                 classification=self._current_classification,
                 band_schedule=self._target_band_schedule,
-                tou_precondition_window=self._tou_precondition_window_tuple(),
+                tou_precondition_window=self.tou.bank_window(),
                 zone_service=_zone_service_of(self),
             )
         )
@@ -17078,10 +12871,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 thermal_model.get("cooling_rate_f_per_hour"),
             )
             # Issue #786: refresh TOU schedule state before this executor call, same
-            # ordering reason as the main update cycle (_resolve_tou_schedule_state()'s
+            # ordering reason as the main update cycle (tou.resolve()'s
             # docstring) — this path recomputes classification/thermal_model locally above,
             # so re-resolving here keeps the ODE curve's TOU override in sync with them.
-            self._resolve_tou_schedule_state()
+            self.tou.resolve()
             # Issue #514: resolve and cache this cycle's target-band schedule, same reason —
             # closes the divergence where this call site previously fell through to
             # _build_predicted_indoor_future()'s own internal (not-identical) band recompute.
@@ -17102,7 +12895,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                         occupancy_mode=self._occupancy_mode,
                         band_schedule=self._target_band_schedule,
                         classification=classification,
-                        tou_precondition_window=self._tou_precondition_window_tuple(),
+                        tou_precondition_window=self.tou.bank_window(),
                         zone_service=_zone_service_of(self),
                         ventilation=self._ventilation_forecast(),  # Issue #1914
                     )
@@ -17225,250 +13018,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._release_held_schedule_times(CONF_SLEEP_TIME)  # Issue #890: a wake-up time held since this morning
         await decide(self, self.automation_engine.handle_bedtime)
 
-    def _resolve_tou_schedule_state(self) -> None:
-        """Resolve TOU cost-period schedule state for this cycle (Issue #786) — cheap,
-        pure (no HVAC writes), cached on ``self._tou_phase_resolution``/
-        ``_tou_active_cost_resolution``.
-
-        Called EARLY in ``_async_update_data_impl()`` — right after the classification/
-        thermal-model refresh but BEFORE the ODE prediction executor call — so that when
-        that executor call computes its own internal band (it doesn't receive a
-        pre-computed ``band_schedule``, see ``_build_predicted_indoor_future()``'s
-        docstring), it sees THIS cycle's fresh resolution rather than last cycle's stale
-        one. ``get_chart_data()`` reuses the same cached value later in the cycle.
-        Actually acting on a ``PRECONDITIONING`` result happens later, in
-        ``_apply_tou_schedule()``, after ``apply_classification()`` has run (so the
-        pre-conditioning setpoint is the final word for the thermostat that cycle, not the
-        day's normal comfort-band edge).
-        """
-        raw_schedules = self.config.get("schedules") or []
-        if not raw_schedules or self._current_classification is None:
-            self._tou_kept_schedules = ()  # Issue #1984: no schedule applies, so no high-cost period adjusts the band
-            self._cancel_tou_peak_timer()
-            self._tou_phase_resolution = None
-            self._tou_av_frozen = None
-            self._tou_active_cost_resolution = None
-            self._tou_active_window_notified = False
-            self._sync_tou_away_vacation_state()
-            return
-
-        schedules = self._stored_schedules(raw_schedules)
-        now = dt_util.now()
-        # Issues #1558/#1565: the one filter. Every resolver below, the chart, Status and the Activity record read
-        # only the schedules that apply; the skipped ones are resolved separately, for display only.
-        _filter = filter_schedules(schedules, self._tou_condition_state, self._current_classification.hvac_mode)
-        self._tou_schedule_filter = _filter
-        self._log_tou_schedule_filter(_filter)
-        schedules = list(_filter.kept)
-        # Issue #1984 (part B): the schedules that apply, for the "during the period" reader (_tou_peak_now).
-        self._tou_kept_schedules = tuple(schedules)
-        self._tou_skipped_resolution = (
-            resolve_active_schedules([s for s, _reason in _filter.skipped], now) if _filter.skipped else None
-        )
-        self._tou_active_cost_resolution = resolve_active_schedules(schedules, now)
-        # Issue #1230 R6b: the bank's lead time (and the away/vacation depth) read the PRIMARY engine's rates.
-        thermal_model = self.control_thermal_model(self._thermal_model if self.automation_engine else None)
-        # Issue #1517: and, on a primary with its own house model, that model (thermal mass, sun) for the lead time.
-        _stepper = self.control_house_stepper()
-        if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
-            # Issue #899: split-delta precool/preheat + temporary band expansion, instead
-            # of resolve_tou_phase()'s Home/Guest "bank to the comfort-band edge" behavior.
-            # Issue #1410 (C23): on the thermostat's step, frozen for the window.
-            self._tou_phase_resolution = resolve_tou_away_vacation_phase(
-                schedules,
-                now,
-                self._get_indoor_temp(),
-                self._last_outdoor_temp,
-                self._current_classification.hvac_mode,
-                thermal_model,
-                self.config,
-                self._occupancy_mode,
-                target_temp_step=self._thermostat_target_temp_step(),
-                frozen=getattr(self, "_tou_av_frozen", None),
-                outdoor_at=self._outdoor_forecast_at,
-                house_stepper=_stepper,
-            )
-            self._freeze_tou_av_split(self._tou_phase_resolution, now)
-        else:
-            self._tou_av_frozen = None  # Issue #1410: an occupancy change ends the frozen Away/Vacation split
-            self._tou_phase_resolution = resolve_tou_phase(
-                schedules,
-                now,
-                self._get_indoor_temp(),
-                self._current_classification.hvac_mode,
-                thermal_model,
-                self.config,
-                outdoor_at=self._outdoor_forecast_at,
-                house_stepper=_stepper,
-            )
-        if arrival_span(self.config) is not None:
-            self._tou_phase_resolution = None  # Issue #1981: the empty house is kept as if somebody were home
-        self._sync_tou_away_vacation_state()
-        self._maybe_emit_tou_active_window_event()
-        self._note_tou_bank_limit(self._tou_phase_resolution)
-        self._sync_tou_peak_timer(now)  # Issue #1984: the next start / end of a "Lower" (or "Off") high-cost period
-
-    def _note_tou_bank_limit(self, res: Any) -> None:
-        """Issue #1984: log and record, once per bank, that a schedule's pre-heat / pre-cool limit shaped it.
-
-        Occupant view: the Activity record says "Pre-heat before the high-cost period limited by the schedule" with the
-        target, or, when the limit is at or below the heating temperature in force at the period start, "no pre-heat:
-        the limit set on the schedule is at or below the heating temperature", so a bank that is smaller than the
-        comfort range (or absent) is explained. Noted when the bank is resolved (it can be before the bank opens)."""
-        if res is None or getattr(res, "limited", False) is not True or res.schedule_id is None:
-            return
-        skipped = res.target is None
-        key = (res.schedule_id, res.schedule_start, res.mode, skipped, res.target, self._occupancy_mode)
-        if key == getattr(self, "_tou_limit_noted", None):
-            return
-        self._tou_limit_noted = key
-        if skipped:
-            _LOGGER.info(
-                "TOU bank skipped: %s limit at or %s the %s edge (schedule=%s, mode=%s, limit_f=%.1f, start=%s)",
-                "pre-heat" if res.mode == "heat" else "pre-cool",
-                "below" if res.mode == "heat" else "above",
-                "heating" if res.mode == "heat" else "cooling",
-                res.schedule_id,
-                res.mode,
-                res.limit_f,
-                res.schedule_start,
-            )
-        else:
-            _LOGGER.info(
-                "TOU bank limited: target capped by the schedule's %s limit (schedule=%s, mode=%s, target_f=%.1f, "
-                "start=%s)",
-                "pre-heat" if res.mode == "heat" else "pre-cool",
-                res.schedule_id,
-                res.mode,
-                res.target,
-                res.schedule_start,
-            )
-        self._emit_event(
-            "tou_bank_limited",
-            {
-                "schedule_id": res.schedule_id,
-                "mode": res.mode,
-                "limit_f": res.limit_f,
-                "target": res.target,
-                "skipped": skipped,
-                "start": res.schedule_start.isoformat() if isinstance(res.schedule_start, datetime) else None,
-            },
-        )
-
-    def _tou_peak_now(self, at: datetime | None = None) -> TouPeak:
-        """The high-cost period in force at ``at`` (default now) and what its schedule does during it (Issue #1984,
-        part B): ``scheduler.peak_at`` over the schedules that apply this cycle (``filter_schedules().kept``, so a
-        skipped schedule never adjusts the band). ``TOU_PEAK_NONE`` outside a period or for a Normal one. Read live at
-        each call, so the edge timer that fires at the start or end sees the new answer at once. Never raises."""
-        schedules = getattr(self, "_tou_kept_schedules", None) or ()
-        if not schedules:
-            return TOU_PEAK_NONE
-        try:
-            return self._peak_arrivals().peak_at(schedules, at if at is not None else dt_util.now())
-        except Exception:  # noqa: BLE001 - a bad schedule never breaks a decision: the band as usual
-            _LOGGER.debug("TOU period reader failed", exc_info=True)
-            return TOU_PEAK_NONE
-
     def _peak_arrivals(self) -> PeakArrival:
         """Whether someone came home during a high-cost period (Issue #1984; created on first use)."""
         arrivals = self.__dict__.setdefault("_peak_arrival", PeakArrival())
         return arrivals if isinstance(arrivals, PeakArrival) else PeakArrival()
-
-    def _tou_peak_relaxed(self) -> TouPeak | None:
-        """The high-cost period in force that is back to the usual temperatures because someone came home (Issue #1984),
-        or None: what Status and the assistant say. Never raises."""
-        try:
-            return self._peak_arrivals().relaxed_peak(getattr(self, "_tou_kept_schedules", None) or (), dt_util.now())
-        except Exception:  # noqa: BLE001
-            return None
-
-    def _tou_peak_windows(self, now: datetime, horizon: timedelta) -> tuple[TouPeak, ...]:
-        """The non-Normal high-cost periods under way or starting within ``horizon`` (Issue #1984): the plan's steps
-        and the chart's band. Never raises."""
-        schedules = getattr(self, "_tou_kept_schedules", None) or ()
-        if not schedules:
-            return ()
-        try:
-            return self._peak_arrivals().windows(schedules, now, horizon)
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("TOU period windows unavailable", exc_info=True)
-            return ()
-
-    def high_cost_hours_ahead(self) -> dict[str, Any] | None:
-        """Issue #2098: the high-cost periods under way or coming in the next week, for the assistant. ``periods``:
-        ``(start, end)`` in time order; ``typed_backup``: a schedule's source of hours cannot be read, so its typed days
-        and times apply. None when no high-cost schedule applies now. Read-only."""
-        kept = [s for s in getattr(self, "_tou_kept_schedules", None) or () if s.cost_tag == COST_TAG_HIGH]
-        if not kept:
-            return None
-        return {
-            "periods": [
-                (dt_util.as_local(start), dt_util.as_local(end))
-                for start, end in coming_high_periods(kept, dt_util.now(), HIGH_COST_HOURS_AHEAD)
-            ],
-            "from_entity": any(s.hours is not None for s in kept),
-            "typed_backup": any(s.hours_entity and s.hours is None for s in kept),
-        }
-
-    def _stored_schedules(self, raw_schedules: list[Any]) -> list[Schedule]:
-        """The stored schedules as ``Schedule`` objects (Issues #1558/#1565: tolerant of fields this build lacks).
-
-        A record that cannot be read (a required field missing) is left out with a WARNING once per set of
-        unreadable records, instead of failing the whole update cycle the way ``Schedule(**stored)`` did.
-        """
-        out: list[Schedule] = []
-        unreadable: list[Any] = []
-        watch = getattr(self, "_tou_hours_watch", None)
-        for raw in raw_schedules:
-            schedule = schedule_from_dict(raw)
-            if schedule is None:
-                unreadable.append(raw.get("id") if isinstance(raw, dict) else repr(raw)[:40])
-            else:
-                if schedule.hours_entity and watch is not None:  # Issue #891
-                    schedule = replace(schedule, hours=watch.hours(schedule.hours_entity))
-                out.append(schedule)
-        key = tuple(unreadable)
-        if key != getattr(self, "_tou_unreadable_logged", None):
-            self._tou_unreadable_logged = key
-            if unreadable:
-                _LOGGER.warning("TOU schedule skipped: stored record unreadable (a required field is missing): %s", key)
-        return out
-
-    def _tou_condition_state(self, entity_id: str) -> str | None:
-        """Issue #1565: a schedule's enable entity's state (None when the entity does not exist). Read-only."""
-        state = self.hass.states.get(entity_id)
-        return state.state if state is not None else None
-
-    def _log_tou_schedule_filter(self, schedule_filter: Any) -> None:
-        """Issues #1558/#1565: log the schedules skipped and failed open, once each time that set changes."""
-        names = {s.id: s.name for s in (*schedule_filter.kept, *(s for s, _r in schedule_filter.skipped))}
-        key = (
-            tuple((s.id, reason) for s, reason in schedule_filter.skipped),
-            tuple(schedule_filter.failed_open),
-        )
-        if key == getattr(self, "_tou_filter_logged", None):
-            return
-        self._tou_filter_logged = key
-        for schedule, reason in schedule_filter.skipped:
-            _LOGGER.info(
-                "TOU schedule skipped: schedule=%s reason=%s (%s) entity=%s state=%s",
-                schedule.name,
-                reason,
-                schedule_skip_sentence(reason),
-                schedule.condition_entity,
-                self._tou_condition_state(schedule.condition_entity) if schedule.condition_entity else None,
-            )
-        for schedule_id in schedule_filter.failed_open:
-            entity = next((s.condition_entity for s in schedule_filter.kept if s.id == schedule_id), None)
-            _LOGGER.warning(
-                "TOU schedule condition unreadable: schedule=%s entity=%s state=%s -- the schedule still applies "
-                "(fails open)",
-                names.get(schedule_id, schedule_id),
-                entity,
-                self._tou_condition_state(entity) if entity else None,
-            )
-        if not schedule_filter.skipped and not schedule_filter.failed_open:
-            _LOGGER.info("TOU schedules: every configured schedule applies")
 
     def _outdoor_forecast_at(self, when: datetime) -> float | None:
         """Outdoor temperature expected at ``when`` (Issue #1517): the hourly forecast there when it reaches that
@@ -17488,180 +13041,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return None
         attrs = getattr(cs, "attributes", None)
         return attrs.get("target_temp_step") if isinstance(attrs, dict) else None
-
-    @staticmethod
-    def _tou_av_split_delta(res: Any) -> float | None:
-        """The split the thermostat is told, depth + widening (Issue #1410: both on the step, so no longer exactly
-        2 x ``expansion_f``); the setback edge is ``split_key[5]``. Falls back to 2 x ``expansion_f``."""
-        if res is None:
-            return None
-        key = getattr(res, "split_key", None)
-        if isinstance(key, tuple) and res.target is not None:
-            return round(abs(float(res.target) - float(key[5])) + float(res.expansion_f or 0.0), 4)
-        if isinstance(key, tuple) and getattr(res, "limited", False) is True:
-            return round(float(res.expansion_f or 0.0), 4)  # Issue #1984: no bank (the limit), the widening only
-        return 2.0 * (res.expansion_f or 0.0)
-
-    def _freeze_tou_av_split(self, res: Any, now: datetime) -> None:
-        """Keep the Away/Vacation split once its bank window opens (Issue #1410, decision C23).
-
-        Occupant view: the empty house is told one bank value for the whole pre-cool/pre-heat and one widened edge
-        for the whole high-cost period, not a value that creeps every cycle as the indoor reading moves. Freezes the
-        first resolution with ``precondition_start <= now < window_end``; ``resolve_tou_away_vacation_phase()``
-        reuses it while its ``split_key`` matches (same schedule, window, mode, occupancy, setback edge, step and
-        unit). Outside a window, or when the key changes, the freeze is dropped and the next window re-derives.
-        """
-        key = getattr(res, "split_key", None)
-        if res is None or not isinstance(key, tuple) or res.precondition_start is None or res.window_end is None:
-            self._tou_av_frozen = None
-            return
-        try:
-            in_window = res.precondition_start <= now < res.window_end
-        except TypeError:  # naive vs aware mix: do not freeze
-            in_window = False
-        if not in_window:
-            self._tou_av_frozen = None
-            return
-        if res.frozen is True:
-            return
-        self._tou_av_frozen = res
-        _LOGGER.info(
-            "Away/vacation TOU split frozen for window (schedule=%s, mode=%s): target %s, widening %s until %s",
-            res.schedule_id,
-            res.mode,
-            res.target,
-            res.expansion_f,
-            res.window_end,
-        )
-
-    def _maybe_emit_tou_active_window_event(self) -> None:
-        """Investigation D / Phase 3d: a configured TOU schedule can silently do nothing
-        with zero visibility — the live-instance finding. A ``cost_tag="high"`` window
-        covering `now` previously left no trace anywhere: the Status card only ever
-        showed TOU text during ``PRECONDITIONING`` (never the active window itself, and
-        never on a day where the classification ruled out banking entirely), and the
-        Activity Record had no ``tou_*`` event of any kind for a day like that. This emits
-        a deduped ``tou_schedule_window_active`` event once per window-becomes-active
-        transition (``self._tou_active_window_notified`` guards re-firing every cycle
-        while the same window stays active), carrying whether pre-conditioning was
-        actually possible for this window (``hvac_mode`` in ``heat``/``cool`` at
-        activation) — so the record shows *why* nothing else happened on an off/windows
-        day, rather than showing nothing at all. INFO-level logging on the same
-        transition, matching this project's Observability Requirements.
-        """
-        resolution = self._tou_active_cost_resolution
-        skipped = getattr(self, "_tou_skipped_resolution", None)
-        applied = resolution is not None and resolution.cost_tag == COST_TAG_HIGH
-        # Issues #1558/#1565: a window whose every covering schedule is skipped is recorded too, with why.
-        shown = resolution if applied else skipped
-        if shown is None or shown.cost_tag != COST_TAG_HIGH:
-            self._tou_active_window_notified = False
-            return
-        # Keyed on the covering schedules AND whether they apply, so a window that goes from skipped to applying
-        # (the enable entity turns on mid-window) is recorded again.
-        # Only the HIGH schedules covering now: a low-tag schedule starting or ending mid-period is not a new period.
-        tags = {
-            s.id: s.cost_tag
-            for s in (
-                *(getattr(self._tou_schedule_filter, "kept", None) or ()),
-                *(s for s, _r in (getattr(self._tou_schedule_filter, "skipped", None) or ())),
-            )
-        }
-        key = (tuple(i for i in shown.active_schedule_ids if tags.get(i, COST_TAG_HIGH) == COST_TAG_HIGH), applied)
-        if self._tou_active_window_notified == key:
-            return
-        self._tou_active_window_notified = key
-        mode = self._current_classification.hvac_mode if self._current_classification else None
-        preconditioned = applied and mode in ("heat", "cool")
-        reasons = {
-            s.id: (reason, s.condition_entity)
-            for s, reason in (getattr(self._tou_schedule_filter, "skipped", None) or ())
-            if s.id in shown.active_schedule_ids
-        }
-        _LOGGER.info(
-            "TOU schedule window active: schedule_ids=%s applied=%s preconditioned=%s hvac_mode=%s skipped=%s",
-            shown.active_schedule_ids,
-            applied,
-            preconditioned,
-            mode,
-            {k: v[0] for k, v in reasons.items()} if not applied else {},
-        )
-        payload: dict[str, Any] = {
-            "active_schedule_ids": list(shown.active_schedule_ids),
-            "preconditioned": preconditioned,
-            "hvac_mode": mode,
-        }
-        if not applied:
-            payload["skipped"] = [
-                {"schedule_id": sid, "reason": reason, "entity": entity} for sid, (reason, entity) in reasons.items()
-            ]
-        self._emit_event("tou_schedule_window_active", payload)
-
-    def _tou_bank_owns_setpoint(self) -> bool:
-        """Issue #1393/#1395: this cycle's resolved time-of-use phase is ``PRECONDITIONING`` (Home/Guest bank, or the
-        Away/Vacation split-delta bank), so ``_apply_tou_schedule()`` writes the bank target right after
-        ``apply_classification()`` and that pass must not write a band edge first."""
-        resolution = getattr(self, "_tou_phase_resolution", None)
-        if not (resolution is not None and resolution.phase == TOUPhase.PRECONDITIONING):
-            return False
-        # Issue #1699: a bank in a family the zone cannot use now is suppressed, so it owns nothing and the band pass
-        # must write the band edge (otherwise nothing is written for the whole pre-conditioning window).
-        return self._tou_bank_family_allowed(getattr(resolution, "mode", None))
-
-    def _tou_bank_family_allowed(self, mode: Any) -> bool:
-        """Issue #1699: the engine allows a bank in ``mode``'s family now (no lockout / season / missing equipment)."""
-        engine = getattr(self, "automation_engine", None)
-        fn = getattr(engine, "_zone_bank_allowed", None) if engine is not None else None
-        if fn is None:
-            return True
-        try:
-            return fn(mode) is not False
-        except Exception:  # noqa: BLE001 - never lose the bank to a capability fault
-            return True
-
-    def _tou_bank_in_force(self, now: datetime) -> Any | None:
-        """CONTROL (Issues #1404/#1409): this cycle's time-of-use resolution when its bank owns the thermostat at
-        ``now``, else None. Owns = the phase is ``PRECONDITIONING`` with a heat/cool target, ``now`` is inside
-        ``[precondition_start, schedule_start)``, and the bank gates pass (``AutomationEngine.tou_bank_gates_pass()``:
-        no unconfirmed or confirmed manual change, door/window pause, nat-vent or whole-house fan, settled-open sensor,
-        blower session). Read-only. The occupancy-change bank write (``_occupancy_bank_write``) and the display
-        resolver (``_active_tou_bank`` -> ``current_hold``) both read it; display reads control, never the reverse."""
-        res = getattr(self, "_tou_phase_resolution", None)
-        if (
-            res is None
-            or res.phase != TOUPhase.PRECONDITIONING
-            or res.target is None
-            or res.mode not in ("cool", "heat")
-            or res.schedule_start is None
-            or res.precondition_start is None
-        ):
-            return None
-        try:
-            if not res.precondition_start <= now < res.schedule_start:
-                return None
-        except TypeError:  # naive vs aware mix: do not guess
-            return None
-        ae = self.automation_engine
-        if ae is None or not ae.tou_bank_gates_pass():
-            return None
-        if not self._tou_bank_family_allowed(res.mode):
-            return None  # Issue #1699: suppressed (lockout / season / equipment): the schedule band holds
-        return res
-
-    def _active_tou_bank(self, now: datetime) -> TouBankHold | None:
-        """DISPLAY: the bank that owns the thermostat at ``now`` as a ``TouBankHold`` (Issue #1404), or None; read
-        from the control source ``_tou_bank_in_force()``."""
-        res = self._tou_bank_in_force(now)
-        if res is None:
-            return None
-        period_end = res.window_end if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION) else None
-        return TouBankHold(
-            target=float(res.target),
-            mode=str(res.mode),
-            ends=res.schedule_start,
-            schedule_id=res.schedule_id,
-            period_end=period_end,
-        )
 
     def current_hold(self, now: datetime | None = None) -> CurrentHold | None:
         """What the house is held to right now: the ONE display resolver every surface reads (Issue #1404).
@@ -17687,7 +13066,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 now = dt_util.now()
             occ = self._occupancy_mode
             schedule = decide_sync(self, ae._resolved_comfort_band, c)
-            bank = self._active_tou_bank(now)
+            bank = self.tou.bank_hold(now)
             if bank is None:
                 fire = ae.fireplace_hold_active() is True  # Issue #1545: ``schedule`` is already the fire hold
                 return CurrentHold(
@@ -17699,7 +13078,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     safety_hold=self._engine_safety_hold_now(now),  # Issue #1985
                     linked=self._linked_note(),  # Issue #1986
                 )
-            res = self._tou_phase_resolution
+            res = self.tou.phase
             away = occ in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
             after = self._band_at_period_start(c, bank.ends, float(res.expansion_f or 0.0) if away else 0.0)
             return CurrentHold(
@@ -17725,7 +13104,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             now=at,
             tou_expansion_f=expansion_f,
             safety_hold=self._engine_planned_safety_hold(occ, at),
-            tou_peak=self._tou_peak_now(at),
+            tou_peak=self.tou.peak_at(at),
         )
 
     def _linked_note(self) -> tuple[str, dict[str, Any]] | None:
@@ -17772,7 +13151,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         no bank owns the thermostat (the schedule band is already ``ca_target_heat``/``ca_target_cool``)."""
         hold = self.current_hold(now)
         if hold is not None and hold.bank is None and hold.fireplace:
-            return self._fireplace_hold_payload(hold)
+            return self.fireplace.hold_payload(hold)
         if hold is None or hold.bank is None:
             return None
         unit = self.config.get("temp_unit", "fahrenheit")
@@ -17780,7 +13159,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _lang = i18n.hass_language(getattr(self, "hass", None))
         _text_msg = hold_sentence_msg(hold, unit)
         _after_msg = hold_after_msg(hold, unit)
-        _res = getattr(self, "_tou_phase_resolution", None)
+        _res = self.tou.phase
         return {
             "kind": "tou_bank",
             "mode": hold.bank.mode,
@@ -17806,22 +13185,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "after_text_msg": _after_msg.to_wire() if _after_msg is not None else None,
         }
 
-    def _fireplace_hold_payload(self, hold: CurrentHold) -> dict[str, Any]:
-        """The ``current_hold`` field while the fireplace hold applies (Issue #1545), display unit."""
-        unit = self.config.get("temp_unit", "fahrenheit")
-        _lang = i18n.hass_language(getattr(self, "hass", None))
-        _text_msg = hold_sentence_msg(hold, unit)
-        on_since = self._fireplace_session().on_since
-        return {
-            "kind": "fireplace",
-            "mode": "heat",
-            "heat": display_temp(hold.band.floor, unit),
-            "cool": display_temp(hold.band.ceiling, unit),
-            "since": on_since.isoformat() if on_since else None,
-            "text": i18n.render(_text_msg, _lang) if _text_msg is not None else None,
-            "text_msg": _text_msg.to_wire() if _text_msg is not None else None,
-        }
-
     async def _occupancy_bank_write(self) -> OccupancyBankWrite | None:
         """Write the new occupancy's time-of-use bank target in place of its band (Issue #1409); the write, or None.
 
@@ -17829,21 +13192,21 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         bank (cool 77) five minutes later, which can stop and restart the AC; coming home during an Away pre-heat
         wrote heat 68 then heat 76. Now the bank for the new occupancy is written once. Uses the bank's own gates:
         nothing is claimed during start-up coalescing, outside the bank window, or when an override, door/window pause,
-        nat-vent or whole-house fan would defer the bank (``_tou_bank_in_force``: ``tou_bank_gates_pass``); the bank
-        write itself re-checks them (``_apply_tou_schedule``). A write counts only when the thermostat accepted it
-        (EXECUTED or UNCONFIRMED, the test ``_apply_tou_schedule`` uses for ``_tou_bank_written``); a failed or
+        nat-vent or whole-house fan would defer the bank (``tou.bank_in_force``: ``tou_bank_gates_pass``); the bank
+        write itself re-checks them (``tou.async_apply_bank``). A write counts only when the thermostat accepted it
+        (EXECUTED or UNCONFIRMED, the test ``tou.async_apply_bank`` uses for the bank it remembers); a failed or
         rejected write returns None so the caller still writes the band, instead of leaving the old occupancy's bank
         on until the bank check.
         """
         ae = self.automation_engine
         if ae is None or self._current_classification is None or self._startup_coalesce_active:
             return None
-        self._resolve_tou_schedule_state()  # the resolution for the NEW occupancy
-        res = self._tou_bank_in_force(dt_util.now())  # control source: the bank's own window and gates
+        self.tou.resolve()  # the resolution for the NEW occupancy
+        res = self.tou.bank_in_force(dt_util.now())  # control source: the bank's own window and gates
         if res is None:
             return None
         before = ae._hvac_write_record
-        await self._apply_tou_schedule()
+        await self.tou.async_apply_bank()
         record = ae._hvac_write_record
         if record is before or getattr(record, "result", None) not in (
             HvacCommandResult.EXECUTED,
@@ -17863,9 +13226,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         }.get(mode, ae.handle_occupancy_home)
         ae._occupancy_bank_write = self._occupancy_bank_write
         if mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):  # Issue #1984: the schedule's own choice is back
-            self._peak_arrivals().left()
+            self.tou.left()
         else:
-            self._peak_arrivals().arrived(dt_util.now())
+            self.tou.arrived(dt_util.now())
         # Issue #1985: off with a restart is decided from the room now, before the handler plans with it
         _step = getattr(ae, "step_away_restart", None)
         if (
@@ -17878,13 +13241,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             await handler()
         # Issue #1984: home again before the setback was ever applied, the restore above has nothing to write; a period
         # an arrival relaxed still goes to the usual temperatures now. No change of the period's band: nothing is sent.
-        if self._tou_peak_relaxed() is not None:
-            await self._async_tou_peak_check(source="arrival")
+        if self.tou.relaxed_peak() is not None:
+            await self.tou.async_check_period(source="arrival")
         # Issue #1985: a thermostat set to Off while nobody is home (or back from Off) is re-routed now, also when the
         # handler's write was deferred (a door open, an override pending); no change of holds: nothing is sent.
         _sync = getattr(ae, "sync_away_off_holds", None)
-        if self._source_router() is not None and callable(_sync) and _sync() is True:
-            await self._async_reroute_heat_sources(f"occupancy {mode}")
+        if self.sources.router is not None and callable(_sync) and _sync() is True:
+            await self.sources.async_reroute(f"occupancy {mode}")
 
     def _append_occupancy_chart_row(self, event: str | None) -> None:
         """Issue #1425: one chart_log row at an occupancy moment -- leaving, coming home (``occupancy_change``) and
@@ -17933,254 +13296,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a chart row must never break an occupancy change
             _LOGGER.debug("chart_log: occupancy row not written (%s)", event, exc_info=True)
 
-    async def _apply_tou_schedule(self) -> None:
-        """Act on ``self._tou_phase_resolution`` (resolved earlier this cycle by
-        ``_resolve_tou_schedule_state()``) — drives the banking setpoint if a
-        pre-conditioning window is currently active (Issue #786).
-        """
-        resolution = self._tou_phase_resolution
-        if resolution is not None and resolution.phase == TOUPhase.PRECONDITIONING:
-            engine = self.automation_engine
-            _record_before = engine._hvac_write_record
-            if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
-                # Issue #899: split-delta precool/preheat, bypassing the Issue #85
-                # occupancy-redirect safety net (this call site already IS the
-                # occupancy-aware away/vacation path — see
-                # apply_tou_away_vacation_precondition()'s own docstring).
-                await decide(
-                    self,
-                    engine.apply_tou_away_vacation_precondition,
-                    self._current_classification,
-                    resolution.target,
-                    resolution.schedule_id,
-                    resolution.mode,
-                )
-            else:
-                await decide(
-                    self,
-                    engine.apply_tou_precondition,
-                    self._current_classification,
-                    resolution.target,
-                    resolution.schedule_id,
-                )
-            # Issue #1395: remember a bank write the thermostat accepted, for a device whose state shows neither a
-            # single setpoint nor a range (see _thermostat_holds_tou_bank()).
-            _record = engine._hvac_write_record
-            if _record is not _record_before and _record.result in (
-                HvacCommandResult.EXECUTED,
-                HvacCommandResult.UNCONFIRMED,
-            ):
-                self._tou_bank_written = (resolution.schedule_id, resolution.schedule_start)
-
-    def _thermostat_holds_tou_bank(self, resolution: Any) -> bool:
-        """The thermostat holds the bank target in the bank's mode (Issue #1395).
-
-        Three kinds of device, read in this order: a single setpoint (``temperature``) in the bank's mode; a range-only
-        device (``target_temp_low``/``target_temp_high``, no single setpoint) whose edge for the bank's mode (cool is
-        the high edge, heat the low edge) is at the target while it is in the bank's mode or a range mode; a device
-        that reports neither, for which the answer is whether OUR last bank write in this window was accepted, so it is
-        written once rather than every five minutes. Unreadable counts as not held.
-        """
-        cs = self.hass.states.get(self._control_climate_entity())
-        if cs is None or resolution.target is None:
-            return False
-        unit = self.config.get("temp_unit", "fahrenheit")
-        target = float(resolution.target)
-        # Issue #1838 review: while the remote-sensor loop (or humid overcool) holds an adjustment, the thermostat is
-        # set to target +/- that adjustment; "holds the bank" means holds what CA commanded for the bank target.
-        commanded = target
-        engine = getattr(self, "automation_engine", None)
-        getter = getattr(engine, "commanded_setpoint_for", None)
-        if callable(getter):
-            try:
-                value = getter(target, resolution.mode)
-                if isinstance(value, (int, float)) and not isinstance(value, bool):
-                    commanded = float(value)
-            except Exception:  # noqa: BLE001 - a read helper must never break the bank check
-                commanded = target
-
-        def _at(value: float) -> bool:
-            return abs(value - target) < 0.6 or abs(value - commanded) < 0.6
-
-        single = read_state_temp_f(cs, "temperature", unit)
-        if single is not None:
-            return bool(cs.state == resolution.mode and _at(single))
-        low = read_state_temp_f(cs, "target_temp_low", unit)
-        high = read_state_temp_f(cs, "target_temp_high", unit)
-        if low is not None or high is not None:
-            edge = high if resolution.mode == "cool" else low
-            return bool(edge is not None and cs.state in (resolution.mode, "heat_cool", "auto") and _at(edge))
-        return getattr(self, "_tou_bank_written", None) == (resolution.schedule_id, resolution.schedule_start)
-
-    async def _async_tou_bank_tick(self, _now: Any) -> None:
-        """Open the time-of-use bank on the 5-minute check after its window starts (Issue #1230 X7).
-
-        Occupant view: the plan says "pre-cool starts 2:48 PM"; the thermostat is told 68 F within five minutes of
-        that, not at the next half-hour cycle (up to 30 minutes late, so the house is not banked when the peak
-        arrives). Only the bank is touched: no classification re-apply, so the comfort setpoint is not written first
-        (the 76-then-68 flicker of the cycle path). Cheap no-op unless a window has just opened: the cached
-        resolution says banking has not started yet and the window start has passed."""
-        await self._async_stop_heating_early_check()
-        await self._async_overshoot_limit_check()
+    async def _async_five_minute_check(self, _now: Any) -> None:
+        """What must not wait for the next 30-minute cycle: the early bedtime setback, the overshoot limiter, the zones
+        this one is linked with, and the high-cost periods (their bank opens on time, a missed edge is caught)."""
+        await self.emitter.check_early_stop()
+        await self.emitter.check_overshoot_limit()
         self.check_linked_zones("5-minute check")  # Issue #1986
-        await self._async_tou_peak_backstop()  # Issue #1984: a missed period edge is caught within 5 minutes
-        resolution = getattr(self, "_tou_phase_resolution", None)
-        if resolution is None or resolution.schedule_id is None:
-            return
-        start, end = resolution.precondition_start, resolution.schedule_start
-        now = dt_util.now()
-        if start is None or end is None or not (start <= now < end) or self._current_classification is None:
-            return
-        # Issue #1395: banking already underway is left alone while the thermostat holds the bank target. A pass that
-        # is not followed by the bank write (briefing, setpoint re-assert after the fan stops, startup, dashboard
-        # Resume) can leave the comfort edge on mid-bank; the check re-banks then, from the thermostat's state, so a
-        # healthy bank is never rewritten and nothing can flicker.
-        if resolution.phase == TOUPhase.PRECONDITIONING and self._thermostat_holds_tou_bank(resolution):
-            return
-        if self._suppress_during_startup_coalescing("time-of-use bank check"):
-            return
-        self._resolve_tou_schedule_state()
-        await self._apply_tou_schedule()
-        self._push_tou_bank_card_status()
-
-    async def _async_tou_peak_backstop(self) -> None:
-        """The 5-minute backstop for the high-cost period edge timer (Issue #1984): a lost timer (a restart, a
-        clock change) still starts and ends a Lower / Off period within five minutes. Cheap no-op unless a schedule that
-        applies has a non-Normal choice."""
-        try:
-            if (
-                getattr(self, "automation_engine", None) is None
-                or getattr(self, "_current_classification", None) is None
-            ):
-                return
-            schedules = getattr(self, "_tou_kept_schedules", None) or ()
-            if not any(getattr(s, "during_period", "normal") != "normal" for s in schedules):
-                return
-            if self._suppress_during_startup_coalescing("time-of-use period check"):
-                return
-            if await self._async_tou_peak_check(source="5-minute check"):
-                self._push_tou_bank_card_status()
-            self._note_tou_peak_floor_reached()  # Issue #1984 (part C)
-        except Exception:  # noqa: BLE001 - the regular cycle writes the period's band regardless
-            _LOGGER.debug("TOU period check failed", exc_info=True)
-
-    # Issue #1984 (part C): within this much of the held safe temperature the room counts as having reached it.
-    _TOU_PEAK_FLOOR_REACHED_MARGIN_F = 0.5
-
-    def _note_tou_peak_floor_reached(self) -> None:
-        """Record once per high-cost period set to Off that the room reached the safe temperature it is held at
-        (Issue #1984, part C). Observation only: the thermostat itself heats (cools) there, Climate Advisor sends no
-        command and no notification (the plan's 2b). Occupant view: the Activity log says "High-cost period: the room
-        reached the lowest safe temperature, 16 °C; heating keeps it there" (cooling: the highest)."""
-        c = getattr(self, "_current_classification", None)
-        mode = getattr(c, "hvac_mode", None)
-        if mode not in ("heat", "cool"):
-            return
-        edge = self._tou_peak_off_edge(mode)
-        if edge is None:
-            return
-        peak = self._tou_peak_now()
-        key = (peak.schedule_id, peak.start)
-        if getattr(self, "_tou_peak_floor_noted", None) == key:
-            return
-        indoor = self._get_indoor_temp()
-        if indoor is None:
-            return
-        margin = self._TOU_PEAK_FLOOR_REACHED_MARGIN_F
-        if (mode == "heat" and indoor > edge + margin) or (mode == "cool" and indoor < edge - margin):
-            return
-        self._tou_peak_floor_noted = key
-        ae = self.automation_engine
-        action = ae.zone_hvac_action() if ae is not None else None
-        _LOGGER.info(
-            "TOU period Off: room reached the safe temperature (schedule=%s, mode=%s, limit_f=%.1f, indoor_f=%.1f, "
-            "hvac_action=%s)",
-            peak.schedule_id,
-            mode,
-            edge,
-            indoor,
-            action,
-        )
-        self._emit_event(
-            "tou_peak_floor_reached",
-            {
-                "schedule_id": peak.schedule_id,
-                "mode": mode,
-                "limit_f": edge,
-                "indoor_f": indoor,
-                "hvac_action": action,
-            },
-        )
-
-    def _stop_early_bedtime(self) -> datetime | None:
-        """The bedtime an early stop (phase 4b) is armed until, or None when none is in force."""
-        engine = getattr(self, "automation_engine", None)
-        try:
-            if engine is not None and engine.stop_early_active(dt_util.now()) is True:
-                until = getattr(engine, "_stop_early_until", None)
-                return until if isinstance(until, datetime) else None
-        except Exception:  # noqa: BLE001 - a plan read must never fail on this
-            return None
-        return None
-
-    async def _async_stop_heating_early_check(self) -> None:
-        """Start the bedtime setback ahead of bedtime on the same 5-minute check (Issue #1775, phase 4b).
-
-        A radiator / underfloor home keeps warming after the heating stops, so the engine arms the sleep band that many
-        minutes before ``sleep_time`` (``AutomationEngine.maybe_stop_heating_early``). No other timer: this is a cheap
-        no-op everywhere but the last 90 minutes before bedtime on a zone whose primary is the emitter model; the
-        bedtime trigger itself is unchanged and finds the band already armed."""
-        try:
-            engine = getattr(self, "automation_engine", None)  # getattr: tests build coordinators via __new__
-            if engine is None or getattr(self, "_current_classification", None) is None:
-                return
-            if self._suppress_during_startup_coalescing("stop-early check"):
-                return
-            before = el.coast_view_of(self)
-            await decide(self, engine.maybe_stop_heating_early, dt_util.now(), self._outdoor_forecast_at)
-            if el.coast_view_of(self) != before:
-                self.async_update_listeners()  # Issue #1956: the thresholds and Target Temperature follow at once
-        except Exception:  # noqa: BLE001 - an early stop is an optimisation: bedtime applies the setback regardless
-            _LOGGER.debug("stop-early check failed", exc_info=True)
-
-    async def _async_overshoot_limit_check(self) -> None:
-        """Radiant overshoot control (alpha, Issue #1956) on the same 5-minute check: the engine's overshoot limiter
-        (``AutomationEngine.overshoot_limit_check``). A cheap no-op unless the setting is on or a limit is in force."""
-        try:
-            engine = getattr(self, "automation_engine", None)  # getattr: tests build coordinators via __new__
-            if engine is None or getattr(self, "_current_classification", None) is None:
-                return
-            if self._suppress_during_startup_coalescing("overshoot limit check"):
-                return
-            before = el.coast_view_of(self)
-            await decide(self, engine.overshoot_limit_check)
-            if el.coast_view_of(self) != before:
-                self.async_update_listeners()  # the thresholds, Target Temperature and group demand follow at once
-        except Exception:  # noqa: BLE001 - the limiter is an optimisation: the thermostat holds the target regardless
-            _LOGGER.debug("overshoot limit check failed", exc_info=True)
-
-    def _tou_precondition_window_tuple(self) -> tuple[datetime, datetime, float, str] | None:
-        """Build the ``tou_precondition_window`` tuple ``_compute_target_band_schedule()``
-        expects from the cached ``self._tou_phase_resolution`` (Issue #786), or ``None`` if
-        no upcoming ``high`` schedule was resolved this cycle. Shared by both call sites
-        (chart band builder, ODE curve builder) so they always agree — mandatory Chart
-        Coverage rule.
-
-        ``getattr`` with a default (not a plain attribute read): several tests
-        partially-instantiate the coordinator via ``object.__new__()`` + bound methods
-        (bypassing ``__init__`` — an established, accepted pattern in this codebase, see
-        CLAUDE.md's Testing Requirements), so this attribute may not exist yet.
-        """
-        resolution = getattr(self, "_tou_phase_resolution", None)
-        if resolution is None or resolution.schedule_id is None:
-            return None
-        if resolution.target is None or resolution.precondition_start is None:
-            return None  # Issue #1984: the schedule's limit leaves nothing to bank, so there is no bank window to draw
-        if not self._tou_bank_family_allowed(resolution.mode):
-            # Issue #1544: the bank is suppressed in a family the zone cannot use now (phase 1), so the chart band,
-            # the predicted curve and the plan never draw or simulate it: the schedule band holds.
-            return None
-        return (resolution.precondition_start, resolution.schedule_start, resolution.target, resolution.mode)
+        await self.tou.async_check()
 
     def _compute_pre_cool_trigger_time(self) -> datetime | None:
         """Compute the pre-cool trigger time for tonight.
@@ -18293,9 +13415,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 pre_cool_target=_pc_target,
                 pre_cool_from=_pc_trigger_time,
                 pre_cool_held=_pc_held,
-                tou_precondition_window=self._tou_precondition_window_tuple() if with_tou_window else None,
+                tou_precondition_window=self.tou.bank_window() if with_tou_window else None,
                 restore_hold=self._occupancy_restore_held_cache,
-                tou_peaks=self._tou_peak_windows(now, timedelta(hours=48)) if with_tou_peaks else (),  # Issue #1984
+                tou_peaks=self.tou.peak_windows(now, timedelta(hours=48)) if with_tou_peaks else (),  # Issue #1984
             )
         )
         # Issue #1986: the hours this zone leaves its heating or cooling to a linked zone (forecast and chart alike)
@@ -18325,7 +13447,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if raw_band is None:
             raw_band = self._build_target_band_for(now, thermal_model, hourly_forecast_override)
         return self._chart_kept_band(
-            self._chart_fireplace_band(
+            self.fireplace.chart_band(
                 self._chart_widened_band(
                     self._chart_bank_band(
                         now,
@@ -18358,30 +13480,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return at is None or off(occ, dt_util.as_local(at)) is not True
 
         return [e for e in band if _kept(e)]
-
-    def _chart_fireplace_band(self, band: list[dict], now: datetime) -> list[dict]:
-        """While the fireplace hold applies, the hour in force now is drawn as the hold (Issue #1545), DISPLAY ONLY.
-
-        Only the current hour: how long the fire burns is unknown, so later hours keep the schedule band they return
-        to when it ends. The band schedule itself (prediction, comfort score, chart_log ``lower``/``upper``) is
-        unchanged.
-        """
-        ae = getattr(self, "automation_engine", None)
-        if not band or ae is None or ae.fireplace_hold_active() is not True:
-            return band
-        c = getattr(self, "_current_classification", None)
-        if c is None:
-            return band
-        try:
-            fire = decide_sync(self, ae._resolved_comfort_band, c)  # the fire hold (the engine's decision band)
-            now_ts = _band_entry_at(band, now).get("ts")
-            return [
-                {**e, "lower": round(fire.floor, 1), "upper": round(fire.ceiling, 1)} if e.get("ts") == now_ts else e
-                for e in band
-            ]
-        except Exception:  # noqa: BLE001 - a display layer must never break the chart
-            _LOGGER.debug("chart fireplace band unavailable", exc_info=True)
-            return band
 
     def _chart_away_pending_band(
         self,
@@ -18432,8 +13530,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if c is None or occ not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
             return band
         try:
-            res = getattr(self, "_tou_phase_resolution", None)
-            bank = self._tou_precondition_window_tuple()
+            res = self.tou.phase
+            bank = self.tou.bank_window()
             hold = self.current_hold(now)
             return setback_band(
                 band,
@@ -18452,7 +13550,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     bank_owns_now=hold is not None and hold.bank is not None,
                     hold_now=hold.safety_hold if hold is not None else None,
                     hold_at=lambda at: self._engine_planned_safety_hold(occ, at),
-                    periods=self._tou_peak_windows(now, timedelta(hours=48)),
+                    periods=self.tou.peak_windows(now, timedelta(hours=48)),
                 ),
                 lambda: self._build_target_band_for(
                     now, thermal_model, hourly_forecast_override, with_tou_window=False, with_tou_peaks=False
@@ -18470,7 +13568,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         raw_band: list[dict],
     ) -> list[dict]:
         """``_chart_display_band``'s bank layer: bank hours drawn as the hold (see there)."""
-        window = self._tou_precondition_window_tuple()
+        window = self.tou.bank_window()
         if window is None:
             return raw_band
         start, end, target, mode = window
@@ -18530,9 +13628,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """Resolve and cache this cycle's target-band schedule (Issue #514) — cached on
         ``self._target_band_schedule``.
 
-        Mirrors ``_resolve_tou_schedule_state()``'s "resolve once early, cache, multiple
+        Mirrors ``tou.resolve()``'s "resolve once early, cache, multiple
         consumers read it later" pattern (Issue #786) — call this at the same point in the
-        cycle (immediately after ``_resolve_tou_schedule_state()``), before the ODE
+        cycle (immediately after ``tou.resolve()``), before the ODE
         prediction executor call.
 
         This closes the pre-existing call-site divergence: the main 30-min cycle and the
@@ -18834,7 +13932,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if not view or not (view.get("restart") or {}).get("sources"):
                 return None, None
             limits = safety_limits(self.config)
-            side = self._restart_side(view)
+            side = self.away_off.restart_side(view)
             return (limits.low_f if side != "cool" else None, limits.high_f if side != "heat" else None)
         except Exception:  # noqa: BLE001 - a display read must never break the chart
             _LOGGER.debug("chart: restart temperatures unavailable", exc_info=True)
@@ -19108,7 +14206,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         Issue #1546: the no-report watch is the main thermostat's (its learning); a second source's reports (``entity``
         another thermostat) never count as the main one reporting."""
         _main = (getattr(self, "config", None) or {}).get("climate_entity")
-        _other_source = isinstance(entity, str) and entity != _main and self._source_router() is not None
+        _other_source = isinstance(entity, str) and entity != _main and self.sources.router is not None
         if not _other_source and (is_hvac_compressor_active(old_action) or is_hvac_compressor_active(new_action)):
             self._note_hvac_action_reported()
         if is_hvac_compressor_active(old_action) and not is_hvac_compressor_active(new_action):
@@ -19372,7 +14470,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         The one source every fan_mode read and write uses (the engine reaches it through ``_fan_profile_provider``).
         """
         entity = (getattr(self, "config", None) or {}).get("climate_entity")
-        if self._source_router() is not None:
+        if self.sources.router is not None:
             entity = self._control_climate_entity()  # Issue #1546: fan writes go to the source in use
         hass = getattr(self, "hass", None)
         state = hass.states.get(entity) if hass is not None and entity else None
@@ -19411,7 +14509,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
            safe fan-off value exists.
         """
         entity: str | None = self.config.get("climate_entity")
-        router = self._source_router()
+        router = self.sources.router
         if router is not None:
             entity = (
                 self._control_climate_entity()
@@ -19560,7 +14658,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """
         _owner = getattr(self, "_hvac_session_entity", None)  # Issue #1546: the source whose run the session is
         state = self.hass.states.get(
-            _owner if _owner and self._source_router() is not None else self._control_climate_entity()
+            _owner if _owner and self.sources.router is not None else self._control_climate_entity()
         )
         if state is None:
             return False
@@ -19599,7 +14697,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if self._today_record.hvac_runtime_minutes > 30.0 and self._today_record.thermal_session_count == 0:
                 # Issue #1775: the heating/cooling cycle path logs "Thermal HVAC cycle excluded" (one line per
                 # cycle, with its reason); name the reasons of today's cycles instead of an unrelated log line.
-                _excl = self._cycle_exclusions_for_day(self._today_record.date)
+                _excl = self.cycles.exclusions_for_day(self._today_record.date)
                 _excl_txt = ", ".join(f"{c} x{n}" for c, n in sorted(_excl.items(), key=lambda kv: (-kv[1], kv[0])))
                 # Issue #1532: when EVERY exclusion today is structural (the sensor's resolution or the runs' length
                 # cannot identify a rate) nothing is broken and it repeats every night, so say so, warn on the first
@@ -19714,7 +14812,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Issue #1215: a promise reading at the transition, so a sealed-house run (P9) ends where the window opened.
         self._record_promise_reading()
-        self._cycle_flags()  # Issue #1512: windows are an exclusion flag on the open cycles
+        self.cycles.flags()  # Issue #1512: windows are an exclusion flag on the open cycles
 
         # Issue #489: refresh immediately on every raw transition (open or closed) so
         # contact_status/contact_sensors reflect live sensor state right away. It does not
@@ -19922,7 +15020,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """
         indoor = self._get_indoor_temp()
         # Issue #1983: a held backup thermostat may have to start (the room passed its limit); no-op without holds
-        await self._async_source_hold_check("temperature")
+        await self.sources.async_hold_check("temperature")
         if indoor is None:
             return
         # Issue #1037: indoor reads again — end any blind-fan episode. After a blind stop the
@@ -20024,12 +15122,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             was_running,
             is_running,
         )
-        self._cycle_thermostat_event(old_state, new_state, was_running, is_running)  # Issue #1512
+        self.cycles.thermostat_event(old_state, new_state, was_running, is_running)  # Issue #1512
         # Issue #1546: one HVAC session at a time, owned by the source that started it; its runtime and thermal
         # observation end on that source's own edge. Another source's edges never start or end it.
         _entity = entity if entity is not None else getattr(new_state, "entity_id", None)
         _owner = getattr(self, "_hvac_session_entity", None)
-        if _owner is not None and isinstance(_entity, str) and _entity != _owner and self._source_router() is not None:
+        if _owner is not None and isinstance(_entity, str) and _entity != _owner and self.sources.router is not None:
             return
 
         if not was_running and is_running:
@@ -21085,7 +16183,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # whole-house-fan sealed-house promise (P9) sees when a run starts and when it ends, not only the last
         # periodic sample inside it (on 2026-11-01 it reported 87 s for a fan that ran 177 s).
         self._record_promise_reading()
-        self._cycle_flags()  # Issue #1512: a fan run is an exclusion flag on the open cycles
+        self.cycles.flags()  # Issue #1512: a fan run is an exclusion flag on the open cycles
         # Issue #361: command-only mode — entity state changes are command echoes, not physical signals.
         if not self._fan_state_feedback_enabled():
             _LOGGER.debug(
@@ -22122,7 +17220,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1544: P7 judges the DEFENDED view (a side the safety release runs now is judged).
             serves_heat=service.defends("heat"),
             serves_cool=service.defends("cool"),
-            fireplace_hold=self._promise_fireplace_hold(),
+            fireplace_hold=self.fireplace.hold_in_force(),
             tou_peak_adjusted=self._promise_tou_peak_adjusted(),
             zone_hvac_action=self._promise_zone_hvac_action(),
         )
@@ -22130,7 +17228,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     def _promise_zone_hvac_action(self) -> str | None:
         """Issue #1546: with a second thermostat, what the zone's equipment does, for the AC / whole-house-fan mutex
         promise only (every other check reads the lead's mode, action and setpoint). None for one thermostat."""
-        if self._source_router() is None:
+        if self.sources.router is None:
             return None
         return self.automation_engine.zone_hvac_action()
 
@@ -22145,16 +17243,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if isinstance(linked, SafetyHold) and (linked.heat or linked.cool):
             return True
         mode = getattr(self._current_classification, "hvac_mode", None)
-        return mode in ("heat", "cool") and (
-            self._tou_peak_lowered_edge(mode) is not None or self._tou_peak_off_edge(mode) is not None
-        )
-
-    def _promise_fireplace_hold(self) -> bool | None:
-        """Issue #1545: whether the fireplace hold is on now, for the comfort-kept promise (None: no engine)."""
-        held = getattr(getattr(self, "automation_engine", None), "fireplace_hold_active", None)
-        if not callable(held):
-            return None
-        return held() is True
+        return mode in ("heat", "cool") and self.tou.peak_holds(mode)
 
     def _promise_occupancy(self) -> str | None:
         """The occupancy mode Climate Advisor acts on now, for the comfort-kept promise (Issues #1411/#1412).
@@ -22773,7 +17862,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if session_mode in self._RUNTIME_TRACKING:
             self._start_runtime_timer(session_mode)
         if session_mode in ("heat", "cool"):
-            self._cycle_start_midrun(session_mode, climate_state)
+            self.cycles.start_midrun(session_mode, climate_state)
             await self._start_hvac_observation(session_mode)
 
     # ------------------------------------------------------------------
@@ -24542,7 +19631,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """Drop the pending HVAC observation at the equipment's off edge (Issue #1512).
 
         The heating/cooling rate is no longer learned from this observation: the pooled cycle model fits it from the
-        recorded cycles (``_cycle_process``). What stays here is the bookkeeping the pipeline relies on: the pending
+        recorded cycles (``CycleRecordingLive``). What stays here is the bookkeeping the pipeline relies on: the pending
         active-phase observation is removed so the next run starts clean. A no-op if there is none.
         """
         self._ensure_pending_observations()
@@ -24550,542 +19639,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if obs is None or obs.get("_phase") != "active":
             return
         self._pending_observations.pop(obs_type, None)
-
-    # ------------------------------------------------------------------
-    # Issue #1512 / #1516: pooled cycle model wiring (recorder -> store -> fit -> learning)
-    # ------------------------------------------------------------------
-
-    def _cycles_enabled(self) -> bool:
-        """The recorder exists (partially built test coordinators have none) and learning is on."""
-        return getattr(self, "_cycle_recorder", None) is not None and bool(self.config.get("learning_enabled", True))
-
-    def _cycle_primary_is_v3(self) -> bool:
-        """True when v3 is the primary engine: the cycle model's fit is then what the decisions' rates hold.
-
-        Read from the engine setting the way ``decision_rates_summary`` does (Issue #1512 finding 8: the old identity
-        probe of ``control_thermal_model`` depended on an undocumented object-identity detail). A failure reads as not
-        v3, so the decisions' rates are never overwritten on doubt."""
-        try:
-            return prediction_engines.primary_id(self.config) == ENGINE_V3
-        except Exception:  # noqa: BLE001
-            return False
-
-    def _cycle_flag_state(self) -> tuple[bool, bool, bool]:
-        """(window open, fan running, nat-vent active) now: the exclusion flags stamped on open cycles."""
-        ae = self.automation_engine
-        return (
-            bool(self._any_sensor_open()),
-            bool(ae._fan_active or ae._fan_override_active),
-            bool(ae._natural_vent_active),
-        )
-
-    def _cycle_collect(self, closed: list[dict] | None) -> None:
-        """Hand cycles the recorder closed to the async processor (store, rejection, refit, save)."""
-        if closed:
-            coro = self._cycle_process(list(closed))
-            try:
-                self._spawn(coro)
-            except Exception:  # noqa: BLE001 - e.g. no running loop / shutting down: drop, never leak the coroutine
-                coro.close()
-                _LOGGER.debug("cycle processing not scheduled (%d closed cycle(s) dropped)", len(closed), exc_info=True)
-
-    def _cycle_flags(self) -> None:
-        """Stamp the window/fan/nat-vent state on the open cycles (the recorder keeps only changes). Never raises."""
-        if not self._cycles_enabled():
-            return
-        try:
-            win, fan, nat = self._cycle_flag_state()
-            now = dt_util.now()
-            # Issue #1545: a cycle recorded while thermal learning is paused / off carries the excluded flag (it is
-            # never fitted, now or in a later refit); ``recal`` is not stamped: its readings are withheld instead
-            excluded = bool(self.learning_exclusion(now) - {REASON_RECAL})
-            self._cycle_collect(self._cycle_recorder.flags(now.timestamp(), win, fan, nat, excluded=excluded))
-            self._emitter_obs_feed("flags", now.timestamp(), win, fan, nat, excluded=excluded)  # Issue #1956
-        except Exception:  # noqa: BLE001 - recording must never break a listener
-            _LOGGER.debug("cycle recorder flags failed", exc_info=True)
-
-    def _cycle_outdoor(self, ts: float) -> None:
-        out = getattr(self, "_last_outdoor_temp", None)
-        if isinstance(out, int | float) and not isinstance(out, bool):
-            self._cycle_collect(self._cycle_recorder.outdoor(ts, float(out)))
-            self._emitter_obs_feed("outdoor", ts, float(out))  # Issue #1956
-
-    def _cycle_reading(self, source: str | None = None) -> None:
-        """The band sensor changed: record the reading with its seconds (flags first). Never raises.
-
-        ``source``: the entity whose change triggered this. Recorded only when it IS the band reading's entity
-        (``_primary_indoor_entity``), so the thermostat's attribute updates and a companion sensor's changes never
-        double-record or mix (Issue #1512 finding 1). None: the caller already knows it is (sensor/input_number)."""
-        if not self._cycles_enabled():
-            return
-        try:
-            if source is not None and source != self._primary_indoor_entity():
-                return
-            ts = dt_util.now().timestamp()
-            self._cycle_flags()
-            self._cycle_collect(self._cycle_recorder.reading(ts, self._cycle_indoor_f(), self._primary_indoor_entity()))
-            self._emitter_obs_feed("reading", ts, self._cycle_indoor_f(), self._primary_indoor_entity())  # #1956
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("cycle recorder reading failed", exc_info=True)
-
-    def _cycle_tick(self) -> None:
-        """5-minute tick: flags, outdoor, and close coast windows that elapsed. Never raises."""
-        if not self._cycles_enabled():
-            return
-        try:
-            ts = dt_util.now().timestamp()
-            self._cycle_flags()
-            self._cycle_outdoor(ts)
-            self._cycle_collect(self._cycle_recorder.tick(ts))
-            self._emitter_obs_feed("tick", ts)  # Issue #1956
-            self._emitter_obs_note()
-            self._cycle_sync_companion_listener()
-            if self._cycle_refit_due_modes(ts) or self._cycle_save_due(ts):
-                self._cycle_spawn_refit()
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("cycle recorder tick failed", exc_info=True)
-
-    def _cycle_companion_wanted(self) -> tuple[str, ...]:
-        """Companion temperature sensors the recorder must hear in climate-fallback mode (Issue #1512 finding 1).
-
-        In climate-fallback mode the band reading is the thermostat's finer companion sensor whenever the resolver
-        uses it (#1230 R1b), and that sensor ticks between thermostat events: its changes are the readings a cycle
-        is made of. Every candidate is subscribed (the resolver can switch between them); ``_cycle_reading`` keeps
-        only the one in use. Empty for sensor/input_number sources (their own listener feeds the recorder) or with
-        the companion option Off."""
-        if self.config.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK) != TEMP_SOURCE_CLIMATE_FALLBACK:
-            return ()
-        if self._companion_for_resolver() is None:
-            return ()
-        return tuple(sorted(self._companion_temp_sensors()))
-
-    def _cycle_sync_companion_listener(self) -> None:
-        """(Re)subscribe the recorder to the companion sensors when the set changed (setup, then every 5 minutes)."""
-        if getattr(self, "_shut_down", False) is True or not self._cycles_enabled():
-            return
-        try:
-            wanted = self._cycle_companion_wanted()
-            if wanted == getattr(self, "_cycle_companion_entities", ()):
-                return
-            self._cycle_unsub_companion()
-            self._cycle_companion_entities = wanted
-            if wanted:
-
-                @callback
-                def _companion_changed(event: Any) -> None:
-                    self._cycle_companion_changed(event)
-
-                self._cycle_companion_unsub = async_track_state_change_event(
-                    self.hass, list(wanted), self._zone_scoped_sync(_companion_changed)
-                )
-                _LOGGER.debug("cycle recorder listens to companion sensor(s) %s", ", ".join(wanted))
-        except Exception:  # noqa: BLE001 - a listener problem must never break the tick
-            _LOGGER.debug("cycle recorder companion listener sync failed", exc_info=True)
-
-    def _cycle_companion_changed(self, event: Any) -> None:
-        """A companion sensor changed: a band reading when it is the one the resolver uses now (finding 1)."""
-        self._cycle_reading((getattr(event, "data", None) or {}).get("entity_id") or "")
-
-    def _cycle_unsub_companion(self) -> None:
-        """Drop the companion-sensor subscription (unload; or before re-subscribing a changed set)."""
-        unsub = getattr(self, "_cycle_companion_unsub", None)
-        self._cycle_companion_unsub = None
-        self._cycle_companion_entities = ()
-        if unsub is not None:
-            with contextlib.suppress(Exception):
-                unsub()
-
-    def _cycle_gap(self, reason: str) -> None:
-        """A gap (``"restart"`` | ``"unavailable"`` | ``"learning_excluded"``) is NOT an off edge: open cycles close
-        with ``cut=reason``."""
-        if not self._cycles_enabled():
-            return
-        try:
-            ts = dt_util.now().timestamp()
-            self._cycle_collect(self._cycle_recorder.gap(ts, reason))
-            self._emitter_obs_feed("gap", ts, reason)  # Issue #1956
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("cycle recorder gap failed", exc_info=True)
-
-    @staticmethod
-    def _cycle_dir(state: Any, running: bool) -> str | None:
-        """``"heat"`` / ``"cool"`` for a reported heating / cooling run, else None (owner decision 2026-11-13: a run
-        exists only when the thermostat reports it; the mode is never read as one)."""
-        if not running:
-            return None
-        action = str(state.attributes.get("hvac_action", "")).lower()
-        if action == "heating":
-            return "heat"
-        if action == "cooling":
-            return "cool"
-        return None
-
-    def _cycle_start_midrun(self, mode: str, climate_state: Any) -> None:
-        """HA restarted while the equipment ran (#1437): record the post-restart part as a cycle (gap flagged)."""
-        if not self._cycles_enabled():
-            return
-        try:
-            ts = dt_util.now().timestamp()
-            self._cycle_flags()
-            on_args = (
-                ts,
-                mode,
-                self._cycle_indoor_f(),
-                getattr(self, "_last_outdoor_temp", None),
-                self._read_thermostat_setpoint_f(climate_state, mode),
-            )
-            self._cycle_collect(self._cycle_recorder.on_edge(*on_args))
-            self._emitter_obs_on_edge(on_args)  # Issue #1956
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("cycle recorder mid-run start failed", exc_info=True)
-
-    def _cycle_thermostat_event(self, old_state: Any, new_state: Any, was_running: bool, is_running: bool) -> None:
-        """Feed one thermostat state change to the recorder. Never raises.
-
-        ``unavailable``/``unknown`` is a gap, never an off edge. A setpoint change is passed to the recorder BEFORE the
-        edge of the same event (Issue #1512 finding 3): it ends a run at the change and keeps the run portion, the
-        action edge arriving with it or within ``CYCLE_SETPOINT_OFF_WINDOW_S`` being the run's real end (the
-        recorder's module docs); a run that starts with the change is a valid new cycle. The thermostat's own reading
-        is a band reading when it is the indoor source."""
-        if not self._cycles_enabled():
-            return
-        try:
-            ts = dt_util.now().timestamp()
-            unavail_new = is_unavailable_state(new_state.state)
-            unavail_old = is_unavailable_state(old_state.state)
-            if unavail_new:
-                if not unavail_old:
-                    self._cycle_gap("unavailable")
-                return
-            self._cycle_flags()
-            old_dir = None if unavail_old else self._cycle_dir(old_state, was_running)
-            new_dir = self._cycle_dir(new_state, is_running)
-            rec = self._cycle_recorder
-            sp_dir = new_dir or old_dir
-            # Only the setpoint that governs a cycle being recorded counts (heat: ``temperature`` else
-            # ``target_temp_low``; cool: ``temperature`` else ``target_temp_high``): on a heat_cool thermostat a
-            # change of the cooling target does not cut a heating run, and the mirror.
-            sp_modes = set(rec.open_modes) | ({sp_dir} if sp_dir else set())
-            if (
-                not unavail_old
-                and any(
-                    self._read_thermostat_setpoint_f(old_state, m) != self._read_thermostat_setpoint_f(new_state, m)
-                    for m in sorted(sp_modes)
-                )
-                and not self._cycle_overcool_echo(new_state)
-            ):
-                self._cycle_collect(
-                    rec.setpoint_change(ts, self._read_thermostat_setpoint_f(new_state, sp_dir) if sp_dir else None)
-                )
-            if not unavail_old:
-                self._emitter_obs_setpoint(ts, old_state, new_state, sp_dir)  # Issue #1956: its own open cycles
-            if old_dir != new_dir:
-                if new_dir is None:
-                    self._cycle_collect(rec.off_edge(ts, self._cycle_indoor_f()))
-                    self._emitter_obs_off_edge(ts, old_state, new_state)  # Issue #1956
-                else:
-                    on_args = (
-                        ts,
-                        new_dir,
-                        self._cycle_indoor_f(),
-                        getattr(self, "_last_outdoor_temp", None),
-                        self._read_thermostat_setpoint_f(new_state, new_dir),
-                    )
-                    self._cycle_collect(rec.on_edge(*on_args))
-                    self._emitter_obs_on_edge(on_args)  # Issue #1956
-            self._emitter_obs_note(new_state)
-            if self.config.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK) == TEMP_SOURCE_CLIMATE_FALLBACK and (
-                new_state.attributes.get("current_temperature") != old_state.attributes.get("current_temperature")
-            ):
-                # recorded only while the thermostat's own reading IS the band reading (a finer companion sensor in
-                # use is recorded from its own listener instead; finding 1)
-                self._cycle_reading(self.config.get("climate_entity"))
-        except Exception:  # noqa: BLE001 - recording must never break override detection
-            _LOGGER.debug("cycle recorder thermostat event failed", exc_info=True)
-
-    def _cycle_overcool_echo(self, new_state: Any) -> bool:
-        """The setpoint change is CA's own write that moved ONLY a command adjustment: the humid-overcool term (Issue
-        #1694, cool) or the overshoot limiter's lowering and its release (Issue #1956, heat). The comfort target did not
-        change, so the run is the same run and is not cut (#1512 cycle samples stay whole, coast included)."""
-        engine = getattr(self, "automation_engine", None)
-        check = getattr(engine, "overcool_adjustment_echo", None)
-        if not callable(check):
-            return False
-        try:
-            return any(check(self._read_thermostat_setpoint_f(new_state, m)) is True for m in ("cool", "heat"))
-        except Exception:  # noqa: BLE001 - recording must never break the listener
-            return False
-
-    def _cycle_lock(self) -> asyncio.Lock:
-        lock: asyncio.Lock | None = getattr(self, "_cycle_fit_lock", None)
-        if lock is None:
-            lock = self._cycle_fit_lock = asyncio.Lock()
-        return lock
-
-    def _cycle_refit_worker_lock(self) -> asyncio.Lock:
-        """The lock every zone's cycle-refit WORKER takes (one per Home Assistant instance, in ``hass.data``).
-
-        Issue #1722: at most one refit worker process runs at a time, whatever the number of zones (each worker is a
-        whole interpreter; every zone refits at startup). Taken inside the zone's ``_cycle_lock`` and held only for
-        the worker job, never for the store/apply steps, so a zone waiting here keeps no one else but itself out of its
-        own cycle lock (unload cancels the waiting refit)."""
-        worker_lock: asyncio.Lock = self.hass.data.setdefault(_CYCLE_FIT_LOCK_KEY, asyncio.Lock())
-        return worker_lock
-
-    def _cycle_refit_due_modes(self, now_ts: float) -> list[str]:
-        """Modes whose waiting cycles are due a full refit (Issue #1512 finding 7: Pi CPU).
-
-        A mode is refitted when cycles wait and either ``CYCLE_REFIT_MIN_NEW_ELIGIBLE`` new eligible cycles wait, or
-        nothing is learned for it yet (its first eligible cycle is used at once), or ``CYCLE_REFIT_MIN_INTERVAL_S``
-        passed since its last refit. Between refits the rate is the last fit's, and every waiting cycle is in the
-        next refit."""
-        if self._learning_fits_blocked():
-            return []  # Issue #1545: paused / learning off: the stored rates stay, the waiting cycles wait
-        out = []
-        cache = getattr(getattr(self.learning, "_state", None), "thermal_model_cache", None)
-        for mode, pend in (getattr(self, "_cycle_pending", None) or {}).items():
-            if not pend.get("n"):
-                continue
-            fit = cache.get(f"cycle_fit_{mode}") if isinstance(cache, dict) else None
-            learned = isinstance(fit, dict) and (fit.get("ne") or 0) > 0
-            last = (getattr(self, "_cycle_last_refit", None) or {}).get(mode)
-            if (
-                pend.get("eligible", 0) >= CYCLE_REFIT_MIN_NEW_ELIGIBLE
-                or (pend.get("eligible", 0) > 0 and not learned)
-                or last is None
-                or now_ts - last >= CYCLE_REFIT_MIN_INTERVAL_S
-            ):
-                out.append(mode)
-        return out
-
-    def _cycle_save_due(self, now_ts: float) -> bool:
-        """The cycle file is written at most every ``CYCLE_STORE_SAVE_INTERVAL_S`` (and at HA stop / unload)."""
-        store = getattr(self, "_cycle_store", None)
-        if store is None or not store.dirty:
-            return False
-        last = getattr(self, "_cycle_last_save", None)
-        return last is None or now_ts - last >= CYCLE_STORE_SAVE_INTERVAL_S
-
-    def _cycle_spawn_refit(self, *, startup: bool = False) -> None:
-        """Schedule the due refits / save (``_cycle_process`` with no new cycle). Never raises."""
-        if (
-            not self._cycles_enabled()
-            or getattr(self, "_ha_stopping", False) is True
-            or getattr(self, "_shut_down", False) is True
-        ):
-            return  # Issue #1722: no refit worker is started once Home Assistant is stopping
-        coro = self._cycle_process([], startup=startup)
-        try:
-            self._spawn(coro)
-        except Exception:  # noqa: BLE001 - no running loop / shutting down: nothing to do, never leak the coroutine
-            coro.close()
-
-    async def _cycle_process(self, closed: list[dict], *, startup: bool = False) -> None:
-        """Store each closed cycle, judge it, refit the modes that are due, apply, save when due (never raises).
-
-        Each closed cycle is judged alone at once (its rejection reason, and whether it is eligible); the full refit
-        of its mode is throttled (``_cycle_refit_due_modes``) and always runs once at ``startup`` for every mode with
-        stored cycles. The cycle file is saved on its own cadence (``_cycle_save_due``; Issue #1512 finding 5), and
-        learning.json only after a refit."""
-        try:
-            async with self._cycle_lock():
-                now_ts = dt_util.now().timestamp()
-                by_mode: dict[str, list[dict]] = {}
-                for cycle in closed:
-                    mode = cycle.get("mode")
-                    if mode not in ("heat", "cool"):
-                        continue
-                    self._cycle_store.add(cycle)
-                    by_mode.setdefault(mode, []).append(cycle)
-                if not isinstance(getattr(self, "_cycle_pending", None), dict):  # bare test coordinators
-                    self._cycle_pending, self._cycle_last_refit = {}, {}
-                pending = self._cycle_pending
-                for mode, new in by_mode.items():
-                    eligible = await self._cycle_judge(mode, new, now_ts)
-                    pend = pending.setdefault(mode, {"n": 0, "eligible": 0})
-                    pend["n"] += len(new)
-                    pend["eligible"] += eligible
-                due = set(self._cycle_refit_due_modes(now_ts))
-                if startup and not self._learning_fits_blocked():  # Issue #1545: no startup refit while paused
-                    due.update(m for m in ("heat", "cool") if self._cycle_store.has_cycles(m))
-                for mode in sorted(due):
-                    if getattr(self, "_ha_stopping", False) is True or getattr(self, "_shut_down", False) is True:
-                        break  # Issue #1722: a cycle that closed during the stop/unload is stored; no worker starts
-                    await self._cycle_refit(mode, now_ts)
-                    pending.pop(mode, None)
-                    self._cycle_last_refit[mode] = now_ts
-                if self._cycle_save_due(now_ts) and await self._executor_job(self._cycle_store.save):
-                    self._cycle_last_save = now_ts
-                if due:
-                    await self._executor_job(self.learning.save_state)
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - a failed fit keeps the previous rates
-            _LOGGER.warning("Cycle model update failed; the previous heating/cooling rates stay", exc_info=True)
-
-    def _cycle_resolution(self, mode: str) -> float | None:
-        cache = getattr(getattr(self.learning, "_state", None), "thermal_model_cache", None)
-        res = cache.get(f"swing_{mode}_resolution_f") if isinstance(cache, dict) else None
-        return float(res) if isinstance(res, int | float) and not isinstance(res, bool) and res > 0 else None
-
-    def _cycle_prior_snapshot(self, mode: str) -> dict:
-        """The cache parts ``cycle_model.prior_from_cache`` reads, copied on the event loop for the executor job."""
-        cache = self.learning._state.thermal_model_cache
-        if not isinstance(cache, dict):
-            return {}
-        other = "cool" if mode == "heat" else "heat"
-        keys = ("rate_prior", f"cycle_fit_{mode}", f"cycle_fit_{other}", "k_passive", "observation_count_passive")
-        return copy.deepcopy({k: cache[k] for k in keys if k in cache})
-
-    async def _cycle_judge(self, mode: str, new_cycles: list[dict], now_ts: float) -> int:
-        """Judge each just-closed cycle alone (the model's own ``reasons``; no second eligibility rule).
-
-        A cycle that did not qualify records a rejection with the model's code and the values behind it. Returns how
-        many were eligible (each counts as a thermal session)."""
-        snap = self._cycle_prior_snapshot(mode)
-
-        def _job() -> list[dict]:
-            prior = cycle_model.prior_from_cache(snap, mode, now_ts)
-            return [cycle_model.fit_cycles([c], mode, prior, now_ts=now_ts) for c in new_cycles]
-
-        solo = await self._executor_job(_job)
-        res_f = self._cycle_resolution(mode)
-        eligible = 0
-        for cycle, one in zip(new_cycles, solo, strict=True):
-            reasons = one.get("reasons") or {}
-            if one.get("ne", 0) > 0 and not reasons:
-                eligible += 1
-                if getattr(self, "_today_record", None) is not None:
-                    cast(DailyRecord, self._today_record).thermal_session_count += 1  # checked just above
-                continue
-            code = next(iter(reasons), None) or REJECT_CYCLE_SIGNAL_BELOW_RESOLUTION
-            self._cycle_record_rejection(mode, cycle, code, _cycle_values(cycle, res_f))
-        return eligible
-
-    def _cycle_cancel_refit(self) -> None:
-        """Unload (Issue #1722): cancel a cycle refit waiting on its worker process (cancelling kills the worker).
-
-        The refit holds the cycle lock for up to ``WORKER_TIMEOUT_CYCLE_REFIT_S``, and ``_persist_cycles`` (shutdown)
-        needs that lock. The previous rates stay; the next refit (startup) redoes it."""
-        refit = getattr(self, "_cycle_refit_task", None)
-        if refit is not None and not refit.done():
-            refit.cancel()
-
-    async def _cycle_refit(self, mode: str, now_ts: float) -> None:
-        """Refit ``mode`` from its stored cycles and apply it (v3 primary: the decisions' rate).
-
-        The pool is every stored cycle of the mode (the store keeps CYCLE_RETENTION_DAYS back from the mode's newest
-        cycle, not from today: a quiet season removes nothing, owner decision 2026-11-11). Built, prior computed and
-        fitted in the executor (finding 7: nothing heavy on the event loop); the prior sees the pool, so a held fit
-        is its prior only when its cycles left it (finding 4).
-
-        Issue #1722: the fit itself runs in a worker process (``cycle_refit``: a pooled fit over every stored cycle is
-        seconds of GIL-holding Python on a Pi); the cycles are copied out of the store in the executor and the weights
-        are applied after the job returns. A failed or timed-out worker raises into ``_cycle_process``'s handler,
-        which keeps the previous rates."""
-        snap = self._cycle_prior_snapshot(mode)
-        store = self._cycle_store
-
-        def _payload() -> dict:
-            return cycle_model.refit_job_payload(store.cycles(mode), mode, snap, now_ts)
-
-        self._cycle_refit_task = asyncio.current_task()  # async_shutdown cancels it (kills the worker)
-        try:
-            with log_capture.zone_scope(self.zone_label):  # the cycle task starts outside one; tags the relayed logs
-                async with self._cycle_refit_worker_lock():  # one refit worker at a time across zones (Issue #1722)
-                    result = await self._process_job("cycle_refit", _payload, WORKER_TIMEOUT_CYCLE_REFIT_S)
-        finally:
-            self._cycle_refit_task = None
-        # Issue #1512 reopened: the store keeps cycles by their weight in this fit, not by their age (set_weights
-        # takes the store's lock, which a save holds during its write: executor)
-        if getattr(self, "_shut_down", False) is True:
-            return  # Issue #1722: unloaded while the worker ran: drop the result, as the v4 fits do
-        await self._executor_job(store.set_weights, result.get("w_by_id") or {})
-        applied = self.learning.apply_cycle_fit(mode, result, self._cycle_primary_is_v3())
-        _LOGGER.info(
-            "Cycle model fit: zone=%s mode=%s q=%s sd=%s k_p_cycle=%s coast=%sF grade=%s eligible=%s/%s prior=%s "
-            "applied=%s",
-            self._zone_log_id(),
-            mode,
-            result.get("q"),
-            result.get("sd_q"),
-            result.get("k_p_cycle"),
-            result.get("coast_area_f"),
-            result.get("grade"),
-            result.get("ne"),
-            result.get("n_cycles"),
-            result.get("prior_source"),
-            applied,
-        )
-
-    def _cycle_exclusions_for_day(self, day: str) -> dict[str, int]:
-        """Reason code -> number of heating/cooling cycles excluded on ``day`` (local ``YYYY-MM-DD``), Issue #1775.
-
-        Read from the stored rejection log (the same entries ``_cycle_record_rejection`` writes), so a restart
-        during the day does not lose the count. The log keeps the newest 100 per type, plenty for one day."""
-        counts: dict[str, int] = {}
-        log = getattr(self, "_rejection_log", None) or {}
-        for obs_type in (OBS_TYPE_HVAC_HEAT, OBS_TYPE_HVAC_COOL):
-            for ev in log.get(obs_type, []):
-                if not isinstance(ev, dict) or not str(ev.get("reason_code", "")).startswith("cycle_"):
-                    continue
-                ts = dt_util.parse_datetime(str(ev.get("timestamp") or ""))
-                if ts is None or dt_util.as_local(ts).date().isoformat() != day:
-                    continue
-                code = str(ev["reason_code"])
-                counts[code] = counts.get(code, 0) + 1
-        return counts
-
-    def _cycle_record_rejection(self, mode: str, cycle: dict, code: str, values: dict) -> None:
-        """Record why a cycle did not feed the fit: its code and the values behind it (learning_health lists them)."""
-        obs_type = OBS_TYPE_HVAC_COOL if mode == "cool" else OBS_TYPE_HVAC_HEAT
-        minutes = values.get("minutes")
-        _LOGGER.info(
-            "Thermal HVAC cycle excluded: zone=%s mode=%s reason=%s %s",
-            self._zone_log_id(),
-            mode,
-            code,
-            " ".join(f"{k}={v}" for k, v in values.items()),
-        )
-        self._append_rejection(
-            obs_type,
-            {
-                "obs_type": obs_type,
-                "reason_code": code,
-                "n_samples": len(cycle.get("samples") or []),
-                "n_required": None,
-                "r_squared": None,
-                "r_squared_required": THERMAL_MIN_R_SQUARED,
-                "delta_t_f": values.get("signal_f") or 0.0,
-                "delta_t_required": None,
-                "elapsed_minutes": int(minutes) if isinstance(minutes, int | float) else None,
-                "sf_range": 0.0,
-                "indoor_direction": "flat",
-                "signal_f": values.get("signal_f"),
-                "minutes": minutes,
-                "k_passive_source": None,
-                "cycle_id": cycle.get("id"),
-                "cut": cycle.get("cut"),
-                "steps": values.get("steps"),
-                "resolution_f": values.get("resolution_f"),
-                "timestamp": dt_util.now().isoformat(),
-            },
-        )
-
-    async def _persist_cycles(self) -> None:
-        """Shutdown / HA stop: close open cycles as a restart gap (their clean pre-gap part is kept) and save.
-
-        Under the cycle lock (Issue #1512 finding 5): a save inside a running ``_cycle_process`` can never finish
-        after this one with an older snapshot. The cycles the debounced save was still holding are written here."""
-        store = getattr(self, "_cycle_store", None)
-        rec = getattr(self, "_cycle_recorder", None)
-        if store is None or rec is None:
-            return
-        async with self._cycle_lock():
-            for cycle in rec.gap(dt_util.now().timestamp(), "restart"):
-                store.add(cycle)
-            if await self._executor_job(store.save):
-                self._cycle_last_save = dt_util.now().timestamp()
 
     async def _commit_observation(self, obs_type: str, force_grade: str | None = None) -> None:
         """Commit a pending observation to the learning engine."""
@@ -25550,7 +20103,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         thermostat completely off (Issue #1985: it is not "holding steady"), or an arrival being prepared (#1981)."""
         if self._occupancy_mode not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
             return None
-        off = self._away_off_status()
+        off = self.away_off.status_line()
         if (
             off is not None
             and off.msg is not None
@@ -26230,7 +20783,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # argument is the new one). Only hvac_action counts.
         ae = getattr(self, "automation_engine", None)
         if ae is not None and actions:
-            zone = ae.zone_hvac_action() if self._source_router() is not None else actions[0]
+            zone = ae.zone_hvac_action() if self.sources.router is not None else actions[0]
             if isinstance(zone, str) and zone:
                 ae.note_heating_state(zone.lower() == "heating", now or dt_util.now())
 
@@ -26256,12 +20809,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         action = attrs.get("hvac_action")
         action = action if isinstance(action, str) and action else None
         modes = attrs.get("hvac_modes")
-        if self._source_router() is not None:
+        if self.sources.router is not None:
             # Issue #1546: what either source runs, and what either can do (a heat-only boiler plus a split can cool)
             action = ae.zone_hvac_action() or action
             modes = list(ae._source_capabilities().modes) or modes
             if state is None or is_unavailable_state(state_str):
-                _avail = next((st for st in self._source_states() if not is_unavailable_state(st.state)), None)
+                _avail = next((st for st in self.sources.states() if not is_unavailable_state(st.state)), None)
                 state, state_str = (_avail, _avail.state) if _avail is not None else (state, state_str)
         self._note_equipment_activity(action, now=now)
 
@@ -26457,11 +21010,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         cached chart band keeps the #786 shape for a bank (the target on the opposite edge: an Away pre-heat to 63 F
         reads 60-63), which counted a house above an Away pre-heat target as uncomfortable.
 
-        Reads the CONTROL source ``_tou_bank_in_force()`` (never the display resolver). None outside a bank (a
+        Reads the CONTROL source ``tou.bank_in_force()`` (never the display resolver). None outside a bank (a
         deferred bank included) or on any fault: the caller keeps ``_comfort_score_band_now()``. Score only.
         """
         try:
-            res = self._tou_bank_in_force(now if now is not None else dt_util.now())
+            res = self.tou.bank_in_force(now if now is not None else dt_util.now())
             c = getattr(self, "_current_classification", None)
             ae = self.automation_engine
             if res is None or c is None or ae is None:
@@ -26980,16 +21533,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return _paused
         # Issue #1985: a thermostat completely off while nobody is home never starts, so it outranks the outage lines
         if self.automation_engine.full_off_now():
-            _full_off = self._away_off_status()
+            _full_off = self.away_off.status_line()
             if _full_off is not None:
                 return _full_off
         # Issue #1983: the thermostat in use stopped responding and the other one is held (the wait, or the choice)
-        _outage = self._source_outage_status()
+        _outage = self.sources.outage_status()
         if _outage is not None:
             return _outage
         # Issue #1985: a thermostat set to Off while nobody is home (held at a safe temperature, or off)
         if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
-            _away_off = self._away_off_status()
+            _away_off = self.away_off.status_line()
             if _away_off is not None:
                 return _away_off
         if self.automation_engine._override_confirm_pending:
@@ -27047,7 +21600,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return _grace
         # Issue #1545: a fireplace burns — heating is held at the Away range (the same sentence every surface quotes);
         # nobody home: the setback applies and cooling and the fans stay off while it burns.
-        if getattr(getattr(self, "_fireplace", None), "active", False) is True:
+        if self.fireplace.burning:
             _fire_hold = self.current_hold()
             if _fire_hold is not None and _fire_hold.fireplace:
                 _fire_msg = hold_sentence_msg(_fire_hold, self.config.get("temp_unit", "fahrenheit"), lowercase=True)
@@ -27058,14 +21611,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #786: TOU scheduler pre-conditioning — a mechanism reason, per the Status
         # Card Ontology this is the one card it belongs on. Same compact "short label —
         # duration (ends HH:MM)" shape _format_grace_remaining() already established.
-        _tou = getattr(self, "_tou_phase_resolution", None)
         # Issue #1544: a bank the zone cannot run (a lockout, the season, missing equipment) is suppressed (phase 1),
         # so Status never says "pre-cooling" / "pre-heating" for it; the band in force is what the branches below say.
-        if (
-            _tou is not None
-            and _tou.phase == TOUPhase.PRECONDITIONING
-            and self._tou_bank_family_allowed(getattr(_tou, "mode", None))
-        ):
+        if self.tou.bank_owns_setpoint():
             # Issue #1404: the same sentence every surface quotes (current_hold()): what the house is pre-cooled /
             # pre-heated to, until when, and the band it goes back to. A bank that something defers (an unconfirmed
             # change, the whole-house fan) is not claimed: the branches below say what is in force. When the hold
@@ -27076,8 +21624,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 if _sentence is not None:
                     return CodedText("tou_hold", _sentence)
             else:
-                _ends = self._format_tou_ends(_tou.schedule_start)
-                return _status("tou_precondition", mode=_tou.mode, ends=msg_of(_ends) or "")
+                return _status("tou_precondition", **self.tou.bank_status_params())
         _linked = self._linked_status()
         if _linked is not None:
             return _linked
@@ -27085,42 +21632,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return _status("early_start", **_early)
         if (_arrival := self.arrival.status_params()) is not None:
             return _status("arrival", **_arrival)
-        # Investigation D / Phase 3d: the active cost_period window itself (not just the
-        # PRECONDITIONING lead-time before it) — previously invisible on the Status card
-        # entirely, including the case David actually hit (a configured schedule covering
-        # `now`, but `hvac_mode="off"` that day so resolve_tou_phase() correctly never
-        # entered PRECONDITIONING — nothing anywhere told the occupant this was evaluated
-        # and found inapplicable, vs. silently broken). Reads the already-resolved,
-        # previously write-only self._tou_active_cost_resolution (from
-        # resolve_active_schedules(), cached each cycle by _resolve_tou_schedule_state())
-        # — no new resolution logic, just a new consumer of data that already exists.
-        _tou_active = getattr(self, "_tou_active_cost_resolution", None)
-        if _tou_active is not None and _tou_active.cost_tag == COST_TAG_HIGH:
-            _ends = self._format_tou_ends(_tou_active.schedule_end)
-            _mode = getattr(self._current_classification, "hvac_mode", None) if self._current_classification else None
-            if _mode in ("heat", "cool"):
-                # Issue #1984 (part B): a "Lower" period names the lowered heating (raised cooling) temperature.
-                _lowered = self._tou_peak_lowered_edge(_mode)
-                if _lowered is not None:
-                    return _status(
-                        "tou_high_cost_lower",
-                        ends=msg_of(_ends) or "",
-                        mode=_mode,
-                        temp=i18n.Temp(_lowered, self.config.get("temp_unit", "fahrenheit")),
-                    )
-                # Issue #1984 (part C): a period set to Off names the safe temperature heating (cooling) is off to.
-                _held_at = self._tou_peak_off_edge(_mode)
-                if _held_at is not None:
-                    return _status(
-                        "tou_high_cost_off",
-                        ends=msg_of(_ends) or "",
-                        mode=_mode,
-                        temp=i18n.Temp(_held_at, self.config.get("temp_unit", "fahrenheit")),
-                    )
-                if self._tou_peak_relaxed() is not None:  # Issue #1984: "Go to comfort" after an arrival
-                    return _status("tou_high_cost_arrival", ends=msg_of(_ends) or "")
-                return _status("tou_high_cost", ends=msg_of(_ends) or "")
-            return _status("tou_high_cost_idle", ends=msg_of(_ends) or "")
+        # Investigation D / Phase 3d: the high-cost period itself (not just the lead time before it), also when the
+        # day's plan neither heats nor cools: it says that the schedule was looked at and does not apply.
+        if (_high_cost := self.tou.high_cost_status()) is not None:
+            return _status(_high_cost[0], **_high_cost[1])
         if self._occupancy_mode == OCCUPANCY_VACATION:
             return _status("active_vacation")
         if self._occupancy_mode == OCCUPANCY_AWAY:
@@ -27128,19 +21643,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if self._occupancy_mode == OCCUPANCY_GUEST:
             return _status("active_guest")
         # Issues #1558/#1565 (lowest priority): a high-cost window whose schedules were all skipped, and why.
-        _tou_skipped = getattr(self, "_tou_skipped_resolution", None)
-        if _tou_skipped is not None and _tou_skipped.cost_tag == COST_TAG_HIGH:
-            _ends = self._format_tou_ends(_tou_skipped.schedule_end)
-            return _status("tou_skipped", ends=msg_of(_ends) or "", reasons=self._tou_skip_reasons(_tou_skipped))
+        if (_skipped := self.tou.skipped_status_params()) is not None:
+            return _status("tou_skipped", **_skipped)
         return _status("active")
-
-    def _tou_skip_reasons(self, skipped_resolution: Any) -> i18n.ListOf:
-        """Issues #1558/#1565: the reason(s) the covering schedules were skipped, worded once (scheduler)."""
-        return schedule_skip_list(
-            (reason, None)
-            for s, reason in (getattr(self._tou_schedule_filter, "skipped", None) or ())
-            if s.id in skipped_resolution.active_schedule_ids
-        )
 
     @staticmethod
     def _pred_archive_key(dt: datetime) -> int:
@@ -27176,7 +21681,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         callers and unused. Returns "" if the climate entity is unavailable.
         """
         del _fan_status
-        climate_id = self._chart_source_entity()  # Issue #1546 (part 2): the source that runs, else the one in use
+        climate_id = self.sources.chart_entity()  # Issue #1546 (part 2): the source that runs, else the one in use
         cs = self.hass.states.get(climate_id) if climate_id else None
         if cs is None:
             _LOGGER.debug("chart_hvac_action: climate entity unavailable, logging ''")
@@ -27285,7 +21790,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         pull (SSH) showing 0 non-null ``setpoint`` values across the entire production
         history (15k+ entries, both heat and cool) for the real zone.
         """
-        return self._setpoint_of(self._chart_source_entity())  # #1546 (part 2): the source the row's ``hvac`` describes
+        return self._setpoint_of(self.sources.chart_entity())  # #1546 (part 2): the source the row's ``hvac`` describes
 
     def _setpoint_of(self, climate_id: str | None) -> float | None:
         """``climate_id``'s live single setpoint in F while it is in heat or cool, else None."""
@@ -27651,7 +22156,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 return _nv_status
             return "nat-vent (session active, fan idle)"
         if _thermostat_fan_on() is True:
-            if self._fireplace_session().blower_on:
+            if self.fireplace.circulating:
                 return FAN_STATUS_FIREPLACE  # Issue #1545: Climate Advisor's fireplace circulation
             if self.blower_balance_trial_running():
                 return "active"  # Issue #1587: Climate Advisor's blower balancing test or run
@@ -27703,58 +22208,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 }
             )
         return details
-
-    def _tou_peak_lowered_edge(self, mode: str) -> float | None:
-        """The heating (``mode`` heat) or cooling edge a "Lower" high-cost period holds right now (°F), or None when
-        no such period lowers the band in force (Issue #1984). The engine's own band resolver
-        (``resolve_active_band``, the call ``_resolved_comfort_band`` makes) asked about now with the period in force:
-        a pure read, so Status, the assistant and the promise reading never change engine state. Never raises."""
-        return self._tou_peak_edge(mode, BAND_CONTEXT_TOU_PEAK_LOWER)
-
-    def _tou_peak_off_edge(self, mode: str) -> float | None:
-        """The safe temperature a high-cost period set to Off holds the heating (``mode`` heat) or cooling edge at
-        right now (°F), or None when no such period holds the band in force (Issue #1984, part C). Same read as
-        ``_tou_peak_lowered_edge``. Never raises."""
-        return self._tou_peak_edge(mode, BAND_CONTEXT_TOU_PEAK_OFF)
-
-    def _tou_peak_edge(self, mode: str, context: str) -> float | None:
-        """The ``mode`` edge of the band a high-cost period gives now when that band's context is ``context``."""
-        ae = getattr(self, "automation_engine", None)
-        c = getattr(self, "_current_classification", None)
-        now = dt_util.now()
-        peak = self._tou_peak_now(now)
-        if c is None or not peak.covers(now):
-            return None
-        try:
-            band = resolve_active_band(
-                c,
-                self.config,
-                occupancy_mode=self._occupancy_mode,
-                now=now,
-                # Part C: Off reaches Away / Vacation too, past their widened edge (#899), as the engine arms it
-                tou_expansion_f=(
-                    getattr(self, "_tou_av_window", TOU_AV_INACTIVE).expansion_f  # the coordinator owns it (#1443)
-                    if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
-                    else 0.0
-                ),
-                stopped_early=ae is not None and ae.stop_early_active(now) is True,
-                tou_peak=peak,
-                # The hold the engine arms now (#1985): a "When away" Off hold reads as its own line, not this one
-                safety_hold=self._engine_safety_hold_now(now),
-            )
-        except Exception:  # noqa: BLE001 - Status falls back to the plain high-cost line
-            return None
-        if getattr(band, "context", "") != context:
-            return None
-        return float(band.floor if mode == "heat" else band.ceiling)
-
-    def _format_tou_ends(self, schedule_start: datetime | None) -> str | CodedText:
-        """Format the TOU pre-conditioning window's end (the schedule's own start instant)
-        as " (ends H:MM AM)", same convention as _format_grace_remaining(). Returns "" if
-        unavailable — never raises."""
-        if not isinstance(schedule_start, datetime):
-            return ""
-        return CodedText("ends", i18n.Msg("status.part.ends", t=_clock_time(schedule_start)))
 
     def _grace_status_detail(self, ae: AutomationEngine) -> str | CodedText:
         """Status-card grace detail: ' — <cause>' plus ' — <duration> (ends HH:MM)' (Issues #625/#860/#1095).
@@ -27925,7 +22378,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Issue #1983: the thermostat in use stopped responding; under Right away the other one takes over when the
         # wait ends (a real step Climate Advisor takes; the deadline is the wait's own timer, not a literal time).
-        _takeover = self._backup_takeover_at(now)
+        _takeover = self.sources.takeover_at(now)
         if _takeover is not None:
             _bank_cand.append(
                 (_takeover[0], i18n.Msg("status.next_automation.heat_source_takeover", other=_takeover[1]))
@@ -28097,9 +22550,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # pre-conditioning has already started (once phase == PRECONDITIONING,
         # precondition_start <= now by the resolver's own definition), so no separate
         # phase check is needed. Pure consumer of Phase 2's already-cached
-        # self._tou_phase_resolution — zero new resolution logic, same DRY shape as the
+        # self.tou.phase — zero new resolution logic, same DRY shape as the
         # Status-card wiring above.
-        _tou_next = getattr(self, "_tou_phase_resolution", None)
+        _tou_next = self.tou.phase
         if (
             _tou_next is not None
             and _svc.serves(getattr(_tou_next, "mode", None))
@@ -28599,7 +23052,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             sensor_ids=_shown_sensor_ids,
             raw_log=log_entries,
         )
-        _emitter_block = self.emitter_chart_series(
+        _emitter_block = self.emitter.chart_series(
             now=now,
             start=_window_end - CHART_RANGE_DAYS.get(range_str, 1.0) * 86400.0,
             end=_window_end,
@@ -28752,7 +23205,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     _hvac_mode_by_ts,
                     _nv_hysteresis,
                     self.config,
-                    tou_precondition_window=self._tou_precondition_window_tuple(),
+                    tou_precondition_window=self.tou.bank_window(),
                 )
             ]
 
@@ -29153,8 +23606,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         return {
             "automation_enabled": self._automation_enabled,
             "thermal_learning": self.thermal_learning_status(),  # Issue #1545 (diagnostics download, Debug tab)
-            "heat_source_learning": self.heat_source_learning_status(),  # Issue #1546 (part 2); None: one thermostat
-            "source_outage": self._source_outage_debug(),  # Issue #1983; None: one thermostat
+            "heat_source_learning": self.source_learning.status(),  # Issue #1546 (part 2); None: one thermostat
+            "source_outage": self.sources.outage_debug(),  # Issue #1983; None: one thermostat
             "promise_summary": self._promise_summary(),
             "occupancy_mode": self._occupancy_mode,
             "paused_by_door": ae.is_paused_by_door,
@@ -29384,12 +23837,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         Idempotent with ``async_shutdown``: the runtime flush resets the on-since time to now, so a later flush adds
         only the seconds since; the saves are atomic rewrites of the same state. Each step is guarded on its own, so
         one failure cannot stop the others or raise into HA's stop."""
-        self._cycle_cancel_refit()  # Issue #1722: a worker refit holds the cycle lock the cycle save below waits on
+        self.cycles.cancel_refit()  # Issue #1722: a worker refit holds the cycle lock the cycle save below waits on
         self._v4_cancel_fit()  # Issue #1722: a v4 fit or replay worker is killed now, not left to HA's final cancel
         steps: list[tuple[str, Any]] = [
             ("runtime and state", self._persist_runtime_and_state),
             ("chart log", self._persist_chart_log),
-            ("heat/cool cycles", self._persist_cycles),
+            ("heat/cool cycles", self.cycles.persist),
             ("v4 archive", self._v4_flush_on_shutdown),
             ("diagnostics", functools.partial(self._persist_shutdown_diagnostics, kind=SHUTDOWN_KIND_HA_STOP)),
         ]
@@ -29451,7 +23904,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if getattr(self, "_ha_stopping", False) is not True:
             await self._release_command_adjustments("unload")
         self._shut_down = True
-        self._cycle_cancel_refit()  # before ``_persist_cycles`` waits on the cycle lock the refit holds
+        self.cycles.cancel_refit()  # before ``cycles.persist`` waits on the cycle lock the refit holds
         engine = getattr(self, "automation_engine", None)
         if engine is not None:
             engine.latch_shutdown()
@@ -29468,7 +23921,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # _flush_hvac_runtime() so an in-progress fan_only session isn't lost on shutdown.
             await self._persist_runtime_and_state()
             await self._persist_chart_log()  # Issue #1438: event rows since the last 30-minute save
-            await self._persist_cycles()  # Issue #1512: the open cycle's pre-restart part
+            await self.cycles.persist()  # Issue #1512: the open cycle's pre-restart part
             await self._v4_flush_on_shutdown()
         finally:
             # Issue #1102: release always runs, even if a save above raised.
@@ -29481,10 +23934,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Cancel any pending occupancy away setback timer
             self._cancel_occupancy_away_timer()
             self._cancel_occupancy_toggle_confirm()  # Issue #1739: no late mode change after unload/reload
-            # Issue #899: cancel any pending TOU away/vacation T_start guard timer
-            self._cancel_tou_av_stop_timer()
-            self._cancel_tou_home_end_timer()  # Issue #1405: the Home/Guest mirror
-            self._cancel_tou_peak_timer()  # Issue #1984: the high-cost period edge timer
 
             # Cancel any pending debounce timers
             for cancel in self._door_open_timers.values():
@@ -29496,8 +23945,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # (F3 occupancy listeners, F4 fan-remote burst, F5 pre-cool trigger; F1/F2/F8
             # handles are in _unsub_listeners below).
             self._unsubscribe_occupancy_listeners()
-            self._unsubscribe_tou_condition_listeners()  # Issue #1565
-            self._stop_tou_hours()  # Issue #891
             self._comfort_period_watch.stop()  # Issue #2004
             self._cancel_fan_remote_burst(reason="shutdown")
             self._cancel_pre_cool_trigger()

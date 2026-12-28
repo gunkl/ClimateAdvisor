@@ -539,8 +539,8 @@ def _current_hold_payload(coordinator: Any) -> dict | None:
 
 
 def _away_off_warnings_payload(coordinator: Any) -> list[dict]:
-    """``coordinator.away_off_warnings()`` as message wires (Issue #1985), empty when there is nothing to warn about."""
-    fn = getattr(coordinator, "away_off_warnings", None)
+    """``coordinator.away_off.warnings()`` as message wires (Issue #1985), empty when there is nothing to warn about."""
+    fn = getattr(getattr(coordinator, "away_off", None), "warnings", None)
     try:
         out = fn() if callable(fn) else None
     except Exception:  # noqa: BLE001 - a display field never breaks the status body
@@ -549,9 +549,9 @@ def _away_off_warnings_payload(coordinator: Any) -> list[dict]:
     return [m.to_wire() for m in out] if isinstance(out, list) else []
 
 
-def _live_status_payload(coordinator: Any, method: str) -> dict | None:
-    """``coordinator.<method>()`` read live, or None when unavailable (a dict only)."""
-    fn = getattr(coordinator, method, None)
+def _live_status_payload(owner: Any, method: str) -> dict | None:
+    """``owner.<method>()`` (the coordinator or one of its parts) read live, or None when unavailable (a dict only)."""
+    fn = getattr(owner, method, None)
     try:
         out = fn() if callable(fn) else None
     except Exception:  # noqa: BLE001 - a display field never breaks the status body
@@ -610,8 +610,8 @@ def _thermal_learning_payload(coordinator: Any) -> dict | None:
 
 
 def _fireplace_payload(coordinator: Any) -> dict | None:
-    """``coordinator.fireplace_status()`` (Issue #1545), read live, or None (no fireplace, or unavailable)."""
-    return _live_status_payload(coordinator, "fireplace_status")
+    """``coordinator.fireplace.status()`` (Issue #1545), read live, or None (no fireplace, or unavailable)."""
+    return _live_status_payload(getattr(coordinator, "fireplace", None), "status")
 
 
 class ClimateAdvisorStatusView(HomeAssistantView):
@@ -1954,8 +1954,8 @@ class ClimateAdvisorEnginesView(HomeAssistantView):
             if hasattr(coordinator, "v4_model_summary"):
                 status["v4"] = coordinator.v4_model_summary()
             # Issue #1775: the radiator / underfloor model in shadow, only for a radiators / underfloor zone
-            if hasattr(coordinator, "emitter_model_summary"):
-                emitter = coordinator.emitter_model_summary()
+            if hasattr(coordinator, "emitter"):
+                emitter = coordinator.emitter.model_summary()
                 if emitter is not None:
                     status["emitter"] = emitter
             # The rates the decisions read now and where each comes from (the rows above are v3's learned values)

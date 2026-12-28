@@ -75,7 +75,7 @@ def test_ids_labels_and_files_are_unchanged() -> None:
     )
     assert [(e.fit_running_attr, e.store_attr, e.model_attr) for e in (pe.V4Engine(), pe.EmitterEngine())] == [
         ("_v4_fit_running", "_v4_store", "v4_model"),
-        ("_emitter_fit_running", "_emitter_store", "model"),
+        ("emitter.fit_running", "emitter.store", "model"),
     ]
     assert (pe.V4Engine.emitter_aware, pe.EmitterEngine.emitter_aware) == (False, True)
 
@@ -124,7 +124,7 @@ def test_the_registry_reads_engine_attributes_not_ids(fake_v5: _FakeV5) -> None:
 
 def test_a_fitting_flag_is_per_engine_and_v3_never_fits() -> None:
     em_cfg = {"primary_engine": "emitter", "heating_system": "radiators"}
-    src = SimpleNamespace(_v4_fit_running=False, _emitter_fit_running=True)
+    src = SimpleNamespace(emitter=SimpleNamespace(fit_running=True), _v4_fit_running=False)
     assert pe.engine_state(src, em_cfg)["fitting"] is True
     assert pe.engine_state(src, {"primary_engine": "v4"})["fitting"] is False
     assert pe.engine_state(SimpleNamespace(_v4_fit_running=True), {"primary_engine": "v3"})["fitting"] is False

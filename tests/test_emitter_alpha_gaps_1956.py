@@ -74,16 +74,16 @@ def _cycle_coordinator(echo):
 
     coord = object.__new__(co.ClimateAdvisorCoordinator)
     coord.config = {"temp_unit": "fahrenheit", "learning_enabled": True, "climate_entity": ENTITY}
-    coord._cycle_recorder = CycleRecorder(True)
+    coord.cycles.recorder = CycleRecorder(True)
     coord.automation_engine = SimpleNamespace(
         overcool_adjustment_echo=echo, _fan_active=False, _fan_override_active=False, _natural_vent_active=False
     )
     coord._last_outdoor_temp = 30.0
     coord._any_sensor_open = lambda: False
-    coord._cycle_indoor_f = lambda: 67.8
+    coord.cycles.indoor_f = lambda: 67.8
     coord._primary_indoor_entity = lambda: ENTITY
     closed: list[dict] = []
-    coord._cycle_collect = closed.extend
+    coord.cycles._collect = closed.extend
     return coord, closed
 
 
@@ -104,19 +104,19 @@ def _drive(coord, frozen_now, *, dual=False):
         frozen_now(T0 + timedelta(minutes=minutes))
 
     at(0)
-    coord._cycle_thermostat_event(_heat(68.0, "idle", dual=dual), _heat(68.0, "heating", dual=dual), False, True)
+    coord.cycles.thermostat_event(_heat(68.0, "idle", dual=dual), _heat(68.0, "heating", dual=dual), False, True)
     at(25)
-    coord._cycle_thermostat_event(_heat(68.0, "heating", dual=dual), _heat(67.0, "heating", dual=dual), True, True)
+    coord.cycles.thermostat_event(_heat(68.0, "heating", dual=dual), _heat(67.0, "heating", dual=dual), True, True)
     at(25.2)
-    coord._cycle_thermostat_event(_heat(67.0, "heating", dual=dual), _heat(67.0, "idle", dual=dual), True, False)
-    rec = coord._cycle_recorder
+    coord.cycles.thermostat_event(_heat(67.0, "heating", dual=dual), _heat(67.0, "idle", dual=dual), True, False)
+    rec = coord.cycles.recorder
     for m, temp in ((30, 68.1), (35, 68.4), (40, 68.5)):  # the stored heat keeps warming the room
         at(m)
         rec.reading((T0 + timedelta(minutes=m)).timestamp(), temp, ENTITY)
     at(42)
-    coord._cycle_thermostat_event(_heat(67.0, "idle", dual=dual), _heat(68.0, "idle", dual=dual), False, False)
+    coord.cycles.thermostat_event(_heat(67.0, "idle", dual=dual), _heat(68.0, "idle", dual=dual), False, False)
     at(50)
-    coord._cycle_thermostat_event(_heat(68.0, "idle", dual=dual), _heat(68.0, "heating", dual=dual), False, True)
+    coord.cycles.thermostat_event(_heat(68.0, "idle", dual=dual), _heat(68.0, "heating", dual=dual), False, True)
 
 
 @pytest.mark.parametrize("dual", [False, True])
@@ -143,10 +143,10 @@ def test_without_the_echo_the_limiter_cut_the_sample_and_lost_the_coast(frozen_n
 def test_a_real_setpoint_change_still_cuts(frozen_now):
     coord, _closed = _cycle_coordinator(lambda sp: sp == 67.0)
     frozen_now(T0)
-    coord._cycle_thermostat_event(_heat(68.0, "idle"), _heat(68.0, "heating"), False, True)
+    coord.cycles.thermostat_event(_heat(68.0, "idle"), _heat(68.0, "heating"), False, True)
     frozen_now(T0 + timedelta(minutes=10))
-    coord._cycle_thermostat_event(_heat(68.0, "heating"), _heat(64.0, "heating"), True, True)  # bedtime / occupant
-    assert coord._cycle_recorder._open["heat"].get("_sp") is not None
+    coord.cycles.thermostat_event(_heat(68.0, "heating"), _heat(64.0, "heating"), True, True)  # bedtime / occupant
+    assert coord.cycles.recorder._open["heat"].get("_sp") is not None
 
 
 # ── gap 2: the status payload's coast_adjusted ──────────────────────────────────────────────────────────────────

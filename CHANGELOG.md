@@ -3,10 +3,30 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.1.1] — 2026-12-28
+## [1.1.5] — 2026-12-28
 
 ### Changed
 - **#1943: Home Assistant's assistant answers more questions about leaving the house.** Say "It switches to away too soon" or "Don't turn the heat down for short errands" and it explains **Delay After Leaving**. Ask "What does Restarts below mean on the chart?" and it explains those lines.
+
+## [1.1.4] — 2026-12-28
+
+### Changed
+- **#2113: High-cost (time-of-use) periods have a place of their own in the code.** Nothing changes in how they work.
+
+## [1.1.3] — 2026-12-28
+
+### Changed
+- **#2113: Heating-run recording and the radiator / underfloor model have a place of their own in the code.** Nothing changes in how they work.
+
+## [1.1.2] — 2026-12-28
+
+### Changed
+- **#2113: the choice between two thermostats, the backup takeover and restarting a thermostat that is off while you're away have a place of their own in the code.** Nothing changes in how they work.
+
+## [1.1.1] — 2026-12-28
+
+### Changed
+- **#2113: the fireplace's rules, notices and blower control have a place of their own in the code.** Nothing changes in how they work.
 
 ## [1.1.0] — 2026-12-28
 

@@ -207,13 +207,13 @@ def test_the_warning_names_the_biggest_own_cost_when_it_could_explain_the_lag(ca
     m = SelfMeasure()
     for i in range(10):
         m.record_loop_cost("timeline build", 0.060)
-        m.record_job("coordinator.Coordinator._cycle_judge._job", 1.5)  # the biggest, thread CPU 1500 ms
+        m.record_job("cycle_recording_live.CycleRecordingLive._judge._job", 1.5)  # the biggest, thread CPU 1500 ms
         for _ in range(60):
             m.add_lag(0.200)
         m.evaluate(T0 + 60.0 * i)
     (rec,) = _records(caplog, logging.WARNING)
     text = rec.getMessage()
-    assert "biggest recent cost: executor job coordinator.Coordinator._cycle_judge._job 1500 ms CPU" in text
+    assert "biggest recent cost: executor job cycle_recording_live.CycleRecordingLive._judge._job 1500 ms CPU" in text
     assert "elsewhere" not in text
 
 

@@ -146,7 +146,7 @@ def _make_full_chart_coord(*, daily_forecast_full: list[dict] | None, temp_unit:
     coord._occupancy_mode = "home"
     coord._hourly_forecast_temps = _real_48h_forecast()
     coord._daily_forecast_full = daily_forecast_full
-    coord._tou_phase_resolution = None
+    coord.tou._phase = None
     coord._pre_cool_trigger_dt = None
     coord._pre_cool_target = None
     coord._last_predicted_indoor = []
@@ -186,9 +186,6 @@ def _make_full_chart_coord(*, daily_forecast_full: list[dict] | None, temp_unit:
     )
     coord._compute_pre_cool_trigger_time = types.MethodType(
         ClimateAdvisorCoordinator._compute_pre_cool_trigger_time, coord
-    )
-    coord._tou_precondition_window_tuple = types.MethodType(
-        ClimateAdvisorCoordinator._tou_precondition_window_tuple, coord
     )
     coord._stabilize_nat_vent_cutoff_reason = types.MethodType(
         ClimateAdvisorCoordinator._stabilize_nat_vent_cutoff_reason, coord

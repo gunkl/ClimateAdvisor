@@ -504,9 +504,9 @@ def test_one_thermostat_coordinator_watches_only_the_main_thermostat():
     coord, hass, scheduler, _ = build_headless_coordinator(
         config=_CFG, climate_entity=MAIN, start_time=NOW, skip_startup_coalesce=True
     )
-    assert coord._source_router() is None
+    assert coord.sources.router is None
     assert coord._control_climate_entity() == MAIN
-    assert coord._second_source_running() is False
+    assert coord.source_learning.second_running() is False
 
 
 def test_manual_change_on_the_source_not_in_use_gets_grace():
@@ -528,7 +528,7 @@ def test_own_off_echo_on_the_left_source_is_not_a_manual_change():
     coord, hass, scheduler, _ = _coordinator(main="heat")
     engine = coord.automation_engine
     with scheduler.installed():
-        coord.apply_heat_source("second")
+        coord.sources.apply_heat_source("second")
         scheduler.advance_by(5)
     assert hass.states.get(MAIN).state == "off"
     assert not engine.source_router.in_grace(MAIN, scheduler.now())
@@ -541,13 +541,13 @@ def test_selector_change_applies_live_and_moves_the_job():
         asyncio.run(engine._set_temperature(69.0, reason="t", mode="heat"))
         scheduler.advance_by(1)
         n = len(hass.action_log)
-        assert coord.apply_heat_source("second") is True
-        assert coord.apply_heat_source("second") is False  # unchanged: nothing more
+        assert coord.sources.apply_heat_source("second") is True
+        assert coord.sources.apply_heat_source("second") is False  # unchanged: nothing more
         scheduler.advance_by(5)
     calls = _calls(hass, n)
     assert calls.count(("set_hvac_mode", MAIN, "off", None)) == 1
     assert ("set_hvac_mode", SECOND, "heat", None) in calls
-    assert coord.heat_source_setting() == "second" and coord.config["heat_source"] == "second"
+    assert coord.sources.heat_source_setting() == "second" and coord.config["heat_source"] == "second"
 
 
 def test_async_set_heat_source_writes_the_entry_then_applies():
@@ -557,11 +557,11 @@ def test_async_set_heat_source_writes_the_entry_then_applies():
     hass.config_entries = MagicMock()
     hass.config_entries.async_get_entry.return_value = entry
     with scheduler.installed():
-        asyncio.run(coord.async_set_heat_source("both"))
+        asyncio.run(coord.sources.async_set_heat_source("both"))
         scheduler.advance_by(5)
     hass.config_entries.async_update_entry.assert_called_once()
     assert hass.config_entries.async_update_entry.call_args.kwargs["data"]["heat_source"] == "both"
-    assert coord.heat_source_setting() == "both"
+    assert coord.sources.heat_source_setting() == "both"
 
 
 def test_unavailable_lead_fails_over_after_confirmation_and_notifies_once():
@@ -614,22 +614,22 @@ def test_learning_is_masked_while_the_second_source_heats():
 def test_auto_reporting_second_source_is_credited_by_the_mode_it_was_left_in_whatever_the_selection():
     # The thermostat shows a mode but no heating / idle report (Netatmo "auto", #1756)
     coord, hass, scheduler, _ = _coordinator(selection="second", sec="auto", sec_attrs={"hvac_action": "auto"})
-    assert coord._second_source_running() is True
+    assert coord.source_learning.second_running() is True
     assert "second_source" in coord.learning_exclusion()
     coord.config["heat_source"] = "main"  # what runs counts, not the selector (a failover, cooling, a hand change)
-    assert coord._second_source_running() is True
+    assert coord.source_learning.second_running() is True
     router = coord.automation_engine.source_router
     router.note_sent(SECOND, "off", scheduler.now())  # CA last sent it Off: not credited
-    assert coord._second_source_running() is False
+    assert coord.source_learning.second_running() is False
     router.start_grace(SECOND, scheduler.now(), 60, mode="heat")  # then the user set it to heat by hand
-    assert coord._second_source_running() is True
+    assert coord.source_learning.second_running() is True
 
 
 def test_a_second_source_reporting_nothing_under_main_is_credited_by_the_last_command():
     coord, hass, scheduler, _ = _coordinator(sec="heat")
     router = coord.automation_engine.source_router
     router.note_sent(SECOND, "heat", scheduler.now())
-    assert coord._second_source_running() is True  # no hvac_action at all: the last command was heat
+    assert coord.source_learning.second_running() is True  # no hvac_action at all: the last command was heat
 
 
 def test_a_boiler_switched_on_by_hand_while_second_is_selected_teaches_the_boiler_not_the_split():
@@ -638,14 +638,14 @@ def test_a_boiler_switched_on_by_hand_while_second_is_selected_teaches_the_boile
     coord, hass, scheduler, _ = _coordinator(selection="second", sec="heat", sec_attrs={"hvac_action": "idle"})
     engine = coord.automation_engine
     assert engine.climate_entity == SECOND
-    assert coord._second_source_running() is False
+    assert coord.source_learning.second_running() is False
     with scheduler.installed():
         hass.states.async_set(MAIN, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "heating"})
         scheduler.advance_by(1)
-    assert coord._second_source_running() is False
+    assert coord.source_learning.second_running() is False
     assert "second_source" not in coord.learning_exclusion()
-    assert coord._source_learning.runs.running("main") == "heat"
-    assert coord._chart_source_entity() == MAIN  # the chart row records the boiler's run and setpoint
+    assert coord.source_learning.store.runs.running("main") == "heat"
+    assert coord.sources.chart_entity() == MAIN  # the chart row records the boiler's run and setpoint
 
 
 def test_main_switched_on_by_hand_with_main_selected_and_the_job_off_learns_from_its_own_run():
@@ -656,22 +656,22 @@ def test_main_switched_on_by_hand_with_main_selected_and_the_job_off_learns_from
         hass.states.async_set(MAIN, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "heating"})
         scheduler.advance_by(1)
     assert router.initialized and router.active == ()
-    assert coord._second_source_running() is False, "main's own run is masked out of its own learning"
+    assert coord.source_learning.second_running() is False, "main's own run is masked out of its own learning"
     assert "second_source" not in coord.learning_exclusion()
 
 
 def test_second_source_off_or_unavailable_is_never_running():
     coord, hass, scheduler, _ = _coordinator(selection="both", sec="off", sec_attrs={"hvac_action": "heating"})
-    assert coord._second_source_running() is False
+    assert coord.source_learning.second_running() is False
     with scheduler.installed():
         hass.states.async_set(SECOND, "unavailable", {})
-    assert coord._second_source_running() is False
+    assert coord.source_learning.second_running() is False
 
 
 def test_dispatch_routes_lead_events_to_the_thermostat_handler():
     coord, hass, scheduler, _ = _coordinator(selection="second", sec="heat")
     coord._async_thermostat_changed = AsyncMock()
-    coord._async_other_source_changed = AsyncMock()
+    coord.sources._async_other_changed = AsyncMock()
     lead = coord.automation_engine.climate_entity
     other = MAIN if lead == SECOND else SECOND
     for entity in (lead, other):
@@ -682,9 +682,9 @@ def test_dispatch_routes_lead_events_to_the_thermostat_handler():
                 "new_state": SimpleNamespace(state="heat"),
             }
         )
-        asyncio.run(coord._async_source_state_changed(ev))
+        asyncio.run(coord.sources._async_state_changed(ev))
     assert coord._async_thermostat_changed.await_count == 1
-    assert coord._async_other_source_changed.await_count == 1
+    assert coord.sources._async_other_changed.await_count == 1
 
 
 # ---------------------------------------------------------------------------------------- select platform, Settings
@@ -692,8 +692,8 @@ def test_dispatch_routes_lead_events_to_the_thermostat_handler():
 
 def _entry(data: dict) -> SimpleNamespace:
     coordinator = MagicMock()
-    coordinator.heat_source_setting.return_value = "second"
-    coordinator.async_set_heat_source = AsyncMock()
+    coordinator.sources.heat_source_setting.return_value = "second"
+    coordinator.sources.async_set_heat_source = AsyncMock()
     return SimpleNamespace(entry_id="zone1", title="Living Room", data=data, runtime_data=coordinator)
 
 
@@ -735,7 +735,7 @@ def test_select_option_saves_through_the_coordinator():
     ent = select_platform.ClimateAdvisorHeatSourceSelect(entry.runtime_data, entry)
     ent.async_write_ha_state = MagicMock()
     asyncio.run(ent.async_select_option("both"))
-    entry.runtime_data.async_set_heat_source.assert_awaited_once_with("both")
+    entry.runtime_data.sources.async_set_heat_source.assert_awaited_once_with("both")
     ent.async_write_ha_state.assert_called_once()
 
 
@@ -767,7 +767,7 @@ def test_update_listener_applies_a_saved_heat_source():
     coordinator = MagicMock()
     entry = SimpleNamespace(data={"heat_source": "both"}, runtime_data=coordinator)
     asyncio.run(_async_apply_schedule_times(MagicMock(), entry))
-    coordinator.apply_heat_source.assert_called_once_with("both")
+    coordinator.sources.apply_heat_source.assert_called_once_with("both")
 
 
 def test_heat_source_alone_is_a_live_setting():
@@ -902,7 +902,7 @@ def test_the_zone_action_sees_the_split_cooling_while_a_heat_only_boiler_leads()
         scheduler.advance_by(1)
     assert engine.zone_hvac_action() == "cooling"
     assert engine._live_hvac_action() == "cooling"
-    assert coord._running_source_state() is hass.states.get(SECOND)
+    assert coord.sources.running_state() is hass.states.get(SECOND)
     assert engine._source_capabilities().supports_cool
 
 
@@ -939,8 +939,8 @@ def test_the_carried_setpoint_is_the_comfort_target_without_the_remote_offset():
 
 def test_the_takeover_notice_is_sent_once_per_outage():
     coord, hass, scheduler, _ = _coordinator(main="heat")
-    coord._async_reroute_heat_sources = AsyncMock(return_value=True)
-    check = coord._async_source_failover_check(MAIN)
+    coord.sources.async_reroute = AsyncMock(return_value=True)
+    check = coord.sources._failover_check(MAIN)
     with scheduler.installed():
         hass.states.async_set(MAIN, "unavailable", {})
         scheduler.advance_by(1)
@@ -1589,12 +1589,12 @@ def test_the_coordinator_circulates_with_a_forced_air_second_thermostat():
     coord, hass, scheduler, _ = _coordinator(selection="main")
     coord.config.update({"heating_system": "radiators", "second_heating_system": "forced_air"})
     coord.config["fireplace_room_sensor"] = "sensor.fire_room"
-    coord._fireplace_room_entity = lambda: "sensor.fire_room"
-    assert coord._fireplace_circulation_possible() is True
+    coord.fireplace._room_entity = lambda: "sensor.fire_room"
+    assert coord.fireplace._circulation_possible() is True
     hass.states.async_set(SECOND, "off", {"hvac_modes": SPLIT_MODES, "fan_modes": ["auto", "on"], "fan_mode": "on"})
-    assert coord._fireplace_blower_live_on() is True  # the split's blower, not the boiler's
+    assert coord.fireplace._blower_live_on() is True  # the split's blower, not the boiler's
     coord.config["second_heating_system"] = "radiators"
-    assert coord._fireplace_circulation_possible() is False
+    assert coord.fireplace._circulation_possible() is False
 
 
 def test_cooling_stays_locked_during_a_fire_on_the_other_source():
@@ -1755,9 +1755,9 @@ def test_a_reload_keeps_a_running_grace_and_arms_its_end_and_drops_an_expired_on
         hass.data[f"{DOMAIN}_source_grace"] = {
             "zone1": {MAIN: now + timedelta(minutes=10), "climate.gone": now - timedelta(minutes=1)}
         }
-        coord._adopt_source_grace()
+        coord.sources._adopt_grace()
         assert router.in_grace(MAIN, now)
-        assert MAIN in coord._source_grace_timers and "climate.gone" not in coord._source_grace_timers
+        assert MAIN in coord.sources._grace_timers and "climate.gone" not in coord.sources._grace_timers
         assert "climate.gone" not in hass.data[f"{DOMAIN}_source_grace"]["zone1"]  # an ended grace is forgotten
 
 

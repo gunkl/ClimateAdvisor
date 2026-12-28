@@ -281,11 +281,11 @@ def emitter_model_from_spec(spec: dict) -> dict:
 def pin_scenario_emitter_model(coordinator: Any, spec: dict) -> None:
     """Install the scenario's fitted radiator / underfloor model and keep it for the whole run (Issue #1775): the
     counterpart of ``pin_scenario_v4_model`` for a zone whose primary engine is the emitter model."""
-    store = getattr(coordinator, "_emitter_store", None)
+    store = getattr(getattr(coordinator, "emitter", None), "store", None)
     if store is None:
         return
     store.model = emitter_model_from_spec(spec)
-    coordinator._emitter_start_fit = lambda *_a, **_k: False  # noqa: SLF001 - the pinned model is not refitted
+    coordinator.emitter.start_fit = lambda *_a, **_k: False  # noqa: SLF001 - the pinned model is not refitted
 
 
 def pin_scenario_thermal_model(coordinator: Any, model: dict) -> None:
@@ -468,9 +468,7 @@ def capture_next_action(coordinator: Any, engine: Any, scenario: dict) -> dict[s
         )
     # Issue #1230 R6 (X7): the time-of-use bank window the plan shows (the coordinator's resolved window), as HH:MM, so
     # a scenario can pin the exact start the surfaces quote against the time the thermostat is first told (additive).
-    _tw = (
-        coordinator._tou_precondition_window_tuple() if hasattr(coordinator, "_tou_precondition_window_tuple") else None
-    )
+    _tw = coordinator.tou.bank_window() if hasattr(coordinator, "tou") else None
     out["tou_window"] = (
         None
         if _tw is None

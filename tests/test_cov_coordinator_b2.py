@@ -17,6 +17,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from custom_components.climate_advisor import coordinator as _coord_mod
+from custom_components.climate_advisor import cycle_recording_live as _part_mod
 from custom_components.climate_advisor.const import (
     OBS_TYPE_HVAC_HEAT,
     OBS_TYPE_PASSIVE_DECAY,
@@ -30,6 +31,7 @@ from tests.test_thermal_observations import _FAKE_NOW, _make_dt_mock, _make_obs_
 
 ClimateAdvisorCoordinator = _coord_mod.ClimateAdvisorCoordinator
 _LOG = "custom_components.climate_advisor.coordinator"
+_PART_LOG = "custom_components.climate_advisor.cycle_recording_live"
 _DT = "custom_components.climate_advisor.coordinator.dt_util"
 
 
@@ -291,20 +293,7 @@ class TestRollingWindow:
 def _cycle_coord(*, recorder=True, learning_enabled=True):
     coord = object.__new__(ClimateAdvisorCoordinator)
     coord.config = {"learning_enabled": learning_enabled, "climate_entity": "climate.t"}
-    coord._cycle_recorder = MagicMock() if recorder else None
-    for name in (
-        "_cycles_enabled",
-        "_cycle_primary_is_v3",
-        "_cycle_collect",
-        "_cycle_flags",
-        "_cycle_reading",
-        "_cycle_tick",
-        "_cycle_gap",
-        "_cycle_sync_companion_listener",
-        "_cycle_unsub_companion",
-        "_cycle_process",
-    ):
-        setattr(coord, name, types.MethodType(getattr(ClimateAdvisorCoordinator, name), coord))
+    coord.cycles.recorder = MagicMock() if recorder else None
     return coord
 
 
@@ -312,60 +301,60 @@ class TestCycleWiring:
     def test_primary_engine_lookup_failure_reads_as_not_v3(self):
         coord = _cycle_coord()
         with patch.object(_coord_mod.prediction_engines, "primary_id", side_effect=KeyError("x")):
-            assert coord._cycle_primary_is_v3() is False
+            assert coord.cycles._primary_is_v3() is False
 
     def test_disabled_recorder_records_nothing(self):
         for coord in (_cycle_coord(recorder=False), _cycle_coord(learning_enabled=False)):
-            coord._cycle_collect = MagicMock()
-            coord._cycle_flags()
-            coord._cycle_reading()
-            coord._cycle_tick()
-            coord._cycle_gap("restart")
-            coord._cycle_sync_companion_listener()
-            coord._cycle_collect.assert_not_called()
+            coord.cycles._collect = MagicMock()
+            coord.cycles.flags()
+            coord.cycles.reading()
+            coord.cycles.tick()
+            coord.cycles.gap("restart")
+            coord.cycles._sync_companion_listener()
+            coord.cycles._collect.assert_not_called()
 
     def test_recorder_failures_never_escape(self, caplog):
         coord = _cycle_coord()
-        coord._cycle_flag_state = MagicMock(side_effect=RuntimeError("flags"))
+        coord.cycles._flag_state = MagicMock(side_effect=RuntimeError("flags"))
         coord._primary_indoor_entity = MagicMock(side_effect=RuntimeError("entity"))
-        coord._cycle_recorder.gap.side_effect = RuntimeError("gap")
-        coord._cycle_outdoor = MagicMock(side_effect=RuntimeError("outdoor"))
-        with caplog.at_level(logging.DEBUG, logger=_LOG):
-            coord._cycle_flags()
-            coord._cycle_reading("sensor.x")
-            coord._cycle_tick()
-            coord._cycle_gap("unavailable")
+        coord.cycles.recorder.gap.side_effect = RuntimeError("gap")
+        coord.cycles._outdoor = MagicMock(side_effect=RuntimeError("outdoor"))
+        with caplog.at_level(logging.DEBUG, logger=_PART_LOG):
+            coord.cycles.flags()
+            coord.cycles.reading("sensor.x")
+            coord.cycles.tick()
+            coord.cycles.gap("unavailable")
         for msg in ("flags failed", "reading failed", "tick failed", "gap failed"):
             assert f"cycle recorder {msg}" in caplog.text
 
     def test_unscheduled_processing_is_dropped_cleanly(self, caplog):
         coord = _cycle_coord()
         coord._spawn = MagicMock(side_effect=RuntimeError("no loop"))
-        with caplog.at_level(logging.DEBUG, logger=_LOG):
-            coord._cycle_collect([{"mode": "heat"}])
+        with caplog.at_level(logging.DEBUG, logger=_PART_LOG):
+            coord.cycles._collect([{"mode": "heat"}])
         assert "cycle processing not scheduled (1 closed cycle(s) dropped)" in caplog.text
 
     def test_companion_listener_subscribes_and_survives_errors(self, caplog):
         coord = _cycle_coord()
         coord.hass = MagicMock()
-        coord._cycle_companion_wanted = MagicMock(return_value=("sensor.a",))
+        coord.cycles._companion_wanted = MagicMock(return_value=("sensor.a",))
         coord._zone_scoped_sync = lambda fn: fn
         unsub = MagicMock()
-        with patch.object(_coord_mod, "async_track_state_change_event", return_value=unsub) as track:
-            coord._cycle_sync_companion_listener()
+        with patch.object(_part_mod, "async_track_state_change_event", return_value=unsub) as track:
+            coord.cycles._sync_companion_listener()
         assert track.call_args.args[1] == ["sensor.a"]
-        assert coord._cycle_companion_unsub is unsub
-        assert coord._cycle_companion_entities == ("sensor.a",)
+        assert coord.cycles._companion_unsub is unsub
+        assert coord.cycles._companion_entities == ("sensor.a",)
         # shut down: no resubscribe
         coord._shut_down = True
-        coord._cycle_companion_wanted.return_value = ("sensor.b",)
-        coord._cycle_sync_companion_listener()
-        assert coord._cycle_companion_entities == ("sensor.a",)
+        coord.cycles._companion_wanted.return_value = ("sensor.b",)
+        coord.cycles._sync_companion_listener()
+        assert coord.cycles._companion_entities == ("sensor.a",)
         # a lookup failure is logged, never raised
         coord._shut_down = False
-        coord._cycle_companion_wanted.side_effect = RuntimeError("boom")
-        with caplog.at_level(logging.DEBUG, logger=_LOG):
-            coord._cycle_sync_companion_listener()
+        coord.cycles._companion_wanted.side_effect = RuntimeError("boom")
+        with caplog.at_level(logging.DEBUG, logger=_PART_LOG):
+            coord.cycles._sync_companion_listener()
         assert "companion listener sync failed" in caplog.text
 
 
@@ -373,32 +362,32 @@ class TestCycleProcess:
     def _coord(self):
         coord = _cycle_coord()
         _lock = asyncio.Lock()
-        coord._cycle_lock = lambda: _lock
-        coord._cycle_store = MagicMock()
-        coord._cycle_judge = AsyncMock(return_value=1)
-        coord._cycle_refit_due_modes = MagicMock(return_value=[])
-        coord._cycle_refit = AsyncMock()
-        coord._cycle_save_due = MagicMock(return_value=False)
+        coord.cycles._lock = lambda: _lock
+        coord.cycles.store = MagicMock()
+        coord.cycles._judge = AsyncMock(return_value=1)
+        coord.cycles._refit_due_modes = MagicMock(return_value=[])
+        coord.cycles._refit = AsyncMock()
+        coord.cycles._save_due = MagicMock(return_value=False)
         coord._executor_job = AsyncMock(return_value=True)
         coord.learning = MagicMock()
         return coord
 
     def test_fan_cycles_are_ignored_and_bare_coordinator_gets_pending(self):
         coord = self._coord()
-        asyncio.run(coord._cycle_process([{"mode": "fan"}, {"mode": "heat"}]))
-        coord._cycle_store.add.assert_called_once_with({"mode": "heat"})
-        assert coord._cycle_pending == {"heat": {"n": 1, "eligible": 1}}
+        asyncio.run(coord.cycles._process([{"mode": "fan"}, {"mode": "heat"}]))
+        coord.cycles.store.add.assert_called_once_with({"mode": "heat"})
+        assert coord.cycles._pending == {"heat": {"n": 1, "eligible": 1}}
         coord._executor_job.assert_not_awaited()
 
     def test_failure_keeps_previous_rates(self, caplog):
         coord = self._coord()
-        coord._cycle_judge.side_effect = RuntimeError("fit")
-        with caplog.at_level(logging.WARNING, logger=_LOG):
-            asyncio.run(coord._cycle_process([{"mode": "cool"}]))
+        coord.cycles._judge.side_effect = RuntimeError("fit")
+        with caplog.at_level(logging.WARNING, logger=_PART_LOG):
+            asyncio.run(coord.cycles._process([{"mode": "cool"}]))
         assert "Cycle model update failed" in caplog.text
 
     def test_cancellation_propagates(self):
         coord = self._coord()
-        coord._cycle_judge.side_effect = asyncio.CancelledError()
+        coord.cycles._judge.side_effect = asyncio.CancelledError()
         with pytest.raises(asyncio.CancelledError):
-            asyncio.run(coord._cycle_process([{"mode": "cool"}]))
+            asyncio.run(coord.cycles._process([{"mode": "cool"}]))

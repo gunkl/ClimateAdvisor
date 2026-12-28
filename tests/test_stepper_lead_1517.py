@@ -382,11 +382,11 @@ class TestCoordinatorSuppliesTheStepper:
             with (
                 patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now),
                 patch("custom_components.climate_advisor.coordinator.prediction_engines.control_stepper") as cs,
-                patch(f"custom_components.climate_advisor.coordinator.{name}") as resolver,
+                patch(f"custom_components.climate_advisor.time_of_use_live.{name}") as resolver,
             ):
                 cs.return_value = sentinel
                 resolver.return_value = None
-                coord._resolve_tou_schedule_state()
+                coord.tou.resolve()
             assert resolver.call_args.kwargs["house_stepper"] is sentinel, name
             cs.assert_called_with(coord, coord.config)
 

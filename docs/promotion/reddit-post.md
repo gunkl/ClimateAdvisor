@@ -14,7 +14,7 @@ Built a custom integration over the past several months that automates HVAC base
 **Highlights:**
 
 - Classifies each day (hot/warm/mild/cool/cold) from the forecast and picks a strategy — pre-cool before a hot day, natural ventilation on mild days, pre-heat before a cold snap
-- Occupancy-aware setbacks (home/away/vacation/guest), or heating off while nobody is home, stepping in at the temperatures you call safe. A heat pump can also be really off and restart only when the house gets too cold or too hot (this needs Home Assistant running)
+- Occupancy-aware setbacks (home/away/vacation/guest), or heating off while nobody is home, stepping in at the temperatures you call safe. A heat pump or AC can also be really off and restart only when the house gets too cold or too hot (this needs Home Assistant running)
 - Follows your week: comfort periods and a different wake-up and bedtime each day from your Home Assistant schedules, shown as a calendar. Say when you'll be back and it warms or cools the empty house ahead of time
 - Time-of-use: pre-heats or pre-cools before high-cost hours, then lowers or turns off heating and cooling during them. The hours can be fixed, or come from Nord Pool, Tibber, EMHASS, your PG&E plan or a calendar
 - Heating, cooling and fan runtime today per zone, with copy-ready examples for your daily and monthly cost

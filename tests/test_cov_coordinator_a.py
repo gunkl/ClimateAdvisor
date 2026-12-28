@@ -27,6 +27,8 @@ from custom_components.climate_advisor import briefing, i18n  # noqa: E402
 from custom_components.climate_advisor import coordinator as coord_mod  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.learning import DailyRecord, LearningState  # noqa: E402
+from custom_components.climate_advisor.scheduler import TOUPhase  # noqa: E402
+from custom_components.climate_advisor.time_of_use_live import TimeOfUseLive  # noqa: E402
 from tests.test_tou_away_vacation_coordinator import _build_coordinator as _build_tou_coordinator  # noqa: E402
 
 _MOD = "custom_components.climate_advisor.coordinator"
@@ -103,9 +105,9 @@ class TestModuleHelpers:
         assert requested == ["sensor_changed"]
 
     def test_tou_av_split_delta_none_and_fallback(self):
-        assert ClimateAdvisorCoordinator._tou_av_split_delta(None) is None
+        assert TimeOfUseLive._split_delta(None) is None
         res = SimpleNamespace(split_key=None, target=None, expansion_f=1.5)
-        assert ClimateAdvisorCoordinator._tou_av_split_delta(res) == 3.0
+        assert TimeOfUseLive._split_delta(res) == 3.0
 
 
 # ---------------------------------------------------------------------------------------------- restore state
@@ -114,6 +116,8 @@ def _restore_stub(persisted_state, **attrs):
     coord.hass = MagicMock()
     coord._executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
     coord.async_load_investigation_reports = AsyncMock()
+    coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
+    coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
     coord.config = {"climate_entity": "climate.thermostat"}
     coord.learning = MagicMock()
     coord.learning._state = LearningState()
@@ -242,12 +246,12 @@ class TestTouAwayVacationCycleSummary:
         coord.automation_engine._get_fan_runtime_minutes = MagicMock(return_value=2.0)
         coord._emit_event = MagicMock()
         with patch(f"{_MOD}.dt_util.now", return_value=datetime(2026, 1, 5, 17, 0)):
-            coord._resolve_tou_schedule_state()
-        assert coord._tou_av_window_was_active is True
+            coord.tou.resolve()
+        assert coord.tou._away_was_active is True
         coord._today_record.hvac_runtime_minutes = 55.0
         coord.automation_engine._get_fan_runtime_minutes.return_value = 12.0
         with patch(f"{_MOD}.dt_util.now", return_value=datetime(2026, 1, 5, 20, 30)):
-            coord._resolve_tou_schedule_state()
+            coord.tou.resolve()
         summary = [c for c in coord._emit_event.call_args_list if c.args[0] == "tou_precondition_cycle_summary"]
         assert len(summary) == 1
         payload = summary[0].args[1]
@@ -255,30 +259,30 @@ class TestTouAwayVacationCycleSummary:
         assert payload["whf_runtime_minutes"] == 10.0
         assert payload["hvac_ran_during_window"] is True
         assert payload["schedule_id"] == "s1"
-        assert coord._tou_av_cycle_start_hvac_runtime is None
+        assert coord.tou._away_hvac_start is None
 
     def test_no_engine_skips_engine_push(self):
         coord = _build_tou_coordinator("home")
         coord.automation_engine = None
         with patch(f"{_MOD}.dt_util.now", return_value=datetime(2026, 1, 5, 21, 0)):
-            coord._sync_tou_away_vacation_state()
-        assert coord._tou_av_window_was_active is False
+            coord.tou._sync_away()
+        assert coord.tou._away_was_active is False
 
     def test_fire_window_start_vacation_and_no_engine(self):
         coord = _build_tou_coordinator("vacation")
         coord.automation_engine.handle_occupancy_vacation = AsyncMock()
         coord._push_tou_bank_card_status = MagicMock()
         with patch(f"{_MOD}.dt_util.now", return_value=datetime(2026, 1, 5, 16, 0)):
-            asyncio.run(coord._fire_tou_av_window_start("vacation"))
+            asyncio.run(coord.tou._fire_away_start("vacation"))
         coord.automation_engine.handle_occupancy_vacation.assert_awaited_once()
         coord.automation_engine = None
-        asyncio.run(coord._fire_tou_av_window_start("away"))  # no engine: returns quietly
+        asyncio.run(coord.tou._fire_away_start("away"))  # no engine: returns quietly
         assert coord._push_tou_bank_card_status.call_count == 1
 
     def test_window_in_progress_naive_vs_aware_is_false(self):
         coord = _coord()
         res = SimpleNamespace(schedule_start=datetime(2026, 1, 5, 16, 0), window_end=datetime(2026, 1, 5, 20, 0))
-        assert coord._tou_window_in_progress(res, datetime(2026, 1, 5, 17, 0, tzinfo=UTC)) is False
+        assert coord.tou._in_progress(res, datetime(2026, 1, 5, 17, 0, tzinfo=UTC)) is False
 
 
 # ---------------------------------------------------------------------------------------------- overrides and timers
@@ -336,10 +340,11 @@ class TestStuckGraceAndTimers:
 
     def test_unsubscribe_tou_condition_listeners(self):
         unsub = MagicMock()
-        coord = _coord(_unsub_tou_condition=[unsub])
-        coord._unsubscribe_tou_condition_listeners()
+        coord = _coord()
+        coord.tou._unsub_conditions = [unsub]
+        coord.tou._unwatch_conditions()
         unsub.assert_called_once()
-        assert coord._unsub_tou_condition == []
+        assert coord.tou._unsub_conditions == []
 
 
 # ---------------------------------------------------------------------------------------------- investigation reports
@@ -552,18 +557,18 @@ class TestDisplaySurfacesNeverRaise:
         res = SimpleNamespace(expansion_f=3.0, schedule_start=_NOW, window_end=_NOW + timedelta(hours=4))
         band = [{"ts": "garbage", "lower": 60.0, "upper": 80.0}]
         coord = _coord(
-            _tou_phase_resolution=res,
             _current_classification=SimpleNamespace(hvac_mode="cool"),
             _occupancy_mode="away",
         )
+        coord.tou._phase = res
         assert coord._chart_widened_band(band, _NOW) is band
 
     def test_chart_bank_band_guards(self):
         band = [{"ts": _NOW.isoformat(), "lower": 70.0, "upper": 76.0}]
         coord = _coord()
-        coord._tou_precondition_window_tuple = MagicMock(return_value=(None, None, 72.0, "cool"))
+        coord.tou.bank_window = MagicMock(return_value=(None, None, 72.0, "cool"))
         assert coord._chart_bank_band(_NOW, None, None, band) is band
-        coord._tou_precondition_window_tuple = MagicMock(return_value=(_NOW, _NOW + timedelta(hours=1), 72.0, "cool"))
+        coord.tou.bank_window = MagicMock(return_value=(_NOW, _NOW + timedelta(hours=1), 72.0, "cool"))
         coord._build_target_band_for = MagicMock(return_value=[{"ts": "bad", "lower": 70.0, "upper": 76.0}])
         coord.current_hold = MagicMock(return_value=None)
         assert coord._chart_bank_band(_NOW, None, None, [{"ts": "bad", "lower": 70.0}]) == [
@@ -572,7 +577,7 @@ class TestDisplaySurfacesNeverRaise:
 
     def test_chart_bank_band_hour_without_base_is_kept(self):
         coord = _coord()
-        coord._tou_precondition_window_tuple = MagicMock(return_value=(_NOW, _NOW + timedelta(hours=1), 72.0, "cool"))
+        coord.tou.bank_window = MagicMock(return_value=(_NOW, _NOW + timedelta(hours=1), 72.0, "cool"))
         coord._build_target_band_for = MagicMock(return_value=[])
         coord.current_hold = MagicMock(return_value=None)
         band = [{"ts": _NOW.isoformat(), "lower": 70.0, "upper": 76.0}]
@@ -583,31 +588,33 @@ class TestTouNaiveAwareGuards:
     """A naive/aware clock mix (hand-edited schedule, odd provider) never raises out of the time-of-use code."""
 
     def test_freeze_split_not_frozen_on_clock_mix(self):
-        coord = _coord(_tou_av_frozen="old")
+        coord = _coord()
+        coord.tou._away_frozen = "old"
         res = SimpleNamespace(
             split_key=(1, 2, 3, 4, 5, 6),
             precondition_start=datetime(2026, 1, 5, 15, 0),
             window_end=datetime(2026, 1, 5, 20, 0),
             frozen=False,
         )
-        coord._freeze_tou_av_split(res, datetime(2026, 1, 5, 16, 0, tzinfo=UTC))
-        assert coord._tou_av_frozen is None
+        coord.tou._freeze_split(res, datetime(2026, 1, 5, 16, 0, tzinfo=UTC))
+        assert coord.tou._away_frozen is None
 
     def test_bank_in_force_clock_mix_is_none(self):
         res = SimpleNamespace(
-            phase=coord_mod.TOUPhase.PRECONDITIONING,
+            phase=TOUPhase.PRECONDITIONING,
             target=72.0,
             mode="cool",
             schedule_start=datetime(2026, 1, 5, 16, 0),
             precondition_start=datetime(2026, 1, 5, 14, 0),
         )
-        coord = _coord(_tou_phase_resolution=res)
-        assert coord._tou_bank_in_force(datetime(2026, 1, 5, 15, 0, tzinfo=UTC)) is None
+        coord = _coord()
+        coord.tou._phase = res
+        assert coord.tou.bank_in_force(datetime(2026, 1, 5, 15, 0, tzinfo=UTC)) is None
 
     def test_thermostat_holds_bank_unreadable(self):
         coord = _coord()
         coord.hass.states.get = MagicMock(return_value=None)
-        assert coord._thermostat_holds_tou_bank(SimpleNamespace(target=72.0)) is False
+        assert coord.tou._holds_bank(SimpleNamespace(target=72.0)) is False
 
 
 class TestCardPushes:

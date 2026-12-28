@@ -171,7 +171,7 @@ async def test_every_other_feature_only_when_configured_and_within_budget(make_h
             "sleep_indoor_sensor_active": True,
             "pending_suggestions": ["Lower the comfort target", "Close the windows earlier"],
         },
-        heat_source_setting=lambda: "second",
+        sources=SimpleNamespace(heat_source_setting=lambda: "second"),
         outdoor_air_blocks=lambda: ["humid_air", "outdoor_air"],
         nat_vent_fan_held=lambda: "humid_air",
         whole_house_fan_recommendation=lambda: WhfSignal(
@@ -278,14 +278,16 @@ async def test_partial_views_and_failures_leave_only_their_field_out(make_house,
     hass = house.hass
     stub = SimpleNamespace(
         data={},
-        fireplace_status=lambda: {
-            "on": True,
-            "whf": True,
-            "hold": False,
-            "circulating": True,
-            "room": 71.5,
-            "signal_unavailable": True,
-        },
+        fireplace=SimpleNamespace(
+            status=lambda: {
+                "on": True,
+                "whf": True,
+                "hold": False,
+                "circulating": True,
+                "room": 71.5,
+                "signal_unavailable": True,
+            }
+        ),
         ventilation_recommendation=lambda: VentilationRecommendation(False, "learning", None, None, None, None),
         thermal_learning_status=lambda: None,
         timeline_operations_lines=lambda lang=None: ["  • ", ""],
@@ -316,14 +318,14 @@ async def test_partial_views_and_failures_leave_only_their_field_out(make_house,
     # Issue #2072: the Fireplace Room Sensor is on the stove, and the heat alerts read another sensor
     stove = {"on": False, "hold": False, "room": None, "room_sensor_on_stove": True}
     for read, said in (("main", "main sensor"), ("room", "fireplace room's own sensor")):
-        stub.fireplace_status = lambda read=read: {**stove, "heat_alerts_read": read}
+        stub.fireplace.status = lambda read=read: {**stove, "heat_alerts_read": read}
         assert llm._describe(hass, entry, {})["fireplace"] == {
             "burning": False,
             "holds_heating": False,
             "room_sensor_on_stove": True,
             "heat_alerts_read": said,
         }
-    stub.fireplace_status = lambda: {**stove, "room": 71.5, "room_sensor_on_stove": False, "heat_alerts_read": "room"}
+    stub.fireplace.status = lambda: {**stove, "room": 71.5, "room_sensor_on_stove": False, "heat_alerts_read": "room"}
     assert llm._describe(hass, entry, {})["fireplace"] == {
         "burning": False,
         "holds_heating": False,

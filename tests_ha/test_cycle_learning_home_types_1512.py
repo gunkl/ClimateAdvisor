@@ -80,7 +80,7 @@ def _err(fit: dict, gross: float) -> float:
 
 def _no_phantom(house, mode: str) -> list[dict]:
     """Every stored cycle is a real run: none is a blower period on its own (2 min, rejected too short)."""
-    cycles = house.coordinator._cycle_store.cycles(mode)
+    cycles = house.coordinator.cycles.store.cycles(mode)
     assert cycles
     for c in cycles:
         if c["t_off"] is not None and c["cut"] is None:
@@ -252,7 +252,7 @@ async def test_a_thermostat_that_never_reports_runs(make_sim, mode) -> None:
     await house.advance(hours=8)
     coord = house.coordinator
     assert coord._today_record.hvac_runtime_minutes == 0.0
-    assert coord._cycle_store.cycles(mode) == []
+    assert coord.cycles.store.cycles(mode) == []
     assert coord.thermostat_action_notice() is None  # not before 3 days
     assert llm._no_report_problems(house.ca_entry) == []
     watch = coord._hvac_report_watch
@@ -270,4 +270,4 @@ async def test_a_thermostat_that_never_reports_runs(make_sim, mode) -> None:
     assert (
         problem["check"] == "thermostat_never_reports" and house.ca_entry.data["climate_entity"] in problem["problem"]
     )
-    assert coord._cycle_store.cycles(mode) == []
+    assert coord.cycles.store.cycles(mode) == []

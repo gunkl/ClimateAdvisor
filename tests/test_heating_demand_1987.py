@@ -181,14 +181,14 @@ def _coordinator(**kw):
         hd.CHECK_KEY: {"days": 7, "error_pts": 2.1, "flat_out_share": 0.0},
     }
     c = SimpleNamespace(
+        emitter=SimpleNamespace(store=SimpleNamespace(model=None)),
         config={"comfort_heat": 70.0, "comfort_cool": 76.0, "sleep_heat": 70.0, "sleep_cool": 76.0},
         current_classification=None,  # active_thresholds_for() then reads the configured edges
         _v4_store=SimpleNamespace(v4_model=model),
-        _emitter_store=SimpleNamespace(model=None),
         _last_outdoor_temp=30.0,
         _get_indoor_temp=lambda: 70.0,
         _any_sensor_settled_open=lambda: False,
-        _fireplace_session=lambda: SimpleNamespace(active=False),
+        fireplace=SimpleNamespace(burning=False),
         _v4_thermostat_modes_unknown=lambda: False,
         zone_service=lambda: zc.FULL_SERVICE,
     )
@@ -211,7 +211,7 @@ def test_radiators_read_their_own_model_whatever_plans_the_zone():
     c = _coordinator()
     c.config["heating_system"] = "radiators"
     assert _now(c).reason == hd.REASON_NO_MODEL
-    c._emitter_store.model = {**c._v4_store.v4_model, "house": {**HOUSE, "q_h": 8.0}}
+    c.emitter.store.model = {**c._v4_store.v4_model, "house": {**HOUSE, "q_h": 8.0}}
     assert _now(c).percent == 25
 
 
@@ -232,7 +232,7 @@ def test_an_unlearned_fit_is_empty_with_the_reason():
 def test_a_window_or_a_fire_keeps_the_last_number():
     c = _coordinator(_any_sensor_settled_open=lambda: True, _get_indoor_temp=lambda: 62.0)
     assert _now(c, last=47) == hd.HeatingDemand(47, hd.REASON_HELD_WINDOW, 2.1)
-    c = _coordinator(_fireplace_session=lambda: SimpleNamespace(active=True))
+    c = _coordinator(fireplace=SimpleNamespace(burning=True))
     assert _now(c, last=47) == hd.HeatingDemand(47, hd.REASON_HELD_FIRE, 2.1)
 
 

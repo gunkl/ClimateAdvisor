@@ -98,7 +98,7 @@ class TestRowHold:
 
     def test_no_time_of_use_schedule_carries_no_hold(self) -> None:
         coord = _chart_coord()
-        coord._tou_phase_resolution = None
+        coord.tou._phase = None
         _band, hold = _hold_at(coord, NOW)
         assert hold == {}
 

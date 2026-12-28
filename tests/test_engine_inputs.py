@@ -29,6 +29,8 @@ from custom_components.climate_advisor.engine_inputs import (
     decide_sync,
     forecast_peak_next_2h,
 )
+from custom_components.climate_advisor.time_of_use_live import TimeOfUseLive
+from custom_components.climate_advisor.zone_part import PartSlot
 from tests.test_restore_resolved_band import _make_engine
 
 NOW = datetime(2026, 7, 1, 12, 0, tzinfo=UTC)
@@ -42,13 +44,13 @@ class _Coord:
     """The coordinator attributes engine_facts reads, with the coordinator's own engine_facts builder."""
 
     engine_facts = ClimateAdvisorCoordinator.engine_facts
-    _tou_peak_now = ClimateAdvisorCoordinator._tou_peak_now  # Issue #1984: the high-cost period in force
+    tou = PartSlot(TimeOfUseLive)  # Issue #1984: the high-cost period in force
 
     def __init__(self) -> None:
         self._thermal_model: dict = {}
         self._hourly_forecast_temps: list[dict] = []
         self._outdoor_temp_history: list[tuple[str, float]] = []
-        self._tou_av_window = TOU_AV_INACTIVE
+        self.tou._away_window = TOU_AV_INACTIVE
 
 
 class _RaisingSource:
@@ -90,7 +92,7 @@ class TestCoordinatorEngineFacts:
         c = _Coord()
         c._hourly_forecast_temps = _hourly(60, 70, 72)
         c._outdoor_temp_history = [("t1", 70.0), ("t2", 84.5), ("t3", 80.0)]
-        c._tou_av_window = TouAvWindow(expansion_f=2.0, schedule_id="peak", precondition_target=71.0)
+        c.tou._away_window = TouAvWindow(expansion_f=2.0, schedule_id="peak", precondition_target=71.0)
         f = c.engine_facts(NOW)
         assert (f.as_of, f.forecast_peak_2h, f.outdoor_today_peak, f.outdoor_today_sample_count) == (NOW, 72, 84.5, 3)
         assert f.tou_av.schedule_id == "peak"
@@ -117,7 +119,7 @@ class TestCoordinatorEngineFacts:
         assert (c.engine_facts(NOW).outdoor_today_peak, c.engine_facts(NOW).outdoor_today_sample_count) == (79.0, 2)
         c._outdoor_temp_history.clear()  # the midnight reset
         assert (c.engine_facts(NOW).outdoor_today_peak, c.engine_facts(NOW).outdoor_today_sample_count) == (None, 0)
-        c._tou_av_window = TOU_AV_INACTIVE
+        c.tou._away_window = TOU_AV_INACTIVE
         assert c.engine_facts(NOW).tou_av is TOU_AV_INACTIVE
 
     def test_coordinator_mid_init_has_nothing_yet(self):

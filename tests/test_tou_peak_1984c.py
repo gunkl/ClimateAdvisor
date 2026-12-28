@@ -247,14 +247,14 @@ _NOW = "custom_components.climate_advisor.coordinator.dt_util.now"
 
 def _resolve(c, now):
     with patch(_NOW, return_value=now):
-        c._resolve_tou_schedule_state()
+        c.tou.resolve()
 
 
 def _off_coord(mode="heat", **kw):
     c = _coord(mode, {**OFF, **kw})
     c.config.update({"safety_heat": 61.0, "safety_cool": 86.0, "setback_heat": 60.0, "setback_cool": 82.0})
-    c._tou_peak_timer_cancel = None
-    c._tou_peak_timer_key = None
+    c.tou._edge_cancel = None
+    c.tou._edge_at = None
     c._suppress_during_startup_coalescing = MagicMock(return_value=False)
     c.automation_engine.stop_early_active = MagicMock(return_value=False)
     c.automation_engine.zone_hvac_action = MagicMock(return_value="heating")
@@ -267,35 +267,35 @@ class TestCoordinator:
     def test_status_and_promise_read_the_held_edge(self):
         c = _off_coord()
         with patch(_NOW, return_value=IN_WINDOW):
-            assert c._tou_peak_off_edge("heat") == 61.0
-            assert c._tou_peak_lowered_edge("heat") is None
+            assert c.tou.off_edge("heat") == 61.0
+            assert c.tou.lowered_edge("heat") is None
             assert c._promise_tou_peak_adjusted() is True
         with patch(_NOW, return_value=MON.replace(hour=20)):
-            assert c._tou_peak_off_edge("heat") is None and c._promise_tou_peak_adjusted() is False
+            assert c.tou.off_edge("heat") is None and c._promise_tou_peak_adjusted() is False
 
     def test_the_check_rewrites_when_an_off_period_starts_and_ends(self):
         c = _off_coord()
         c._reapply_classification_after_tou_change = AsyncMock()
         held = ComfortBand(61.0, 75.0, "floor", "x", context=BAND_CONTEXT_TOU_PEAK_OFF)
         normal = ComfortBand(68.0, 75.0, "floor", "x", context="comfort")
-        c._tou_peak_band_pair = MagicMock(return_value=(held, normal))
+        c.tou._band_pair = MagicMock(return_value=(held, normal))
         with patch(_NOW, return_value=IN_WINDOW):
-            assert asyncio.run(c._async_tou_peak_check(source="edge timer")) is True
-        c._tou_peak_band_pair = MagicMock(return_value=(normal, held))
-        assert asyncio.run(c._async_tou_peak_check(source="edge timer")) is True
+            assert asyncio.run(c.tou.async_check_period(source="edge timer")) is True
+        c.tou._band_pair = MagicMock(return_value=(normal, held))
+        assert asyncio.run(c.tou.async_check_period(source="edge timer")) is True
         assert c._reapply_classification_after_tou_change.await_count == 2
 
     def test_the_room_reaching_the_safe_temperature_is_recorded_once_per_period(self):
         c = _off_coord()
-        c._async_tou_peak_check = AsyncMock(return_value=False)
+        c.tou.async_check_period = AsyncMock(return_value=False)
         c._emit_event = MagicMock()
         c._get_indoor_temp = MagicMock(return_value=63.0)
         with patch(_NOW, return_value=IN_WINDOW):
-            asyncio.run(c._async_tou_peak_backstop())  # 63 °F: not there yet
+            asyncio.run(c.tou._async_edge_backstop())  # 63 °F: not there yet
             c._emit_event.assert_not_called()
             c._get_indoor_temp.return_value = 61.4
-            asyncio.run(c._async_tou_peak_backstop())
-            asyncio.run(c._async_tou_peak_backstop())  # the same period: once
+            asyncio.run(c.tou._async_edge_backstop())
+            asyncio.run(c.tou._async_edge_backstop())  # the same period: once
         ((event, payload),) = [call.args for call in c._emit_event.call_args_list]
         assert event == "tou_peak_floor_reached"
         assert payload == {
@@ -311,13 +311,13 @@ class TestCoordinator:
         c._emit_event = MagicMock()
         c._get_indoor_temp = MagicMock(return_value=85.6)
         with patch(_NOW, return_value=IN_WINDOW):
-            c._note_tou_peak_floor_reached()
+            c.tou._note_floor_reached()
         assert c._emit_event.call_args.args[1]["limit_f"] == 86.0
         c = _off_coord()
         c._emit_event = MagicMock()
         c._get_indoor_temp = MagicMock(return_value=50.0)
         with patch(_NOW, return_value=MON.replace(hour=20)):
-            c._note_tou_peak_floor_reached()
+            c.tou._note_floor_reached()
         c._emit_event.assert_not_called()
 
 
@@ -401,32 +401,32 @@ def test_the_edge_timer_runs_the_bank_end_it_cancels(occ, due, ran):
     same instant, so the Away pre-heat bank was held until the next 30-minute cycle, into the high-cost period."""
     c = _off_coord()
     c._occupancy_mode = occ
-    c._tou_av_stop_timer_schedule_start = IN_WINDOW if due else None
+    c.tou._away_start_at = IN_WINDOW if due else None
 
     def _resolve_cancels():
-        c._tou_av_stop_timer_schedule_start = None
+        c.tou._away_start_at = None
 
-    c._resolve_tou_schedule_state = MagicMock(side_effect=_resolve_cancels)
-    c._fire_tou_av_window_start = AsyncMock()
-    c._async_tou_peak_check = AsyncMock(return_value=False)
+    c.tou.resolve = MagicMock(side_effect=_resolve_cancels)
+    c.tou._fire_away_start = AsyncMock()
+    c.tou.async_check_period = AsyncMock(return_value=False)
     c._push_tou_bank_card_status = MagicMock()
     with patch(_NOW, return_value=IN_WINDOW):
-        asyncio.run(c._fire_tou_peak_edge())
-    assert c._fire_tou_av_window_start.await_count == (1 if ran else 0)
-    c._async_tou_peak_check.assert_awaited_once()
+        asyncio.run(c.tou._fire_edge())
+    assert c.tou._fire_away_start.await_count == (1 if ran else 0)
+    c.tou.async_check_period.assert_awaited_once()
 
 
 def test_the_edge_timer_leaves_a_bank_end_still_ahead_alone():
     c = _off_coord()
     c._occupancy_mode = "away"
-    c._tou_av_stop_timer_schedule_start = IN_WINDOW + timedelta(hours=1)  # not due yet: its own timer fires it
-    c._resolve_tou_schedule_state = MagicMock()
-    c._fire_tou_av_window_start = AsyncMock()
-    c._async_tou_peak_check = AsyncMock(return_value=False)
+    c.tou._away_start_at = IN_WINDOW + timedelta(hours=1)  # not due yet: its own timer fires it
+    c.tou.resolve = MagicMock()
+    c.tou._fire_away_start = AsyncMock()
+    c.tou.async_check_period = AsyncMock(return_value=False)
     c._push_tou_bank_card_status = MagicMock()
     with patch(_NOW, return_value=IN_WINDOW):
-        asyncio.run(c._fire_tou_peak_edge())
-    c._fire_tou_av_window_start.assert_not_awaited()
+        asyncio.run(c.tou._fire_edge())
+    c.tou._fire_away_start.assert_not_awaited()
 
 
 def test_a_floor_reached_record_without_its_temperature_uses_the_fallback_label():
@@ -439,8 +439,8 @@ def test_no_floor_reached_record_on_a_day_with_no_direction_or_without_a_reading
     c._emit_event = MagicMock()
     c._get_indoor_temp = MagicMock(return_value=None)
     with patch(_NOW, return_value=IN_WINDOW):
-        c._note_tou_peak_floor_reached()  # no indoor reading
+        c.tou._note_floor_reached()  # no indoor reading
         c._current_classification = _classification("off")
-        c._note_tou_peak_floor_reached()  # a mild day: nothing is held
+        c.tou._note_floor_reached()  # a mild day: nothing is held
     c._emit_event.assert_not_called()
-    assert getattr(c, "_tou_peak_floor_noted", None) is None
+    assert c.tou._floor_noted is None

@@ -78,7 +78,6 @@ ANY_RESTART_KEYS = frozenset(
         # Keys written through a module constant (the guard below resolves the constant's value):
         "thermal_learning",  # THERMAL_LEARNING_STATE_KEY
         "thermostat_recal_notice",  # RECAL_NOTICE_STATE_KEY
-        "fireplace",  # FIREPLACE_STATE_KEY
         "held_schedule_times",  # HELD_KEY
     }
 )
@@ -116,6 +115,8 @@ def _coord(persisted_state: dict, *, claude_client=None, config=None):
     coord.claude_client = claude_client
     coord._ai_client_config = None  # a MagicMock attribute would otherwise build a real API client
     coord.async_load_investigation_reports = AsyncMock()  # Issue #1415: the async wrapper owns the zone list
+    coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
+    coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
     coord._rejection_log = {}
     coord._state_persistence = MagicMock()
     coord._state_persistence.load = MagicMock(return_value=persisted_state)
@@ -478,5 +479,7 @@ class TestEveryStateKeyIsClassified:
         spelled = _returned_state_key_sources()
         for key in ANY_RESTART_KEYS:
             assert spelled.get(key, f'"{key}"') in before, f"{key} is not read above the date gate"
+        # What the zone's parts keep: all of them at once, and the fireplace at its own place.
+        assert "load_parts(self, state" in before and "self.fireplace.restore_session(state)" in before
         for key in SAME_DAY_KEYS:  # the behaviour tests above prove they are NOT restored across days
             assert spelled.get(key, f'"{key}"') in after, f"{key} is not restored at all"

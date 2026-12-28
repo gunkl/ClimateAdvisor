@@ -72,7 +72,7 @@ async def test_real_heating_cycles_are_fitted_applied_and_survive_a_restart_gap(
     )
     await _slices(house, 8 * 120)  # eight hours of runs
     coord = house.coordinator
-    stored = coord._cycle_store.cycles("heat")
+    stored = coord.cycles.store.cycles("heat")
     assert len(stored) >= 4, len(stored)
     natural = [c for c in stored if c["cut"] is None and c["t_off"] is not None]
     assert natural, "no cycle closed naturally (off edge + coast window)"
@@ -96,11 +96,11 @@ async def test_real_heating_cycles_are_fitted_applied_and_survive_a_restart_gap(
     await _slices(house, 6)
     await house.restart(down_for_seconds=90)
     coord = house.coordinator
-    after = coord._cycle_store.cycles("heat")
+    after = coord.cycles.store.cycles("heat")
     assert len(after) >= before + 1, (before, len(after))
     cut = [c for c in after if c["cut"] == "restart"]
     assert cut and cut[-1]["t_off"] is None, "the restart must not look like the furnace stopping"
     # the run resumed after the gap is recorded as its own cycle, its first reading flagged gap_before
     await _slices(house, 60)
-    resumed = [c for c in coord._cycle_store.cycles("heat") if c["samples"] and c["samples"][0][2] & 16]
+    resumed = [c for c in coord.cycles.store.cycles("heat") if c["samples"] and c["samples"][0][2] & 16]
     assert resumed or house.thermostat.action != "heating"

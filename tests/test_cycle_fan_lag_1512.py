@@ -221,7 +221,7 @@ def _coasting_cycles(r, mode: str, *, sequence: str, n: int = 6) -> None:
         for i in range(1, 17):
             r.at(on + i * 0.5)
             r.indoor = round(T + sgn * 9.0 * i * 0.5 / 60.0, 2)
-            r.c._cycle_reading()
+            r.c.cycles.reading()
         top = r.indoor
         r.at(on + 8)
         if sequence == "fan_direct":
@@ -237,13 +237,13 @@ def _coasting_cycles(r, mode: str, *, sequence: str, n: int = 6) -> None:
             coast = 0.6 * (1 - 0.5 ** (i * 0.5 / 3.0))
             leak = 0.02 * i * 0.5 / 60.0 * 20.0
             r.indoor = round(top + sgn * (coast - leak), 2)
-            r.c._cycle_reading()
+            r.c.cycles.reading()
         t0 = on + 8 + 46
         r.at(t0 - 0.5)
-        r.c._cycle_tick()
+        r.c.cycles.tick()
         r.drain()
     r.at(t0 + 1)
-    r.c._cycle_tick()
+    r.c.cycles.tick()
     r.drain()
 
 
@@ -252,7 +252,7 @@ class TestCoastThroughTheBlower:
     @pytest.mark.parametrize("sequence", ["idle_then_fan", "fan_direct", "lead_in"])
     def test_one_cycle_per_run_and_the_coast_is_recorded_and_learned(self, edge_rig, mode, sequence):
         _coasting_cycles(edge_rig, mode, sequence=sequence)
-        cycles = edge_rig.c._cycle_store.cycles(mode)
+        cycles = edge_rig.c.cycles.store.cycles(mode)
         assert len(cycles) == 6, "a blower period must never open a cycle of its own"
         for c in cycles:
             assert c["t_off"] - c["t_on"] == pytest.approx(8 * 60, abs=1.0), "the run is the burner/compressor only"
@@ -571,7 +571,7 @@ class TestCoarseSensorNotice:
                 "resolution_f": 1.0,
                 "prior_source": "typical",
             }
-            (row,) = r.c._cycle_model_rows("fahrenheit")
+            (row,) = r.c.cycles.model_rows("fahrenheit")
             assert row["coarse_sensor"]["sensor_class"] == "whole"
             assert row["coarse_sensor"]["rate_in_use"] == "default"
         finally:
@@ -584,7 +584,7 @@ class TestCoarseSensorNotice:
         coord = _make_coordinator({})
         coord.config = {"temp_unit": "fahrenheit"}
         notice = cm.coarse_sensor_notice({"resolution_f": 1.0, "n_cycles": 5, "ne": 0}, "heat")
-        # the production row shape (coordinator._cycle_model_rows): every field on the row itself
+        # the production row shape (coordinator.cycles.model_rows): every field on the row itself
         coord.decision_rates_summary.return_value = [
             {
                 "key": "cycle_heat",
@@ -886,22 +886,22 @@ class TestAFanIsNeverInferredToBeARun:
         r.at(5)
         _edge(r, _state(mode, act), _state(mode, "idle"))
         r.at(50)
-        r.c._cycle_tick()
+        r.c.cycles.tick()
         r.drain()
-        n0 = len(r.c._cycle_store.cycles(mode))
+        n0 = len(r.c.cycles.store.cycles(mode))
         r.at(60)
         _edge(r, _state(mode, "idle"), _state(mode, "fan"))
         for i in range(1, 121):  # an hour of fan, the room moving 1.5 F the mode's way
             r.at(60 + i * 0.5)
             r.indoor = round(68.0 + sgn * 1.5 * i / 120, 2)
-            r.c._cycle_reading()
+            r.c.cycles.reading()
         r.at(121)
         _edge(r, _state(mode, "fan"), _state(mode, "idle"))
         r.at(200)
-        r.c._cycle_tick()
+        r.c.cycles.tick()
         r.drain()
-        assert len(r.c._cycle_store.cycles(mode)) == n0
-        assert not r.c._cycle_recorder.open_modes
+        assert len(r.c.cycles.store.cycles(mode)) == n0
+        assert not r.c.cycles.recorder.open_modes
 
     def test_the_report_watch_belongs_to_the_climate_entity(self):
         coord = _make_thermostat_coord()

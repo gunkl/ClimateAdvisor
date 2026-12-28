@@ -1234,7 +1234,8 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
             )
             if isinstance(r, dict) and r.get("source") in ("cycle", "notice")
         ]
-        # rows carry q / sd_q in the display unit per hour and coast_area_f as a degF delta (_cycle_model_rows)
+        # rows carry q / sd_q in the display unit per hour and coast_area_f as a degF delta
+        # (CycleRecordingLive.model_rows)
         _unit = (getattr(coordinator, "config", None) or {}).get("temp_unit", "fahrenheit")
         _sym = UNIT_SYMBOL.get(_unit, "°F")
         for r in crow:
@@ -1549,7 +1550,7 @@ def _fireplace_line(coordinator: Any) -> str:
     hold Status quotes; only with the heat-hold option on, Issue #1892), Climate Advisor's blower circulation and the
     learning mask (the fire plus its tail)."""
     try:
-        status = coordinator.fireplace_status()
+        status = coordinator.fireplace.status()
         if not isinstance(status, dict):
             return "  fireplace: none configured"
         parts = [f"  fireplace: {'on' if status.get('on') else 'off'} (signal {status.get('entity') or 'none'})"]

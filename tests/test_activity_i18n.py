@@ -24,6 +24,7 @@ if "homeassistant" not in sys.modules:
 import custom_components.climate_advisor.ai_skills_context as ctx  # noqa: E402
 from custom_components.climate_advisor import i18n  # noqa: E402
 from custom_components.climate_advisor.record_text import record_en  # noqa: E402
+from tests.helpers.part_files import zone_files  # noqa: E402
 
 PKG = Path(ctx.__file__).parent
 CATALOG = json.loads((PKG / "frontend" / "i18n" / "activity" / "en.json").read_text(encoding="utf-8"))
@@ -69,9 +70,9 @@ def _msg_calls(path: Path):
 
 def test_every_renderer_key_exists_with_matching_arguments():
     problems: list[str] = []
-    for module in ("ai_skills_context.py", "automation.py", "coordinator.py"):
+    for module in ("ai_skills_context.py", "automation.py", *zone_files()):
         calls = list(_msg_calls(PKG / module))
-        assert calls or module == "coordinator.py"
+        assert calls or module in zone_files()
         problems += _check_calls(calls)
     assert not problems, problems
 

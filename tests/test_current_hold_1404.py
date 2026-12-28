@@ -40,6 +40,7 @@ from custom_components.climate_advisor.automation import (
 from custom_components.climate_advisor.const import OCCUPANCY_AWAY, OCCUPANCY_HOME, OCCUPANCY_VACATION
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 from custom_components.climate_advisor.scheduler import TOUPhase, TOUPhaseResolution
+from tests.helpers.part_files import zone_files
 from tests.test_tou_precondition import _make_cool_day_classification, _make_engine
 
 # Issue #1982: the sentences quote Home Assistant's local clock, so the instants are wall-clock times in the household's
@@ -166,7 +167,7 @@ def _coordinator(
     coord._occupancy_mode = occupancy
     coord.config = engine.config
     away = occupancy in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
-    coord._tou_phase_resolution = TOUPhaseResolution(
+    coord.tou._phase = TOUPhaseResolution(
         phase=phase,
         target=target,
         mode=mode,
@@ -296,7 +297,7 @@ DISPLAY_NAMES = {
     "current_hold",
     "current_hold_payload",
     "tou_bank_holds_setpoint",
-    "_active_tou_bank",
+    "bank_hold",
     "_chart_display_band",
     "_chart_bank_band",
     "_chart_widened_band",  # Issue #1984: the hour in force follows the live hold
@@ -305,7 +306,7 @@ DISPLAY_NAMES = {
 DISPLAY_CALLERS = {
     "current_hold",
     "current_hold_payload",
-    "_active_tou_bank",
+    "bank_hold",
     "_compute_automation_status_core",
     "_compute_next_action",
     "_compute_next_automation_action",
@@ -320,7 +321,7 @@ DISPLAY_CALLERS = {
     "active_thresholds_for",
     "_current_hold_payload",
     "generate_briefing_msg",  # Issue #1341: the Msg builder (generate_briefing renders it)
-    "_away_off_status",  # Issue #1985: the Status sentence for a thermostat set to Off while nobody is home
+    "status_line",  # Issue #1985: the Status sentence for a thermostat set to Off while nobody is home
     "_full_off_status",  # Issue #1985: the same line while a thermostat is completely off
     "_others_msg",  # Issue #1985: the part of those lines about the thermostats that are not off (text only)
     "_tldr_msg",
@@ -332,7 +333,7 @@ def test_only_display_functions_read_the_hold() -> None:
     """Decision paths (apply_classification, the bank writes, restores, adoption, offset cap, incidents) never call the
     display resolver, so what the thermostat is told cannot depend on it."""
     offenders: list[str] = []
-    for path in (PKG / "coordinator.py", PKG / "automation.py", PKG / "api.py", PKG / "briefing.py"):
+    for path in (*(PKG / name for name in zone_files()), PKG / "automation.py", PKG / "api.py", PKG / "briefing.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for fn in ast.walk(tree):
             if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -424,7 +425,7 @@ def test_armed_family_follows_the_selector_for_an_awake_home_only() -> None:
 
 def test_chart_draws_the_widened_away_period() -> None:
     coord = _coordinator()
-    coord._tou_phase_resolution = TOUPhaseResolution(
+    coord.tou._phase = TOUPhaseResolution(
         phase=TOUPhase.NONE,
         target=77.0,
         mode="cool",

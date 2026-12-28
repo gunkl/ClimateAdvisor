@@ -234,7 +234,7 @@ class TestMinutes:
         coord._humid_latch_state = {OVERCOOL_HUMID_LATCH: True}
         coord._dew_point_history = None
         coord._read_dew_point = _indoor_dp(62.0)
-        coord._cycle_thermostat_event = MagicMock()
+        coord.cycles.thermostat_event = MagicMock()
         with patch("custom_components.climate_advisor.coordinator.dt_util") as dt:
             dt.now.return_value = datetime(2026, 7, 12, 14, 0)
             asyncio.run(

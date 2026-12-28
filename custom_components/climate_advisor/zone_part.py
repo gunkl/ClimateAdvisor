@@ -11,21 +11,34 @@ How to write one and how to move an older feature out: ``docs/zone-parts-spec.md
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Coroutine, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Iterator, Mapping
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar, overload
+
+from . import prediction_engines
+from .automation import _latched, _refuse_if_shut_down, active_thresholds_for
+from .engine_inputs import decide, decide_sync
 
 if TYPE_CHECKING:
     import asyncio
 
-    from homeassistant.core import HomeAssistant
+    from homeassistant.core import Event, HomeAssistant
 
-    from .automation import AutomationEngine
+    from . import i18n
+    from .automation import AutomationEngine, CurrentHold
+    from .away_off_live import AwayOffLive
     from .classifier import DayClassification
     from .coordinator import ClimateAdvisorCoordinator
+    from .cycle_recording_live import CycleRecordingLive
     from .early_start_live import EarlyStartLive
+    from .emitter_live import EmitterLive
+    from .fireplace_live import FireplaceLive
+    from .forecast_archive import ForecastArchive
+    from .heat_sources_live import HeatSourcesLive
+    from .learning import LearningEngine
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
+    from .source_learning_live import SourceLearningLive
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -55,6 +68,15 @@ class ZoneHost:
         return self._c.automation_engine
 
     @property
+    def label(self) -> str | None:
+        """What marks this zone's log lines (``log_capture.zone_scope``)."""
+        return self._c.zone_label
+
+    @property
+    def temp_unit(self) -> str:
+        return self._c._zone_unit()
+
+    @property
     def occupancy_mode(self) -> str:
         return self._c._occupancy_mode
 
@@ -62,11 +84,56 @@ class ZoneHost:
     def classification(self) -> DayClassification | None:
         return self._c._current_classification
 
+    @property
+    def entry_id(self) -> str:
+        return self._c._entry_id
+
+    @property
+    def title(self) -> str:
+        """The zone's name, for notices and Activity."""
+        return self._c._indoor_zone_title()
+
+    @property
+    def log_id(self) -> str:
+        """What log lines call the zone."""
+        return self._c._zone_log_id()
+
     def indoor_temp(self) -> float | None:
         return self._c._get_indoor_temp()
 
+    def thermostat_step(self) -> Any:
+        """The thermostat's temperature step (its own unit), None when it tells none."""
+        return self._c._thermostat_target_temp_step()
+
+    def hvac_minutes_today(self) -> float:
+        """How long heating or cooling ran today, the run under way included."""
+        self._c._flush_hvac_runtime()
+        record = self._c._today_record
+        return record.hvac_runtime_minutes if record else 0.0
+
+    def main_sensor_f(self) -> float | None:
+        """The main sensor's own reading, never the bedroom sensor's."""
+        return self._c._get_indoor_temp_with_provenance().primary_value
+
     def outdoor_at(self, when: datetime) -> float | None:
         return self._c._outdoor_forecast_at(when)
+
+    @property
+    def outdoor_temp(self) -> float | None:
+        """The current outdoor reading."""
+        return getattr(self._c, "_last_outdoor_temp", None)
+
+    def primary_indoor_entity(self) -> str | None:
+        """The entity behind the zone's main room reading (never the bedroom sensor)."""
+        return self._c._primary_indoor_entity()
+
+    def companion_temp_sensors(self) -> tuple[str, ...]:
+        """The thermostat's own finer sensors that may stand in for its reading; none with that option off."""
+        return () if self._c._companion_for_resolver() is None else self._c._companion_temp_sensors()
+
+    def thermostat_setpoint(self, state: Any, mode: str) -> float | None:
+        """The setpoint for ``mode`` in a thermostat state, in F."""
+        return self._c._read_thermostat_setpoint_f(state, mode)
 
     def any_sensor_open(self) -> bool:
         """Whether a monitored door or window is open now."""
@@ -76,6 +143,48 @@ class ZoneHost:
     def away_delay_running(self) -> bool:
         """Everybody just left and the away temperatures are not in force yet."""
         return self._c._occupancy_away_timer_cancel is not None
+
+    def controlled_thermostat(self) -> str:
+        """The thermostat Climate Advisor drives now."""
+        return self._c._control_climate_entity()
+
+    def current_hold(self) -> CurrentHold | None:
+        """What the house is held to now. For display only."""
+        return self._c.current_hold()
+
+    def thresholds(self) -> dict[str, Any]:
+        """The Heat and Cool Threshold in force."""
+        return active_thresholds_for(self._c)
+
+    # ---- the zone's thermostats (docs/zone-parts-spec.md) ----
+
+    @property
+    def sources(self) -> HeatSourcesLive:
+        return self._c.sources
+
+    @property
+    def source_learning(self) -> SourceLearningLive:
+        return self._c.source_learning
+
+    @property
+    def away_off(self) -> AwayOffLive:
+        return self._c.away_off
+
+    async def thermostat_changed(self, event: Event) -> None:
+        """The thermostat in use reported a change."""
+        await self._c._async_thermostat_changed(event)
+
+    def linked_thermostat_changed(self, event: Event) -> None:
+        """A thermostat reported a change: the linked zones decide anew when it matters to them."""
+        self._c._linked_thermostat_changed(event)
+
+    async def other_thermostat_ran(self, entity: str, old_state: Any, new_state: Any) -> None:
+        """The thermostat not in use reported a change: running times, its open session and the room reading."""
+        await self._c._async_other_thermostat_ran(entity, old_state, new_state)
+
+    def check_whole_house_fan(self, event: Event) -> None:
+        """The whole-house fan's safety check that follows a thermostat's change. Never raises."""
+        self._c._whf_check_after_other_thermostat(event)
 
     # ---- the plan ----
 
@@ -93,8 +202,24 @@ class ZoneHost:
     def early(self) -> EarlyStartLive | None:
         return self._c.early
 
+    @property
+    def fireplace(self) -> FireplaceLive:
+        return self._c.fireplace
+
+    @property
+    def cycles(self) -> CycleRecordingLive:
+        return self._c.cycles
+
+    @property
+    def emitter(self) -> EmitterLive:
+        return self._c.emitter
+
     def hold_at(self) -> Callable[[datetime, str], SafetyHold | None]:
         return self._c._hold_at()
+
+    def safety_hold_now(self, now: datetime) -> SafetyHold | None:
+        """The hold at the safe temperatures in force now ("When away: Off", or a linked zone's turn)."""
+        return self._c._engine_safety_hold_now(now)
 
     def learned_model(self) -> dict[str, Any] | None:
         """The learned rates that lead times may use now."""
@@ -103,30 +228,145 @@ class ZoneHost:
     def house_stepper(self) -> Any:
         return self._c.control_house_stepper()
 
+    # ---- learning ----
+
+    @property
+    def learning(self) -> LearningEngine:
+        return self._c.learning
+
+    def learning_exclusion(self, now: datetime | None = None) -> frozenset[str]:
+        """Why nothing may be learned from the readings now (empty: it may)."""
+        return self._c.learning_exclusion(now)
+
+    def thermostat_recalibrating(self) -> bool:
+        """The thermostat reads falsely high for a while after a heating shutdown."""
+        return self._c._thermostat_recal_active()
+
+    def count_thermal_session(self) -> None:
+        """One more run of today taught Climate Advisor something."""
+        record = getattr(self._c, "_today_record", None)
+        if record is not None:
+            record.thermal_session_count += 1
+
+    def rejections(self, obs_type: str) -> list[Any]:
+        """The recorded reasons why observations of ``obs_type`` taught nothing, oldest first."""
+        log: dict[str, list[Any]] = getattr(self._c, "_rejection_log", None) or {}
+        return log.get(obs_type, [])
+
+    def append_rejection(self, obs_type: str, event: dict[str, Any]) -> None:
+        self._c._append_rejection(obs_type, event)
+
+    def primary_house(self) -> Mapping[str, Any] | None:
+        """The main source's learned house, as the decisions step it."""
+        return prediction_engines.control_state(self._c, self._c.config)
+
+    def primary_rates(self) -> dict[str, Any] | None:
+        """The main source's learned rates alone, before another source is planned from."""
+        rates: dict[str, Any] | None = prediction_engines.control_model(
+            self._c, self._c.config, dict(self._c._thermal_model or {})
+        )
+        return rates
+
+    def main_emitter_model(self) -> Any:
+        """The main source's radiator / underfloor model (None: forced air, or not learned yet)."""
+        emitter = self._c.emitter
+        return emitter.model if emitter.active() else None
+
+    def replan_pre_cool(self) -> list[str]:
+        """Plan a coming overnight pre-cool again; what was already decided, in words for the log."""
+        return self._c._replan_pre_cool_for_new_times()
+
+    # ---- learning from the history ----
+
+    def learning_fits_blocked(self) -> bool:
+        """Thermal learning is paused or off: no model is fitted again."""
+        return self._c._learning_fits_blocked()
+
+    def chart_rows(self) -> list[dict[str, Any]]:
+        return self._c._chart_log.raw_entries()
+
+    @property
+    def forecast_archive(self) -> ForecastArchive:
+        return self._c._forecast_archive
+
+    def fit_node_inputs(self) -> dict[str, Any]:
+        """Which sensors a fit reads and how the history's rows map onto them."""
+        return self._c._v4_node_inputs()
+
+    def fit_lock(self) -> asyncio.Lock:
+        """One fit at a time in the whole Home Assistant."""
+        return self._c._v4_fit_lock()
+
+    @property
+    def executor_job(self) -> Callable[..., Any]:
+        """``await executor_job(fn, *args)``: file work off the event loop."""
+        return self._c._executor_job
+
+    @property
+    def process_job(self) -> Callable[[str, Callable[[], dict[str, Any]], float], Coroutine[Any, Any, Any]]:
+        """``await process_job(job, payload_fn, timeout_s)``: long number crunching in a worker process."""
+        return self._c._process_job
+
     # ---- high-cost periods ----
 
     def peak_at(self, at: datetime | None = None) -> TouPeak:
-        return self._c._tou_peak_now(at)
+        return self._c.tou.peak_at(at)
 
     def peak_windows(self, now: datetime, horizon: timedelta) -> tuple[TouPeak, ...]:
-        return self._c._tou_peak_windows(now, horizon)
+        return self._c.tou.peak_windows(now, horizon)
 
     def peak_holds(self, mode: str) -> bool:
         """Whether a period set to Lower or Off holds the ``mode`` edge now."""
-        return self._c._tou_peak_lowered_edge(mode) is not None or self._c._tou_peak_off_edge(mode) is not None
+        return self._c.tou.peak_holds(mode)
 
     def bank_allowed(self, mode: str | None) -> bool:
         """Whether the zone may pre-heat or pre-cool on this side now (no lockout, season or missing equipment)."""
-        return self._c._tou_bank_family_allowed(mode)
+        return self._c.tou.bank_allowed(mode)
 
     def resolve_schedules(self) -> None:
-        self._c._resolve_tou_schedule_state()
+        self._c.tou.resolve()
 
     # ---- doing something ----
+
+    @property
+    def shut_down(self) -> bool:
+        """The zone was unloaded."""
+        return getattr(self._c, "_shut_down", False) is True
+
+    @property
+    def latched(self) -> bool:
+        """The zone was unloaded, or Home Assistant is stopping: nothing new may begin."""
+        return _latched(self._c)
+
+    def notify(self, title: i18n.Msg, message: i18n.Msg, kind: str) -> None:
+        """Tell the user, through the notification settings for ``kind``."""
+        self._c._notify_in_background(title, message, kind)
+
+    async def apply_away_choice(self) -> None:
+        """Plan the temperatures and the thermostats again for the "When away" choice in force."""
+        await self._c._async_away_strategy_replan(self._c._occupancy_mode)
 
     def starting_up(self, what: str) -> bool:
         """True (and logged) while the zone settles after a restart: the first write then reads the band itself."""
         return self._c._suppress_during_startup_coalescing(what)
+
+    @property
+    def settling(self) -> bool:
+        """The zone settles after a restart (``starting_up`` without the log line)."""
+        return bool(getattr(self._c, "_startup_coalesce_active", False))
+
+    def refuse_if_shut_down(self, action: str) -> bool:
+        """True (and logged) when the zone is shut down or Home Assistant stops. Ask it before every service call."""
+        from .coordinator import _coordinator_label
+
+        return _refuse_if_shut_down(self._c, action, label=_coordinator_label)
+
+    async def decide(self, method: Callable[..., Awaitable[Any]], *args: Any, **kwargs: Any) -> Any:
+        """Call an engine decision method with the zone's facts passed in (``engine_inputs.decide``)."""
+        return await decide(self._c, method, *args, **kwargs)
+
+    def decide_sync(self, method: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+        return decide_sync(self._c, method, *args, **kwargs)
 
     async def apply_band(self) -> None:
         """Tell the thermostat the temperatures in force now, as the next planning cycle would."""
@@ -139,12 +379,35 @@ class ZoneHost:
         """Status and the next steps follow now. Nothing is written to the thermostat."""
         self._c._push_tou_bank_card_status()
 
-    def spawn(self, coro: Coroutine[Any, Any, Any]) -> asyncio.Task[Any]:
-        return self._c._spawn(coro)
+    def update_entities(self) -> None:
+        """The zone's entities show their values again; nothing is planned."""
+        self._c.async_update_listeners()
+
+    def add_chart_row(self) -> None:
+        """The band changes now: the chart's history gets a row at this minute."""
+        self._c._append_occupancy_chart_row(None)
+
+    def chart_entry_at(self, band: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
+        """The hour of a chart band that is in force at ``now``."""
+        from .coordinator import _band_entry_at
+
+        return _band_entry_at(band, now)
+
+    def close_learning_windows(self, why: str) -> None:
+        """Nothing learned before now is completed with what happens from now on."""
+        self._c._learning_close_windows(why)
+
+    def spawn(self, coro: Coroutine[Any, Any, Any], *, background: bool = False) -> asyncio.Task[Any]:
+        """Run ``coro`` as a task of the zone. ``background``: cancelled on unload instead of awaited."""
+        return self._c._spawn(coro, background=True) if background else self._c._spawn(coro)
 
     def scoped(self, callback: Callable[..., Any]) -> Callable[..., Any]:
         """Wrap every async timer or listener callback in this: it refuses to run once the zone is shut down."""
         return self._c._zone_scoped(callback)
+
+    def scoped_sync(self, callback: Callable[..., Any]) -> Callable[..., Any]:
+        """``scoped`` for a callback that is not async."""
+        return self._c._zone_scoped_sync(callback)
 
     def call_later(self, delay_s: float, callback: Callable[..., Any]) -> Callable[[], None]:
         """Run ``callback`` (wrapped in ``scoped``) after a delay; a zone that is shutting down arms nothing."""

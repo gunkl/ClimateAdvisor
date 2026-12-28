@@ -199,6 +199,13 @@ class V3Engine:
         return out
 
 
+def _of(source: Any, path: str) -> Any:
+    """The value at ``path`` ("name" or "part.name") on the source, None when a step is missing."""
+    for name in path.split("."):
+        source = getattr(source, name, None)
+    return source
+
+
 class _HouseModelEngine(ABC):
     """What v4 and the radiator / underfloor model share: a fitted nine-parameter house model, the ``*_shadow``
     module that fits and predicts it, a ``predictor_*`` module that reads it back, a model store and an archive on
@@ -214,6 +221,7 @@ class _HouseModelEngine(ABC):
     label: str
     state_file: str
     archive_file: str
+    # Where the source keeps this engine's things: an attribute, or one of a zone part ("emitter.store")
     fit_running_attr: str  # the source's flag that is True while this engine's fit runs
     store_attr: str  # the source's model store (a coordinator attribute) ...
     model_attr: str  # ... and the attribute of that store holding the fitted model dict
@@ -264,12 +272,12 @@ class _HouseModelEngine(ABC):
         return str(state.get("confidence", "none")) if isinstance(state, Mapping) else "none"
 
     def state_of(self, source: Any) -> Any:
-        store = getattr(source, self.store_attr, None)
+        store = _of(source, self.store_attr)
         model = getattr(store, self.model_attr, None)
         return model if isinstance(model, Mapping) else None
 
     def future_path(self, source: Any) -> dict[str, Path]:
-        return self._paths(source, getattr(source, self.future_attr, None))
+        return self._paths(source, _of(source, self.future_attr))
 
     def control_model(self, state: Any, base: Mapping[str, Any] | None) -> dict[str, Any]:
         """``base`` (the v3 thermal-model dict; swing, solar phase, ... stay v3's) with the model's rate scalars laid
@@ -289,11 +297,11 @@ class _HouseModelEngine(ABC):
 
     def control_path(self, source: Any, now: datetime) -> dict[str, Path]:
         """The forward prediction the coordinator computed THIS cycle before the decisions; none when stale."""
-        future = getattr(source, self.control_future_attr, None)
+        future = _of(source, self.control_future_attr)
         return _fresh_control_paths(lambda f: self._paths(source, f), future, now)
 
     def past(self, source: Any, sensor: str, lead: str, start: float, end: float) -> dict[int, float]:
-        archive = getattr(source, self.archive_attr, None)
+        archive = _of(source, self.archive_attr)
         return dict(archive.series(sensor, lead, start, end)) if archive is not None else {}
 
 
@@ -367,12 +375,12 @@ class EmitterEngine(_HouseModelEngine):
     label = EMITTER_ENGINE_LABEL
     state_file = EMITTER_MODEL_FILE
     archive_file = EMITTER_ARCHIVE_FILE
-    fit_running_attr = "_emitter_fit_running"
-    store_attr = "_emitter_store"
+    fit_running_attr = "emitter.fit_running"
+    store_attr = "emitter.store"
     model_attr = "model"
-    future_attr = "_emitter_last_future"
-    control_future_attr = "_emitter_control_future"
-    archive_attr = "_emitter_archive"
+    future_attr = "emitter.last_future"
+    control_future_attr = "emitter.control_future"
+    archive_attr = "emitter.archive"
     emitter_aware = True
 
     def available(self, config: Mapping[str, Any] | None) -> bool:
@@ -582,7 +590,7 @@ def engine_state(source: Any, config: Mapping[str, Any] | None) -> dict[str, Any
         )
     prim = next(c for c in catalogue if c["id"] == primary)
     fit_attr = getattr(ENGINES[primary], "fit_running_attr", None)  # v3 (and a v5 without one) never "fits" here
-    fitting = bool(getattr(source, fit_attr, False)) if fit_attr else False
+    fitting = bool(_of(source, fit_attr)) if fit_attr else False
     fallback = not prim["usable"]
     if fallback and fitting:
         text = f"Learning: {ENGINES[primary].label} is fitting from your history"

@@ -15,7 +15,6 @@ import math
 import random
 import statistics
 import sys
-import types
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -39,6 +38,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
 )
 from custom_components.climate_advisor.cycle_recorder import CycleRecorder  # noqa: E402
 from custom_components.climate_advisor.emitter_archive import EmitterModelStore  # noqa: E402
+from tests.helpers.multi_patch import MultiPatch  # noqa: E402
 
 T0 = 1_768_000_000.0
 MIN = 60.0
@@ -624,21 +624,17 @@ class _Rig:
         c = object.__new__(coord_cls)
         self.c = c
         c.config = {"learning_enabled": True, "temp_unit": "fahrenheit", "heating_system": heating_system}
-        c._cycle_recorder = CycleRecorder(True)  # the main recorder runs beside; its closed cycles are dropped here
-        c._cycle_collect = lambda closed: None
-        c._emitter_cycle_recorder = CycleRecorder(
-            True, window_s=er.EMITTER_OBS_WINDOW_S, keep_coast_after_setpoint=True
-        )
-        c._emitter_store = EmitterModelStore(tmp_path, entry_id="z")
-        c._emitter_store.model = _model_dict(1.0)
-        c._emitter_store.emitter_f = 3.0
-        c._emitter_store.mass_f = 66.0
-        c._emitter_store.state_at = _T0DT.isoformat()
-        c._emitter_obs_ctx = {}
-        c._emitter_obs_last_sp_ts = None
+        c.cycles.recorder = CycleRecorder(True)  # the main recorder runs beside; its closed cycles are dropped here
+        c.cycles._collect = lambda closed: None
+        c.emitter.run_recorder = CycleRecorder(True, window_s=er.EMITTER_OBS_WINDOW_S, keep_coast_after_setpoint=True)
+        c.emitter.store = EmitterModelStore(tmp_path, entry_id="z")
+        c.emitter.store.model = _model_dict(1.0)
+        c.emitter.store.emitter_f = 3.0
+        c.emitter.store.mass_f = 66.0
+        c.emitter.store.state_at = _T0DT.isoformat()
         c._last_outdoor_temp = 35.0
         c._occupancy_mode = "home"
-        c._fireplace = SimpleNamespace(active=False, off_at=None)
+        c.fireplace = SimpleNamespace(burning_or_fading=False)
         self.mark: dict | None = None
         c.automation_engine = SimpleNamespace(
             _fan_active=False,
@@ -650,16 +646,16 @@ class _Rig:
             overcool_adjustment_echo=lambda _sp: False,
         )
         c._any_sensor_open = lambda: False
-        c._cycle_indoor_f = lambda: self.indoor
+        c.cycles.indoor_f = lambda: self.indoor
         c._primary_indoor_entity = lambda: "sensor.hall"
         c._read_thermostat_setpoint_f = lambda state, mode: state.attributes.get("temperature")
         c.learning_exclusion = lambda _now: set()
-        c._cycles_enabled = lambda: True
+        c.cycles.enabled = lambda: True
         self.dt = MagicMock()
         self.dt.now.side_effect = lambda: self.clock
         self.dt.as_local.side_effect = lambda x: x
         self.dt.parse_datetime.side_effect = datetime.fromisoformat
-        self.patch = patch("custom_components.climate_advisor.coordinator.dt_util", self.dt)
+        self.patch = MultiPatch(("coordinator", "cycle_recording_live", "emitter_live"), "dt_util", self.dt)
         self.patch.start()
 
     def close(self) -> None:
@@ -672,23 +668,23 @@ class _Rig:
     def run(self, *, run_min: int = 30, setpoint_stop: bool = False, coast_min: int = 130) -> None:
         c = self.c
         self.at(0)
-        c._cycle_thermostat_event(_state("heat", "idle"), _state("heat", "heating"), False, True)
+        c.cycles.thermostat_event(_state("heat", "idle"), _state("heat", "heating"), False, True)
         for m in range(1, run_min + 1):
             self.at(m)
             self.indoor = 68.0 + 0.02 * m
-            c._emitter_obs_feed("reading", self.clock.timestamp(), self.indoor, "sensor.hall")
+            c.emitter.observe("reading", self.clock.timestamp(), self.indoor, "sensor.hall")
         self.at(run_min)
         if setpoint_stop:
-            c._emitter_obs_setpoint(self.clock.timestamp(), _state(setpoint=68.0), _state(setpoint=64.0), "heat")
-        c._emitter_obs_off_edge(self.clock.timestamp(), _state("heat", "heating"), _state("heat", "idle", 64.0))
+            c.emitter.setpoint_changed(self.clock.timestamp(), _state(setpoint=68.0), _state(setpoint=64.0), "heat")
+        c.emitter.run_stopped(self.clock.timestamp(), _state("heat", "heating"), _state("heat", "idle", 64.0))
         top = self.indoor
         for m in range(1, coast_min + 1):
             self.at(run_min + m)
             self.indoor = round(top + 0.5 * (1 - math.exp(-m / 20.0)) - 0.004 * max(0, m - 60), 2)
-            c._emitter_obs_feed("reading", self.clock.timestamp(), self.indoor, "sensor.hall")
+            c.emitter.observe("reading", self.clock.timestamp(), self.indoor, "sensor.hall")
             if m % 5 == 0:
-                c._emitter_obs_feed("tick", self.clock.timestamp())
-                c._emitter_obs_note()
+                c.emitter.observe("tick", self.clock.timestamp())
+                c.emitter.note()
 
 
 @pytest.fixture
@@ -701,124 +697,122 @@ def rig(tmp_path: Path):
 class TestCoordinatorWiring:
     def test_a_watched_run_is_kept_with_its_stop_reason_and_prediction(self, rig: _Rig) -> None:
         rig.run()
-        rig.c._emitter_obs_feed("tick", rig.at(30 + 200))
-        store = rig.c._emitter_store
+        rig.c.emitter.observe("tick", rig.at(30 + 200))
+        store = rig.c.emitter.store
         assert len(store.runs) == 1 and store.dirty
         run = store.runs[0]
         assert run["stop_reason"] == "thermostat" and run["label"] == "clean" and run["sp_after"] == 64.0
         assert run["pred"]["state"] == "filter" and run["pred"]["rise_f"] > 0
-        assert rig.c._emitter_obs_ctx == {}
-        view = rig.c.emitter_runs_view()
+        assert rig.c.emitter._run_contexts == {}
+        view = rig.c.emitter.runs_view()
         assert view["runs"] == 1 and view["unit"] == "°F" and view["overshoot_k"] == 1.0
-        diag = rig.c.emitter_observation_diagnostics()
+        diag = rig.c.emitter.observation_diagnostics()
         assert diag["recent_runs"] == [run] and "last_run" not in diag
 
     def test_climate_advisors_own_stop_and_a_commanded_stop(self, rig: _Rig) -> None:
         rig.mark = {"t": rig.at(29), "reason": "ca_early_stop", "drop_at": rig.at(60), "pred_f": 68.4}
         rig.run(setpoint_stop=True)
-        rig.c._emitter_obs_feed("tick", rig.at(400))
-        (run,) = rig.c._emitter_store.runs
+        rig.c.emitter.observe("tick", rig.at(400))
+        (run,) = rig.c.emitter.store.runs
         assert run["stop_reason"] == "ca_early_stop" and run["drop"] is not None
         rig.mark = None
         rig.run(setpoint_stop=True)
-        rig.c._emitter_obs_feed("tick", rig.at(400))
-        assert rig.c._emitter_store.runs[-1]["stop_reason"] == "setpoint_change"
+        rig.c.emitter.observe("tick", rig.at(400))
+        assert rig.c.emitter.store.runs[-1]["stop_reason"] == "setpoint_change"
 
     def test_what_happens_in_the_coast_is_noted(self, rig: _Rig) -> None:
-        rig.c._fireplace.active = True
+        rig.c.fireplace.burning_or_fading = True
         rig.c.automation_engine._override_confirm_pending = True
         rig.run(coast_min=60)
         rig.c._occupancy_mode = "away"
-        rig.c._emitter_obs_note(_state("heat", "defrosting"))
-        rig.c._emitter_obs_feed("tick", rig.at(400))
-        reasons = rig.c._emitter_store.runs[-1]["reasons"]
+        rig.c.emitter.note(_state("heat", "defrosting"))
+        rig.c.emitter.observe("tick", rig.at(400))
+        reasons = rig.c.emitter.store.runs[-1]["reasons"]
         assert {"fireplace", "manual_change", "occupancy_change", "defrost"} <= set(reasons)
 
     def test_learned_numbers_reach_the_alpha_interface(self, rig: _Rig) -> None:
-        store = rig.c._emitter_store
+        store = rig.c.emitter.store
         for _ in range(6):
             store.overshoot = er.learn_overshoot(store.overshoot, _clean(0.6, 0.4), underfloor=False)
-        assert rig.c.emitter_overshoot_k() > 1.0
+        assert rig.c.emitter.overshoot_k() > 1.0
         store.early_stop = {"ewma_abs_f": 0.5, "n": 6, "last_f": 0.5}
-        assert rig.c.emitter_early_stop_fraction() == 0.5
+        assert rig.c.emitter.early_stop_fraction() == 0.5
         rig.c.config["heating_system"] = "forced_air"
-        assert rig.c.emitter_overshoot_k() == 1.0 and rig.c.emitter_early_stop_fraction() == 0.75
-        assert rig.c.emitter_runs_view() is None and rig.c.emitter_observation_diagnostics() is None
-        assert rig.c._emitter_obs_recorder() is None
+        assert rig.c.emitter.overshoot_k() == 1.0 and rig.c.emitter.early_stop_fraction() == 0.75
+        assert rig.c.emitter.runs_view() is None and rig.c.emitter.observation_diagnostics() is None
+        assert rig.c.emitter._obs_recorder() is None
         rig.c.config["heating_system"] = "underfloor"
         rig.run()
-        rig.c._emitter_obs_feed("tick", rig.at(400))
-        assert rig.c._emitter_store.overshoot["n"] >= 6
+        rig.c.emitter.observe("tick", rig.at(400))
+        assert rig.c.emitter.store.overshoot["n"] >= 6
 
     def test_record_ca_stop_is_forwarded_and_failures_are_contained(self, rig: _Rig) -> None:
         seen: list = []
         rig.c.automation_engine.record_ca_stop = lambda *a, **k: seen.append((a, k))
-        rig.c.record_ca_stop(T0, "ca_limiter")
+        rig.c.emitter.record_ca_stop(T0, "ca_limiter")
         assert seen == [((T0, "ca_limiter"), {"drop_at": None, "predicted_at_drop_f": None})]
         rig.c.automation_engine.record_ca_stop = MagicMock(side_effect=RuntimeError("boom"))
-        rig.c.record_ca_stop(T0, "ca_limiter")  # never raises
+        rig.c.emitter.record_ca_stop(T0, "ca_limiter")  # never raises
         rig.c.automation_engine = None
-        rig.c.record_ca_stop(T0, "ca_limiter")
-        bad = rig.c._emitter_store
-        rig.c._emitter_store = SimpleNamespace(runs="x", model=None, overshoot=1, early_stop=1)
-        assert rig.c.emitter_runs_view() is not None  # a broken store still answers (summary never raises)
-        rig.c._emitter_store = None
-        assert rig.c.emitter_overshoot_k() == 1.0 and rig.c.emitter_early_stop_fraction() == 0.75
-        assert rig.c.emitter_runs_view() is None and rig.c.emitter_observation_diagnostics() is None
-        rig.c._emitter_store = bad
+        rig.c.emitter.record_ca_stop(T0, "ca_limiter")
+        bad = rig.c.emitter.store
+        rig.c.emitter.store = SimpleNamespace(runs="x", model=None, overshoot=1, early_stop=1)
+        assert rig.c.emitter.runs_view() is not None  # a broken store still answers (summary never raises)
+        rig.c.emitter.store = None
+        assert rig.c.emitter.overshoot_k() == 1.0 and rig.c.emitter.early_stop_fraction() == 0.75
+        assert rig.c.emitter.runs_view() is None and rig.c.emitter.observation_diagnostics() is None
+        rig.c.emitter.store = bad
 
     def test_a_failing_recorder_never_breaks_the_listener(self, rig: _Rig) -> None:
         broken = MagicMock(side_effect=RuntimeError("boom"))
-        rec = rig.c._emitter_cycle_recorder
+        rec = rig.c.emitter.run_recorder
         for name in ("reading", "on_edge", "off_edge", "setpoint_change", "open_cycle"):
             setattr(rec, name, broken)
-        rig.c._emitter_obs_feed("reading", T0, 68.0)
-        rig.c._emitter_obs_on_edge((T0, "heat", 68.0, 35.0, 68.0))
-        rig.c._emitter_obs_off_edge(T0, _state(), _state(action="idle"))
-        rig.c._emitter_obs_setpoint(T0, _state(setpoint=68.0), _state(setpoint=66.0), "heat")
-        rig.c._emitter_obs_note()
-        rig.c._emitter_obs_collect([{"mode": "heat", "t_off": T0, "id": "x"}])  # no record: build_run gives None
+        rig.c.emitter.observe("reading", T0, 68.0)
+        rig.c.emitter.run_started((T0, "heat", 68.0, 35.0, 68.0))
+        rig.c.emitter.run_stopped(T0, _state(), _state(action="idle"))
+        rig.c.emitter.setpoint_changed(T0, _state(setpoint=68.0), _state(setpoint=66.0), "heat")
+        rig.c.emitter.note()
+        rig.c.emitter._collect_runs([{"mode": "heat", "t_off": T0, "id": "x"}])  # no record: build_run gives None
         with patch.object(er, "build_run", side_effect=RuntimeError("boom")):
-            rig.c._emitter_obs_collect([{"mode": "heat", "t_off": T0, "id": "y"}])
-        rig.c._emitter_obs_collect(None)
-        rig.c._emitter_active = MagicMock(side_effect=RuntimeError("boom"))
-        assert rig.c._emitter_obs_recorder() is None
-        assert rig.c.emitter_overshoot_k() == 1.0 and rig.c.emitter_early_stop_fraction() == 0.75
+            rig.c.emitter._collect_runs([{"mode": "heat", "t_off": T0, "id": "y"}])
+        rig.c.emitter._collect_runs(None)
+        rig.c.emitter.active = MagicMock(side_effect=RuntimeError("boom"))
+        assert rig.c.emitter._obs_recorder() is None
+        assert rig.c.emitter.overshoot_k() == 1.0 and rig.c.emitter.early_stop_fraction() == 0.75
 
     def test_stale_contexts_are_dropped_and_odd_stops_are_ignored(self, rig: _Rig) -> None:
-        rig.c._emitter_obs_ctx = {f"heat-{i}": {} for i in range(10)}
-        rig.c._emitter_obs_collect([{"mode": "cool", "id": "c"}])
-        assert rig.c._emitter_obs_ctx == {}
-        rig.c._emitter_obs_off_edge(rig.at(0), _state(), _state(action="idle"))  # no run open: nothing noted
-        rig.c._emitter_obs_setpoint(rig.at(1), _state(), _state(), None)  # no change
-        assert rig.c._emitter_obs_last_sp_ts is None
-        rig.c._emitter_obs_on_edge((rig.at(2), "cool", 70.0, 35.0, 72.0))
-        assert rig.c._emitter_obs_ctx == {}
+        rig.c.emitter._run_contexts = {f"heat-{i}": {} for i in range(10)}
+        rig.c.emitter._collect_runs([{"mode": "cool", "id": "c"}])
+        assert rig.c.emitter._run_contexts == {}
+        rig.c.emitter.run_stopped(rig.at(0), _state(), _state(action="idle"))  # no run open: nothing noted
+        rig.c.emitter.setpoint_changed(rig.at(1), _state(), _state(), None)  # no change
+        assert rig.c.emitter._last_setpoint_ts is None
+        rig.c.emitter.run_started((rig.at(2), "cool", 70.0, 35.0, 72.0))
+        assert rig.c.emitter._run_contexts == {}
 
     def test_the_main_cycle_hooks_feed_the_observer(self, rig: _Rig) -> None:
-        """The real ``_cycle_*`` hooks feed the observer's recorder beside the main one (here: none)."""
-        from custom_components.climate_advisor import coordinator as cm
+        """The real ``CycleRecordingLive`` hooks feed the observer's recorder beside the main one (here: none)."""
 
         c = rig.c
-        c._cycle_flag_state = types.MethodType(cm.ClimateAdvisorCoordinator._cycle_flag_state, c)
-        c._cycle_sync_companion_listener = lambda: None
-        c._cycle_refit_due_modes = lambda ts: []
-        c._cycle_save_due = lambda ts: False
+        c.cycles._sync_companion_listener = lambda: None
+        c.cycles._refit_due_modes = lambda ts: []
+        c.cycles._save_due = lambda ts: False
         c.config["indoor_temp_source"] = "sensor"
         rig.at(0)
-        c._cycle_start_midrun("heat", _state())
-        assert c._emitter_cycle_recorder.is_running("heat")
+        c.cycles.start_midrun("heat", _state())
+        assert c.emitter.run_recorder.is_running("heat")
         rig.at(10)
-        c._cycle_reading()
-        c._cycle_outdoor(rig.clock.timestamp())
-        c._cycle_tick()
-        c._cycle_thermostat_event(_state(), _state(setpoint=70.0), True, True)
-        assert c._emitter_obs_last_sp_ts == rig.clock.timestamp()
+        c.cycles.reading()
+        c.cycles._outdoor(rig.clock.timestamp())
+        c.cycles.tick()
+        c.cycles.thermostat_event(_state(), _state(setpoint=70.0), True, True)
+        assert c.emitter._last_setpoint_ts == rig.clock.timestamp()
         rig.at(20)
-        c._cycle_thermostat_event(_state(setpoint=70.0), _state("heat", "idle", 70.0), True, False)
-        assert c._emitter_cycle_recorder.open_cycle("heat")["t_off"] is not None
-        c._cycle_gap("restart")
-        assert c._emitter_cycle_recorder.open_modes == []
+        c.cycles.thermostat_event(_state(setpoint=70.0), _state("heat", "idle", 70.0), True, False)
+        assert c.emitter.run_recorder.open_cycle("heat")["t_off"] is not None
+        c.cycles.gap("restart")
+        assert c.emitter.run_recorder.open_modes == []
 
 
 def test_the_observer_runs_on_the_loop_cheaply() -> None:

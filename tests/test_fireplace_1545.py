@@ -1116,6 +1116,14 @@ def test_a_listener_refresh_without_a_fireplace_clears_a_left_over_session(fires
     assert not f.coord.fireplace._session.active and not f.engine._fireplace_lock
 
 
+def test_an_unloaded_zone_no_longer_follows_the_signal(fires):
+    f = fires()
+    f.coord.fireplace.stop()
+    f.set_signal(30, "on")
+    assert not f.coord.fireplace.burning and not f.engine._fireplace_lock
+    f.coord.fireplace.stop()  # a second call is harmless
+
+
 def test_a_blower_left_on_after_the_fire_is_turned_off_at_the_next_step(fires):
 
     f = fires()

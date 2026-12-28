@@ -31,6 +31,7 @@ if "homeassistant" not in sys.modules:
 import pytest  # noqa: E402
 
 from custom_components.climate_advisor.ai_skills_context import _NO_DEDUP, EVENT_RENDERERS  # noqa: E402
+from tests.helpers.part_files import part_files  # noqa: E402
 
 NOW = _dt.datetime(2026, 7, 14, 15, 0, tzinfo=_dt.UTC)
 CLIMATE = "climate.hallway"
@@ -390,6 +391,10 @@ def test_change_tracking_is_only_reached_from_the_event_loop():
     assert len(ctx_callers) >= 3 and occ_callers
     for name in ctx_callers - {"_append_occupancy_chart_row"} | occ_callers:
         assert isinstance(fns[name], ast.AsyncFunctionDef), f"{name} must be a coroutine on the event loop"
+    for name in part_files():  # a part writes the row through ``host.add_chart_row``
+        for fn in ast.walk(ast.parse((PKG / name).read_text(encoding="utf-8"))):
+            if isinstance(fn, ast.FunctionDef):
+                assert "add_chart_row(" not in ast.unparse(fn), f"{name}: {fn.name} must be a coroutine"
     src = (PKG / "coordinator.py").read_text(encoding="utf-8")
     for line in src.splitlines():
         if "executor_job(" in line:

@@ -573,7 +573,7 @@ class FireplaceLive(ZonePart):
                 if self._claim_shared(entity, "signal_lost"):  # one notice for zones sharing the signal
                     # Issue #1892: the Away-temperature clause only while the heat-hold option is on
                     locked = ("yes" if self._heat_hold_enabled() else "burning") if session.active else "no"
-                    await self._notify("signal_lost", entity=entity, locked=locked)
+                    await self._tell("signal_lost", entity=entity, locked=locked)
             if session.auto_off_due(signal_domain(entity), now):
                 session.auto_off_sent = True
                 changed = True
@@ -638,7 +638,7 @@ class FireplaceLive(ZonePart):
                 temp_f,
                 self.host.log_id,
             )
-            await self._notify("stove_sensor", entity=entity, temp=i18n.Temp(temp_f, unit))
+            await self._tell("stove_sensor", entity=entity, temp=i18n.Temp(temp_f, unit))
         has_room, temp_f = self._heat_notice_room()
         if not has_room:
             temp_f = self._main_f()
@@ -655,7 +655,7 @@ class FireplaceLive(ZonePart):
                 f"{ceiling_f:.1f}F" if ceiling_f is not None else "none",
                 "room" if has_room else "main",
             )
-            await self._notify(
+            await self._tell(
                 kind,
                 temp=i18n.Temp(temp_f, unit),
                 ceiling=i18n.Temp(ceiling_f, unit) if ceiling_f is not None else i18n.Temp(temp_f, unit),
@@ -670,7 +670,7 @@ class FireplaceLive(ZonePart):
             )
         return found or bool(due)
 
-    async def _notify(self, kind: str, **params: Any) -> None:
+    async def _tell(self, kind: str, **params: Any) -> None:
         title_key = "notify.title.fireplace_extreme" if kind == ALERT_EXTREME else "notify.title.fireplace"
         message = i18n.Msg(_NOTIFY_KEYS[kind], zone=self.host.title, **params)
         title = i18n.Msg(title_key, zone=self.host.title)
@@ -736,7 +736,7 @@ class FireplaceLive(ZonePart):
             # journaled as a fan command)
             await self.host.hass.services.async_call(str(domain), "turn_off", {"entity_id": entity}, blocking=False)
         self.host.emit_event("fireplace_turned_off", {"zone": self.host.title, "why": why, "sent": not observing})
-        await self._notify(why, entity=entity, sent="yes" if not observing else "no")
+        await self._tell(why, entity=entity, sent="yes" if not observing else "no")
         return not observing
 
     # ---- the blower ----

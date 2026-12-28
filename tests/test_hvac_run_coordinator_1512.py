@@ -33,6 +33,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     REJECT_NEW_SESSION,
     THERMAL_COAST_MAX_S,
 )
+from custom_components.climate_advisor.history_fits import ventilation_row_states  # noqa: E402
 from tests.test_thermal_event import _make_dt_mock, _make_v3_coord  # noqa: E402
 
 ClimateAdvisorCoordinator = _coord_mod.ClimateAdvisorCoordinator
@@ -200,7 +201,7 @@ class TestSettlingHvac:
 
     def test_flag_is_true_only_in_the_window_after_the_off_edge(self):
         spec = self._spec()
-        states = _coord_mod._ventilation_row_states(_rows(spec))
+        states = ventilation_row_states(_rows(spec))
         by_min = {m: st["settling_hvac"] for (m, _), st in zip(spec, states, strict=True)}
         assert by_min[0] is False  # a heating row is never "settling"
         assert by_min[10] is False
@@ -216,7 +217,7 @@ class TestSettlingHvac:
 
     def test_cooling_is_the_mirror(self):
         spec = [(0, "cooling"), (10, "cooling")] + [(m, "idle") for m in range(20, 100, 10)]
-        states = _coord_mod._ventilation_row_states(_rows(spec))
+        states = ventilation_row_states(_rows(spec))
         assert [st["settling_hvac"] for st in states[:2]] == [False, False]
         assert states[2]["settling_hvac"] is True
         assert (
@@ -226,8 +227,7 @@ class TestSettlingHvac:
 
     def test_passive_windows_start_after_the_settle_window(self):
         coord = object.__new__(ClimateAdvisorCoordinator)
-        coord._is_solar_hour = ClimateAdvisorCoordinator._is_solar_hour
-        windows = coord._extract_passive_windows(_rows(self._spec()), 3650)
+        windows = coord.history_fits._extract_passive_windows(_rows(self._spec()), 3650)
         assert windows
         first = datetime.fromisoformat(windows[0][0]["ts"])
         # old: 01:40, ten minutes early (window timed from the last heating row instead of the off edge)
@@ -235,9 +235,8 @@ class TestSettlingHvac:
 
     def test_vent_window_windows_exclude_the_settle_window(self):
         coord = object.__new__(ClimateAdvisorCoordinator)
-        coord._is_solar_hour = ClimateAdvisorCoordinator._is_solar_hour
         rows = _rows(self._spec(), windows_open=True)
-        windows = coord._extract_ventilated_windows(rows, 3650, fan_state=False)
+        windows = coord.history_fits._extract_ventilated_windows(rows, 3650, fan_state=False)
         assert windows
         first = datetime.fromisoformat(windows[0][0]["ts"])
         assert first >= _local(2026, 1, 1, 1, 40)

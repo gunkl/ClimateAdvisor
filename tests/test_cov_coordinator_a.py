@@ -26,6 +26,7 @@ if "homeassistant" not in sys.modules:
 from custom_components.climate_advisor import briefing, i18n  # noqa: E402
 from custom_components.climate_advisor import coordinator as coord_mod  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
+from custom_components.climate_advisor.history_fits import ventilation_row_states  # noqa: E402
 from custom_components.climate_advisor.learning import DailyRecord, LearningState  # noqa: E402
 from custom_components.climate_advisor.scheduler import TOUPhase  # noqa: E402
 from custom_components.climate_advisor.time_of_use_live import TimeOfUseLive  # noqa: E402
@@ -85,7 +86,7 @@ class TestModuleHelpers:
         assert len(str(out)) > len("Mystery")
 
     def test_ventilation_row_states_naive_and_bad_timestamps(self):
-        rows = coord_mod._ventilation_row_states(
+        rows = ventilation_row_states(
             [
                 {"ts": "2026-07-11T10:00:00", "windows_open": True, "fan_running": False},
                 {"ts": "not-a-time", "windows_open": False, "fan_running": False},

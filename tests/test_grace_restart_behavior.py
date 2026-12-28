@@ -212,12 +212,12 @@ def _make_restore_coord_stub(ae_mock=None):
     coord._pred_archive = {}
     coord.claude_client = None
     coord._event_log = []
-    coord._passive_k_backfilled = False
+    coord.history_fits._passive_k_backfilled = False
     coord._vent_k_backfilled = False
-    coord._passive_k_backfill_v2 = False
+    coord.history_fits._passive_k_backfill_v2 = False
     coord._vent_k_backfill_v2 = False
-    coord._solar_phase_backfill = False
-    coord._last_solar_phase_fit_date = None  # Issue #310
+    coord.history_fits._solar_phase_backfill = False
+    coord.history_fits._last_solar_phase_fit_date = None  # Issue #310
 
     coord._async_save_state = AsyncMock()
     coord._set_occupancy_mode = MagicMock()

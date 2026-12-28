@@ -211,7 +211,7 @@ class TestPassiveWindowsExcludeVentilation:
         rows = _night(-0.03, vent_rows=(8, 12))
         coord = _fit_coord(rows)
         with patch(_DT, _dt(datetime(2026, 12, 9, 12, tzinfo=_TZ))):
-            windows = coord._extract_passive_windows(rows, 30)
+            windows = coord.history_fits._extract_passive_windows(rows, 30)
         used = {r["ts"] for w in windows for r in w}
         lo, hi = datetime(2026, 12, 9, 2, tzinfo=_TZ), datetime(2026, 12, 9, 3, 45, tzinfo=_TZ)
         assert used, "the quiet hours after the tail still make a passive window"
@@ -224,7 +224,7 @@ class TestPassiveWindowsExcludeVentilation:
             del r["vent_on"], r["vent_bypass"]  # an older row: unknown, read as not running
         coord = _fit_coord(rows)
         with patch(_DT, _dt(datetime(2026, 12, 9, 12, tzinfo=_TZ))):
-            windows = coord._extract_passive_windows(rows, 30)
+            windows = coord.history_fits._extract_passive_windows(rows, 30)
         assert len(windows) == 1 and len(windows[0]) == len(rows)
 
 
@@ -237,8 +237,8 @@ class TestVentilatorFits:
         rows = _night(-0.12, vent_rows=(0, 10**6), bypass=bypass)
         coord = _fit_coord(rows)
         with patch(_DT, _dt(datetime(2026, 12, 9, 12, tzinfo=_TZ))):
-            assert coord._extract_passive_windows(rows, 30) == []  # never a passive window
-            coord._run_mech_vent_chart_log_fit(kind, backfill=True)
+            assert coord.history_fits._extract_passive_windows(rows, 30) == []  # never a passive window
+            coord.history_fits.fit_ventilator(kind, backfill=True)
         obs = coord.learning.record_thermal_observation.call_args[0][0]
         assert obs["hvac_mode"] == mode
         assert obs["k_passive"] == pytest.approx(-0.12, abs=0.02)
@@ -247,7 +247,7 @@ class TestVentilatorFits:
         rows = _night(-0.12, vent_rows=(0, 10**6), bypass=True)
         coord = _fit_coord(rows)
         with patch(_DT, _dt(datetime(2026, 12, 9, 12, tzinfo=_TZ))):
-            coord._run_mech_vent_chart_log_fit(vent.KIND_RECOVERY, backfill=True)
+            coord.history_fits.fit_ventilator(vent.KIND_RECOVERY, backfill=True)
         coord.learning.record_thermal_observation.assert_not_called()
 
 
@@ -387,10 +387,10 @@ class TestLiveTriggers:
     def test_passive_stretch_ends_when_the_ventilator_starts(self):
         coord = _live_coord({VENT: "on"})
         coord._pending_observations[OBS_TYPE_PASSIVE_DECAY] = {"status": "monitoring", "samples": []}
-        coord._run_passive_chart_log_fit = MagicMock()
+        coord.history_fits.fit_passive = MagicMock()
         coord._abandon_observation = MagicMock()
         _sample(coord)
-        coord._run_passive_chart_log_fit.assert_called_once()
+        coord.history_fits.fit_passive.assert_called_once()
         assert coord._abandon_observation.call_args.args[:2] == (OBS_TYPE_PASSIVE_DECAY, "ventilation_started")
 
     def test_ventilator_stretch_ends_with_a_fit(self):
@@ -400,10 +400,10 @@ class TestLiveTriggers:
             "samples": [],
             "start_time": (_NOW - timedelta(hours=2)).isoformat(),
         }
-        coord._run_mech_vent_chart_log_fit = MagicMock()
+        coord.history_fits.fit_ventilator = MagicMock()
         coord._abandon_observation = MagicMock()
         _sample(coord)
-        coord._run_mech_vent_chart_log_fit.assert_called_once_with(vent.KIND_RECOVERY, backfill=False)
+        coord.history_fits.fit_ventilator.assert_called_once_with(vent.KIND_RECOVERY, backfill=False)
         call = coord._abandon_observation.call_args
         assert call.args[:2] == (OBS_TYPE_VENT_MECH_DECAY, "ventilation_stopped")
         assert call.kwargs["reason_code"] == REJECT_STRETCH_ENDED

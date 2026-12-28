@@ -36,7 +36,8 @@
 
 **Files:**
 - `learning.py` — OLS functions (`compute_k_passive`, `compute_k_passive_blocks`, `compute_k_passive_endpoint`, `compute_k_env_solar`, `compute_k_active`, `compute_k_active_single_point`, `compute_k_solar`), RK4 helpers (`_interp_outdoor`, `_integrate_indoor_rk4`), commit routing (`_commit_event_from_dict`), EWMA update (`_update_thermal_model_cache`), confidence grading (`_grade_passive_confidence`), model output (`get_thermal_model`, `record_thermal_observation`), solar phase learning (`update_solar_phase_offset`), engine visibility (`get_engine_status`)
-- `coordinator.py` — observation orchestration (`_sample_all_observations`, `_start_hvac_observation`, `_start_decay_observation`, `_end_hvac_active_phase`, `_evaluate_rolling_window`, `_commit_rolling_window_obs`, `_commit_observation_if_sufficient`, `_abandon_observation`, `_commit_observation`, `_evaluate_vent_split_observation`), ODE prediction (`_build_predicted_indoor_future`, `_simulate_indoor_physics`, `_simulate_indoor_physics_v3`), dual-estimator chart_log fit (`_is_solar_hour`, `_select_estimator`, `_extract_passive_windows`, `_passive_endpoint_estimate`, `_run_passive_chart_log_fit`, `_extract_ventilated_windows` (now takes `fan_state` kwarg), `_vent_endpoint_estimate` (renamed from `_ventilated_endpoint_estimate`), `_run_vent_window_chart_log_fit`, `_run_vent_fan_chart_log_fit`, `_run_vent_chart_log_fit_impl`), solar factor (`_solar_factor`), solar phase offset learning (`_estimate_solar_phase_offset`, `_run_solar_phase_chart_log_fit`)
+- `history_fits_live.py` (zone part `history_fits`) — the chart_log fits (`fit_passive`, `fit_windows`, `fit_fan`, `fit_ventilator`, `fit_solar_phase`, `fit_solar_phase_ac`) and their one-time backfill flags; `history_fits.py` — their pure rules (`ventilation_row_states`, `select_estimator`, `passive_endpoint_estimate`, `vent_endpoint_estimate` (renamed from `_ventilated_endpoint_estimate`), `estimate_solar_phase_offset`)
+- `coordinator.py` — observation orchestration (`_sample_all_observations`, `_start_hvac_observation`, `_start_decay_observation`, `_end_hvac_active_phase`, `_evaluate_rolling_window`, `_commit_rolling_window_obs`, `_commit_observation_if_sufficient`, `_abandon_observation`, `_commit_observation`, `_evaluate_vent_split_observation`), ODE prediction (`_build_predicted_indoor_future`, `_simulate_indoor_physics`, `_simulate_indoor_physics_v3`), solar factor (`_solar_factor`)
 - `cycle_model.py` (pure fit), `cycle_recorder.py` (pure state machine), `cycle_store.py` (`climate_advisor_cycles.json`) — the pooled heating/cooling cycle model (Issues #1512/#1516)
 
 **Issue #587 (k_vent/fan_only_decay retirement + vent split), and the two accompanying calculation-defect fixes, landed together** — see [§k_vent / fan_only_decay retirement](#k_vent--fan_only_decay-retirement-issue-587) for the combined summary. Tracking issues: [#587](https://github.com/gunkl/ClimateAdvisor/issues/587) (structural split), [#851](https://github.com/gunkl/ClimateAdvisor/issues/851) (endpoint estimator time-varying-outdoor bias), [#852](https://github.com/gunkl/ClimateAdvisor/issues/852) (solar_gain conduction attribution). Known-gap follow-ups filed alongside, not fixed in this round: [#853](https://github.com/gunkl/ClimateAdvisor/issues/853) (vent-observation sensor-causality gap), [#854](https://github.com/gunkl/ClimateAdvisor/issues/854) (post-deploy monitoring).
@@ -62,17 +63,17 @@
 | `_start_hvac_observation` | coordinator.py | 11796 |
 | `_sample_all_observations` | coordinator.py | 11928 |
 | `_evaluate_vent_split_observation` | coordinator.py | 12240 |
-| `_is_solar_hour` | coordinator.py | 12315 |
-| `_select_estimator` | coordinator.py | 12326 |
-| `_extract_passive_windows` | coordinator.py | 12403 |
-| `_extract_ventilated_windows` (`fan_state` kwarg) | coordinator.py | 12615 |
-| `_passive_endpoint_estimate` | coordinator.py | 12474 |
-| `_vent_endpoint_estimate` (renamed from `_ventilated_endpoint_estimate`) | coordinator.py | 12689 |
-| `_run_passive_chart_log_fit` | coordinator.py | 12507 |
-| `_run_vent_window_chart_log_fit` | coordinator.py | 12727 |
-| `_run_vent_fan_chart_log_fit` | coordinator.py | 12731 |
-| `_run_vent_chart_log_fit_impl` | coordinator.py | 12735 |
-| `_run_solar_phase_chart_log_fit` | coordinator.py | 12868 |
+| `_is_solar_hour` | history_fits_live.py | — |
+| `select_estimator` | history_fits.py | — |
+| `_extract_passive_windows` | history_fits_live.py | — |
+| `_extract_ventilated_windows` (`fan_state` kwarg) | history_fits_live.py | — |
+| `passive_endpoint_estimate` | history_fits.py | — |
+| `vent_endpoint_estimate` (renamed from `_ventilated_endpoint_estimate`) | history_fits.py | — |
+| `fit_passive` | history_fits_live.py | — |
+| `fit_windows` | history_fits_live.py | — |
+| `fit_fan` | history_fits_live.py | — |
+| `_fit_vented` | history_fits_live.py | — |
+| `fit_solar_phase` | history_fits_live.py | — |
 | `_start_decay_observation` | coordinator.py | 13112 |
 | `_end_hvac_active_phase` | coordinator.py | 13134 |
 | `_commit_observation` | coordinator.py | 13272 |
@@ -81,7 +82,7 @@
 | `_evaluate_rolling_window` | coordinator.py | 13519 |
 | `_commit_rolling_window_obs` | coordinator.py | 13590 |
 | `_simulate_indoor_physics` | coordinator.py | 16674 |
-| `_estimate_solar_phase_offset` | coordinator.py | 16757 |
+| `estimate_solar_phase_offset` | history_fits.py | — |
 | `_simulate_indoor_physics_v3` | coordinator.py | 16923 |
 | `_build_predicted_indoor_future` | coordinator.py | 17369 |
 | `_solar_factor` | coordinator.py | 16736 |
@@ -287,7 +288,7 @@ A sample is appended only when `elapsed_since_last_sample >= interval_s`. Each s
 
 **Retired (final design):** `learning.compute_hvac_run_rate` / `record_hvac_run` (per-run run-edge estimator), `hvac_rate_fit.fit_duty_balance` / `record_duty_balance_fit` / `_run_duty_balance_chart_log_fit` (duty-balance fit; failed on real data), `_closed_house_rate`. Their stored observations (`method: "run_edge"`, `"duty_balance"`) stay and age out through `aged_rates` (no wipe).
 
-**Closed-house stretches start after the house has settled from HVAC (D5):** `_ventilation_row_states` carries `settling_hvac` — a row that is not itself heating/cooling and sits within `THERMAL_COAST_MAX_S` (the coast tracker's own window) after the last heating/cooling row. `_extract_passive_windows`, `_extract_ventilated_windows` (fan_state False) and the solar-phase extractor treat it as not settled, so a furnace's coast can no longer be mistaken for the house's leak rate.
+**Closed-house stretches start after the house has settled from HVAC (D5):** `ventilation_row_states` carries `settling_hvac` — a row that is not itself heating/cooling and sits within `THERMAL_COAST_MAX_S` (the coast tracker's own window) after the last heating/cooling row. `_extract_passive_windows`, `_extract_ventilated_windows` (fan_state False) and the solar-phase extractor treat it as not settled, so a furnace's coast can no longer be mistaken for the house's leak rate.
 
 ---
 
@@ -366,7 +367,7 @@ R² is clamped to [0.0, ∞).
 
 ### compute_k_passive_endpoint()
 
-*Added Issue #587 (Defect A fix). Replaces the old closed-form endpoint formula in both `_passive_endpoint_estimate` and the shared `_vent_endpoint_estimate`.*
+*Added Issue #587 (Defect A fix). Replaces the old closed-form endpoint formula in both `passive_endpoint_estimate` and the shared `vent_endpoint_estimate`.*
 
 **Signature:** `compute_k_passive_endpoint(window: list[dict], k_min: float, k_max: float) -> float | None`
 
@@ -381,7 +382,7 @@ R² is clamped to [0.0, ∞).
 
 **Key semantics — stays bookend-only on the indoor side:** only `T_start`/`T_end` ever feed the root-find target — no interior indoor samples are read. This preserves #141's original blip-immunity design constraint (a mid-window indoor sensor blip cannot skew the result). Only the *outdoor* series gains full per-sample resolution. On a 2-sample window, piecewise-linear interpolation over 2 points *is* the whole trace, so the result naturally matches the old closed-form answer in that degenerate case — a built-in regression guarantee, not a coincidence.
 
-**Post-condition:** Returns the root-found k (hr⁻¹), or `None` if no root exists in `[k_min, k_max]` — plays the same regime-filter role the old `ratio<=0`/`ratio>=1.0` reject played. Callers (`_passive_endpoint_estimate`, `_vent_endpoint_estimate`) fall back to block-OLS (Estimator B) on `None`, exactly as before.
+**Post-condition:** Returns the root-found k (hr⁻¹), or `None` if no root exists in `[k_min, k_max]` — plays the same regime-filter role the old `ratio<=0`/`ratio>=1.0` reject played. Callers (`passive_endpoint_estimate`, `vent_endpoint_estimate`) fall back to block-OLS (Estimator B) on `None`, exactly as before.
 
 **Verified accuracy:** 0.02% error (new estimator) vs. 20.7% error (old formula) on a test window with known true k.
 
@@ -484,7 +485,7 @@ averaged across all intervals, where `rate_i = (T_in[i+1] − T_in[i]) / dt_hour
 
 ## One fit per chart_log window (Issue #1476)
 
-The chart_log fits (`_run_passive_chart_log_fit`, `_run_vent_chart_log_fit_impl`) re-run on the newest window every time a passive stretch ends (heat starts, a window opens, the fan comes on, a restart). The startup backfills run twice (v1 and v2 flags). Every committed fit records its window's first and last chart_log stamps (`window_start`, `window_end`). `record_thermal_observation` refuses a fit of a window already in the list and returns `False`; the callers count only real commits.
+The chart_log fits (`fit_passive`, `_fit_vented`) re-run on the newest window every time a passive stretch ends (heat starts, a window opens, the fan comes on, a restart). The startup backfills run twice (v1 and v2 flags). Every committed fit records its window's first and last chart_log stamps (`window_start`, `window_end`). `record_thermal_observation` refuses a fit of a window already in the list and returns `False`; the callers count only real commits.
 - **Match rule:** a fit matches another of the same mode on the window stamps. A row from before #1476 has no stamps, so it matches on the fit itself: same estimator, `k_passive` and `r_squared` to full float precision.
 - **Scope:** live decay observations are never matched.
 
@@ -655,7 +656,7 @@ This is a real, intentional behavior change: houses that previously got confiden
 
 ## Dual Estimator Framework
 
-*Added in v0.3.45 (Issue #146). Applies to `_run_passive_chart_log_fit`, `_run_vent_window_chart_log_fit`, and `_run_vent_fan_chart_log_fit` (the latter two are thin wrappers around a shared `_run_vent_chart_log_fit_impl`, since Issue #587's split of `_run_ventilated_chart_log_fit`).*
+*Added in v0.3.45 (Issue #146). Applies to `fit_passive`, `fit_windows`, and `fit_fan` (the latter two are thin wrappers around a shared `_fit_vented`, since Issue #587's split of `_run_ventilated_chart_log_fit`).*
 
 ### Motivation
 
@@ -697,9 +698,9 @@ Both extractors (`_extract_passive_windows`, `_extract_ventilated_windows`) acce
 
 This prevents solar-heated afternoon samples from contaminating the passive decay estimate for both estimators simultaneously.
 
-### Per-Night Selection (`_select_estimator`)
+### Per-Night Selection (`select_estimator`)
 
-`_select_estimator(result_a, result_b) -> dict | None`
+`select_estimator(result_a, result_b) -> dict | None`
 
 Both A and B always run. The decision table selects one result and sets the final `grade`:
 
@@ -720,7 +721,7 @@ Agreement is defined as `abs(k_A − k_B) / max(abs(k_A), abs(k_B)) <= THERMAL_D
 
 Thresholds: `THERMAL_DUAL_OLS_GOOD = 0.50` (medium grade boundary), `THERMAL_DUAL_OLS_OK = 0.20` (B-valid floor).
 
-When both estimators are valid, `_select_estimator` logs an INFO line:
+When both estimators are valid, `select_estimator` logs an INFO line:
 ```
 chart_log dual_estimator passive: k_A=−0.021 k_B=−0.019 R²_B=0.63 agree=True source=block_ols grade=medium
 ```
@@ -729,13 +730,13 @@ chart_log dual_estimator passive: k_A=−0.021 k_B=−0.019 R²_B=0.63 agree=Tru
 
 ### Backfill v2
 
-New flags `_passive_k_backfill_v2` and `_vent_k_backfill_v2` (distinct from the v1 `_passive_k_backfill` flag). Persisted in `_build_state_dict`, restored in `async_restore_state`.
+New flags `_passive_k_backfill_v2` and `_vent_k_backfill_v2` (distinct from the v1 `_passive_k_backfill` flag). Saved and restored by the part (`HistoryFitsLive.save` / `load`).
 
-On startup, if `_passive_k_backfill_v2` is `False`, `_run_passive_chart_log_fit(backfill=True)` processes the last 30 days of chart_log entries through the full dual-estimator pipeline. Each selected window commits one EWMA update. At medium grade (α=0.15), 30 updates converge to ≈99% of the true value: `1 − (0.85)^30 ≈ 0.990`. Same for `_vent_k_backfill_v2` via `_run_ventilated_chart_log_fit(backfill=True)`.
+On startup, if `_passive_k_backfill_v2` is `False`, `fit_passive(backfill=True)` processes the last 30 days of chart_log entries through the full dual-estimator pipeline. Each selected window commits one EWMA update. At medium grade (α=0.15), 30 updates converge to ≈99% of the true value: `1 − (0.85)^30 ≈ 0.990`. Same for `_vent_k_backfill_v2` via `_run_ventilated_chart_log_fit(backfill=True)`.
 
 ### Symmetric Application
 
-`_run_vent_window_chart_log_fit`/`_run_vent_fan_chart_log_fit` (both thin wrappers around `_run_vent_chart_log_fit_impl(fan_state=..., hvac_mode_tag=..., backfill=...)`, Issue #587) follow the same structure: extract windows filtered by `fan_state` with solar guard → per-window run A + B + `_select_estimator` → `record_thermal_observation`. The vent-split paths write to `k_vent_window`/`k_vent_fan` respectively rather than `k_passive`, but the estimator machinery (`compute_k_passive_blocks`, `_vent_endpoint_estimate` — renamed from `_ventilated_endpoint_estimate`, same shared body as `_passive_endpoint_estimate` uses, now fixed by `compute_k_passive_endpoint()` — `_select_estimator`) is reused unchanged and identically by both fan-state variants.
+`fit_windows`/`fit_fan` (both thin wrappers around `_fit_vented(fan_state=..., hvac_mode_tag=..., backfill=...)`, Issue #587) follow the same structure: extract windows filtered by `fan_state` with solar guard → per-window run A + B + `select_estimator` → `record_thermal_observation`. The vent-split paths write to `k_vent_window`/`k_vent_fan` respectively rather than `k_passive`, but the estimator machinery (`compute_k_passive_blocks`, `vent_endpoint_estimate` — renamed from `_ventilated_endpoint_estimate`, same shared body as `passive_endpoint_estimate` uses, now fixed by `compute_k_passive_endpoint()` — `select_estimator`) is reused unchanged and identically by both fan-state variants.
 
 Backfill flags renamed on upgrade (deliberate, not just additive — see [§k_vent / fan_only_decay retirement](#k_vent--fan_only_decay-retirement-issue-587)): `_vent_k_backfilled`/`_vent_k_backfill_v2` → `_vent_window_k_backfilled`/`_vent_window_k_backfill_v2`, plus new `_vent_fan_k_backfilled`/`_vent_fan_k_backfill_v2`. The rename forces a fresh one-time 30-day backfill under the new fan-off-only filter on upgrade — idempotent, and desirable since the old flag's backfill ran under the wider (fan-state-agnostic) definition.
 
@@ -818,7 +819,7 @@ sf = _solar_factor(h, _phase_offset)
 
 ## Solar Phase Offset Learning
 
-**Scope:** `_estimate_solar_phase_offset`, `_run_solar_phase_chart_log_fit`, and `update_solar_phase_offset` in `coordinator.py` / `learning.py`. Learns the home's thermal lag from chart_log daytime passive windows. Writes `solar_phase_offset_h` to `thermal_model_cache` via EWMA.
+**Scope:** `estimate_solar_phase_offset`, `fit_solar_phase`, and `update_solar_phase_offset` in `history_fits.py` / `history_fits_live.py` / `learning.py`. Learns the home's thermal lag from chart_log daytime passive windows. Writes `solar_phase_offset_h` to `thermal_model_cache` via EWMA.
 
 ### Core Concept
 
@@ -872,7 +873,7 @@ A chart_log window is eligible for a phase observation only when all six conditi
 
 ### New Functions
 
-**`_estimate_solar_phase_offset(window_entries) → (float | None, str | None)`**
+**`estimate_solar_phase_offset(window_entries) → (float | None, str | None)`**
 
 - **Input:** list of chart_log entry dicts (fields: `ts`, `indoor`, `outdoor`, `hvac`, `fan`, `windows_open`)
 - **Pre-conditions:** all valid window criteria above
@@ -880,9 +881,9 @@ A chart_log window is eligible for a phase observation only when all six conditi
 - **Post-conditions:** returns `(phase_obs_clamped, None)` on success; `(None, reject_code)` on any failure
 - **Invariant:** exactly one of `phase_obs` or `reject_code` is non-None
 
-**`_run_solar_phase_chart_log_fit(backfill=False)`**
+**`fit_solar_phase(backfill=False)`**
 
-- **Purpose:** iterates daytime passive windows in the chart_log and calls `_estimate_solar_phase_offset` on each, calling `self.learning.update_solar_phase_offset(phase_obs, THERMAL_SOLAR_PHASE_ALPHA)` on each accepted window. When `backfill=True`, scans the last 30 days; when `backfill=False`, scans only the last 2 days (most-recent qualifying window only via `windows[-1:]`)
+- **Purpose:** iterates daytime passive windows in the chart_log and calls `estimate_solar_phase_offset` on each, calling `self.learning.update_solar_phase_offset(phase_obs, THERMAL_SOLAR_PHASE_ALPHA)` on each accepted window. When `backfill=True`, scans the last 30 days; when `backfill=False`, scans only the last 2 days (most-recent qualifying window only via `windows[-1:]`)
 - **Backfill flag:** `_solar_phase_backfill: bool` persisted in state. On startup, if `False`, runs in `backfill=True` mode over the last 30 days and sets flag to `True`
 - **Call site:** called once at startup (inside the chart_log processing block in `_async_update_data`) when `_solar_phase_backfill` is `False`. No incremental per-cycle call is made after the backfill flag is set
 

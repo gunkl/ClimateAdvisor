@@ -261,15 +261,15 @@ def _make_coordinator(unit: str):
     coord._occupancy_away_since = None
     coord.claude_client = None
     coord._pred_archive = {}
-    coord._passive_k_backfilled = False
-    coord._vent_window_k_backfilled = False
-    coord._vent_fan_k_backfilled = False
-    coord._passive_k_backfill_v2 = False
-    coord._vent_window_k_backfill_v2 = False
-    coord._vent_fan_k_backfill_v2 = False
-    coord._solar_phase_backfill = False
-    coord._solar_phase_ac_backfill = False
-    coord._last_solar_phase_fit_date = None
+    coord.history_fits._passive_k_backfilled = False
+    coord.history_fits._vent_window_k_backfilled = False
+    coord.history_fits._vent_fan_k_backfilled = False
+    coord.history_fits._passive_k_backfill_v2 = False
+    coord.history_fits._vent_window_k_backfill_v2 = False
+    coord.history_fits._vent_fan_k_backfill_v2 = False
+    coord.history_fits._solar_phase_backfill = False
+    coord.history_fits._solar_phase_ac_backfill = False
+    coord.history_fits._last_solar_phase_fit_date = None
     ae = MagicMock()
     ae.get_serializable_state = MagicMock(return_value={})
     ae.restore_state = MagicMock()

@@ -10,10 +10,10 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from unittest.mock import patch
 
 from custom_components.climate_advisor.const import LEARNING_DB_FILE
 from custom_components.climate_advisor.learning import LearningEngine, _replay_envelope_k_passive
+from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402
 from tests.test_vent_chart_log_split import (
     _make_coord_with_chart_log,
     _make_dt_mock,
@@ -151,11 +151,11 @@ class TestCoordinatorRefitOfTheSameWindow:
         )
         coord = _make_coord_with_chart_log(entries)
         coord.learning = LearningEngine(tmp_path)
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_mock(t0 + timedelta(hours=11))):
+        with patch_zone_clock(_make_dt_mock(t0 + timedelta(hours=11))):
             for _ in range(3):
-                coord._run_vent_window_chart_log_fit(backfill=False)
-            coord._run_vent_window_chart_log_fit(backfill=True)  # the v1 + v2 startup backfills
-            coord._run_vent_window_chart_log_fit(backfill=True)
+                coord.history_fits.fit_windows(backfill=False)
+            coord.history_fits.fit_windows(backfill=True)  # the v1 + v2 startup backfills
+            coord.history_fits.fit_windows(backfill=True)
         rows = [o for o in coord.learning._state.thermal_observations if o["hvac_mode"] == "vent_window"]
         assert len(rows) == 1
         assert rows[0]["window_start"] == entries[0]["ts"]

@@ -1107,7 +1107,7 @@ class TestNoSunOrLeakLearningOnUnreportedRuns:
         """``_extract_passive_windows``: a "fan" chart row breaks a passive window (the #109 remap is gone)."""
         import inspect
 
-        from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+        from custom_components.climate_advisor.history_fits_live import HistoryFitsLive
 
-        src = inspect.getsource(ClimateAdvisorCoordinator._extract_passive_windows)
+        src = inspect.getsource(HistoryFitsLive._extract_passive_windows)
         assert 'hvac != "fan"' in src and 'hvac in ("idle", "off", "")' in src

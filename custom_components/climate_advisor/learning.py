@@ -2134,7 +2134,7 @@ class LearningEngine:
         """Update the secondary (AC duty cycle) solar phase EWMA.
 
         Never called by the primary passive-decay path. Called by the coordinator's
-        AC duty cycle estimator (_run_ac_duty_solar_phase_fit) after Phase 2.
+        AC duty cycle estimator (HistoryFitsLive.fit_solar_phase_ac) after Phase 2.
 
         Args:
             observed_offset_h: Estimated offset from AC duty peak (peak_hour - 13).

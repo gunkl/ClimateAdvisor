@@ -298,7 +298,7 @@ class TestPassiveDecayObservation:
 
         The old OLS path committed on sample count alone. The chart_log endpoint path is
         event-driven: the observation runs until HVAC starts, a sensor opens, a fan activates,
-        or the hard cap is reached — then _run_passive_chart_log_fit() fires. It never commits
+        or the hard cap is reached — then fit_passive() fires. It never commits
         mid-run just because MIN_SAMPLES is accumulated.
         """
         coord = _make_obs_coord(hvac_action="idle", indoor_temp=74.0, outdoor_temp=55.0)
@@ -960,7 +960,7 @@ class TestWallClockTimeout:
             outdoor_temp=outdoor,
             any_sensor_open=True,
         )
-        coord._run_vent_window_chart_log_fit = MagicMock()
+        coord.history_fits.fit_windows = MagicMock()
         coord._pending_observations[OBS_TYPE_VENT_WINDOW_DECAY] = _make_stale_obs_rising_temps(
             OBS_TYPE_VENT_WINDOW_DECAY,
             n_samples=THERMAL_VENT_MIN_SAMPLES + 5,

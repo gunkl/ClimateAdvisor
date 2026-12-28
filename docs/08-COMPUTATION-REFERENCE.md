@@ -64,7 +64,7 @@ The automation logic table and all threshold constants in this document are expr
 | What override and grace state is preserved vs discarded on HA restart (Issue #282/#306)? | Both pause state (`_paused_by_door`, `_pre_pause_mode`) and override state (`_manual_override_active`, `_grace_active`, `_override_confirm_pending`) are discarded — CA always starts in full clean-slate automation mode — except the narrow restores in §11 (fan-off grace #1006, fan manual run #1045, and an occupant's confirmed heat/cool change with a window open, Issue #1872). Open sensors are re-detected within 30–90 s via the state-change listener (None → "on" transition). A 5-minute `_first_run` settling window provides startup debounce. | [§11 Clean-Slate Override State on HA Restart](08-COMPUTATION-REFERENCE.md#clean-slate-override-state-on-ha-restart-issue-282--306) |
 | What notification does the user receive when PATH B (transient thermostat adjustment) fires (Issue #200)? | "Brief thermostat adjustment detected — treated as transient. Climate Advisor continues normal operation." No grace period starts; automation resumes immediately. | [§11 PATH B Notification](08-COMPUTATION-REFERENCE.md#path-b-notification--transient-thermostat-adjustment-issue-200) |
 | What happens if the user changes to a different HVAC mode while a grace period is already active (Issue #201)? | The current override and grace are cleared, and a fresh 10-minute confirmation window starts for the new mode. Latest user action wins. | [§11 Second Override During Active Grace](08-COMPUTATION-REFERENCE.md#second-override-during-active-grace-issue-201) |
-| How does `_run_solar_phase_chart_log_fit()` stay current without re-scanning months of history on every cycle (Issue #310)? | Two-tier schedule: one-shot backfill (30-day lookback, `backfill_done` flag) runs once on fresh install; periodic daily re-fit (2-day lookback, `_last_solar_phase_fit_date` gate) runs at most once per calendar day thereafter. | [§5e-v Two-tier fit scheduling](08-COMPUTATION-REFERENCE.md#two-tier-fit-scheduling-issue-310) |
+| How does `fit_solar_phase()` stay current without re-scanning months of history on every cycle (Issue #310)? | Two-tier schedule: one-shot backfill (30-day lookback, `backfill_done` flag) runs once on fresh install; periodic daily re-fit (2-day lookback, `_last_solar_phase_fit_date` gate) runs at most once per calendar day thereafter. | [§5e-v Two-tier fit scheduling](08-COMPUTATION-REFERENCE.md#two-tier-fit-scheduling-issue-310) |
 | What guarantees that a running fan always has an owner after Issues #327 and #347? | Restart now clears `_fan_override_active` for a clean slate; `_do_startup_coalesce` reconciles the physical fan state (adopt-on / turn-off / no-fan); `fan_thermostat_check()` re-evaluates on every indoor or outdoor temp change; the economizer gains an `outdoor < indoor` direction guard. Post-startup `hvac_action` transitions to `"fan"` while CA does not own the fan are caught in `_async_thermostat_changed` and resolved by `reconcile_fan_on_startup` immediately (Issue #347). `"Running (untracked)"` remains only as a brief transient, not an indefinite limbo. | [§9e Thermostatic Fan Loop and Startup Reconciliation (Issue #327)](08-COMPUTATION-REFERENCE.md#9e-thermostatic-fan-loop-and-startup-reconciliation-issue-327) |
 | Why did overnight nat-vent flap between `nat-vent` and `paused — door/window open` every ~5 min with the window never actually closing? | All 5 reactivation-gate call sites used the flat daytime `comfort_heat` floor even during sleep, but the sleep-aware cycling functions used `sleep_heat`. Fixed by a shared `_nat_vent_reactivation_floor()` helper (Issue #417). | [§17 Issue #417 — sleep-aware comfort_heat, and a 5th site folded in](08-COMPUTATION-REFERENCE.md#issue-417--sleep-aware-comfort_heat-and-a-5th-site-folded-in) |
 | Which nat-vent exit sites still bypass the `_exit_nat_vent()` choke point, and what changed when the last two were fixed? | None. The last two sites (`handle_all_doors_windows_closed()` and `fan_thermostat_check()`'s fast-loop) were unified in Issue #418. | [Exit Hierarchy — Unified exit handoff](08-COMPUTATION-REFERENCE.md#exit-hierarchy) |
@@ -573,7 +573,7 @@ periods where lag averages out; (b) the EWMA smoothing (α = 0.05 at "low" grade
 attenuates single-observation error; (c) a cloud-aware, lag-corrected solar model is
 deferred to future scope.
 
-**`_run_solar_phase_chart_log_fit()` — structured INFO logging (Issue #308):** This method
+**`fit_solar_phase()` — structured INFO logging (Issue #308):** This method
 (`coordinator.py`) estimates `solar_phase_offset_h` from passive-daytime chart_log windows
 (regime: HVAC off, fan off, windows closed, local hours 8–20). As of Issue #308 it emits
 structured `INFO` log lines at three points useful for diagnosing solar phase offset
@@ -587,7 +587,7 @@ Individual window rejections are logged at DEBUG level with the reject reason.
 
 ##### Two-tier fit scheduling (Issue #310)
 
-`_run_solar_phase_chart_log_fit()` is invoked on two distinct schedules so the EWMA stays current without redundant computation.
+`fit_solar_phase()` is invoked on two distinct schedules so the EWMA stays current without redundant computation.
 
 1. **One-shot backfill** (`backfill=True`, lookback up to 30 days): runs once on fresh install via `_solar_phase_backfill`, gated by a `backfill_done` flag persisted in coordinator state. This captures the full available chart_log history and produces an initial `solar_phase_offset_h` estimate before the first daily cycle runs.
 2. **Periodic daily re-fit** (`backfill=False`, lookback 2 days): gated by `_last_solar_phase_fit_date` (persisted in coordinator state). Runs at most once per calendar day, and only after the one-shot backfill has completed. Each daily run folds the two most recent days of chart_log windows into the EWMA, keeping the phase offset current as new observations accumulate.
@@ -737,8 +737,8 @@ The solar phase offset (`solar_phase_offset_h`) corrects the `solar_factor` sinu
 
 | EWMA | Cache key | Alpha | Source | Trust |
 |---|---|---|---|---|
-| Primary | `solar_phase_offset_h` | 0.10 (`THERMAL_SOLAR_PHASE_ALPHA`) | Passive-decay chart_log windows (`_run_solar_phase_chart_log_fit()`) | Higher — measures thermal response directly, no confound |
-| Secondary | `solar_phase_offset_ac_h` | 0.07 (`THERMAL_SOLAR_PHASE_AC_ALPHA`) | AC duty cycle peak hour (`_run_ac_duty_solar_phase_fit()`) | Lower — AC cycling is an indirect proxy; alpha is slower to reflect this |
+| Primary | `solar_phase_offset_h` | 0.10 (`THERMAL_SOLAR_PHASE_ALPHA`) | Passive-decay chart_log windows (`fit_solar_phase()`) | Higher — measures thermal response directly, no confound |
+| Secondary | `solar_phase_offset_ac_h` | 0.07 (`THERMAL_SOLAR_PHASE_AC_ALPHA`) | AC duty cycle peak hour (`fit_solar_phase_ac()`) | Lower — AC cycling is an indirect proxy; alpha is slower to reflect this |
 
 The two EWMAs never cross-update: `update_solar_phase_offset()` in `learning.py` writes only `solar_phase_offset_h`; `update_ac_duty_solar_phase_offset()` writes only `solar_phase_offset_ac_h`.
 
@@ -763,7 +763,7 @@ The secondary requires at least 3 accepted observations (`THERMAL_SOLAR_PHASE_AC
 
 `get_thermal_model()` returns `solar_phase_offset_h` as the **resolved** value — call sites (ODE, chart) receive the best available estimate without needing to know which source was used. The raw secondary EWMA is also exposed as `solar_phase_offset_ac_h` for diagnostic inspection.
 
-**AC duty cycle quality filter — `_is_ac_duty_solar_day(day_entries)` (`coordinator.py`):**
+**AC duty cycle quality filter — `is_ac_duty_solar_day(day_entries)` (`history_fits.py`):**
 
 The AC duty method is only meaningful on days where the thermostat was cooling steadily in the midday window. Days that don't meet the quality criteria are rejected before estimation.
 
@@ -777,7 +777,7 @@ The AC duty method is only meaningful on days where the thermostat was cooling s
 
 Gates are evaluated in order; the first failure returns `(False, reject_code)`. A day passing all gates returns `(True, "")`. The function is a pure module-level helper — no coordinator state.
 
-**Estimation — `_estimate_ac_duty_solar_phase(day_entries)` (`coordinator.py`):**
+**Estimation — `estimate_ac_duty_solar_phase(day_entries)` (`history_fits.py`):**
 
 1. For each hour in 11:00–16:00, compute `duty_fraction = cool_entries / total_entries`.
 2. Identify `peak_hour = argmax(duty_fraction)`.
@@ -785,9 +785,9 @@ Gates are evaluated in order; the first failure returns `(False, reject_code)`. 
 
 A `peak_hour` of 14 (2 pm) yields `offset = 1`; a peak at 16 (4 pm) yields `offset = 3`. Returns `None` if no cool entries exist in the window (should not occur after gate 3, but guards the return).
 
-**Integration — `_run_ac_duty_solar_phase_fit()` (`coordinator.py`):**
+**Integration — `fit_solar_phase_ac()` (`history_fits_live.py`):**
 
-Called once per coordinator update cycle (inside the `_run_solar_phase_chart_log_fit()` block). Iterates chart_log entries grouped by date. For each date, calls `_is_ac_duty_solar_day()` then `_estimate_ac_duty_solar_phase()`; on success calls `learning.update_ac_duty_solar_phase_offset(offset, date_str)`. Rejection reasons are logged at DEBUG level; accepted estimates at INFO.
+Called once per coordinator update cycle (inside the `fit_solar_phase()` block). Iterates chart_log entries grouped by date. For each date, calls `is_ac_duty_solar_day()` then `estimate_ac_duty_solar_phase()`; on success calls `learning.update_ac_duty_solar_phase_offset(offset, date_str)`. Rejection reasons are logged at DEBUG level; accepted estimates at INFO.
 
 **Constants summary:**
 

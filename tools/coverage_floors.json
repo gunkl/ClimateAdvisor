@@ -86,6 +86,8 @@
     "heating_demand.py": 100.0,
     "heating_demand_live.py": 100.0,
     "heating_output.py": 100.0,
+    "history_fits.py": 95.0,
+    "history_fits_live.py": 95.0,
     "humid_overcool.py": 100.0,
     "humidity_facts.py": 96.5,
     "humidity_sources.py": 96.3,

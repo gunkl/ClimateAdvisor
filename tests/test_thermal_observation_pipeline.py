@@ -34,6 +34,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     OBS_TYPE_HVAC_COOL,
     OBS_TYPE_HVAC_HEAT,
 )
+from custom_components.climate_advisor.history_fits_live import HistoryFitsLive  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Shared helpers
@@ -335,7 +336,7 @@ class TestFirstCycleRecoveryRecoversNothing1437:
     def test_legacy_pending_observations_on_state_is_not_recovered(self):
         """Even if a legacy pending dict were present on the learning state, the first cycle ignores it."""
         coord = _make_hvac_coord(learning_enabled=False)  # skip the one-time chart_log backfills
-        coord._first_run = True
+        coord.history_fits._first_run = True
         coord.learning._state.pending_observations = {
             OBS_TYPE_HVAC_COOL: {
                 "obs_type": OBS_TYPE_HVAC_COOL,
@@ -348,8 +349,8 @@ class TestFirstCycleRecoveryRecoversNothing1437:
                 "session_mode": "cool",
             }
         }
-        coord._run_first_cycle_recovery()
-        assert coord._first_run is False
+        coord.history_fits.first_cycle()
+        assert coord.history_fits._first_run is False
         assert coord._pending_observations == {}, "no persisted observation may be resumed across a restart"
 
     def test_first_cycle_recovery_source_has_no_persisted_pending_reference(self):
@@ -357,8 +358,7 @@ class TestFirstCycleRecoveryRecoversNothing1437:
         import inspect
         import re
 
-        cls = _get_coordinator_class()
-        src = inspect.getsource(cls._run_first_cycle_recovery)
+        src = inspect.getsource(HistoryFitsLive.first_cycle)
         assert not re.search(r"_state\.pending_observations", src)
 
 

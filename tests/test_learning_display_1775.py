@@ -91,8 +91,8 @@ class TestStoredReason:
 def _vent_coord():
     cls = _get_coordinator_class()
     coord = _make_coordinator_stub_for_rejection()
-    coord._run_vent_window_chart_log_fit = MagicMock()
-    coord._run_vent_fan_chart_log_fit = MagicMock()
+    coord.history_fits.fit_windows = MagicMock()
+    coord.history_fits.fit_fan = MagicMock()
     coord._obs_elapsed_minutes = lambda obs, now: 5.0
     coord._evaluate_vent_split_observation = types.MethodType(cls._evaluate_vent_split_observation, coord)
     return coord
@@ -116,7 +116,7 @@ class TestStretchEnds:
         coord = _vent_coord()
         _seed(coord, OBS_TYPE_VENT_WINDOW_DECAY)
         _evaluate(coord, OBS_TYPE_VENT_WINDOW_DECAY, **kw)
-        coord._run_vent_window_chart_log_fit.assert_called_once()
+        coord.history_fits.fit_windows.assert_called_once()
         ev = coord._rejection_log[OBS_TYPE_VENT_WINDOW_DECAY][-1]
         assert ev["reason_code"] == REJECT_STRETCH_ENDED
         assert ev["reason"]
@@ -126,7 +126,7 @@ class TestStretchEnds:
         _seed(coord, OBS_TYPE_VENT_WINDOW_DECAY)
         coord._obs_elapsed_minutes = lambda obs, now: 10_000.0
         _evaluate(coord, OBS_TYPE_VENT_WINDOW_DECAY)
-        coord._run_vent_window_chart_log_fit.assert_not_called()
+        coord.history_fits.fit_windows.assert_not_called()
         assert coord._rejection_log == {}
         assert OBS_TYPE_VENT_WINDOW_DECAY not in coord._pending_observations
 

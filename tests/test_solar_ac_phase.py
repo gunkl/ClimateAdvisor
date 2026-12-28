@@ -1,8 +1,8 @@
 """Tests for AC duty-cycle secondary solar phase estimator (Issue #312).
 
 Covers:
-  - _is_ac_duty_solar_day(): quality filter (5 reject paths + 1 pass)
-  - _estimate_ac_duty_solar_phase(): peak-hour duty-fraction estimator
+  - is_ac_duty_solar_day(): quality filter (5 reject paths + 1 pass)
+  - estimate_ac_duty_solar_phase(): peak-hour duty-fraction estimator
   - _resolve_solar_phase_offset(): resolver in learning.py
 """
 
@@ -55,13 +55,13 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     REJECT_AC_SETPOINT_UNSTABLE,
     THERMAL_SOLAR_PHASE_OFFSET_MIN,
 )
-from custom_components.climate_advisor.coordinator import (  # noqa: E402
-    _estimate_ac_duty_solar_phase,
-    _is_ac_duty_solar_day,
+from custom_components.climate_advisor.history_fits import (  # noqa: E402
+    estimate_ac_duty_solar_phase,
+    is_ac_duty_solar_day,
 )
 
 # ---------------------------------------------------------------------------
-# Tests: _is_ac_duty_solar_day
+# Tests: is_ac_duty_solar_day
 # ---------------------------------------------------------------------------
 
 
@@ -71,7 +71,7 @@ class TestIsAcDutySolarDay:
         entries = _make_entries({11: "cool", 12: "cool", 13: "cool", 14: "cool"})
         for e in entries:
             e.pop("setpoint_cool", None)
-        ok, reason = _is_ac_duty_solar_day(entries)
+        ok, reason = is_ac_duty_solar_day(entries)
         assert not ok
         assert reason == REJECT_AC_NO_COOL_SETPOINTS
 
@@ -81,7 +81,7 @@ class TestIsAcDutySolarDay:
             {11: "cool", 12: "cool", 13: "cool", 14: "cool"},
             setpoint=85.0,
         )
-        ok, reason = _is_ac_duty_solar_day(entries)
+        ok, reason = is_ac_duty_solar_day(entries)
         assert not ok
         assert reason == REJECT_AC_SETPOINT_OUT_OF_RANGE
 
@@ -95,7 +95,7 @@ class TestIsAcDutySolarDay:
         for e in entries:
             if e["ts"].startswith("2026-06-13T15"):
                 e["setpoint_cool"] = 78.0
-        ok, reason = _is_ac_duty_solar_day(entries)
+        ok, reason = is_ac_duty_solar_day(entries)
         assert not ok
         assert reason == REJECT_AC_SETPOINT_UNSTABLE
 
@@ -107,7 +107,7 @@ class TestIsAcDutySolarDay:
             setpoint=74.0,
             indoor_base=75.5,
         )
-        ok, reason = _is_ac_duty_solar_day(entries)
+        ok, reason = is_ac_duty_solar_day(entries)
         assert not ok
         assert reason == REJECT_AC_INSUFFICIENT_MIDDAY_ACTIVITY
 
@@ -119,7 +119,7 @@ class TestIsAcDutySolarDay:
             setpoint=78.0,
             indoor_base=74.0,
         )
-        ok, reason = _is_ac_duty_solar_day(entries)
+        ok, reason = is_ac_duty_solar_day(entries)
         assert not ok
         assert reason == REJECT_AC_NO_SETPOINT_BREACH
 
@@ -130,12 +130,12 @@ class TestIsAcDutySolarDay:
             setpoint=74.0,
             indoor_base=75.5,  # 1.5F above setpoint -> breach confirmed
         )
-        ok, reason = _is_ac_duty_solar_day(entries)
+        ok, reason = is_ac_duty_solar_day(entries)
         assert ok, f"Expected pass, got reject: {reason}"
 
 
 # ---------------------------------------------------------------------------
-# Tests: _estimate_ac_duty_solar_phase
+# Tests: estimate_ac_duty_solar_phase
 # ---------------------------------------------------------------------------
 
 
@@ -158,13 +158,13 @@ class TestEstimateAcDutySolarPhase:
         """Peak duty at hour 14 -> offset = 14 - 13 = 1.0."""
         # Only 14 is "cool"; 11, 12, 13, 15 are "off" — duty fraction highest at 14
         entries = self._build_entries(cool_hours=[14], all_hours=[11, 12, 13, 14, 15])
-        result = _estimate_ac_duty_solar_phase(entries)
+        result = estimate_ac_duty_solar_phase(entries)
         assert result == pytest.approx(1.0)
 
     def test_estimate_peak_at_13(self):
         """Peak duty at hour 13 -> offset clamped to THERMAL_SOLAR_PHASE_OFFSET_MIN."""
         entries = self._build_entries(cool_hours=[13], all_hours=[11, 12, 13, 14, 15])
-        result = _estimate_ac_duty_solar_phase(entries)
+        result = estimate_ac_duty_solar_phase(entries)
         assert result is not None
         # offset = 13 - 13 = 0, clamped to MIN
         assert result >= THERMAL_SOLAR_PHASE_OFFSET_MIN
@@ -172,7 +172,7 @@ class TestEstimateAcDutySolarPhase:
     def test_estimate_no_cool_entries(self):
         """Returns None when no cool entries exist in the peak window."""
         entries = [{"ts": "2026-06-13T12:00:00-07:00", "hvac": "off"}]
-        result = _estimate_ac_duty_solar_phase(entries)
+        result = estimate_ac_duty_solar_phase(entries)
         assert result is None
 
 

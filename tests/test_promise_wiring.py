@@ -398,8 +398,8 @@ class TestPersistence:
             "_solar_phase_backfill",
             "_solar_phase_ac_backfill",
         ):
-            setattr(c, flag, False)
-        c._last_solar_phase_fit_date = None
+            setattr(c.history_fits, flag, False)
+        c.history_fits._last_solar_phase_fit_date = None
         c.automation_engine = MagicMock()
         c.automation_engine.get_serializable_state = MagicMock(return_value={})
         c._promise_stats = stats

@@ -187,9 +187,6 @@ def _make_obs_coord(
         "_commit_observation_if_sufficient",
         "_commit_observation",
         "_end_hvac_active_phase",
-        "_run_vent_window_chart_log_fit",
-        "_run_vent_fan_chart_log_fit",
-        "_run_vent_chart_log_fit_impl",
     ):
         method = getattr(ClimateAdvisorCoordinator, method_name)
         setattr(coord, method_name, types.MethodType(method, coord))
@@ -359,12 +356,12 @@ class TestVentSplitToggle:
         coord.hass.async_create_task = _fake_async_create_task
 
         dt_mock = _make_dt_mock()
-        coord._run_vent_window_chart_log_fit = MagicMock()
+        coord.history_fits.fit_windows = MagicMock()
         with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
             coord._sample_all_observations()
 
         # The stretch ended: its chart_log window is fitted, nothing is committed from the live samples.
-        coord._run_vent_window_chart_log_fit.assert_called_once_with(backfill=False)
+        coord.history_fits.fit_windows.assert_called_once_with(backfill=False)
         assert committed_types == [], "the live samples must not be fitted on their own (Issue #1505)"
         vw_obs = coord._pending_observations.get(OBS_TYPE_VENT_WINDOW_DECAY)
         assert vw_obs is None or vw_obs.get("status") != "monitoring"
@@ -467,11 +464,11 @@ class TestVentSplitPhysicalFan1505:
     def test_fan_pausing_ends_the_fan_stretch_with_a_fit(self):
         coord = _make_obs_coord(indoor_temp=74.0, outdoor_temp=60.0, nat_vent_active=True, any_sensor_open=True)
         coord._pending_observations[OBS_TYPE_VENT_FAN_DECAY] = _vent_obs(OBS_TYPE_VENT_FAN_DECAY)
-        coord._run_vent_fan_chart_log_fit = MagicMock()
+        coord.history_fits.fit_fan = MagicMock()
         coord._abandon_observation = MagicMock()
         with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_mock()):
             coord._sample_all_observations()
-        coord._run_vent_fan_chart_log_fit.assert_called_once_with(backfill=False)
+        coord.history_fits.fit_fan.assert_called_once_with(backfill=False)
         coord._abandon_observation.assert_any_call(
             OBS_TYPE_VENT_FAN_DECAY, "fan_paused", reason_code=REJECT_STRETCH_ENDED
         )
@@ -486,10 +483,10 @@ class TestVentSplitPhysicalFan1505:
         obs = _vent_obs(OBS_TYPE_VENT_WINDOW_DECAY, n=48)
         obs["start_time"] = (_FAKE_NOW - timedelta(minutes=THERMAL_ROLLING_MAX_WINDOW_MINUTES + 1)).isoformat()
         coord._pending_observations[OBS_TYPE_VENT_WINDOW_DECAY] = obs
-        coord._run_vent_window_chart_log_fit = MagicMock()
+        coord.history_fits.fit_windows = MagicMock()
         coord._abandon_observation = MagicMock()
         with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_mock()):
             coord._sample_all_observations()
-        coord._run_vent_window_chart_log_fit.assert_not_called()
+        coord.history_fits.fit_windows.assert_not_called()
         # Issue #1775: a deliberate re-open leaves no rejection event
         coord._abandon_observation.assert_any_call(OBS_TYPE_VENT_WINDOW_DECAY, "max_window_exceeded", record=False)

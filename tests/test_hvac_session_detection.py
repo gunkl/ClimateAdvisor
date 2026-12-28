@@ -255,7 +255,7 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
     coord._startup_retry_delay = 30
     coord._briefing_sent_today = False
     coord._briefing_day_type = None
-    coord._first_run = False
+    coord.history_fits._first_run = False
     coord._occupancy_mode = "home"
     coord._last_violation_check = None
     coord._startup_coalesce_active = False  # Issue #627: gates the untracked-fan backstop

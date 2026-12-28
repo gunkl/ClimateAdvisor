@@ -2,7 +2,7 @@
 
 Phase A: get_thermal_model() confidence_k_solar ladder — currently hardcoded 'none', must
          return graded confidence based on observation_count_solar.
-Phase B: _run_solar_phase_chart_log_fit() structured INFO logging — method-level summaries
+Phase B: fit_solar_phase() structured INFO logging — method-level summaries
          and EWMA update lines must appear in coordinator logs.
 """
 
@@ -139,7 +139,7 @@ class TestKSolarConfidenceLadder:
 # ---------------------------------------------------------------------------
 # Phase B — solar phase fit structured logging
 # ---------------------------------------------------------------------------
-# These tests exercise _run_solar_phase_chart_log_fit() on the coordinator.
+# These tests exercise fit_solar_phase() on the coordinator.
 # Because the coordinator has many dependencies, we use a lightweight stub
 # approach: build a minimal coordinator-like object with just enough state for
 # the method to run, and patch dt_util so datetime comparisons work.
@@ -168,7 +168,7 @@ def _make_chart_log_entry(
 
 
 class TestSolarPhaseFitLogging:
-    """_run_solar_phase_chart_log_fit() must emit INFO-level structured log lines."""
+    """fit_solar_phase() must emit INFO-level structured log lines."""
 
     def _make_minimal_coordinator(self, entries: list[dict]) -> MagicMock:
         """Build a minimal coordinator stand-in with a chart_log stub."""
@@ -182,7 +182,8 @@ class TestSolarPhaseFitLogging:
     def test_solar_phase_fit_logs_entry_with_zero_windows(self, caplog):
         """When no qualifying daytime-passive windows exist, an INFO line noting 0 windows
         must be emitted rather than the method silently returning."""
-        from custom_components.climate_advisor import coordinator as coord_mod
+        from custom_components.climate_advisor.history_fits_live import HistoryFitsLive
+        from tests.helpers.multi_patch import patch_zone_clock
 
         # Build a chart_log with entries that are all nighttime (hour 2), so no
         # qualifying daytime windows will be found.
@@ -203,9 +204,9 @@ class TestSolarPhaseFitLogging:
             return dt  # Return UTC as-is; hour=2 is still nighttime
 
         with (
-            patch.object(coord_mod, "dt_util") as mock_dt,
+            patch_zone_clock(MagicMock()) as mock_dt,
             patch(
-                "custom_components.climate_advisor.coordinator._estimate_solar_phase_offset",
+                "custom_components.climate_advisor.history_fits_live.estimate_solar_phase_offset",
                 return_value=(None, "test_reject"),
             ),
         ):
@@ -216,12 +217,11 @@ class TestSolarPhaseFitLogging:
             class _FakeCoord:
                 _chart_log = chart_log_stub
                 learning = MagicMock()
-                _chart_entries_for_learning = coord_mod.ClimateAdvisorCoordinator._chart_entries_for_learning
 
             fc = _FakeCoord()
 
-            with caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.coordinator"):
-                coord_mod.ClimateAdvisorCoordinator._run_solar_phase_chart_log_fit(fc, backfill=False)
+            with caplog.at_level(logging.INFO, logger="custom_components.climate_advisor"):
+                HistoryFitsLive(fc).fit_solar_phase(backfill=False)
 
         # The method currently returns silently when no windows found.
         # After our fix it must log an INFO line mentioning the entry count and 0 windows.
@@ -236,7 +236,8 @@ class TestSolarPhaseFitLogging:
         must be emitted with old/new values."""
         from datetime import datetime
 
-        from custom_components.climate_advisor import coordinator as coord_mod
+        from custom_components.climate_advisor.history_fits_live import HistoryFitsLive
+        from tests.helpers.multi_patch import patch_zone_clock
 
         # Entries that will form a daytime passive window (hour=10, regime=off/off/closed).
         # Use June 12 (same as fixed_now) so the cutoff check (last 2 days) passes.
@@ -254,9 +255,9 @@ class TestSolarPhaseFitLogging:
             return dt  # UTC hours 10–15 are daytime
 
         with (
-            patch.object(coord_mod, "dt_util") as mock_dt,
+            patch_zone_clock(MagicMock()) as mock_dt,
             patch(
-                "custom_components.climate_advisor.coordinator._estimate_solar_phase_offset",
+                "custom_components.climate_advisor.history_fits_live.estimate_solar_phase_offset",
                 return_value=(12.5, None),  # successful fit, obs_h=12.5
             ),
         ):
@@ -266,12 +267,11 @@ class TestSolarPhaseFitLogging:
             class _FakeCoord:
                 _chart_log = chart_log_stub
                 learning = MagicMock()
-                _chart_entries_for_learning = coord_mod.ClimateAdvisorCoordinator._chart_entries_for_learning
 
             fc = _FakeCoord()
 
-            with caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.coordinator"):
-                coord_mod.ClimateAdvisorCoordinator._run_solar_phase_chart_log_fit(fc, backfill=False)
+            with caplog.at_level(logging.INFO, logger="custom_components.climate_advisor"):
+                HistoryFitsLive(fc).fit_solar_phase(backfill=False)
 
         ewma_logs = [r for r in caplog.records if "solar phase ewma" in r.message.lower()]
         assert ewma_logs, (

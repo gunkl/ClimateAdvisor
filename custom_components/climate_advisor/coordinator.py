@@ -52,6 +52,7 @@ from . import (
     forecast_source,
     heating_output,  # Issue #1987
     i18n,
+    learning_health,
     linked_group_live,  # Issue #1986
     linked_zones,  # Issue #1986
     log_capture,
@@ -176,7 +177,6 @@ from .const import (
     COMFORT_STALL_REMINDER_SECONDS,
     COMFORT_STALL_SUSTAIN_SECONDS,
     COMFORT_SWING_TOLERANCE_MAX_F,
-    COMPANION_CONSISTENCY_F,
     COMPANION_SENSOR_OFF,
     COMPANION_SENSOR_REFRESH_SECONDS,
     CONF_AI_ENABLED,
@@ -285,13 +285,7 @@ from .const import (
     REJECT_AC_NO_SETPOINT_BREACH,
     REJECT_AC_SETPOINT_OUT_OF_RANGE,
     REJECT_AC_SETPOINT_UNSTABLE,
-    REJECT_CYCLE_EXCLUDED_WINDOW_FAN,
-    REJECT_CYCLE_GAP_RESTART,
-    REJECT_CYCLE_NO_OFF_EDGE,
-    REJECT_CYCLE_SENSOR_SWAP,
-    REJECT_CYCLE_SETPOINT_CHANGE,
     REJECT_CYCLE_SIGNAL_BELOW_RESOLUTION,
-    REJECT_CYCLE_THERMOSTAT_UNAVAILABLE,
     REJECT_CYCLE_TOO_SHORT,
     REJECT_FAN_ACTIVATED,
     REJECT_HVAC_MODE_SWITCH,
@@ -299,13 +293,9 @@ from .const import (
     REJECT_INDOOR_UNAVAILABLE,
     REJECT_NEW_SESSION,
     REJECT_NO_INTERIOR_PEAK,
-    REJECT_NO_K_PASSIVE,
     REJECT_OLS_BAD_FIT,
-    REJECT_OLS_BOUNDS,
-    REJECT_OLS_WRONG_SIGN,
     REJECT_SMALL_DELTA,
     REJECT_STRETCH_ENDED,
-    REJECT_TOO_FEW_BLOCKS,
     REJECT_TOO_FEW_SAMPLES,
     REJECT_WINDOW_TOO_SHORT,
     REMOTE_BURST_WINDOW_SECONDS,
@@ -401,12 +391,6 @@ from .engine_inputs import (
     decide,
     decide_sync,
 )
-from .entity_health import (
-    THERMOSTAT_CONFIG_KEY,
-    EntityHealthIssue,
-    entity_health_consequence_msg,
-    run_entity_health_sweep,
-)
 from .fan_mode_resolver import (
     fan_control_enabled,
     is_thermostat_fan_physically_active,
@@ -451,7 +435,6 @@ from .humidity_sources import (
     ROLE_INDOOR_SLEEP,
     ROLE_OUTDOOR,
     indoor_role_for,
-    read_humidity_source,
     read_humidity_state,
     resolve_humidity,
 )
@@ -555,7 +538,7 @@ from .promise_journal import (
     Reading as _PromiseReading,
 )
 from .recalibration_live import RecalibrationLive
-from .record_text import msg_text, split_msg_fields
+from .record_text import split_msg_fields
 from .remote_offset import RemoteLoopComfortView, RemoteOffsetState, loop_tolerates_deviation
 from .room_balance import LiveRoom
 from .room_steering import uses_room_steering
@@ -581,6 +564,7 @@ from .schedule_times import (
     sleep_window_times,
     time_for_next_event,
 )
+from .sensor_health_live import SensorHealthLive
 from .setpoint_combinations import (
     BAND_LABELS,
     MIN_HEAT_COOL_GAP_F,
@@ -617,7 +601,6 @@ from .temperature import (
     format_temp_delta,
     ha_system_unit,
     is_sensor_stale,
-    next_fallback_episode,
     outdoor_direction_ok,
     outdoor_direction_ok_for_thermostat,
     read_attribute_temp_f,
@@ -710,22 +693,6 @@ _WINDOWS_EXTREME_COLD_MARGIN = 15.0
 # Matches the per-obs-type cap enforced by LearningState.rejection_log on load.
 _REJECTION_LOG_CAP: int = 100
 
-# Issue #1775: observation types whose end is a normal end of a stretch (the chart-log fit runs over it)
-_STRETCH_OBS_TYPES: Final = (
-    OBS_TYPE_PASSIVE_DECAY,
-    OBS_TYPE_VENT_WINDOW_DECAY,
-    OBS_TYPE_VENT_FAN_DECAY,
-    OBS_TYPE_VENT_MECH_DECAY,  # Issue #1914
-    OBS_TYPE_VENT_BYPASS_DECAY,
-)
-
-# Issue #805: how often to re-notify about an entity that is still missing/unavailable
-# after the initial ok->missing transition notification. Long enough to never feel like
-# spam (one message per day, not per 30-min cycle — the original bug's failure mode),
-# short enough that a problem discovered "yesterday" surfaces again "today" if truly
-# still unresolved rather than being silently forgotten after a single missed alert.
-_ENTITY_HEALTH_REMINDER_SECONDS: float = 24 * 60 * 60
-
 # Issue #625: short, Fan(WHF)-card-style cause labels for AutomationEngine._last_grace_trigger,
 # shown on the Status card's grace branch instead of a free-text _last_action_reason sentence
 # (which duplicated the Fan (WHF) card for fan-triggered grace periods, and was blank/stale
@@ -811,36 +778,6 @@ _CHART_LOG_STATE_LOG_STRIPPED_KEYS: Final[tuple[str, ...]] = (
 
 # The occupancy toggles a zone can configure (home / vacation / guest): the listeners and the chart capability block.
 _OCCUPANCY_TOGGLE_KEYS: Final[tuple[str, ...]] = (CONF_HOME_TOGGLE, CONF_VACATION_TOGGLE, CONF_GUEST_TOGGLE)
-
-# Issue #1455: what each humidity role is called in its source-change line and Activity row.
-_HUMIDITY_ROLE_SUBJECT: Final[dict[str, str]] = {
-    ROLE_INDOOR_DAY: "status.humidity_subject.indoor_day",
-    ROLE_INDOOR_SLEEP: "status.humidity_subject.indoor_sleep",
-    ROLE_OUTDOOR: "status.humidity_subject.outdoor",
-}
-# Issue #1341: source role / kind / reason codes -> catalog keys (log and Activity text; the logs render English).
-_SOURCE_ROLE_KEYS: Final[dict[str, str]] = {
-    "sleep_sensor": "status.source_role.sleep_sensor",
-    "finer_sensor": "status.sensor_role.finer_sensor",
-    "thermostat": "status.sensor_role.thermostat",
-    "dedicated_sensor": "status.source_role.dedicated_sensor",
-}
-_COMPANION_REASON_KEYS: Final[dict[str, str]] = {
-    "unavailable": "status.indoor_source.reason_unavailable",
-    "stale": "status.indoor_source.reason_stale",
-    "implausible": "status.indoor_source.reason_implausible",
-    "ambiguous": "status.indoor_source.reason_ambiguous",
-    "entity_missing": "status.indoor_source.reason_entity_missing",
-    "non_numeric": "status.indoor_source.reason_non_numeric",
-    "non_finite": "status.indoor_source.reason_non_finite",
-    "not_proven": "status.indoor_source.reason_not_proven",
-}
-_HUMIDITY_KIND_KEYS: Final[dict[str, str]] = {
-    "chosen": "status.humidity_kind.chosen",
-    "weather_service": "status.humidity_kind.weather_service",
-    "thermostat": "status.humidity_kind.thermostat",
-    "device_sensor": "status.humidity_kind.device_sensor",
-}
 
 
 @dataclass
@@ -1001,25 +938,6 @@ def _ventilation_row_states(entries: list[dict]) -> list[dict[str, bool]]:
             last_running = ts
         prev_open = win_open
     return out
-
-
-# Issue #1659: the sensor-failure reasons the "sleep sensor not usable" line names, each a word in every language.
-_SLEEP_REASON_WORDS = {
-    "entity_missing": "status.indoor_source.why.entity_missing",
-    "implausible": "status.indoor_source.why.implausible",
-    "no_reading": "status.indoor_source.why.no_reading",
-    "non_finite": "status.indoor_source.why.non_finite",
-    "non_numeric": "status.indoor_source.why.non_numeric",
-    "not_configured": "status.indoor_source.why.not_configured",
-    "stale": "status.indoor_source.why.stale",
-    "unavailable": "status.indoor_source.why.unavailable",
-}
-
-
-def _sleep_reason_word(reason: object) -> i18n.Code | str:
-    """The ``why`` param of ``status.indoor_source.reason_sleep_unusable``: a catalog word, or the code as text."""
-    code = str(reason)
-    return i18n.Code(_SLEEP_REASON_WORDS[code]) if code in _SLEEP_REASON_WORDS else code.replace("_", " ")
 
 
 def _run_extremum(obs_type: str, current: float | None, reading: float | None) -> float | None:
@@ -1537,6 +1455,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         "cycles",
         "emitter",
         "recalibration",
+        "sensor_health",
     )
     sources = PartSlot(HeatSourcesLive)  # Issues #1546 / #1983: two thermostats, and the backup takeover
     source_learning = PartSlot(SourceLearningLive)  # Issue #1546 (part 2): each source learned on its own
@@ -1548,6 +1467,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     cycles = PartSlot(CycleRecordingLive)  # Issues #1512 / #1516: heating and cooling runs, and the rates from them
     emitter = PartSlot(EmitterLive)  # Issues #1775 / #1956: radiators and underfloor heating
     recalibration = PartSlot(RecalibrationLive)  # Issue #1676: the thermostat reads falsely high after a shutdown
+    sensor_health = PartSlot(SensorHealthLive)  # Issues #805 / #1033: failures, source changes, missing entities
 
     # Issue #1545: a class-level default so a coordinator built without ``__init__`` (test stubs) reads "switch on,
     # nothing paused". ``__init__`` always assigns the instance's own pause state; nothing mutates this one.
@@ -1981,18 +1901,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # epoch seconds of the last burner/compressor stop (heating/cooling -> anything else), for the blower overrun
         self._last_compressor_stop_ts: float | None = None
         self._last_outdoor_temp: float | None = None  # most recent outdoor reading for gate checks
-        # Issue #1032: dedicated-outdoor-sensor fallback state. `_reason` is the live status (drives the
-        # Settings text); `_announced` is what the Activity Log last reported, so events fire on transitions only.
-        self._outdoor_sensor_fallback_reason: str | None = None
-        self._outdoor_sensor_fallback_announced: str | None = None
-        self._outdoor_sensor_fallback_since: datetime | None = None
-        # Issue #1033: per-zone indoor sensor failure episodes (roles: primary, sleep).
-        self._indoor_primary_fallback_reason: str | None = None
-        self._indoor_primary_fallback_announced: str | None = None
-        self._indoor_primary_fallback_since: datetime | None = None
-        self._indoor_sleep_fallback_reason: str | None = None
-        self._indoor_sleep_fallback_announced: str | None = None
-        self._indoor_sleep_fallback_since: datetime | None = None
         # Issue #130 D16: fallback outdoor temp when weather entity is temporarily unavailable
         self._last_known_outdoor_f: float | None = None
         self._last_known_outdoor_ts: datetime | None = None
@@ -2021,13 +1929,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._whf_overlap_since: datetime | None = None
         # Issue #1178: when the whole-house-fan entity last woke from unavailable/unknown (a reconnect, not a press).
         self._whf_reconnect_changed_at: datetime | None = None
-        # Issue #805: transient (not persisted) entity-health transition tracker, keyed by
-        # config_key -> {"status": str, "first_seen": datetime, "last_notified": datetime}.
-        # Not persisted across restarts by design — a restart re-evaluates from scratch,
-        # which is desirable since a restart is itself the most common way an entity
-        # reappears (and is exactly when "still missing" should notify fresh, not wait
-        # out a stale reminder window from before the restart).
-        self._entity_health_state: dict[str, dict[str, Any]] = {}
         self._last_commanded_fan_state: bool | None = None  # Issue #361: command-only mode — last on/off commanded
         # Issue #495: last QuietCool RF remote event.* state (== the event's own timestamp)
         # that was actually acted on — dedups a stale unavailable->restore re-announcing an
@@ -2067,18 +1968,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._humid_latch_state: dict[str, bool] = {}
         with contextlib.suppress(Exception):
             self._companion_temp_sensors()  # resolve the candidates now so the first reading already knows them
-        # Funnel state (``_refresh_indoor_sensor_health``): the companion in use now / last announced, and the
-        # one-time ambiguity note. Event loop only.
-        self._indoor_companion_in_use: str | None = None
-        self._indoor_companion_reason: str | None = None
-        self._indoor_companion_ambiguous_logged: bool = False
-        # Issue #1230 R1c / #1455: the source CA last announced per reading ("indoor" temperature, "humidity:<role>"),
-        # a key is absent until its first announcement. Event loop only (see _announce_source).
-        self._sources_announced: dict[str, str | None] = {}
-        self._indoor_source_announced_role: str | None = None
-        self._indoor_source_companions_seen: set[str] = set()
-        self._indoor_source_left_sleep_failed: bool = False
-        self._indoor_source_announced_recal: bool = False
         self._last_violation_check: datetime | None = None
         # Chart_log endpoint estimator backfill flags (Issue #137)
         self._passive_k_backfilled: bool = False  # True after chart_log passive windows processed
@@ -2225,7 +2114,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _new_t = new_state.attributes.get("current_temperature")
             if _new_t is not None and _new_t != old_state.attributes.get("current_temperature"):
                 if self.config.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK) == TEMP_SOURCE_CLIMATE_FALLBACK:
-                    self._refresh_indoor_sensor_health()
+                    self.sensor_health.refresh()
                 await self._async_run_temp_reactive_checks()
 
     def _whf_check_after_other_thermostat(self, event: Event) -> None:
@@ -2812,7 +2701,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
             @callback
             def _async_indoor_temp_changed(event: Any) -> None:
-                self._refresh_indoor_sensor_health()  # Issue #1033: unconditional, not fan-gated
+                self.sensor_health.refresh()  # Issue #1033: unconditional, not fan-gated
                 # Issue #1233: a dedicated sensor ticks between thermostat events - those ticks are the
                 # post-off readings the coast window needs. Never raises (diagnostic only).
                 try:
@@ -3281,7 +3170,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._tick_household_promises()
         # Issue #1033: health monitoring must never abort thermal sampling.
         try:
-            self._refresh_indoor_sensor_health()
+            self.sensor_health.refresh()
         except Exception:
             _LOGGER.warning("Indoor sensor health refresh failed on thermal tick; sampling continues", exc_info=True)
         # Issue #1037: the one periodic, source-independent place that can notice the indoor
@@ -4740,7 +4629,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1826: the bedroom sensor stops (or starts) counting with the occupancy: switch the room's reading
         # and announce it now, so the next decision (the remote loop's step on a return home) reads the right sensor.
         try:
-            self._refresh_indoor_sensor_health()
+            self.sensor_health.refresh()
         except Exception:  # noqa: BLE001 - must never skip the occupancy handler, chart row or save
             _LOGGER.debug("indoor sensor health refresh after occupancy change failed", exc_info=True)
         # Issue #1230 R3a: an occupancy change regenerates the timeline (shadow; never raises).
@@ -6735,12 +6624,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # configured entity (thermostat, weather source, sensors, fan, toggles, notify
         # service) that would otherwise degrade silently at every one of its own read
         # sites. Returns transition-debounced issues and fires at most one notification
-        # per outage-start (plus a daily reminder) — see _run_entity_health_check().
+        # per outage-start (plus a daily reminder) — see sensor_health.check_entities().
         # Issue #1181: refresh each door/window sensor's last real reading first (a dark sensor keeps its
         # record), so the sweep's rule-aware text and the pause-holding read use the same record.
         if self._sync_sensor_last_readings():
             await self._async_save_state()
-        _entity_health_issues = self._run_entity_health_check()
+        _entity_health_issues = self.sensor_health.check_entities()
 
         # Emit a structured warning event when the HVAC entity reports an active action
         # (heating/cooling/fan) while hvac_mode is "off".  This surfaces the contradiction
@@ -6987,7 +6876,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # whether the sleep sensor is currently in use — never re-derive the latter
         # separately (see indoor_temp.py's IndoorTempReading docstring).
         _indoor_reading = self._get_indoor_temp_with_provenance()
-        self._refresh_indoor_sensor_health()  # Issue #1033
+        self.sensor_health.refresh()  # Issue #1033
         _indoor_temp = _indoor_reading.value
         _sleep_indoor_sensor_active = (
             _indoor_reading.source_entity is not None
@@ -7315,57 +7204,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a glitch check never blocks a real reading
             return False
 
-    def _note_outdoor_sensor_state(
-        self, reason: str | None, entity_id: str | None, source_in_use: str | None, value_f: float | None
-    ) -> None:
-        """Track sensor-fallback state and announce transitions only (Issue #1032).
-
-        Called on every outdoor read (several times per tick), so the INFO log and the
-        Activity Log event fire once per episode: None→reason (fallback), reason A→B, and
-        reason→None (recovered). The current reason is always tracked (it drives the Settings
-        text), but nothing is announced while the startup coalesce is active — the sensor
-        entity may simply not be loaded yet at HA boot.
-        """
-        # getattr defaults: several tests build the coordinator via object.__new__ (bypassing __init__).
-        self._outdoor_sensor_fallback_reason = reason
-        if getattr(self, "_startup_coalesce_active", True):
-            return
-        announced = getattr(self, "_outdoor_sensor_fallback_announced", None)
-        if reason == announced:
-            return
-        step = next_fallback_episode(
-            reason, announced, getattr(self, "_outdoor_sensor_fallback_since", None), dt_util.now()
-        )
-        if step.kind == "none":
-            return
-        if step.kind in ("fallback", "changed"):
-            _LOGGER.info(
-                "Outdoor sensor fallback: reason=%s entity=%s using=%s value_f=%s",
-                reason,
-                entity_id,
-                source_in_use,
-                f"{value_f:.1f}" if value_f is not None else "unknown",
-            )
-            self._emit_event(
-                "outdoor_sensor_fallback",
-                {"reason": reason, "entity": entity_id, "source_in_use": source_in_use, "value_f": value_f},
-            )
-        else:
-            minutes = step.minutes_down
-            _LOGGER.info(
-                "Outdoor sensor recovered: entity=%s previous_reason=%s minutes_in_fallback=%s value_f=%s",
-                entity_id,
-                announced,
-                minutes,
-                f"{value_f:.1f}" if value_f is not None else "unknown",
-            )
-            self._emit_event(
-                "outdoor_sensor_recovered",
-                {"entity": entity_id, "value_f": value_f, "previous_reason": announced, "minutes_in_fallback": minutes},
-            )
-        self._outdoor_sensor_fallback_since = step.since
-        self._outdoor_sensor_fallback_announced = step.announced
-
     def _get_outdoor_temp(self, weather_attrs: dict, *, weather_down: bool = False) -> float | None:
         """Read outdoor temperature based on configured source type.
 
@@ -7383,16 +7221,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         sensor_value, reason = self._read_outdoor_sensor()
         entity_id = self.config.get("outdoor_temp_entity")
         if reason is None:
-            self._note_outdoor_sensor_state(None, entity_id, None, sensor_value)
+            self.sensor_health.note_outdoor_sensor(None, entity_id, None, sensor_value)
             return sensor_value
         if weather_down:
             kept_value = self._outage_outdoor_temp()
-            self._note_outdoor_sensor_state(
+            self.sensor_health.note_outdoor_sensor(
                 reason, entity_id, "kept_forecast" if kept_value is not None else None, kept_value
             )
             return kept_value
         value_f, weather_source = self._get_weather_outdoor_temp(weather_attrs)
-        self._note_outdoor_sensor_state(reason, entity_id, weather_source, value_f)
+        self.sensor_health.note_outdoor_sensor(reason, entity_id, weather_source, value_f)
         return value_f
 
     def _get_weather_outdoor_temp(self, weather_attrs: dict) -> tuple[float, str]:
@@ -7784,65 +7622,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self.cycles.gap(CUT_LEARNING_EXCLUDED)
         _LOGGER.info("Thermal learning windows closed (%s): coast_windows_dropped=%s", why, dropped or "none")
 
-    def _refresh_indoor_sensor_health(self) -> None:
-        """Single event-loop funnel that detects indoor sensor failure episodes (Issue #1033).
-
-        The ONLY caller of ``_note_indoor_sensor_state`` and therefore the only place the
-        indoor sensor unavailable/recovered events originate. Never call this from
-        ``_get_indoor_temp*``, ``_emit_event`` (which reads indoor temp), the resolver, the
-        engine or ``get_chart_data`` (runs in an executor thread). Event loop only.
-        """
-        self.recalibration.observe()  # Issue #1676: first, so the reading below already reflects it
-        reading = self._get_indoor_temp_with_provenance()
-        primary_entity = self._primary_indoor_entity()
-        self._note_indoor_sensor_state("primary", reading.reason, primary_entity, reading.primary_value)
-        self._note_indoor_companion(reading)
-        self._note_indoor_source(reading)
-        sleep_entity = self.config.get("sleep_indoor_temp_entity")
-        if sleep_entity and sleep_sensor_counts(
-            _in_sleep_window(dt_util.now(), self.config), self._promise_occupancy()
-        ):
-            self._note_indoor_sensor_state("sleep", reading.sleep_reason, sleep_entity, reading.value)
-        else:
-            if getattr(self, "_indoor_sleep_fallback_announced", None) is not None:
-                _LOGGER.debug("Indoor sensor episode cleared: role=sleep reason=window_ended_or_unconfigured")
-            self._indoor_sleep_fallback_reason = None
-            self._indoor_sleep_fallback_announced = None
-            self._indoor_sleep_fallback_since = None
-
-    def _note_indoor_companion(self, reading: IndoorTempReading) -> None:
-        """Track and announce the thermostat's finer companion sensor entering/leaving use (Issue #1230 R1b).
-
-        Called only by ``_refresh_indoor_sensor_health`` (event loop). The current state always drives the Settings
-        label. It announces nothing about a switch: the one INFO line and Activity entry per real change of the room's
-        sensor come from ``_note_indoor_source`` (Issue #1230 R1c). Ambiguity (two candidates both usable) is noted
-        once at INFO.
-        """
-        using, reason = reading.companion_entity, reading.companion_reason
-        self._companion_ensure_tracking_attrs()
-        self._indoor_companion_in_use = using
-        self._indoor_companion_reason = reason
-        if reason == "ambiguous" and not self._indoor_companion_ambiguous_logged:
-            self._indoor_companion_ambiguous_logged = True
-            _LOGGER.info(
-                "Thermostat companion sensor not used: several temperature sensors on the thermostat's device all"
-                " match its reading (candidates=%s); keeping the thermostat's own reading",
-                ", ".join(getattr(self._companion, "entities", ())),
-            )
-
-    def _indoor_source_ensure_attrs(self) -> None:
-        """Default the source-switch attrs on coordinators built via ``object.__new__`` (tests)."""
-        self._sources_announced_map()
-        for name, default in (
-            ("_indoor_source_announced_role", None),
-            ("_indoor_source_left_sleep_failed", False),
-            ("_indoor_source_announced_recal", False),
-        ):
-            if not hasattr(self, name):
-                setattr(self, name, default)
-        if not hasattr(self, "_indoor_source_companions_seen"):
-            self._indoor_source_companions_seen = set()
-
     def _indoor_friendly_name(self, entity_id: str | None) -> str:
         """HA ``friendly_name`` of an entity for log/Activity text, falling back to its id."""
         if not entity_id:
@@ -7863,266 +7642,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - log text must never fail the funnel
             title = None
         return title if isinstance(title, str) and title else self._zone_log_id()
-
-    def _indoor_source_role(self, entity_id: str, reading: IndoorTempReading) -> str:
-        """Code of the role of the sensor CA reads the room from (``sleep_sensor``, ``finer_sensor``, ``thermostat``,
-        ``dedicated_sensor``); ``_SOURCE_ROLE_KEYS`` names each in words."""
-        if reading.remote_context is not None or entity_id == self.config.get("sleep_indoor_temp_entity"):
-            return "sleep_sensor"
-        if entity_id in getattr(getattr(self, "_companion", None), "entities", ()):
-            return "finer_sensor"
-        if entity_id == self.config.get("climate_entity"):
-            return "thermostat"
-        return "dedicated_sensor"
-
-    def _indoor_source_reason(self, reading: IndoorTempReading, using: str, was_role: str) -> i18n.Msg:
-        """Why the room's sensor changed, as a message (Issue #1230 R1c); ``was_role`` is a role code."""
-        if reading.recal_entity is not None and using == reading.recal_entity:
-            return i18n.Msg("status.indoor_source.reason_recal_started")  # Issue #1676
-        if getattr(self, "_indoor_source_announced_recal", False):
-            return i18n.Msg("status.indoor_source.reason_recal_settled")
-        if reading.remote_context is not None:
-            if self._indoor_source_left_sleep_failed:
-                return i18n.Msg("status.indoor_source.reason_sleep_reporting_again")
-            return i18n.Msg("status.indoor_source.reason_sleep_started")
-        if was_role == "sleep_sensor":
-            if reading.sleep_reason:
-                return i18n.Msg(
-                    "status.indoor_source.reason_sleep_unusable", why=_sleep_reason_word(reading.sleep_reason)
-                )
-            if _in_sleep_window(dt_util.now(), self.config) and not sleep_sensor_counts(
-                True, self._promise_occupancy()
-            ):
-                return i18n.Msg("status.indoor_source.reason_away_thermostat_only")  # Issue #1826
-            return i18n.Msg("status.indoor_source.reason_sleep_ended")
-        if using == reading.companion_entity:
-            if using in self._indoor_source_companions_seen:
-                return i18n.Msg("status.indoor_source.reason_finer_again")
-            return i18n.Msg("status.indoor_source.reason_finer_proven")
-        if was_role == "finer_sensor":
-            if self._companion_for_resolver() is None:
-                return i18n.Msg("status.indoor_source.reason_setting_off")
-            if reading.companion_reason == "inconsistent":
-                return i18n.Msg("status.indoor_source.reason_inconsistent", n=COMPANION_CONSISTENCY_F)
-            key = _COMPANION_REASON_KEYS.get(
-                reading.companion_reason or "", "status.indoor_source.reason_finer_dropped"
-            )
-            return i18n.Msg(key)
-        return i18n.Msg("status.indoor_source.reason_setting_changed")
-
-    def _note_indoor_source(self, reading: IndoorTempReading) -> None:
-        """Announce each real change of the sensor CA reads the room from, once (Issue #1230 R1c).
-
-        The single owner of that INFO line and of the ``indoor_source_changed`` Activity entry (the resolver's own
-        lines are DEBUG). Called only by ``_refresh_indoor_sensor_health`` (event loop). Per zone, one line per change
-        of sensor - thermostat attribute, thermostat's finer sensor, dedicated sensor, sleep sensor - never per call.
-        Silent while the startup coalesce is active; the first announcement after it is a "using" line, not a switch.
-        A moment with no usable reading (``source_entity`` None) changes nothing here: the outage is announced by
-        ``_note_indoor_sensor_state`` and the same sensor coming back is not a switch.
-        """
-        self._indoor_source_ensure_attrs()
-        using = reading.source_entity
-        if (
-            self._indoor_source_announced_recal
-            and reading.recal_entity is None
-            and using == self._sources_announced.get("indoor")
-        ):
-            # Issue #1676: the fallback sensor kept supplying the room for another reason (the sleep window started):
-            # the next switch away from it is not the thermostat settling.
-            self._indoor_source_announced_recal = False
-        if using is None or not self._source_changed("indoor", using):
-            return
-        previous = self._sources_announced.get("indoor")
-        role = self._indoor_source_role(using, reading)
-        role_text = i18n.render_en(i18n.Msg(_SOURCE_ROLE_KEYS[role]))  # the log and the stored payload are English
-
-        def _fmt(value: float | None) -> str:
-            return "no reading" if value is None else f"{value:.2f}".rstrip("0").rstrip(".") + "°F"
-
-        to_value = reading.value
-        to_name = self._indoor_friendly_name(using)
-        to_text = f'"{to_name}" ({using}, {role_text}, {_fmt(to_value)})'
-        if previous is None:
-            self._indoor_source_announced_recal = reading.recal_entity is not None and using == reading.recal_entity
-            self._record_indoor_source(using, role)
-            self._announce_source("indoor", using, subject="room temperature", to_text=to_text)
-            return
-        was_role = self._indoor_source_announced_role or "thermostat"
-        was_role_text = i18n.render_en(i18n.Msg(_SOURCE_ROLE_KEYS[was_role]))
-        reason = self._indoor_source_reason(reading, using, was_role)
-        from_value = self._indoor_snapshot_f().get(previous)
-        from_name = self._indoor_friendly_name(previous)
-        self._indoor_source_left_sleep_failed = was_role == "sleep_sensor" and bool(reading.sleep_reason)
-        self._indoor_source_announced_recal = reading.recal_entity is not None and using == reading.recal_entity
-        self._record_indoor_source(using, role)
-        self._announce_source(
-            "indoor",
-            using,
-            subject="room temperature",
-            to_text=to_text,
-            from_text=f'"{from_name}" ({previous}, {was_role_text}, {_fmt(from_value)})',
-            reason=reason,
-            event_type="indoor_source_changed",
-            payload={
-                "from_entity": previous,
-                "from_name": from_name,
-                "from_role": was_role_text,
-                "from_role_key": _SOURCE_ROLE_KEYS[was_role],
-                "from_value_f": from_value,
-                "to_entity": using,
-                "to_name": to_name,
-                "to_role": role_text,
-                "to_role_key": _SOURCE_ROLE_KEYS[role],
-                "to_value_f": to_value,
-            },
-        )
-
-    def _sources_announced_map(self) -> dict[str, str | None]:
-        """The announced-source map, defaulted on coordinators built via ``object.__new__`` (tests)."""
-        announced = getattr(self, "_sources_announced", None)
-        if not isinstance(announced, dict):
-            announced = {}
-            self._sources_announced = announced
-        return announced
-
-    def _source_changed(self, key: str, using: str | None) -> bool:
-        """Whether ``using`` is a REAL change of the source announced for ``key`` (Issue #1230 R1c, #1455).
-
-        False while the startup coalesce is active (nothing is announced or recorded) and for a repeat of the
-        announced source; True for the first source after startup and for every real change. ``None`` is a source
-        here (humidity: "no source"); the temperature caller never passes it.
-        """
-        if getattr(self, "_startup_coalesce_active", True):
-            return False
-        announced = self._sources_announced_map()
-        return key not in announced or announced[key] != using
-
-    def _announce_source(
-        self,
-        key: str,
-        using: str | None,
-        *,
-        subject: str,
-        to_text: str,
-        from_text: str | None = None,
-        reason: i18n.Msg | str | None = None,
-        event_type: str | None = None,
-        payload: dict[str, Any] | None = None,
-        using_note: i18n.Msg | str | None = None,
-    ) -> None:
-        """The one writer of a source announcement: one INFO line and, on a real change, one Activity event.
-
-        Shared by the room temperature (``_note_indoor_source``, Issue #1230 R1c) and the three humidity roles
-        (``_note_humidity_source``, Issue #1455). Call only after ``_source_changed(key, using)`` is True, and only on
-        the event loop (the map has no lock; every caller runs there). The first announcement for ``key`` is
-        ``Zone "<title>": <subject> using <to_text>`` (plus ``: <using_note>`` when given) with no event; each later
-        one is ``Zone "<title>": <subject> now from <to_text> instead of <from_text>: <reason>`` plus the event
-        ``event_type`` with ``zone``, ``payload`` and ``reason``.
-        """
-        announced = self._sources_announced_map()
-        first = key not in announced
-        announced[key] = using
-        zone = self._indoor_zone_title()
-        # Issue #1341: the log and the stored ``reason`` are the English record; a ``Msg`` reason also travels as
-        # ``reason_key`` / ``reason_params`` so the Activity row can show it in the viewer's language.
-        note_text = i18n.render_en(using_note) if isinstance(using_note, i18n.Msg) else using_note
-        reason_text = i18n.render_en(reason) if isinstance(reason, i18n.Msg) else reason
-        if first:
-            if note_text:
-                _LOGGER.info('Zone "%s": %s using %s: %s', zone, subject, to_text, note_text)
-            else:
-                _LOGGER.info('Zone "%s": %s using %s', zone, subject, to_text)
-            return
-        _LOGGER.info('Zone "%s": %s now from %s instead of %s: %s', zone, subject, to_text, from_text, reason_text)
-        if event_type:
-            event: dict[str, Any] = {"zone": zone, **(payload or {}), "reason": reason_text}
-            if isinstance(reason, i18n.Msg):
-                wire = reason.to_wire()
-                event["reason_key"] = wire["key"]
-                event["reason_params"] = wire["params"]
-            self._emit_event(event_type, event)
-
-    def _indoor_snapshot_f(self) -> dict[str, float | None]:
-        """Every known indoor sensor's reading now, for the "instead of" value of a switch line (never raises).
-
-        Same reads as ``_read_chart_indoor_sensors`` but over the candidates already held by the resolver's
-        ``CompanionSensors``, so it neither refreshes the registry cache nor mutates any state.
-        """
-        try:
-            return read_indoor_sensors_f(
-                hass=self.hass,
-                unit=self.config.get("temp_unit", "fahrenheit"),
-                climate_entity=self.config.get("climate_entity"),
-                indoor_temp_entity=self.config.get("indoor_temp_entity"),
-                sleep_indoor_temp_entity=self.config.get("sleep_indoor_temp_entity"),
-                companion_entities=tuple(getattr(getattr(self, "_companion", None), "entities", ())),
-            )
-        except Exception:  # noqa: BLE001 - log text must never fail the funnel
-            return {}
-
-    def _record_indoor_source(self, using: str, role: str) -> None:
-        """Remember the announced sensor's role (and that a finer sensor has been in use); ``_announce_source``
-        records the sensor itself."""
-        self._indoor_source_announced_role = role
-        if role == "finer_sensor":
-            self._indoor_source_companions_seen.add(using)
-
-    def _companion_ensure_tracking_attrs(self) -> None:
-        """Default the funnel's companion attrs on coordinators built via ``object.__new__`` (tests)."""
-        for name, default in (
-            ("_indoor_companion_in_use", None),
-            ("_indoor_companion_reason", None),
-            ("_indoor_companion_ambiguous_logged", False),
-        ):
-            if not hasattr(self, name):
-                setattr(self, name, default)
-
-    def _note_indoor_sensor_state(
-        self, role: str, reason: str | None, entity_id: str | None, value_f: float | None
-    ) -> None:
-        """Track one indoor sensor role's failure episode; announce transitions only (Issue #1033).
-
-        The current reason is always tracked (drives the Settings text); nothing is announced
-        while the startup coalesce is active. Called only by ``_refresh_indoor_sensor_health``.
-        """
-        # getattr defaults: tests build the coordinator via object.__new__ (bypassing __init__).
-        setattr(self, f"_indoor_{role}_fallback_reason", reason)
-        if getattr(self, "_startup_coalesce_active", True):
-            return
-        announced = getattr(self, f"_indoor_{role}_fallback_announced", None)
-        since = getattr(self, f"_indoor_{role}_fallback_since", None)
-        step = next_fallback_episode(reason, announced, since, dt_util.now())
-        if step.kind == "none":
-            return
-        if step.kind in ("fallback", "changed"):
-            using = "none" if role == "primary" else "primary_sensor"
-            _log = _LOGGER.warning if role == "primary" else _LOGGER.info
-            _log("Indoor sensor unavailable: role=%s reason=%s entity=%s using=%s", role, reason, entity_id, using)
-            self._emit_event(
-                "indoor_sensor_unavailable",
-                {"role": role, "reason": reason, "entity": entity_id, "using": using, "value_f": None},
-            )
-        else:
-            _LOGGER.info(
-                "Indoor sensor recovered: role=%s entity=%s previous_reason=%s minutes_down=%s value_f=%s",
-                role,
-                entity_id,
-                announced,
-                step.minutes_down,
-                f"{value_f:.1f}" if value_f is not None else "unknown",
-            )
-            self._emit_event(
-                "indoor_sensor_recovered",
-                {
-                    "role": role,
-                    "entity": entity_id,
-                    "value_f": value_f,
-                    "previous_reason": announced,
-                    "minutes_down": step.minutes_down,
-                },
-            )
-        setattr(self, f"_indoor_{role}_fallback_announced", step.announced)
-        setattr(self, f"_indoor_{role}_fallback_since", step.since)
 
     def _get_indoor_temp(self) -> float | None:
         """Read indoor temperature based on configured source type.
@@ -8244,7 +7763,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             rh_in, src_in = resolve_humidity(
                 self.hass, role, chosen=chosen, source_entities=sources, fallback_entity=fallback, discover=_discover
             )
-            self._note_humidity_source(role, src_in, rh_in, chosen)
+            self.sensor_health.note_humidity_source(role, src_in, rh_in, chosen)
             # Issue #1459: keep the OTHER indoor room's device lookup warm too (event loop, in-memory registry), so
             # get_chart_data()'s capabilities block (executor thread, cache-only) can tell a bedroom humidity sensor
             # exists in the daytime and the day room's in the sleep window.
@@ -8268,7 +7787,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 fallback_entity=fallback_out,
                 discover=_discover,
             )
-            self._note_humidity_source(ROLE_OUTDOOR, src_out, rh_out, chosen_out)
+            self.sensor_health.note_humidity_source(ROLE_OUTDOOR, src_out, rh_out, chosen_out)
             if rh_out is not None:
                 out["outdoor_humidity"] = rh_out
             wind_mph = None
@@ -8403,7 +7922,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 history.clear(signal)
             dew_points[signal] = decision_dew_point(reading, history, signal, now).dp_f
             if signal == SIGNAL_OUTDOOR:
-                self._note_outdoor_dew_point_source(reading)
+                self.sensor_health.note_outdoor_dew_point(reading)
             _LOGGER.debug(
                 "Dew point sample: signal=%s dp_f=%s reason=%s humidity=%s temperature=%s",
                 signal,
@@ -8424,155 +7943,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             note = getattr(engine, "note_humid_spell_over", None)
             if callable(note):
                 note()
-
-    def _note_outdoor_dew_point_source(self, reading: DewPoint) -> None:
-        """Announce, once per change, that the outdoor dew point comes from the weather service because the outdoor
-        humidity sensor has no usable temperature, and when it is back on the sensor (Issue #1709).
-
-        Occupant view: with a humidity-only outdoor sensor the humid-night guard (fan starts, window advice) reads the
-        weather service's dew point; the log says so instead of the guard quietly using another source. Same
-        mechanism as the humidity sources (``_source_changed`` / ``_announce_source``): one INFO line per real
-        change, nothing for a repeat or during the startup coalesce. Installs that never fall back log nothing. Values
-        at native resolution. Event loop only (the 5-minute sample). Never raises.
-        """
-        try:
-            if not reading.known:
-                return
-            key = "dew_point:outdoor"
-            fell_back = reading.fallback_from is not None
-            using = reading.temp_source if fell_back else reading.humidity_source
-            if not fell_back and key not in self._sources_announced_map():
-                return
-            if not self._source_changed(key, using):
-                return
-            if fell_back:
-                to_text = f"weather service {reading.temp_source} (dew_point_f={fmt_dp_log(reading.dp_f)})"
-                why = (
-                    f"outdoor humidity sensor {reading.fallback_from} has no usable temperature "
-                    f"({reading.fallback_reason})"
-                )
-            else:
-                to_text = (
-                    f"{reading.humidity_source} with {reading.temp_source} (dew_point_f={fmt_dp_log(reading.dp_f)})"
-                )
-                why = "the outdoor humidity sensor's temperature is usable again"
-            previous = self._sources_announced_map().get(key)
-            self._announce_source(
-                key,
-                using,
-                subject="outdoor dew point",
-                to_text=to_text,
-                from_text=str(previous),
-                reason=why,
-                using_note=why,
-            )
-        except Exception:  # noqa: BLE001 - log text must never fail the sample
-            _LOGGER.debug("dew point: could not announce the outdoor dew-point source", exc_info=True)
-
-    def _humidity_source_kind(self, role: str, source: str | None, chosen: str | None) -> str | None:
-        """Code of the kind of a humidity source (Issue #1455): ``chosen``, ``weather_service``, ``thermostat`` or
-        ``device_sensor``; None for "no source"."""
-        if source is None:
-            return None
-        if chosen and source == chosen:
-            return "chosen"
-        if "#" in source:
-            return "weather_service" if role == ROLE_OUTDOOR else "thermostat"
-        return "device_sensor"
-
-    def _humidity_source_reason(self, role: str, source: str | None, chosen: str | None) -> i18n.Msg:
-        """Why this humidity source is the one in use, as a message (Issue #1455)."""
-        if chosen and source == chosen:
-            return i18n.Msg("status.humidity_source.reason_back_to_chosen")
-        if chosen:
-            return i18n.Msg("status.humidity_source.reason_chosen_unavailable")
-        if source is None:
-            if role == ROLE_OUTDOOR:
-                return i18n.Msg("status.humidity_source.reason_no_outdoor")
-            return i18n.Msg("status.humidity_source.reason_no_device_sensor")
-        if "#" in source:
-            if role == ROLE_OUTDOOR:
-                return i18n.Msg("status.humidity_source.reason_weather_service")
-            return i18n.Msg("status.humidity_source.reason_no_device_sensor")
-        return i18n.Msg("status.humidity_source.reason_device_sensor")
-
-    def _note_humidity_source(self, role: str, source: str | None, value: float | None, chosen: str | None) -> None:
-        """Announce each real change of the humidity source a chart role reads, once (Issue #1455).
-
-        Occupant view: when the bedroom's humidity sensor dies, or the outdoor line drops to the weather service's
-        area-wide humidity, the log and the Activity log say so instead of the chart line quietly changing meaning.
-        Same mechanism as the room temperature (``_source_changed`` / ``_announce_source``, Issue #1230 R1c): one
-        INFO line and one ``humidity_source_changed`` event per real change per role per zone, nothing for a repeat,
-        nothing while the startup coalesce is active, and the first source after it is a "using" line only. "No
-        source" (``None``) is a source here, so a dead bedroom sensor with no fallback is announced too. Called from
-        ``_read_chart_humidity``, whose every caller (the five chart-row sites) runs on the event loop. Chart only:
-        no Repairs card. Never raises.
-        """
-        try:
-            key = f"humidity:{role}"
-            if not self._source_changed(key, source):
-                return
-            subject_msg = (
-                i18n.Msg(_HUMIDITY_ROLE_SUBJECT[role])
-                if role in _HUMIDITY_ROLE_SUBJECT
-                else i18n.Msg("status.humidity_subject.other", role=role)
-            )
-            subject = i18n.render_en(subject_msg)
-            reason = self._humidity_source_reason(role, source, chosen)
-            to_name = self._humidity_source_name(source)
-            to_kind_code = self._humidity_source_kind(role, source, chosen)
-            to_kind = i18n.render_en(i18n.Msg(_HUMIDITY_KIND_KEYS[to_kind_code])) if to_kind_code else None
-            to_text = self._humidity_source_text(source, to_name, to_kind, value)
-            announced = self._sources_announced_map()
-            if key not in announced:
-                note = None if chosen and source == chosen else reason
-                self._announce_source(key, source, subject=subject, to_text=to_text, using_note=note)
-                return
-            previous = announced[key]
-            from_value = read_humidity_source(self.hass, previous)
-            from_name = self._humidity_source_name(previous)
-            from_kind_code = self._humidity_source_kind(role, previous, chosen)
-            from_kind = i18n.render_en(i18n.Msg(_HUMIDITY_KIND_KEYS[from_kind_code])) if from_kind_code else None
-            self._announce_source(
-                key,
-                source,
-                subject=subject,
-                to_text=to_text,
-                from_text=self._humidity_source_text(previous, from_name, from_kind, from_value),
-                reason=reason,
-                event_type="humidity_source_changed",
-                payload={
-                    "role": role,
-                    "subject": subject,
-                    "subject_key": subject_msg.key,
-                    "from_entity": previous,
-                    "from_name": from_name,
-                    "from_kind": from_kind,
-                    "from_kind_key": _HUMIDITY_KIND_KEYS[from_kind_code] if from_kind_code else None,
-                    "from_rh": from_value,
-                    "to_entity": source,
-                    "to_name": to_name,
-                    "to_kind": to_kind,
-                    "to_kind_key": _HUMIDITY_KIND_KEYS[to_kind_code] if to_kind_code else None,
-                    "to_rh": value,
-                },
-            )
-        except Exception:  # noqa: BLE001 - log text must never fail a chart row
-            _LOGGER.debug("chart_log: could not announce the humidity source", exc_info=True)
-
-    def _humidity_source_name(self, source: str | None) -> str | None:
-        """Friendly name of a humidity source's entity (``climate.x#current_humidity`` names ``climate.x``)."""
-        if source is None:
-            return None
-        return self._indoor_friendly_name(source.split("#", 1)[0])
-
-    @staticmethod
-    def _humidity_source_text(source: str | None, name: str | None, kind: str | None, value: float | None) -> str:
-        """``"<name>" (<source>, <kind>, <value>%)``, or ``no humidity source``; the value at native resolution."""
-        if source is None:
-            return "no humidity source"
-        shown = "no reading" if value is None else f"{value:g}%"
-        return f'"{name}" ({source}, {kind}, {shown})'
 
     def _companion_for_resolver(self) -> CompanionSensors | None:
         """The companion holder for the indoor resolver, or None when the occupant set it Off (Issue #1230 R1b)."""
@@ -11187,7 +10557,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         Used by the prediction-accuracy page and the Status chart (Issue #1230 R2) so both name a sensor the same way.
         """
         climate = self.config.get("climate_entity", "")
-        companion = getattr(self, "_indoor_companion_in_use", None)
+        companion = self.sensor_health.companion_in_use
         sleep_entity = self.config.get("sleep_indoor_temp_entity")
         model = getattr(getattr(self, "_v4_store", None), "v4_model", None)
         primary = (model.get("primary") if isinstance(model, dict) else None) or climate
@@ -12337,7 +11707,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         thermal_model = {}
         if self.config.get("learning_enabled", True):
-            thermal_model = self.learning.get_thermal_model(learning_health=self._build_learning_health())
+            thermal_model = self.learning.get_thermal_model(learning_health=self.sensor_health.learning_health())
         # Issue #1230 R6b: whether the PRIMARY engine has learned the house (blanked while it is learning).
         thermal_model = self.control_thermal_model(thermal_model) or {}
         adaptive_thermal_active = thermal_model.get("confidence", "none") != "none"
@@ -12534,7 +11904,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Inject thermal model into automation engine for adaptive scheduling
             if self.config.get("learning_enabled", True):
                 thermal_model = self.learning.get_thermal_model(
-                    learning_health=self._build_learning_health(),
+                    learning_health=self.sensor_health.learning_health(),
                     # self._last_outdoor_temp: same reading forecast.current_outdoor_temp
                     # would give this cycle — set by _apply_outdoor_temp() above on a real
                     # fetch, or by the regular update cycle moments earlier when reusing.
@@ -14746,7 +14116,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         doesn't trigger a pointless re-check; the hallway listener
         (``_async_thermostat_changed``) already covers that case.
         """
-        self._refresh_indoor_sensor_health()  # Issue #1033: before the window gate so exit/recovery are seen
+        self.sensor_health.refresh()  # Issue #1033: before the window gate so exit/recovery are seen
         if not sleep_sensor_counts(_in_sleep_window(dt_util.now(), self.config), self._promise_occupancy()):
             return
         await self._async_run_temp_reactive_checks()
@@ -14964,7 +14334,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Issue #1033: climate_fallback zones have no indoor listener — feed the health funnel here.
         if self.config.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK) == TEMP_SOURCE_CLIMATE_FALLBACK:
-            self._refresh_indoor_sensor_health()
+            self.sensor_health.refresh()
 
         # Bug 3 (Issue #321) / Issue #327 / Issue #858, consolidated by Issue #964:
         # per-temperature-tick re-evaluation of nat-vent cycling, thermostatic fan
@@ -17170,226 +16540,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         self.hass.async_create_task(_send())
 
-    def _run_entity_health_check(self) -> list:
-        """Detect missing/unavailable configured entities and notify on new outages (Issue #805).
-
-        Runs every update cycle via ``run_entity_health_sweep()`` (entity_health.py).
-        Debounced (edge-triggered): notifies once when an entity transitions from OK to
-        missing/unavailable, then at most once per ``_ENTITY_HEALTH_REMINDER_SECONDS``
-        while it stays missing — never every cycle, which is exactly the every-30-min
-        spam the reporter's own log showed for a different bug and is what motivated
-        this debounce shape here too. Recovery is logged at INFO but does not notify
-        (keeps this quiet by default).
-
-        Suppressed entirely during the startup-coalesce window
-        (``self._startup_coalesce_active``) so entities that simply haven't loaded yet
-        at boot never false-positive — the same window ``_compute_automation_status()``
-        already uses to suppress alarm-shaped states for the same race condition.
-
-        Isolated in its own try/except: a bug in this detector must never be able to
-        abort the update cycle whose only other job that instant is detecting a
-        *different* problem — this fix exists to catch silent failures, not add one.
-        """
-        if self._startup_coalesce_active:
-            return []
-        try:
-            issues = [self._with_entity_health_detail(i) for i in run_entity_health_sweep(self.hass, self.config)]
-            self._process_entity_health_transitions(issues)
-            return issues
-        except Exception:
-            _LOGGER.error("Entity health sweep failed internally", exc_info=True)
-            return []
-
-    def _with_entity_health_detail(self, issue: EntityHealthIssue) -> EntityHealthIssue:
-        """Attach the rule-aware consequence text (Issue #1181 D2, Issue #1181 D5) to a sweep issue.
-
-        The wording lives in ``entity_health.entity_health_consequence``; this only gathers the two facts it
-        needs: a door/window sensor's last real reading, and whether the whole-house fan is running (or Climate
-        Advisor believes it is) while the thermostat cannot be read.
-        """
-        whf_running = False
-        if issue.config_key == THERMOSTAT_CONFIG_KEY:
-            ae = getattr(self, "automation_engine", None)
-            whf_running = bool(
-                ae is not None and (self._get_fan_physical_state() is True or ae._fan_active or ae._fan_override_active)
-            )
-        detail_msg = entity_health_consequence_msg(
-            issue,
-            door_last_reading=self._sensor_last_readings().get(issue.entity_id),
-            whf_running=whf_running,
-        )
-        return dataclasses.replace(
-            issue,
-            detail=i18n.render_en(detail_msg) if detail_msg is not None else "",
-            detail_msg=detail_msg,
-        )
-
-    def _process_entity_health_transitions(self, issues: list) -> None:
-        """Diff the current sweep result against tracked state and notify on new/stale outages.
-
-        Tracked per ``EntityHealthIssue.state_key``: one slot per entity, so a second door/window sensor that
-        fails during the first one's outage is announced too (Issue #1181).
-        """
-        now = dt_util.now()
-        current_keys = set()
-        to_notify: list = []
-        activity: list[tuple[str, Any]] = []  # Issue #1322: (entity_id, recorder), run after the notification
-
-        for issue in issues:
-            key = issue.state_key
-            current_keys.add(key)
-            tracked = self._entity_health_state.get(key)
-            step = next_fallback_episode(
-                issue.status,
-                tracked["status"] if tracked else None,
-                tracked["first_seen"] if tracked else None,
-                now,
-            )
-            if step.kind == "fallback":
-                # ok -> missing/unavailable transition — a brand new outage.
-                down_since = self._entity_health_down_since(issue, now)
-                self._entity_health_state[key] = {
-                    "status": issue.status,
-                    "first_seen": now,
-                    "last_notified": now,
-                    "entity_id": issue.entity_id,
-                    "friendly_name": issue.friendly_name,
-                    "friendly_name_msg": issue.friendly_name_msg.to_wire() if issue.friendly_name_msg else None,
-                    "down_since": down_since,
-                }
-                to_notify.append(issue)
-                # Issue #1322: the Activity log records the outage (once per outage, never per reminder).
-                outage = {
-                    "entity_id": issue.entity_id,
-                    # a ``MsgText`` is its English text; ``split_msg_fields`` adds the standard ``<field>_key`` /
-                    # ``<field>_params`` (the one convention every event field uses)
-                    "friendly_name": msg_text(issue.friendly_name_msg) or issue.friendly_name,
-                    "status": issue.status,
-                    "criticality": issue.criticality,
-                    "detail": msg_text(issue.detail_msg) or issue.detail,
-                    "down_since": down_since.isoformat(),
-                }
-                activity.append((issue.entity_id, lambda data=outage: self._emit_event("entity_unavailable", data)))
-            else:
-                # "none"/"changed" (missing <-> unavailable): same outage, only the reminder rule applies.
-                # Anything but a new outage means an entry was tracked (next_fallback_episode saw its status).
-                tracked_entry = cast(dict[str, Any], tracked)
-                tracked_entry["status"] = issue.status
-                if reminder_due(tracked_entry["last_notified"], now, _ENTITY_HEALTH_REMINDER_SECONDS):
-                    tracked_entry["last_notified"] = now
-                    to_notify.append(issue)
-
-        for key in list(self._entity_health_state.keys()):
-            if key not in current_keys:
-                tracked = self._entity_health_state.pop(key)
-                down_since = tracked.get("down_since") or tracked.get("first_seen") or now
-                outage_minutes = max(0, int(seconds_since(down_since, now=now) // 60))
-                _LOGGER.info(
-                    "Entity health: %s is available again outage_minutes=%d",
-                    key,
-                    outage_minutes,
-                )
-                # Issue #1322: the Activity log records the recovery and how long the entity was out.
-                recovered = {
-                    "entity_id": tracked.get("entity_id", key),
-                    "friendly_name": (
-                        msg_text(i18n.Msg.from_wire(tracked["friendly_name_msg"]))
-                        if tracked.get("friendly_name_msg")
-                        else tracked.get("friendly_name", key)
-                    ),
-                    "outage_minutes": outage_minutes,
-                    "down_since": down_since.isoformat(),
-                }
-                activity.append((key, lambda data=recovered: self._emit_event("entity_recovered", data)))
-
-        if to_notify:
-            self._notify_entity_health_issues(to_notify)
-        # Issue #1322: the Activity rows come after the notification and are isolated, so a failure recording them
-        # can never cost the occupant the outage notification (this detector exists to catch silent failures).
-        for entity_id, record in activity:
-            try:
-                record()
-            except Exception:
-                _LOGGER.warning("Entity health: could not record the Activity row for %s", entity_id)
-
-    def _entity_health_down_since(self, issue: EntityHealthIssue, now: datetime) -> datetime:
-        """When the entity actually went down: its state's ``last_changed`` (the sweep only runs every cycle).
-
-        A missing entity has no state, and a ``last_changed`` in the future (clock skew) is not trusted: both fall
-        back to when Climate Advisor noticed (Issue #1322).
-        """
-        state = self.hass.states.get(issue.entity_id) if issue.entity_id else None
-        changed = getattr(state, "last_changed", None)
-        if isinstance(changed, datetime) and changed.tzinfo is not None and changed <= now:
-            return changed
-        return now
-
-    def _notify_entity_health_issues(self, issues: list) -> None:
-        """Log every issue unconditionally, then send one batched user notification.
-
-        The unconditional log happens regardless of whether the push/email call below
-        succeeds — ``notify_service`` is itself one of the monitored entities (Issue
-        #805), so a broken notify target must not mean the failure goes unrecorded
-        anywhere. The HA log is the fallback channel of last resort. An issue's ``detail`` (Issue #1181:
-        what Climate Advisor is doing about a dark door/window sensor or an unreadable thermostat) replaces
-        the generic "may not be able to control your HVAC" sentence.
-        """
-        for issue in issues:
-            log_fn = _LOGGER.error if issue.criticality == "critical" else _LOGGER.warning
-            log_fn(
-                "Entity health: %s (%s) is %s%s",
-                issue.friendly_name,
-                issue.entity_id,
-                issue.status,
-                f" — {issue.detail}" if issue.detail else "",
-            )
-
-        def _name(i: EntityHealthIssue) -> i18n.Msg | str:
-            return i.friendly_name_msg or i.friendly_name
-
-        def _detail(i: EntityHealthIssue) -> i18n.Msg | str:
-            return i.detail_msg or i.detail
-
-        if len(issues) == 1:
-            issue = issues[0]
-            message: i18n.Msg = i18n.Msg(
-                "notify.entity_health_single",
-                name=_name(issue),
-                entity_id=issue.entity_id,
-                consequence=_detail(issue) if issue.detail else i18n.Msg("notify.entity_generic_consequence_single"),
-            )
-        else:
-            # The per-entity consequence sentences are listed one after another; they are rendered here, in the
-            # language the notification will be sent in, because a variable-length list of sentences has no single
-            # catalog message (Issue #1341). Everything else stays one message.
-            lang = i18n.hass_language(self.hass)
-            details = " ".join(
-                i18n.render(
-                    i18n.Msg("notify.entity_detail_line", name=_name(i), entity_id=i.entity_id, detail=_detail(i)),
-                    lang,
-                )
-                for i in issues
-                if i.detail
-            )
-            message = i18n.Msg(
-                "notify.entity_health_multi",
-                count=len(issues),
-                names=i18n.ListOf(
-                    [i18n.Msg("notify.entity_label", name=_name(i), entity_id=i.entity_id) for i in issues]
-                ),
-                details=details or i18n.render(i18n.Msg("notify.entity_generic_consequence_multi"), lang),
-            )
-
-        # Issue #1322: the title says what happened. "not found" only when every listed entity is really missing; an
-        # entity that exists but reports unavailable (a weather service outage) is "unavailable".
-        if all(i.status == "missing" for i in issues):
-            title = i18n.Msg("notify.title.entity_not_found")
-        elif all(i.status != "missing" for i in issues):
-            title = i18n.Msg("notify.title.entity_unavailable")
-        else:
-            title = i18n.Msg("notify.title.entities_mixed")
-        self._notify_in_background(title, message, "entity_health")
-
     def _should_run_untracked_fan_backstop(self, is_untracked: bool) -> bool:
         """Whether the periodic ``backstop_30min`` untracked-fan reconcile should fire now.
 
@@ -19488,153 +18638,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         cfg = getattr(self, "config", None)
         return isinstance(cfg, dict) and cfg.get(CONF_FAN_MODE, DEFAULT_FAN_MODE) == FAN_MODE_DISABLED
 
-    @staticmethod
-    def _is_stretch_end(obs_type: str, event: Any) -> bool:
-        """True for a stored event that is a normal end of a passive/ventilation stretch (Issue #1775).
-
-        ``stretch_ended`` is only written after the chart-log fit ran. Versions before 0.9.106 wrote every end of
-        these types as ``abandoned`` with no ``reason`` key, so an ``abandoned`` event WITHOUT that key on a stretch
-        type reads as an end too (shown as "ended", not claimed as fitted). A new ``abandoned`` event (it has a
-        ``reason``) is a stretch cut short before any fit ran, e.g. HVAC started with too few samples: a real skip."""
-        if not isinstance(event, dict):
-            return False
-        code = event.get("reason_code", REJECT_ABANDONED)
-        return code == REJECT_STRETCH_ENDED or (
-            obs_type in _STRETCH_OBS_TYPES and code == REJECT_ABANDONED and "reason" not in event
-        )
-
-    def _build_learning_health(self, *, for_display: bool = False) -> dict:
-        """Aggregate _rejection_log into a per-obs-type health dict for get_thermal_model().
-
-        Returns a dict keyed by obs_type, each value containing:
-          - attempts: committed + total rejections
-          - committed: number of successfully committed observations
-          - rejections: per-reason-code counts
-          - last_rejection: the most recent rejection event dict, or None
-
-        ``for_display=True`` (the dashboard payload and the AI context, Issue #1775) adds ``ended`` per type (normal
-        stretch ends, see ``_is_stretch_end``), ``skips`` (per-code counts without the ends), ``skipped`` (their
-        sum) and ``last_skip`` (the newest event that is not an end, else None), leaves the ends out of ``attempts`` and
-        drops the ventilation-fan row when no fan is configured. The default keeps the shape the
-        ``thermal_learning_health`` sensor attribute has always had (automations may read it).
-        """
-        all_obs_types = [
-            OBS_TYPE_PASSIVE_DECAY,
-            OBS_TYPE_VENT_WINDOW_DECAY,
-            OBS_TYPE_VENT_FAN_DECAY,
-            OBS_TYPE_SOLAR_GAIN,
-            OBS_TYPE_HVAC_HEAT,
-            OBS_TYPE_HVAC_COOL,
-        ]
-        if vent_input.ventilation_configured(getattr(self, "config", None)):
-            # Issue #1914: only in a zone with a ventilator, so every other zone's shape is unchanged
-            all_obs_types[3:3] = [t for t, _k, _m, _f in vent_input.MECH_VENT_TYPES]
-        all_reason_codes = [
-            REJECT_TOO_FEW_SAMPLES,
-            REJECT_TOO_FEW_BLOCKS,
-            REJECT_SMALL_DELTA,
-            REJECT_OLS_BAD_FIT,
-            REJECT_OLS_WRONG_SIGN,
-            REJECT_OLS_BOUNDS,
-            REJECT_ABANDONED,
-            REJECT_INDOOR_UNAVAILABLE,
-            REJECT_WINDOW_TOO_SHORT,
-            REJECT_NO_INTERIOR_PEAK,
-            REJECT_NO_K_PASSIVE,
-            REJECT_CYCLE_TOO_SHORT,
-            REJECT_CYCLE_SIGNAL_BELOW_RESOLUTION,
-            REJECT_CYCLE_EXCLUDED_WINDOW_FAN,
-            REJECT_CYCLE_SETPOINT_CHANGE,
-            REJECT_CYCLE_GAP_RESTART,
-            REJECT_CYCLE_THERMOSTAT_UNAVAILABLE,
-            REJECT_NEW_SESSION,
-            REJECT_FAN_ACTIVATED,
-            REJECT_HVAC_MODE_SWITCH,
-            REJECT_HVAC_UNREPORTED,
-            REJECT_CYCLE_NO_OFF_EDGE,
-            REJECT_CYCLE_SENSOR_SWAP,
-        ]
-        if for_display:
-            all_reason_codes.append(REJECT_STRETCH_ENDED)  # the sensor attribute keeps its old set of codes
-        _hvac_mode_to_obs_type: dict[Any, str] = {  # Any keys: looked up with whatever a stored observation holds
-            "passive": OBS_TYPE_PASSIVE_DECAY,
-            "vent_window": OBS_TYPE_VENT_WINDOW_DECAY,
-            "vent_fan": OBS_TYPE_VENT_FAN_DECAY,
-            "vent_mech": OBS_TYPE_VENT_MECH_DECAY,  # Issue #1914
-            "vent_bypass": OBS_TYPE_VENT_BYPASS_DECAY,
-            "solar": OBS_TYPE_SOLAR_GAIN,
-            "heat": OBS_TYPE_HVAC_HEAT,
-            "cool": OBS_TYPE_HVAC_COOL,
-        }
-        health: dict[str, Any] = {}
-        thermal_observations = getattr(self.learning._state, "thermal_observations", [])
-        rejection_log = getattr(self, "_rejection_log", {})
-        _fan_off = for_display and self._fan_mode_disabled()
-        for obs_type in all_obs_types:
-            if obs_type == OBS_TYPE_VENT_FAN_DECAY and _fan_off:
-                continue  # Issue #1775: no fan configured, so there is nothing to learn about it
-            events = rejection_log.get(obs_type, [])
-            rejection_counts: dict[str, int] = {rc: 0 for rc in all_reason_codes}
-            for ev in events:
-                rc = ev.get("reason_code", REJECT_ABANDONED)
-                if rc in rejection_counts:
-                    rejection_counts[rc] += 1
-            last = events[-1] if events else None
-            committed = (
-                sum(
-                    1
-                    for o in thermal_observations
-                    if isinstance(o, dict) and _hvac_mode_to_obs_type.get(o.get("hvac_mode")) == obs_type
-                )
-                if isinstance(thermal_observations, list)
-                else 0
-            )
-            health[obs_type] = {
-                "attempts": committed + sum(rejection_counts.values()),
-                "committed": committed,
-                "rejections": rejection_counts,
-                "last_rejection": last,
-            }
-            if for_display:
-                # Issue #1775: the one place that decides which stored events are normal stretch ends. The dashboard and
-                # the AI context read ``skipped`` / ``skips`` / ``last_skip`` and never re-apply the rule.
-                skips: dict[str, int] = {}
-                last_skip = None
-                ended = 0
-                for ev in events:
-                    if self._is_stretch_end(obs_type, ev):
-                        ended += 1
-                        continue
-                    code = ev.get("reason_code", REJECT_ABANDONED)
-                    if code in rejection_counts:
-                        skips[code] = skips.get(code, 0) + 1
-                    last_skip = ev
-                health[obs_type]["ended"] = ended
-                health[obs_type]["attempts"] -= ended
-                health[obs_type]["skips"] = skips
-                health[obs_type]["skipped"] = sum(skips.values())
-                health[obs_type]["last_skip"] = last_skip
-
-        # Issue #1512: the pooled cycle model's current fit per mode (the codes above count what it excluded)
-        _cache = getattr(self.learning._state, "thermal_model_cache", None)
-        for _m in ("heat", "cool"):
-            _fit = _cache.get(f"cycle_fit_{_m}") if isinstance(_cache, dict) else None
-            health[f"cycle_fit_{_m}"] = dict(_fit) if isinstance(_fit, dict) else None
-
-        # Per-source observation counts (dual-estimator instrumentation)
-        if isinstance(thermal_observations, list):
-            health["source_endpoint_count"] = sum(
-                1 for o in thermal_observations if isinstance(o, dict) and o.get("source") == "endpoint"
-            )
-            health["source_block_ols_count"] = sum(
-                1 for o in thermal_observations if isinstance(o, dict) and o.get("source") == "block_ols"
-            )
-        else:
-            health["source_endpoint_count"] = 0
-            health["source_block_ols_count"] = 0
-
-        return health
-
     def _commit_observation_if_sufficient(self, obs_type: str, abandon_reason: str) -> None:
         """Commit if enough samples exist, else abandon."""
         self._ensure_pending_observations()
@@ -20954,7 +19957,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 ctx["indoor_primary_f"] = round(float(primary), 2)  # Issue #1826: the thermostat's own reading
             entity = getattr(reading, "source_entity", None)
             if isinstance(entity, str) and entity:
-                role = self._indoor_source_role(entity, reading)
+                role = self.sensor_health.source_role(entity, reading)
                 name = self._indoor_friendly_name(entity)
                 if isinstance(role, str):
                     ctx["indoor_source_role"] = role
@@ -22564,7 +21567,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             is_historical = (now - anchor_dt).total_seconds() > 3600
 
         thermal_model = (
-            self.learning.get_thermal_model(learning_health=self._build_learning_health(for_display=True))
+            self.learning.get_thermal_model(learning_health=self.sensor_health.learning_health(for_display=True))
             if self.learning
             else {}
         )
@@ -23071,9 +22074,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             },
             # Issue #1775: how many of those entries are normal stretch ends (not rejections)
             "rejection_log_ended": {
-                ot: sum(1 for e in evts if self._is_stretch_end(ot, e))
+                ot: sum(1 for e in evts if learning_health.is_stretch_end(ot, e))
                 for ot, evts in getattr(self, "_rejection_log", {}).items()
-                if ot in _STRETCH_OBS_TYPES and not (ot == OBS_TYPE_VENT_FAN_DECAY and self._fan_mode_disabled())
+                if ot in learning_health.STRETCH_OBS_TYPES
+                and not (ot == OBS_TYPE_VENT_FAN_DECAY and self._fan_mode_disabled())
             },
             # each type's list keeps the newest _REJECTION_LOG_CAP rejections: a count at the cap means "at least"
             "rejection_log_cap": _REJECTION_LOG_CAP,

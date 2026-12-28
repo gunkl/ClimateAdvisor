@@ -30,6 +30,7 @@ from custom_components.climate_advisor.const import (
     TEMP_SOURCE_SENSOR,
     TEMP_SOURCE_WEATHER_SERVICE,
 )
+from custom_components.climate_advisor.sensor_health_live import SensorHealthLive
 
 
 def _get_coordinator_class():
@@ -62,13 +63,10 @@ def _make_coordinator(outdoor_temp_source: str = TEMP_SOURCE_WEATHER_SERVICE, **
     coord._get_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_outdoor_temp, coord)
     coord._get_weather_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_weather_outdoor_temp, coord)
     coord._read_outdoor_sensor = types.MethodType(ClimateAdvisorCoordinator._read_outdoor_sensor, coord)
-    coord._note_outdoor_sensor_state = types.MethodType(ClimateAdvisorCoordinator._note_outdoor_sensor_state, coord)
+    coord.sensor_health = SensorHealthLive(coord)
     coord._refresh_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._refresh_outdoor_temp, coord)
     coord._emit_event = MagicMock()
     coord._startup_coalesce_active = False
-    coord._outdoor_sensor_fallback_reason = None
-    coord._outdoor_sensor_fallback_announced = None
-    coord._outdoor_sensor_fallback_since = None
     coord._async_thermal_sample_tick = types.MethodType(ClimateAdvisorCoordinator._async_thermal_sample_tick, coord)
     coord._sample_all_observations = MagicMock()
     return coord

@@ -595,7 +595,7 @@ class TestLearningContext:
 class TestThermalPipeline:
     def _coord(self, rows=None, **overrides):
         coord = MagicMock(config={"temp_unit": _UNIT})
-        coord._build_learning_health.return_value = {}
+        coord.sensor_health.learning_health.return_value = {}
         coord.learning.get_thermal_model.return_value = {}
         coord.learning.get_engine_status.return_value = {}
         coord.prediction_refit_note.return_value = ""
@@ -639,7 +639,7 @@ class TestThermalPipeline:
 
     def test_every_optional_source_failing_still_builds(self):
         coord = self._coord()
-        coord._build_learning_health.side_effect = RuntimeError("x")
+        coord.sensor_health.learning_health.side_effect = RuntimeError("x")
         coord.learning.get_thermal_model.side_effect = RuntimeError("x")
         coord.learning.get_engine_status.side_effect = RuntimeError("x")
         coord.prediction_refit_note.side_effect = RuntimeError("x")

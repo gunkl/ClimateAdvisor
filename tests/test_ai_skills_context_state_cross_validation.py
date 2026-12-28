@@ -29,7 +29,7 @@ def _make_coordinator(data=None, config=None, learning=None, automation_engine=N
     coord.automation_engine = automation_engine
     coord._today_record = today_record
     coord._event_log = []
-    coord._build_learning_health = MagicMock(return_value={})
+    coord.sensor_health.learning_health = MagicMock(return_value={})
     return coord
 
 

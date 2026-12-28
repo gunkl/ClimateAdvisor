@@ -95,10 +95,11 @@ class Env:
         caplog.clear()
         with (
             patch("custom_components.climate_advisor.coordinator._in_sleep_window", return_value=self.sleep_on),
+            patch("custom_components.climate_advisor.sensor_health_live._in_sleep_window", return_value=self.sleep_on),
             patch("custom_components.climate_advisor.indoor_temp.dt_util.utcnow", return_value=self.now),
             patch.object(ClimateAdvisorCoordinator, "_emit_event", self.emit),
         ):
-            self.coord._refresh_indoor_sensor_health()
+            self.coord.sensor_health.refresh()
         return [
             r.getMessage() for r in caplog.records if r.levelno == logging.INFO and "room temperature" in r.getMessage()
         ]
@@ -314,7 +315,7 @@ def test_note_indoor_companion_writes_no_switch_line(caplog):
     env.hold_off_passes(caplog)
     env.tick(caplog)
     assert not [r for r in caplog.records if "finer sensor entity=" in r.getMessage()]
-    assert env.coord._indoor_companion_in_use is None
+    assert env.coord.sensor_health._companion_in_use is None
 
 
 def test_activity_entry_registered_and_rendered():

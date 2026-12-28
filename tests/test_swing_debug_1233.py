@@ -406,7 +406,7 @@ def test_ai_context_states_the_definition_and_the_reject_counts(tmp_path):
     rig.cycle(_T0 + timedelta(hours=1), sp=sp, on_indoor=sp + 0.3, off_indoor=sp + 0.5)
     coord = MagicMock()
     coord.learning = rig.coord.learning
-    coord._build_learning_health = lambda: {}
+    coord.sensor_health.learning_health = lambda: {}
     coord.config = {"temp_unit": "fahrenheit"}
     text = asyncio.run(build_learning_context(MagicMock(), coord))
     assert "how far past the setpoint" in text

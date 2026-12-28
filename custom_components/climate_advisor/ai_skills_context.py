@@ -912,6 +912,12 @@ def _swing_context_lines(thermal: dict[str, Any], config: dict[str, Any]) -> lis
     return lines
 
 
+def _learning_health_of(coordinator: Any, **kwargs: Any) -> dict[str, Any]:
+    """What thermal learning kept and skipped; empty for a coordinator without that part (headless, tests)."""
+    build = getattr(getattr(coordinator, "sensor_health", None), "learning_health", None)
+    return build(**kwargs) if callable(build) else {}
+
+
 async def build_learning_context(hass: Any, coordinator: Any, **kwargs: Any) -> str:
     """Build learning engine sections from coordinator.learning."""
     hours: int = min(max(int(kwargs.get("hours", 168)), 1), 720)
@@ -956,11 +962,7 @@ async def build_learning_context(hass: Any, coordinator: Any, **kwargs: Any) -> 
             # Issue #468: pass learning_health so this call matches the canonical shape
             # used everywhere else (coordinator.py, sensor.py) — otherwise the returned
             # dict is structurally incomplete (learning_health always {}).
-            _learning_health = (
-                coordinator._build_learning_health()
-                if callable(getattr(coordinator, "_build_learning_health", None))
-                else {}
-            )
+            _learning_health = _learning_health_of(coordinator)
             thermal: dict[str, Any] = learning.get_thermal_model(learning_health=_learning_health) or {}
             section_lines += [
                 "=== LEARNING — THERMAL MODEL ===",
@@ -1062,19 +1064,15 @@ async def build_learning_context(hass: Any, coordinator: Any, **kwargs: Any) -> 
 async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: Any) -> str:
     """Build THERMAL OBSERVATION PIPELINE section for the investigator context.
 
-    Calls coordinator._build_learning_health() and coordinator._build_thermal_pipeline_summary()
+    Calls coordinator.sensor_health.learning_health() and coordinator._build_thermal_pipeline_summary()
     to surface per-obs-type rejection counts, pending observation state, and engine status so the
     AI can distinguish 'k_active_cool=None because never learned' from 'pipeline failure'.
     """
     lines: list[str] = ["=== THERMAL OBSERVATION PIPELINE ==="]
 
-    # --- Per-type health from _build_learning_health() ---
+    # --- Per-type health from sensor_health.learning_health() ---
     try:
-        health: dict = (
-            coordinator._build_learning_health(for_display=True)
-            if callable(getattr(coordinator, "_build_learning_health", None))
-            else {}
-        )
+        health: dict = _learning_health_of(coordinator, for_display=True)
     except Exception:
         health = {}
 
@@ -5668,9 +5666,7 @@ async def build_state_cross_validation_context(hass: Any, coordinator: Any, **kw
     learning = getattr(coordinator, "learning", None)
     if learning is not None and callable(getattr(learning, "get_thermal_model", None)):
         try:
-            _build_health = getattr(coordinator, "_build_learning_health", None)
-            _health = _build_health() if callable(_build_health) else {}
-            _thermal = learning.get_thermal_model(learning_health=_health)
+            _thermal = learning.get_thermal_model(learning_health=_learning_health_of(coordinator))
             _swing_heat_f = _thermal.get("swing_heat_f", _thermal.get("swing_heat_f_display"))
             _swing_cool_f = _thermal.get("swing_cool_f", _thermal.get("swing_cool_f_display"))
         except Exception:

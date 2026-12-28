@@ -861,7 +861,7 @@ class TestThrottleAndSave:
 class TestSurfaces:
     def test_learning_health_lists_cycle_codes_and_the_fit(self, rig):
         _heat_cycle(rig)
-        health = rig.c._build_learning_health()
+        health = rig.c.sensor_health.learning_health()
         counts = health[OBS_TYPE_HVAC_HEAT]["rejections"]
         for code in (
             "cycle_too_short",

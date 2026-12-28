@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import asyncio
 import sys
-import types
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
@@ -33,6 +32,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     REJECT_NEW_SESSION,
     THERMAL_COAST_MAX_S,
 )
+from custom_components.climate_advisor.sensor_health_live import SensorHealthLive  # noqa: E402
 from tests.test_thermal_event import _make_dt_mock, _make_v3_coord  # noqa: E402
 
 ClimateAdvisorCoordinator = _coord_mod.ClimateAdvisorCoordinator
@@ -122,8 +122,8 @@ class TestOffEdgeCommit:
         coord = _coord()
         coord.learning._state.thermal_observations = []
         coord._rejection_log = {OBS_TYPE_HVAC_HEAT: [{"reason_code": "cycle_signal_below_resolution"}]}
-        coord._build_learning_health = types.MethodType(ClimateAdvisorCoordinator._build_learning_health, coord)
-        counts = coord._build_learning_health()[OBS_TYPE_HVAC_HEAT]["rejections"]
+        coord.sensor_health = SensorHealthLive(coord)
+        counts = coord.sensor_health.learning_health()[OBS_TYPE_HVAC_HEAT]["rejections"]
         for code in (
             "cycle_too_short",
             "cycle_signal_below_resolution",

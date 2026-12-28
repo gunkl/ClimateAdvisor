@@ -113,5 +113,6 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | Heating-run recording and the rates learned from it | `cycles` |
 | Radiator / underfloor: model, watched runs, early stop, overshoot limiter's 5-minute check | `emitter` |
 | The thermostat's recalibration after a heating shutdown, and its Repairs notice | `recalibration` |
+| Sensor failures, source changes, missing entities, learning health | `sensor_health` |
 | Awake schedule, blower balancing, comfort periods, linked zones, room steering | own modules; switch to `ZonePart` when next worked on |
 | Status text, v3 learning, forecast, chart, occupancy, fan remote, incident watch | in the coordinator |

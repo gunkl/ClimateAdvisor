@@ -964,7 +964,9 @@ class TestLiveInstanceReproduction:
         coord._chart_log = chart_log
 
         coord.get_chart_data = types.MethodType(ClimateAdvisorCoordinator.get_chart_data, coord)
-        coord._build_learning_health = types.MethodType(ClimateAdvisorCoordinator._build_learning_health, coord)
+        from custom_components.climate_advisor.sensor_health_live import SensorHealthLive
+
+        coord.sensor_health = SensorHealthLive(coord)
         coord._get_indoor_temp = MagicMock(return_value=71.0)
         coord._any_sensor_open = MagicMock(return_value=True)
 

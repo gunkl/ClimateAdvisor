@@ -4,7 +4,7 @@ Exercises the REAL coordinator methods (bound onto partial stubs) — never a co
   - ``_get_current_sample`` returns None when indoor is unreadable
   - ``_start_hvac_observation`` refuses to start (INFO + structured ``indoor_unavailable`` rejection)
   - the event-driven sample in ``_async_thermostat_changed`` skips on None
-  - ``_build_learning_health`` / AI context register the new reason code
+  - ``learning_health`` / AI context register the new reason code
 """
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     REJECT_ABANDONED,
     REJECT_INDOOR_UNAVAILABLE,
 )
+from custom_components.climate_advisor.sensor_health_live import SensorHealthLive  # noqa: E402
 from tests.test_hvac_session_detection import (  # noqa: E402
     _get_coordinator_class,
     _make_state,
@@ -191,8 +192,8 @@ class TestLearningHealthCountsNewCode:
         _blank_indoor(coord)
         with patch(f"{_COORD_MOD}.dt_util", _make_dt_mock()):
             asyncio.run(coord._start_hvac_observation("heat"))
-        coord._build_learning_health = types.MethodType(_get_coordinator_class()._build_learning_health, coord)
-        health = coord._build_learning_health()
+        coord.sensor_health = SensorHealthLive(coord)
+        health = coord.sensor_health.learning_health()
         heat = health[OBS_TYPE_HVAC_HEAT]
         assert heat["rejections"][REJECT_INDOOR_UNAVAILABLE] == 1
         assert heat["attempts"] == 1
@@ -204,7 +205,7 @@ class TestAiContextTreatsAsOperational:
         health = _make_learning_health(hvac_heat_committed=2)
         health[OBS_TYPE_HVAC_HEAT]["rejections"][REJECT_INDOOR_UNAVAILABLE] = 3
         coord = _make_investigator_coord()
-        coord._build_learning_health.return_value = health
+        coord.sensor_health.learning_health.return_value = health
         with patch(
             "custom_components.climate_advisor.ai_skills_context._fetch_github_issues",
             return_value="",

@@ -362,6 +362,7 @@ class TestOutdoorReconnectGlitch1689:
     def test_paired_0_percent_32_f_is_not_the_outside_temperature(self, registry, frozen_now):
         frozen_now(NOW)
         coord = _coord(_house_pct(**{OUT_TEMP: _state("32.0", DEG_F), OUT_RH: _state("0.0", PCT)}))
+        coord._startup_coalesce_active = True  # just started: the source notes stay silent
         _warm(coord)
         assert coord._read_outdoor_sensor() == (None, "implausible")
         # the weather service answers instead (its live attribute: no hourly forecast in this house)

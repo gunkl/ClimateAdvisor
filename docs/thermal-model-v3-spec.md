@@ -157,7 +157,7 @@ split out of `_abandon_observation`, which now calls it too; it records, caps an
 the entry only - each caller persists it: `_abandon_observation` fires the save, the async
 `_start_hvac_observation` awaits it; behaviour for existing callers is unchanged) with `REJECT_INDOOR_UNAVAILABLE = "indoor_unavailable"`
 (`const.py`). The entry is persisted and capped like any other rejection, counted by
-`_build_learning_health` (the code is in its `all_reason_codes` list), treated as an
+`learning_health.build` (the code is in its `all_reason_codes` list), treated as an
 operational interruption (not a signal-quality failure) by `ai_skills_context.py`'s
 `_OPERATIONAL_CODES`, and shown in the dashboard as "Indoor sensor was unavailable"
 (`REASON_LABELS` in `index.html`). Its structured event carries `n_samples=0`,
@@ -892,9 +892,9 @@ A chart_log window is eligible for a phase observation only when all six conditi
 - On first call (value is `None`), initialises directly: `solar_phase_offset_h = clamp(observed_h, MIN, MAX)`
 - Thread-safe: called only from the coordinator's async context
 
-### `_build_learning_health` update
+### `learning_health.build` update
 
-`REJECT_WINDOW_TOO_SHORT` and `REJECT_NO_INTERIOR_PEAK` must be added to `all_reason_codes` in `_build_learning_health()` in `coordinator.py` so they appear in the rejection summary exposed to the AI investigator and dashboard.
+`REJECT_WINDOW_TOO_SHORT` and `REJECT_NO_INTERIOR_PEAK` must be added to `all_reason_codes` in `learning_health.build()` so they appear in the rejection summary exposed to the AI investigator and dashboard.
 
 ---
 

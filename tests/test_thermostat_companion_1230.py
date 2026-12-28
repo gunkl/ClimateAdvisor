@@ -310,7 +310,7 @@ def test_celsius_consistency_uses_degrees_f():
 def _funnel_coord(states, companion):
     coord = _coordinator(states, companion, source="climate_fallback", setting="auto", sleep_on=False)
     coord._startup_coalesce_active = False
-    coord._refresh_indoor_sensor_health  # noqa: B018 - bound method exists
+    coord.sensor_health.refresh  # noqa: B018 - bound method exists
     return coord
 
 
@@ -319,10 +319,11 @@ class TestFunnel:
         caplog.clear()
         with (
             patch("custom_components.climate_advisor.coordinator._in_sleep_window", return_value=False),
+            patch("custom_components.climate_advisor.sensor_health_live._in_sleep_window", return_value=False),
             patch("custom_components.climate_advisor.indoor_temp.dt_util.utcnow", return_value=now),
             patch.object(ClimateAdvisorCoordinator, "_emit_event", MagicMock()),
         ):
-            coord._refresh_indoor_sensor_health()
+            coord.sensor_health.refresh()
         return [
             r.getMessage() for r in caplog.records if r.levelname == "INFO" and "room temperature" in r.getMessage()
         ]
@@ -337,7 +338,7 @@ class TestFunnel:
         assert len(self._tick(coord, caplog)) == 1  # companion in use: the startup "using" line
         assert self._tick(coord, caplog) == []  # steady: silent
         assert self._tick(coord, caplog) == []
-        assert coord._indoor_companion_in_use == COMP
+        assert coord.sensor_health._companion_in_use == COMP
         states[COMP] = _state("unavailable")
         assert self._tick(coord, caplog) == []  # a blip inside the hold-off is not a switch (Issue #1775)
         msgs = self._tick(coord, caplog, LATER)  # companion -> thermostat reading
@@ -348,7 +349,7 @@ class TestFunnel:
         states[COMP] = _state("68.6")
         msgs = self._tick(coord, caplog, LATER)  # and back: exactly one more
         assert len(msgs) == 1 and "finer sensor available again" in msgs[0]
-        assert coord._indoor_companion_in_use == COMP
+        assert coord.sensor_health._companion_in_use == COMP
 
     def test_nothing_announced_during_startup_coalesce_then_once(self, caplog):
         import logging
@@ -358,7 +359,7 @@ class TestFunnel:
         coord = _funnel_coord(states, CompanionSensors((COMP,)))
         coord._startup_coalesce_active = True
         assert self._tick(coord, caplog) == []
-        assert coord._indoor_companion_in_use == COMP  # the label already reflects it
+        assert coord.sensor_health._companion_in_use == COMP  # the label already reflects it
         coord._startup_coalesce_active = False
         assert len(self._tick(coord, caplog)) == 1
         assert self._tick(coord, caplog) == []
@@ -372,19 +373,19 @@ class TestFunnel:
         for _ in range(3):
             self._tick(coord, caplog)
         ambiguous = [r for r in caplog.records if "several temperature sensors" in r.getMessage()]
-        assert coord._indoor_companion_in_use is None
+        assert coord.sensor_health._companion_in_use is None
         assert len(ambiguous) <= 1
 
 
 def test_settings_label_names_the_companion():
     from custom_components.climate_advisor.api import _temp_source_display
 
-    coord = types.SimpleNamespace(_indoor_primary_fallback_reason=None, _indoor_companion_in_use=COMP)
+    coord = types.SimpleNamespace(sensor_health=types.SimpleNamespace(indoor_reason=None, companion_in_use=COMP))
     text = _temp_source_display(
         coord, "indoor_temp_source", "climate_fallback", "Thermostat's built-in sensor", {"climate_entity": CLIMATE}
     )
     assert text == f"Thermostat (finer sensor — {COMP})"
-    coord._indoor_companion_in_use = None
+    coord.sensor_health.companion_in_use = None
     assert (
         _temp_source_display(
             coord, "indoor_temp_source", "climate_fallback", "Thermostat's built-in sensor", {"climate_entity": CLIMATE}
@@ -393,7 +394,7 @@ def test_settings_label_names_the_companion():
     )
     # A dedicated sensor source is never relabelled.
     assert "finer" not in _temp_source_display(
-        types.SimpleNamespace(_indoor_primary_fallback_reason=None, _indoor_companion_in_use=COMP),
+        types.SimpleNamespace(sensor_health=types.SimpleNamespace(indoor_reason=None, companion_in_use=COMP)),
         "indoor_temp_source",
         "sensor",
         "Dedicated sensor",

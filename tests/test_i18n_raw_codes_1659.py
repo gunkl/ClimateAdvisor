@@ -278,9 +278,9 @@ class TestIndoorSourceSleepReason:
     )
     def test_every_language(self, reason):
         mod, coord = _coord()
-        coord._indoor_source_left_sleep_failed = False
+        coord.sensor_health._left_sleep_failed = False
         reading = SimpleNamespace(remote_context=None, sleep_reason=reason, recal_entity=None)
-        msg = coord._indoor_source_reason(reading, "climate.t", "sleep_sensor")
+        msg = coord.sensor_health._source_reason(reading, "climate.t", "sleep_sensor")
         assert i18n.render_en(msg) == f"sleep sensor not usable ({reason.replace('_', ' ')})"
         for lang in OTHER:
             text = i18n.render(msg, lang)
@@ -289,8 +289,8 @@ class TestIndoorSourceSleepReason:
 
     def test_an_unlisted_reason_still_renders(self):
         mod, coord = _coord()
-        coord._indoor_source_left_sleep_failed = False
-        msg = coord._indoor_source_reason(
+        coord.sensor_health._left_sleep_failed = False
+        msg = coord.sensor_health._source_reason(
             SimpleNamespace(remote_context=None, sleep_reason="new_code", recal_entity=None), "c", "sleep_sensor"
         )
         assert i18n.render_en(msg) == "sleep sensor not usable (new code)"

@@ -87,7 +87,7 @@ async def test_real_heating_cycles_are_fitted_applied_and_survive_a_restart_gap(
     model = coord.learning.get_thermal_model()
     assert model["confidence"] == fit["grade"] and model["heating_rate_f_per_hour"] == round(fit["q"], 2)
     assert coord.learning.get_thermal_model()["k_passive"] == cache["k_passive"]  # untouched by the cycle fit
-    assert "cycle_fit_heat" in coord._build_learning_health()
+    assert "cycle_fit_heat" in coord.sensor_health.learning_health()
     assert any(r["source"] == "cycle" for r in coord.decision_rates_summary())
     before = len(stored)
 

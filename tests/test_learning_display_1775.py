@@ -7,7 +7,7 @@ that the chart-log fit had already learned from; the 100 is the rolling buffer's
 - a stretch end is stored with the code ``stretch_ended`` and the free-text ``reason`` (additive key; old entries load
   without it);
 - a deliberate re-open (``max_window_exceeded`` on a vent stretch that is still going) is not logged at all;
-- ``_build_learning_health`` reports ``ended`` apart from the rejections and drops the ventilation-fan rows when no fan
+- ``learning_health`` reports ``ended`` apart from the rejections and drops the ventilation-fan rows when no fan
   is configured;
 - the end-of-day "no learning" warning names the reasons of the day's excluded heating/cooling cycles and points at the
   log line that cycle path really writes ("Thermal HVAC cycle excluded");
@@ -40,6 +40,7 @@ from custom_components.climate_advisor.const import (
     REJECT_STRETCH_ENDED,
 )
 from custom_components.climate_advisor.cycle_recording_live import CycleRecordingLive
+from custom_components.climate_advisor.learning_health import is_stretch_end
 from tests.test_thermal_rejection import _get_coordinator_class, _make_coordinator_stub_for_rejection
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -74,10 +75,10 @@ class TestStoredReason:
         coord._commit_observation_if_sufficient(OBS_TYPE_PASSIVE_DECAY, "hvac_started")
         new = coord._rejection_log[OBS_TYPE_PASSIVE_DECAY][-1]
         assert new["reason"] == "hvac_started" and new["reason_code"] == REJECT_ABANDONED
-        assert not cls._is_stretch_end(OBS_TYPE_PASSIVE_DECAY, new)
-        assert cls._is_stretch_end(OBS_TYPE_PASSIVE_DECAY, {"reason_code": REJECT_ABANDONED})  # stored by <= 0.9.105
-        assert not cls._is_stretch_end(OBS_TYPE_HVAC_HEAT, {"reason_code": REJECT_ABANDONED})
-        assert cls._is_stretch_end(OBS_TYPE_VENT_FAN_DECAY, {"reason_code": REJECT_STRETCH_ENDED, "reason": "x"})
+        assert not is_stretch_end(OBS_TYPE_PASSIVE_DECAY, new)
+        assert is_stretch_end(OBS_TYPE_PASSIVE_DECAY, {"reason_code": REJECT_ABANDONED})  # stored by <= 0.9.105
+        assert not is_stretch_end(OBS_TYPE_HVAC_HEAT, {"reason_code": REJECT_ABANDONED})
+        assert is_stretch_end(OBS_TYPE_VENT_FAN_DECAY, {"reason_code": REJECT_STRETCH_ENDED, "reason": "x"})
 
     def test_record_false_leaves_no_event_but_still_drops_the_observation(self):
         coord = _make_coordinator_stub_for_rejection()
@@ -131,6 +132,10 @@ class TestStretchEnds:
         assert OBS_TYPE_VENT_WINDOW_DECAY not in coord._pending_observations
 
 
+def _learning_health(*args, for_display=False, **kwargs):
+    return _health_coord(*args, **kwargs).sensor_health.learning_health(for_display=for_display)
+
+
 def _health_coord(log, config=None, committed=()):
     cls = _get_coordinator_class()
     coord = object.__new__(cls)
@@ -140,15 +145,13 @@ def _health_coord(log, config=None, committed=()):
     coord.learning._state.thermal_model_cache = {}
     if config is not None:
         coord.config = config
-    for name in ("_fan_mode_disabled", "_build_learning_health"):
-        setattr(coord, name, types.MethodType(getattr(cls, name), coord))
     return coord
 
 
 class TestLearningHealth:
     def test_stretch_ends_are_counted_apart_from_rejections(self):
         log = {OBS_TYPE_PASSIVE_DECAY: [{"reason_code": REJECT_STRETCH_ENDED}] * 3 + [{"reason_code": "ols_bad_fit"}]}
-        h = _health_coord(log, committed=["passive"])._build_learning_health(for_display=True)[OBS_TYPE_PASSIVE_DECAY]
+        h = _learning_health(log, committed=["passive"], for_display=True)[OBS_TYPE_PASSIVE_DECAY]
         assert h["ended"] == 3
         assert h["attempts"] == 2  # 1 committed + 1 real rejection; the ends are not attempts that failed
         assert h["rejections"][REJECT_STRETCH_ENDED] == 3
@@ -159,7 +162,7 @@ class TestLearningHealth:
             + [{"reason_code": REJECT_ABANDONED, "reason": "hvac_started"}],  # new: cut short before any fit
             OBS_TYPE_HVAC_HEAT: [{"reason_code": REJECT_ABANDONED}] * 2,
         }
-        h = _health_coord(log)._build_learning_health(for_display=True)
+        h = _learning_health(log, for_display=True)
         assert h[OBS_TYPE_PASSIVE_DECAY]["ended"] == 4  # the new abandoned (it has a reason) is not an end
         assert h[OBS_TYPE_HVAC_HEAT]["ended"] == 0
         assert h[OBS_TYPE_HVAC_HEAT]["attempts"] == 2
@@ -173,7 +176,7 @@ class TestLearningHealth:
             ],
             OBS_TYPE_VENT_FAN_DECAY: [],
         }
-        h = _health_coord(log, {"fan_mode": "disabled"}, committed=["passive"])._build_learning_health()
+        h = _learning_health(log, {"fan_mode": "disabled"}, committed=["passive"])
         assert "ended" not in h[OBS_TYPE_PASSIVE_DECAY]
         assert REJECT_STRETCH_ENDED not in h[OBS_TYPE_PASSIVE_DECAY]["rejections"]
         assert (
@@ -183,12 +186,8 @@ class TestLearningHealth:
 
     def test_no_fan_rows_when_fan_mode_is_disabled(self):
         log = {OBS_TYPE_VENT_FAN_DECAY: [{"reason_code": REJECT_STRETCH_ENDED}]}
-        assert OBS_TYPE_VENT_FAN_DECAY not in _health_coord(log, {"fan_mode": "disabled"})._build_learning_health(
-            for_display=True
-        )
-        assert OBS_TYPE_VENT_FAN_DECAY in _health_coord(log, {"fan_mode": "whole_house_fan"})._build_learning_health(
-            for_display=True
-        )
+        assert OBS_TYPE_VENT_FAN_DECAY not in _learning_health(log, {"fan_mode": "disabled"}, for_display=True)
+        assert OBS_TYPE_VENT_FAN_DECAY in _learning_health(log, {"fan_mode": "whole_house_fan"}, for_display=True)
 
     def test_the_pipeline_summary_counts_ends_apart_and_drops_the_fan_row(self):
         cls = _get_coordinator_class()
@@ -201,7 +200,6 @@ class TestLearningHealth:
         )
         coord._pending_observations = {}
         coord._ensure_pending_observations = lambda: None
-        coord._is_stretch_end = cls._is_stretch_end
         s = types.MethodType(cls._build_thermal_pipeline_summary, coord)()
         assert s["rejection_log_counts"] == {OBS_TYPE_PASSIVE_DECAY: 3}
         assert s["rejection_log_ended"] == {OBS_TYPE_PASSIVE_DECAY: 2}
@@ -334,7 +332,7 @@ class TestEndOfDayWarning:
 class TestInvestigatorContext:
     def _ctx(self, health):
         coord = MagicMock()
-        coord._build_learning_health.return_value = health
+        coord.sensor_health.learning_health.return_value = health
         coord.learning.get_thermal_model.return_value = {"k_active_heat": 1.0, "k_active_cool": 1.0}
         coord._build_thermal_pipeline_summary.return_value = {"pending": [], "rejection_log_counts": {}}
         coord.decision_rates_summary.return_value = []

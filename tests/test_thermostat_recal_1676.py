@@ -305,12 +305,13 @@ class Env:
     def tick(self):
         with (
             patch(f"{COORD}._in_sleep_window", return_value=False),
+            patch("custom_components.climate_advisor.sensor_health_live._in_sleep_window", return_value=False),
             patch(f"{COORD}.dt_util.now", side_effect=lambda: self.now),
             patch("custom_components.climate_advisor.indoor_temp.dt_util.utcnow", side_effect=lambda: self.now),
             patch.object(ClimateAdvisorCoordinator, "_emit_event", self.emit),
             patch(f"{PART}.ir", self.ir),
         ):
-            self.coord._refresh_indoor_sensor_health()
+            self.coord.sensor_health.refresh()
 
     def events(self, kind):
         return [c.args[1] for c in self.emit.call_args_list if c.args[0] == kind]
@@ -434,15 +435,16 @@ def test_sleep_window_taking_over_the_fallback_sensor_is_not_a_settle():
     env = Env()
     env.trip()
     coord = env.coord
-    assert coord._indoor_source_announced_recal is True
+    assert coord.sensor_health._announced_recal is True
     with (
         patch(f"{COORD}._in_sleep_window", return_value=True),
+        patch("custom_components.climate_advisor.sensor_health_live._in_sleep_window", return_value=True),
         patch(f"{COORD}.dt_util.now", side_effect=lambda: env.now),
         patch.object(ClimateAdvisorCoordinator, "_emit_event", env.emit),
         patch(f"{PART}.ir", env.ir),
     ):
-        coord._refresh_indoor_sensor_health()  # the sleep window starts: same bedroom sensor, now as sleep sensor
-    assert coord._indoor_source_announced_recal is False
+        coord.sensor_health.refresh()  # the sleep window starts: same bedroom sensor, now as sleep sensor
+    assert coord.sensor_health._announced_recal is False
 
 
 def test_watch_never_raises(caplog):

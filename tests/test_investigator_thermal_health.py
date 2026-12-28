@@ -35,7 +35,7 @@ def _make_learning_health(
     hvac_cool_top_reason: str = "new_session_started",
     passive_committed: int = 5,
 ) -> dict:
-    """Build a minimal learning_health dict matching _build_learning_health() shape."""
+    """Build a minimal learning_health dict matching learning_health() shape."""
 
     def _type_health(committed: int, top_reason: str, n_rejections: int) -> dict:
         rejection_counts = {
@@ -164,7 +164,7 @@ def _make_coordinator(learning=None) -> MagicMock:
     coord._today_record = None
     coord._hvac_on_since = None
     coord.hass = MagicMock()
-    coord._build_learning_health.return_value = _make_learning_health()
+    coord.sensor_health.learning_health.return_value = _make_learning_health()
     coord._build_thermal_pipeline_summary.return_value = {
         "pending": [],
         "rejection_log_counts": {},
@@ -236,7 +236,7 @@ class TestThermalPipelineSection:
             hvac_cool_top_reason="new_session_started",
         )
         coord = _make_coordinator()
-        coord._build_learning_health.return_value = health
+        coord.sensor_health.learning_health.return_value = health
         hass = _make_hass()
 
         with patch(
@@ -342,7 +342,7 @@ class TestThermalPipelineSection:
             hvac_cool_top_reason="new_session_started",
         )
         coord = _make_coordinator()
-        coord._build_learning_health.return_value = health
+        coord.sensor_health.learning_health.return_value = health
         hass = _make_hass()
 
         with patch(
@@ -424,7 +424,7 @@ class TestCumulativeVsWindowedCountScope:
             hvac_heat_top_reason="too_few_samples",
         )
         coord = _make_coordinator()
-        coord._build_learning_health.return_value = health
+        coord.sensor_health.learning_health.return_value = health
         hass = _make_hass()
 
         with patch(

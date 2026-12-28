@@ -92,7 +92,7 @@ def _coord(tmp_path: Path, *, unit="fahrenheit", rows=None, backtest=None, model
     coord._entry_id = ENTRY
     coord.config["climate_entity"] = HALL
     coord.config["sleep_indoor_temp_entity"] = BED
-    coord._indoor_companion_in_use = FINE
+    coord.sensor_health._companion_in_use = FINE
     coord._v4_store = types.SimpleNamespace(v4_model=model, v4_mass_f=None)
     coord._v4_archive = archive if archive is not None else V4Archive(tmp_path, entry_id=ENTRY)
     coord._v4_fit_running = False

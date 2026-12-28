@@ -524,7 +524,7 @@ class TestRealEntryPointsFeedThePromises:
     def test_the_real_five_minute_tick_records_and_evaluates(self):
         c = self._entry_coord()
         c._refresh_outdoor_temp = MagicMock()
-        c._refresh_indoor_sensor_health = MagicMock()
+        c.sensor_health.refresh = MagicMock()
         c._sample_all_observations = MagicMock()
         with _now_patch():
             c._async_thermal_sample_tick(NOW)

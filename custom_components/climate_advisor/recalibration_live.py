@@ -123,7 +123,7 @@ class RecalibrationLive(ZonePart):
 
         Event loop only (it announces). Called first by ``_async_thermostat_changed`` (``previous_action``: the old
         state's ``hvac_action``, so a run that ends in this very event still counts as recent heating) and by
-        ``_refresh_indoor_sensor_health`` (the periodic ticks and updates). Only on the ``climate_fallback`` source: a
+        ``sensor_health.refresh`` (the periodic ticks and updates). Only on the ``climate_fallback`` source: a
         dedicated sensor is not the thermostat's reading. Never raises.
         """
         recal = self.for_resolver()
@@ -150,7 +150,7 @@ class RecalibrationLive(ZonePart):
         Start: one WARNING line, a ``thermostat_recalibration_started`` Activity event, the zone's Repairs notice, and
         the learning windows open right now are closed so the false reading never enters them. End: one line (INFO when
         it settled, WARNING when it ran out of time) and a ``thermostat_recalibration_ended`` event. The switch of the
-        room's sensor itself is the ``indoor_source_changed`` row from ``_note_indoor_source``.
+        room's sensor itself is the ``indoor_source_changed`` row from ``sensor_health``.
         """
         zone = self.host.title
         thermostat = str(self.host.config.get("climate_entity") or "")

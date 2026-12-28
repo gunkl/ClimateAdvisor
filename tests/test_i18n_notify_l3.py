@@ -27,6 +27,7 @@ from custom_components.climate_advisor.entity_health import (
     run_entity_health_sweep,
 )
 from custom_components.climate_advisor.invariant_watchdog import check_ac_whf_mutex
+from custom_components.climate_advisor.sensor_health_live import SensorHealthLive
 from custom_components.climate_advisor.whf_safety_decision import (
     WhfSafetyAction,
     WhfSafetyInputs,
@@ -470,7 +471,8 @@ class TestCoordinatorShells:
                 detail_msg=i18n.Msg("notify.entity_consequence_door_open"),
             ),
         ]
-        mod.ClimateAdvisorCoordinator._notify_entity_health_issues(coord, issues)
+        coord.sensor_health = SensorHealthLive(coord)
+        coord.sensor_health._notify_outages(issues)
         title, message, kind = sent[0]
         assert kind == "entity_health"
         assert en(title) == "Climate Advisor — entities unavailable or not found"

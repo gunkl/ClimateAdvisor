@@ -19,7 +19,7 @@ from custom_components.climate_advisor.safety_hold import (
     AWAY_STRATEGY_RESTART_AWAY_VACATION as RESTART,
 )
 from custom_components.climate_advisor.safety_hold import away_delay_minutes
-from tests.test_away_full_off_1985 import FULL, _occupancy, _one, _two
+from tests.test_away_full_off_1985 import DAIKIN, FULL, _hours, _occupancy, _one, _room, _two, dt_util
 from tests.test_occupancy import _make_coordinator, _make_occupancy_event, _toggle_and_confirm
 
 ROOT = Path(__file__).parents[1] / "custom_components" / "climate_advisor"
@@ -84,13 +84,31 @@ def test_a_zone_another_thermostat_keeps_has_its_band():
     assert coord._chart_restart_limits() == (None, None)
 
 
-@pytest.mark.parametrize(("side", "want"), [("heat", (60.0, None)), ("cool", (None, 86.0))])
-def test_only_the_side_it_can_start(side, want, monkeypatch):
-    coord, _hass, scheduler = _one(away_strategy_main=RESTART, **LIMITS)
+@pytest.mark.parametrize(
+    ("modes", "want"),
+    [(["off", "heat"], (60.0, None)), (["off", "cool"], (None, 86.0)), (["off", "heat", "cool"], (60.0, 86.0))],
+)
+def test_only_the_side_it_can_start(modes, want):
+    coord, hass, scheduler = _one(away_strategy_main=RESTART, **LIMITS)
+    _room(hass, scheduler, DAIKIN, 72.0, modes, state=modes[1])
     _occupancy(coord, scheduler, "vacation")
-    monkeypatch.setattr(coord, "_restart_side", lambda _view: side)
     with scheduler.installed():
         assert coord._chart_restart_limits() == want
+
+
+@pytest.mark.parametrize(("room", "family"), [(55.0, "heat"), (90.0, "cool")])
+def test_once_it_restarts_the_band_is_back(room, family):
+    coord, hass, scheduler = _one(away_strategy_main=RESTART, **LIMITS)
+    modes = ["off", "heat", "cool"]
+    _room(hass, scheduler, DAIKIN, 72.0, modes, state="heat")
+    _occupancy(coord, scheduler, "vacation")
+    _room(hass, scheduler, DAIKIN, room, modes, state="off")
+    with scheduler.installed():
+        coord.automation_engine.step_away_restart()
+        assert coord.automation_engine._away_restart.families == frozenset({family})
+        assert coord._chart_restart_limits() == (None, None)
+        assert "band_off" not in coord._read_chart_context()
+        assert coord._chart_display_band(dt_util.now(), None, _hours(coord))
 
 
 def test_an_hour_of_off_rows_keeps_its_restart_temperatures():

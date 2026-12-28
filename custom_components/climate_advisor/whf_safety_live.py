@@ -174,6 +174,11 @@ class WhfSafetyLive(ZonePart):
             unsub()
         self._unsub.clear()
 
+    @property
+    def started_at(self) -> datetime | None:
+        """When the 15-second check was armed: the age of a sensor that does not exist counts from here."""
+        return self._started_at
+
     def note_reconnected(self, at: datetime) -> None:
         """The fan's entity came back from unavailable reading on (``fan``'s listener): nobody pressed anything."""
         self._reconnected_at = at

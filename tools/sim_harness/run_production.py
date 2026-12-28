@@ -84,8 +84,8 @@ Event-type → production-method mapping (mirrors simulate.py process_event):
                           → inject indoor/outdoor + run_coro(engine.reconcile_fan_on_startup(
                             thermostat_fan_running=, any_sensor_open=)) — mirrors the
                             coordinator's startup-coalesce call
-  fan_backstop_tick      → (use_coordinator=True) real coordinator._compute_fan_status() +
-                            coordinator._should_run_untracked_fan_backstop() +, if that
+  fan_backstop_tick      → (use_coordinator=True) real coordinator.fan.status() +
+                            coordinator.fan.should_run_backstop() +, if that
                             gate passes, run_coro(automation_engine.reconcile_fan_on_startup(
                             trigger="backstop_30min")) — the real periodic untracked-fan
                             backstop call site (Issue #627), previously not dispatchable at all
@@ -1084,14 +1084,14 @@ def _dispatch_event(
         # _async_update_data_impl(), and driving that whole method through the fake
         # scheduler just to reach it is unnecessary indirection. This calls the same two
         # real methods coordinator.py itself calls, in the same order:
-        # _compute_fan_status() (real ground-truth derivation) to get _is_untracked, then
-        # _should_run_untracked_fan_backstop() (the exact gate Issue #627 fixed) to decide
+        # fan.status() (real ground-truth derivation) to get _is_untracked, then
+        # fan.should_run_backstop() (the exact gate Issue #627 fixed) to decide
         # whether to fire reconcile_fan_on_startup(trigger="backstop_30min") — the same
         # method reconcile_fan_on_startup calls with the same trigger label production
         # uses for this call site.
         if coordinator is not None:
-            _is_untracked_tick = coordinator._compute_fan_status() == "running (untracked)"
-            if coordinator._should_run_untracked_fan_backstop(_is_untracked_tick):
+            _is_untracked_tick = coordinator.fan.status() == "running (untracked)"
+            if coordinator.fan.should_run_backstop(_is_untracked_tick):
                 _cs_tick = fake_hass.states.get(climate_entity)
                 _tick_fan_mode = str(_cs_tick.attributes.get("fan_mode", "")) if _cs_tick else ""
                 _tick_hvac_action = str(_cs_tick.attributes.get("hvac_action", "")).lower() if _cs_tick else ""
@@ -1100,7 +1100,7 @@ def _dispatch_event(
                         coordinator.automation_engine.reconcile_fan_on_startup(
                             indoor=coordinator._get_indoor_temp(),
                             outdoor=coordinator._last_outdoor_temp,
-                            thermostat_fan_running=coordinator._derive_thermostat_fan_running_for_reconcile(
+                            thermostat_fan_running=coordinator.fan.running_for_reconcile(
                                 fan_mode_attr=_tick_fan_mode,
                                 hvac_action_attr=_tick_hvac_action,
                             ),
@@ -1198,20 +1198,20 @@ def _dispatch_event(
         # this dispatches states.async_set() DIRECTLY with no context, exactly
         # modeling "no CA attribution available" for a real external change. Only
         # meaningful with use_coordinator=True — reaches the real
-        # _async_fan_entity_changed listener the same way sensor_open/thermostat_
+        # fan.async_entity_changed listener the same way sensor_open/thermostat_
         # state_changed do.
         entity_id = event.get("entity", config.get("fan_entity", "fan.whf"))
         new_state = event.get("state", "off")
         if coordinator is not None:
             fake_hass.states.async_set(entity_id, new_state, {})
         # No engine-only equivalent — command-only/bare-engine mode has no
-        # _async_fan_entity_changed listener to dispatch to at all.
+        # fan.async_entity_changed listener to dispatch to at all.
 
     elif etype == "external_entity_state_change":
         # Issue #677: generalizes external_fan_state_change above to set an arbitrary
         # entity's state AND attributes — needed to model the QuietCool RF remote's
         # event.* entity (fan_remote_entity) re-announcing a still-valid timer_* token
-        # after a restart, which coordinator._read_live_remote_timer_provenance() reads
+        # after a restart, which coordinator.fan_remote.running_timer() reads
         # live from hass.states.get() during startup coalescing. Unlike
         # external_fan_state_change (hardcoded empty attributes dict, sufficient for a
         # plain on/off fan entity), this entity's decoded command lives in

@@ -3744,7 +3744,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             await self._executor_job(self._emitter_archive.load)
             await self._executor_job(self._emitter_store.load)
             self._emitter_restore_attempt_throttle()
-        await self.source_learning.async_load()  # Issue #1546 (part 2): never raises; one thermostat: reads nothing
+        if isinstance(self.source_learning, SourceLearningLive):
+            await self.source_learning.async_load()  # Issue #1546 (part 2): never raises; one thermostat: reads nothing
         await self._executor_job(self.learning.load_state)
         # Restore rejection_log from LearningState (load_state() already validated and capped it)
         loaded_rl: object = self.learning._state.rejection_log  # restored JSON: may not be a dict
@@ -7989,7 +7990,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # v4 and fully isolated from it: it has its own try/except and never raises into the cycle.
         await self._emitter_shadow_cycle()
         # Issue #1546 (part 2): the second source's first fit / retry and the store's throttled save (never raises).
-        await self.source_learning.async_cycle()
+        if isinstance(self.source_learning, SourceLearningLive):
+            await self.source_learning.async_cycle()
         # Issue #1983: a held backup thermostat may have to start (never raises; no-op without holds)
         await self.sources.async_hold_check("update")
 
@@ -13641,7 +13643,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - shutdown must continue
             _LOGGER.warning("v4: could not flush on shutdown", exc_info=True)
         await self._emitter_flush_on_shutdown()  # Issue #1775: own try/except; a no-op for a forced-air zone
-        await self.source_learning.async_flush()  # Issue #1546 (part 2): own try/except; no-op with one thermostat
+        if isinstance(self.source_learning, SourceLearningLive):
+            await self.source_learning.async_flush()  # Issue #1546 (part 2): own try/except; no-op with one thermostat
 
     def v4_accuracy_inputs(self) -> dict[str, Any]:
         """Everything the prediction-accuracy endpoint needs from this zone, read on the event loop (Issue #1230 R1).

@@ -85,7 +85,8 @@ def _make_coord_stub():
     coord._async_save_state = AsyncMock()
     coord._v4_flush_on_shutdown = AsyncMock()  # Issue #1230 R1: the v4 shadow flush is awaited at unload
     coord._release_command_adjustments = AsyncMock()  # review FINAL-B F1: the unload's plain-setpoint release
-    coord._persist_cycles = AsyncMock()  # Issue #1512: the open heat/cool cycle is closed and saved at unload
+    coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
+    coord.cycles.persist = AsyncMock()  # Issue #1512: the open heat/cool cycle is closed and saved at unload
 
     coord._rejection_log = {}
     coord._state_persistence = MagicMock()

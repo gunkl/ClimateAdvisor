@@ -36,6 +36,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers.part_files import part_files, zone_files
+
 _PKG = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor"
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -438,10 +440,6 @@ _SELECTION_COORDINATOR_METHODS = {
     # Issue #1529: AI investigator only - the engine block's read-only "last refit unusable; decisions still use the
     # model from <date>" line. No decision reads it.
     "prediction_refit_note",
-    # Issue #1512 finding 8: learning bookkeeping, not a decision - whether the cycle model's fit is written into the
-    # rates v3 reads (on a v4 zone v4's own rates drive the decisions and the fit is only shown), read the way
-    # decision_rates_summary reads it instead of an identity probe of control_thermal_model.
-    "_cycle_primary_is_v3",
     "primary_engine_id",
     "shadow_engine_id",
     "effective_engines",  # Issue #1775: the read-only Settings view's "engine in force" (display only)
@@ -468,6 +466,13 @@ _SELECTION_COORDINATOR_METHODS = {
     # the coast if the heating stopped now (the limiter), its stepper (the early stop on a zone with another primary).
     "_emitter_coast_now",
     "_emitter_alpha_stepper",
+}
+# The same for a zone part's methods: a part is zone code, never a decision module by its file name alone.
+_SELECTION_PART_METHODS = {
+    # Issue #1512 finding 8: learning bookkeeping, not a decision - whether the cycle model's fit is written into the
+    # rates v3 reads (on a v4 zone v4's own rates drive the decisions and the fit is only shown), read the way
+    # decision_rates_summary reads it instead of an identity probe of control_thermal_model.
+    ("cycle_recording_live.py", "_primary_is_v3"),
 }
 # The control feed: the only coordinator methods that decide which engine's numbers the decisions read.
 # Issue #1517: control_house_stepper joins the feed. It hands the primary's house model (an engine-neutral HouseStepper)
@@ -530,6 +535,10 @@ def test_no_decision_path_reads_the_primary_or_shadow_engine_setting_or_the_regi
         if path.name in _SELECTION_MODULES:
             continue
         for line, name, where in _selection_refs(_tree(path)):
+            if path.name in part_files() and (
+                not where or any((path.name, scope) in _SELECTION_PART_METHODS for scope in where)
+            ):
+                continue  # the import, or a method listed with its reason
             offenders.append(f"{path.name}:{line} {name} in {'.'.join(where) or '<module>'}")
     assert offenders == [], "a decision-path module reads the display selection:\n" + "\n".join(offenders)
 
@@ -551,10 +560,9 @@ def test_every_predicted_indoor_handed_to_control_comes_from_the_registry_primar
     That method reads either v3's own curve (v3 primary) or the control path ``_refresh_control_prediction`` built from
     the registry (``prediction_engines.control_path`` -> ``primary_path``), never a v4/shadow name directly.
     """
-    tree = _tree(_PKG / "coordinator.py")
     seen = 0
     bad = []
-    for node in ast.walk(tree):
+    for node in (n for name in zone_files() for n in ast.walk(_tree(_PKG / name))):
         if not isinstance(node, ast.Call):
             continue
         for kw in node.keywords:
@@ -648,7 +656,8 @@ def test_the_coordinator_imports_the_registry_only_as_a_module() -> None:
 
     An alias (``from .prediction_engines import control_stepper as _cs``) hides a registry read from
     ``_selection_refs``, which only sees the module name; 73d1af9 removed exactly that pattern."""
-    assert _registry_from_imports(_tree(_PKG / "coordinator.py")) == []
+    for name in zone_files():
+        assert _registry_from_imports(_tree(_PKG / name)) == [], name
     # the check itself: a synthetic alias import in an unlisted method is caught
     synthetic = ast.parse("from .prediction_engines import control_stepper as _cs\n")
     assert _registry_from_imports(synthetic) == ["line 1: from .prediction_engines import control_stepper"]

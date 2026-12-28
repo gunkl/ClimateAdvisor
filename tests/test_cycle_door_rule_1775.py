@@ -170,11 +170,11 @@ def test_recorder_thinning_keeps_a_short_open_end_to_end(shift):
 
 
 def test_cycle_values_show_the_door_cut():
-    from custom_components.climate_advisor.coordinator import _cycle_values
+    from custom_components.climate_advisor.cycle_model import cycle_values
 
-    v = _cycle_values(_cycle(480, [(200 * 60.0, 600.0)]), 0.1)
+    v = cycle_values(_cycle(480, [(200 * 60.0, 600.0)]), 0.1)
     assert v["cut"] == "door_open" and abs(v["minutes"] - 200.0) < 0.1
-    assert _cycle_values(_cycle(480, []), 0.1)["cut"] is None
+    assert cycle_values(_cycle(480, []), 0.1)["cut"] is None
 
 
 def test_thin_keeps_every_flag_change_stamp():

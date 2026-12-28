@@ -40,6 +40,7 @@ custom_components.climate_advisor.cooldown
 custom_components.climate_advisor.coordinator
 custom_components.climate_advisor.cycle_model
 custom_components.climate_advisor.cycle_recorder
+custom_components.climate_advisor.cycle_recording_live
 custom_components.climate_advisor.cycle_store
 custom_components.climate_advisor.dashboard_api
 custom_components.climate_advisor.desired_state

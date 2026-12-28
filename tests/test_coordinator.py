@@ -1930,7 +1930,7 @@ class TestBriefingRegeneration:
         'Thermal obs skipped' — a string never emitted anywhere in the codebase.
         The watchdog must point at a line that is really logged, or anyone following
         its own advice searches for a phrase that will never match (Issue #1775: the real line for a
-        heating/cooling cycle is "Thermal HVAC cycle excluded", written by `_cycle_record_rejection()`)."""
+        heating/cooling cycle is "Thermal HVAC cycle excluded", written by `CycleRecordingLive`)."""
         import logging
         import types
 
@@ -1955,7 +1955,7 @@ class TestBriefingRegeneration:
         coord._hourly_forecast_temps = []
         coord._emit_event = MagicMock()
         coord._structural_watchdog_warned = False
-        coord._cycle_exclusions_for_day = lambda _day: {"cycle_setpoint_change": 1}  # a fault-like reason
+        coord.cycles.exclusions_for_day = lambda _day: {"cycle_setpoint_change": 1}  # a fault-like reason
 
         coord._async_end_of_day = types.MethodType(ClimateAdvisorCoordinator._async_end_of_day, coord)
 

@@ -610,6 +610,37 @@ def door_cut_time(cyc: dict[str, Any]) -> float | None:
     return float(w["door_cut"]) * 60.0
 
 
+def cycle_values(cycle: dict[str, Any], resolution_f: float | None = None) -> dict[str, Any]:
+    """The numbers behind a cycle's exclusion record: run minutes, robust reading movement and its resolution steps.
+
+    Movement is measured in [on, off + ``CYCLE_MOVE_AFTER_OFF_MIN``] with one extreme dropped each
+    side. Only labelling values: WHY a cycle did not qualify comes from ``fit_cycles``' own ``reasons``.
+    """
+    samples = cycle.get("samples") or []
+    t_on = cycle.get("t_on")
+    t_off = cycle.get("t_off")
+    if t_on is None or not samples:
+        return {"minutes": 0.0, "signal_f": 0.0, "steps": None, "resolution_f": None, "cut": cycle.get("cut")}
+    end = t_off if t_off is not None else samples[-1][0]
+    door_cut = door_cut_time(cycle)  # Issue #1775: a door cut shows the part that was kept
+    cut = cycle.get("cut")
+    if door_cut is not None:
+        end, cut = min(end, door_cut), "door_open"
+    res = cycle.get("res") or resolution_f
+    window_end = end + CYCLE_MOVE_AFTER_OFF_MIN * 60.0
+    readings = sorted(s[1] for s in samples if t_on <= s[0] <= window_end)
+    if len(readings) >= 6:  # the model's own rule (_moved_steps): one extreme each side from 6 readings
+        readings = readings[1:-1]
+    signal = (readings[-1] - readings[0]) if readings else 0.0
+    return {
+        "minutes": round(max(0.0, (end - t_on) / 60.0), 1),
+        "signal_f": round(signal, 2),
+        "steps": round(signal / res, 1) if res else None,
+        "resolution_f": res,
+        "cut": cut,
+    }
+
+
 def _prepare(cyc: dict[str, Any], res: float, prior_offs: list[float]) -> tuple[dict[str, Any] | None, str | None]:
     """Internal (minutes) cycle from a public cycle dict: window, clean, features source. Returns (cycle, reason)."""
     w = _run_window(cyc)
@@ -1687,7 +1718,7 @@ def refit_job_payload(
 def refit_job(payload: dict[str, Any]) -> dict[str, Any]:
     """The pooled refit of one mode from JSON data only (Issue #1722; the worker process calls this).
 
-    Exactly the coordinator's ``_cycle_refit`` job body: the prior from the cache snapshot and the pool, the other
+    Exactly the job body of ``CycleRecordingLive._refit``: the prior from the cache snapshot and the pool, the other
     mode's fit as the pooled sensor-lag evidence, then ``fit_cycles``. Returns the result dict including ``w_by_id``
     (cycle id -> weight; the ids are ``str`` already, JSON keys survive); the coordinator applies
     ``store.set_weights`` itself."""

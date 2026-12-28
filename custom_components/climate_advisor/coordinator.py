@@ -48,8 +48,8 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from . import emitter_limiter as el
 from . import (
-    cycle_model,
     emitter_runs,
     emitter_scores,
     emitter_shadow,
@@ -65,7 +65,6 @@ from . import (
     v4_shadow,
     window_span,
 )
-from . import emitter_limiter as el
 from . import source_learning as srcl
 from . import ventilation as vent_input  # Issue #1914
 from . import zone_capability as zc
@@ -243,10 +242,6 @@ from .const import (
     CONF_VACATION_TOGGLE,
     CONF_VACATION_TOGGLE_INVERT,
     CONF_WEATHER_BIAS,
-    CYCLE_FILE,
-    CYCLE_REFIT_MIN_INTERVAL_S,
-    CYCLE_REFIT_MIN_NEW_ELIGIBLE,
-    CYCLE_STORE_SAVE_INTERVAL_S,
     DAY_TYPE_COLD,
     DAY_TYPE_HOT,
     DAY_TYPE_MILD,
@@ -368,7 +363,6 @@ from .const import (
     THERMAL_CHART_LOG_VENT_MIN_MINUTES,
     THERMAL_COAST_MAX_S,
     THERMAL_COLD_BUCKET_LIMIT_F,
-    THERMAL_CYCLE_MOVE_WINDOW_AFTER_OFF_MIN,
     THERMAL_DUAL_AGREE_REL,
     THERMAL_DUAL_OLS_GOOD,
     THERMAL_DUAL_OLS_OK,
@@ -429,7 +423,6 @@ from .const import (
     WAKE_STEP_GRACE_S,
     WINDOW_OPPORTUNITY_MAX_LOW_F,
     WINDOWS_RECOMMENDED_HYSTERESIS_F,
-    WORKER_TIMEOUT_CYCLE_REFIT_S,
     WORKER_TIMEOUT_EMITTER_FIT_S,
     WORKER_TIMEOUT_V4_DISPLAY_FIT_S,
     WORKER_TIMEOUT_V4_FIT_S,
@@ -438,7 +431,7 @@ from .const import (
     is_unavailable_state,
 )
 from .cycle_recorder import CUT_LEARNING_EXCLUDED, CycleRecorder
-from .cycle_store import CycleStore
+from .cycle_recording_live import CycleRecordingLive
 from .early_start_live import EarlyStartLive
 from .emitter_archive import EmitterArchive, EmitterModelStore
 from .engine_inputs import (
@@ -786,7 +779,6 @@ HIGH_COST_HOURS_AHEAD = timedelta(days=7)
 # Issue #1532: cycle exclusions that say the house cannot be learned from, not that something broke.
 _STRUCTURAL_CYCLE_REASONS = frozenset({REJECT_CYCLE_TOO_SHORT, REJECT_CYCLE_SIGNAL_BELOW_RESOLUTION})
 _V4_FIT_LOCK_KEY = "climate_advisor_v4_fit_lock"  # hass.data key of the domain-wide v4 fit lock (Issue #1230 R1b, M5)
-_CYCLE_FIT_LOCK_KEY = "climate_advisor_cycle_fit_lock"  # hass.data key: domain-wide cycle refit worker lock (#1722)
 # Issue #1422: the off-cycle fit that only folds newly qualified display-only sensor nodes into the stored model.
 V4_DISPLAY_FIT_REASON = "display_nodes"
 # Issue #1415: the one-time split of the old shared investigation-reports file runs in executor threads; two zones
@@ -1135,37 +1127,6 @@ def _run_extremum(obs_type: str, current: float | None, reading: float | None) -
     if current is None:
         return reading
     return min(current, reading) if obs_type == OBS_TYPE_HVAC_COOL else max(current, reading)
-
-
-def _cycle_values(cycle: dict, resolution_f: float | None = None) -> dict:
-    """The numbers behind a cycle's exclusion record: run minutes, robust reading movement and its resolution steps.
-
-    Movement is measured in [on, off + ``THERMAL_CYCLE_MOVE_WINDOW_AFTER_OFF_MIN``] with one extreme dropped each
-    side. Only labelling values: WHY a cycle did not qualify comes from ``cycle_model.fit_cycles``' own ``reasons``.
-    """
-    samples = cycle.get("samples") or []
-    t_on = cycle.get("t_on")
-    t_off = cycle.get("t_off")
-    if t_on is None or not samples:
-        return {"minutes": 0.0, "signal_f": 0.0, "steps": None, "resolution_f": None, "cut": cycle.get("cut")}
-    end = t_off if t_off is not None else samples[-1][0]
-    door_cut = cycle_model.door_cut_time(cycle)  # Issue #1775: a door cut shows the part that was kept
-    cut = cycle.get("cut")
-    if door_cut is not None:
-        end, cut = min(end, door_cut), "door_open"
-    res = cycle.get("res") or resolution_f
-    window_end = end + THERMAL_CYCLE_MOVE_WINDOW_AFTER_OFF_MIN * 60.0
-    readings = sorted(s[1] for s in samples if t_on <= s[0] <= window_end)
-    if len(readings) >= 6:  # the model's own rule (cycle_model._moved_steps): one extreme each side from 6 readings
-        readings = readings[1:-1]
-    signal = (readings[-1] - readings[0]) if readings else 0.0
-    return {
-        "minutes": round(max(0.0, (end - t_on) / 60.0), 1),
-        "signal_f": round(signal, 2),
-        "steps": round(signal / res, 1) if res else None,
-        "resolution_f": res,
-        "cut": cut,
-    }
 
 
 def _swing_debug_for_display(summary: dict[str, Any], unit: str) -> dict[str, Any]:
@@ -1684,9 +1645,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     # The zone's features, each owning its rules, state and timers (docs/zone-parts-spec.md). They are restored,
     # started, updated, saved and stopped in this order: "Start early" before the arrival window, which plans around it.
-    ZONE_PARTS: ClassVar[tuple[str, ...]] = ("early", "arrival")
+    ZONE_PARTS: ClassVar[tuple[str, ...]] = ("early", "arrival", "cycles")
     early = PartSlot(EarlyStartLive)  # Issues #2004 / #2008: "Start early"
     arrival = PartSlot(ArrivalWindowLive)  # Issue #1981
+    cycles = PartSlot(CycleRecordingLive)  # Issues #1512 / #1516: heating and cooling runs, and the rates from them
 
     # Issue #1545: a class-level default so a coordinator built without ``__init__`` (test stubs) reads "switch on,
     # nothing paused". ``__init__`` always assigns the instance's own pause state; nothing mutates this one.
@@ -1884,10 +1846,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._source_last_fit_attempt: float | None = None
         self._source_last_save: float | None = None
         self._source_planning_logged: dict[str, tuple[str | None, str]] = {}
-        # Issue #1512/#1516: the pooled cycle model's raw material. The recorder is a pure state machine fed from the
-        # thermostat/sensor listeners and the 5-minute tick; the store keeps the closed cycles (90 days) so every
-        # closed cycle refits the heat/cool rate from all of them. load() is blocking -> async_restore_state().
-        self._cycle_recorder = CycleRecorder(True)
+        self.cycles.open_files(Path(hass.config.config_dir), self._entry_id)
         # Issue #1956: a second recorder, used only on a radiator / underfloor zone (``_emitter_obs_recorder``): heat
         # runs with a two-hour coast that a commanded stop keeps, for the run observer (``emitter_runs``). Fed beside
         # the main recorder, never instead of it (the main recorder and its cycles are unchanged). No effect on control.
@@ -1896,18 +1855,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         )
         self._emitter_obs_ctx: dict[str, dict[str, Any]] = {}
         self._emitter_obs_last_sp_ts: float | None = None
-        self._cycle_store = CycleStore(
-            resolve_entry_scoped_path(Path(hass.config.config_dir), CYCLE_FILE, self._entry_id)
-        )
-        self._cycle_fit_lock: asyncio.Lock | None = None
-        # Refit throttle and save debounce (Issue #1512 verifier findings 5 and 7): per-mode new cycles waiting for a
-        # refit and the last refit time; the last cycle-file save. Event loop only.
-        self._cycle_pending: dict[str, dict[str, int]] = {}
-        self._cycle_last_refit: dict[str, float] = {}
-        self._cycle_last_save: float | None = None
-        # Finding 1: the climate-fallback companion sensors the recorder listens to (entity ids, unsubscribe).
-        self._cycle_companion_entities: tuple[str, ...] = ()
-        self._cycle_companion_unsub: Any = None
         self._v4_fit_task: asyncio.Task[Any] | None = None
         self._v4_last_fit_attempt: float | None = None
         self._v4_last_display_check: float | None = None  # Issue #1422: newly qualified display nodes, every 6 h
@@ -1949,7 +1896,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._v4_night_replay_failed_logged = False
         self._v4_night_replay_running = False
         self._v4_night_replay_task_handle: asyncio.Task[Any] | None = None  # Issue #1722: unload cancels it
-        self._cycle_refit_task: asyncio.Task[Any] | None = None  # Issue #1722: the running cycle refit's task
         self.learning = LearningEngine(
             Path(hass.config.config_dir),
             entry_id=self._entry_id,
@@ -4827,13 +4773,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Issue #1256: startup counts as a setpoint change for swing sampling (before the listener exists).
         self._stamp_setpoint_change_at_startup(dt_util.now())
-        # Issue #1512 (#1437): in-flight cycles are not persisted; the first reading after startup carries gap_before.
-        self._cycle_gap("restart")
-        # Issue #1512 finding 7: one refit of each mode with stored cycles at startup (the current prior, the stored
-        # cycles), then refits are throttled. Finding 1: listen to the companion sensor when it is the band reading.
-        self._cycle_spawn_refit(startup=True)
-        self._cycle_sync_companion_listener()
-        self._unsub_listeners.append(self._cycle_unsub_companion)
+        self.cycles.start_recording()  # Issue #1512: before the thermostat's listener exists
 
         # Listeners: thermostat state (for tracking manual overrides and runtime)
         _second_source = self._second_climate_entity()
@@ -4951,7 +4891,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                         self._spawn(self._save_learning_state())
                 except Exception:  # noqa: BLE001
                     _LOGGER.warning("Coast tracking on indoor sensor change failed", exc_info=True)
-                self._cycle_reading()  # Issue #1512: every band-sensor change, with seconds
+                self.cycles.reading()  # Issue #1512: every band-sensor change, with seconds
                 if self._restart_choices():  # Issue #1985: this sensor may be what restarts a thermostat that is off
                     self._spawn(self._async_source_hold_check("indoor sensor"))
                 if _main_steers:
@@ -5438,7 +5378,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.warning("Blind-fan recovery check failed on thermal tick; sampling continues", exc_info=True)
         self._tick_heating_output()  # Issue #1987 (never raises)
         self._tick_neighbour()  # Issue #1986 (never raises)
-        self._cycle_tick()  # Issue #1512: coast windows that elapsed, outdoor, flags
+        self.cycles.tick()  # Issue #1512: coast windows that elapsed, outdoor, flags
         self._source_observe(dt_util.now())  # Issue #1546 (part 2): which source runs (never raises)
         self._tick_thermal_learning(dt_util.now())  # Issue #1545: end of the after-heat tail, the 7-day reminder
         self._tick_recal_notice(dt_util.now())  # Issue #1880: delete the recalibration notice after a quiet week
@@ -5660,8 +5600,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             await self._executor_job(self._v4_archive.load)
         if getattr(self, "_v3_archive", None) is not None:  # Issue #1492: same contract (load() never raises)
             await self._executor_job(self._v3_archive.load)
-        if getattr(self, "_cycle_store", None) is not None:  # Issue #1512: same contract (load() never raises)
-            await self._executor_job(self._cycle_store.load)
+        await self.cycles.async_load()  # Issue #1512: same contract
         if getattr(self, "_v4_store", None) is not None:
             await self._executor_job(self._v4_store.load)
             self._v4_last_fit = dict(self._v4_store.last_fit or {})
@@ -10200,13 +10139,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return None
         return self._get_indoor_temp_with_provenance().primary_value
 
-    def _cycle_indoor_f(self) -> float | None:
-        """The reading the cycle recorder is fed: the real one while learning is only paused or off (the cycles it
-        records then carry the excluded flag, Issue #1545), None while the thermostat recalibrates (false reading)."""
-        if self._thermostat_recal_active():
-            return None
-        return self._get_indoor_temp_with_provenance().primary_value
-
     # ------------------------------------------------------------------
     # Issue #1545: the one thermal-learning exclusion resolver
     # ------------------------------------------------------------------
@@ -11176,7 +11108,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         pending = getattr(self, "_pending_observations", None)
         if isinstance(pending, dict):
             pending.clear()
-        self._cycle_gap(CUT_LEARNING_EXCLUDED)
+        self.cycles.gap(CUT_LEARNING_EXCLUDED)
         _LOGGER.info("Thermal learning windows closed (%s): coast_windows_dropped=%s", why, dropped or "none")
 
     def _chart_recal_false(self) -> list[str] | None:
@@ -11437,7 +11369,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         dropped = sorted(coast_candidates or {}) if isinstance(coast_candidates, dict) else []
         if dropped and isinstance(coast_candidates, dict):
             coast_candidates.clear()
-        self._cycle_gap("unavailable")
+        self.cycles.gap("unavailable")
         _LOGGER.info(
             "Thermal learning paused for the thermostat recalibration: coast_windows_dropped=%s", dropped or "none"
         )
@@ -13738,7 +13670,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if rec is None or getattr(self, "_emitter_store", None) is None:
             return None
         try:
-            return rec if self._emitter_active() and self._cycles_enabled() else None
+            return rec if self._emitter_active() and self.cycles.enabled() else None
         except Exception:  # noqa: BLE001
             return None
 
@@ -13787,7 +13719,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self._read_thermostat_setpoint_f(old_state, m) != self._read_thermostat_setpoint_f(new_state, m)
                 for m in sorted(modes)
             )
-            if not changed or self._cycle_overcool_echo(new_state):
+            if not changed or self.cycles.overcool_echo(new_state):
                 return
             self._emitter_obs_last_sp_ts = ts
             self._emitter_obs_collect(
@@ -13805,7 +13737,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         try:
             before = rec.open_cycle("heat")
             running_id = before.get("id") if before is not None and before.get("t_off") is None else None
-            self._emitter_obs_collect(rec.off_edge(ts, self._cycle_indoor_f()))
+            self._emitter_obs_collect(rec.off_edge(ts, self.cycles.indoor_f()))
             c = rec.open_cycle("heat")
             if running_id is None or c is None or c.get("id") != running_id or c.get("t_off") is None:
                 return
@@ -15896,7 +15828,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             in_control = engine if engine != ENGINE_V3 and ready else None
             learning_engine = engine if engine != ENGINE_V3 and not ready else None
             rows.extend(
-                self._cycle_model_rows(
+                self.cycles.model_rows(
                     unit, decisions=in_control, fit_applied=engine == ENGINE_V3, engine_learning=learning_engine
                 )
             )
@@ -15911,43 +15843,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a debug field must never break the debug payload
             _LOGGER.debug("decision_rates_summary failed", exc_info=True)
             return []
-
-    def _cycle_model_rows(
-        self, unit: str, decisions: str | None = None, fit_applied: bool = True, engine_learning: str | None = None
-    ) -> list[dict[str, Any]]:
-        """The pooled cycle model's rows for the Debug/Analysis/AI surfaces, source ``"cycle"`` (Issue #1512).
-
-        One row per mode, every field on the row and ``mode`` set. ``q`` / ``sd_q`` are rates in the user's DISPLAY
-        unit (``display_delta``, like the other rate rows here); ``coast_area_f`` stays a degF delta (the front end
-        converts it) and ``k_p_cycle`` is per hour. Shown whichever engine is primary (v3 primary: ``q`` IS the
-        decisions' ``k_active_*``). Never raises."""
-        cache = getattr(getattr(getattr(self, "learning", None), "_state", None), "thermal_model_cache", None)
-        rows: list[dict[str, Any]] = []
-        if not isinstance(cache, dict):
-            return rows
-
-        def _num(v: Any) -> bool:
-            return isinstance(v, int | float) and not isinstance(v, bool)
-
-        for mode in ("heat", "cool"):
-            fit = cache.get(f"cycle_fit_{mode}")
-            if not isinstance(fit, dict):
-                continue
-            row: dict[str, Any] = {"key": f"cycle_{mode}", "mode": mode, "kind": "cycle", "source": "cycle"}
-            for field in ("q", "sd_q"):
-                raw = fit.get(field)
-                row[field] = display_delta(raw, unit, 3) if _num(raw) else None
-            for field in ("grade", "coast_area_f", "k_p_cycle", "ne", "n_cycles", "resolution_f", "applied"):
-                row[field] = fit.get(field)
-            # Issue #1512 reopened: the sensor class, the sensor lag, and why the grade is held down
-            for field in ("sensor_class", "lag_min", "lag_identified", "k_source", "grade_caps"):
-                row[field] = fit.get(field)
-            notice = cycle_model.coarse_sensor_notice(
-                fit, mode, decisions=decisions, fit_applied=fit_applied, engine_learning=engine_learning
-            )
-            row["coarse_sensor"] = notice
-            rows.append(row)
-        return rows
 
     def control_predicted_indoor(self) -> list[dict] | None:
         """The predicted indoor curve every decision reads (``predicted_indoor=``): the primary engine's, this cycle's.
@@ -19599,7 +19494,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if self._today_record.hvac_runtime_minutes > 30.0 and self._today_record.thermal_session_count == 0:
                 # Issue #1775: the heating/cooling cycle path logs "Thermal HVAC cycle excluded" (one line per
                 # cycle, with its reason); name the reasons of today's cycles instead of an unrelated log line.
-                _excl = self._cycle_exclusions_for_day(self._today_record.date)
+                _excl = self.cycles.exclusions_for_day(self._today_record.date)
                 _excl_txt = ", ".join(f"{c} x{n}" for c, n in sorted(_excl.items(), key=lambda kv: (-kv[1], kv[0])))
                 # Issue #1532: when EVERY exclusion today is structural (the sensor's resolution or the runs' length
                 # cannot identify a rate) nothing is broken and it repeats every night, so say so, warn on the first
@@ -19714,7 +19609,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Issue #1215: a promise reading at the transition, so a sealed-house run (P9) ends where the window opened.
         self._record_promise_reading()
-        self._cycle_flags()  # Issue #1512: windows are an exclusion flag on the open cycles
+        self.cycles.flags()  # Issue #1512: windows are an exclusion flag on the open cycles
 
         # Issue #489: refresh immediately on every raw transition (open or closed) so
         # contact_status/contact_sensors reflect live sensor state right away. It does not
@@ -20024,7 +19919,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             was_running,
             is_running,
         )
-        self._cycle_thermostat_event(old_state, new_state, was_running, is_running)  # Issue #1512
+        self.cycles.thermostat_event(old_state, new_state, was_running, is_running)  # Issue #1512
         # Issue #1546: one HVAC session at a time, owned by the source that started it; its runtime and thermal
         # observation end on that source's own edge. Another source's edges never start or end it.
         _entity = entity if entity is not None else getattr(new_state, "entity_id", None)
@@ -21085,7 +20980,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # whole-house-fan sealed-house promise (P9) sees when a run starts and when it ends, not only the last
         # periodic sample inside it (on 2026-11-01 it reported 87 s for a fan that ran 177 s).
         self._record_promise_reading()
-        self._cycle_flags()  # Issue #1512: a fan run is an exclusion flag on the open cycles
+        self.cycles.flags()  # Issue #1512: a fan run is an exclusion flag on the open cycles
         # Issue #361: command-only mode — entity state changes are command echoes, not physical signals.
         if not self._fan_state_feedback_enabled():
             _LOGGER.debug(
@@ -22773,7 +22668,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if session_mode in self._RUNTIME_TRACKING:
             self._start_runtime_timer(session_mode)
         if session_mode in ("heat", "cool"):
-            self._cycle_start_midrun(session_mode, climate_state)
+            self.cycles.start_midrun(session_mode, climate_state)
             await self._start_hvac_observation(session_mode)
 
     # ------------------------------------------------------------------
@@ -24542,7 +24437,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """Drop the pending HVAC observation at the equipment's off edge (Issue #1512).
 
         The heating/cooling rate is no longer learned from this observation: the pooled cycle model fits it from the
-        recorded cycles (``_cycle_process``). What stays here is the bookkeeping the pipeline relies on: the pending
+        recorded cycles (``CycleRecordingLive``). What stays here is the bookkeeping the pipeline relies on: the pending
         active-phase observation is removed so the next run starts clean. A no-op if there is none.
         """
         self._ensure_pending_observations()
@@ -24550,542 +24445,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if obs is None or obs.get("_phase") != "active":
             return
         self._pending_observations.pop(obs_type, None)
-
-    # ------------------------------------------------------------------
-    # Issue #1512 / #1516: pooled cycle model wiring (recorder -> store -> fit -> learning)
-    # ------------------------------------------------------------------
-
-    def _cycles_enabled(self) -> bool:
-        """The recorder exists (partially built test coordinators have none) and learning is on."""
-        return getattr(self, "_cycle_recorder", None) is not None and bool(self.config.get("learning_enabled", True))
-
-    def _cycle_primary_is_v3(self) -> bool:
-        """True when v3 is the primary engine: the cycle model's fit is then what the decisions' rates hold.
-
-        Read from the engine setting the way ``decision_rates_summary`` does (Issue #1512 finding 8: the old identity
-        probe of ``control_thermal_model`` depended on an undocumented object-identity detail). A failure reads as not
-        v3, so the decisions' rates are never overwritten on doubt."""
-        try:
-            return prediction_engines.primary_id(self.config) == ENGINE_V3
-        except Exception:  # noqa: BLE001
-            return False
-
-    def _cycle_flag_state(self) -> tuple[bool, bool, bool]:
-        """(window open, fan running, nat-vent active) now: the exclusion flags stamped on open cycles."""
-        ae = self.automation_engine
-        return (
-            bool(self._any_sensor_open()),
-            bool(ae._fan_active or ae._fan_override_active),
-            bool(ae._natural_vent_active),
-        )
-
-    def _cycle_collect(self, closed: list[dict] | None) -> None:
-        """Hand cycles the recorder closed to the async processor (store, rejection, refit, save)."""
-        if closed:
-            coro = self._cycle_process(list(closed))
-            try:
-                self._spawn(coro)
-            except Exception:  # noqa: BLE001 - e.g. no running loop / shutting down: drop, never leak the coroutine
-                coro.close()
-                _LOGGER.debug("cycle processing not scheduled (%d closed cycle(s) dropped)", len(closed), exc_info=True)
-
-    def _cycle_flags(self) -> None:
-        """Stamp the window/fan/nat-vent state on the open cycles (the recorder keeps only changes). Never raises."""
-        if not self._cycles_enabled():
-            return
-        try:
-            win, fan, nat = self._cycle_flag_state()
-            now = dt_util.now()
-            # Issue #1545: a cycle recorded while thermal learning is paused / off carries the excluded flag (it is
-            # never fitted, now or in a later refit); ``recal`` is not stamped: its readings are withheld instead
-            excluded = bool(self.learning_exclusion(now) - {REASON_RECAL})
-            self._cycle_collect(self._cycle_recorder.flags(now.timestamp(), win, fan, nat, excluded=excluded))
-            self._emitter_obs_feed("flags", now.timestamp(), win, fan, nat, excluded=excluded)  # Issue #1956
-        except Exception:  # noqa: BLE001 - recording must never break a listener
-            _LOGGER.debug("cycle recorder flags failed", exc_info=True)
-
-    def _cycle_outdoor(self, ts: float) -> None:
-        out = getattr(self, "_last_outdoor_temp", None)
-        if isinstance(out, int | float) and not isinstance(out, bool):
-            self._cycle_collect(self._cycle_recorder.outdoor(ts, float(out)))
-            self._emitter_obs_feed("outdoor", ts, float(out))  # Issue #1956
-
-    def _cycle_reading(self, source: str | None = None) -> None:
-        """The band sensor changed: record the reading with its seconds (flags first). Never raises.
-
-        ``source``: the entity whose change triggered this. Recorded only when it IS the band reading's entity
-        (``_primary_indoor_entity``), so the thermostat's attribute updates and a companion sensor's changes never
-        double-record or mix (Issue #1512 finding 1). None: the caller already knows it is (sensor/input_number)."""
-        if not self._cycles_enabled():
-            return
-        try:
-            if source is not None and source != self._primary_indoor_entity():
-                return
-            ts = dt_util.now().timestamp()
-            self._cycle_flags()
-            self._cycle_collect(self._cycle_recorder.reading(ts, self._cycle_indoor_f(), self._primary_indoor_entity()))
-            self._emitter_obs_feed("reading", ts, self._cycle_indoor_f(), self._primary_indoor_entity())  # #1956
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("cycle recorder reading failed", exc_info=True)
-
-    def _cycle_tick(self) -> None:
-        """5-minute tick: flags, outdoor, and close coast windows that elapsed. Never raises."""
-        if not self._cycles_enabled():
-            return
-        try:
-            ts = dt_util.now().timestamp()
-            self._cycle_flags()
-            self._cycle_outdoor(ts)
-            self._cycle_collect(self._cycle_recorder.tick(ts))
-            self._emitter_obs_feed("tick", ts)  # Issue #1956
-            self._emitter_obs_note()
-            self._cycle_sync_companion_listener()
-            if self._cycle_refit_due_modes(ts) or self._cycle_save_due(ts):
-                self._cycle_spawn_refit()
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("cycle recorder tick failed", exc_info=True)
-
-    def _cycle_companion_wanted(self) -> tuple[str, ...]:
-        """Companion temperature sensors the recorder must hear in climate-fallback mode (Issue #1512 finding 1).
-
-        In climate-fallback mode the band reading is the thermostat's finer companion sensor whenever the resolver
-        uses it (#1230 R1b), and that sensor ticks between thermostat events: its changes are the readings a cycle
-        is made of. Every candidate is subscribed (the resolver can switch between them); ``_cycle_reading`` keeps
-        only the one in use. Empty for sensor/input_number sources (their own listener feeds the recorder) or with
-        the companion option Off."""
-        if self.config.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK) != TEMP_SOURCE_CLIMATE_FALLBACK:
-            return ()
-        if self._companion_for_resolver() is None:
-            return ()
-        return tuple(sorted(self._companion_temp_sensors()))
-
-    def _cycle_sync_companion_listener(self) -> None:
-        """(Re)subscribe the recorder to the companion sensors when the set changed (setup, then every 5 minutes)."""
-        if getattr(self, "_shut_down", False) is True or not self._cycles_enabled():
-            return
-        try:
-            wanted = self._cycle_companion_wanted()
-            if wanted == getattr(self, "_cycle_companion_entities", ()):
-                return
-            self._cycle_unsub_companion()
-            self._cycle_companion_entities = wanted
-            if wanted:
-
-                @callback
-                def _companion_changed(event: Any) -> None:
-                    self._cycle_companion_changed(event)
-
-                self._cycle_companion_unsub = async_track_state_change_event(
-                    self.hass, list(wanted), self._zone_scoped_sync(_companion_changed)
-                )
-                _LOGGER.debug("cycle recorder listens to companion sensor(s) %s", ", ".join(wanted))
-        except Exception:  # noqa: BLE001 - a listener problem must never break the tick
-            _LOGGER.debug("cycle recorder companion listener sync failed", exc_info=True)
-
-    def _cycle_companion_changed(self, event: Any) -> None:
-        """A companion sensor changed: a band reading when it is the one the resolver uses now (finding 1)."""
-        self._cycle_reading((getattr(event, "data", None) or {}).get("entity_id") or "")
-
-    def _cycle_unsub_companion(self) -> None:
-        """Drop the companion-sensor subscription (unload; or before re-subscribing a changed set)."""
-        unsub = getattr(self, "_cycle_companion_unsub", None)
-        self._cycle_companion_unsub = None
-        self._cycle_companion_entities = ()
-        if unsub is not None:
-            with contextlib.suppress(Exception):
-                unsub()
-
-    def _cycle_gap(self, reason: str) -> None:
-        """A gap (``"restart"`` | ``"unavailable"`` | ``"learning_excluded"``) is NOT an off edge: open cycles close
-        with ``cut=reason``."""
-        if not self._cycles_enabled():
-            return
-        try:
-            ts = dt_util.now().timestamp()
-            self._cycle_collect(self._cycle_recorder.gap(ts, reason))
-            self._emitter_obs_feed("gap", ts, reason)  # Issue #1956
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("cycle recorder gap failed", exc_info=True)
-
-    @staticmethod
-    def _cycle_dir(state: Any, running: bool) -> str | None:
-        """``"heat"`` / ``"cool"`` for a reported heating / cooling run, else None (owner decision 2026-11-13: a run
-        exists only when the thermostat reports it; the mode is never read as one)."""
-        if not running:
-            return None
-        action = str(state.attributes.get("hvac_action", "")).lower()
-        if action == "heating":
-            return "heat"
-        if action == "cooling":
-            return "cool"
-        return None
-
-    def _cycle_start_midrun(self, mode: str, climate_state: Any) -> None:
-        """HA restarted while the equipment ran (#1437): record the post-restart part as a cycle (gap flagged)."""
-        if not self._cycles_enabled():
-            return
-        try:
-            ts = dt_util.now().timestamp()
-            self._cycle_flags()
-            on_args = (
-                ts,
-                mode,
-                self._cycle_indoor_f(),
-                getattr(self, "_last_outdoor_temp", None),
-                self._read_thermostat_setpoint_f(climate_state, mode),
-            )
-            self._cycle_collect(self._cycle_recorder.on_edge(*on_args))
-            self._emitter_obs_on_edge(on_args)  # Issue #1956
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("cycle recorder mid-run start failed", exc_info=True)
-
-    def _cycle_thermostat_event(self, old_state: Any, new_state: Any, was_running: bool, is_running: bool) -> None:
-        """Feed one thermostat state change to the recorder. Never raises.
-
-        ``unavailable``/``unknown`` is a gap, never an off edge. A setpoint change is passed to the recorder BEFORE the
-        edge of the same event (Issue #1512 finding 3): it ends a run at the change and keeps the run portion, the
-        action edge arriving with it or within ``CYCLE_SETPOINT_OFF_WINDOW_S`` being the run's real end (the
-        recorder's module docs); a run that starts with the change is a valid new cycle. The thermostat's own reading
-        is a band reading when it is the indoor source."""
-        if not self._cycles_enabled():
-            return
-        try:
-            ts = dt_util.now().timestamp()
-            unavail_new = is_unavailable_state(new_state.state)
-            unavail_old = is_unavailable_state(old_state.state)
-            if unavail_new:
-                if not unavail_old:
-                    self._cycle_gap("unavailable")
-                return
-            self._cycle_flags()
-            old_dir = None if unavail_old else self._cycle_dir(old_state, was_running)
-            new_dir = self._cycle_dir(new_state, is_running)
-            rec = self._cycle_recorder
-            sp_dir = new_dir or old_dir
-            # Only the setpoint that governs a cycle being recorded counts (heat: ``temperature`` else
-            # ``target_temp_low``; cool: ``temperature`` else ``target_temp_high``): on a heat_cool thermostat a
-            # change of the cooling target does not cut a heating run, and the mirror.
-            sp_modes = set(rec.open_modes) | ({sp_dir} if sp_dir else set())
-            if (
-                not unavail_old
-                and any(
-                    self._read_thermostat_setpoint_f(old_state, m) != self._read_thermostat_setpoint_f(new_state, m)
-                    for m in sorted(sp_modes)
-                )
-                and not self._cycle_overcool_echo(new_state)
-            ):
-                self._cycle_collect(
-                    rec.setpoint_change(ts, self._read_thermostat_setpoint_f(new_state, sp_dir) if sp_dir else None)
-                )
-            if not unavail_old:
-                self._emitter_obs_setpoint(ts, old_state, new_state, sp_dir)  # Issue #1956: its own open cycles
-            if old_dir != new_dir:
-                if new_dir is None:
-                    self._cycle_collect(rec.off_edge(ts, self._cycle_indoor_f()))
-                    self._emitter_obs_off_edge(ts, old_state, new_state)  # Issue #1956
-                else:
-                    on_args = (
-                        ts,
-                        new_dir,
-                        self._cycle_indoor_f(),
-                        getattr(self, "_last_outdoor_temp", None),
-                        self._read_thermostat_setpoint_f(new_state, new_dir),
-                    )
-                    self._cycle_collect(rec.on_edge(*on_args))
-                    self._emitter_obs_on_edge(on_args)  # Issue #1956
-            self._emitter_obs_note(new_state)
-            if self.config.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK) == TEMP_SOURCE_CLIMATE_FALLBACK and (
-                new_state.attributes.get("current_temperature") != old_state.attributes.get("current_temperature")
-            ):
-                # recorded only while the thermostat's own reading IS the band reading (a finer companion sensor in
-                # use is recorded from its own listener instead; finding 1)
-                self._cycle_reading(self.config.get("climate_entity"))
-        except Exception:  # noqa: BLE001 - recording must never break override detection
-            _LOGGER.debug("cycle recorder thermostat event failed", exc_info=True)
-
-    def _cycle_overcool_echo(self, new_state: Any) -> bool:
-        """The setpoint change is CA's own write that moved ONLY a command adjustment: the humid-overcool term (Issue
-        #1694, cool) or the overshoot limiter's lowering and its release (Issue #1956, heat). The comfort target did not
-        change, so the run is the same run and is not cut (#1512 cycle samples stay whole, coast included)."""
-        engine = getattr(self, "automation_engine", None)
-        check = getattr(engine, "overcool_adjustment_echo", None)
-        if not callable(check):
-            return False
-        try:
-            return any(check(self._read_thermostat_setpoint_f(new_state, m)) is True for m in ("cool", "heat"))
-        except Exception:  # noqa: BLE001 - recording must never break the listener
-            return False
-
-    def _cycle_lock(self) -> asyncio.Lock:
-        lock: asyncio.Lock | None = getattr(self, "_cycle_fit_lock", None)
-        if lock is None:
-            lock = self._cycle_fit_lock = asyncio.Lock()
-        return lock
-
-    def _cycle_refit_worker_lock(self) -> asyncio.Lock:
-        """The lock every zone's cycle-refit WORKER takes (one per Home Assistant instance, in ``hass.data``).
-
-        Issue #1722: at most one refit worker process runs at a time, whatever the number of zones (each worker is a
-        whole interpreter; every zone refits at startup). Taken inside the zone's ``_cycle_lock`` and held only for
-        the worker job, never for the store/apply steps, so a zone waiting here keeps no one else but itself out of its
-        own cycle lock (unload cancels the waiting refit)."""
-        worker_lock: asyncio.Lock = self.hass.data.setdefault(_CYCLE_FIT_LOCK_KEY, asyncio.Lock())
-        return worker_lock
-
-    def _cycle_refit_due_modes(self, now_ts: float) -> list[str]:
-        """Modes whose waiting cycles are due a full refit (Issue #1512 finding 7: Pi CPU).
-
-        A mode is refitted when cycles wait and either ``CYCLE_REFIT_MIN_NEW_ELIGIBLE`` new eligible cycles wait, or
-        nothing is learned for it yet (its first eligible cycle is used at once), or ``CYCLE_REFIT_MIN_INTERVAL_S``
-        passed since its last refit. Between refits the rate is the last fit's, and every waiting cycle is in the
-        next refit."""
-        if self._learning_fits_blocked():
-            return []  # Issue #1545: paused / learning off: the stored rates stay, the waiting cycles wait
-        out = []
-        cache = getattr(getattr(self.learning, "_state", None), "thermal_model_cache", None)
-        for mode, pend in (getattr(self, "_cycle_pending", None) or {}).items():
-            if not pend.get("n"):
-                continue
-            fit = cache.get(f"cycle_fit_{mode}") if isinstance(cache, dict) else None
-            learned = isinstance(fit, dict) and (fit.get("ne") or 0) > 0
-            last = (getattr(self, "_cycle_last_refit", None) or {}).get(mode)
-            if (
-                pend.get("eligible", 0) >= CYCLE_REFIT_MIN_NEW_ELIGIBLE
-                or (pend.get("eligible", 0) > 0 and not learned)
-                or last is None
-                or now_ts - last >= CYCLE_REFIT_MIN_INTERVAL_S
-            ):
-                out.append(mode)
-        return out
-
-    def _cycle_save_due(self, now_ts: float) -> bool:
-        """The cycle file is written at most every ``CYCLE_STORE_SAVE_INTERVAL_S`` (and at HA stop / unload)."""
-        store = getattr(self, "_cycle_store", None)
-        if store is None or not store.dirty:
-            return False
-        last = getattr(self, "_cycle_last_save", None)
-        return last is None or now_ts - last >= CYCLE_STORE_SAVE_INTERVAL_S
-
-    def _cycle_spawn_refit(self, *, startup: bool = False) -> None:
-        """Schedule the due refits / save (``_cycle_process`` with no new cycle). Never raises."""
-        if (
-            not self._cycles_enabled()
-            or getattr(self, "_ha_stopping", False) is True
-            or getattr(self, "_shut_down", False) is True
-        ):
-            return  # Issue #1722: no refit worker is started once Home Assistant is stopping
-        coro = self._cycle_process([], startup=startup)
-        try:
-            self._spawn(coro)
-        except Exception:  # noqa: BLE001 - no running loop / shutting down: nothing to do, never leak the coroutine
-            coro.close()
-
-    async def _cycle_process(self, closed: list[dict], *, startup: bool = False) -> None:
-        """Store each closed cycle, judge it, refit the modes that are due, apply, save when due (never raises).
-
-        Each closed cycle is judged alone at once (its rejection reason, and whether it is eligible); the full refit
-        of its mode is throttled (``_cycle_refit_due_modes``) and always runs once at ``startup`` for every mode with
-        stored cycles. The cycle file is saved on its own cadence (``_cycle_save_due``; Issue #1512 finding 5), and
-        learning.json only after a refit."""
-        try:
-            async with self._cycle_lock():
-                now_ts = dt_util.now().timestamp()
-                by_mode: dict[str, list[dict]] = {}
-                for cycle in closed:
-                    mode = cycle.get("mode")
-                    if mode not in ("heat", "cool"):
-                        continue
-                    self._cycle_store.add(cycle)
-                    by_mode.setdefault(mode, []).append(cycle)
-                if not isinstance(getattr(self, "_cycle_pending", None), dict):  # bare test coordinators
-                    self._cycle_pending, self._cycle_last_refit = {}, {}
-                pending = self._cycle_pending
-                for mode, new in by_mode.items():
-                    eligible = await self._cycle_judge(mode, new, now_ts)
-                    pend = pending.setdefault(mode, {"n": 0, "eligible": 0})
-                    pend["n"] += len(new)
-                    pend["eligible"] += eligible
-                due = set(self._cycle_refit_due_modes(now_ts))
-                if startup and not self._learning_fits_blocked():  # Issue #1545: no startup refit while paused
-                    due.update(m for m in ("heat", "cool") if self._cycle_store.has_cycles(m))
-                for mode in sorted(due):
-                    if getattr(self, "_ha_stopping", False) is True or getattr(self, "_shut_down", False) is True:
-                        break  # Issue #1722: a cycle that closed during the stop/unload is stored; no worker starts
-                    await self._cycle_refit(mode, now_ts)
-                    pending.pop(mode, None)
-                    self._cycle_last_refit[mode] = now_ts
-                if self._cycle_save_due(now_ts) and await self._executor_job(self._cycle_store.save):
-                    self._cycle_last_save = now_ts
-                if due:
-                    await self._executor_job(self.learning.save_state)
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - a failed fit keeps the previous rates
-            _LOGGER.warning("Cycle model update failed; the previous heating/cooling rates stay", exc_info=True)
-
-    def _cycle_resolution(self, mode: str) -> float | None:
-        cache = getattr(getattr(self.learning, "_state", None), "thermal_model_cache", None)
-        res = cache.get(f"swing_{mode}_resolution_f") if isinstance(cache, dict) else None
-        return float(res) if isinstance(res, int | float) and not isinstance(res, bool) and res > 0 else None
-
-    def _cycle_prior_snapshot(self, mode: str) -> dict:
-        """The cache parts ``cycle_model.prior_from_cache`` reads, copied on the event loop for the executor job."""
-        cache = self.learning._state.thermal_model_cache
-        if not isinstance(cache, dict):
-            return {}
-        other = "cool" if mode == "heat" else "heat"
-        keys = ("rate_prior", f"cycle_fit_{mode}", f"cycle_fit_{other}", "k_passive", "observation_count_passive")
-        return copy.deepcopy({k: cache[k] for k in keys if k in cache})
-
-    async def _cycle_judge(self, mode: str, new_cycles: list[dict], now_ts: float) -> int:
-        """Judge each just-closed cycle alone (the model's own ``reasons``; no second eligibility rule).
-
-        A cycle that did not qualify records a rejection with the model's code and the values behind it. Returns how
-        many were eligible (each counts as a thermal session)."""
-        snap = self._cycle_prior_snapshot(mode)
-
-        def _job() -> list[dict]:
-            prior = cycle_model.prior_from_cache(snap, mode, now_ts)
-            return [cycle_model.fit_cycles([c], mode, prior, now_ts=now_ts) for c in new_cycles]
-
-        solo = await self._executor_job(_job)
-        res_f = self._cycle_resolution(mode)
-        eligible = 0
-        for cycle, one in zip(new_cycles, solo, strict=True):
-            reasons = one.get("reasons") or {}
-            if one.get("ne", 0) > 0 and not reasons:
-                eligible += 1
-                if getattr(self, "_today_record", None) is not None:
-                    cast(DailyRecord, self._today_record).thermal_session_count += 1  # checked just above
-                continue
-            code = next(iter(reasons), None) or REJECT_CYCLE_SIGNAL_BELOW_RESOLUTION
-            self._cycle_record_rejection(mode, cycle, code, _cycle_values(cycle, res_f))
-        return eligible
-
-    def _cycle_cancel_refit(self) -> None:
-        """Unload (Issue #1722): cancel a cycle refit waiting on its worker process (cancelling kills the worker).
-
-        The refit holds the cycle lock for up to ``WORKER_TIMEOUT_CYCLE_REFIT_S``, and ``_persist_cycles`` (shutdown)
-        needs that lock. The previous rates stay; the next refit (startup) redoes it."""
-        refit = getattr(self, "_cycle_refit_task", None)
-        if refit is not None and not refit.done():
-            refit.cancel()
-
-    async def _cycle_refit(self, mode: str, now_ts: float) -> None:
-        """Refit ``mode`` from its stored cycles and apply it (v3 primary: the decisions' rate).
-
-        The pool is every stored cycle of the mode (the store keeps CYCLE_RETENTION_DAYS back from the mode's newest
-        cycle, not from today: a quiet season removes nothing, owner decision 2026-11-11). Built, prior computed and
-        fitted in the executor (finding 7: nothing heavy on the event loop); the prior sees the pool, so a held fit
-        is its prior only when its cycles left it (finding 4).
-
-        Issue #1722: the fit itself runs in a worker process (``cycle_refit``: a pooled fit over every stored cycle is
-        seconds of GIL-holding Python on a Pi); the cycles are copied out of the store in the executor and the weights
-        are applied after the job returns. A failed or timed-out worker raises into ``_cycle_process``'s handler,
-        which keeps the previous rates."""
-        snap = self._cycle_prior_snapshot(mode)
-        store = self._cycle_store
-
-        def _payload() -> dict:
-            return cycle_model.refit_job_payload(store.cycles(mode), mode, snap, now_ts)
-
-        self._cycle_refit_task = asyncio.current_task()  # async_shutdown cancels it (kills the worker)
-        try:
-            with log_capture.zone_scope(self.zone_label):  # the cycle task starts outside one; tags the relayed logs
-                async with self._cycle_refit_worker_lock():  # one refit worker at a time across zones (Issue #1722)
-                    result = await self._process_job("cycle_refit", _payload, WORKER_TIMEOUT_CYCLE_REFIT_S)
-        finally:
-            self._cycle_refit_task = None
-        # Issue #1512 reopened: the store keeps cycles by their weight in this fit, not by their age (set_weights
-        # takes the store's lock, which a save holds during its write: executor)
-        if getattr(self, "_shut_down", False) is True:
-            return  # Issue #1722: unloaded while the worker ran: drop the result, as the v4 fits do
-        await self._executor_job(store.set_weights, result.get("w_by_id") or {})
-        applied = self.learning.apply_cycle_fit(mode, result, self._cycle_primary_is_v3())
-        _LOGGER.info(
-            "Cycle model fit: zone=%s mode=%s q=%s sd=%s k_p_cycle=%s coast=%sF grade=%s eligible=%s/%s prior=%s "
-            "applied=%s",
-            self._zone_log_id(),
-            mode,
-            result.get("q"),
-            result.get("sd_q"),
-            result.get("k_p_cycle"),
-            result.get("coast_area_f"),
-            result.get("grade"),
-            result.get("ne"),
-            result.get("n_cycles"),
-            result.get("prior_source"),
-            applied,
-        )
-
-    def _cycle_exclusions_for_day(self, day: str) -> dict[str, int]:
-        """Reason code -> number of heating/cooling cycles excluded on ``day`` (local ``YYYY-MM-DD``), Issue #1775.
-
-        Read from the stored rejection log (the same entries ``_cycle_record_rejection`` writes), so a restart
-        during the day does not lose the count. The log keeps the newest 100 per type, plenty for one day."""
-        counts: dict[str, int] = {}
-        log = getattr(self, "_rejection_log", None) or {}
-        for obs_type in (OBS_TYPE_HVAC_HEAT, OBS_TYPE_HVAC_COOL):
-            for ev in log.get(obs_type, []):
-                if not isinstance(ev, dict) or not str(ev.get("reason_code", "")).startswith("cycle_"):
-                    continue
-                ts = dt_util.parse_datetime(str(ev.get("timestamp") or ""))
-                if ts is None or dt_util.as_local(ts).date().isoformat() != day:
-                    continue
-                code = str(ev["reason_code"])
-                counts[code] = counts.get(code, 0) + 1
-        return counts
-
-    def _cycle_record_rejection(self, mode: str, cycle: dict, code: str, values: dict) -> None:
-        """Record why a cycle did not feed the fit: its code and the values behind it (learning_health lists them)."""
-        obs_type = OBS_TYPE_HVAC_COOL if mode == "cool" else OBS_TYPE_HVAC_HEAT
-        minutes = values.get("minutes")
-        _LOGGER.info(
-            "Thermal HVAC cycle excluded: zone=%s mode=%s reason=%s %s",
-            self._zone_log_id(),
-            mode,
-            code,
-            " ".join(f"{k}={v}" for k, v in values.items()),
-        )
-        self._append_rejection(
-            obs_type,
-            {
-                "obs_type": obs_type,
-                "reason_code": code,
-                "n_samples": len(cycle.get("samples") or []),
-                "n_required": None,
-                "r_squared": None,
-                "r_squared_required": THERMAL_MIN_R_SQUARED,
-                "delta_t_f": values.get("signal_f") or 0.0,
-                "delta_t_required": None,
-                "elapsed_minutes": int(minutes) if isinstance(minutes, int | float) else None,
-                "sf_range": 0.0,
-                "indoor_direction": "flat",
-                "signal_f": values.get("signal_f"),
-                "minutes": minutes,
-                "k_passive_source": None,
-                "cycle_id": cycle.get("id"),
-                "cut": cycle.get("cut"),
-                "steps": values.get("steps"),
-                "resolution_f": values.get("resolution_f"),
-                "timestamp": dt_util.now().isoformat(),
-            },
-        )
-
-    async def _persist_cycles(self) -> None:
-        """Shutdown / HA stop: close open cycles as a restart gap (their clean pre-gap part is kept) and save.
-
-        Under the cycle lock (Issue #1512 finding 5): a save inside a running ``_cycle_process`` can never finish
-        after this one with an older snapshot. The cycles the debounced save was still holding are written here."""
-        store = getattr(self, "_cycle_store", None)
-        rec = getattr(self, "_cycle_recorder", None)
-        if store is None or rec is None:
-            return
-        async with self._cycle_lock():
-            for cycle in rec.gap(dt_util.now().timestamp(), "restart"):
-                store.add(cycle)
-            if await self._executor_job(store.save):
-                self._cycle_last_save = dt_util.now().timestamp()
 
     async def _commit_observation(self, obs_type: str, force_grade: str | None = None) -> None:
         """Commit a pending observation to the learning engine."""
@@ -29384,12 +28743,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         Idempotent with ``async_shutdown``: the runtime flush resets the on-since time to now, so a later flush adds
         only the seconds since; the saves are atomic rewrites of the same state. Each step is guarded on its own, so
         one failure cannot stop the others or raise into HA's stop."""
-        self._cycle_cancel_refit()  # Issue #1722: a worker refit holds the cycle lock the cycle save below waits on
+        self.cycles.cancel_refit()  # Issue #1722: a worker refit holds the cycle lock the cycle save below waits on
         self._v4_cancel_fit()  # Issue #1722: a v4 fit or replay worker is killed now, not left to HA's final cancel
         steps: list[tuple[str, Any]] = [
             ("runtime and state", self._persist_runtime_and_state),
             ("chart log", self._persist_chart_log),
-            ("heat/cool cycles", self._persist_cycles),
+            ("heat/cool cycles", self.cycles.persist),
             ("v4 archive", self._v4_flush_on_shutdown),
             ("diagnostics", functools.partial(self._persist_shutdown_diagnostics, kind=SHUTDOWN_KIND_HA_STOP)),
         ]
@@ -29451,7 +28810,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if getattr(self, "_ha_stopping", False) is not True:
             await self._release_command_adjustments("unload")
         self._shut_down = True
-        self._cycle_cancel_refit()  # before ``_persist_cycles`` waits on the cycle lock the refit holds
+        self.cycles.cancel_refit()  # before ``cycles.persist`` waits on the cycle lock the refit holds
         engine = getattr(self, "automation_engine", None)
         if engine is not None:
             engine.latch_shutdown()
@@ -29468,7 +28827,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # _flush_hvac_runtime() so an in-progress fan_only session isn't lost on shutdown.
             await self._persist_runtime_and_state()
             await self._persist_chart_log()  # Issue #1438: event rows since the last 30-minute save
-            await self._persist_cycles()  # Issue #1512: the open cycle's pre-restart part
+            await self.cycles.persist()  # Issue #1512: the open cycle's pre-restart part
             await self._v4_flush_on_shutdown()
         finally:
             # Issue #1102: release always runs, even if a save above raised.

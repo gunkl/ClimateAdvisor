@@ -197,7 +197,7 @@ async def test_a_long_radiator_cycle_is_recorded_not_rejected(radiator_house) ->
     assert run["peak_after"] > run["trace"][int(run["stopped_min"] // 5) - 1][1] + 0.3, "no post-stop rise"
 
     coord = house.coordinator
-    (cycle,) = coord._cycle_store.cycles("heat")
+    (cycle,) = coord.cycles.store.cycles("heat")
     assert cycle["t_off"] is not None and cycle["cut"] is None
     assert (cycle["t_off"] - cycle["t_on"]) / 60.0 > 120
     assert cycle_model.door_cut_time(cycle) is None
@@ -214,7 +214,7 @@ async def test_a_brief_door_opening_inside_a_long_cycle_keeps_the_cycle(radiator
     house = await radiator_house(precision="tenth", automation=False)
     await _heat_run(house, door_open_s=30)
     coord = house.coordinator
-    (cycle,) = coord._cycle_store.cycles("heat")
+    (cycle,) = coord.cycles.store.cycles("heat")
     assert cycle["t_off"] is not None and cycle["cut"] is None
     assert cycle_model.door_cut_time(cycle) is None
     assert _rejections(coord) == []
@@ -228,7 +228,7 @@ async def test_a_three_minute_opening_cuts_the_cycle_at_the_opening(radiator_hou
     house = await radiator_house(precision="tenth", automation=False)
     run = await _heat_run(house, door_open_s=180)
     coord = house.coordinator
-    (cycle,) = coord._cycle_store.cycles("heat")
+    (cycle,) = coord.cycles.store.cycles("heat")
     cut = cycle_model.door_cut_time(cycle)
     assert cut is not None and abs(cut - run["door_epoch"]) < 60, (cut, run["door_epoch"])
     fit = coord.learning._state.thermal_model_cache["cycle_fit_heat"]

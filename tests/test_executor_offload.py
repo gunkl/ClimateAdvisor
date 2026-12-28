@@ -207,6 +207,8 @@ _BLOCKING_METHODS: set[tuple[str, str]] = {
     ("_v4_store", "save"),
     ("_state_persistence", "load"),
     ("_state_persistence", "save"),
+    ("store", "load"),  # a zone part's own file (cycle_recording_live)
+    ("store", "save"),
     ("learning", "load_state"),
     ("learning", "save_state"),
 }
@@ -341,7 +343,7 @@ _HEAVY_FIT_FUNCS: dict[str, set[str]] = {
 }
 # (enclosing method, function) -> why it may stay in the executor
 _HEAVY_FIT_ALLOWLIST: dict[tuple[str, str], str] = {
-    ("_cycle_judge", "fit_cycles"): (
+    ("_judge", "fit_cycles"): (
         "judges ONE just-closed cycle (about 26 ms, per new cycle, not the pooled refit): a worker process would cost "
         "more to start than the work takes"
     ),
@@ -392,20 +394,29 @@ def _find_heavy_fit_references(tree: ast.AST) -> list[tuple[str, str, int]]:
     return found
 
 
+def _zone_heavy_fit_references() -> list[tuple[str, str, int]]:
+    """Of the coordinator and every zone part."""
+    package = COORDINATOR_PY.parent
+    return [
+        ref
+        for name in zone_files()
+        for ref in _find_heavy_fit_references(ast.parse((package / name).read_text(encoding="utf-8")))
+    ]
+
+
 class TestHeavyFitsRunInWorkerProcess:
     """Issue #1722: ``v4_shadow.run_fit`` / ``run_display_fit``, ``night_replay.run_nightly`` and the pooled
     ``cycle_model.fit_cycles`` refit must go through ``process_offload`` (``self._process_job``), never run in the
     process - not on the loop, and not in an executor thread either (the GIL)."""
 
     def test_no_coordinator_method_runs_a_heavy_fit_in_process(self):
-        tree = ast.parse(COORDINATOR_PY.read_text(encoding="utf-8"))
         offenders = [
             (scope, fn, line)
-            for scope, fn, line in _find_heavy_fit_references(tree)
+            for scope, fn, line in _zone_heavy_fit_references()
             if (scope, fn) not in _HEAVY_FIT_ALLOWLIST
         ]
         assert not offenders, (
-            "In-process heavy fit(s) in coordinator.py: "
+            "In-process heavy fit(s) in coordinator.py or a zone part: "
             + ", ".join(f"{scope}() uses {fn} at line {line}" for scope, fn, line in offenders)
             + ". Build the payload with v4_shadow.fit_job_payload / display_fit_job_payload / "
             "night_replay.nightly_job_payload / cycle_model.refit_job_payload and run it with self._process_job(...) "
@@ -413,10 +424,9 @@ class TestHeavyFitsRunInWorkerProcess:
         )
 
     def test_the_allowlist_has_no_stale_entries(self):
-        tree = ast.parse(COORDINATOR_PY.read_text(encoding="utf-8"))
-        used = {(scope, fn) for scope, fn, _line in _find_heavy_fit_references(tree)}
+        used = {(scope, fn) for scope, fn, _line in _zone_heavy_fit_references()}
         stale = set(_HEAVY_FIT_ALLOWLIST) - used
-        assert not stale, f"allowlist entries no longer matched in coordinator.py: {sorted(stale)}"
+        assert not stale, f"allowlist entries no longer matched in the zone's files: {sorted(stale)}"
 
     def test_the_guard_sees_every_way_of_running_one(self):
         """The checker itself: direct call, executor hand-over, functools.partial and a from-import all count."""

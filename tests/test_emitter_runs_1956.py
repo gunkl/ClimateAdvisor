@@ -15,7 +15,6 @@ import math
 import random
 import statistics
 import sys
-import types
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -39,6 +38,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
 )
 from custom_components.climate_advisor.cycle_recorder import CycleRecorder  # noqa: E402
 from custom_components.climate_advisor.emitter_archive import EmitterModelStore  # noqa: E402
+from tests.helpers.multi_patch import MultiPatch  # noqa: E402
 
 T0 = 1_768_000_000.0
 MIN = 60.0
@@ -624,8 +624,8 @@ class _Rig:
         c = object.__new__(coord_cls)
         self.c = c
         c.config = {"learning_enabled": True, "temp_unit": "fahrenheit", "heating_system": heating_system}
-        c._cycle_recorder = CycleRecorder(True)  # the main recorder runs beside; its closed cycles are dropped here
-        c._cycle_collect = lambda closed: None
+        c.cycles.recorder = CycleRecorder(True)  # the main recorder runs beside; its closed cycles are dropped here
+        c.cycles._collect = lambda closed: None
         c._emitter_cycle_recorder = CycleRecorder(
             True, window_s=er.EMITTER_OBS_WINDOW_S, keep_coast_after_setpoint=True
         )
@@ -650,16 +650,16 @@ class _Rig:
             overcool_adjustment_echo=lambda _sp: False,
         )
         c._any_sensor_open = lambda: False
-        c._cycle_indoor_f = lambda: self.indoor
+        c.cycles.indoor_f = lambda: self.indoor
         c._primary_indoor_entity = lambda: "sensor.hall"
         c._read_thermostat_setpoint_f = lambda state, mode: state.attributes.get("temperature")
         c.learning_exclusion = lambda _now: set()
-        c._cycles_enabled = lambda: True
+        c.cycles.enabled = lambda: True
         self.dt = MagicMock()
         self.dt.now.side_effect = lambda: self.clock
         self.dt.as_local.side_effect = lambda x: x
         self.dt.parse_datetime.side_effect = datetime.fromisoformat
-        self.patch = patch("custom_components.climate_advisor.coordinator.dt_util", self.dt)
+        self.patch = MultiPatch(("coordinator", "cycle_recording_live"), "dt_util", self.dt)
         self.patch.start()
 
     def close(self) -> None:
@@ -672,7 +672,7 @@ class _Rig:
     def run(self, *, run_min: int = 30, setpoint_stop: bool = False, coast_min: int = 130) -> None:
         c = self.c
         self.at(0)
-        c._cycle_thermostat_event(_state("heat", "idle"), _state("heat", "heating"), False, True)
+        c.cycles.thermostat_event(_state("heat", "idle"), _state("heat", "heating"), False, True)
         for m in range(1, run_min + 1):
             self.at(m)
             self.indoor = 68.0 + 0.02 * m
@@ -796,28 +796,26 @@ class TestCoordinatorWiring:
         assert rig.c._emitter_obs_ctx == {}
 
     def test_the_main_cycle_hooks_feed_the_observer(self, rig: _Rig) -> None:
-        """The real ``_cycle_*`` hooks feed the observer's recorder beside the main one (here: none)."""
-        from custom_components.climate_advisor import coordinator as cm
+        """The real ``CycleRecordingLive`` hooks feed the observer's recorder beside the main one (here: none)."""
 
         c = rig.c
-        c._cycle_flag_state = types.MethodType(cm.ClimateAdvisorCoordinator._cycle_flag_state, c)
-        c._cycle_sync_companion_listener = lambda: None
-        c._cycle_refit_due_modes = lambda ts: []
-        c._cycle_save_due = lambda ts: False
+        c.cycles._sync_companion_listener = lambda: None
+        c.cycles._refit_due_modes = lambda ts: []
+        c.cycles._save_due = lambda ts: False
         c.config["indoor_temp_source"] = "sensor"
         rig.at(0)
-        c._cycle_start_midrun("heat", _state())
+        c.cycles.start_midrun("heat", _state())
         assert c._emitter_cycle_recorder.is_running("heat")
         rig.at(10)
-        c._cycle_reading()
-        c._cycle_outdoor(rig.clock.timestamp())
-        c._cycle_tick()
-        c._cycle_thermostat_event(_state(), _state(setpoint=70.0), True, True)
+        c.cycles.reading()
+        c.cycles._outdoor(rig.clock.timestamp())
+        c.cycles.tick()
+        c.cycles.thermostat_event(_state(), _state(setpoint=70.0), True, True)
         assert c._emitter_obs_last_sp_ts == rig.clock.timestamp()
         rig.at(20)
-        c._cycle_thermostat_event(_state(setpoint=70.0), _state("heat", "idle", 70.0), True, False)
+        c.cycles.thermostat_event(_state(setpoint=70.0), _state("heat", "idle", 70.0), True, False)
         assert c._emitter_cycle_recorder.open_cycle("heat")["t_off"] is not None
-        c._cycle_gap("restart")
+        c.cycles.gap("restart")
         assert c._emitter_cycle_recorder.open_modes == []
 
 

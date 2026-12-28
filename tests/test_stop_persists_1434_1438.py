@@ -93,7 +93,7 @@ def test_stop_kills_running_v4_and_cycle_workers_before_saving():
     coord = _running_coord()
     order: list[str] = []
     coord._v4_cancel_fit = MagicMock(side_effect=lambda: order.append("v4"))
-    coord._cycle_cancel_refit = MagicMock(side_effect=lambda: order.append("cycle"))
+    coord.cycles.cancel_refit = MagicMock(side_effect=lambda: order.append("cycle"))
     coord._chart_log.save = MagicMock(side_effect=lambda *a, **k: order.append("save"))
     _at(30, coord._persist_on_ha_stop)
     assert order[:2] == ["cycle", "v4"]

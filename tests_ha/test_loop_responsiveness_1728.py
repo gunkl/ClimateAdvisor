@@ -9,9 +9,9 @@ How it measures: a real-time ticker. A helper thread sleeps 5 ms of REAL time an
 ``call_soon_threadsafe``; a task on the Home Assistant loop records how late each wake-up ran. (The tier's loop clock is
 the frozen simulated one, so ``asyncio.sleep`` cannot be used as the ticker; this probe needs no loop timer.) An idle
 baseline is measured first, in the same test, then the same probe runs while the REAL coordinator path runs the job:
-``_v4_run_fit`` / ``_v4_run_night_replay`` / ``_cycle_refit``. Thresholds are relative to that baseline so a loaded
-CI runner does not flake. The simulated clock is held still (no ``house.advance()`` while a worker runs; see
-``test_process_offload_realha_1722.py``).
+``_v4_run_fit`` / ``_v4_run_night_replay`` / ``CycleRecordingLive._refit``. Thresholds are relative to that
+baseline so a loaded CI runner does not flake. The simulated clock is held still (no
+``house.advance()`` while a worker runs; see ``test_process_offload_realha_1722.py``).
 
 Each job has a process test (today's code: must stay within budget) and a control in thread mode (the #1722 mechanism:
 must exceed it), so a green test proves the probe can see the bug. The tier normally runs executor jobs synchronously
@@ -324,7 +324,7 @@ async def _cycle_house(make_house):
     house = await make_house(**_HOUSE)
     cycles = synth("heat", n=_CYCLES, seed=3)
     for cycle in cycles:
-        assert house.coordinator._cycle_store.add(cycle)
+        assert house.coordinator.cycles.store.add(cycle)
     return house, max(c["t_off"] for c in cycles)
 
 
@@ -369,7 +369,7 @@ async def test_cycle_refit_keeps_the_loop_responsive_in_a_worker(make_house, mon
     house, now_ts = await _cycle_house(make_house)
     coord = house.coordinator
     _process_mode(monkeypatch)
-    await _assert_responsive_job("cycle refit / process", lambda: coord._cycle_refit("heat", now_ts))
+    await _assert_responsive_job("cycle refit / process", lambda: coord.cycles._refit("heat", now_ts))
     assert "cycle_fit_heat" in coord.learning._state.thermal_model_cache, "the refit stored no fit"
 
 
@@ -378,7 +378,7 @@ async def test_control_cycle_refit_in_a_thread_starves_the_loop(make_house, monk
     coord = house.coordinator
     _thread_mode(monkeypatch)
     real_executor()
-    idle, busy = await _measure(lambda: coord._cycle_refit("heat", now_ts))
+    idle, busy = await _measure(lambda: coord.cycles._refit("heat", now_ts))
     _assert_starved("cycle refit / thread (control)", idle, busy)
 
 

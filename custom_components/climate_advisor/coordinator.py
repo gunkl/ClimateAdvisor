@@ -18837,7 +18837,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """The safe temperatures (internal F) past which a thermostat that is off now starts again (Issue #1985), each
         None when nothing starts there: the chart draws them while there is no band. DISPLAY ONLY. Never raises."""
         try:
-            view = self.automation_engine.away_off_view() if self._chart_band_off() else None
+            view = decide_sync(self, self.automation_engine.away_off_view) if self._chart_band_off() else None
             if not view or not (view.get("restart") or {}).get("sources"):
                 return None, None
             limits = safety_limits(self.config)

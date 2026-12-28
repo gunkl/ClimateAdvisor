@@ -200,7 +200,7 @@ def find_literals_at_sinks(tree: ast.Module, rel: str) -> list[Hit]:
                     if kw.arg == "translation_placeholders" and isinstance(kw.value, ast.Dict):
                         for key, value in _dict_items(kw.value):
                             add(value, f"async_create_issue.placeholder[{key}]", literal_text(value))
-            if name == "_emit_event":
+            if name in ("_emit_event", "emit_event"):  # the coordinator's, and the zone parts' through ``ZoneHost``
                 payloads = [a for a in node.args[1:2] if isinstance(a, ast.Dict)]
                 payloads += [kw.value for kw in node.keywords if kw.arg == "data" and isinstance(kw.value, ast.Dict)]
                 for payload in payloads:

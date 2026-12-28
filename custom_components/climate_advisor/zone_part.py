@@ -146,6 +146,18 @@ class ZoneHost:
         """Wrap every async timer or listener callback in this: it refuses to run once the zone is shut down."""
         return self._c._zone_scoped(callback)
 
+    def call_later(self, delay_s: float, callback: Callable[..., Any]) -> Callable[[], None]:
+        """Run ``callback`` (wrapped in ``scoped``) after a delay; a zone that is shutting down arms nothing."""
+        from .coordinator import _call_later
+
+        return _call_later(self._c, delay_s, callback)
+
+    def call_at(self, when: datetime, callback: Callable[..., Any]) -> Callable[[], None]:
+        """The same at a point in time."""
+        from .coordinator import _track_point_in_time
+
+        return _track_point_in_time(self._c, callback, when)
+
     def emit_event(self, event: str, payload: dict[str, Any]) -> None:
         self._c._emit_event(event, payload)
 
@@ -221,8 +233,8 @@ class PartSlot[P: ZonePart]:
 
 
 def zone_parts(coordinator: ClimateAdvisorCoordinator) -> Iterator[ZonePart]:
-    """The zone's parts, in the order of ``ZONE_PARTS``."""
-    for name in type(coordinator).ZONE_PARTS:
+    """The zone's parts, in the order of ``ZONE_PARTS`` (none for a stand-in that a test builds)."""
+    for name in getattr(type(coordinator), "ZONE_PARTS", ()):
         part = getattr(coordinator, name, None)
         if isinstance(part, ZonePart):
             yield part

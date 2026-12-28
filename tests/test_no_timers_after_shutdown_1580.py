@@ -15,6 +15,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from custom_components.climate_advisor import automation, coordinator
+from tests.helpers.part_files import zone_files
 from tools.sim_harness.build_engine import build_headless_engine
 
 ROOT = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor"
@@ -68,7 +69,11 @@ def test_a_latched_coordinator_arms_no_point_in_time_timer(monkeypatch):
     assert armed == []
 
 
-@pytest.mark.parametrize("path", ["automation.py", "coordinator.py"])
+# These arm their own timer directly: its callback is zone-wrapped, so a timer armed during a shutdown does nothing.
+_DIRECT_TIMERS = {"early_start_live.py", "arrival_window_live.py"}
+
+
+@pytest.mark.parametrize("path", ["automation.py", *(f for f in zone_files() if f not in _DIRECT_TIMERS)])
 def test_every_timer_goes_through_the_latch_guard(path):
     """A new ``async_call_later`` / ``async_track_point_in_time`` call outside the guard would bring the bug back."""
     tree = ast.parse((ROOT / path).read_text(encoding="utf-8"))

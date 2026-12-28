@@ -246,7 +246,7 @@ def test_never_with_a_lowest_safe_temperature():
         _drop_and_wait(hass, scheduler)
         _boiler_reads(hass, scheduler, 60.5)
         assert coord.automation_engine.climate_entity == DAIKIN
-        assert coord.source_outage_view()["low_f"] == 60.0
+        assert coord.sources.outage_view()["low_f"] == 60.0
         _boiler_reads(hass, scheduler, 59.5)
         scheduler.advance_by(5)
     assert coord.automation_engine.climate_entity == BOILER
@@ -299,8 +299,8 @@ def test_a_room_that_cannot_be_read_keeps_the_boiler_off_and_status_says_so():
     with scheduler.installed():
         _boiler_reads(hass, scheduler, None)  # the boiler reports no temperature
         _drop_and_wait(hass, scheduler)
-        asyncio.run(coord._async_source_hold_check("test"))
-        assert coord.source_outage_view()["room_readable"] is False
+        asyncio.run(coord.sources.async_hold_check("test"))
+        assert coord.sources.outage_view()["room_readable"] is False
         assert coord._compute_automation_status().code == "heat_source_held_blind"
     assert hass.states.get(BOILER).state == "off"
 
@@ -313,7 +313,7 @@ def test_changing_never_to_right_away_after_the_wait_lets_the_boiler_take_over_n
     with scheduler.installed():
         _drop_and_wait(hass, scheduler)
         assert coord.automation_engine.climate_entity == DAIKIN
-        assert coord.apply_backup_takeover({**coord.config, "backup_takeover": "immediate"}) is True
+        assert coord.sources.apply_backup_takeover({**coord.config, "backup_takeover": "immediate"}) is True
         scheduler.advance_by(5)
     assert coord.automation_engine.climate_entity == BOILER
     assert _hold_events(coord)[-1]["cause"] == "setting"
@@ -324,19 +324,19 @@ def test_a_stricter_choice_never_stops_a_boiler_that_took_over():
     with scheduler.installed():
         _drop_and_wait(hass, scheduler)
         assert coord.automation_engine.climate_entity == BOILER
-        assert coord.apply_backup_takeover({**coord.config, "backup_takeover": "never"}) is True
+        assert coord.sources.apply_backup_takeover({**coord.config, "backup_takeover": "never"}) is True
         scheduler.advance_by(60)
     assert coord.automation_engine.climate_entity == BOILER and hass.states.get(BOILER).state == "heat"
-    assert coord.apply_backup_takeover(dict(coord.config)) is False  # nothing changed
+    assert coord.sources.apply_backup_takeover(dict(coord.config)) is False  # nothing changed
 
 
 def test_the_margin_change_applies_live():
     coord, _hass, _scheduler, _ = _zone("if_needed")
-    assert coord._backup_margin_f() == 4.0
-    coord.apply_backup_takeover({**coord.config, "backup_takeover_margin_f": 6.0})
-    assert coord._backup_margin_f() == 6.0
-    coord.apply_backup_takeover({k: v for k, v in coord.config.items() if k != "backup_takeover_margin_f"})
-    assert coord._backup_margin_f() == 4.0
+    assert coord.sources.backup_margin_f() == 4.0
+    coord.sources.apply_backup_takeover({**coord.config, "backup_takeover_margin_f": 6.0})
+    assert coord.sources.backup_margin_f() == 6.0
+    coord.sources.apply_backup_takeover({k: v for k, v in coord.config.items() if k != "backup_takeover_margin_f"})
+    assert coord.sources.backup_margin_f() == 4.0
 
 
 @pytest.mark.parametrize(("stored", "expected"), [(None, 4.0), (0.2, 1.0), (40, 10.0), ("x", 4.0), (-1, 4.0)])
@@ -344,7 +344,7 @@ def test_the_margin_is_read_within_its_limits(stored, expected):
     coord, _hass, _scheduler, _ = _zone()
     if stored is not None:
         coord.config["backup_takeover_margin_f"] = stored
-    assert coord._backup_margin_f() == expected
+    assert coord.sources.backup_margin_f() == expected
 
 
 # ------------------------------------------------------------------------------- Right away: Status and Next Automation
@@ -355,21 +355,21 @@ def test_right_away_shows_when_the_boiler_takes_over():
     with scheduler.installed():
         hass.states.async_set(DAIKIN, "unavailable", {})
         scheduler.advance_by(30)
-        view = coord.source_outage_view()
+        view = coord.sources.outage_view()
         assert view["state"] == "confirming" and view["policy"] == "immediate"
         status = coord._compute_automation_status()
         assert status.code == "heat_source_takeover_soon"
-        at = coord._backup_takeover_at(scheduler.now())
+        at = coord.sources.takeover_at(scheduler.now())
         assert at is not None and at[1] == BOILER
-        assert (at[0] - coord._source_failover_since[DAIKIN]).total_seconds() == 120  # the wait's own deadline
+        assert (at[0] - coord.sources._failover_since[DAIKIN]).total_seconds() == 120  # the wait's own deadline
         action, _time = coord._compute_next_automation_action(
             SimpleNamespace(day_type="cold", hvac_mode="heat", pre_condition=False, windows_recommended=False)
         )
         assert action.code == "heat_source_takeover"
         scheduler.advance_by(100)
-        assert coord.source_outage_view()["state"] == "taken_over"
-        assert coord._backup_takeover_at(scheduler.now()) is None
-    assert coord._source_outage_debug()["outage"]["state"] == "taken_over"
+        assert coord.sources.outage_view()["state"] == "taken_over"
+        assert coord.sources.takeover_at(scheduler.now()) is None
+    assert coord.sources.outage_debug()["outage"]["state"] == "taken_over"
 
 
 def test_right_away_also_says_when_the_daikin_has_its_job_back():
@@ -386,8 +386,8 @@ def test_right_away_also_says_when_the_daikin_has_its_job_back():
 
 def test_one_thermostat_has_no_outage_view():
     coord, *_ = build_headless_coordinator(config={"fan_mode": "disabled"}, start_time=NOW, skip_startup_coalesce=True)
-    assert coord.source_outage_view() is None and coord._source_outage_debug() is None
-    asyncio.run(coord._async_source_hold_check("test"))  # no-op
+    assert coord.sources.outage_view() is None and coord.sources.outage_debug() is None
+    asyncio.run(coord.sources.async_hold_check("test"))  # no-op
 
 
 # ---------------------------------------------------------------- any other hold reason: lifted past a safety limit

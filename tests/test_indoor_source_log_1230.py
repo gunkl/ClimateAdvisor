@@ -59,7 +59,7 @@ def _states(climate=69, comp="68.72"):
 
 
 class Env:
-    """Bare coordinator (object.__new__) driving the real ``_refresh_indoor_sensor_health`` funnel."""
+    """Bare coordinator (object.__new__) driving the real ``sensor_health.refresh`` funnel."""
 
     def __init__(self, states, entities=(COMP,), *, source="climate_fallback", setting="auto", sleep_on=False):
         self.states = states

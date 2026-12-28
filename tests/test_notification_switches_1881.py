@@ -43,6 +43,7 @@ PKG = Path(__file__).resolve().parents[1] / "custom_components" / "climate_advis
 # Helpers that receive the type as a parameter and pass it on to ``_notify``; their callers are scanned.
 _PASS_THROUGH = {
     "_notify_in_background": "notification_type",
+    "notify": "kind",  # ZoneHost.notify, how a zone part tells the user (Issue #2113)
     "_pause_for_door_window": "notify_type",
     "_pause_for_door_window_action": "notify_type",
 }
@@ -71,6 +72,11 @@ def _kw(call: ast.Call, name: str) -> ast.AST | None:
 def _email_off(call: ast.Call) -> bool:
     node = _kw(call, "email")
     return isinstance(node, ast.Constant) and node.value is False
+
+
+def _is_host_notify(call: ast.Call) -> bool:
+    """``self.host.notify(title, message, "<type>")`` in a zone part (Issue #2113)."""
+    return ast.unparse(call.func).endswith("host.notify")
 
 
 def _scan() -> tuple[list[Site], list[str], list[str]]:
@@ -107,7 +113,7 @@ def _scan() -> tuple[list[Site], list[str], list[str]]:
             if fname == "async_call" and node.args and _const_str(node.args[0]) == "notify":
                 domain_callers.append(f"{where} in {enclosing(node)}")
             type_node: ast.AST | None = None
-            if fname in ("_notify", "_notify_in_background"):
+            if fname in ("_notify", "_notify_in_background") or _is_host_notify(node):
                 type_node = _kw(node, "notification_type") or (node.args[2] if len(node.args) > 2 else None)
             elif _kw(node, "notify_type") is not None:
                 type_node = _kw(node, "notify_type")
@@ -316,3 +322,8 @@ def test_safety_notices_ignore_any_stored_switch(ntype: str) -> None:
     engine = _engine({f"push_{ntype}": False, f"email_{ntype}": False})
     asyncio.run(engine._notify("m", "t", ntype))
     assert _services(engine) == ["mobile_app", "send_email"]
+
+
+def test_a_zone_parts_notices_are_scanned() -> None:
+    """Issue #2113: a feature that moved out of the coordinator tells the user through ``host.notify``."""
+    assert any(site.where.startswith("heat_sources_live.py:") for site in _scanned()[0])

@@ -32,6 +32,8 @@ if TYPE_CHECKING:
     from .cycle_recording_live import CycleRecordingLive
     from .early_start_live import EarlyStartLive
     from .emitter_live import EmitterLive
+    from .fan_live import FanLive
+    from .fan_remote_live import FanRemoteLive
     from .fireplace_live import FireplaceLive
     from .forecast_archive import ForecastArchive
     from .heat_sources_live import HeatSourcesLive
@@ -39,6 +41,7 @@ if TYPE_CHECKING:
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
     from .source_learning_live import SourceLearningLive
+    from .whf_safety_live import WhfSafetyLive
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -182,10 +185,6 @@ class ZoneHost:
         """The thermostat not in use reported a change: running times, its open session and the room reading."""
         await self._c._async_other_thermostat_ran(entity, old_state, new_state)
 
-    def check_whole_house_fan(self, event: Event) -> None:
-        """The whole-house fan's safety check that follows a thermostat's change. Never raises."""
-        self._c._whf_check_after_other_thermostat(event)
-
     # ---- the plan ----
 
     @property
@@ -213,6 +212,18 @@ class ZoneHost:
     @property
     def emitter(self) -> EmitterLive:
         return self._c.emitter
+
+    @property
+    def fan(self) -> FanLive:
+        return self._c.fan
+
+    @property
+    def fan_remote(self) -> FanRemoteLive:
+        return self._c.fan_remote
+
+    @property
+    def whf_safety(self) -> WhfSafetyLive:
+        return self._c.whf_safety
 
     def hold_at(self) -> Callable[[datetime, str], SafetyHold | None]:
         return self._c._hold_at()
@@ -427,8 +438,9 @@ class ZoneHost:
     async def save_state(self) -> None:
         await self._c._async_save_state()
 
-    async def request_refresh(self) -> None:
-        await self._c.async_request_refresh()
+    def request_refresh(self) -> Coroutine[Any, Any, None]:
+        """Plan the zone again soon (await it, or give it to a task)."""
+        return self._c.async_request_refresh()
 
 
 class ZonePart:

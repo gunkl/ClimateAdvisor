@@ -117,7 +117,7 @@ def check_ac_whf_mutex(
         hvac_action: The thermostat's live ``hvac_action`` attribute (ground truth —
             "heating"/"cooling"/"fan"/"idle"/"off"/etc.), not the commanded ``hvac_mode``.
         whf_physically_on: The WHF's live physical state (ground truth, e.g. from
-            ``coordinator._get_fan_physical_state()``). ``None`` means unknown (fan state
+            ``coordinator.fan.physical_state()``). ``None`` means unknown (fan state
             feedback not configured/available) — a violation cannot be confirmed without a
             physical read, so this returns no violation rather than guessing.
         fan_mode: The configured ``CONF_FAN_MODE`` value.

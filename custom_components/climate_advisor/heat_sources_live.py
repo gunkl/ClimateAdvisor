@@ -305,7 +305,7 @@ class HeatSourcesLive(ZonePart):
         try:
             await self._async_other_change(event)
         finally:
-            self.host.check_whole_house_fan(event)
+            self.host.whf_safety.check_after_thermostat(event)
 
     async def _async_other_change(self, event: Event) -> None:
         """The thermostat NOT in use changed: equipment facts, a session that ran on it ending, and a manual change.

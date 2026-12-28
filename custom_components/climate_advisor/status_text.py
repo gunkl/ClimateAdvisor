@@ -8,6 +8,8 @@ compares or logs the text keeps working; ``code`` is the stable identifier code 
 
 from __future__ import annotations
 
+import functools
+from collections.abc import Callable
 from typing import Any
 
 from . import i18n
@@ -79,3 +81,37 @@ def fan_status_text(token: str) -> CodedText:
     if entry is None:
         return CodedText("unknown", None, text=str(token))
     return CodedText(entry[0], i18n.Msg(entry[1]), text=str(token))
+
+
+def fan_status_coded(fn: Callable[..., Any]) -> Callable[..., Any]:
+    """Return a fan-status computation's token as a ``CodedText`` (None stays None): the same English string, plus
+    the stable code and the message. A decorator, so the computation reads as before (Issue #1341)."""
+
+    @functools.wraps(fn)
+    def wrapper(*args: Any, **kwargs: Any) -> CodedText | None:
+        token = fn(*args, **kwargs)
+        return fan_status_text(token) if token is not None else None
+
+    return wrapper
+
+
+def fan_status_compound(status: str | None, *, rate: Any = "", blind: Any = "") -> CodedText | None:
+    """A fan-card value (a ``fan_status`` token) plus the rate-limit / indoor-blind notes (Issue #1341).
+
+    The result IS the English text (token + notes); ``code`` is the token's code; ``msg`` renders token and notes
+    in the viewer's language. A plain-string input (tests, legacy) is looked up in the token table.
+    """
+    if status is None:
+        return None
+    base = status if isinstance(status, CodedText) else fan_status_text(status)
+    rate_msg = msg_of(rate) or ""
+    blind_msg = blind if isinstance(blind, i18n.Msg) else (msg_of(blind) or "")
+    if not rate_msg and not blind_msg:
+        return base
+    if base.msg is None:  # a token outside the enum: no catalog message to compose with
+        extra = "".join(i18n.render_en(m) for m in (rate_msg, blind_msg) if m)
+        return CodedText(base.code, None, text=f"{base}{extra}")
+    return CodedText(
+        base.code,
+        i18n.Msg("status.fan_status.compound", base=base.msg, rate=rate_msg, blind=blind_msg),
+    )

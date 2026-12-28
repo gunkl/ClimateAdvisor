@@ -1,6 +1,6 @@
 """Fan-status suppression predicate for Climate Advisor.
 
-``ClimateAdvisorCoordinator._compute_fan_status()`` returns one of seven string
+``coordinator.fan.status()`` returns one of seven string
 values (see CLAUDE.md's "Fan Status Values" table). Multiple call sites need to
 answer the same question — "is the thermostat reporting fan activity that CA's
 own fan control already explains, or is this a genuine contradiction worth a
@@ -38,7 +38,7 @@ FAN_STATUS_FIREPLACE = "running (fireplace)"
 def is_ca_fan_running(fan_status: str) -> bool:
     """True if `fan_status` represents fan activity CA can account for.
 
-    `fan_status` is the return value of ``_compute_fan_status()``. Used to
+    `fan_status` is the return value of ``fan.status()``. Used to
     suppress a false "state contradiction" warning when the thermostat reports
     `hvac_action="fan"` while `hvac_mode="off"` — expected whenever CA itself
     activated fan-only mode (natural ventilation, manual override, or an
@@ -56,7 +56,7 @@ def fan_entity_on(state: Any) -> bool | None:
     """Whether a fan/switch entity's state reads "on": True / False, or None when unknowable.
 
     Issue #1050 (#1048 change 21): the single reading of a fan command entity's state, shared
-    by ``ClimateAdvisorCoordinator._get_fan_physical_state()``'s command-entity fallback and
+    by ``coordinator.fan.physical_state()``'s command-entity fallback and
     ``AutomationEngine``'s command read-back (``_reconcile_fan_physical_drift``).
 
     None means "cannot tell" and callers must NOT treat it as off:
@@ -90,7 +90,7 @@ def resolve_untracked_fan_status(*, recent_fan_command: bool, idle_status: str =
     hasn't caught up yet — that's the expected propagation window, not a real
     untracked fan (the OFF-direction mirror of the "active (unconfirmed)" guard
     these same call sites already apply in the ON direction). Shared by
-    _compute_fan_status()/_compute_whf_status()/_compute_hvac_fan_status() so the
+    fan.status()/fan.whf_status()/fan.hvac_status() so the
     three don't drift out of sync again (see Issue #510's history of needing
     parallel fixes across the first two).
 

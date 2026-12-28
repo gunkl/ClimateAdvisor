@@ -43,7 +43,6 @@ from homeassistant.helpers.event import (
     async_track_time_change,
     async_track_time_interval,
 )
-from homeassistant.helpers.issue_registry import EVENT_REPAIRS_ISSUE_REGISTRY_UPDATED, EventIssueRegistryUpdatedData
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -212,7 +211,6 @@ from .const import (
     CONF_SLEEP_HEAT,
     CONF_SLEEP_INDOOR_HUMIDITY_ENTITY,
     CONF_THERMOSTAT_COMPANION_SENSOR,
-    CONF_THERMOSTAT_RECAL_GUARD,
     CONF_THRESHOLD_COOL,
     CONF_THRESHOLD_HOT,
     CONF_THRESHOLD_MILD,
@@ -235,7 +233,6 @@ from .const import (
     DEFAULT_SETBACK_COOL,
     DEFAULT_SETBACK_HEAT,
     DEFAULT_THERMOSTAT_COMPANION_SENSOR,
-    DEFAULT_THERMOSTAT_RECAL_GUARD,
     DEFAULT_THRESHOLD_COOL,
     DEFAULT_THRESHOLD_HOT,
     DEFAULT_THRESHOLD_MILD,
@@ -259,8 +256,6 @@ from .const import (
     INVESTIGATION_REPORT_HISTORY_CAP,
     INVESTIGATION_REPORTS_FILE,
     ISSUE_THERMAL_LEARNING_PAUSED,
-    ISSUE_THERMOSTAT_RECALIBRATION,
-    ISSUE_THERMOSTAT_RECALIBRATION_NO_ALTERNATE,
     ISSUE_WEATHER_NO_FORECAST,
     MAX_PLAUSIBLE_OUTDOOR_F,
     MAX_WEATHER_BIAS_APPLY_F,
@@ -284,7 +279,6 @@ from .const import (
     OUTDOOR_SENSOR_STALE_HOURS,
     PLAN_DAYS_AHEAD,
     PRED_ARCHIVE_HORIZON_HOURS,
-    RECAL_ISSUE_QUIET_DAYS,
     REJECT_ABANDONED,
     REJECT_AC_INSUFFICIENT_MIDDAY_ACTIVITY,
     REJECT_AC_NO_COOL_SETPOINTS,
@@ -560,8 +554,7 @@ from .promise_journal import (
 from .promise_journal import (
     Reading as _PromiseReading,
 )
-from .recal_notice import STATE_KEY as RECAL_NOTICE_STATE_KEY
-from .recal_notice import RecalNotice
+from .recalibration_live import RecalibrationLive
 from .record_text import msg_text, split_msg_fields
 from .remote_offset import RemoteLoopComfortView, RemoteOffsetState, loop_tolerates_deviation
 from .room_balance import LiveRoom
@@ -648,9 +641,6 @@ from .thermostat_profile import (
     fan_command_starts_blower,
     live_fan_profile,
 )
-from .thermostat_recal import STARTED as RECAL_STARTED
-from .thermostat_recal import TIMED_OUT as RECAL_TIMED_OUT
-from .thermostat_recal import RecalStep, ThermostatRecal
 from .time_of_use_live import TimeOfUseLive
 from .time_utils import instant_after, restored_attempt_age, seconds_since
 from .timeline_surfaces import (
@@ -1546,6 +1536,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         "fireplace",
         "cycles",
         "emitter",
+        "recalibration",
     )
     sources = PartSlot(HeatSourcesLive)  # Issues #1546 / #1983: two thermostats, and the backup takeover
     source_learning = PartSlot(SourceLearningLive)  # Issue #1546 (part 2): each source learned on its own
@@ -1556,6 +1547,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     fireplace = PartSlot(FireplaceLive)  # Issue #1545
     cycles = PartSlot(CycleRecordingLive)  # Issues #1512 / #1516: heating and cooling runs, and the rates from them
     emitter = PartSlot(EmitterLive)  # Issues #1775 / #1956: radiators and underfloor heating
+    recalibration = PartSlot(RecalibrationLive)  # Issue #1676: the thermostat reads falsely high after a shutdown
 
     # Issue #1545: a class-level default so a coordinator built without ``__init__`` (test stubs) reads "switch on,
     # nothing paused". ``__init__`` always assigns the instance's own pause state; nothing mutates this one.
@@ -1967,8 +1959,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1545: the "Thermal learning" switch (default on) and its after-heat tail; persisted like the flag above
         self._thermal_learning = ThermalLearningPause()
         self._thermal_learning_reminded = False  # the 7-day Repairs reminder is raised (in memory; re-derived at start)
-        # Issue #1880: the recalibration notice's last trip and "Ignore forever" flag (saved, RECAL_NOTICE_STATE_KEY)
-        self._recal_notice = RecalNotice()
 
         # HVAC runtime tracking
         self._hvac_on_since: datetime | None = None
@@ -2067,8 +2057,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._companion = CompanionSensors()
         self.automation_engine.indoor_companion = self._companion
         # Issue #1676: the thermostat's recalibration after a heating shutdown, shared with the engine the same way.
-        self._recal = ThermostatRecal()
-        self.automation_engine.indoor_recal = self._recal
+        self.automation_engine.indoor_recal = self.recalibration.watch
         # Issue #1826: the welcome-home text names the zone when two or more zones exist.
         self.automation_engine.welcome_zone_name = self._welcome_zone_name
         # Issue #1690 / #1689: the decision dew point's state (all event-loop writes; the readers are pure): the
@@ -3006,18 +2995,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         self._unsub_listeners.append(self.hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, _on_homeassistant_stop))
 
-        # Issue #1880: the occupant's Unignore of the recalibration notice drops "Ignore forever"; a deleted notice
-        # drops it too (the next trip is a new notice).
-        @callback
-        def _on_issue_registry_updated(event: Event[EventIssueRegistryUpdatedData]) -> None:
-            self._on_recal_issue_updated(event.data)
-
-        self._unsub_listeners.append(
-            self.hass.bus.async_listen(
-                EVENT_REPAIRS_ISSUE_REGISTRY_UPDATED, self._zone_scoped_sync(_on_issue_registry_updated)
-            )
-        )
-
         self._perf_start()
         self._log_narrow_setpoint_bands()
         _LOGGER.info("Climate Advisor v%s coordinator setup complete", VERSION)
@@ -3322,7 +3299,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self.cycles.tick()  # Issue #1512: coast windows that elapsed, outdoor, flags
         self.source_learning.observe(dt_util.now())  # Issue #1546 (part 2): which source runs (never raises)
         self._tick_thermal_learning(dt_util.now())  # Issue #1545: end of the after-heat tail, the 7-day reminder
-        self._tick_recal_notice(dt_util.now())  # Issue #1880: delete the recalibration notice after a quiet week
+        self.recalibration.tick(dt_util.now())  # Issue #1880: delete the recalibration notice after a quiet week
         try:  # Issue #1880: the install-wide "Ambiguous zone selection" notice, deleted after a quiet week
             from .zone_registry import (
                 expire_ambiguous_issue,  # noqa: PLC0415 - local, like the other zone_registry uses here
@@ -3662,8 +3639,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # regardless of date like the flag above (an overnight outage must not turn learning back on early).
         with _restored_part("thermal learning pause"):
             self._thermal_learning = ThermalLearningPause.from_state(state.get(THERMAL_LEARNING_STATE_KEY))
-        with _restored_part("recalibration notice"):
-            self._restore_recal_notice(state.get(RECAL_NOTICE_STATE_KEY))  # Issue #1880, regardless of date
         if self._thermal_learning.enabled:
             self._clear_thermal_learning_reminder()  # a notice left by an earlier run is stale
         else:
@@ -4056,7 +4031,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             },
             "automation_enabled": self._automation_enabled,
             THERMAL_LEARNING_STATE_KEY: self._thermal_learning.to_state(),  # Issue #1545 (additive key)
-            RECAL_NOTICE_STATE_KEY: self._recal_notice_state().to_state(),  # Issue #1880 (additive key)
             BLOWER_BALANCE_STATE_KEY: self._blower_balance_state_for_save(),  # Issue #1587 step 4 (additive key)
             "occupancy_mode": self._occupancy_mode,
             "occupancy_away_since": (self._occupancy_away_since.isoformat() if self._occupancy_away_since else None),
@@ -6461,7 +6435,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                         room_temps=self._read_chart_room_temps(),
                         steer_f=self._read_chart_steer_f(),
                         steer_by=self._read_chart_steer_by(),
-                        recal_false=self._chart_recal_false(),
+                        recal_false=self.recalibration.false_entities(),
                         learn_excl=self._chart_learn_excl(),
                         **self._read_chart_context(
                             indoor=forecast.current_indoor_temp, outdoor=forecast.current_outdoor_temp
@@ -7102,7 +7076,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ATTR_EFFECTIVE_TARGET_TEMP: _effective_target_temp,
             "coast_adjusted": el.coast_adjusted_attr(el.coast_view_of(self)),  # Issue #1956: None unless acting
             "sleep_indoor_sensor_active": _sleep_indoor_sensor_active,
-            "thermostat_recalibration": self._thermostat_recal_status(),
+            "thermostat_recalibration": self.recalibration.status(),
             "thermal_learning": self.thermal_learning_status(),  # Issue #1545
             ATTR_OUTDOOR_TEMP: _outdoor_temp,
             ATTR_FORECAST_HIGH: c.today_high if c else None,
@@ -7188,7 +7162,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     room_temps=self._read_chart_room_temps(),
                     steer_f=self._read_chart_steer_f(),
                     steer_by=self._read_chart_steer_by(),
-                    recal_false=self._chart_recal_false(),
+                    recal_false=self.recalibration.false_entities(),
                     learn_excl=self._chart_learn_excl(),
                     **self._read_chart_context(indoor=indoor_temp, outdoor=outdoor_temp),
                 )
@@ -7474,23 +7448,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         )
         return to_fahrenheit(float(weather_attrs.get("temperature", 65)), unit), "weather_attribute"
 
-    # ------------------------------------------------------------------
-    # Thermostat recalibration after a heating shutdown (Issue #1676)
-    # ------------------------------------------------------------------
-
-    def _recal_for_resolver(self) -> ThermostatRecal | None:
-        """The recalibration state for the indoor resolver and learning, or None when the occupant turned the guard off
-        (``thermostat_recalibration_guard``) or the coordinator has none (tests)."""
-        if self.config.get(CONF_THERMOSTAT_RECAL_GUARD, DEFAULT_THERMOSTAT_RECAL_GUARD) is False:
-            return None
-        recal = getattr(self, "_recal", None)
-        return recal if isinstance(recal, ThermostatRecal) else None
-
-    def _thermostat_recal_active(self) -> bool:
-        """True while the thermostat is reading falsely high after a heating shutdown (Issue #1676)."""
-        recal = self._recal_for_resolver()
-        return recal is not None and recal.active
-
     def _learning_indoor_f(self) -> float | None:
         """The always-primary reading thermal learning samples (Issue #895), or None while the thermostat recalibrates.
 
@@ -7516,7 +7473,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 getattr(self, "_thermal_learning", None),
                 now or dt_util.now(),
                 learning_enabled=bool(self.config.get("learning_enabled", True)),
-                recal_active=self._thermostat_recal_active(),
+                recal_active=self.recalibration.active,
                 second_source_running=self.source_learning.second_running(),
                 fireplace=self.fireplace.masks_learning(now or dt_util.now()),
             )
@@ -7804,16 +7761,21 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._append_occupancy_chart_row(None)  # the chart's band starts or ends here
         self._push_occupancy_card_status()
 
+    def _drop_coast_windows(self) -> list[str]:
+        """Forget the open coast windows unrecorded; the modes that had one, for the log."""
+        coast = getattr(self, "_coast_candidates", None)
+        dropped = sorted(coast) if isinstance(coast, dict) else []
+        if isinstance(coast, dict):
+            coast.clear()
+        return dropped
+
     def _learning_close_windows(self, why: str) -> None:
         """Drop the learning windows open when learning becomes excluded, so nothing learned before the change is
         completed with data from after it (Issue #1545; the #1676 recalibration does the same): open coast windows
         and swing candidates are discarded unrecorded, open v3 observations are abandoned, and the cycle recorder sees
         a ``gap``. An open cycle keeps its clean part before the change."""
-        coast = getattr(self, "_coast_candidates", None)
         swing = getattr(self, "_swing_candidates", None)
-        dropped = sorted(coast) if isinstance(coast, dict) else []
-        if isinstance(coast, dict):
-            coast.clear()
+        dropped = self._drop_coast_windows()
         if isinstance(swing, dict):
             swing.clear()
         pending = getattr(self, "_pending_observations", None)
@@ -7821,281 +7783,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             pending.clear()
         self.cycles.gap(CUT_LEARNING_EXCLUDED)
         _LOGGER.info("Thermal learning windows closed (%s): coast_windows_dropped=%s", why, dropped or "none")
-
-    def _chart_recal_false(self) -> list[str] | None:
-        """The entities reading falsely on a chart row (the thermostat and the sensors on its device) while it
-        recalibrates, else None. Written as the row's ``recal_false`` so the v4 fit skips them (Issue #1676); the
-        readings themselves are still logged as received."""
-        if not self._thermostat_recal_active():
-            return None
-        ids = {str(self.config.get("climate_entity") or "")}
-        ids.update(str(e) for e in getattr(getattr(self, "_companion", None), "entities", ()))
-        return sorted(i for i in ids if i)
-
-    def _observe_thermostat_recal(self, *, previous_action: str | None = None) -> None:
-        """Feed the thermostat's own reading to the recalibration watch and announce what changed (Issue #1676).
-
-        Event loop only (it announces). Called first by ``_async_thermostat_changed`` (``previous_action``: the old
-        state's ``hvac_action``, so a run that ends in this very event still counts as recent heating) and by
-        ``_refresh_indoor_sensor_health`` (the periodic ticks and updates). Only on the ``climate_fallback`` source: a
-        dedicated sensor is not the thermostat's reading. Never raises.
-        """
-        recal = self._recal_for_resolver()
-        if recal is None:
-            return
-        if self.config.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK) != TEMP_SOURCE_CLIMATE_FALLBACK:
-            return
-        try:
-            now = dt_util.now()
-            if str(previous_action).lower() == "heating":
-                recal.note_heating(now)
-            climate_entity: Any = self.config.get("climate_entity")
-            state = self.hass.states.get(climate_entity)
-            action = state.attributes.get("hvac_action") if state is not None else None
-            step = recal.observe(now, self._get_indoor_temp_with_provenance().primary_value, action)
-            if step is not None:
-                self._announce_thermostat_recal(step)
-        except Exception:  # noqa: BLE001 - the watch must never break the listener or the funnel
-            _LOGGER.debug("Thermostat recalibration watch failed", exc_info=True)
-
-    def _announce_thermostat_recal(self, step: RecalStep) -> None:
-        """Log, record and notify one recalibration transition (Issue #1676).
-
-        Start: one WARNING line, a ``thermostat_recalibration_started`` Activity event, the zone's Repairs notice, and
-        the learning windows open right now are closed so the false reading never enters them. End: one line (INFO when
-        it settled, WARNING when it ran out of time) and a ``thermostat_recalibration_ended`` event. The switch of the
-        room's sensor itself is the ``indoor_source_changed`` row from ``_note_indoor_source``.
-        """
-        zone = self._indoor_zone_title()
-        thermostat = str(self.config.get("climate_entity") or "")
-        jump = round(step.reading_f - step.baseline_f, 2)
-        if step.kind == RECAL_STARTED:
-            alternate = self._get_indoor_temp_with_provenance().recal_entity
-            alt_name = self._indoor_friendly_name(alternate) if alternate else None
-            _LOGGER.warning(
-                'Thermostat recalibration detected: zone="%s" thermostat=%s reading=%.2f°F before=%.2f°F jump=%.2f°F'
-                " (heating stopped below the setpoint, a high-limit trip); %s",
-                zone,
-                thermostat,
-                step.reading_f,
-                step.baseline_f,
-                jump,
-                f"room temperature from {alternate} until it settles, thermal learning paused"
-                if alternate
-                else "no other temperature sensor configured: still using the thermostat's reading,"
-                " thermal learning paused",
-            )
-            self._emit_event(
-                "thermostat_recalibration_started",
-                {
-                    "zone": zone,
-                    "thermostat": thermostat,
-                    "thermostat_name": self._indoor_friendly_name(thermostat),
-                    "reading_f": round(step.reading_f, 2),
-                    "baseline_f": round(step.baseline_f, 2),
-                    "jump_f": jump,
-                    "alternate_entity": alternate,
-                    "alternate_name": alt_name,
-                },
-            )
-            self._raise_thermostat_recal_issue(alt_name, step.since)
-            self._recal_close_learning_windows()
-            return
-        _LOGGER.log(
-            logging.WARNING if step.kind == RECAL_TIMED_OUT else logging.INFO,
-            'Thermostat recalibration ended: zone="%s" thermostat=%s how=%s minutes=%.1f peak=%.2f°F reading=%.2f°F'
-            " before=%.2f°F",
-            zone,
-            thermostat,
-            step.kind,
-            step.minutes,
-            step.peak_f,
-            step.reading_f,
-            step.baseline_f,
-        )
-        self._emit_event(
-            "thermostat_recalibration_ended",
-            {
-                "zone": zone,
-                "thermostat": thermostat,
-                "thermostat_name": self._indoor_friendly_name(thermostat),
-                "how": step.kind,
-                "minutes": step.minutes,
-                "peak_f": round(step.peak_f, 2),
-                "reading_f": round(step.reading_f, 2),
-                "baseline_f": round(step.baseline_f, 2),
-            },
-        )
-
-    def _raise_thermostat_recal_issue(self, alt_name: str | None, since: datetime) -> None:
-        """Create or refresh the zone's Repairs notice for a recalibration (Issues #1676, #1880).
-
-        One issue per zone (``thermostat_recalibration_<entry_id>``), persistent so it survives a restart. Issue #1880
-        (Home Assistant's Repairs pattern): while trips keep coming the notice is only refreshed (wording and time of
-        the latest trip), so one the occupant ignored stays ignored; after ``RECAL_ISSUE_QUIET_DAYS`` without a trip
-        ``_tick_recal_notice`` deletes it, so the next trip is a NEW notice that shows. Fixable: the Fix step offers
-        "It's been fixed", "Ignore until it stops and comes back" and "Ignore forever" (``repairs.py``); ``data``
-        carries the zone. The trip time is saved at once. Removed with the zone (``async_remove_entry``), never on a
-        reload. Never raises.
-        """
-        entry_id = getattr(self, "_entry_id", None) or "default"
-        try:
-            notice = self._recal_notice_state()
-            notice.note_trip(since)
-            issue_id = self._recal_issue_id()
-            existing = ir.async_get(self.hass).async_get_issue(DOMAIN, issue_id)
-            if existing is None or getattr(existing, "issue_id", None) != issue_id:
-                _LOGGER.info("Thermostat recalibration Repairs notice raised: zone=%s", self._zone_log_id())
-            elif existing.dismissed_version is not None:
-                _LOGGER.info(
-                    "Thermostat recalibration Repairs notice refreshed, still ignored by the occupant: zone=%s%s",
-                    self._zone_log_id(),
-                    " (ignored forever)" if notice.ignore_forever else "",
-                )
-            local = dt_util.as_local(since)
-            ir.async_create_issue(
-                self.hass,
-                DOMAIN,
-                issue_id,
-                data={"entry_id": entry_id},
-                is_fixable=True,
-                is_persistent=True,
-                severity=ir.IssueSeverity.WARNING,
-                translation_key=(
-                    ISSUE_THERMOSTAT_RECALIBRATION if alt_name else ISSUE_THERMOSTAT_RECALIBRATION_NO_ALTERNATE
-                ),
-                translation_placeholders={
-                    "zone": self._indoor_zone_title(),
-                    "thermostat": self._indoor_friendly_name(self.config.get("climate_entity")),
-                    "sensor": alt_name or "",
-                    "time": i18n.render(
-                        i18n.Msg("common.date_time", date=i18n.Date(local), time=i18n.Time(local)),
-                        i18n.hass_language(self.hass),
-                    ),
-                },
-            )
-            self._spawn(self._async_save_state())
-        except Exception:  # noqa: BLE001 - a notice must never break the funnel
-            _LOGGER.debug("Thermostat recalibration Repairs notice failed", exc_info=True)
-
-    # ---- Issue #1880: the recalibration notice follows Home Assistant's Repairs pattern ---------------------------
-
-    def _recal_issue_id(self) -> str:
-        return f"{ISSUE_THERMOSTAT_RECALIBRATION}_{getattr(self, '_entry_id', None) or 'default'}"
-
-    def _recal_notice_state(self) -> RecalNotice:
-        """The zone's notice state (created on first use for a coordinator built without ``__init__``)."""
-        notice = getattr(self, "_recal_notice", None)
-        if not isinstance(notice, RecalNotice):
-            notice = RecalNotice()
-            self._recal_notice = notice
-        return notice
-
-    def _restore_recal_notice(self, raw: object) -> None:
-        """Restore the last trip and the "Ignore forever" flag (a state file without the key reads as none)."""
-        self._recal_notice = RecalNotice.from_state(raw)
-
-    def _tick_recal_notice(self, now: datetime) -> None:
-        """5-minute tick: delete the recalibration notice when its problem is gone (Issue #1880). Never raises.
-
-        Gone = the guard is switched off (nothing is detected any more), or no trip for ``RECAL_ISSUE_QUIET_DAYS``
-        unless the occupant chose "Ignore forever". A notice with no known trip time (raised by a version before
-        #1880, or the state file was lost) starts its quiet spell now rather than being deleted at once.
-        """
-        try:
-            issue_id = self._recal_issue_id()
-            issue = ir.async_get(self.hass).async_get_issue(DOMAIN, issue_id)
-            if issue is None or getattr(issue, "issue_id", None) != issue_id:  # none (or a registry stand-in)
-                return
-            notice = self._recal_notice_state()
-            if self.config.get(CONF_THERMOSTAT_RECAL_GUARD, DEFAULT_THERMOSTAT_RECAL_GUARD) is False:
-                _LOGGER.info(
-                    "Thermostat recalibration Repairs notice removed: zone=%s (the recalibration guard is off)",
-                    self._zone_log_id(),
-                )
-                notice.ignore_forever = False
-                ir.async_delete_issue(self.hass, DOMAIN, issue_id)
-                self._spawn(self._async_save_state())
-                return
-            if notice.last_trip is None:
-                notice.note_trip(now)
-                _LOGGER.info(
-                    "Thermostat recalibration Repairs notice has no known trip time: zone=%s; its quiet spell starts"
-                    " now",
-                    self._zone_log_id(),
-                )
-                self._spawn(self._async_save_state())
-                return
-            if notice.ignore_forever or not notice.quiet_spell_over(now):
-                return
-            _LOGGER.info(
-                "Thermostat recalibration Repairs notice removed: zone=%s (no trip since %s, %d days); the next trip"
-                " raises a new notice",
-                self._zone_log_id(),
-                notice.last_trip.isoformat(),
-                RECAL_ISSUE_QUIET_DAYS,
-            )
-            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
-        except Exception:  # noqa: BLE001 - a notice must never break the tick
-            _LOGGER.debug("Thermostat recalibration notice tick failed", exc_info=True)
-
-    def set_recal_notice_ignore_forever(self, forever: bool) -> None:
-        """The Fix step's choice (Issue #1880): True = "Ignore forever" (never deleted after a quiet spell), False =
-        "Ignore until it stops and comes back" / "It's been fixed". Saved at once."""
-        notice = self._recal_notice_state()
-        if notice.ignore_forever == forever:
-            return
-        notice.ignore_forever = forever
-        _LOGGER.info("Thermostat recalibration Repairs notice: zone=%s ignore_forever=%s", self._zone_log_id(), forever)
-        self._spawn(self._async_save_state())
-
-    def _on_recal_issue_updated(self, data: Mapping[str, Any]) -> None:
-        """Issue registry change (Issue #1880): the occupant's Unignore of this zone's recalibration notice, or its
-        deletion, drops "Ignore forever". Never raises."""
-        try:
-            if data.get("domain") != DOMAIN or data.get("issue_id") != self._recal_issue_id():
-                return
-            if not self._recal_notice_state().ignore_forever:
-                return
-            if data.get("action") == "remove":
-                self.set_recal_notice_ignore_forever(False)
-                return
-            issue = ir.async_get(self.hass).async_get_issue(DOMAIN, self._recal_issue_id())
-            if issue is not None and issue.dismissed_version is None:
-                _LOGGER.info(
-                    "Thermostat recalibration Repairs notice un-ignored by the occupant: zone=%s", self._zone_log_id()
-                )
-                self.set_recal_notice_ignore_forever(False)
-        except Exception:  # noqa: BLE001 - a listener must never raise
-            _LOGGER.debug("Thermostat recalibration notice update failed", exc_info=True)
-
-    def _recal_close_learning_windows(self) -> None:
-        """Close the learning windows open at the jump so the false reading never enters them (Issue #1676).
-
-        The coast windows (post-run overshoot, ``swing.coast_*``) are dropped unrecorded: their extreme would be the
-        false reading. The cycle recorder treats it as the thermostat going unavailable (``gap``): an open cycle keeps
-        its clean part before the jump. Samples taken while it lasts are skipped by ``_learning_indoor_f``.
-        """
-        coast_candidates = getattr(self, "_coast_candidates", None)
-        dropped = sorted(coast_candidates or {}) if isinstance(coast_candidates, dict) else []
-        if dropped and isinstance(coast_candidates, dict):
-            coast_candidates.clear()
-        self.cycles.gap("unavailable")
-        _LOGGER.info(
-            "Thermal learning paused for the thermostat recalibration: coast_windows_dropped=%s", dropped or "none"
-        )
-
-    def _thermostat_recal_status(self) -> dict[str, Any] | None:
-        """The Status card's recalibration line, or None when the thermostat is not recalibrating (Issue #1676)."""
-        recal = self._recal_for_resolver()
-        if recal is None or not recal.active:
-            return None
-        alternate = self._get_indoor_temp_with_provenance().recal_entity
-        return {
-            "since": recal.since.isoformat() if recal.since is not None else None,
-            "entity": alternate,
-            "name": self._indoor_friendly_name(alternate) if alternate else None,
-        }
 
     def _refresh_indoor_sensor_health(self) -> None:
         """Single event-loop funnel that detects indoor sensor failure episodes (Issue #1033).
@@ -8105,7 +7792,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         ``_get_indoor_temp*``, ``_emit_event`` (which reads indoor temp), the resolver, the
         engine or ``get_chart_data`` (runs in an executor thread). Event loop only.
         """
-        self._observe_thermostat_recal()  # Issue #1676: first, so the reading below already reflects it
+        self.recalibration.observe()  # Issue #1676: first, so the reading below already reflects it
         reading = self._get_indoor_temp_with_provenance()
         primary_entity = self._primary_indoor_entity()
         self._note_indoor_sensor_state("primary", reading.reason, primary_entity, reading.primary_value)
@@ -8624,7 +8311,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             cfg = self.config
             unit = cfg.get("temp_unit", "fahrenheit")
             watch = self._reconnect_watch_for()
-            false_entities = tuple(self._chart_recal_false() or ())
+            false_entities = tuple(self.recalibration.false_entities() or ())
             # The occupant's configured source per entity, for the one stale exemption (input_number helpers).
             configured_sources = {
                 str(cfg.get(entity_key)): str(cfg.get(source_key))
@@ -9261,7 +8948,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 in_sleep_window=_in_sleep_window(dt_util.now(), self.config),
                 occupancy_mode=self._promise_occupancy(),
                 companion=getattr(self, "_companion", None),
-                recal=self._recal_for_resolver(),
+                recal=self.recalibration.for_resolver(),
             )
         )
 
@@ -13289,7 +12976,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 room_temps=self._read_chart_room_temps(),
                 steer_f=self._read_chart_steer_f(),
                 steer_by=self._read_chart_steer_by(),
-                recal_false=self._chart_recal_false(),
+                recal_false=self.recalibration.false_entities(),
                 learn_excl=self._chart_learn_excl(),
                 **self._read_chart_context(indoor=_indoor_occ, outdoor=_outdoor_occ),
             )
@@ -15216,7 +14903,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1676: the recalibration watch sees the new reading before any learning, decision or evidence reads it.
         if not recheck:
             _old = event.data.get("old_state")
-            self._observe_thermostat_recal(previous_action=_old.attributes.get("hvac_action") if _old else None)
+            self.recalibration.observe(previous_action=_old.attributes.get("hvac_action") if _old else None)
         # Issue #1128: evidence first, before any early return below (sync, no I/O, never raises).
         if not recheck:
             self._record_promise_reading()
@@ -15484,7 +15171,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     room_temps=self._read_chart_room_temps(),
                     steer_f=self._read_chart_steer_f(),
                     steer_by=self._read_chart_steer_by(),
-                    recal_false=self._chart_recal_false(),
+                    recal_false=self.recalibration.false_entities(),
                     learn_excl=self._chart_learn_excl(),
                     **self._read_chart_context(indoor=_indoor, outdoor=_outdoor_val),
                 )
@@ -24922,7 +24609,7 @@ async def _append_thermostat_chart_row(self: Any, new_action: Any, *, event: str
             room_temps=self._read_chart_room_temps(),
             steer_f=self._read_chart_steer_f(),
             steer_by=self._read_chart_steer_by(),
-            recal_false=self._chart_recal_false(),
+            recal_false=self.recalibration.false_entities(),
             learn_excl=self._chart_learn_excl(),
             # outdoor=None on this row, so no outdoor feels-like (same value the row stores)
             **self._read_chart_context(indoor=_indoor_hac, outdoor=None),

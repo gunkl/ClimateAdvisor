@@ -35,7 +35,9 @@ if TYPE_CHECKING:
     from .fireplace_live import FireplaceLive
     from .forecast_archive import ForecastArchive
     from .heat_sources_live import HeatSourcesLive
+    from .indoor_temp import IndoorTempReading
     from .learning import LearningEngine
+    from .recalibration_live import RecalibrationLive
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
     from .source_learning_live import SourceLearningLive
@@ -97,6 +99,19 @@ class ZoneHost:
     def log_id(self) -> str:
         """What log lines call the zone."""
         return self._c._zone_log_id()
+
+    def friendly_name(self, entity_id: str | None) -> str:
+        """What Home Assistant calls an entity, for logs and Activity; its id when it has no name."""
+        return self._c._indoor_friendly_name(entity_id)
+
+    def indoor_reading(self) -> IndoorTempReading:
+        """The room temperature with the sensor it comes from and why."""
+        return self._c._get_indoor_temp_with_provenance()
+
+    @property
+    def thermostat_device_sensors(self) -> tuple[str, ...]:
+        """The temperature sensors on the thermostat's own device, as last looked up."""
+        return tuple(getattr(getattr(self._c, "_companion", None), "entities", ()))
 
     def indoor_temp(self) -> float | None:
         return self._c._get_indoor_temp()
@@ -214,6 +229,10 @@ class ZoneHost:
     def emitter(self) -> EmitterLive:
         return self._c.emitter
 
+    @property
+    def recalibration(self) -> RecalibrationLive:
+        return self._c.recalibration
+
     def hold_at(self) -> Callable[[datetime, str], SafetyHold | None]:
         return self._c._hold_at()
 
@@ -240,7 +259,7 @@ class ZoneHost:
 
     def thermostat_recalibrating(self) -> bool:
         """The thermostat reads falsely high for a while after a heating shutdown."""
-        return self._c._thermostat_recal_active()
+        return self._c.recalibration.active
 
     def count_thermal_session(self) -> None:
         """One more run of today taught Climate Advisor something."""
@@ -396,6 +415,10 @@ class ZoneHost:
     def close_learning_windows(self, why: str) -> None:
         """Nothing learned before now is completed with what happens from now on."""
         self._c._learning_close_windows(why)
+
+    def drop_coast_windows(self) -> list[str]:
+        """Forget the overshoot being measured after a run; the modes that had one, for the log."""
+        return self._c._drop_coast_windows()
 
     def spawn(self, coro: Coroutine[Any, Any, Any], *, background: bool = False) -> asyncio.Task[Any]:
         """Run ``coro`` as a task of the zone. ``background``: cancelled on unload instead of awaited."""

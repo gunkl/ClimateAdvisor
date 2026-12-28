@@ -213,10 +213,10 @@ class TestIndoorReader:
         frozen_now(NOW)
         coord = _coord(_house_pct())
         coord.config.pop("sleep_indoor_temp_entity")  # no other room sensor to take over the reading
-        coord._recal = ThermostatRecal()
+        coord.recalibration.watch = ThermostatRecal()
         _warm(coord)
         assert _read(coord, SIGNAL_INDOOR).known
-        coord._recal.active = True  # the thermostat reads 6-7 F high after a heating shutdown (#1676)
+        coord.recalibration.watch.active = True  # the thermostat reads 6-7 F high after a heating shutdown (#1676)
         dp = _read(coord, SIGNAL_INDOOR)
         assert dp.reason == "recalibrating" and dp.temp_source == CLIMATE
 
@@ -224,8 +224,8 @@ class TestIndoorReader:
         """With a bedroom sensor configured, #1676 moves the room reading there, and the dew point follows it."""
         frozen_now(NOW)
         coord = _coord(_house_pct())
-        coord._recal = ThermostatRecal()
-        coord._recal.active = True
+        coord.recalibration.watch = ThermostatRecal()
+        coord.recalibration.watch.active = True
         _warm(coord)
         dp = _read(coord, SIGNAL_INDOOR)
         assert dp.known and dp.temp_source == BED_TEMP

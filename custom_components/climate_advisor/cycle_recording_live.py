@@ -222,7 +222,7 @@ class CycleRecordingLive(ZonePart):
 
     def _sync_companion_listener(self) -> None:
         """(Re)subscribe the recorder to the companion sensors when the set changed (setup, then every 5 minutes)."""
-        if self.host.unloaded or not self.enabled():
+        if self.host.shut_down or not self.enabled():
             return
         try:
             wanted = self._companion_wanted()
@@ -431,7 +431,7 @@ class CycleRecordingLive(ZonePart):
 
     def _spawn_refit(self, *, startup: bool = False) -> None:
         """Schedule the due refits / save (``_process`` with no new cycle). Never raises."""
-        if not self.enabled() or self.host.closing:
+        if not self.enabled() or self.host.latched:
             return  # Issue #1722: no refit worker is started once Home Assistant is stopping
         coro = self._process([], startup=startup)
         try:
@@ -467,7 +467,7 @@ class CycleRecordingLive(ZonePart):
                 if startup and not self.host.learning_fits_blocked():  # Issue #1545: no startup refit while paused
                     due.update(m for m in ("heat", "cool") if self.store.has_cycles(m))
                 for mode in sorted(due):
-                    if self.host.closing:
+                    if self.host.latched:
                         break  # Issue #1722: a cycle that closed during the stop/unload is stored; no worker starts
                     await self._refit(mode, now_ts)
                     pending.pop(mode, None)
@@ -549,16 +549,14 @@ class CycleRecordingLive(ZonePart):
 
         self._refit_task = asyncio.current_task()  # async_shutdown cancels it (kills the worker)
         try:
-            with log_capture.zone_scope(
-                self.host.zone_label
-            ):  # the cycle task starts outside one; tags the relayed logs
+            with log_capture.zone_scope(self.host.label):  # the cycle task starts outside one; tags the relayed logs
                 async with self._worker_lock():  # one refit worker at a time across zones (Issue #1722)
                     result = await self.host.process_job("cycle_refit", _payload, WORKER_TIMEOUT_CYCLE_REFIT_S)
         finally:
             self._refit_task = None
         # Issue #1512 reopened: the store keeps cycles by their weight in this fit, not by their age (set_weights
         # takes the store's lock, which a save holds during its write: executor)
-        if self.host.unloaded:
+        if self.host.shut_down:
             return  # Issue #1722: unloaded while the worker ran: drop the result, as the v4 fits do
         await self.host.executor_job(store.set_weights, result.get("w_by_id") or {})
         applied = self.host.learning.apply_cycle_fit(mode, result, self._primary_is_v3())

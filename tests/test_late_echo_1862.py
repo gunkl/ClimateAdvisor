@@ -450,7 +450,7 @@ def test_second_source_off_echoed_late_is_not_a_manual_change():
     router = coord.automation_engine.source_router
     hass.services._apply_state_feedback = lambda *a, **k: None
     with scheduler.installed():
-        coord.apply_heat_source("second")
+        coord.sources.apply_heat_source("second")
         scheduler.advance_by(ECOBEE_ECHO_S)
     assert any(a["data"].get("entity_id") == MAIN and a["data"].get("hvac_mode") == "off" for a in hass.action_log)
     assert coord.automation_engine.climate_entity != MAIN, "precondition: the main source is the one not in use"
@@ -465,7 +465,7 @@ def test_second_source_mode_changed_away_and_back_is_a_manual_change():
     router = coord.automation_engine.source_router
     hass.services._apply_state_feedback = lambda *a, **k: None
     with scheduler.installed():
-        coord.apply_heat_source("second")
+        coord.sources.apply_heat_source("second")
         scheduler.advance_by(ECOBEE_ECHO_S)
     _other_source_reports(coord, hass, scheduler, MAIN, state="cool")  # the occupant
     assert router.in_grace(MAIN, scheduler.now())

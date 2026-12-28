@@ -102,7 +102,7 @@ async def test_the_selector_exists_only_with_a_second_source(make_house):
 async def test_a_one_thermostat_zone_has_no_selector(make_house):
     house = await _house(make_house, second=False)
     assert _select_id(house) is None
-    assert house.coordinator._source_router() is None
+    assert house.coordinator.sources.router is None
 
 
 async def test_second_hands_heating_to_the_split_and_turns_the_boiler_off_once(make_house):
@@ -149,7 +149,7 @@ async def test_the_choice_survives_a_restart_without_resending_commands(make_hou
     mark = len(house.calls)
     await house.restart()
     assert house.hass.states.get(_select_id(house)).state == "second"
-    assert house.coordinator.heat_source_setting() == "second"
+    assert house.coordinator.sources.heat_source_setting() == "second"
     assert _mode(house, _SPLIT) == "heat"
     assert _mode(house, CLIMATE_ENTITY) == "off"
     # The boiler was already off: nothing turns it off again, nothing turns it back on.
@@ -192,7 +192,7 @@ async def test_a_boiler_switched_on_by_hand_while_ha_is_down_is_turned_off_once_
 
     mark = len(house.calls)
     await house.restart(while_down=_boiler_on_by_hand)
-    assert house.coordinator.heat_source_setting() == "second"
+    assert house.coordinator.sources.heat_source_setting() == "second"
     assert _mode(house, CLIMATE_ENTITY) == "off"  # the selection applies at start
     await house.advance(minutes=30)
     ca_offs = [
@@ -216,7 +216,7 @@ async def test_a_restart_in_the_middle_of_a_switch_leaves_only_the_selected_sour
         await h._drain()
 
     await house.restart(while_down=_save_second_while_down)
-    assert house.coordinator.heat_source_setting() == "second"
+    assert house.coordinator.sources.heat_source_setting() == "second"
     assert _mode(house, CLIMATE_ENTITY) == "off"
     assert _mode(house, _SPLIT) == "heat"
     await house.advance(minutes=30)
@@ -593,7 +593,7 @@ async def test_the_delay_setting_is_saved_in_seconds_and_applies_without_a_reloa
     )
     await house._drain()
     assert house.coordinator is coordinator  # live: no reload
-    assert coordinator._backup_delay_s() == 600.0
+    assert coordinator.sources.backup_delay_s() == 600.0
 
 
 async def test_a_restart_during_the_switch_back_wait_gives_the_boiler_its_job_back(make_house):
@@ -603,9 +603,9 @@ async def test_a_restart_during_the_switch_back_wait_gives_the_boiler_its_job_ba
     await house.advance(minutes=3)
     await _boiler_available(house, True)
     await house.advance(minutes=1)
-    assert house.coordinator.switch_back.waiting and _mode(house, _SPLIT) == "heat"
+    assert house.coordinator.sources.switch_back.waiting and _mode(house, _SPLIT) == "heat"
     await house.restart(settle=False)
-    assert not house.coordinator.switch_back.waiting
+    assert not house.coordinator.sources.switch_back.waiting
     await house.advance(minutes=7)  # the startup window ends
     assert house.coordinator.automation_engine.climate_entity == CLIMATE_ENTITY
     assert _mode(house, CLIMATE_ENTITY) == "heat" and _mode(house, _SPLIT) == "off"

@@ -4,7 +4,7 @@ zones' choices (Issue #1986): what heats the house (main zone) and who heats / c
 ``select.<zone>_heat_source`` offers Main, Second and Both (default Main). The user's own automations set it (an
 electricity price, away mode, the outdoor temperature, a dashboard button); Climate Advisor routes heating and cooling
 to the selected thermostat at once and turns the one being left off. A change is saved for good in the zone's config
-entry, the same value Settings shows (``ClimateAdvisorCoordinator.async_set_heat_source``).
+entry, the same value Settings shows (``HeatSourcesLive.async_set_heat_source``).
 
 The entity exists only while a second thermostat is configured. A zone whose second thermostat was removed in Settings
 loses the entity at the next setup, so no stale selector is left behind.
@@ -120,11 +120,11 @@ class ClimateAdvisorHeatSourceSelect(ClimateAdvisorEntity, SelectEntity):
     @property
     def current_option(self) -> str:
         """The selected heat source (Main when never chosen)."""
-        return cast(ClimateAdvisorCoordinator, self.coordinator).heat_source_setting()
+        return cast(ClimateAdvisorCoordinator, self.coordinator).sources.heat_source_setting()
 
     async def async_select_option(self, option: str) -> None:
         """Save the selection for good and route to it at once (no reload)."""
-        await cast(ClimateAdvisorCoordinator, self.coordinator).async_set_heat_source(option)
+        await cast(ClimateAdvisorCoordinator, self.coordinator).sources.async_set_heat_source(option)
         self.async_write_ha_state()
 
 

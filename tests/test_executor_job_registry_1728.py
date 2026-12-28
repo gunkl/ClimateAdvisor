@@ -96,7 +96,7 @@ _EXECUTOR_CALLS = {
     "to_thread": 0,
     "run_in_executor": 1,
 }
-_PROCESS_JOB = ("_process_job", "process_job")  # the coordinator's own, and ``ZoneHost.process_job``
+_PROCESS_JOB = ("_process_job", "process_job")  # the coordinator's, and the same one through ``ZoneHost``
 _WRAPPERS = {"partial", "bind_zone_for_executor"}
 _BUILTINS = frozenset(dir(builtins))
 
@@ -457,27 +457,29 @@ REGISTRY: dict[str, dict[str, Any]] = {
     "emitter_live.py:self.store.load": io("emitter model file JSON read (one model dict plus scores)"),
     "emitter_live.py:store.save": io("emitter model file atomic JSON write (one model dict, under 1 ms)"),
     # Issue #1546 (part 2): the second thermostat's own learning (source_learning.py, source_learning_store.py)
-    "coordinator.py:src_store.load": io(
+    "source_learning_live.py:src_store.load": io(
         "per-source learning file JSON read",
         cpu_ms=19,
         at="6,000 runs per source (RUNS_MAX_PER_SOURCE), 420 kB",
     ),
-    "coordinator.py:src_store.write": io(
+    "source_learning_live.py:src_store.write": io(
         "per-source learning file atomic JSON write of a snapshot taken on the loop (SourceLearningStore.snapshot)",
         cpu_ms=15,
         at="6,000 runs per source (RUNS_MAX_PER_SOURCE), 420 kB",
     ),
-    "coordinator.py:ClimateAdvisorCoordinator._planning_display_run(param run)": forwarder(
+    "source_learning_live.py:SourceLearningLive.async_display_run(param run)": forwarder(
         "the planning source's display forecast: run is v4_shadow.run_cycle or emitter_shadow.run_cycle (their own "
         "entries), once more on the planning model"
     ),
-    "coordinator.py:srcl.second_fit_payload": short_cpu(
+    "source_learning_live.py:srcl.second_fit_payload": short_cpu(
         18,
         f"train_days=30 (production), {_MAX_LOG}, 6,000 runs per source, no forecast snapshots",
         "windows the rows, builds the second source's view (merged runs, a bisection per row), then the same "
         "v4_shadow / emitter_shadow.fit_job_payload as the main source's fit (their own entries); the worker fits",
     ),
-    "coordinator.py:srcl.both_stats_all": short_cpu(
+    "source_learning_live.py:process_job:v4_fit": worker("the second source's v4 fit (21-24 s on x86)"),
+    "source_learning_live.py:process_job:emitter_fit": worker("the second source's emitter fit (about 1 s on x86)"),
+    "source_learning_live.py:srcl.both_stats_all": short_cpu(
         57,
         f"{_MAX_LOG}, 6,000 runs per source, both modes",
         "parses every row's timestamp once per mode, a sweep over the merged runs, a bisection per overlap",
@@ -488,7 +490,6 @@ REGISTRY: dict[str, dict[str, Any]] = {
     ),
     "coordinator.py:process_job:v4_night_replay": worker("the recorded-night replay (34 s on x86)"),
     "emitter_live.py:process_job:emitter_fit": worker("the emitter fit (about 1 s on x86 for 26 days)"),
-    "coordinator.py:process_job:emitter_fit": worker("the emitter fit (about 1 s on x86 for 26 days)"),
     "cycle_recording_live.py:process_job:cycle_refit": worker("the pooled cycle-model refit (1.2-1.5 s on x86)"),
     # ---- process_offload.py: the callables async_run_job hands to its ``executor_job`` parameter ---------------------
     "process_offload.py:_encode": short_cpu(

@@ -64,7 +64,26 @@ _RUNNER_MODULES = {"process_offload.py"}  # job names in JOBS only; checked belo
 # Issue #1546 (part 2): the second thermostat's own learned model (a v4 or radiator / underfloor fit on its own view of
 # the chart rows) and its rates. Pure; the decisions read it only through the coordinator's control feed
 # (control_thermal_model / control_house_stepper), as they read the primary's.
-_SOURCE_LEARNING_MODULES = {"source_learning.py", "source_learning_store.py"}
+_SOURCE_LEARNING_MODULES = {"source_learning.py", "source_learning_store.py", "source_learning_live.py"}
+# What a zone part may ask the coordinator for, one method of ``ZoneHost`` each (docs/zone-parts-spec.md).
+_ZONE_HOST_V4 = {
+    "fit_node_inputs",  # Issue #1546 (part 2): the second source's model is fitted like v4's (v4's inputs, fit lock)
+    "fit_lock",
+}
+_ZONE_HOST_SELECTION = {
+    # Issue #1546 (part 2): the second source's rates on the primary's house model (control_state), so the decision
+    # rates, the house stepper and the chart step one house.
+    "primary_house",
+    # Issue #1546 (part 2): which source each mode is planned from compares the primary's rates for the main source
+    # with the second source's own; called only by the control feed, the chart model and the planning log.
+    "primary_rates",
+}
+
+
+def _in_zone_host(path: Path, where: list[str], names: set[str]) -> bool:
+    return path.name == "zone_part.py" and where[:1] == ["ZoneHost"] and len(where) > 1 and where[1] in names
+
+
 _COORDINATOR_WIRING = {
     "__init__",
     "async_setup",
@@ -72,13 +91,6 @@ _COORDINATOR_WIRING = {
     "async_shutdown",
     # Issue #1423/#1438: the EVENT_HOMEASSISTANT_STOP write task flushes the v4 archive like async_shutdown does.
     "_persist_on_ha_stop",
-    # Issue #1546 (part 2): the second source's own model is fitted like v4's (v4's inputs, fit lock, retry interval
-    # and worker job) and stored apart; the decisions read it only through the control feed.
-    "_second_model_kind",
-    "_source_load",
-    "_source_learning_cycle",
-    "_source_start_fit",
-    "_source_run_fit",
     "_async_update_data_impl",
     "get_debug_state",
     # Issue #1230 R2: the Status chart DISPLAYS v4 (when v4 has data or the occupant selected it). Display only:
@@ -209,6 +221,8 @@ def test_no_module_outside_the_shadow_wiring_mentions_v4() -> None:
         ):
             continue
         for node, name, where in _references(_tree(path)):
+            if _in_zone_host(path, where, _ZONE_HOST_V4):
+                continue
             offenders.append(f"{path.name}:{getattr(node, 'lineno', '?')} {name} in {'.'.join(where) or '<module>'}")
     assert offenders == [], "decision-path code references v4:\n" + "\n".join(offenders)
 
@@ -463,12 +477,6 @@ _SELECTION_COORDINATOR_METHODS = {
     "control_predicted_indoor",
     "_refresh_control_prediction",
     "control_house_stepper",  # Issue #1517: hands the primary's own house model to the lead-time decisions
-    # Issue #1546 (part 2): which source each mode is planned from compares the primary's rates for the main source
-    # with the second source's own; called only by the control feed, the chart model and the planning log.
-    "_source_planning",
-    # Issue #1546 (part 2): the second source's rates on the primary's house model (control_state), so the decision
-    # rates, the house stepper and the chart step one house.
-    "_second_source_rates",
     "_v3_curve_wanted",
 }
 # The same for a zone part's methods: a part is zone code, never a decision module by its file name alone.
@@ -559,6 +567,8 @@ def test_no_decision_path_reads_the_primary_or_shadow_engine_setting_or_the_regi
                 not where or any((path.name, scope) in _SELECTION_PART_METHODS for scope in where)
             ):
                 continue  # the import, or a method listed with its reason
+            if _in_zone_host(path, where, _ZONE_HOST_SELECTION) or (path.name == "zone_part.py" and not where):
+                continue  # the module-level import, as for the coordinator
             offenders.append(f"{path.name}:{line} {name} in {'.'.join(where) or '<module>'}")
     assert offenders == [], "a decision-path module reads the display selection:\n" + "\n".join(offenders)
 

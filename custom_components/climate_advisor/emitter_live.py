@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import logging
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime, tzinfo
 from pathlib import Path
 from time import monotonic as _monotonic
@@ -50,7 +50,6 @@ from .zone_part import ZoneHost, ZonePart
 if TYPE_CHECKING:
     from .chart_log import ChartStateLog
     from .coordinator import ClimateAdvisorCoordinator
-    from .forecast_archive import ForecastArchive
     from .v4_archive import V4Archive
 
 _LOGGER = logging.getLogger(__name__)
@@ -79,21 +78,9 @@ class EmitterHost(ZoneHost):
         """This zone's v4 fit or night replay runs: the emitter fit waits for its end."""
         return bool(self._c._v4_fit_running or getattr(self._c, "_v4_night_replay_running", False))
 
-    def fit_lock(self) -> asyncio.Lock:
-        """One model fit at a time in Home Assistant: every zone, v4 and radiator / underfloor alike."""
-        return self._c._v4_fit_lock()
-
-    def fit_nodes(self) -> dict[str, Any]:
-        """Which sensor is the main room and which hours are the bedroom's, as v4's fit reads the chart log."""
-        return self._c._v4_node_inputs()
-
     @property
     def chart_log(self) -> ChartStateLog:
         return self._c._chart_log
-
-    @property
-    def forecast_archive(self) -> ForecastArchive:
-        return self._c._forecast_archive
 
     @property
     def standard_archive(self) -> V4Archive:
@@ -124,17 +111,6 @@ class EmitterHost(ZoneHost):
 
     def live_sleep_loop(self, now: datetime, *, gated_steps: int) -> Any:
         return self._c._v4_live_sleep_loop(now, gated_steps=gated_steps)
-
-    @property
-    def plans_from_two_sources(self) -> bool:
-        """A second thermostat's own model plans one of the modes (Issue #1546)."""
-        return self._c._source_router() is not None
-
-    async def planning_display_run(
-        self, model: dict[str, Any], predictions: Any, run: Callable[..., Any], kwargs: Mapping[str, Any]
-    ) -> Any:
-        """The forecast to show: ``predictions``, or a run of the model that plans."""
-        return await self._c._planning_display_run(model, predictions, run, kwargs)
 
     def hourly_until(self, now: datetime) -> str | None:
         """Where the real hourly weather forecast ends."""
@@ -233,7 +209,7 @@ class EmitterLive(ZonePart):
 
         The check-and-set of ``fit_running`` happens on the event loop, so two emitter fits never overlap; the
         fit itself waits for the domain-wide fit lock (one fit at a time across v4 and emitter fits, every zone)."""
-        if self.host.closing:
+        if self.host.latched:
             return False  # no worker is started once Home Assistant is stopping
         if not self.active() or self.store is None:
             return False
@@ -283,18 +259,18 @@ class EmitterLive(ZonePart):
         started = _monotonic()
         store = self._files
         try:
-            with log_capture.zone_scope(self.host.zone_label):
+            with log_capture.zone_scope(self.host.label):
                 now = dt_util.now()
                 store.fit_attempt_at = now.isoformat()  # before any work: a restart does not refit at once
                 store.dirty = True
                 await self.host.executor_job(store.save)
-                node = self.host.fit_nodes()
+                node = self.host.fit_node_inputs()
                 async with self.host.fit_lock():
                     model_dict, seconds, fit_line = await self.host.process_job(
                         "emitter_fit",
                         functools.partial(
                             emitter_shadow.fit_job_payload,
-                            chart_entries=self.host.chart_log.raw_entries(),
+                            chart_entries=self.host.chart_rows(),
                             snapshots_fn=self.host.forecast_archive.get_snapshots,
                             raw_snapshots_fn=self.host.forecast_archive.get_snapshots_raw,
                             chart_window_fn=self.host.chart_log.rows_between,
@@ -307,7 +283,7 @@ class EmitterLive(ZonePart):
                         ),
                         WORKER_TIMEOUT_EMITTER_FIT_S,
                     )
-                if self.host.unloaded:
+                if self.host.shut_down:
                     return  # unloaded while fitting: drop the result
                 previous = store.model
                 usable_before = isinstance(previous, dict) and previous.get("confidence", "none") != "none"
@@ -346,7 +322,7 @@ class EmitterLive(ZonePart):
             _LOGGER.warning(
                 "emitter fit (%s) failed; keeping the previous model (v4 is unaffected)", reason, exc_info=True
             )
-            if not self.host.unloaded:
+            if not self.host.shut_down:
                 try:
                     await self.host.executor_job(store.save)
                 except Exception:  # noqa: BLE001 - save() never raises; this only guards a closing executor
@@ -376,7 +352,7 @@ class EmitterLive(ZonePart):
                 _LOGGER.debug("emitter shadow cycle failed again", exc_info=True)
 
     async def _shadow_cycle_impl(self) -> None:
-        if self.host.unloaded:
+        if self.host.shut_down:
             return
         store = self.store
         archive = self.archive
@@ -451,12 +427,12 @@ class EmitterLive(ZonePart):
         )
         # Issue #1546 (part 2): the filter states and the archive stay the main model's own; the planning source's
         # forecast (the chart, the "Next 24 hours" plan) is a second run from the same start, shown only.
-        two = self.host.plans_from_two_sources
+        two = self.host.sources.router is not None
         shown_loop = self.host.live_sleep_loop(now, gated_steps=held) if sleep_time and two else None  # a fresh one
-        shown = await self.host.planning_display_run(
+        shown = await self.host.source_learning.async_display_run(
             model_dict, predictions, emitter_shadow.run_cycle, {**run_kwargs, "sleep_loop": shown_loop}
         )
-        if self.host.unloaded or store.model is not model_dict:
+        if self.host.shut_down or store.model is not model_dict:
             return  # unloaded, or a refit replaced the model meanwhile: these filter states belong to the old one
         store.mass_f, store.emitter_f, store.state_at = new_mass, new_emitter, now.isoformat()
         store.dirty = True
@@ -594,7 +570,7 @@ class EmitterLive(ZonePart):
                 exc_info=True,
             )
             return
-        if self.host.unloaded or not predictions or not cycle["inputs"]:
+        if self.host.shut_down or not predictions or not cycle["inputs"]:
             return
         self.control_future = {"at": now.isoformat(), "predictions": predictions}
         _LOGGER.debug(
@@ -614,7 +590,7 @@ class EmitterLive(ZonePart):
                 functools.partial(
                     emitter_scores.compute_scores,
                     now=now,
-                    chart_rows=self.host.chart_log.raw_entries(),
+                    chart_rows=self.host.chart_rows(),
                     emitter_archive=self.archive,
                     v4_archive=v4_archive,
                 )

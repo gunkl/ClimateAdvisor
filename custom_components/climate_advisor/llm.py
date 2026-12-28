@@ -768,7 +768,7 @@ def _feature_states(
     climate = config.get("climate_entity")
     second = second_source_of(config, climate if isinstance(climate, str) else "", CONF_SECOND_CLIMATE_ENTITY)
     if second is not None:
-        use = _read(coordinator, "heat_source_setting")
+        use = _read(getattr(coordinator, "sources", None), "heat_source_setting")
         policy = normalize_backup_takeover(config.get(CONF_BACKUP_TAKEOVER))
         out["heat_source"] = {
             "use": _entity_text(texts, "select.heat_source.state", str(use)) if use else None,
@@ -943,7 +943,7 @@ def _away_off(
         # completely off: never started; ``unprotected``: what nothing in the zone can do now. A side a thermostat
         # restarts for is protected, but only while Home Assistant runs: said apart, as the warning triangle does.
         roles = view["roles"]
-        exposure = _read(coordinator, "away_off_exposure")
+        exposure = _read(getattr(coordinator, "away_off", None), "exposure")
         needs_ha = exposure[1] if exposure else []
         sides = {"heat": "freezing", "cool": "overheating"}
         out["never_started"] = [r for r, e in zip(roles, view["sources_off"], strict=False) if e in view["full_off"]]
@@ -969,11 +969,11 @@ def _away_off(
 
 
 def _outage(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
-    """Issue #1983: the backup takeover right now (``coordinator.source_outage_view``) in the zone's unit: which
+    """Issue #1983: the backup takeover right now (``coordinator.sources.outage_view``) in the zone's unit: which
     thermostat stopped responding, the one held, the state (``confirming`` / ``held`` / ``taken_over``), when it takes
     over (Right away) and the room temperatures that would start it. ``switching_back``: it is responding again and gets
     its job back at ``switches_back_at``. None when nothing is out."""
-    view = _read(coordinator, "source_outage_view")
+    view = _read(getattr(coordinator, "sources", None), "outage_view")
     if not isinstance(view, dict):
         return None
     if view.get("state") == "switching_back":

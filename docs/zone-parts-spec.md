@@ -108,8 +108,9 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | Start early | `early` |
 | Arrival window | `arrival` |
 | Fireplace | `fireplace` |
+| Heat sources and backup | `sources`, `source_learning`, `away_off` |
 | Heating-run recording and the rates learned from it | `cycles` |
 | Radiator / underfloor: model, watched runs, early stop, overshoot limiter's 5-minute check | `emitter` |
-| Heat sources and backup, time-of-use | moving, in this order |
+| Time-of-use | moving |
 | Awake schedule, blower balancing, comfort periods, linked zones, room steering | own modules; switch to `ZonePart` when next worked on |
 | Status text, v3 learning, forecast, chart, occupancy, fan remote, incident watch | in the coordinator |

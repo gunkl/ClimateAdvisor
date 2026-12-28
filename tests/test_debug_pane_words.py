@@ -94,6 +94,7 @@ class TestDecisionRates:
 
     def _rows(self, monkeypatch, *, primary: str, ready: bool) -> dict:
         coord = SimpleNamespace(config={"primary_engine": primary, "temp_unit": "fahrenheit"}, _thermal_model=self._V3)
+        coord.sources = SimpleNamespace(router=None)  # one thermostat
         coord.control_thermal_model = lambda base: ClimateAdvisorCoordinator.control_thermal_model(coord, base)
         # Issue #1512: decision_rates_summary also appends the cycle model's rows (real method, no learning on the stub)
         coord.cycles = CycleRecordingLive(coord)

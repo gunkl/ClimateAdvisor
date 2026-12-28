@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.0.139"
+VERSION = "1.0.140"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -222,7 +222,7 @@ DEFAULT_MANUAL_GRACE_SECONDS = 1800  # 30 minutes
 DEFAULT_AUTOMATION_GRACE_SECONDS = 300  # 5 minutes
 DEFAULT_WELCOME_HOME_DEBOUNCE_SECONDS = 3600  # 60 minutes
 DEFAULT_OVERRIDE_CONFIRM_SECONDS = 600  # 10 minutes
-OCCUPANCY_SETBACK_MINUTES = 15
+OCCUPANCY_SETBACK_MINUTES = 15  # the default of ``away_delay_minutes`` (Issue #1985)
 # Issue #1739: a change to the home/vacation/guest toggle must hold this long before it moves the occupancy mode.
 # Toggles shared with HomeKit glitch (a brief flip, a drop to unavailable); acting on those sent a "Welcome home!"
 # during vacation. Not a user setting: a real arrival or departure simply takes effect this much later.
@@ -627,6 +627,10 @@ CONF_AWAKE_SCHEDULE_ENTITY = "awake_schedule_entity"
 CONF_ARRIVAL_GRACE_MINUTES = "arrival_grace_minutes"
 DEFAULT_ARRIVAL_GRACE_MINUTES = 15
 MAX_ARRIVAL_GRACE_MINUTES = 120
+# Issue #1985: how long after everyone leaves the Away temperatures (or Off) start; Vacation starts at once.
+CONF_AWAY_DELAY_MINUTES = "away_delay_minutes"
+MIN_AWAY_DELAY_MINUTES = 1
+MAX_AWAY_DELAY_MINUTES = 120
 # "Start early": be at the comfort temperature by that wake-up instead of starting then. Off by default.
 CONF_AWAKE_START_EARLY = "awake_start_early"
 # Issue #1914: mechanical ventilation (ERV / HRV) as an input. Any on/off entity; Climate Advisor never commands it.
@@ -1362,7 +1366,9 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             "safe temperature, so pipes can freeze in winter and the house can overheat in summer. It ends when "
             "someone is home or an arrival window begins. Off, restarts past a safe temperature: really off, and "
             "started again only when the room passes your lowest or highest safe temperature. That needs Home "
-            "Assistant: if it or Wi-Fi is down, nothing protects the home from freezing or overheating."
+            "Assistant: if it or Wi-Fi is down, nothing protects the home from freezing or overheating. If a heat "
+            "pump keeps starting and stopping while you are away, choose an option that restarts past a safe "
+            "temperature."
         ),
         "category": "occupancy",
         "default": "setback",
@@ -2013,6 +2019,14 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
             "Wake-up Time and Bedtime, which are turned off. Hours left empty are night, with your sleep temperatures."
         ),
         "category": "schedule",
+    },
+    CONF_AWAY_DELAY_MINUTES: {
+        "label": "Delay After Leaving",
+        "description": (
+            "Minutes to wait after everyone leaves before the Away temperatures, or Off, start. Coming back sooner "
+            "changes nothing. Vacation starts at once. A new value counts from the next time everyone leaves."
+        ),
+        "category": "occupancy",
     },
     CONF_ARRIVAL_GRACE_MINUTES: {
         "label": "Arrival Window Grace",
@@ -3165,6 +3179,7 @@ _METADATA_DEFAULTS: dict[str, Any] = {
     "indoor_temp_source": TEMP_SOURCE_CLIMATE_FALLBACK,
     "sensor_polarity_inverted": False,
     CONF_AWAKE_START_EARLY: False,
+    CONF_AWAY_DELAY_MINUTES: OCCUPANCY_SETBACK_MINUTES,
     CONF_ARRIVAL_GRACE_MINUTES: DEFAULT_ARRIVAL_GRACE_MINUTES,
     "manual_grace_notify": False,
     "automation_grace_notify": True,

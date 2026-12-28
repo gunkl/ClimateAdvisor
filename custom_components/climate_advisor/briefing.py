@@ -533,6 +533,7 @@ def generate_briefing_msg(
     sleep_time: time,
     learning_suggestions: list[str | i18n.Msg] | None = None,
     debounce_seconds: int = DEFAULT_SENSOR_DEBOUNCE_SECONDS,
+    away_delay: int = OCCUPANCY_SETBACK_MINUTES,
     manual_grace_seconds: int = DEFAULT_MANUAL_GRACE_SECONDS,
     automation_grace_seconds: int = DEFAULT_AUTOMATION_GRACE_SECONDS,
     grace_active: bool = False,
@@ -878,6 +879,7 @@ def generate_briefing_msg(
         temp_unit=temp_unit,
         automation_overridden=automation_overridden,
         facts=facts,
+        away_delay=away_delay,
     )
     fresh_air = _fresh_air_msg(c, facts, debounce_seconds, temp_unit=temp_unit)
 
@@ -1776,6 +1778,7 @@ def _leaving_home_msg(
     temp_unit: str = FAHRENHEIT,
     automation_overridden: bool = False,
     facts: _BriefingFacts | None = None,
+    away_delay: int = OCCUPANCY_SETBACK_MINUTES,
 ) -> i18n.Msg:
     """Conversational section about what happens when they leave.
 
@@ -1827,18 +1830,18 @@ def _leaving_home_msg(
     if c.hvac_mode == "cool":
         return Msg(
             "briefing.leaving.home_cool",
-            minutes=OCCUPANCY_SETBACK_MINUTES,
+            minutes=away_delay,
             target=i18n.Temp(setback_cool, temp_unit),
         )
     if c.hvac_mode == "heat":
         return Msg(
             "briefing.leaving.home_heat",
-            minutes=OCCUPANCY_SETBACK_MINUTES,
+            minutes=away_delay,
             target=i18n.Temp(setback_heat, temp_unit),
         )
     return Msg(
         "briefing.leaving.home_band",
-        minutes=OCCUPANCY_SETBACK_MINUTES,
+        minutes=away_delay,
         band=_band_msg(setback_heat, setback_cool, temp_unit),
     )
 

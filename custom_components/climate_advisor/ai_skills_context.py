@@ -1680,6 +1680,7 @@ async def build_config_context(hass: Any, coordinator: Any, **kwargs: Any) -> st
             f"  awake_schedule:  {cfg.get('awake_schedule_entity') or 'none (the same times every day)'}",
             *_awake_schedule_lines(coordinator),
             f"  awake_start_early: {cfg.get('awake_start_early', False)}",
+            f"  away_delay_minutes: {cfg.get('away_delay_minutes', 15)}",
             f"  arrival_grace_minutes: {cfg.get('arrival_grace_minutes', 15)}",
             f"  briefing_time:   {cfg.get('briefing_time', 'unknown')}",
             f"  ai_enabled:      {cfg.get('ai_enabled', 'unknown')}",

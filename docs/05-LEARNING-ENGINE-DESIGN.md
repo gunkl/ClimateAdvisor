@@ -83,7 +83,7 @@ Suggestions are generated when `generate_suggestions()` is called (typically dur
 
 **Detection:** More than 5 departures of 30–45 minutes in 14 days.
 **Suggestion (advice):** "If coming home to a cooler or warmer house bothers you, set milder away temperatures in Settings."
-**If accepted ("Got it"):** nothing changes (Issue #1652). The 15-minute delay is the constant `OCCUPANCY_SETBACK_MINUTES`, not a setting; the old text offered to shorten it to 5 minutes and accepting set `occupancy_setback_minutes`, which nothing read.
+**If accepted ("Got it"):** nothing changes (Issue #1652). The delay is a setting since 1.0.140 (`away_delay_minutes`, 15 by default), changed only by the occupant; the old text offered to shorten it to 5 minutes and accepting set `occupancy_setback_minutes`, which nothing read.
 **Insight:** The 15-minute delay means the setback barely takes effect before the person returns.
 
 ### Pattern: Humid Cooling With Humid Overcool Off (Issue #1695)

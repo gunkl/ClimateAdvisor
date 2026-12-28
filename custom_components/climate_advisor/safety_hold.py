@@ -43,6 +43,12 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
+from .const import (
+    CONF_AWAY_DELAY_MINUTES,
+    MAX_AWAY_DELAY_MINUTES,
+    MIN_AWAY_DELAY_MINUTES,
+    OCCUPANCY_SETBACK_MINUTES,
+)
 from .source_router import HOLD_AWAY_OFF, HOLD_FULL_OFF, SOURCE_FAILOVER_CONFIRM_S, ReleaseLimit, SourceView
 from .time_utils import seconds_since
 
@@ -69,6 +75,7 @@ __all__ = [
     "RESTART_UNREAD",
     "RestartState",
     "SafetyHold",
+    "away_delay_minutes",
     "away_off_hold",
     "away_off_source_modes",
     "away_off_sources",
@@ -244,6 +251,16 @@ def held_active_edge(hold: SafetyHold | None, day_mode: str | None, fallback: st
     if hold is None or not (hold.heat or hold.cool):
         return fallback
     return "ceiling" if day_mode == "cool" else "floor"
+
+
+def away_delay_minutes(config: Mapping[str, Any]) -> int:
+    """Minutes between everyone leaving and the Away temperatures (or Off): the one reader of the setting. A missing
+    or unusable value is the default; Vacation never waits."""
+    try:
+        minutes = round(float(config.get(CONF_AWAY_DELAY_MINUTES, OCCUPANCY_SETBACK_MINUTES)))
+    except TypeError, ValueError, OverflowError:
+        return OCCUPANCY_SETBACK_MINUTES
+    return min(MAX_AWAY_DELAY_MINUTES, max(MIN_AWAY_DELAY_MINUTES, minutes))
 
 
 def away_strategy(config: Mapping[str, Any], key: str) -> str:

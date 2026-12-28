@@ -3,6 +3,19 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.0.140] — 2026-12-28
+
+### Added
+- **#1985: choose how long Climate Advisor waits after everyone leaves.** **Delay After Leaving**, in Configure > Occupancy, is 15 minutes unless you change it, from 1 to 120.
+- **#1985: the chart shows when a thermostat that is off will start again.** With the choices that restart past a safe temperature, dashed lines show the temperatures it restarts at. Before, that part of the chart was empty.
+
+### Changed
+- **#1985: a hint for heat pumps that keep starting and stopping while you're away.** The setting and the documentation now point to the choices that restart past a safe temperature, and say what they don't protect against.
+
+### Fixed
+- **#1985: times under the chart are exact on the longer views.** They showed only the hour, so a mark at 8:33 PM read "8 PM".
+- **#1985: two chart notes are translated.** "Linked zone change" and "heating output change" always appeared in English.
+
 ## [1.0.139] — 2026-12-27
 
 ### Fixed

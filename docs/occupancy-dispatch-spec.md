@@ -7,7 +7,7 @@
 | Question | Short answer | Full answer |
 |---|---|---|
 | What is the priority order when multiple toggles are ON simultaneously? | GUEST beats VACATION beats HOME/AWAY. Guest+vacation ON simultaneously resolves to GUEST (full comfort, no deep setback). | [Priority Resolution](#priority-resolution) |
-| What triggers the 15-minute grace timer and what cancels it? | Any transition into AWAY mode starts the timer. Any subsequent toggle change to HOME, GUEST, or VACATION cancels it before setback fires. While it runs no other path (the 30-minute cycle, bedtime, pre-cool, a time-of-use start) sends the setback (`_away_setback_pending`, Issue #1433). | [State Transitions](#state-transitions) |
+| What triggers the away timer (`away_delay_minutes`, 15 minutes by default) and what cancels it? | Any transition into AWAY mode starts the timer. Any subsequent toggle change to HOME, GUEST, or VACATION cancels it before setback fires. While it runs no other path (the 30-minute cycle, bedtime, pre-cool, a time-of-use start) sends the setback (`_away_setback_pending`, Issue #1433). | [State Transitions](#state-transitions) |
 | What does arriving home do while a manual override, an unconfirmed change, a door pause or an open window is in effect? | `handle_occupancy_home()` never clears `_manual_override_active`, and (Issue #1050) it no longer forces comfort over it either: the restore is deferred (`occupancy_restore_deferred`) and the push says comfort resumes once the reason clears. Nat-vent/WHF ownership is not a hold. | [`handle_occupancy_home()`](#handlers) |
 | Does leaving home clear a manual override? | Yes. `handle_occupancy_away()` / `handle_occupancy_vacation()` clear a confirmed manual override, and since Issue #1050 also cancel an unconfirmed (confirm-pending) change, then apply the setback. A door pause still suppresses the setback and clears nothing. | [Manual Override Interaction](#manual-override-interaction) |
 | What setback temperature does VACATION mode apply vs AWAY? | The optional `vacation_heat`/`vacation_cool` (Options → Temperature Setpoints, Issue #1347) when set; otherwise VACATION adds an extra 3°F beyond AWAY: heat target drops an additional `VACATION_SETBACK_EXTRA`, cool target rises an additional `VACATION_SETBACK_EXTRA`. Each side falls back on its own; one resolver, `setpoint_combinations.vacation_edges()`. | [Setback Temperature Formulas](#setback-temperature-formulas) |
@@ -42,7 +42,7 @@ This spec covers the occupancy toggle listener, mode priority resolution, state-
 | Constant | Value | Meaning |
 |---|---|---|
 | `OCCUPANCY_HOME` | `"home"` | Normal occupied — full comfort temperatures |
-| `OCCUPANCY_AWAY` | `"away"` | Temporarily absent — energy setback after 15-minute grace |
+| `OCCUPANCY_AWAY` | `"away"` | Temporarily absent — energy setback after `away_delay_minutes` (default 15) |
 | `OCCUPANCY_VACATION` | `"vacation"` | Extended absence — deep setback (the vacation setpoints, else 3°F beyond AWAY), no grace delay |
 | `OCCUPANCY_GUEST` | `"guest"` | Guests present — comfort same as HOME; routed through `handle_occupancy_home()` |
 

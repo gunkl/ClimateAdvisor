@@ -31,7 +31,7 @@
 **Files:**
 - `custom_components/climate_advisor/fan_status.py` — `parse_remote_timer_event()`, the single source of truth for the event-token → hours mapping; `parse_remote_speed_event()` (Issue #519), the sibling for the speed-token family
 - `custom_components/climate_advisor/const.py` — `CONF_FAN_REMOTE_ENTITY`, `REMOTE_TIMER_EVENT_HOURS`; `REMOTE_SPEED_TOKENS`, `REMOTE_BURST_WINDOW_SECONDS`, `REMOTE_SPEED_SENSOR_OBJECT_ID_HINTS` (Issue #519); `REMOTE_EVENT_MAX_AGE_SECONDS`, `REMOTE_CONFIRM_SECONDS` (Issue #1198)
-- `custom_components/climate_advisor/fan_remote_live.py` — subscription (`async_start`) + `fan_remote.async_remote_changed()` dispatch handler; `fan_remote._last_event_ts` (Issue #495 stale-event dedup); `_PendingFanRemoteBurst`, `fan_remote._arm_burst()`/`fan_remote.cancel_burst()`/`fan_remote._async_flush_burst()` (Issue #519 burst combining + classification); `fan_remote._event_age_seconds()`, `fan_remote._defer_press()`/`fan_remote._async_confirm_press()`/`fan_remote.apply_press()` (Issue #1198 stale-timestamp rejection + fan-confirmation gate); `fan_remote._speed_sensor()`/`fan_remote.speed()` (Issue #519 ambient sensor discovery); `fan.is_recent_command()` echo guard at ingestion (Issue #567)
+- `custom_components/climate_advisor/fan_remote_live.py` — subscription (`async_start`) + `fan_remote.async_remote_changed()` dispatch handler; `fan_remote._last_event_ts` (Issue #495 stale-event dedup); `PendingPress`, `fan_remote._arm_burst()`/`fan_remote.cancel_burst()`/`fan_remote._async_flush_burst()` (Issue #519 burst combining + classification); `fan_remote._event_age_seconds()`, `fan_remote._defer_press()`/`fan_remote._async_confirm_press()`/`fan_remote.apply_press()` (Issue #1198 stale-timestamp rejection + fan-confirmation gate); `fan_remote._speed_sensor()`/`fan_remote.speed()` (Issue #519 ambient sensor discovery); `fan.is_recent_command()` echo guard at ingestion (Issue #567)
 - `custom_components/climate_advisor/ai_skills_context.py` — `_render_fan_cancel()` branches on the `fan_cancel` event's `trigger` field so CA's own drift-reconciliation self-correction (`physical_drift_correction`) doesn't render as "user turned off" (Issue #567)
 - `custom_components/climate_advisor/automation.py` — `handle_fan_manual_override(duration_override=..., is_remote_event=..., remote_speed=...)`, `_start_grace_period(duration_override=...)`, the suppression WARNING at `_deactivate_fan()` and `fan_thermostat_check()`, `_suppress_hvac_for_whf()`/`_release_whf_and_reclassify()` (Issue #495 HVAC suppression + reclassify-on-exit); `handle_fan_speed_observed()` (Issue #519 comfort-only path)
 - `custom_components/climate_advisor/api.py` + `custom_components/climate_advisor/frontend/index.html` — `fan_remote_speed` status field + dashboard display (Issue #519)
@@ -156,7 +156,7 @@ transmits the two fields as **separate packets moments apart**, not simultaneous
 apply two independent decisions for what the user experienced as one action — two grace
 periods, two HVAC-suppression schedules.
 
-`coordinator.py` accumulates speed/timer events into a `_PendingFanRemoteBurst` and flushes
+`fan_remote_live.py` accumulates speed/timer events into a `PendingPress` and flushes
 exactly once, `REMOTE_BURST_WINDOW_SECONDS` (default 1.5s) after the last related event:
 
 - Each new speed/timer event within the window re-arms the timer (extends, doesn't

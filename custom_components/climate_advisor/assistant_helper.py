@@ -923,10 +923,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 note="How long to wait after everyone leaves, 15 minutes unless changed. Vacation starts at once.",
             ),
             GuideStep(
-                note="If a heat pump or AC keeps starting and stopping while nobody is home, choose an option that restarts "
-                "past a safe temperature. Plain Off leaves it on at your lowest or highest safe temperature, and "
-                "some units then run in short bursts. The restart needs Home Assistant: while it or Wi-Fi is down, "
-                "nothing protects the home from freezing in winter or overheating in summer. The Status chart shows the temperatures it restarts at as dashed lines."
+                note="If a heat pump or AC keeps starting and stopping while nobody is home, choose an option that "
+                "restarts past a safe temperature. Plain Off leaves it on at your lowest or highest safe temperature, "
+                "and some units then run in short bursts. The restart needs Home Assistant: while it or Wi-Fi is down, "
+                "nothing protects the home from freezing in winter or overheating in summer. The Status chart shows "
+                "the temperatures it restarts at as dashed lines."
             ),
             # Issue #1981
             GuideStep(

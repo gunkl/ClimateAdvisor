@@ -39,7 +39,7 @@ def _build(*, mode: str, window_open: bool = True):
     )
     coordinator._resolved_sensors = ["binary_sensor.window"]
     fake_hass.states.set("binary_sensor.window", FakeState(state="on" if window_open else "off", attributes={}))
-    coordinator._read_live_remote_timer_provenance = lambda: None
+    coordinator.fan_remote.running_timer = lambda: None
     return coordinator, fake_hass, scheduler, event_log
 
 
@@ -146,7 +146,7 @@ class TestCoalescingAfterReconnectOnAColdMorning:
         # The reconnect blip: unavailable, then open again (the coordinator skips the debounce for it).
         fake_hass.states.set("binary_sensor.window", FakeState(state="unavailable", attributes={}))
         fake_hass.states.set("binary_sensor.window", FakeState(state="on", attributes={}))
-        coordinator._read_live_remote_timer_provenance = lambda: None
+        coordinator.fan_remote.running_timer = lambda: None
         coordinator._last_outdoor_temp = 44.4
         coordinator.automation_engine._last_outdoor_temp = 44.4
         if hourly is not None:

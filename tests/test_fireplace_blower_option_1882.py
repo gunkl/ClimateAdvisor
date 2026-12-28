@@ -140,7 +140,7 @@ def test_option_off_the_blower_is_never_run_and_everything_else_of_the_fire_stay
     assert f.fan_modes() == []
     session = f.coord.fireplace._session
     assert not session.blower_on and not f.engine._fireplace_circulating
-    assert f.coord._compute_hvac_fan_status() != "running (fireplace)"
+    assert f.coord.fan.hvac_status() != "running (fireplace)"
     assert not f.events("fireplace_circulation_started")
     # the rest of the fire: the hold, the fan lockout, the heat notices from the fire room, the learning mask
     assert f.setpoints(30)[0] == 62.0 and f.engine.fireplace_hold_active()
@@ -206,7 +206,7 @@ def test_switching_it_on_mid_fire_lets_the_next_step_start_circulation(fires):
     assert f.coord.fireplace.apply_blower_circulation(True) is True
     f.go(56)  # the step the change runs (or at the latest the next 5-minute tick)
     assert f.fan_modes() == ["on"] and f.coord.fireplace._session.blower_on
-    assert f.coord._compute_hvac_fan_status() == "running (fireplace)"
+    assert f.coord.fan.hvac_status() == "running (fireplace)"
 
 
 def test_switching_it_back_on_respects_the_blower_dwell(fires):

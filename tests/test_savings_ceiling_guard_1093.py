@@ -227,7 +227,7 @@ class TestWholeHouseFanHomeFollowsTheSealedState:
 
 
 def _wired_whf_engine(states: dict[str, str | None], *, inverted: bool = False):
-    """A WHF engine whose enforcer snapshot reads the coordinator's REAL ``_whf_sensor_readings`` over a fake
+    """A WHF engine whose enforcer snapshot reads the coordinator's REAL ``whf_safety.sensor_readings`` over a fake
     HA state table (``None`` = entity missing from HA). Every state changed just now and the integration started
     10 s ago, so a dark sensor is inside the enforcer's 60 s grace (the past-the-grace case is pinned in
     tests/test_unreadable_sensors_1181.py)."""
@@ -237,7 +237,7 @@ def _wired_whf_engine(states: dict[str, str | None], *, inverted: bool = False):
     coord = object.__new__(coordinator_cls)
     coord.config = {"sensor_polarity_inverted": inverted}
     coord._resolved_sensors = list(states)
-    coord._whf_safety_started_at = now - timedelta(seconds=10)
+    coord.whf_safety._started_at = now - timedelta(seconds=10)
 
     def _get(entity_id):
         raw = states[entity_id]
@@ -250,7 +250,7 @@ def _wired_whf_engine(states: dict[str, str | None], *, inverted: bool = False):
 
     def _readings():
         with patch.object(coordinator_mod.dt_util, "utcnow", return_value=now):
-            return coord._whf_sensor_readings()[0]
+            return coord.whf_safety.sensor_readings()[0]
 
     coord.hass = MagicMock()
     coord.hass.states.get = _get

@@ -181,7 +181,7 @@ def _make_obs_coord(
         return_value=IndoorTempReading(indoor_temp, "climate.test", indoor_temp)
     )
     coord._any_sensor_open = MagicMock(return_value=any_sensor_open)
-    coord._fan_physically_running = MagicMock(return_value=fan_active if fan_running is None else fan_running)
+    coord.fan.physically_running = MagicMock(return_value=fan_active if fan_running is None else fan_running)
     coord._async_save_state = AsyncMock()
 
     def _get_current_sample(elapsed: float) -> dict:

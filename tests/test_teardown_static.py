@@ -145,7 +145,7 @@ def test_every_service_call_is_behind_the_shutdown_latch():
 
 # --- T7c (Issue #1108): every command site honours observe-only mode -----------------------
 
-_OBSERVE_ONLY_MARKERS = {"dry_run", "_automation_enabled"}
+_OBSERVE_ONLY_MARKERS = {"dry_run", "_automation_enabled", "automation_on"}  # automation_on: a zone part's reading
 
 
 def _checks_observe_only(fn: ast.AST) -> bool:
@@ -233,18 +233,18 @@ _BARE_TASK_RATCHET = {
     ("automation.py", "on_fan_turned_off"): 1,
     ("automation.py", "start_override_confirmation"): 1,
     ("coordinator.py", "_async_door_window_changed"): 2,
-    ("coordinator.py", "_async_fan_entity_changed"): 1,
+    ("fan_live.py", "async_entity_changed"): 1,
     ("coordinator.py", "_async_indoor_temp_changed"): 1,
     ("coordinator.py", "_async_outdoor_temp_changed"): 1,
     ("coordinator.py", "_async_thermostat_changed"): 1,
     ("coordinator.py", "_build_production_automation_callbacks"): 1,
-    ("coordinator.py", "_burst_window_elapsed"): 1,
+    ("fan_remote_live.py", "_burst_window_elapsed"): 1,
     ("coordinator.py", "_debounce_expired"): 1,
     ("coordinator.py", "_do_debounce"): 1,
     ("coordinator.py", "_do_startup_coalesce"): 1,
     ("coordinator.py", "_notify_in_background"): 1,
     ("coordinator.py", "_occupancy_away_timer_expired"): 1,
-    ("coordinator.py", "_on_post_grace_fan_check"): 1,
+    ("fan_live.py", "on_grace_ended"): 1,
     ("coordinator.py", "_on_startup_coalesce_timer"): 1,
     ("coordinator.py", "_schedule_retry"): 1,
     ("coordinator.py", "_update_comfort_stall"): 2,

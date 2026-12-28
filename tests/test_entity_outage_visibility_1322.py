@@ -75,7 +75,7 @@ class TestActivityRows:
         coord = _make_coordinator(config)
         _states(coord, {"weather.home": "sunny", "climate.thermostat": "unavailable"})
         coord._sensor_last_readings = lambda: {}
-        coord._get_fan_physical_state = lambda: None
+        coord.fan.physical_state = lambda: None
         coord._run_entity_health_check()
         _states(coord, {"weather.home": "sunny", "climate.thermostat": "heat", "binary_sensor.front_door": "off"})
         coord._run_entity_health_check()

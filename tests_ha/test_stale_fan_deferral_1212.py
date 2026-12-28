@@ -243,7 +243,7 @@ async def test_whf_card_has_no_pending_suffix_after_an_abandoned_activation(make
     house = await _house(make_house, "whf", caplog)
     await _f3_activation_deferred_then_window_closed(house, "whf")
 
-    status = house.coordinator._compute_whf_status()
+    status = house.coordinator.fan.whf_status()
 
     assert "pending" not in status, f"stale pending suffix on the WHF status card: {status!r}"
 
@@ -252,6 +252,6 @@ async def test_whf_card_has_no_pending_suffix_after_an_abandoned_stop(make_house
     house = await _house(make_house, "whf", caplog)
     await _f4_stop_deferred_then_occupant_off(house, "whf")
 
-    status = house.coordinator._compute_whf_status()
+    status = house.coordinator.fan.whf_status()
 
     assert "pending" not in status, f"stale pending suffix on the WHF status card: {status!r}"

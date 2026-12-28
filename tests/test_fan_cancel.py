@@ -4,9 +4,9 @@ Covers:
 - _fan_cancel_in_this_event suppresses setpoint-override grace (Fix A)
 - Direction-aware dispatch: fan on→auto routes to on_fan_turned_off(); auto→on routes to
   handle_fan_manual_override() (Fix B)
-- _async_fan_entity_changed: off routes to on_fan_turned_off(); on routes to
+- fan.async_entity_changed: off routes to on_fan_turned_off(); on routes to
   handle_fan_manual_override() (Fix C)
-- _async_post_grace_fan_reconcile: reconciles untracked fan after grace, skips during HVAC
+- fan._async_reconcile_after_grace: reconciles untracked fan after grace, skips during HVAC
   active cycle (Fix D)
 
 Coordinator infrastructure note: ClimateAdvisorCoordinator cannot be instantiated without a
@@ -38,8 +38,10 @@ def _frozen_now_value():
     return datetime(2026, 6, 28, 8, 0, 0)
 
 
+from custom_components.climate_advisor import fan_live  # noqa: E402
 from custom_components.climate_advisor.automation import AutomationEngine  # noqa: E402
 from custom_components.climate_advisor.const import CONF_FAN_MODE, FAN_MODE_WHOLE_HOUSE  # noqa: E402
+from tests.helpers.fan_parts import attach_fan_parts  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -86,7 +88,7 @@ def _make_fake_event(old_state, new_state, context: Any = None) -> MagicMock:
 
     ``context`` (Issue #482): pass a fake Context-like object (anything with
     ``.id``/``.parent_id``) to exercise the event.context provenance check in
-    ``_async_fan_entity_changed()``. Defaults to None to match a genuine external
+    ``fan.async_entity_changed()``. Defaults to None to match a genuine external
     state change (no CA attribution available) — the pre-#482 behavior.
     """
     ev = MagicMock()
@@ -122,15 +124,17 @@ def _make_coordinator_stub(config: dict | None = None) -> MagicMock:
     hass.async_create_task = MagicMock(side_effect=_consume_coroutine)
 
     coord = MagicMock()
-    coord._fan_remote_confirm_burst = None  # Issue #1198: no remote press awaiting the fan
+    attach_fan_parts(coord)
+    coord.fan_remote._pending_press = None  # Issue #1198: no remote press awaiting the fan
     coord.hass = hass
     coord.config = config
     coord.automation_engine = _make_mock_engine()
     coord._any_sensor_open = MagicMock(return_value=False)
     coord._get_indoor_temp = MagicMock(return_value=71.0)
     coord._last_outdoor_temp = 57.0
-    coord._fan_state_entity_unavailable_warned = False
-    # Issue #491: _async_fan_entity_changed now calls the real
+    coord.fan._state_entity_warned = False
+    coord.fan.state_feedback = MagicMock(return_value=True)
+    # Issue #491: fan.async_entity_changed now calls the real
     # _suppress_during_startup_coalescing() guard; coord being a bare MagicMock would
     # otherwise return a truthy MagicMock and silently suppress every dispatch test
     # below. These tests exercise post-coalescing (normal) dispatch behavior.
@@ -223,7 +227,7 @@ class TestFanCancelCoordinator:
     """Coordinator-level fan-cancel logic (Issue #359)."""
 
     def test_post_grace_reconcile_calls_reconcile_when_fan_running(self):
-        """_async_post_grace_fan_reconcile calls reconcile_fan_on_startup when fan_mode=on.
+        """fan._async_reconcile_after_grace calls reconcile_fan_on_startup when fan_mode=on.
 
         Fix D: after grace expires, check if fan is still running and reconcile if needed.
         """
@@ -234,15 +238,14 @@ class TestFanCancelCoordinator:
         climate_state = _make_fake_state("off", {"fan_mode": "on", "hvac_action": "idle"})
         coord.hass.states.get = MagicMock(return_value=climate_state)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_post_grace_fan_reconcile, coord)
+        method = coord.fan._async_reconcile_after_grace
 
         asyncio.run(method())
 
         ae.reconcile_fan_on_startup.assert_awaited_once()
 
     def test_post_grace_reconcile_skips_when_hvac_heating(self):
-        """_async_post_grace_fan_reconcile skips reconcile when hvac_action=heating.
+        """fan._async_reconcile_after_grace skips reconcile when hvac_action=heating.
 
         The fan is the thermostat's blower during a heat cycle — not an untracked ext fan.
         """
@@ -253,15 +256,14 @@ class TestFanCancelCoordinator:
         climate_state = _make_fake_state("heat", {"fan_mode": "on", "hvac_action": "heating"})
         coord.hass.states.get = MagicMock(return_value=climate_state)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_post_grace_fan_reconcile, coord)
+        method = coord.fan._async_reconcile_after_grace
 
         asyncio.run(method())
 
         ae.reconcile_fan_on_startup.assert_not_awaited()
 
     def test_post_grace_reconcile_skips_when_hvac_cooling(self):
-        """_async_post_grace_fan_reconcile skips reconcile when hvac_action=cooling."""
+        """fan._async_reconcile_after_grace skips reconcile when hvac_action=cooling."""
         coord = _make_coordinator_stub()
         ae = coord.automation_engine
         ae.reconcile_fan_on_startup = AsyncMock()
@@ -269,8 +271,7 @@ class TestFanCancelCoordinator:
         climate_state = _make_fake_state("cool", {"fan_mode": "on", "hvac_action": "cooling"})
         coord.hass.states.get = MagicMock(return_value=climate_state)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_post_grace_fan_reconcile, coord)
+        method = coord.fan._async_reconcile_after_grace
 
         asyncio.run(method())
 
@@ -303,15 +304,11 @@ class TestFanCancelCoordinator:
         climate_state = _make_fake_state("auto", {"fan_mode": "auto", "hvac_action": "idle"})
         coord.hass.states.get = MagicMock(return_value=climate_state)
         # Real WHF ground truth: physically running, even though the thermostat shows nothing.
-        coord._get_fan_physical_state = MagicMock(return_value=True)
+        coord.fan.physical_state = MagicMock(return_value=True)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
         # Bind the REAL archetype-aware helper too (not just the method under test) — this is
         # the exact helper the fix routes the outer gate through.
-        coord._derive_thermostat_fan_running_for_reconcile = types.MethodType(
-            mod.ClimateAdvisorCoordinator._derive_thermostat_fan_running_for_reconcile, coord
-        )
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_post_grace_fan_reconcile, coord)
+        method = coord.fan._async_reconcile_after_grace
 
         asyncio.run(method())
 
@@ -393,7 +390,7 @@ class TestFanCancelCoordinator:
 
 
 class TestFanEntityDirectionDispatch:
-    """Tests for _async_fan_entity_changed direction-aware dispatch (Issue #359 Fix C)."""
+    """Tests for fan.async_entity_changed direction-aware dispatch (Issue #359 Fix C)."""
 
     def test_fan_entity_changed_off_routes_to_on_fan_turned_off(self):
         """Fan entity goes on→off while CA thinks fan is active → on_fan_turned_off() called."""
@@ -402,10 +399,9 @@ class TestFanEntityDirectionDispatch:
         ae._fan_active = True  # CA thinks fan is running
         ae._fan_override_active = False
 
-        coord._is_recent_fan_command = MagicMock(return_value=False)
+        coord.fan.is_recent_command = MagicMock(return_value=False)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("on")
         new_state = _make_fake_state("off")
@@ -423,10 +419,9 @@ class TestFanEntityDirectionDispatch:
         ae._fan_active = False  # CA thinks fan is off
         ae._fan_override_active = False
 
-        coord._is_recent_fan_command = MagicMock(return_value=False)
+        coord.fan.is_recent_command = MagicMock(return_value=False)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("off")
         new_state = _make_fake_state("on")
@@ -444,10 +439,9 @@ class TestFanEntityDirectionDispatch:
         ae._fan_active = False
         ae._fan_command_pending = True
 
-        coord._is_recent_fan_command = MagicMock(return_value=False)
+        coord.fan.is_recent_command = MagicMock(return_value=False)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("off")
         new_state = _make_fake_state("on")
@@ -465,7 +459,7 @@ class TestFanEntityDirectionDispatch:
 
 
 class TestFanEntityContextProvenance:
-    """event.context-based provenance in _async_fan_entity_changed() (Issue #482 Part 2).
+    """event.context-based provenance in fan.async_entity_changed() (Issue #482 Part 2).
 
     Occupant impact: without this, CA can only tell "did I just issue this fan
     command?" via a 30-second timing heuristic and a transient pending flag — both
@@ -474,7 +468,7 @@ class TestFanEntityContextProvenance:
     transition it caused, without waiting on/trusting fragile timing.
 
     Scope actually landed (see automation.py's _call_fan_service_with_context and
-    coordinator.py's _async_fan_entity_changed for the full rationale): a
+    coordinator.py's fan.async_entity_changed for the full rationale): a
     event.context.id/parent_id match is treated as an ADDITIONAL, authoritative
     "yes, this was CA" signal layered on top of (not replacing) the existing
     _fan_command_pending/timing checks — because context propagation through
@@ -495,10 +489,9 @@ class TestFanEntityContextProvenance:
         ae._fan_command_pending = False  # already cleared — context is the ONLY signal here
         ae.fan_command_context_matches = MagicMock(return_value=True)
 
-        coord._is_recent_fan_command = MagicMock(return_value=False)
+        coord.fan.is_recent_command = MagicMock(return_value=False)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("on")
         new_state = _make_fake_state("off")
@@ -519,10 +512,9 @@ class TestFanEntityContextProvenance:
         ae._fan_command_pending = False
         ae.fan_command_context_matches = MagicMock(return_value=True)
 
-        coord._is_recent_fan_command = MagicMock(return_value=False)
+        coord.fan.is_recent_command = MagicMock(return_value=False)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("on")
         new_state = _make_fake_state("off")
@@ -546,10 +538,9 @@ class TestFanEntityContextProvenance:
         ae._fan_command_pending = False
         ae.fan_command_context_matches = MagicMock(return_value=False)  # unrelated to CA's last command
 
-        coord._is_recent_fan_command = MagicMock(return_value=False)
+        coord.fan.is_recent_command = MagicMock(return_value=False)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("off")
         new_state = _make_fake_state("on")
@@ -570,10 +561,9 @@ class TestFanEntityContextProvenance:
         ae._fan_command_pending = False
         ae.fan_command_context_matches = MagicMock(return_value=False)  # CA has never issued a command yet
 
-        coord._is_recent_fan_command = MagicMock(return_value=False)
+        coord.fan.is_recent_command = MagicMock(return_value=False)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("off")
         new_state = _make_fake_state("on")
@@ -596,10 +586,9 @@ class TestFanEntityContextProvenance:
         ae._fan_command_pending = False  # simulates the bookkeeping race from Part 1's investigation
         ae.fan_command_context_matches = MagicMock(return_value=True)
 
-        coord._is_recent_fan_command = MagicMock(return_value=False)
+        coord.fan.is_recent_command = MagicMock(return_value=False)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("on")
         new_state = _make_fake_state("off")
@@ -621,12 +610,11 @@ class TestReleaseReclassifyIsTimerBased:
 
     def _coord(self):
         mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        coord = MagicMock()
-        coord._whf_release_reclassify_cancel = None
+        coord = attach_fan_parts(MagicMock())
         coord.hass = MagicMock()
         coord._zone_scoped_sync = lambda fn: fn
         coord._async_reassert_setpoint_now = MagicMock(return_value="coro")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._on_whf_release_reclassify, coord)
+        method = coord.fan.on_release_reclassify
         return mod, coord, method
 
     def test_arms_a_5s_timer_and_runs_the_reassertion_when_it_fires(self):
@@ -636,7 +624,7 @@ class TestReleaseReclassifyIsTimerBased:
             patch.object(
                 mod, "async_call_later", side_effect=lambda hass, delay, fn: timers.append((delay, fn)) or "h"
             ),
-            patch.object(mod, "callback", side_effect=lambda fn: fn),
+            patch.object(fan_live, "callback", side_effect=lambda fn: fn),
         ):
             method("WHF release")
         assert [d for d, _ in timers] == [5]
@@ -650,9 +638,9 @@ class TestReleaseReclassifyIsTimerBased:
         cancels = []
         with (
             patch.object(mod, "async_call_later", side_effect=lambda h, d, f: lambda: cancels.append(1)),
-            patch.object(mod, "callback", side_effect=lambda fn: fn),
+            patch.object(fan_live, "callback", side_effect=lambda fn: fn),
         ):
             method("a")
-            coord._whf_release_reclassify_cancel = lambda: cancels.append(1)
+            coord.fan._release_cancel = lambda: cancels.append(1)
             method("b")
         assert cancels == [1]

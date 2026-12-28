@@ -23,11 +23,16 @@ if "homeassistant" not in sys.modules:
 
     _install_ha_stubs()
 
-from custom_components.climate_advisor import briefing, i18n  # noqa: E402
+from custom_components.climate_advisor import (  # noqa: E402
+    briefing,
+    i18n,
+    whf_safety_live,  # noqa: E402
+)
 from custom_components.climate_advisor import coordinator as coord_mod  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.learning import DailyRecord, LearningState  # noqa: E402
 from custom_components.climate_advisor.scheduler import TOUPhase  # noqa: E402
+from custom_components.climate_advisor.status_text import fan_status_compound  # noqa: E402
 from custom_components.climate_advisor.time_of_use_live import TimeOfUseLive  # noqa: E402
 from tests.test_tou_away_vacation_coordinator import _build_coordinator as _build_tou_coordinator  # noqa: E402
 
@@ -75,11 +80,11 @@ class TestModuleHelpers:
         assert str(out) == "Open windows at 7 PM"
 
     def test_fan_status_compound_none_is_none(self):
-        assert coord_mod._fan_status_compound(None) is None
+        assert fan_status_compound(None) is None
 
     def test_fan_status_compound_unknown_token_appends_english_notes(self):
         base = coord_mod.CodedText("mystery", None, text="Mystery")
-        out = coord_mod._fan_status_compound(base, rate=i18n.Msg("status.thermostat_notice.use_learned"))
+        out = fan_status_compound(base, rate=i18n.Msg("status.thermostat_notice.use_learned"))
         assert out.code == "mystery"
         assert str(out).startswith("Mystery")
         assert len(str(out)) > len("Mystery")
@@ -95,13 +100,16 @@ class TestModuleHelpers:
         assert all(isinstance(r, dict) for r in rows)
 
     def test_whf_request_check_without_requester_is_noop(self):
-        assert coord_mod._whf_request_check(SimpleNamespace(), "fan_entity") is None  # no requester: must not raise
+        whf_safety_live.after_thermostat_event(SimpleNamespace(), SimpleNamespace(data={}))  # no part: must not raise
 
     def test_whf_after_sensor_event_unavailable_without_arm_still_requests(self):
         requested = []
-        target = SimpleNamespace(_request_whf_safety_check=requested.append)
+        safety = whf_safety_live.WhfSafetyLive(SimpleNamespace())
+        safety.request_check = requested.append
+        safety.arm_unreadable_sensor_check = lambda: None
+        target = SimpleNamespace(whf_safety=safety)
         event = SimpleNamespace(data={"new_state": SimpleNamespace(state="unavailable")})
-        coord_mod._whf_after_sensor_event(target, event)
+        whf_safety_live.after_sensor_event(target, event)
         assert requested == ["sensor_changed"]
 
     def test_tou_av_split_delta_none_and_fallback(self):
@@ -323,20 +331,21 @@ class TestStuckGraceAndTimers:
 
     def test_arm_whf_unknown_sensor_check_cancels_previous(self):
         prev = MagicMock()
-        coord = _coord(_whf_unknown_sensor_cancel=prev)
+        coord = _coord()
+        coord.whf_safety._unreadable_sensor_cancel = prev
         with patch(f"{_MOD}.async_call_later", return_value=MagicMock()):
-            coord._arm_whf_unknown_sensor_check()
+            coord.whf_safety.arm_unreadable_sensor_check()
         prev.assert_called_once()
 
     def test_request_whf_safety_check_failures_never_raise(self, caplog):
         coord = _coord()
-        coord._whf_rule2_overlap_for_s = MagicMock(side_effect=RuntimeError("boom"))
+        coord.whf_safety._overlap_for_s = MagicMock(side_effect=RuntimeError("boom"))
         coord.automation_engine.request_whf_safety_check = MagicMock(side_effect=RuntimeError("boom"))
         with caplog.at_level(logging.WARNING):
-            coord._request_whf_safety_check("fan_entity")
+            coord.whf_safety.request_check("fan_entity")
         assert "WHF safety check request failed" in caplog.text
         coord.automation_engine = None
-        coord._request_whf_safety_check("fan_entity")  # no engine: quiet no-op
+        coord.whf_safety.request_check("fan_entity")  # no engine: quiet no-op
 
     def test_unsubscribe_tou_condition_listeners(self):
         unsub = MagicMock()
@@ -649,7 +658,7 @@ class TestCardPushes:
     def test_occupant_fan_stamp_needs_engine(self):
         coord = _coord()
         coord.automation_engine = None
-        assert coord._occupant_fan_on_at_from_ground_truth(True, 30.0) is None
+        assert coord.whf_safety._occupant_fan_on_at(True, 30.0) is None
 
 
 class TestForecastFetch:
@@ -751,24 +760,24 @@ class TestBlowerLeadIn:
             return MagicMock()
 
         with patch(f"{_MOD}._call_later", side_effect=_fake_call_later):
-            coord._defer_fan_reconcile_for_lead_in(1000.0)
+            coord.fan.defer_blower_reconcile(1000.0)
         return captured["fn"]
 
     def test_lead_in_recheck_skips_when_shut_down_or_no_state(self):
-        coord = _coord(_lead_in_recheck_cancel=None, _shut_down=False, _last_compressor_start_ts=None)
-        coord._fan_reconcile_347 = AsyncMock()
+        coord = _coord(_shut_down=False, _last_compressor_start_ts=None)
+        coord.fan.async_reconcile_blower = AsyncMock()
         later = self._run_later(coord)
         coord.hass.states.get = MagicMock(return_value=None)
         asyncio.run(later(None))
         coord._shut_down = True
         asyncio.run(later.__wrapped__(None))  # the inner check (the zone wrapper would refuse first)
-        coord._fan_reconcile_347.assert_not_awaited()
+        coord.fan.async_reconcile_blower.assert_not_awaited()
 
     def test_scheduling_failure_is_swallowed(self):
-        coord = _coord(_lead_in_recheck_cancel=None)
+        coord = _coord()
         with patch(f"{_MOD}._call_later", side_effect=_BOOM):
-            coord._defer_fan_reconcile_for_lead_in(1000.0)
-        assert coord._lead_in_recheck_cancel is None
+            coord.fan.defer_blower_reconcile(1000.0)
+        assert coord.fan._lead_in_cancel is None
 
 
 class TestLiveDirectionVeto:
@@ -863,10 +872,10 @@ class TestRecordOnlyPaths:
         coord = _coord()
         coord.automation_engine._fan_active = True
         coord.automation_engine._fan_min_runtime_active = False
-        coord._is_recent_fan_command = MagicMock(return_value=False)
+        coord.fan.is_recent_command = MagicMock(return_value=False)
         coord.config[coord_mod.CONF_FAN_MODE] = coord_mod.FAN_MODE_BOTH
         coord.hass.states.get = MagicMock(return_value=None)
-        coord._self_heal_fan_ownership()
+        coord.fan.self_heal_ownership()
         coord.automation_engine.clear_stale_fan_ownership.assert_not_called()
         coord._emit_event.assert_not_called()
 

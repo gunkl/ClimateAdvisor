@@ -639,7 +639,7 @@ class TestWeatherUnitMismatch:
             "nat_vent_on_threshold": None,
             "nat_vent_off_threshold": None,
         }
-        coord._compute_fan_remote_status_fields = lambda: {
+        coord.fan_remote.status_fields = lambda: {
             "fan_remote_timer_hours": None,
             "fan_remote_timer_ends": None,
             "fan_remote_speed": None,

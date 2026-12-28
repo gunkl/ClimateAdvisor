@@ -8,7 +8,7 @@ came back and the house overcooled, with the owner never told.
 
 These tests drive the REAL ``AutomationEngine.indoor_blind_check`` /
 ``note_indoor_available`` / ``_indoor_blind_stop`` / ``indoor_blind_info`` and the real
-coordinator ``_append_indoor_blind_suffix`` / ``_async_run_temp_reactive_checks`` — nothing
+coordinator ``fan.with_blind_note`` / ``_async_run_temp_reactive_checks`` — nothing
 here re-implements the logic under test. Time is driven by patching ``dt_util.now``.
 """
 
@@ -659,7 +659,6 @@ class TestFanCardSuffix:
         ae.indoor_blind_info = info
         ae.config = {CONF_FAN_MODE: fan_mode} if fan_mode else {}
         coord.automation_engine = ae
-        coord._append_indoor_blind_suffix = types.MethodType(cls._append_indoor_blind_suffix, coord)
         return coord
 
     def _suffix(self, info, status, *, card="whf", fan_mode=None, now=_T0):
@@ -668,7 +667,7 @@ class TestFanCardSuffix:
             patch("custom_components.climate_advisor.coordinator.dt_util.as_local", side_effect=lambda x: x),
             patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now),
         ):
-            return coord._append_indoor_blind_suffix(status, card=card)
+            return coord.fan.with_blind_note(status, card=card)
 
     def test_suffix_names_the_stop_time(self):
         stop_at = datetime(2026, 10, 9, 2, 30, tzinfo=HA_TZ)
@@ -706,4 +705,4 @@ class TestFanCardSuffix:
         cls = mod.ClimateAdvisorCoordinator
         coord = object.__new__(cls)
         coord.automation_engine = MagicMock()  # indoor_blind_info is a MagicMock, not a dict
-        assert types.MethodType(cls._append_indoor_blind_suffix, coord)("inactive", card="whf") == "inactive"
+        assert coord.fan.with_blind_note("inactive", card="whf") == "inactive"

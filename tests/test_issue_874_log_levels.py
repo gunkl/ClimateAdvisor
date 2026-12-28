@@ -148,9 +148,8 @@ def _make_coordinator_for_whf_status(
     ae._natural_vent_active = natural_vent_active
     coord.automation_engine = ae
 
-    coord._get_fan_physical_state = MagicMock(return_value=physical_state)
-    coord._is_recent_fan_command = MagicMock(return_value=recent_fan_command)
-    coord._compute_whf_status = ClimateAdvisorCoordinator._compute_whf_status.__get__(coord)
+    coord.fan.physical_state = MagicMock(return_value=physical_state)
+    coord.fan.is_recent_command = MagicMock(return_value=recent_fan_command)
     return coord
 
 
@@ -181,8 +180,7 @@ def _make_coordinator_for_hvac_fan_status(
     ae._natural_vent_active = natural_vent_active
     coord.automation_engine = ae
 
-    coord._is_recent_fan_command = MagicMock(return_value=recent_fan_command)
-    coord._compute_hvac_fan_status = ClimateAdvisorCoordinator._compute_hvac_fan_status.__get__(coord)
+    coord.fan.is_recent_command = MagicMock(return_value=recent_fan_command)
     return coord
 
 
@@ -372,7 +370,7 @@ class TestFix4PreCoolOvershootGating:
 
 class TestFix5WhfStatusWarningDedup:
     def test_repeated_reads_within_cycle_warn_only_once(self):
-        from custom_components.climate_advisor import coordinator as _coord_mod
+        from custom_components.climate_advisor import fan_live as _fan_mod
 
         coord = _make_coordinator_for_whf_status(
             fan_active=True,
@@ -381,16 +379,16 @@ class TestFix5WhfStatusWarningDedup:
         )
         now = datetime(2026, 9, 7, 12, 0, 0)
         with (
-            patch.object(_coord_mod.dt_util, "now", return_value=now),
-            patch.object(_coord_mod, "_LOGGER") as mock_logger,
+            patch.object(_fan_mod.dt_util, "now", return_value=now),
+            patch.object(_fan_mod, "_LOGGER") as mock_logger,
         ):
             for _ in range(6):
-                result = coord._compute_whf_status()
+                result = coord.fan.whf_status()
         assert result == "inactive"
         assert mock_logger.warning.call_count == 1
 
     def test_new_occurrence_after_window_warns_again(self):
-        from custom_components.climate_advisor import coordinator as _coord_mod
+        from custom_components.climate_advisor import fan_live as _fan_mod
 
         coord = _make_coordinator_for_whf_status(
             fan_active=True,
@@ -398,21 +396,21 @@ class TestFix5WhfStatusWarningDedup:
             recent_fan_command=False,
         )
         now = datetime(2026, 9, 7, 12, 0, 0)
-        with patch.object(_coord_mod, "_LOGGER") as mock_logger:
-            with patch.object(_coord_mod.dt_util, "now", return_value=now):
-                coord._compute_whf_status()
+        with patch.object(_fan_mod, "_LOGGER") as mock_logger:
+            with patch.object(_fan_mod.dt_util, "now", return_value=now):
+                coord.fan.whf_status()
             # Simulate time passing beyond the dedup window.
-            with patch.object(_coord_mod.dt_util, "now", return_value=now + timedelta(seconds=61)):
-                coord._compute_whf_status()
+            with patch.object(_fan_mod.dt_util, "now", return_value=now + timedelta(seconds=61)):
+                coord.fan.whf_status()
         assert mock_logger.warning.call_count == 2
 
 
 class TestFix988HvacFanStatusWarningDedup:
     """Issue #988: HVAC-fan-mode mirror of TestFix5WhfStatusWarningDedup above —
-    _compute_hvac_fan_status()'s stale-flag warning never had this dedup at all."""
+    fan.hvac_status()'s stale-flag warning never had this dedup at all."""
 
     def test_repeated_reads_within_cycle_warn_only_once(self):
-        from custom_components.climate_advisor import coordinator as _coord_mod
+        from custom_components.climate_advisor import fan_live as _fan_mod
 
         coord = _make_coordinator_for_hvac_fan_status(
             fan_active=True,
@@ -421,16 +419,16 @@ class TestFix988HvacFanStatusWarningDedup:
         )
         now = datetime(2026, 9, 7, 12, 0, 0)
         with (
-            patch.object(_coord_mod.dt_util, "now", return_value=now),
-            patch.object(_coord_mod, "_LOGGER") as mock_logger,
+            patch.object(_fan_mod.dt_util, "now", return_value=now),
+            patch.object(_fan_mod, "_LOGGER") as mock_logger,
         ):
             for _ in range(6):
-                result = coord._compute_hvac_fan_status()
+                result = coord.fan.hvac_status()
         assert result == "inactive"
         assert mock_logger.warning.call_count == 1
 
     def test_new_occurrence_after_window_warns_again(self):
-        from custom_components.climate_advisor import coordinator as _coord_mod
+        from custom_components.climate_advisor import fan_live as _fan_mod
 
         coord = _make_coordinator_for_hvac_fan_status(
             fan_active=True,
@@ -438,18 +436,17 @@ class TestFix988HvacFanStatusWarningDedup:
             recent_fan_command=False,
         )
         now = datetime(2026, 9, 7, 12, 0, 0)
-        with patch.object(_coord_mod, "_LOGGER") as mock_logger:
-            with patch.object(_coord_mod.dt_util, "now", return_value=now):
-                coord._compute_hvac_fan_status()
-            with patch.object(_coord_mod.dt_util, "now", return_value=now + timedelta(seconds=61)):
-                coord._compute_hvac_fan_status()
+        with patch.object(_fan_mod, "_LOGGER") as mock_logger:
+            with patch.object(_fan_mod.dt_util, "now", return_value=now):
+                coord.fan.hvac_status()
+            with patch.object(_fan_mod.dt_util, "now", return_value=now + timedelta(seconds=61)):
+                coord.fan.hvac_status()
         assert mock_logger.warning.call_count == 2
 
     def test_dedup_field_is_independent_of_whf_field(self):
         """FAN_MODE_BOTH can have both a stale WHF flag and a stale HVAC flag live at the
         same time -- logging one must not suppress logging the other (own field, not shared)."""
-        from custom_components.climate_advisor import coordinator as _coord_mod
-        from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+        from custom_components.climate_advisor import fan_live as _fan_mod
 
         coord = _make_coordinator_for_hvac_fan_status(
             fan_active=True,
@@ -457,14 +454,13 @@ class TestFix988HvacFanStatusWarningDedup:
             recent_fan_command=False,
         )
         # Simulate a WHF stale-flag warning already having fired this cycle.
-        coord._whf_stale_flag_warned_at = datetime(2026, 9, 7, 12, 0, 0)
-        coord._get_fan_physical_state = MagicMock(return_value=False)
-        coord._compute_whf_status = ClimateAdvisorCoordinator._compute_whf_status.__get__(coord)
+        coord.fan._stale_flag_warned_at = datetime(2026, 9, 7, 12, 0, 0)
+        coord.fan.physical_state = MagicMock(return_value=False)
 
         now = datetime(2026, 9, 7, 12, 0, 5)
         with (
-            patch.object(_coord_mod.dt_util, "now", return_value=now),
-            patch.object(_coord_mod, "_LOGGER") as mock_logger,
+            patch.object(_fan_mod.dt_util, "now", return_value=now),
+            patch.object(_fan_mod, "_LOGGER") as mock_logger,
         ):
-            coord._compute_hvac_fan_status()
+            coord.fan.hvac_status()
         assert mock_logger.warning.call_count == 1

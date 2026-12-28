@@ -24,8 +24,8 @@ from __future__ import annotations
 import asyncio
 import importlib
 import sys
-import types
 from datetime import UTC, datetime, timedelta
+from operator import attrgetter
 from types import SimpleNamespace
 
 import pytest
@@ -178,19 +178,19 @@ def _coordinator_with_commands(at: datetime):
     return coord
 
 
-@pytest.mark.parametrize("guard", ["_is_recent_hvac_command", "_is_recent_temp_command", "_is_recent_fan_command"])
+@pytest.mark.parametrize("guard", ["_is_recent_hvac_command", "_is_recent_temp_command", "fan.is_recent_command"])
 def test_race_guards_see_the_occupant_25_real_minutes_after_ca(monkeypatch, guard):
     _make_clock(monkeypatch, _OCCUPANT)
     coord = _coordinator_with_commands(_CA_CMD)
-    assert getattr(coord, guard)(threshold_seconds=120.0) is False
+    assert attrgetter(guard)(coord)(threshold_seconds=120.0) is False
 
 
-@pytest.mark.parametrize("guard", ["_is_recent_hvac_command", "_is_recent_temp_command", "_is_recent_fan_command"])
+@pytest.mark.parametrize("guard", ["_is_recent_hvac_command", "_is_recent_temp_command", "fan.is_recent_command"])
 def test_race_guards_still_hold_seconds_after_spring_forward(monkeypatch, guard):
     """CA command 01:59:50 PST, now 03:00:00 PDT: 10 real seconds, still CA's own echo window."""
     _make_clock(monkeypatch, _la(10, 0, day=(2026, 3, 8)))
     coord = _coordinator_with_commands(_la(9, 59, day=(2026, 3, 8), s=50))
-    assert getattr(coord, guard)(threshold_seconds=30.0) is True
+    assert attrgetter(guard)(coord)(threshold_seconds=30.0) is True
 
 
 def test_occupant_mode_change_in_repeated_hour_is_an_override(monkeypatch):
@@ -305,7 +305,7 @@ def test_blind_fan_stops_after_thirty_real_minutes(monkeypatch, caplog, fan_mode
     mod = importlib.import_module("custom_components.climate_advisor.coordinator")
     coord = object.__new__(mod.ClimateAdvisorCoordinator)
     coord.automation_engine = rig.engine
-    suffix = types.MethodType(mod.ClimateAdvisorCoordinator._append_indoor_blind_suffix, coord)("active", card="whf")
+    suffix = coord.fan.with_blind_note("active", card="whf")
     assert local_stop in i18n.render_en(suffix) if isinstance(suffix, i18n.Msg) else local_stop in str(suffix)
 
     # Backstop ticks every 5 minutes: no stop before 30 real minutes, the stop on the tick at 30.

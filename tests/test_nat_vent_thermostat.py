@@ -145,9 +145,9 @@ def _simulate_nat_vent_temperature_check(
 
 
 def _compute_fan_status_extended(ae: AutomationEngine, hass_states_get=None) -> str:
-    """Replicate _compute_fan_status including new nat-vent idle state.
+    """Replicate fan.status including new nat-vent idle state.
 
-    Extends the existing _compute_fan_status logic with:
+    Extends the existing fan.status logic with:
       - 'nat-vent (session active, fan idle)': session active but fan cycling off
     """
     fan_mode = ae.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED)
@@ -338,7 +338,7 @@ class TestNatVentFanStatusNewValue:
     """Fan status returns new value when session active but fan cycling-off."""
 
     def test_fan_status_nat_vent_session_active_fan_idle(self):
-        """_compute_fan_status returns 'nat-vent (session active, fan idle)'.
+        """fan.status returns 'nat-vent (session active, fan idle)'.
 
         Occupant: the dashboard shows the nat-vent session is still running
         even when the fan is temporarily off between cycles.

@@ -11,7 +11,7 @@ Tests cover:
 - Fan override detection and handling (Issue #37)
 - Fan behavior at transitions (bedtime, wakeup) (Issue #37)
 - Fan state serialization (save/restore) (Issue #37)
-- _compute_fan_status sub-states (Issue #55)
+- fan.status sub-states (Issue #55)
 - ClimateAdvisorFanStatusSensor attributes fan_override_since + fan_running (Issue #55)
 """
 
@@ -19,8 +19,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import importlib
-import types
 from datetime import datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -56,6 +54,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     HVAC_FAN_RESTRICT_HEAT,
 )
 from custom_components.climate_advisor.nat_vent_exit import NatVentExitReason  # noqa: E402
+from tests.helpers.fan_parts import attach_fan_parts  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -1686,12 +1685,12 @@ class TestFanSerialization:
 
 
 # ---------------------------------------------------------------------------
-# _compute_fan_status tests (Issue #55)
+# fan.status tests (Issue #55)
 # ---------------------------------------------------------------------------
 
 
 def _compute_fan_status(fan_override_active: bool, fan_active: bool, fan_mode: str) -> str:
-    """Mirror of ClimateAdvisorCoordinator._compute_fan_status for unit testing."""
+    """Mirror of coordinator.fan.status for unit testing."""
     if fan_mode == FAN_MODE_DISABLED:
         return "disabled"
     if fan_override_active:
@@ -1702,12 +1701,12 @@ def _compute_fan_status(fan_override_active: bool, fan_active: bool, fan_mode: s
 
 
 class TestFanStatusComputation:
-    """Unit tests for _compute_fan_status() logic (Issue #55).
+    """Unit tests for fan.status() logic (Issue #55).
 
     Tests the five distinct status strings returned based on
     fan_mode config, override flag, and fan active state.
 
-    Note (Issue #91): _compute_fan_status intentionally does NOT guard against
+    Note (Issue #91): fan.status intentionally does NOT guard against
     hvac_mode=off because the fan can legitimately run when HVAC is off
     (natural ventilation mode sets hvac_mode=off then activates the fan).
     The fix for stale hvac_action display is in _async_climate_entity_changed
@@ -1737,7 +1736,7 @@ class TestFanStatusComputation:
     def test_status_active_hvac_fan_while_hvac_off(self):
         """_fan_active=True with hvac_mode=off is valid during natural ventilation."""
         # FAN_MODE_HVAC fan can run while thermostat is off (nat vent sets hvac_mode=off
-        # then activates fan). _compute_fan_status must return "active" in this case.
+        # then activates fan). fan.status must return "active" in this case.
         result = _compute_fan_status(False, True, FAN_MODE_HVAC)
         assert result == "active"
 
@@ -1762,6 +1761,7 @@ def _fan_sensor_extra_state_attributes(data: dict) -> dict:
     from custom_components.climate_advisor.sensor import ClimateAdvisorFanStatusSensor
 
     coord = MagicMock()
+    attach_fan_parts(coord)
     coord.data = data
     entry = MagicMock()
     entry.entry_id = "test_entry"
@@ -3115,7 +3115,7 @@ class TestReconcileFanPhysicalDrift:
 
     def test_noop_on_recent_ca_command_echo(self):
         """A CA fan command was issued in the last 30s — skip, this is command echo/lag,
-        not real drift (mirrors _is_recent_fan_command()'s existing purpose elsewhere)."""
+        not real drift (mirrors fan.is_recent_command()'s existing purpose elsewhere)."""
         engine = self._engine(physical_state=False, recent_command=True)
         engine._fan_active = True
 
@@ -4385,12 +4385,12 @@ def _make_coordinator_for_fan_status(
     climate_hvac_action: str = "",
     recent_fan_command: bool = False,
 ):
-    """Build a minimal coordinator stub for testing _compute_whf_status / _compute_hvac_fan_status.
+    """Build a minimal coordinator stub for testing fan.whf_status / fan.hvac_status.
 
     Uses object.__new__ to bypass DataUpdateCoordinator.__init__, then attaches only the
-    attributes required by the two status methods and _compute_fan_status.
+    attributes required by the two status methods and fan.status.
 
-    Issue #510 0.1c: recent_fan_command controls _is_recent_fan_command()'s return value,
+    Issue #510 0.1c: recent_fan_command controls fan.is_recent_command()'s return value,
     which the "active (unconfirmed)" branch now consults — mocked directly (matching this
     file's existing idiom for the same real-clock-dependent check elsewhere) rather than
     exercising the real dt_util-based implementation. Defaults to False (settled -> ground
@@ -4426,51 +4426,51 @@ def _make_coordinator_for_fan_status(
     ae.is_thermostat_schedule_blower = _types.MethodType(_AE.is_thermostat_schedule_blower, ae)
     coord.automation_engine = ae
 
-    # Wire _get_fan_physical_state to return the supplied physical_state value
-    coord._get_fan_physical_state = MagicMock(return_value=physical_state)
-    coord._is_recent_fan_command = MagicMock(return_value=recent_fan_command)
+    # Wire fan.physical_state to return the supplied physical_state value
+    coord.fan.physical_state = MagicMock(return_value=physical_state)
+    coord.fan.is_recent_command = MagicMock(return_value=recent_fan_command)
 
     return coord
 
 
 class TestDualFanStatus:
-    """Tests for _compute_whf_status() and _compute_hvac_fan_status() (Issue #374).
+    """Tests for fan.whf_status() and fan.hvac_status() (Issue #374).
 
     Both methods are on the coordinator. Tests use a minimal coordinator stub built via
     object.__new__ to avoid DataUpdateCoordinator.__init__ requirements.
     """
 
     def test_whf_status_returns_none_when_not_configured(self):
-        """_compute_whf_status returns None when fan_mode is FAN_MODE_HVAC."""
+        """fan.whf_status returns None when fan_mode is FAN_MODE_HVAC."""
         coord = _make_coordinator_for_fan_status(fan_mode=FAN_MODE_HVAC)
-        assert coord._compute_whf_status() is None
+        assert coord.fan.whf_status() is None
 
     def test_whf_status_returns_none_when_disabled(self):
-        """_compute_whf_status returns None when fan_mode is FAN_MODE_DISABLED."""
+        """fan.whf_status returns None when fan_mode is FAN_MODE_DISABLED."""
         coord = _make_coordinator_for_fan_status(fan_mode=FAN_MODE_DISABLED)
-        assert coord._compute_whf_status() is None
+        assert coord.fan.whf_status() is None
 
     def test_hvac_fan_status_returns_none_when_not_configured(self):
-        """_compute_hvac_fan_status returns None when fan_mode is FAN_MODE_WHOLE_HOUSE."""
+        """fan.hvac_status returns None when fan_mode is FAN_MODE_WHOLE_HOUSE."""
         coord = _make_coordinator_for_fan_status(fan_mode=FAN_MODE_WHOLE_HOUSE)
-        assert coord._compute_hvac_fan_status() is None
+        assert coord.fan.hvac_status() is None
 
     def test_hvac_fan_status_returns_none_when_disabled(self):
-        """_compute_hvac_fan_status returns None when fan_mode is FAN_MODE_DISABLED."""
+        """fan.hvac_status returns None when fan_mode is FAN_MODE_DISABLED."""
         coord = _make_coordinator_for_fan_status(fan_mode=FAN_MODE_DISABLED)
-        assert coord._compute_hvac_fan_status() is None
+        assert coord.fan.hvac_status() is None
 
     def test_whf_status_active_when_fan_active_and_physical_on(self):
-        """_compute_whf_status returns 'active' when _fan_active=True and physical state=True."""
+        """fan.whf_status returns 'active' when _fan_active=True and physical state=True."""
         coord = _make_coordinator_for_fan_status(
             fan_mode=FAN_MODE_WHOLE_HOUSE,
             fan_active=True,
             physical_state=True,
         )
-        assert coord._compute_whf_status() == "active"
+        assert coord.fan.whf_status() == "active"
 
     def test_whf_status_active_unconfirmed_when_physical_off(self):
-        """_compute_whf_status returns 'active (unconfirmed)' when _fan_active=True but
+        """fan.whf_status returns 'active (unconfirmed)' when _fan_active=True but
         physical=False, WITHIN the recent-command transient window (Issue #510 0.1c)."""
         coord = _make_coordinator_for_fan_status(
             fan_mode=FAN_MODE_WHOLE_HOUSE,
@@ -4478,7 +4478,7 @@ class TestDualFanStatus:
             physical_state=False,
             recent_fan_command=True,
         )
-        result = coord._compute_whf_status()
+        result = coord.fan.whf_status()
         assert result == "active (unconfirmed)"
 
     def test_whf_status_settles_to_inactive_once_stale(self):
@@ -4491,22 +4491,22 @@ class TestDualFanStatus:
             physical_state=False,
             recent_fan_command=False,
         )
-        with patch("custom_components.climate_advisor.coordinator._LOGGER") as mock_logger:
-            result = coord._compute_whf_status()
+        with patch("custom_components.climate_advisor.fan_live._LOGGER") as mock_logger:
+            result = coord.fan.whf_status()
         assert result == "inactive"
         mock_logger.warning.assert_called_once()
 
     def test_hvac_fan_status_active_when_fan_active(self):
-        """_compute_hvac_fan_status returns 'active' when _fan_active=True and the
+        """fan.hvac_status returns 'active' when _fan_active=True and the
         thermostat confirms the fan is running (Issue #571 — this function gained a
-        ground-truth cross-check mirroring _compute_whf_status(), so climate_hvac_action
+        ground-truth cross-check mirroring fan.whf_status(), so climate_hvac_action
         must now say 'fan' the same way physical_state=True does for the WHF sibling)."""
         coord = _make_coordinator_for_fan_status(
             fan_mode=FAN_MODE_HVAC,
             fan_active=True,
             climate_hvac_action="fan",
         )
-        assert coord._compute_hvac_fan_status() == "active"
+        assert coord.fan.hvac_status() == "active"
 
     def test_hvac_fan_status_active_unconfirmed_when_thermostat_off(self):
         """Issue #571: mirrors test_whf_status_active_unconfirmed_when_physical_off() —
@@ -4518,7 +4518,7 @@ class TestDualFanStatus:
             climate_hvac_action="",
             recent_fan_command=True,
         )
-        assert coord._compute_hvac_fan_status() == "active (unconfirmed)"
+        assert coord.fan.hvac_status() == "active (unconfirmed)"
 
     def test_hvac_fan_status_settles_to_inactive_once_stale(self):
         """Issue #571: mirrors test_whf_status_settles_to_inactive_once_stale() — once NOT
@@ -4529,8 +4529,8 @@ class TestDualFanStatus:
             climate_hvac_action="",
             recent_fan_command=False,
         )
-        with patch("custom_components.climate_advisor.coordinator._LOGGER") as mock_logger:
-            result = coord._compute_hvac_fan_status()
+        with patch("custom_components.climate_advisor.fan_live._LOGGER") as mock_logger:
+            result = coord.fan.hvac_status()
         assert result == "inactive"
         mock_logger.warning.assert_called_once()
 
@@ -4544,7 +4544,7 @@ class TestDualFanStatus:
             climate_hvac_action="fan",
             recent_fan_command=True,
         )
-        assert coord._compute_hvac_fan_status() == "inactive"
+        assert coord.fan.hvac_status() == "inactive"
 
     def test_hvac_fan_status_running_untracked_when_not_recent(self):
         """Companion to the guard test above — proves the guard doesn't over-suppress
@@ -4555,21 +4555,21 @@ class TestDualFanStatus:
             climate_hvac_action="fan",
             recent_fan_command=False,
         )
-        assert coord._compute_hvac_fan_status() == "running (thermostat)"
+        assert coord.fan.hvac_status() == "running (thermostat)"
 
     def test_both_mode_returns_whf_active_and_hvac_active(self):
-        """FAN_MODE_BOTH: both _compute_whf_status and _compute_hvac_fan_status return 'active'."""
+        """FAN_MODE_BOTH: both fan.whf_status and fan.hvac_status return 'active'."""
         coord = _make_coordinator_for_fan_status(
             fan_mode=FAN_MODE_BOTH,
             fan_active=True,
             physical_state=True,
             climate_hvac_action="fan",
         )
-        assert coord._compute_whf_status() == "active"
-        assert coord._compute_hvac_fan_status() == "active"
+        assert coord.fan.whf_status() == "active"
+        assert coord.fan.hvac_status() == "active"
 
     def test_compute_fan_status_active_unconfirmed_within_recent_command_window(self):
-        """_compute_fan_status returns 'active (unconfirmed)' when _fan_active=True but
+        """fan.status returns 'active (unconfirmed)' when _fan_active=True but
         physical=False, WITHIN the recent-command transient window (Issue #510 0.1c)."""
         coord = _make_coordinator_for_fan_status(
             fan_mode=FAN_MODE_WHOLE_HOUSE,
@@ -4577,7 +4577,7 @@ class TestDualFanStatus:
             physical_state=False,
             recent_fan_command=True,
         )
-        result = coord._compute_fan_status()
+        result = coord.fan.status()
         assert result == "active (unconfirmed)"
 
     def test_compute_fan_status_warns_and_settles_on_stale_flag(self):
@@ -4589,13 +4589,13 @@ class TestDualFanStatus:
             physical_state=False,
             recent_fan_command=False,
         )
-        with patch("custom_components.climate_advisor.coordinator._LOGGER") as mock_logger:
-            result = coord._compute_fan_status()
+        with patch("custom_components.climate_advisor.fan_live._LOGGER") as mock_logger:
+            result = coord.fan.status()
         assert result == "inactive"
         mock_logger.warning.assert_called_once()
 
     def test_compute_fan_status_whf_untracked_respects_recent_command_guard(self):
-        """Issue #571: _compute_fan_status's WHF ground-truth fallback must NOT report
+        """Issue #571: fan.status's WHF ground-truth fallback must NOT report
         'running (untracked)' within 30s of CA's own most recent fan command."""
         coord = _make_coordinator_for_fan_status(
             fan_mode=FAN_MODE_WHOLE_HOUSE,
@@ -4603,7 +4603,7 @@ class TestDualFanStatus:
             physical_state=True,
             recent_fan_command=True,
         )
-        assert coord._compute_fan_status() == "inactive"
+        assert coord.fan.status() == "inactive"
 
     def test_compute_fan_status_whf_untracked_when_not_recent(self):
         """Companion to the guard test above -- proves the guard doesn't over-suppress
@@ -4614,10 +4614,10 @@ class TestDualFanStatus:
             physical_state=True,
             recent_fan_command=False,
         )
-        assert coord._compute_fan_status() == "running (untracked)"
+        assert coord.fan.status() == "running (untracked)"
 
     def test_compute_fan_status_hvac_untracked_respects_recent_command_guard(self):
-        """Issue #571: _compute_fan_status's HVAC/BOTH ground-truth fallback (thermostat
+        """Issue #571: fan.status's HVAC/BOTH ground-truth fallback (thermostat
         attributes) must NOT report 'running (untracked)' within 30s of CA's own most
         recent fan command."""
         coord = _make_coordinator_for_fan_status(
@@ -4626,7 +4626,7 @@ class TestDualFanStatus:
             climate_hvac_action="fan",
             recent_fan_command=True,
         )
-        assert coord._compute_fan_status() == "inactive"
+        assert coord.fan.status() == "inactive"
 
     def test_compute_fan_status_hvac_untracked_when_not_recent(self):
         """Companion to the guard test above for the HVAC/BOTH branch."""
@@ -4636,17 +4636,17 @@ class TestDualFanStatus:
             climate_hvac_action="fan",
             recent_fan_command=False,
         )
-        assert coord._compute_fan_status() == "running (thermostat)"
+        assert coord.fan.status() == "running (thermostat)"
 
     def test_whf_status_nat_vent_idle(self):
-        """_compute_whf_status returns 'nat-vent (session active, fan idle)' when nat-vent active, fan idle."""
+        """fan.whf_status returns 'nat-vent (session active, fan idle)' when nat-vent active, fan idle."""
         coord = _make_coordinator_for_fan_status(
             fan_mode=FAN_MODE_WHOLE_HOUSE,
             fan_active=False,
             natural_vent_active=True,
             physical_state=False,
         )
-        assert coord._compute_whf_status() == "nat-vent (session active, fan idle)"
+        assert coord.fan.whf_status() == "nat-vent (session active, fan idle)"
 
     def test_whf_status_nat_vent_stale_flag_confirmed_running(self):
         """Issue #510 0.1b regression test: the exact reported bug — a stale
@@ -4659,14 +4659,14 @@ class TestDualFanStatus:
             natural_vent_active=True,
             physical_state=True,  # ground truth: WHF is physically ON
         )
-        with patch("custom_components.climate_advisor.coordinator._LOGGER") as mock_logger:
-            result = coord._compute_whf_status()
+        with patch("custom_components.climate_advisor.fan_live._LOGGER") as mock_logger:
+            result = coord.fan.whf_status()
         assert result == "running (untracked)"
         assert result != "nat-vent (session active, fan idle)"
         mock_logger.info.assert_called_once()
 
     def test_compute_fan_status_nat_vent_stale_flag_confirmed_running(self):
-        """Issue #510 0.1b regression test (same scenario, _compute_fan_status variant) —
+        """Issue #510 0.1b regression test (same scenario, fan.status variant) —
         also asserts the new INFO log line fires so this correction is diagnosable live."""
         coord = _make_coordinator_for_fan_status(
             fan_mode=FAN_MODE_WHOLE_HOUSE,
@@ -4674,8 +4674,8 @@ class TestDualFanStatus:
             natural_vent_active=True,
             physical_state=True,
         )
-        with patch("custom_components.climate_advisor.coordinator._LOGGER") as mock_logger:
-            result = coord._compute_fan_status()
+        with patch("custom_components.climate_advisor.fan_live._LOGGER") as mock_logger:
+            result = coord.fan.status()
         assert result == "running (untracked)"
         mock_logger.info.assert_called_once()
         assert "nat-vent session flag stale" in mock_logger.info.call_args[0][0]
@@ -4693,13 +4693,13 @@ class TestDualFanStatus:
             physical_state=True,
             recent_fan_command=True,
         )
-        with patch("custom_components.climate_advisor.coordinator._LOGGER") as mock_logger:
-            result = coord._compute_whf_status()
+        with patch("custom_components.climate_advisor.fan_live._LOGGER") as mock_logger:
+            result = coord.fan.whf_status()
         assert result == "nat-vent (session active, fan idle)"
         mock_logger.info.assert_not_called()
 
     def test_compute_fan_status_nat_vent_cycling_off_recent_command_not_external(self):
-        """Issue #955 regression test (same scenario, _compute_fan_status variant)."""
+        """Issue #955 regression test (same scenario, fan.status variant)."""
         coord = _make_coordinator_for_fan_status(
             fan_mode=FAN_MODE_WHOLE_HOUSE,
             fan_active=False,
@@ -4707,31 +4707,31 @@ class TestDualFanStatus:
             physical_state=True,
             recent_fan_command=True,
         )
-        with patch("custom_components.climate_advisor.coordinator._LOGGER") as mock_logger:
-            result = coord._compute_fan_status()
+        with patch("custom_components.climate_advisor.fan_live._LOGGER") as mock_logger:
+            result = coord.fan.status()
         assert result == "nat-vent (session active, fan idle)"
         mock_logger.info.assert_not_called()
 
     def test_hvac_fan_status_nat_vent_idle(self):
-        """_compute_hvac_fan_status returns 'nat-vent (session active, fan idle)' when nat-vent active, fan idle."""
+        """fan.hvac_status returns 'nat-vent (session active, fan idle)' when nat-vent active, fan idle."""
         coord = _make_coordinator_for_fan_status(
             fan_mode=FAN_MODE_HVAC,
             fan_active=False,
             natural_vent_active=True,
         )
-        assert coord._compute_hvac_fan_status() == "nat-vent (session active, fan idle)"
+        assert coord.fan.hvac_status() == "nat-vent (session active, fan idle)"
 
     def test_whf_status_running_untracked_when_physical_on(self):
-        """_compute_whf_status returns 'running (untracked)' when physical state=True but CA flags clear."""
+        """fan.whf_status returns 'running (untracked)' when physical state=True but CA flags clear."""
         coord = _make_coordinator_for_fan_status(
             fan_mode=FAN_MODE_WHOLE_HOUSE,
             fan_active=False,
             physical_state=True,
         )
-        assert coord._compute_whf_status() == "running (untracked)"
+        assert coord.fan.whf_status() == "running (untracked)"
 
     def test_whf_status_untracked_respects_recent_command_guard(self):
-        """Issue #571: _compute_whf_status must NOT report 'running (untracked)' within 30s
+        """Issue #571: fan.whf_status must NOT report 'running (untracked)' within 30s
         of CA's own most recent fan command -- the physical entity simply hasn't caught up
         to CA's own just-issued off-command yet."""
         coord = _make_coordinator_for_fan_status(
@@ -4740,55 +4740,55 @@ class TestDualFanStatus:
             physical_state=True,
             recent_fan_command=True,
         )
-        assert coord._compute_whf_status() == "inactive"
+        assert coord.fan.whf_status() == "inactive"
 
     def test_hvac_fan_status_running_untracked_via_thermostat(self):
-        """_compute_hvac_fan_status returns 'running (untracked)' when thermostat fan_mode='on'."""
+        """fan.hvac_status returns 'running (untracked)' when thermostat fan_mode='on'."""
         coord = _make_coordinator_for_fan_status(
             fan_mode=FAN_MODE_HVAC,
             fan_active=False,
             climate_fan_mode="on",
         )
-        assert coord._compute_hvac_fan_status() == "running (untracked)"
+        assert coord.fan.hvac_status() == "running (untracked)"
 
     def test_whf_status_override_running(self):
-        """_compute_whf_status returns 'running (manual override)' when override active and physical on."""
+        """fan.whf_status returns 'running (manual override)' when override active and physical on."""
         coord = _make_coordinator_for_fan_status(
             fan_mode=FAN_MODE_WHOLE_HOUSE,
             fan_override_active=True,
             fan_active=False,
             physical_state=True,
         )
-        assert coord._compute_whf_status() == "running (manual override)"
+        assert coord.fan.whf_status() == "running (manual override)"
 
     def test_whf_status_override_off(self):
-        """_compute_whf_status returns 'off (manual override)' when override active but physical off."""
+        """fan.whf_status returns 'off (manual override)' when override active but physical off."""
         coord = _make_coordinator_for_fan_status(
             fan_mode=FAN_MODE_WHOLE_HOUSE,
             fan_override_active=True,
             fan_active=False,
             physical_state=False,
         )
-        assert coord._compute_whf_status() == "off (manual override)"
+        assert coord.fan.whf_status() == "off (manual override)"
 
     def test_hvac_fan_status_override_running(self):
-        """_compute_hvac_fan_status returns 'running (manual override)' when override active and fan active."""
+        """fan.hvac_status returns 'running (manual override)' when override active and fan active."""
         coord = _make_coordinator_for_fan_status(
             fan_mode=FAN_MODE_HVAC,
             fan_override_active=True,
             fan_active=True,
         )
-        assert coord._compute_hvac_fan_status() == "running (manual override)"
+        assert coord.fan.hvac_status() == "running (manual override)"
 
     def test_hvac_fan_status_override_off(self):
-        """_compute_hvac_fan_status returns 'off (manual override)' when override active but fan inactive."""
+        """fan.hvac_status returns 'off (manual override)' when override active but fan inactive."""
         coord = _make_coordinator_for_fan_status(
             fan_mode=FAN_MODE_HVAC,
             fan_override_active=True,
             fan_active=False,
             climate_fan_mode="auto",
         )
-        assert coord._compute_hvac_fan_status() == "off (manual override)"
+        assert coord.fan.hvac_status() == "off (manual override)"
 
     def test_hvac_fan_status_override_running_ground_truth_confirms(self):
         """Issue #988: mirrors test_whf_status_override_running -- override active,
@@ -4800,7 +4800,7 @@ class TestDualFanStatus:
             fan_active=False,
             climate_fan_mode="on",
         )
-        assert coord._compute_hvac_fan_status() == "running (manual override)"
+        assert coord.fan.hvac_status() == "running (manual override)"
 
     def test_hvac_fan_status_nat_vent_idle_ground_truth_confirms_running(self):
         """Issue #988: mirrors test_whf_status_nat_vent_cycling_off_runs_ground_truth_fallback --
@@ -4812,33 +4812,33 @@ class TestDualFanStatus:
             natural_vent_active=True,
             climate_fan_mode="on",
         )
-        with patch("custom_components.climate_advisor.coordinator._LOGGER") as mock_logger:
-            result = coord._compute_hvac_fan_status()
+        with patch("custom_components.climate_advisor.fan_live._LOGGER") as mock_logger:
+            result = coord.fan.hvac_status()
         assert result == "running (untracked)"
         mock_logger.info.assert_called_once()
         assert "nat-vent session flag stale" in mock_logger.info.call_args[0][0]
 
     def test_whf_status_inactive(self):
-        """_compute_whf_status returns 'inactive' when all flags clear and physical off."""
+        """fan.whf_status returns 'inactive' when all flags clear and physical off."""
         coord = _make_coordinator_for_fan_status(
             fan_mode=FAN_MODE_WHOLE_HOUSE,
             fan_active=False,
             physical_state=False,
         )
-        assert coord._compute_whf_status() == "inactive"
+        assert coord.fan.whf_status() == "inactive"
 
     def test_hvac_fan_status_inactive(self):
-        """_compute_hvac_fan_status returns 'inactive' when all flags clear and thermostat fan=auto."""
+        """fan.hvac_status returns 'inactive' when all flags clear and thermostat fan=auto."""
         coord = _make_coordinator_for_fan_status(
             fan_mode=FAN_MODE_HVAC,
             fan_active=False,
             climate_fan_mode="auto",
         )
-        assert coord._compute_hvac_fan_status() == "inactive"
+        assert coord.fan.hvac_status() == "inactive"
 
 
 class TestWhfStatusRateLimitSuffix:
-    """Issue #641: _compute_whf_status() must surface an active rate-limit suppression
+    """Issue #641: fan.whf_status() must surface an active rate-limit suppression
     via a suffix on the existing status string, per the Status Card Ontology rule
     (extend the existing card's value, don't add a new one)."""
 
@@ -4853,7 +4853,7 @@ class TestWhfStatusRateLimitSuffix:
         coord.automation_engine._fan_rate_limited_until = applies_at
         coord.automation_engine._fan_rate_limited_direction = "deactivate"
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
-            result = coord._compute_whf_status()
+            result = coord.fan.whf_status()
         # Issue #1341: the card uses the one clock formatter (12-hour in English, no seconds)
         assert result == "inactive (off pending — 5-min floor, applies at 6:43 AM)"
 
@@ -4866,7 +4866,7 @@ class TestWhfStatusRateLimitSuffix:
         now = datetime(2026, 8, 15, 6, 41, 0)
         coord.automation_engine._fan_rate_limited_until = now - timedelta(seconds=1)  # already lifted
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
-            result = coord._compute_whf_status()
+            result = coord.fan.whf_status()
         assert result == "inactive"
 
     def test_suffix_absent_when_never_rate_limited(self):
@@ -4880,7 +4880,7 @@ class TestWhfStatusRateLimitSuffix:
         )
         # coord.automation_engine is a bare MagicMock() — _fan_rate_limited_until was
         # never set, so accessing it returns a truthy MagicMock, not None.
-        assert coord._compute_whf_status() == "active"
+        assert coord.fan.whf_status() == "active"
 
 
 class TestCommandWhfControlEntity:
@@ -5155,7 +5155,7 @@ class TestCommandWhfControlEntityWiring:
 class TestReconcileFanDriftBookkeeping:
     """Issue #482 Part 1 — drift-reconciliation off-command must set the same
     _fan_command_pending/_fan_command_time bookkeeping every other WHF command site
-    sets, so coordinator._async_fan_entity_changed() can suppress the resulting
+    sets, so coordinator.fan.async_entity_changed() can suppress the resulting
     state-changed event as CA-initiated instead of misclassifying it as manual
     (which would start a spurious grace period).
 
@@ -5189,7 +5189,7 @@ class TestReconcileFanDriftBookkeeping:
         """The core Issue #482 Part 1 assertion: _fan_command_pending/_fan_command_time
         must already be set the instant _reconcile_fan_physical_drift() returns —
         BEFORE the scheduled off-command coroutine has actually been awaited/run.
-        This is the exact window coordinator._async_fan_entity_changed() checks.
+        This is the exact window coordinator.fan.async_entity_changed() checks.
 
         Revert-test: reverting the Issue #482 Part 1 fix (removing the sync stamp
         before self.hass.async_create_task(...)) makes this assertion fail — the old
@@ -5247,7 +5247,7 @@ class TestReconcileFanDriftBookkeeping:
 class TestCallFanServiceWithContext:
     """Issue #482 Part 2 — every outgoing WHF fan/switch service call carries a
     fresh HA Context, and a short-lived recency set (Issue #561) records its id so
-    coordinator._async_fan_entity_changed() can check event.context against it."""
+    coordinator.fan.async_entity_changed() can check event.context against it."""
 
     def test_context_kwarg_passed_to_service_call(self):
         """The service call must include a context= kwarg (a real Context instance,
@@ -5329,7 +5329,7 @@ class TestCallFanServiceWithContext:
 
 
 class TestShouldRunUntrackedFanBackstop:
-    """Issue #627: coordinator._should_run_untracked_fan_backstop() gates the
+    """Issue #627: coordinator.fan.should_run_backstop() gates the
     backstop_30min "untracked fan" reconcile behind the startup-coalescing window, the
     same idiom every sibling override-detection check in coordinator.py already uses.
 
@@ -5344,11 +5344,7 @@ class TestShouldRunUntrackedFanBackstop:
     """
 
     def _make_coord(self, *, startup_coalesce_active: bool, fan_override_active: bool, grace_active: bool):
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        coord = MagicMock()
-        coord._should_run_untracked_fan_backstop = types.MethodType(
-            mod.ClimateAdvisorCoordinator._should_run_untracked_fan_backstop, coord
-        )
+        coord = attach_fan_parts(MagicMock())
         coord._startup_coalesce_active = startup_coalesce_active
         coord.automation_engine = MagicMock()
         coord.automation_engine._fan_override_active = fan_override_active
@@ -5360,30 +5356,30 @@ class TestShouldRunUntrackedFanBackstop:
         True (the exact post-restart state that misfired in the live incident — clean-slate
         already wiped _fan_override_active to False) must NOT trigger the backstop."""
         coord = self._make_coord(startup_coalesce_active=True, fan_override_active=False, grace_active=False)
-        assert coord._should_run_untracked_fan_backstop(True) is False
+        assert coord.fan.should_run_backstop(True) is False
 
     def test_fires_once_coalescing_window_closes(self):
         """The exact same untracked-fan/no-override/no-grace state must fire normally once
         _startup_coalesce_active flips False — the fix delays the decision, it doesn't
         remove it."""
         coord = self._make_coord(startup_coalesce_active=False, fan_override_active=False, grace_active=False)
-        assert coord._should_run_untracked_fan_backstop(True) is True
+        assert coord.fan.should_run_backstop(True) is True
 
     def test_not_untracked_never_fires_regardless_of_window(self):
         coord = self._make_coord(startup_coalesce_active=False, fan_override_active=False, grace_active=False)
-        assert coord._should_run_untracked_fan_backstop(False) is False
+        assert coord.fan.should_run_backstop(False) is False
 
     def test_active_fan_override_still_suppresses_outside_the_window(self):
         """Pre-existing behavior (unchanged by this fix): a live manual fan override still
         blocks the backstop even once the coalescing window has closed."""
         coord = self._make_coord(startup_coalesce_active=False, fan_override_active=True, grace_active=False)
-        assert coord._should_run_untracked_fan_backstop(True) is False
+        assert coord.fan.should_run_backstop(True) is False
 
     def test_active_grace_still_suppresses_outside_the_window(self):
         """Pre-existing behavior (unchanged by this fix): an active grace period still
         blocks the backstop even once the coalescing window has closed."""
         coord = self._make_coord(startup_coalesce_active=False, fan_override_active=False, grace_active=True)
-        assert coord._should_run_untracked_fan_backstop(True) is False
+        assert coord.fan.should_run_backstop(True) is False
 
 
 # ---------------------------------------------------------------------------

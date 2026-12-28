@@ -47,7 +47,7 @@ def _make_nat_vent_coord_stub(*, config: dict) -> object:
     coord._current_classification = None
     coord._automation_enabled = True
     coord._occupancy_mode = "home"
-    coord._fan_remote_speed_sensor_eid = None  # Issue #519: resolved lazily by get_debug_state()
+    coord.fan_remote._speed_sensor_id = None  # Issue #519: resolved lazily by get_debug_state()
     coord._occupancy_away_timer_cancel = None
     coord._startup_coalesce_active = False
     coord._startup_coalesce_expiry = None
@@ -286,7 +286,7 @@ class TestComputeAutomationStatusNatVentTarget:
 
 
 class TestGetDebugStateSharesFanRemoteHelper:
-    """get_debug_state() must delegate to _compute_fan_remote_status_fields() (Issue #524),
+    """get_debug_state() must delegate to fan_remote.status_fields() (Issue #524),
     the same "extract once, call from both places" fix compute_nat_vent_cycling_band()
     already established for this exact class of bug (#400/#402). Reuses this file's
     coordinator stub since it's the only existing fixture able to run the real

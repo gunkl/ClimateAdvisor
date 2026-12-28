@@ -177,7 +177,7 @@ def _make_coordinator(
     coordinator.automation_engine._grace_end_time = None
     # Issue #731: shadow_automation_engine is a real AutomationEngine (never mocked
     # here), and its cleanup() genuinely calls _is_recent_fan_command_callback
-    # (routed to coordinator._is_recent_fan_command()). That coordinator method reads
+    # (routed to coordinator.fan.is_recent_command()). That coordinator method reads
     # self.automation_engine._fan_command_time — an unset MagicMock attribute is
     # truthy/non-None by default (see CLAUDE.md async-mock guidance), so without this
     # explicit None it crashes comparing a MagicMock against a float in async_shutdown().

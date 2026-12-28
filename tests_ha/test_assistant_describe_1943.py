@@ -173,7 +173,7 @@ async def test_every_other_feature_only_when_configured_and_within_budget(make_h
         },
         sources=SimpleNamespace(heat_source_setting=lambda: "second"),
         outdoor_air_blocks=lambda: ["humid_air", "outdoor_air"],
-        nat_vent_fan_held=lambda: "humid_air",
+        fan=SimpleNamespace(nat_vent_held_by=lambda: "humid_air"),
         whole_house_fan_recommendation=lambda: WhfSignal(
             on=False, reason="humid_air", detail="humid_air", fan_running=False
         ),

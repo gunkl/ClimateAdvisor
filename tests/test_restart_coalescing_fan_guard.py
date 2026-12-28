@@ -3,8 +3,8 @@
 Two independent restart-time bugs, both surfaced by a real HA restart after
 deploying #489 (0.5.20), neither caused by #489 itself:
 
-1. False WHF manual override + grace period: `_async_fan_entity_changed()` and
-   `_async_fan_remote_changed()` had no guard against firing during the 5-minute
+1. False WHF manual override + grace period: `fan.async_entity_changed()` and
+   `fan_remote.async_remote_changed()` had no guard against firing during the 5-minute
    startup-coalescing window, unlike `_async_thermostat_changed()` (Issue #321). A
    physical device (WHF entity, or the QuietCool RF remote's `event.*` entity) can
    report/re-announce state while HA is still settling right after restart, which was
@@ -108,7 +108,7 @@ class TestSuppressDuringStartupCoalescing:
 
 
 # ---------------------------------------------------------------------------
-# _async_fan_entity_changed() — coalescing suppression
+# fan.async_entity_changed() — coalescing suppression
 # ---------------------------------------------------------------------------
 
 
@@ -131,14 +131,13 @@ def _make_fan_entity_coord(*, startup_coalesce_active: bool) -> object:
     ae.on_fan_turned_off = MagicMock()
     coord.automation_engine = ae
 
-    coord._is_recent_fan_command = MagicMock(return_value=False)
+    coord.fan.is_recent_command = MagicMock(return_value=False)
     coord._startup_coalesce_active = startup_coalesce_active
     coord.async_request_refresh = AsyncMock()
 
     coord._suppress_during_startup_coalescing = types.MethodType(
         ClimateAdvisorCoordinator._suppress_during_startup_coalescing, coord
     )
-    coord._async_fan_entity_changed = types.MethodType(ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
     return coord
 
 
@@ -154,7 +153,7 @@ class TestFanEntityChangedCoalescingGuard:
         coord = _make_fan_entity_coord(startup_coalesce_active=True)
         event = _make_event({"old_state": _make_state("off"), "new_state": _make_state("on")})
 
-        asyncio.run(coord._async_fan_entity_changed(event))
+        asyncio.run(coord.fan.async_entity_changed(event))
 
         coord.automation_engine.handle_fan_manual_override.assert_not_called()
 
@@ -167,13 +166,13 @@ class TestFanEntityChangedCoalescingGuard:
         coord = _make_fan_entity_coord(startup_coalesce_active=False)
         event = _make_event({"old_state": _make_state("off"), "new_state": _make_state("on")})
 
-        asyncio.run(coord._async_fan_entity_changed(event))
+        asyncio.run(coord.fan.async_entity_changed(event))
 
         coord.automation_engine.handle_fan_manual_override.assert_called_once()
 
 
 # ---------------------------------------------------------------------------
-# _async_fan_remote_changed() — coalescing suppression
+# fan_remote.async_remote_changed() — coalescing suppression
 # ---------------------------------------------------------------------------
 
 
@@ -193,31 +192,26 @@ def _make_fan_remote_coord(*, startup_coalesce_active: bool) -> object:
 
     coord._startup_coalesce_active = startup_coalesce_active
     coord.async_request_refresh = AsyncMock()
-    # Issue #495: _async_fan_remote_changed() now dedups on the last acted-on event
+    # Issue #495: fan_remote.async_remote_changed() now dedups on the last acted-on event
     # timestamp — object.__new__() skips __init__, so this must be set explicitly.
-    coord._last_fan_remote_event_ts = None
+    coord.fan_remote._last_event_ts = None
     # Issue #519: burst-combining state — object.__new__() skips __init__, so these must
-    # be set explicitly. Tests that need the flushed decision call _flush_fan_remote_burst()
+    # be set explicitly. Tests that need the flushed decision call fan_remote._async_flush_burst()
     # directly rather than waiting out the real async_call_later timer.
-    coord._fan_remote_burst = None
-    coord._fan_remote_burst_cancel = None
-    coord._fan_remote_confirm_burst = None  # Issue #1198
-    coord._fan_remote_confirm_cancel = None
+    coord.fan_remote._burst = None
+    coord.fan_remote._burst_cancel = None
+    coord.fan_remote._pending_press = None  # Issue #1198
+    coord.fan_remote._pending_cancel = None
     # Issue #1198: the firmware-timestamp age check reads the wall clock; these tests use fixed timestamps.
-    coord._fan_remote_event_age_seconds = MagicMock(return_value=None)
-    coord._get_fan_physical_state = MagicMock(return_value=None)
+    coord.fan_remote._event_age_seconds = MagicMock(return_value=None)
+    coord.fan.physical_state = MagicMock(return_value=None)
 
     coord._suppress_during_startup_coalescing = types.MethodType(
         ClimateAdvisorCoordinator._suppress_during_startup_coalescing, coord
     )
-    coord._async_fan_remote_changed = types.MethodType(ClimateAdvisorCoordinator._async_fan_remote_changed, coord)
-    coord._arm_fan_remote_burst = types.MethodType(ClimateAdvisorCoordinator._arm_fan_remote_burst, coord)
-    coord._cancel_fan_remote_burst = types.MethodType(ClimateAdvisorCoordinator._cancel_fan_remote_burst, coord)
-    coord._flush_fan_remote_burst = types.MethodType(ClimateAdvisorCoordinator._flush_fan_remote_burst, coord)
     # Issue #567: bind the REAL echo guard so it reads automation_engine._fan_command_time
     # exactly as production does, instead of a MagicMock auto-attr (truthy, would swallow
     # every dispatch in this class).
-    coord._is_recent_fan_command = types.MethodType(ClimateAdvisorCoordinator._is_recent_fan_command, coord)
     return coord
 
 
@@ -237,7 +231,7 @@ class TestFanRemoteChangedCoalescingGuard:
         new_state = _make_state("2026-07-12T16:58:00+00:00", {"event_type": "timer_2h"})
         event = _make_event({"new_state": new_state})
 
-        asyncio.run(coord._async_fan_remote_changed(event))
+        asyncio.run(coord.fan_remote.async_remote_changed(event))
 
         coord.automation_engine.handle_fan_manual_override.assert_not_called()
 
@@ -252,10 +246,10 @@ class TestFanRemoteChangedCoalescingGuard:
         event = _make_event({"new_state": new_state})
 
         async def _run():
-            await coord._async_fan_remote_changed(event)
+            await coord.fan_remote.async_remote_changed(event)
             # Issue #519: the override call is now deferred until the burst-combining
             # window elapses — flush directly instead of waiting out the real timer.
-            await coord._flush_fan_remote_burst()
+            await coord.fan_remote._async_flush_burst()
 
         asyncio.run(_run())
 

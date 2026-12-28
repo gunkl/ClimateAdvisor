@@ -4,7 +4,7 @@ Occupant story: a warm evening, a window open, outdoor air no cooler than indoor
 warranted). The person starts the whole-house fan with the RF remote's 2 h timer. Home Assistant restarts.
 Climate Advisor's first update cycles after a restart run inside the 300 s start-up coalescing window, while
 ``restore_state()``'s clean slate has wiped the in-memory fan override. If the untracked-fan backstop were not
-gated on ``_startup_coalesce_active`` (``coordinator._should_run_untracked_fan_backstop``, #627) it would read
+gated on ``_startup_coalesce_active`` (``coordinator.fan.should_run_backstop``, #627) it would read
 the running fan as "unwarranted" and switch it off within a minute: the person's 2 h timer would be lost, and
 on the live incident (2026-08-11) the AC was then commanded to Cool into the open house.
 
@@ -14,7 +14,7 @@ Which test guards what:
   Climate Advisor is unloaded, so no fan override was persisted; only the remote's live event token says the
   occupant asked for 2 h. Inside the window only the coalesce gate keeps the backstop away; at the end of the
   window the start-up reconcile re-arms the fan override from the token. Delete the ``not
-  self._startup_coalesce_active`` line from ``_should_run_untracked_fan_backstop`` and it fails.
+  self._startup_coalesce_active`` line from ``fan.should_run_backstop`` and it fails.
 * ``test_wall_press_while_ha_is_down_is_reconciled_after_the_window`` is the other direction: a wall-switch press
   while down leaves no token, so the fan is kept inside the window (gate) and turned off after it.
 * ``test_session_started_before_the_restart_keeps_the_fan`` is the issue's literal scenario, kept as an

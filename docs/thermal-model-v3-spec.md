@@ -626,7 +626,7 @@ This is a real, intentional behavior change: houses that previously got confiden
 **Definition:** the thermostat's own hysteresis, sampled at each real on-transition:
 `swing_heat_f = setpoint - indoor` at `hvac_action` -> heating; `swing_cool_f = indoor - setpoint` at `hvac_action` -> cooling. One-sided; heat and cool independent. Replaces `abs(T_end - T_start) / 2` (half the rise per run).
 
-**Not on the k-fit path:** sampled by `coordinator._track_swing_edges()` at the edge, judged when the cycle ends via the shared pure `swing.evaluate_swing_cycle`. A rejected k_active fit no longer drops the sample, and `THERMAL_HVAC_MIN_SIGNAL_F` no longer gates it.
+**Not on the k-fit path:** sampled by `coordinator.swing.async_track_edges()` at the edge, judged when the cycle ends via the shared pure `swing.evaluate_swing_cycle`. A rejected k_active fit no longer drops the sample, and `THERMAL_HVAC_MIN_SIGNAL_F` no longer gates it.
 
 **Exclusions:** on-transition within `THERMAL_SWING_SETPOINT_CHANGE_WINDOW_S` (120 s) of a setpoint/HVAC-mode change; phantom (mode-fallback, `hvac_action` idle/off) sessions; `hvac_action` flapping (on-transition within `THERMAL_SWING_REARM_WINDOW_S` (60 s) of the previous off-transition in the same direction); wrong-direction runs; non-positive values; values outside `[THERMAL_SWING_MIN_F (0.1), THERMAL_SWING_MAX_F (5.0)]`.
 

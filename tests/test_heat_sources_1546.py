@@ -1074,7 +1074,7 @@ def test_the_settings_page_hides_the_extra_heating_system_and_heat_source_withou
 def test_the_update_cycle_shows_the_watchdog_and_activity_stamps_the_split_cooling():
     coord, hass, scheduler, _ = _coordinator(main_modes=BOILER_MODES, main="heat")
     watchdog = MagicMock(return_value=[])
-    coord._run_invariant_watchdog = watchdog
+    coord.watch.check_invariants = watchdog
     stamps: list = []
     real_note = coord.automation_engine.note_cycle_activity
     coord.automation_engine.note_cycle_activity = lambda action, now: (stamps.append(action), real_note(action, now))
@@ -1691,7 +1691,7 @@ def test_the_promise_reading_takes_the_zone_action_for_p2_and_the_leads_mode_for
     hass.states.async_set(MAIN, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "idle", "temperature": 68.0})
     hass.states.async_set(SECOND, "cool", {"hvac_modes": SPLIT_MODES, "hvac_action": "cooling", "temperature": 74.0})
     with scheduler.installed():
-        r = coord._promise_reading_now(NOW)
+        r = coord.watch._reading_now(NOW)
     assert (r.hvac_mode, r.hvac_action, r.setpoint_f) == ("heat", "idle", 68.0)  # the lead, as before
     assert r.zone_hvac_action == "cooling" and _p2_action(r) == "cooling"
 
@@ -1701,7 +1701,7 @@ def test_a_one_thermostat_promise_reading_has_no_zone_action():
         config=dict(_CFG), climate_entity=MAIN, start_time=NOW, skip_startup_coalesce=True
     )
     with scheduler.installed():
-        assert coord._promise_reading_now(NOW).zone_hvac_action is None
+        assert coord.watch._reading_now(NOW).zone_hvac_action is None
 
 
 # ---- review 3: a rejoin / re-route during a TOU bank -----------------------------------------------------------------

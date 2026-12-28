@@ -197,7 +197,7 @@ class TestPromiseStatsExcusedTime:
         coord = _coordinator(_engine())
         excused = {"thermostat_deadband": {"runs": 2, "minutes": 75.0, "last_ts": "2026-11-02T10:00:00"}}
         days = {"2026-11-02": {"runs": 2, "minutes": 75.0}}
-        coord._promise_stats = {
+        coord.watch._stats = {
             "comfort_kept": {
                 "days": {},
                 "hits": 0,

@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import types
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -44,9 +43,9 @@ def _summary(stats, now):
     from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: PLC0415
 
     c = object.__new__(ClimateAdvisorCoordinator)
-    c._promise_stats = stats
+    c.watch._stats = stats
     with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
-        return types.MethodType(ClimateAdvisorCoordinator._promise_summary, c)()
+        return c.watch.summary()
 
 
 class TestStoredMisses:
@@ -163,7 +162,7 @@ class TestSummaryList:
             assert word not in text
 
     def test_the_list_is_capped_and_says_how_many_are_left_out(self):
-        from custom_components.climate_advisor.coordinator import PROMISE_SUMMARY_MAX_MISSES  # noqa: PLC0415
+        from custom_components.climate_advisor.watch_live import PROMISE_SUMMARY_MAX_MISSES  # noqa: PLC0415
 
         stats: dict = {}
         keys = [k for k in sorted(ALLOWED) if k != "ac_whf_mutex"]
@@ -176,7 +175,7 @@ class TestSummaryList:
         assert s["misses_not_listed"] == max(0, total - PROMISE_SUMMARY_MAX_MISSES)
 
     def test_the_coordinator_passes_the_hit_sentence(self):
-        src = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "coordinator.py"
+        src = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "watch_live.py"
         assert "hit.msg.to_wire() if hit.msg is not None else None" in src.read_text(encoding="utf-8")
 
 

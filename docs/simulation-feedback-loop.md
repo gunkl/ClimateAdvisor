@@ -13,7 +13,7 @@
 | What is a BSpec and how does it differ from a golden scenario? | A BSpec is a scenario JSON expressing what the system SHOULD do (assertions). It lives in pending/ until a human approves it. A golden scenario is a BSpec that has been reviewed, signed, and promoted to golden/. | [Key Concepts](#key-concepts) |
 | What are the 8 incident classes and which are proactive vs reactive? | comfort_violation, nat_vent_escalation, override_detected, system_restart are reactive. setpoint_mode_inconsistency, rapid_override_after_automation, occupancy_transition, override_active_on_occupancy are classes added for bugs #220-222. setpoint_mode_inconsistency is the only cycle-proactive class (fires at command time). A 9th class, `shadow_disagreement` (Issue #738), existed only for the lifetime of the shadow-engine A/B comparison mechanism and was removed along with it in Phase 6 graduation (Issue #757). | [Incident Classes](#incident-classes) |
 | What is the full lifecycle from production event to golden test? | production event -> incident_detected emitted -> build_historical_scenario.py -> pending/ BSpec -> simulation_loop.py validates -> Validation Record written -> Dashboard Tests tab -> human approves -> golden/ | [Lifecycle](#lifecycle) |
-| When does incident detection run -- proactive or reactive? | Proactive: setpoint_mode_inconsistency fires at command time inside automation.py _set_temperature, before the HA service call. All other classes are reactive: they fire post-cycle in coordinator._detect_and_emit_incidents after each 30-min update. | [Detection Timing](#detection-timing) |
+| When does incident detection run -- proactive or reactive? | Proactive: setpoint_mode_inconsistency fires at command time inside automation.py _set_temperature, before the HA service call. All other classes are reactive: they fire post-cycle in coordinator.watch.detect_incidents after each 30-min update. | [Detection Timing](#detection-timing) |
 | What is the Promotion Gate? | A human reviews per-BSpec pass/fail statistics in the Dashboard Tests tab, then clicks Approve. The approve endpoint runs --sign, moves the file from pending/ to golden/, and updates MANIFEST.json. | [Promotion Gate](#promotion-gate) |
 | Where do Validation Records live and are they tracked in git? | tools/simulations/results/ in the simulation-feedback-loop worktree. This directory is gitignored -- Validation Records are ephemeral state. Only scenario JSON files in pending/ and golden/ are tracked. | [Results Storage](#results-storage) |
 
@@ -94,11 +94,11 @@ Rationale: Bug #222 produced a 61 F setpoint in cool mode. This failure is silen
 
 **Event-driven (removed, Issue #738 → #757):**
 
-`shadow_disagreement` used to fire from `coordinator._update_shadow_engine_diagnostic()`, called from `_dispatch_shadow_mirror_call()`'s `finally` block on every mirrored production decision method -- not from `_detect_and_emit_incidents()`'s 30-min reactive cycle, and not at HA-service-call time like the proactive class above. Each of the shadow engine's comparison axes tracked its own wall-clock disagreement streak via `_shadow_diag_update_axis()` (Issue #685's cascade-noise debounce), firing once per sustained streak. This entire mechanism — the shadow engine, its comparison axes, and this incident class — was permanently deleted in Phase 6 graduation (Issue #757) once all FSMs proved reliable in production. Kept here as historical context only.
+`shadow_disagreement` used to fire from `coordinator._update_shadow_engine_diagnostic()`, called from `_dispatch_shadow_mirror_call()`'s `finally` block on every mirrored production decision method -- not from `watch.detect_incidents()`'s 30-min reactive cycle, and not at HA-service-call time like the proactive class above. Each of the shadow engine's comparison axes tracked its own wall-clock disagreement streak via `_shadow_diag_update_axis()` (Issue #685's cascade-noise debounce), firing once per sustained streak. This entire mechanism — the shadow engine, its comparison axes, and this incident class — was permanently deleted in Phase 6 graduation (Issue #757) once all FSMs proved reliable in production. Kept here as historical context only.
 
 **Reactive (post-cycle):**
 
-All other classes are detected in `coordinator._detect_and_emit_incidents()`, called after each `_async_update_data()` completes. The detector scans the event log and current state:
+All other classes are detected in `coordinator.watch.detect_incidents()`, called after each `_async_update_data()` completes. The detector scans the event log and current state:
 - `comfort_violation`: indoor out of comfort band for more than 15 min
 - `rapid_override_after_automation`: `override_detected` event within 60s of any automation decision event
 - `occupancy_transition`: any `occupancy_change` event in the last cycle
@@ -116,7 +116,7 @@ Production coordinator cycle (every 30 min)
     +-- Proactive check (at _set_temperature command time):
     |       setpoint_mode_inconsistency -> emit incident_detected immediately
     |
-    +-- Reactive checks (post-cycle, _detect_and_emit_incidents):
+    +-- Reactive checks (post-cycle, watch.detect_incidents):
             comfort_violation, rapid_override_after_automation,
             occupancy_transition, override_active_on_occupancy
                 -> emit incident_detected into coordinator._event_log

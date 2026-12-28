@@ -614,7 +614,7 @@ def test_a_commanded_stop_reported_in_a_later_event_starts_no_coast(tmp_path, mo
     rig.fire(t + timedelta(seconds=20), action="idle", indoor=_past(mode, sp, 0.9))  # the stop, one event later
     rig.fire(t + timedelta(minutes=4), indoor=_past(mode, sp, 0.3))
     rig.fire(t + timedelta(minutes=40), indoor=_past(mode, sp, 0.5))  # past the bound: a window would close here
-    assert not (rig.coord._coast_candidates or {})
+    assert not (rig.coord.swing._coasts or {})
     assert rig.model()[f"observation_count_coast_{mode}"] == 0
 
 
@@ -756,12 +756,19 @@ def test_coast_persistence_does_not_delay_the_swing_on_edge(tmp_path):
     rig._indoor = _past("heat", sp, 1.4)
 
     async def both():
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.swing_live.dt_util", mock_dt),
+        ):
             mock_dt.now.side_effect = [on_t, on_t, on_t + timedelta(minutes=8)] + [on_t + timedelta(minutes=8)] * 50
-            t1 = asyncio.create_task(rig.coord._track_swing_edges(*ev("idle", "heating", rig._indoor).data.values()))
+            t1 = asyncio.create_task(
+                rig.coord.swing.async_track_edges(*ev("idle", "heating", rig._indoor).data.values())
+            )
             await asyncio.sleep(0)
             rig._indoor = _past("heat", sp, 0.9)
-            t2 = asyncio.create_task(rig.coord._track_swing_edges(*ev("heating", "idle", rig._indoor).data.values()))
+            t2 = asyncio.create_task(
+                rig.coord.swing.async_track_edges(*ev("heating", "idle", rig._indoor).data.values())
+            )
             await asyncio.gather(t1, t2)
 
     before = len(_cache(rig)["swing_heat_audit"])

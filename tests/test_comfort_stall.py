@@ -7,7 +7,7 @@ band for 3 h with no heating/cooling equipment run in the needed direction, repe
 12 h, and reports recovery.  Never persisted.
 
 Covers the pure decision (``decide_comfort_stall``) as a table, then the real coordinator
-shell (``_update_comfort_stall`` / ``_note_equipment_activity`` /
+shell (``comfort_stall.check`` / ``_note_equipment_activity`` /
 ``_compute_hvac_control_issues``) bound onto a partial coordinator -- no re-implemented logic.
 """
 
@@ -206,7 +206,6 @@ class _Rig:
         self.set_thermostat(mode=mode, action=action, modes=modes or ["off", "heat", "cool"])
         coord.hass.states.get = lambda _eid: self.thermostat
         for name in (
-            "_update_comfort_stall",
             "_note_equipment_activity",
             "_compute_hvac_control_issues",
             "_is_nat_vent_tolerated_deviation",
@@ -238,7 +237,7 @@ class _Rig:
         """Advance to T0+minutes and run one stall update."""
         self.now = T0 + timedelta(minutes=minutes)
         self.dt.now.return_value = self.now
-        self.coord._update_comfort_stall(indoor, heat, cool, self.now)
+        self.coord.comfort_stall.check(indoor, heat, cool, self.now)
 
     def names(self):
         return [t for t, _ in self.events]
@@ -346,7 +345,7 @@ class TestStallShell:
                 arrange(r)
                 _run_half_hours(r, 8, 62.0)
                 assert r.events == [] and r.notifications == [], name
-                assert r.coord._stall_status is None, name
+                assert r.coord.comfort_stall.status is None, name
             finally:
                 r.close()
 
@@ -391,7 +390,7 @@ class TestStallShell:
             r.tick(190, 62.0)  # equipment is now running in the needed direction
             assert r.names() == ["hvac_output_stall", "hvac_output_stall_recovered"]
             assert r.events[1][1]["reason"] == "equipment_ran"
-            assert r.coord._stall_status is None
+            assert r.coord.comfort_stall.status is None
         finally:
             r.close()
 
@@ -426,7 +425,7 @@ class TestStallShell:
             r.tick(230, 69.0)
             assert r.names() == ["hvac_output_stall", "hvac_output_stall_recovered"]
             assert r.events[1][1]["reason"] == "in_band"
-            assert r.coord._stall_status is None
+            assert r.coord.comfort_stall.status is None
         finally:
             r.close()
 
@@ -482,8 +481,10 @@ class TestWiring:
         assert stamp < src.index("_suppress_during_startup_coalescing(")
 
     def test_comfort_block_calls_the_stall_update_with_the_active_band(self):
-        src = inspect.getsource(_coordinator_class()._detect_and_emit_incidents)
-        assert "_update_comfort_stall(indoor, comfort_heat, comfort_cool, now)" in src
+        from custom_components.climate_advisor.watch_live import WatchLive
+
+        src = inspect.getsource(WatchLive.detect_incidents)
+        assert "comfort_stall.check(indoor, comfort_heat, comfort_cool, now)" in src
 
     def test_events_are_registered(self):
         from custom_components.climate_advisor import ai_skills_context as ctx

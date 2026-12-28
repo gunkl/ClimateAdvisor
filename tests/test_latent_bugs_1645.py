@@ -16,7 +16,7 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.climate_advisor import automation as automation_mod
-from custom_components.climate_advisor import coordinator as coordinator_mod
+from custom_components.climate_advisor import watch_live
 from custom_components.climate_advisor.const import OCCUPANCY_HOME
 from custom_components.climate_advisor.invariant_watchdog import PROMISES
 from tests.test_pre_cool import _make_classification, _make_engine
@@ -102,14 +102,14 @@ def test_the_coordinator_hands_its_own_classification_to_the_engine():
 
 
 def test_every_promise_has_a_label_key():
-    assert {p.key for p in PROMISES} <= set(coordinator_mod._PROMISE_LABEL_KEYS)
+    assert {p.key for p in PROMISES} <= set(watch_live._PROMISE_LABEL_KEYS)
 
 
 def test_unmapped_promise_falls_back_to_the_generic_label():
     coord = _coord(_stats())
-    labels = {k: v for k, v in coordinator_mod._PROMISE_LABEL_KEYS.items() if k != "settling_flip"}
-    with patch.object(coordinator_mod, "_PROMISE_LABEL_KEYS", labels):
-        summary = coord._promise_summary()
+    labels = {k: v for k, v in watch_live._PROMISE_LABEL_KEYS.items() if k != "settling_flip"}
+    with patch.object(watch_live, "_PROMISE_LABEL_KEYS", labels):
+        summary = coord.watch.summary()
     row = next(r for r in summary["promises"] if r["promise"] == "settling_flip")
     assert row["label"].endswith("settling flip"), row
     assert row["label_msg"]["params"]["promise"] == "settling flip"
@@ -121,7 +121,7 @@ def test_unmapped_promise_falls_back_to_the_generic_label():
 
 
 def test_thermal_model_reset_during_the_swing_save_does_not_break_the_update(tmp_path, caplog):
-    """The guarded INFO log is the last statement of ``_close_swing_cycle``; the checks below prove the sample was
+    """The guarded INFO log is the last statement of ``swing._close_cycle``; the checks below prove the sample was
     still recorded and saved, and the handler (whose own try/except would log a warning) completed."""
     rig = _Rig(tmp_path, "heat", source="sensor")
     sp = 69.0

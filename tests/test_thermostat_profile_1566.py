@@ -436,16 +436,14 @@ class TestCoordinatorTick:
             assert ClimateAdvisorCoordinator._thermostat_identity(c, "climate.t").fingerprint == "entity:climate.t"
 
     def test_promise_journal_stamps_a_t6_low_as_a_fan_start(self):
-        from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
-
         c = _coord({"fan_modes": T6, "fan_mode": "Auto low"})
-        c._promise_journal = MagicMock()
+        c.watch._journal = MagicMock()
         c._automation_enabled = True
         c._get_indoor_temp = lambda: None
         c.config["temp_unit"] = "fahrenheit"
-        ClimateAdvisorCoordinator._promise_observe_command(c, "climate", "set_fan_mode", {"fan_mode": "Low"}, "x")
-        ClimateAdvisorCoordinator._promise_observe_command(c, "climate", "set_fan_mode", {"fan_mode": "Auto low"}, "x")
-        cmds = [call.args[0] for call in c._promise_journal.record_command.call_args_list]
+        c.watch.observe_command("climate", "set_fan_mode", {"fan_mode": "Low"}, "x")
+        c.watch.observe_command("climate", "set_fan_mode", {"fan_mode": "Auto low"}, "x")
+        cmds = [call.args[0] for call in c.watch._journal.record_command.call_args_list]
         assert [cm.fan_on for cm in cmds] == [True, False]
 
 

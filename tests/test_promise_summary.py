@@ -26,7 +26,7 @@ _ND_ANALYSIS = (_FRONTEND / "nd_analysis.js").read_text(encoding="utf-8")
 
 def _coord(stats):
     coord = _make_nat_vent_coord_stub(config={})
-    coord._promise_stats = stats
+    coord.watch._stats = stats
     coord.automation_engine._current_thermostat_family = MagicMock(return_value=None)
     return coord
 
@@ -47,18 +47,18 @@ def _stats():
 
 class TestPromiseSummary:
     def test_nothing_missed_is_null(self):
-        assert _coord({})._promise_summary() is None
-        assert _coord(None)._promise_summary() is None
-        assert _coord({"settling_flip": {"hits": 0, "first_ts": None, "last_ts": None}})._promise_summary() is None
-        assert _coord({"settling_flip": {"days": {"2020-01-01": 4}, "hits": 4}})._promise_summary() is None
+        assert _coord({}).watch.summary() is None
+        assert _coord(None).watch.summary() is None
+        assert _coord({"settling_flip": {"hits": 0, "first_ts": None, "last_ts": None}}).watch.summary() is None
+        assert _coord({"settling_flip": {"days": {"2020-01-01": 4}, "hits": 4}}).watch.summary() is None
 
     def test_garbage_and_unknown_keys_are_ignored(self):
         stats = {"not_a_promise": {"hits": 9}, "settling_flip": "bad", "observe_only_silence": {"hits": True}}
-        assert _coord(stats)._promise_summary() is None
+        assert _coord(stats).watch.summary() is None
 
     def test_counts_per_promise_and_last_hit_only(self):
         stats = _stats()
-        summary = _coord(stats)._promise_summary()
+        summary = _coord(stats).watch.summary()
         assert summary["total_hits"] == 3
         assert summary["window_days"] == 30  # Issue #1490: the counts are the last 30 days
         rows = {r["promise"]: r for r in summary["promises"]}
@@ -105,7 +105,7 @@ class TestPromiseSummaryThroughTheRealApi:
         return _simulate_status_get(coord, None)
 
     def test_status_api_carries_the_coordinator_data_summary(self):
-        summary = _coord(_stats())._promise_summary()
+        summary = _coord(_stats()).watch.summary()
         assert self._status({"promise_summary": summary})["promise_summary"] == summary
 
     def test_status_api_is_null_without_a_summary(self):
@@ -133,4 +133,4 @@ class TestDashboardLine:
         src = (
             Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "coordinator.py"
         ).read_text(encoding="utf-8")
-        assert '"promise_summary": self._promise_summary()' in src
+        assert '"promise_summary": self.watch.summary()' in src

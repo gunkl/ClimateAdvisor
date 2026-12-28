@@ -106,3 +106,18 @@ def test_every_part_module_is_on_the_coordinator_and_no_saved_key_is_used_twice(
     assert sorted(cls.__module__.rsplit(".", 1)[1] + ".py" for cls in slots) == part_files()
     keys = [cls.state_key for cls in slots if cls.state_key is not None]
     assert len(set(keys)) == len(keys)
+
+
+def test_a_part_arms_its_timers_through_the_shutdown_guard(monkeypatch):
+    from custom_components.climate_advisor import coordinator as module
+
+    armed = []
+    monkeypatch.setattr(module, "async_call_later", lambda _h, delay, fn: armed.append((delay, fn)) or (lambda: None))
+    monkeypatch.setattr(
+        module, "async_track_point_in_time", lambda _h, fn, at: armed.append((at, fn)) or (lambda: None)
+    )
+    for down in (False, True):
+        host = zp.ZoneHost(SimpleNamespace(hass=None, _shut_down=down, _ha_stopping=False))
+        host.call_later(5, print)
+        host.call_at("noon", print)
+    assert armed == [(5, print), ("noon", print)]

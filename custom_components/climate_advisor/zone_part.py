@@ -156,7 +156,7 @@ class ZoneHost:
 
     def refuse_if_shut_down(self, action: str) -> bool:
         """True (and logged) when the zone is shut down or Home Assistant stops. Ask it before every service call."""
-        from .coordinator import _coordinator_label  # noqa: PLC0415 - the coordinator imports the parts
+        from .coordinator import _coordinator_label
 
         return _refuse_if_shut_down(self._c, action, label=_coordinator_label)
 
@@ -188,7 +188,7 @@ class ZoneHost:
 
     def chart_entry_at(self, band: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
         """The hour of a chart band that is in force at ``now``."""
-        from .coordinator import _band_entry_at  # noqa: PLC0415 - the coordinator imports the parts
+        from .coordinator import _band_entry_at
 
         return _band_entry_at(band, now)
 
@@ -207,11 +207,17 @@ class ZoneHost:
         """``scoped`` for a callback that is not async."""
         return self._c._zone_scoped_sync(callback)
 
-    def call_later(self, delay: float, callback: Callable[..., Any]) -> Callable[[], None]:
-        """A one-time timer (wrap ``callback`` in ``scoped``); none is armed once the zone is shut down."""
-        from .coordinator import _call_later  # noqa: PLC0415 - the coordinator imports the parts
+    def call_later(self, delay_s: float, callback: Callable[..., Any]) -> Callable[[], None]:
+        """Run ``callback`` (wrapped in ``scoped``) after a delay; a zone that is shutting down arms nothing."""
+        from .coordinator import _call_later
 
-        return _call_later(self._c, delay, callback)
+        return _call_later(self._c, delay_s, callback)
+
+    def call_at(self, when: datetime, callback: Callable[..., Any]) -> Callable[[], None]:
+        """The same at a point in time."""
+        from .coordinator import _track_point_in_time
+
+        return _track_point_in_time(self._c, callback, when)
 
     def emit_event(self, event: str, payload: dict[str, Any]) -> None:
         self._c._emit_event(event, payload)
@@ -288,8 +294,8 @@ class PartSlot[P: ZonePart]:
 
 
 def zone_parts(coordinator: ClimateAdvisorCoordinator) -> Iterator[ZonePart]:
-    """The zone's parts, in the order of ``ZONE_PARTS``."""
-    for name in type(coordinator).ZONE_PARTS:
+    """The zone's parts, in the order of ``ZONE_PARTS`` (none for a stand-in that a test builds)."""
+    for name in getattr(type(coordinator), "ZONE_PARTS", ()):
         part = getattr(coordinator, name, None)
         if isinstance(part, ZonePart):
             yield part

@@ -23,6 +23,8 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.helpers.part_files import zone_files
+
 # ── HA module stubs ──────────────────────────────────────────────────────────
 if "homeassistant" not in sys.modules:
     from tools.sim_harness.ha_stubs import install_ha_stubs
@@ -33,7 +35,6 @@ if "homeassistant" not in sys.modules:
 # rather than MagicMock objects (same pattern as test_coordinator.py).
 import custom_components.climate_advisor.ai_skills_context as _act_mod  # noqa: E402
 import custom_components.climate_advisor.automation as _auto_mod  # noqa: E402
-from tests.helpers.part_files import part_files  # noqa: E402
 
 _REAL_NOW = datetime.datetime(2026, 6, 17, 14, 0, 0, tzinfo=datetime.UTC)
 
@@ -589,7 +590,7 @@ class TestEventRenderersCoverage:
     )
 
     def _extract_emitted_types(self) -> set[str]:
-        """Read automation.py, coordinator.py and blower_balance_live.py; return all emitted event type literals.
+        """Read automation.py, the zone's files and blower_balance_live.py; return all emitted event type literals.
 
         Issue #649: `_exit_nat_vent()` centralizes emission for its callers' nat-vent
         exit events — callers now pass the type as an `event_type="..."` keyword
@@ -597,14 +598,13 @@ class TestEventRenderersCoverage:
         extraction regex covers both call shapes.
         """
         emitted: set[str] = set()
-        pattern = re.compile(r'(?:_emit_event(?:_callback)?|\.emit_event)\s*\(\s*["\'](\w+)["\']')
+        pattern = re.compile(r'_?emit_event(?:_callback)?\s*\(\s*["\'](\w+)["\']')
         event_type_kwarg_pattern = re.compile(r'event_type\s*=\s*["\'](\w+)["\']')
         for fname in (
             "custom_components/climate_advisor/automation.py",
-            "custom_components/climate_advisor/coordinator.py",
+            *(f"custom_components/climate_advisor/{name}" for name in zone_files()),
             # Issue #1587 step 4: the blower balancing tests emit through the coordinator (self._co._emit_event)
             "custom_components/climate_advisor/blower_balance_live.py",
-            *(f"custom_components/climate_advisor/{name}" for name in part_files()),
         ):
             with open(fname, encoding="utf-8") as f:
                 content = f.read()

@@ -32,17 +32,16 @@ from custom_components.climate_advisor.whf_safety_decision import (
     WhfSafetyInputs,
     decide_whf_safety,
 )
+from tests.helpers.part_files import zone_files
 
 _PKG = Path(i18n.__file__).parent
 _NOTIFY_FILES = (
     "automation.py",
-    "coordinator.py",
+    *zone_files(),
     "invariant_watchdog.py",
     "entity_health.py",
     "whf_safety_decision.py",
     "linked_group_live.py",
-    "arrival_window_live.py",  # Issue #1981
-    "fireplace_live.py",  # Issue #1545
 )
 
 

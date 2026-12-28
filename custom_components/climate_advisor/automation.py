@@ -2251,7 +2251,7 @@ def close_windows_advice_deferred(occupancy_mode: str | None) -> bool:
 
     While away / on vacation the setpoint is the setback and closing the windows only re-arms it, so "close the
     windows and it will cool the house" is neither useful nor true. One rule for the blower close-windows advice
-    (``_advise_close_windows_if_too_warm``) and the humid-air close notice (``coordinator._tick_humid_windows_notice``),
+    (``_advise_close_windows_if_too_warm``) and the humid-air close notice (``WindowAdviceLive._tick_humid_notice``),
     and it is the occupancy-setback rule itself (``should_defer_to_occupancy_setback``).
     """
     return should_defer_to_occupancy_setback(str(occupancy_mode or ""))
@@ -3503,7 +3503,7 @@ class AutomationEngine:
         self._active_listeners: list[Any] = []
         self._current_classification: DayClassification | None = None
         # Issue #817: ODE-adjusted nat-vent cutoff mirrored from the coordinator's
-        # self._nat_vent_plan by apply_classification() — see
+        # window_advice.plan by apply_classification() — see
         # _is_within_planned_window_period()'s docstring.
         self._nat_vent_cutoff: datetime | None = None
         # Issue #1231 (absorbs #1218): the plan's "crossing already behind us" flag, mirrored with the cutoff.
@@ -4741,7 +4741,7 @@ class AutomationEngine:
         if not c.window_open_time:
             return False
         # Issue #817: prefer the ODE-adjusted cutoff (self._nat_vent_cutoff, set by
-        # apply_classification() from the coordinator's self._nat_vent_plan — the
+        # apply_classification() from the coordinator's window_advice.plan — the
         # same value the briefing/status cards show this cycle) over the static
         # classification.window_close_time. This is a real control-boundary change,
         # not just display text: the exemption window now ends at the moment the
@@ -7147,7 +7147,7 @@ class AutomationEngine:
                 to evaluate the pre-cool achievement gate (Issue #295). When
                 None the achievement check is skipped for this cycle.
             nat_vent_cutoff: Issue #817 — the coordinator's cached
-                ``self._nat_vent_plan["nat_vent_cutoff"]`` (the same ODE-adjusted
+                ``window_advice.plan["nat_vent_cutoff"]`` (the same ODE-adjusted
                 time the briefing, TLDR table, and status cards read this cycle),
                 when available. ``_is_within_planned_window_period()`` prefers this
                 over the static ``classification.window_close_time`` bound, so the
@@ -20972,7 +20972,7 @@ class AutomationEngine:
         # object.__new__() (bypassing __init__) to exercise a single method in
         # isolation — a long-established pattern in this codebase (see CLAUDE.md's
         # "Coordinator methods" testing note). This mirrors coordinator.py's own
-        # getattr(self, "_nat_vent_plan", None) precedent for the same reason.
+        # tolerant getattr reads, for the same reason.
         _prior_family = getattr(self, "_comfort_mode_family", None)
         _prior_entry = getattr(self, "_comfort_mode_family_entry_time", None)
         if only_if_changed and _prior_family == family and _prior_entry is not None:

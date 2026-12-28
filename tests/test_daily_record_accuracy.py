@@ -528,7 +528,7 @@ class TestDailyRecordBriefingPreservation:
 
         coord._get_forecast = AsyncMock(return_value=MagicMock(current_outdoor_temp=65.0))
         coord._get_hourly_forecast_data = AsyncMock(return_value=[])
-        coord._apply_outdoor_windows_gate = MagicMock()
+        coord.window_advice.apply_outdoor_gate = MagicMock()
         coord._build_briefing_text = MagicMock(return_value=("briefing text", "short"))
         coord._build_learning_health = MagicMock(return_value={})
         coord._get_indoor_temp = MagicMock(return_value=72.0)
@@ -603,7 +603,7 @@ class TestDailyRecordBriefingPreservation:
 
         coord._get_forecast = AsyncMock(return_value=MagicMock(current_outdoor_temp=65.0))
         coord._get_hourly_forecast_data = AsyncMock(return_value=[])
-        coord._apply_outdoor_windows_gate = MagicMock()
+        coord.window_advice.apply_outdoor_gate = MagicMock()
         coord._build_briefing_text = MagicMock(return_value=("briefing text", "short"))
         coord._build_learning_health = MagicMock(return_value={})
         coord._get_indoor_temp = MagicMock(return_value=72.0)

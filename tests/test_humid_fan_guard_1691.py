@@ -441,6 +441,7 @@ class TestReviewFixes:
     def test_next_automation_promises_no_fan_start_while_humid(self):
         """B4: the natural-ventilation prediction scan is skipped while the live verdict blocks."""
         from custom_components.climate_advisor import coordinator as coord_mod
+        from custom_components.climate_advisor import window_advice_live, zone_part
 
         for outdoor_dp, scanned in ((67.0, False), (50.0, True)):
             engine, _ = _engine(indoor_dp=56.0, outdoor_dp=outdoor_dp)
@@ -455,12 +456,14 @@ class TestReviewFixes:
             calls: list = []
             with (
                 patch.object(
-                    coord_mod,
+                    zone_part,
                     "decide_sync",
                     lambda _c, fn, *a, **k: fn(*a, **{x: v for x, v in k.items() if x != "facts_at"}),
                 ),
                 patch.object(coord_mod, "_build_future_forecast_outdoor", lambda *_a: []),
-                patch.object(coord_mod, "find_temperature_crossing", lambda *a, _c=calls, **k: _c.append(1) or "at"),
+                patch.object(
+                    window_advice_live, "find_temperature_crossing", lambda *a, _c=calls, **k: _c.append(1) or "at"
+                ),
             ):
-                result = coord_mod.ClimateAdvisorCoordinator._predict_nat_vent_start(fake, datetime.now(UTC), None)
+                result = window_advice_live.WindowAdviceLive(fake).predict_nat_vent_start(datetime.now(UTC), None)
             assert (result[0] == "at") is scanned and bool(calls) is scanned  # Issue #1876: (start, fan_starts_at)

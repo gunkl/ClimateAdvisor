@@ -24,7 +24,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from homeassistant.util import dt as dt_util
 
-from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+from custom_components.climate_advisor.window_advice_live import WindowAdviceLive
 
 pytestmark = pytest.mark.house
 
@@ -38,7 +38,7 @@ def _forward_only_plan(self) -> None:
         cutoff, reached = close, False
     else:
         cutoff, reached = now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1), True
-    self._nat_vent_plan = {
+    self._plan = {
         "nat_vent_cutoff": cutoff,
         "nat_vent_cutoff_reason": "outdoor_rise",
         "comfort_floor_crossing_time": None,
@@ -52,7 +52,7 @@ def _forward_only_plan(self) -> None:
 
 @pytest.mark.parametrize("fan", ["whf", "hvac_fan"])
 async def test_window_left_open_past_close_ends_the_planned_period(make_house, monkeypatch, fan):
-    monkeypatch.setattr(ClimateAdvisorCoordinator, "_compute_and_cache_nat_vent_plan", _forward_only_plan)
+    monkeypatch.setattr(WindowAdviceLive, "compute_plan", _forward_only_plan)
     house = await make_house(
         fan=fan,
         contacts=["window"],

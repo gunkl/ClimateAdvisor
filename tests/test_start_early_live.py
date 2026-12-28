@@ -75,7 +75,7 @@ class Zone:
 
     def resolve(self):
         with self.clock.installed():
-            self.early.resolve()
+            self.early.update()
         return self.early.starts
 
     def to(self, at: datetime):
@@ -139,7 +139,7 @@ def test_nothing_is_planned_for_an_empty_house(mode):
 )
 def test_it_waits_while_something_else_comes_first(why, arrange):
     zone = Zone(start=TEN - timedelta(minutes=30))
-    zone.early.unload()
+    zone.early.stop()
     zone.c.config.pop(EARLY_KEY, None)
     zone.early._since = {}
     arrange(zone.c)
@@ -153,7 +153,7 @@ def test_it_waits_while_something_else_comes_first(why, arrange):
 
 def test_a_blocked_start_begins_when_the_block_ends():
     zone = Zone(start=TEN - timedelta(minutes=30))
-    zone.early.unload()
+    zone.early.stop()
     zone.c.config.pop(EARLY_KEY, None)
     zone.early._since = {}
     zone.c._any_sensor_open = lambda: True
@@ -265,7 +265,7 @@ def test_a_restart_goes_on_with_it():
 
 def test_nothing_is_written_right_after_a_restart():
     zone = Zone(start=TEN - timedelta(minutes=46))
-    zone.early.unload()
+    zone.early.stop()
     writes = []
     zone.c._suppress_during_startup_coalescing = lambda _what: True
     zone.c._reapply_classification_after_tou_change = lambda: writes.append(1)
@@ -344,7 +344,7 @@ def test_no_step_back_before_the_schedule_has_switched_on(mode, indoor, period, 
         zone.clock.advance_to(TEN)
         zone.c.config[LIVE_KEY].on["schedule.office"] = False
         if planned_again:
-            zone.early.resolve()
+            zone.early.update()
             assert zone.early.running is None
         assert band() == held
         zone.clock.advance_to(TEN + timedelta(minutes=1))

@@ -1,0 +1,110 @@
+<!-- Nav: ← [02-ARCHITECTURE-REFERENCE.md](02-ARCHITECTURE-REFERENCE.md) | → [zone_part.py](../custom_components/climate_advisor/zone_part.py) | ↔ [claude.md, New features are zone parts](../claude.md) -->
+
+# Zone Parts — Territory Spec (Tier 3)
+
+Issue #2113. How a feature plugs into a zone without growing `coordinator.py`.
+
+## Anchors
+
+| Question | Short answer | → Full answer |
+|---|---|---|
+| Where does a new feature go? | A `ZonePart` subclass in its own module, a `PartSlot` on the coordinator class and its name in `ZONE_PARTS`. | [Adding a feature](#adding-a-feature) |
+| What does the coordinator keep? | Startup, the planning cycle, shutdown, and telling an occupant's change from Climate Advisor's own. | [Who owns what](#who-owns-what) |
+| When is each step of a part called, and in what order? | Restore, start, update every cycle, save, stop; always in `ZONE_PARTS` order. | [Life cycle](#life-cycle) |
+| How does a part reach the zone? | Only through `self.host` (`ZoneHost`). | [The host](#the-host) |
+| How do I move an older feature out? | Check first, move it unchanged in a change of its own, check again. | [Moving a feature](#moving-a-feature) |
+| Which decisions are hard to undo? | Saved keys and their format, entity ids, setting names, event names. | [Doors](#one-way-and-two-way-doors) |
+| Which features are still in the coordinator? | See the list. | [Progress](#progress) |
+
+## Who owns what
+
+- **The coordinator runs the zone:** startup, the 30-minute planning cycle, shutdown, Home Assistant's updates, and
+  recognising a person's change.
+- **A part owns one feature:** its rules, its state, its timers and listeners, its Activity events and what it says on
+  Status. Pure decisions stay in a module without Home Assistant (`early_start.py`), the part is the live side
+  (`early_start_live.py`).
+- **Each value has one owner.** Only its owner changes it. Everyone else asks: `coordinator.arrival.preparing`.
+
+## Life cycle
+
+A part implements only the steps it needs.
+
+| Step | Called | Rules |
+|---|---|---|
+| `restore(raw)` | loading the zone, before anything runs | Tolerate anything: the file may be damaged or from another version. |
+| `async_start()` | once, in `async_setup` | Subscribe and arm timers. Every callback goes through `host.scoped`. |
+| `apply_setting(data)` | a setting was saved without a reload | Take over only this feature's settings. |
+| `update()` | every planning cycle, before the zone's temperatures are worked out | Decide again. Never write to the thermostat here. |
+| `to_state()` | every save | Plain JSON. Empty means nothing is stored. |
+| `stop()` | unload, always | Cancel every timer and listener. A second call is harmless. |
+
+`ZONE_PARTS` is the one place that sets the order, and the order matters: "Start early" plans before the arrival window,
+which plans around it. A part that fails to restore, update or stop is logged and the others go on.
+
+A feature that already stored several keys overrides `load` and `save` instead of `restore` and `to_state`. New features
+use one key.
+
+Status sentences keep their own explicit order in `_compute_automation_status_core`, because the first match wins. The
+part supplies the values, the coordinator decides the rank.
+
+## The host
+
+`ZoneHost` is the short list of things a part may ask of its zone: settings, the engine, occupancy, temperatures, a task,
+a save, a refresh. Reads are live, nothing is cached.
+
+- Need something else? Add it to `ZoneHost` under a name that says what it means for the home. That is a visible choice.
+- Never keep the coordinator in a part, and never reach through the host to it.
+- Need another feature? Go through the host (`host.early`) and call its public methods.
+
+`PartSlot` builds a part on first use, so a coordinator that a test makes without `__init__` has its parts too. The real
+one builds them all in `__init__`, on the event loop.
+
+## Adding a feature
+
+1. Pure decisions in `<feature>.py`, with no Home Assistant.
+2. `class <Feature>Live(ZonePart)` in `<feature>_live.py`.
+3. On the coordinator: `<feature> = PartSlot(<Feature>Live)` and its place in `ZONE_PARTS`.
+4. The module in `.strict-typing` and `tools/coverage_floors.json`.
+
+No new `self._...` on the coordinator, no new branch in `__init__`, `async_setup`, `async_shutdown` or the state file.
+
+## Moving a feature
+
+Move a feature before a major change to it, in a separate change. When fixing a bug in a feature that is still in the
+coordinator, always suggest the move to the maintainer; fix the bug first if it is urgent.
+
+**Before**
+- *Duplication:* list the code elsewhere that does the same thing. Reuse the existing helper; don't carry a copy along.
+- *Scope:* list every method and attribute that belongs to the feature, and what stays.
+- *Blast radius:* list everyone who reads or calls them: engine, API, assistant, sensors, dashboard, tests, tools, the
+  simulation harness, and tests that read `coordinator.py` as text. Search strings too (`getattr`, patches).
+- *Doors:* list what is hard to undo (below) and how it stays the same.
+
+**The move**
+- Behaviour, wording, logs, events and saved data stay the same. A bug found on the way is reported, not fixed in the move.
+- Callers use the part (`coordinator.fireplace.status()`). Don't leave forwarding methods behind.
+- Tests change names only, never expected results.
+
+**After**
+- *Duplication:* nothing exists twice, and the old methods and attributes are gone.
+- *Scope:* the change holds only the move.
+- *Blast radius:* every reader on the list still works, and no string still names the old place.
+- Checks that read source files cover the new file (`tests/helpers/part_files.py` finds parts by itself).
+- Saved state written before the move loads after it, and the other way round.
+
+## One-way and two-way doors
+
+| Door | Examples | Rule |
+|---|---|---|
+| Two-way: easy to undo | method and module names, where code lives, the order of steps with the same outcome | Decide and note it |
+| One-way: stays with users | saved keys and format, entity ids, setting names, event and service names, what the thermostat does | Unchanged in a move; the maintainer decides |
+
+## Progress
+
+| Feature | Part |
+|---|---|
+| Start early | `early` |
+| Arrival window | `arrival` |
+| Fireplace, heat sources and backup, time-of-use, radiator and heating-run recording | moving, in this order |
+| Awake schedule, blower balancing, comfort periods, linked zones, room steering | own modules; switch to `ZonePart` when next worked on |
+| Status text, v3 learning, forecast, chart, occupancy, fan remote, incident watch | in the coordinator |

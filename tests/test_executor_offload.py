@@ -18,6 +18,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from tests.helpers.part_files import zone_files
+
 COORDINATOR_PY = Path(__file__).parent.parent / "custom_components" / "climate_advisor" / "coordinator.py"
 API_PY = Path(__file__).parent.parent / "custom_components" / "climate_advisor" / "api.py"
 
@@ -230,9 +232,9 @@ def _find_blocking_calls_in_node(fn_node: ast.AST) -> list[ast.Call]:
             if (
                 isinstance(func, ast.Attribute)
                 and isinstance(func.value, ast.Attribute)
-                and isinstance(func.value.value, ast.Name)
-                and func.value.value.id == "self"
-                and (func.value.attr, func.attr) in _BLOCKING_METHODS
+                and ast.unparse(func.value.value) in ("self", "self.host", "host")
+                and ("_" + func.value.attr.lstrip("_"), func.attr)
+                in {("_" + attr.lstrip("_"), method) for attr, method in _BLOCKING_METHODS}
             ):
                 blocking_calls.append(node)
             self.generic_visit(node)
@@ -257,13 +259,12 @@ class TestBlockingIOExecutorOffload:
     """
 
     def test_no_blocking_calls_in_any_async_method(self):
-        source = COORDINATOR_PY.read_text(encoding="utf-8")
-        tree = ast.parse(source)
-
         offenders: list[tuple[str, ast.Call]] = []
-        for name, node in _extract_async_methods(tree):
-            for call in _find_blocking_calls_in_node(node):
-                offenders.append((name, call))
+        for filename in zone_files():
+            tree = ast.parse((COORDINATOR_PY.parent / filename).read_text(encoding="utf-8"))
+            for name, node in _extract_async_methods(tree):
+                for call in _find_blocking_calls_in_node(node):
+                    offenders.append((f"{filename}: {name}", call))
 
         assert not offenders, (
             "Blocking sub-component method(s) called directly (not via "

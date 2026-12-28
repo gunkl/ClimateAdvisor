@@ -177,7 +177,7 @@ def test_nothing_for_an_empty_house(mode):
 )
 def test_it_waits_for_a_manual_change_or_an_open_window(why, arrange):
     zone = _zone(start=WAKE - timedelta(minutes=40))
-    zone.early.unload()
+    zone.early.stop()
     zone.early._store((), None)
     arrange(zone.c)
     start = zone.one()

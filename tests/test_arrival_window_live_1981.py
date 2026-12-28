@@ -260,7 +260,7 @@ def test_a_linked_room_follows_its_main_zones_window():
     main.set(2 * H, 3 * H)
     room.arrival.follow(main.arrival)
     with room.clock.installed():
-        room.arrival.resolve()
+        room.arrival.update()
     assert room.arrival.window.latest == START + 3 * H and room.arrival.plan.goal == 66.0
     assert room.arrival.to_state() is None and main.arrival.to_state() is not None
     main.set(4 * H, 5 * H)
@@ -282,7 +282,7 @@ def test_a_linked_room_follows_its_main_zones_window():
     main.set(4 * H, 5 * H)
     assert room.arrival.window is None
     room.arrival.follow(main.arrival)
-    room.arrival.shutdown()
+    room.arrival.stop()
     assert not main.arrival._followers
 
 
@@ -340,7 +340,7 @@ def test_a_restart_goes_on_with_the_window():
     again.to(H)
     again.arrival.restore(saved)
     with again.clock.installed():
-        again.arrival.resolve()
+        again.arrival.update()
     assert again.arrival.preparing and again.band().floor == 68.0
     assert "arrival_preheat_started" not in again.events()
 
@@ -440,7 +440,7 @@ def test_a_manual_change_in_the_empty_house_is_left_alone_at_both_ends():
         zone.arrival.window = zone.arrival.window.__class__(
             zone.arrival.window.earliest, zone.arrival.window.latest, START
         )
-        zone.arrival.resolve()
+        zone.arrival.update()
         asyncio.run(zone.arrival._async_changed(write=True))
         assert zone.arrival.preparing and ran == []
         zone.c.automation_engine._manual_override_active = False
@@ -463,7 +463,7 @@ def test_the_grace_applies_at_once_and_an_unreadable_one_is_the_default():
     with zone.clock.installed():
         zone.arrival.apply_setting({"arrival_grace_minutes": 45})
         zone.arrival.apply_setting({"arrival_grace_minutes": 45})
-        zone.arrival.resolve()
+        zone.arrival.update()
     assert zone.arrival.until == START + 8 * H + timedelta(minutes=45)
 
 

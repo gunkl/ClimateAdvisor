@@ -101,6 +101,17 @@ Never delete `unsupported/` scenarios — they document deliberate scope decisio
 - Easier to extend (e.g., adding multi-zone in v0.3 affects automation, not briefing)
 - Follows Home Assistant integration best practices
 
+### New features are zone parts (owner rule, 2026-12-28, Issue #2113)
+
+`coordinator.py` runs the zone. A feature is a *zone part*: one `ZonePart` class in its own module that owns its rules, state and timers, and reaches the zone only through `ZoneHost` (`zone_part.py`). Spec, steps and checklists: `docs/zone-parts-spec.md`. Read it before adding or moving a feature.
+
+- **New feature: build it as a part.** On the coordinator it gets a `PartSlot` and its name in `ZONE_PARTS`, nothing else: no new attributes, no new branches in setup, shutdown or saving.
+- **Major change to a feature still in the coordinator: move it out first,** in a separate change, then change it.
+- **Bug in a feature still in the coordinator: always suggest moving it,** and say what the move would take. The owner decides. This stays until the Progress list in the spec is empty.
+- **A move never changes behaviour,** wording, events or saved data. A bug found on the way is reported, not fixed in the same change.
+- **Before and after every move** do the duplication, scope and blast radius checks in the spec, and sort choices into two-way doors (decide and note) and one-way doors (saved keys, entity ids, setting and event names: unchanged, or ask).
+- **Brief every subagent** that works on a feature with these rules.
+
 ### Daily Briefing as Primary UI
 
 The briefing is the main way users interact with Climate Advisor. When making changes:

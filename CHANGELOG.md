@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.0] — 2026-12-28
+
+### Changed
+- **#2113: early start and the arrival window have a place of their own in the code.** It is the first step of a tidier structure that every feature will follow.
+
 ## [1.0.140] — 2026-12-28
 
 ### Added

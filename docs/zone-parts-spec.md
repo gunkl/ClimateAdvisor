@@ -38,6 +38,8 @@ A part implements only the steps it needs.
 | `to_state()` | every save | Plain JSON. Empty means nothing is stored. |
 | `stop()` | unload, always | Cancel every timer and listener. A second call is harmless. |
 
+Arm timers with `host.call_later` or `host.call_at`: a zone that is shutting down then arms nothing.
+
 `ZONE_PARTS` is the one place that sets the order, and the order matters: "Start early" plans before the arrival window,
 which plans around it. A part that fails to restore, update or stop is logged and the others go on.
 

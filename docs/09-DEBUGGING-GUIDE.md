@@ -389,7 +389,7 @@ This shows every chart log write with its event type and resolved `hvac` value.
 |---|---|---|
 | No red heating segments despite heater running | `hvac_mode` logged instead of `hvac_action` at an event-driven append site | Inspect JSON for `"hvac": "heat"` entries; check HA logs for `chart_log append: event=classification_change hvac='heat'` |
 | Heating only visible at 30-min intervals | Event-driven append sites logging mode strings | Same as above |
-| Fan bar always green (even when HVAC off) | `_fan_is_running()` detecting untracked fan state | Check for `"running (untracked)"` in `_compute_fan_status()` log lines |
+| Fan bar always green (even when HVAC off) | `fan.is_running()` detecting untracked fan state | Check for `"running (untracked)"` in `fan.status()` log lines |
 | Windows bars drop on HVAC events | An append site missing `windows_open`/`windows_recommended` | Audit all 4 append call sites in coordinator.py for completeness |
 | A fan period shows as "fan", not heating | By design since 0.9.32: the chart records `hvac_action` as reported (owner decision 2026-11-13; the #109 fan→heating/cooling remap is gone) | Nothing to fix; if the thermostat never reports heating/cooling, see "No heating/cooling runtime at all" |
 
@@ -422,8 +422,8 @@ See `docs/08-COMPUTATION-REFERENCE.md` §19 for the full invariant table governi
 **Symptom: CA keeps re-commanding the fan unexpectedly**
 
 In command-only mode, CA re-issues a command only when `_fan_active` (desired) diverges from
-`_last_commanded_fan_state` (last issued command). This can happen after HA restart
-(`_last_commanded_fan_state` resets to `None`) or after a post-grace reconciliation.
+`fan._last_commanded` (last issued command). This can happen after HA restart
+(`fan._last_commanded` resets to `None`) or after a post-grace reconciliation.
 Check HA logs for: `"Fan command-only assert: desired=..."` log lines.
 
 **Known limitation**: In command-only mode (`fan_state_feedback=False`), physical wall-switch

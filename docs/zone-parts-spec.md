@@ -112,5 +112,8 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | Heat sources and backup | `sources`, `source_learning`, `away_off` |
 | Heating-run recording and the rates learned from it | `cycles` |
 | Radiator / underfloor: model, watched runs, early stop, overshoot limiter's 5-minute check | `emitter` |
+| Fan: its own changes and the occupant's, ownership, reconciliation, Status | `fan` |
+| Fan's wall remote, with its timer and speed | `fan_remote` |
+| Whole-house fan's safety check | `whf_safety` |
 | Awake schedule, blower balancing, comfort periods, linked zones, room steering | own modules; switch to `ZonePart` when next worked on |
-| Status text, v3 learning, forecast, chart, occupancy, fan remote, incident watch | in the coordinator |
+| Status text, v3 learning, forecast, chart, occupancy, incident watch | in the coordinator |

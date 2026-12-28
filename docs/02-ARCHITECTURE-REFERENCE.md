@@ -593,7 +593,7 @@ INFO  [DRY RUN] Would send notification: Climate Advisor — 🏠 Welcome home! 
 
 ### Implementation
 
-Guards are placed at the 3 thermostat primitives (`_set_hvac_mode`, `_set_temperature`, `_notify`) and the fan primitives (`_activate_fan`, `_deactivate_fan`) in `AutomationEngine`, the fan-entity command (`_async_command_fan_entity`, Issue #589) and the briefing notification in the coordinator. Higher-level logic (classification application, door/window pause tracking, grace periods, occupancy handling) continues unaffected.
+Guards are placed at the 3 thermostat primitives (`_set_hvac_mode`, `_set_temperature`, `_notify`) and the fan primitives (`_activate_fan`, `_deactivate_fan`) in `AutomationEngine`, the fan-entity command (`fan._async_command_entity`, Issue #589) and the briefing notification in the coordinator. Higher-level logic (classification application, door/window pause tracking, grace periods, occupancy handling) continues unaffected.
 
 **Choke-point backstops (Issue #1108).** Some paths reach a device without passing a primitive, so the lowest command choke points carry their own `self.dry_run is True` gate (`is True`, because MagicMock test stubs are truthy):
 
@@ -620,7 +620,7 @@ the single coordinator instance, not parameterized by which engine invoked them.
 of these reach into real production state or trigger real side effects regardless of which
 engine fired them:
 
-- `coordinator._on_post_grace_fan_check` (→ `_async_post_grace_fan_reconcile`) hardcodes
+- `coordinator.fan.on_grace_ended` (→ `fan._async_reconcile_after_grace`) hardcodes
   `ae = self.automation_engine` and can issue a real `_activate_fan`/`_deactivate_fan` command.
 - `coordinator._emit_event` reads `self.automation_engine._natural_vent_active` — the
   hardcoded production engine's attribute — to decide whether to call a real,
@@ -652,7 +652,7 @@ section for the former architecture.
 
 **Rule for any future second `AutomationEngine` instance**: build a dedicated
 `AutomationEngineCallbacks` bundle for it, following `_build_shadow_automation_callbacks()`'s
-pattern. It must **never** reuse `coordinator._on_post_grace_fan_check`,
+pattern. It must **never** reuse `coordinator.fan.on_grace_ended`,
 `coordinator._emit_event`, `coordinator.async_request_refresh`, or the
 `_request_refresh_callback` lambda that wraps it — reusing any of those lets the second
 engine's events/decisions mutate real production state and event history regardless of the
@@ -789,7 +789,7 @@ success.
 | `coordinator._async_update_data` | returns current `data` (tripwire: HA's own post-shutdown gate is silent) |
 | `_zone_scoped` / `_zone_scoped_sync` wrappers (every wrapped timer/listener) | return `None` |
 | `coordinator._async_send_briefing` (registered unwrapped; push + email) | return |
-| `coordinator._async_command_fan_entity` | `False` |
+| `coordinator.fan._async_command_entity` | `False` |
 | `AutomationEngine._call_climate` | `ClimateCallResult(REJECTED)` |
 | `_set_hvac_mode` (incl. off-assert blower call), `_set_temperature_impl` | `HvacCommandResult.FAILED`, before `_write_seq` / `_note_*` / verify / retry |
 | `_activate_fan`, `_deactivate_fan` (incl. blower calls) | `FanCommandResult.DISABLED`, before the verify timers |

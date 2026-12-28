@@ -197,7 +197,7 @@ class TestPromiseStatsExcusedTime:
         coord = _coordinator(_engine())
         excused = {"thermostat_deadband": {"runs": 2, "minutes": 75.0, "last_ts": "2026-11-02T10:00:00"}}
         days = {"2026-11-02": {"runs": 2, "minutes": 75.0}}
-        coord.watch._stats = {
+        stats = {
             "comfort_kept": {
                 "days": {},
                 "hits": 0,
@@ -206,6 +206,7 @@ class TestPromiseStatsExcusedTime:
             },
             "settling_flip": {"days": {"2026-11-02": 3}, "hits": 3, "last_ts": "b"},
         }
+        coord.watch = SimpleNamespace(stats=stats)
         snap = build_diagnostic_snapshot(_hass_with(_SENSI_ATTRS), coord, include_control_quality=False)
         ps = snap["promise_stats"]
         # Issue #1490: 30-day sums only -- no per-day buckets and no lifetime first_ts in the snapshot

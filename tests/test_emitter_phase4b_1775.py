@@ -465,6 +465,7 @@ def test_a_bedtime_after_midnight_counts_from_the_evening_before() -> None:
 # ----------------------------------------------------------------- the coordinator's 5-minute check calls it
 def _coordinator(monkeypatch: pytest.MonkeyPatch, **attrs: Any) -> tuple[Any, list[Any]]:
     from custom_components.climate_advisor import coordinator as coordinator_module  # noqa: PLC0415
+    from custom_components.climate_advisor import zone_part  # noqa: PLC0415
 
     calls: list[Any] = []
 
@@ -472,7 +473,7 @@ def _coordinator(monkeypatch: pytest.MonkeyPatch, **attrs: Any) -> tuple[Any, li
         calls.append((method, args))
         return await method(*args)
 
-    monkeypatch.setattr(coordinator_module, "decide", _decide)
+    monkeypatch.setattr(zone_part, "decide", _decide)
     coord = object.__new__(coordinator_module.ClimateAdvisorCoordinator)  # tests build coordinators this way
     coord._outdoor_forecast_at = lambda _when: 38.0  # type: ignore[method-assign]
     coord._suppress_during_startup_coalescing = lambda _what: False  # type: ignore[method-assign]
@@ -490,8 +491,8 @@ def test_the_five_minute_check_asks_the_engine_to_stop_early(monkeypatch: pytest
 
     engine = SimpleNamespace(maybe_stop_heating_early=_maybe)
     coord, calls = _coordinator(monkeypatch, automation_engine=engine, _current_classification=object())
-    asyncio.run(coord._async_stop_heating_early_check())
-    assert len(calls) == 1 and asked and asked[0][1] == coord._outdoor_forecast_at
+    asyncio.run(coord.emitter.check_early_stop())
+    assert len(calls) == 1 and asked and asked[0][1] == coord.emitter.host.outdoor_at
 
 
 @pytest.mark.parametrize(
@@ -507,7 +508,7 @@ def test_the_five_minute_check_does_nothing_without_an_engine_or_a_classificatio
 ) -> None:
     engine = SimpleNamespace(maybe_stop_heating_early=lambda *a: pytest.fail("asked"))
     coord, calls = _coordinator(monkeypatch, **{"automation_engine": engine, **attrs})
-    asyncio.run(coord._async_stop_heating_early_check())
+    asyncio.run(coord.emitter.check_early_stop())
     assert calls == []
 
 
@@ -520,10 +521,10 @@ def test_the_five_minute_check_waits_while_the_restart_coalesces_and_never_raise
     engine = SimpleNamespace(maybe_stop_heating_early=_boom)
     coord, calls = _coordinator(monkeypatch, automation_engine=engine, _current_classification=object())
     coord._suppress_during_startup_coalescing = lambda _what: True  # type: ignore[method-assign]
-    asyncio.run(coord._async_stop_heating_early_check())
+    asyncio.run(coord.emitter.check_early_stop())
     assert calls == []  # held back while the restart settles
     coord._suppress_during_startup_coalescing = lambda _what: False  # type: ignore[method-assign]
-    asyncio.run(coord._async_stop_heating_early_check())  # a failing engine is logged, not raised: bedtime still acts
+    asyncio.run(coord.emitter.check_early_stop())  # a failing engine is logged, not raised: bedtime still acts
     assert len(calls) == 1
 
 
@@ -676,9 +677,9 @@ def test_the_chart_and_plan_read_the_early_stop_through_the_coordinator() -> Non
 
     bed = datetime(2026, 1, 15, 22, 30, tzinfo=TZ)
     coord = ClimateAdvisorCoordinator.__new__(ClimateAdvisorCoordinator)
-    assert coord._stop_early_bedtime() is None  # no engine yet
+    assert coord.emitter.early_stop_until() is None  # no engine yet
     eng = SimpleNamespace(stop_early_active=lambda _n: True, _stop_early_until=bed)
     coord.automation_engine = eng  # type: ignore[assignment]
-    assert coord._stop_early_bedtime() == bed
+    assert coord.emitter.early_stop_until() == bed
     eng.stop_early_active = lambda _n: False
-    assert coord._stop_early_bedtime() is None
+    assert coord.emitter.early_stop_until() is None

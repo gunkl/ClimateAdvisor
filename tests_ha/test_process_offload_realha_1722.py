@@ -99,7 +99,7 @@ async def _house_with_cycles(make_house):
         }
     )
     await _slices(house, 4 * 120)  # four hours of runs, fitted in a thread (this tier's default)
-    assert house.coordinator._cycle_store.cycles("heat"), "the sim recorded no heating cycle"
+    assert house.coordinator.cycles.store.cycles("heat"), "the sim recorded no heating cycle"
     return house
 
 
@@ -108,13 +108,13 @@ async def test_cycle_refit_runs_in_a_worker_process_and_its_result_is_stored(mak
     coord = house.coordinator
     cache = coord.learning._state.thermal_model_cache
     now_ts = dt_util.now().timestamp()
-    await coord._cycle_refit("heat", now_ts)  # in a thread (this tier's default): what the worker must reproduce
+    await coord.cycles._refit("heat", now_ts)  # in a thread (this tier's default): what the worker must reproduce
     learned = dict(cache["cycle_fit_heat"])
     assert learned["ne"] >= 1 and spawned == []
     del cache["cycle_fit_heat"]  # forget it: only the worker can put it back
     _process_mode(monkeypatch)
 
-    await coord._cycle_refit("heat", now_ts)
+    await coord.cycles._refit("heat", now_ts)
 
     assert len(spawned) == 1, "the refit did not start a worker process"
     assert spawned[0].returncode == 0 and spawned[0].pid != os.getpid()
@@ -130,9 +130,9 @@ async def test_unload_during_a_cycle_refit_kills_and_reaps_the_worker_promptly(
     coord, entry, hass = house.coordinator, house.ca_entry, house.hass
     sleeping_job("cycle_refit")
     _process_mode(monkeypatch)
-    coord._cycle_last_refit.clear()
-    coord._cycle_spawn_refit(startup=True)
-    await _wait_real(lambda: spawned and coord._cycle_refit_task is not None, "the refit worker to start")
+    coord.cycles._last_refit.clear()
+    coord.cycles._spawn_refit(startup=True)
+    await _wait_real(lambda: spawned and coord.cycles._refit_task is not None, "the refit worker to start")
     proc = spawned[0]
     assert proc.returncode is None  # the worker is running its 60 s job
 
@@ -203,14 +203,14 @@ async def test_ha_stop_kills_a_running_cycle_refit_worker(make_house, spawned, s
     coord = house.coordinator
     sleeping_job("cycle_refit")
     _process_mode(monkeypatch)
-    coord._cycle_last_refit.clear()
-    coord._cycle_spawn_refit(startup=True)
-    await _wait_real(lambda: spawned and coord._cycle_refit_task is not None, "the refit worker to start")
+    coord.cycles._last_refit.clear()
+    coord.cycles._spawn_refit(startup=True)
+    await _wait_real(lambda: spawned and coord.cycles._refit_task is not None, "the refit worker to start")
 
     await _stop_home_assistant(house.hass)
     await _wait_real(lambda: spawned[0].returncode is not None, "the worker to be killed", _UNLOAD_BUDGET_S)
 
     assert spawned[0].returncode == -9
-    coord._cycle_spawn_refit(startup=True)  # HA is stopping: no second worker
+    coord.cycles._spawn_refit(startup=True)  # HA is stopping: no second worker
     await asyncio.sleep(0)
     assert len(spawned) == 1

@@ -29,9 +29,13 @@ if TYPE_CHECKING:
     from .away_off_live import AwayOffLive
     from .classifier import DayClassification
     from .coordinator import ClimateAdvisorCoordinator
+    from .cycle_recording_live import CycleRecordingLive
     from .early_start_live import EarlyStartLive
+    from .emitter_live import EmitterLive
+    from .fireplace_live import FireplaceLive
     from .forecast_archive import ForecastArchive
     from .heat_sources_live import HeatSourcesLive
+    from .learning import LearningEngine
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
     from .source_learning_live import SourceLearningLive
@@ -97,11 +101,6 @@ class ZoneHost:
     def indoor_temp(self) -> float | None:
         return self._c._get_indoor_temp()
 
-    @property
-    def outdoor_temp(self) -> float | None:
-        """The last outdoor temperature read."""
-        return self._c._last_outdoor_temp
-
     def thermostat_step(self) -> Any:
         """The thermostat's temperature step (its own unit), None when it tells none."""
         return self._c._thermostat_target_temp_step()
@@ -118,6 +117,23 @@ class ZoneHost:
 
     def outdoor_at(self, when: datetime) -> float | None:
         return self._c._outdoor_forecast_at(when)
+
+    @property
+    def outdoor_temp(self) -> float | None:
+        """The current outdoor reading."""
+        return getattr(self._c, "_last_outdoor_temp", None)
+
+    def primary_indoor_entity(self) -> str | None:
+        """The entity behind the zone's main room reading (never the bedroom sensor)."""
+        return self._c._primary_indoor_entity()
+
+    def companion_temp_sensors(self) -> tuple[str, ...]:
+        """The thermostat's own finer sensors that may stand in for its reading; none with that option off."""
+        return () if self._c._companion_for_resolver() is None else self._c._companion_temp_sensors()
+
+    def thermostat_setpoint(self, state: Any, mode: str) -> float | None:
+        """The setpoint for ``mode`` in a thermostat state, in F."""
+        return self._c._read_thermostat_setpoint_f(state, mode)
 
     def any_sensor_open(self) -> bool:
         """Whether a monitored door or window is open now."""
@@ -186,6 +202,18 @@ class ZoneHost:
     def early(self) -> EarlyStartLive | None:
         return self._c.early
 
+    @property
+    def fireplace(self) -> FireplaceLive:
+        return self._c.fireplace
+
+    @property
+    def cycles(self) -> CycleRecordingLive:
+        return self._c.cycles
+
+    @property
+    def emitter(self) -> EmitterLive:
+        return self._c.emitter
+
     def hold_at(self) -> Callable[[datetime, str], SafetyHold | None]:
         return self._c._hold_at()
 
@@ -200,6 +228,34 @@ class ZoneHost:
     def house_stepper(self) -> Any:
         return self._c.control_house_stepper()
 
+    # ---- learning ----
+
+    @property
+    def learning(self) -> LearningEngine:
+        return self._c.learning
+
+    def learning_exclusion(self, now: datetime | None = None) -> frozenset[str]:
+        """Why nothing may be learned from the readings now (empty: it may)."""
+        return self._c.learning_exclusion(now)
+
+    def thermostat_recalibrating(self) -> bool:
+        """The thermostat reads falsely high for a while after a heating shutdown."""
+        return self._c._thermostat_recal_active()
+
+    def count_thermal_session(self) -> None:
+        """One more run of today taught Climate Advisor something."""
+        record = getattr(self._c, "_today_record", None)
+        if record is not None:
+            record.thermal_session_count += 1
+
+    def rejections(self, obs_type: str) -> list[Any]:
+        """The recorded reasons why observations of ``obs_type`` taught nothing, oldest first."""
+        log: dict[str, list[Any]] = getattr(self._c, "_rejection_log", None) or {}
+        return log.get(obs_type, [])
+
+    def append_rejection(self, obs_type: str, event: dict[str, Any]) -> None:
+        self._c._append_rejection(obs_type, event)
+
     def primary_house(self) -> Mapping[str, Any] | None:
         """The main source's learned house, as the decisions step it."""
         return prediction_engines.control_state(self._c, self._c.config)
@@ -213,9 +269,8 @@ class ZoneHost:
 
     def main_emitter_model(self) -> Any:
         """The main source's radiator / underfloor model (None: forced air, or not learned yet)."""
-        if not self._c._emitter_active():
-            return None
-        return getattr(getattr(self._c, "_emitter_store", None), "model", None)
+        emitter = self._c.emitter
+        return emitter.model if emitter.active() else None
 
     def replan_pre_cool(self) -> list[str]:
         """Plan a coming overnight pre-cool again; what was already decided, in words for the log."""
@@ -224,6 +279,7 @@ class ZoneHost:
     # ---- learning from the history ----
 
     def learning_fits_blocked(self) -> bool:
+        """Thermal learning is paused or off: no model is fitted again."""
         return self._c._learning_fits_blocked()
 
     def chart_rows(self) -> list[dict[str, Any]]:

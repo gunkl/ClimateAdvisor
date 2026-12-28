@@ -281,11 +281,11 @@ def emitter_model_from_spec(spec: dict) -> dict:
 def pin_scenario_emitter_model(coordinator: Any, spec: dict) -> None:
     """Install the scenario's fitted radiator / underfloor model and keep it for the whole run (Issue #1775): the
     counterpart of ``pin_scenario_v4_model`` for a zone whose primary engine is the emitter model."""
-    store = getattr(coordinator, "_emitter_store", None)
+    store = getattr(getattr(coordinator, "emitter", None), "store", None)
     if store is None:
         return
     store.model = emitter_model_from_spec(spec)
-    coordinator._emitter_start_fit = lambda *_a, **_k: False  # noqa: SLF001 - the pinned model is not refitted
+    coordinator.emitter.start_fit = lambda *_a, **_k: False  # noqa: SLF001 - the pinned model is not refitted
 
 
 def pin_scenario_thermal_model(coordinator: Any, model: dict) -> None:

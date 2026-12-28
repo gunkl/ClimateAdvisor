@@ -30,7 +30,7 @@ def _view(**over: Any) -> dict[str, Any]:
 
 
 def test_the_runs_and_what_was_learned() -> None:
-    out = llm._radiator_runs(SimpleNamespace(emitter_runs_view=_view))
+    out = llm._radiator_runs(SimpleNamespace(emitter=SimpleNamespace(runs_view=_view)))
     assert out == {
         "runs_watched": 12,
         "undisturbed_runs": 9,
@@ -44,10 +44,12 @@ def test_the_runs_and_what_was_learned() -> None:
 
 def test_nothing_measured_yet_and_a_forced_air_zone() -> None:
     out = llm._radiator_runs(
-        SimpleNamespace(emitter_runs_view=lambda: _view(mean_overshoot=None, mean_time_to_peak_min=None))
+        SimpleNamespace(
+            emitter=SimpleNamespace(runs_view=lambda: _view(mean_overshoot=None, mean_time_to_peak_min=None))
+        )
     )
     assert out is not None and "average_overshoot" not in out and "minutes_to_peak" not in out
-    assert llm._radiator_runs(SimpleNamespace(emitter_runs_view=lambda: None)) is None
+    assert llm._radiator_runs(SimpleNamespace(emitter=SimpleNamespace(runs_view=lambda: None))) is None
     assert llm._radiator_runs(SimpleNamespace()) is None
 
 

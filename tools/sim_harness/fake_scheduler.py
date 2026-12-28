@@ -447,6 +447,8 @@ class FakeScheduler:
                     "custom_components.climate_advisor.comfort_period_runtime.async_track_state_change_event",
                     "custom_components.climate_advisor.tou_hours.async_track_state_change_event",
                     "custom_components.climate_advisor.time_of_use_live.async_track_state_change_event",
+                    # Issue #1512: the thermostat's companion sensors, for the recorded heating and cooling runs
+                    "custom_components.climate_advisor.cycle_recording_live.async_track_state_change_event",
                     "custom_components.climate_advisor.heat_sources_live.async_track_state_change_event",
                     "custom_components.climate_advisor.fireplace_live.async_track_state_change_event",
                 ),
@@ -462,9 +464,12 @@ class FakeScheduler:
                 ),
                 _fake_async_track_point_in_time,
             ),
-            patch(
-                "custom_components.climate_advisor.coordinator.callback",
-                side_effect=lambda fn: fn,
+            _patch_each(
+                (
+                    "custom_components.climate_advisor.coordinator.callback",
+                    "custom_components.climate_advisor.cycle_recording_live.callback",
+                ),
+                lambda fn: fn,
             ),
             patch(
                 "custom_components.climate_advisor.coordinator.dt_util.now",

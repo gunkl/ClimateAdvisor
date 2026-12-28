@@ -591,14 +591,14 @@ def test_cycle_recorder_keeps_a_run_whole_across_an_overcool_step():
 
     coord = object.__new__(co.ClimateAdvisorCoordinator)
     coord.config = {"temp_unit": "fahrenheit", "learning_enabled": True, "climate_entity": ENTITY}
-    coord._cycle_recorder = CycleRecorder(True)
+    coord.cycles.recorder = CycleRecorder(True)
     coord.automation_engine = SimpleNamespace(overcool_adjustment_echo=lambda sp: sp == 75.0)
     coord._last_outdoor_temp = 90.0
     coord._any_sensor_open = lambda: False
     coord._learning_indoor_f = lambda: 77.0
-    coord._cycle_indoor_f = lambda: 77.0  # Issue #1545: the cycle recorder's own reading
+    coord.cycles.indoor_f = lambda: 77.0  # Issue #1545: the cycle recorder's own reading
     coord._primary_indoor_entity = lambda: ENTITY
-    coord._cycle_collect = lambda closed: None
+    coord.cycles._collect = lambda closed: None
     coord.automation_engine._fan_active = False
     coord.automation_engine._fan_override_active = False
     coord.automation_engine._natural_vent_active = False
@@ -608,13 +608,13 @@ def test_cycle_recorder_keeps_a_run_whole_across_an_overcool_step():
             state="cool", attributes={"temperature": sp, "hvac_action": action, "current_temperature": 77.0}
         )
 
-    coord._cycle_thermostat_event(st(76.0, "idle"), st(76.0, "cooling"), False, True)
-    coord._cycle_thermostat_event(st(76.0, "cooling"), st(75.0, "cooling"), True, True)  # the overcool echo
-    assert coord._cycle_recorder._open["cool"].get("_sp") is None  # not marked as a setpoint change
-    coord._cycle_thermostat_event(st(75.0, "cooling"), st(72.0, "cooling"), True, True)  # the occupant's change
-    assert coord._cycle_recorder._open["cool"].get("_sp") is not None
+    coord.cycles.thermostat_event(st(76.0, "idle"), st(76.0, "cooling"), False, True)
+    coord.cycles.thermostat_event(st(76.0, "cooling"), st(75.0, "cooling"), True, True)  # the overcool echo
+    assert coord.cycles.recorder._open["cool"].get("_sp") is None  # not marked as a setpoint change
+    coord.cycles.thermostat_event(st(75.0, "cooling"), st(72.0, "cooling"), True, True)  # the occupant's change
+    assert coord.cycles.recorder._open["cool"].get("_sp") is not None
     coord.automation_engine = SimpleNamespace(overcool_adjustment_echo=lambda sp: 1 / 0)
-    assert coord._cycle_overcool_echo(st(75.0, "cooling")) is False
+    assert coord.cycles.overcool_echo(st(75.0, "cooling")) is False
 
 
 def test_p1_skips_a_lowered_cool_setpoint():
@@ -760,7 +760,7 @@ def test_coordinator_stub_safety():
     coord.automation_engine = SimpleNamespace()
     st = SimpleNamespace(state="cool", attributes={"temperature": 75.0})
     assert co._is_own_setpoint_echo(coord, st) is False
-    assert coord._cycle_overcool_echo(st) is False
+    assert coord.cycles.overcool_echo(st) is False
     assert coord._overcool_commanded_window() is None
     coord.automation_engine = SimpleNamespace(
         overcool_adjustment_echo=lambda sp: 1 / 0, overcool_commanded_window=lambda: 1 / 0

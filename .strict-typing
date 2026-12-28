@@ -41,6 +41,7 @@ custom_components.climate_advisor.cooldown
 custom_components.climate_advisor.coordinator
 custom_components.climate_advisor.cycle_model
 custom_components.climate_advisor.cycle_recorder
+custom_components.climate_advisor.cycle_recording_live
 custom_components.climate_advisor.cycle_store
 custom_components.climate_advisor.dashboard_api
 custom_components.climate_advisor.desired_state
@@ -59,6 +60,7 @@ custom_components.climate_advisor.economizer_gate
 custom_components.climate_advisor.economizer_lifecycle
 custom_components.climate_advisor.emitter_archive
 custom_components.climate_advisor.emitter_limiter
+custom_components.climate_advisor.emitter_live
 custom_components.climate_advisor.emitter_runs
 custom_components.climate_advisor.emitter_scores
 custom_components.climate_advisor.emitter_shadow

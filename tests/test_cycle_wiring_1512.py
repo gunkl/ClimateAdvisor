@@ -5,7 +5,7 @@ coast, runs cut by a restart or an unavailable thermostat) becomes evidence abou
 the rate the house is judged by sharpens with each cycle, is never worse than the typical-house default, and an
 unavailable thermostat is never mistaken for the equipment stopping.
 
-Real coordinator methods bound onto a bare coordinator, the real ``CycleRecorder`` / ``CycleStore`` /
+The real recording part on a bare coordinator, the real ``CycleRecorder`` / ``CycleStore`` /
 ``cycle_model`` and a real ``LearningEngine`` on a tmp path (the HA side is stubbed).
 """
 
@@ -42,9 +42,10 @@ from custom_components.climate_advisor.thermal_confidence import (  # noqa: E402
     grade_hvac_confidence,
     hvac_evidence_count,
 )
+from tests.helpers.multi_patch import MultiPatch  # noqa: E402
 
 Coord = _coord_mod.ClimateAdvisorCoordinator
-_COORD_MOD = "custom_components.climate_advisor.coordinator"
+_PART_MOD = "custom_components.climate_advisor.cycle_recording_live"
 _T0 = datetime(2026, 11, 1, 1, 0, 0, tzinfo=UTC)
 
 
@@ -424,7 +425,7 @@ def _state(mode="heat", action="heating", setpoint=70.0, temp=66.0):
 
 
 class _Rig:
-    """A bare coordinator with the real cycle methods, a virtual clock and a task collector."""
+    """A bare coordinator with its real recording part, a virtual clock and a task collector."""
 
     def __init__(self, tmp_path, *, v3_primary=True, config=None):
         self.clock = _T0
@@ -441,15 +442,9 @@ class _Rig:
         c.learning = LearningEngine(tmp_path)
         c.learning.load_state()
         c.learning._state.thermal_model_cache = {"k_passive": -0.05}
-        c._cycle_recorder = CycleRecorder(True)
-        c._cycle_store = CycleStore(tmp_path / "cycles.json")
-        c._cycle_fit_lock = None
+        c.cycles.recorder = CycleRecorder(True)
+        c.cycles.store = CycleStore(tmp_path / "cycles.json")
         c.hass = SimpleNamespace(data={})  # the domain-wide refit worker lock lives in hass.data (Issue #1722)
-        c._cycle_pending = {}
-        c._cycle_last_refit = {}
-        c._cycle_last_save = None
-        c._cycle_companion_entities = ()
-        c._cycle_companion_unsub = None
         c._rejection_log = {}
         c._today_record = SimpleNamespace(thermal_session_count=0)
         c._last_outdoor_temp = 40.0
@@ -467,42 +462,9 @@ class _Rig:
             return fn(*args)
 
         c._executor_job = _job
-        for name in (
-            "_cycles_enabled",
-            "_cycle_primary_is_v3",
-            "_cycle_flag_state",
-            "_cycle_collect",
-            "_cycle_flags",
-            "_cycle_outdoor",
-            "_cycle_reading",
-            "_cycle_tick",
-            "_cycle_gap",
-            "_cycle_start_midrun",
-            "_cycle_thermostat_event",
-            "_cycle_lock",
-            "_cycle_process",
-            "_cycle_resolution",
-            "_cycle_refit",
-            "_cycle_refit_due_modes",
-            "_cycle_save_due",
-            "_cycle_spawn_refit",
-            "_cycle_prior_snapshot",
-            "_cycle_judge",
-            "_cycle_companion_wanted",
-            "_cycle_sync_companion_listener",
-            "_cycle_unsub_companion",
-            "_cycle_companion_changed",
-            "_cycle_record_rejection",
-            "_persist_cycles",
-            "_append_rejection",
-            "_build_learning_health",
-            "_cycle_model_rows",
-        ):
-            setattr(c, name, types.MethodType(getattr(Coord, name), c))
-        c._cycle_dir = Coord._cycle_dir
         dt = MagicMock()
         dt.now.side_effect = lambda: self.clock
-        self.patch = patch(f"{_COORD_MOD}.dt_util", dt)
+        self.patch = MultiPatch(("coordinator", "cycle_recording_live"), "dt_util", dt)
         self.patch.start()
 
     def close(self):
@@ -521,7 +483,7 @@ class _Rig:
         asyncio.run(_run())
 
     def thermostat(self, old, new, was, now):
-        self.c._cycle_thermostat_event(old, new, was, now)
+        self.c.cycles.thermostat_event(old, new, was, now)
 
 
 @pytest.fixture
@@ -545,7 +507,7 @@ def _heat_cycle(r: _Rig, start_min=0.0, run_min=30.0, rate=6.0, coast=True, res=
         if setpoint_change_at is not None and abs(i * 0.5 - setpoint_change_at) < 1e-9:
             r.thermostat(_state("heat", "heating", setpoint=70.0), _state("heat", "heating", setpoint=72.0), True, True)
         r._rig_last = r.indoor
-        r.c._cycle_reading()
+        r.c.cycles.reading()
     r.at(start_min + run_min)
     r.thermostat(_state("heat", "heating"), _state("heat", "idle"), True, False)
     if coast:
@@ -553,16 +515,16 @@ def _heat_cycle(r: _Rig, start_min=0.0, run_min=30.0, rate=6.0, coast=True, res=
         for i in range(1, 31):
             r.at(start_min + run_min + i * 0.5)
             r.indoor = round(top + 0.4 * (1 - 0.5 ** (i / 6.0)), 2)
-            r.c._cycle_reading()
+            r.c.cycles.reading()
     r.at(start_min + run_min + 46)
-    r.c._cycle_tick()
+    r.c.cycles.tick()
     r.drain()
 
 
 class TestRecorderFeed:
     def test_heating_cycle_is_recorded_stored_fitted_and_applied(self, rig):
         _heat_cycle(rig)
-        (cyc,) = rig.c._cycle_store.cycles("heat")
+        (cyc,) = rig.c.cycles.store.cycles("heat")
         assert cyc["cut"] is None and cyc["t_off"] is not None and len(cyc["samples"]) > 40
         c = rig.c.learning._state.thermal_model_cache
         fit = c["cycle_fit_heat"]
@@ -581,13 +543,13 @@ class TestRecorderFeed:
         for i in range(1, 61):
             rig.at(i * 0.5)
             rig.indoor = round(78.0 - 6.0 * i * 0.5 / 60.0, 1)
-            rig.c._cycle_reading()
+            rig.c.cycles.reading()
         rig.at(30)
         rig.thermostat(run, on, True, False)
         rig.at(30 + 46)
-        rig.c._cycle_tick()
+        rig.c.cycles.tick()
         rig.drain()
-        (cyc,) = rig.c._cycle_store.cycles("cool")
+        (cyc,) = rig.c.cycles.store.cycles("cool")
         assert cyc["mode"] == "cool"
         fit = rig.c.learning._state.thermal_model_cache["cycle_fit_cool"]
         assert fit["q"] < 0 and fit["ne"] == 1
@@ -600,12 +562,12 @@ class TestRecorderFeed:
         for i in range(1, 11):
             rig.at(i * 0.5)
             rig.indoor = 60.0 + i * 0.1
-            rig.c._cycle_reading()
+            rig.c.cycles.reading()
         rig.at(6)
         # the runtime layer sees unavailable as "not running": the cycle feed must still call it a gap
         rig.thermostat(_state("heat", "heating"), SimpleNamespace(state="unavailable", attributes={}), True, False)
         rig.drain()
-        (cyc,) = rig.c._cycle_store.cycles("heat")
+        (cyc,) = rig.c.cycles.store.cycles("heat")
         assert cyc["cut"] == "unavailable" and cyc["t_off"] is None
         # its clean pre-gap part is still evidence: the model counts it, so no rejection is recorded for it
         assert rig.c.learning._state.thermal_model_cache["cycle_fit_heat"]["ne"] == 1
@@ -619,16 +581,16 @@ class TestRecorderFeed:
         assert rig.tasks == []
 
     def test_restart_gap_at_startup_flags_the_first_reading_and_midrun_start_is_recorded(self, rig):
-        rig.c._cycle_gap("restart")  # nothing open: only the gap flag is armed
+        rig.c.cycles.gap("restart")  # nothing open: only the gap flag is armed
         rig.at(0)
-        rig.c._cycle_start_midrun("heat", _state("heat", "heating"))
+        rig.c.cycles.start_midrun("heat", _state("heat", "heating"))
         rig.at(0.5)
         rig.indoor = 66.2
-        rig.c._cycle_reading()
+        rig.c.cycles.reading()
         rig.at(3)
-        rig.c._cycle_gap("restart")  # HA stop closes it with its clean part
+        rig.c.cycles.gap("restart")  # HA stop closes it with its clean part
         rig.drain()
-        (cyc,) = rig.c._cycle_store.cycles("heat")
+        (cyc,) = rig.c.cycles.store.cycles("heat")
         assert cyc["cut"] == "restart"
         assert cyc["samples"][0][2] & 16  # gap_before on the first post-restart sample
         # three minutes with one reading after the gap: the model's own verdict names why it is not usable evidence
@@ -638,13 +600,13 @@ class TestRecorderFeed:
         """Issue #1512 finding 3: the run up to the change and the run after it (chasing the new setpoint) are both
         evidence. The old wiring excluded the whole run as "setpoint_change"."""
         _heat_cycle(rig, setpoint_change_at=10.0, coast=False)
-        first, cont = rig.c._cycle_store.cycles("heat")
+        first, cont = rig.c.cycles.store.cycles("heat")
         assert (first["cut"], first["t_off"]) == ("setpoint_change", None)
         assert cont["t_on"] == first["samples"][-1][0] and cont["cut"] is None and cont["t_off"] is not None
         assert rig.c._rejection_log.get(OBS_TYPE_HVAC_HEAT, []) == []
         assert rig.c._today_record.thermal_session_count == 2  # both judged eligible at once
         rig.at(30 + 46 + 31)  # the throttled refit of the second one runs on the next due tick
-        rig.c._cycle_tick()
+        rig.c.cycles.tick()
         rig.drain()
         assert rig.c.learning._state.thermal_model_cache["cycle_fit_heat"]["ne"] == 2
 
@@ -663,7 +625,7 @@ class TestRecorderFeed:
         for i in range(1, 41):
             rig.at(i * 0.5)
             rig.indoor = round(66.0 + sign * 6.0 * i * 0.5 / 60.0, 2)
-            rig.c._cycle_reading()
+            rig.c.cycles.reading()
         rig.at(20)
         if order == "same_event":
             rig.thermostat(running, _state(mode, "idle", setpoint=sp_new), True, False)
@@ -678,11 +640,11 @@ class TestRecorderFeed:
         for i in range(1, 30):  # the post-change coast
             rig.at(20.5 + i * 0.5)
             rig.indoor = round(rig.indoor + sign * 0.02, 2)
-            rig.c._cycle_reading()
+            rig.c.cycles.reading()
         rig.at(70)
-        rig.c._cycle_tick()
+        rig.c.cycles.tick()
         rig.drain()
-        (cyc,) = rig.c._cycle_store.cycles(mode)
+        (cyc,) = rig.c.cycles.store.cycles(mode)
         off = _T0.timestamp() + (20 + (20 / 60 if order == "setpoint_then_action" else 0)) * 60
         assert cyc["cut"] == "setpoint_change" and cyc["t_off"] == pytest.approx(off, abs=1)
         assert cyc["samples"][-1][0] <= off + 21  # nothing after the change is recorded
@@ -696,7 +658,7 @@ class TestRecorderFeed:
         """Raising the setpoint starts the furnace in the same event: that is the cycle, not an excluded one."""
         rig.at(0)
         rig.thermostat(_state("heat", "idle", setpoint=68.0), _state("heat", "heating", setpoint=72.0), False, True)
-        assert rig.c._cycle_recorder.is_running("heat")
+        assert rig.c.cycles.recorder.is_running("heat")
 
     def test_window_open_during_the_run_is_labelled_excluded(self, rig):
         rig.windows = True
@@ -704,7 +666,7 @@ class TestRecorderFeed:
         codes = [e["reason_code"] for e in rig.c._rejection_log.get(OBS_TYPE_HVAC_HEAT, [])]
         # #1775: open from the on edge, the door cut leaves nothing of the run: still the exclusion code
         assert codes == ["cycle_excluded_window_fan"]
-        (cyc,) = rig.c._cycle_store.cycles("heat")
+        (cyc,) = rig.c.cycles.store.cycles("heat")
         assert any(s[2] & CYCLE_FLAG_WINDOWS for s in cyc["samples"])
         assert rig.c._today_record.thermal_session_count == 0
 
@@ -722,7 +684,7 @@ class TestRecorderFeed:
         r = _Rig(tmp_path, config={"learning_enabled": False})
         try:
             r.thermostat(_state("heat", "idle"), _state("heat", "heating"), False, True)
-            assert not r.c._cycle_recorder.is_running()
+            assert not r.c.cycles.recorder.is_running()
         finally:
             r.close()
 
@@ -733,7 +695,7 @@ class TestRecorderFeed:
             c = r.c.learning._state.thermal_model_cache
             assert c["cycle_fit_heat"]["applied"] is False and c["cycle_fit_heat"]["ne"] == 1
             assert c.get("k_active_heat") is None  # untouched
-            (row,) = [x for x in r.c._cycle_model_rows("fahrenheit") if x["mode"] == "heat"]
+            (row,) = [x for x in r.c.cycles.model_rows("fahrenheit") if x["mode"] == "heat"]
             assert (
                 row["source"] == "cycle"
                 and row["applied"] is False
@@ -754,9 +716,9 @@ class TestRecorderFeed:
         for i in range(1, 8):
             rig.at(i * 0.5)
             rig.indoor = 60.0 + i * 0.1
-            rig.c._cycle_reading()
-        asyncio.run(rig.c._persist_cycles())
-        (cyc,) = rig.c._cycle_store.cycles("heat")
+            rig.c.cycles.reading()
+        asyncio.run(rig.c.cycles.persist())
+        (cyc,) = rig.c.cycles.store.cycles("heat")
         assert cyc["cut"] == "restart" and cyc["t_off"] is None
 
 
@@ -775,7 +737,7 @@ class TestCompanionSensor:
         r.thermostat(_state("heat", "idle"), _state("heat", "heating"), False, True)
 
     def _samples(self, r):
-        return r.c._cycle_recorder._open["heat"]["samples"]
+        return r.c.cycles.recorder._open["heat"]["samples"]
 
     def test_climate_fallback_with_a_finer_companion_records_the_companion(self, tmp_path):
         """Occupant: a thermostat whose own display is whole degrees but whose finer companion sensor is the band
@@ -783,25 +745,25 @@ class TestCompanionSensor:
         r = self._rig(tmp_path, "climate_fallback")
         try:
             r.primary = "sensor.companion"
-            with patch(f"{_COORD_MOD}.async_track_state_change_event") as track:
+            with patch(f"{_PART_MOD}.async_track_state_change_event") as track:
                 track.return_value = MagicMock()
-                r.c._cycle_sync_companion_listener()
+                r.c.cycles._sync_companion_listener()
                 (args, _kw) = track.call_args
                 assert list(args[1]) == ["sensor.companion"]
-                r.c._cycle_sync_companion_listener()  # same set: no second subscription
+                r.c.cycles._sync_companion_listener()  # same set: no second subscription
                 assert track.call_count == 1
             r.at(0)
             self._open_heat(r)
             for i, v in enumerate((66.1, 66.2, 66.3), start=1):
                 r.at(i * 0.5)
                 r.indoor = v
-                r.c._cycle_companion_changed(SimpleNamespace(data={"entity_id": "sensor.companion"}))
+                r.c.cycles._companion_changed(SimpleNamespace(data={"entity_id": "sensor.companion"}))
             # the thermostat's own (coarse) attribute change is not a band reading while the companion is in use
             r.at(2)
             r.indoor = 66.35
             r.thermostat(_state("heat", "heating", temp=66.0), _state("heat", "heating", temp=67.0), True, True)
             # another companion candidate the resolver does not use is not recorded either
-            r.c._cycle_companion_changed(SimpleNamespace(data={"entity_id": "sensor.other"}))
+            r.c.cycles._companion_changed(SimpleNamespace(data={"entity_id": "sensor.other"}))
             assert [s[1] for s in self._samples(r)][1:] == [66.1, 66.2, 66.3]
             # the companion drops out mid-cycle: the thermostat's reading is the band reading again, but one cycle
             # never mixes two sensors' series (the recorder keeps the cycle's first entity)
@@ -812,14 +774,14 @@ class TestCompanionSensor:
             assert self._samples(r)[-1][1] == 66.3
             r.thermostat(_state("heat", "heating"), _state("heat", "idle"), True, False)
             r.at(60)
-            r.c._cycle_tick()
+            r.c.cycles.tick()
             self._open_heat(r)  # the next cycle is the thermostat's
             r.at(61)
             r.indoor = 67.5
             r.thermostat(_state("heat", "heating", temp=67.0), _state("heat", "heating", temp=68.0), True, True)
             assert self._samples(r)[-1][1] == 67.5
-            r.c._cycle_unsub_companion()
-            assert r.c._cycle_companion_entities == ()
+            r.c.cycles._unsub_companion()
+            assert r.c.cycles._companion_entities == ()
         finally:
             r.close()
 
@@ -827,12 +789,12 @@ class TestCompanionSensor:
     def test_sensor_and_input_number_sources_record_their_own_listener_only(self, tmp_path, source):
         r = self._rig(tmp_path, source)
         try:
-            assert r.c._cycle_companion_wanted() == ()  # no companion subscription for a dedicated sensor
+            assert r.c.cycles._companion_wanted() == ()  # no companion subscription for a dedicated sensor
             r.at(0)
             self._open_heat(r)
             r.at(0.5)
             r.indoor = 66.4
-            r.c._cycle_reading()  # the indoor-entity listener
+            r.c.cycles.reading()  # the indoor-entity listener
             r.at(1)
             r.indoor = 66.6
             r.thermostat(_state("heat", "heating", temp=66.0), _state("heat", "heating", temp=67.0), True, True)
@@ -844,7 +806,7 @@ class TestCompanionSensor:
         r = self._rig(tmp_path, "climate_fallback", companions=())
         try:
             r.primary = "climate.t"
-            assert r.c._cycle_companion_wanted() == ()
+            assert r.c.cycles._companion_wanted() == ()
             r.at(0)
             self._open_heat(r)
             r.at(1)
@@ -860,37 +822,37 @@ class TestThrottleAndSave:
         """Finding 5/7: one cycle file write per 30 minutes (plus HA stop), a full refit at most every 30 minutes
         once a mode has learned something (sooner after 3 new eligible cycles); every cycle is still judged at once."""
         calls = []
-        orig = rig.c._cycle_refit
+        orig = rig.c.cycles._refit
 
         async def _counting(mode, now_ts):
             calls.append(mode)
             await orig(mode, now_ts)
 
-        rig.c._cycle_refit = _counting
+        rig.c.cycles._refit = _counting
         saves = []
-        real_save = rig.c._cycle_store.save
-        rig.c._cycle_store.save = lambda: saves.append(1) or real_save()
+        real_save = rig.c.cycles.store.save
+        rig.c.cycles.store.save = lambda: saves.append(1) or real_save()
         _heat_cycle(rig, start_min=0.0)  # first eligible cycle: refit at once, first save
         assert calls == ["heat"] and saves == [1]
         _heat_cycle(rig, start_min=80.0)  # 2nd: within 30 min of the last refit? no - 80 min later: refit
         _heat_cycle(rig, start_min=100.0, run_min=10.0)
         n_after = len(calls)
-        assert len(rig.c._cycle_store.cycles("heat")) == 3
+        assert len(rig.c.cycles.store.cycles("heat")) == 3
         assert rig.c._today_record.thermal_session_count == 3  # judged at once regardless of the throttle
         assert n_after <= 3 and len(saves) <= n_after
         # a waiting cycle is refitted by the 5-minute tick once due, and HA stop saves what is still dirty
         rig.at(400)
-        rig.c._cycle_tick()
+        rig.c.cycles.tick()
         rig.drain()
-        assert rig.c._cycle_pending == {}
-        asyncio.run(rig.c._persist_cycles())
-        assert not rig.c._cycle_store.dirty
+        assert rig.c.cycles._pending == {}
+        asyncio.run(rig.c.cycles.persist())
+        assert not rig.c.cycles.store.dirty
 
     def test_startup_refits_each_mode_with_stored_cycles(self, rig):
         _heat_cycle(rig)
         rig.c.learning._state.thermal_model_cache.pop("cycle_fit_heat")
-        rig.c._cycle_last_refit.clear()
-        rig.c._cycle_spawn_refit(startup=True)
+        rig.c.cycles._last_refit.clear()
+        rig.c.cycles._spawn_refit(startup=True)
         rig.drain()
         c = rig.c.learning._state.thermal_model_cache
         assert c["cycle_fit_heat"]["ne"] == 1 and "cycle_fit_cool" not in c
@@ -918,8 +880,8 @@ class TestSurfaces:
         try:
             _heat_cycle(r)
             fit = r.c.learning._state.thermal_model_cache["cycle_fit_heat"]
-            (f,) = [x for x in r.c._cycle_model_rows("fahrenheit") if x["mode"] == "heat"]
-            (cel,) = [x for x in r.c._cycle_model_rows("celsius") if x["mode"] == "heat"]
+            (f,) = [x for x in r.c.cycles.model_rows("fahrenheit") if x["mode"] == "heat"]
+            (cel,) = [x for x in r.c.cycles.model_rows("celsius") if x["mode"] == "heat"]
             assert f["source"] == "cycle" and f["q"] == pytest.approx(fit["q"], abs=1e-3)
             assert cel["q"] == pytest.approx(fit["q"] * 5 / 9, abs=2e-3)  # rates follow the display unit
             assert f["coast_area_f"] == fit["coast_area_f"] == cel["coast_area_f"]  # degF delta, the UI converts it
@@ -938,7 +900,7 @@ class TestStructure:
         r = _Rig(tmp_path, config={"primary_engine": engine})
         try:
             # an unknown value reads as the default engine (v4), exactly like the rest of the integration
-            assert r.c._cycle_primary_is_v3() is expected
+            assert r.c.cycles._primary_is_v3() is expected
         finally:
             r.close()
 
@@ -1023,12 +985,12 @@ class TestEvidenceDisplacement:
         r = _Rig(tmp_path)
         try:
             _heat_cycle(r)
-            asyncio.run(r.c._persist_cycles())
+            asyncio.run(r.c.cycles.persist())
             path = tmp_path / "cycles.json"
             path.write_text(path.read_text()[:-40])  # truncated
-            r.c._cycle_store.load()
-            assert len(r.c._cycle_store) == 0
-            r.c._cycle_spawn_refit(startup=True)
+            r.c.cycles.store.load()
+            assert len(r.c.cycles.store) == 0
+            r.c.cycles._spawn_refit(startup=True)
             r.drain()
             assert r.c.learning._state.thermal_model_cache["cycle_fit_heat"]["ne"] == 1  # the earlier fit stands
         finally:
@@ -1062,13 +1024,13 @@ class TestHeatCoolSetpointGuard:
         rig.c._read_thermostat_setpoint_f = types.MethodType(Coord._read_thermostat_setpoint_f, rig.c)
         rig.at(0)
         rig.thermostat(_hc("idle"), _hc(action), False, True)
-        assert rig.c._cycle_recorder.is_running(mode)
+        assert rig.c.cycles.recorder.is_running(mode)
         rig.at(5)
         moved = {other: (78.0 if other == "target_temp_high" else 64.0)}
         rig.thermostat(_hc(action), _hc(action, **{k.split("_")[-1]: v for k, v in moved.items()}), True, True)
-        assert rig.c._cycle_recorder._open[mode].get("_sp") is None  # not cut
+        assert rig.c.cycles.recorder._open[mode].get("_sp") is None  # not cut
         rig.at(6)
         own_moved = {own.split("_")[-1]: (70.0 if own == "target_temp_low" else 74.0)}
         base = {k.split("_")[-1]: v for k, v in moved.items()}
         rig.thermostat(_hc(action, **base), _hc(action, **{**base, **own_moved}), True, True)
-        assert rig.c._cycle_recorder._open[mode].get("_sp") is not None  # the governing setpoint cuts it
+        assert rig.c.cycles.recorder._open[mode].get("_sp") is not None  # the governing setpoint cuts it

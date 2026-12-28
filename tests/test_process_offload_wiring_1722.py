@@ -179,7 +179,7 @@ def test_cycle_refit_runs_as_a_worker_job_and_weights_are_applied_after(
     rig = _Rig(tmp_path)
     try:
         _heat_cycle(rig)  # a closed cycle in the store (the refit that ran inside already used the real worker path)
-        store = rig.c._cycle_store
+        store = rig.c.cycles.store
         cid = store.cycles("heat")[0]["id"]
         order: list[str] = []
         real_set = store.set_weights
@@ -196,12 +196,12 @@ def test_cycle_refit_runs_as_a_worker_job_and_weights_are_applied_after(
         monkeypatch.setattr(process_offload, "async_run_job", spy)
         ex = Executor(rig.c)
         built = ex.guard(monkeypatch, cycle_model, "refit_job_payload")
-        asyncio.run(rig.c._cycle_refit("heat", 1e9))
+        asyncio.run(rig.c.cycles._refit("heat", 1e9))
         assert built == [True]
         assert calls == [("cycle_refit", WORKER_TIMEOUT_CYCLE_REFIT_S)]
         assert order == ["job", "set_weights"]  # the weights are applied after the job returns
         assert store.cycles("heat")[0]["id"] == cid
-        assert rig.c._cycle_refit_task is None  # cleared once the refit is over
+        assert rig.c.cycles._refit_task is None  # cleared once the refit is over
     finally:
         rig.close()
 
@@ -279,22 +279,22 @@ def test_failed_cycle_refit_worker_keeps_the_previous_rates(
         _heat_cycle(rig)  # a fit exists now
         cache = rig.c.learning._state.thermal_model_cache
         before = json.dumps(cache, sort_keys=True, default=str)
-        weights_before = [(c["id"], c.get("w")) for c in rig.c._cycle_store.cycles("heat")]
+        weights_before = [(c["id"], c.get("w")) for c in rig.c.cycles.store.cycles("heat")]
         _spy(monkeypatch, cycle_refit=ProcessJobError("Worker job cycle_refit timed out after 600 s"))
         calls: list[Any] = []
-        monkeypatch.setattr(rig.c._cycle_store, "set_weights", lambda w: calls.append(w))
+        monkeypatch.setattr(rig.c.cycles.store, "set_weights", lambda w: calls.append(w))
         caplog.set_level(logging.WARNING)
-        rig.c._cycle_last_refit.clear()
-        rig.c._cycle_spawn_refit(startup=True)
+        rig.c.cycles._last_refit.clear()
+        rig.c.cycles._spawn_refit(startup=True)
         rig.drain()
         assert json.dumps(cache, sort_keys=True, default=str) == before  # nothing applied
         assert calls == []  # and no weights from a job that never returned
-        assert [(c["id"], c.get("w")) for c in rig.c._cycle_store.cycles("heat")] == weights_before
+        assert [(c["id"], c.get("w")) for c in rig.c.cycles.store.cycles("heat")] == weights_before
         assert any(
             "Cycle model update failed; the previous heating/cooling rates stay" in r.getMessage()
             for r in caplog.records
         )
-        assert rig.c._cycle_refit_task is None
+        assert rig.c.cycles._refit_task is None
     finally:
         rig.close()
 
@@ -361,7 +361,7 @@ def test_the_replay_handle_is_cleared_when_the_replay_finishes(
 def test_unload_cancels_a_running_cycle_refit_so_the_cycle_save_is_not_blocked(
     monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:
-    """``_persist_cycles`` waits on the cycle lock the refit holds; a worker refit can hold it for minutes."""
+    """``cycles.persist`` waits on the cycle lock the refit holds; a worker refit can hold it for minutes."""
     rig = _Rig(tmp_path)
     try:
         _heat_cycle(rig)
@@ -379,16 +379,16 @@ def test_unload_cancels_a_running_cycle_refit_so_the_cycle_save_is_not_blocked(
 
         async def scenario() -> None:
             state["started"] = asyncio.Event()
-            rig.c._cycle_last_refit.clear()
+            rig.c.cycles._last_refit.clear()
             rig.c._spawn = lambda coro: asyncio.ensure_future(coro)
-            rig.c._cycle_spawn_refit(startup=True)
+            rig.c.cycles._spawn_refit(startup=True)
             await asyncio.wait_for(state["started"].wait(), 5)
-            task = rig.c._cycle_refit_task
+            task = rig.c.cycles._refit_task
             assert task is not None and not task.done()
-            rig.c._cycle_cancel_refit()  # async_shutdown and the HA-stop save call this first
-            await asyncio.wait_for(rig.c._persist_cycles(), 5)  # would wait out the refit's timeout otherwise
+            rig.c.cycles.cancel_refit()  # async_shutdown and the HA-stop save call this first
+            await asyncio.wait_for(rig.c.cycles.persist(), 5)  # would wait out the refit's timeout otherwise
             await asyncio.gather(task, return_exceptions=True)
-            assert task.cancelled() and rig.c._cycle_refit_task is None
+            assert task.cancelled() and rig.c.cycles._refit_task is None
 
         asyncio.run(scenario())
         assert state["cancelled"] is True

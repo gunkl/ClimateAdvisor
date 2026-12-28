@@ -39,6 +39,7 @@ from custom_components.climate_advisor.const import (
     REJECT_ABANDONED,
     REJECT_STRETCH_ENDED,
 )
+from custom_components.climate_advisor.cycle_recording_live import CycleRecordingLive
 from tests.test_thermal_rejection import _get_coordinator_class, _make_coordinator_stub_for_rejection
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -227,7 +228,7 @@ def _end_of_day_coord(log, day="2026-04-05", runtime=45.0):
     coord._executor_job = AsyncMock()
     coord._refresh_hourly_forecast = AsyncMock()
     coord._async_save_state = AsyncMock()
-    coord._cycle_exclusions_for_day = types.MethodType(cls._cycle_exclusions_for_day, coord)
+    coord.cycles = CycleRecordingLive(coord)
     coord._async_end_of_day = types.MethodType(cls._async_end_of_day, coord)
     return coord
 
@@ -249,7 +250,7 @@ class TestEndOfDayWarning:
 
     def test_exclusions_for_the_day_are_counted_by_reason(self):
         coord = _end_of_day_coord(self.LOG)
-        got = coord._cycle_exclusions_for_day("2026-04-05")
+        got = coord.cycles.exclusions_for_day("2026-04-05")
         assert got == {"cycle_too_short": 2, "cycle_setpoint_change": 1}
 
     def test_the_warning_names_the_reasons_and_the_real_log_line(self, caplog):

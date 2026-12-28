@@ -60,7 +60,7 @@ async function openDebug(page, opts) {
     performance: {
       timeline_build: { count: 12, last_ms: 9.5, max_ms: 31.2, ewma_ms: 10.4 },
       loop_lag: { running: true, samples: 600, window_s: 600, max_ms: 7.5, p99_ms: 3.1 },
-      executor_jobs: [{ name: 'coordinator.ClimateAdvisorCoordinator._cycle_judge._job', count: 4, last_ms: 20, max_ms: 28, ewma_ms: 22 }],
+      executor_jobs: [{ name: 'cycle_recording_live.CycleRecordingLive._judge._job', count: 4, last_ms: 20, max_ms: 28, ewma_ms: 22 }],
       overloaded: false, over_minutes: 0, episodes: 0,
     },
     comfort_family_last_switch: { ts: at(5, 10), from: 'heating', to: 'cooling', reason: 'warm afternoon' },

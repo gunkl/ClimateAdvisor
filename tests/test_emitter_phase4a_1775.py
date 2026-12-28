@@ -174,7 +174,7 @@ def _emitter_source(tau_e: float | None = None) -> Any:
     model["confidence"] = "ok"
     if tau_e is not None:
         model["house"] = {**model["house"], "tau_e": tau_e}
-    return SimpleNamespace(_emitter_store=SimpleNamespace(model=model))
+    return SimpleNamespace(emitter=SimpleNamespace(store=SimpleNamespace(model=model)))
 
 
 def _v4_source() -> Any:
@@ -203,7 +203,7 @@ def test_an_emitter_primary_with_a_lag_carries_the_emitter_fields() -> None:
     assert stepper is not None
     assert stepper.step_heat is not None and stepper.coast is not None and stepper.e_start == 0.0
     # the equipment-off step and the gains are the ones phase 3 shipped
-    em = pem.from_dict(_emitter_source()._emitter_store.model)
+    em = pem.from_dict(_emitter_source().emitter.store.model)
     assert em is not None
     house = tuple(float(em.house[k]) for k in p4.HOUSE_KEYS)
     assert stepper.step(68.0, 66.0, 30.0, 0.0, 0.0, 3.0) == p4.free_step(
@@ -244,7 +244,7 @@ def test_step_heat_equals_the_models_own_rollout_step(tau_e: float, u: float) ->
 def test_the_steppers_step_heat_is_the_same_step() -> None:
     stepper = pe.control_stepper(_emitter_source(), RADIATORS)
     assert stepper is not None and stepper.step_heat is not None
-    em = pem.from_dict(_emitter_source()._emitter_store.model)
+    em = pem.from_dict(_emitter_source().emitter.store.model)
     assert em is not None
     house = [float(em.house[k]) for k in p4.HOUSE_KEYS]
     want = pem.step_heat(house, em.house["tau_e"], 67.0, 66.0, 1.5, 0.7, out=40.0, win=0.0, fan=0.0, hour=14.0)
@@ -254,7 +254,7 @@ def test_the_steppers_step_heat_is_the_same_step() -> None:
 def test_coast_minutes_of_a_charged_emitter_against_a_cold_one() -> None:
     stepper = pe.control_stepper(_emitter_source(1.0), RADIATORS)
     assert stepper is not None and stepper.coast is not None
-    q_h = pem.from_dict(_emitter_source(1.0)._emitter_store.model).house["q_h"]  # type: ignore[union-attr]
+    q_h = pem.from_dict(_emitter_source(1.0).emitter.store.model).house["q_h"]  # type: ignore[union-attr]
     # settled room, mild outside: a cold emitter has nothing to give; a charged one keeps warming the room
     cold = stepper.coast_minutes(70.0, 70.0, 0.0, 70.0, 0.0, 0.0, 3.0)
     charged = stepper.coast_minutes(70.0, 70.0, q_h, 70.0, 0.0, 0.0, 3.0)

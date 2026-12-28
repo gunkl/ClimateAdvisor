@@ -365,7 +365,7 @@ def _cycle(coord, scheduler, *, drain: bool = False) -> None:
     """The two hooks the coordinator cycle runs, in its order: v4's, then the emitter's."""
     with scheduler.installed():
         run_coro(coord._v4_shadow_cycle())
-        run_coro(coord._emitter_shadow_cycle())
+        run_coro(coord.emitter.shadow_cycle())
         if drain:
             scheduler.advance_by(0)
 
@@ -385,12 +385,12 @@ def test_forced_air_runs_nothing_and_stores_nothing(fake: FakePredictor, monkeyp
     assert coord.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) == "forced_air"
     _restore_and_cycle(coord, scheduler)
     with scheduler.installed():
-        assert coord._emitter_start_fit("nightly") is False
+        assert coord.emitter.start_fit("nightly") is False
         run_coro(coord._v4_nightly_fit())
         run_coro(coord._v4_flush_on_shutdown())
         scheduler.advance_by(0)
-    assert ran == [] and coord._emitter_fit_running is False
-    assert coord.emitter_model_summary() is None
+    assert ran == [] and coord.emitter.fit_running is False
+    assert coord.emitter.model_summary() is None
     assert _emitter_files(coord) == []
     assert len(fake.fit_calls) >= 1, "v4 is untouched"
 
@@ -399,7 +399,7 @@ def test_an_old_entry_with_an_unknown_value_is_forced_air(fake: FakePredictor) -
     coord, _hass, scheduler = _build()
     coord.config[CONF_HEATING_SYSTEM] = "steam"
     _restore_and_cycle(coord, scheduler)
-    assert coord._emitter_start_fit("nightly") is False and coord.emitter_model_summary() is None
+    assert coord.emitter.start_fit("nightly") is False and coord.emitter.model_summary() is None
     assert _emitter_files(coord) == []
 
 
@@ -435,12 +435,12 @@ def test_nightly_fit_runs_beside_v4_and_is_stored(
         scheduler.advance_by(0)
     assert len(stub_fit) == 1 and stub_fit[0]["heating_system"] == system
     assert len(fake.fit_calls) >= 1, "v4 fitted too"
-    assert coord._emitter_store.model is not None and coord._emitter_store.last_fit["ok"] is True
+    assert coord.emitter.store.model is not None and coord.emitter.store.last_fit["ok"] is True
     reloaded = EmitterModelStore(Path(coord.hass.config.config_dir), entry_id=coord._entry_id)
     reloaded.load()
-    assert reloaded.model == coord._emitter_store.model and reloaded.fit_attempt_at is not None
+    assert reloaded.model == coord.emitter.store.model and reloaded.fit_attempt_at is not None
     assert any("emitter fit (nightly)" in r.getMessage() for r in caplog.records)
-    assert coord._emitter_fit_running is False
+    assert coord.emitter.fit_running is False
 
 
 def test_a_failing_emitter_fit_is_isolated_from_v4(
@@ -458,9 +458,9 @@ def test_a_failing_emitter_fit_is_isolated_from_v4(
         run_coro(coord._v4_nightly_fit())  # does not raise
         scheduler.advance_by(0)
     assert len(fake.fit_calls) >= 1 and coord._v4_store.v4_model is not None, "v4 fitted and stored its model"
-    assert coord._emitter_store.model is None
-    assert coord._emitter_store.last_fit["ok"] is False and coord._emitter_store.last_fit_error
-    assert coord._emitter_fit_running is False, "a failure frees the next fit"
+    assert coord.emitter.store.model is None
+    assert coord.emitter.store.last_fit["ok"] is False and coord.emitter.store.last_fit_error
+    assert coord.emitter.fit_running is False, "a failure frees the next fit"
     assert any("emitter fit (nightly) failed" in r.getMessage() for r in caplog.records)
 
 
@@ -474,7 +474,7 @@ def test_an_emitter_start_that_raises_cannot_stop_the_v4_fit(
     def boom(_reason: str) -> bool:
         raise RuntimeError("cannot start")
 
-    monkeypatch.setattr(coord, "_emitter_start_fit", boom)
+    monkeypatch.setattr(coord.emitter, "start_fit", boom)
     with scheduler.installed():
         run_coro(coord._v4_nightly_fit())  # does not raise
         scheduler.advance_by(0)
@@ -485,14 +485,14 @@ def test_an_unusable_refit_keeps_the_model_in_use(fake: FakePredictor, monkeypat
     coord, _hass, scheduler = _build()
     coord.config[CONF_HEATING_SYSTEM] = "radiators"
     _seed_cycle_inputs(coord, scheduler)
-    coord._emitter_store.model = fitted["model"]
+    coord.emitter.store.model = fitted["model"]
     none = {**fitted["model"], "confidence": "none"}
     monkeypatch.setattr(emitter_shadow, "run_fit", lambda **_k: (none, 0.1, "confidence=none"))
     with scheduler.installed():
-        assert coord._emitter_start_fit("nightly") is True
-        assert coord._emitter_start_fit("nightly") is False, "one at a time"
+        assert coord.emitter.start_fit("nightly") is True
+        assert coord.emitter.start_fit("nightly") is False, "one at a time"
         scheduler.advance_by(0)
-    assert coord._emitter_store.model == fitted["model"] and coord._emitter_store.last_fit["unusable"] is True
+    assert coord.emitter.store.model == fitted["model"] and coord.emitter.store.last_fit["unusable"] is True
 
 
 def test_a_restart_within_six_hours_does_not_refit(fake: FakePredictor, stub_fit: list[dict]) -> None:
@@ -503,23 +503,23 @@ def test_a_restart_within_six_hours_does_not_refit(fake: FakePredictor, stub_fit
     seed.fit_attempt_at = stamp
     assert seed.save()
     _restore_and_cycle(coord, scheduler)
-    assert stub_fit == [] and coord._emitter_last_fit_attempt is not None
+    assert stub_fit == [] and coord.emitter._last_fit_attempt is not None
 
 
 def test_the_cycle_predicts_archives_and_persists_state(fake: FakePredictor, fitted: dict[str, Any]) -> None:
     coord, _hass, scheduler = _build()
     coord.config[CONF_HEATING_SYSTEM] = "radiators"
-    coord._emitter_store.model = fitted["model"]
+    coord.emitter.store.model = fitted["model"]
     _seed_cycle_inputs(coord, scheduler)
     _cycle(coord, scheduler)
-    assert coord._emitter_store.mass_f is not None and coord._emitter_store.state_at is not None
-    assert coord._emitter_archive.slot_count().get("_ca", 0) > 0
+    assert coord.emitter.store.mass_f is not None and coord.emitter.store.state_at is not None
+    assert coord.emitter.archive.slot_count().get("_ca", 0) > 0
     with scheduler.installed():
         run_coro(coord._v4_flush_on_shutdown())
     assert len(_emitter_files(coord)) == 2
     reloaded = EmitterModelStore(Path(coord.hass.config.config_dir), entry_id=coord._entry_id)
     reloaded.load()
-    assert reloaded.state_at == coord._emitter_store.state_at and reloaded.scores is not None
+    assert reloaded.state_at == coord.emitter.store.state_at and reloaded.scores is not None
 
 
 def test_a_failing_emitter_cycle_is_invisible_to_v4(
@@ -531,7 +531,7 @@ def test_a_failing_emitter_cycle_is_invisible_to_v4(
     monkeypatch.setattr(emitter_shadow, "run_cycle", boom)
     coord, _hass, scheduler = _build()
     coord.config[CONF_HEATING_SYSTEM] = "radiators"
-    coord._emitter_store.model = fitted["model"]
+    coord.emitter.store.model = fitted["model"]
     coord._v4_store.v4_model = {
         "schema_version": 1,
         "fitted_at": "2026-01-15T03:15:00+00:00",
@@ -549,13 +549,13 @@ def test_a_failing_emitter_cycle_is_invisible_to_v4(
     ]
     assert len(warns) == 1, "a repeating failure is warned once"
     assert len(fake.predict_calls) >= 2 and coord._v4_archive.data != {}, "v4 predicted and archived regardless"
-    assert coord._emitter_archive.slot_count() == {}
+    assert coord.emitter.archive.slot_count() == {}
 
 
 def test_a_stored_none_model_retries_only_after_the_back_off(fake: FakePredictor, stub_fit: list[dict]) -> None:
     coord, _hass, scheduler = _build()
     coord.config[CONF_HEATING_SYSTEM] = "radiators"
-    coord._emitter_store.model = {"schema_version": 1, "confidence": "none"}
+    coord.emitter.store.model = {"schema_version": 1, "confidence": "none"}
     _seed_cycle_inputs(coord, scheduler)
     _cycle(coord, scheduler, drain=True)
     assert len(stub_fit) == 1, "a none model is retried like no model"
@@ -570,18 +570,18 @@ def test_a_stored_none_model_retries_only_after_the_back_off(fake: FakePredictor
 
 def test_summary_is_none_for_forced_air_and_labelled_for_the_others(fitted: dict[str, Any]) -> None:
     coord, _hass, _scheduler = _build()
-    assert coord.emitter_model_summary() is None
+    assert coord.emitter.model_summary() is None
     coord.config[CONF_HEATING_SYSTEM] = "underfloor"
-    empty = coord.emitter_model_summary()
+    empty = coord.emitter.model_summary()
     assert empty is not None and empty["has_model"] is False
     assert empty["label"] == "Radiator / underfloor model (shadow)" and empty["heating_system"] == "underfloor"
-    coord._emitter_store.model = fitted["model"]
-    coord._emitter_store.scores = {
+    coord.emitter.store.model = fitted["model"]
+    coord.emitter.store.scores = {
         "heating_days": 3,
         "min_heating_days": 14,
         "leads": {"1h": {"n": 5, "emitter_mae": 0.4}},
     }
-    full = coord.emitter_model_summary()
+    full = coord.emitter.model_summary()
     assert full is not None and full["has_model"] is True
     assert {"tau_e_h", "confidence", "cost_cut", "post_stop_rise_min"} <= set(full["diagnostics"])
     assert full["scores"]["leads"]["1h"]["emitter_mae"] is not None and full["scores"]["heating_days"] == 3
@@ -591,8 +591,8 @@ def test_summary_is_none_for_forced_air_and_labelled_for_the_others(fitted: dict
 def test_a_broken_store_gives_an_error_stub_not_an_exception() -> None:
     coord, _hass, _scheduler = _build()
     coord.config[CONF_HEATING_SYSTEM] = "radiators"
-    coord._emitter_store = None
-    out = coord.emitter_model_summary()
+    coord.emitter.store = None
+    out = coord.emitter.model_summary()
     assert out is not None and out["has_model"] is False and out["error"] is True
 
 
@@ -601,7 +601,7 @@ def _engines_payload(summary: dict | None) -> dict[str, Any]:
 
     coord = _coordinator(config={})
     coord.learning.get_engine_status.return_value = {"engines": []}
-    coord.emitter_model_summary.return_value = summary
+    coord.emitter.model_summary.return_value = summary
     response, _ = _call(api.ClimateAdvisorEnginesView, coord)
     assert response.status == 200
     return response.json_data
@@ -681,7 +681,7 @@ def _radiators(fitted: dict[str, Any] | None = None):
     coord, _hass, scheduler = _build()
     coord.config[CONF_HEATING_SYSTEM] = "radiators"
     if fitted is not None:
-        coord._emitter_store.model = fitted["model"]
+        coord.emitter.store.model = fitted["model"]
     return coord, scheduler
 
 
@@ -689,7 +689,7 @@ def _radiators(fitted: dict[str, Any] | None = None):
 def test_no_fit_starts_once_the_zone_or_home_assistant_is_stopping(fake: FakePredictor, flag: str) -> None:
     coord, _scheduler = _radiators()
     setattr(coord, flag, True)
-    assert coord._emitter_start_fit("nightly") is False and coord._emitter_fit_running is False
+    assert coord.emitter.start_fit("nightly") is False and coord.emitter.fit_running is False
 
 
 def test_a_fit_that_cannot_be_scheduled_frees_the_next_one(
@@ -702,16 +702,16 @@ def test_a_fit_that_cannot_be_scheduled_frees_the_next_one(
 
     monkeypatch.setattr(coord, "_spawn", boom)
     with pytest.raises(RuntimeError):
-        coord._emitter_start_fit("nightly")
-    assert coord._emitter_fit_running is False
+        coord.emitter.start_fit("nightly")
+    assert coord.emitter.fit_running is False
 
 
 @pytest.mark.parametrize("stamp", ["not a date", "2026-01-02T03:15:00", 12345, None])
 def test_an_unreadable_attempt_stamp_does_not_throttle(fake: FakePredictor, stamp: Any) -> None:
     coord, _scheduler = _radiators()
-    coord._emitter_store.fit_attempt_at = stamp
-    coord._emitter_restore_attempt_throttle()  # a naive stamp raises TypeError inside; ignored
-    assert coord._emitter_last_fit_attempt is None
+    coord.emitter.store.fit_attempt_at = stamp
+    coord.emitter._restore_attempt_throttle()  # a naive stamp raises TypeError inside; ignored
+    assert coord.emitter._last_fit_attempt is None
 
 
 def test_unload_while_fitting_drops_the_result(
@@ -725,9 +725,9 @@ def test_unload_while_fitting_drops_the_result(
 
     monkeypatch.setattr(emitter_shadow, "run_fit", run_fit)
     with scheduler.installed():
-        assert coord._emitter_start_fit("nightly") is True
+        assert coord.emitter.start_fit("nightly") is True
         scheduler.advance_by(0)
-    assert coord._emitter_store.model is None and coord._emitter_fit_running is False
+    assert coord.emitter.store.model is None and coord.emitter.fit_running is False
 
 
 def test_the_cycle_does_nothing_after_unload_and_without_this_cycles_row(
@@ -739,18 +739,18 @@ def test_the_cycle_does_nothing_after_unload_and_without_this_cycles_row(
         hvac="idle", fan=False, indoor=70.0, outdoor=41.0, ts=(scheduler.now() - timedelta(hours=1)).isoformat()
     )
     _cycle(coord, scheduler)  # a stale row
-    assert coord._emitter_store.state_at is None
+    assert coord.emitter.store.state_at is None
     _seed_cycle_inputs(coord, scheduler)
     coord._shut_down = True
     _cycle(coord, scheduler)
-    assert coord._emitter_store.state_at is None
+    assert coord.emitter.store.state_at is None
 
 
 def test_a_partially_built_coordinator_runs_nothing(fake: FakePredictor) -> None:
     coord, scheduler = _radiators()
-    coord._emitter_store = None
+    coord.emitter.store = None
     _cycle(coord, scheduler)
-    assert coord._emitter_start_fit("nightly") is False
+    assert coord.emitter.start_fit("nightly") is False
 
 
 def test_a_gap_between_cycles_steps_the_filters_and_a_long_one_reseeds(
@@ -759,16 +759,16 @@ def test_a_gap_between_cycles_steps_the_filters_and_a_long_one_reseeds(
     coord, scheduler = _radiators(fitted)
     _seed_cycle_inputs(coord, scheduler)
     _cycle(coord, scheduler)
-    first = coord._emitter_store.state_at
+    first = coord.emitter.store.state_at
     assert first is not None
     scheduler._clock = scheduler._clock + timedelta(minutes=45)
     _seed_cycle_inputs(coord, scheduler)
     _cycle(coord, scheduler)
-    assert coord._emitter_store.state_at != first and coord._emitter_store.mass_f is not None
+    assert coord.emitter.store.state_at != first and coord.emitter.store.mass_f is not None
     scheduler._clock = scheduler._clock + timedelta(days=3)  # longer than the filters can bridge: re-seeded
     _seed_cycle_inputs(coord, scheduler)
     _cycle(coord, scheduler)
-    assert coord._emitter_store.mass_f is not None
+    assert coord.emitter.store.mass_f is not None
 
 
 def test_a_scorer_that_fails_keeps_the_previous_scores(
@@ -779,25 +779,25 @@ def test_a_scorer_that_fails_keeps_the_previous_scores(
 
     monkeypatch.setattr(emitter_scores, "compute_scores", boom)
     coord, scheduler = _radiators(fitted)
-    coord._emitter_store.scores = {"heating_days": 3}
+    coord.emitter.store.scores = {"heating_days": 3}
     _seed_cycle_inputs(coord, scheduler)
     _cycle(coord, scheduler)  # does not raise; the cycle still advanced the state
-    assert coord._emitter_store.scores == {"heating_days": 3} and coord._emitter_store.state_at is not None
+    assert coord.emitter.store.scores == {"heating_days": 3} and coord.emitter.store.state_at is not None
 
 
 def test_a_flush_that_fails_is_warned_and_never_raised(
     fake: FakePredictor, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     coord, scheduler = _radiators()
-    coord._emitter_store.model = {"confidence": "ok"}
-    coord._emitter_store.dirty = True
+    coord.emitter.store.model = {"confidence": "ok"}
+    coord.emitter.store.dirty = True
 
     def boom(*_a: Any, **_k: Any):
         raise RuntimeError("executor closed")
 
     monkeypatch.setattr(coord, "_executor_job", boom)
     with scheduler.installed():
-        run_coro(coord._emitter_flush_on_shutdown())
+        run_coro(coord.emitter.flush())
     assert any("emitter shadow: could not flush on shutdown" in r.getMessage() for r in caplog.records)
 
 
@@ -910,19 +910,19 @@ def test_the_summary_converts_errors_to_the_users_unit() -> None:
     coord, _hass, _scheduler = _build()
     coord.config[CONF_HEATING_SYSTEM] = "radiators"
     coord.config["temp_unit"] = "celsius"
-    coord._emitter_store.scores = {
+    coord.emitter.store.scores = {
         "heating_days": 3,
         "min_heating_days": 14,
         "leads": {
             "1h": {"n": 5, "emitter_mae": 1.8, "v4_mae": 3.6, "delta": -1.8, "emitter_bias": -0.9, "v4_bias": 0.0}
         },
     }
-    one = coord.emitter_model_summary()["scores"]["leads"]["1h"]  # type: ignore[index]
+    one = coord.emitter.model_summary()["scores"]["leads"]["1h"]  # type: ignore[index]
     assert one["emitter_mae"] == pytest.approx(1.0) and one["v4_mae"] == pytest.approx(
         2.0
     )  # 1.8 F is 1.0 C: a difference
     assert one["delta"] == pytest.approx(-1.0) and one["emitter_bias"] == pytest.approx(-0.5)
-    assert coord.emitter_model_summary()["unit"] == "°C"  # type: ignore[index]
+    assert coord.emitter.model_summary()["unit"] == "°C"  # type: ignore[index]
 
 
 # ---------------------------------------------------------------------------
@@ -940,7 +940,7 @@ def test_the_emitter_fit_starts_only_after_v4_has_finished(
     real_fit = fake.fit
 
     def spy(*a: Any, **kw: Any):
-        seen["emitter_started_during_v4"] = coord._emitter_fit_running or coord._emitter_fit_task is not None
+        seen["emitter_started_during_v4"] = coord.emitter.fit_running or coord.emitter._fit_task is not None
         seen["v4_running"] = coord._v4_fit_running
         seen["emitter_fits_before_v4"] = len(stub_fit)
         return real_fit(*a, **kw)
@@ -949,11 +949,11 @@ def test_the_emitter_fit_starts_only_after_v4_has_finished(
     with scheduler.installed():
         run_coro(coord.async_restore_state())
         run_coro(coord._v4_nightly_fit())
-        assert coord._emitter_fit_pending == "nightly", "remembered, not started"
+        assert coord.emitter._fit_pending == "nightly", "remembered, not started"
         scheduler.advance_by(0)
     assert seen == {"emitter_started_during_v4": False, "v4_running": True, "emitter_fits_before_v4": 0}
     assert len(stub_fit) == 1, "and it ran once v4 was done"
-    assert coord._emitter_fit_pending is None and coord._emitter_store.model is not None
+    assert coord.emitter._fit_pending is None and coord.emitter.store.model is not None
 
 
 def test_first_and_retry_fits_wait_for_v4_too(fake: FakePredictor, stub_fit: list[dict]) -> None:
@@ -963,8 +963,8 @@ def test_first_and_retry_fits_wait_for_v4_too(fake: FakePredictor, stub_fit: lis
     with scheduler.installed():
         run_coro(coord._v4_shadow_cycle())  # starts v4's first fit
         assert coord._v4_fit_running is True
-        run_coro(coord._emitter_shadow_cycle())  # the emitter's first fit is due, but v4's is running
-        assert coord._emitter_fit_running is False and coord._emitter_fit_pending == "first"
+        run_coro(coord.emitter.shadow_cycle())  # the emitter's first fit is due, but v4's is running
+        assert coord.emitter.fit_running is False and coord.emitter._fit_pending == "first"
         scheduler.advance_by(0)
     assert len(fake.fit_calls) == 1 and len(stub_fit) == 1
 
@@ -973,10 +973,10 @@ def test_a_replay_in_flight_also_holds_the_emitter_fit_back(fake: FakePredictor,
     coord, _hass, scheduler = _build()
     coord.config[CONF_HEATING_SYSTEM] = "radiators"
     coord._v4_night_replay_running = True
-    assert coord._emitter_start_fit("nightly") is False and coord._emitter_fit_pending == "nightly"
+    assert coord.emitter.start_fit("nightly") is False and coord.emitter._fit_pending == "nightly"
     coord._v4_night_replay_running = False
     with scheduler.installed():
-        coord._emitter_run_pending()
+        coord.emitter.run_pending_fit()
         scheduler.advance_by(0)
     assert len(stub_fit) == 1
 
@@ -994,9 +994,9 @@ def test_filter_states_of_a_replaced_model_are_not_stored(
     real = emitter_shadow.run_cycle
 
     def refit_meanwhile(**kw: Any):
-        coord._emitter_store.model = {**fitted["model"], "fitted_at": "2026-02-01T03:15:00+00:00"}  # a new model object
+        coord.emitter.store.model = {**fitted["model"], "fitted_at": "2026-02-01T03:15:00+00:00"}  # a new model object
         return real(**kw)
 
     monkeypatch.setattr(emitter_shadow, "run_cycle", refit_meanwhile)
     _cycle(coord, scheduler)
-    assert coord._emitter_store.mass_f is None and coord._emitter_store.state_at is None
+    assert coord.emitter.store.mass_f is None and coord.emitter.store.state_at is None

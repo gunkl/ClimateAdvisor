@@ -134,7 +134,7 @@ async def test_radiators_chosen_at_setup_run_the_zone_as_radiators_from_day_one(
         coordinator = entry.runtime_data
         assert coordinator.config["heating_system"] == system
         # The radiator / underfloor model runs for this zone from the start (forced air: None).
-        summary = coordinator.emitter_model_summary()
+        summary = coordinator.emitter.model_summary()
         assert summary is not None and summary["heating_system"] == system
 
         # Configure > Core Settings shows the choice made at setup.
@@ -160,7 +160,7 @@ async def test_radiators_chosen_at_setup_run_the_zone_as_radiators_from_day_one(
         assert entry.data["heating_system"] == system
         assert entry.state is ConfigEntryState.LOADED
         assert entry.runtime_data.config["heating_system"] == system
-        assert entry.runtime_data.emitter_model_summary() is not None
+        assert entry.runtime_data.emitter.model_summary() is not None
     finally:
         if entry.state is ConfigEntryState.LOADED:
             await hass.config_entries.async_unload(entry.entry_id)

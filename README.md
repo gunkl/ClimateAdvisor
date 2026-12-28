@@ -473,6 +473,7 @@ The [debugging guide](docs/09-DEBUGGING-GUIDE.md) goes further, for advanced use
 | Rooms, manual registers and radiator valves | [rooms-spec](docs/rooms-spec.md), [balancing-manual-registers](docs/balancing-manual-registers.md), [room-radiator-valves](docs/room-radiator-valves.md) |
 | AI features | [ai-integration](docs/ai-integration.md) |
 | Using Climate Advisor in your own automations | [03-HA-AUTOMATION-UI-GUIDE](docs/03-HA-AUTOMATION-UI-GUIDE.md) |
+| How it is built and tested | [Engineering overview](docs/ENGINEERING-OVERVIEW.md) |
 | How decisions are made | [01-STRATEGY-AND-DESIGN](docs/01-STRATEGY-AND-DESIGN.md), [08-COMPUTATION-REFERENCE](docs/08-COMPUTATION-REFERENCE.md) |
 | Debugging | [09-DEBUGGING-GUIDE](docs/09-DEBUGGING-GUIDE.md) |
 | Index of all docs and specs | [00-PROJECT-INSTRUCTIONS](docs/00-PROJECT-INSTRUCTIONS.md) |

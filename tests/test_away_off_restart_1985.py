@@ -389,7 +389,7 @@ def test_no_high_cost_pre_heat(room):
     coord, hass, scheduler = _one(away_strategy_main=RESTART)
     _occupancy(coord, scheduler, "vacation")
     _read(coord, hass, scheduler, room, state="off")
-    assert coord._tou_bank_family_allowed("heat") is False and coord._tou_bank_family_allowed("cool") is False
+    assert coord.tou.bank_allowed("heat") is False and coord.tou.bank_allowed("cool") is False
 
 
 def test_blank_safe_temperatures_use_the_vacation_ones():

@@ -36,6 +36,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers.part_files import zone_files
+
 _PKG = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor"
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -551,10 +553,9 @@ def test_every_predicted_indoor_handed_to_control_comes_from_the_registry_primar
     That method reads either v3's own curve (v3 primary) or the control path ``_refresh_control_prediction`` built from
     the registry (``prediction_engines.control_path`` -> ``primary_path``), never a v4/shadow name directly.
     """
-    tree = _tree(_PKG / "coordinator.py")
     seen = 0
     bad = []
-    for node in ast.walk(tree):
+    for node in (n for name in zone_files() for n in ast.walk(_tree(_PKG / name))):
         if not isinstance(node, ast.Call):
             continue
         for kw in node.keywords:

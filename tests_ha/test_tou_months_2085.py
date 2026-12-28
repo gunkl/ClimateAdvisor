@@ -57,7 +57,7 @@ async def test_the_schedule_stops_applying_when_the_last_month_ends(make_house, 
 
     async def applies() -> bool:
         await house.advance(minutes=31)  # the regular 30-minute cycle reads the helper
-        found = house.coordinator._tou_schedule_filter
+        found = house.coordinator.tou._filter
         assert not found.failed_open, "the helper must be readable"
         assert [s.id for s in found.kept] + [s.id for s, _ in found.skipped] == ["peak"]
         return bool(found.kept)

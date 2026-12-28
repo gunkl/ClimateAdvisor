@@ -1034,18 +1034,18 @@ def _tou_period(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] |
     temperature heating or cooling is off to). When someone came home during it and the schedule says "Go to comfort",
     that the usual temperatures are back, and why. None otherwise."""
     try:
-        came_home = coordinator._tou_peak_relaxed()
+        came_home = coordinator.tou.relaxed_peak()
         if came_home is not None:  # "Go to comfort": back to the usual temperatures until the period ends
             return {
                 "during": came_home.during,
                 "until": came_home.end.isoformat() if came_home.end is not None else None,
                 "usual_temperatures_because": "someone_came_home",
             }
-        peak = coordinator._tou_peak_now()
+        peak = coordinator.tou.peak_at()
         if not getattr(peak, "adjusts", False):
             return None
         mode = getattr(getattr(coordinator, "_current_classification", None), "hvac_mode", None)
-        reader = coordinator._tou_peak_off_edge if peak.during == DURING_OFF else coordinator._tou_peak_lowered_edge
+        reader = coordinator.tou.off_edge if peak.during == DURING_OFF else coordinator.tou.lowered_edge
         edge = reader(mode) if mode in ("heat", "cool") else None
     except Exception:  # noqa: BLE001 - a description never fails on one field
         return None
@@ -1063,7 +1063,7 @@ def _tou_period(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] |
 def _high_cost_hours(coordinator: Any) -> dict[str, Any] | None:
     """Issue #2098: when power is expensive next (the first ``HIGH_COST_PERIODS_MAX`` periods of the coming week) and
     whether those hours come from the chosen helper or sensor or are the typed ones. No schedule name, no price."""
-    view = _read(coordinator, "high_cost_hours_ahead")
+    view = _read(getattr(coordinator, "tou", None), "high_cost_hours_ahead")
     if not isinstance(view, dict):
         return None
     periods = view["periods"]

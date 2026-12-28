@@ -584,7 +584,7 @@ def _setpoint_c(house) -> float:
 
 
 def _bank_lead_minutes(coord) -> float:
-    res = coord._tou_phase_resolution
+    res = coord.tou._phase
     assert res is not None and res.schedule_start is not None and res.precondition_start is not None, res
     return (res.schedule_start - res.precondition_start).total_seconds() / 60.0
 

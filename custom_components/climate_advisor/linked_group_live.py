@@ -71,7 +71,7 @@ def _undisturbed(coordinator: ClimateAdvisorCoordinator, now: datetime) -> bool:
     no comfort period, no house being kept ready for an arrival."""
     if not nobody_home(coordinator) and _in_sleep_window(now, coordinator.config):
         return False
-    if coordinator._tou_bank_owns_setpoint() or coordinator._tou_peak_now().adjusts:
+    if coordinator.tou.bank_owns_setpoint() or coordinator.tou.peak_at().adjusts:
         return False
     if active_period(coordinator.config, now) is not None:
         return False

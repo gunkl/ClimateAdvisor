@@ -171,9 +171,9 @@ def _coord(mode: str, schedule: dict, states: dict | None = None) -> ClimateAdvi
     c.config = {"schedules": [schedule], "comfort_heat": 68.0, "comfort_cool": 75.0, "temp_unit": "fahrenheit"}
     c._current_classification = _classification(mode)
     c._event_log = []
-    c._tou_phase_resolution = None
-    c._tou_active_cost_resolution = None
-    c._tou_active_window_notified = False
+    c.tou._phase = None
+    c.tou._active_period = None
+    c.tou._active_noted = False
     c._occupancy_mode = "home"
     c._automation_enabled = True
     c._startup_coalesce_active = False
@@ -193,18 +193,11 @@ def _coord(mode: str, schedule: dict, states: dict | None = None) -> ClimateAdvi
     c.control_thermal_model = lambda m: None
     c.control_house_stepper = lambda: None
     c._thermal_model = None
-    c._sync_tou_away_vacation_state = MagicMock()
+    c.tou._sync_away = MagicMock()
     c._outdoor_forecast_at = lambda when: c._last_outdoor_temp
     for name in (
-        "_resolve_tou_schedule_state",
-        "_maybe_emit_tou_active_window_event",
         "_emit_event",
         "_compute_automation_status",
-        "_stored_schedules",
-        "_tou_condition_state",
-        "_log_tou_schedule_filter",
-        "_tou_skip_reasons",
-        "_format_tou_ends",
     ):
         setattr(c, name, types.MethodType(getattr(ClimateAdvisorCoordinator, name), c))
     return c
@@ -212,7 +205,7 @@ def _coord(mode: str, schedule: dict, states: dict | None = None) -> ClimateAdvi
 
 def _resolve(c, now):
     with patch(_NOW, return_value=now):
-        c._resolve_tou_schedule_state()
+        c.tou.resolve()
         return c._compute_automation_status()
 
 
@@ -220,34 +213,34 @@ class TestCoordinatorChain:
     def test_gas_furnace_home_heat_day_cool_only_schedule_does_not_pre_heat(self):
         c = _coord("heat", {**BASE, "applies_to": "cool"})
         _resolve(c, LEAD)
-        assert c._tou_phase_resolution.phase is TOUPhase.NONE  # nothing banks: _apply_tou_schedule writes nothing
+        assert c.tou._phase.phase is TOUPhase.NONE  # nothing banks: async_apply_bank writes nothing
 
     def test_twin_the_same_schedule_on_a_cool_day_still_pre_cools(self):
         c = _coord("cool", {**BASE, "applies_to": "cool"})
         _resolve(c, LEAD)
-        assert c._tou_phase_resolution.phase is TOUPhase.PRECONDITIONING
-        assert c._tou_phase_resolution.mode == "cool" and c._tou_phase_resolution.target == 68.0
+        assert c.tou._phase.phase is TOUPhase.PRECONDITIONING
+        assert c.tou._phase.mode == "cool" and c.tou._phase.target == 68.0
 
     def test_heat_only_mirror(self):
         heat = _coord("heat", {**BASE, "applies_to": "heat"})
         _resolve(heat, LEAD)
         cool = _coord("cool", {**BASE, "applies_to": "heat"})
         _resolve(cool, LEAD)
-        assert heat._tou_phase_resolution.phase is TOUPhase.PRECONDITIONING
-        assert heat._tou_phase_resolution.target == 75.0
-        assert cool._tou_phase_resolution.phase is TOUPhase.NONE
+        assert heat.tou._phase.phase is TOUPhase.PRECONDITIONING
+        assert heat.tou._phase.target == 75.0
+        assert cool.tou._phase.phase is TOUPhase.NONE
 
     def test_default_schedule_is_unchanged(self):
         c = _coord("heat", BASE)
         _resolve(c, LEAD)
-        assert c._tou_phase_resolution.phase is TOUPhase.PRECONDITIONING
+        assert c.tou._phase.phase is TOUPhase.PRECONDITIONING
 
     @pytest.mark.parametrize(("state", "banks"), [("on", True), ("off", False), ("unavailable", True), (None, True)])
     def test_enable_entity_in_the_lead_window(self, state, banks):
         states = {} if state is None else {"binary_sensor.peak": state}
         c = _coord("cool", {**BASE, "condition_entity": "binary_sensor.peak"}, states)
         _resolve(c, LEAD)
-        assert (c._tou_phase_resolution.phase is TOUPhase.PRECONDITIONING) is banks
+        assert (c.tou._phase.phase is TOUPhase.PRECONDITIONING) is banks
 
     def test_skipped_window_is_shown_with_its_reason_and_recorded(self):
         c = _coord("heat", {**BASE, "applies_to": "cool"})
@@ -275,7 +268,7 @@ class TestCoordinatorChain:
         c = _coord("cool", {**BASE, "extra": 1})  # a field this build does not know
         c.config["schedules"].append({"id": "broken"})
         _resolve(c, LEAD)  # must not raise
-        assert c._tou_phase_resolution.phase is TOUPhase.PRECONDITIONING
+        assert c.tou._phase.phase is TOUPhase.PRECONDITIONING
 
     def test_failed_open_warns_once(self, caplog):
         c = _coord("cool", {**BASE, "condition_entity": "binary_sensor.gone"})
@@ -289,12 +282,10 @@ class TestCoordinatorChain:
 def _listener_coord(states: dict) -> ClimateAdvisorCoordinator:
     c = _coord("cool", {**BASE, "condition_entity": "binary_sensor.peak"}, states)
     c.hass.states.get.side_effect = lambda e: types.SimpleNamespace(state=states[e]) if e in states else None
-    c._apply_tou_schedule = AsyncMock()
+    c.tou.async_apply_bank = AsyncMock()
     c._reapply_classification_after_tou_change = AsyncMock()
     c._push_tou_bank_card_status = MagicMock()
     c._suppress_during_startup_coalescing = MagicMock(return_value=False)
-    for name in ("_async_tou_condition_changed", "_tou_bank_in_force"):
-        setattr(c, name, types.MethodType(getattr(ClimateAdvisorCoordinator, name), c))
     c.automation_engine.tou_bank_gates_pass = MagicMock(return_value=True)
     return c
 
@@ -311,7 +302,7 @@ def _event(old, new):
 
 def _fire(c, old, new, now):
     with patch(_NOW, return_value=now):
-        asyncio.run(c._async_tou_condition_changed(_event(old, new)))
+        asyncio.run(c.tou._async_condition_changed(_event(old, new)))
 
 
 class TestListener:
@@ -319,27 +310,27 @@ class TestListener:
         states = {"binary_sensor.peak": "off"}
         c = _listener_coord(states)
         _resolve(c, LEAD)
-        assert c._tou_phase_resolution.phase is TOUPhase.NONE
+        assert c.tou._phase.phase is TOUPhase.NONE
         states["binary_sensor.peak"] = "on"
         _fire(c, "off", "on", LEAD)
-        c._apply_tou_schedule.assert_awaited_once()
+        c.tou.async_apply_bank.assert_awaited_once()
         c._reapply_classification_after_tou_change.assert_not_awaited()
 
     def test_turning_off_mid_bank_writes_the_band_now(self):
         states = {"binary_sensor.peak": "on"}
         c = _listener_coord(states)
         _resolve(c, LEAD)
-        assert c._tou_phase_resolution.phase is TOUPhase.PRECONDITIONING
+        assert c.tou._phase.phase is TOUPhase.PRECONDITIONING
         states["binary_sensor.peak"] = "off"
         _fire(c, "on", "off", LEAD)
         c._reapply_classification_after_tou_change.assert_awaited_once()
-        c._apply_tou_schedule.assert_not_awaited()
+        c.tou.async_apply_bank.assert_not_awaited()
 
     def test_an_attribute_only_change_does_nothing(self):
         c = _listener_coord({"binary_sensor.peak": "on"})
         _resolve(c, LEAD)
         _fire(c, "on", "on", LEAD)
-        c._apply_tou_schedule.assert_not_awaited()
+        c.tou.async_apply_bank.assert_not_awaited()
         c._reapply_classification_after_tou_change.assert_not_awaited()
 
     def test_turning_off_outside_any_bank_writes_nothing(self):
@@ -348,7 +339,7 @@ class TestListener:
         _resolve(c, datetime(2026, 8, 31, 9, 0))  # no bank or window in force
         states["binary_sensor.peak"] = "off"
         _fire(c, "on", "off", datetime(2026, 8, 31, 9, 0))
-        c._apply_tou_schedule.assert_not_awaited()
+        c.tou.async_apply_bank.assert_not_awaited()
         c._reapply_classification_after_tou_change.assert_not_awaited()
 
     def _away_window(self, c, *, expansion=1.5):
@@ -366,14 +357,14 @@ class TestListener:
     def test_away_widening_ending_mid_window_writes_the_band(self):
         c = _listener_coord({"binary_sensor.peak": "off"})
         c._occupancy_mode = "away"
-        c._tou_phase_resolution = self._away_window(c)
+        c.tou._phase = self._away_window(c)
 
         def _resolve_skipping_s1():
-            c._tou_phase_resolution = None
-            c._tou_schedule_filter = filter_schedules([_s(condition_entity="binary_sensor.peak")], _states(), "cool")
-            c._tou_schedule_filter = type(c._tou_schedule_filter)((), ((_s(), SKIP_CONDITION_OFF),), ())
+            c.tou._phase = None
+            c.tou._filter = filter_schedules([_s(condition_entity="binary_sensor.peak")], _states(), "cool")
+            c.tou._filter = type(c.tou._filter)((), ((_s(), SKIP_CONDITION_OFF),), ())
 
-        c._resolve_tou_schedule_state = MagicMock(side_effect=_resolve_skipping_s1)
+        c.tou.resolve = MagicMock(side_effect=_resolve_skipping_s1)
         _fire(c, "on", "off", IN_WINDOW)
         c._reapply_classification_after_tou_change.assert_awaited_once()
 
@@ -381,13 +372,13 @@ class TestListener:
         """Review mirror: the entity turning ON during an Away/Vacation high-cost period widens the band at once."""
         c = _listener_coord({"binary_sensor.peak": "on"})
         c._occupancy_mode = "away"
-        c._tou_phase_resolution = None
+        c.tou._phase = None
 
         def _resolve_applying():
-            c._tou_phase_resolution = self._away_window(c)
-            c._tou_schedule_filter = filter_schedules([_s()], _states(), "cool")
+            c.tou._phase = self._away_window(c)
+            c.tou._filter = filter_schedules([_s()], _states(), "cool")
 
-        c._resolve_tou_schedule_state = MagicMock(side_effect=_resolve_applying)
+        c.tou.resolve = MagicMock(side_effect=_resolve_applying)
         _fire(c, "off", "on", IN_WINDOW)
         c._reapply_classification_after_tou_change.assert_awaited_once()
 
@@ -400,19 +391,19 @@ class TestListener:
             {**BASE, "id": "s2", "start": "20:00:00", "end": "21:00:00", "condition_entity": "binary_sensor.other"},
         ]
         _resolve(c, LEAD)
-        assert c._tou_phase_resolution.schedule_id == "s1"
-        c._thermostat_holds_tou_bank = MagicMock(return_value=True)
+        assert c.tou._phase.schedule_id == "s1"
+        c.tou._holds_bank = MagicMock(return_value=True)
         states["binary_sensor.other"] = "off"
         _fire(c, "on", "off", LEAD)
-        c._apply_tou_schedule.assert_not_awaited()  # the same bank, already held: never rewritten
+        c.tou.async_apply_bank.assert_not_awaited()  # the same bank, already held: never rewritten
         c._reapply_classification_after_tou_change.assert_not_awaited()
 
     def test_a_gap_resolve_does_not_end_the_bank(self):
         """Review: a re-resolve that lands on phase NONE while the banking schedule still applies writes nothing."""
         c = _listener_coord({"binary_sensor.peak": "on"})
         _resolve(c, LEAD)
-        c._resolve_tou_schedule_state = MagicMock(
-            side_effect=lambda: setattr(c, "_tou_phase_resolution", types.SimpleNamespace(phase=TOUPhase.NONE))
+        c.tou.resolve = MagicMock(
+            side_effect=lambda: setattr(c.tou, "_phase", types.SimpleNamespace(phase=TOUPhase.NONE))
         )
         _fire(c, "on", "unavailable", LEAD)
         c._reapply_classification_after_tou_change.assert_not_awaited()

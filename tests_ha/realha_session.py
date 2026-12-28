@@ -757,13 +757,13 @@ class RealHASession:
             coordinator._current_classification = classification
             coordinator._ensure_today_record(classification)
             # Issue #1393: production order -- resolve early, tell apply_classification() the bank owns the setpoint.
-            coordinator._resolve_tou_schedule_state()
+            coordinator.tou.resolve()
             await engine.apply_classification(
                 classification,
                 indoor_temp=house.thermostat.indoor_f,
-                tou_bank_owns_setpoint=coordinator._tou_bank_owns_setpoint(),
+                tou_bank_owns_setpoint=coordinator.tou.bank_owns_setpoint(),
             )
-            await coordinator._apply_tou_schedule()
+            await coordinator.tou.async_apply_bank()
             return "direct-callback"
 
         if etype in (

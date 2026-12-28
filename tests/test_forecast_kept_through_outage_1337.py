@@ -201,7 +201,6 @@ class TestWeatherIndependentCycle:
             "_check_unit_sources",
             "_ensure_today_record",
             "_refresh_thermal_model_cache",
-            "_resolve_tou_schedule_state",
             "_resolve_target_band_schedule",
             "_check_stuck_grace",
             "_check_orphaned_grace",
@@ -209,7 +208,8 @@ class TestWeatherIndependentCycle:
         ):
             setattr(coord, name, MagicMock())
         coord._do_startup_coalesce = AsyncMock()
-        coord._apply_tou_schedule = AsyncMock()
+        coord.tou.resolve = MagicMock()
+        coord.tou.async_apply_bank = AsyncMock()
         coord._async_save_state = AsyncMock()
         coord._get_indoor_temp = MagicMock(return_value=66.0)
         coord._outage_outdoor_temp = MagicMock(return_value=outdoor)
@@ -227,7 +227,7 @@ class TestWeatherIndependentCycle:
         coord._track_indoor_comfort.assert_called_once_with(66.0)
         coord._check_stuck_grace.assert_called_once()
         coord._check_orphaned_grace.assert_called_once()
-        coord._apply_tou_schedule.assert_awaited_once()
+        coord.tou.async_apply_bank.assert_awaited_once()
         coord._async_save_state.assert_awaited_once()
 
     def test_ventilation_rechecks_wait_for_a_real_outdoor_reading(self):

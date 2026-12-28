@@ -222,7 +222,7 @@ class TestCoordinatorPushesTouWindow:
         coord = _build_coordinator("home")
         now = datetime(2026, 1, 5, 15, 30)  # 30 min before the 16:00 start -> PRECONDITIONING (45 min default lead)
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
-            coord._resolve_tou_schedule_state()
+            coord.tou.resolve()
         ae = coord.automation_engine
         until, mode = ae.set_tou_precondition_window.call_args[0]
         assert until == datetime(2026, 1, 5, 16, 0)
@@ -230,7 +230,7 @@ class TestCoordinatorPushesTouWindow:
 
         later = datetime(2026, 1, 5, 21, 0)
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=later):
-            coord._resolve_tou_schedule_state()
+            coord.tou.resolve()
         assert ae.set_tou_precondition_window.call_args[0] == (None,)
 
 
@@ -673,9 +673,9 @@ class TestStickyTouPreconditionWindow:
         name = "resolve_tou_away_vacation_phase" if coord._occupancy_mode == "away" else "resolve_tou_phase"
         with (
             patch(f"{self._COORD}.dt_util.now", side_effect=clock),
-            patch(f"{self._COORD}.{name}", return_value=res),
+            patch(f"custom_components.climate_advisor.time_of_use_live.{name}", return_value=res),
         ):
-            coord._resolve_tou_schedule_state()
+            coord.tou.resolve()
 
     def _engine_cycle(self, engine, clock, c, res, reading, away):
         """The engine half of one cycle: reactive check, plain classification, then the bank when PRECONDITIONING."""
@@ -766,7 +766,7 @@ class TestStickyTouPreconditionWindow:
         clock.now = _T0 + timedelta(hours=1)  # exactly schedule_start
         self._sync(coord, clock, _resolution("N"))
         assert engine._tou_precondition_until is None
-        assert coord._tou_precondition_sticky is None
+        assert coord.tou._bank_sticky is None
 
     def _banked_then(self, res_after, *, away_after: bool = False):
         coord, engine, c, clock = self._setup(bank_mode="cool", indoor=71.0)
@@ -778,7 +778,7 @@ class TestStickyTouPreconditionWindow:
         if res_after is None:
             coord.config = {**coord.config, "schedules": []}
             with patch(f"{self._COORD}.dt_util.now", side_effect=clock):
-                coord._resolve_tou_schedule_state()
+                coord.tou.resolve()
         else:
             self._sync(coord, clock, res_after)
         return coord, engine, clock
@@ -802,7 +802,7 @@ class TestStickyTouPreconditionWindow:
     def test_cleared_when_the_resolution_is_none(self):
         coord, engine, clock = self._banked_then(None)
         assert engine._tou_precondition_until is None
-        assert coord._tou_precondition_sticky is None
+        assert coord.tou._bank_sticky is None
 
     def test_a_cleared_window_is_not_resurrected_by_a_later_matching_none(self):
         coord, engine, clock = self._banked_then(_resolution("N", schedule_id="s2"))

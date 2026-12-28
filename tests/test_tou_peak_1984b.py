@@ -203,13 +203,13 @@ class TestApplyTouPeak:
 # ── Coordinator: the period reader, the on-time checks, the promise reading ──────────────────────────────────────
 def _resolve(c, now):
     with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
-        c._resolve_tou_schedule_state()
+        c.tou.resolve()
 
 
 def _lower_coord(**kw):
     c = _coord("heat", {**LOWER, **kw})
-    c._tou_peak_timer_cancel = None
-    c._tou_peak_timer_key = None
+    c.tou._edge_cancel = None
+    c.tou._edge_at = None
     c._suppress_during_startup_coalescing = MagicMock(return_value=False)
     return c
 
@@ -219,11 +219,11 @@ class TestCoordinator:
         c = _lower_coord()
         with patch("custom_components.climate_advisor.coordinator._call_later", return_value=MagicMock()):
             _resolve(c, IN_WINDOW)
-        assert c._tou_peak_now(IN_WINDOW).during == DURING_LOWER
+        assert c.tou.peak_at(IN_WINDOW).during == DURING_LOWER
         c2 = _lower_coord(applies_to="cool")  # a heating day: the schedule does not apply
         with patch("custom_components.climate_advisor.coordinator._call_later", return_value=MagicMock()):
             _resolve(c2, IN_WINDOW)
-        assert c2._tou_peak_now(IN_WINDOW) == TOU_PEAK_NONE
+        assert c2.tou.peak_at(IN_WINDOW) == TOU_PEAK_NONE
 
     def test_the_edge_timer_is_armed_for_the_period_end(self):
         c = _lower_coord()
@@ -236,11 +236,11 @@ class TestCoordinator:
         with patch("custom_components.climate_advisor.coordinator._call_later", side_effect=_later):
             _resolve(c, IN_WINDOW)
             _resolve(c, IN_WINDOW)  # the same edge: not re-armed
-        assert calls == [4 * 3600.0] and c._tou_peak_timer_key == MON.replace(hour=19)
+        assert calls == [4 * 3600.0] and c.tou._edge_at == MON.replace(hour=19)
 
     def test_no_timer_for_a_normal_schedule(self):
         c = _coord("heat", BASE)
-        c._tou_peak_timer_cancel = None
+        c.tou._edge_cancel = None
         with patch("custom_components.climate_advisor.coordinator._call_later") as later:
             _resolve(c, IN_WINDOW)
         later.assert_not_called()
@@ -250,30 +250,30 @@ class TestCoordinator:
         c._reapply_classification_after_tou_change = AsyncMock()
         lowered = ComfortBand(64.0, 75.0, "floor", "x", context=BAND_CONTEXT_TOU_PEAK_LOWER)
         normal = ComfortBand(68.0, 75.0, "floor", "x", context="comfort")
-        c._tou_peak_band_pair = MagicMock(return_value=(lowered, normal))
+        c.tou._band_pair = MagicMock(return_value=(lowered, normal))
         with patch("custom_components.climate_advisor.coordinator._call_later", return_value=MagicMock()):
             _resolve(c, IN_WINDOW)
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=IN_WINDOW):
-            assert asyncio.run(c._async_tou_peak_check(source="test")) is True
-            assert asyncio.run(c._async_tou_peak_check(source="test")) is False  # a deferred write is not retried
+            assert asyncio.run(c.tou.async_check_period(source="test")) is True
+            assert asyncio.run(c.tou.async_check_period(source="test")) is False  # a deferred write is not retried
         assert c._reapply_classification_after_tou_change.await_count == 1
-        c._tou_peak_band_pair = MagicMock(return_value=(normal, normal))  # in step: nothing to do
-        assert asyncio.run(c._async_tou_peak_check(source="test")) is False
+        c.tou._band_pair = MagicMock(return_value=(normal, normal))  # in step: nothing to do
+        assert asyncio.run(c.tou.async_check_period(source="test")) is False
 
     def test_the_period_end_restores_the_normal_band(self):
         c = _lower_coord()
         c._reapply_classification_after_tou_change = AsyncMock()
         lowered = ComfortBand(64.0, 75.0, "floor", "x", context=BAND_CONTEXT_TOU_PEAK_LOWER)
         normal = ComfortBand(68.0, 75.0, "floor", "x", context="comfort")
-        c._tou_peak_band_pair = MagicMock(return_value=(normal, lowered))  # the end passed, the thermostat still low
-        assert asyncio.run(c._async_tou_peak_check(source="5-minute check")) is True
+        c.tou._band_pair = MagicMock(return_value=(normal, lowered))  # the end passed, the thermostat still low
+        assert asyncio.run(c.tou.async_check_period(source="5-minute check")) is True
 
     def test_the_backstop_is_a_no_op_without_a_lower_schedule(self):
         c = _coord("heat", BASE)
-        c._tou_kept_schedules = (_s(),)
-        c._async_tou_peak_check = AsyncMock()
-        asyncio.run(c._async_tou_peak_backstop())
-        c._async_tou_peak_check.assert_not_awaited()
+        c.tou._schedules = (_s(),)
+        c.tou.async_check_period = AsyncMock()
+        asyncio.run(c.tou._async_edge_backstop())
+        c.tou.async_check_period.assert_not_awaited()
 
     def test_status_and_promise_read_the_lowered_edge(self):
         c = _lower_coord()
@@ -281,10 +281,10 @@ class TestCoordinator:
         with patch("custom_components.climate_advisor.coordinator._call_later", return_value=MagicMock()):
             _resolve(c, IN_WINDOW)
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=IN_WINDOW):
-            assert c._tou_peak_lowered_edge("heat") == 64.0
+            assert c.tou.lowered_edge("heat") == 64.0
             assert c._promise_tou_peak_adjusted() is True
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=MON.replace(hour=20)):
-            assert c._tou_peak_lowered_edge("heat") is None
+            assert c.tou.lowered_edge("heat") is None
             assert c._promise_tou_peak_adjusted() is False
 
 

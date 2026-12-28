@@ -420,8 +420,8 @@ def test_no_high_cost_pre_heat_and_nothing_is_judged_as_missed():
     service = coord.automation_engine.zone_service()
     # neither planned for (serves) nor judged by the watchdog (defends)
     assert not any(service.serves(f) or service.defends(f) for f in ("heat", "cool"))
-    assert coord._tou_bank_family_allowed("heat") is False
-    assert coord._tou_bank_family_allowed("cool") is False
+    assert coord.tou.bank_allowed("heat") is False
+    assert coord.tou.bank_allowed("cool") is False
 
 
 def test_turned_on_by_hand_it_is_respected_then_turned_off_again():

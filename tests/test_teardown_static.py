@@ -40,6 +40,9 @@ _HANDLE_RETURNING = {
     # Issue #1580: the latch-aware guards every engine/coordinator timer now goes through (same handle contract)
     "_call_later",
     "_track_point_in_time",
+    # Issue #2113: the same guards, reached by a zone part through its host
+    "call_later",
+    "call_at",
 }
 # Issue #1580: the guards themselves pass the caller's (already zone-wrapped) callback through to HA.
 _TIMER_GUARD_FUNCTIONS = {"_call_later", "_track_point_in_time"}
@@ -230,8 +233,8 @@ _BARE_TASK_RATCHET = {
     ("coordinator.py", "_on_post_grace_fan_check"): 1,
     ("coordinator.py", "_on_startup_coalesce_timer"): 1,
     ("coordinator.py", "_schedule_retry"): 1,
-    ("coordinator.py", "_tou_av_window_start"): 1,
     ("coordinator.py", "_update_comfort_stall"): 2,
+    ("time_of_use_live.py", "_tou_av_window_start"): 1,
 }
 
 

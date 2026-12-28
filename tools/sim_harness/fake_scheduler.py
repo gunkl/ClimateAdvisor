@@ -444,6 +444,7 @@ class FakeScheduler:
                 (
                     "custom_components.climate_advisor.comfort_period_runtime.async_track_state_change_event",
                     "custom_components.climate_advisor.tou_hours.async_track_state_change_event",
+                    "custom_components.climate_advisor.time_of_use_live.async_track_state_change_event",
                 ),
                 _fake_async_track_state_change_event,
             ),

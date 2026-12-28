@@ -28,6 +28,7 @@ from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.classifier import DayClassification
 from custom_components.climate_advisor.const import OCCUPANCY_HOME
 from custom_components.climate_advisor.engine_inputs import StaticEngineInputs  # noqa: E402
+from tests.helpers.part_files import zone_files
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -658,6 +659,9 @@ def _is_apply_classification_call(node) -> bool:  # noqa: ANN001
         return False
     if getattr(node.func, "attr", None) == "apply_classification":
         return True
+    # ... or from a zone part through its host: self.host.decide(engine.apply_classification, ...)
+    if isinstance(node.func, ast.Attribute) and node.func.attr in ("decide", "decide_sync") and node.args:
+        return getattr(node.args[0], "attr", None) == "apply_classification"
     return (
         isinstance(node.func, ast.Name)
         and node.func.id in ("decide", "decide_sync")
@@ -710,15 +714,16 @@ class TestCoordinatorPassesAlreadyReached_1231:
         import ast
         from pathlib import Path
 
-        src = Path(__file__).resolve().parents[1] / "custom_components" / "climate_advisor" / "coordinator.py"
+        pkg = Path(__file__).resolve().parents[1] / "custom_components" / "climate_advisor"
         sites = 0
-        for node in ast.walk(ast.parse(src.read_text(encoding="utf-8"))):
+        nodes = (n for f in zone_files() for n in ast.walk(ast.parse((pkg / f).read_text(encoding="utf-8"))))
+        for node in nodes:
             if _is_apply_classification_call(node):
                 kws = {k.arg for k in node.keywords}
                 if "nat_vent_cutoff" in kws:
                     sites += 1
                     assert "nat_vent_cutoff_already_reached" in kws, f"line {node.lineno}: cutoff without the flag"
-        # 5 since Issue #1405: the Home/Guest bank-end timer (_fire_tou_home_bank_end) runs the regular cycle's own
+        # 5 since Issue #1405: the Home/Guest bank-end timer (tou._fire_home_end) runs the regular cycle's own
         # pass at the cost window's start, so it passes the same cutoff AND flag (checked above).
         assert sites == 5, f"expected 5 coordinator sites, found {sites}"
 

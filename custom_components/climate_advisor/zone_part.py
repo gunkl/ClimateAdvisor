@@ -11,14 +11,16 @@ How to write one and how to move an older feature out: ``docs/zone-parts-spec.md
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Coroutine, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Iterator, Mapping
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar, overload
+
+from .engine_inputs import decide, decide_sync
 
 if TYPE_CHECKING:
     import asyncio
 
-    from homeassistant.core import HomeAssistant
+    from homeassistant.core import HomeAssistant, State
 
     from .automation import AutomationEngine
     from .classifier import DayClassification
@@ -65,6 +67,25 @@ class ZoneHost:
     def indoor_temp(self) -> float | None:
         return self._c._get_indoor_temp()
 
+    @property
+    def outdoor_temp(self) -> float | None:
+        """The last outdoor temperature read."""
+        return self._c._last_outdoor_temp
+
+    def thermostat_state(self) -> State | None:
+        """The state of the thermostat Climate Advisor controls now."""
+        return self._c.hass.states.get(self._c._control_climate_entity())
+
+    def thermostat_step(self) -> Any:
+        """The thermostat's temperature step (its own unit), None when it tells none."""
+        return self._c._thermostat_target_temp_step()
+
+    def hvac_minutes_today(self) -> float:
+        """How long heating or cooling ran today, the run under way included."""
+        self._c._flush_hvac_runtime()
+        record = self._c._today_record
+        return record.hvac_runtime_minutes if record else 0.0
+
     def outdoor_at(self, when: datetime) -> float | None:
         return self._c._outdoor_forecast_at(when)
 
@@ -96,6 +117,10 @@ class ZoneHost:
     def hold_at(self) -> Callable[[datetime, str], SafetyHold | None]:
         return self._c._hold_at()
 
+    def safety_hold_now(self, now: datetime) -> SafetyHold | None:
+        """The hold at the safe temperatures in force now ("When away: Off", or a linked zone's turn)."""
+        return self._c._engine_safety_hold_now(now)
+
     def learned_model(self) -> dict[str, Any] | None:
         """The learned rates that lead times may use now."""
         return self._c.control_thermal_model(self._c._thermal_model)
@@ -106,23 +131,31 @@ class ZoneHost:
     # ---- high-cost periods ----
 
     def peak_at(self, at: datetime | None = None) -> TouPeak:
-        return self._c._tou_peak_now(at)
+        return self._c.tou.peak_at(at)
 
     def peak_windows(self, now: datetime, horizon: timedelta) -> tuple[TouPeak, ...]:
-        return self._c._tou_peak_windows(now, horizon)
+        return self._c.tou.peak_windows(now, horizon)
 
     def peak_holds(self, mode: str) -> bool:
         """Whether a period set to Lower or Off holds the ``mode`` edge now."""
-        return self._c._tou_peak_lowered_edge(mode) is not None or self._c._tou_peak_off_edge(mode) is not None
+        return self._c.tou.peak_holds(mode)
 
     def bank_allowed(self, mode: str | None) -> bool:
         """Whether the zone may pre-heat or pre-cool on this side now (no lockout, season or missing equipment)."""
-        return self._c._tou_bank_family_allowed(mode)
+        return self._c.tou.bank_allowed(mode)
 
     def resolve_schedules(self) -> None:
-        self._c._resolve_tou_schedule_state()
+        self._c.tou.resolve()
 
     # ---- doing something ----
+
+    async def decide(self, method: Callable[..., Awaitable[Any]], *args: Any, **kwargs: Any) -> Any:
+        """Await a decision of the engine, with the zone's facts of this moment (``engine_inputs.decide``)."""
+        return await decide(self._c, method, *args, **kwargs)
+
+    def decide_sync(self, method: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+        """The same for a decision that only computes."""
+        return decide_sync(self._c, method, *args, **kwargs)
 
     def starting_up(self, what: str) -> bool:
         """True (and logged) while the zone settles after a restart: the first write then reads the band itself."""
@@ -139,12 +172,17 @@ class ZoneHost:
         """Status and the next steps follow now. Nothing is written to the thermostat."""
         self._c._push_tou_bank_card_status()
 
-    def spawn(self, coro: Coroutine[Any, Any, Any]) -> asyncio.Task[Any]:
-        return self._c._spawn(coro)
+    def spawn(self, coro: Coroutine[Any, Any, Any], *, background: bool = False) -> asyncio.Task[Any]:
+        """Start a task that an unload waits for; ``background``: one that an unload may cancel."""
+        return self._c._spawn(coro, background=background)
 
     def scoped(self, callback: Callable[..., Any]) -> Callable[..., Any]:
         """Wrap every async timer or listener callback in this: it refuses to run once the zone is shut down."""
         return self._c._zone_scoped(callback)
+
+    def scoped_sync(self, callback: Callable[..., Any]) -> Callable[..., Any]:
+        """The same for a ``@callback``."""
+        return self._c._zone_scoped_sync(callback)
 
     def call_later(self, delay_s: float, callback: Callable[..., Any]) -> Callable[[], None]:
         """Run ``callback`` (wrapped in ``scoped``) after a delay; a zone that is shutting down arms nothing."""

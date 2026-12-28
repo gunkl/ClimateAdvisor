@@ -6,7 +6,7 @@ resolve_tou_phase() was CORRECT (no thermal direction to bank toward on an
 hvac_mode="off" day) but nothing anywhere told the occupant that. This test reproduces
 the exact scenario end-to-end — a real schedules config, a real classification with
 hvac_mode="off", covering `now` — through the actual production methods
-(_resolve_tou_schedule_state(), _maybe_emit_tou_active_window_event(),
+(tou.resolve(), tou._note_active_period(),
 _compute_automation_status()), not a synthetic unit case that doesn't match what
 actually happened.
 """
@@ -54,7 +54,7 @@ def _make_classification(**overrides) -> DayClassification:
 
 def _build_coordinator(hvac_mode: str) -> ClimateAdvisorCoordinator:
     """Build a coordinator with just enough real state/bound methods to exercise the
-    real _resolve_tou_schedule_state() -> _maybe_emit_tou_active_window_event() ->
+    real tou.resolve() -> tou._note_active_period() ->
     _emit_event() chain, plus _compute_automation_status()."""
     coord = object.__new__(ClimateAdvisorCoordinator)
     coord.config = {
@@ -73,9 +73,9 @@ def _build_coordinator(hvac_mode: str) -> ClimateAdvisorCoordinator:
     }
     coord._current_classification = _make_classification(hvac_mode=hvac_mode)
     coord._event_log = []
-    coord._tou_phase_resolution = None
-    coord._tou_active_cost_resolution = None
-    coord._tou_active_window_notified = False
+    coord.tou._phase = None
+    coord.tou._active_period = None
+    coord.tou._active_noted = False
     coord._automation_enabled = True
     coord._startup_coalesce_active = False
     coord._occupancy_mode = "home"
@@ -93,8 +93,6 @@ def _build_coordinator(hvac_mode: str) -> ClimateAdvisorCoordinator:
     coord._any_sensor_open = MagicMock(return_value=False)
 
     for name in (
-        "_resolve_tou_schedule_state",
-        "_maybe_emit_tou_active_window_event",
         "_emit_event",
         "_compute_automation_status",
     ):
@@ -116,7 +114,7 @@ class TestLiveInstanceReproduction:
             "custom_components.climate_advisor.coordinator.dt_util.now",
             return_value=now,
         ):
-            coord._resolve_tou_schedule_state()
+            coord.tou.resolve()
             status = coord._compute_automation_status()
 
         # Status card: non-empty, and specifically distinguishes "evaluated and found
@@ -142,7 +140,7 @@ class TestLiveInstanceReproduction:
             "custom_components.climate_advisor.coordinator.dt_util.now",
             return_value=now,
         ):
-            coord._resolve_tou_schedule_state()
+            coord.tou.resolve()
             status = coord._compute_automation_status()
 
         assert "TOU high-cost period active" in status
@@ -152,7 +150,7 @@ class TestLiveInstanceReproduction:
         assert tou_events[0]["preconditioned"] is True
 
     def test_event_does_not_re_fire_every_cycle_while_window_stays_active(self) -> None:
-        """Dedup guard: calling _resolve_tou_schedule_state() twice while still inside
+        """Dedup guard: calling tou.resolve() twice while still inside
         the same active window must emit only ONE event, not one per cycle."""
         coord = _build_coordinator(hvac_mode="off")
         now = datetime(2026, 8, 31, 9, 50)
@@ -161,8 +159,8 @@ class TestLiveInstanceReproduction:
             "custom_components.climate_advisor.coordinator.dt_util.now",
             return_value=now,
         ):
-            coord._resolve_tou_schedule_state()
-            coord._resolve_tou_schedule_state()
+            coord.tou.resolve()
+            coord.tou.resolve()
 
         tou_events = [e for e in coord._event_log if e.get("type") == "tou_schedule_window_active"]
         assert len(tou_events) == 1
@@ -179,18 +177,18 @@ class TestLiveInstanceReproduction:
             "custom_components.climate_advisor.coordinator.dt_util.now",
             return_value=inside,
         ):
-            coord._resolve_tou_schedule_state()
+            coord.tou.resolve()
         with patch(
             "custom_components.climate_advisor.coordinator.dt_util.now",
             return_value=outside,
         ):
-            coord._resolve_tou_schedule_state()
-        assert coord._tou_active_window_notified is False
+            coord.tou.resolve()
+        assert coord.tou._active_noted is False
         with patch(
             "custom_components.climate_advisor.coordinator.dt_util.now",
             return_value=inside,
         ):
-            coord._resolve_tou_schedule_state()
+            coord.tou.resolve()
 
         tou_events = [e for e in coord._event_log if e.get("type") == "tou_schedule_window_active"]
         assert len(tou_events) == 2
@@ -204,8 +202,8 @@ class TestLiveInstanceReproduction:
             "custom_components.climate_advisor.coordinator.dt_util.now",
             return_value=outside,
         ):
-            coord._resolve_tou_schedule_state()
+            coord.tou.resolve()
 
         tou_events = [e for e in coord._event_log if e.get("type") == "tou_schedule_window_active"]
         assert tou_events == []
-        assert coord._tou_active_window_notified is False
+        assert coord.tou._active_noted is False

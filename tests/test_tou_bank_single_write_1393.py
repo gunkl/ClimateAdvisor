@@ -22,6 +22,7 @@ import pytest  # noqa: E402
 from custom_components.climate_advisor.const import OCCUPANCY_AWAY, OCCUPANCY_HOME, OCCUPANCY_VACATION  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.scheduler import TOUPhase  # noqa: E402
+from tests.helpers.part_files import zone_files  # noqa: E402
 from tests.test_tou_precondition import _make_cool_day_classification, _make_engine  # noqa: E402
 
 
@@ -130,25 +131,25 @@ class TestBankSkipHonouredOnlyWhenTheBankWillWrite:
 class TestCoordinatorOwnership:
     def _coord(self, phase, occupancy=OCCUPANCY_HOME):
         coord = object.__new__(ClimateAdvisorCoordinator)
-        coord._tou_phase_resolution = SimpleNamespace(phase=phase) if phase is not None else None
+        coord.tou._phase = SimpleNamespace(phase=phase) if phase is not None else None
         coord._occupancy_mode = occupancy
         return coord
 
     def test_preconditioning_home_owns(self):
-        assert self._coord(TOUPhase.PRECONDITIONING)._tou_bank_owns_setpoint() is True
+        assert self._coord(TOUPhase.PRECONDITIONING).tou.bank_owns_setpoint() is True
 
     @pytest.mark.parametrize("phase", [TOUPhase.NONE, None])
     def test_other_phases_do_not_own(self, phase):
-        assert self._coord(phase)._tou_bank_owns_setpoint() is False
+        assert self._coord(phase).tou.bank_owns_setpoint() is False
 
     @pytest.mark.parametrize("occ", [OCCUPANCY_AWAY, OCCUPANCY_VACATION])
     def test_away_vacation_bank_also_owns(self, occ):
-        assert self._coord(TOUPhase.PRECONDITIONING, occ)._tou_bank_owns_setpoint() is True
+        assert self._coord(TOUPhase.PRECONDITIONING, occ).tou.bank_owns_setpoint() is True
 
     def test_no_attribute_is_false(self):
         coord = object.__new__(ClimateAdvisorCoordinator)
         coord._occupancy_mode = OCCUPANCY_HOME
-        assert coord._tou_bank_owns_setpoint() is False
+        assert coord.tou.bank_owns_setpoint() is False
 
 
 # --- Issue #1395: the Away/Vacation mirror ------------------------------------------------------------------------
@@ -204,7 +205,7 @@ def _apply_classification_sites() -> dict[tuple[str, str], list[str]]:
 
     root = Path(__file__).parent.parent / "custom_components" / "climate_advisor"
     sites: dict[tuple[str, str], list[str]] = {}
-    for name in ("coordinator.py", "api.py", "automation.py"):
+    for name in (*zone_files(), "api.py", "automation.py"):
         tree = ast.parse((root / name).read_text(encoding="utf-8"))
         for fn in ast.walk(tree):
             if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef):
@@ -219,6 +220,13 @@ def _apply_classification_sites() -> dict[tuple[str, str], list[str]]:
                             and len(node.args) > 1
                             and getattr(node.args[1], "attr", None) == "apply_classification"
                         )
+                        # A zone part asks through its host: self.host.decide(engine.apply_classification, ...)
+                        or (
+                            isinstance(node.func, ast.Attribute)
+                            and node.func.attr in ("decide", "decide_sync")
+                            and node.args
+                            and getattr(node.args[0], "attr", None) == "apply_classification"
+                        )
                     ):
                         kw = [k for k in node.keywords if k.arg == "tou_bank_owns_setpoint"]
                         sites[(name, fn.name)] = [ast.unparse(k.value) for k in kw]
@@ -229,7 +237,7 @@ class TestCoordinatorWiring:
     def test_the_regular_cycle_passes_the_ownership_flag(self):
         """Fails if the coordinator stops telling apply_classification() the bank owns the setpoint."""
         sites = _apply_classification_sites()
-        assert sites[("coordinator.py", "_async_update_data_impl")] == ["self._tou_bank_owns_setpoint()"]
+        assert sites[("coordinator.py", "_async_update_data_impl")] == ["self.tou.bank_owns_setpoint()"]
 
     @pytest.mark.parametrize(
         ("file", "func"),
@@ -255,21 +263,23 @@ class TestCoordinatorWiring:
         the schedule-enable-entity listener (which ends a bank early the same way)."""
         sites = _apply_classification_sites()
         assert sites[("coordinator.py", "_reapply_classification_after_tou_change")] == [
-            "self._tou_bank_owns_setpoint()"
+            "self.tou.bank_owns_setpoint()"
         ]
         import ast  # noqa: PLC0415
 
         tree = ast.parse(
-            (Path(__file__).resolve().parent.parent / "custom_components/climate_advisor/coordinator.py").read_text()
+            (
+                Path(__file__).resolve().parent.parent / "custom_components/climate_advisor/time_of_use_live.py"
+            ).read_text()
         )
         callers = {
             fn.name
             for fn in ast.walk(tree)
             if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef))
             for node in ast.walk(fn)
-            if isinstance(node, ast.Attribute) and node.attr == "_reapply_classification_after_tou_change"
+            if isinstance(node, ast.Attribute) and node.attr == "apply_band"
         }
-        assert {"_fire_tou_home_bank_end", "_async_tou_schedules_changed"} <= callers
+        assert {"_fire_home_end", "_async_schedules_changed"} <= callers
 
     def test_every_call_site_is_accounted_for(self):
         """A new apply_classification() call site must be added to the lists above on purpose."""

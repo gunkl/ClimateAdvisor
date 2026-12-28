@@ -468,9 +468,7 @@ def capture_next_action(coordinator: Any, engine: Any, scenario: dict) -> dict[s
         )
     # Issue #1230 R6 (X7): the time-of-use bank window the plan shows (the coordinator's resolved window), as HH:MM, so
     # a scenario can pin the exact start the surfaces quote against the time the thermostat is first told (additive).
-    _tw = (
-        coordinator._tou_precondition_window_tuple() if hasattr(coordinator, "_tou_precondition_window_tuple") else None
-    )
+    _tw = coordinator.tou.bank_window() if hasattr(coordinator, "tou") else None
     out["tou_window"] = (
         None
         if _tw is None

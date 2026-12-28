@@ -8,7 +8,7 @@ again gives the schedule's choice back, and the next period starts afresh.
 An arrival is Away or Vacation ending (Home or Guest starting), however short the absence was. ``PeakArrival`` only
 remembers the last one; whether it relaxes a period is worked out from the schedules at the instant asked, so an edited
 schedule, an overlapping one or its enable entity is always read live. Every reader (the thermostat, plan, chart,
-briefing, Status, forecast) asks the coordinator's ``_tou_peak_now`` / ``_tou_peak_windows``, which ask here.
+briefing, Status, forecast) asks ``time_of_use_live`` (``peak_at`` / ``peak_windows``), which asks here.
 """
 
 from __future__ import annotations

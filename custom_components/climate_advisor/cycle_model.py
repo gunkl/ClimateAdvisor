@@ -1710,7 +1710,7 @@ def refit_job_payload(
     cycles: Sequence[dict[str, Any]], mode: str, snap: dict[str, Any], now_ts: float
 ) -> dict[str, Any]:
     """The JSON payload of :func:`refit_job` (Issue #1722): the mode's stored cycles (``CycleStore.cycles(mode)``, built
-    in the executor), the cache parts ``prior_from_cache`` reads (the coordinator's ``_cycle_prior_snapshot``) and the
+    in the executor), the cache parts ``prior_from_cache`` reads (``CycleRecordingLive._prior_snapshot``) and the
     refit time. Plain data only: lists, dicts, str and numbers."""
     return {"cycles": list(cycles), "mode": mode, "snap": snap, "now_ts": now_ts}
 

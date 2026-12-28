@@ -1234,7 +1234,7 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
             )
             if isinstance(r, dict) and r.get("source") in ("cycle", "notice")
         ]
-        # rows carry q / sd_q in the display unit per hour and coast_area_f as a degF delta (_cycle_model_rows)
+        # rows carry q / sd_q in the display unit per hour and coast_area_f as a degF delta (CycleRecordingLive.model_rows)
         _unit = (getattr(coordinator, "config", None) or {}).get("temp_unit", "fahrenheit")
         _sym = UNIT_SYMBOL.get(_unit, "°F")
         for r in crow:

@@ -104,7 +104,7 @@ class SwingLive(ZonePart):
             self._last_setpoint_change_ts = now
         return changed
 
-    async def async_track_edges(self, old_state: Any, new_state: Any) -> None:
+    async def async_note_edges(self, old_state: Any, new_state: Any) -> None:
         """Open/close swing-sample cycles on REAL ``hvac_action`` edges only (Issue #1234).
 
         On a heating/cooling start: remember the setpoint and the finest indoor reading of the

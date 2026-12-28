@@ -380,12 +380,12 @@ def _swing_env(**kw):
 
 def test_swing_and_coast_windows_do_not_open_while_excluded_and_open_when_not():
     free = _swing_env()
-    free.run(free.coord.swing.async_track_edges(_thermostat("idle"), _thermostat("heating")))
+    free.run(free.coord.swing.async_note_edges(_thermostat("idle"), _thermostat("heating")))
     assert "heat" in free.coord.swing._cycles  # control: the same edge opens a candidate when learning is on
     for env in (_swing_env(paused=True), _swing_env(learning=False)):
         env.coord.swing._cycles = {"heat": {"stale": 1}}
         env.coord.swing._coasts = {"heat": {"stale": 1}}
-        env.run(env.coord.swing.async_track_edges(_thermostat("idle"), _thermostat("heating")))
+        env.run(env.coord.swing.async_note_edges(_thermostat("idle"), _thermostat("heating")))
         assert env.coord.swing._cycles == {} and env.coord.swing._coasts == {}
 
 
@@ -914,23 +914,23 @@ def test_a_learning_cut_is_not_an_unavailable_gap():
 def test_the_swing_off_edge_is_stamped_even_while_learning_is_excluded():
     """#1676's short-restart guard needs the last real off time, also when the off edge fell inside the exclusion."""
     env = _swing_env(paused=True)
-    env.run(env.coord.swing.async_track_edges(_thermostat("heating"), _thermostat("idle")))
+    env.run(env.coord.swing.async_note_edges(_thermostat("heating"), _thermostat("idle")))
     assert env.coord.swing._last_off_ts == {"heat": T0}
     env.coord.swing._last_off_ts = {}
-    env.run(env.coord.swing.async_track_edges(_thermostat("idle"), _thermostat("heating")))  # an on edge stamps nothing
+    env.run(env.coord.swing.async_note_edges(_thermostat("idle"), _thermostat("heating")))  # an on edge stamps nothing
     assert not env.coord.swing._last_off_ts
     # control: with learning on the off edge is stamped as before
     free = _swing_env()
-    free.run(free.coord.swing.async_track_edges(_thermostat("heating"), _thermostat("idle")))
+    free.run(free.coord.swing.async_note_edges(_thermostat("heating"), _thermostat("idle")))
     assert free.coord.swing._last_off_ts == {"heat": T0}
 
 
 def test_the_first_start_after_resume_knows_how_long_ago_the_last_stop_was():
     env = _swing_env(paused=True)
-    env.run(env.coord.swing.async_track_edges(_thermostat("heating"), _thermostat("idle")))
+    env.run(env.coord.swing.async_note_edges(_thermostat("heating"), _thermostat("idle")))
     env.coord._thermal_learning.turn_on(T0)
     env.now = _at(61)  # the after-heat tail is over
-    env.run(env.coord.swing.async_track_edges(_thermostat("idle"), _thermostat("heating")))
+    env.run(env.coord.swing.async_note_edges(_thermostat("idle"), _thermostat("heating")))
     assert env.coord.swing._cycles["heat"]["seconds_since_previous_off"] == 61 * 60
 
 

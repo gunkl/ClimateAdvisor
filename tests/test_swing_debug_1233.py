@@ -264,7 +264,7 @@ def test_hvac_observation_start_log_carries_the_zone(caplog):
     coord._entry_id = "entry_zone_a"
     with (
         patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_mock()),
-        caplog.at_level(logging.INFO, logger=_SWING_LOGGER),
+        caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.coordinator"),
     ):
         asyncio.run(coord._start_hvac_observation("heat"))
     starts = [r.getMessage() for r in caplog.records if "HVAC observation started" in r.getMessage()]
@@ -762,12 +762,12 @@ def test_coast_persistence_does_not_delay_the_swing_on_edge(tmp_path):
         ):
             mock_dt.now.side_effect = [on_t, on_t, on_t + timedelta(minutes=8)] + [on_t + timedelta(minutes=8)] * 50
             t1 = asyncio.create_task(
-                rig.coord.swing.async_track_edges(*ev("idle", "heating", rig._indoor).data.values())
+                rig.coord.swing.async_note_edges(*ev("idle", "heating", rig._indoor).data.values())
             )
             await asyncio.sleep(0)
             rig._indoor = _past("heat", sp, 0.9)
             t2 = asyncio.create_task(
-                rig.coord.swing.async_track_edges(*ev("heating", "idle", rig._indoor).data.values())
+                rig.coord.swing.async_note_edges(*ev("heating", "idle", rig._indoor).data.values())
             )
             await asyncio.gather(t1, t2)
 

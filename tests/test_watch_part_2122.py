@@ -95,7 +95,7 @@ def test_a_stored_miss_with_an_unreadable_time_is_still_listed():
     rows = _promise_miss_rows("comfort_kept", entry)
     listed = [(r["ts"], r["date"], r["count"]) for r in rows]
     assert listed == [
-        ("not a time", "not a time", 1),
+        ("unreadable", "unreadable", 1),
         (None, "2026-07-15", 1),
     ]
 
@@ -181,10 +181,10 @@ def test_a_failing_swing_step_is_logged_and_the_next_edge_works(caplog):
     reading = env.coord._primary_indoor_entity
     env.coord._primary_indoor_entity = _broken
     with caplog.at_level(logging.WARNING, logger=SWING):
-        env.run(env.coord.swing.async_track_edges(_thermostat("idle"), _thermostat("heating")))
+        env.run(env.coord.swing.async_note_edges(_thermostat("idle"), _thermostat("heating")))
     assert "Swing sampling edge handling failed" in caplog.text and env.coord.swing._cycles == {}
     env.coord._primary_indoor_entity = reading
-    env.run(env.coord.swing.async_track_edges(_thermostat("idle"), _thermostat("heating")))
+    env.run(env.coord.swing.async_note_edges(_thermostat("idle"), _thermostat("heating")))
     assert "heat" in env.coord.swing._cycles
 
 

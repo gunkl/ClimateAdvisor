@@ -15148,7 +15148,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
             # Issue #1234: sample the thermostat's own hysteresis at each REAL hvac_action edge. Before any
             # early return (like the equipment-activity stamp) so a short cycle is never missed; never raises.
-            await self.swing.async_track_edges(old_state, new_state)
+            await self.swing.async_note_edges(old_state, new_state)
 
             # Issue #1286: HVAC runtime/session edges are equipment facts, not occupant changes, so they are tracked
             # before the startup-coalescing return (which exists to suppress override detection only, #321). A

@@ -358,11 +358,11 @@ class TestCoordinatorSurfaces:
     def test_tou_window_is_withheld_for_a_bank_the_zone_cannot_run(self):
         res = SimpleNamespace(schedule_id="s", precondition_start=NOW, schedule_start=NOW, target=71.0, mode="cool")
         coord = _coord(HEAT_ONLY)
-        coord._tou_phase_resolution = res
-        assert coord._tou_precondition_window_tuple() is None
+        coord.tou._phase = res
+        assert coord.tou.bank_window() is None
         coord = _coord(zc.FULL_SERVICE)
-        coord._tou_phase_resolution = res
-        assert coord._tou_precondition_window_tuple() is not None
+        coord.tou._phase = res
+        assert coord.tou.bank_window() is not None
 
     def test_scheduled_pre_cool_line_is_hidden_without_cooling(self):
         from custom_components.climate_advisor.status_text import CodedText
@@ -686,7 +686,7 @@ class TestHeadlessCoordinator:
         coord, scheduler = _headless(("off", "heat"))
         with scheduler.installed():
             coord._current_classification = _hot_classification()
-            coord._tou_phase_resolution = SimpleNamespace(
+            coord.tou._phase = SimpleNamespace(
                 phase=TOUPhase.PRECONDITIONING,
                 mode="cool",
                 target=70.0,

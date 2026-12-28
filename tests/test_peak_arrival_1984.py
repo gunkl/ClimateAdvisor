@@ -129,22 +129,22 @@ class TestPeriod:
 class TestCoordinator:
     def _arrived(self, **kw):
         c = _off_coord(**{"on_arrival": "comfort", **kw})
-        c._peak_arrival = PeakArrival(empty=True)
-        c._peak_arrival.arrived(IN_WINDOW)
+        c.tou._arrivals = PeakArrival(empty=True)
+        c.tou._arrivals.arrived(IN_WINDOW)
         return c
 
     def test_every_reader_sees_the_usual_temperatures(self):
         c = self._arrived()
         with patch(_NOW, return_value=IN_WINDOW):
-            assert c._tou_peak_now() == TOU_PEAK_NONE
-            assert c._tou_peak_off_edge("heat") is None and c._promise_tou_peak_adjusted() is False
-            assert c._tou_peak_relaxed().during == "off"
-            assert all(p.start > IN_WINDOW for p in c._tou_peak_windows(IN_WINDOW, DAY))
+            assert c.tou.peak_at() == TOU_PEAK_NONE
+            assert c.tou.off_edge("heat") is None and c._promise_tou_peak_adjusted() is False
+            assert c.tou.relaxed_peak().during == "off"
+            assert all(p.start > IN_WINDOW for p in c.tou.peak_windows(IN_WINDOW, DAY))
 
     def test_stay_with_the_plan_keeps_the_safe_temperature(self):
         c = self._arrived(on_arrival="stay")
         with patch(_NOW, return_value=IN_WINDOW):
-            assert c._tou_peak_off_edge("heat") == 61.0 and c._tou_peak_relaxed() is None
+            assert c.tou.off_edge("heat") == 61.0 and c.tou.relaxed_peak() is None
 
     def test_the_status_line_says_why(self):
         i18n.load_catalogs()
@@ -158,17 +158,17 @@ class TestCoordinator:
     )
     def test_the_occupancy_change_records_it_before_the_band_is_written(self, mode, empty, checked):
         c = self._arrived()
-        c._peak_arrival = PeakArrival(empty=not empty)
+        c.tou._arrivals = PeakArrival(empty=not empty)
         c.sources = SimpleNamespace(router=None)
-        c._async_tou_peak_check = AsyncMock()
+        c.tou.async_check_period = AsyncMock()
         seen = []
         for name in ("handle_occupancy_home", "handle_occupancy_away", "handle_occupancy_vacation"):
-            handler = AsyncMock(side_effect=lambda: seen.append(c._tou_peak_now().during))
+            handler = AsyncMock(side_effect=lambda: seen.append(c.tou.peak_at().during))
             setattr(c.automation_engine, name, handler)
         with patch(_NOW, return_value=IN_WINDOW):
             asyncio.run(c._run_occupancy_handler(mode))
         assert seen == ["normal" if mode == "home" else "off"]
-        assert c._peak_arrival.empty is empty and c._async_tou_peak_check.await_count == checked
+        assert c.tou._arrivals.empty is empty and c.tou.async_check_period.await_count == checked
 
 
 # ── The schedule editor (REAL handler) ───────────────────────────────────────────────────────────────────────────

@@ -107,14 +107,14 @@ def _coord(
     coord.automation_engine = ae
     coord._current_classification = MagicMock()
     coord._startup_coalesce_active = coalescing
-    coord._resolve_tou_schedule_state = MagicMock()
-    coord._tou_bank_in_force = MagicMock(return_value=MagicMock(target=77.0, mode="cool") if bank else None)
+    coord.tou.resolve = MagicMock()
+    coord.tou.bank_in_force = MagicMock(return_value=MagicMock(target=77.0, mode="cool") if bank else None)
 
     async def apply():
         if result is not None:
             ae._hvac_write_record = MagicMock(result=result)
 
-    coord._apply_tou_schedule = AsyncMock(side_effect=apply)
+    coord.tou.async_apply_bank = AsyncMock(side_effect=apply)
     return coord
 
 
@@ -127,8 +127,8 @@ class TestCoordinatorWriter:
     def test_writes_the_new_bank_and_reports_what_was_sent(self) -> None:
         coord = _coord()
         assert _write(coord) == OccupancyBankWrite(77.0, "cool", HvacCommandResult.EXECUTED)
-        coord._resolve_tou_schedule_state.assert_called_once()  # resolved for the NEW occupancy
-        coord._apply_tou_schedule.assert_awaited_once()
+        coord.tou.resolve.assert_called_once()  # resolved for the NEW occupancy
+        coord.tou.async_apply_bank.assert_awaited_once()
 
     def test_an_unconfirmed_write_counts(self) -> None:
         assert _write(_coord(result=HvacCommandResult.UNCONFIRMED)) is not None
@@ -142,15 +142,15 @@ class TestCoordinatorWriter:
             assert _write(_coord(result=bad)) is None, bad
 
     def test_no_bank_window_or_a_deferring_gate_writes_nothing(self) -> None:
-        """_tou_bank_in_force is None outside the window AND when tou_bank_gates_pass() says a gate defers it."""
+        """tou.bank_in_force is None outside the window AND when tou_bank_gates_pass() says a gate defers it."""
         coord = _coord(bank=False)
         assert _write(coord) is None
-        coord._apply_tou_schedule.assert_not_awaited()
+        coord.tou.async_apply_bank.assert_not_awaited()
 
     def test_coalescing_writes_nothing(self) -> None:
         coord = _coord(coalescing=True)
         assert asyncio.run(coord._occupancy_bank_write()) is None
-        coord._resolve_tou_schedule_state.assert_not_called()
+        coord.tou.resolve.assert_not_called()
 
     def test_a_bank_write_that_did_not_happen_is_none(self) -> None:
         assert _write(_coord(result=None)) is None
@@ -220,8 +220,8 @@ class TestEntry:
 
 
 def test_the_occupancy_bank_write_reads_control_not_the_display_hold() -> None:
-    """Display reads control, never the reverse: the #1409 writer decides from _tou_bank_in_force() (the bank's own
-    window and gates), not from current_hold() / _active_tou_bank() / tou_bank_holds_setpoint()."""
+    """Display reads control, never the reverse: the #1409 writer decides from tou.bank_in_force() (the bank's own
+    window and gates), not from current_hold() / tou.bank_hold() / tou_bank_holds_setpoint()."""
     import ast
     from pathlib import Path
 
@@ -230,8 +230,8 @@ def test_the_occupancy_bank_write_reads_control_not_the_display_hold() -> None:
         n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.AsyncFunctionDef) and n.name == "_occupancy_bank_write"
     )
     names = {n.attr for n in ast.walk(fn) if isinstance(n, ast.Attribute)}
-    assert "_tou_bank_in_force" in names
-    assert not names & {"current_hold", "current_hold_payload", "_active_tou_bank", "tou_bank_holds_setpoint"}
+    assert "bank_in_force" in names
+    assert not names & {"current_hold", "current_hold_payload", "bank_hold", "tou_bank_holds_setpoint"}
 
 
 class TestRecords:

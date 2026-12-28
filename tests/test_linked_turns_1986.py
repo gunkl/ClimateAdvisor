@@ -58,8 +58,10 @@ def _zone(entry: str, occupancy: str = "away", **kw):
         early=kw.pop("early", None),
         arrival=kw.pop("arrival", None),
         _chart_log=SimpleNamespace(raw_entries=lambda: kw.get("rows", [])),
-        _tou_bank_owns_setpoint=lambda: kw.get("bank", False),
-        _tou_peak_now=lambda: SimpleNamespace(adjusts=kw.get("peak", False)),
+        tou=SimpleNamespace(
+            bank_owns_setpoint=lambda: kw.get("bank", False),
+            peak_at=lambda: SimpleNamespace(adjusts=kw.get("peak", False)),
+        ),
         current_classification=SimpleNamespace(hvac_mode="heat"),
     )
     return zone

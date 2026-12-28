@@ -2,8 +2,8 @@
 expansion-state push (Issue #899).
 
 Partial-instantiation pattern (``object.__new__()`` + bound methods) established by
-``test_tou_live_instance_visibility.py`` — real ``_resolve_tou_schedule_state()`` /
-``_sync_tou_away_vacation_state()`` logic, minimal stub state around it.
+``test_tou_live_instance_visibility.py`` — real ``tou.resolve()`` /
+``tou._sync_away()`` logic, minimal stub state around it.
 """
 
 from __future__ import annotations
@@ -67,9 +67,9 @@ def _build_coordinator(occupancy_mode: str) -> ClimateAdvisorCoordinator:
     }
     coord._current_classification = _make_classification()
     coord._event_log = []
-    coord._tou_phase_resolution = None
-    coord._tou_active_cost_resolution = None
-    coord._tou_active_window_notified = False
+    coord.tou._phase = None
+    coord.tou._active_period = None
+    coord.tou._active_noted = False
     coord._occupancy_mode = occupancy_mode
     coord._get_indoor_temp = MagicMock(return_value=76.0)
     coord._last_outdoor_temp = 95.0
@@ -80,20 +80,15 @@ def _build_coordinator(occupancy_mode: str) -> ClimateAdvisorCoordinator:
     coord._thermostat_fan_only_on_since = None
     coord._hvac_session_mode = None
     coord._today_record = None
-    coord._tou_av_stop_timer_cancel = None
-    coord._tou_av_stop_timer_schedule_start = None
-    coord._tou_av_window_was_active = False
+    coord.tou._away_start_cancel = None
+    coord.tou._away_start_at = None
+    coord.tou._away_was_active = False
 
     ae = MagicMock()
     coord._thermal_model = {}
     coord.automation_engine = ae
 
     for name in (
-        "_resolve_tou_schedule_state",
-        "_sync_tou_away_vacation_state",
-        "_cancel_tou_av_stop_timer",
-        "_fire_tou_av_window_start",
-        "_maybe_emit_tou_active_window_event",
         "_flush_hvac_runtime",
         "_emit_event",
     ):
@@ -115,7 +110,7 @@ class TestTouAwayVacationTimer:
             patch("custom_components.climate_advisor.coordinator.async_call_later") as mock_call_later,
         ):
             mock_call_later.return_value = MagicMock()
-            coord._resolve_tou_schedule_state()
+            coord.tou.resolve()
 
         assert mock_call_later.call_count == 1
         _, delay, _callback = mock_call_later.call_args[0]
@@ -131,10 +126,10 @@ class TestTouAwayVacationTimer:
             patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now),
             patch("custom_components.climate_advisor.coordinator.async_call_later") as mock_call_later,
         ):
-            coord._resolve_tou_schedule_state()
+            coord.tou.resolve()
 
-        assert getattr(coord, "_tou_av_stop_timer_schedule_start", None) is None
-        if coord._tou_phase_resolution is not None and coord._tou_phase_resolution.phase.name == "PRECONDITIONING":
+        assert coord.tou._away_start_at is None
+        if coord.tou._phase is not None and coord.tou._phase.phase.name == "PRECONDITIONING":
             assert mock_call_later.call_count == 1
             assert mock_call_later.call_args[0][2].__name__ == "_tou_home_bank_end"
         else:
@@ -151,8 +146,8 @@ class TestTouAwayVacationTimer:
             patch("custom_components.climate_advisor.coordinator.async_call_later") as mock_call_later,
         ):
             mock_call_later.return_value = MagicMock()
-            coord._resolve_tou_schedule_state()
-            coord._resolve_tou_schedule_state()
+            coord.tou.resolve()
+            coord.tou.resolve()
 
         assert mock_call_later.call_count == 1
 
@@ -165,14 +160,14 @@ class TestTouAwayVacationTimer:
             patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now),
             patch("custom_components.climate_advisor.coordinator.async_call_later", return_value=cancel_fn),
         ):
-            coord._resolve_tou_schedule_state()
-            assert coord._tou_av_stop_timer_cancel is cancel_fn
+            coord.tou.resolve()
+            assert coord.tou._away_start_cancel is cancel_fn
 
             coord._occupancy_mode = "home"
-            coord._resolve_tou_schedule_state()
+            coord.tou.resolve()
 
         cancel_fn.assert_called_once()
-        assert coord._tou_av_stop_timer_cancel is None
+        assert coord.tou._away_start_cancel is None
 
     def test_window_active_pushes_expansion_onto_engine(self) -> None:
         """While `now` sits inside the resolved window itself, the engine's live
@@ -182,18 +177,18 @@ class TestTouAwayVacationTimer:
         now = datetime(2026, 1, 5, 17, 0)  # inside the 16:00-20:00 window
 
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
-            coord._resolve_tou_schedule_state()
+            coord.tou.resolve()
 
-        assert coord._tou_av_window.expansion_f > 0.0
-        assert coord._tou_av_window.schedule_id == "s1"
-        assert coord._tou_av_window.precondition_target is not None
+        assert coord.tou._away_window.expansion_f > 0.0
+        assert coord.tou._away_window.schedule_id == "s1"
+        assert coord.tou._away_window.precondition_target is not None
 
     def test_window_inactive_zeroes_engine_expansion(self) -> None:
         coord = _build_coordinator("away")
         now = datetime(2026, 1, 5, 21, 0)  # after the 16:00-20:00 window
 
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
-            coord._resolve_tou_schedule_state()
+            coord.tou.resolve()
 
-        assert coord._tou_av_window.expansion_f == 0.0
-        assert coord._tou_av_window.schedule_id is None
+        assert coord.tou._away_window.expansion_f == 0.0
+        assert coord.tou._away_window.schedule_id is None

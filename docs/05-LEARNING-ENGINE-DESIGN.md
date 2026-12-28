@@ -891,7 +891,7 @@ The band is read via `coordinator._comfort_score_band_now()` → `_target_band_l
 minute counts only when indoor is outside BOTH the hold (what the thermostat is told, `tou_bank_band()`: pre-cool
 [min(floor, target), target], pre-heat [target, max(ceiling, target)]) and the schedule band (home, sleep, Away or
 Vacation, `AutomationEngine._resolved_comfort_band()`), each past the thermostat's swing
-(`coordinator._comfort_score_bank_bands()`, read from the control source `_tou_bank_in_force()`; a deferred bank
+(`coordinator._comfort_score_bank_bands()`, read from the control source `tou.bank_in_force()`; a deferred bank
 keeps the cached band). A pre-cool pulling the house from 74 °F toward 68 °F is inside the 68–76 °F comfort range,
 so the person is comfortable and those minutes do not count; a house
 outside both is a real miss. The cached band draws a bank in the #786 shape (target on the opposite edge: an Away

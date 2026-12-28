@@ -4289,7 +4289,7 @@ class AutomationEngine:
         self._ca_stop_mark: dict[str, Any] | None = None
 
         # Issue #899: away/vacation TOU pre-conditioning — the coordinator's live window
-        # (_sync_tou_away_vacation_state(), each cycle), passed in with each decision's facts
+        # (``time_of_use_live``, each cycle), passed in with each decision's facts
         # (Issue #1443) and read by _apply_occupancy_away_vacation_decision() so ANY call to
         # handle_occupancy_away()/handle_occupancy_vacation() (the regular 30-min cycle,
         # the precise T_start guard timer, or any other trigger) picks up the currently
@@ -7160,7 +7160,7 @@ class AutomationEngine:
                 When True the planned window period is over. Callers that pass no cutoff reset both to
                 None/False.
             tou_bank_owns_setpoint: Issue #1393 -- the coordinator's resolved time-of-use phase this cycle is
-                ``PRECONDITIONING`` (Home/Guest) and ``_apply_tou_schedule()`` runs right after this call and writes
+                ``PRECONDITIONING`` (Home/Guest) and ``tou.async_apply_bank()`` runs right after this call and writes
                 the bank target. The comfort band edge is then NOT written here (it would be contradicted in the same
                 second: cool 76 then 68, heat 68 then 76); every other path of this method is unchanged. Honoured only
                 when the shared gate is ``PROCEED`` and no door/window or blower hold applies -- exactly the cases in
@@ -7427,7 +7427,7 @@ class AutomationEngine:
             # Issue #1371: an overnight pre-cool in force is kept, not overwritten by the plain sleep band.
             _held = self._hold_pre_cool_band(_band)
             if _gate == ScheduledBandGate.PROCEED and self._tou_bank_skips_band_write(tou_bank_owns_setpoint):
-                # Issue #1393: the time-of-use bank owns the setpoint this cycle -- _apply_tou_schedule() writes the
+                # Issue #1393: the time-of-use bank owns the setpoint this cycle -- tou.async_apply_bank() writes the
                 # bank target once, right after this pass. Keep the cached intended band (the reactive comfort check
                 # reads it) but do not write the edge the bank target would immediately contradict.
                 self._note_applied_comfort_band(_held)
@@ -7481,7 +7481,7 @@ class AutomationEngine:
 
         The bank writes skip on an unconfirmed manual change, then on the same holds ``_tou_bank_skips_band_write()``
         checks (a manual override, a door/window pause, nat-vent or whole-house-fan ownership, a settled-open sensor,
-        a blower session). Reads state only. The control source the coordinator's ``_tou_bank_in_force()`` uses; the
+        a blower session). Reads state only. The control source the coordinator's ``tou.bank_in_force()`` uses; the
         display resolver reads it through there (display reads control, never the reverse).
         """
         return bool(not self._override_confirm_pending and self._tou_bank_skips_band_write(True))
@@ -21216,7 +21216,7 @@ class AutomationEngine:
 
         ``reason`` is a key of ``_DELIBERATE_COMMAND_SIDES`` and the side must be one it stands for (a pre-cool
         or ceiling-guard pass records only cool). A CA write records only when it reached the thermostat
-        (``result`` EXECUTED, or UNCONFIRMED: sent, answer unknown -- the ``_apply_tou_schedule`` test); a failed,
+        (``result`` EXECUTED, or UNCONFIRMED: sent, answer unknown -- the ``tou.async_apply_bank`` test); a failed,
         blocked, dry-run or superseded write, or no write (``None``), records nothing.
         """
         side = self._direction_key(mode) if isinstance(mode, str) else None

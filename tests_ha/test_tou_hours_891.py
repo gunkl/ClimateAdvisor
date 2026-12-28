@@ -44,7 +44,7 @@ def _windows(house) -> list[tuple[datetime, datetime]]:
     now = dt_util.now()
     return [
         (p.start.astimezone(UTC), p.end.astimezone(UTC))
-        for p in house.coordinator._tou_peak_windows(now, timedelta(days=2))
+        for p in house.coordinator.tou.peak_windows(now, timedelta(days=2))
     ]
 
 
@@ -86,7 +86,7 @@ async def test_a_schedule_helper_gives_the_hours_before_the_first_plan(make_hous
     await hass.async_block_till_done()
     watch = house.ca_entry.runtime_data
     coordinator = getattr(watch, "coordinator", watch)
-    assert coordinator._tou_hours_watch.hours("schedule.power_peak") is not None
+    assert coordinator.tou._hours_watch.hours("schedule.power_peak") is not None
 
 
 # ---- the examples ----
@@ -264,4 +264,4 @@ async def test_the_pge_example_with_a_rate_that_has_no_hours_uses_the_typed_ones
     make_house, aioclient_mock, answer, expected_lingering_timers
 ) -> None:
     house = await _pge(make_house, aioclient_mock, datetime(2027, 1, 14, 10, tzinfo=PACIFIC), **answer)
-    assert house.coordinator._tou_hours_watch.hours(SENSOR) is None
+    assert house.coordinator.tou._hours_watch.hours(SENSOR) is None

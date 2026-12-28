@@ -130,11 +130,11 @@ def _coordinator(resolution: TOUPhaseResolution | None, now: datetime, *, thermo
     state.state = thermostat[0]
     state.attributes = attrs if attrs is not None else {"temperature": thermostat[1]}
     c.hass.states.get.return_value = state
-    c._tou_phase_resolution = resolution
+    c.tou._phase = resolution
     c._current_classification = MagicMock()
     c._suppress_during_startup_coalescing = lambda _d: False
-    c._resolve_tou_schedule_state = MagicMock()
-    c._apply_tou_schedule = AsyncMock()
+    c.tou.resolve = MagicMock()
+    c.tou.async_apply_bank = AsyncMock()
     return c
 
 
@@ -145,11 +145,11 @@ def _res(phase: TOUPhase, start: datetime, end: datetime) -> TOUPhaseResolution:
 def test_the_tou_bank_opens_on_the_first_check_after_its_window_starts() -> None:
     start, end = _NOW + timedelta(minutes=-1), _NOW + timedelta(minutes=105)
     c = _coordinator(_res(TOUPhase.NONE, start, end), _NOW)
-    with patch("custom_components.climate_advisor.coordinator.dt_util") as dtu:
+    with patch("custom_components.climate_advisor.time_of_use_live.dt_util") as dtu:
         dtu.now.return_value = _NOW
-        asyncio.run(c._async_tou_bank_tick(_NOW))
-    c._resolve_tou_schedule_state.assert_called_once()
-    c._apply_tou_schedule.assert_awaited_once()
+        asyncio.run(c._async_five_minute_check(_NOW))
+    c.tou.resolve.assert_called_once()
+    c.tou.async_apply_bank.assert_awaited_once()
 
 
 @pytest.mark.parametrize(
@@ -162,10 +162,10 @@ def test_the_tou_bank_opens_on_the_first_check_after_its_window_starts() -> None
 )
 def test_the_tou_check_is_a_no_op_unless_a_window_just_opened(phase, start_off, end_off) -> None:
     c = _coordinator(_res(phase, _NOW + timedelta(minutes=start_off), _NOW + timedelta(minutes=end_off)), _NOW)
-    with patch("custom_components.climate_advisor.coordinator.dt_util") as dtu:
+    with patch("custom_components.climate_advisor.time_of_use_live.dt_util") as dtu:
         dtu.now.return_value = _NOW
-        asyncio.run(c._async_tou_bank_tick(_NOW))
-    c._apply_tou_schedule.assert_not_awaited()
+        asyncio.run(c._async_five_minute_check(_NOW))
+    c.tou.async_apply_bank.assert_not_awaited()
 
 
 @pytest.mark.parametrize(
@@ -177,16 +177,16 @@ def test_a_bank_the_thermostat_no_longer_holds_is_re_banked_from_its_state(therm
     """Issue #1395: a briefing / fan-off re-assert / startup / Resume pass wrote the comfort edge mid-bank."""
     start, end = _NOW + timedelta(minutes=-30), _NOW + timedelta(minutes=75)
     c = _coordinator(_res(TOUPhase.PRECONDITIONING, start, end), _NOW, thermostat=thermostat)
-    with patch("custom_components.climate_advisor.coordinator.dt_util") as dtu:
+    with patch("custom_components.climate_advisor.time_of_use_live.dt_util") as dtu:
         dtu.now.return_value = _NOW
-        asyncio.run(c._async_tou_bank_tick(_NOW))
-    c._apply_tou_schedule.assert_awaited_once()
+        asyncio.run(c._async_five_minute_check(_NOW))
+    c.tou.async_apply_bank.assert_awaited_once()
 
 
 def test_the_tou_check_is_a_no_op_without_a_schedule_or_a_classification() -> None:
     c = _coordinator(None, _NOW)
-    asyncio.run(c._async_tou_bank_tick(_NOW))
-    c._apply_tou_schedule.assert_not_awaited()
+    asyncio.run(c._async_five_minute_check(_NOW))
+    c.tou.async_apply_bank.assert_not_awaited()
 
 
 # ------------------------------------------------------------------ X6: one story for the window plan
@@ -230,11 +230,11 @@ def test_a_window_open_steps_until_follows_its_periods_current_close() -> None:
 
 # ---------------------------------------------- Issue #1395: range-only thermostats
 def _tick_writes(c, resolution) -> bool:
-    c._tou_phase_resolution = resolution
-    with patch("custom_components.climate_advisor.coordinator.dt_util") as dtu:
+    c.tou._phase = resolution
+    with patch("custom_components.climate_advisor.time_of_use_live.dt_util") as dtu:
         dtu.now.return_value = _NOW
-        asyncio.run(c._async_tou_bank_tick(_NOW))
-    return c._apply_tou_schedule.await_count == 1
+        asyncio.run(c._async_five_minute_check(_NOW))
+    return c.tou.async_apply_bank.await_count == 1
 
 
 _BANKING = _res(TOUPhase.PRECONDITIONING, _NOW + timedelta(minutes=-30), _NOW + timedelta(minutes=75))
@@ -279,10 +279,10 @@ def test_a_device_reporting_neither_is_trusted_after_our_accepted_bank_write() -
     c = _coordinator(_BANKING, _NOW, thermostat=("cool", None), attrs=attrs)
     assert _tick_writes(c, _BANKING) is True  # nothing written yet in this window: write once
     c2 = _coordinator(_BANKING, _NOW, thermostat=("cool", None), attrs=attrs)
-    c2._tou_bank_written = ("peak1", _BANKING.schedule_start)
+    c2.tou._bank_written = ("peak1", _BANKING.schedule_start)
     assert _tick_writes(c2, _BANKING) is False  # written once already: leave it
     c3 = _coordinator(_BANKING, _NOW, thermostat=("cool", None), attrs=attrs)
-    c3._tou_bank_written = ("peak1", _BANKING.schedule_start - timedelta(days=1))  # another window's write
+    c3.tou._bank_written = ("peak1", _BANKING.schedule_start - timedelta(days=1))  # another window's write
     assert _tick_writes(c3, _BANKING) is True
 
 
@@ -292,7 +292,7 @@ def test_apply_tou_schedule_records_an_accepted_bank_write_only() -> None:
 
     for result, recorded in ((HvacCommandResult.EXECUTED, True), (HvacCommandResult.FAILED, False), (None, False)):
         c = _coordinator(_BANKING, _NOW)
-        c._apply_tou_schedule = type(c)._apply_tou_schedule.__get__(c)
+        del c.tou.async_apply_bank  # the real method, not the stub of ``_coordinator``
         c._occupancy_mode = OCCUPANCY_HOME
         engine = MagicMock()
         engine._hvac_write_record = MagicMock(result=None)
@@ -304,5 +304,5 @@ def test_apply_tou_schedule_records_an_accepted_bank_write_only() -> None:
 
         engine.apply_tou_precondition = _precondition
         c.automation_engine = engine
-        asyncio.run(c._apply_tou_schedule())
-        assert (getattr(c, "_tou_bank_written", None) == ("peak1", _BANKING.schedule_start)) is recorded
+        asyncio.run(c.tou.async_apply_bank())
+        assert (c.tou._bank_written == ("peak1", _BANKING.schedule_start)) is recorded

@@ -9,7 +9,7 @@ already sets by importing _simulate_indoor_physics from coordinator.py. This
 module is read-only reuse of a pure, stateless formula: Schedule is a frozen
 dataclass and is_schedule_active_at() takes a schedule + timestamp and returns a
 bool with no side effects, no hass access, and no read of any TOU runtime state
-(production's own _tou_phase_resolution / _tou_active_cost_resolution, or the
+(production's own tou.phase / tou._active_period, or the
 config["schedules"] field TOU actually uses). This module's schedule list is
 entirely separate data, stored in this integration's own config entry — nothing
 here can read or affect a real TOU precondition decision, and nothing about

@@ -101,6 +101,16 @@ class ZoneHost:
     def indoor_temp(self) -> float | None:
         return self._c._get_indoor_temp()
 
+    def thermostat_step(self) -> Any:
+        """The thermostat's temperature step (its own unit), None when it tells none."""
+        return self._c._thermostat_target_temp_step()
+
+    def hvac_minutes_today(self) -> float:
+        """How long heating or cooling ran today, the run under way included."""
+        self._c._flush_hvac_runtime()
+        record = self._c._today_record
+        return record.hvac_runtime_minutes if record else 0.0
+
     def main_sensor_f(self) -> float | None:
         """The main sensor's own reading, never the bedroom sensor's."""
         return self._c._get_indoor_temp_with_provenance().primary_value
@@ -207,6 +217,10 @@ class ZoneHost:
     def hold_at(self) -> Callable[[datetime, str], SafetyHold | None]:
         return self._c._hold_at()
 
+    def safety_hold_now(self, now: datetime) -> SafetyHold | None:
+        """The hold at the safe temperatures in force now ("When away: Off", or a linked zone's turn)."""
+        return self._c._engine_safety_hold_now(now)
+
     def learned_model(self) -> dict[str, Any] | None:
         """The learned rates that lead times may use now."""
         return self._c.control_thermal_model(self._c._thermal_model)
@@ -296,21 +310,21 @@ class ZoneHost:
     # ---- high-cost periods ----
 
     def peak_at(self, at: datetime | None = None) -> TouPeak:
-        return self._c._tou_peak_now(at)
+        return self._c.tou.peak_at(at)
 
     def peak_windows(self, now: datetime, horizon: timedelta) -> tuple[TouPeak, ...]:
-        return self._c._tou_peak_windows(now, horizon)
+        return self._c.tou.peak_windows(now, horizon)
 
     def peak_holds(self, mode: str) -> bool:
         """Whether a period set to Lower or Off holds the ``mode`` edge now."""
-        return self._c._tou_peak_lowered_edge(mode) is not None or self._c._tou_peak_off_edge(mode) is not None
+        return self._c.tou.peak_holds(mode)
 
     def bank_allowed(self, mode: str | None) -> bool:
         """Whether the zone may pre-heat or pre-cool on this side now (no lockout, season or missing equipment)."""
-        return self._c._tou_bank_family_allowed(mode)
+        return self._c.tou.bank_allowed(mode)
 
     def resolve_schedules(self) -> None:
-        self._c._resolve_tou_schedule_state()
+        self._c.tou.resolve()
 
     # ---- doing something ----
 

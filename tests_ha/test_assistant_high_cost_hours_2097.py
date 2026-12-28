@@ -102,7 +102,7 @@ async def test_a_period_with_no_choice_during_it_is_listed_and_the_list_is_cappe
 async def test_typed_hours_and_no_field_without_a_high_cost_schedule(make_house) -> None:
     house = await _house(make_house)
     assert llm._high_cost_hours(house.coordinator)["hours_from"] == "typed days and times"
-    house.coordinator._tou_kept_schedules = ()
+    house.coordinator.tou._schedules = ()
     assert llm._high_cost_hours(house.coordinator) is None
 
 

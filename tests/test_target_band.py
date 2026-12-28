@@ -308,7 +308,7 @@ class TestSetbackModifier:
         coord._occupancy_restore_held_cache = False
         coord._hourly_forecast_temps = [{"datetime": _ts(14).isoformat(), "temperature": 90.0}]
         coord._compute_pre_cool_trigger_time = lambda: None
-        coord._tou_precondition_window_tuple = lambda: None
+        coord.tou.bank_window = lambda: None
         with patch("custom_components.climate_advisor.coordinator.dt_util.as_local", side_effect=lambda x: x):
             band = types.MethodType(ClimateAdvisorCoordinator._build_target_band_for, coord)(_NOW, None)
         engine_band = select_comfort_band(

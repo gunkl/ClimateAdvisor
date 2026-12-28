@@ -44,7 +44,7 @@ class Zone:
         self.c._current_classification = _day()
         self.occupancy(occupancy)
         with self.clock.installed():
-            self.c._resolve_tou_schedule_state()
+            self.c.tou.resolve()
         self.arrival = self.c.arrival
 
     def occupancy(self, mode):
@@ -69,7 +69,7 @@ class Zone:
                 occupancy_mode=mode,
                 now=now,
                 safety_hold=engine.planned_safety_hold(mode, now),
-                tou_peak=self.c._tou_peak_now(now),
+                tou_peak=self.c.tou.peak_at(now),
             )
 
     def events(self):
@@ -365,7 +365,7 @@ def test_a_thermostat_completely_off_while_away_comes_back_for_the_arrival_only(
     engine = zone.c.automation_engine
     engine._away_setback_pending = False  # the 15 minutes after leaving are over
     with zone.clock.installed():
-        assert engine.full_off_now() and not zone.c._tou_bank_family_allowed("heat")
+        assert engine.full_off_now() and not zone.c.tou.bank_allowed("heat")
     zone.set(4 * H, 5 * H)
     plan = zone.arrival.plan
     assert plan.mode == "heat" and START < plan.start_at < START + 4 * H
@@ -374,7 +374,7 @@ def test_a_thermostat_completely_off_while_away_comes_back_for_the_arrival_only(
     zone.to(plan.start_at - START + timedelta(minutes=6))  # a start is worked out to within 5 minutes
     with zone.clock.installed():
         assert zone.arrival.preparing and not engine.full_off_now()
-        assert zone.c._tou_bank_family_allowed("heat") and zone.band().floor == 68.0
+        assert zone.c.tou.bank_allowed("heat") and zone.band().floor == 68.0
     zone.to(5 * H + timedelta(minutes=16))
     with zone.clock.installed():
         assert zone.arrival.window is None and engine.full_off_now()
@@ -422,7 +422,7 @@ def test_a_high_cost_period_set_to_off_keeps_the_safe_temperature_while_empty():
     zone.to(9 * H + timedelta(minutes=5))
     assert zone.band().floor == 52.0
     with zone.clock.installed():
-        zone.c._resolve_tou_schedule_state()
+        zone.c.tou.resolve()
         assert zone.c._compute_automation_status().code != "arrival"  # Status names the period
 
 

@@ -167,7 +167,7 @@ def _coordinator(
     coord._occupancy_mode = occupancy
     coord.config = engine.config
     away = occupancy in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
-    coord._tou_phase_resolution = TOUPhaseResolution(
+    coord.tou._phase = TOUPhaseResolution(
         phase=phase,
         target=target,
         mode=mode,
@@ -297,7 +297,7 @@ DISPLAY_NAMES = {
     "current_hold",
     "current_hold_payload",
     "tou_bank_holds_setpoint",
-    "_active_tou_bank",
+    "bank_hold",
     "_chart_display_band",
     "_chart_bank_band",
     "_chart_widened_band",  # Issue #1984: the hour in force follows the live hold
@@ -306,7 +306,7 @@ DISPLAY_NAMES = {
 DISPLAY_CALLERS = {
     "current_hold",
     "current_hold_payload",
-    "_active_tou_bank",
+    "bank_hold",
     "_compute_automation_status_core",
     "_compute_next_action",
     "_compute_next_automation_action",
@@ -425,7 +425,7 @@ def test_armed_family_follows_the_selector_for_an_awake_home_only() -> None:
 
 def test_chart_draws_the_widened_away_period() -> None:
     coord = _coordinator()
-    coord._tou_phase_resolution = TOUPhaseResolution(
+    coord.tou._phase = TOUPhaseResolution(
         phase=TOUPhase.NONE,
         target=77.0,
         mode="cool",

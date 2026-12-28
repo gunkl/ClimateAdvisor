@@ -68,10 +68,7 @@ from .ai_settings_sync import is_ai_configured
 from .arrival_window import arrival_span
 from .arrival_window_live import ArrivalWindowLive
 from .automation import (
-    BAND_CONTEXT_TOU_PEAK_LOWER,
-    BAND_CONTEXT_TOU_PEAK_OFF,
     NAT_VENT_START_PREDICTION,
-    TOU_PEAK_BAND_CONTEXTS,
     AutomationEngine,
     AutomationEngineCallbacks,
     ComfortBand,
@@ -79,7 +76,6 @@ from .automation import (
     HvacCommandResult,
     OccupancyBankWrite,
     PreCoolDecision,
-    TouBankHold,
     _fan_device_label,
     _in_sleep_window,
     _latched,
@@ -404,11 +400,8 @@ from .cycle_recording_live import CycleRecordingLive
 from .early_start_live import EarlyStartLive
 from .emitter_live import EmitterLive
 from .engine_inputs import (
-    TOU_AV_INACTIVE,
-    TOU_PEAK_NONE,
     CoordinatorEngineInputs,
     EngineFacts,
-    TouAvWindow,
     TouPeak,
     build_engine_facts,
     decide,
@@ -549,7 +542,6 @@ from .operation_timeline import (
 from .operation_timeline import detail_dict as timeline_detail_dict
 from .operation_timeline import to_dict as timeline_to_dict
 from .override_confirm_split import ca_expected_mode
-from .peak_arrival import STATE_KEY as PEAK_ARRIVAL_STATE_KEY
 from .peak_arrival import PeakArrival
 from .prediction_accuracy import RANGES as CHART_RANGE_DAYS
 from .prediction_accuracy import build_chart_v4, ca_swap_epochs, load_backtest
@@ -595,21 +587,6 @@ from .schedule_times import (
     sleep_plan,
     sleep_window_times,
     time_for_next_event,
-)
-from .scheduler import (
-    COST_TAG_HIGH,
-    Schedule,
-    TOUPhase,
-    coming_high_periods,
-    filter_schedules,
-    has_window_from,
-    peak_edges,
-    resolve_active_schedules,
-    resolve_tou_away_vacation_phase,
-    resolve_tou_phase,
-    schedule_from_dict,
-    schedule_skip_list,
-    schedule_skip_sentence,
 )
 from .setpoint_combinations import (
     BAND_LABELS,
@@ -674,6 +651,7 @@ from .thermostat_profile import (
 from .thermostat_recal import STARTED as RECAL_STARTED
 from .thermostat_recal import TIMED_OUT as RECAL_TIMED_OUT
 from .thermostat_recal import RecalStep, ThermostatRecal
+from .time_of_use_live import TimeOfUseLive
 from .time_utils import instant_after, restored_attempt_age, seconds_since
 from .timeline_surfaces import (
     CardLive,
@@ -691,7 +669,6 @@ from .timeline_surfaces import (
     window_card_text,
 )
 from .timeline_surfaces import windows_recommendation as plan_windows_recommendation
-from .tou_hours import TouHoursWatch
 from .v4_archive import V3Archive, V4Archive, V4ModelStore
 from .ventilation_signal import (
     VentilationRecommendation,
@@ -712,8 +689,6 @@ from .zone_part import PartSlot, async_start_parts, load_parts, save_parts, stop
 
 _LOGGER = logging.getLogger(__name__)
 
-#: Issue #2098: how far ahead the assistant is told the high-cost periods (a weekday schedule spans a long weekend).
-HIGH_COST_HOURS_AHEAD = timedelta(days=7)
 
 # Issue #1532: cycle exclusions that say the house cannot be learned from, not that something broke.
 _STRUCTURAL_CYCLE_REASONS = frozenset({REJECT_CYCLE_TOO_SHORT, REJECT_CYCLE_SIGNAL_BELOW_RESOLUTION})
@@ -1559,11 +1534,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     # The zone's features, each owning its rules, state and timers (docs/zone-parts-spec.md). They are restored,
     # started, updated, saved and stopped in this order. The thermostats come first: the wait for one that is out at
     # start is armed before anything else can send a command (Issue #1983). "Start early" comes before the arrival
-    # window, which plans around it.
+    # window, which plans around it. Both plan around the high-cost periods, which the cycle resolves before any part is
+    # updated (``tou.resolve``).
     ZONE_PARTS: ClassVar[tuple[str, ...]] = (
         "sources",
         "source_learning",
         "away_off",
+        "tou",
         "early",
         "arrival",
         "fireplace",
@@ -1573,6 +1550,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     sources = PartSlot(HeatSourcesLive)  # Issues #1546 / #1983: two thermostats, and the backup takeover
     source_learning = PartSlot(SourceLearningLive)  # Issue #1546 (part 2): each source learned on its own
     away_off = PartSlot(AwayOffLive)  # Issue #1985: a thermostat that is off while nobody is home
+    tou = PartSlot(TimeOfUseLive)  # Issue #786: high-cost periods
     early = PartSlot(EarlyStartLive)  # Issues #2004 / #2008: "Start early"
     arrival = PartSlot(ArrivalWindowLive)  # Issue #1981
     fireplace = PartSlot(FireplaceLive)  # Issue #1545
@@ -1633,7 +1611,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     # each decision call, see engine_facts and engine_inputs.decide; no engine copy). Class-level defaults so
     # object.__new__ stubs work.
     _thermal_model: dict = {}  # learning.get_thermal_model()'s last answer; replaced, never mutated in place
-    _tou_av_window: TouAvWindow = TOU_AV_INACTIVE  # the active Away/Vacation TOU window (Issue #899)
     # Issue #1234: swing sampling state (class-level defaults so object.__new__ test stubs work).
     # Open heat/cool cycles awaiting their off-transition ("heat"/"cool" -> candidate dict); and when
     # the thermostat's setpoint or HVAC mode last changed. Not persisted: setup stamps it instead (Issue #1256).
@@ -1694,34 +1671,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # service call is observed before shutdown, so async_shutdown() can distinguish a
         # user-initiated restart from a crash.
         self._user_initiated_shutdown = False
-        # TOU scheduler (Issue #786): resolved once per apply_classification() cycle by
-        # _apply_tou_schedule() — cached (not recomputed per-request) so chart rendering
-        # (get_chart_data(), _build_predicted_indoor_future()) and status/API reads all see
-        # the same resolution, matching the project's "computed once, not per-hour"
-        # invariant already established for _compute_target_band_schedule().
-        self._tou_phase_resolution: Any = None
-        # Issue #1066 (review fix 1): sticky key of the TOU precondition window last pushed to the engine
-        # (schedule_id, schedule_start, mode, away/vacation class). Not persisted: cleared on restart.
-        self._tou_precondition_sticky: tuple[Any, ...] | None = None
-        # Issue #1410 (C23): the Away/Vacation split resolved when its bank window opened, reused (same target and
-        # widening) until the period ends or the occupancy, schedule, setback edge or thermostat step changes. Not
-        # persisted (no TOU state is): the first cycle after a restart re-derives it once and freezes that.
-        self._tou_av_frozen: Any = None
-        self._tou_active_cost_resolution: Any = None
-        # Phase 3d (Investigation D): dedup guard for the tou_schedule_window_active
-        # Activity Record event — True while a resolved high-cost schedule window
-        # currently covers `now`, reset when it no longer does, so the event fires once
-        # per window-becomes-active transition rather than once every 30-min cycle.
-        self._tou_active_window_notified: Any = False  # Issues #1558/#1565: the (ids, applied) key last recorded
-        # Issues #1558/#1565: this cycle's schedule filter (which schedules apply, which are skipped and why), the
-        # skipped schedules' active window (display only: never read by banking), the last filter state logged, the
-        # stored records that could not be read, and the condition-entity listeners.
-        self._tou_schedule_filter: Any = None
-        self._tou_skipped_resolution: Any = None
-        self._tou_filter_logged: tuple[Any, ...] | None = None
-        self._tou_unreadable_logged: tuple[Any, ...] | None = None
-        self._unsub_tou_condition: list[Callable[[], None]] = []
-        self._tou_hours_watch: TouHoursWatch | None = None  # Issue #891: schedules whose hours come from an entity
         # Target-band single-choke-point resolution (Issue #514): resolved once per cycle
         # by _resolve_target_band_schedule(), cached here, consumed by the main-cycle and
         # daily-briefing calls to _build_predicted_indoor_future() via band_schedule=.
@@ -1982,7 +1931,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._indoor_temp_history: list[tuple[str, float]] = []
         self._hourly_forecast_temps: list[dict] = []
         self._thermal_model: dict = {}
-        self._tou_av_window: TouAvWindow = TOU_AV_INACTIVE
         # Full multi-day daily forecast (Issue #906) — cached by _get_forecast()
         # for chart-only forecast extension via _build_extended_hourly_forecast().
         self._daily_forecast_full: list[dict] = []
@@ -2183,29 +2131,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._occupancy_toggle_confirm_cancel: Any | None = None
         self._occupancy_toggle_confirm_entity: str | None = None
         self._occupancy_toggle_confirm_mode: str | None = None  # the mode the pending confirmation would move to
-
-        # Issue #899: precise T_start guard timer for away/vacation TOU pre-conditioning —
-        # stops precool/preheat exactly when the TOU window begins, rather than waiting up
-        # to 30 minutes for the next regular cycle. See _sync_tou_away_vacation_state().
-        self._tou_av_stop_timer_cancel: Any | None = None
-        self._tou_av_stop_timer_schedule_start: datetime | None = None
-        # Issue #1405: the Home/Guest mirror of the T_start guard timer (the bank ends at the cost window's start).
-        self._tou_home_end_timer_cancel: Any | None = None
-        # Issue #1984 (part B): the high-cost period edge timer, the schedules that apply this cycle, and the last
-        # period band the checks re-applied (once per period and band).
-        self._tou_peak_timer_cancel: Any | None = None
-        self._tou_peak_timer_key: datetime | None = None
-        self._tou_kept_schedules: tuple[Schedule, ...] = ()
-        self._tou_peak_reapplied_key: tuple[Any, ...] | None = None
-        self._tou_peak_floor_noted: tuple[Any, ...] | None = None  # Issue #1984 (part C): once per Off period
-        self._tou_home_end_timer_key: tuple | None = None
-        # Issue #899: cycle-summary observability (snapshot-and-diff of the existing
-        # hvac_runtime_minutes/fan-runtime counters across one TOU window's active span).
-        self._tou_av_window_was_active: bool = False
-        self._tou_av_cycle_start_hvac_runtime: float | None = None
-        self._tou_av_cycle_start_fan_runtime: float | None = None
-        self._tou_av_cycle_schedule_id: str | None = None
-        self._tou_av_cycle_capped_delta: float | None = None
 
         # Coordinator health observability (Issue #480): durable record of the most
         # recent _async_update_data() failure, persisted to survive HA restarts and
@@ -2737,7 +2662,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._unsub_listeners.append(
             async_track_time_interval(
                 self.hass,
-                self._zone_scoped(self._async_tou_bank_tick),
+                self._zone_scoped(self._async_five_minute_check),
                 timedelta(minutes=5),
             )
         )
@@ -2779,18 +2704,20 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Listeners: occupancy toggles
         self._subscribe_occupancy_listeners()
-        # Issue #1565: each TOU schedule's enable entity (a change re-resolves the schedules at once)
-        self._subscribe_tou_condition_listeners()
-        await self._async_start_tou_hours()  # Issue #891: before the first plan
+        # Issue #1565: each TOU schedule's enable entity (a change re-resolves the schedules at once). Started here and
+        # not with the other parts: reading the hours waits for Home Assistant, and that must stay before the
+        # thermostat listeners below are on.
+        self.tou.watch_conditions()
+        await self.tou.async_start_hours()  # Issue #891: before the first plan
         await self._comfort_period_watch.async_start()  # Issue #2004: before the first plan
         _restored_engine_mode = self.automation_engine._occupancy_mode
         self._seed_unresolved_toggles_from_restored_mode()  # Issue #1739
         self._occupancy_mode = self._compute_occupancy_mode()
         # Issue #1984: a change of occupancy while Home Assistant was off counts from now
         if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
-            self._peak_arrivals().left()
+            self.tou.left()
         else:
-            self._peak_arrivals().arrived(dt_util.now())
+            self.tou.arrived(dt_util.now())
         # Issue #1354: the live toggles win over a restored mode (the engine is single, no shadow engine to sync).
         # A restore from another day no longer carries the mode, and a same-day one may be stale.
         self.automation_engine.set_occupancy_mode(self._occupancy_mode)
@@ -3638,8 +3565,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         with _restored_part("awake schedule"):
             if self.awake is not None:
                 self.awake.restore((state or {}).get(AWAKE_STATE_KEY))  # Issue #2008
-        with _restored_part("high-cost period arrival"):
-            self._peak_arrivals().restore((state or {}).get(PEAK_ARRIVAL_STATE_KEY), dt_util.parse_datetime)  # #1984
         load_parts(self, state or {})
 
         if not state:
@@ -4160,8 +4085,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ),
             # Issue #2008: additive too, and written only while an awake schedule is in use.
             **({AWAKE_STATE_KEY: in_use} if self.awake is not None and (in_use := self.awake.to_state()) else {}),
-            # Issue #1984: additive, and written only while the house is empty or an arrival is remembered.
-            **({PEAK_ARRIVAL_STATE_KEY: arrival} if (arrival := self._peak_arrivals().to_state()) else {}),
             **save_parts(self),
             "vent_window_k_backfill_v2": self._vent_window_k_backfill_v2,
             "vent_fan_k_backfill_v2": self._vent_fan_k_backfill_v2,
@@ -4630,143 +4553,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._cancel_occupancy_toggle_confirm()
         self._unsubscribe_occupancy_listeners()
         self._subscribe_occupancy_listeners()
-        self._unsubscribe_tou_condition_listeners()
-        self._subscribe_tou_condition_listeners()
+        self.tou.watch_conditions()
         self._spawn(self._async_main_zone_settings_changed())
         return True
 
     async def _async_main_zone_settings_changed(self) -> None:
-        await self._async_start_tou_hours()  # Issue #891
+        await self.tou.async_start_hours()  # Issue #891
         await self._apply_confirmed_occupancy_change("main_zone")
         await self.async_request_refresh()
-
-    def _subscribe_tou_condition_listeners(self) -> None:
-        """Issue #1565: listen to every TOU schedule's enable entity (schedules change only through a reload)."""
-        schedules = self._stored_schedules(self.config.get("schedules") or [])
-        entities = sorted({s.condition_entity for s in schedules if s.condition_entity})
-        for entity_id in entities:
-            self._unsub_tou_condition.append(
-                async_track_state_change_event(
-                    self.hass, entity_id, self._zone_scoped(self._async_tou_condition_changed)
-                )
-            )
-        if entities:
-            _LOGGER.info("TOU schedule enable entities watched: %s", entities)
-
-    async def _async_start_tou_hours(self) -> None:
-        """Issue #891: read and follow every entity a schedule takes its high-cost hours from. None: does nothing."""
-        schedules = self._stored_schedules(self.config.get("schedules") or [])
-        entities = sorted({s.hours_entity for s in schedules if s.hours_entity})
-        self._stop_tou_hours()
-        if not entities:
-            return
-        self._tou_hours_watch = TouHoursWatch(self.hass, self._on_tou_hours_changed)
-        await self._tou_hours_watch.async_start(entities)
-        _LOGGER.info("High-cost hours read from: %s", entities)
-
-    def _stop_tou_hours(self) -> None:
-        watch = getattr(self, "_tou_hours_watch", None)
-        self._tou_hours_watch = None
-        if watch is not None:
-            watch.unload()
-
-    @callback
-    def _on_tou_hours_changed(self, entity_id: str) -> None:
-        self._spawn(self._async_tou_hours_changed(entity_id))
-
-    async def _async_tou_hours_changed(self, entity_id: str) -> None:
-        """Issue #891: the high-cost hours an entity gives changed -- act now, then bring the plan and chart along."""
-        await self._async_tou_schedules_changed(f"high-cost hours from {entity_id}")
-        await self.async_request_refresh()
-
-    def _unsubscribe_tou_condition_listeners(self) -> None:
-        for unsub in getattr(self, "_unsub_tou_condition", None) or []:
-            unsub()
-        self._unsub_tou_condition = []
-
-    async def _async_tou_condition_changed(self, event: Event) -> None:
-        """Issue #1565: a schedule's enable entity changed -- act now, not at the next 30-minute cycle.
-
-        Occupant view: the peak-season helper turning ON during the lead time starts the pre-cool/pre-heat within
-        seconds (the 5-minute bank check only opens a bank it already knows about), and during an Away/Vacation
-        high-cost period it widens the band at once; turning OFF during a bank (any occupancy) or a widened period
-        writes the regular band now instead of keeping the house banked for up to 30 more minutes. A change of
-        another schedule's entity never ends or rewrites a healthy bank. Uses the paths that already do each job:
-        ``_apply_tou_schedule`` (the bank check's write) and the regular classification pass (the #1405 bank end).
-        """
-        old = event.data.get("old_state")
-        new = event.data.get("new_state")
-        if (getattr(old, "state", None)) == (getattr(new, "state", None)):
-            return  # attributes only
-        _LOGGER.info(
-            "TOU schedule enable entity changed: entity=%s %s -> %s; re-resolving the schedules",
-            event.data.get("entity_id"),
-            getattr(old, "state", None),
-            getattr(new, "state", None),
-        )
-        await self._async_tou_schedules_changed("enable entity")
-
-    async def _async_tou_schedules_changed(self, source: str) -> None:
-        """Which schedules apply, or their hours, changed: resolve again and write only what that changes."""
-        if self.automation_engine is None or self._current_classification is None:
-            return
-        if self._suppress_during_startup_coalescing(f"time-of-use schedule {source}"):
-            return
-        now = dt_util.now()
-        before = getattr(self, "_tou_phase_resolution", None)
-        peak_before = self._tou_peak_now(now)  # Issue #1984
-        bank_before = self._tou_bank_in_force(now) is not None
-        widening_before = self._tou_av_widening_active(before, now)
-        self._resolve_tou_schedule_state()
-        after = self._tou_phase_resolution
-        skipped_ids = {s.id for s, _r in (getattr(self._tou_schedule_filter, "skipped", None) or ())}
-        # Only the schedule that was banking/widening becoming skipped, or its period moving or going (Issue #891),
-        # ends it -- not another schedule's entity, and not a resolve that lands in a lead-window gap (the regular
-        # cycle handles those, as before).
-        own_schedule_skipped = before is not None and (
-            getattr(before, "schedule_id", None) in skipped_ids or self._tou_period_gone(before)
-        )
-        widening_after = self._tou_av_widening_active(after, now)
-        if after is not None and after.phase == TOUPhase.PRECONDITIONING:
-            same_bank = (
-                before is not None
-                and before.phase == TOUPhase.PRECONDITIONING
-                and (before.schedule_id, before.schedule_start) == (after.schedule_id, after.schedule_start)
-            )
-            if not (same_bank and self._thermostat_holds_tou_bank(after)):  # a healthy bank is never rewritten
-                await self._apply_tou_schedule()
-        elif (bank_before or widening_before) and own_schedule_skipped:
-            await self._reapply_classification_after_tou_change()  # the bank/widening stops applying: band now
-        elif widening_after and not widening_before:
-            await self._reapply_classification_after_tou_change()  # an Away/Vacation period starts applying: widen
-        elif self._tou_peak_now(now) != peak_before:
-            # Issue #1984: a "Lower" (or "Off") period starts or stops applying (its enable entity): the band now
-            await self._async_tou_peak_check(source=source)
-        self._push_tou_bank_card_status()
-
-    def _tou_period_gone(self, res: Any) -> bool:
-        """Issue #891: the high-cost period ``res`` prepared for no longer begins when it did, or is off the list."""
-        start = getattr(res, "schedule_start", None)
-        own = next((s for s in self._tou_kept_schedules or () if s.id == getattr(res, "schedule_id", None)), None)
-        return own is not None and start is not None and not has_window_from(own, start)
-
-    @staticmethod
-    def _tou_window_in_progress(res: Any, now: datetime) -> bool:
-        """The resolved high-cost period (``schedule_start <= now < window_end``) is under way, per ``res``."""
-        start, end = getattr(res, "schedule_start", None), getattr(res, "window_end", None)
-        try:
-            return start is not None and end is not None and start <= now < end
-        except TypeError:
-            return False
-
-    def _tou_av_widening_active(self, res: Any, now: datetime) -> bool:
-        """An Away/Vacation high-cost period is widening the band right now (Issue #899), per ``res``."""
-        return bool(
-            res is not None
-            and self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
-            and (getattr(res, "expansion_f", None) or 0.0) > 0
-            and self._tou_window_in_progress(res, now)
-        )
 
     async def _reapply_classification_after_tou_change(self) -> None:
         """The regular cycle's classification pass, run now because the time-of-use bank/widening ended early.
@@ -4779,7 +4573,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._current_classification,
             predicted_indoor=self.control_predicted_indoor(),
             indoor_temp=self._get_indoor_temp(),
-            tou_bank_owns_setpoint=self._tou_bank_owns_setpoint(),
+            tou_bank_owns_setpoint=self.tou.bank_owns_setpoint(),
             nat_vent_cutoff=(getattr(self, "_nat_vent_plan", None) or {}).get("nat_vent_cutoff"),
             nat_vent_cutoff_already_reached=bool(
                 (getattr(self, "_nat_vent_plan", None) or {}).get("nat_vent_cutoff_already_reached", False)
@@ -4811,421 +4605,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._occupancy_toggle_confirm_cancel = None
         self._occupancy_toggle_confirm_entity = None
         self._occupancy_toggle_confirm_mode = None
-
-    def _cancel_tou_av_stop_timer(self) -> None:
-        """Cancel any pending away/vacation TOU T_start guard timer (Issue #899).
-
-        ``getattr`` with a default: several tests partially-instantiate the coordinator
-        via ``object.__new__()`` + bound methods, bypassing ``__init__`` — see
-        ``_tou_precondition_window_tuple()``'s matching note.
-        """
-        cancel = getattr(self, "_tou_av_stop_timer_cancel", None)
-        if cancel:
-            cancel()
-            _LOGGER.debug("TOU away/vacation T_start guard timer cancelled")
-        self._tou_av_stop_timer_cancel = None
-        self._tou_av_stop_timer_schedule_start = None
-
-    def _cancel_tou_home_end_timer(self) -> None:
-        """Cancel any pending Home/Guest bank-end timer (Issue #1405; getattr: partially built coordinators)."""
-        cancel = getattr(self, "_tou_home_end_timer_cancel", None)
-        if cancel:
-            cancel()
-            _LOGGER.debug("TOU home bank-end timer cancelled")
-        self._tou_home_end_timer_cancel = None
-        self._tou_home_end_timer_key = None
-
-    def _sync_tou_home_end_timer(self, resolution: Any, is_away_vacation: bool, now: datetime) -> None:
-        """Arm the Home/Guest bank-end timer for the instant the cost window starts (Issue #1405).
-
-        Occupant view: a home pre-cooled to 68 F for a 4:15 PM peak used to stay at 68 F until the next 30-minute
-        cycle wrote the comfort band (up to 4:45 PM); Away/Vacation already had a precise timer at the window start
-        (``_sync_tou_away_vacation_state`` Responsibility 2). Same mechanism: armed while the Home/Guest phase is
-        ``PRECONDITIONING``, keyed by (schedule, start, mode), cancelled when the phase is no longer a Home/Guest bank,
-        on an occupancy change and on unload. A restart loses it and the first cycle re-arms it from the fresh
-        resolution (or, past the start, writes the band as before). It only schedules; the band write at the start
-        is ``_fire_tou_home_bank_end``.
-        """
-        wants = (
-            not is_away_vacation
-            and resolution is not None
-            and resolution.phase == TOUPhase.PRECONDITIONING
-            and resolution.schedule_start is not None
-        )
-        if not wants:
-            self._cancel_tou_home_end_timer()
-            return
-        key = (resolution.schedule_id, resolution.schedule_start, resolution.mode)
-        if getattr(self, "_tou_home_end_timer_key", None) == key:
-            return  # already armed for this bank
-        self._cancel_tou_home_end_timer()
-        try:
-            delay = (resolution.schedule_start - now).total_seconds()
-        except TypeError:  # naive vs aware: leave it to the regular cycle
-            return
-        if delay <= 0:
-            return
-
-        @callback
-        def _tou_home_bank_end(_now: Any) -> None:
-            self._tou_home_end_timer_cancel = None
-            self._tou_home_end_timer_key = None
-            _LOGGER.info("TOU window starting for schedule=%s — ending the home pre-conditioning bank on time", key[0])
-            # Issue #1113: a config-entry background task, cancelled with the entry on unload.
-            self._spawn(self._fire_tou_home_bank_end(key), background=True)
-
-        self._tou_home_end_timer_cancel = _call_later(self, delay, self._zone_scoped_sync(_tou_home_bank_end))
-        self._tou_home_end_timer_key = key
-
-    async def _fire_tou_home_bank_end(self, key: tuple) -> None:
-        """The Home/Guest bank ends at the cost window's start: write the band now (Issue #1405).
-
-        Runs the regular cycle's own classification pass (``apply_classification`` with the bank no longer owning the
-        setpoint), the same write the next 30-minute cycle would make, only on time. Writes nothing when the bank is
-        not what the thermostat holds (deferred by an override, door/window, nat-vent or fan, or already replaced):
-        whatever holds it is left alone and the regular cycle decides, as before. Suppressed during start-up
-        coalescing and when occupancy is no longer Home/Guest.
-        """
-        engine = self.automation_engine
-        c = self._current_classification
-        if engine is None or c is None or self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
-            return
-        if self._suppress_during_startup_coalescing("time-of-use bank end"):
-            return
-        previous = getattr(self, "_tou_phase_resolution", None)
-        if previous is None or (previous.schedule_id, previous.schedule_start, previous.mode) != key:
-            return
-        if not self._thermostat_holds_tou_bank(previous):
-            _LOGGER.info(
-                "TOU home bank end: the thermostat does not hold the bank (schedule=%s), nothing written", key[0]
-            )
-            return
-        self._resolve_tou_schedule_state()  # the window has started: phase NONE, the engine's bank window lapses
-        await self._reapply_classification_after_tou_change()
-        self._push_tou_bank_card_status()
-
-    # ── Issue #1984 (parts B and C): a "Lower" or "Off" high-cost period starts and ends on time ──────────────────────
-    # Occupant view: a schedule set to Lower heats the house 2.2 °C (4 °F) cooler from the period's start, and the
-    # normal range comes back at its end on time, not at the next 30-minute cycle. One precise timer for the next
-    # start or end of a high-cost period (only while a schedule has a non-Normal choice), and the 5-minute bank tick
-    # as the backstop. Both run the regular classification pass (``_reapply_classification_after_tou_change``), which
-    # writes the band through the engine's one choke point, so door / window pauses, overrides and the fans keep
-    # precedence exactly as for any band write.
-
-    _TOU_PEAK_TIMER_HORIZON = timedelta(hours=24)
-
-    def _cancel_tou_peak_timer(self) -> None:
-        """Cancel the high-cost period edge timer (getattr: partially built coordinators)."""
-        cancel = getattr(self, "_tou_peak_timer_cancel", None)
-        if cancel:
-            cancel()
-            _LOGGER.debug("TOU period edge timer cancelled")
-        self._tou_peak_timer_cancel = None
-        self._tou_peak_timer_key = None
-
-    def _sync_tou_peak_timer(self, now: datetime) -> None:
-        """Arm the one timer for the next start or end of a high-cost period, when any schedule that applies says
-        Lower (``scheduler.peak_edges``); cancel it otherwise. Re-armed from each resolve, so a restart, an edited
-        schedule or an enable entity is picked up at the next cycle. It only schedules: the write is
-        ``_fire_tou_peak_edge``."""
-        schedules = getattr(self, "_tou_kept_schedules", None) or ()
-        try:
-            edges = peak_edges(schedules, now, self._TOU_PEAK_TIMER_HORIZON) if schedules else ()
-        except Exception:  # noqa: BLE001 - no timer: the 5-minute tick still ends the period
-            edges = ()
-        if not edges:
-            self._cancel_tou_peak_timer()
-            return
-        at = edges[0]
-        if getattr(self, "_tou_peak_timer_key", None) == at:
-            return  # already armed for this edge
-        self._cancel_tou_peak_timer()
-        delay = (at - now).total_seconds()
-        if delay <= 0:
-            return
-
-        @callback
-        def _tou_peak_edge(_now: Any) -> None:
-            self._tou_peak_timer_cancel = None
-            self._tou_peak_timer_key = None
-            _LOGGER.info("TOU period edge reached at %s — re-checking the band for the high-cost period", at)
-            # Issue #1113: a config-entry background task, cancelled with the entry on unload.
-            self._spawn(self._fire_tou_peak_edge(), background=True)
-
-        self._tou_peak_timer_cancel = _call_later(self, delay, self._zone_scoped_sync(_tou_peak_edge))
-        self._tou_peak_timer_key = at
-        _LOGGER.debug("TOU period edge timer armed: at=%s (in %.0f s)", at, delay)
-
-    async def _fire_tou_peak_edge(self) -> None:
-        """A high-cost period starts or ends now: re-resolve and write the band when it changes (Issue #1984)."""
-        if self.automation_engine is None or self._current_classification is None:
-            return
-        if self._suppress_during_startup_coalescing("time-of-use period edge"):
-            return  # the coalesced first write applies the band of the moment
-        # The away / vacation bank's own end timer (#899) is due at this same instant when the period starts. The
-        # re-resolve below sees the period under way and cancels it, so its band write would be lost until the next
-        # cycle (the bank held up to 30 minutes into the high-cost period). Run it here instead, once.
-        av_start = getattr(self, "_tou_av_stop_timer_schedule_start", None)
-        av_due = isinstance(av_start, datetime) and av_start <= dt_util.now()
-        self._resolve_tou_schedule_state()  # re-arms the timer for the following edge
-        if av_due and getattr(self, "_tou_av_stop_timer_schedule_start", None) is None:
-            occ = self._occupancy_mode
-            if occ in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
-                _LOGGER.info("TOU period start: ending the away/vacation bank on time (schedule start %s)", av_start)
-                await self._fire_tou_av_window_start(occ)
-        await self._async_tou_peak_check(source="edge timer")
-        self._push_tou_bank_card_status()
-
-    def _tou_peak_band_pair(self) -> tuple[ComfortBand | None, ComfortBand | None]:
-        """(the band the engine would arm now, the band it last applied), for the period checks. Never raises."""
-        ae = self.automation_engine
-        c = self._current_classification
-        if ae is None or c is None:
-            return None, None
-        try:
-            expected = decide_sync(self, ae._resolved_comfort_band, c)
-        except Exception:  # noqa: BLE001
-            return None, None
-        last = getattr(ae, "_last_comfort_band", None)
-        return (expected if isinstance(expected, ComfortBand) else None), (
-            last if isinstance(last, ComfortBand) else None
-        )
-
-    async def _async_tou_peak_check(self, *, source: str) -> bool:
-        """Write the band now when a "Lower" or "Off" high-cost period started or ended since the band was last applied
-        (Issue #1984). Data-driven: the band the engine would arm now against the one it last applied, judged only on
-        the period (the lowered context and, inside a period, its edges), so nothing else ever triggers it. Once per
-        (period, band): a write the engine defers (a door / window pause, an override) is not retried every tick.
-        Returns True when it re-applied."""
-        expected, last = self._tou_peak_band_pair()
-        if expected is None:
-            return False
-        # Part C: a period set to Off (the band held at the safe temperature) counts the same as Lower.
-        lowered_now = expected.context in TOU_PEAK_BAND_CONTEXTS
-        lowered_last = last is not None and last.context in TOU_PEAK_BAND_CONTEXTS
-        if lowered_now == lowered_last and not (
-            lowered_now and last is not None and (expected.floor, expected.ceiling) != (last.floor, last.ceiling)
-        ):
-            return False
-        peak = self._tou_peak_now()
-        key = (peak.schedule_id, peak.start, peak.during, expected.floor, expected.ceiling, expected.context)
-        if getattr(self, "_tou_peak_reapplied_key", None) == key:
-            return False
-        self._tou_peak_reapplied_key = key
-        _LOGGER.info(
-            "TOU period band %s (%s): schedule=%s during=%s floor=%.1f ceiling=%.1f context=%s",
-            "applied" if lowered_now else "ended",
-            source,
-            peak.schedule_id,
-            peak.during,
-            expected.floor,
-            expected.ceiling,
-            expected.context,
-        )
-        await self._reapply_classification_after_tou_change()
-        return True
-
-    def _tou_precondition_push(
-        self, resolution: Any, is_away_vacation: bool, now: datetime
-    ) -> tuple[datetime | None, str | None]:
-        """Issue #1066 (review fix 1): the (until, mode) TOU precondition window to push to the engine.
-
-        STICKY: the scheduler recomputes the lead time every cycle (delta / rate * 1.3), and as the
-        house banks the lead shrinks faster than the time remaining, so the phase can fall back to
-        NONE for a cycle or more before the window opens. Dropping the engine's window then lets the
-        comfort-edge selector resume with the house banked near the opposite edge, flip the thermostat
-        (cool -> heat -> cool) and run the furnace. Once PRECONDITIONING has been seen for a key
-        (schedule_id, schedule_start, mode, away/vacation class) the same ``until`` (= schedule_start)
-        keeps being pushed while the phase is NONE, until it lapses at schedule_start. It is dropped
-        when the resolution disappears, or the schedule id / start / mode / occupancy class changes.
-        """
-        if (
-            resolution is None
-            or resolution.schedule_id is None
-            or resolution.schedule_start is None
-            or resolution.mode is None
-        ):
-            self._tou_precondition_sticky = None
-            return None, None
-        key = (resolution.schedule_id, resolution.schedule_start, resolution.mode, bool(is_away_vacation))
-        if resolution.phase == TOUPhase.PRECONDITIONING:
-            self._tou_precondition_sticky = key
-            return resolution.schedule_start, resolution.mode
-        if getattr(self, "_tou_precondition_sticky", None) == key:
-            try:
-                lapsed = not now < resolution.schedule_start
-            except TypeError:  # naive vs aware mix: treat the window as lapsed
-                lapsed = True
-            if not lapsed:
-                _LOGGER.debug(
-                    "TOU precondition window held: phase gap before window start (mode=%s start=%s)",
-                    resolution.mode,
-                    resolution.schedule_start,
-                )
-                return resolution.schedule_start, resolution.mode
-        self._tou_precondition_sticky = None
-        return None, None
-
-    def _sync_tou_away_vacation_state(self) -> None:
-        """Push this cycle's away/vacation TOU state to the automation engine and
-        (re)schedule the precise T_start guard timer (Issue #899).
-
-        Three responsibilities, all driven by ``self._tou_phase_resolution`` (already
-        resolved this cycle by ``_resolve_tou_schedule_state()``): live expansion state,
-        cycle-summary observability (snapshot/diff of existing runtime counters across one
-        window's active span), and the T_start guard timer.
-
-        1. **Live expansion state** — while ``now`` sits inside the resolved window itself
-           (``schedule_start <= now < window_end``), push ``expansion_f``/``schedule_id``/
-           ``target`` onto ``self.automation_engine`` so ANY call to
-           ``handle_occupancy_away()``/``handle_occupancy_vacation()`` this cycle or later
-           (the regular 30-min cycle, the T_start timer, or any other trigger) picks up the
-           currently active window's band expansion via
-           ``_apply_occupancy_away_vacation_decision()``. Zero outside an active window.
-        2. **The T_start guard timer** — while the resolution is ``PRECONDITIONING``
-           (before the window starts), ensures a precise ``async_call_later`` callback is
-           armed for the exact instant the window begins (fixing the up-to-30-minute gap a
-           plain reliance on the next regular cycle would leave — see the design plan's
-           "stop-before-TOU-starts guard" section). Re-scheduling is a no-op when a timer is
-           already armed for the same ``schedule_start`` (dedup via
-           ``self._tou_av_stop_timer_schedule_start``), and the timer is cancelled outright
-           whenever this cycle's resolution no longer calls for one (occupancy left away/
-           vacation, the schedule was removed, or the window already started).
-        """
-        resolution = self._tou_phase_resolution
-        occupancy_mode = self._occupancy_mode
-        is_away_vacation = occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
-        now = dt_util.now()
-
-        # --- Responsibility 1: live expansion state ---
-        window_active = is_away_vacation and resolution is not None and self._tou_window_in_progress(resolution, now)
-        if self.automation_engine is not None:
-            # Issue #1066 (F1): tell the engine whether a TOU precondition (banking toward the
-            # cost window) owns the thermostat, so the comfort-edge selector defers until the
-            # window starts instead of flipping the bank back. Home/Guest and Away/Vacation alike.
-            _bank_until, _bank_mode = self._tou_precondition_push(resolution, is_away_vacation, now)
-            if _bank_until is not None:
-                self.automation_engine.set_tou_precondition_window(_bank_until, _bank_mode)
-            else:
-                self.automation_engine.set_tou_precondition_window(None)
-            # Issue #1443: this coordinator owns the window; it reaches the engine in the facts passed in (decide).
-            if window_active:
-                self._tou_av_window = TouAvWindow(
-                    expansion_f=resolution.expansion_f or 0.0,
-                    schedule_id=resolution.schedule_id,
-                    precondition_target=resolution.target,
-                )
-            else:
-                self._tou_av_window = TOU_AV_INACTIVE
-
-        # --- Cycle-summary observability (Issue #899, Requirement 3): snapshot the
-        # existing hvac_runtime_minutes/fan-runtime counters when the window becomes
-        # active, diff them when it ends — no new runtime-tracking mechanism, just a
-        # diff of counters _flush_hvac_runtime()/_get_fan_runtime_minutes() already
-        # maintain. ``getattr`` with a default (not a plain attribute read): several tests
-        # partially-instantiate the coordinator via ``object.__new__()`` + bound methods,
-        # bypassing ``__init__`` — see ``_tou_precondition_window_tuple()``'s matching note.
-        # ---
-        _was_active = getattr(self, "_tou_av_window_was_active", False)
-        if window_active and not _was_active:
-            self._flush_hvac_runtime()
-            self._tou_av_cycle_start_hvac_runtime = (
-                self._today_record.hvac_runtime_minutes if self._today_record else 0.0
-            )
-            self._tou_av_cycle_start_fan_runtime = (
-                self.automation_engine._get_fan_runtime_minutes() if self.automation_engine else 0.0
-            )
-            self._tou_av_cycle_schedule_id = resolution.schedule_id if resolution else None
-            self._tou_av_cycle_capped_delta = self._tou_av_split_delta(resolution)
-        elif not window_active and _was_active:
-            self._flush_hvac_runtime()
-            _end_hvac = self._today_record.hvac_runtime_minutes if self._today_record else 0.0
-            _end_fan = self.automation_engine._get_fan_runtime_minutes() if self.automation_engine else 0.0
-            _hvac_delta = round(_end_hvac - (getattr(self, "_tou_av_cycle_start_hvac_runtime", None) or 0.0), 1)
-            _fan_delta = round(_end_fan - (getattr(self, "_tou_av_cycle_start_fan_runtime", None) or 0.0), 1)
-            _hvac_ran = _hvac_delta > 0.5
-            _cycle_schedule_id = getattr(self, "_tou_av_cycle_schedule_id", None)
-            _cycle_capped_delta = getattr(self, "_tou_av_cycle_capped_delta", None)
-            _LOGGER.info(
-                "TOU precondition cycle summary: schedule=%s capped_delta=%s hvac_ran_during_window=%s "
-                "precool_runtime_minutes=%.1f whf_runtime_minutes=%.1f",
-                _cycle_schedule_id,
-                _cycle_capped_delta,
-                _hvac_ran,
-                _hvac_delta,
-                _fan_delta,
-            )
-            self._emit_event(
-                "tou_precondition_cycle_summary",
-                {
-                    "schedule_id": _cycle_schedule_id,
-                    "capped_delta_f": _cycle_capped_delta,
-                    "precool_runtime_minutes": _hvac_delta,
-                    "whf_runtime_minutes": _fan_delta,
-                    "hvac_ran_during_window": _hvac_ran,
-                },
-            )
-            self._tou_av_cycle_start_hvac_runtime = None
-            self._tou_av_cycle_start_fan_runtime = None
-            self._tou_av_cycle_schedule_id = None
-            self._tou_av_cycle_capped_delta = None
-        self._tou_av_window_was_active = window_active
-
-        # Issue #1405: the Home/Guest bank's end gets the same precise timer.
-        self._sync_tou_home_end_timer(resolution, is_away_vacation, now)
-
-        # --- Responsibility 2: the T_start guard timer ---
-        wants_timer = (
-            is_away_vacation
-            and resolution is not None
-            and resolution.phase == TOUPhase.PRECONDITIONING
-            and resolution.schedule_start is not None
-        )
-        if not wants_timer:
-            self._cancel_tou_av_stop_timer()
-            return
-        if getattr(self, "_tou_av_stop_timer_schedule_start", None) == resolution.schedule_start:
-            return  # already armed for the correct instant
-        self._cancel_tou_av_stop_timer()
-        delay = (resolution.schedule_start - now).total_seconds()
-        if delay <= 0:
-            return  # window already started this instant — the regular cycle handles it
-
-        schedule_id = resolution.schedule_id
-        mode_at_schedule = occupancy_mode
-
-        @callback
-        def _tou_av_window_start(_now: Any) -> None:
-            self._tou_av_stop_timer_cancel = None
-            self._tou_av_stop_timer_schedule_start = None
-            _LOGGER.info(
-                "TOU window starting for schedule=%s — stopping away/vacation pre-conditioning precisely on time",
-                schedule_id,
-            )
-            self.hass.async_create_task(self._fire_tou_av_window_start(mode_at_schedule))
-
-        self._tou_av_stop_timer_cancel = _call_later(self, delay, self._zone_scoped_sync(_tou_av_window_start))
-        self._tou_av_stop_timer_schedule_start = resolution.schedule_start
-
-    async def _fire_tou_av_window_start(self, mode: str) -> None:
-        """T_start guard timer callback body (Issue #899) — invokes the EXISTING away/
-        vacation occupancy handler early, rather than a second, parallel way to write a
-        setpoint. One implementation of "apply the band," triggered either by this precise
-        timer or the regular 30-min cycle.
-        """
-        engine: AutomationEngine | None = self.automation_engine  # None on a partially built coordinator (tests)
-        if engine is None:
-            return
-        # Re-resolve so the live expansion state (Responsibility 1 above) reflects "window
-        # now active" before the handler reads it — this fires between regular cycles, so
-        # _resolve_tou_schedule_state() won't run again on its own until the next 30-min
-        # tick.
-        self._resolve_tou_schedule_state()
-        if mode == OCCUPANCY_VACATION:
-            await decide(self, self.automation_engine.handle_occupancy_vacation)
-        else:
-            await decide(self, self.automation_engine.handle_occupancy_away)
-        self._push_tou_bank_card_status()
 
     async def _async_occupancy_toggle_changed(self, event: Event) -> None:
         """Handle an occupancy toggle state change (Issue #1739: a change must hold for 60 s before it acts).
@@ -5361,11 +4740,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Leaving home
             self._occupancy_away_since = now
             # Issue #1984: until the away timer sets the house back, an arrival's usual temperatures stay
-            self._peak_arrivals().left(now + timedelta(minutes=away_delay_minutes(self.config)))
+            self.tou.left(now + timedelta(minutes=away_delay_minutes(self.config)))
         elif not was_present and is_present:
             # Cancel pending away setback timer
             self._cancel_occupancy_away_timer()
-            self._peak_arrivals().arrived(now)  # Issue #1984: before any band is resolved for the new occupancy
+            self.tou.arrived(now)  # Issue #1984: before any band is resolved for the new occupancy
             # Returning home
             if self._occupancy_away_since and self._today_record:
                 elapsed = seconds_since(self._occupancy_away_since, now=now) / 60.0
@@ -5394,7 +4773,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._timeline_shadow_run("occupancy")
 
         # Issue #1405: a Home/Guest bank's end timer never fires into another occupancy.
-        self._cancel_tou_home_end_timer()
+        self.tou.cancel_home_end()
 
         # Issue #1826: the welcome-home log line names the toggle whose confirmed change this is
         self.automation_engine.occupancy_trigger_entity = trigger_entity
@@ -5437,7 +4816,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 # Issue #899: occupancy left away/vacation — cancel any pending TOU T_start
                 # guard timer rather than leaving it to fire later against a mode it no longer
                 # applies to.
-                self._cancel_tou_av_stop_timer()
+                self.tou.cancel_away_start()
                 await self._run_occupancy_handler(new_mode)
         finally:
             self.automation_engine.occupancy_trigger_entity = None
@@ -6580,9 +5959,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             await self._do_startup_coalesce()
         self._refresh_thermal_model_cache()
         if c is not None:
-            self._resolve_tou_schedule_state()
+            self.tou.resolve()
             self._resolve_target_band_schedule()
-            await self._apply_tou_schedule()
+            await self.tou.async_apply_bank()
         self._check_stuck_grace()
         self._check_orphaned_grace()
         indoor = self._get_indoor_temp()
@@ -7123,8 +6502,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
             # Issue #786: resolve TOU schedule state before the ODE prediction executor
             # call below, which computes its own internal band (see
-            # _resolve_tou_schedule_state()'s docstring on why the ordering matters).
-            self._resolve_tou_schedule_state()
+            # tou.resolve()'s docstring on why the ordering matters).
+            self.tou.resolve()
             # Issue #514: resolve and cache this cycle's target-band schedule (same
             # timing reason as above) so the executor call below reuses the canonical
             # band instead of falling through to its own divergent internal recompute.
@@ -7146,7 +6525,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                         occupancy_mode=self._occupancy_mode,
                         classification=self._current_classification,
                         band_schedule=self._target_band_schedule,
-                        tou_precondition_window=self._tou_precondition_window_tuple(),
+                        tou_precondition_window=self.tou.bank_window(),
                         zone_service=_zone_service_of(self),
                         ventilation=self._ventilation_forecast(),  # Issue #1914
                     )
@@ -7197,7 +6576,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     self._current_classification,
                     predicted_indoor=self.control_predicted_indoor(),
                     indoor_temp=self._get_indoor_temp(),
-                    tou_bank_owns_setpoint=self._tou_bank_owns_setpoint(),
+                    tou_bank_owns_setpoint=self.tou.bank_owns_setpoint(),
                     nat_vent_cutoff=(getattr(self, "_nat_vent_plan", None) or {}).get("nat_vent_cutoff"),
                     nat_vent_cutoff_already_reached=bool(
                         (getattr(self, "_nat_vent_plan", None) or {}).get("nat_vent_cutoff_already_reached", False)
@@ -7209,7 +6588,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # pre-conditioning window is active, drive the banking setpoint. Runs after
             # apply_classification() regardless of which branch above ran it, so
             # self._current_classification is always fresh.
-            await self._apply_tou_schedule()
+            await self.tou.async_apply_bank()
 
             # Reset startup retry state on success (Issue #1337: a real fetch, not the kept forecast)
             if forecast.from_kept_forecast is not True and self._startup_retries_remaining < 5:
@@ -10764,7 +10143,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         ):
             if start is not None and end is not None:
                 opportunity.append((start, end))
-        tou = getattr(self, "_tou_phase_resolution", None)
+        tou = self.tou.phase
         tou_ok = tou is not None and getattr(tou, "precondition_start", None) is not None
         reading = self._get_indoor_temp_with_provenance()
         # Issue #1230 R6 (X6): the plan list's window periods are judged on the PRIMARY engine's rates, exactly as the
@@ -10773,7 +10152,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # It never reads v3's learned rates behind a v4 primary's back (O3), so every surface tells one story.
         model = dict(self.control_thermal_model(dict(self._thermal_model or {})) or {})
         band_schedule = self._target_band_schedule
-        tou_window = self._tou_precondition_window_tuple()
+        tou_window = self.tou.bank_window()
         config = self.config
         occupancy = self._occupancy_mode
         thermal_model = model
@@ -10923,7 +10302,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             sleep_gap_f=self._sleep_gap_f(reading.primary_value, sleep_entity),
             primary_sensor_label="thermostat",
             band_at=band_resolver_for(
-                c, self.config, self.emitter.early_stop_until, hold_at=self._hold_at(), peak_at=self._tou_peak_now
+                c, self.config, self.emitter.early_stop_until, hold_at=self._hold_at(), peak_at=self.tou.peak_at
             ),
             occupancy_mode=self._occupancy_mode,
             day_modes=day_modes,
@@ -10950,7 +10329,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1984: the "Lower" high-cost periods ahead (the band during them comes from band_at)
             tou_peaks=tuple(
                 (p.start, p.end)
-                for p in self._tou_peak_windows(now, timedelta(hours=48))
+                for p in self.tou.peak_windows(now, timedelta(hours=48))
                 if p.start is not None and p.end is not None
             ),
             comfort_periods=self.comfort_period_windows(now, timedelta(hours=48)),  # Issue #2004
@@ -11920,7 +11299,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     self.config,
                     self.emitter.early_stop_until,
                     hold_at=self._hold_at(),
-                    peak_at=self._tou_peak_now,
+                    peak_at=self.tou.peak_at,
                 ),
                 occupancy_mode=self._occupancy_mode,
                 hold=hold,
@@ -12255,8 +11634,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             now,
             hourly_forecast=getattr(self, "_hourly_forecast_temps", None),
             outdoor_history=getattr(self, "_outdoor_temp_history", None),
-            tou_av=getattr(self, "_tou_av_window", None),
-            tou_peak=self._tou_peak_now(now),  # Issue #1984: the high-cost period's "during the period" choice
+            tou_av=self.tou.away_window,
+            tou_peak=self.tou.peak_at(now),  # Issue #1984: the high-cost period's "during the period" choice
             # Issue #1690: the filtered dew points and the humid latches (no decision reads them yet).
             indoor_dew_point_f=getattr(indoor, "dp_f", None),
             outdoor_dew_point_f=getattr(outdoor, "dp_f", None),
@@ -12409,7 +11788,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 occupancy_mode=self._occupancy_mode,
                 classification=self._current_classification,
                 band_schedule=self._target_band_schedule,
-                tou_precondition_window=self._tou_precondition_window_tuple(),
+                tou_precondition_window=self.tou.bank_window(),
                 zone_service=_zone_service_of(self),
             )
         )
@@ -13492,10 +12871,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 thermal_model.get("cooling_rate_f_per_hour"),
             )
             # Issue #786: refresh TOU schedule state before this executor call, same
-            # ordering reason as the main update cycle (_resolve_tou_schedule_state()'s
+            # ordering reason as the main update cycle (tou.resolve()'s
             # docstring) — this path recomputes classification/thermal_model locally above,
             # so re-resolving here keeps the ODE curve's TOU override in sync with them.
-            self._resolve_tou_schedule_state()
+            self.tou.resolve()
             # Issue #514: resolve and cache this cycle's target-band schedule, same reason —
             # closes the divergence where this call site previously fell through to
             # _build_predicted_indoor_future()'s own internal (not-identical) band recompute.
@@ -13516,7 +12895,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                         occupancy_mode=self._occupancy_mode,
                         band_schedule=self._target_band_schedule,
                         classification=classification,
-                        tou_precondition_window=self._tou_precondition_window_tuple(),
+                        tou_precondition_window=self.tou.bank_window(),
                         zone_service=_zone_service_of(self),
                         ventilation=self._ventilation_forecast(),  # Issue #1914
                     )
@@ -13639,250 +13018,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._release_held_schedule_times(CONF_SLEEP_TIME)  # Issue #890: a wake-up time held since this morning
         await decide(self, self.automation_engine.handle_bedtime)
 
-    def _resolve_tou_schedule_state(self) -> None:
-        """Resolve TOU cost-period schedule state for this cycle (Issue #786) — cheap,
-        pure (no HVAC writes), cached on ``self._tou_phase_resolution``/
-        ``_tou_active_cost_resolution``.
-
-        Called EARLY in ``_async_update_data_impl()`` — right after the classification/
-        thermal-model refresh but BEFORE the ODE prediction executor call — so that when
-        that executor call computes its own internal band (it doesn't receive a
-        pre-computed ``band_schedule``, see ``_build_predicted_indoor_future()``'s
-        docstring), it sees THIS cycle's fresh resolution rather than last cycle's stale
-        one. ``get_chart_data()`` reuses the same cached value later in the cycle.
-        Actually acting on a ``PRECONDITIONING`` result happens later, in
-        ``_apply_tou_schedule()``, after ``apply_classification()`` has run (so the
-        pre-conditioning setpoint is the final word for the thermostat that cycle, not the
-        day's normal comfort-band edge).
-        """
-        raw_schedules = self.config.get("schedules") or []
-        if not raw_schedules or self._current_classification is None:
-            self._tou_kept_schedules = ()  # Issue #1984: no schedule applies, so no high-cost period adjusts the band
-            self._cancel_tou_peak_timer()
-            self._tou_phase_resolution = None
-            self._tou_av_frozen = None
-            self._tou_active_cost_resolution = None
-            self._tou_active_window_notified = False
-            self._sync_tou_away_vacation_state()
-            return
-
-        schedules = self._stored_schedules(raw_schedules)
-        now = dt_util.now()
-        # Issues #1558/#1565: the one filter. Every resolver below, the chart, Status and the Activity record read
-        # only the schedules that apply; the skipped ones are resolved separately, for display only.
-        _filter = filter_schedules(schedules, self._tou_condition_state, self._current_classification.hvac_mode)
-        self._tou_schedule_filter = _filter
-        self._log_tou_schedule_filter(_filter)
-        schedules = list(_filter.kept)
-        # Issue #1984 (part B): the schedules that apply, for the "during the period" reader (_tou_peak_now).
-        self._tou_kept_schedules = tuple(schedules)
-        self._tou_skipped_resolution = (
-            resolve_active_schedules([s for s, _reason in _filter.skipped], now) if _filter.skipped else None
-        )
-        self._tou_active_cost_resolution = resolve_active_schedules(schedules, now)
-        # Issue #1230 R6b: the bank's lead time (and the away/vacation depth) read the PRIMARY engine's rates.
-        thermal_model = self.control_thermal_model(self._thermal_model if self.automation_engine else None)
-        # Issue #1517: and, on a primary with its own house model, that model (thermal mass, sun) for the lead time.
-        _stepper = self.control_house_stepper()
-        if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
-            # Issue #899: split-delta precool/preheat + temporary band expansion, instead
-            # of resolve_tou_phase()'s Home/Guest "bank to the comfort-band edge" behavior.
-            # Issue #1410 (C23): on the thermostat's step, frozen for the window.
-            self._tou_phase_resolution = resolve_tou_away_vacation_phase(
-                schedules,
-                now,
-                self._get_indoor_temp(),
-                self._last_outdoor_temp,
-                self._current_classification.hvac_mode,
-                thermal_model,
-                self.config,
-                self._occupancy_mode,
-                target_temp_step=self._thermostat_target_temp_step(),
-                frozen=getattr(self, "_tou_av_frozen", None),
-                outdoor_at=self._outdoor_forecast_at,
-                house_stepper=_stepper,
-            )
-            self._freeze_tou_av_split(self._tou_phase_resolution, now)
-        else:
-            self._tou_av_frozen = None  # Issue #1410: an occupancy change ends the frozen Away/Vacation split
-            self._tou_phase_resolution = resolve_tou_phase(
-                schedules,
-                now,
-                self._get_indoor_temp(),
-                self._current_classification.hvac_mode,
-                thermal_model,
-                self.config,
-                outdoor_at=self._outdoor_forecast_at,
-                house_stepper=_stepper,
-            )
-        if arrival_span(self.config) is not None:
-            self._tou_phase_resolution = None  # Issue #1981: the empty house is kept as if somebody were home
-        self._sync_tou_away_vacation_state()
-        self._maybe_emit_tou_active_window_event()
-        self._note_tou_bank_limit(self._tou_phase_resolution)
-        self._sync_tou_peak_timer(now)  # Issue #1984: the next start / end of a "Lower" (or "Off") high-cost period
-
-    def _note_tou_bank_limit(self, res: Any) -> None:
-        """Issue #1984: log and record, once per bank, that a schedule's pre-heat / pre-cool limit shaped it.
-
-        Occupant view: the Activity record says "Pre-heat before the high-cost period limited by the schedule" with the
-        target, or, when the limit is at or below the heating temperature in force at the period start, "no pre-heat:
-        the limit set on the schedule is at or below the heating temperature", so a bank that is smaller than the
-        comfort range (or absent) is explained. Noted when the bank is resolved (it can be before the bank opens)."""
-        if res is None or getattr(res, "limited", False) is not True or res.schedule_id is None:
-            return
-        skipped = res.target is None
-        key = (res.schedule_id, res.schedule_start, res.mode, skipped, res.target, self._occupancy_mode)
-        if key == getattr(self, "_tou_limit_noted", None):
-            return
-        self._tou_limit_noted = key
-        if skipped:
-            _LOGGER.info(
-                "TOU bank skipped: %s limit at or %s the %s edge (schedule=%s, mode=%s, limit_f=%.1f, start=%s)",
-                "pre-heat" if res.mode == "heat" else "pre-cool",
-                "below" if res.mode == "heat" else "above",
-                "heating" if res.mode == "heat" else "cooling",
-                res.schedule_id,
-                res.mode,
-                res.limit_f,
-                res.schedule_start,
-            )
-        else:
-            _LOGGER.info(
-                "TOU bank limited: target capped by the schedule's %s limit (schedule=%s, mode=%s, target_f=%.1f, "
-                "start=%s)",
-                "pre-heat" if res.mode == "heat" else "pre-cool",
-                res.schedule_id,
-                res.mode,
-                res.target,
-                res.schedule_start,
-            )
-        self._emit_event(
-            "tou_bank_limited",
-            {
-                "schedule_id": res.schedule_id,
-                "mode": res.mode,
-                "limit_f": res.limit_f,
-                "target": res.target,
-                "skipped": skipped,
-                "start": res.schedule_start.isoformat() if isinstance(res.schedule_start, datetime) else None,
-            },
-        )
-
-    def _tou_peak_now(self, at: datetime | None = None) -> TouPeak:
-        """The high-cost period in force at ``at`` (default now) and what its schedule does during it (Issue #1984,
-        part B): ``scheduler.peak_at`` over the schedules that apply this cycle (``filter_schedules().kept``, so a
-        skipped schedule never adjusts the band). ``TOU_PEAK_NONE`` outside a period or for a Normal one. Read live at
-        each call, so the edge timer that fires at the start or end sees the new answer at once. Never raises."""
-        schedules = getattr(self, "_tou_kept_schedules", None) or ()
-        if not schedules:
-            return TOU_PEAK_NONE
-        try:
-            return self._peak_arrivals().peak_at(schedules, at if at is not None else dt_util.now())
-        except Exception:  # noqa: BLE001 - a bad schedule never breaks a decision: the band as usual
-            _LOGGER.debug("TOU period reader failed", exc_info=True)
-            return TOU_PEAK_NONE
-
     def _peak_arrivals(self) -> PeakArrival:
         """Whether someone came home during a high-cost period (Issue #1984; created on first use)."""
         arrivals = self.__dict__.setdefault("_peak_arrival", PeakArrival())
         return arrivals if isinstance(arrivals, PeakArrival) else PeakArrival()
-
-    def _tou_peak_relaxed(self) -> TouPeak | None:
-        """The high-cost period in force that is back to the usual temperatures because someone came home (Issue #1984),
-        or None: what Status and the assistant say. Never raises."""
-        try:
-            return self._peak_arrivals().relaxed_peak(getattr(self, "_tou_kept_schedules", None) or (), dt_util.now())
-        except Exception:  # noqa: BLE001
-            return None
-
-    def _tou_peak_windows(self, now: datetime, horizon: timedelta) -> tuple[TouPeak, ...]:
-        """The non-Normal high-cost periods under way or starting within ``horizon`` (Issue #1984): the plan's steps
-        and the chart's band. Never raises."""
-        schedules = getattr(self, "_tou_kept_schedules", None) or ()
-        if not schedules:
-            return ()
-        try:
-            return self._peak_arrivals().windows(schedules, now, horizon)
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("TOU period windows unavailable", exc_info=True)
-            return ()
-
-    def high_cost_hours_ahead(self) -> dict[str, Any] | None:
-        """Issue #2098: the high-cost periods under way or coming in the next week, for the assistant. ``periods``:
-        ``(start, end)`` in time order; ``typed_backup``: a schedule's source of hours cannot be read, so its typed days
-        and times apply. None when no high-cost schedule applies now. Read-only."""
-        kept = [s for s in getattr(self, "_tou_kept_schedules", None) or () if s.cost_tag == COST_TAG_HIGH]
-        if not kept:
-            return None
-        return {
-            "periods": [
-                (dt_util.as_local(start), dt_util.as_local(end))
-                for start, end in coming_high_periods(kept, dt_util.now(), HIGH_COST_HOURS_AHEAD)
-            ],
-            "from_entity": any(s.hours is not None for s in kept),
-            "typed_backup": any(s.hours_entity and s.hours is None for s in kept),
-        }
-
-    def _stored_schedules(self, raw_schedules: list[Any]) -> list[Schedule]:
-        """The stored schedules as ``Schedule`` objects (Issues #1558/#1565: tolerant of fields this build lacks).
-
-        A record that cannot be read (a required field missing) is left out with a WARNING once per set of
-        unreadable records, instead of failing the whole update cycle the way ``Schedule(**stored)`` did.
-        """
-        out: list[Schedule] = []
-        unreadable: list[Any] = []
-        watch = getattr(self, "_tou_hours_watch", None)
-        for raw in raw_schedules:
-            schedule = schedule_from_dict(raw)
-            if schedule is None:
-                unreadable.append(raw.get("id") if isinstance(raw, dict) else repr(raw)[:40])
-            else:
-                if schedule.hours_entity and watch is not None:  # Issue #891
-                    schedule = replace(schedule, hours=watch.hours(schedule.hours_entity))
-                out.append(schedule)
-        key = tuple(unreadable)
-        if key != getattr(self, "_tou_unreadable_logged", None):
-            self._tou_unreadable_logged = key
-            if unreadable:
-                _LOGGER.warning("TOU schedule skipped: stored record unreadable (a required field is missing): %s", key)
-        return out
-
-    def _tou_condition_state(self, entity_id: str) -> str | None:
-        """Issue #1565: a schedule's enable entity's state (None when the entity does not exist). Read-only."""
-        state = self.hass.states.get(entity_id)
-        return state.state if state is not None else None
-
-    def _log_tou_schedule_filter(self, schedule_filter: Any) -> None:
-        """Issues #1558/#1565: log the schedules skipped and failed open, once each time that set changes."""
-        names = {s.id: s.name for s in (*schedule_filter.kept, *(s for s, _r in schedule_filter.skipped))}
-        key = (
-            tuple((s.id, reason) for s, reason in schedule_filter.skipped),
-            tuple(schedule_filter.failed_open),
-        )
-        if key == getattr(self, "_tou_filter_logged", None):
-            return
-        self._tou_filter_logged = key
-        for schedule, reason in schedule_filter.skipped:
-            _LOGGER.info(
-                "TOU schedule skipped: schedule=%s reason=%s (%s) entity=%s state=%s",
-                schedule.name,
-                reason,
-                schedule_skip_sentence(reason),
-                schedule.condition_entity,
-                self._tou_condition_state(schedule.condition_entity) if schedule.condition_entity else None,
-            )
-        for schedule_id in schedule_filter.failed_open:
-            entity = next((s.condition_entity for s in schedule_filter.kept if s.id == schedule_id), None)
-            _LOGGER.warning(
-                "TOU schedule condition unreadable: schedule=%s entity=%s state=%s -- the schedule still applies "
-                "(fails open)",
-                names.get(schedule_id, schedule_id),
-                entity,
-                self._tou_condition_state(entity) if entity else None,
-            )
-        if not schedule_filter.skipped and not schedule_filter.failed_open:
-            _LOGGER.info("TOU schedules: every configured schedule applies")
 
     def _outdoor_forecast_at(self, when: datetime) -> float | None:
         """Outdoor temperature expected at ``when`` (Issue #1517): the hourly forecast there when it reaches that
@@ -13902,180 +13041,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return None
         attrs = getattr(cs, "attributes", None)
         return attrs.get("target_temp_step") if isinstance(attrs, dict) else None
-
-    @staticmethod
-    def _tou_av_split_delta(res: Any) -> float | None:
-        """The split the thermostat is told, depth + widening (Issue #1410: both on the step, so no longer exactly
-        2 x ``expansion_f``); the setback edge is ``split_key[5]``. Falls back to 2 x ``expansion_f``."""
-        if res is None:
-            return None
-        key = getattr(res, "split_key", None)
-        if isinstance(key, tuple) and res.target is not None:
-            return round(abs(float(res.target) - float(key[5])) + float(res.expansion_f or 0.0), 4)
-        if isinstance(key, tuple) and getattr(res, "limited", False) is True:
-            return round(float(res.expansion_f or 0.0), 4)  # Issue #1984: no bank (the limit), the widening only
-        return 2.0 * (res.expansion_f or 0.0)
-
-    def _freeze_tou_av_split(self, res: Any, now: datetime) -> None:
-        """Keep the Away/Vacation split once its bank window opens (Issue #1410, decision C23).
-
-        Occupant view: the empty house is told one bank value for the whole pre-cool/pre-heat and one widened edge
-        for the whole high-cost period, not a value that creeps every cycle as the indoor reading moves. Freezes the
-        first resolution with ``precondition_start <= now < window_end``; ``resolve_tou_away_vacation_phase()``
-        reuses it while its ``split_key`` matches (same schedule, window, mode, occupancy, setback edge, step and
-        unit). Outside a window, or when the key changes, the freeze is dropped and the next window re-derives.
-        """
-        key = getattr(res, "split_key", None)
-        if res is None or not isinstance(key, tuple) or res.precondition_start is None or res.window_end is None:
-            self._tou_av_frozen = None
-            return
-        try:
-            in_window = res.precondition_start <= now < res.window_end
-        except TypeError:  # naive vs aware mix: do not freeze
-            in_window = False
-        if not in_window:
-            self._tou_av_frozen = None
-            return
-        if res.frozen is True:
-            return
-        self._tou_av_frozen = res
-        _LOGGER.info(
-            "Away/vacation TOU split frozen for window (schedule=%s, mode=%s): target %s, widening %s until %s",
-            res.schedule_id,
-            res.mode,
-            res.target,
-            res.expansion_f,
-            res.window_end,
-        )
-
-    def _maybe_emit_tou_active_window_event(self) -> None:
-        """Investigation D / Phase 3d: a configured TOU schedule can silently do nothing
-        with zero visibility — the live-instance finding. A ``cost_tag="high"`` window
-        covering `now` previously left no trace anywhere: the Status card only ever
-        showed TOU text during ``PRECONDITIONING`` (never the active window itself, and
-        never on a day where the classification ruled out banking entirely), and the
-        Activity Record had no ``tou_*`` event of any kind for a day like that. This emits
-        a deduped ``tou_schedule_window_active`` event once per window-becomes-active
-        transition (``self._tou_active_window_notified`` guards re-firing every cycle
-        while the same window stays active), carrying whether pre-conditioning was
-        actually possible for this window (``hvac_mode`` in ``heat``/``cool`` at
-        activation) — so the record shows *why* nothing else happened on an off/windows
-        day, rather than showing nothing at all. INFO-level logging on the same
-        transition, matching this project's Observability Requirements.
-        """
-        resolution = self._tou_active_cost_resolution
-        skipped = getattr(self, "_tou_skipped_resolution", None)
-        applied = resolution is not None and resolution.cost_tag == COST_TAG_HIGH
-        # Issues #1558/#1565: a window whose every covering schedule is skipped is recorded too, with why.
-        shown = resolution if applied else skipped
-        if shown is None or shown.cost_tag != COST_TAG_HIGH:
-            self._tou_active_window_notified = False
-            return
-        # Keyed on the covering schedules AND whether they apply, so a window that goes from skipped to applying
-        # (the enable entity turns on mid-window) is recorded again.
-        # Only the HIGH schedules covering now: a low-tag schedule starting or ending mid-period is not a new period.
-        tags = {
-            s.id: s.cost_tag
-            for s in (
-                *(getattr(self._tou_schedule_filter, "kept", None) or ()),
-                *(s for s, _r in (getattr(self._tou_schedule_filter, "skipped", None) or ())),
-            )
-        }
-        key = (tuple(i for i in shown.active_schedule_ids if tags.get(i, COST_TAG_HIGH) == COST_TAG_HIGH), applied)
-        if self._tou_active_window_notified == key:
-            return
-        self._tou_active_window_notified = key
-        mode = self._current_classification.hvac_mode if self._current_classification else None
-        preconditioned = applied and mode in ("heat", "cool")
-        reasons = {
-            s.id: (reason, s.condition_entity)
-            for s, reason in (getattr(self._tou_schedule_filter, "skipped", None) or ())
-            if s.id in shown.active_schedule_ids
-        }
-        _LOGGER.info(
-            "TOU schedule window active: schedule_ids=%s applied=%s preconditioned=%s hvac_mode=%s skipped=%s",
-            shown.active_schedule_ids,
-            applied,
-            preconditioned,
-            mode,
-            {k: v[0] for k, v in reasons.items()} if not applied else {},
-        )
-        payload: dict[str, Any] = {
-            "active_schedule_ids": list(shown.active_schedule_ids),
-            "preconditioned": preconditioned,
-            "hvac_mode": mode,
-        }
-        if not applied:
-            payload["skipped"] = [
-                {"schedule_id": sid, "reason": reason, "entity": entity} for sid, (reason, entity) in reasons.items()
-            ]
-        self._emit_event("tou_schedule_window_active", payload)
-
-    def _tou_bank_owns_setpoint(self) -> bool:
-        """Issue #1393/#1395: this cycle's resolved time-of-use phase is ``PRECONDITIONING`` (Home/Guest bank, or the
-        Away/Vacation split-delta bank), so ``_apply_tou_schedule()`` writes the bank target right after
-        ``apply_classification()`` and that pass must not write a band edge first."""
-        resolution = getattr(self, "_tou_phase_resolution", None)
-        if not (resolution is not None and resolution.phase == TOUPhase.PRECONDITIONING):
-            return False
-        # Issue #1699: a bank in a family the zone cannot use now is suppressed, so it owns nothing and the band pass
-        # must write the band edge (otherwise nothing is written for the whole pre-conditioning window).
-        return self._tou_bank_family_allowed(getattr(resolution, "mode", None))
-
-    def _tou_bank_family_allowed(self, mode: Any) -> bool:
-        """Issue #1699: the engine allows a bank in ``mode``'s family now (no lockout / season / missing equipment)."""
-        engine = getattr(self, "automation_engine", None)
-        fn = getattr(engine, "_zone_bank_allowed", None) if engine is not None else None
-        if fn is None:
-            return True
-        try:
-            return fn(mode) is not False
-        except Exception:  # noqa: BLE001 - never lose the bank to a capability fault
-            return True
-
-    def _tou_bank_in_force(self, now: datetime) -> Any | None:
-        """CONTROL (Issues #1404/#1409): this cycle's time-of-use resolution when its bank owns the thermostat at
-        ``now``, else None. Owns = the phase is ``PRECONDITIONING`` with a heat/cool target, ``now`` is inside
-        ``[precondition_start, schedule_start)``, and the bank gates pass (``AutomationEngine.tou_bank_gates_pass()``:
-        no unconfirmed or confirmed manual change, door/window pause, nat-vent or whole-house fan, settled-open sensor,
-        blower session). Read-only. The occupancy-change bank write (``_occupancy_bank_write``) and the display
-        resolver (``_active_tou_bank`` -> ``current_hold``) both read it; display reads control, never the reverse."""
-        res = getattr(self, "_tou_phase_resolution", None)
-        if (
-            res is None
-            or res.phase != TOUPhase.PRECONDITIONING
-            or res.target is None
-            or res.mode not in ("cool", "heat")
-            or res.schedule_start is None
-            or res.precondition_start is None
-        ):
-            return None
-        try:
-            if not res.precondition_start <= now < res.schedule_start:
-                return None
-        except TypeError:  # naive vs aware mix: do not guess
-            return None
-        ae = self.automation_engine
-        if ae is None or not ae.tou_bank_gates_pass():
-            return None
-        if not self._tou_bank_family_allowed(res.mode):
-            return None  # Issue #1699: suppressed (lockout / season / equipment): the schedule band holds
-        return res
-
-    def _active_tou_bank(self, now: datetime) -> TouBankHold | None:
-        """DISPLAY: the bank that owns the thermostat at ``now`` as a ``TouBankHold`` (Issue #1404), or None; read
-        from the control source ``_tou_bank_in_force()``."""
-        res = self._tou_bank_in_force(now)
-        if res is None:
-            return None
-        period_end = res.window_end if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION) else None
-        return TouBankHold(
-            target=float(res.target),
-            mode=str(res.mode),
-            ends=res.schedule_start,
-            schedule_id=res.schedule_id,
-            period_end=period_end,
-        )
 
     def current_hold(self, now: datetime | None = None) -> CurrentHold | None:
         """What the house is held to right now: the ONE display resolver every surface reads (Issue #1404).
@@ -14101,7 +13066,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 now = dt_util.now()
             occ = self._occupancy_mode
             schedule = decide_sync(self, ae._resolved_comfort_band, c)
-            bank = self._active_tou_bank(now)
+            bank = self.tou.bank_hold(now)
             if bank is None:
                 fire = ae.fireplace_hold_active() is True  # Issue #1545: ``schedule`` is already the fire hold
                 return CurrentHold(
@@ -14113,7 +13078,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     safety_hold=self._engine_safety_hold_now(now),  # Issue #1985
                     linked=self._linked_note(),  # Issue #1986
                 )
-            res = self._tou_phase_resolution
+            res = self.tou.phase
             away = occ in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
             after = self._band_at_period_start(c, bank.ends, float(res.expansion_f or 0.0) if away else 0.0)
             return CurrentHold(
@@ -14139,7 +13104,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             now=at,
             tou_expansion_f=expansion_f,
             safety_hold=self._engine_planned_safety_hold(occ, at),
-            tou_peak=self._tou_peak_now(at),
+            tou_peak=self.tou.peak_at(at),
         )
 
     def _linked_note(self) -> tuple[str, dict[str, Any]] | None:
@@ -14194,7 +13159,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _lang = i18n.hass_language(getattr(self, "hass", None))
         _text_msg = hold_sentence_msg(hold, unit)
         _after_msg = hold_after_msg(hold, unit)
-        _res = getattr(self, "_tou_phase_resolution", None)
+        _res = self.tou.phase
         return {
             "kind": "tou_bank",
             "mode": hold.bank.mode,
@@ -14227,21 +13192,21 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         bank (cool 77) five minutes later, which can stop and restart the AC; coming home during an Away pre-heat
         wrote heat 68 then heat 76. Now the bank for the new occupancy is written once. Uses the bank's own gates:
         nothing is claimed during start-up coalescing, outside the bank window, or when an override, door/window pause,
-        nat-vent or whole-house fan would defer the bank (``_tou_bank_in_force``: ``tou_bank_gates_pass``); the bank
-        write itself re-checks them (``_apply_tou_schedule``). A write counts only when the thermostat accepted it
-        (EXECUTED or UNCONFIRMED, the test ``_apply_tou_schedule`` uses for ``_tou_bank_written``); a failed or
+        nat-vent or whole-house fan would defer the bank (``tou.bank_in_force``: ``tou_bank_gates_pass``); the bank
+        write itself re-checks them (``tou.async_apply_bank``). A write counts only when the thermostat accepted it
+        (EXECUTED or UNCONFIRMED, the test ``tou.async_apply_bank`` uses for the bank it remembers); a failed or
         rejected write returns None so the caller still writes the band, instead of leaving the old occupancy's bank
         on until the bank check.
         """
         ae = self.automation_engine
         if ae is None or self._current_classification is None or self._startup_coalesce_active:
             return None
-        self._resolve_tou_schedule_state()  # the resolution for the NEW occupancy
-        res = self._tou_bank_in_force(dt_util.now())  # control source: the bank's own window and gates
+        self.tou.resolve()  # the resolution for the NEW occupancy
+        res = self.tou.bank_in_force(dt_util.now())  # control source: the bank's own window and gates
         if res is None:
             return None
         before = ae._hvac_write_record
-        await self._apply_tou_schedule()
+        await self.tou.async_apply_bank()
         record = ae._hvac_write_record
         if record is before or getattr(record, "result", None) not in (
             HvacCommandResult.EXECUTED,
@@ -14261,9 +13226,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         }.get(mode, ae.handle_occupancy_home)
         ae._occupancy_bank_write = self._occupancy_bank_write
         if mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):  # Issue #1984: the schedule's own choice is back
-            self._peak_arrivals().left()
+            self.tou.left()
         else:
-            self._peak_arrivals().arrived(dt_util.now())
+            self.tou.arrived(dt_util.now())
         # Issue #1985: off with a restart is decided from the room now, before the handler plans with it
         _step = getattr(ae, "step_away_restart", None)
         if (
@@ -14276,8 +13241,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             await handler()
         # Issue #1984: home again before the setback was ever applied, the restore above has nothing to write; a period
         # an arrival relaxed still goes to the usual temperatures now. No change of the period's band: nothing is sent.
-        if self._tou_peak_relaxed() is not None:
-            await self._async_tou_peak_check(source="arrival")
+        if self.tou.relaxed_peak() is not None:
+            await self.tou.async_check_period(source="arrival")
         # Issue #1985: a thermostat set to Off while nobody is home (or back from Off) is re-routed now, also when the
         # handler's write was deferred (a door open, an override pending); no change of holds: nothing is sent.
         _sync = getattr(ae, "sync_away_off_holds", None)
@@ -14331,207 +13296,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a chart row must never break an occupancy change
             _LOGGER.debug("chart_log: occupancy row not written (%s)", event, exc_info=True)
 
-    async def _apply_tou_schedule(self) -> None:
-        """Act on ``self._tou_phase_resolution`` (resolved earlier this cycle by
-        ``_resolve_tou_schedule_state()``) — drives the banking setpoint if a
-        pre-conditioning window is currently active (Issue #786).
-        """
-        resolution = self._tou_phase_resolution
-        if resolution is not None and resolution.phase == TOUPhase.PRECONDITIONING:
-            engine = self.automation_engine
-            _record_before = engine._hvac_write_record
-            if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
-                # Issue #899: split-delta precool/preheat, bypassing the Issue #85
-                # occupancy-redirect safety net (this call site already IS the
-                # occupancy-aware away/vacation path — see
-                # apply_tou_away_vacation_precondition()'s own docstring).
-                await decide(
-                    self,
-                    engine.apply_tou_away_vacation_precondition,
-                    self._current_classification,
-                    resolution.target,
-                    resolution.schedule_id,
-                    resolution.mode,
-                )
-            else:
-                await decide(
-                    self,
-                    engine.apply_tou_precondition,
-                    self._current_classification,
-                    resolution.target,
-                    resolution.schedule_id,
-                )
-            # Issue #1395: remember a bank write the thermostat accepted, for a device whose state shows neither a
-            # single setpoint nor a range (see _thermostat_holds_tou_bank()).
-            _record = engine._hvac_write_record
-            if _record is not _record_before and _record.result in (
-                HvacCommandResult.EXECUTED,
-                HvacCommandResult.UNCONFIRMED,
-            ):
-                self._tou_bank_written = (resolution.schedule_id, resolution.schedule_start)
-
-    def _thermostat_holds_tou_bank(self, resolution: Any) -> bool:
-        """The thermostat holds the bank target in the bank's mode (Issue #1395).
-
-        Three kinds of device, read in this order: a single setpoint (``temperature``) in the bank's mode; a range-only
-        device (``target_temp_low``/``target_temp_high``, no single setpoint) whose edge for the bank's mode (cool is
-        the high edge, heat the low edge) is at the target while it is in the bank's mode or a range mode; a device
-        that reports neither, for which the answer is whether OUR last bank write in this window was accepted, so it is
-        written once rather than every five minutes. Unreadable counts as not held.
-        """
-        cs = self.hass.states.get(self._control_climate_entity())
-        if cs is None or resolution.target is None:
-            return False
-        unit = self.config.get("temp_unit", "fahrenheit")
-        target = float(resolution.target)
-        # Issue #1838 review: while the remote-sensor loop (or humid overcool) holds an adjustment, the thermostat is
-        # set to target +/- that adjustment; "holds the bank" means holds what CA commanded for the bank target.
-        commanded = target
-        engine = getattr(self, "automation_engine", None)
-        getter = getattr(engine, "commanded_setpoint_for", None)
-        if callable(getter):
-            try:
-                value = getter(target, resolution.mode)
-                if isinstance(value, (int, float)) and not isinstance(value, bool):
-                    commanded = float(value)
-            except Exception:  # noqa: BLE001 - a read helper must never break the bank check
-                commanded = target
-
-        def _at(value: float) -> bool:
-            return abs(value - target) < 0.6 or abs(value - commanded) < 0.6
-
-        single = read_state_temp_f(cs, "temperature", unit)
-        if single is not None:
-            return bool(cs.state == resolution.mode and _at(single))
-        low = read_state_temp_f(cs, "target_temp_low", unit)
-        high = read_state_temp_f(cs, "target_temp_high", unit)
-        if low is not None or high is not None:
-            edge = high if resolution.mode == "cool" else low
-            return bool(edge is not None and cs.state in (resolution.mode, "heat_cool", "auto") and _at(edge))
-        return getattr(self, "_tou_bank_written", None) == (resolution.schedule_id, resolution.schedule_start)
-
-    async def _async_tou_bank_tick(self, _now: Any) -> None:
-        """Open the time-of-use bank on the 5-minute check after its window starts (Issue #1230 X7).
-
-        Occupant view: the plan says "pre-cool starts 2:48 PM"; the thermostat is told 68 F within five minutes of
-        that, not at the next half-hour cycle (up to 30 minutes late, so the house is not banked when the peak
-        arrives). Only the bank is touched: no classification re-apply, so the comfort setpoint is not written first
-        (the 76-then-68 flicker of the cycle path). Cheap no-op unless a window has just opened: the cached
-        resolution says banking has not started yet and the window start has passed."""
+    async def _async_five_minute_check(self, _now: Any) -> None:
+        """What must not wait for the next 30-minute cycle: the early bedtime setback, the overshoot limiter, the zones
+        this one is linked with, and the high-cost periods (their bank opens on time, a missed edge is caught)."""
         await self.emitter.check_early_stop()
         await self.emitter.check_overshoot_limit()
         self.check_linked_zones("5-minute check")  # Issue #1986
-        await self._async_tou_peak_backstop()  # Issue #1984: a missed period edge is caught within 5 minutes
-        resolution = getattr(self, "_tou_phase_resolution", None)
-        if resolution is None or resolution.schedule_id is None:
-            return
-        start, end = resolution.precondition_start, resolution.schedule_start
-        now = dt_util.now()
-        if start is None or end is None or not (start <= now < end) or self._current_classification is None:
-            return
-        # Issue #1395: banking already underway is left alone while the thermostat holds the bank target. A pass that
-        # is not followed by the bank write (briefing, setpoint re-assert after the fan stops, startup, dashboard
-        # Resume) can leave the comfort edge on mid-bank; the check re-banks then, from the thermostat's state, so a
-        # healthy bank is never rewritten and nothing can flicker.
-        if resolution.phase == TOUPhase.PRECONDITIONING and self._thermostat_holds_tou_bank(resolution):
-            return
-        if self._suppress_during_startup_coalescing("time-of-use bank check"):
-            return
-        self._resolve_tou_schedule_state()
-        await self._apply_tou_schedule()
-        self._push_tou_bank_card_status()
-
-    async def _async_tou_peak_backstop(self) -> None:
-        """The 5-minute backstop for the high-cost period edge timer (Issue #1984): a lost timer (a restart, a
-        clock change) still starts and ends a Lower / Off period within five minutes. Cheap no-op unless a schedule that
-        applies has a non-Normal choice."""
-        try:
-            if (
-                getattr(self, "automation_engine", None) is None
-                or getattr(self, "_current_classification", None) is None
-            ):
-                return
-            schedules = getattr(self, "_tou_kept_schedules", None) or ()
-            if not any(getattr(s, "during_period", "normal") != "normal" for s in schedules):
-                return
-            if self._suppress_during_startup_coalescing("time-of-use period check"):
-                return
-            if await self._async_tou_peak_check(source="5-minute check"):
-                self._push_tou_bank_card_status()
-            self._note_tou_peak_floor_reached()  # Issue #1984 (part C)
-        except Exception:  # noqa: BLE001 - the regular cycle writes the period's band regardless
-            _LOGGER.debug("TOU period check failed", exc_info=True)
-
-    # Issue #1984 (part C): within this much of the held safe temperature the room counts as having reached it.
-    _TOU_PEAK_FLOOR_REACHED_MARGIN_F = 0.5
-
-    def _note_tou_peak_floor_reached(self) -> None:
-        """Record once per high-cost period set to Off that the room reached the safe temperature it is held at
-        (Issue #1984, part C). Observation only: the thermostat itself heats (cools) there, Climate Advisor sends no
-        command and no notification (the plan's 2b). Occupant view: the Activity log says "High-cost period: the room
-        reached the lowest safe temperature, 16 °C; heating keeps it there" (cooling: the highest)."""
-        c = getattr(self, "_current_classification", None)
-        mode = getattr(c, "hvac_mode", None)
-        if mode not in ("heat", "cool"):
-            return
-        edge = self._tou_peak_off_edge(mode)
-        if edge is None:
-            return
-        peak = self._tou_peak_now()
-        key = (peak.schedule_id, peak.start)
-        if getattr(self, "_tou_peak_floor_noted", None) == key:
-            return
-        indoor = self._get_indoor_temp()
-        if indoor is None:
-            return
-        margin = self._TOU_PEAK_FLOOR_REACHED_MARGIN_F
-        if (mode == "heat" and indoor > edge + margin) or (mode == "cool" and indoor < edge - margin):
-            return
-        self._tou_peak_floor_noted = key
-        ae = self.automation_engine
-        action = ae.zone_hvac_action() if ae is not None else None
-        _LOGGER.info(
-            "TOU period Off: room reached the safe temperature (schedule=%s, mode=%s, limit_f=%.1f, indoor_f=%.1f, "
-            "hvac_action=%s)",
-            peak.schedule_id,
-            mode,
-            edge,
-            indoor,
-            action,
-        )
-        self._emit_event(
-            "tou_peak_floor_reached",
-            {
-                "schedule_id": peak.schedule_id,
-                "mode": mode,
-                "limit_f": edge,
-                "indoor_f": indoor,
-                "hvac_action": action,
-            },
-        )
-
-    def _tou_precondition_window_tuple(self) -> tuple[datetime, datetime, float, str] | None:
-        """Build the ``tou_precondition_window`` tuple ``_compute_target_band_schedule()``
-        expects from the cached ``self._tou_phase_resolution`` (Issue #786), or ``None`` if
-        no upcoming ``high`` schedule was resolved this cycle. Shared by both call sites
-        (chart band builder, ODE curve builder) so they always agree — mandatory Chart
-        Coverage rule.
-
-        ``getattr`` with a default (not a plain attribute read): several tests
-        partially-instantiate the coordinator via ``object.__new__()`` + bound methods
-        (bypassing ``__init__`` — an established, accepted pattern in this codebase, see
-        CLAUDE.md's Testing Requirements), so this attribute may not exist yet.
-        """
-        resolution = getattr(self, "_tou_phase_resolution", None)
-        if resolution is None or resolution.schedule_id is None:
-            return None
-        if resolution.target is None or resolution.precondition_start is None:
-            return None  # Issue #1984: the schedule's limit leaves nothing to bank, so there is no bank window to draw
-        if not self._tou_bank_family_allowed(resolution.mode):
-            # Issue #1544: the bank is suppressed in a family the zone cannot use now (phase 1), so the chart band,
-            # the predicted curve and the plan never draw or simulate it: the schedule band holds.
-            return None
-        return (resolution.precondition_start, resolution.schedule_start, resolution.target, resolution.mode)
+        await self.tou.async_check()
 
     def _compute_pre_cool_trigger_time(self) -> datetime | None:
         """Compute the pre-cool trigger time for tonight.
@@ -14644,9 +13415,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 pre_cool_target=_pc_target,
                 pre_cool_from=_pc_trigger_time,
                 pre_cool_held=_pc_held,
-                tou_precondition_window=self._tou_precondition_window_tuple() if with_tou_window else None,
+                tou_precondition_window=self.tou.bank_window() if with_tou_window else None,
                 restore_hold=self._occupancy_restore_held_cache,
-                tou_peaks=self._tou_peak_windows(now, timedelta(hours=48)) if with_tou_peaks else (),  # Issue #1984
+                tou_peaks=self.tou.peak_windows(now, timedelta(hours=48)) if with_tou_peaks else (),  # Issue #1984
             )
         )
         # Issue #1986: the hours this zone leaves its heating or cooling to a linked zone (forecast and chart alike)
@@ -14759,8 +13530,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if c is None or occ not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
             return band
         try:
-            res = getattr(self, "_tou_phase_resolution", None)
-            bank = self._tou_precondition_window_tuple()
+            res = self.tou.phase
+            bank = self.tou.bank_window()
             hold = self.current_hold(now)
             return setback_band(
                 band,
@@ -14779,7 +13550,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     bank_owns_now=hold is not None and hold.bank is not None,
                     hold_now=hold.safety_hold if hold is not None else None,
                     hold_at=lambda at: self._engine_planned_safety_hold(occ, at),
-                    periods=self._tou_peak_windows(now, timedelta(hours=48)),
+                    periods=self.tou.peak_windows(now, timedelta(hours=48)),
                 ),
                 lambda: self._build_target_band_for(
                     now, thermal_model, hourly_forecast_override, with_tou_window=False, with_tou_peaks=False
@@ -14797,7 +13568,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         raw_band: list[dict],
     ) -> list[dict]:
         """``_chart_display_band``'s bank layer: bank hours drawn as the hold (see there)."""
-        window = self._tou_precondition_window_tuple()
+        window = self.tou.bank_window()
         if window is None:
             return raw_band
         start, end, target, mode = window
@@ -14857,9 +13628,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """Resolve and cache this cycle's target-band schedule (Issue #514) — cached on
         ``self._target_band_schedule``.
 
-        Mirrors ``_resolve_tou_schedule_state()``'s "resolve once early, cache, multiple
+        Mirrors ``tou.resolve()``'s "resolve once early, cache, multiple
         consumers read it later" pattern (Issue #786) — call this at the same point in the
-        cycle (immediately after ``_resolve_tou_schedule_state()``), before the ODE
+        cycle (immediately after ``tou.resolve()``), before the ODE
         prediction executor call.
 
         This closes the pre-existing call-site divergence: the main 30-min cycle and the
@@ -18472,9 +17243,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if isinstance(linked, SafetyHold) and (linked.heat or linked.cool):
             return True
         mode = getattr(self._current_classification, "hvac_mode", None)
-        return mode in ("heat", "cool") and (
-            self._tou_peak_lowered_edge(mode) is not None or self._tou_peak_off_edge(mode) is not None
-        )
+        return mode in ("heat", "cool") and self.tou.peak_holds(mode)
 
     def _promise_occupancy(self) -> str | None:
         """The occupancy mode Climate Advisor acts on now, for the comfort-kept promise (Issues #1411/#1412).
@@ -22241,11 +21010,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         cached chart band keeps the #786 shape for a bank (the target on the opposite edge: an Away pre-heat to 63 F
         reads 60-63), which counted a house above an Away pre-heat target as uncomfortable.
 
-        Reads the CONTROL source ``_tou_bank_in_force()`` (never the display resolver). None outside a bank (a
+        Reads the CONTROL source ``tou.bank_in_force()`` (never the display resolver). None outside a bank (a
         deferred bank included) or on any fault: the caller keeps ``_comfort_score_band_now()``. Score only.
         """
         try:
-            res = self._tou_bank_in_force(now if now is not None else dt_util.now())
+            res = self.tou.bank_in_force(now if now is not None else dt_util.now())
             c = getattr(self, "_current_classification", None)
             ae = self.automation_engine
             if res is None or c is None or ae is None:
@@ -22842,14 +21611,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #786: TOU scheduler pre-conditioning — a mechanism reason, per the Status
         # Card Ontology this is the one card it belongs on. Same compact "short label —
         # duration (ends HH:MM)" shape _format_grace_remaining() already established.
-        _tou = getattr(self, "_tou_phase_resolution", None)
         # Issue #1544: a bank the zone cannot run (a lockout, the season, missing equipment) is suppressed (phase 1),
         # so Status never says "pre-cooling" / "pre-heating" for it; the band in force is what the branches below say.
-        if (
-            _tou is not None
-            and _tou.phase == TOUPhase.PRECONDITIONING
-            and self._tou_bank_family_allowed(getattr(_tou, "mode", None))
-        ):
+        if self.tou.bank_owns_setpoint():
             # Issue #1404: the same sentence every surface quotes (current_hold()): what the house is pre-cooled /
             # pre-heated to, until when, and the band it goes back to. A bank that something defers (an unconfirmed
             # change, the whole-house fan) is not claimed: the branches below say what is in force. When the hold
@@ -22860,8 +21624,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 if _sentence is not None:
                     return CodedText("tou_hold", _sentence)
             else:
-                _ends = self._format_tou_ends(_tou.schedule_start)
-                return _status("tou_precondition", mode=_tou.mode, ends=msg_of(_ends) or "")
+                return _status("tou_precondition", **self.tou.bank_status_params())
         _linked = self._linked_status()
         if _linked is not None:
             return _linked
@@ -22869,42 +21632,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return _status("early_start", **_early)
         if (_arrival := self.arrival.status_params()) is not None:
             return _status("arrival", **_arrival)
-        # Investigation D / Phase 3d: the active cost_period window itself (not just the
-        # PRECONDITIONING lead-time before it) — previously invisible on the Status card
-        # entirely, including the case David actually hit (a configured schedule covering
-        # `now`, but `hvac_mode="off"` that day so resolve_tou_phase() correctly never
-        # entered PRECONDITIONING — nothing anywhere told the occupant this was evaluated
-        # and found inapplicable, vs. silently broken). Reads the already-resolved,
-        # previously write-only self._tou_active_cost_resolution (from
-        # resolve_active_schedules(), cached each cycle by _resolve_tou_schedule_state())
-        # — no new resolution logic, just a new consumer of data that already exists.
-        _tou_active = getattr(self, "_tou_active_cost_resolution", None)
-        if _tou_active is not None and _tou_active.cost_tag == COST_TAG_HIGH:
-            _ends = self._format_tou_ends(_tou_active.schedule_end)
-            _mode = getattr(self._current_classification, "hvac_mode", None) if self._current_classification else None
-            if _mode in ("heat", "cool"):
-                # Issue #1984 (part B): a "Lower" period names the lowered heating (raised cooling) temperature.
-                _lowered = self._tou_peak_lowered_edge(_mode)
-                if _lowered is not None:
-                    return _status(
-                        "tou_high_cost_lower",
-                        ends=msg_of(_ends) or "",
-                        mode=_mode,
-                        temp=i18n.Temp(_lowered, self.config.get("temp_unit", "fahrenheit")),
-                    )
-                # Issue #1984 (part C): a period set to Off names the safe temperature heating (cooling) is off to.
-                _held_at = self._tou_peak_off_edge(_mode)
-                if _held_at is not None:
-                    return _status(
-                        "tou_high_cost_off",
-                        ends=msg_of(_ends) or "",
-                        mode=_mode,
-                        temp=i18n.Temp(_held_at, self.config.get("temp_unit", "fahrenheit")),
-                    )
-                if self._tou_peak_relaxed() is not None:  # Issue #1984: "Go to comfort" after an arrival
-                    return _status("tou_high_cost_arrival", ends=msg_of(_ends) or "")
-                return _status("tou_high_cost", ends=msg_of(_ends) or "")
-            return _status("tou_high_cost_idle", ends=msg_of(_ends) or "")
+        # Investigation D / Phase 3d: the high-cost period itself (not just the lead time before it), also when the
+        # day's plan neither heats nor cools: it says that the schedule was looked at and does not apply.
+        if (_high_cost := self.tou.high_cost_status()) is not None:
+            return _status(_high_cost[0], **_high_cost[1])
         if self._occupancy_mode == OCCUPANCY_VACATION:
             return _status("active_vacation")
         if self._occupancy_mode == OCCUPANCY_AWAY:
@@ -22912,19 +21643,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if self._occupancy_mode == OCCUPANCY_GUEST:
             return _status("active_guest")
         # Issues #1558/#1565 (lowest priority): a high-cost window whose schedules were all skipped, and why.
-        _tou_skipped = getattr(self, "_tou_skipped_resolution", None)
-        if _tou_skipped is not None and _tou_skipped.cost_tag == COST_TAG_HIGH:
-            _ends = self._format_tou_ends(_tou_skipped.schedule_end)
-            return _status("tou_skipped", ends=msg_of(_ends) or "", reasons=self._tou_skip_reasons(_tou_skipped))
+        if (_skipped := self.tou.skipped_status_params()) is not None:
+            return _status("tou_skipped", **_skipped)
         return _status("active")
-
-    def _tou_skip_reasons(self, skipped_resolution: Any) -> i18n.ListOf:
-        """Issues #1558/#1565: the reason(s) the covering schedules were skipped, worded once (scheduler)."""
-        return schedule_skip_list(
-            (reason, None)
-            for s, reason in (getattr(self._tou_schedule_filter, "skipped", None) or ())
-            if s.id in skipped_resolution.active_schedule_ids
-        )
 
     @staticmethod
     def _pred_archive_key(dt: datetime) -> int:
@@ -23488,58 +22209,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         return details
 
-    def _tou_peak_lowered_edge(self, mode: str) -> float | None:
-        """The heating (``mode`` heat) or cooling edge a "Lower" high-cost period holds right now (°F), or None when
-        no such period lowers the band in force (Issue #1984). The engine's own band resolver
-        (``resolve_active_band``, the call ``_resolved_comfort_band`` makes) asked about now with the period in force:
-        a pure read, so Status, the assistant and the promise reading never change engine state. Never raises."""
-        return self._tou_peak_edge(mode, BAND_CONTEXT_TOU_PEAK_LOWER)
-
-    def _tou_peak_off_edge(self, mode: str) -> float | None:
-        """The safe temperature a high-cost period set to Off holds the heating (``mode`` heat) or cooling edge at
-        right now (°F), or None when no such period holds the band in force (Issue #1984, part C). Same read as
-        ``_tou_peak_lowered_edge``. Never raises."""
-        return self._tou_peak_edge(mode, BAND_CONTEXT_TOU_PEAK_OFF)
-
-    def _tou_peak_edge(self, mode: str, context: str) -> float | None:
-        """The ``mode`` edge of the band a high-cost period gives now when that band's context is ``context``."""
-        ae = getattr(self, "automation_engine", None)
-        c = getattr(self, "_current_classification", None)
-        now = dt_util.now()
-        peak = self._tou_peak_now(now)
-        if c is None or not peak.covers(now):
-            return None
-        try:
-            band = resolve_active_band(
-                c,
-                self.config,
-                occupancy_mode=self._occupancy_mode,
-                now=now,
-                # Part C: Off reaches Away / Vacation too, past their widened edge (#899), as the engine arms it
-                tou_expansion_f=(
-                    getattr(self, "_tou_av_window", TOU_AV_INACTIVE).expansion_f  # the coordinator owns it (#1443)
-                    if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
-                    else 0.0
-                ),
-                stopped_early=ae is not None and ae.stop_early_active(now) is True,
-                tou_peak=peak,
-                # The hold the engine arms now (#1985): a "When away" Off hold reads as its own line, not this one
-                safety_hold=self._engine_safety_hold_now(now),
-            )
-        except Exception:  # noqa: BLE001 - Status falls back to the plain high-cost line
-            return None
-        if getattr(band, "context", "") != context:
-            return None
-        return float(band.floor if mode == "heat" else band.ceiling)
-
-    def _format_tou_ends(self, schedule_start: datetime | None) -> str | CodedText:
-        """Format the TOU pre-conditioning window's end (the schedule's own start instant)
-        as " (ends H:MM AM)", same convention as _format_grace_remaining(). Returns "" if
-        unavailable — never raises."""
-        if not isinstance(schedule_start, datetime):
-            return ""
-        return CodedText("ends", i18n.Msg("status.part.ends", t=_clock_time(schedule_start)))
-
     def _grace_status_detail(self, ae: AutomationEngine) -> str | CodedText:
         """Status-card grace detail: ' — <cause>' plus ' — <duration> (ends HH:MM)' (Issues #625/#860/#1095).
 
@@ -23881,9 +22550,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # pre-conditioning has already started (once phase == PRECONDITIONING,
         # precondition_start <= now by the resolver's own definition), so no separate
         # phase check is needed. Pure consumer of Phase 2's already-cached
-        # self._tou_phase_resolution — zero new resolution logic, same DRY shape as the
+        # self.tou.phase — zero new resolution logic, same DRY shape as the
         # Status-card wiring above.
-        _tou_next = getattr(self, "_tou_phase_resolution", None)
+        _tou_next = self.tou.phase
         if (
             _tou_next is not None
             and _svc.serves(getattr(_tou_next, "mode", None))
@@ -24536,7 +23205,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     _hvac_mode_by_ts,
                     _nv_hysteresis,
                     self.config,
-                    tou_precondition_window=self._tou_precondition_window_tuple(),
+                    tou_precondition_window=self.tou.bank_window(),
                 )
             ]
 
@@ -25265,10 +23934,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Cancel any pending occupancy away setback timer
             self._cancel_occupancy_away_timer()
             self._cancel_occupancy_toggle_confirm()  # Issue #1739: no late mode change after unload/reload
-            # Issue #899: cancel any pending TOU away/vacation T_start guard timer
-            self._cancel_tou_av_stop_timer()
-            self._cancel_tou_home_end_timer()  # Issue #1405: the Home/Guest mirror
-            self._cancel_tou_peak_timer()  # Issue #1984: the high-cost period edge timer
 
             # Cancel any pending debounce timers
             for cancel in self._door_open_timers.values():
@@ -25280,8 +23945,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # (F3 occupancy listeners, F4 fan-remote burst, F5 pre-cool trigger; F1/F2/F8
             # handles are in _unsub_listeners below).
             self._unsubscribe_occupancy_listeners()
-            self._unsubscribe_tou_condition_listeners()  # Issue #1565
-            self._stop_tou_hours()  # Issue #891
             self._comfort_period_watch.stop()  # Issue #2004
             self._cancel_fan_remote_burst(reason="shutdown")
             self._cancel_pre_cool_trigger()

@@ -676,7 +676,7 @@ Single facts are computed by the coordinator and passed in at the decision call:
 |---|---|---|---|
 | hourly forecast | `_hourly_forecast_temps` (`_refresh_hourly_forecast`, kept-forecast restore) | `forecast_peak_2h` (never the list) | `decide_nat_vent_start_veto(forecast_peak_2h=…)` (#1138) |
 | today's outdoor peak / samples | `_outdoor_temp_history` (each recorded reading; same-day restore; midnight reset) | `outdoor_today_peak`, `outdoor_today_sample_count` | soft start (#540) |
-| Away/Vacation TOU window | `_tou_av_window: TouAvWindow` (`_sync_tou_away_vacation_state`) | `tou_av` (expansion, schedule id, bank target) | Away/Vacation band expansion (#899) |
+| Away/Vacation TOU window | `tou.away_window: TouAvWindow` (`tou._sync_away`) | `tou_av` (expansion, schedule id, bank target) | Away/Vacation band expansion (#899) |
 | indoor / outdoor dew point, humid latches | `_dew_point_history`, `_humid_latch_state`, `_reconnect_watch` (written only by the 5-minute `_sample_humidity_facts`; read by the pure `_read_dew_point` / `_dew_point_fact`) | `indoor_dew_point_f`, `outdoor_dew_point_f` (+ `*_dew_point_source`), `humid_latches` | none yet (#1507 waves 2-3; Issue #1690) |
 
 - **Passed in.** `coordinator.engine_facts(now)` builds a frozen `EngineFacts` snapshot. Every coordinator (and

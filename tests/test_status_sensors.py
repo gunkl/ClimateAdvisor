@@ -120,7 +120,7 @@ def _make_real_coordinator(
 
     tou_active_cost_resolution/current_classification (Phase 3d): threaded through so
     tests can exercise _compute_automation_status()'s new "TOU high-cost window active"
-    branch, which reads self._tou_active_cost_resolution and
+    branch, which reads self.tou._active_period and
     self._current_classification.hvac_mode.
     """
     import types
@@ -140,8 +140,8 @@ def _make_real_coordinator(
     coord._door_open_timer_expiry = {}
     coord._pre_cool_trigger_dt = None
     coord._pre_cool_target = None
-    coord._tou_phase_resolution = tou_phase_resolution
-    coord._tou_active_cost_resolution = tou_active_cost_resolution
+    coord.tou._phase = tou_phase_resolution
+    coord.tou._active_period = tou_active_cost_resolution
     # Issue #869: _compute_and_cache_nat_vent_plan() now routes through
     # _stabilize_nat_vent_cutoff_reason(), which reads self._nat_vent_plan (and the
     # two candidate-tracking attrs) unconditionally — this bare instance bypasses
@@ -1044,7 +1044,7 @@ class TestNextActionNeverShowsTou:
         ae = _make_automation_engine()
         coord = _make_real_coordinator(True, ae)
         coord._compute_next_action = types.MethodType(ClimateAdvisorCoordinator._compute_next_action, coord)
-        coord._tou_phase_resolution = TOUPhaseResolution(
+        coord.tou._phase = TOUPhaseResolution(
             phase=TOUPhase.PRECONDITIONING,
             target=68.0,
             mode="cool",

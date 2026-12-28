@@ -94,7 +94,7 @@ async def test_the_fire_hold_on_every_surface_and_across_a_restart(make_house):
     await co._async_save_state()
     await house.restart(down_for_seconds=120)
     co = house.coordinator
-    assert co._fireplace_session().active and co.automation_engine._fireplace_lock
+    assert co.fireplace._session.active and co.automation_engine._fireplace_lock
     assert (await _status(house))["current_hold"]["kind"] == "fireplace"
     assert house.thermostat.setpoint_f == pytest.approx(away_heat, abs=0.6)
 

@@ -61,7 +61,7 @@ def _answer(coordinator: Any, now: datetime, last: int | None) -> hd.HeatingDema
         return hd.HeatingDemand(None, why, error)
     if coordinator._any_sensor_settled_open():
         return hd.HeatingDemand(last, hd.REASON_HELD_WINDOW, error)
-    if coordinator._fireplace_session().active:
+    if coordinator.fireplace.burning:
         return hd.HeatingDemand(last, hd.REASON_HELD_FIRE, error)
     target = active_thresholds_for(coordinator, now)["heat"]
     indoor, outdoor = coordinator._get_indoor_temp(), coordinator._last_outdoor_temp

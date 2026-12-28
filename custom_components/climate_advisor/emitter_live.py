@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import logging
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, tzinfo
 from pathlib import Path
 from time import monotonic as _monotonic
@@ -42,7 +42,6 @@ from .const import (
 )
 from .cycle_recorder import CycleRecorder
 from .emitter_archive import EmitterArchive, EmitterModelStore
-from .engine_inputs import decide
 from .prediction_accuracy import build_chart_v4
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta
 from .time_utils import restored_attempt_age, seconds_since
@@ -51,7 +50,6 @@ from .zone_part import ZoneHost, ZonePart
 if TYPE_CHECKING:
     from .chart_log import ChartStateLog
     from .coordinator import ClimateAdvisorCoordinator
-    from .fireplace_live import FireplaceRuntime
     from .forecast_archive import ForecastArchive
     from .v4_archive import V4Archive
 
@@ -73,11 +71,6 @@ class EmitterHost(ZoneHost):
 
     def primary_engine_id(self) -> str:
         return self._c.primary_engine_id()
-
-    @property
-    def settling(self) -> bool:
-        """The zone settles after a restart (not logged, unlike ``starting_up``)."""
-        return getattr(self._c, "_startup_coalesce_active", False) is True
 
     # ---- the fit ----
 
@@ -155,21 +148,9 @@ class EmitterHost(ZoneHost):
 
     # ---- the house ----
 
-    @property
-    def fireplace(self) -> FireplaceRuntime | None:
-        return getattr(self._c, "_fireplace", None)
-
     def coast_view(self) -> dict[str, Any] | None:
         """The setpoint adjustment that a stop ahead of the target or of bedtime has in force, None without one."""
         return el.coast_view_of(self._c)
-
-    async def decide(self, method: Callable[..., Awaitable[Any]], *args: Any) -> Any:
-        """Run an engine decision with the zone's facts (``engine_inputs.decide``)."""
-        return await decide(self._c, method, *args)
-
-    def push_entities(self) -> None:
-        """The zone's entities follow now, without a planning cycle."""
-        self._c.async_update_listeners()
 
 
 class EmitterLive(ZonePart):
@@ -921,8 +902,7 @@ class EmitterLive(ZonePart):
             _LOGGER.debug("emitter run observer: note failed", exc_info=True)
 
     def _note_context(self, ctx: dict[str, Any], climate_state: Any, *, coasting: bool) -> None:
-        fireplace = self.host.fireplace
-        if fireplace is not None and (getattr(fireplace, "active", False) is True or fireplace.off_at is not None):
+        if self.host.fireplace.burning_or_fading:
             ctx["fireplace"] = True
         if getattr(self.host, "occupancy_mode", None) != ctx.get("occupancy"):
             ctx["occupancy_changed"] = True
@@ -1070,7 +1050,7 @@ class EmitterLive(ZonePart):
             before = self.host.coast_view()
             await self.host.decide(engine.maybe_stop_heating_early, dt_util.now(), self.host.outdoor_at)
             if self.host.coast_view() != before:
-                self.host.push_entities()  # Issue #1956: the thresholds and Target Temperature follow at once
+                self.host.update_entities()  # Issue #1956: the thresholds and Target Temperature follow at once
         except Exception:  # noqa: BLE001 - an early stop is an optimisation: bedtime applies the setback regardless
             _LOGGER.debug("stop-early check failed", exc_info=True)
 
@@ -1086,6 +1066,6 @@ class EmitterLive(ZonePart):
             before = self.host.coast_view()
             await self.host.decide(engine.overshoot_limit_check)
             if self.host.coast_view() != before:
-                self.host.push_entities()  # the thresholds, Target Temperature and group demand follow at once
+                self.host.update_entities()  # the thresholds, Target Temperature and group demand follow at once
         except Exception:  # noqa: BLE001 - the limiter is an optimisation: the thermostat holds the target regardless
             _LOGGER.debug("overshoot limit check failed", exc_info=True)

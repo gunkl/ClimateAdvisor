@@ -1589,12 +1589,12 @@ def test_the_coordinator_circulates_with_a_forced_air_second_thermostat():
     coord, hass, scheduler, _ = _coordinator(selection="main")
     coord.config.update({"heating_system": "radiators", "second_heating_system": "forced_air"})
     coord.config["fireplace_room_sensor"] = "sensor.fire_room"
-    coord._fireplace_room_entity = lambda: "sensor.fire_room"
-    assert coord._fireplace_circulation_possible() is True
+    coord.fireplace._room_entity = lambda: "sensor.fire_room"
+    assert coord.fireplace._circulation_possible() is True
     hass.states.async_set(SECOND, "off", {"hvac_modes": SPLIT_MODES, "fan_modes": ["auto", "on"], "fan_mode": "on"})
-    assert coord._fireplace_blower_live_on() is True  # the split's blower, not the boiler's
+    assert coord.fireplace._blower_live_on() is True  # the split's blower, not the boiler's
     coord.config["second_heating_system"] = "radiators"
-    assert coord._fireplace_circulation_possible() is False
+    assert coord.fireplace._circulation_possible() is False
 
 
 def test_cooling_stays_locked_during_a_fire_on_the_other_source():

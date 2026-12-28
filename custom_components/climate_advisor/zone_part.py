@@ -11,9 +11,12 @@ How to write one and how to move an older feature out: ``docs/zone-parts-spec.md
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Coroutine, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Iterator, Mapping
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar, overload
+
+from .automation import _refuse_if_shut_down
+from .engine_inputs import decide, decide_sync
 
 if TYPE_CHECKING:
     import asyncio
@@ -26,6 +29,7 @@ if TYPE_CHECKING:
     from .cycle_recording_live import CycleRecordingLive
     from .early_start_live import EarlyStartLive
     from .emitter_live import EmitterLive
+    from .fireplace_live import FireplaceLive
     from .learning import LearningEngine
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
@@ -65,8 +69,26 @@ class ZoneHost:
     def classification(self) -> DayClassification | None:
         return self._c._current_classification
 
+    @property
+    def entry_id(self) -> str:
+        return self._c._entry_id
+
+    @property
+    def title(self) -> str:
+        """The zone's name, for notices and Activity."""
+        return self._c._indoor_zone_title()
+
+    @property
+    def log_id(self) -> str:
+        """What log lines call the zone."""
+        return self._c._zone_log_id()
+
     def indoor_temp(self) -> float | None:
         return self._c._get_indoor_temp()
+
+    def main_sensor_f(self) -> float | None:
+        """The main sensor's own reading, never the bedroom sensor's."""
+        return self._c._get_indoor_temp_with_provenance().primary_value
 
     def outdoor_at(self, when: datetime) -> float | None:
         return self._c._outdoor_forecast_at(when)
@@ -79,10 +101,6 @@ class ZoneHost:
     def primary_indoor_entity(self) -> str | None:
         """The entity behind the zone's main room reading (never the bedroom sensor)."""
         return self._c._primary_indoor_entity()
-
-    def primary_indoor_temp(self) -> float | None:
-        """The main room reading, also while the bedroom sensor steers."""
-        return self._c._get_indoor_temp_with_provenance().primary_value
 
     def companion_temp_sensors(self) -> tuple[str, ...]:
         """The thermostat's own finer sensors that may stand in for its reading; none with that option off."""
@@ -116,6 +134,10 @@ class ZoneHost:
     @property
     def early(self) -> EarlyStartLive | None:
         return self._c.early
+
+    @property
+    def fireplace(self) -> FireplaceLive:
+        return self._c.fireplace
 
     @property
     def cycles(self) -> CycleRecordingLive:
@@ -203,10 +225,6 @@ class ZoneHost:
         """For ``log_capture.zone_scope``."""
         return self._c.zone_label
 
-    def zone_log_id(self) -> str:
-        """The zone's name in log lines."""
-        return self._c._zone_log_id()
-
     @property
     def executor_job(self) -> Callable[..., Any]:
         """``await host.executor_job(fn, *args)``: blocking work off the event loop."""
@@ -221,6 +239,24 @@ class ZoneHost:
         """True (and logged) while the zone settles after a restart: the first write then reads the band itself."""
         return self._c._suppress_during_startup_coalescing(what)
 
+    @property
+    def settling(self) -> bool:
+        """The zone settles after a restart (``starting_up`` without the log line)."""
+        return bool(getattr(self._c, "_startup_coalesce_active", False))
+
+    def refuse_if_shut_down(self, action: str) -> bool:
+        """True (and logged) when the zone is shut down or Home Assistant stops. Ask it before every service call."""
+        from .coordinator import _coordinator_label
+
+        return _refuse_if_shut_down(self._c, action, label=_coordinator_label)
+
+    async def decide(self, method: Callable[..., Awaitable[Any]], *args: Any, **kwargs: Any) -> Any:
+        """Call an engine decision method with the zone's facts passed in (``engine_inputs.decide``)."""
+        return await decide(self._c, method, *args, **kwargs)
+
+    def decide_sync(self, method: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+        return decide_sync(self._c, method, *args, **kwargs)
+
     async def apply_band(self) -> None:
         """Tell the thermostat the temperatures in force now, as the next planning cycle would."""
         await self._c._reapply_classification_after_tou_change()
@@ -232,6 +268,24 @@ class ZoneHost:
         """Status and the next steps follow now. Nothing is written to the thermostat."""
         self._c._push_tou_bank_card_status()
 
+    def update_entities(self) -> None:
+        """The zone's entities show their values again; nothing is planned."""
+        self._c.async_update_listeners()
+
+    def add_chart_row(self) -> None:
+        """The band changes now: the chart's history gets a row at this minute."""
+        self._c._append_occupancy_chart_row(None)
+
+    def chart_entry_at(self, band: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
+        """The hour of a chart band that is in force at ``now``."""
+        from .coordinator import _band_entry_at
+
+        return _band_entry_at(band, now)
+
+    def close_learning_windows(self, why: str) -> None:
+        """Nothing learned before now is completed with what happens from now on."""
+        self._c._learning_close_windows(why)
+
     def spawn(self, coro: Coroutine[Any, Any, Any], *, background: bool = False) -> asyncio.Task[Any]:
         """Start a task of this zone. ``background``: unload cancels it instead of waiting for it."""
         return self._c._spawn(coro, background=True) if background else self._c._spawn(coro)
@@ -241,7 +295,7 @@ class ZoneHost:
         return self._c._zone_scoped(callback)
 
     def scoped_sync(self, callback: Callable[..., Any]) -> Callable[..., Any]:
-        """The same for a callback that is not async."""
+        """``scoped`` for a callback that is not async."""
         return self._c._zone_scoped_sync(callback)
 
     def call_later(self, delay_s: float, callback: Callable[..., Any]) -> Callable[[], None]:

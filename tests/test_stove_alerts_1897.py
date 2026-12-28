@@ -84,7 +84,7 @@ FAR_WALL = "sensor.living_far_wall"
 
 
 def _told(fire: Fire) -> tuple[bool, str, float | None]:
-    st = fire.coord.fireplace_status()
+    st = fire.coord.fireplace.status()
     return st["room_sensor_on_stove"], st["heat_alerts_read"], st["room"]
 
 

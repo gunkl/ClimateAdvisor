@@ -70,7 +70,7 @@ def test_the_option_is_on_by_default_and_registered_as_a_live_setting():
 
 def test_an_entry_from_before_the_option_still_circulates(fires):
     f = fires()
-    assert KEY not in f.coord.config and f.coord._fireplace_blower_enabled() is True
+    assert KEY not in f.coord.config and f.coord.fireplace._blower_enabled() is True
     f.set_signal(30, "on")
     f.room(40, 72.0)
     assert f.fan_modes() == ["on"]
@@ -120,11 +120,11 @@ def test_the_entry_update_listener_applies_the_option_live():
     co = MagicMock()
     entry = SimpleNamespace(runtime_data=co, data={KEY: False})
     run_coro(_async_apply_schedule_times(MagicMock(), entry))
-    co.apply_fireplace_blower_circulation.assert_called_once_with(False)
+    co.fireplace.apply_blower_circulation.assert_called_once_with(False)
     co.reset_mock()
     entry.data = {}  # an entry without the key reads as the default (on)
     run_coro(_async_apply_schedule_times(MagicMock(), entry))
-    co.apply_fireplace_blower_circulation.assert_called_once_with(True)
+    co.fireplace.apply_blower_circulation.assert_called_once_with(True)
 
 
 # ---- the state matrix ---------------------------------------------------------------------------------------------
@@ -138,7 +138,7 @@ def test_option_off_the_blower_is_never_run_and_everything_else_of_the_fire_stay
     f.room(70, 78.0)  # hotter still, and past the margin
     f.go(100)
     assert f.fan_modes() == []
-    session = f.coord._fireplace_session()
+    session = f.coord.fireplace._session
     assert not session.blower_on and not f.engine._fireplace_circulating
     assert f.coord._compute_hvac_fan_status() != "running (fireplace)"
     assert not f.events("fireplace_circulation_started")
@@ -147,7 +147,7 @@ def test_option_off_the_blower_is_never_run_and_everything_else_of_the_fire_stay
     assert f.engine._fan_start_runtime_refusal() == "fireplace on"
     assert f.notices(since=69), "the heat notice still reads the fire room"
     assert "fireplace" in f.coord.learning_exclusion()
-    assert f.coord.fireplace_status()["blower_option"] is False
+    assert f.coord.fireplace.status()["blower_option"] is False
     assert "blower circulation turned off in settings" in _fireplace_line(f.coord)
 
 
@@ -167,19 +167,19 @@ def test_switching_it_off_mid_fire_stops_climate_advisors_blower(fires):
     f = fires()
     f.set_signal(30, "on")
     f.room(40, 72.0)
-    assert f.fan_modes() == ["on"] and f.coord._fireplace_session().blower_on
+    assert f.fan_modes() == ["on"] and f.coord.fireplace._session.blower_on
     f.go(45)
-    assert f.coord.apply_fireplace_blower_circulation(False) is True
+    assert f.coord.fireplace.apply_blower_circulation(False) is True
     f.go(46)
     assert f.fan_modes() == ["on", "auto"]
-    session = f.coord._fireplace_session()
+    session = f.coord.fireplace._session
     assert not session.blower_on and not session.blower_off_pending and not f.engine._fireplace_circulating
     assert f.events("fireplace_circulation_stopped")
     assert session.active and f.engine.fireplace_hold_active()  # still a fire
     f.room(80, 76.0)
     f.go(100)
     assert f.fan_modes() == ["on", "auto"]  # not started again
-    assert f.coord.apply_fireplace_blower_circulation(False) is False  # unchanged
+    assert f.coord.fireplace.apply_blower_circulation(False) is False  # unchanged
 
 
 def test_switching_it_off_mid_fire_leaves_the_occupants_blower_alone(fires):
@@ -189,9 +189,9 @@ def test_switching_it_off_mid_fire_leaves_the_occupants_blower_alone(fires):
     assert f.fan_modes() == ["on"]
     _occupant_blower(f, 44, "auto")
     f.room(45, 72.5)
-    assert f.coord._fireplace_session().blower_declined
+    assert f.coord.fireplace._session.blower_declined
     _occupant_blower(f, 50, "on")  # the occupant runs the blower themselves
-    f.coord.apply_fireplace_blower_circulation(False)
+    f.coord.fireplace.apply_blower_circulation(False)
     f.go(80)
     assert f.fan_modes() == ["on"]  # no off was sent to the occupant's blower
     assert f.thermostat_attrs()["fan_mode"] == "on"
@@ -203,9 +203,9 @@ def test_switching_it_on_mid_fire_lets_the_next_step_start_circulation(fires):
     f.room(40, 72.0)
     f.go(50)
     assert f.fan_modes() == []
-    assert f.coord.apply_fireplace_blower_circulation(True) is True
+    assert f.coord.fireplace.apply_blower_circulation(True) is True
     f.go(56)  # the step the change runs (or at the latest the next 5-minute tick)
-    assert f.fan_modes() == ["on"] and f.coord._fireplace_session().blower_on
+    assert f.fan_modes() == ["on"] and f.coord.fireplace._session.blower_on
     assert f.coord._compute_hvac_fan_status() == "running (fireplace)"
 
 
@@ -214,10 +214,10 @@ def test_switching_it_back_on_respects_the_blower_dwell(fires):
     f.set_signal(30, "on")
     f.room(40, 72.0)
     f.go(42)
-    f.coord.apply_fireplace_blower_circulation(False)
+    f.coord.fireplace.apply_blower_circulation(False)
     f.go(43)
     assert f.fan_modes() == ["on", "auto"]
-    f.coord.apply_fireplace_blower_circulation(True)
+    f.coord.fireplace.apply_blower_circulation(True)
     f.go(46)
     assert f.fan_modes() == ["on", "auto"]  # inside the 10-minute dwell: no short cycling
     f.go(60)
@@ -226,7 +226,7 @@ def test_switching_it_back_on_respects_the_blower_dwell(fires):
 
 def test_switching_it_with_no_fire_changes_nothing_now(fires):
     f = fires()
-    f.coord.apply_fireplace_blower_circulation(False)
+    f.coord.fireplace.apply_blower_circulation(False)
     f.go(30)
     assert f.fan_modes() == [] and f.coord.config[KEY] is False
     f.set_signal(40, "on")
@@ -239,7 +239,7 @@ def test_restart_mid_fire_with_the_option_off_releases_the_restored_blower(fires
     f = fires()
     f.set_signal(30, "on")
     f.room(40, 72.0)
-    assert f.coord._fireplace_session().blower_on
+    assert f.coord.fireplace._session.blower_on
     run_coro(f.coord._async_save_state())
     saved = str(Path(f.hass.config.config_dir))
     cfg = {**f.coord.config, KEY: False}  # turned off while Home Assistant was down
@@ -247,7 +247,7 @@ def test_restart_mid_fire_with_the_option_off_releases_the_restored_blower(fires
         config=cfg, climate_state="heat", start_time=_at(41), config_dir=saved, skip_startup_coalesce=True
     )
     try:
-        session = co._fireplace_session()
+        session = co.fireplace._session
         assert session.active and not session.blower_on and session.blower_off_pending
         assert co.automation_engine._fireplace_circulating is False and co.automation_engine._fireplace_lock
         with sch.installed():

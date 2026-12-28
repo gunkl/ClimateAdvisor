@@ -634,7 +634,7 @@ class _Rig:
         c.emitter.store.state_at = _T0DT.isoformat()
         c._last_outdoor_temp = 35.0
         c._occupancy_mode = "home"
-        c._fireplace = SimpleNamespace(active=False, off_at=None)
+        c.fireplace = SimpleNamespace(burning_or_fading=False)
         self.mark: dict | None = None
         c.automation_engine = SimpleNamespace(
             _fan_active=False,
@@ -721,7 +721,7 @@ class TestCoordinatorWiring:
         assert rig.c.emitter.store.runs[-1]["stop_reason"] == "setpoint_change"
 
     def test_what_happens_in_the_coast_is_noted(self, rig: _Rig) -> None:
-        rig.c._fireplace.active = True
+        rig.c.fireplace.burning_or_fading = True
         rig.c.automation_engine._override_confirm_pending = True
         rig.run(coast_min=60)
         rig.c._occupancy_mode = "away"

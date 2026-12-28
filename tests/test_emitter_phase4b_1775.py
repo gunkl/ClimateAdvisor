@@ -465,7 +465,7 @@ def test_a_bedtime_after_midnight_counts_from_the_evening_before() -> None:
 # ----------------------------------------------------------------- the coordinator's 5-minute check calls it
 def _coordinator(monkeypatch: pytest.MonkeyPatch, **attrs: Any) -> tuple[Any, list[Any]]:
     from custom_components.climate_advisor import coordinator as coordinator_module  # noqa: PLC0415
-    from custom_components.climate_advisor import emitter_live  # noqa: PLC0415
+    from custom_components.climate_advisor import zone_part  # noqa: PLC0415
 
     calls: list[Any] = []
 
@@ -473,7 +473,7 @@ def _coordinator(monkeypatch: pytest.MonkeyPatch, **attrs: Any) -> tuple[Any, li
         calls.append((method, args))
         return await method(*args)
 
-    monkeypatch.setattr(emitter_live, "decide", _decide)
+    monkeypatch.setattr(zone_part, "decide", _decide)
     coord = object.__new__(coordinator_module.ClimateAdvisorCoordinator)  # tests build coordinators this way
     coord._outdoor_forecast_at = lambda _when: 38.0  # type: ignore[method-assign]
     coord._suppress_during_startup_coalescing = lambda _what: False  # type: ignore[method-assign]

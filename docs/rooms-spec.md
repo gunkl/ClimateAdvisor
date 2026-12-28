@@ -670,11 +670,11 @@ reading held the thermostat back and the other rooms cooled. Now the fireplace r
   absent reads as False, so every older room is "no"). The Rooms form shows it as **Has the fireplace**; only one room
   may have it (`room_fireplace_duplicate`). With none marked, the room whose sensor equals the zone's
   `fireplace_room_sensor` is the fireplace room (`rooms.fire_room`). An older release ignores the field.
-- **When it is left out** (`ClimateAdvisorCoordinator.fire_room_excluded_id`): while the fireplace session is on and
+- **When it is left out** (`FireplaceLive.excluded_room_id`): while the fireplace session is on and
   for its after-heat tail, the same rule as the learning mask (`FireplaceSession.masks_learning`): until the room is
   within `TAIL_CONVERGED_F` (1 °F) of the main sensor, at most `TAIL_MAX_S` (6 h), or `TAIL_FIXED_S` (4 h) when the
   room reads nothing. The tail is judged on the fireplace room's own sensor (with no fireplace room, on the Fireplace
-  Room Sensor, as before). The coordinator mirrors the id into the engine on every fireplace step
+  Room Sensor, as before). The fireplace part mirrors the id into the engine on every fireplace step
   (`AutomationEngine.set_fire_room_excluded`).
 - **Steering** (`room_steering.group_reading(excluded=...)`): the room is left out of both groups (no reading,
   priority or average) and listed in the group's `excluded_ids`. With no other room counting, the rooms' context ends

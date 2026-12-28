@@ -130,7 +130,7 @@ class CycleRecordingLive(ZonePart):
         records then carry the excluded flag, Issue #1545), None while the thermostat recalibrates (false reading)."""
         if self.host.thermostat_recalibrating():
             return None
-        return self.host.primary_indoor_temp()
+        return self.host.main_sensor_f()
 
     def _flag_state(self) -> tuple[bool, bool, bool]:
         """(window open, fan running, nat-vent active) now: the exclusion flags stamped on open cycles."""
@@ -565,7 +565,7 @@ class CycleRecordingLive(ZonePart):
         _LOGGER.info(
             "Cycle model fit: zone=%s mode=%s q=%s sd=%s k_p_cycle=%s coast=%sF grade=%s eligible=%s/%s prior=%s "
             "applied=%s",
-            self.host.zone_log_id(),
+            self.host.log_id,
             mode,
             result.get("q"),
             result.get("sd_q"),
@@ -601,7 +601,7 @@ class CycleRecordingLive(ZonePart):
         minutes = values.get("minutes")
         _LOGGER.info(
             "Thermal HVAC cycle excluded: zone=%s mode=%s reason=%s %s",
-            self.host.zone_log_id(),
+            self.host.log_id,
             mode,
             code,
             " ".join(f"{k}={v}" for k, v in values.items()),

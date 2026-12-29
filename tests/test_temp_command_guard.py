@@ -144,12 +144,11 @@ def _make_coord(*, temp_command_time: datetime | None = None):
     coord._is_recent_hvac_command = MagicMock(return_value=False)
     coord._emit_event = MagicMock()
     coord._hvac_on_since = None
-    coord._pending_thermal_event = None
     coord._pre_heat_sample_buffer = []
     coord._flush_hvac_runtime = MagicMock()
-    coord._start_hvac_observation = AsyncMock()
-    coord._end_hvac_active_phase = MagicMock()
-    coord._abandon_observation = AsyncMock()
+    coord.observations.start_hvac = AsyncMock()
+    coord.observations.end_hvac = MagicMock()
+    coord.observations.abandon = AsyncMock()
     coord._get_indoor_temp = MagicMock(return_value=72.0)
     coord._get_outdoor_temp = MagicMock(return_value=55.0)
     coord._any_sensor_open = MagicMock(return_value=False)

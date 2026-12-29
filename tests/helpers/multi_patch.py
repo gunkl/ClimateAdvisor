@@ -10,6 +10,7 @@ class MultiPatch:
     """``patch`` for ``<module>.<name>`` in every module of the package given, started and stopped together."""
 
     def __init__(self, modules: tuple[str, ...], name: str, new: Any) -> None:
+        self._new = new
         self._patches = [patch(f"custom_components.climate_advisor.{m}.{name}", new) for m in modules]
 
     def start(self) -> None:
@@ -19,3 +20,15 @@ class MultiPatch:
     def stop(self) -> None:
         for p in reversed(self._patches):
             p.stop()
+
+    def __enter__(self) -> Any:
+        self.start()
+        return self._new
+
+    def __exit__(self, *_exc: object) -> None:
+        self.stop()
+
+
+def patch_zone_clock(new: Any) -> MultiPatch:
+    """``dt_util`` replaced in the coordinator and in the parts that learn from readings."""
+    return MultiPatch(("coordinator", "history_fits", "history_fits_live", "observations_live"), "dt_util", new)

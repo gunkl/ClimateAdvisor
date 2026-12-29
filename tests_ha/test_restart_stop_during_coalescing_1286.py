@@ -71,7 +71,7 @@ def _demand_f(house, direction: str) -> float:
 
 
 def _obs_phase(coord, obs_type: str):
-    obs = (getattr(coord, "_pending_observations", None) or {}).get(obs_type)
+    obs = coord.observations._pending.get(obs_type)
     return None if obs is None else obs.get("_phase")
 
 

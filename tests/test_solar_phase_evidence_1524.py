@@ -175,7 +175,7 @@ class TestOnlyCompleteAcDaysCount:
         from types import SimpleNamespace
         from unittest.mock import patch
 
-        from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+        from custom_components.climate_advisor.history_fits_live import HistoryFitsLive
         from tests.test_solar_ac_phase import _make_entries
 
         def day(d: str) -> list[dict]:
@@ -187,14 +187,13 @@ class TestOnlyCompleteAcDaysCount:
         stub = SimpleNamespace(
             _chart_log=SimpleNamespace(_entries=day("2026-06-12") + day("2026-06-13")),
             learning=e,
-            _solar_phase_ac_backfill=False,
         )
-        run = ClimateAdvisorCoordinator._run_ac_duty_solar_phase_fit
+        run = HistoryFitsLive(stub).fit_solar_phase_ac
         with patch("custom_components.climate_advisor.coordinator.dt_util.now") as now:
             now.return_value = datetime.fromisoformat("2026-06-13T22:00:00-07:00")
-            run(stub)
+            run()
             c = e._state.thermal_model_cache
             assert (c["solar_phase_offset_ac_obs_count"], c["solar_phase_offset_ac_last_obs_date"]) == (1, "2026-06-12")
             now.return_value = datetime.fromisoformat("2026-06-14T07:00:00-07:00")
-            run(stub)
+            run()
             assert (c["solar_phase_offset_ac_obs_count"], c["solar_phase_offset_ac_last_obs_date"]) == (2, "2026-06-13")

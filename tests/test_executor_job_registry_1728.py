@@ -329,6 +329,7 @@ REGISTRY: dict[str, dict[str, Any]] = {
     "coordinator.py:self.learning.load_state": io("learning state JSON read"),
     "cycle_recording_live.py:self.host.learning.save_state": io(_LEARN, cpu_ms=85, at="max learning state"),
     "coordinator.py:self.learning.save_state": io(_LEARN, cpu_ms=85, at="max learning state"),
+    "observations_live.py:self.host.learning.save_state": io(_LEARN, cpu_ms=85, at="max learning state"),
     "swing_live.py:self.host.learning.save_state": io(_LEARN, cpu_ms=85, at="max learning state"),
     "coordinator.py:self._state_persistence.load": io("small state JSON read"),
     "coordinator.py:self._state_persistence.save": io("small state JSON atomic write"),
@@ -414,7 +415,7 @@ REGISTRY: dict[str, dict[str, Any]] = {
         "builds the public dict of every stored cycle of one mode for the cycle_refit worker; 36 ms at 72 samples",
         calls=("cycle_model.refit_job_payload", "store.cycles"),
     ),
-    "coordinator.py:self.learning._commit_event_from_dict": short_cpu(
+    "observations_live.py:self.host.learning._commit_event_from_dict": short_cpu(
         0.9, "200 samples (THERMAL_MAX_OBS_SAMPLES), 2-parameter OLS", "one thermal observation's OLS"
     ),
     "v4_live.py:v4_shadow.fit_job_payload": short_cpu(

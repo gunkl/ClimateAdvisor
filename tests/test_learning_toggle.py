@@ -95,7 +95,7 @@ class TestLearningEnabledToggle:
     """Tests that learning_enabled=False causes each guard to skip learning logic."""
 
     def test_thermal_observation_skipped_when_disabled(self, tmp_path: Path):
-        """_start_hvac_observation() returns early when learning_enabled=False."""
+        """observations.start_hvac() returns early when learning_enabled=False."""
 
         from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 
@@ -106,12 +106,12 @@ class TestLearningEnabledToggle:
         config = dict(_BASE_CONFIG, learning_enabled=False)
         coordinator = ClimateAdvisorCoordinator(hass, config)
 
-        # Call _start_hvac_observation — should return early without creating any observation
-        asyncio.run(coordinator._start_hvac_observation("heat"))
+        # Call observations.start_hvac — should return early without creating any observation
+        asyncio.run(coordinator.observations.start_hvac("heat"))
 
         # No pending observation should have been created
-        assert coordinator._pending_observations == {}, (
-            "_start_hvac_observation should not create any observation when learning_enabled=False"
+        assert coordinator.observations._pending == {}, (
+            "observations.start_hvac should not create any observation when learning_enabled=False"
         )
 
     def test_weather_bias_skipped_when_learning_disabled(self, tmp_path: Path):

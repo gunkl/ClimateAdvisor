@@ -91,7 +91,7 @@ def _make_coord_stub():
     coord.weather.async_load = AsyncMock()  # Issue #1230: the forecast archive
     coord.cycles.persist = AsyncMock()  # Issue #1512: the open heat/cool cycle is closed and saved at unload
 
-    coord._rejection_log = {}
+    coord.observations._rejection_log = {}
     coord._state_persistence = MagicMock()
     # Minimal same-day persisted state so async_restore_state() reaches the
     # restart-cause classification block (it returns early on falsy/other-day state).

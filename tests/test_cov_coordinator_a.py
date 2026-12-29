@@ -30,7 +30,9 @@ from custom_components.climate_advisor import (  # noqa: E402
 )
 from custom_components.climate_advisor import coordinator as coord_mod  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
+from custom_components.climate_advisor.history_fits import ventilation_row_states  # noqa: E402
 from custom_components.climate_advisor.learning import DailyRecord, LearningState  # noqa: E402
+from custom_components.climate_advisor.observations_live import run_extremum  # noqa: E402
 from custom_components.climate_advisor.scheduler import TOUPhase  # noqa: E402
 from custom_components.climate_advisor.time_of_use_live import TimeOfUseLive  # noqa: E402
 from tests.test_tou_away_vacation_coordinator import _build_coordinator as _build_tou_coordinator  # noqa: E402
@@ -71,7 +73,7 @@ def _coord(**attrs) -> ClimateAdvisorCoordinator:
 # ---------------------------------------------------------------------------------------------- module helpers
 class TestModuleHelpers:
     def test_run_extremum_keeps_current_when_reading_missing(self):
-        assert coord_mod._run_extremum("hvac_cool", 71.0, None) == 71.0
+        assert run_extremum("hvac_cool", 71.0, None) == 71.0
 
     def test_label_text_plain_string_becomes_timeline_step(self):
         out = coord_mod._label_text("Open windows at 7 PM")
@@ -89,7 +91,7 @@ class TestModuleHelpers:
         assert len(str(out)) > len("Mystery")
 
     def test_ventilation_row_states_naive_and_bad_timestamps(self):
-        rows = coord_mod._ventilation_row_states(
+        rows = ventilation_row_states(
             [
                 {"ts": "2026-07-11T10:00:00", "windows_open": True, "fan_running": False},
                 {"ts": "not-a-time", "windows_open": False, "fan_running": False},
@@ -128,7 +130,7 @@ def _restore_stub(persisted_state, **attrs):
     coord.learning = MagicMock()
     coord.learning._state = LearningState()
     coord.claude_client = None
-    coord._rejection_log = {}
+    coord.observations._rejection_log = {}
     coord._state_persistence = MagicMock()
     coord._state_persistence.load = MagicMock(return_value=persisted_state)
     coord._event_log = []
@@ -162,7 +164,7 @@ class TestRestoreState:
             asyncio.run(coord.async_restore_state())
         coord.async_load_investigation_reports.assert_awaited_once()
         coord._classify_restart_and_mark.assert_called_once()
-        assert coord._rejection_log == {}
+        assert coord.observations._rejection_log == {}
 
     def test_today_record_suggestion_sent_none_and_str_normalised(self):
         for sent, expected in ((None, []), ("windows_open", ["windows_open"])):

@@ -70,7 +70,7 @@ def _make_coordinator(outdoor_temp_source: str = TEMP_SOURCE_WEATHER_SERVICE, **
     coord._outdoor_sensor_fallback_announced = None
     coord._outdoor_sensor_fallback_since = None
     coord._async_thermal_sample_tick = types.MethodType(ClimateAdvisorCoordinator._async_thermal_sample_tick, coord)
-    coord._sample_all_observations = MagicMock()
+    coord.observations.sample = MagicMock()
     return coord
 
 
@@ -239,7 +239,7 @@ class TestRefreshWeatherServiceOutdoorTemp:
 
         coord._async_thermal_sample_tick(datetime(2026, 5, 11, 13, 0, 0, tzinfo=UTC))
         assert coord._last_outdoor_temp == 65.0
-        coord._sample_all_observations.assert_called_once()
+        coord.observations.sample.assert_called_once()
 
 
 class TestChartMachineryNonRegressionGuardrail:

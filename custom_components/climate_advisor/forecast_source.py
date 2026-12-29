@@ -353,13 +353,8 @@ def interpolate_outdoor(
             return round(last_temp, 1), "edge-nearest"
         return None, "unavailable"
 
-    for (dt_before, temp_before), (dt_after, temp_after) in zip(normalized, normalized[1:], strict=False):
-        if dt_before <= now_utc <= dt_after:
-            span = (dt_after - dt_before).total_seconds()
-            if span <= 0:
-                return round(temp_before, 1), "edge-nearest"
-            fraction = (now_utc - dt_before).total_seconds() / span
-            interpolated = temp_before + (temp_after - temp_before) * fraction
-            return round(interpolated, 1), "interpolated"
-
-    return None, "unavailable"
+    # now lies strictly between the first and the last entry, so the first entry at or after now has one before it
+    after = next(i for i, (dt_obj, _temp) in enumerate(normalized) if dt_obj >= now_utc)
+    (dt_before, temp_before), (dt_after, temp_after) = normalized[after - 1], normalized[after]
+    fraction = (now_utc - dt_before).total_seconds() / (dt_after - dt_before).total_seconds()
+    return round(temp_before + (temp_after - temp_before) * fraction, 1), "interpolated"

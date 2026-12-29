@@ -1567,9 +1567,9 @@ class ClimateAdvisorAIStatusView(HomeAssistantView):
             return self.json(_error_body(hass, "not_loaded"), status_code=503)
 
         with log_capture.zone_scope(coordinator.zone_label):
-            if coordinator.claude_client:
-                status = coordinator.claude_client.get_status()
-                history = coordinator.claude_client.get_request_history()
+            if coordinator.ai_client:
+                status = coordinator.ai_client.get_status()
+                history = coordinator.ai_client.get_request_history()
                 return self.json(
                     {
                         "status": status,
@@ -1749,10 +1749,10 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
             if not coordinator.config.get(CONF_AI_INVESTIGATOR_ENABLED, DEFAULT_AI_INVESTIGATOR_ENABLED):
                 return self.json(_msg_fields(hass, i18n.Msg(_ERROR_KEYS["investigator_not_enabled"])), status_code=403)
 
-            if coordinator.claude_client is None:
+            if coordinator.ai_client is None:
                 return self.json(_msg_fields(hass, i18n.Msg(_ERROR_KEYS["ai_client_unavailable"])), status_code=503)
 
-            allowed, reason = coordinator.claude_client.check_investigator_rate_limit()
+            allowed, reason = coordinator.ai_client.check_investigator_rate_limit()
             if not allowed:
                 return self.json_message(reason, status_code=429)
 
@@ -1764,7 +1764,7 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
 
             accept = request.headers.get("Accept", "")
             ai_skills = coordinator.ai_skills
-            assert ai_skills is not None  # set together with claude_client when AI is configured
+            assert ai_skills is not None  # set together with ai_client when AI is configured
             if "text/event-stream" in accept:
                 stream_resp = web.StreamResponse(
                     headers={
@@ -1781,7 +1781,7 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
                     "investigator",
                     hass,
                     coordinator,
-                    coordinator.claude_client,
+                    coordinator.ai_client,
                     focus=focus,
                     hours=hours,
                     deep=deep,
@@ -1819,7 +1819,7 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
                             _LOGGER.warning("Investigation report cut short: required sections missing")
 
                 if final_result and final_result.get("success"):
-                    coordinator.claude_client.increment_investigator_counter()
+                    coordinator.ai_client.increment_investigator_counter()
                     await coordinator.async_store_investigation_report(final_result)
                     _LOGGER.info("Investigation (streaming) stored")
 
@@ -1830,7 +1830,7 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
                 "investigator",
                 hass,
                 coordinator,
-                coordinator.claude_client,
+                coordinator.ai_client,
                 focus=focus,
                 hours=hours,
                 deep=deep,
@@ -1841,7 +1841,7 @@ class ClimateAdvisorInvestigateView(HomeAssistantView):
             if result.get("success") or result.get("source") == "fallback":
                 # Issue #925: activity_summary already arrives populated in result["data"]
                 # — see streaming path above.
-                coordinator.claude_client.increment_investigator_counter()
+                coordinator.ai_client.increment_investigator_counter()
                 await coordinator.async_store_investigation_report(result)
                 _LOGGER.info("Investigation complete: source=%s", result.get("source", "unknown"))
                 return self.json(result)

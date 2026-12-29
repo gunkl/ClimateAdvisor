@@ -1,9 +1,9 @@
-<!-- Nav: ← Context: [AI Integration Brief](ai-integration.md) | → Detail: [claude_api.py](../custom_components/climate_advisor/claude_api.py) | ↔ Related: [ai-skills-spec.md](ai-skills-spec.md) -->
+<!-- Nav: ← Context: [AI Integration Brief](ai-integration.md) | → Detail: [ai_client.py](../custom_components/climate_advisor/ai_client.py) | ↔ Related: [ai-skills-spec.md](ai-skills-spec.md) -->
 
 # AI Client — Territory Spec (Tier 3)
 
-**Issue #1650:** the built-in Anthropic client was removed in 0.9.101. `ClaudeAPIClient` (the class
-and the module `claude_api.py` keep their old names) is now only the AI Task client: it calls
+**Issue #1650:** the built-in Anthropic client was removed in 0.9.101. `AIClient`
+(`ai_client.py`) is only the AI Task client: Climate Advisor has no AI connection of its own. It calls
 Home Assistant's `ai_task.async_generate_data` and wraps the call in a circuit breaker, daily
 request limits and a metadata-only request history. Earlier versions of this spec described
 the retry loop, model capability table, cost estimate and monthly budget; they are gone with the
@@ -14,7 +14,7 @@ Anthropic SDK.
 | Question | Short answer | → Full answer |
 |---|---|---|
 | What transitions the circuit breaker from `"open"` to `"half_open"`, and how many probe requests are allowed? | After `AI_CIRCUIT_BREAKER_COOLDOWN_SECONDS` (300 s), detected by `_check_circuit_breaker()`. The guard is soft: concurrent callers in `"half_open"` all pass; either outcome of the first leaves the state. | [Circuit Breaker State Machine](#circuit-breaker-state-machine) |
-| What does `async_request()` return when the circuit is open, and does it update any counters? | `ClaudeResponse(success=False, circuit_open=True)`. No counter, history entry or network call. | [`async_request()` Contract](#async_request-contract) |
+| What does `async_request()` return when the circuit is open, and does it update any counters? | `AIResponse(success=False, circuit_open=True)`. No counter, history entry or network call. | [`async_request()` Contract](#async_request-contract) |
 | Is there a retry? | No. A provider that fails at its output limit fails the same way again, and `ai_task` can take up to `AI_TASK_TIMEOUT_SECONDS` (300 s) per attempt. | [The call](#the-call) |
 | Which `error_code` does a failed AI Task call get? | By translation key or message: `ai_output_limit`, `ai_context_limit`, `ai_task_no_entity`, else `ai_provider_error`. | [Error Classification](#error-classification) |
 | Is there a cost figure or monthly budget? | No (removed in 0.9.101). AI Task reports no token usage to callers; spending limits are the provider's. | [What the client does not do](#what-the-client-does-not-do) |
@@ -22,9 +22,9 @@ Anthropic SDK.
 
 ## Scope
 
-- **File:** `custom_components/climate_advisor/claude_api.py`
-- **Primary entry points:** `ClaudeAPIClient.async_request()`, `ClaudeAPIClient.async_request_streaming()`
-- Supporting types: `ClaudeResponse`, `AIProviderError`, `_CircuitBreaker`, `_RateLimitCounters`; the helpers `classify_ai_task_error()`, `output_language_instruction()`.
+- **File:** `custom_components/climate_advisor/ai_client.py`
+- **Primary entry points:** `AIClient.async_request()`, `AIClient.async_request_streaming()`
+- Supporting types: `AIResponse`, `AIProviderError`, `_CircuitBreaker`, `_RateLimitCounters`; the helpers `classify_ai_task_error()`, `output_language_instruction()`.
 
 Not covered here: the `AISkillRegistry` / `AISkillDefinition` pipeline ([ai-skills-spec.md](ai-skills-spec.md)) and the context assembly of the `investigator` skill.
 
@@ -57,13 +57,13 @@ After a failed request (`success = False`): `consecutive_failures` and `_error_c
 ## Invariants
 
 1. **Guard order is fixed:** circuit breaker, then daily rate limit, then the call.
-2. **`async_request()` never raises.** Every provider failure, a timeout included, becomes a `ClaudeResponse` with `success=False`. (`async_request_streaming()` raises by design, see below.)
+2. **`async_request()` never raises.** Every provider failure, a timeout included, becomes an `AIResponse` with `success=False`. (`async_request_streaming()` raises by design, see below.)
 3. **`success` is mutually exclusive with `circuit_open` and `rate_limited`.** Both are synthetic pre-flight rejections.
 4. **Every AI Task failure carries an `error_code`** from the four `AI_ERROR_*` codes; none is left unclassified.
 5. **Daily counters reset at most once per calendar day** (`_reset_daily_counters_if_needed()` at the top of `async_request()` and `get_status()`).
 6. **The circuit breaker failure counter is never decremented.** It is zeroed on success or incremented on failure.
 7. **Request history is capped** by `deque(maxlen=AI_REQUEST_HISTORY_CAP)` and never holds prompt or reply content.
-8. **One client per install.** Every zone's `coordinator.claude_client` is the same object, so the breaker, the daily counters and the history are install-wide.
+8. **One client per install.** Every zone's `coordinator.ai_client` is the same object, so the breaker, the daily counters and the history are install-wide.
 
 ---
 
@@ -75,7 +75,7 @@ After a failed request (`success = False`): `consecutive_failures` and `_error_c
 |---|---|---|---|
 | `"closed"` | `consecutive_failures` reaches `AI_CIRCUIT_BREAKER_THRESHOLD` (5) after a failed call | `"open"` | `opened_at = time.monotonic()`; logs ERROR with failure count |
 | `"open"` | `time.monotonic() - opened_at >= AI_CIRCUIT_BREAKER_COOLDOWN_SECONDS` (300 s), detected in `_check_circuit_breaker()` | `"half_open"` | Logs INFO; requests are allowed through |
-| `"open"` | Cooldown has NOT elapsed | `"open"` (no change) | `_check_circuit_breaker()` returns `False`; `async_request()` returns `ClaudeResponse(circuit_open=True)` |
+| `"open"` | Cooldown has NOT elapsed | `"open"` (no change) | `_check_circuit_breaker()` returns `False`; `async_request()` returns `AIResponse(circuit_open=True)` |
 | `"half_open"` | Request succeeds | `"closed"` | `consecutive_failures = 0`; logs INFO "reset to closed" |
 | `"half_open"` | Request fails | `"open"` (if `consecutive_failures >= threshold`) | `consecutive_failures += 1`; `opened_at` reset |
 | Any | `update_config()` called | unchanged | A config update does not reset the breaker |
@@ -87,14 +87,14 @@ After a failed request (`success = False`): `consecutive_failures` and `_error_c
 ## `async_request()` Contract
 
 ```python
-async def async_request(self, system_prompt: str, user_message: str, *, triggered_by: str = "manual") -> ClaudeResponse
+async def async_request(self, system_prompt: str, user_message: str, *, triggered_by: str = "manual") -> AIResponse
 ```
 
 Guard sequence:
 
 1. `_reset_daily_counters_if_needed()`
-2. `_check_circuit_breaker()` → `False`: `ClaudeResponse(success=False, circuit_open=True, error="Circuit breaker open")`
-3. `_check_rate_limit(triggered_by)` → `False`: `ClaudeResponse(success=False, rate_limited=True, error="Rate limit exceeded")`
+2. `_check_circuit_breaker()` → `False`: `AIResponse(success=False, circuit_open=True, error="Circuit breaker open")`
+3. `_check_rate_limit(triggered_by)` → `False`: `AIResponse(success=False, rate_limited=True, error="Rate limit exceeded")`
 4. The AI Task call, then the success or failure bookkeeping in the post-conditions.
 
 ### The call
@@ -154,7 +154,7 @@ Three independent daily counters exist:
 
 The first two are zeroed by `_reset_daily_counters_if_needed()` when `date.today() != counter_date`. The investigator counter uses a separate UTC-date string (`_reset_investigator_counter_if_needed()`). `check_investigator_rate_limit()` also verifies `CONF_AI_INVESTIGATOR_ENABLED`; if disabled it returns `(False, "Investigative agent is not enabled")`.
 
-## `ClaudeResponse` Data Class
+## `AIResponse` Data Class
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -170,7 +170,7 @@ The first two are zeroed by `_reset_daily_counters_if_needed()` when `date.today
 
 ### One shared client per install (Issue #1336)
 
-The client is created once per install, by the first zone whose entry data has AI enabled (`ai_settings_sync.is_ai_configured()`), and stored with the skill registry in `hass.data[f"{DOMAIN}_ai"] = {"client": ClaudeAPIClient, "skills": AISkillRegistry}`. Every zone's `coordinator.claude_client` / `coordinator.ai_skills` point at those objects, and the coordinator sets `client.hass`. A later zone's setup or reload calls `update_config()` with its own entry data (identical on every entry), and a zone that sets up with AI off refreshes the shared client's config too, so `get_status()` reports `disabled`. The constructor does no blocking I/O, so it runs on the event loop.
+The client is created once per install, by the first zone whose entry data has AI enabled (`ai_settings_sync.is_ai_configured()`), and stored with the skill registry in `hass.data[f"{DOMAIN}_ai"] = {"client": AIClient, "skills": AISkillRegistry}`. Every zone's `coordinator.ai_client` / `coordinator.ai_skills` point at those objects, and the coordinator sets `client.hass`. A later zone's setup or reload calls `update_config()` with its own entry data (identical on every entry), and a zone that sets up with AI off refreshes the shared client's config too, so `get_status()` reports `disabled`. The constructor does no blocking I/O, so it runs on the event loop.
 
 `__init__()` reads no config key. The settings are read lazily from `self._config` (the zone's entry data, by reference): `ai_enabled`, `ai_task_entity`, the three daily limits and `ai_investigator_enabled`.
 
@@ -186,8 +186,8 @@ Returns `status` (`disabled` when AI is off; `circuit_open`; `inactive` when `ha
 
 | Failure | Where detected | Handling | Caller receives |
 |---|---|---|---|
-| Circuit breaker open | `async_request()` pre-flight | Immediate return; no call | `ClaudeResponse(success=False, circuit_open=True)` |
-| Daily rate limit reached | `async_request()` pre-flight | Immediate return; no call | `ClaudeResponse(success=False, rate_limited=True)` |
+| Circuit breaker open | `async_request()` pre-flight | Immediate return; no call | `AIResponse(success=False, circuit_open=True)` |
+| Daily rate limit reached | `async_request()` pre-flight | Immediate return; no call | `AIResponse(success=False, rate_limited=True)` |
 | Client not attached to Home Assistant (`hass` is `None`) | AI Task call | Failure path | `error_code="ai_provider_error"` |
 | Provider stopped at its output limit | AI Task call | Classified; failure path (breaker, fallback) | `error_code="ai_output_limit"` |
 | Context window exceeded | AI Task call | Same | `error_code="ai_context_limit"` |
@@ -199,14 +199,14 @@ Returns `status` (`disabled` when AI is off; `circuit_open`; `inactive` when `ha
 
 ## Code Reference
 
-- `ClaudeAPIClient.async_request` — main public entry point; guard sequence and bookkeeping
-- `ClaudeAPIClient.async_request_streaming` — the same guards and call, yielding one text event
-- `ClaudeAPIClient._async_ai_task_call` — the one AI Task call; never raises
+- `AIClient.async_request` — main public entry point; guard sequence and bookkeeping
+- `AIClient.async_request_streaming` — the same guards and call, yielding one text event
+- `AIClient._async_ai_task_call` — the one AI Task call; never raises
 - `classify_ai_task_error` — maps a provider failure to the `AI_ERROR_*` code
-- `ClaudeAPIClient._check_circuit_breaker` — state machine query; `"open"` → `"half_open"` on cooldown expiry
-- `ClaudeAPIClient._check_rate_limit` / `check_investigator_rate_limit` — daily counter checks
-- `ClaudeAPIClient.update_config` — replaces the config; a zone's setup or reload calls it on the shared client
-- `ClaudeAPIClient.get_persistent_stats` / `restore_persistent_stats` — counters across restarts
+- `AIClient._check_circuit_breaker` — state machine query; `"open"` → `"half_open"` on cooldown expiry
+- `AIClient._check_rate_limit` / `check_investigator_rate_limit` — daily counter checks
+- `AIClient.update_config` — replaces the config; a zone's setup or reload calls it on the shared client
+- `AIClient.get_persistent_stats` / `restore_persistent_stats` — counters across restarts
 - [`ai_limits.async_read_limits`](../custom_components/climate_advisor/ai_limits.py) — provider limit reader shared by the options flow and `GET ai_limits`
 
 ---

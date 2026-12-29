@@ -373,7 +373,7 @@ class TestPersistence:
         c._automation_enabled = True
         c._occupancy_mode = "home"
         c._occupancy_away_since = None
-        c.claude_client = None
+        c.ai_client = None
         c._pred_archive = {}
         for flag in (
             "_passive_k_backfilled",

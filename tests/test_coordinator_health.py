@@ -110,7 +110,7 @@ def _make_restore_coord_stub(persisted_state: dict):
     coord.learning = MagicMock()
     coord.learning._state = LearningState()
     coord.learning.load_state = MagicMock()
-    coord.claude_client = None
+    coord.ai_client = None
 
     coord.observations._rejection_log = {}
     coord._state_persistence = MagicMock()
@@ -258,7 +258,7 @@ class TestBuildStateDictIncludesHealthFields:
         coord._automation_enabled = True
         coord._occupancy_mode = "home"
         coord._occupancy_away_since = None
-        coord.claude_client = None
+        coord.ai_client = None
         coord._pred_archive = {}
         coord.history_fits._passive_k_backfilled = False
         coord._vent_k_backfilled = False

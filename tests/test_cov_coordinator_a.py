@@ -138,7 +138,7 @@ def _restore_stub(persisted_state, **attrs):
     coord.config = {"climate_entity": "climate.thermostat"}
     coord.learning = MagicMock()
     coord.learning._state = LearningState()
-    coord.claude_client = None
+    coord.ai_client = None
     coord.observations._rejection_log = {}
     coord._state_persistence = MagicMock()
     coord._state_persistence.load = MagicMock(return_value=persisted_state)
@@ -167,7 +167,7 @@ class TestRestoreState:
     def test_no_state_file_loads_reports_and_classifies_restart(self):
         """A first start (no state file) with AI configured still loads the zone's investigation history and
         records the restart; a malformed rejection log restores as empty."""
-        coord = _restore_stub(None, claude_client=MagicMock())
+        coord = _restore_stub(None, ai_client=MagicMock())
         coord.learning._state.rejection_log = None
         with patch(f"{_MOD}.dt_util.now", return_value=_NOW):
             asyncio.run(coord.async_restore_state())

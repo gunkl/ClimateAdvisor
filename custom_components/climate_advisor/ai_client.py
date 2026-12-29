@@ -93,8 +93,8 @@ _CB_HALF_OPEN = "half_open"
 
 
 @dataclass
-class ClaudeResponse:
-    """The outcome of one AI request (the class keeps its pre-0.9.101 name; every request is an AI Task one)."""
+class AIResponse:
+    """The outcome of one AI Task request."""
 
     success: bool
     content: str  # response text (empty on failure)
@@ -217,7 +217,7 @@ class _RateLimitCounters:
     counter_date: date = field(default_factory=date.today)
 
 
-class ClaudeAPIClient:
+class AIClient:
     """The install-wide AI client: Home Assistant AI Task with a circuit breaker and daily request limits."""
 
     def __init__(self, config: dict[str, Any]) -> None:
@@ -259,7 +259,7 @@ class ClaudeAPIClient:
         user_message: str,
         *,
         triggered_by: str = "manual",
-    ) -> ClaudeResponse:
+    ) -> AIResponse:
         """Send one request through AI Task with the resilience guards. Never raises.
 
         There is no retry: a provider that fails at its output limit fails the same way again, and ai_task has no
@@ -271,22 +271,20 @@ class ClaudeAPIClient:
             triggered_by: "manual" (user-initiated) or "auto" (scheduled/automated).
 
         Returns:
-            ClaudeResponse with result or failure metadata.
+            AIResponse with result or failure metadata.
 
         """
         self._reset_daily_counters_if_needed()
 
         if not self._check_circuit_breaker():
             _LOGGER.warning("AI circuit breaker is open; skipping request")
-            return ClaudeResponse(
+            return AIResponse(
                 success=False, content="", latency_ms=0.0, error="Circuit breaker open", circuit_open=True
             )
 
         if not self._check_rate_limit(triggered_by):
             _LOGGER.warning("Daily %s request limit reached; skipping AI call", triggered_by)
-            return ClaudeResponse(
-                success=False, content="", latency_ms=0.0, error="Rate limit exceeded", rate_limited=True
-            )
+            return AIResponse(success=False, content="", latency_ms=0.0, error="Rate limit exceeded", rate_limited=True)
 
         response = await self._async_ai_task_call(system_prompt, user_message)
         if response.success:
@@ -333,7 +331,7 @@ class ClaudeAPIClient:
             }
         )
 
-    async def _async_ai_task_call(self, system_prompt: str, user_message: str) -> ClaudeResponse:
+    async def _async_ai_task_call(self, system_prompt: str, user_message: str) -> AIResponse:
         """One Home Assistant AI Task request (Issue #1336). Never raises.
 
         The instructions are the system prompt, a blank line, then the context (AI Task has no separate system
@@ -343,8 +341,8 @@ class ClaudeAPIClient:
         entity_id = self.ai_task_entity or None
         skill_name = self._extract_skill_name(system_prompt)
 
-        def _failure(error: str, code: str) -> ClaudeResponse:
-            return ClaudeResponse(
+        def _failure(error: str, code: str) -> AIResponse:
+            return AIResponse(
                 success=False,
                 content="",
                 latency_ms=(time.monotonic() - start_time) * 1000.0,
@@ -401,7 +399,7 @@ class ClaudeAPIClient:
             len(text),
             latency_ms,
         )
-        return ClaudeResponse(
+        return AIResponse(
             success=True,
             content=text,
             latency_ms=latency_ms,

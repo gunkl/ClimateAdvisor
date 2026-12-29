@@ -10,17 +10,17 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
+from custom_components.climate_advisor.ai_client import AIResponse
 from custom_components.climate_advisor.ai_skills import (
     STATUS_KEY_GATHERING,
     AISkillDefinition,
     AISkillRegistry,
     status_event,
 )
-from custom_components.climate_advisor.claude_api import ClaudeResponse
 
 
-def _ok(content: str = "raw") -> ClaudeResponse:
-    return ClaudeResponse(success=True, content=content, latency_ms=1.0)
+def _ok(content: str = "raw") -> AIResponse:
+    return AIResponse(success=True, content=content, latency_ms=1.0)
 
 
 def _skill(*, context_builder=None, response_parser=None, fallback=None) -> AISkillDefinition:
@@ -92,7 +92,7 @@ class TestNonStreaming:
             raise RuntimeError("fallback broke")
 
         client = MagicMock()
-        client.async_request = AsyncMock(return_value=ClaudeResponse(success=False, content="", latency_ms=0.0))
+        client.async_request = AsyncMock(return_value=AIResponse(success=False, content="", latency_ms=0.0))
         result = asyncio.run(
             _registry(_skill(fallback=_boom)).async_execute("s", MagicMock(), MagicMock(config={}), client)
         )

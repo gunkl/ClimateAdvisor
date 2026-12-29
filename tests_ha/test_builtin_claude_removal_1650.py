@@ -55,7 +55,7 @@ async def test_a_stored_built_in_claude_zone_is_migrated_and_the_notice_clears_w
     assert entry.data["ai_task_entity"] == ""
     issue = _issue(hass)
     assert issue is not None and issue.is_persistent is True and issue.is_fixable is False
-    assert house.coordinator.claude_client is not None  # AI is still on, now on the AI Task path
+    assert house.coordinator.ai_client is not None  # AI is still on, now on the AI Task path
 
     options = hass.config_entries.options
     result = await options.async_init(entry.entry_id)

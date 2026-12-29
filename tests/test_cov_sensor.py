@@ -165,7 +165,7 @@ class TestDetailAttributes:
 
     def test_ai_status_with_a_client_reports_its_numbers(self):
         coord, sensors = _sensors()
-        coord.claude_client.get_status.return_value = {
+        coord.ai_client.get_status.return_value = {
             "error_count": 2,
             "total_requests": 9,
             "ai_task_entity": "ai_task.x",
@@ -180,5 +180,5 @@ class TestDetailAttributes:
 
     def test_ai_status_without_a_client_is_disabled(self):
         coord, sensors = _sensors()
-        coord.claude_client = None
+        coord.ai_client = None
         assert sensors["ai_status"].extra_state_attributes == {"status": "disabled"}

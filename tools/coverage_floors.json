@@ -1,9 +1,10 @@
 {
-  "description": "Issue #1644: per-module coverage floors (line + branch, unit and real-HA tiers combined), checked by tools/coverage_ratchet.py in CI job `coverage`. A module may not fall more than `tolerance` points below its floor. Raise floors with `python tools/coverage_ratchet.py update reports/coverage.json`; it never lowers one. Baseline 2026-11-21 (0.9.58): modules unchanged since 6a6e881 use the combined measure; __init__, ai_skills, ai_skills_context, ai_skills_investigator, api, claude_api, const, coordinator, entity, i18n, learning, sensor, services and switch use the unit tier alone (a conservative floor) until a CI run measures them combined.",
+  "description": "Issue #1644: per-module coverage floors (line + branch, unit and real-HA tiers combined), checked by tools/coverage_ratchet.py in CI job `coverage`. A module may not fall more than `tolerance` points below its floor. Raise floors with `python tools/coverage_ratchet.py update reports/coverage.json`; it never lowers one. Baseline 2026-11-21 (0.9.58): modules unchanged since 6a6e881 use the combined measure; __init__, ai_skills, ai_skills_context, ai_skills_investigator, api, ai_client, const, coordinator, entity, i18n, learning, sensor, services and switch use the unit tier alone (a conservative floor) until a CI run measures them combined.",
   "target": 95.0,
   "tolerance": 0.5,
   "modules": {
     "__init__.py": 99.1,
+    "ai_client.py": 99.8,
     "ai_limits.py": 100.0,
     "ai_settings_sync.py": 97.5,
     "ai_skills.py": 100.0,
@@ -30,7 +31,6 @@
     "chart_setback.py": 100.0,
     "classification_fsm.py": 100.0,
     "classifier.py": 99.4,
-    "claude_api.py": 99.8,
     "code_words.py": 100.0,
     "comfort_family_decision.py": 100.0,
     "comfort_family_fsm.py": 100.0,

@@ -156,7 +156,6 @@ def _make_coordinator(learning=None) -> MagicMock:
         "sleep_time": "22:30",
         "briefing_time": "06:00",
         "ai_enabled": True,
-        "ai_model": "claude-sonnet-4-6",
         "learning_enabled": True,
     }
     coord.learning = learning if learning is not None else _make_learning_mock()

@@ -249,7 +249,7 @@ async def async_build_investigator_context(
     sections: list[str] = ["=== Climate Advisor Investigator Context ===", ""]
 
     # Issue #1341 (D9): occupant-facing sections in the Home Assistant language; headers and context stay English.
-    from .claude_api import output_language_instruction  # noqa: PLC0415
+    from .ai_client import output_language_instruction  # noqa: PLC0415
 
     language_instruction = output_language_instruction(i18n.hass_language_tag(hass))
     if language_instruction:
@@ -334,7 +334,7 @@ def _check_activity_summary_drift(text: str) -> None:
 
 
 def parse_investigation_response(raw_text: str, language: str | None = None) -> dict[str, Any]:
-    """Parse a Claude investigation response into a section dict.
+    """Parse an AI investigation response into a section dict.
 
     Splits on ## SECTION_NAME headers. Unrecognised headers are skipped.
     Missing sections default to empty string. The original raw text is

@@ -1,4 +1,4 @@
-"""The install's AI client (``claude_api.ClaudeAPIClient``) after built-in Claude was removed (Issue #1650).
+"""The install's AI client (``ai_client.AIClient``) after built-in Claude was removed (Issue #1650).
 
 Occupant view: AI requests go to the occupant's Home Assistant AI Task entity. The client protects the occupant's AI
 provider from a stampede (five failures in a row pause AI for five minutes, then one request tests it again), keeps
@@ -26,19 +26,19 @@ if "homeassistant" not in sys.modules:
 
 from homeassistant.exceptions import HomeAssistantError  # noqa: E402
 
-from custom_components.climate_advisor.claude_api import ClaudeAPIClient, ClaudeResponse  # noqa: E402
+from custom_components.climate_advisor.ai_client import AIClient, AIResponse  # noqa: E402
 from custom_components.climate_advisor.const import (  # noqa: E402
     AI_CIRCUIT_BREAKER_COOLDOWN_SECONDS,
     AI_CIRCUIT_BREAKER_THRESHOLD,
     AI_REQUEST_HISTORY_CAP,
 )
 
-_GEN = "custom_components.climate_advisor.claude_api._async_ai_task_generate"
+_GEN = "custom_components.climate_advisor.ai_client._async_ai_task_generate"
 _OK = SimpleNamespace(data="a report")
 
 
-def _client(**config) -> ClaudeAPIClient:
-    client = ClaudeAPIClient({"ai_enabled": True, "ai_task_entity": "ai_task.x", **config})
+def _client(**config) -> AIClient:
+    client = AIClient({"ai_enabled": True, "ai_task_entity": "ai_task.x", **config})
     client.hass = MagicMock()
     return client
 
@@ -151,8 +151,8 @@ class TestHistoryAndStatus:
         assert "a report" not in str(history) and "CTX" not in str(history)
 
     def test_status_disabled_inactive_active_error(self):
-        assert ClaudeAPIClient({"ai_enabled": False}).get_status()["status"] == "disabled"
-        unattached = ClaudeAPIClient({"ai_enabled": True})
+        assert AIClient({"ai_enabled": False}).get_status()["status"] == "disabled"
+        unattached = AIClient({"ai_enabled": True})
         assert unattached.get_status()["status"] == "inactive"
         client = _client()
         assert client.get_status()["status"] == "active"
@@ -174,7 +174,7 @@ class TestHistoryAndStatus:
         ],
     )
     def test_skill_name_is_read_from_the_prompt(self, prompt, expected):
-        assert ClaudeAPIClient._extract_skill_name(prompt) == expected
+        assert AIClient._extract_skill_name(prompt) == expected
 
 
 class TestStreaming:
@@ -261,4 +261,4 @@ def test_the_response_has_no_cost_token_or_model_fields():
         "budget_exceeded",
         "resolved_model",
         "truncated",
-    } & set(ClaudeResponse.__dataclass_fields__)
+    } & set(AIResponse.__dataclass_fields__)

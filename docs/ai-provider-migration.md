@@ -1,4 +1,4 @@
-<!-- Nav: ← [AI Integration Brief](ai-integration.md) | ↔ [Built-in Claude removal](builtin-claude-removed.md) · [AI client spec](claude-api-spec.md) -->
+<!-- Nav: ← [AI Integration Brief](ai-integration.md) | ↔ [Built-in Claude removal](builtin-claude-removed.md) · [AI client spec](ai-client-spec.md) -->
 
 # AI Provider Migration — Owner's Live-House Test (Issue #1336)
 
@@ -75,7 +75,7 @@ no longer be taken.
 ## Disclosure Path
 
 ← Tier 2 parent: [AI Integration Brief](ai-integration.md)
-↔ [Built-in Claude removal](builtin-claude-removed.md) · [AI client spec](claude-api-spec.md) · [REST API: ai_limits](rest-api.md#get-apiclimate_advisorai_limits-issue-1336)
+↔ [Built-in Claude removal](builtin-claude-removed.md) · [AI client spec](ai-client-spec.md) · [REST API: ai_limits](rest-api.md#get-apiclimate_advisorai_limits-issue-1336)
 
 ## The stored Claude key (security hardening)
 

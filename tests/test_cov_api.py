@@ -232,8 +232,8 @@ class TestConfigView:
 class TestAIStatusView:
     def test_client_status_is_passed_through_and_the_last_ten_requests_are_kept(self):
         coord = _coordinator()
-        coord.claude_client.get_status.return_value = {"status": "active"}
-        coord.claude_client.get_request_history.return_value = [{"n": i} for i in range(15)]
+        coord.ai_client.get_status.return_value = {"status": "active"}
+        coord.ai_client.get_request_history.return_value = [{"n": i} for i in range(15)]
 
         response, _ = _call(api.ClimateAdvisorAIStatusView, coord)
 
@@ -615,7 +615,7 @@ class TestSubmitGithubIssueView:
 
 def _investigate_coord(result: dict | None = None) -> MagicMock:
     coord = _coordinator(config={"ai_enabled": True, "ai_investigator_enabled": True})
-    coord.claude_client.check_investigator_rate_limit.return_value = (True, "")
+    coord.ai_client.check_investigator_rate_limit.return_value = (True, "")
     coord.ai_skills.async_execute = AsyncMock(return_value=result if result is not None else {"success": True})
     coord.async_store_investigation_report = AsyncMock()
     return coord
@@ -645,7 +645,7 @@ class TestInvestigateView:
         response, _ = _call(api.ClimateAdvisorInvestigateView, coord, body={})
         assert response.status == 500
         assert response.json_data["message_msg"]["key"] == "errors.investigation_failed"
-        coord.claude_client.increment_investigator_counter.assert_not_called()
+        coord.ai_client.increment_investigator_counter.assert_not_called()
 
 
 class _FakeStream:
@@ -716,7 +716,7 @@ class TestInvestigateStreaming:
         assert events[-1]["cut_short"] is False
         stored = coord.async_store_investigation_report.await_args.args[0]
         assert stored["success"] is True and stored["data"] == {"summary": "s"}
-        coord.claude_client.increment_investigator_counter.assert_called_once()
+        coord.ai_client.increment_investigator_counter.assert_called_once()
 
     @pytest.mark.parametrize(
         ("done", "expected"),
@@ -734,7 +734,7 @@ class TestInvestigateStreaming:
         coord, response = self._stream([{"type": "done", "success": False}])
         assert response.eof
         coord.async_store_investigation_report.assert_not_awaited()
-        coord.claude_client.increment_investigator_counter.assert_not_called()
+        coord.ai_client.increment_investigator_counter.assert_not_called()
 
     def test_stream_with_no_done_event_is_not_stored(self):
         coord, response = self._stream([{"type": "chunk", "text": "a"}, {"type": "status", "text": "thinking"}])

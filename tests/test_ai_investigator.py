@@ -16,6 +16,7 @@ if "homeassistant" not in sys.modules:
 
     _install_ha_stubs()
 
+from custom_components.climate_advisor.ai_client import AIClient  # noqa: E402
 from custom_components.climate_advisor.ai_skills import AISkillRegistry  # noqa: E402
 from custom_components.climate_advisor.ai_skills_investigator import (  # noqa: E402
     async_build_investigator_context,
@@ -23,7 +24,6 @@ from custom_components.climate_advisor.ai_skills_investigator import (  # noqa: 
     parse_investigation_response,
     register_investigator_skill,
 )
-from custom_components.climate_advisor.claude_api import ClaudeAPIClient  # noqa: E402
 from custom_components.climate_advisor.const import INVESTIGATION_REPORT_HISTORY_CAP  # noqa: E402
 from tools.sim_harness.ha_stubs import set_loaded_zones
 
@@ -155,8 +155,8 @@ def _make_hass() -> MagicMock:
     return hass
 
 
-def _make_investigator_client(**overrides) -> ClaudeAPIClient:
-    """Return a ClaudeAPIClient configured for the investigator."""
+def _make_investigator_client(**overrides) -> AIClient:
+    """Return an AIClient configured for the investigator."""
     config = {
         "ai_enabled": True,
         "ai_auto_requests_per_day": 5,
@@ -165,7 +165,7 @@ def _make_investigator_client(**overrides) -> ClaudeAPIClient:
         "ai_investigator_requests_per_day": 3,
     }
     config.update(overrides)
-    return ClaudeAPIClient(config=config)
+    return AIClient(config=config)
 
 
 # ---------------------------------------------------------------------------
@@ -500,10 +500,10 @@ class TestInvestigationFallback:
 
         assert "99" in result["data_quality"] or "unusually high" in result["data_quality"]
 
-    def test_fallback_activity_summary_populated_without_claude(self):
+    def test_fallback_activity_summary_populated_without_ai(self):
         """Issue #925: investigation_fallback() populates "activity_summary" via
         build_activity_summary_narrative() -- a deterministic renderer over
-        session-grouped facts, never calling Claude. The old "Fallback scan found
+        session-grouped facts, never calling the AI provider. The old "Fallback scan found
         N issues..." roll-up (Issue #920) stays removed; that count was redundant
         with errors_warnings/incongruities/data_quality (which list the actual
         items) and with hypotheses' own AI-unavailable notice."""
@@ -847,12 +847,12 @@ class TestRegisterInvestigatorSkill:
 
 
 # ---------------------------------------------------------------------------
-# Group 5: ClaudeAPIClient investigator rate limit methods
+# Group 5: AIClient investigator rate limit methods
 # ---------------------------------------------------------------------------
 
 
 class TestInvestigatorRateLimit:
-    """Tests for ClaudeAPIClient.check_investigator_rate_limit() and friends."""
+    """Tests for AIClient.check_investigator_rate_limit() and friends."""
 
     def test_returns_false_when_investigator_disabled(self):
         """check_investigator_rate_limit() returns (False, ...) when disabled."""
@@ -979,9 +979,9 @@ class TestAPIEndpointLogic:
         config.update(config_overrides)
         coord = MagicMock()
         coord.config = config
-        claude = MagicMock()
-        claude.check_investigator_rate_limit.return_value = (True, "")
-        coord.claude_client = claude
+        client = MagicMock()
+        client.check_investigator_rate_limit.return_value = (True, "")
+        coord.ai_client = client
         coord.get_investigation_report_history.return_value = []
         coord.hass = MagicMock()
         coord.ai_skills = MagicMock()
@@ -1018,9 +1018,9 @@ class TestAPIEndpointLogic:
         assert "Investigative agent is not enabled" in resp.json_data["message"]
 
     def test_post_no_client_returns_503(self):
-        """POST returns 503 when claude_client is None."""
+        """POST returns 503 when ai_client is None."""
         coord = self._make_api_coordinator()
-        coord.claude_client = None
+        coord.ai_client = None
 
         resp = asyncio.run(_post_investigate(coord))
 
@@ -1029,7 +1029,7 @@ class TestAPIEndpointLogic:
     def test_post_rate_limit_reached_returns_429(self):
         """POST returns 429 when the investigator daily limit is reached."""
         coord = self._make_api_coordinator()
-        coord.claude_client.check_investigator_rate_limit.return_value = (False, "limit reached")
+        coord.ai_client.check_investigator_rate_limit.return_value = (False, "limit reached")
 
         resp = asyncio.run(_post_investigate(coord))
 
@@ -1937,7 +1937,7 @@ class TestOutputLanguageInstruction:
 
     def test_every_shipped_language_but_english_has_a_name(self):
         from custom_components.climate_advisor import i18n
-        from custom_components.climate_advisor.claude_api import OUTPUT_LANGUAGE_NAMES, output_language_instruction
+        from custom_components.climate_advisor.ai_client import OUTPUT_LANGUAGE_NAMES, output_language_instruction
 
         assert set(OUTPUT_LANGUAGE_NAMES) == set(i18n.LANGUAGES) - {"en"}
         for code in OUTPUT_LANGUAGE_NAMES:

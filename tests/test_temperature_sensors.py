@@ -143,7 +143,6 @@ def _make_update_data_coord(
         "learning_enabled": True,
         "briefing_time": "07:00",
         "ai_enabled": False,
-        "ai_model": "claude-sonnet-4-6",
     }
 
     from custom_components.climate_advisor.learning import DailyRecord
@@ -192,7 +191,7 @@ def _make_update_data_coord(
 
     coord._emit_event = MagicMock()
     coord._async_save_state = AsyncMock()
-    coord.claude_client = None
+    coord.ai_client = None
 
     # Sensor resolution
     coord._resolved_sensors = []

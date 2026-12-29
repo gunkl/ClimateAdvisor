@@ -178,7 +178,7 @@ class TestLaterDayWindows:
 
     def test_celsius_daily_forecast_is_read_in_fahrenheit(self, monkeypatch):
         """The daily forecast is in the provider's unit; the classifier is fed degrees F (internal unit)."""
-        from custom_components.climate_advisor import coordinator as coord_mod  # noqa: PLC0415
+        from custom_components.climate_advisor import timeline_live  # noqa: PLC0415
 
         coord, scheduler, _model = _setup()
         now = scheduler.now()
@@ -192,8 +192,8 @@ class TestLaterDayWindows:
             for e in _daily(now, 7)
         ]
         fed: list[ForecastSnapshot] = []
-        real = coord_mod.classify_day
-        monkeypatch.setattr(coord_mod, "classify_day", lambda fc, **kw: fed.append(fc) or real(fc, **kw))
+        real = timeline_live.classify_day
+        monkeypatch.setattr(timeline_live, "classify_day", lambda fc, **kw: fed.append(fc) or real(fc, **kw))
         coord.v4._later_window_plans(now)
         assert [(round(f.today_high, 2), round(f.today_low, 2)) for f in fed] == [
             (66.0 + k, 48.0 + k) for k in range(2, PLAN_DAYS_AHEAD + 1)

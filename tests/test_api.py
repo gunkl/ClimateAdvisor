@@ -279,7 +279,7 @@ class TestConfigViewDisplayTransform:
             "outdoor_temp_source": "sensor",
             "outdoor_temp_entity": "sensor.outdoor_temp",
         }
-        coord._outdoor_sensor_fallback_reason = None
+        coord.sensor_health.outdoor_reason = None
 
         view = ClimateAdvisorConfigView()
         request = _make_view_request(coord)
@@ -298,7 +298,7 @@ class TestConfigViewDisplayTransform:
 
         coord = MagicMock()
         coord.config = config
-        coord._outdoor_sensor_fallback_reason = fallback_reason
+        coord.sensor_health.outdoor_reason = fallback_reason
         resp = asyncio.run(ClimateAdvisorConfigView().get(_make_view_request(coord)))
         return {s["key"]: s["value"] for s in resp.json_data["settings"]}["outdoor_temp_source"]
 
@@ -341,8 +341,8 @@ class TestConfigViewDisplayTransform:
 
         coord = MagicMock()
         coord.config = config
-        coord._indoor_primary_fallback_reason = reason
-        coord._outdoor_sensor_fallback_reason = outdoor_reason
+        coord.sensor_health.indoor_reason = reason
+        coord.sensor_health.outdoor_reason = outdoor_reason
         resp = asyncio.run(ClimateAdvisorConfigView().get(_make_view_request(coord)))
         return {s["key"]: s["value"] for s in resp.json_data["settings"]}["indoor_temp_source"]
 

@@ -1264,7 +1264,6 @@ class TestTemperatureNormalization:
         # Issue #1689: the sensor read checks the reconnect glitch through the last three.
         for _helper in (
             "_read_outdoor_sensor",
-            "_note_outdoor_sensor_state",
             "_get_weather_outdoor_temp",
             "_outdoor_reading_glitched",
             "_cached_companions",

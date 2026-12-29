@@ -808,7 +808,7 @@ INFO ("Home Assistant is stopping: ... skipped") instead of the leak WARNING. It
 `_shut_down` because `async_shutdown()`'s run-once gate reads `_shut_down` only, so an unload after
 a stop still saves and releases. HA's own `hass.is_stopping` is not used: it covers only the
 `stopping`/`final_write` states, and `not_running` is also the boot state. The startup mirror
-(alerts before entities load) is the startup-coalesce gate in `_run_entity_health_check()`.
+(alerts before entities load) is the startup-coalesce gate in `sensor_health.check_entities()`.
 Real-HA test: `tests_ha/test_shutdown_1183.py`. A restart never cancels timers armed before it,
 so every coordinator timer/listener registers through `_zone_scoped`/`_zone_scoped_sync` (the
 startup-coalesce, occupancy-away, weather-retry and door-debounce timers were not; an unwrapped door

@@ -203,7 +203,7 @@ class ThermostatRecalRepairFlow(RepairsFlow):
     * "Ignore until it stops and comes back": ignored (as Home Assistant's own Ignore); deleted after
       ``RECAL_ISSUE_QUIET_DAYS`` without a trip, so the problem's next return shows again.
     * "Ignore forever": ignored, plus a flag on the zone so the quiet-spell delete skips it. Home Assistant's Unignore
-      undoes it (the coordinator drops the flag when it sees the notice un-ignored).
+      undoes it (the zone drops the flag when it sees the notice un-ignored).
     """
 
     def __init__(self, entry_id: str | None = None) -> None:
@@ -217,10 +217,10 @@ class ThermostatRecalRepairFlow(RepairsFlow):
         return f"{ISSUE_THERMOSTAT_RECALIBRATION}_{self._entry_id or 'default'}"
 
     def _set_forever(self, forever: bool) -> None:
-        """Tell the zone's coordinator (when it is loaded) whether the occupant chose "Ignore forever"."""
+        """Tell the zone (when it is loaded) whether the occupant chose "Ignore forever"."""
         entry, _entry_id = _resolve_target_entry(self.hass, self._entry_id)
         coordinator = getattr(entry, "runtime_data", None) if entry is not None else None
-        setter = getattr(coordinator, "set_recal_notice_ignore_forever", None)
+        setter = getattr(getattr(coordinator, "recalibration", None), "set_ignore_forever", None)
         if callable(setter):
             setter(forever)
 

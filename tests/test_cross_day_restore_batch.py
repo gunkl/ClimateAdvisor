@@ -78,7 +78,6 @@ ANY_RESTART_KEYS = frozenset(
         "blower_balance",  # Issue #1587: blower learning results and the owed blower-off (BLOWER_BALANCE_STATE_KEY)
         # Keys written through a module constant (the guard below resolves the constant's value):
         "thermal_learning",  # THERMAL_LEARNING_STATE_KEY
-        "thermostat_recal_notice",  # RECAL_NOTICE_STATE_KEY
         "held_schedule_times",  # HELD_KEY
     }
 )

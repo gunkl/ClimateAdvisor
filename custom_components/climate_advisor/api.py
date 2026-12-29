@@ -176,9 +176,8 @@ def _temp_source_msg(coordinator: Any, key: str, raw_source: str, config: dict) 
     consequence = i18n.Code(
         "settings.temp_source.consequence_weather" if is_outdoor else "settings.temp_source.consequence_paused"
     )
-    reason = getattr(
-        coordinator, "_outdoor_sensor_fallback_reason" if is_outdoor else "_indoor_primary_fallback_reason", None
-    )
+    health = getattr(coordinator, "sensor_health", None)
+    reason = getattr(health, "outdoor_reason" if is_outdoor else "indoor_reason", None)
     reason = reason if isinstance(reason, str) else None
 
     def _reason(text: str) -> i18n.Code | str:
@@ -194,7 +193,7 @@ def _temp_source_msg(coordinator: Any, key: str, raw_source: str, config: dict) 
     if raw_source == TEMP_SOURCE_CLIMATE_FALLBACK and not is_outdoor and reason is not None:
         return i18n.Msg("settings.temp_source.reason", label=label, reason=_reason(reason), consequence=consequence)
     # Issue #1230 R1b: the thermostat's finer companion sensor is the indoor reading right now.
-    companion_in_use = getattr(coordinator, "_indoor_companion_in_use", None)
+    companion_in_use = getattr(health, "companion_in_use", None)
     if raw_source == TEMP_SOURCE_CLIMATE_FALLBACK and not is_outdoor and isinstance(companion_in_use, str):
         return i18n.Msg("settings.temp_source.finer", entity=companion_in_use)
     if entity is None:

@@ -462,10 +462,10 @@ class TestManualOverridesTracking:
 
 
 class TestDailyRecordBriefingPreservation:
-    """Accumulated DailyRecord counters must survive _async_send_briefing() re-firing.
+    """Accumulated DailyRecord counters must survive the briefing send re-firing.
 
     Regression for Issue #176: after an HA restart mid-day, async_restore_state()
-    correctly restores _today_record, but _async_send_briefing() then unconditionally
+    correctly restores _today_record, but the briefing send then unconditionally
     created a fresh DailyRecord with all counters at zero. The fix preserves same-day
     accumulated fields when the record's date matches today.
     """
@@ -474,7 +474,7 @@ class TestDailyRecordBriefingPreservation:
         """Counters accumulated before restart are preserved when briefing fires again.
 
         Scenario: HA restarts with hvac_runtime_minutes=19.8 already in _today_record.
-        _async_send_briefing() fires on the same calendar day. The new record must
+        the briefing send fires on the same calendar day. The new record must
         keep the accumulated counters rather than resetting to zero.
         """
         ClimateAdvisorCoordinator = _get_coordinator_class()
@@ -496,15 +496,15 @@ class TestDailyRecordBriefingPreservation:
         )
 
         # Coordinator state
-        coord._briefing_sent_today = False
+        coord.briefing._sent_today = False
         coord._automation_enabled = False  # exits early after DailyRecord creation
         coord._current_classification = None
         coord._classification_fetched_at = None
         coord._occupancy_mode = "home"
         coord._last_predicted_indoor = []
-        coord._last_briefing = ""
-        coord._last_briefing_short = ""
-        coord._briefing_day_type = None
+        coord.briefing._full = ""
+        coord.briefing._short = ""
+        coord.briefing._day_type = None
         coord._solar_phase_offset = 0.0
         coord.config = {
             "learning_enabled": False,
@@ -528,13 +528,12 @@ class TestDailyRecordBriefingPreservation:
         coord.weather.async_snapshot = AsyncMock(return_value=MagicMock(current_outdoor_temp=65.0))
         coord.weather._fetch_hourly = AsyncMock(return_value=[])
         coord.window_advice.apply_outdoor_gate = MagicMock()
-        coord._build_briefing_text = MagicMock(return_value=("briefing text", "short"))
+        coord.briefing.build_text = MagicMock(return_value=("briefing text", "short"))
         coord.observations.learning_health = MagicMock(return_value={})
         coord._get_indoor_temp = MagicMock(return_value=72.0)
         coord._async_save_state = AsyncMock()
 
         cls = _make_classification()
-        send_briefing = types.MethodType(ClimateAdvisorCoordinator._async_send_briefing, coord)
         _fake_now = datetime(2026, 4, 5, 10, 0, 0)
 
         with (
@@ -543,7 +542,7 @@ class TestDailyRecordBriefingPreservation:
             patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util,
         ):
             mock_dt_util.now.return_value = _fake_now
-            asyncio.run(send_briefing(_fake_now))
+            asyncio.run(coord.briefing.send(_fake_now))
 
         assert coord._today_record.hvac_runtime_minutes == 19.8, (
             f"hvac_runtime_minutes was reset to {coord._today_record.hvac_runtime_minutes} "
@@ -571,15 +570,15 @@ class TestDailyRecordBriefingPreservation:
             manual_overrides=5,
         )
 
-        coord._briefing_sent_today = False
+        coord.briefing._sent_today = False
         coord._automation_enabled = False
         coord._current_classification = None
         coord._classification_fetched_at = None
         coord._occupancy_mode = "home"
         coord._last_predicted_indoor = []
-        coord._last_briefing = ""
-        coord._last_briefing_short = ""
-        coord._briefing_day_type = None
+        coord.briefing._full = ""
+        coord.briefing._short = ""
+        coord.briefing._day_type = None
         coord._solar_phase_offset = 0.0
         coord.config = {
             "learning_enabled": False,
@@ -603,13 +602,12 @@ class TestDailyRecordBriefingPreservation:
         coord.weather.async_snapshot = AsyncMock(return_value=MagicMock(current_outdoor_temp=65.0))
         coord.weather._fetch_hourly = AsyncMock(return_value=[])
         coord.window_advice.apply_outdoor_gate = MagicMock()
-        coord._build_briefing_text = MagicMock(return_value=("briefing text", "short"))
+        coord.briefing.build_text = MagicMock(return_value=("briefing text", "short"))
         coord.observations.learning_health = MagicMock(return_value={})
         coord._get_indoor_temp = MagicMock(return_value=72.0)
         coord._async_save_state = AsyncMock()
 
         cls = _make_classification()
-        send_briefing = types.MethodType(ClimateAdvisorCoordinator._async_send_briefing, coord)
         _fake_now = datetime(2026, 4, 5, 10, 0, 0)
 
         with (
@@ -618,7 +616,7 @@ class TestDailyRecordBriefingPreservation:
             patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util,
         ):
             mock_dt_util.now.return_value = _fake_now
-            asyncio.run(send_briefing(_fake_now))
+            asyncio.run(coord.briefing.send(_fake_now))
 
         # Yesterday's counters must NOT carry over — fresh day
         assert coord._today_record.hvac_runtime_minutes == 0.0
@@ -633,7 +631,7 @@ class TestDailyRecordBriefingPreservation:
 class TestEnsureTodayRecord:
     """_ensure_today_record() must be idempotent within a day and roll over correctly
     across a date change — it's now called every ~30-min regular classification cycle,
-    not just once daily from _async_send_briefing(), so repeated same-day calls must
+    not just once daily from the briefing send, so repeated same-day calls must
     never reset accumulated counters.
     """
 

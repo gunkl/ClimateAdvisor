@@ -123,6 +123,7 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | Window advice: the natural ventilation plan, the outdoor-air gate, the close-the-windows notices | `window_advice` |
 | Weather forecast (daily and hourly, the kept one during an outage, its archive) | `weather` |
 | Day timeline and its night plan | `timeline` |
+| Daily briefing: when it is written, sent and written again, and what it was written from | `briefing` |
 | Fan: its own changes and the occupant's, ownership, reconciliation, Status | `fan` |
 | Fan's wall remote, with its timer and speed | `fan_remote` |
 | Whole-house fan's safety check | `whf_safety` |

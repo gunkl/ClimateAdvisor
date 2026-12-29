@@ -13,6 +13,7 @@ import math
 import re
 from unittest.mock import MagicMock
 
+from custom_components.climate_advisor.briefing_live import BriefingLive
 from custom_components.climate_advisor.const import CONFIG_METADATA
 from custom_components.climate_advisor.diagnostics import (
     TO_REDACT,
@@ -28,8 +29,9 @@ def _make_coordinator(config: dict) -> MagicMock:
     # Real buffers hold (iso_ts, temp) tuples (Issue #1015: summary reads min/max/ts)
     coordinator._outdoor_temp_history = [("t1", 1.0), ("t2", 2.0), ("t3", 3.0)]
     coordinator._indoor_temp_history = [("t1", 1.0), ("t2", 2.0)]
-    coordinator._briefing_sent_today = True
-    coordinator._last_briefing = "Good morning! It's a mild day."
+    coordinator.briefing = BriefingLive(coordinator)
+    coordinator.briefing._sent_today = True
+    coordinator.briefing._full = "Good morning! It's a mild day."
     coordinator.get_debug_state.return_value = {"hvac_mode": "heat"}
     coordinator.learning.get_compliance_summary.return_value = {"score": 0.9}
     return coordinator
@@ -127,7 +129,7 @@ class TestPayloadFields:
             "outdoor_newest_ts": "t3",
         }
         assert payload["learning_summary"] == {"score": 0.9}
-        assert payload["briefing_state"] == {"sent_today": True, "briefing_length": len(coord_a._last_briefing)}
+        assert payload["briefing_state"] == {"sent_today": True, "briefing_length": len(coord_a.briefing._full)}
 
     def test_no_coordinator_for_entry_still_returns_top_level_fields(self):
         """A stale/mismatched entry_id (e.g. a Gap-9-class bug) must not crash the hook."""

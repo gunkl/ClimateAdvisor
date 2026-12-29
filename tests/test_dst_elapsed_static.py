@@ -81,7 +81,7 @@ ALLOWED: dict[tuple[str, str, str], str] = {
     ("coordinator.py", "_companion_sensors", "now - cached[1]"): _MONOTONIC,
     ("v4_live.py", "prediction_inputs", "now - at"): _ISO,
     ("v4_live.py", "_shadow_cycle_impl", "now - row_ts"): _ISO,
-    ("coordinator.py", "_async_send_briefing", "dt_util.now() - _fetched_at"): _OUT_OF_SCOPE
+    ("coordinator.py", "_async_plan_day_for_briefing", "dt_util.now() - _fetched_at"): _OUT_OF_SCOPE
     + " (_classification_fetched_at reuse window for the briefing; worst case one extra forecast fetch)",
     ("forecast_archive.py", "_maybe_prune", "now - self._last_prune"): _LOG_THROTTLE,
     ("prediction_engines.py", "_fresh_control_paths", "now - stamp"): _ISO,

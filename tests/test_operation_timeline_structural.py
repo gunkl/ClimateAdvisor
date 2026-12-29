@@ -36,9 +36,8 @@ _WIRING = {
     "_async_thermal_sample_tick": "call",
     "_emit_event": "call",
     "get_debug_state": "debug",
-    # Issue #1436 audit: the briefing send re-classifies and re-applies the day, so it is a planning step; its one
-    # timeline call sits inside the zone-scope block (the whole body runs there), so it is checked as a nested call
-    "_async_send_briefing": "nested_call",
+    # Issue #1436 audit: the briefing send re-classifies and re-applies the day, so it is a planning step
+    "_async_plan_day_for_briefing": "call",
 }
 
 # night_strategy.py is the contract's pure advisory transformer (apply_night_strategy -> Timeline, R4); it imports no
@@ -49,6 +48,7 @@ _READERS = {
     "timeline_live.py",  # the zone part that runs it; its methods are checked below
     "coordinator.py",
     "briefing.py",
+    "briefing_live.py",  # the briefing part hands the plan to the text, as the coordinator did
     "api.py",
     "night_strategy.py",
     "ventilation_signal.py",  # Issue #1914: the pure outdoor-air ventilation answer, read like timeline_surfaces
@@ -214,7 +214,6 @@ _SURFACE_READERS = {
     "_compute_next_action",
     "_compute_next_automation_action",
     "tomorrow_plan",
-    "_build_briefing_text",
     # Issue #1436: the chart's forward window/nat-vent flags (get_chart_data -> predicted_activity) and the chart log's
     # ``windows_planned`` row field read the plan's spans; display only, like the part's payload
     "get_chart_data",
@@ -263,7 +262,7 @@ def test_each_wiring_point_is_one_discarded_call_and_nothing_uses_the_result() -
             assert len(entry) == 1 and isinstance(entry[0][1], ast.Call)
             continue
         assert len(mentions) == 1, f"{method_name}: {len(mentions)} timeline references"
-        body = method.body if kind == "call" else [n for n in ast.walk(method) if isinstance(n, ast.stmt)]
+        body = method.body
         hooks = [s for s in body if isinstance(s, ast.Expr) and isinstance(s.value, ast.Call)]
         timeline_hooks = [
             s

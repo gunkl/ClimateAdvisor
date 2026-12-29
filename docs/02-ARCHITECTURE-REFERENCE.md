@@ -204,7 +204,7 @@ One day's tracked data: what was recommended, what actually happened, outcomes (
 
 | Time | Event | Handler |
 |------|-------|---------|
-| Briefing time (default 6:00 AM) | Send daily briefing | `_async_send_briefing` |
+| Briefing time (default 6:00 AM) | Send daily briefing | `BriefingLive.send` |
 | Wake time (default 6:30 AM) | Restore comfort setpoint | `_async_morning_wakeup` |
 | Sleep time (default 10:30 PM) | Apply bedtime setback | `_async_bedtime` |
 | 11:59 PM | Save daily record, reset | `_async_end_of_day` |
@@ -788,7 +788,7 @@ success.
 |---|---|
 | `coordinator._async_update_data` | returns current `data` (tripwire: HA's own post-shutdown gate is silent) |
 | `_zone_scoped` / `_zone_scoped_sync` wrappers (every wrapped timer/listener) | return `None` |
-| `coordinator._async_send_briefing` (registered unwrapped; push + email) | return |
+| `briefing.send` (registered unwrapped; push + email) | return |
 | `coordinator.fan._async_command_entity` | `False` |
 | `AutomationEngine._call_climate` | `ClimateCallResult(REJECTED)` |
 | `_set_hvac_mode` (incl. off-assert blower call), `_set_temperature_impl` | `HvacCommandResult.FAILED`, before `_write_seq` / `_note_*` / verify / retry |

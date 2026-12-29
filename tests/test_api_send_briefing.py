@@ -11,6 +11,7 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
 from custom_components.climate_advisor.api import ClimateAdvisorSendBriefingView
+from custom_components.climate_advisor.briefing_live import BriefingLive
 from tools.sim_harness.ha_stubs import set_loaded_zones
 
 
@@ -38,8 +39,9 @@ def _post(body: dict | None, coordinator):
 
 def _coord() -> MagicMock:
     coord = MagicMock()
-    coord._briefing_sent_today = True
-    coord._async_send_briefing = AsyncMock()
+    coord.briefing = BriefingLive(coord)
+    coord.briefing._sent_today = True
+    coord.briefing.send = AsyncMock()
     return coord
 
 
@@ -52,8 +54,8 @@ class TestSendBriefingNotifyParam:
         result = _post(None, coord)
 
         assert result.status == 200
-        coord._async_send_briefing.assert_awaited_once()
-        _, kwargs = coord._async_send_briefing.call_args
+        coord.briefing.send.assert_awaited_once()
+        _, kwargs = coord.briefing.send.call_args
         assert kwargs.get("send_notifications", True) is True
 
     def test_notify_true_sends(self):
@@ -62,7 +64,7 @@ class TestSendBriefingNotifyParam:
 
         assert result.status == 200
         assert result.json_data["message"] == "Briefing sent"
-        _, kwargs = coord._async_send_briefing.call_args
+        _, kwargs = coord.briefing.send.call_args
         assert kwargs["send_notifications"] is True
 
     def test_notify_false_regenerates_without_notifying(self):
@@ -72,7 +74,7 @@ class TestSendBriefingNotifyParam:
 
         assert result.status == 200
         assert "no notification" in result.json_data["message"]
-        _, kwargs = coord._async_send_briefing.call_args
+        _, kwargs = coord.briefing.send.call_args
         assert kwargs["send_notifications"] is False
 
     def test_no_coordinator_returns_503(self):
@@ -90,4 +92,4 @@ class TestSendBriefingNotifyParam:
         """POST always clears the once-daily guard so a real send can fire again."""
         coord = _coord()
         _post({"notify": True}, coord)
-        assert coord._briefing_sent_today is False
+        assert coord.briefing._sent_today is False

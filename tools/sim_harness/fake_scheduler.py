@@ -186,7 +186,7 @@ class FakeScheduler:
             # Issue #476: return callback(now)'s result (rather than discarding it) so
             # advance_to()'s coroutine check — which inspects THIS wrapper's return value,
             # not the inner callback's — can detect and enqueue an async callback target
-            # (e.g. coordinator._async_send_briefing/_async_morning_wakeup, both async def).
+            # (e.g. briefing_live.BriefingLive.send/_async_morning_wakeup, both async def).
             result = callback(now)
             if not cancelled[0]:
                 pending[0] = self._schedule_at(_next_fire_at(now), _fire_and_reschedule)
@@ -275,7 +275,7 @@ class FakeScheduler:
             try:
                 result = entry.callback(self._clock)
                 # Issue #476: some timer-registration targets (e.g. async_track_time_change
-                # callbacks like coordinator._async_send_briefing/_async_morning_wakeup/
+                # callbacks like briefing_live.BriefingLive.send/_async_morning_wakeup/
                 # _async_bedtime) are ``async def`` methods, not @callback-decorated sync
                 # functions. Real HA's async_run_hass_job schedules a coroutine-function job
                 # via async_create_task rather than calling it inline — calling it directly
@@ -427,6 +427,7 @@ class FakeScheduler:
                 (
                     "custom_components.climate_advisor.coordinator.async_track_time_change",
                     "custom_components.climate_advisor.v4_live.async_track_time_change",  # the nightly fit
+                    "custom_components.climate_advisor.briefing_live.async_track_time_change",  # the daily briefing
                 ),
                 side_effect=_fake_async_track_time_change,
             ),

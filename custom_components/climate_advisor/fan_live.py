@@ -69,7 +69,7 @@ class FanHost(ZoneHost):
     """What only this part asks of its zone."""
 
     @property
-    def automation_on(self) -> bool:
+    def automation_enabled(self) -> bool:
         """Automation is switched on (off: Climate Advisor only watches)."""
         return self._c._automation_enabled
 
@@ -264,7 +264,7 @@ class FanLive(ZonePart):
         service = "turn_on" if on else "turn_off"
         if self.host.refuse_if_shut_down(f"call {domain}.{service} {fan_entity_id}"):
             return False
-        if not self.host.automation_on:
+        if not self.host.automation_enabled:
             _LOGGER.info(
                 "[DRY RUN] Would command fan entity %s.%s entity_id=%s (automation disabled)",
                 domain,

@@ -565,8 +565,6 @@ _READ_PATHS = (
     "get_debug_state",  # GET /automation_state, diagnostics
     "timeline.debug",
     "timeline.operations_lines",
-    "_build_briefing_text",  # the briefing text (send, regenerate, drift)
-    "_maybe_regenerate_briefing_for_drift",
     "_compute_next_action",  # Next Action card (cycle, TOU-bank card refresh)
     "_compute_next_automation_action",  # Next Automation card
     "_push_tou_bank_card_status",
@@ -580,7 +578,7 @@ _PLANNING_STEPS = {
     "_apply_confirmed_occupancy_change",
     "_async_thermal_sample_tick",
     "timeline.tick",
-    "_async_send_briefing",
+    "_async_plan_day_for_briefing",
 }
 _BUILDERS = {"timeline.run", "timeline._run", "timeline._apply_night", "timeline._plan_night"}
 
@@ -636,6 +634,30 @@ def test_only_the_planning_steps_build_the_plan():
     # the 5-minute thermal tick reaches the build through timeline.tick
     assert builders == _PLANNING_STEPS - {"_async_thermal_sample_tick"}, builders
     assert "timeline.tick" in graph["_async_thermal_sample_tick"]
+
+
+def test_the_briefing_text_never_builds_the_plan():
+    """The briefing part reaches the plan through its host: only the send asks for a new one; the text, the drift check
+    and everything else read the current one."""
+    import ast
+    from pathlib import Path
+
+    tree = ast.parse((Path(_coord_mod().__file__).parent / "briefing_live.py").read_text(encoding="utf-8"))
+    host, part = (
+        {
+            fn.name: {n.attr for n in ast.walk(fn) if isinstance(n, ast.Attribute)}
+            for fn in next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == name).body
+            if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
+        for name in ("BriefingHost", "BriefingLive")
+    )
+    coordinator = _call_graph()
+    building = {
+        name for name, used in host.items() if any(_reaches_builder(coordinator, m) for m in used if m in coordinator)
+    }
+    assert building == {"plan_day"}
+    assert {name for name, used in part.items() if "plan_day" in used} == {"send"}
+    assert "timeline" in part["build_text"]
 
 
 def test_the_api_and_the_sensors_never_build_the_plan():

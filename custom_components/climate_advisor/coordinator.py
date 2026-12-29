@@ -98,7 +98,7 @@ from .away_off_live import AwayOffLive
 from .blower_balance_live import BlowerBalanceLive
 from .blower_learning import STATE_KEY as BLOWER_BALANCE_STATE_KEY
 from .blower_learning import WouldHelp
-from .briefing import BriefingHumidity, BriefingText, generate_briefing
+from .briefing_live import BriefingLive
 from .chart_log import ChartStateLog
 from .chart_setback import SetbackHours, linked_band, setback_band
 from .classifier import DayClassification, ForecastSnapshot, classify_day
@@ -109,14 +109,12 @@ from .comfort_family_decision import (
     decide_comfort_family,
 )
 from .comfort_period_runtime import ComfortPeriodWatch
-from .comfort_periods import comfort_setting, early_edges, live_periods, saved_config
+from .comfort_periods import comfort_setting, early_edges, live_periods
 from .comfort_stall_live import ComfortStallLive
 from .const import (
     AI_SHARED_DATA_KEY,
     ATTR_AI_STATUS,
     ATTR_AUTOMATION_STATUS,
-    ATTR_BRIEFING,
-    ATTR_BRIEFING_SHORT,
     ATTR_COMPLIANCE_SCORE,
     ATTR_CONTACT_STATUS,
     ATTR_DAY_TYPE,
@@ -147,18 +145,13 @@ from .const import (
     ATTR_TREND_MAGNITUDE,
     ATTR_WHF_STATUS,
     BLOWER_OVERRUN_LINK_S,
-    BRIEFING_NAT_VENT_CUTOFF_DRIFT_THRESHOLD_MINUTES,
-    BRIEFING_TODAY_HIGH_DRIFT_THRESHOLD_F,
     CHART_LOG_MAX_DAYS,
     COMPANION_SENSOR_OFF,
     COMPANION_SENSOR_REFRESH_SECONDS,
     CONF_AI_ENABLED,
-    CONF_AUTOMATION_GRACE_PERIOD,
-    CONF_AWAKE_SCHEDULE_ENTITY,
     CONF_AWAY_DELAY_MINUTES,
     CONF_AWAY_STRATEGY_MAIN,
     CONF_AWAY_STRATEGY_SECOND,
-    CONF_BRIEFING_NOTIFICATIONS_ENABLED,
     CONF_COOL_POWER_KW,
     CONF_ENERGY_RATE,
     CONF_FAN_ENTITY,
@@ -191,7 +184,6 @@ from .const import (
     DAY_TYPE_HOT,
     DAY_TYPE_MILD,
     DAY_TYPE_WARM,
-    DEFAULT_AUTOMATION_GRACE_SECONDS,
     DEFAULT_AWAY_STRATEGY,
     DEFAULT_COMFORT_COOL,
     DEFAULT_COMFORT_HEAT,
@@ -868,62 +860,6 @@ def _overcool_after_thermostat_event(fn: Callable[..., Any]) -> Callable[..., An
     return wrapped
 
 
-def _briefing_display(hass: Any, text: Any) -> str:
-    """A stored briefing text in the current language (``hass.config.language``, Issue #1341).
-
-    ``_last_briefing`` / ``_last_briefing_short`` stay the English strings (the AI context and records read them);
-    one that carries its message (``BriefingText``) renders that message, so a language change shows on the next
-    read. A text with no message (a state stored before this version, a stub) is shown as it is.
-    """
-    rendered = getattr(text, "rendered", None)
-    shown: str = rendered(i18n.hass_language(hass)) if callable(rendered) else text
-    return shown
-
-
-def _briefing_msg_wire(text: Any) -> dict | None:
-    """The wire form of the message a briefing text carries (None for a plain string)."""
-    msg = getattr(text, "msg", None)
-    return msg.to_wire() if msg is not None else None
-
-
-# Issue #1692: slots a newer ``briefing.full.*`` message needs that a briefing stored by an older version lacks (an
-# absent paragraph, the ``briefing._slots`` convention), so today's restored briefing still renders after an upgrade.
-_BRIEFING_FULL_SLOTS_ADDED: dict[str, str] = {"has_humidity": "no", "humidity": ""}
-
-
-# Issue #2058: a message removed from the catalog -> the one that says it now, so a briefing saved before the update
-# shows words after the restart, never the raw key.
-_BRIEFING_KEYS_REPLACED: dict[str, str] = {"briefing.cold.bedtime_conservative": "briefing.cold.bedtime"}
-
-
-def _current_briefing_keys(node: Any) -> Any:
-    """A stored briefing message with every removed key (nested messages included) replaced by its current one."""
-    if isinstance(node, dict):
-        out = {k: _current_briefing_keys(v) for k, v in node.items()}
-        key = out.get("key")
-        if isinstance(key, str) and key in _BRIEFING_KEYS_REPLACED:
-            out["key"] = _BRIEFING_KEYS_REPLACED[key]
-        return out
-    if isinstance(node, list):
-        return [_current_briefing_keys(v) for v in node]
-    return node
-
-
-def _restore_briefing_text(text: str, wire: Any) -> str:
-    """A stored briefing: its English plus, when a message was stored, the message (a malformed one is dropped)."""
-    if isinstance(wire, dict):
-        try:
-            wire = _current_briefing_keys(wire)
-            key = wire.get("key")
-            params = wire.get("params")
-            if isinstance(key, str) and key.startswith("briefing.full.") and isinstance(params, dict):
-                wire = {**wire, "params": {**_BRIEFING_FULL_SLOTS_ADDED, **params}}  # a briefing stored before 0.9.76
-            return BriefingText(text, i18n.Msg.from_wire(wire))
-        except KeyError, TypeError, ValueError, i18n.I18nError:
-            _LOGGER.warning("Stored briefing message could not be read; showing the stored English text")
-    return text
-
-
 @contextlib.contextmanager
 def _restored_part(name: str) -> Iterator[None]:
     """One part of the saved state: when it cannot be read it is dropped and logged, and the zone loads the rest."""
@@ -962,6 +898,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         "window_advice",
         "weather",
         "timeline",
+        "briefing",
         "fan",
         "fan_remote",
         "whf_safety",
@@ -986,6 +923,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     window_advice = PartSlot(WindowAdviceLive)  # Issues #817 / #1692 / #1876: when to open and close the windows
     weather = PartSlot(WeatherLive)  # Issues #1337 / #1860: the daily and hourly forecast, kept through an outage
     timeline = PartSlot(TimelineLive)  # Issue #1230: the plan of the day, and tonight's bedroom strategy
+    briefing = PartSlot(BriefingLive)  # Issue #817: the daily briefing: when it is written, sent and written again
     fan = PartSlot(FanLive)  # Issues #37 / #359 / #361: the fan's changes (ours or theirs), its owner and its Status
     fan_remote = PartSlot(FanRemoteLive)  # Issues #486 / #519: the whole-house fan's wall remote
     whf_safety = PartSlot(WhfSafetyLive)  # Issue #1144: the whole-house fan never in a sealed house or beside the AC
@@ -1223,7 +1161,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # State
         self._current_classification: DayClassification | None = None
         # Issue #817 Part 2: when self._current_classification was last (re)computed from a
-        # real forecast fetch — lets _async_send_briefing() reuse a same-cycle classification
+        # real forecast fetch — lets _async_plan_day_for_briefing() reuse a same-cycle classification
         # instead of independently re-fetching/re-classifying, which was the source of two
         # back-to-back weather.get_forecasts calls returning different today_high within under
         # a second. Not set on state-restore (_async_restore_state) — a restored classification
@@ -1231,30 +1169,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # does a real fetch.
         self._classification_fetched_at: datetime | None = None
         self._today_record: DailyRecord | None = None
-        self._briefing_sent_today = False
-        self._last_briefing: str = ""
-        self._last_briefing_short: str = ""
-        self._briefing_day_type: str | None = None
-        # today_high baked into the last-generated briefing text, tracked
-        # alongside _briefing_day_type so the mid-day regen gate can also
-        # fire on a meaningful value drift, not just a category change.
-        self._briefing_today_high: float | None = None
-        # Issue #1211: the classifier's windows answer baked into the last briefing text (drift trigger #4).
-        self._briefing_windows_recommended: bool | None = None
-        # nat_vent_cutoff/reason baked into the last-generated briefing text (Issue #847,
-        # extended to HOT days and evening_open_time by Issue #876) — tracked alongside
-        # _briefing_day_type/_briefing_today_high so the mid-day regen gate can also fire
-        # when the HOT/WARM/MILD-day window-close or evening-open time (or the close
-        # reason) has drifted, even when day_type/today_high haven't moved.
-        self._briefing_nat_vent_cutoff: datetime | None = None
-        self._briefing_nat_vent_cutoff_reason: str | None = None
-        self._briefing_evening_open_time: datetime | None = None
-        # Issue #1404: the time-of-use bank baked into the briefing text (drift trigger: the bank opened or ended).
-        self._briefing_tou_bank: tuple | None = None
-        self._briefing_humid_blocking: bool | None = None  # Issue #1692: the humid-air guard as the text was written
-        # Issue #1867: the "Outdoor air not suitable" entity as the briefing text was written, and as last seen
+        # Issue #1867: the "Outdoor air not suitable" entity as last seen
         # (None = not read yet; the first read that finds it on counts as turning on).
-        self._briefing_outdoor_air_blocking: bool | None = None
         self._outdoor_air_was_blocked: bool | None = None
         self._door_open_timers: dict[str, Any] = {}
         self._door_open_timer_expiry: dict[str, str] = {}
@@ -1851,15 +1767,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         briefing_time = _parse_time(self.config.get("briefing_time", "06:00"))
 
         # Schedule: daily briefing
-        self._unsub_listeners.append(
-            async_track_time_change(
-                self.hass,
-                self._async_send_briefing_scheduled,
-                hour=briefing_time.hour,
-                minute=briefing_time.minute,
-                second=0,
-            )
-        )
+        self.briefing.schedule_daily(briefing_time)
 
         # Issue #890: a wake-up time / bedtime change that was waiting before this restart stays waiting.
         self._restore_held_schedule_time()
@@ -2745,36 +2653,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Briefing state
         with _restored_part("briefing"):
-            briefing = state.get("briefing_state", {})
-            self._briefing_sent_today = briefing.get("sent_today", False)
-            # Issue #1341: the stored English plus (new in this version) the message it was rendered from, so the text
-            # re-renders in the current language. A state saved before this has no message: it shows its stored English.
-            self._last_briefing = _restore_briefing_text(briefing.get("last_text", ""), briefing.get("last_msg"))
-            self._last_briefing_short = _restore_briefing_text(
-                briefing.get("last_text_short", ""), briefing.get("last_msg_short")
-            )
-            self._briefing_day_type = briefing.get("briefing_day_type")
-            self._briefing_today_high = briefing.get("briefing_today_high")
-            self._briefing_windows_recommended = briefing.get("briefing_windows_recommended")
-            # Issue #1692: missing (a state saved before 0.9.76) = written while not blocking
-            self._briefing_humid_blocking = bool(briefing.get("briefing_humid_blocking", False))
-            # Issue #1867: missing (a state saved before 1.0.29) = written while not blocking
-            self._briefing_outdoor_air_blocking = bool(briefing.get("briefing_outdoor_air_blocking", False))
-            _restored_nat_vent_cutoff = briefing.get("briefing_nat_vent_cutoff")
-            try:
-                self._briefing_nat_vent_cutoff = (
-                    datetime.fromisoformat(_restored_nat_vent_cutoff) if _restored_nat_vent_cutoff else None
-                )
-            except TypeError, ValueError:
-                self._briefing_nat_vent_cutoff = None
-            self._briefing_nat_vent_cutoff_reason = briefing.get("briefing_nat_vent_cutoff_reason")
-            _restored_evening_open_time = briefing.get("briefing_evening_open_time")
-            try:
-                self._briefing_evening_open_time = (
-                    datetime.fromisoformat(_restored_evening_open_time) if _restored_evening_open_time else None
-                )
-            except TypeError, ValueError:
-                self._briefing_evening_open_time = None
+            self.briefing.restore(state.get("briefing_state", {}))
 
         # Occupancy state (same-day only; async_setup() then lets the live toggles win, Issue #1354) —
         # sync to engine so guards are active from startup (Issue #85)
@@ -2880,8 +2759,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # getattr: partially built coordinators (tests) lack these.
         fetched_at = getattr(self, "_classification_fetched_at", None)
-        nat_vent_cutoff = getattr(self, "_briefing_nat_vent_cutoff", None)
-        evening_open_time = getattr(self, "_briefing_evening_open_time", None)
 
         return {
             "date": dt_util.now().strftime("%Y-%m-%d"),
@@ -2898,22 +2775,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             },
             "automation_state": self.automation_engine.get_serializable_state(),
             "today_record": record_dict,
-            "briefing_state": {
-                "sent_today": self._briefing_sent_today,
-                "last_text": str(self._last_briefing),
-                "last_text_short": str(self._last_briefing_short),
-                # Issue #1341: the message wire (None for a plain string), the language-neutral original.
-                "last_msg": _briefing_msg_wire(self._last_briefing),
-                "last_msg_short": _briefing_msg_wire(self._last_briefing_short),
-                "briefing_day_type": self._briefing_day_type,
-                "briefing_today_high": getattr(self, "_briefing_today_high", None),
-                "briefing_windows_recommended": getattr(self, "_briefing_windows_recommended", None),
-                "briefing_humid_blocking": getattr(self, "_briefing_humid_blocking", None),
-                "briefing_outdoor_air_blocking": getattr(self, "_briefing_outdoor_air_blocking", None),  # #1867
-                "briefing_nat_vent_cutoff": (nat_vent_cutoff.isoformat() if nat_vent_cutoff else None),
-                "briefing_nat_vent_cutoff_reason": getattr(self, "_briefing_nat_vent_cutoff_reason", None),
-                "briefing_evening_open_time": (evening_open_time.isoformat() if evening_open_time else None),
-            },
+            "briefing_state": self.briefing.to_state(),
             "automation_enabled": self._automation_enabled,
             THERMAL_LEARNING_STATE_KEY: self._thermal_learning.to_state(),  # Issue #1545 (additive key)
             BLOWER_BALANCE_STATE_KEY: self._blower_balance_state_for_save(),  # Issue #1587 step 4 (additive key)
@@ -4058,27 +3920,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 counts["overcool_runs"] += 1
         return counts
 
-    def _briefing_humidity(self) -> BriefingHumidity | None:
-        """The briefing's humidity facts (Issue #1696), or None when nothing can be read. Never raises."""
-        try:
-            shown = self.humidity_display()
-            counts = self.humid_decisions_today()
-            guard = shown["guard"]
-            return BriefingHumidity(
-                indoor_dp_f=shown[SIGNAL_INDOOR]["dp_f"],
-                indoor_rh=shown[SIGNAL_INDOOR]["rh"],
-                outdoor_dp_f=shown[SIGNAL_OUTDOOR]["dp_f"],
-                outdoor_rh=shown[SIGNAL_OUTDOOR]["rh"],
-                blocking=guard["reason"] if guard["blocks"] else None,
-                ceiling_f=guard["ceiling_f"],
-                fan_starts_held_today=counts["fan_starts_held"],
-                close_notices_today=counts["close_notices"],
-                overcool_runs_today=counts.get("overcool_runs", 0),
-            )
-        except Exception:  # noqa: BLE001 - the briefing goes out without its humidity section rather than fail
-            _LOGGER.debug("briefing humidity facts unavailable", exc_info=True)
-            return None
-
     def _humid_blocking_dp(self, now: datetime | None = None) -> float | None:
         """The outdoor dew point (internal °F) while the humid-air guard blocks, else None (Issue #1692)."""
         humid = self._humid_blocks(now)
@@ -4107,7 +3948,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         Display only (the ``_push_override_card_status`` pattern): the thermostat was just told the bank target (or
         the band), so the cached cards say so now instead of at the next 30-minute cycle. The shown briefing follows at
-        that cycle (its bank drift trigger, ``_maybe_regenerate_briefing_for_drift``). Never raises.
+        that cycle (its bank drift trigger, ``briefing.regenerate_if_stale``). Never raises.
         """
         if not getattr(self, "data", None) or not self.automation_engine:
             return
@@ -5191,7 +5032,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Issue #1436 audit: the drift-regenerated briefing reads the plan, so it runs after the planning step above
         # (it used to run earlier in the cycle, where its read rebuilt the plan mid-cycle).
-        if forecast and not _outage_retry_only and c is not None and self._maybe_regenerate_briefing_for_drift():
+        if forecast and not _outage_retry_only and c is not None and self.briefing.regenerate_if_stale():
             await self._async_save_state()
 
         next_auto = self._compute_next_automation_action(c)
@@ -5214,11 +5055,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ATTR_DAY_TYPE: c.day_type if c else "unknown",
             ATTR_TREND: c.trend_direction if c else "unknown",
             ATTR_TREND_MAGNITUDE: c.trend_magnitude if c else 0,
-            # Issue #1341: prose in the backend language (hass.config.language) + the message wire sibling.
-            ATTR_BRIEFING: _briefing_display(self.hass, self._last_briefing),
-            ATTR_BRIEFING_SHORT: _briefing_display(self.hass, self._last_briefing_short),
-            "briefing_msg": _briefing_msg_wire(self._last_briefing),
-            "briefing_short_msg": _briefing_msg_wire(self._last_briefing_short),
+            **self.briefing.sensor_data(),
             ATTR_NEXT_ACTION: self._compute_next_action(
                 c,
                 indoor_temp=_indoor_temp,
@@ -6770,11 +6607,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "raw_fn": self._chart_log.raw_entries,
         }
 
-    def briefing_short_en(self) -> str:
-        """Today's short daily briefing in English ("" before the first one): the assistant's ``describe_zone``
-        (Issue #1943). Read-only; ``_last_briefing_short`` is the English string (``_briefing_display``)."""
-        return str(getattr(self, "_last_briefing_short", "") or "")
-
     def outdoor_air_blocks(self) -> list[str]:
         """What keeps outdoor air (windows, the whole-house fan, outdoor-air ventilation) out now (Issue #1943):
         ``humid_air`` (the Humid-Air Guard, #1691/#1692) and ``outdoor_air`` (the "Outdoor air not suitable" entity,
@@ -7400,253 +7232,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     configured,
                 )
 
-    def _briefing_tou_bank_key(self) -> tuple | None:
-        """The time-of-use bank the briefing text quotes (Issue #1404): (schedule, end, target, mode) or None."""
-        return _tou_bank_key(self.current_hold())
-
-    def _maybe_regenerate_briefing_for_drift(self) -> bool:
-        """Regenerate the briefing text in place if it's gone stale mid-day.
-
-        Three independent triggers, any one is sufficient:
-        - the classified day_type category changed (Issue #78's original check)
-        - today_high has drifted >= BRIEFING_TODAY_HIGH_DRIFT_THRESHOLD_F from
-          what's baked into the currently-displayed briefing text, even within
-          the same category (added after a live report showed a stale
-          today_high for hours — the category-only check never caught this,
-          since day_type had stayed "warm" the whole time).
-        - Issue #847: on a WARM/MILD day, the live self.window_advice.plan's
-          nat_vent_cutoff has drifted >= BRIEFING_NAT_VENT_CUTOFF_DRIFT_THRESHOLD_MINUTES
-          from what's baked into the briefing text, or nat_vent_cutoff_reason has
-          flipped (e.g. comfort_floor -> outdoor_rise) — without this, a briefing
-          generated early in the day can bake in a comfort_floor cutoff/reason that
-          the live self.window_advice.plan (read every cycle by the "Next Automation"
-          card) has long since moved past, producing the exact briefing-vs-card
-          contradiction this issue reported (8 AM "hold the heat in" vs. 11 AM
-          "outdoor will stop helping" for the same underlying event).
-
-        Does not send notifications — only updates self._last_briefing/
-        self._last_briefing_short/self._briefing_day_type/self._briefing_today_high/
-        self._briefing_nat_vent_cutoff/self._briefing_nat_vent_cutoff_reason in place.
-        Returns True if it regenerated (caller is then responsible for persisting
-        state), False otherwise (including when no briefing has been sent yet today,
-        since there is nothing to keep in sync with). Extracted as its own method
-        (rather than inline in the update cycle) so this drift logic has exactly one
-        real implementation callers can invoke directly — including tests — instead
-        of a second copy that can silently drift from what production actually does.
-        """
-        if not self._briefing_sent_today:
-            return False
-        # Its one caller (the update cycle) only gets here with a classification (``c is not None``).
-        classification = cast(DayClassification, self._current_classification)
-        briefing_today_high = getattr(self, "_briefing_today_high", None)
-        today_high_drift = (
-            abs(classification.today_high - briefing_today_high) if briefing_today_high is not None else 0.0
-        )
-        day_type_changed = self._briefing_day_type is not None and classification.day_type != self._briefing_day_type
-        high_drifted = today_high_drift >= BRIEFING_TODAY_HIGH_DRIFT_THRESHOLD_F
-        # Issue #1211: whether windows are recommended is part of what the text says (header, windows row,
-        # tips). Keyed on the CLASSIFIER's answer (with its hysteresis), not the live-gated flag, which
-        # legitimately flaps within a day and would regenerate the text constantly.
-        briefing_windows = getattr(self, "_briefing_windows_recommended", None)
-        windows_flipped = (
-            briefing_windows is not None
-            and classification.day_type in (DAY_TYPE_WARM, DAY_TYPE_MILD)
-            and briefing_windows != classification.forecast_windows_recommended
-        )
-
-        # nat_vent_cutoff/reason/evening_open_time drift — only meaningful on
-        # HOT/WARM/MILD days, the only day types whose briefing text
-        # (_hot_day_plan()/_warm_day_plan()/_mild_day_plan(), extended to HOT by Issue
-        # #876) actually renders these fields. Gating avoids regeneration thrash on
-        # other day types, where self.window_advice.plan's cutoff (computed regardless of
-        # day type) is never shown in text anyway.
-        briefing_cutoff = getattr(self, "_briefing_nat_vent_cutoff", None)
-        briefing_cutoff_reason = getattr(self, "_briefing_nat_vent_cutoff_reason", None)
-        briefing_evening_open = getattr(self, "_briefing_evening_open_time", None)
-        live_plan = self.window_advice.plan or {}
-        live_cutoff = live_plan.get("nat_vent_cutoff")
-        live_cutoff_reason = live_plan.get("nat_vent_cutoff_reason")
-        live_evening_open = live_plan.get("evening_open_time")
-        cutoff_drift_minutes = 0.0
-        cutoff_drifted = False
-        reason_flipped = False
-        evening_open_drifted = False
-        if classification.day_type in (DAY_TYPE_HOT, DAY_TYPE_WARM, DAY_TYPE_MILD):
-            if briefing_cutoff is not None and live_cutoff is not None:
-                cutoff_drift_minutes = abs((live_cutoff - briefing_cutoff).total_seconds()) / 60.0
-                cutoff_drifted = cutoff_drift_minutes >= BRIEFING_NAT_VENT_CUTOFF_DRIFT_THRESHOLD_MINUTES
-            elif briefing_cutoff != live_cutoff:
-                # One side has a cutoff and the other doesn't (e.g. the nat-vent
-                # window has appeared or disappeared entirely since the briefing was
-                # generated) — a meaningful change in what's shown, not just a small
-                # time shift, so always regenerate.
-                cutoff_drifted = True
-            reason_flipped = briefing_cutoff_reason != live_cutoff_reason
-            # Same "one side has it, the other doesn't, or drifted by the same
-            # threshold" treatment as nat_vent_cutoff above — evening_open_time is
-            # rendered by the same conversational-body functions.
-            if briefing_evening_open is not None and live_evening_open is not None:
-                evening_open_drift_minutes = abs((live_evening_open - briefing_evening_open).total_seconds()) / 60.0
-                evening_open_drifted = evening_open_drift_minutes >= BRIEFING_NAT_VENT_CUTOFF_DRIFT_THRESHOLD_MINUTES
-            elif briefing_evening_open != live_evening_open:
-                evening_open_drifted = True
-
-        # Issue #1404: a time-of-use bank opening or ending changes what the HVAC Mode row and Today's Steps say
-        # (the bank target, then the schedule band), so the shown briefing follows it like every other surface.
-        live_bank = _tou_bank_key(self.current_hold() if callable(getattr(self, "current_hold", None)) else None)
-        _baked_bank = getattr(self, "_briefing_tou_bank", None)
-        bank_changed = (_baked_bank if isinstance(_baked_bank, tuple) else None) != live_bank
-        # Issue #1692: the humid-air guard engaging or releasing changes the day's window plan the text states (the
-        # latch has 1 °F hysteresis and is read on this 30-minute cycle, so it does not flap).
-        _baked_humid = getattr(self, "_briefing_humid_blocking", None)
-        live_humid = self._humid_blocks() is not None
-        humid_flipped = bool(_baked_humid) != live_humid  # missing (a state saved before 0.9.76) = not blocking
-        # Issue #1867: the "Outdoor air not suitable" entity turning on or off changes the day's window plan too
-        live_outdoor_air = self._outdoor_air_blocked() is True
-        outdoor_air_flipped = (getattr(self, "_briefing_outdoor_air_blocking", None) is True) != live_outdoor_air
-
-        if not (
-            day_type_changed
-            or high_drifted
-            or windows_flipped
-            or cutoff_drifted
-            or reason_flipped
-            or evening_open_drifted
-            or bank_changed
-            or humid_flipped
-            or outdoor_air_flipped
-        ):
-            return False
-
-        _LOGGER.info(
-            "Regenerating briefing text — humid-air guard flipped=%s, time-of-use bank changed=%s,"
-            " windows_recommended flipped=%s (%s → %s),"
-            " day_type %s → %s, today_high drift %.1f°F (%s → %s),"
-            " nat_vent_cutoff %s → %s (drift %.1fmin), nat_vent_cutoff_reason %s → %s,"
-            " evening_open_time %s → %s",
-            humid_flipped,
-            bank_changed,
-            windows_flipped,
-            briefing_windows,
-            classification.forecast_windows_recommended,
-            self._briefing_day_type,
-            classification.day_type,
-            today_high_drift,
-            briefing_today_high,
-            classification.today_high,
-            briefing_cutoff,
-            live_cutoff,
-            cutoff_drift_minutes,
-            briefing_cutoff_reason,
-            live_cutoff_reason,
-            briefing_evening_open,
-            live_evening_open,
-        )
-        self._last_briefing, self._last_briefing_short = self._build_briefing_text(classification)
-        self._briefing_day_type = classification.day_type
-        self._briefing_today_high = classification.today_high
-        self._briefing_windows_recommended = classification.forecast_windows_recommended
-        self._briefing_nat_vent_cutoff = live_cutoff
-        self._briefing_nat_vent_cutoff_reason = live_cutoff_reason
-        self._briefing_evening_open_time = live_evening_open
-        self._briefing_tou_bank = live_bank
-        self._briefing_humid_blocking = live_humid
-        self._briefing_outdoor_air_blocking = live_outdoor_air
-        return True
-
-    def _build_briefing_text(
-        self, classification: DayClassification, suggestions: list | None = None
-    ) -> tuple[str, str]:
-        """Generate briefing text for the given classification.
-
-        Returns (briefing_full, briefing_short).  No notifications are sent.
-        """
-        if suggestions is None:
-            # Issue #1341: the learner's messages, so the briefing renders them in the viewer's language.
-            suggestions = self.learning.generate_suggestion_msgs()
-        # Issue #890: the briefing quotes the time each event will actually use (a held change counts once released).
-        wake_time = _parse_time(self._schedule_time_for_next_event(CONF_WAKE_TIME, "06:30"))
-        sleep_time = _parse_time(self._schedule_time_for_next_event(CONF_SLEEP_TIME, "22:30"))
-
-        thermal_model = {}
-        if self.config.get("learning_enabled", True):
-            thermal_model = self.learning.get_thermal_model(learning_health=self.observations.learning_health())
-        # Issue #1230 R6b: whether the PRIMARY engine has learned the house (blanked while it is learning).
-        thermal_model = self.control_thermal_model(thermal_model) or {}
-        adaptive_thermal_active = thermal_model.get("confidence", "none") != "none"
-
-        # Issue #1488: the briefing describes only what this zone serves (equipment, lockouts, season), its bedtime
-        # temperature included (a heat-only zone on a hot day: the sleep floor).
-        service = ClimateAdvisorCoordinator.day_zone_service(self)
-
-        briefing_kwargs = dict(
-            classification=classification,
-            comfort_heat=self.config["comfort_heat"],
-            comfort_cool=self.config["comfort_cool"],
-            setback_heat=self.config["setback_heat"],
-            setback_cool=self.config["setback_cool"],
-            wake_time=wake_time,
-            sleep_time=sleep_time,
-            learning_suggestions=suggestions if suggestions else None,
-            debounce_seconds=self.config.get(CONF_SENSOR_DEBOUNCE, DEFAULT_SENSOR_DEBOUNCE_SECONDS),
-            away_delay=away_delay_minutes(self.config),
-            manual_grace_seconds=self.config.get(CONF_MANUAL_GRACE_PERIOD, DEFAULT_MANUAL_GRACE_SECONDS),
-            automation_grace_seconds=self.config.get(CONF_AUTOMATION_GRACE_PERIOD, DEFAULT_AUTOMATION_GRACE_SECONDS),
-            grace_active=self.automation_engine._grace_active,
-            grace_source=self.automation_engine._last_resume_source,
-            temp_unit=self.config.get("temp_unit", "fahrenheit"),
-            adaptive_thermal_active=adaptive_thermal_active,
-            occupancy_mode=self._occupancy_mode,
-            nat_vent_plan=self.window_advice.plan,
-            runtime_config=saved_config(self.config),  # Issue #2004: the normal temperatures; the periods are listed
-            # Issue #847/#430: live readings for the WARM/MILD-day comfort_floor
-            # sanity check in _warm_day_plan()/_mild_day_plan().
-            current_indoor_temp=self._get_indoor_temp(),
-            current_outdoor_temp=self.data.get(ATTR_OUTDOOR_TEMP) if self.data else None,
-            # Issue #948 (Root Cause 1): real runtime signal gating the MILD-day "I
-            # warmed" / WARM-day "HVAC is off this morning" claims — neither should
-            # be asserted unless heat actually ran overnight (get_hvac_runtime_today()
-            # is already computed live from hvac_action transitions, see its docstring).
-            overnight_heat_engaged=self.get_hvac_runtime_today() > 0,
-            # Issue #948 (Root Cause 1, third site): same enabled/override/pause
-            # signal _compute_automation_status() already reads — when automation is
-            # disabled, manually overridden, or paused, _leaving_home_section()'s
-            # away+cool/away+heat sentences must not claim the setback was actually
-            # commanded.
-            automation_overridden=(
-                not self._automation_enabled
-                or self.automation_engine is None
-                or self.automation_engine._manual_override_active
-                or self.automation_engine.is_paused_by_door
-            ),
-            # Issue #1230 R3b: the operation timeline is where the briefing reads the day's window times and its
-            # list of steps from (None in a degraded coordinator: the briefing then keeps its own facts).
-            timeline=self.timeline.shown(),
-            # Issue #1404: a time-of-use bank holding the house right now (the shared display resolver).
-            current_hold=self.current_hold(),
-            # Issue #1696: indoor / outdoor dew point and the decisions the humid-air guard changed today.
-            humidity=self._briefing_humidity(),
-            zone_service=service,
-            # Issue #1867: the zone's "Outdoor air not suitable" entity is on (no window plan; the Windows row says why)
-            outdoor_air_blocked=self._outdoor_air_blocked(),
-            # Issue #1876: the bedtime window advice, when it holds as the briefing is written
-            bedtime_close_windows_f=self.window_advice.bedtime_close_windows_f(),
-            bedtime_room=self.window_advice.bedtime_room(),
-            # Issue #2055: names the awake schedule the bedtime comes from (nothing for the same times every day)
-            sleep_source=self.awake.source()
-            if self.awake is not None and self.config.get(CONF_AWAKE_SCHEDULE_ENTITY)
-            else None,
-            comfort_periods=live_periods(self.config),  # Issue #2004: today's periods, listed with their temperatures
-        )
-        return generate_briefing(**briefing_kwargs), generate_briefing(**briefing_kwargs, verbosity="tldr_only")
-
     def _ensure_today_record(self, classification: DayClassification) -> None:
         """Create or roll over today's ``DailyRecord`` if needed (Issue #602).
 
-        Extracted verbatim from ``_async_send_briefing()`` so it can also be called
+        Extracted verbatim from the briefing send (now ``_async_plan_day_for_briefing()``) so it can also be called
         from the regular (every-30-min, self-healing per Issue #588) classification
         cycle, not only from the once-daily ``briefing_time`` trigger. Previously
-        ``_today_record`` was created ONLY inside ``_async_send_briefing()``, which
+        ``_today_record`` was created ONLY inside that send, which
         bails out early whenever the weather entity has no forecast at that one
         fixed daily moment — silently blocking manual-override detection and every
         other ``_today_record``-gated bookkeeping counter for the rest of that day.
@@ -7683,247 +7275,132 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1211: never train the weather bias from the (outdoor - 15) stand-in.
             self._today_record.forecast_low_f = None if classification.low_is_estimated else classification.today_low
 
-    async def _async_send_briefing(
-        self,
-        now: datetime,
-        *,
-        send_notifications: bool = True,
-        respect_notification_mute: bool = False,
-    ) -> None:
-        """Generate and send the daily briefing.
+    async def _async_plan_day_for_briefing(self, now: datetime) -> DayClassification | None:
+        """The planning step of a briefing send: classify the day, plan it and arm it as the regular cycle does.
 
-        Issue #812: the entire body runs inside ``log_capture.zone_scope()``
-        so every ``_LOGGER`` call reached from here is tagged with this
-        coordinator's zone in the log_capture ring buffer. Purely additive —
-        no change to control flow, return value, or exception propagation
-        below.
-
-        Issue #817 Part 3/4 — two independent gates, shared by every caller (one
-        pipeline, not a forked copy per caller):
-
-        - ``send_notifications``: when False, briefing text is generated/cached exactly as
-          normal but zero ``notify.*`` service calls are made. Used by the dashboard's
-          Regenerate button — the user is already looking at the screen, so a real push/email
-          is unnecessary. Default True (every other caller: the debug tab's Send Briefing
-          button, and — see below — the scheduled daily trigger).
-        - ``respect_notification_mute``: when True, notifications are further gated by this
-          zone's own ``CONF_BRIEFING_NOTIFICATIONS_ENABLED`` config (see
-          ``zone_registry.default_briefing_notifications_enabled`` and the v19->v20 migration)
-          — on a multi-zone install, only the designated zone sends. Default False, so a
-          manual button press always means what it says regardless of this zone's mute state
-          (deliberate — a manual "Send Briefing" from the debug tab on a muted zone is a real
-          test action, not the unattended daily spam this mute exists to prevent). Only the
-          scheduled ``briefing_time`` trigger (``_async_send_briefing_scheduled`` below) passes
-          True.
-
-        Issue #1102: a shut-down instance refuses up front. The scheduled trigger is
-        registered without ``_zone_scoped`` (so F11 does not reach it), and the push and
-        email below are raw ``notify`` calls.
+        Called by the briefing part (``briefing_live.BriefingLive.send``) inside its zone log scope, after it refused a
+        shut-down zone and an already sent briefing. None without a forecast: no briefing is written then.
         """
-        if _refuse_if_shut_down(self, "send the daily briefing", label=_coordinator_label):
-            return
-        with log_capture.zone_scope(self.zone_label):
-            if self._briefing_sent_today:
-                return
-
-            # Issue #817 Part 2: reuse the current cycle's classification instead of
-            # independently re-fetching forecast + re-running classify_day() when it's
-            # fresh enough — this was the source of two back-to-back weather.get_forecasts
-            # calls returning different today_high within under a second. "Fresh enough"
-            # mirrors this coordinator's own update cadence (self.update_interval, 30 min):
-            # anything computed within the current cycle window is the same data the regular
-            # _async_update_data_impl() cycle already fetched and applied.
-            _fetched_at = self._classification_fetched_at
-            _reuse_classification = (
-                self._current_classification is not None
-                and _fetched_at is not None
-                and (dt_util.now() - _fetched_at) < cast(timedelta, self.update_interval)  # always set (30 min)
-            )
-            if _reuse_classification:
-                # _reuse_classification is only true with a classification and a fetch time in hand.
-                classification = cast(DayClassification, self._current_classification)
-                _LOGGER.debug(
-                    "Briefing reusing same-cycle classification (fetched %s ago) — skipping forecast re-fetch",
-                    dt_util.now() - cast(datetime, _fetched_at),
-                )
-            else:
-                forecast = await self.weather.async_snapshot()
-                await self.weather.async_refresh_hourly()
-                if not forecast:
-                    return
-
-                prev_type = self._current_classification.day_type if self._current_classification else None
-                classification = classify_day(forecast, previous_day_type=prev_type, **self._classify_kwargs())
-                self._current_classification = classification
-                self._classification_fetched_at = dt_util.now()
-                # Issue #511: also mirrors to automation_engine now (previously this call
-                # site didn't — a minor pre-existing gap closed as a side effect of the
-                # single-function consolidation).
-                self._apply_outdoor_temp(forecast.current_outdoor_temp, record_history=False)
-
-            # Daily incremental solar phase re-fit (Issue #310/#312)
-            self.history_fits.daily_solar_fit()
-
-            # Inject thermal model into automation engine for adaptive scheduling
-            if self.config.get("learning_enabled", True):
-                thermal_model = self.learning.get_thermal_model(
-                    learning_health=self.observations.learning_health(),
-                    # self._last_outdoor_temp: same reading forecast.current_outdoor_temp
-                    # would give this cycle — set by _apply_outdoor_temp() above on a real
-                    # fetch, or by the regular update cycle moments earlier when reusing.
-                    outdoor_temp_f=self._last_outdoor_temp,
-                    solar_factor=_solar_factor(now.hour),
-                )
-                self._thermal_model = thermal_model
-                self._solar_phase_offset = (
-                    thermal_model.get("solar_phase_offset_h") or THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT
-                )
-            else:
-                thermal_model = {}
-                self._thermal_model = {}
-            confidence = thermal_model.get("confidence", "none")
-            obs_count = thermal_model.get("observation_count_heat", 0) + thermal_model.get("observation_count_cool", 0)
+        # Issue #817 Part 2: reuse the current cycle's classification instead of
+        # independently re-fetching forecast + re-running classify_day() when it's
+        # fresh enough — this was the source of two back-to-back weather.get_forecasts
+        # calls returning different today_high within under a second. "Fresh enough"
+        # mirrors this coordinator's own update cadence (self.update_interval, 30 min):
+        # anything computed within the current cycle window is the same data the regular
+        # _async_update_data_impl() cycle already fetched and applied.
+        _fetched_at = self._classification_fetched_at
+        _reuse_classification = (
+            self._current_classification is not None
+            and _fetched_at is not None
+            and (dt_util.now() - _fetched_at) < cast(timedelta, self.update_interval)  # always set (30 min)
+        )
+        if _reuse_classification:
+            # _reuse_classification is only true with a classification and a fetch time in hand.
+            classification = cast(DayClassification, self._current_classification)
             _LOGGER.debug(
-                "Thermal model: confidence=%s observations=%d heat_rate=%s cool_rate=%s",
-                confidence,
-                obs_count,
-                thermal_model.get("heating_rate_f_per_hour"),
-                thermal_model.get("cooling_rate_f_per_hour"),
+                "Briefing reusing same-cycle classification (fetched %s ago) — skipping forecast re-fetch",
+                dt_util.now() - cast(datetime, _fetched_at),
             )
-            # Issue #786: refresh TOU schedule state before this executor call, same
-            # ordering reason as the main update cycle (tou.resolve()'s
-            # docstring) — this path recomputes classification/thermal_model locally above,
-            # so re-resolving here keeps the ODE curve's TOU override in sync with them.
-            self.tou.resolve()
-            # Issue #514: resolve and cache this cycle's target-band schedule, same reason —
-            # closes the divergence where this call site previously fell through to
-            # _build_predicted_indoor_future()'s own internal (not-identical) band recompute.
-            self._resolve_target_band_schedule()
+        else:
+            forecast = await self.weather.async_snapshot()
+            await self.weather.async_refresh_hourly()
+            if not forecast:
+                return None
 
-            # Update cached ODE prediction for ceiling guard.
-            # thermal_model is already computed from self.learning.get_thermal_model() above.
-            # Offloaded to executor — ODE integration + OLS math blocks the event loop otherwise.
-            if self._v3_curve_wanted():  # Issue #1230 R6 (X5): see the main cycle's build
-                self._last_predicted_indoor = await self._executor_job(
-                    functools.partial(
-                        _build_predicted_indoor_future,
-                        self.weather.hourly,
-                        self.config,
-                        dt_util.now(),
-                        current_indoor_temp=self._get_indoor_temp(),
-                        thermal_model=thermal_model,
-                        occupancy_mode=self._occupancy_mode,
-                        band_schedule=self._target_band_schedule,
-                        classification=classification,
-                        tou_precondition_window=self.tou.bank_window(),
-                        zone_service=_zone_service_of(self),
-                        ventilation=self._ventilation_forecast(),  # Issue #1914
-                    )
+            prev_type = self._current_classification.day_type if self._current_classification else None
+            classification = classify_day(forecast, previous_day_type=prev_type, **self._classify_kwargs())
+            self._current_classification = classification
+            self._classification_fetched_at = dt_util.now()
+            # Issue #511: also mirrors to automation_engine now (previously this call
+            # site didn't — a minor pre-existing gap closed as a side effect of the
+            # single-function consolidation).
+            self._apply_outdoor_temp(forecast.current_outdoor_temp, record_history=False)
+
+        # Daily incremental solar phase re-fit (Issue #310/#312)
+        self.history_fits.daily_solar_fit()
+
+        # Inject thermal model into automation engine for adaptive scheduling
+        if self.config.get("learning_enabled", True):
+            thermal_model = self.learning.get_thermal_model(
+                learning_health=self.observations.learning_health(),
+                # self._last_outdoor_temp: same reading forecast.current_outdoor_temp
+                # would give this cycle — set by _apply_outdoor_temp() above on a real
+                # fetch, or by the regular update cycle moments earlier when reusing.
+                outdoor_temp_f=self._last_outdoor_temp,
+                solar_factor=_solar_factor(now.hour),
+            )
+            self._thermal_model = thermal_model
+            self._solar_phase_offset = thermal_model.get("solar_phase_offset_h") or THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT
+        else:
+            thermal_model = {}
+            self._thermal_model = {}
+        confidence = thermal_model.get("confidence", "none")
+        obs_count = thermal_model.get("observation_count_heat", 0) + thermal_model.get("observation_count_cool", 0)
+        _LOGGER.debug(
+            "Thermal model: confidence=%s observations=%d heat_rate=%s cool_rate=%s",
+            confidence,
+            obs_count,
+            thermal_model.get("heating_rate_f_per_hour"),
+            thermal_model.get("cooling_rate_f_per_hour"),
+        )
+        # Issue #786: refresh TOU schedule state before this executor call, same
+        # ordering reason as the main update cycle (tou.resolve()'s
+        # docstring) — this path recomputes classification/thermal_model locally above,
+        # so re-resolving here keeps the ODE curve's TOU override in sync with them.
+        self.tou.resolve()
+        # Issue #514: resolve and cache this cycle's target-band schedule, same reason —
+        # closes the divergence where this call site previously fell through to
+        # _build_predicted_indoor_future()'s own internal (not-identical) band recompute.
+        self._resolve_target_band_schedule()
+
+        # Update cached ODE prediction for ceiling guard.
+        # thermal_model is already computed from self.learning.get_thermal_model() above.
+        # Offloaded to executor — ODE integration + OLS math blocks the event loop otherwise.
+        if self._v3_curve_wanted():  # Issue #1230 R6 (X5): see the main cycle's build
+            self._last_predicted_indoor = await self._executor_job(
+                functools.partial(
+                    _build_predicted_indoor_future,
+                    self.weather.hourly,
+                    self.config,
+                    dt_util.now(),
+                    current_indoor_temp=self._get_indoor_temp(),
+                    thermal_model=thermal_model,
+                    occupancy_mode=self._occupancy_mode,
+                    band_schedule=self._target_band_schedule,
+                    classification=classification,
+                    tou_precondition_window=self.tou.bank_window(),
+                    zone_service=_zone_service_of(self),
+                    ventilation=self._ventilation_forecast(),  # Issue #1914
                 )
-            else:
-                self._last_predicted_indoor = []
-            _LOGGER.debug(
-                "Caching predicted indoor curve (briefing): %d points",
-                len(self._last_predicted_indoor),
             )
-            await self._refresh_control_prediction()
-            self.window_advice.compute_plan()
-            await decide(
-                self,
-                self.automation_engine.apply_classification,
-                classification,
-                predicted_indoor=self.control_predicted_indoor(),
-                indoor_temp=self._get_indoor_temp(),
-                nat_vent_cutoff=self.window_advice.cutoff,
-                nat_vent_cutoff_already_reached=self.window_advice.cutoff_already_reached,
-            )
+        else:
+            self._last_predicted_indoor = []
+        _LOGGER.debug(
+            "Caching predicted indoor curve (briefing): %d points",
+            len(self._last_predicted_indoor),
+        )
+        await self._refresh_control_prediction()
+        self.window_advice.compute_plan()
+        await decide(
+            self,
+            self.automation_engine.apply_classification,
+            classification,
+            predicted_indoor=self.control_predicted_indoor(),
+            indoor_temp=self._get_indoor_temp(),
+            nat_vent_cutoff=self.window_advice.cutoff,
+            nat_vent_cutoff_already_reached=self.window_advice.cutoff_already_reached,
+        )
 
-            # Initialize today's learning record, preserving any counters already accumulated
-            # today (e.g. after an HA restart mid-day that fires briefing again). Issue #602:
-            # extracted to _ensure_today_record() so the regular classification cycle can also
-            # call it — this call site is now just the once-daily "make sure it's current" path.
-            self._ensure_today_record(classification)
+        # Initialize today's learning record, preserving any counters already accumulated
+        # today (e.g. after an HA restart mid-day that fires briefing again). Issue #602:
+        # extracted to _ensure_today_record() so the regular classification cycle can also
+        # call it — this call site is now just the once-daily "make sure it's current" path.
+        self._ensure_today_record(classification)
 
-            # Issue #1436 audit: the briefing send is a planning step (it may have re-classified and re-applied the day
-            # above); the plan is brought up to date here, and the text below only reads it.
-            self.timeline.run("briefing")
-
-            # Generate briefing text and track which suggestions were sent
-            suggestions = self.learning.generate_suggestion_msgs()
-            if self._today_record:
-                self._today_record.suggestion_sent = self.learning.get_last_suggestion_keys()
-
-            self._last_briefing, self._last_briefing_short = self._build_briefing_text(
-                classification, suggestions=suggestions
-            )
-            self._briefing_day_type = classification.day_type
-            self._briefing_today_high = classification.today_high
-            self._briefing_windows_recommended = classification.forecast_windows_recommended
-            # Issue #847 (extended to evening_open_time by #876): bake in this cycle's
-            # nat_vent_cutoff/reason/evening_open_time alongside day_type/today_high so
-            # _maybe_regenerate_briefing_for_drift()'s drift triggers have a correct
-            # starting point to compare against.
-            _plan_at_generation = self.window_advice.plan or {}
-            self._briefing_nat_vent_cutoff = _plan_at_generation.get("nat_vent_cutoff")
-            self._briefing_nat_vent_cutoff_reason = _plan_at_generation.get("nat_vent_cutoff_reason")
-            self._briefing_evening_open_time = _plan_at_generation.get("evening_open_time")
-            self._briefing_tou_bank = self._briefing_tou_bank_key()
-            self._briefing_humid_blocking = self._humid_blocks() is not None
-            self._briefing_outdoor_air_blocking = self._outdoor_air_blocked()  # Issue #1867
-
-            # In observe-only mode, skip sending the notification
-            if not self._automation_enabled:
-                _LOGGER.info("[DRY RUN] Briefing generated but notification skipped (automation disabled)")
-                self._briefing_sent_today = True
-                await self._async_save_state()
-                return
-
-            # Issue #817 Part 3/4: combine this call's own request (send_notifications — False
-            # for Regenerate) with the zone-mute gate (only checked when the caller opts in via
-            # respect_notification_mute — the scheduled trigger only). One boolean, computed
-            # once, applied uniformly to both the push and email blocks below.
-            _zone_muted = respect_notification_mute and not self.config.get(CONF_BRIEFING_NOTIFICATIONS_ENABLED, True)
-            _should_notify = send_notifications and not _zone_muted
-            if not _should_notify:
-                _LOGGER.info(
-                    "Briefing generated but notification skipped (%s)",
-                    "zone not the designated notifier" if _zone_muted else "notify=False (regenerate)",
-                )
-            else:
-                # Send push notification — short TLDR summary
-                _notify_svc = self.config["notify_service"]
-                _notify_name = _notify_svc.split(".")[-1] if "." in _notify_svc else _notify_svc
-                # Issue #1341: title and text in the language HA uses (hass.config.language).
-                _title = i18n.render(i18n.Msg("briefing.title"), i18n.hass_language(self.hass))
-                if self.config.get("push_briefing", True):
-                    await self.hass.services.async_call(
-                        "notify",
-                        _notify_name,
-                        {"message": _briefing_display(self.hass, self._last_briefing_short), "title": _title},
-                    )
-                # Send email — full briefing
-                if self.config.get("email_briefing", True):
-                    await self.hass.services.async_call(
-                        "notify",
-                        "send_email",
-                        {"message": _briefing_display(self.hass, self._last_briefing), "title": _title},
-                    )
-                _LOGGER.info("Daily briefing sent — day type: %s", classification.day_type)
-
-            self._briefing_sent_today = True
-            await self._async_save_state()
-
-    async def _async_send_briefing_scheduled(self, now: datetime) -> None:
-        """Scheduled ``briefing_time`` trigger — the one call site that respects this zone's mute.
-
-        Issue #817 Part 3: registered with ``async_track_time_change`` instead of
-        ``_async_send_briefing`` directly, so the automatic daily trigger (the actual source of
-        cross-zone notification spam) is the only caller that opts into
-        ``respect_notification_mute=True``. Manual invocations (both dashboard buttons, via
-        ``api.py``) call ``_async_send_briefing`` directly and never set this — see that
-        method's docstring for why.
-        """
-        await self._async_send_briefing(now, respect_notification_mute=True)
+        # Issue #1436 audit: the briefing send is a planning step (it may have re-classified and re-applied the day
+        # above); the plan is brought up to date here, and the text below only reads it.
+        self.timeline.run("briefing")
+        return classification
 
     async def _async_morning_wakeup(self, now: datetime) -> None:
         """Handle morning wake-up."""
@@ -9376,16 +8853,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.info("Day record saved for learning")
 
         self._today_record = None
-        self._briefing_sent_today = False
-        self._briefing_day_type = None
-        self._briefing_today_high = None
-        self._briefing_windows_recommended = None
-        self._briefing_nat_vent_cutoff = None
-        self._briefing_nat_vent_cutoff_reason = None
-        self._briefing_evening_open_time = None
-        self._briefing_tou_bank = None
-        self._briefing_humid_blocking = None
-        self._briefing_outdoor_air_blocking = None
+        self.briefing.new_day()
         # Issue #1241: a session still running at 23:59 carries over. The flush above already credited
         # today's part and reset its timer to now, so the rest lands in tomorrow's record (and the live
         # getters keep counting). Clearing it here dropped every post-rollover minute. The clear was also
@@ -14069,14 +13537,6 @@ def _compute_pre_cool_trigger_time_pure(
         pre_cool_target,
     )
     return trigger
-
-
-def _tou_bank_key(hold: Any) -> tuple | None:
-    """(schedule, end, target, mode) of the bank a ``CurrentHold`` carries, or None (Issue #1404, briefing drift)."""
-    bank = hold.bank if isinstance(hold, CurrentHold) else None
-    if bank is None:
-        return None
-    return (bank.schedule_id, bank.ends.isoformat(), round(bank.target, 1), bank.mode)
 
 
 def _aware_le(a: datetime, b: datetime) -> bool:

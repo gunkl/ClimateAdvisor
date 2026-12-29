@@ -224,7 +224,7 @@ class _BriefingProbe(PromiseProbe):
         new = super().step(label)
         coord, now = self.session.coordinator, self.session.now()
         if coord is not None and coord.current_classification is not None:
-            self.texts[(now.hour, now.minute)] = coord._build_briefing_text(coord.current_classification)[0]
+            self.texts[(now.hour, now.minute)] = coord.briefing.build_text(coord.current_classification)[0]
         return new
 
 

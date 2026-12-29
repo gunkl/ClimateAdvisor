@@ -16,13 +16,15 @@ from types import SimpleNamespace
 import pytest
 
 from custom_components.climate_advisor import i18n
-from custom_components.climate_advisor.briefing import BriefingText, generate_briefing, generate_briefing_msg
-from custom_components.climate_advisor.classifier import DayClassification
-from custom_components.climate_advisor.coordinator import (
-    _briefing_display,
-    _briefing_msg_wire,
-    _restore_briefing_text,
+from custom_components.climate_advisor.briefing import (
+    BriefingText,
+    briefing_display,
+    briefing_msg_wire,
+    generate_briefing,
+    generate_briefing_msg,
+    restore_briefing_text,
 )
+from custom_components.climate_advisor.classifier import DayClassification
 from custom_components.climate_advisor.nat_vent_plan import (
     describe_close_timing,
     describe_nat_vent_cutoff_reason,
@@ -209,20 +211,20 @@ def test_display_follows_hass_language_and_leaves_stub_strings_alone():
     _marked_catalog("de")
     de = SimpleNamespace(config=SimpleNamespace(language="de-CH"))
     en = SimpleNamespace(config=SimpleNamespace(language="en"))
-    assert _briefing_display(de, text).startswith("\u00ab")
-    assert _briefing_display(en, text) == str(text)
-    assert _briefing_display(de, "stub text") == "stub text"
-    assert _briefing_display(object(), text) == str(text)
+    assert briefing_display(de, text).startswith("\u00ab")
+    assert briefing_display(en, text) == str(text)
+    assert briefing_display(de, "stub text") == "stub text"
+    assert briefing_display(object(), text) == str(text)
 
 
 def test_stored_wire_restores_and_a_malformed_one_falls_back_to_english():
     msg = generate_briefing_msg(**_briefing_kwargs(_cls("warm")))
-    wire = json.loads(json.dumps(_briefing_msg_wire(BriefingText("english", msg))))
-    restored = _restore_briefing_text("english", wire)
+    wire = json.loads(json.dumps(briefing_msg_wire(BriefingText("english", msg))))
+    restored = restore_briefing_text("english", wire)
     assert isinstance(restored, BriefingText) and restored.msg == msg
-    assert _briefing_msg_wire("plain") is None
+    assert briefing_msg_wire("plain") is None
     for bad in (None, "x", {}, {"key": "briefing.title", "params": {"a": {"$t": "nope"}}}):
-        out = _restore_briefing_text("english", bad)
+        out = restore_briefing_text("english", bad)
         assert out == "english" and getattr(out, "msg", None) is None
 
 
@@ -236,10 +238,10 @@ def test_restart_restores_a_pre_change_state_blob_unchanged():
         "briefing_today_high": 80.0,
     }
     coord = _restore(_base(_TODAY, briefing_state=legacy))
-    assert coord._last_briefing == legacy["last_text"]
-    assert coord._last_briefing_short == legacy["last_text_short"]
-    assert getattr(coord._last_briefing, "msg", None) is None
-    assert coord._briefing_sent_today is True
+    assert coord.briefing._full == legacy["last_text"]
+    assert coord.briefing._short == legacy["last_text_short"]
+    assert getattr(coord.briefing._full, "msg", None) is None
+    assert coord.briefing._sent_today is True
 
 
 def test_restart_restores_the_message_and_rerenders_in_the_current_language():
@@ -254,10 +256,10 @@ def test_restart_restores_the_message_and_rerenders_in_the_current_language():
         "briefing_day_type": "warm",
     }
     coord = _restore(_base(_TODAY, briefing_state=stored))
-    assert coord._last_briefing == stored["last_text"]
-    assert coord._last_briefing.msg == msg and coord._last_briefing_short.msg == short_msg
+    assert coord.briefing._full == stored["last_text"]
+    assert coord.briefing._full.msg == msg and coord.briefing._short.msg == short_msg
     _marked_catalog("de")
-    assert coord._last_briefing.rendered("de").startswith("\u00ab")
+    assert coord.briefing._full.rendered("de").startswith("\u00ab")
 
 
 def test_every_catalog_key_is_used_by_the_code():

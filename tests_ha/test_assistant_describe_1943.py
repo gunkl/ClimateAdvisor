@@ -78,10 +78,10 @@ async def test_the_plan_for_today_the_briefing_and_tomorrow_in_english(make_hous
     assert zone["learning"] == {"thermal_learning_switch": "on", "learning_now": True, "pending_suggestions": 0}
 
     # the day's briefing, built by the production builder: its short text, in English
-    co._last_briefing, co._last_briefing_short = co._build_briefing_text(co._current_classification)
+    co.briefing._full, co.briefing._short = co.briefing.build_text(co._current_classification)
     hass.config.language = "de"
     zone = await _describe(house)
-    assert zone["briefing"] == str(co._last_briefing_short).strip() and zone["briefing"]
+    assert zone["briefing"] == str(co.briefing._short).strip() and zone["briefing"]
     assert zone["plan_today"] == expected, "Home Assistant in German: the assistant still reads English"
     german = co.timeline.operations_lines()
     assert german and german != co.timeline.operations_lines(lang="en"), "the default stays Home Assistant's language"
@@ -183,7 +183,7 @@ async def test_every_other_feature_only_when_configured_and_within_budget(make_h
         thermal_learning_status=lambda: {"switch_on": False, "excluded": True, "reasons": ["paused", "recal"]},
         current_hold_payload=lambda: {"text": "Kamin an", "text_msg": hold.to_wire()},
         timeline=SimpleNamespace(operations_lines=lambda lang=None: [f"  • step in {lang}"] * 20),
-        briefing_short_en=lambda: "A cold day.",
+        briefing=SimpleNamespace(short_en=lambda: "A cold day."),
         runtime_today=SimpleNamespace(hours={KEY_HEATING: 1.504, KEY_COOLING: 0.0, KEY_FAN: 0.25}.get),
     )
     entry = SimpleNamespace(
@@ -292,7 +292,7 @@ async def test_partial_views_and_failures_leave_only_their_field_out(make_house,
         thermal_learning_status=lambda: None,
         timeline=SimpleNamespace(operations_lines=lambda lang=None: ["  • ", ""]),
         current_hold_payload=lambda: {"text": "Held.", "text_msg": {"key": ""}},
-        briefing_short_en=lambda: "  ",
+        briefing=SimpleNamespace(short_en=lambda: "  "),
     )
     entry = SimpleNamespace(
         entry_id="stubzone",

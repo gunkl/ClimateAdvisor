@@ -500,9 +500,7 @@ def test_current_state_unavailable():
 
 
 def test_last_briefing_unavailable():
-    assert _run(m.build_last_briefing_context(None, _Raises("_last_briefing"))) == (
-        "=== LAST BRIEFING ===\n  unavailable\n"
-    )
+    assert _run(m.build_last_briefing_context(None, _Raises("briefing"))) == ("=== LAST BRIEFING ===\n  unavailable\n")
 
 
 class TestHvacEntity:

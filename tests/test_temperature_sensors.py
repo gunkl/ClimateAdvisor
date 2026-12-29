@@ -224,8 +224,8 @@ def _make_update_data_coord(
     coord.weather.hourly = MagicMock()
     coord._startup_retries_remaining = 0
     coord._startup_retry_delay = 30
-    coord._briefing_sent_today = False
-    coord._briefing_day_type = None
+    coord.briefing._sent_today = False
+    coord.briefing._day_type = None
     coord.history_fits._first_run = False
     coord._occupancy_mode = "home"
     coord._last_violation_check = None
@@ -233,7 +233,7 @@ def _make_update_data_coord(
     coord._update_forecast = MagicMock()
     coord._current_forecast = None
     coord._classify_day = MagicMock()
-    coord._build_briefing_text = MagicMock(return_value=("", ""))
+    coord.briefing.build_text = MagicMock(return_value=("", ""))
     coord._check_startup_override = MagicMock()
 
     coord._current_classification = _make_classification_stub(
@@ -264,8 +264,8 @@ def _make_update_data_coord(
     coord.fan.status = MagicMock(return_value="off")
     coord._compute_contact_status = MagicMock(return_value="closed")
     coord._any_sensor_open = MagicMock(return_value=False)
-    coord._last_briefing = ""
-    coord._last_briefing_short = ""
+    coord.briefing._full = ""
+    coord.briefing._short = ""
     coord._get_indoor_temp = MagicMock(return_value=indoor_temp)
     # Issue #895: _async_update_data() reads _get_indoor_temp_with_provenance()
     # directly (for the sleep-sensor status field), not just _get_indoor_temp().

@@ -54,7 +54,7 @@ def _node(tmp_path: Path, payload: dict) -> str:
 def _settings(config: dict) -> dict[str, dict]:
     coord = MagicMock()
     coord.config = config
-    coord._outdoor_sensor_fallback_reason = None
+    coord.sensor_health.outdoor_reason = None
     coord.effective_engines.side_effect = lambda: {
         "primary_engine": prediction_engines.primary_id(config),
         "shadow_engine": prediction_engines.shadow_id(config),

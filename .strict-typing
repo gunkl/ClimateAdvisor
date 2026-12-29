@@ -140,6 +140,7 @@ custom_components.climate_advisor.process_offload
 custom_components.climate_advisor.promise_journal
 custom_components.climate_advisor.reauth
 custom_components.climate_advisor.recal_notice
+custom_components.climate_advisor.recalibration_live
 custom_components.climate_advisor.record_text
 custom_components.climate_advisor.remote_offset
 custom_components.climate_advisor.repairs
@@ -159,6 +160,7 @@ custom_components.climate_advisor.scheduler
 custom_components.climate_advisor.select
 custom_components.climate_advisor.self_measure
 custom_components.climate_advisor.sensor
+custom_components.climate_advisor.sensor_health_live
 custom_components.climate_advisor.services
 custom_components.climate_advisor.setpoint_combinations
 custom_components.climate_advisor.setpoint_verify_decision

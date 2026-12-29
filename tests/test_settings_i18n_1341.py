@@ -35,16 +35,16 @@ def _catalogs():
 
 def _coord(**kw):
     base = {
-        "_indoor_primary_fallback_reason": None,
-        "_indoor_companion_in_use": None,
-        "_outdoor_sensor_fallback_reason": None,
+        "indoor_reason": None,
+        "companion_in_use": None,
+        "outdoor_reason": None,
     }
     base.update(kw)
-    return types.SimpleNamespace(**base)
+    return types.SimpleNamespace(sensor_health=types.SimpleNamespace(**base))
 
 
 CASES = [
-    # (key, source, config, coordinator attrs, the English the old f-strings gave)
+    # (key, source, config, what the sensor_health part says, the English the old f-strings gave)
     ("indoor_temp_source", "climate_fallback", {}, {}, "Thermostat's built-in sensor"),
     ("indoor_temp_source", "sensor", {}, {}, "Dedicated sensor — none selected (indoor decisions paused)"),
     ("indoor_temp_source", "sensor", {"indoor_temp_entity": DEDICATED}, {}, f"Dedicated sensor — {DEDICATED}"),
@@ -52,21 +52,21 @@ CASES = [
         "indoor_temp_source",
         "sensor",
         {"indoor_temp_entity": DEDICATED},
-        {"_indoor_primary_fallback_reason": "stale"},
+        {"indoor_reason": "stale"},
         f"Dedicated sensor — {DEDICATED} (sensor stopped updating — indoor decisions paused)",
     ),
     (
         "indoor_temp_source",
         "climate_fallback",
         {},
-        {"_indoor_primary_fallback_reason": "unavailable"},
+        {"indoor_reason": "unavailable"},
         "Thermostat's built-in sensor (sensor unavailable — indoor decisions paused)",
     ),
     (
         "indoor_temp_source",
         "climate_fallback",
         {},
-        {"_indoor_companion_in_use": "sensor.finer"},
+        {"companion_in_use": "sensor.finer"},
         "Thermostat (finer sensor — sensor.finer)",
     ),
     (
@@ -82,14 +82,14 @@ CASES = [
         "outdoor_temp_source",
         "sensor",
         {"outdoor_temp_entity": "sensor.out"},
-        {"_outdoor_sensor_fallback_reason": "no_reading"},
+        {"outdoor_reason": "no_reading"},
         "Dedicated sensor — sensor.out (no reading — using weather service)",
     ),
     (
         "outdoor_temp_source",
         "sensor",
         {"outdoor_temp_entity": "sensor.out"},
-        {"_outdoor_sensor_fallback_reason": "some_new_reason"},
+        {"outdoor_reason": "some_new_reason"},
         "Dedicated sensor — sensor.out (some new reason — using weather service)",
     ),
 ]

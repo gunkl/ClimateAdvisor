@@ -508,7 +508,7 @@ class TestSmallSinks:
         coord = object.__new__(ClimateAdvisorCoordinator)
         coord.hass = SimpleNamespace(config=SimpleNamespace(language="en"), states=SimpleNamespace(get=lambda _e: None))
         coord.config = {"climate_entity": "climate.t", "sleep_indoor_temp_entity": "sensor.bed"}
-        coord._indoor_companion_in_use = "sensor.finer"
+        coord.sensor_health._companion_in_use = "sensor.finer"
         coord.v4.store = None
         ids = ["climate.t", "sensor.bed", "sensor.finer", "sensor.x"]
         rows = {r["id"]: r for r in coord.v4.sensors_meta(ids)}
@@ -533,8 +533,8 @@ class TestSmallSinks:
 
     def test_indoor_source_reasons(self) -> None:
         coord = object.__new__(ClimateAdvisorCoordinator)
-        coord._indoor_source_left_sleep_failed = False
-        coord._indoor_source_companions_seen = set()
+        coord.sensor_health._left_sleep_failed = False
+        coord.sensor_health._companions_seen = set()
         reading = SimpleNamespace(
             remote_context=None,
             sleep_reason=None,
@@ -543,13 +543,13 @@ class TestSmallSinks:
             recal_entity=None,
         )
         coord._companion_for_resolver = lambda: object()
-        msg = coord._indoor_source_reason(reading, "climate.t", "finer_sensor")
+        msg = coord.sensor_health._source_reason(reading, "climate.t", "finer_sensor")
         assert i18n.render_en(msg) == "more than 1.0 °F apart"
         reading.companion_reason = "unavailable"
-        assert i18n.render_en(coord._indoor_source_reason(reading, "climate.t", "finer_sensor")) == (
+        assert i18n.render_en(coord.sensor_health._source_reason(reading, "climate.t", "finer_sensor")) == (
             "finer sensor unavailable — using the thermostat"
         )
-        assert i18n.render_en(coord._indoor_source_reason(reading, "sensor.finer", "thermostat")) == (
+        assert i18n.render_en(coord.sensor_health._source_reason(reading, "sensor.finer", "thermostat")) == (
             "finer sensor proven"
         )
 

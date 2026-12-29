@@ -8,7 +8,7 @@ sensor elsewhere in the house (the bedroom) does not move. While that lasts Clim
 that is not warm, and the readings would poison thermal learning.
 
 This module is a pure state machine (its only Home Assistant dependency is the shared ``time_utils`` clock helper).
-The coordinator owns one ``ThermostatRecal`` per zone and shares it with its ``AutomationEngine`` (like
+The ``recalibration`` part owns one ``ThermostatRecal`` per zone and shares it with its ``AutomationEngine`` (like
 ``indoor_temp.CompanionSensors``), feeds it every reading of
 the thermostat's side of the room (``IndoorTempReading.primary_value`` on the ``climate_fallback`` source) with the
 thermostat's ``hvac_action``, and announces the transitions it returns. The resolver reads ``active`` to take the

@@ -7,8 +7,8 @@ raises a new notice, which shows even if the old one was ignored. While trips ke
 ignored notice stays ignored. "Ignore forever" in the Fix step keeps it ignored through quiet spells too; Home
 Assistant's Unignore undoes that.
 
-Pure (no Home Assistant call; ``time_utils`` for DST-safe elapsed time). The coordinator owns one per zone, saves
-it under ``STATE_KEY`` (additive state key) and does the Repairs calls.
+Pure (no Home Assistant call; ``time_utils`` for DST-safe elapsed time). The ``recalibration`` part owns one per zone,
+saves it under ``STATE_KEY`` (additive state key) and does the Repairs calls.
 """
 
 from __future__ import annotations

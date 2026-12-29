@@ -40,6 +40,7 @@ if TYPE_CHECKING:
     from .humidity_facts import HumidAirVerdict
     from .indoor_temp import IndoorTempReading
     from .learning import LearningEngine
+    from .recalibration_live import RecalibrationLive
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
     from .source_learning_live import SourceLearningLive
@@ -103,6 +104,11 @@ class ZoneHost:
     def log_id(self) -> str:
         """What log lines call the zone."""
         return self._c._zone_log_id()
+
+    @property
+    def thermostat_device_sensors(self) -> tuple[str, ...]:
+        """The temperature sensors on the thermostat's own device, as last looked up."""
+        return tuple(getattr(getattr(self._c, "_companion", None), "entities", ()))
 
     def indoor_temp(self) -> float | None:
         return self._c._get_indoor_temp()
@@ -272,6 +278,10 @@ class ZoneHost:
     def emitter(self) -> EmitterLive:
         return self._c.emitter
 
+    @property
+    def recalibration(self) -> RecalibrationLive:
+        return self._c.recalibration
+
     def hold_at(self) -> Callable[[datetime, str], SafetyHold | None]:
         return self._c._hold_at()
 
@@ -302,7 +312,7 @@ class ZoneHost:
 
     def thermostat_recalibrating(self) -> bool:
         """The thermostat reads falsely high for a while after a heating shutdown."""
-        return self._c._thermostat_recal_active()
+        return self._c.recalibration.active
 
     def count_thermal_session(self) -> None:
         """One more run of today taught Climate Advisor something."""
@@ -491,6 +501,10 @@ class ZoneHost:
         """Nothing learned before now is completed with what happens from now on."""
         self._c._learning_close_windows(why)
 
+    def drop_coast_windows(self) -> list[str]:
+        """Forget the overshoot being measured after a run; the modes that had one, for the log."""
+        return self._c.swing.drop_coasts()
+
     def spawn(self, coro: Coroutine[Any, Any, Any], *, background: bool = False) -> asyncio.Task[Any]:
         """Run ``coro`` as a task of the zone. ``background``: cancelled on unload instead of awaited."""
         return self._c._spawn(coro, background=True) if background else self._c._spawn(coro)
@@ -518,8 +532,8 @@ class ZoneHost:
     def emit_event(self, event: str, payload: dict[str, Any]) -> None:
         self._c._emit_event(event, payload)
 
-    async def save_state(self) -> None:
-        await self._c._async_save_state()
+    def save_state(self) -> Coroutine[Any, Any, None]:
+        return self._c._async_save_state()
 
     async def request_refresh(self) -> None:
         await self._c.async_request_refresh()

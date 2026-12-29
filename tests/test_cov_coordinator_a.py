@@ -545,8 +545,8 @@ class TestDisplaySurfacesNeverRaise:
 
     def test_indoor_snapshot_failure_is_empty(self):
         coord = _coord()
-        with patch(f"{_MOD}.read_indoor_sensors_f", side_effect=_BOOM):
-            assert coord._indoor_snapshot_f() == {}
+        with patch("custom_components.climate_advisor.sensor_health_live.read_indoor_sensors_f", side_effect=_BOOM):
+            assert coord.sensor_health._indoor_readings() == {}
 
     def test_thermostat_target_temp_step_unreadable(self):
         coord = _coord()

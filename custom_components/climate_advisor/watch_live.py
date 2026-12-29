@@ -178,7 +178,7 @@ class WatchHost(ZoneHost):
 
     def indoor_source_role(self, entity: str, reading: Any) -> str | None:
         """What the sensor behind the room reading is (bedroom sensor, thermostat, ...)."""
-        return self._c._indoor_source_role(entity, reading)
+        return self._c.sensor_health.source_role(entity, reading)
 
 
 class WatchLive(ZonePart):

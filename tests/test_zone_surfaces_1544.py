@@ -584,13 +584,13 @@ class TestHeadlessCoordinator:
             coord, scheduler = _headless(modes)
             with scheduler.installed():
                 coord._current_classification = _hot_classification()
-                snap = coord._timeline_snapshot(coord._current_classification)
+                snap = coord.timeline._snapshot(coord._current_classification)
             assert (snap.can_heat, snap.can_cool) == (heat, cool)
 
     def test_timeline_snapshot_policy_lock(self):
         coord, scheduler = _headless(("off", "heat", "cool"), hvac_season="heat_only")
         with scheduler.installed():
-            snap = coord._timeline_snapshot(_hot_classification())
+            snap = coord.timeline._snapshot(_hot_classification())
         assert snap.can_heat and not snap.can_cool
 
     def test_night_plan_is_told_the_served_families(self):
@@ -606,13 +606,13 @@ class TestHeadlessCoordinator:
             raise RuntimeError("captured")
 
         with scheduler.installed():
-            snap = coord._timeline_snapshot(_hot_classification())
+            snap = coord.timeline._snapshot(_hot_classification())
             coord.v4.last_future = {"corrected": [(NOW, 90.0)], "predictions": None}
             coord._chart_log = MagicMock()
             coord._chart_log.last_entry.return_value = {}
-            coord._timeline_latch = MagicMock(timeline=None)
+            coord.timeline.latch = MagicMock(timeline=None)
             with patch.object(v4_shadow, "night_inputs", side_effect=_capture), pytest.raises(RuntimeError):
-                coord._timeline_night_plan(snap, NOW, NOW + timedelta(hours=8), MagicMock(), MagicMock(), {}, None)
+                coord.timeline._plan_night(snap, NOW, NOW + timedelta(hours=8), MagicMock(), MagicMock(), {}, None)
         assert captured["can_heat"] is True and captured["can_cool"] is False
 
     def test_daily_record_names_the_mode_the_zone_runs(self):
@@ -663,7 +663,7 @@ class TestHeadlessCoordinator:
             coord, scheduler = _headless(modes, sleep_cool=76.0)
             with scheduler.installed():
                 coord._current_classification = _hot_classification()
-                coord._hourly_forecast_temps = [
+                coord.weather.hourly = [
                     {"datetime": (NOW + timedelta(hours=h)).isoformat(), "temperature": 90.0} for h in range(1, 30)
                 ]
                 coord._compute_pre_cool_trigger_time = lambda: NOW + timedelta(hours=18)
@@ -703,7 +703,7 @@ class TestHeadlessCoordinator:
         with scheduler.installed():
             c = _hot_classification()
             coord._current_classification = c
-            coord._surface_timeline = lambda **_kw: None
+            coord.timeline.shown = lambda **_kw: None
             coord._pre_cool_trigger_dt = NOW + timedelta(hours=3)
             coord._pre_cool_target = 66.0
             action, _when = coord._compute_next_automation_action(c)
@@ -749,7 +749,7 @@ def test_chart_activity_never_shows_cooling_on_a_heat_only_zone():
     coord, scheduler = _headless(("off", "heat"))
     with scheduler.installed():
         coord._current_classification = _hot_classification()
-        coord._hourly_forecast_temps = [
+        coord.weather.hourly = [
             {"datetime": (NOW + timedelta(hours=h)).isoformat(), "temperature": 98.0} for h in range(1, 30)
         ]
         coord._thermal_model = {"confidence": "high", "k_passive": -0.2, "k_active_heat": 2.0, "k_active_cool": -3.0}
@@ -935,7 +935,7 @@ class TestReviewCurrentHour:
         coord, scheduler = _headless(("off", "heat", "cool"), hvac_season="heat_only")
         with scheduler.installed():
             coord.automation_engine._zone_safety_released = {"heat": False, "cool": True}
-            snap = coord._timeline_snapshot(_hot_classification())
+            snap = coord.timeline._snapshot(_hot_classification())
         assert snap.released_now == ("cool",) and not snap.can_cool
 
     def test_chart_current_hour_shows_the_released_side_running(self):
@@ -943,7 +943,7 @@ class TestReviewCurrentHour:
         with scheduler.installed():
             coord.automation_engine._zone_safety_released = {"heat": False, "cool": True}
             coord._current_classification = _hot_classification()
-            coord._hourly_forecast_temps = [
+            coord.weather.hourly = [
                 {"datetime": (NOW + timedelta(minutes=30 + 60 * h)).isoformat(), "temperature": 98.0}
                 for h in range(0, 30)
             ]
@@ -978,7 +978,7 @@ class TestReviewDayLevel:
         coord, scheduler = _headless(("off", "heat", "cool"), cool_lockout_outdoor_temp=60.0)
         with scheduler.installed():
             coord.automation_engine.update_outdoor_temp(57.0)
-            coord._hourly_forecast_temps = [
+            coord.weather.hourly = [
                 {"datetime": (NOW + timedelta(hours=h)).isoformat(), "temperature": min(high, 57.0 + 5 * h)}
                 for h in range(0, 14)
             ]
@@ -996,7 +996,7 @@ class TestReviewDayLevel:
     def test_season_is_not_projected(self):
         coord, scheduler = _headless(("off", "heat", "cool"), hvac_season="heat_only")
         with scheduler.installed():
-            coord._hourly_forecast_temps = [
+            coord.weather.hourly = [
                 {"datetime": (NOW + timedelta(hours=h)).isoformat(), "temperature": 98.0} for h in range(0, 10)
             ]
             assert not coord.day_zone_service(NOW).cool

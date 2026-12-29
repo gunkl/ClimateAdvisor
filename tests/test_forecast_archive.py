@@ -8,7 +8,6 @@ import json
 import logging
 import stat
 import sys
-import types
 from datetime import UTC, datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock
 
@@ -20,6 +19,7 @@ from custom_components.climate_advisor.const import (
     FORECAST_ARCHIVE_MAX_DAYS,
 )
 from custom_components.climate_advisor.forecast_archive import ForecastArchive
+from custom_components.climate_advisor.weather_live import WeatherLive
 
 MST = timezone(timedelta(hours=-7))
 T0 = datetime(2026, 11, 6, 14, 5, tzinfo=MST)
@@ -275,13 +275,11 @@ def _coordinator_class():
 def _stub(tmp_path, fetched, *, temp_unit="fahrenheit"):
     coord = MagicMock()
     coord.config = {"weather_entity": "weather.home", "temp_unit": temp_unit}
-    coord._get_hourly_forecast_data = AsyncMock(return_value=fetched)
-    coord._hourly_forecast_temps = []
-    coord._forecast_archive = ForecastArchive(tmp_path)
+    coord.weather = WeatherLive(coord)
+    coord.weather._fetch_hourly = AsyncMock(return_value=fetched)
+    coord.weather.hourly = []
+    coord.weather.archive = ForecastArchive(tmp_path)
     coord._executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
-    cls = _coordinator_class()
-    coord._refresh_hourly_forecast = types.MethodType(cls._refresh_hourly_forecast, coord)
-    coord._record_forecast_archive = types.MethodType(cls._record_forecast_archive, coord)
     return coord
 
 
@@ -294,61 +292,61 @@ class TestCoordinatorWiring:
     def test_fetch_with_entries_records_and_saves_via_executor(self, tmp_path, frozen_now):
         frozen_now(T0)
         coord = _stub(tmp_path, _entries(T0, 4))
-        asyncio.run(coord._refresh_hourly_forecast())
-        assert len(coord._forecast_archive._snapshots) == 1
-        assert coord._forecast_archive._path.exists()
+        asyncio.run(coord.weather.async_refresh_hourly())
+        assert len(coord.weather.archive._snapshots) == 1
+        assert coord.weather.archive._path.exists()
         # the file write went through _executor_job, passed by reference
-        assert coord._executor_job.await_args.args[0] == coord._forecast_archive.save
+        assert coord._executor_job.await_args.args[0] == coord.weather.archive.save
 
     def test_outage_kept_forecast_is_not_recorded(self, tmp_path, frozen_now):
         frozen_now(T0)
         coord = _stub(tmp_path, [])
-        coord._hourly_forecast_temps = _entries(T0, 4)  # kept from before the outage
-        asyncio.run(coord._refresh_hourly_forecast())
-        assert coord._forecast_archive._snapshots == []
+        coord.weather.hourly = _entries(T0, 4)  # kept from before the outage
+        asyncio.run(coord.weather.async_refresh_hourly())
+        assert coord.weather.archive._snapshots == []
         coord._executor_job.assert_not_awaited()
-        assert not coord._forecast_archive._path.exists()
+        assert not coord.weather.archive._path.exists()
 
     def test_synthetic_entries_excluded(self, tmp_path, frozen_now):
         frozen_now(T0)
         fetched = _entries(T0, 2) + _entries(T0 + timedelta(hours=2), 3, base=99.0, synthetic=True)
         coord = _stub(tmp_path, fetched)
-        asyncio.run(coord._refresh_hourly_forecast())
-        snap = coord._forecast_archive.get_snapshots(T0 - timedelta(days=1), T0 + timedelta(days=1))[0]
+        asyncio.run(coord.weather.async_refresh_hourly())
+        snap = coord.weather.archive.get_snapshots(T0 - timedelta(days=1), T0 + timedelta(days=1))[0]
         assert len(snap["hours"]) == 2
         assert all(h[1] < 90 for h in snap["hours"])
 
     def test_celsius_install_stores_fahrenheit_without_double_conversion(self, tmp_path, frozen_now):
-        """_get_hourly_forecast_data() already normalised C->F; the archive stores that value verbatim."""
+        """_fetch_hourly() already normalised C->F; the archive stores that value verbatim."""
         frozen_now(T0)
         c = 20.0  # provider reports 20 C
-        f = c * 9 / 5 + 32  # 68.0, what _get_hourly_forecast_data hands back
+        f = c * 9 / 5 + 32  # 68.0, what _fetch_hourly hands back
         coord = _stub(tmp_path, [{"datetime": T0.replace(minute=0).isoformat(), "temperature": f}], temp_unit="celsius")
-        asyncio.run(coord._refresh_hourly_forecast())
-        snap = coord._forecast_archive.get_snapshots(T0 - timedelta(days=1), T0 + timedelta(days=1))[0]
+        asyncio.run(coord.weather.async_refresh_hourly())
+        snap = coord.weather.archive.get_snapshots(T0 - timedelta(days=1), T0 + timedelta(days=1))[0]
         assert snap["hours"][0][1] == 68.0
 
     def test_archive_failure_never_breaks_the_cycle(self, tmp_path, frozen_now):
         frozen_now(T0)
         fetched = _entries(T0, 3)
         coord = _stub(tmp_path, fetched)
-        coord._forecast_archive = MagicMock()
-        coord._forecast_archive.record.side_effect = RuntimeError("boom")
-        asyncio.run(coord._refresh_hourly_forecast())  # must not raise
-        assert coord._hourly_forecast_temps is fetched
+        coord.weather.archive = MagicMock()
+        coord.weather.archive.record.side_effect = RuntimeError("boom")
+        asyncio.run(coord.weather.async_refresh_hourly())  # must not raise
+        assert coord.weather.hourly is fetched
 
     def test_save_failure_in_executor_never_breaks_the_cycle(self, tmp_path, frozen_now):
         frozen_now(T0)
         fetched = _entries(T0, 3)
         coord = _stub(tmp_path, fetched)
         coord._executor_job = AsyncMock(side_effect=OSError("disk full"))
-        asyncio.run(coord._refresh_hourly_forecast())
-        assert coord._hourly_forecast_temps is fetched
+        asyncio.run(coord.weather.async_refresh_hourly())
+        assert coord.weather.hourly is fetched
 
     def test_forecast_still_installed_before_archive_runs(self, tmp_path, frozen_now):
         frozen_now(T0)
         fetched = _entries(T0, 3)
         coord = _stub(tmp_path, fetched)
-        asyncio.run(coord._refresh_hourly_forecast())
-        assert coord._hourly_forecast_temps is fetched
-        assert coord._hourly_forecast_cache_state == "live"
+        asyncio.run(coord.weather.async_refresh_hourly())
+        assert coord.weather.hourly is fetched
+        assert coord.weather._outage_state == "live"

@@ -13,7 +13,7 @@ get DST / UTC-rollover / calendar-boundary coverage "for free" — without havin
 to rediscover Issue #190's history first.
 
 Two data-source conventions are exercised, both already independently correct
-for their own source (see ``coordinator.py``'s ``_get_forecast()`` and
+for their own source (see ``weather_live.py``'s ``async_snapshot()`` and
 ``_compute_day_hvac_modes()``/``_build_extended_hourly_forecast()``):
 
 - **Daily-forecast entries** (day-labels): use the RAW date component of the
@@ -65,7 +65,7 @@ class DateBoundaryCase:
 
     Fields are raw ingredients, not a fixed call shape — different functions
     under test (``_build_extended_hourly_forecast()``, ``_synthesize_hourly_day()``,
-    ``_get_forecast()``, ``_compute_day_hvac_modes()``) have different
+    ``async_snapshot()``, ``_compute_day_hvac_modes()``) have different
     signatures, so each test builds its own call args from these fields rather
     than this module prescribing one.
     """

@@ -19,7 +19,7 @@ def _make_state(state_value: str, attributes: dict | None = None) -> MagicMock:
 
 
 def _should_retry(states: dict, weather_entity: str) -> bool:
-    """Replicate the _get_forecast guard logic from coordinator.py."""
+    """Replicate the forecast guard logic of WeatherLive.async_snapshot."""
     weather_state = states.get(weather_entity)
     if weather_state is None:
         return True

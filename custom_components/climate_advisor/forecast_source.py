@@ -10,7 +10,7 @@ Conventions (spec: ``docs/forecast-pipeline-spec.md`` "Forecast type"):
 
 - The built daily entries have the shape of a provider's daily entry: ``datetime`` (local midnight of the date),
   ``temperature`` (the high) and ``templow`` (the low), in the provider's unit like every daily entry; the snapshot
-  converts them to °F later (``_build_forecast_snapshot``).
+  converts them to °F later (``WeatherLive._build_snapshot``).
 - A twice-daily entry's date is the raw date of its ``datetime`` (no time-zone conversion, the #190 rule every daily
   entry follows). A day entry gives that date's high. A night entry gives the low of the date whose evening it starts
   on: the night that starts on the evening of 9 December is 9 December's low (as the National Weather Service pairs
@@ -25,7 +25,7 @@ Conventions (spec: ``docs/forecast-pipeline-spec.md`` "Forecast type"):
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from datetime import date, datetime, time, timedelta, tzinfo
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from typing import Any, Final
 
 from .temperature import from_fahrenheit
@@ -192,7 +192,7 @@ def build_daily_forecast(
 
 
 def daily_entry_date(entry: Any) -> date | None:
-    """The raw calendar date of a daily forecast entry, as ``_build_forecast_snapshot()`` matches it (#190, #1337).
+    """The raw calendar date of a daily forecast entry, as ``WeatherLive._build_snapshot()`` matches it (#190, #1337).
 
     The one reading of a daily entry's date: the snapshot's matching, the kept-forecast checks and the pruning below
     all use it."""
@@ -204,7 +204,7 @@ def daily_entry_date(entry: Any) -> date | None:
 
 def unexpired_daily_forecast(daily_forecast: Iterable[Any] | None, today: date) -> list[dict]:
     """The entries of a kept daily forecast for today or later (Issue #1860; the daily mirror of
-    ``coordinator._unexpired_hourly_forecast``).
+    ``unexpired_hourly_forecast``).
 
     Entries without a readable date are dropped, as the hourly pruning drops entries without a readable time.
     """
@@ -214,3 +214,147 @@ def unexpired_daily_forecast(daily_forecast: Iterable[Any] | None, today: date) 
         if d is not None and d >= today:
             kept.append(entry)
     return kept
+
+
+def first_non_none(*values: Any) -> Any:
+    """Return the first non-None value, or None if all are None.
+
+    Used in place of chained ``dict.get(key, dict.get(other_key, default))`` calls,
+    which only substitute the default when a key is ABSENT — not when it's
+    present-but-``None`` (a real weather-API pattern, e.g. today's ``templow`` once
+    today's low has already passed). Deliberately not ``a or b or c``: ``0.0°F`` is a
+    legitimate, falsy-but-valid temperature that ``or`` would incorrectly discard.
+    """
+    return next((v for v in values if v is not None), None)
+
+
+def parse_hourly(hourly_forecast: list[dict] | None) -> list[tuple[datetime, float]]:
+    """Extract raw (datetime, temperature) pairs from hourly forecast entries.
+
+    Shared field-extraction/validation used by every function that reads
+    the hourly forecast, so entry-shape parsing (datetime/time key
+    fallback, temperature/temp key fallback, ISO parse failure handling) only
+    needs to be correct in one place. Timestamps are returned exactly as
+    parsed (naive or aware, in original order) — callers apply their own
+    timezone normalization, since existing callers intentionally differ in
+    how they treat naive timestamps (UTC-anchored delta comparison vs.
+    local-display formatting).
+    """
+    if not hourly_forecast:
+        return []
+    result: list[tuple[datetime, float]] = []
+    for entry in hourly_forecast:
+        dt_str = entry.get("datetime") or entry.get("time")
+        temp = entry.get("temperature") if entry.get("temperature") is not None else entry.get("temp")
+        if dt_str is None or temp is None:
+            continue
+        try:
+            dt_obj = datetime.fromisoformat(dt_str)
+            result.append((dt_obj, float(temp)))
+        except ValueError, TypeError:
+            continue
+    return result
+
+
+def unexpired_hourly_forecast(hourly_forecast: list[dict] | None, now: datetime) -> list[dict]:
+    """The entries of a kept hourly forecast that still cover now or later (Issue #1337).
+
+    One entry up to an hour old is kept so outdoor interpolation still has a point on each
+    side of now. Entries without a parseable time and temperature are dropped. A naive
+    timestamp is read as local time, like the chart's forecast series does.
+    """
+    if not hourly_forecast:
+        return []
+    cutoff = now - timedelta(hours=1)
+    kept: list[dict] = []
+    for entry in hourly_forecast:
+        if not parse_hourly([entry]):
+            continue
+        raw_dt: Any = entry.get("datetime") or entry.get("time")
+        dt_obj = datetime.fromisoformat(raw_dt)
+        if dt_obj.tzinfo is None:
+            dt_obj = dt_obj.replace(tzinfo=now.tzinfo)
+        if now.tzinfo is None:
+            dt_obj = dt_obj.replace(tzinfo=None)
+        if dt_obj >= cutoff:
+            kept.append(entry)
+    return kept
+
+
+def current_hour_temp(
+    hourly_forecast: list[dict] | None,
+    now: datetime,
+) -> float | None:
+    """Return the forecast temp for the entry nearest to now, within ±2 hours.
+
+    HA's hourly forecast returns entries starting at the next full hour, so
+    exact hour matching would never find the current hour. Instead, find the
+    entry with minimum absolute time delta to now.
+    """
+    entries = parse_hourly(hourly_forecast)
+    if not entries:
+        return None
+    now_utc = now.replace(tzinfo=UTC) if now.tzinfo is None else now.astimezone(UTC)
+    best_temp: float | None = None
+    best_delta: float = float("inf")
+    for dt_obj, temp in entries:
+        entry_utc = dt_obj.replace(tzinfo=UTC) if dt_obj.tzinfo is None else dt_obj.astimezone(UTC)
+        delta = abs((entry_utc - now_utc).total_seconds())
+        if delta < best_delta and delta <= 7200:
+            best_delta = delta
+            best_temp = round(temp, 1)
+    return best_temp
+
+
+def interpolate_outdoor(
+    hourly_forecast: list[dict] | None,
+    now: datetime,
+) -> tuple[float | None, str]:
+    """Estimate current outdoor temp by linearly interpolating between the two
+    hourly forecast entries bracketing `now`.
+
+    HA's hourly forecast returns entries starting at the next full hour, so a
+    single reading nearest to `now` (as current_hour_temp
+    does) can be up to ~59 minutes out of phase with where outdoor temp
+    actually is within that hour. Interpolating between the two bracketing
+    entries estimates the current position along that trajectory instead.
+
+    Returns (temp, method):
+      "interpolated": now falls between two usable entries — true linear interpolation.
+      "edge-nearest": now is within 2h before the first entry or after the last —
+          clamped to that single edge value (mirrors the ±2h tolerance already
+          used by current_hour_temp).
+      "unavailable": empty/unparseable forecast, or now is outside the ±2h edge
+          tolerance on both ends — caller must fall back.
+
+    All comparisons use absolute UTC time deltas, never wall-clock hour
+    arithmetic, so this is safe across DST transitions.
+    """
+    entries = parse_hourly(hourly_forecast)
+    if not entries:
+        return None, "unavailable"
+
+    def _to_utc(dt_obj: datetime) -> datetime:
+        return dt_obj.replace(tzinfo=UTC) if dt_obj.tzinfo is None else dt_obj.astimezone(UTC)
+
+    now_utc = _to_utc(now)
+    normalized = sorted(((_to_utc(dt_obj), temp) for dt_obj, temp in entries), key=lambda pair: pair[0])
+
+    first_dt, first_temp = normalized[0]
+    last_dt, last_temp = normalized[-1]
+
+    if now_utc <= first_dt:
+        if (first_dt - now_utc).total_seconds() <= 7200:
+            return round(first_temp, 1), "edge-nearest"
+        return None, "unavailable"
+
+    if now_utc >= last_dt:
+        if (now_utc - last_dt).total_seconds() <= 7200:
+            return round(last_temp, 1), "edge-nearest"
+        return None, "unavailable"
+
+    # now lies strictly between the first and the last entry, so the first entry at or after now has one before it
+    after = next(i for i, (dt_obj, _temp) in enumerate(normalized) if dt_obj >= now_utc)
+    (dt_before, temp_before), (dt_after, temp_after) = normalized[after - 1], normalized[after]
+    fraction = (now_utc - dt_before).total_seconds() / (dt_after - dt_before).total_seconds()
+    return round(temp_before + (temp_after - temp_before) * fraction, 1), "interpolated"

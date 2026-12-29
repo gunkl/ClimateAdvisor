@@ -73,7 +73,7 @@ def test_a_coordinator_without_the_measurement_still_runs_jobs() -> None:
         return await ClimateAdvisorCoordinator._executor_job(coord, lambda: 5)
 
     assert run_coro(go()) == 5
-    assert coord.performance_debug()["timeline_build"] == coord._timeline_cpu.as_dict()  # never raises
+    assert coord.performance_debug()["timeline_build"] == coord.timeline.cpu.as_dict()  # never raises
 
 
 def test_the_timeline_build_keeps_last_max_and_ewma_of_its_thread_cpu() -> None:
@@ -81,9 +81,9 @@ def test_the_timeline_build_keeps_last_max_and_ewma_of_its_thread_cpu() -> None:
 
     coord, _hass, scheduler = _build()
     with scheduler.installed():
-        coord._timeline_shadow_run("cycle")
-        coord._timeline_shadow_run("occupancy")  # a forced second run
-    cpu = coord._timeline_cpu
+        coord.timeline.run("cycle")
+        coord.timeline.run("occupancy")  # a forced second run
+    cpu = coord.timeline.cpu
     assert cpu.count == 2 and cpu.max_ms >= cpu.last_ms > 0.0 and cpu.ewma_ms > 0.0
     assert coord._perf.loop_costs["timeline build"].count == 2  # the install-wide judge sees it too
 
@@ -93,7 +93,7 @@ def test_the_debug_payload_carries_the_performance_section_in_a_json_able_shape(
 
     coord, _hass, scheduler = _build()
     with scheduler.installed():
-        coord._timeline_shadow_run("cycle")
+        coord.timeline.run("cycle")
         state = coord.get_debug_state()
     perf = json.loads(json.dumps(state["performance"]))
     assert set(perf) == {

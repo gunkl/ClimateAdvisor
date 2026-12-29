@@ -1,4 +1,4 @@
-"""Tests for _get_forecast() date-keyed dict matching (Issues #107, #143, #190).
+"""Tests for async_snapshot() date-keyed dict matching (Issues #107, #143, #190).
 
 Covers:
 1. API starts from tomorrow — forecast array has no today entry
@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import asyncio
 import sys
-import types
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -29,6 +28,7 @@ if "homeassistant" not in sys.modules:
     _install_ha_stubs()
 
 from custom_components.climate_advisor.temperature import to_fahrenheit  # noqa: E402
+from custom_components.climate_advisor.weather_live import WeatherLive
 from tests.helpers.date_boundary_fixtures import DATE_BOUNDARY_CASES  # noqa: E402
 
 pytestmark = pytest.mark.tz_sensitive
@@ -67,7 +67,7 @@ def _make_entry(d: date, temp: float, *, utc_midnight: bool = False) -> dict:
 
 
 def _make_coordinator_stub(forecast_data: list, *, temp_unit: str = "fahrenheit") -> MagicMock:
-    """Build a minimal coordinator-like stub for testing _get_forecast().
+    """Build a minimal coordinator-like stub for testing async_snapshot().
 
     Uses the types.MethodType pattern consistent with test_coordinator.py.
     ``temp_unit`` selects "fahrenheit" (default) or "celsius" — Issue #903 added
@@ -75,8 +75,6 @@ def _make_coordinator_stub(forecast_data: list, *, temp_unit: str = "fahrenheit"
     installs (to_fahrenheit()'s `value * 9.0 / 5.0` with value=None raises there;
     Fahrenheit mode's plain `float(None)` produces a different, also-crashing error).
     """
-    from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
-
     coord = MagicMock()
     coord.hass = MagicMock()
 
@@ -98,13 +96,11 @@ def _make_coordinator_stub(forecast_data: list, *, temp_unit: str = "fahrenheit"
 
     coord._outdoor_temp_history = []
 
-    # Bind the real _get_forecast method so we test the actual code
-    coord._get_forecast = types.MethodType(ClimateAdvisorCoordinator._get_forecast, coord)
-    # Issue #1337: the snapshot is built by a helper split out of _get_forecast().
-    coord._build_forecast_snapshot = types.MethodType(ClimateAdvisorCoordinator._build_forecast_snapshot, coord)
-    coord._get_forecast_data = AsyncMock(return_value=forecast_data)
+    # The real weather part, so we test the actual code
+    coord.weather = WeatherLive(coord)
+    coord.weather._fetch_daily = AsyncMock(return_value=forecast_data)
 
-    # Stub helpers that _get_forecast delegates to
+    # Stub helpers that async_snapshot delegates to
     coord._get_outdoor_temp = MagicMock(return_value=_CURRENT_OUTDOOR)
     coord._get_indoor_temp = MagicMock(return_value=72.0)
 
@@ -115,21 +111,21 @@ def _make_coordinator_stub(forecast_data: list, *, temp_unit: str = "fahrenheit"
     return coord
 
 
-def _run_get_forecast(coord, *, now_local: datetime = _NOW_LOCAL) -> object:
-    """Run _get_forecast() with dt_util.now patched to the given local datetime."""
+def _runasync_snapshot(coord, *, now_local: datetime = _NOW_LOCAL) -> object:
+    """Run async_snapshot() with dt_util.now patched to the given local datetime."""
 
     async def run():
         with patch(
             "custom_components.climate_advisor.coordinator.dt_util.now",
             return_value=now_local,
         ):
-            return await coord._get_forecast()
+            return await coord.weather.async_snapshot()
 
     return asyncio.run(run())
 
 
 class TestForecastDateMatching:
-    """Tests for the date-keyed dict matching in _get_forecast()."""
+    """Tests for the date-keyed dict matching in async_snapshot()."""
 
     def test_api_starts_from_tomorrow_returns_correct_tomorrow(self, tmp_path: Path):
         """When API omits today, tomorrow_high comes from tomorrow's entry not today's."""
@@ -138,7 +134,7 @@ class TestForecastDateMatching:
             _make_entry(_TOMORROW + timedelta(days=1), 68.0),
         ]
         coord = _make_coordinator_stub(forecast)
-        result = _run_get_forecast(coord)
+        result = _runasync_snapshot(coord)
 
         assert result is not None
         # Today has no forecast entry — falls back to current_outdoor
@@ -154,7 +150,7 @@ class TestForecastDateMatching:
             _make_entry(_TOMORROW + timedelta(days=1), 68.0),
         ]
         coord = _make_coordinator_stub(forecast)
-        result = _run_get_forecast(coord)
+        result = _runasync_snapshot(coord)
 
         assert result is not None
         assert result.today_high == pytest.approx(78.0)
@@ -169,7 +165,7 @@ class TestForecastDateMatching:
             _make_entry(_TOMORROW + timedelta(days=1), 65.0),
         ]
         coord = _make_coordinator_stub(forecast)
-        result = _run_get_forecast(coord)
+        result = _runasync_snapshot(coord)
 
         assert result is not None
         assert result.today_high != pytest.approx(72.0), (
@@ -181,7 +177,7 @@ class TestForecastDateMatching:
     def test_empty_forecast_returns_current_outdoor(self, tmp_path: Path):
         """Empty forecast array — all temperatures fall back to current_outdoor."""
         coord = _make_coordinator_stub([])
-        result = _run_get_forecast(coord)
+        result = _runasync_snapshot(coord)
 
         assert result is not None
         assert result.today_high == pytest.approx(_CURRENT_OUTDOOR)
@@ -194,7 +190,7 @@ class TestForecastDateMatching:
         not be run through to_fahrenheit() a second time. Regression test for a sibling
         of the Issue #903 crash: the fallback path itself was never unit-safe."""
         coord = _make_coordinator_stub([], temp_unit="celsius")
-        result = _run_get_forecast(coord)
+        result = _runasync_snapshot(coord)
 
         assert result is not None
         assert result.today_high == pytest.approx(_CURRENT_OUTDOOR)
@@ -220,7 +216,7 @@ class TestForecastDateMatching:
             _make_entry(_TOMORROW + timedelta(days=1), 68.0, utc_midnight=True),
         ]
         coord = _make_coordinator_stub(forecast)
-        result = _run_get_forecast(coord)
+        result = _runasync_snapshot(coord)
 
         assert result is not None
         assert result.today_high == pytest.approx(72.0), "UTC midnight today entry must match today via raw date"
@@ -245,7 +241,7 @@ class TestForecastDateMatching:
         ]
         coord = _make_coordinator_stub(forecast)
         # Simulate 7pm PDT May 15 (UTC = 2am May 16 — UTC date already rolled over)
-        result = _run_get_forecast(coord, now_local=_NOW_LOCAL_EVENING)
+        result = _runasync_snapshot(coord, now_local=_NOW_LOCAL_EVENING)
 
         assert result is not None
         assert result.today_high == pytest.approx(72.0), (
@@ -257,7 +253,7 @@ class TestForecastDateMatching:
 
 
 class TestForecastDateMatchingBoundaryFixtures:
-    """Retrofit (Issue #906): _get_forecast()'s raw-date matching, re-exercised
+    """Retrofit (Issue #906): async_snapshot()'s raw-date matching, re-exercised
     against the shared DST/rollover/calendar-boundary hazard set in
     tests/helpers/date_boundary_fixtures.py — so a hazard added to that shared
     list automatically re-exercises this older function too, not just the two
@@ -273,7 +269,7 @@ class TestForecastDateMatchingBoundaryFixtures:
             _make_entry(tomorrow_date, 79.0, utc_midnight=True),
         ]
         coord = _make_coordinator_stub(forecast)
-        result = _run_get_forecast(coord, now_local=case.now)
+        result = _runasync_snapshot(coord, now_local=case.now)
 
         assert result is not None
         assert result.today_high == pytest.approx(72.0), (
@@ -294,7 +290,7 @@ class TestForecastNullFieldHandling:
     which (post Phase-1 None-guard) raises ``ValueError`` instead of the old cryptic
     ``TypeError``. Either way it crashed the entire coordinator update cycle. At
     least one of these tests would have raised before the ``_first_non_none()`` fix
-    in ``_get_forecast()``; all must pass afterward.
+    in ``async_snapshot()``; all must pass afterward.
     """
 
     def _entry_with_null(self, d: date, *, null_field: str, other_value: float) -> dict:
@@ -313,7 +309,7 @@ class TestForecastNullFieldHandling:
         current_outdoor, does not crash."""
         forecast = [self._entry_with_null(_TODAY, null_field="temperature", other_value=50.0)]
         coord = _make_coordinator_stub(forecast, temp_unit="fahrenheit")
-        result = _run_get_forecast(coord)
+        result = _runasync_snapshot(coord)
 
         assert result is not None
         assert result.today_high == pytest.approx(_CURRENT_OUTDOOR)
@@ -326,7 +322,7 @@ class TestForecastNullFieldHandling:
         today's low goes null once today's actual low has already passed."""
         forecast = [self._entry_with_null(_TODAY, null_field="templow", other_value=78.0)]
         coord = _make_coordinator_stub(forecast, temp_unit="fahrenheit")
-        result = _run_get_forecast(coord)
+        result = _runasync_snapshot(coord)
 
         assert result is not None
         assert result.today_high == pytest.approx(78.0)
@@ -338,7 +334,7 @@ class TestForecastNullFieldHandling:
         crash and must still convert the real (non-null) templow value correctly."""
         forecast = [self._entry_with_null(_TODAY, null_field="temperature", other_value=10.0)]
         coord = _make_coordinator_stub(forecast, temp_unit="celsius")
-        result = _run_get_forecast(coord)
+        result = _runasync_snapshot(coord)
 
         assert result is not None
         # today_high falls back to current_outdoor, which is ALREADY internal
@@ -355,7 +351,7 @@ class TestForecastNullFieldHandling:
         the real (non-null) temperature value still converts correctly."""
         forecast = [self._entry_with_null(_TODAY, null_field="templow", other_value=25.0)]
         coord = _make_coordinator_stub(forecast, temp_unit="celsius")
-        result = _run_get_forecast(coord)
+        result = _runasync_snapshot(coord)
 
         assert result is not None
         assert result.today_high == pytest.approx(to_fahrenheit(25.0, "celsius"))
@@ -371,7 +367,7 @@ class TestForecastNullFieldHandling:
         forecast = [self._entry_with_null(_TODAY, null_field="templow", other_value=78.0)]
         coord = _make_coordinator_stub(forecast, temp_unit="fahrenheit")
         with caplog.at_level(logging.WARNING, logger="custom_components.climate_advisor.coordinator"):
-            result = _run_get_forecast(coord)
+            result = _runasync_snapshot(coord)
 
         assert result is not None
         assert any("null templow field" in rec.message for rec in caplog.records)
@@ -383,7 +379,7 @@ class TestLowIsEstimatedProvenance:
     def test_real_forecast_low_is_not_estimated(self):
         coord = _make_coordinator_stub([_make_entry(_TODAY, 70.0), _make_entry(_TOMORROW, 72.0)])
         coord._outdoor_temp_history = []
-        result = _run_get_forecast(coord)
+        result = _runasync_snapshot(coord)
         assert result.today_low == pytest.approx(55.0)
         assert result.low_is_estimated is False
         assert result.tomorrow_low_is_estimated is False
@@ -391,7 +387,7 @@ class TestLowIsEstimatedProvenance:
     def test_missing_forecast_is_estimated_and_value_kept(self):
         coord = _make_coordinator_stub([])
         coord._outdoor_temp_history = []
-        result = _run_get_forecast(coord)
+        result = _runasync_snapshot(coord)
         assert result.today_low == pytest.approx(_CURRENT_OUTDOOR - 15)
         assert result.low_is_estimated is True
         assert result.tomorrow_low_is_estimated is True
@@ -400,14 +396,14 @@ class TestLowIsEstimatedProvenance:
         entry = {"datetime": f"{_TODAY.isoformat()}T12:00:00-07:00", "temperature": 78.0, "templow": None}
         coord = _make_coordinator_stub([entry])
         coord._outdoor_temp_history = []
-        result = _run_get_forecast(coord)
+        result = _runasync_snapshot(coord)
         assert result.low_is_estimated is True
         assert result.today_low == pytest.approx(_CURRENT_OUTDOOR - 15)
 
     def test_observed_reading_below_the_stand_in_makes_the_low_real(self):
         coord = _make_coordinator_stub([])
         coord._outdoor_temp_history = [("2026-05-15T05:00:00", 40.0)]
-        result = _run_get_forecast(coord)
+        result = _runasync_snapshot(coord)
         assert result.today_low == pytest.approx(40.0)
         assert result.low_is_estimated is False
         assert result.tomorrow_low_is_estimated is True

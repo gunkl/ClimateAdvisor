@@ -107,7 +107,7 @@ class TestWeatherBiasToggle:
 
         tomorrow_high_raw = 75.0
 
-        # Simulate coordinator._get_forecast() guard:
+        # Simulate coordinator.weather.async_snapshot() guard:
         # learning_enabled=True but weather_bias_enabled=False → skip correction
         learning_enabled = True
         weather_bias_enabled = False
@@ -136,7 +136,7 @@ class TestWeatherBiasToggle:
 
         tomorrow_high_raw = 75.0
 
-        # Simulate coordinator._get_forecast() with both toggles enabled
+        # Simulate coordinator.weather.async_snapshot() with both toggles enabled
         learning_enabled = True
         weather_bias_enabled = True
 

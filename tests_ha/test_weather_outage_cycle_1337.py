@@ -49,13 +49,13 @@ async def test_the_cycle_keeps_running_on_the_kept_forecast(make_house) -> None:
     house = await _zone(make_house, outdoor_sensor=True)
     coord = house.coordinator
     fetched_at = coord._classification_fetched_at
-    assert coord._daily_forecast_full and coord._hourly_forecast_temps, "precondition: a forecast was fetched"
+    assert coord.weather.daily and coord.weather.hourly, "precondition: a forecast was fetched"
     _weather_down(house)
     house.hass.states.async_set(OUTDOOR, "57.5")
     await coord.async_refresh()
 
-    assert coord._daily_forecast_full, "the outage wiped the daily forecast"
-    assert coord._hourly_forecast_temps, "the outage wiped the hourly forecast"
+    assert coord.weather.daily, "the outage wiped the daily forecast"
+    assert coord.weather.hourly, "the outage wiped the hourly forecast"
     assert coord._current_classification is not None
     assert coord._classification_fetched_at == fetched_at, "a kept forecast is not a fresh fetch"
     assert coord._weather_retry_pending, "the weather service is still retried while the kept forecast is used"
@@ -96,7 +96,7 @@ async def test_a_restart_during_the_outage_still_ends_the_startup_window(make_ho
     await house.coordinator.async_refresh()  # the kept forecast is saved with the state
     await house.restart()  # comes back while the weather service is still down; settles past 300 s
     coord = house.coordinator
-    assert coord._daily_forecast_full, "the kept forecast did not survive the restart"
+    assert coord.weather.daily, "the kept forecast did not survive the restart"
     assert coord._startup_coalesce_active is False, "the post-restart window never ended during the outage"
 
     engine = coord.automation_engine

@@ -53,8 +53,10 @@ from .zone_part import ZoneHost, ZonePart
 
 if TYPE_CHECKING:
     from .chart_log import ChartStateLog
+    from .classifier import DayClassification
     from .coordinator import ClimateAdvisorCoordinator
     from .linked_zones import NeighbourForecast
+    from .timeline_live import TimelineLive
     from .v4_archive import V3Archive
 
 _LOGGER = logging.getLogger(__name__)
@@ -72,7 +74,7 @@ _SENSOR_ROLE_KEYS: Final[dict[str, str]] = {
 
 
 class ForecastHost(ZoneHost):
-    """What both forecast models (this one and the radiator / underfloor model) ask of their zone.
+    """What both forecast models (this one and the radiator / underfloor model) and the day's plan ask of their zone.
 
     Not on ``ZoneHost``, so that no other part reaches a prediction engine by accident.
     """
@@ -93,6 +95,28 @@ class ForecastHost(ZoneHost):
     ) -> Any:
         """When the chart's main line changed its sensor."""
         return self._c._chart_ca_swaps(raw_log, start, end, now=now, historical=historical)
+
+    def chart_indoor_sensors(self) -> dict[str, float | None]:
+        """Every indoor sensor's reading, as a chart row carries it."""
+        return self._c._read_chart_indoor_sensors()
+
+    # ---- the days ahead ----
+
+    def time_of(self, text: str) -> time:
+        """A time of day in the settings or in a plan ("06:30")."""
+        from .coordinator import _parse_time
+
+        return _parse_time(text)
+
+    def day_modes(self, now: datetime, c: DayClassification | None) -> dict[date, str]:
+        """Heat, cool or off for each day of the hourly forecast; today's from ``c``."""
+        from .coordinator import _compute_day_hvac_modes
+
+        return _compute_day_hvac_modes(self._c.weather.hourly, now, c)
+
+    def later_day_plans(self, now: datetime) -> list[dict[str, Any] | None]:
+        """The plan of each day after tomorrow."""
+        return self._c._later_day_plans(now)
 
 
 class V4Host(ForecastHost):
@@ -124,9 +148,6 @@ class V4Host(ForecastHost):
 
     # ---- the readings, as a chart row carries them ----
 
-    def chart_indoor_sensors(self) -> dict[str, float | None]:
-        return self._c._read_chart_indoor_sensors()
-
     def hvac_action(self) -> str | None:
         return self._c._read_chart_hvac_action()
 
@@ -136,33 +157,13 @@ class V4Host(ForecastHost):
     def chart_setpoint(self) -> float | None:
         return self._c._read_chart_setpoint()
 
-    # ---- the weather ----
-
-    def hourly_forecast(self) -> list[tuple[datetime, float]]:
-        """The real hourly forecast, times as the weather service gave them."""
-        from .coordinator import _parse_forecast_entries
-
-        return _parse_forecast_entries(self._c._hourly_forecast_temps)
-
-    def forecast_now(self, now: datetime) -> float | None:
-        """What the hourly forecast says for the current hour."""
-        from .coordinator import _extract_current_hour_forecast_temp
-
-        return _extract_current_hour_forecast_temp(self._c._hourly_forecast_temps, now)
-
-    def outlook_hourly(self, hourly: list[tuple[datetime, float]], now: datetime) -> list[tuple[datetime, float]]:
-        """``hourly`` plus the hours built from the daily highs and lows after its end."""
-        return self._c._outlook_hourly(hourly, now)
-
     # ---- the plan ----
 
     def sleep_and_wake(self) -> tuple[time, time]:
         """The bedtime and the wake-up in the settings."""
-        from .coordinator import _parse_time
-
         return (
-            _parse_time(schedule_time(self.config, CONF_SLEEP_TIME, "22:30")),
-            _parse_time(schedule_time(self.config, CONF_WAKE_TIME, "06:30")),
+            self.time_of(schedule_time(self.config, CONF_SLEEP_TIME, "22:30")),
+            self.time_of(schedule_time(self.config, CONF_WAKE_TIME, "06:30")),
         )
 
     def target_band_now(self) -> tuple[float | None, float | None]:
@@ -172,19 +173,9 @@ class V4Host(ForecastHost):
     def band_schedule(self) -> list[dict[str, Any]]:
         return getattr(self._c, "_target_band_schedule", None) or []
 
-    def day_modes(self, now: datetime) -> dict[date, str]:
-        """Heat, cool or off for each day of the hourly forecast."""
-        from .coordinator import _compute_day_hvac_modes
-
-        return _compute_day_hvac_modes(self._c._hourly_forecast_temps, now, self._c._current_classification)
-
     def tomorrow_window_plan(self) -> tuple[bool, Any, Any] | None:
         """Tomorrow's planned window period ``(recommended, open, close)``."""
         return self._c._tomorrow_window_plan()
-
-    def later_day_plans(self, now: datetime) -> list[dict[str, Any] | None]:
-        """The plan of each day after tomorrow."""
-        return self._c._later_day_plans(now)
 
     def ventilation_shares(self, hours: list[datetime], now: datetime) -> Any:
         """How much of each hour the ventilator is expected to run."""
@@ -194,9 +185,9 @@ class V4Host(ForecastHost):
         """What the linked zone will be, None for a zone without a link."""
         return self._c._neighbour_forecast(now)
 
-    def replan_night(self) -> None:
-        """The recorded nights were evaluated again: the next cycle plans the night against the new evidence."""
-        self._c._forget_night_plan()
+    @property
+    def timeline(self) -> TimelineLive:
+        return self._c.timeline
 
     # ---- what is shown ----
 
@@ -455,7 +446,7 @@ class V4Live(ZonePart):
                 return
             state.night_validation = record
             state.dirty = True
-            self.host.replan_night()  # the next cycle plans against the new evidence
+            self.host.timeline.forget_night()  # the next cycle plans against the new evidence
             self._night_replay_failed_logged = False
             _LOGGER.info(
                 "night strategy replay (%s): %s nights replayed, %s with an ok fit, provisional=%s, took %.1fs",
@@ -943,7 +934,7 @@ class V4Live(ZonePart):
             "indoor_sensors": self.host.chart_indoor_sensors(),
             "indoor": self.host.indoor_temp(),
             "outdoor": self.host.outdoor_temp,
-            "pred_outdoor": self.host.forecast_now(now),
+            "pred_outdoor": self.host.weather.forecast_now(now),
             "hvac": self.host.hvac_action(),
             "fan_running": self.host.fan_running(),
             "windows_open": self.host.any_sensor_open(),
@@ -989,7 +980,7 @@ class V4Live(ZonePart):
 
     def hourly_until(self, now: datetime) -> str | None:
         """ISO time of the last real hourly forecast hour (Issue #1483: where the chart draws v4's line as rougher)."""
-        pts = [d if d.tzinfo is not None else d.replace(tzinfo=now.tzinfo) for d, _t in self.host.hourly_forecast()]
+        pts = [d if d.tzinfo is not None else d.replace(tzinfo=now.tzinfo) for d, _t in self.host.weather.points()]
         return max(pts).isoformat() if pts else None
 
     def _later_window_plans(self, now: datetime) -> list[tuple[bool, Any, Any] | None]:
@@ -1073,13 +1064,11 @@ class V4Live(ZonePart):
 
         # The plan v3 follows: raw hourly forecast, target-band setpoints, per-day mode, window span.
         local_tz = now.tzinfo
-        hourly = [
-            (d if d.tzinfo is not None else d.replace(tzinfo=local_tz), t) for d, t in self.host.hourly_forecast()
-        ]
+        hourly = [(d if d.tzinfo is not None else d.replace(tzinfo=local_tz), t) for d, t in self.host.weather.points()]
         if week:
             # Issue #1483: past the real hourly forecast, the chart's own hourly curve from the daily highs and lows
             # (#906). Real hours are kept as they are; only the hours after the last real one are added.
-            hourly = self.host.outlook_hourly(hourly, now)
+            hourly = self.host.weather.outlook_hourly(hourly, now)
         band: list[tuple[datetime, float | None, float | None]] = []
         lower_now, upper_now = self.host.target_band_now()
         band.append((now, lower_now, upper_now))
@@ -1100,7 +1089,7 @@ class V4Live(ZonePart):
             now=now,
             hourly=hourly,
             band=band,
-            day_modes=self.host.day_modes(now),
+            day_modes=self.host.day_modes(now, self.host.classification),
             windows=windows,
             tomorrow_windows=tomorrow_windows,
             later_windows=self._later_window_plans(now) if week else (),

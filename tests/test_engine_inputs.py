@@ -30,6 +30,7 @@ from custom_components.climate_advisor.engine_inputs import (
     forecast_peak_next_2h,
 )
 from custom_components.climate_advisor.time_of_use_live import TimeOfUseLive
+from custom_components.climate_advisor.weather_live import WeatherLive
 from custom_components.climate_advisor.zone_part import PartSlot
 from tests.test_restore_resolved_band import _make_engine
 
@@ -44,11 +45,11 @@ class _Coord:
     """The coordinator attributes engine_facts reads, with the coordinator's own engine_facts builder."""
 
     engine_facts = ClimateAdvisorCoordinator.engine_facts
+    weather = PartSlot(WeatherLive)
     tou = PartSlot(TimeOfUseLive)  # Issue #1984: the high-cost period in force
 
     def __init__(self) -> None:
         self._thermal_model: dict = {}
-        self._hourly_forecast_temps: list[dict] = []
         self._outdoor_temp_history: list[tuple[str, float]] = []
         self.tou._away_window = TOU_AV_INACTIVE
 
@@ -90,7 +91,7 @@ class TestForecastPeakNext2h:
 class TestCoordinatorEngineFacts:
     def test_snapshot_holds_the_values_at_the_call(self):
         c = _Coord()
-        c._hourly_forecast_temps = _hourly(60, 70, 72)
+        c.weather.hourly = _hourly(60, 70, 72)
         c._outdoor_temp_history = [("t1", 70.0), ("t2", 84.5), ("t3", 80.0)]
         c.tou._away_window = TouAvWindow(expansion_f=2.0, schedule_id="peak", precondition_target=71.0)
         f = c.engine_facts(NOW)
@@ -99,9 +100,9 @@ class TestCoordinatorEngineFacts:
 
     def test_a_snapshot_is_frozen_not_a_live_view(self):
         c = _Coord()
-        c._hourly_forecast_temps = _hourly(60, 70, 72)
+        c.weather.hourly = _hourly(60, 70, 72)
         f = c.engine_facts(NOW)
-        c._hourly_forecast_temps = _hourly(60, 90, 91)  # a later refresh does not reach a snapshot already passed
+        c.weather.hourly = _hourly(60, 90, 91)  # a later refresh does not reach a snapshot already passed
         assert f.forecast_peak_2h == 72
         with pytest.raises(dataclasses.FrozenInstanceError):
             f.forecast_peak_2h = 1.0  # type: ignore[misc]
@@ -109,11 +110,11 @@ class TestCoordinatorEngineFacts:
     def test_each_call_builds_a_new_snapshot(self):
         """Catches a cached snapshot reused across cycles (forecast refreshed, buffer grown or cleared)."""
         c = _Coord()
-        c._hourly_forecast_temps = _hourly(60, 70, 72)
+        c.weather.hourly = _hourly(60, 70, 72)
         c._outdoor_temp_history = [("a", 70.0)]
         assert c.engine_facts(NOW).forecast_peak_2h == 72
         assert c.engine_facts(NOW).outdoor_today_peak == 70.0
-        c._hourly_forecast_temps = _hourly(60, 88, 90)
+        c.weather.hourly = _hourly(60, 88, 90)
         c._outdoor_temp_history.append(("b", 79.0))
         assert c.engine_facts(NOW).forecast_peak_2h == 90
         assert (c.engine_facts(NOW).outdoor_today_peak, c.engine_facts(NOW).outdoor_today_sample_count) == (79.0, 2)
@@ -130,7 +131,7 @@ class TestCoordinatorEngineFacts:
 
     def test_source_builds_through_the_coordinators_builder(self):
         c = _Coord()
-        c._hourly_forecast_temps = _hourly(60, 77)
+        c.weather.hourly = _hourly(60, 77)
         assert CoordinatorEngineInputs(c).build_facts(NOW) == c.engine_facts(NOW)
         with pytest.raises(AttributeError):
             CoordinatorEngineInputs(c).thermal = {}  # type: ignore[attr-defined]
@@ -269,7 +270,7 @@ def test_a_coordinator_decision_reads_only_the_facts_it_passed_in():
     """No live read: inside engine_inputs.decide the engine never asks its source for a fact."""
     coord = _coordinator()
     ae = coord.automation_engine
-    coord._hourly_forecast_temps = _hourly(60, 88, 90, start=dt_util.now())
+    coord.weather.hourly = _hourly(60, 88, 90, start=dt_util.now())
     coord._outdoor_temp_history = [("a", 70.0), ("b", 77.0)]
     ae._inputs = _RaisingSource()
     seen: list = []
@@ -287,7 +288,7 @@ def test_a_coordinator_decision_reads_only_the_facts_it_passed_in():
     decide_sync(
         coord, ae._nat_vent_start_decision, NAT_VENT_START_WINDOW_OPEN, indoor=75.0, outdoor=65.0, at=ts, facts_at=ts
     )
-    assert seen[-1] == forecast_peak_next_2h(coord._hourly_forecast_temps, ts)
+    assert seen[-1] == forecast_peak_next_2h(coord.weather.hourly, ts)
     asyncio.run(decide(coord, ae.check_natural_vent_conditions))  # a whole async entry point, no lookup either
 
 

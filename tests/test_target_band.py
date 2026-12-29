@@ -306,7 +306,7 @@ class TestSetbackModifier:
         coord._current_classification = cls
         coord._occupancy_mode = occupancy
         coord._occupancy_restore_held_cache = False
-        coord._hourly_forecast_temps = [{"datetime": _ts(14).isoformat(), "temperature": 90.0}]
+        coord.weather.hourly = [{"datetime": _ts(14).isoformat(), "temperature": 90.0}]
         coord._compute_pre_cool_trigger_time = lambda: None
         coord.tou.bank_window = lambda: None
         with patch("custom_components.climate_advisor.coordinator.dt_util.as_local", side_effect=lambda x: x):

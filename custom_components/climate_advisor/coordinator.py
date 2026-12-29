@@ -18,13 +18,11 @@ import math
 import statistics
 import threading
 from collections.abc import Callable, Coroutine, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from functools import cached_property
 from pathlib import Path
 from time import monotonic as _monotonic
-from time import perf_counter as _perf_counter
-from time import thread_time as _thread_time
 from typing import TYPE_CHECKING, Any, ClassVar, Final, cast
 
 if TYPE_CHECKING:
@@ -59,7 +57,6 @@ from . import (
     prediction_engines,
     process_offload,
     self_measure,
-    v4_shadow,
     window_span,
 )
 from . import ventilation as vent_input  # Issue #1914
@@ -83,7 +80,6 @@ from .automation import (
     apply_tou_peak,
     arrival_edges,
     awake_comfort_edges,
-    band_resolver_for,
     compute_pre_cool_target,
     fallback_edges_without_classification,
     hold_after_msg,
@@ -199,7 +195,6 @@ from .const import (
     CONF_THRESHOLD_WARM,
     CONF_VACATION_TOGGLE,
     CONF_VACATION_TOGGLE_INVERT,
-    CONF_WEATHER_BIAS,
     DAY_TYPE_COLD,
     DAY_TYPE_HOT,
     DAY_TYPE_MILD,
@@ -239,11 +234,8 @@ from .const import (
     ISSUE_THERMAL_LEARNING_PAUSED,
     ISSUE_THERMOSTAT_RECALIBRATION,
     ISSUE_THERMOSTAT_RECALIBRATION_NO_ALTERNATE,
-    ISSUE_WEATHER_NO_FORECAST,
     MAX_PLAUSIBLE_OUTDOOR_F,
-    MAX_WEATHER_BIAS_APPLY_F,
     MIN_PLAUSIBLE_OUTDOOR_F,
-    MIN_WEATHER_BIAS_APPLY_F,
     NAT_VENT_HYSTERESIS_F,
     OBS_TYPE_HVAC_COOL,
     OBS_TYPE_HVAC_HEAT,
@@ -326,7 +318,9 @@ from .fan_status import (
 )
 from .feels_like import feels_like_f, wind_speed_to_mph
 from .fireplace_live import FireplaceLive
-from .forecast_archive import ForecastArchive
+from .forecast_source import first_non_none as _first_non_none
+from .forecast_source import interpolate_outdoor as _interpolate_hourly_outdoor_temp
+from .forecast_source import parse_hourly as _parse_forecast_entries
 from .heat_sources_live import HeatSourcesLive
 from .history_fits_live import HistoryFitsLive
 from .humidity_facts import (
@@ -408,15 +402,10 @@ from .observations_live import ObservationsLive
 from .occupancy_priority import OccupancyPriorityInputs, decide_occupancy_priority
 from .ode_ceiling_guard import OdeCeilingGuardInputs, OdeCeilingGuardOutcome, decide_ode_ceiling_guard
 from .operation_timeline import (
-    TIMELINE_OUTLOOK_MAX_HOURS,
-    TIMELINE_TRIGGER_EVENTS,
-    TimelineLatch,
     TimelineSnapshot,
     VentilationPlan,
     evaluate_ventilation,
 )
-from .operation_timeline import detail_dict as timeline_detail_dict
-from .operation_timeline import to_dict as timeline_to_dict
 from .override_confirm_split import ca_expected_mode
 from .peak_arrival import PeakArrival
 from .prediction_accuracy import RANGES as CHART_RANGE_DAYS
@@ -502,17 +491,15 @@ from .thermostat_recal import TIMED_OUT as RECAL_TIMED_OUT
 from .thermostat_recal import RecalStep, ThermostatRecal
 from .time_of_use_live import TimeOfUseLive
 from .time_utils import aware_tz, instant_after, seconds_since
+from .timeline_live import TimelineLive
 from .timeline_surfaces import (
     CardLive,
     WindowsRecommendation,
     advises_opening,
-    apply_direction_veto,
     next_automation_candidates,
-    operations_lines,
     planned_windows_open,
     strip_covers,
     strip_spans,
-    timeline_api_payload,
     timeline_windows,
     tou_bank_end_label,
     window_card_text,
@@ -526,6 +513,7 @@ from .ventilation_signal import (
     ventilation_recommendation,
 )
 from .watch_live import WatchLive
+from .weather_live import WeatherLive
 from .whf_safety_decision import (
     WHF_ACTIVE_HVAC_MODES,
     WHF_OWN_COMMAND_ECHO_S,
@@ -554,11 +542,6 @@ _SENSOR_UNIT_ROLES: Final = (
     ("indoor_temp", "indoor_temp_entity", "indoor_temp_source"),
     ("sleep_indoor_temp", "sleep_indoor_temp_entity", None),
 )
-
-# Issue #1015: a provider low/high this far (°F) from the observed outdoor extreme is
-# logged as a WARNING when the observed extreme overrides it (likely a bad sample or a
-# unit mismatch). Observability only — never changes the returned values.
-_OBSERVED_EXTREME_DELTA_F: Final = 20.0
 
 
 # Issue #805: how often to re-notify about an entity that is still missing/unavailable
@@ -938,18 +921,6 @@ def _fan_status_compound(status: str | None, *, rate: Any = "", blind: Any = "")
     )
 
 
-def _first_non_none(*values: Any) -> Any:
-    """Return the first non-None value, or None if all are None.
-
-    Used in place of chained ``dict.get(key, dict.get(other_key, default))`` calls,
-    which only substitute the default when a key is ABSENT — not when it's
-    present-but-``None`` (a real weather-API pattern, e.g. today's ``templow`` once
-    today's low has already passed). Deliberately not ``a or b or c``: ``0.0°F`` is a
-    legitimate, falsy-but-valid temperature that ``or`` would incorrectly discard.
-    """
-    return next((v for v in values if v is not None), None)
-
-
 _READ_HUMID = object()  # ``_outdoor_direction_ok``: read the humid-air verdict itself (no caller-read verdict)
 
 
@@ -1209,6 +1180,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         "comfort_stall",
         "swing",
         "window_advice",
+        "weather",
+        "timeline",
     )
     sources = PartSlot(HeatSourcesLive)  # Issues #1546 / #1983: two thermostats, and the backup takeover
     source_learning = PartSlot(SourceLearningLive)  # Issue #1546 (part 2): each source learned on its own
@@ -1226,6 +1199,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     comfort_stall = PartSlot(ComfortStallLive)  # Issue #1048: off target for hours with nothing running
     swing = PartSlot(SwingLive)  # Issues #1234 / #1233: the thermostat's swing and the overshoot after a run
     window_advice = PartSlot(WindowAdviceLive)  # Issues #817 / #1692 / #1876: when to open and close the windows
+    weather = PartSlot(WeatherLive)  # Issues #1337 / #1860: the daily and hourly forecast, kept through an outage
+    timeline = PartSlot(TimelineLive)  # Issue #1230: the plan of the day, and tonight's bedroom strategy
 
     # Issue #1545: a class-level default so a coordinator built without ``__init__`` (test stubs) reads "switch on,
     # nothing paused". ``__init__`` always assigns the instance's own pause state; nothing mutates this one.
@@ -1339,9 +1314,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._chart_log = ChartStateLog(
             Path(hass.config.config_dir), max_days=CHART_LOG_MAX_DAYS, entry_id=self._entry_id
         )
-        # Issue #1230 R0: persisted record of what the hourly forecast said at each issue time. Record-only
-        # (no automation reads it). load() is blocking -> async_restore_state(), like chart_log.
-        self._forecast_archive = ForecastArchive(Path(hass.config.config_dir), entry_id=self._entry_id)
+        self.weather.open_files(Path(hass.config.config_dir), self._entry_id)
         # Issue #1492: what v3 said 1/4/12/24 h ahead, same first-write-wins format in its own file, so the live
         # scorecard can compare v3 at every look-ahead. Written only while v3's curve is built; read by nothing that
         # decides. load() is blocking -> async_restore_state().
@@ -1359,22 +1332,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "v4": self.v4.control_cycle,
             "emitter": self.emitter.control_cycle,
         }
-        # Issue #1230 R3a: the operation timeline in shadow. Computed beside the plan every cycle and on triggers,
-        # shown only in the debug payload; nothing on a decision or display path reads it.
-        self._timeline_latch = TimelineLatch()
+        self.timeline.enable()
         # Issue #1749: the Windows recommended entities' refresh callbacks (the tick and the planning steps call them)
         self._windows_reco_listeners: list[Callable[[], None]] = []
-        self._timeline_last: dict[str, Any] = {}
-        # Issue #1730 phase 4: what this zone's build costs the loop (thread CPU: last / max / EWMA), and the
-        # install-wide self-measurement (executor job CPU, loop-lag probe, overloaded state) every zone shares.
-        self._timeline_cpu = self_measure.CostStat()
+        # Issue #1730 phase 4: the install-wide self-measurement (executor job CPU, loop-lag probe, overloaded state)
+        # every zone shares.
         self._perf = self_measure.for_hass(hass)
         self._perf_held = False
-        self._timeline_failed_logged = False
-        self._timeline_dirty: str | None = None
-        # Issue #1230 R6: tonight's bedroom strategy (advice) is computed beside the timeline and applied to it.
-        self._timeline_night: dict[str, Any] | None = None
-        self._timeline_night_failed_logged = False
         self.learning = LearningEngine(
             Path(hass.config.config_dir),
             entry_id=self._entry_id,
@@ -1463,18 +1427,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("AI subsystem disabled — enabled: %s", config.get(CONF_AI_ENABLED, False))
 
         # Startup safety — first update checks HVAC state before applying classification
-        # Issue #1015: one-shot weather-provider unit check state (see _get_forecast)
-        self._weather_unit_checked: bool = False
         self._climate_unit_checked: bool = False
         self._ha_unit_checked: bool = False  # Issue #1021
         self._sensor_unit_checked: set[str] = set()  # Issue #1020
         self._unit_check_info: dict[str, Any] = {}  # Issues #1020/#1021
-        self._weather_unit_info: dict[str, Any] | None = None
-        # Issue #1015: (kind, observed_ts) pairs already warned about today (cleared at end of day)
-        self._observed_extreme_warned: set[tuple[str, str]] = set()
-        # Issue #1860: the (weather entity, forecast type) last logged, and the missing days already warned about.
-        self._daily_forecast_type_noted: tuple[str, str | None] | None = None
-        self._forecast_missing_warned: set[tuple[str, date]] = set()
 
         # State
         self._current_classification: DayClassification | None = None
@@ -1553,17 +1509,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Temperature history for dashboard chart (cleared at end of day)
         self._outdoor_temp_history: list[tuple[str, float]] = []
         self._indoor_temp_history: list[tuple[str, float]] = []
-        self._hourly_forecast_temps: list[dict] = []
         self._thermal_model: dict = {}
-        # Full multi-day daily forecast (Issue #906) — cached by _get_forecast()
-        # for chart-only forecast extension via _build_extended_hourly_forecast().
-        self._daily_forecast_full: list[dict] = []
         self._last_predicted_indoor: list[dict] = []
         # Issue #874: retry-style escalation for hourly-forecast-interpolation failures.
-        # Streak resets on success; not persisted, so it (and the confirmed-unsupported
-        # flag below) both naturally reset on coordinator restart.
+        # Streak resets on success; not persisted, so it naturally resets on coordinator restart.
         self._hourly_interp_unavailable_streak: int = 0
-        self._hourly_forecast_confirmed_unsupported: bool = False
         # Issue #874: dedup window for the "WHF _fan_active=True but physical state=off"
         # stale-flag warning, shared by both _compute_whf_status() and _compute_fan_status()
         # so the same real drift condition logs at most once per 60s regardless of which
@@ -2870,7 +2820,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """Sample active thermal observations on the 5-min tick."""
         self._refresh_outdoor_temp()
         # Issue #1230 R3a: an engine event marked the timeline stale (override, grace, pause): re-evaluate now.
-        self._timeline_tick()
+        self.timeline.tick()
         self._push_windows_recommendation()  # Issue #1749: a live reading moved since the cycle (writes only on change)
         # Issue #1211 (O4): the planned window period can end with the clock; nothing else fires then.
         self._schedule_planned_window_exit_check()
@@ -3097,12 +3047,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _refresh_shared_ai_client_config(self)
         # Issue #543: chart_log.load() does blocking file I/O — offload to executor.
         await self._executor_job(self._chart_log.load)
-        # Issue #1230 R0: ForecastArchive.load() never raises (corrupt/missing file -> empty archive).
-        # getattr: partially built coordinators (tests via __new__) have no archive, the same guard
-        # _record_forecast_archive() uses on the record side. Kept in the self.<attr>.<method> shape so the
-        # tests/test_executor_offload.py AST guard still sees it.
-        if getattr(self, "_forecast_archive", None) is not None:
-            await self._executor_job(self._forecast_archive.load)
+        await self.weather.async_load()  # Issue #1230 R0: never raises (corrupt/missing file -> empty archive)
+        # getattr: partially built coordinators (tests via __new__) have no archive. Kept in the self.<attr>.<method>
+        # shape so the tests/test_executor_offload.py AST guard still sees it.
         if getattr(self, "_v3_archive", None) is not None:  # Issue #1492: same contract (load() never raises)
             await self._executor_job(self._v3_archive.load)
         await self.cycles.async_load()  # Issue #1512: same contract
@@ -3280,16 +3227,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1337: the kept forecast. Not under another unit: the daily list is in the provider's unit.
         kept = None if unit_changed else state.get("kept_forecast")
         with _restored_part("kept forecast"):
-            if isinstance(kept, dict):
-                daily = kept.get("daily")
-                hourly = kept.get("hourly")
-                if isinstance(daily, list):
-                    # Issue #1860: past days are dropped, so a forecast saved weeks ago is never matched again.
-                    self._daily_forecast_full = forecast_source.unexpired_daily_forecast(daily, dt_util.now().date())
-                if isinstance(hourly, list):
-                    self._hourly_forecast_temps = _unexpired_hourly_forecast(
-                        [e for e in hourly if isinstance(e, dict)], dt_util.now()
-                    )
+            self.weather.restore_kept(kept)
 
         # Restore the event log ring buffer (Issue #1357: any restart). Issue #1362: BEFORE the engine's
         # restore_state() below, which re-arms a fan-off grace and emits grace_started; restoring the log
@@ -3559,11 +3497,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # under a different unit can discard them instead of misreading them.
             "temp_unit": (getattr(self, "config", None) or {}).get("temp_unit", "fahrenheit"),
             "classification": cls_dict,
-            # Issue #1337: the last good forecast, so a restart in the middle of a weather outage still has it.
-            "kept_forecast": {
-                "daily": list(getattr(self, "_daily_forecast_full", None) or []),
-                "hourly": list(getattr(self, "_hourly_forecast_temps", None) or []),
-            },
             # Issue #1211: seeds the windows hysteresis (see _classify_kwargs); same-day only on restore.
             "classification_fetched_at": (fetched_at.isoformat() if fetched_at is not None else None),
             "temp_history": {
@@ -4288,7 +4221,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - must never skip the occupancy handler, chart row or save
             _LOGGER.debug("indoor sensor health refresh after occupancy change failed", exc_info=True)
         # Issue #1230 R3a: an occupancy change regenerates the timeline (shadow; never raises).
-        self._timeline_shadow_run("occupancy")
+        self.timeline.run("occupancy")
 
         # Issue #1405: a Home/Guest bank's end timer never fires into another occupancy.
         self.tou.cancel_home_end()
@@ -4981,7 +4914,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         today = dt_util.as_local(now).date()
         hours = [
             float(t)
-            for d, t in _parse_forecast_entries(getattr(self, "_hourly_forecast_temps", None))
+            for d, t in self.weather.points()
             if isinstance(t, (int, float)) and _aware_le(now, d) and dt_util.as_local(d).date() == today
         ]
         served = {"heat": service.heat, "cool": service.cool}
@@ -5465,9 +5398,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._subscribe_door_window_listeners()
 
         _LOGGER.debug("[coalesce-diag] _async_update_data: before _get_forecast()")
-        forecast = await self._get_forecast()
+        forecast = await self.weather.async_snapshot()
         _LOGGER.debug("[coalesce-diag] _async_update_data: after _get_forecast() — forecast=%s", forecast is not None)
-        await self._refresh_hourly_forecast()
+        await self.weather.async_refresh_hourly()
         # Issue #1337: a backoff retry exists only to fetch the weather again. If the service is still down, the
         # retry changes nothing (as before the kept forecast was used): re-running the plan on every 30-240 s retry
         # re-sent Climate Advisor's commands so often that an occupant's change landing next to one read as its echo.
@@ -5592,7 +5525,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self._last_predicted_indoor = await self._executor_job(
                     functools.partial(
                         _build_predicted_indoor_future,
-                        self._hourly_forecast_temps,
+                        self.weather.hourly,
                         self.config,
                         dt_util.now(),
                         current_indoor_temp=self._get_indoor_temp(),
@@ -6103,7 +6036,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Issue #1230 R3b: the operation timeline is generated ONCE per cycle, here, before any surface is computed:
         # Next Action, Next Automation, the briefing and the REST endpoint all read this one result.
-        self._timeline_shadow_run("cycle")
+        self.timeline.run("cycle")
 
         # Issue #1436 audit: the drift-regenerated briefing reads the plan, so it runs after the planning step above
         # (it used to run earlier in the cycle, where its read rebuilt the plan mid-cycle).
@@ -6217,7 +6150,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     " (thermostat may be unknown/unavailable)"
                 )
             _now_dt = dt_util.now()
-            _pred_outdoor_val = _extract_current_hour_forecast_temp(self._hourly_forecast_temps, _now_dt)
+            _pred_outdoor_val = self.weather.forecast_now(_now_dt)
             _pred_indoor_val, _pred_indoor_source = self._select_pred_indoor(_now_dt)
             # Issue #982: compute once, reuse below — same "compute once" pattern as the
             # classification_change site (Issue #510 0.4), avoids 3 separate
@@ -6342,7 +6275,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             sensor_value = self._live_dedicated_outdoor_temp()
             if sensor_value is not None:
                 return sensor_value, "sensor"
-        value, _method = _interpolate_hourly_outdoor_temp(getattr(self, "_hourly_forecast_temps", None), dt_util.now())
+        value, _method = _interpolate_hourly_outdoor_temp(self.weather.hourly, dt_util.now())
         return (value, "kept_forecast") if value is not None else (None, None)
 
     def _live_dedicated_outdoor_temp(self) -> float | None:
@@ -6509,12 +6442,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # coarse point-sample of the same hourly model (e.g. Met.no refreshes ~hourly),
         # so it can lag or lead true current conditions by up to ~an hour during a
         # temperature ramp (Issue #511).
-        interpolated, method = _interpolate_hourly_outdoor_temp(
-            getattr(self, "_hourly_forecast_temps", None), dt_util.now()
-        )
+        interpolated, method = _interpolate_hourly_outdoor_temp(self.weather.hourly, dt_util.now())
         if interpolated is not None:
             # Hourly forecast entries are already normalised to internal °F at the
-            # source by _get_hourly_forecast_data() (Issue #1015) — no conversion here
+            # source by WeatherLive._fetch_hourly() (Issue #1015) — no conversion here
             # (converting again would double-convert on Celsius installs).
             interpolated_f = interpolated
             if method == "edge-nearest":
@@ -6529,7 +6460,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # 1. This branch (interpolation unusable this cycle — could be transient, e.g. a
         #    brief hourly-forecast gap) escalates INFO -> WARNING only once the failure
         #    persists past a short streak, instead of warning on every single occurrence.
-        # 2. The DEBUG call site in _get_hourly_forecast_data() (a stronger, more
+        # 2. The DEBUG call site in WeatherLive._fetch_hourly() (a stronger, more
         #    definitive signal — the underlying service call itself failed/unsupported)
         #    fires a one-time ERROR the first time it's confirmed, then stays DEBUG-only.
         # Defensive default: several existing tests build the coordinator as a bare
@@ -7949,16 +7880,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return None
         return getattr(self, "_companion", None)
 
-    def _sleep_gap_f(self, primary_f: float | None, sleep_entity: str | None) -> float | None:
-        """The thermostat's room minus the sleep sensor now, internal F (Issue #1553); None when either is missing.
-
-        The plan holds the thermostat's room this far from the band in the sleep window, as the remote-sensor outer loop
-        (#1194) does to bring the bedroom into it. Pure read."""
-        if not sleep_entity or not isinstance(primary_f, int | float):
-            return None
-        bed = self._read_chart_indoor_sensors().get(sleep_entity)
-        return float(primary_f) - float(bed) if isinstance(bed, int | float) else None
-
     def _read_chart_indoor_sensors(self) -> dict[str, float | None]:
         """Every configured indoor sensor's reading for chart_log's ``indoor_sensors`` (Issue #1230 R0).
 
@@ -8318,703 +8239,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         )
 
-    def _note_daily_forecast_type(self, weather_entity: str, kind: str | None) -> None:
-        """Log which forecast type gives the daily high and low, once per weather entity and type (Issue #1860).
-
-        A weather service with none of daily, twice-daily or hourly raises the zone's Repairs notice
-        (``weather_no_forecast_<entry_id>``); it is removed once the service (or a newly chosen one) offers one.
-        Never raises.
-        """
-        key = (weather_entity, kind)
-        if getattr(self, "_daily_forecast_type_noted", None) == key:
-            return
-        self._daily_forecast_type_noted = key
-        issue_id = f"{ISSUE_WEATHER_NO_FORECAST}_{getattr(self, '_entry_id', None) or 'default'}"
-        if kind is None:
-            _LOGGER.warning(
-                "Weather service offers no forecast: entity=%s — Climate Advisor plans from the current outdoor "
-                "temperature; choose a weather service with a daily, twice-daily or hourly forecast",
-                weather_entity,
-            )
-            try:
-                ir.async_create_issue(
-                    self.hass,
-                    DOMAIN,
-                    issue_id,
-                    # Issue #1864: fixable — the fix step shows the Weather Service setting and the occupant saves it.
-                    is_fixable=True,
-                    is_persistent=False,
-                    severity=ir.IssueSeverity.WARNING,
-                    translation_key=ISSUE_WEATHER_NO_FORECAST,
-                    translation_placeholders={"zone": self._indoor_zone_title(), "entity_id": weather_entity},
-                    data={"entry_id": getattr(self, "_entry_id", None)},
-                )
-            except Exception:  # noqa: BLE001 - a notice must never break the cycle
-                _LOGGER.debug("Weather forecast Repairs notice failed", exc_info=True)
-            return
-        _LOGGER.info("Daily forecast source: entity=%s type=%s", weather_entity, kind)
-        try:
-            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("Weather forecast Repairs notice removal failed", exc_info=True)
-
-    async def _get_forecast_data(self) -> list:
-        """Get the daily forecast using the weather.get_forecasts service.
-
-        Issue #1860: the type asked for follows what the weather entity supports (``forecast_source``). Daily when it
-        offers one (or does not say): unchanged, and falling back to the deprecated forecast attribute if the service
-        call is unavailable. Otherwise twice-daily, turned into daily entries with gaps filled from the hourly
-        forecast, or, for an hourly-only entity, daily entries from the hourly forecast alone (no extra call: the
-        hourly forecast is the one the cycle already keeps). None of the three: [] and a Repairs notice.
-        """
-        weather_entity = self.config["weather_entity"]
-        weather_state = self.hass.states.get(weather_entity)
-        if not weather_state:
-            return []
-        kind = forecast_source.daily_forecast_type(
-            forecast_source.supported_forecast_types(getattr(weather_state, "attributes", None))
-        )
-        self._note_daily_forecast_type(weather_entity, kind)
-        if kind is None:
-            return []
-        if kind != forecast_source.FORECAST_DAILY:
-            twice_daily: list = []
-            if kind == forecast_source.FORECAST_TWICE_DAILY:
-                try:
-                    response_td: Any = await self.hass.services.async_call(
-                        "weather",
-                        "get_forecasts",
-                        {"entity_id": weather_entity, "type": forecast_source.FORECAST_TWICE_DAILY},
-                        blocking=True,
-                        return_response=True,
-                    )
-                    twice_daily = (response_td.get(weather_entity, {}).get("forecast", []) if response_td else []) or []
-                except Exception:  # noqa: BLE001
-                    _LOGGER.debug("weather.get_forecasts (twice_daily) failed for %s", weather_entity)
-            if not twice_daily and kind == forecast_source.FORECAST_TWICE_DAILY:
-                return []  # the service is down: the kept forecast is used (Issue #1337)
-            return forecast_source.build_daily_forecast(
-                twice_daily,
-                getattr(self, "_hourly_forecast_temps", None),
-                self.config.get("temp_unit", "fahrenheit"),
-                dt_util.now().tzinfo or UTC,
-            )
-        try:
-            response: Any = await self.hass.services.async_call(
-                "weather",
-                "get_forecasts",
-                {"entity_id": weather_entity, "type": "daily"},
-                blocking=True,
-                return_response=True,
-            )
-            forecasts: list = response.get(weather_entity, {}).get("forecast", []) if response else []
-            if forecasts:
-                return forecasts
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug(
-                "weather.get_forecasts service call failed for %s; falling back to forecast attribute",
-                weather_entity,
-            )
-
-        # Fallback: deprecated forecast attribute
-        weather_state = self.hass.states.get(weather_entity)
-        if weather_state:
-            # the attribute is returned exactly as the entity reports it (as before; a provider may report None)
-            return cast(list, weather_state.attributes.get("forecast", []))
-        return []
-
-    async def _get_hourly_forecast_data(self) -> list:
-        """Get hourly forecast data from the weather entity.
-
-        Returns a list of hourly forecast dicts, or [] if the weather
-        integration does not support hourly forecasts or the call fails.
-
-        Issue #1860 (mirror of the daily type choice): an entity that says it has no hourly forecast is not asked,
-        so a refusal Home Assistant always gives is not announced as an outage.
-        """
-        weather_entity = self.config["weather_entity"]
-        weather_state = self.hass.states.get(weather_entity)
-        if not weather_state:
-            return []
-        supported = forecast_source.supported_forecast_types(getattr(weather_state, "attributes", None))
-        if supported is not None and forecast_source.FORECAST_HOURLY not in supported:
-            _LOGGER.debug("Hourly forecast not offered by %s", weather_entity)
-            return []
-        try:
-            response: Any = await self.hass.services.async_call(
-                "weather",
-                "get_forecasts",
-                {"entity_id": weather_entity, "type": "hourly"},
-                blocking=True,
-                return_response=True,
-            )
-            raw = (response.get(weather_entity, {}).get("forecast", []) if response else []) or []
-            # Issue #1015: the provider reports hourly temperatures in the entity's
-            # native unit. Normalise a COPY to internal °F here, at the single source,
-            # so every consumer of _hourly_forecast_temps (ODE cache, nat-vent guard/
-            # plan, Next Automation card, chart) sees °F regardless of install unit.
-            unit = self.config.get("temp_unit", "fahrenheit")
-            normalised: list = []
-            for entry in raw:
-                if not isinstance(entry, dict):
-                    normalised.append(entry)
-                    continue
-                new_entry = dict(entry)
-                for key in ("temperature", "temp"):
-                    value = new_entry.get(key)
-                    if value is None or isinstance(value, bool):
-                        continue
-                    try:
-                        new_entry[key] = to_fahrenheit(float(value), unit)
-                    except ValueError, TypeError:
-                        continue
-                normalised.append(new_entry)
-            _LOGGER.debug("Hourly forecast normalised: entries=%d unit=%s", len(normalised), unit)
-            if getattr(self, "_hourly_forecast_confirmed_unsupported", False) is True:
-                # Issue #1322: the outage is over; the next failure starts a new one and is announced again.
-                self._hourly_forecast_confirmed_unsupported = False
-                _LOGGER.info(
-                    "Hourly forecast available again for %s — live forecast in use entries=%d",
-                    weather_entity,
-                    len(normalised),
-                )
-            return normalised
-        except Exception:  # noqa: BLE001
-            # Issue #874 / #1322: the service call itself failed (weather source unavailable or unsupported). Announce
-            # it once per outage at ERROR (#874's level) and stay DEBUG while it lasts; the fetch is retried on every
-            # cycle, and the success path above logs the return and re-arms this for the next outage.
-            if getattr(self, "_hourly_forecast_confirmed_unsupported", False) is not True:
-                self._hourly_forecast_confirmed_unsupported = True
-                _LOGGER.error(
-                    "Hourly forecast unavailable for %s — using the last forecast until it returns, "
-                    "the cosine model past its end",
-                    weather_entity,
-                )
-            _LOGGER.debug(
-                "Hourly forecast not available for %s; keeping the last forecast",
-                weather_entity,
-            )
-            return []
-
-    async def _refresh_hourly_forecast(self) -> None:
-        """Refetch the (°F-normalised) hourly forecast into the coordinator AND engine copies.
-
-        Single choke point for every refresh site (30-min cycle, briefing, end-of-day)
-        so the engine's copy can never lag the coordinator's (Issue #1016).
-
-        Issue #1337: only a fetch that returns entries replaces the forecast. A failed or empty
-        fetch (weather outage) keeps the last good one, minus the hours already past, so every
-        consumer keeps using real forecast hours for as long as they last; the cosine model only
-        takes over once they run out.
-        """
-        fetched = await self._get_hourly_forecast_data()
-        if fetched:
-            self._hourly_forecast_temps = fetched
-            self._hourly_forecast_cache_state = "live"
-        else:
-            kept = _unexpired_hourly_forecast(getattr(self, "_hourly_forecast_temps", None), dt_util.now())
-            self._hourly_forecast_temps = kept
-            self._note_hourly_forecast_cache(kept)
-        if fetched:
-            # Issue #1230 R0: archive ONLY a successful fetch that returned entries - never the kept-forecast
-            # branch above (an outage snapshot would re-record old data under a new issue time).
-            try:
-                await self._record_forecast_archive(fetched)
-            except Exception:  # noqa: BLE001 - the archive must never break a coordinator cycle
-                _LOGGER.warning("Forecast archive: could not record snapshot", exc_info=True)
-
-    async def _record_forecast_archive(self, fetched: list) -> None:
-        """Archive the hourly forecast just fetched (Issue #1230 R0).
-
-        May raise; the caller (``_refresh_hourly_forecast``) swallows and logs, so the archive can
-        never break a cycle.
-
-        ``fetched`` is the list ``_get_hourly_forecast_data()`` returned: real provider hours, already
-        normalised to internal °F at that source (Issue #1015) - passed through, never converted again.
-        Entries flagged ``synthetic`` (the chart's extended days) are excluded defensively. The in-memory
-        record is cheap; only the file write goes to the executor, and only when the archive changed.
-        """
-        archive = getattr(self, "_forecast_archive", None)
-        if archive is None:
-            return
-        real = [e for e in fetched if isinstance(e, dict) and not e.get("synthetic")]
-        hourly = _parse_forecast_entries(real)
-        if hourly and archive.record(dt_util.now(), str(self.config.get("weather_entity", "")), hourly):
-            await self._executor_job(self._forecast_archive.save)  # self.<attr> shape: AST offload guard
-
-    # ── Issue #1230 R3a: operation timeline (shadow)─────────────────────────────────────────────────────────────
-    # The pure plan lives in operation_timeline.py. Here: build the snapshot from the live plan, run the per-day latch,
-    # keep the last result for the debug payload. Nothing below writes to the engine, the classification or a surface.
-
-    def _timeline_note_event(self, event_type: str) -> None:
-        """An engine event that can change the plan marks the timeline stale; the 5-minute tick re-evaluates it."""
-        if event_type in TIMELINE_TRIGGER_EVENTS and getattr(self, "_timeline_latch", None) is not None:
-            self._timeline_dirty = event_type
-
-    def _timeline_tick(self) -> None:
-        """The 5-minute planning step: a marked change, or (Issue #1436 audit) a new local day the cycle has not planned
-        yet, now that no read builds the plan."""
-        reason = getattr(self, "_timeline_dirty", None)
-        if reason is None:
-            latch = getattr(self, "_timeline_latch", None)
-            tl = latch.timeline if latch is not None else None
-            if tl is not None and tl.day != dt_util.now().date():
-                reason = "new_day"
-        if reason is not None:
-            self._timeline_shadow_run(reason)
-
-    def _timeline_shadow_run(self, trigger: str) -> None:
-        """Rebuild (or keep) the timeline. Never raises into the cycle (first failure WARNING, repeats DEBUG)."""
-        try:
-            self._timeline_shadow_run_impl(trigger)
-            self._timeline_failed_logged = False
-            if trigger != "cycle":  # the cycle's own listener update follows; out-of-cycle runs push a changed answer
-                self._push_windows_recommendation()
-        except Exception:  # noqa: BLE001 - the shadow must never affect the cycle
-            if not getattr(self, "_timeline_failed_logged", False):
-                self._timeline_failed_logged = True
-                _LOGGER.warning(
-                    "operation timeline (shadow) failed; the plan and the house are unaffected", exc_info=True
-                )
-            else:
-                _LOGGER.debug("operation timeline (shadow) failed again", exc_info=True)
-
-    def _timeline_shadow_run_impl(self, trigger: str) -> None:
-        latch = getattr(self, "_timeline_latch", None)
-        if latch is None or getattr(self, "_shut_down", False) is True:
-            return  # a partially built coordinator (tests via __new__, headless tools): the shadow is simply off
-        c = self._current_classification
-        if c is None:
-            return
-        self._timeline_dirty = None
-        started = _perf_counter()
-        cpu_started = _thread_time()  # the build runs on the loop thread: its thread CPU is what the loop paid
-        snap = self._timeline_snapshot(c)
-        force = trigger if trigger in ("occupancy",) else None
-        outcome = latch.update(snap, force=force)
-        self._timeline_night_apply(snap, outcome.regenerated)
-        self._timeline_ventilation_plan(snap)  # Issue #1914: outdoor-air ventilation recommended (zones that have it)
-        cost_ms = (_perf_counter() - started) * 1000.0
-        self._record_timeline_cpu(_thread_time() - cpu_started)
-        self._timeline_last = {
-            "at": snap.now.isoformat(),
-            "trigger": trigger,
-            "ms": round(cost_ms, 1),
-            "regenerated": outcome.regenerated,
-            "reasons": list(outcome.reasons),
-            "steps": len(outcome.timeline.steps),
-            "generation": outcome.timeline.generation,
-        }
-        if outcome.regenerated:
-            _LOGGER.info(
-                "Operation timeline (shadow) regenerated: %s, %d steps, %.1f ms",
-                ",".join(outcome.reasons),
-                len(outcome.timeline.steps),
-                cost_ms,
-            )
-        else:
-            _LOGGER.debug("Operation timeline (shadow) kept: %d steps, %.1f ms", len(outcome.timeline.steps), cost_ms)
-
-    def _record_timeline_cpu(self, cpu_s: float) -> None:
-        """Issue #1730: keep last / max / EWMA of one build's thread CPU; the install-wide probe judges it against
-        the loop budget. Measuring never raises into the cycle."""
-        try:
-            self._timeline_cpu.add(cpu_s * 1000.0)
-            perf = getattr(self, "_perf", None)
-            if perf is not None:
-                perf.record_loop_cost("timeline build", cpu_s)
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("timeline cpu record failed", exc_info=True)
-
     def performance_debug(self) -> dict[str, Any]:
         """Issue #1730: the self-measurement for the Debug card. English labels; ``{}`` when unavailable."""
         try:
             perf = getattr(self, "_perf", None)
             out: dict[str, Any] = dict(perf.snapshot()) if perf is not None else {}
-            cpu = getattr(self, "_timeline_cpu", None)
-            out["timeline_build"] = cpu.as_dict() if cpu is not None else {}
+            out["timeline_build"] = self.timeline.cpu.as_dict()
             return out
         except Exception:  # noqa: BLE001 - a debug field must never break the debug payload
             _LOGGER.debug("performance_debug failed", exc_info=True)
             return {}
-
-    def _timeline_snapshot(self, c: DayClassification) -> TimelineSnapshot:
-        """Everything the timeline reads, taken from the live plan (read-only)."""
-        now = dt_util.now()
-        ae = self.automation_engine
-        local_tz = now.tzinfo
-        hourly = [
-            (d if d.tzinfo is not None else d.replace(tzinfo=local_tz), t)
-            for d, t in _parse_forecast_entries(self._hourly_forecast_temps)
-        ]
-        # Issue #1483: the plan's outlook runs on past the real hourly forecast on the daily highs and lows
-        hourly_until = max((d for d, _t in hourly), default=None)
-        hourly = self._outlook_hourly(hourly, now)
-        plan = self.window_advice.plan or {}
-        cutoff = plan.get("nat_vent_cutoff")
-        opportunity: list[tuple[time, time]] = []
-        for start, end in (
-            (c.window_opportunity_morning_start, c.window_opportunity_morning_end),
-            (c.window_opportunity_evening_start, c.window_opportunity_evening_end),
-        ):
-            if start is not None and end is not None:
-                opportunity.append((start, end))
-        tou = self.tou.phase
-        tou_ok = tou is not None and getattr(tou, "precondition_start", None) is not None
-        reading = self._get_indoor_temp_with_provenance()
-        # Issue #1230 R6 (X6): the plan list's window periods are judged on the PRIMARY engine's rates, exactly as the
-        # decisions (nat-vent plan, TOU bank, ceiling guard) read them: v3 primary = v3's own model, a usable v4 =
-        # v4's scalars over it, a v4 still learning = blanked (the engine's own recommendation stands, unvalidated).
-        # It never reads v3's learned rates behind a v4 primary's back (O3), so every surface tells one story.
-        model = dict(self.control_thermal_model(dict(self._thermal_model or {})) or {})
-        band_schedule = self._target_band_schedule
-        tou_window = self.tou.bank_window()
-        config = self.config
-        occupancy = self._occupancy_mode
-        thermal_model = model
-        ventilation = self._ventilation_forecast(now)  # Issue #1914
-
-        def _path_fn(spans: Any) -> list[tuple[datetime, float]] | None:
-            """Today's v3 predicted path with these window periods (v3 takes one span: the longest)."""
-            # v3 takes one period per day (the longest): today's on today's date, tomorrow's on tomorrow's (#1391).
-            day0 = now.date()
-            today_sp = [ab for ab in spans if ab[0].date() == day0]
-            tomorrow_sp = [ab for ab in spans if ab[0].date() == day0 + timedelta(days=1)]
-            if today_sp:
-                a, b = max(today_sp, key=lambda ab: ab[1] - ab[0])
-                c2 = dataclasses.replace(
-                    c, windows_recommended=True, window_open_time=a.time(), window_close_time=b.time()
-                )
-            else:
-                c2 = dataclasses.replace(c, windows_recommended=False)
-            tomorrow_w = None
-            if tomorrow_sp:
-                a, b = max(tomorrow_sp, key=lambda ab: ab[1] - ab[0])
-                tomorrow_w = (True, a.time(), b.time())
-            out = _build_predicted_indoor_future(
-                self._hourly_forecast_temps,
-                config,
-                now,
-                current_indoor_temp=reading.primary_value,
-                thermal_model=thermal_model,
-                occupancy_mode=occupancy,
-                classification=c2,
-                band_schedule=band_schedule,
-                tou_precondition_window=tou_window,
-                tomorrow_window=tomorrow_w,
-                zone_service=_zone_service_of(self),
-                ventilation=ventilation,
-            )
-            pts = []
-            for entry in out:
-                ts = dt_util.parse_datetime(entry.get("ts", ""))
-                if ts is not None:
-                    pts.append((ts, float(entry["temp"])))
-            return pts
-
-        v3_pts: list[tuple[datetime, float]] = []
-        for entry in self._last_predicted_indoor or []:
-            ts = dt_util.parse_datetime(entry.get("ts", ""))
-            if ts is not None and entry.get("temp") is not None:
-                v3_pts.append((ts, float(entry["temp"])))
-        # DISPLAY: the selected model's own path for the "Next 24 hours" line and its text (v3 keeps the sources above).
-        primary_id = self.primary_engine_id()
-        selected_pts: list[tuple[datetime, float]] = []
-        if primary_id != "v3":
-            try:
-                chosen = prediction_engines.ENGINES[primary_id]
-                if prediction_engines.usable(chosen, self):  # still learning: today's default path stands in
-                    # Issue #1483: v4's display line runs up to a week, as far as the plan's outlook can reach
-                    plan_end = now + timedelta(hours=TIMELINE_OUTLOOK_MAX_HOURS)
-                    selected_pts = [
-                        (t, v)
-                        for t, v in prediction_engines.primary_path(chosen.future_path(self))
-                        if now <= t <= plan_end
-                    ]
-            except Exception:  # noqa: BLE001 - display only; v3's path stands in
-                _LOGGER.debug("primary-engine timeline path failed", exc_info=True)
-        sleep_entity = self.config.get("sleep_indoor_temp_entity")
-        ceiling_breach = plan.get("ceiling_breach_time") if c.windows_recommended else None
-        today_plan = {
-            "date": now.date(),
-            "day_type": c.day_type,
-            "hvac_mode": c.hvac_mode,
-            "trend_direction": c.trend_direction,
-            "windows_recommended": bool(c.windows_recommended),
-            "window_open_time": c.window_open_time,
-            "window_close_time": c.window_close_time,
-            "pre_condition": bool(c.pre_condition),
-            "expected_high": c.today_high,
-            "expected_low": c.today_low,
-        }
-        plan_days: list[dict[str, Any]] = [today_plan]
-        try:
-            tm = self._tomorrow_classification_plan()
-        except Exception:  # noqa: BLE001 - tomorrow's plan is optional context, never a reason to lose today's timeline
-            tm = None
-        if tm is not None:
-            plan_days.append(
-                {
-                    "date": (now + timedelta(days=1)).date(),
-                    "day_type": tm["day_type"],
-                    "hvac_mode": tm["hvac_mode"],
-                    "trend_direction": tm["trend_direction"],
-                    "windows_recommended": bool(tm["windows_recommended"]),
-                    "window_open_time": _parse_time(tm["window_open_time"]) if tm["window_open_time"] else None,
-                    "window_close_time": _parse_time(tm["window_close_time"]) if tm["window_close_time"] else None,
-                    "pre_condition": bool(tm["pre_condition"]),
-                    "expected_high": tm["expected_high"],
-                    "expected_low": tm["expected_low"],
-                }
-            )
-        # Issue #1483: each later day's own plan, for the outlook (a day with no plan is left out: windows closed)
-        plan_days.extend(p for p in self._later_day_plans(now) if p is not None)
-        # The away/vacation TOU window (Issue #899) the engine widens the held band for.
-        _tou_av: tuple[Any, Any, Any] = (None, None, None)
-        if (
-            self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
-            and tou is not None
-            and getattr(tou, "schedule_start", None) is not None
-            and getattr(tou, "window_end", None) is not None
-            and getattr(tou, "expansion_f", None)
-        ):
-            _tou_av = (tou.schedule_start, tou.window_end, tou.expansion_f)
-        # Today's mode is the live classification's (also when no forecast is parseable yet: the surfaces quote it);
-        # tomorrow's falls back to its own classification when the forecast does not reach it.
-        day_modes = dict(_compute_day_hvac_modes(self._hourly_forecast_temps, now, c))
-        day_modes[now.date()] = c.hvac_mode
-        for _pd in plan_days[1:]:
-            day_modes.setdefault(_pd["date"], _pd["hvac_mode"])
-        # Issue #1542: the plan simulates and promises only the families this zone serves now (equipment, lockouts
-        # and season through the zone capability resolver); operation_timeline.zone_masked() applies it.
-        service = _zone_service_of(self)
-        _tou_av_band: tuple[float, float] | None = None
-        if _tou_av[0] is not None:
-            try:
-                _day_mode = day_modes.get(_tou_av[0].date(), c.hvac_mode)
-                _period_band = self._band_at_period_start(replace(c, hvac_mode=_day_mode), _tou_av[0], _tou_av[2])
-                _tou_av_band = (float(_period_band.floor), float(_period_band.ceiling))
-            except Exception:  # noqa: BLE001 - the plan then quotes the plain widened setback
-                _LOGGER.debug("away high-cost period band unavailable", exc_info=True)
-        _nv_predicted = self.window_advice.predict_nat_vent_start(now, c)  # Issue #1876 B-F7: (start, fan_starts_at)
-        return TimelineSnapshot(
-            now=now,
-            zone=self._entry_id,
-            can_heat=service.heat,
-            can_cool=service.cool,
-            released_now=tuple(f for f in ("heat", "cool") if service.released(f)),
-            unit=self.config.get("temp_unit", "fahrenheit"),
-            wake_time=_parse_time(schedule_time(self.config, CONF_WAKE_TIME, "06:30")),
-            sleep_time=_parse_time(schedule_time(self.config, CONF_SLEEP_TIME, "22:30")),
-            sleep_plan=sleep_plan(self.config),  # Issue #2008: each date's own times
-            fan_mode=self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED),
-            comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
-            comfort_cool_at=lambda at: float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL, at=at)),
-            nat_vent_delta=float(self.config.get(CONF_NATURAL_VENT_DELTA, DEFAULT_NATURAL_VENT_DELTA)),
-            nat_vent_hysteresis_f=float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F)),
-            aggressive_savings=bool(self.config.get("aggressive_savings", False)),
-            house_stepper=self.control_house_stepper(),  # Issue #1546 (part 2): the source in use's house model
-            sleep_sensor_label="bedroom sensor" if sleep_entity else None,
-            sleep_gap_f=self._sleep_gap_f(reading.primary_value, sleep_entity),
-            primary_sensor_label="thermostat",
-            band_at=band_resolver_for(
-                c, self.config, self.emitter.early_stop_until, hold_at=self._hold_at(), peak_at=self.tou.peak_at
-            ),
-            occupancy_mode=self._occupancy_mode,
-            day_modes=day_modes,
-            day_type=c.day_type,
-            windows_recommended=bool(c.windows_recommended),
-            window_open_time=c.window_open_time,
-            window_close_time=c.window_close_time,
-            nat_vent_cutoff=cutoff if isinstance(cutoff, datetime) else None,
-            evening_open_time=plan.get("evening_open_time")
-            if isinstance(plan.get("evening_open_time"), datetime)
-            else None,
-            opportunity_spans=tuple(opportunity),
-            pre_cool_trigger=self._pre_cool_trigger_dt,
-            pre_cool_target=self._pre_cool_target,
-            tou_precondition_start=getattr(tou, "precondition_start", None) if tou_ok else None,
-            tou_schedule_start=getattr(tou, "schedule_start", None) if tou_ok else None,
-            tou_target=getattr(tou, "target", None) if tou_ok else None,
-            tou_mode=getattr(tou, "mode", None) if tou_ok else None,
-            briefing_time=_parse_time(self.config.get("briefing_time", "06:00")),
-            tou_av_start=_tou_av[0],
-            tou_av_end=_tou_av[1],
-            tou_av_expansion_f=_tou_av[2],
-            tou_av_band=_tou_av_band,
-            # Issue #1984: the "Lower" high-cost periods ahead (the band during them comes from band_at)
-            tou_peaks=tuple(
-                (p.start, p.end)
-                for p in self.tou.peak_windows(now, timedelta(hours=48))
-                if p.start is not None and p.end is not None
-            ),
-            comfort_periods=self.comfort_period_windows(now, timedelta(hours=48)),  # Issue #2004
-            early_starts=self.early.planned_steps(),
-            arrival=self.arrival.times(),
-            ceiling_breach=ceiling_breach if isinstance(ceiling_breach, datetime) else None,
-            nat_vent_predicted_start=_nv_predicted[0],
-            nat_vent_predicted_fan_starts_at=_nv_predicted[1],  # Issue #1876: the start would begin idle
-            # Issue #1876 A-F6 / #1879: the room the predicted start reads (the sleep sensor only inside the night)
-            sleep_room=self.window_advice.bedtime_room()
-            if _nv_predicted[0] is not None and _in_sleep_window(_nv_predicted[0], self.config)
-            else "house",
-            plan_days=plan_days,
-            indoor=reading.value,
-            indoor_primary=reading.primary_value,
-            outdoor=getattr(self, "_last_outdoor_temp", None),
-            thermostat_mode=self._thermostat_hvac_mode(),
-            windows_physically_open=self._any_sensor_open(),
-            hourly=hourly,
-            hourly_until=hourly_until,
-            thermal_model=model or None,
-            v3_path=v3_pts,
-            selected_path=selected_pts,
-            selected_path_model=primary_id,
-            path_fn=_path_fn,
-            automation_enabled=bool(self.automation_enabled),
-            manual_override_active=bool(ae._manual_override_active),
-            grace_active=bool(ae._grace_active),
-            grace_end=dt_util.parse_datetime(ae._grace_end_time) if isinstance(ae._grace_end_time, str) else None,
-            paused_by_door=bool(ae._paused_by_door),
-            nat_vent_active=bool(ae._natural_vent_active),
-            # Issue #1692: the live latch only; Issue #1867: or the user's "Outdoor air not suitable" entity
-            humid_air_blocks=self._humid_blocks(now) is not None or self._outdoor_air_blocked(),
-        )
-
-    def _timeline_night_apply(self, snap: TimelineSnapshot, regenerated: bool) -> None:
-        """Plan tonight's bedroom strategy and add it to the held timeline (Issue #1230 R6). Never raises.
-
-        Occupant view: from early evening until you get up, "Next 24 hours", the briefing and the Next Action also say
-        what to do about the bedroom tonight (open the windows until about 1 AM, then close up), with CA's own line
-        about what it holds. Advice only (DP-7): nothing here starts a fan or moves a setpoint.
-
-        The strategy is planned when it has not been for this night, when the plan regenerated, when the evidence
-        (model, validation) changed or after an hour; between those it is re-applied from the cache every cycle
-        (the builder's fresh path replaces the night's path each update). Predicted figures show whenever the bedroom
-        model has at least medium confidence; there is no accuracy gate."""
-        latch = getattr(self, "_timeline_latch", None)
-        if latch is None or latch.timeline is None:
-            return
-        try:
-            from . import night_replay, night_strategy  # noqa: PLC0415 - lazy: a broken engine costs the plan only
-
-            now = snap.now
-            if not self.engine_running("v4"):
-                self._timeline_night = {"strategy": None, "reason": "v4_off", "at": now}
-                return
-            cache = getattr(self, "_timeline_night", None)
-            window = None
-            if snap.sleep_time is not None and snap.wake_time is not None:
-                window = v4_shadow.night_window(now, snap.sleep_time, snap.wake_time, snap.sleep_plan)
-            if window is None or snap.occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
-                self._timeline_night = {"strategy": None, "reason": "no_night_in_view", "at": now}
-                return
-            start, end = window
-            model_dict = self.v4.model
-            record = self.v4.night_record
-            evidence_key = (
-                (model_dict or {}).get("fitted_at"),
-                (record or {}).get("generated"),
-                end.isoformat(),
-            )
-            age = seconds_since(cache["at"], now=now) if cache and isinstance(cache.get("at"), datetime) else None
-            retry_s = 600.0 if cache is not None and cache.get("strategy") is None else 3600.0
-            if cache is None or regenerated or cache.get("key") != evidence_key or age is None or age >= retry_s:
-                strategy, reason = self._timeline_night_plan(
-                    snap, start, end, night_replay, night_strategy, model_dict, record
-                )
-                if strategy is None and cache and cache.get("strategy") is not None and (age or 0.0) < 10800.0:
-                    strategy, reason = cache["strategy"], cache.get("reason", "ok")  # keep the last good plan briefly
-                self._timeline_night = cache = {
-                    "strategy": strategy,
-                    "reason": reason,
-                    "at": now,
-                    "key": evidence_key,
-                }
-            strategy = cache.get("strategy") if cache else None
-            if strategy is None:
-                return
-            # Issue #1692: tonight's open-window options are withheld while the live humid-air latch blocks
-            strategy = night_strategy.withhold_outdoor_air(
-                strategy, self._humid_blocking_dp(now), outdoor_air_blocked=self._outdoor_air_blocked()
-            )
-            unit = snap.unit
-            latch.amend(lambda tl: night_strategy.apply_night_strategy(tl, strategy, unit=unit, now=now))
-            self._timeline_night_failed_logged = False
-        except Exception:  # noqa: BLE001 - advice must never cost the plan or the cycle
-            if not getattr(self, "_timeline_night_failed_logged", False):
-                self._timeline_night_failed_logged = True
-                _LOGGER.warning("night strategy failed; the plan and the house are unaffected", exc_info=True)
-            else:
-                _LOGGER.debug("night strategy failed again", exc_info=True)
-
-    def _forget_night_plan(self) -> None:
-        """The recorded nights behind the advice were evaluated again: the next cycle plans the night anew."""
-        self._timeline_night = None
-
-    def _timeline_night_plan(
-        self,
-        snap: TimelineSnapshot,
-        start: datetime,
-        end: datetime,
-        night_replay: Any,
-        night_strategy: Any,
-        model_dict: dict[str, Any] | None,
-        record: dict[str, Any] | None,
-    ) -> tuple[Any, str]:
-        """``(NightStrategy | None, reason)`` for the night ``start``..``end`` from the live v4 state (pure reads)."""
-        if model_dict is None:
-            return None, "no_model"
-        future = self.v4.last_future
-        if not future or not future.get("corrected"):
-            return None, "no_forecast"
-        band = snap.band_at(start + timedelta(minutes=1), snap.occupancy_mode) if snap.band_at else None
-        if band is None:
-            return None, "no_band"
-        row = self._chart_log.last_entry() or {}
-        current: dict[str, float | None] = dict(row.get("indoor_sensors") or {})
-        current["_ca"] = row.get("indoor")
-        if snap.indoor_primary is not None:
-            current.setdefault(str(model_dict.get("primary")), snap.indoor_primary)
-        held = self._timeline_latch.timeline
-        path = [(p.ts, p.temp_f) for p in (held.path if held is not None else ()) if p.sensor == "_ca"]
-        # Issue #1544: the night plan runs only the families the zone serves (the timeline snapshot's own answer).
-        model_thermal = snap.thermal_model or {}
-        sleep_entity = self.config.get("sleep_indoor_temp_entity")
-        # Issue #1826: the bedroom sensor does not count on away/vacation nights, so the night plan targets the primary.
-        if not sleep_sensor_counts(True, snap.occupancy_mode):
-            sleep_entity = None
-        inp = v4_shadow.night_inputs(
-            model_dict=model_dict,
-            start=start,
-            end=end,
-            now=snap.now,
-            fan_mode=self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED),
-            corrected_outdoor=future["corrected"],
-            predictions=future.get("predictions"),
-            current_readings=current,
-            floor_f=float(band.floor),
-            ceiling_f=float(band.ceiling),
-            target_sensor=sleep_entity or None,
-            evidence=night_replay.evidence_from_record(record),
-            validation=night_strategy.NightValidation.from_dict(record) if record else None,
-            can_heat=snap.can_heat,
-            can_cool=snap.can_cool,
-            swing_heat_f=model_thermal.get("swing_heat_f"),
-            swing_cool_f=model_thermal.get("swing_cool_f"),
-            # Issue #1477 owner decision: the emulated bedroom loop uses the measured swing, like the live loop
-            loop_swing_heat_f=measured_swing_f(model_thermal, "heat"),
-            loop_swing_cool_f=measured_swing_f(model_thermal, "cool"),
-            mass_f=self.v4.mass_f,
-            path=path,
-            unit=snap.unit,
-            # Issue #1593: a night already under way starts from the live loop and the run in progress
-            **self.v4.night_loop_now(snap.now),
-        )
-        if inp is None:
-            return None, "cannot_plan"
-        plan = night_strategy.plan_night(inp)
-        return plan, "ok"
 
     def _observe_only_thermostat(self) -> tuple[str, float | None] | None:
         """Observe-only (automation off): the thermostat's live ``(mode, setpoint_f)`` for the display forecasts
@@ -9027,58 +8261,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if climate is None:
             return None
         return str(climate.state), self._setpoint_of(entity)  # mode and setpoint of one thermostat (the lead)
-
-    def night_strategy_payload(self) -> tuple[dict[str, Any] | None, str]:
-        """``(body, reason)`` for ``GET /api/climate_advisor/night_strategy``: the strategy in the display unit.
-
-        ``body`` is None (the view answers 503) until a night is in view and planned; ``reason`` says why. The same
-        figures-hidden rule as the timeline step applies: none below medium confidence (no accuracy gate)."""
-        try:
-            from . import night_strategy  # noqa: PLC0415
-
-            # read only (Issue #1436 audit): the night strategy is planned with the timeline, by its planning steps
-            cache = getattr(self, "_timeline_night", None) or {}
-            strategy = cache.get("strategy")
-            if strategy is None:
-                return None, str(cache.get("reason") or "not_ready")
-            strategy = night_strategy.withhold_outdoor_air(  # Issues #1692 / #1867
-                strategy, self._humid_blocking_dp(), outdoor_air_blocked=self._outdoor_air_blocked()
-            )
-            unit = self.config.get("temp_unit", "fahrenheit")
-            body = night_strategy.api_payload(
-                strategy, unit=unit, convert=display_temp, lang=i18n.hass_language(getattr(self, "hass", None))
-            )
-            return body, "ok"
-        except Exception:  # noqa: BLE001 - a read-only view answers "not ready", never a 500
-            _LOGGER.debug("night_strategy_payload failed", exc_info=True)
-            return None, "error"
-
-    def _surface_timeline(self, *, live: bool = True) -> Any:
-        """The timeline the occupant-facing surfaces read (Issue #1230 R3b), or None (no plan yet / degraded).
-
-        ``live`` (default) marks the window step the live direction rule vetoes right now as held, so the plan list, the
-        briefing and the REST body say what the Next Action card says (``timeline_surfaces.apply_direction_veto``);
-        ``live=False`` is the plan as latched (the card applies the veto itself with the readings it was handed).
-
-        READ ONLY (Issue #1436 mirror audit): it returns the plan as latched and never builds or refreshes it. Only the
-        planning steps build it (``_timeline_shadow_run``: the cycle, the occupancy change, the 5-minute tick for a
-        marked change or a new local day, the briefing send). Before, any read older than two minutes rebuilt it, so a
-        read in the middle of a cycle (a chart row, a card refresh, a REST call) latched the day's plan from
-        half-updated inputs (real HA: the evening window step moved from 7:30 PM to 7:00 PM and was marked done). Before
-        the first plan, or on a new local day before its plan, it returns None: "no plan yet" (the REST endpoint answers
-        503, the cards use their documented degraded path). Never raises.
-        """
-        latch = getattr(self, "_timeline_latch", None)
-        if latch is None or getattr(self, "_shut_down", False) is True or self._current_classification is None:
-            return None
-        try:
-            tl = latch.timeline
-            if tl is None or tl.day != dt_util.now().date():
-                return None
-            return self._apply_live_direction_veto(tl) if live else tl
-        except Exception:  # noqa: BLE001 - a surface falls back to its degraded path rather than fail
-            _LOGGER.debug("surface timeline unavailable", exc_info=True)
-            return None
 
     def _card_live(self) -> CardLive | None:
         """The live readings the Next Action card applies on top of the plan (None when they cannot be read).
@@ -9107,22 +8289,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             outdoor_air_blocked=self._outdoor_air_blocked(),  # Issue #1867
         )
 
-    def _apply_live_direction_veto(self, tl: Any) -> Any:
-        """``tl`` with the window step the live direction rule vetoes marked held (never raises, never stores)."""
-        try:
-            live = self._card_live()
-            return tl if live is None else apply_direction_veto(tl, dt_util.now(), live)
-        except Exception:  # noqa: BLE001 - a surface keeps the plan as latched rather than fail
-            _LOGGER.debug("live direction veto unavailable", exc_info=True)
-            return tl
-
     def windows_recommendation(self) -> WindowsRecommendation | None:
         """The Windows recommended sensor's answer (Issue #1749), or None while there is no plan (unavailable).
 
-        Read-only, from the one plan every surface reads (``_surface_timeline``, the latched timeline) and the live
+        Read-only, from the one plan every surface reads (``TimelineLive.shown``, the latched timeline) and the live
         readings the Next Action card uses (``_card_live``): ``timeline_surfaces.windows_recommendation``. Never raises.
         """
-        tl = self._surface_timeline(live=False)
+        tl = self.timeline.shown(live=False)
         if tl is None:
             return None
         try:
@@ -9232,21 +8405,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         plan = self._current_ventilation_plan()
         return plan.spans() if plan is not None and plan.ready else []
 
-    def timeline_payload(self) -> dict[str, Any] | None:
-        """The REST body for ``GET /api/climate_advisor/timeline``: contract dict in the display unit + ``detail``."""
-        tl = self._surface_timeline()
-        if tl is None:
-            return None
-        unit = self.config.get("temp_unit", "fahrenheit")
-        lang = i18n.hass_language(self.hass)  # Issue #1341: prose in the backend language, ``*_msg`` wire siblings kept
-        out = timeline_api_payload(timeline_to_dict(tl), timeline_detail_dict(tl), unit, display_temp, lang)
-        # Issue #1404: the hold in force now (a time-of-use bank), for the plan list's "Now" row. A view field like
-        # text_short: the stored timeline contract and its steps are unchanged.
-        out["current_hold"] = self.current_hold_payload()
-        # Issue #1436: the chart's activity strips right of NOW, read off this same plan (a view field like text_short).
-        out["strips"] = strip_spans(tl, dt_util.now(), lang)
-        return out
-
     def room_balance_inputs(self) -> dict[str, Any]:
         """Everything the Rooms panel's endpoint needs from this zone, read on the event loop (Issue #1353, PR 5).
 
@@ -9282,14 +8440,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "raw_fn": self._chart_log.raw_entries,
         }
 
-    def timeline_operations_lines(self, lang: str | None = None) -> list[str]:
-        """The briefing's operations section (read from the timeline), or [] without one. ``lang``: the language
-        (default: Home Assistant's; the assistant's ``describe_zone`` asks for English, AI input, Issue #1943)."""
-        tl = self._surface_timeline()
-        if tl is None:
-            return []
-        return operations_lines(tl, dt_util.now(), lang=lang or i18n.hass_language(self.hass))
-
     def briefing_short_en(self) -> str:
         """Today's short daily briefing in English ("" before the first one): the assistant's ``describe_zone``
         (Issue #1943). Read-only; ``_last_briefing_short`` is the English string (``_briefing_display``)."""
@@ -9305,25 +8455,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if self._outdoor_air_blocked():
             out.append("outdoor_air")
         return out
-
-    def timeline_debug(self) -> dict[str, Any]:
-        """The timeline for the debug payload: steps, path, runs, window candidates, the last run's cost."""
-        try:
-            latch = getattr(self, "_timeline_latch", None)
-            tl = latch.timeline if latch is not None else None
-            out: dict[str, Any] = {
-                "shadow": False,  # Issue #1230 R3b: authoritative - the surfaces read this
-                "unit": self.config.get("temp_unit", "fahrenheit"),
-                "last_run": dict(getattr(self, "_timeline_last", {})),
-            }
-            if tl is not None:
-                # The frozen contract dict (temperatures in internal degrees F) plus the builder's working data.
-                out.update(timeline_to_dict(tl))
-                out["detail"] = timeline_detail_dict(tl)
-            return out
-        except Exception:  # noqa: BLE001 - a debug field must never break the debug payload
-            _LOGGER.debug("timeline_debug failed", exc_info=True)
-            return {"shadow": True, "error": True}
 
     def _tomorrow_window_plan(self) -> tuple[bool, Any, Any] | None:
         """Tomorrow's planned window period ``(recommended, open, close)`` for the prediction engines' inputs (Issue
@@ -9354,10 +8485,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         try:
             unit = self.config.get("temp_unit", "fahrenheit")
             by_date: dict[date, dict] = {}
-            for entry in getattr(self, "_daily_forecast_full", None) or []:
-                d = _daily_entry_date(entry)
+            for given in self.weather.daily or []:
+                d = _daily_entry_date(given)
                 if d is not None:
-                    by_date.setdefault(d, entry)
+                    by_date.setdefault(d, given)
             today = now.date()
             prev_low: float | None = None
             prev = by_date.get(today + timedelta(days=1))
@@ -9403,30 +8534,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("later-day plans failed", exc_info=True)
             return []
         return out
-
-    def _outlook_hourly(self, hourly: list[tuple[datetime, float]], now: datetime) -> list[tuple[datetime, float]]:
-        """``hourly`` (the real forecast) plus the hours built from the daily highs and lows after its last hour (#906).
-
-        Issue #1483: v4's week-long line and the plan's outlook read these; real hours are never replaced. Display and
-        plan only: the decisions' forecast stays the real hourly one."""
-        last_real = max((d for d, _t in hourly), default=None)
-        if last_real is None:
-            return list(hourly)
-        extended = _build_extended_hourly_forecast(
-            self._hourly_forecast_temps,
-            getattr(self, "_daily_forecast_full", None),
-            now,
-            self.config.get("temp_unit", "fahrenheit"),
-        )
-        more = [
-            (d2, t)
-            for d2, t in (
-                (d if d.tzinfo is not None else d.replace(tzinfo=now.tzinfo), t)
-                for d, t in _parse_forecast_entries(extended)
-            )
-            if d2 > last_real
-        ]
-        return list(hourly) + more
 
     async def _record_v3_archive(self, now: datetime) -> None:
         """Archive v3's curve 1/4/12/24 h ahead (Issue #1492), first write wins; save at most hourly. Never raises.
@@ -9491,7 +8598,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         outdoor = dew_point(SIGNAL_OUTDOOR, now) if callable(dew_point) else None
         return build_engine_facts(
             now,
-            hourly_forecast=getattr(self, "_hourly_forecast_temps", None),
+            hourly_forecast=self.weather.hourly,
             outdoor_history=getattr(self, "_outdoor_temp_history", None),
             tou_av=self.tou.away_window,
             tou_peak=self.tou.peak_at(now),  # Issue #1984: the high-cost period's "during the period" choice
@@ -9622,7 +8729,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     def _control_grid(self) -> list[datetime]:
         """The timestamps a decision's curve is read on: the hourly forecast times plus each pair's midpoint (v3's)."""
         hourly: list[datetime] = []
-        for entry in _build_future_forecast_outdoor(self._hourly_forecast_temps, None):
+        for entry in _build_future_forecast_outdoor(self.weather.hourly, None):
             try:
                 hourly.append(datetime.fromisoformat(entry["ts"]))
             except KeyError, ValueError:
@@ -9639,7 +8746,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         no_model_path: list[dict] = await self._executor_job(
             functools.partial(
                 _build_predicted_indoor_future,
-                self._hourly_forecast_temps,
+                self.weather.hourly,
                 self.config,
                 dt_util.now(),
                 current_indoor_temp=self._get_indoor_temp(),
@@ -9877,27 +8984,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - diagnostics only
             return ""
 
-    def _note_hourly_forecast_cache(self, kept: list[dict]) -> None:
-        """Log, once per change, whether an outage is covered by the kept forecast or has run past it (#1337)."""
-        state = "cached" if kept else "exhausted"
-        previous = getattr(self, "_hourly_forecast_cache_state", "live")
-        if previous == state:
-            return
-        self._hourly_forecast_cache_state = state
-        weather_entity = self.config.get("weather_entity")
-        if state == "cached":
-            _LOGGER.info(
-                "Hourly forecast unavailable for %s — using the last forecast, covering until %s (%d entries)",
-                weather_entity,
-                kept[-1].get("datetime") or kept[-1].get("time"),
-                len(kept),
-            )
-        elif previous == "cached":
-            _LOGGER.warning(
-                "Hourly forecast for %s still unavailable and the last forecast has run out — using the cosine model",
-                weather_entity,
-            )
-
     def _check_climate_unit(self) -> None:
         """Error once if the thermostat's reported unit differs from the configured unit.
 
@@ -9983,306 +9069,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     sensor_unit,
                     configured,
                 )
-
-    async def _get_forecast(self) -> ForecastSnapshot | None:
-        """Pull forecast data from the weather entity.
-
-        Issue #1337: while the weather entity is missing or unavailable, the snapshot is built from the kept daily
-        forecast and the live readings (``from_kept_forecast=True``), so the cycle keeps running on data CA already
-        has. None only when nothing kept covers today or no real outdoor reading exists.
-        """
-        weather_entity = self.config["weather_entity"]
-        weather_state = self.hass.states.get(weather_entity)
-        if not weather_state:
-            _LOGGER.debug(
-                "Weather entity %s not found — repair issue should be active",
-                weather_entity,
-            )
-            return self._kept_forecast_snapshot()
-
-        # Entity exists but isn't reporting data yet (common after restart)
-        if is_unavailable_state(weather_state.state):
-            _LOGGER.debug(
-                "Weather entity %s is %s — treating as not ready",
-                weather_entity,
-                weather_state.state,
-            )
-            return self._kept_forecast_snapshot()
-
-        attrs = weather_state.attributes
-
-        # Issue #1015: one-shot check that the weather provider's unit matches CA's
-        # configured unit. CA never converts by the provider's unit, so a mismatch makes
-        # every reading wrong. Latched only once the provider actually reports a unit.
-        if not getattr(self, "_weather_unit_checked", False):
-            _provider_unit = unit_key_from_attr(attrs.get("temperature_unit"))
-            if _provider_unit is not None:
-                self._weather_unit_checked = True
-                _configured_unit = self.config.get("temp_unit", "fahrenheit")
-                _mismatch = _provider_unit != _configured_unit
-                self._weather_unit_info = {
-                    "provider_unit": _provider_unit,
-                    "configured_unit": _configured_unit,
-                    "unit_mismatch": _mismatch,
-                }
-                if _mismatch:
-                    _LOGGER.warning(
-                        "Weather unit mismatch: provider_unit=%s configured_unit=%s — "
-                        "readings will be misread until corrected",
-                        _provider_unit,
-                        _configured_unit,
-                    )
-
-        # ``weather_down`` is False here, the one case where _get_outdoor_temp() is always a float (its docstring).
-        current_outdoor = cast(float, self._get_outdoor_temp(attrs))
-        forecast = await self._get_forecast_data()
-        if forecast:
-            self._daily_forecast_full = forecast
-        else:
-            # Issue #1337: an empty daily response keeps the last good forecast; today/tomorrow are
-            # still matched by date below, so a day the old forecast no longer covers falls back as before.
-            # Issue #1860: minus its past days, so a stale forecast is never used.
-            self._daily_forecast_full = forecast_source.unexpired_daily_forecast(
-                getattr(self, "_daily_forecast_full", None), dt_util.now().date()
-            )
-            if self._daily_forecast_full:
-                _LOGGER.debug("Daily forecast empty for %s — using the last forecast", weather_entity)
-                forecast = self._daily_forecast_full
-        return self._build_forecast_snapshot(forecast, current_outdoor, attrs, from_kept_forecast=False)
-
-    def _kept_forecast_snapshot(self) -> ForecastSnapshot | None:
-        """A snapshot from the kept daily forecast and live readings while the weather service is down (#1337).
-
-        None when no kept entry is for today (classifying from stand-in highs would be invented data) or when no
-        real outdoor reading exists (``_outage_outdoor_temp()``: a dedicated sensor, else the kept hourly forecast).
-        """
-        today = dt_util.now().date()
-        # Issue #1860: past days are dropped (the daily mirror of _unexpired_hourly_forecast()).
-        kept = forecast_source.unexpired_daily_forecast(getattr(self, "_daily_forecast_full", None), today)
-        self._daily_forecast_full = kept
-        if not any(_daily_entry_date(e) == today for e in kept):
-            return None
-        current_outdoor = self._outage_outdoor_temp()
-        if current_outdoor is None:
-            return None
-        _LOGGER.debug("Weather service down — building today's snapshot from the kept forecast")
-        return self._build_forecast_snapshot(kept, current_outdoor, {}, from_kept_forecast=True)
-
-    def _build_forecast_snapshot(
-        self, forecast: list, current_outdoor: float, attrs: dict, *, from_kept_forecast: bool
-    ) -> ForecastSnapshot:
-        """Match today/tomorrow in a daily forecast and build the snapshot (split out of ``_get_forecast()``, #1337)."""
-        current_indoor = self._get_indoor_temp()
-        # Resolved up front (not at the bottom of this method, where it used to live):
-        # the fallback values below (current_outdoor / current_outdoor - 15) are already
-        # internal Fahrenheit — they must NOT be run through to_fahrenheit() a second
-        # time. Only a value actually sourced from a forecast entry (still in the
-        # weather provider's configured display unit) needs that conversion. The old
-        # code applied to_fahrenheit() unconditionally to all four values regardless of
-        # origin, silently double-converting the fallback (e.g. 65°F -> 149°F) in any
-        # Celsius-configured install whenever the forecast was empty or missing today's/
-        # tomorrow's entry — a real, pre-existing sibling of the Issue #903 crash found
-        # while fixing it.
-        unit = self.config.get("temp_unit", "fahrenheit")
-
-        # Extract today and tomorrow from forecast by matching dates.
-        # HA daily forecasts vary by provider: some include today, some start
-        # from tomorrow. Some use UTC midnight datetimes (e.g.
-        # 2026-05-16T00:00:00+00:00 = 2026-05-15 17:00 PDT), which
-        # dt_util.as_local() shifts to the previous local day. Build a
-        # date-keyed dict so we never assume array position == calendar day.
-        # (today_high/today_low/tomorrow_high/tomorrow_low are assigned unconditionally
-        # below via _resolve_forecast_temp_f(), which already falls back to
-        # current_outdoor/current_outdoor - 15 — no separate pre-init needed.)
-        today_fc = None
-        tomorrow_fc = None
-        if forecast:
-            # Use local calendar date for "today" and extract the raw date from
-            # each forecast entry without timezone conversion. Weather APIs that
-            # use UTC midnight timestamps (e.g. 2026-05-31T00:00:00Z) intend
-            # the date portion (2026-05-31) as the forecast date — comparing
-            # that raw date against the local calendar date is correct at all
-            # hours. Using UTC for "now" breaks in the evening when UTC has
-            # rolled to the next calendar day but local time hasn't (Issue #190).
-            now_local = dt_util.now()
-            now_date = now_local.date()
-            tomorrow_date = now_date + timedelta(days=1)
-            _LOGGER.debug(
-                "_get_forecast raw datetimes (first 5): %s",
-                [e.get("datetime") for e in forecast[:5]],
-            )
-            forecast_by_date: dict = {}
-            for entry in forecast:
-                # Raw date: no tz conversion. API date intent, compared against local now_date.
-                fc_date = _daily_entry_date(entry)
-                if fc_date is not None:
-                    forecast_by_date.setdefault(fc_date, entry)
-            today_fc = forecast_by_date.get(now_date)
-            tomorrow_fc = forecast_by_date.get(tomorrow_date)
-            available_dates = sorted(forecast_by_date.keys())
-            # Issue #1860: each missing day is a WARNING once (per day and date), then DEBUG; this runs every cycle.
-            _missing_warned = getattr(self, "_forecast_missing_warned", None)
-            if not isinstance(_missing_warned, set):
-                _missing_warned = set()
-            _missing_warned &= {("today", now_date), ("tomorrow", tomorrow_date)}
-            self._forecast_missing_warned = _missing_warned
-            for _label, _date, _fc in (("today", now_date, today_fc), ("tomorrow", tomorrow_date, tomorrow_fc)):
-                if _fc is not None or not available_dates:
-                    continue
-                _level = logging.DEBUG if (_label, _date) in _missing_warned else logging.WARNING
-                _missing_warned.add((_label, _date))
-                _LOGGER.log(
-                    _level,
-                    "_get_forecast: no entry for %s (%s local); available dates: %s",
-                    _label,
-                    _date,
-                    available_dates,
-                )
-            _LOGGER.info(
-                "_get_forecast matched: today=%s raw_temp=%s, tomorrow=%s raw_temp=%s",
-                now_date,
-                today_fc.get("temperature") if today_fc else f"none→{current_outdoor}°F fallback",
-                tomorrow_date,
-                tomorrow_fc.get("temperature") if tomorrow_fc else f"none→{current_outdoor}°F fallback",
-            )
-
-        def _warn_if_null_present(fc: dict, key: str, label: str, fallback: float) -> None:
-            # dict.get(key, default) only substitutes default when key is ABSENT, not
-            # when it's present-but-None (a real weather-API pattern — e.g. today's
-            # templow once today's low has already passed). Surface that distinct
-            # data-quality case separately from the missing-entry warning above.
-            if key in fc and fc.get(key) is None:
-                _LOGGER.warning(
-                    "Forecast entry for %s has a null %s field — falling back to %.1f°F",
-                    label,
-                    key,
-                    fallback,
-                )
-
-        def _resolve_forecast_temp_f(fc: dict | None, key: str, alt_key: str, fallback_f: float) -> float:
-            # fallback_f (current_outdoor / current_outdoor - 15) is already internal
-            # Fahrenheit — only a value actually sourced from the forecast entry (still
-            # in the weather provider's configured display unit) needs to_fahrenheit().
-            if fc:
-                raw = _first_non_none(fc.get(key), fc.get(alt_key))
-                if raw is not None:
-                    return to_fahrenheit(raw, unit)
-            return fallback_f
-
-        if today_fc:
-            _warn_if_null_present(today_fc, "temperature", f"today ({now_date})", current_outdoor)
-            _warn_if_null_present(today_fc, "templow", f"today ({now_date})", current_outdoor - 15)
-        if tomorrow_fc:
-            _warn_if_null_present(tomorrow_fc, "temperature", f"tomorrow ({tomorrow_date})", current_outdoor)
-            _warn_if_null_present(tomorrow_fc, "templow", f"tomorrow ({tomorrow_date})", current_outdoor - 15)
-
-        today_high = _resolve_forecast_temp_f(today_fc, "temperature", "tempHigh", current_outdoor)
-        today_low = _resolve_forecast_temp_f(today_fc, "templow", "tempLow", current_outdoor - 15)
-        tomorrow_high = _resolve_forecast_temp_f(tomorrow_fc, "temperature", "tempHigh", current_outdoor)
-        tomorrow_low = _resolve_forecast_temp_f(tomorrow_fc, "templow", "tempLow", current_outdoor - 15)
-        # Issue #1211: remember when a low is the (outdoor - 15) stand-in above, so nothing claims
-        # "windows help" or trains the weather bias from an invented number. The value is unchanged.
-        low_is_estimated = not (
-            today_fc and _first_non_none(today_fc.get("templow"), today_fc.get("tempLow")) is not None
-        )
-        tomorrow_low_is_estimated = not (
-            tomorrow_fc and _first_non_none(tomorrow_fc.get("templow"), tomorrow_fc.get("tempLow")) is not None
-        )
-
-        # The forecast API returns "remaining period" data — as the day
-        # progresses, today's high drops to the current temp and today's low
-        # becomes tonight's expected low (not this morning's actual low).
-        # Fix: use observed temperature history to capture the true daily
-        # high and low, so the classification stays stable all day.
-        if self._outdoor_temp_history:
-            observed_temps = [t for _, t in self._outdoor_temp_history]
-            observed_high = max(observed_temps)
-            observed_low = min(observed_temps)
-            # Issue #1015 observability: name the sample when it overrides the provider
-            # by a physically implausible margin (bad sample / unit mismatch).
-            # Latched per (kind, observed_ts) per day: this runs every cycle, and an
-            # ordinary day's "remaining-period" provider values would otherwise repeat it.
-            _warned = getattr(self, "_observed_extreme_warned", None)
-            if not isinstance(_warned, set):
-                _warned = set()
-                self._observed_extreme_warned = _warned
-            if today_low - observed_low > _OBSERVED_EXTREME_DELTA_F:
-                _low_ts = next(ts for ts, t in self._outdoor_temp_history if t == observed_low)
-                if ("low", _low_ts) not in _warned:
-                    _warned.add(("low", _low_ts))
-                    _LOGGER.warning(
-                        "Observed outdoor extreme overrides forecast: kind=low observed_ts=%s observed_value=%.1f "
-                        "provider_value=%.1f delta_f=%.1f",
-                        _low_ts,
-                        observed_low,
-                        today_low,
-                        today_low - observed_low,
-                    )
-            if observed_high - today_high > _OBSERVED_EXTREME_DELTA_F:
-                _high_ts = next(ts for ts, t in self._outdoor_temp_history if t == observed_high)
-                if ("high", _high_ts) not in _warned:
-                    _warned.add(("high", _high_ts))
-                    _LOGGER.warning(
-                        "Observed outdoor extreme overrides forecast: kind=high observed_ts=%s observed_value=%.1f "
-                        "provider_value=%.1f delta_f=%.1f",
-                        _high_ts,
-                        observed_high,
-                        today_high,
-                        observed_high - today_high,
-                    )
-            today_high = max(today_high, observed_high)
-            if observed_low < today_low:
-                # A sensor reading is a real upper bound on the day's low, unlike the stand-in.
-                low_is_estimated = False
-            today_low = min(today_low, observed_low)
-
-        # Apply learned weather bias correction to tomorrow's forecast
-        if self.config.get("learning_enabled", True) and self.config.get(CONF_WEATHER_BIAS, True):
-            weather_bias = self.learning.get_weather_bias()
-            if weather_bias["confidence"] != "none":
-                bias_h = max(-MAX_WEATHER_BIAS_APPLY_F, min(MAX_WEATHER_BIAS_APPLY_F, weather_bias["high_bias"]))
-                bias_l = max(-MAX_WEATHER_BIAS_APPLY_F, min(MAX_WEATHER_BIAS_APPLY_F, weather_bias["low_bias"]))
-                if abs(bias_h) >= MIN_WEATHER_BIAS_APPLY_F:
-                    tomorrow_high += bias_h
-                if abs(bias_l) >= MIN_WEATHER_BIAS_APPLY_F:
-                    tomorrow_low += bias_l
-                _LOGGER.debug(
-                    "Weather bias applied: high_bias=%.1f°F low_bias=%.1f°F → tomorrow_high=%.1f°F tomorrow_low=%.1f°F",
-                    bias_h,
-                    bias_l,
-                    tomorrow_high,
-                    tomorrow_low,
-                )
-        else:
-            _LOGGER.debug("Skipping weather bias correction: learning_enabled or weather_bias_enabled is False")
-
-        _LOGGER.debug(
-            "Forecast parse — entries=%d, today_match=%s, tomorrow_match=%s, "
-            "today_high=%.1f, today_low=%.1f, tomorrow_high=%.1f, "
-            "tomorrow_low=%.1f (outdoor=%.1f)",
-            len(forecast) if forecast else 0,
-            today_fc.get("datetime", "?") if today_fc else "NONE",
-            tomorrow_fc.get("datetime", "?") if tomorrow_fc else "NONE",
-            today_high,
-            today_low,
-            tomorrow_high,
-            tomorrow_low,
-            current_outdoor,
-        )
-
-        return ForecastSnapshot(
-            today_high=float(today_high),
-            today_low=float(today_low),
-            tomorrow_high=float(tomorrow_high),
-            tomorrow_low=float(tomorrow_low),
-            current_outdoor_temp=float(current_outdoor),
-            current_indoor_temp=float(current_indoor) if current_indoor is not None else None,
-            current_humidity=attrs.get("humidity"),
-            timestamp=dt_util.now(),
-            low_is_estimated=low_is_estimated,
-            tomorrow_low_is_estimated=tomorrow_low_is_estimated,
-            from_kept_forecast=from_kept_forecast,
-        )
 
     def _briefing_tou_bank_key(self) -> tuple | None:
         """The time-of-use bank the briefing text quotes (Issue #1404): (schedule, end, target, mode) or None."""
@@ -10505,7 +9291,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ),
             # Issue #1230 R3b: the operation timeline is where the briefing reads the day's window times and its
             # list of steps from (None in a degraded coordinator: the briefing then keeps its own facts).
-            timeline=self._surface_timeline(),
+            timeline=self.timeline.shown(),
             # Issue #1404: a time-of-use bank holding the house right now (the shared display resolver).
             current_hold=self.current_hold(),
             # Issue #1696: indoor / outdoor dew point and the decisions the humid-air guard changed today.
@@ -10631,8 +9417,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     dt_util.now() - cast(datetime, _fetched_at),
                 )
             else:
-                forecast = await self._get_forecast()
-                await self._refresh_hourly_forecast()
+                forecast = await self.weather.async_snapshot()
+                await self.weather.async_refresh_hourly()
                 if not forecast:
                     return
 
@@ -10691,7 +9477,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self._last_predicted_indoor = await self._executor_job(
                     functools.partial(
                         _build_predicted_indoor_future,
-                        self._hourly_forecast_temps,
+                        self.weather.hourly,
                         self.config,
                         dt_util.now(),
                         current_indoor_temp=self._get_indoor_temp(),
@@ -10730,7 +9516,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
             # Issue #1436 audit: the briefing send is a planning step (it may have re-classified and re-applied the day
             # above); the plan is brought up to date here, and the text below only reads it.
-            self._timeline_shadow_run("briefing")
+            self.timeline.run("briefing")
 
             # Generate briefing text and track which suggestions were sent
             suggestions = self.learning.generate_suggestion_msgs()
@@ -10824,16 +9610,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """Whether someone came home during a high-cost period (Issue #1984; created on first use)."""
         arrivals = self.__dict__.setdefault("_peak_arrival", PeakArrival())
         return arrivals if isinstance(arrivals, PeakArrival) else PeakArrival()
-
-    def _outdoor_forecast_at(self, when: datetime) -> float | None:
-        """Outdoor temperature expected at ``when`` (Issue #1517): the hourly forecast there when it reaches that
-        far, else the current reading; ``None`` when neither is known.
-
-        Occupant view: a lead time (the TOU bank) allows for the house drifting toward the outdoor temperature of
-        the moment the period starts, not this minute's.
-        """
-        forecast, _method = _interpolate_hourly_outdoor_temp(getattr(self, "_hourly_forecast_temps", None), when)
-        return forecast if forecast is not None else self._last_outdoor_temp
 
     def _thermostat_target_temp_step(self) -> Any:
         """The thermostat's advertised ``target_temp_step`` (raw; None when it advertises none or is unreadable)."""
@@ -11178,7 +9954,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """
         _band_timestamps = []
         for _fc_entry in (
-            hourly_forecast_override if hourly_forecast_override is not None else self._hourly_forecast_temps
+            hourly_forecast_override if hourly_forecast_override is not None else self.weather.hourly
         ) or []:
             _dt_str = _fc_entry.get("datetime") or _fc_entry.get("time")
             if not _dt_str:
@@ -12370,7 +11146,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._last_violation_check = None
         self._outdoor_temp_history.clear()
         self._indoor_temp_history.clear()
-        self._observed_extreme_warned = set()  # Issue #1015: new day, new warning latch
+        self.weather.new_day()
         # Issue #1337: the hourly forecast is not cleared here. The refetch below replaces it, and if the
         # weather service is down it keeps the still-future hours instead of dropping them at midnight.
         # Issue #540: the soft-start peak is read live from the buffer cleared above (Issue #1443),
@@ -12380,7 +11156,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # cycle — otherwise outdoor-temp interpolation has nothing to interpolate
         # against for up to ~30 min after every midnight reset, degrading nightly
         # to the raw (pre-Issue #511) weather attribute with a WARNING each time.
-        await self._refresh_hourly_forecast()
+        await self.weather.async_refresh_hourly()
 
         # Reset pre-cool state for the new day -- except a pre-cool decided for the night now starting (Issue #1378).
         # Its trigger is usually after midnight (wake - 4 h); cancelling it here and re-deciding on the new day's
@@ -15316,7 +14092,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Without a window step the plan has no window advice today, so no branch below may invite the occupant to
         # open up. No timeline at all (a partially built coordinator, the first moments before a classification):
         # the previous computation stays as the degraded path.
-        _tl = self._surface_timeline(live=False)
+        _tl = self.timeline.shown(live=False)
         timeline_mode = _tl is not None
         if _tl is not None:
             _got = window_card_text(
@@ -15584,7 +14360,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         self._event_log.append(entry)
         self._event_log = _prune_event_log(self._event_log, _now)
-        self._timeline_note_event(event_type)
+        self.timeline.note_event(event_type)
         # Issue #1128: CA's declared lifecycle words feed promise 4 (and promise 7's exclusions).
         self.watch.record_event(_now, event_type, data)
 
@@ -16258,7 +15034,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         the plan said, the same meaning as the strip's faded part. Empty (key absent) with no timeline; never raises.
         """
         try:
-            tl = self._surface_timeline()  # a chart row is written mid-cycle: never build the plan here
+            tl = self.timeline.shown()  # a chart row is written mid-cycle: never build the plan here
             if tl is None:
                 return {}
             return {"windows_planned": bool(planned_windows_open(tl, dt_util.now()))}
@@ -16913,7 +15689,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 (_takeover[0], i18n.Msg("status.next_automation.heat_source_takeover", other=_takeover[1]))
             )
 
-        _tl = self._surface_timeline()
+        _tl = self.timeline.shown()
         if _tl is not None:
             timeline_candidates: list[tuple[datetime, i18n.Msg | str]] = list(_bank_cand)
             _unit_na = self.config.get("temp_unit", "fahrenheit")
@@ -17169,7 +15945,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 "forecast_windows_recommended": bool(c.forecast_windows_recommended) if c else None,
                 "day_type": c.day_type if c else None,
             }
-            tl = self._surface_timeline()
+            tl = self.timeline.shown()
             today = dt_util.now().date()
             periods = (
                 [(a, b) for a, b in timeline_windows(tl, today).periods if a is not None] if tl is not None else []
@@ -17197,7 +15973,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         base = self._tomorrow_classification_plan()
         if base is None:
             return None
-        tl = self._surface_timeline()
+        tl = self.timeline.shown()
         if tl is None:
             return base
         tomorrow = (dt_util.now() + timedelta(days=1)).date()
@@ -17378,9 +16154,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Forecast Outdoor/activity bars aren't stuck at the weather integration's
             # short hourly horizon (met.no: 48h) — see _build_extended_hourly_forecast()
             # for the synthesis details and its own INFO-level summary logging.
-            _extended_forecast = _build_extended_hourly_forecast(
-                self._hourly_forecast_temps, getattr(self, "_daily_forecast_full", None), now, unit
-            )
+            _extended_forecast = _build_extended_hourly_forecast(self.weather.hourly, self.weather.daily, now, unit)
             _raw_band = self._build_target_band_for(
                 now, self.control_thermal_model(thermal_model), hourly_forecast_override=_extended_forecast
             )
@@ -17610,7 +16384,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _plan_spans: list[dict] | None = None
         if not is_historical:
             try:
-                _plan_tl = self._surface_timeline()  # never build the plan from a chart read
+                _plan_tl = self.timeline.shown()  # never build the plan from a chart read
                 _plan_spans = strip_spans(_plan_tl, now) if _plan_tl is not None else None
             except Exception:  # noqa: BLE001 - the chart never fails on the plan; it falls back to the walk
                 _LOGGER.debug("chart: plan strips unavailable", exc_info=True)
@@ -17650,9 +16424,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             try:
                 _ws = self.hass.states.get(self.config.get("weather_entity") or "")
                 _wind_unit = _ws.attributes.get("wind_speed_unit") if _ws is not None else None
-                _hf = _build_outdoor_humidity_feelslike_forecast(
-                    getattr(self, "_hourly_forecast_temps", None), now, _wind_unit
-                )
+                _hf = _build_outdoor_humidity_feelslike_forecast(self.weather.hourly, now, _wind_unit)
                 if _hf is not None:
                     _humidity_forecast = {
                         "outdoor_humidity_forecast": _hf[0],
@@ -18079,9 +16851,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "occupancy_away_timer_pending": self._occupancy_away_timer_cancel is not None,
             "unit": unit,
             # Issue #1015: weather-provider unit check (None until the provider reports a unit)
-            "unit_mismatch": (getattr(self, "_weather_unit_info", None) or {}).get("unit_mismatch"),
-            "provider_unit": (getattr(self, "_weather_unit_info", None) or {}).get("provider_unit"),
-            "configured_unit": (getattr(self, "_weather_unit_info", None) or {}).get("configured_unit"),
+            "unit_mismatch": (self.weather.unit_info or {}).get("unit_mismatch"),
+            "provider_unit": (self.weather.unit_info or {}).get("provider_unit"),
+            "configured_unit": (self.weather.unit_info or {}).get("configured_unit"),
             # Issues #1020/#1021: HA system unit and temperature-sensor unit checks
             "ha_system_unit": (getattr(self, "_unit_check_info", None) or {}).get("ha_system_unit"),
             "ha_unit_mismatch": (getattr(self, "_unit_check_info", None) or {}).get("ha_unit_mismatch"),
@@ -18099,7 +16871,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 "own_path": getattr(self, "_control_path", None) is not None,
             },
             # Issue #1230 R3a: the operation timeline (shadow, debug only: nothing reads it for a decision or display).
-            "operation_timeline": self.timeline_debug(),
+            "operation_timeline": self.timeline.debug(),
             # Issue #1730 phase 4: what Climate Advisor costs Home Assistant (debug only; measurement, no behaviour).
             "performance": self.performance_debug(),
             "startup_coalesce_active": self._startup_coalesce_active,
@@ -19801,61 +18573,8 @@ def _synthesize_hourly_day(high: float, low: float, day_date: date, hours: range
     return result
 
 
-def _parse_forecast_entries(hourly_forecast: list[dict] | None) -> list[tuple[datetime, float]]:
-    """Extract raw (datetime, temperature) pairs from hourly forecast entries.
-
-    Shared field-extraction/validation used by every function that reads
-    self._hourly_forecast_temps, so entry-shape parsing (datetime/time key
-    fallback, temperature/temp key fallback, ISO parse failure handling) only
-    needs to be correct in one place. Timestamps are returned exactly as
-    parsed (naive or aware, in original order) — callers apply their own
-    timezone normalization, since existing callers intentionally differ in
-    how they treat naive timestamps (UTC-anchored delta comparison vs.
-    local-display formatting).
-    """
-    if not hourly_forecast:
-        return []
-    result: list[tuple[datetime, float]] = []
-    for entry in hourly_forecast:
-        dt_str = entry.get("datetime") or entry.get("time")
-        temp = entry.get("temperature") if entry.get("temperature") is not None else entry.get("temp")
-        if dt_str is None or temp is None:
-            continue
-        try:
-            dt_obj = datetime.fromisoformat(dt_str)
-            result.append((dt_obj, float(temp)))
-        except ValueError, TypeError:
-            continue
-    return result
-
-
 # The raw calendar date of a daily forecast entry (#190, #1337); one definition, in forecast_source (Issue #1860).
 _daily_entry_date = forecast_source.daily_entry_date
-
-
-def _unexpired_hourly_forecast(hourly_forecast: list[dict] | None, now: datetime) -> list[dict]:
-    """The entries of a kept hourly forecast that still cover now or later (Issue #1337).
-
-    One entry up to an hour old is kept so outdoor interpolation still has a point on each
-    side of now. Entries without a parseable time and temperature are dropped. A naive
-    timestamp is read as local time, like the chart's forecast series does.
-    """
-    if not hourly_forecast:
-        return []
-    cutoff = now - timedelta(hours=1)
-    kept: list[dict] = []
-    for entry in hourly_forecast:
-        if not _parse_forecast_entries([entry]):
-            continue
-        raw_dt: Any = entry.get("datetime") or entry.get("time")
-        dt_obj = datetime.fromisoformat(raw_dt)
-        if dt_obj.tzinfo is None:
-            dt_obj = dt_obj.replace(tzinfo=now.tzinfo)
-        if now.tzinfo is None:
-            dt_obj = dt_obj.replace(tzinfo=None)
-        if dt_obj >= cutoff:
-            kept.append(entry)
-    return kept
 
 
 _DAILY_FORECAST_MIN_SPACING_HOURS: Final = 20
@@ -19874,7 +18593,7 @@ def _build_extended_hourly_forecast(
     left the chart's Target Band/Predicted Indoor/Forecast Outdoor/activity bars
     stuck at ~2 days regardless of the selected chart range. This function builds
     a longer list for chart rendering only — callers must NOT assign the result
-    back onto ``self._hourly_forecast_temps`` or the automation engine's copy;
+    back onto ``self.weather.hourly`` or the automation engine's copy;
     real HVAC control must never see low-confidence multi-day extrapolation.
 
     For each day covered by ``daily_forecast`` beyond the last local calendar
@@ -19891,7 +18610,7 @@ def _build_extended_hourly_forecast(
       encodes the provider's intended calendar day in the date component
       itself. Their date is read via the raw ``.date()`` on the parsed
       datetime — explicitly NOT ``dt_util.as_local()`` — exactly as
-      ``_get_forecast()`` already does. Converting via ``as_local()`` here
+      ``WeatherLive`` already does. Converting via ``as_local()`` here
       would shift the date backward a day in negative-UTC-offset zones and
       silently reintroduce Issue #190.
 
@@ -20110,7 +18829,7 @@ def _build_outdoor_humidity_feelslike_forecast(
 ) -> tuple[list[dict], list[dict]] | None:
     """Future (ts > now) outdoor humidity and feels-like points from the REAL hourly forecast (Issue #1414).
 
-    CHART DISPLAY ONLY. ``hourly_forecast`` is ``_hourly_forecast_temps`` (temperature already internal F; provider
+    CHART DISPLAY ONLY. ``hourly_forecast`` is ``weather.hourly`` (temperature already internal F; provider
     fields such as ``humidity`` / ``wind_speed`` kept as the weather entity reports them, wind in the entity's
     ``wind_speed_unit``). Returns ``(humidity, feelslike_f)`` as ``[{"ts", "value"}]`` lists, or None when no future
     entry carries a humidity (the provider does not forecast it: both lists are then left out of the payload).
@@ -20158,90 +18877,6 @@ def _build_outdoor_humidity_feelslike_forecast(
     humidity.sort(key=lambda x: x["ts"])
     feels.sort(key=lambda x: x["ts"])
     return humidity, feels
-
-
-def _extract_current_hour_forecast_temp(
-    hourly_forecast: list[dict] | None,
-    now: datetime,
-) -> float | None:
-    """Return the forecast temp for the entry nearest to now, within ±2 hours.
-
-    HA's hourly forecast returns entries starting at the next full hour, so
-    exact hour matching would never find the current hour. Instead, find the
-    entry with minimum absolute time delta to now.
-    """
-    entries = _parse_forecast_entries(hourly_forecast)
-    if not entries:
-        return None
-    now_utc = now.replace(tzinfo=UTC) if now.tzinfo is None else now.astimezone(UTC)
-    best_temp: float | None = None
-    best_delta: float = float("inf")
-    for dt_obj, temp in entries:
-        entry_utc = dt_obj.replace(tzinfo=UTC) if dt_obj.tzinfo is None else dt_obj.astimezone(UTC)
-        delta = abs((entry_utc - now_utc).total_seconds())
-        if delta < best_delta and delta <= 7200:
-            best_delta = delta
-            best_temp = round(temp, 1)
-    return best_temp
-
-
-def _interpolate_hourly_outdoor_temp(
-    hourly_forecast: list[dict] | None,
-    now: datetime,
-) -> tuple[float | None, str]:
-    """Estimate current outdoor temp by linearly interpolating between the two
-    hourly forecast entries bracketing `now`.
-
-    HA's hourly forecast returns entries starting at the next full hour, so a
-    single reading nearest to `now` (as _extract_current_hour_forecast_temp
-    does) can be up to ~59 minutes out of phase with where outdoor temp
-    actually is within that hour. Interpolating between the two bracketing
-    entries estimates the current position along that trajectory instead.
-
-    Returns (temp, method):
-      "interpolated": now falls between two usable entries — true linear interpolation.
-      "edge-nearest": now is within 2h before the first entry or after the last —
-          clamped to that single edge value (mirrors the ±2h tolerance already
-          used by _extract_current_hour_forecast_temp).
-      "unavailable": empty/unparseable forecast, or now is outside the ±2h edge
-          tolerance on both ends — caller must fall back.
-
-    All comparisons use absolute UTC time deltas, never wall-clock hour
-    arithmetic, so this is safe across DST transitions.
-    """
-    entries = _parse_forecast_entries(hourly_forecast)
-    if not entries:
-        return None, "unavailable"
-
-    def _to_utc(dt_obj: datetime) -> datetime:
-        return dt_obj.replace(tzinfo=UTC) if dt_obj.tzinfo is None else dt_obj.astimezone(UTC)
-
-    now_utc = _to_utc(now)
-    normalized = sorted(((_to_utc(dt_obj), temp) for dt_obj, temp in entries), key=lambda pair: pair[0])
-
-    first_dt, first_temp = normalized[0]
-    last_dt, last_temp = normalized[-1]
-
-    if now_utc <= first_dt:
-        if (first_dt - now_utc).total_seconds() <= 7200:
-            return round(first_temp, 1), "edge-nearest"
-        return None, "unavailable"
-
-    if now_utc >= last_dt:
-        if (now_utc - last_dt).total_seconds() <= 7200:
-            return round(last_temp, 1), "edge-nearest"
-        return None, "unavailable"
-
-    for (dt_before, temp_before), (dt_after, temp_after) in zip(normalized, normalized[1:], strict=False):
-        if dt_before <= now_utc <= dt_after:
-            span = (dt_after - dt_before).total_seconds()
-            if span <= 0:
-                return round(temp_before, 1), "edge-nearest"
-            fraction = (now_utc - dt_before).total_seconds() / span
-            interpolated = temp_before + (temp_after - temp_before) * fraction
-            return round(interpolated, 1), "interpolated"
-
-    return None, "unavailable"
 
 
 def _derive_predicted_setpoint(

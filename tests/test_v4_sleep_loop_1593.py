@@ -844,9 +844,9 @@ class TestCoordinatorWiring:
         }
         assert {"live_sleep_loop", "with_armed_band"} <= calls
         assert "RemoteLoopEmulator" not in ast.unparse(meth["_shadow_cycle_impl"])  # never an unseeded loop
-        coordinator = ast.parse((src.parent / "coordinator.py").read_text())
-        night = ast.unparse(next(n for n in ast.walk(coordinator) if getattr(n, "name", "") == "_timeline_night_plan"))
-        assert "self.v4.night_loop_now" in night
+        timeline = ast.parse((src.parent / "timeline_live.py").read_text())
+        night = ast.unparse(next(n for n in ast.walk(timeline) if getattr(n, "name", "") == "_plan_night"))
+        assert "self.host.v4.night_loop_now" in night
         eng = _FakeEngine(offset=2.0, context="sleep")
         emu = _live_loop(self._v4([], eng))
         assert _call(emu, 66.5) == (68.0, 72.0)

@@ -515,9 +515,9 @@ class TestNightStrategy:
         coord = object.__new__(coord_mod.ClimateAdvisorCoordinator)
         coord.config = {"temp_unit": "fahrenheit"}
         coord.hass = None
-        coord._timeline_night = {"strategy": ns.plan_night(warm_night()), "reason": "ok"}
+        coord.timeline._night = {"strategy": ns.plan_night(warm_night()), "reason": "ok"}
         coord._humid_blocking_dp = lambda now=None: 66.9
-        body, reason = coord.night_strategy_payload()
+        body, reason = coord.timeline.night_payload()
         assert reason == "ok"
         assert not any(ns._SPECS[o["key"]].windows for o in body["options"])
 
@@ -975,8 +975,8 @@ class TestNoFanStartPromisedIntoHumidAir:
         from custom_components.climate_advisor.operation_timeline import StepKind
 
         def _starts(session: FakeHassSession) -> list:
-            session.coordinator._timeline_shadow_run("cycle")
-            tl = session.coordinator._surface_timeline()
+            session.coordinator.timeline.run("cycle")
+            tl = session.coordinator.timeline.shown()
             assert tl is not None
             return [s for s in tl.steps if s.kind == StepKind.NAT_VENT_START]
 

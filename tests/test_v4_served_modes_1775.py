@@ -228,7 +228,7 @@ class TestRunFitWiring:
         v4.fit_lock = lambda: lock
         stub._process_job = process_job
         stub._executor_job = AsyncMock()
-        stub._chart_log.raw_entries.return_value = []
+        stub.chart.log.raw_entries.return_value = []
         stub.config = {}
         v4._equipment_modes = lambda: ["heat"]
         asyncio.run(v4._run_fit("nightly"))

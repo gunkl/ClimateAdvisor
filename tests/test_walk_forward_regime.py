@@ -1,13 +1,13 @@
 """Tests for Issue #802's forward regime walk: _compute_day_hvac_modes() (the extracted
-per-day classifier) and _walk_forward_regime() (the coupled nat-vent gate/exit +
+per-day classifier) and walk_forward_regime() (the coupled nat-vent gate/exit +
 ceiling-guard escalation forward walk that replaced the old standalone temperature-
-inequality heuristic in _compute_predicted_activity()).
+inequality heuristic in compute_predicted_activity()).
 
 All temperature values here are raw (internal Fahrenheit) — matching how
 decide_nat_vent_gate()/decide_nat_vent_exit()/decide_ode_ceiling_guard() are used
 elsewhere in production (see _compute_next_automation_action()'s own nat-vent-start
 prediction, Issue #528), and how this plan's own investigation found the pre-existing
-_compute_effective_target_forward()/_compute_predicted_activity() call site was
+compute_effective_target_forward()/compute_predicted_activity() call site was
 incorrectly mixing display-unit-converted band values with raw config thresholds.
 """
 
@@ -20,6 +20,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from custom_components.climate_advisor import chart_data
 from custom_components.climate_advisor.observations_live import ObservationsLive  # noqa: E402
 
 if "homeassistant" not in sys.modules:
@@ -124,7 +125,7 @@ class TestComputeDayHvacModesExtraction:
 
 
 # ===========================================================================
-# _walk_forward_regime()
+# walk_forward_regime()
 # ===========================================================================
 
 
@@ -133,14 +134,13 @@ class TestWalkForwardRegimeExitReasons:
     via the REAL decide_nat_vent_exit() — not a reimplemented approximation."""
 
     def test_comfort_floor_exit(self) -> None:
-        mod = _mod()
         ts1, ts2 = _ts(12), _ts(13)
         day_modes = {date(2026, 7, 13): "off"}
         band = _band([(ts1, 68.0, 76.0), (ts2, 68.0, 76.0)])
         predicted_indoor = _series([(ts1, 74.0), (ts2, 68.0)])  # ts2 hits the daytime floor
         forecast_outdoor = _series([(ts1, 65.0), (ts2, 65.0)])
 
-        result = mod._walk_forward_regime(
+        result = chart_data.walk_forward_regime(
             day_modes,
             predicted_indoor,
             forecast_outdoor,
@@ -157,14 +157,13 @@ class TestWalkForwardRegimeExitReasons:
         assert result[ts2]["nat_vent_active"] is False
 
     def test_away_ceiling_exit(self) -> None:
-        mod = _mod()
         ts1, ts2 = _ts(12), _ts(13)
         day_modes = {date(2026, 7, 13): "off"}
         band = _band([(ts1, 68.0, 76.0), (ts2, 68.0, 76.0)])
         predicted_indoor = _series([(ts1, 70.0), (ts2, 76.0)])  # ts2 hits comfort_cool
         forecast_outdoor = _series([(ts1, 60.0), (ts2, 60.0)])
 
-        result = mod._walk_forward_regime(
+        result = chart_data.walk_forward_regime(
             day_modes,
             predicted_indoor,
             forecast_outdoor,
@@ -181,14 +180,13 @@ class TestWalkForwardRegimeExitReasons:
         assert result[ts2]["nat_vent_active"] is False
 
     def test_outdoor_rise_exit(self) -> None:
-        mod = _mod()
         ts1, ts2 = _ts(12), _ts(13)
         day_modes = {date(2026, 7, 13): "off"}
         band = _band([(ts1, 68.0, 76.0), (ts2, 68.0, 76.0)])
         predicted_indoor = _series([(ts1, 70.0), (ts2, 70.0)])
         forecast_outdoor = _series([(ts1, 60.0), (ts2, 71.0)])  # ts2: outdoor >= indoor
 
-        result = mod._walk_forward_regime(
+        result = chart_data.walk_forward_regime(
             day_modes,
             predicted_indoor,
             forecast_outdoor,
@@ -205,7 +203,6 @@ class TestWalkForwardRegimeExitReasons:
         assert result[ts2]["nat_vent_active"] is False
 
     def test_ceiling_threshold_exit(self) -> None:
-        mod = _mod()
         ts1, ts2 = _ts(12), _ts(13)
         day_modes = {date(2026, 7, 13): "off"}
         band = _band([(ts1, 68.0, 76.0), (ts2, 68.0, 76.0)])
@@ -214,7 +211,7 @@ class TestWalkForwardRegimeExitReasons:
         # and outdoor(80) < indoor(82) so OUTDOOR_RISE does not pre-empt it.
         forecast_outdoor = _series([(ts1, 65.0), (ts2, 80.0)])
 
-        result = mod._walk_forward_regime(
+        result = chart_data.walk_forward_regime(
             day_modes,
             predicted_indoor,
             forecast_outdoor,
@@ -231,14 +228,13 @@ class TestWalkForwardRegimeExitReasons:
         assert result[ts2]["nat_vent_active"] is False
 
     def test_manual_override_conflict_exit(self) -> None:
-        mod = _mod()
         ts1 = _ts(12)
         day_modes = {date(2026, 7, 13): "off"}
         band = _band([(ts1, 68.0, 76.0)])
         predicted_indoor = _series([(ts1, 72.0)])
         forecast_outdoor = _series([(ts1, 60.0)])
 
-        result = mod._walk_forward_regime(
+        result = chart_data.walk_forward_regime(
             day_modes,
             predicted_indoor,
             forecast_outdoor,
@@ -271,7 +267,6 @@ class TestWalkForwardRegimeReentry:
         covers "reactivation after an exit", just after a real "got too hot" event
         has actually happened first.
         """
-        mod = _mod()
         ts1, ts2, ts_breach, ts_recover = _ts(12), _ts(13), _ts(14), _ts(15)
         day_modes = {date(2026, 7, 13): "off"}
         band = _band([(ts1, 68.0, 76.0), (ts2, 68.0, 76.0), (ts_breach, 68.0, 76.0), (ts_recover, 68.0, 76.0)])
@@ -285,7 +280,7 @@ class TestWalkForwardRegimeReentry:
             ]
         )
 
-        result = mod._walk_forward_regime(
+        result = chart_data.walk_forward_regime(
             day_modes,
             predicted_indoor,
             forecast_outdoor,
@@ -313,14 +308,13 @@ class TestWalkForwardRegimeDayModeBoundary:
         outdoor/indoor gap) producing nat_vent_active=False purely because the day's
         mode is 'heat'. 'cool' (Hot) days are covered separately below -- they now DO
         evaluate nat-vent (that was the whole point of this fix)."""
-        mod = _mod()
         ts1 = _ts(12)
         day_modes = {date(2026, 7, 13): "heat"}
         band = _band([(ts1, 68.0, 76.0)])
         predicted_indoor = _series([(ts1, 74.0)])
         forecast_outdoor = _series([(ts1, 60.0)])  # would satisfy the gate on an off day
 
-        result = mod._walk_forward_regime(
+        result = chart_data.walk_forward_regime(
             day_modes,
             predicted_indoor,
             forecast_outdoor,
@@ -342,7 +336,6 @@ class TestWalkForwardRegimeDayModeBoundary:
         hardcoded False before this fix) -- outdoor here is cool enough to activate,
         proving the day-boundary switch correctly carries into a 'cool' day's own gate
         evaluation rather than silently disabling it."""
-        mod = _mod()
         ts_day1 = _ts(20)  # 20:00 on day 1
         ts_day2 = _ts(6, day_offset=1)  # 06:00 on day 2
         day_modes = {date(2026, 7, 13): "off", date(2026, 7, 14): "cool"}
@@ -350,7 +343,7 @@ class TestWalkForwardRegimeDayModeBoundary:
         predicted_indoor = _series([(ts_day1, 70.0), (ts_day2, 74.0)])
         forecast_outdoor = _series([(ts_day1, 60.0), (ts_day2, 60.0)])
 
-        result = mod._walk_forward_regime(
+        result = chart_data.walk_forward_regime(
             day_modes,
             predicted_indoor,
             forecast_outdoor,
@@ -374,28 +367,26 @@ class TestWalkForwardRegimeHotDayNatVent:
     previously hard-coded to nat_vent_active=False for the entire day."""
 
     def test_hot_day_activates_overnight_when_cool_enough(self) -> None:
-        mod = _mod()
         ts1 = _ts(23)  # cool enough overnight
         day_modes = {date(2026, 7, 13): "cool"}
         band = _band([(ts1, 68.0, 76.0)])
         predicted_indoor = _series([(ts1, 76.0)])
         forecast_outdoor = _series([(ts1, 70.0)])  # < comfort_cool(76) - hysteresis(1)
 
-        result = mod._walk_forward_regime(
+        result = chart_data.walk_forward_regime(
             day_modes, predicted_indoor, forecast_outdoor, band, _BASE_CONFIG, "home", None, False, None, None, False
         )
         assert result[ts1]["nat_vent_active"] is True
         assert result[ts1]["hvac_mode"] == "cool"
 
     def test_hot_day_midday_stays_inactive(self) -> None:
-        mod = _mod()
         ts1 = _ts(13)
         day_modes = {date(2026, 7, 13): "cool"}
         band = _band([(ts1, 68.0, 76.0)])
         predicted_indoor = _series([(ts1, 76.0)])
         forecast_outdoor = _series([(ts1, 90.0)])  # far above comfort_cool + nat_vent_delta
 
-        result = mod._walk_forward_regime(
+        result = chart_data.walk_forward_regime(
             day_modes, predicted_indoor, forecast_outdoor, band, _BASE_CONFIG, "home", None, False, None, None, False
         )
         assert result[ts1]["nat_vent_active"] is False
@@ -406,7 +397,6 @@ class TestWalkForwardRegimeHotDayNatVent:
         suppress a later same-day reactivation the way an 'off' day's escalated_to_cool
         would -- a Hot day's morning window and evening reopen are two independent
         opportunities."""
-        mod = _mod()
         ts_morning, ts_midday, ts_evening = _ts(7), _ts(13), _ts(20)
         day_modes = {date(2026, 7, 13): "cool"}
         band = _band([(ts_morning, 68.0, 76.0), (ts_midday, 68.0, 76.0), (ts_evening, 68.0, 76.0)])
@@ -419,7 +409,7 @@ class TestWalkForwardRegimeHotDayNatVent:
             ]
         )
 
-        result = mod._walk_forward_regime(
+        result = chart_data.walk_forward_regime(
             day_modes, predicted_indoor, forecast_outdoor, band, _BASE_CONFIG, "home", None, False, None, None, False
         )
         assert result[ts_morning]["nat_vent_active"] is True
@@ -437,7 +427,6 @@ class TestWalkForwardRegimeHotDayNatVent:
         day is comfort_cool, not the (possibly pre-cool-banked) predicted_indoor curve.
         Outdoor here sits between the banked curve's implied threshold and comfort_cool's
         -- only correct if comfort_cool is really what's being compared."""
-        mod = _mod()
         ts1 = _ts(23)
         day_modes = {date(2026, 7, 13): "cool"}
         band = _band([(ts1, 64.0, 70.0)])
@@ -448,7 +437,7 @@ class TestWalkForwardRegimeHotDayNatVent:
         # gate compares against comfort_cool, not the banked 70.0 curve value.
         forecast_outdoor = _series([(ts1, 72.0)])
 
-        result = mod._walk_forward_regime(
+        result = chart_data.walk_forward_regime(
             day_modes, predicted_indoor, forecast_outdoor, band, _BASE_CONFIG, "home", None, False, None, None, False
         )
         assert result[ts1]["nat_vent_active"] is True, (
@@ -460,13 +449,12 @@ class TestWalkForwardRegimeHotDayNatVent:
     def test_cross_check_walk_forward_agrees_with_compute_nat_vent_plan(self) -> None:
         """Issue #878-followup DRY cross-check: reusing the exact live production curve
         from the plan's Context table, compute_nat_vent_plan() (Fix D) and
-        _walk_forward_regime() (Fix E) must agree on the reopen hour (23:00), not one at
+        walk_forward_regime() (Fix E) must agree on the reopen hour (23:00), not one at
         23:00 and the other at 02:00. This is the regression guard for the gap the DRY
         re-check found -- a future edit could silently reintroduce the divergence by
         changing one call site's `indoor` substitution without the other."""
         from custom_components.climate_advisor.nat_vent_plan import compute_nat_vent_plan
 
-        mod = _mod()
         config = dict(_BASE_CONFIG)
         config["comfort_cool"] = 74.0
         config["natural_vent_delta"] = 3.0
@@ -486,12 +474,12 @@ class TestWalkForwardRegimeHotDayNatVent:
         band = _band([(ts, 64.0, 72.0) for ts, _o, _i in curve])
         day_modes = {date(2026, 9, 8): "cool", date(2026, 9, 9): "cool"}
 
-        walk_result = mod._walk_forward_regime(
+        walk_result = chart_data.walk_forward_regime(
             day_modes, predicted_indoor, predicted_outdoor, band, config, "home", None, False, None, None, False
         )
         walk_reopen_ts = next((ts for ts, r in walk_result.items() if r["nat_vent_active"]), None)
         assert walk_reopen_ts == "2026-09-08T23:00:00", (
-            f"_walk_forward_regime() reopened at {walk_reopen_ts}, expected 23:00"
+            f"walk_forward_regime() reopened at {walk_reopen_ts}, expected 23:00"
         )
 
         plan_result = compute_nat_vent_plan(
@@ -508,11 +496,11 @@ class TestWalkForwardRegimeHotDayNatVent:
         assert plan_result["evening_open_time"] is not None
         assert plan_result["evening_open_time"].isoformat().startswith("2026-09-08T23:00:00"), (
             f"compute_nat_vent_plan() reopened at {plan_result['evening_open_time']}, expected 23:00 -- "
-            "must match _walk_forward_regime()'s own reopen hour asserted above"
+            "must match walk_forward_regime()'s own reopen hour asserted above"
         )
 
     def test_cross_check_agrees_on_pre_peak_dip_not_spurious_early_reopen(self) -> None:
-        """Issue #948 (Root Cause 2): _walk_forward_regime()'s hourly
+        """Issue #948 (Root Cause 2): walk_forward_regime()'s hourly
         decide_nat_vent_gate() reactivation check has no concept of "has today's
         ceiling already been breached before this hour" -- the exact same missing
         guard as compute_nat_vent_plan()'s evening_open_time (see
@@ -539,17 +527,16 @@ class TestWalkForwardRegimeHotDayNatVent:
           18:00 outdoor=60 -- genuine post-peak decline -- the correct reopen hour,
                               now that a real breach has actually occurred.
 
-        Both the current buggy _walk_forward_regime() and the current buggy
+        Both the current buggy walk_forward_regime() and the current buggy
         compute_nat_vent_plan() agree with EACH OTHER at 10:00 (the spurious pre-
         peak dip) -- mutual agreement alone does not prove correctness, which is
         exactly why this test asserts against the objectively correct reopen hour
         (18:00), not just cross-agreement. This FAILS against current code on both
-        sides: _walk_forward_regime() reactivates at 10:00, and
+        sides: walk_forward_regime() reactivates at 10:00, and
         compute_nat_vent_plan()'s evening_open_time also lands at 10:00.
         """
         from custom_components.climate_advisor.nat_vent_plan import compute_nat_vent_plan
 
-        mod = _mod()
         config = dict(_BASE_CONFIG)
         config["comfort_cool"] = 76.0
         config["natural_vent_delta"] = 3.0
@@ -567,7 +554,7 @@ class TestWalkForwardRegimeHotDayNatVent:
         # Real indoor curve pinned low (70F) -- the "low overnight indoor" the close
         # condition exploits; the gate's own reactivation check substitutes
         # comfort_cool for a "cool" day regardless of this curve (see
-        # _walk_forward_regime()'s docstring), which is exactly what lets the close
+        # walk_forward_regime()'s docstring), which is exactly what lets the close
         # and the reactivation check disagree about what "hot enough" means.
         predicted_indoor = _series(
             [(ts_close, 70.0), (ts_dip, 70.0), (ts_breach, 70.0), (ts_still_hot, 70.0), (ts_reopen, 70.0)]
@@ -576,12 +563,12 @@ class TestWalkForwardRegimeHotDayNatVent:
             [(ts_close, 71.0), (ts_dip, 65.0), (ts_breach, 90.0), (ts_still_hot, 85.0), (ts_reopen, 60.0)]
         )
 
-        walk_result = mod._walk_forward_regime(
+        walk_result = chart_data.walk_forward_regime(
             day_modes, predicted_indoor, forecast_outdoor, band, config, "home", None, False, None, None, True
         )
         walk_reopen_ts = next((ts for ts, r in walk_result.items() if r["nat_vent_active"]), None)
         assert walk_reopen_ts == ts_reopen, (
-            f"_walk_forward_regime() reactivated at {walk_reopen_ts}, expected the genuine post-breach"
+            f"walk_forward_regime() reactivated at {walk_reopen_ts}, expected the genuine post-breach"
             f" reopen at {ts_reopen} -- {ts_dip} is the pre-peak-dip bug (Issue #948): outdoor never"
             " actually exceeded comfort_cool (76) by that hour, so reopening there has no real"
             " 'got too hot' event behind it."
@@ -597,7 +584,7 @@ class TestWalkForwardRegimeHotDayNatVent:
         assert plan_result["evening_open_time"] is not None
         assert plan_result["evening_open_time"].isoformat().startswith(ts_reopen), (
             f"compute_nat_vent_plan() reopened at {plan_result['evening_open_time']}, expected"
-            f" {ts_reopen} -- must match _walk_forward_regime()'s own (corrected) reopen hour"
+            f" {ts_reopen} -- must match walk_forward_regime()'s own (corrected) reopen hour"
             " asserted above, not the pre-peak dip at 10:00."
         )
 
@@ -608,7 +595,6 @@ class TestWalkForwardRegimeCeilingGuardEscalation:
     the guard's DORMANT outcome."""
 
     def test_escalation_fires_within_lead_time_and_not_before(self) -> None:
-        mod = _mod()
         ts1 = _ts(10)  # 3h before the breach
         ts2 = _ts(12)  # 1h before the breach
         ts_breach = _ts(13)
@@ -620,7 +606,7 @@ class TestWalkForwardRegimeCeilingGuardEscalation:
         forecast_outdoor = _series([(ts1, 75.0), (ts2, 75.0)])
         thermal_model = {"k_passive": -1.0, "confidence_k_passive": "high"}
 
-        result = mod._walk_forward_regime(
+        result = chart_data.walk_forward_regime(
             day_modes,
             predicted_indoor,
             forecast_outdoor,
@@ -644,7 +630,6 @@ class TestWalkForwardRegimeCeilingGuardEscalation:
         """Issue #1142 D7 (chart twin of the runtime rule): with the thermostat blower ventilating, the thermostat is
         held Off, so the chart must not draw the ODE guard escalating to cool even once indoor passes the ceiling.
         (The whole-house fan already skipped the guard.)"""
-        mod = _mod()
         ts1 = _ts(12)
         ts_breach = _ts(14)
         day_modes = {date(2026, 7, 13): "off"}
@@ -653,7 +638,7 @@ class TestWalkForwardRegimeCeilingGuardEscalation:
         forecast_outdoor = _series([(ts1, 70.0)])  # outdoor still below indoor: the session keeps running
         thermal_model = {"k_passive": -1.0, "confidence_k_passive": "high"}
 
-        result = mod._walk_forward_regime(
+        result = chart_data.walk_forward_regime(
             day_modes,
             predicted_indoor,
             forecast_outdoor,
@@ -672,7 +657,6 @@ class TestWalkForwardRegimeCeilingGuardEscalation:
         """Same breach shape as above, but nat-vent is genuinely active and dormant
         (outdoor <= indoor <= ceiling_threshold) at the evaluated hour -> no escalation,
         even though a breach exists later in the predicted curve."""
-        mod = _mod()
         ts1 = _ts(12)
         ts_breach = _ts(14)
         day_modes = {date(2026, 7, 13): "off"}
@@ -681,7 +665,7 @@ class TestWalkForwardRegimeCeilingGuardEscalation:
         forecast_outdoor = _series([(ts1, 70.0)])  # outdoor <= indoor
         thermal_model = {"k_passive": -1.0, "confidence_k_passive": "high"}
 
-        result = mod._walk_forward_regime(
+        result = chart_data.walk_forward_regime(
             day_modes,
             predicted_indoor,
             forecast_outdoor,
@@ -703,7 +687,6 @@ class TestWalkForwardRegimeCeilingGuardEscalation:
         SAME session exits via COMFORT_FLOOR, and the ceiling guard -- fed that hour's
         freshly-updated (now False) session_active -- correctly stops treating it as
         dormant and escalates, all within hour 2 itself."""
-        mod = _mod()
         ts1, ts2, ts3 = _ts(12), _ts(13), _ts(14)
         day_modes = {date(2026, 7, 13): "off"}
         band = _band([(ts1, 68.0, 76.0), (ts2, 68.0, 76.0)])
@@ -711,7 +694,7 @@ class TestWalkForwardRegimeCeilingGuardEscalation:
         forecast_outdoor = _series([(ts1, 70.0), (ts2, 65.0)])
         thermal_model = {"k_passive": -1.0, "confidence_k_passive": "high"}
 
-        result = mod._walk_forward_regime(
+        result = chart_data.walk_forward_regime(
             day_modes,
             predicted_indoor,
             forecast_outdoor,
@@ -738,7 +721,6 @@ class TestWalkForwardRegimeGenuineReuseNotAParallelCopy:
     confirming the walk's output changes accordingly."""
 
     def test_patching_decide_nat_vent_gate_changes_walk_output(self) -> None:
-        mod = _mod()
         ts1 = _ts(12)
         day_modes = {date(2026, 7, 13): "off"}
         band = _band([(ts1, 68.0, 76.0)])
@@ -746,13 +728,13 @@ class TestWalkForwardRegimeGenuineReuseNotAParallelCopy:
         # Deliberately fails the real gate (outdoor too warm relative to indoor).
         forecast_outdoor = _series([(ts1, 76.0)])
 
-        baseline = mod._walk_forward_regime(
+        baseline = chart_data.walk_forward_regime(
             day_modes, predicted_indoor, forecast_outdoor, band, _BASE_CONFIG, "home", None, False, None, None, False
         )
         assert baseline[ts1]["nat_vent_active"] is False, "sanity check: the real gate genuinely rejects this input"
 
-        with patch("custom_components.climate_advisor.coordinator.decide_nat_vent_gate", return_value=True):
-            patched = mod._walk_forward_regime(
+        with patch("custom_components.climate_advisor.chart_data.decide_nat_vent_gate", return_value=True):
+            patched = chart_data.walk_forward_regime(
                 day_modes,
                 predicted_indoor,
                 forecast_outdoor,
@@ -771,14 +753,13 @@ class TestWalkForwardRegimeGenuineReuseNotAParallelCopy:
         )
 
     def test_patching_decide_nat_vent_exit_changes_walk_output(self) -> None:
-        mod = _mod()
         ts1 = _ts(12)
         day_modes = {date(2026, 7, 13): "off"}
         band = _band([(ts1, 68.0, 76.0)])
         predicted_indoor = _series([(ts1, 74.0)])
         forecast_outdoor = _series([(ts1, 60.0)])  # safe, real exit chain returns NONE
 
-        baseline = mod._walk_forward_regime(
+        baseline = chart_data.walk_forward_regime(
             day_modes, predicted_indoor, forecast_outdoor, band, _BASE_CONFIG, "home", None, False, None, None, True
         )
         assert baseline[ts1]["nat_vent_active"] is True, "sanity check: nothing exits the real chain here"
@@ -786,10 +767,10 @@ class TestWalkForwardRegimeGenuineReuseNotAParallelCopy:
         from custom_components.climate_advisor.nat_vent_exit import NatVentExitDecision, NatVentExitReason
 
         with patch(
-            "custom_components.climate_advisor.coordinator.decide_nat_vent_exit",
+            "custom_components.climate_advisor.chart_data.decide_nat_vent_exit",
             return_value=NatVentExitDecision(reason=NatVentExitReason.OUTDOOR_RISE),
         ):
-            patched = mod._walk_forward_regime(
+            patched = chart_data.walk_forward_regime(
                 day_modes,
                 predicted_indoor,
                 forecast_outdoor,
@@ -808,14 +789,13 @@ class TestWalkForwardRegimeGenuineReuseNotAParallelCopy:
         )
 
     def test_patching_decide_ode_ceiling_guard_changes_walk_output(self) -> None:
-        mod = _mod()
         ts1 = _ts(12)  # fan disabled: no session is ever planned, so the guard is evaluated
         day_modes = {date(2026, 7, 13): "off"}
         band = _band([(ts1, 68.0, 76.0)])
         predicted_indoor = _series([(ts1, 70.0)])  # well under any breach threshold
         forecast_outdoor = _series([(ts1, 60.0)])
 
-        baseline = mod._walk_forward_regime(
+        baseline = chart_data.walk_forward_regime(
             day_modes,
             predicted_indoor,
             forecast_outdoor,
@@ -833,10 +813,10 @@ class TestWalkForwardRegimeGenuineReuseNotAParallelCopy:
         from custom_components.climate_advisor.ode_ceiling_guard import OdeCeilingGuardDecision, OdeCeilingGuardOutcome
 
         with patch(
-            "custom_components.climate_advisor.coordinator.decide_ode_ceiling_guard",
+            "custom_components.climate_advisor.chart_data.decide_ode_ceiling_guard",
             return_value=OdeCeilingGuardDecision(outcome=OdeCeilingGuardOutcome.ESCALATE),
         ):
-            patched = mod._walk_forward_regime(
+            patched = chart_data.walk_forward_regime(
                 day_modes,
                 predicted_indoor,
                 forecast_outdoor,
@@ -867,7 +847,6 @@ class TestLiveInstanceReproduction:
     stubbed here via a mocked automation_engine)."""
 
     def _make_coord(self):
-        import types
         from datetime import UTC as _UTC
         from pathlib import Path
 
@@ -963,9 +942,8 @@ class TestLiveInstanceReproduction:
         coord.automation_engine = automation_engine
 
         chart_log = ChartStateLog(Path(str(id(self))), max_days=365)
-        coord._chart_log = chart_log
+        coord.chart.log = chart_log
 
-        coord.get_chart_data = types.MethodType(ClimateAdvisorCoordinator.get_chart_data, coord)
         coord.observations = ObservationsLive(coord)
         coord._get_indoor_temp = MagicMock(return_value=71.0)
         coord._any_sensor_open = MagicMock(return_value=True)
@@ -975,13 +953,13 @@ class TestLiveInstanceReproduction:
     def test_target_line_is_continuous_through_nat_vent_eligible_stretch(self, tmp_path) -> None:
         coord, now_dt = self._make_coord()
         # Reuse the real ChartStateLog machinery but avoid touching disk for this test.
-        coord._chart_log._entries = []
+        coord.chart.log._entries = []
 
         with (
             patch("custom_components.climate_advisor.coordinator.dt_util.as_local", side_effect=lambda x: x),
             patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now_dt),
         ):
-            result = coord.get_chart_data("24h")
+            result = coord.chart.get_chart_data("24h")
 
         predicted_activity = result["predicted_activity"]
         effective_target_forecast = result["effective_target_forecast"]
@@ -1034,11 +1012,10 @@ class TestWalkForwardRegimeSealedWholeHouseFan:
     _TM = {"k_passive": -1.0, "confidence_k_passive": "high"}
 
     def _run(self, fan_mode: str, initial_session: bool, indoor_now: float, outdoor_now: float):
-        mod = _mod()
         ts1 = _ts(12)
         ts_breach = _ts(13)
         cfg = {**_BASE_CONFIG, "fan_mode": fan_mode}
-        return mod._walk_forward_regime(
+        return chart_data.walk_forward_regime(
             {date(2026, 7, 13): "off"},
             _series([(ts1, indoor_now), (ts_breach, 78.0)]),
             _series([(ts1, outdoor_now)]),
@@ -1075,9 +1052,8 @@ class TestWalkForwardRegimeSealedWholeHouseFan:
         assert result[_ts(12)] == {"nat_vent_active": False, "hvac_mode": "cool"}
 
     def test_unsealed_whf_home_is_given_no_ceiling_and_never_escalates(self) -> None:
-        mod = _mod()
         ts1 = _ts(12)
-        result = mod._walk_forward_regime(
+        result = chart_data.walk_forward_regime(
             {date(2026, 7, 13): "off"},
             _series([(ts1, 75.0), (_ts(13), 78.0)]),
             _series([(ts1, 80.0)]),

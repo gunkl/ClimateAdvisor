@@ -12,6 +12,8 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
+from custom_components.climate_advisor import chart_data
+
 if "homeassistant" not in sys.modules:
     from conftest import _install_ha_stubs
 
@@ -130,15 +132,15 @@ class TestHumidityFeelsLikeForecast:
             {"datetime": future, "humidity": True, "temperature": 60},
             {"datetime": "2026-01-02T16:00:00+00:00", "humidity": 40, "temperature": 85, "wind_speed": 3},
         ]
-        humidity, feels = _coord_mod._build_outdoor_humidity_feelslike_forecast(entries, now, "mph")
+        humidity, feels = chart_data.build_outdoor_humidity_feelslike_forecast(entries, now, "mph")
         assert humidity == [{"ts": _chart_ts("2026-01-02T16:00:00+00:00"), "value": 40.0}]
         assert len(feels) == 1 and feels[0]["ts"] == _chart_ts("2026-01-02T16:00:00+00:00")
 
     def test_no_humidity_anywhere_is_none(self):
         now = datetime(2026, 1, 2, 12, 0, tzinfo=UTC)
         entries = [{"datetime": "2026-01-02T16:00:00+00:00", "temperature": 60}]
-        assert _coord_mod._build_outdoor_humidity_feelslike_forecast(entries, now, "mph") is None
-        assert _coord_mod._build_outdoor_humidity_feelslike_forecast([], now, "mph") is None
+        assert chart_data.build_outdoor_humidity_feelslike_forecast(entries, now, "mph") is None
+        assert chart_data.build_outdoor_humidity_feelslike_forecast([], now, "mph") is None
 
 
 class TestParseTime:

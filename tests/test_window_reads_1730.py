@@ -901,7 +901,7 @@ def test_display_pending_reads_the_same_30_days(tmp_path: Path, monkeypatch: pyt
 
     monkeypatch.setattr(vs, "display_pending", fake_pending)
     monkeypatch.setattr(coordinator_mod.dt_util, "now", lambda: NOW, raising=False)
-    v4 = v4_live.V4Live(SimpleNamespace(_chart_log=log))
+    v4 = v4_live.V4Live(SimpleNamespace(chart=SimpleNamespace(history=log)))
     monkeypatch.setattr(v4, "node_inputs", lambda: {"primary": SENSORS[0], "sensors": SENSORS[:2]})
     assert v4._display_pending({"confidence": "low"}) == ["sensor.x"]
     days = v4_live.V4_FIT_TRAIN_DAYS

@@ -497,7 +497,7 @@ def test_chart_payload_and_dashboards_carry_both_values():
     from pathlib import Path
 
     src = Path(__file__).resolve().parents[1] / "custom_components" / "climate_advisor"
-    coord_src = (src / "coordinator.py").read_text()
-    assert '"swing_heat_raw": display_delta(measured_swing_f(thermal_model, "heat"), unit, 2)' in coord_src
-    assert '"swing_cool_raw": display_delta(measured_swing_f(thermal_model, "cool"), unit, 2)' in coord_src
+    chart_src = (src / "chart_data.py").read_text()
+    assert '"swing_heat_raw": display_delta(measured_swing_f(thermal_model, "heat"), unit, 2)' in chart_src
+    assert '"swing_cool_raw": display_delta(measured_swing_f(thermal_model, "cool"), unit, 2)' in chart_src
     assert display_delta(swing.measured_swing_f(_ZONE1_MODEL, "heat"), "celsius", 2) == 0.8  # 1.44 F x 5/9

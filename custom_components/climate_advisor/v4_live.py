@@ -74,7 +74,8 @@ _SENSOR_ROLE_KEYS: Final[dict[str, str]] = {
 
 
 class ForecastHost(ZoneHost):
-    """What both forecast models (this one and the radiator / underfloor model) and the day's plan ask of their zone.
+    """What both forecast models (this one and the radiator / underfloor model), the chart and the day's plan ask of
+    their zone.
 
     Not on ``ZoneHost``, so that no other part reaches a prediction engine by accident.
     """
@@ -88,19 +89,44 @@ class ForecastHost(ZoneHost):
 
     @property
     def chart_log(self) -> ChartStateLog:
-        return self._c._chart_log
+        return self._c.chart.history
 
     def chart_ca_swaps(
         self, raw_log: Sequence[dict[str, Any]], start: float, end: float, *, now: datetime, historical: bool
     ) -> Any:
         """When the chart's main line changed its sensor."""
-        return self._c._chart_ca_swaps(raw_log, start, end, now=now, historical=historical)
+        return self._c.chart.ca_swaps(raw_log, start, end, now=now, historical=historical)
+
+    def observe_only_thermostat(self) -> tuple[str, float | None] | None:
+        """The thermostat's own ``(mode, setpoint_f)`` while automation is off, None while the plan applies."""
+        return self._c._observe_only_thermostat()
+
+    def setpoint_of(self, entity: str | None) -> float | None:
+        return self._c._setpoint_of(entity)
+
+    def target_band_now(self) -> tuple[float | None, float | None]:
+        return self._c._target_band_lower_upper_now()
+
+    @property
+    def band_schedule(self) -> list[dict[str, Any]]:
+        return getattr(self._c, "_target_band_schedule", None) or []
+
+    def tomorrow_window_plan(self) -> tuple[bool, Any, Any] | None:
+        """Tomorrow's planned window period ``(recommended, open, close)``."""
+        return self._c._tomorrow_window_plan()
+
+    def prediction_engines_payload(self) -> dict[str, Any]:
+        return self._c.prediction_engines_payload()
 
     def chart_indoor_sensors(self) -> dict[str, float | None]:
         """Every indoor sensor's reading, as a chart row carries it."""
-        return self._c._read_chart_indoor_sensors()
+        return self._c.chart.indoor_sensors()
 
     # ---- the days ahead ----
+
+    @property
+    def timeline(self) -> TimelineLive:
+        return self._c.timeline
 
     def time_of(self, text: str) -> time:
         """A time of day in the settings or in a plan ("06:30")."""
@@ -134,13 +160,6 @@ class V4Host(ForecastHost):
 
         return _zone_service_of(self._c)
 
-    def observe_only_thermostat(self) -> tuple[str, float | None] | None:
-        """The thermostat's own ``(mode, setpoint_f)`` while automation is off, None while the plan applies."""
-        return self._c._observe_only_thermostat()
-
-    def setpoint_of(self, entity: str) -> float | None:
-        return self._c._setpoint_of(entity)
-
     @property
     def companion_in_use(self) -> str | None:
         """The thermostat's own finer sensor that stands in for its reading now."""
@@ -149,13 +168,13 @@ class V4Host(ForecastHost):
     # ---- the readings, as a chart row carries them ----
 
     def hvac_action(self) -> str | None:
-        return self._c._read_chart_hvac_action()
+        return self._c.chart.hvac_action()
 
     def fan_running(self) -> bool:
         return bool(self._c.fan.physically_running())
 
     def chart_setpoint(self) -> float | None:
-        return self._c._read_chart_setpoint()
+        return self._c.chart.setpoint()
 
     # ---- the plan ----
 
@@ -166,17 +185,6 @@ class V4Host(ForecastHost):
             self.time_of(schedule_time(self.config, CONF_WAKE_TIME, "06:30")),
         )
 
-    def target_band_now(self) -> tuple[float | None, float | None]:
-        return self._c._target_band_lower_upper_now()
-
-    @property
-    def band_schedule(self) -> list[dict[str, Any]]:
-        return getattr(self._c, "_target_band_schedule", None) or []
-
-    def tomorrow_window_plan(self) -> tuple[bool, Any, Any] | None:
-        """Tomorrow's planned window period ``(recommended, open, close)``."""
-        return self._c._tomorrow_window_plan()
-
     def ventilation_shares(self, hours: list[datetime], now: datetime) -> Any:
         """How much of each hour the ventilator is expected to run."""
         return self._c._ventilation_forecast_shares(hours, now)
@@ -184,10 +192,6 @@ class V4Host(ForecastHost):
     def neighbour_forecast(self, now: datetime) -> NeighbourForecast | None:
         """What the linked zone will be, None for a zone without a link."""
         return self._c._neighbour_forecast(now)
-
-    @property
-    def timeline(self) -> TimelineLive:
-        return self._c.timeline
 
     # ---- what is shown ----
 
@@ -198,9 +202,6 @@ class V4Host(ForecastHost):
 
     def shadow_engine_id(self) -> str:
         return self._c.shadow_engine_id()
-
-    def prediction_engines_payload(self) -> dict[str, Any]:
-        return self._c.prediction_engines_payload()
 
 
 class V4Live(ZonePart):

@@ -2,7 +2,7 @@
 
 ``get_chart_data()``'s ``state_log`` carries chart-log entries whose ``lower``/``upper`` are stored
 in internal Fahrenheit regardless of the display unit; the frontend draws the historical band
-straight from them. ``_conv_log_entry`` converted only the ``pred_*`` keys, so a Celsius occupant
+straight from them. ``state_log_row`` converted only the ``pred_*`` keys, so a Celsius occupant
 saw last night's comfort band at "61-75" on a degrees-C axis.
 
 These tests drive the real ``get_chart_data()`` (via the shared ``_make_full_chart_coord``
@@ -18,6 +18,8 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 import pytest
+
+from custom_components.climate_advisor import chart_data
 
 if "homeassistant" not in sys.modules:
     from conftest import _install_ha_stubs
@@ -38,13 +40,13 @@ _LOWER_F = 69.8  # 21.0 C
 _UPPER_F = 75.2  # 24.0 C
 
 # Keys that ChartStateLog.append()/bucketers emit as temperatures but that get_chart_data()
-# intentionally leaves in raw internal Fahrenheit inside _conv_log_entry().
+# intentionally leaves in raw internal Fahrenheit inside state_log_row().
 _RAW_F_ALLOWLIST = {
     "indoor",  # read pre-conversion into actual_indoor, which is converted separately via _conv()
     "outdoor",  # read pre-conversion into actual_outdoor, which is converted separately via _conv()
-    "setpoint",  # fed to _extract_historical_effective_target() AFTER _conv_log_entry, then _conv()'d once
-    "nat_vent_target",  # same as setpoint: converting in _conv_log_entry would double-convert
-    "comfort_target",  # Issue #1194 d: same as setpoint (extracted after _conv_log_entry, then _conv()'d once)
+    "setpoint",  # fed to extract_historical_effective_target() AFTER state_log_row, then _conv()'d once
+    "nat_vent_target",  # same as setpoint: converting in state_log_row would double-convert
+    "comfort_target",  # Issue #1194 d: same as setpoint (extracted after state_log_row, then _conv()'d once)
     # Daily-summary (1y) names for the same indoor/outdoor series, same reason as indoor/outdoor:
     "indoor_avg",
     "indoor_min",
@@ -87,7 +89,7 @@ def _run_chart(coord, range_str: str, now: datetime = _NOW, **kwargs):
     coord_mod = _get_coordinator_module()
     now_p, as_local_p = _patched_dt_util(coord_mod, now=now)
     with now_p, as_local_p:
-        return coord.get_chart_data(range_str, **kwargs)
+        return coord.chart.get_chart_data(range_str, **kwargs)
 
 
 @pytest.mark.parametrize(
@@ -96,7 +98,7 @@ def _run_chart(coord, range_str: str, now: datetime = _NOW, **kwargs):
 )
 def test_state_log_band_converted_for_display_unit_24h(temp_unit, expected_lower, expected_upper):
     coord = _make_full_chart_coord(daily_forecast_full=_daily_6day_forecast(), temp_unit=temp_unit)
-    coord._chart_log.get_entries.return_value = [_raw_entry(_NOW - timedelta(hours=h)) for h in (3, 2, 1)]
+    coord.chart.log.get_entries.return_value = [_raw_entry(_NOW - timedelta(hours=h)) for h in (3, 2, 1)]
 
     result = _run_chart(coord, "24h")
 
@@ -131,7 +133,7 @@ def test_bucketed_band_converted_for_display_unit(tmp_path, range_str, temp_unit
     Uses a historical viewport (before_ts well in the past): the real chart-log window is read
     relative to that anchor, no forecast series is built (so the fixture's naive forecast
     datetimes are irrelevant), and the historical-band branch (which reads log_entries BEFORE
-    _conv_log_entry) is exercised alongside the state_log conversion.
+    state_log_row) is exercised alongside the state_log conversion.
     """
     chart_log_mod = _chart_log_mod()
     anchor = datetime(2026, 5, 20, 12, 0, 0, tzinfo=UTC)
@@ -151,7 +153,7 @@ def test_bucketed_band_converted_for_display_unit(tmp_path, range_str, temp_unit
                 ts=(anchor - timedelta(hours=h)).isoformat(),
             )
     coord = _make_full_chart_coord(daily_forecast_full=_daily_6day_forecast(), temp_unit=temp_unit)
-    coord._chart_log = log
+    coord.chart.log = log
     result = _run_chart(coord, range_str, now=now_utc, before_ts=anchor.timestamp())
 
     state_log = result["state_log"]
@@ -182,11 +184,10 @@ def _numeric_temperature_keys(entry: dict) -> set[str]:
 def test_every_chart_log_temperature_field_is_classified(tmp_path):
     """Call the real append() with every float-typed keyword set to a distinct value, then
     bucket the entries with the real hourly/daily bucketers. Every numeric temperature key in
-    any emitted shape must be in _CHART_LOG_CONVERTED_TEMP_KEYS or the raw-F allowlist, so a
+    any emitted shape must be in CHART_LOG_CONVERTED_TEMP_KEYS or the raw-F allowlist, so a
     newly added field fails CI until someone decides how get_chart_data() should treat it."""
-    coord_mod = _get_coordinator_module()
     chart_log_mod = _chart_log_mod()
-    converted = set(coord_mod._CHART_LOG_CONVERTED_TEMP_KEYS)
+    converted = set(chart_data.CHART_LOG_CONVERTED_TEMP_KEYS)
 
     float_kwargs = [
         name
@@ -194,14 +195,14 @@ def test_every_chart_log_temperature_field_is_classified(tmp_path):
         if "float" in str(p.annotation) and "dict" not in str(p.annotation)
     ]
     # Issue #1230 R0: dict-valued kwargs (nested {entity_id: temp_f}) cannot be converted key-by-key; each must be
-    # listed in _CHART_LOG_STATE_LOG_STRIPPED_KEYS so get_chart_data() removes it from state_log.
+    # listed in CHART_LOG_STATE_LOG_STRIPPED_KEYS so get_chart_data() removes it from state_log.
     dict_kwargs = [
         name
         for name, p in inspect.signature(chart_log_mod.ChartStateLog.append).parameters.items()
         if "dict" in str(p.annotation)
     ]
     assert "indoor_sensors" in dict_kwargs
-    assert set(dict_kwargs) <= set(coord_mod._CHART_LOG_STATE_LOG_STRIPPED_KEYS), (
+    assert set(dict_kwargs) <= set(chart_data.CHART_LOG_STATE_LOG_STRIPPED_KEYS), (
         "a dict-valued chart-log field is neither converted nor stripped from state_log (Issue #1230 R0)"
     )
     assert {"lower", "upper", "pred_outdoor", "pred_indoor"} <= set(float_kwargs), (
@@ -224,14 +225,14 @@ def test_every_chart_log_temperature_field_is_classified(tmp_path):
         daily = log._bucket_daily(log._entries)[0]
 
     # A key get_chart_data() strips from state_log never reaches a Celsius frontend (Issue #1903 follow-up: steer_f).
-    stripped = set(coord_mod._CHART_LOG_STATE_LOG_STRIPPED_KEYS)
+    stripped = set(chart_data.CHART_LOG_STATE_LOG_STRIPPED_KEYS)
     classified = converted | _RAW_F_ALLOWLIST | stripped
     for shape_name, shape in (("raw", raw_entry), ("hourly", hourly), ("daily", daily)):
         unclassified = _numeric_temperature_keys(shape) - classified
         assert not unclassified, (
             f"chart-log {shape_name} entry has temperature field(s) {sorted(unclassified)} that are neither in "
-            "coordinator._CHART_LOG_CONVERTED_TEMP_KEYS nor the raw-F allowlist -- decide whether "
-            "get_chart_data()'s _conv_log_entry() must convert them (Issue #1015)"
+            "chart_data.CHART_LOG_CONVERTED_TEMP_KEYS nor the raw-F allowlist -- decide whether "
+            "chart_data.state_log_row() must convert them (Issue #1015)"
         )
 
     # Every append() temperature keyword must show up in the raw entry (guards the test itself).
@@ -262,7 +263,7 @@ def test_state_log_never_carries_indoor_sensors(temp_unit, range_str, tmp_path):
     assert entries and all("indoor_sensors" in e for e in entries), "bucketers must carry the field"
 
     coord = _make_full_chart_coord(daily_forecast_full=_daily_6day_forecast(), temp_unit=temp_unit)
-    coord._chart_log.get_entries.return_value = entries
+    coord.chart.log.get_entries.return_value = entries
     result = _run_chart(coord, range_str)
     assert result["state_log"], "fixture must yield state_log rows"
     assert all("indoor_sensors" not in e for e in result["state_log"])

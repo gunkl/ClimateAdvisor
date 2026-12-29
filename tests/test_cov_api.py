@@ -201,21 +201,21 @@ class TestChartDataView:
     def test_bad_range_and_bad_before_ts_fall_back_to_defaults(self):
         """A bad range shows the last 24 h and a bad scroll position is ignored (never a 400)."""
         coord = _coordinator()
-        coord.get_chart_data.return_value = {"points": [1, 2]}
+        coord.chart.get_chart_data.return_value = {"points": [1, 2]}
 
         response, _ = _call(api.ClimateAdvisorChartDataView, coord, query={"range": "99y", "before_ts": "soon"})
 
         assert response.status == 200
         assert response.json_data == {"points": [1, 2]}
-        coord.get_chart_data.assert_called_once_with(range_str="24h", before_ts=None)
+        coord.chart.get_chart_data.assert_called_once_with(range_str="24h", before_ts=None)
 
     def test_before_ts_milliseconds_become_seconds(self):
         coord = _coordinator()
-        coord.get_chart_data.return_value = {}
+        coord.chart.get_chart_data.return_value = {}
 
         _call(api.ClimateAdvisorChartDataView, coord, query={"range": "7d", "before_ts": "1700000000000"})
 
-        coord.get_chart_data.assert_called_once_with(range_str="7d", before_ts=1_700_000_000.0)
+        coord.chart.get_chart_data.assert_called_once_with(range_str="7d", before_ts=1_700_000_000.0)
 
 
 class TestConfigView:

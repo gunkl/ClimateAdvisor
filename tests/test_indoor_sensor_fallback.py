@@ -302,8 +302,9 @@ class TestDesignRule:
             assert emitters == ["sensor_health_live.py"], (name, emitters)
 
         cls = _get_coordinator_class()
-        for fn in ("_get_indoor_temp", "_get_indoor_temp_with_provenance", "get_chart_data", "_emit_event"):
+        for fn in ("_get_indoor_temp", "_get_indoor_temp_with_provenance", "_emit_event"):
             assert "sensor_health.refresh" not in inspect.getsource(getattr(cls, fn)), fn
+        assert "sensor_health.refresh" not in inspect.getsource(cls.chart._cls.get_chart_data)
         # And only the funnel calls the note method.
         part = importlib.import_module("custom_components.climate_advisor.sensor_health_live")
         mod_src = inspect.getsource(part)

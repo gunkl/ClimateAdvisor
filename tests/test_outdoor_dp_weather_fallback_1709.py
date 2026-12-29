@@ -179,7 +179,7 @@ class TestHeadlessCoordinator:
             assert verdict.blocks and verdict.reason == HUMID_AIR_REASON_CEILING
             assert engine._humid_air_blocks_fan_start(starter="economizer") is True
             # the chart keeps the sensor's own raw humidity
-            assert coord._read_chart_humidity(indoor_f=76.0, outdoor_f=70.0)["outdoor_humidity"] == 93.0
+            assert coord.chart.humidity(indoor_f=76.0, outdoor_f=70.0)["outdoor_humidity"] == 93.0
             coord._sample_humidity_facts(now)  # a repeat is not announced again
         lines = [r.getMessage() for r in caplog.records if "outdoor dew point" in r.getMessage()]
         assert len(lines) == 1, lines

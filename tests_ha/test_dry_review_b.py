@@ -77,7 +77,7 @@ async def test_the_room_offset_and_the_chart_log_main_reading_agree_when_the_sen
     house.hass.states.async_set(MAIN, "70.0", _TEMP_C)
     house.hass.states.async_set(OFFICE, "72.0", _TEMP_F)
     await house.advance(minutes=31)
-    row = house.coordinator._chart_log.last_entry()
+    row = house.coordinator.chart.log.last_entry()
     main_f = row["indoor_sensors"][MAIN]
     assert main_f == pytest.approx(70.0)
     unique_id = f"{house.ca_entry.entry_id}_room_{OFFICE_ID}_demand"

@@ -33,7 +33,7 @@ Id scheme (one, stable under line moves and call-site moves): ``"<file>:<callabl
 * ``<file>`` is the module path relative to the package, in POSIX form (``coordinator.py``; a subpackage module would be
   ``sub/mod.py``, so two modules with one base name cannot collide).
 * ``<callable>`` is the unparsed callable expression after unwrapping ``functools.partial(f, ...)`` and
-  ``log_capture.bind_zone_for_executor(f)`` to ``f``: ``"self._chart_log.save"``, ``"v4_shadow.run_cycle"``.
+  ``log_capture.bind_zone_for_executor(f)`` to ``f``: ``"self.history.save"``, ``"v4_shadow.run_cycle"``.
   Many call sites of one callable are ONE entry: the classification belongs to the callable, not the site.
 * a local ``def`` or a ``lambda`` is ``"<qualified enclosing function>.<local name>"`` or ``"....<lambda>"``:
   ``"CycleRecordingLive._judge._job"``. Its entry also carries ``calls``: the dotted names it calls
@@ -285,7 +285,7 @@ REGISTRY: dict[str, dict[str, Any]] = {
     "__init__.py:remove_entry_scoped_files": io("unlinks a removed zone's storage files"),
     "__init__.py:_panel_asset_hash": io("reads every panel file to hash it (Issue #1934; about 6 MB)"),
     # ---- api.py -------------------------------------------------------------------------------------------------
-    "api.py:coordinator.get_chart_data": short_cpu(
+    "api.py:coordinator.chart.get_chart_data": short_cpu(
         450,
         f"range=1y, {_MAX_LOG}, 60 h forecast, v4 archive 3 sensors x 7 leads x 400 days (quiet runs 404-450; one "
         "loaded run 541; 30d: 120, 7d: 56, 24h: 38). 5 sensors at 1y: 550-650 ms, OVER the budget",
@@ -324,8 +324,8 @@ REGISTRY: dict[str, dict[str, Any]] = {
         ),
     ),
     # ---- coordinator.py: persistence ---------------------------------------------------------------------------
-    "coordinator.py:self._chart_log.load": io("chart log JSON read", cpu_ms=45, at=_MAX_LOG),
-    "coordinator.py:self._chart_log.save": io("chart log atomic JSON write", cpu_ms=20, at=_MAX_LOG),
+    "chart_live.py:self.history.load": io("chart log JSON read", cpu_ms=45, at=_MAX_LOG),
+    "chart_live.py:self.history.save": io("chart log atomic JSON write", cpu_ms=20, at=_MAX_LOG),
     "coordinator.py:self.learning.load_state": io("learning state JSON read"),
     "cycle_recording_live.py:self.host.learning.save_state": io(_LEARN, cpu_ms=85, at="max learning state"),
     "coordinator.py:self.learning.save_state": io(_LEARN, cpu_ms=85, at="max learning state"),
@@ -540,7 +540,7 @@ _ALLOWED_OVER_BUDGET: frozenset[str] = frozenset()  # empty since Issue #1730 (V
 _ALLOWED_FALLBACK = frozenset({"process_offload.py:_thread_run"})
 _EXPECTED_NEAR_BUDGET = frozenset(
     {
-        "api.py:coordinator.get_chart_data",
+        "api.py:coordinator.chart.get_chart_data",
         "cycle_recording_live.py:CycleRecordingLive._judge._job",
         "cycle_recording_live.py:self.store.load",
         "cycle_recording_live.py:self.store.save",
@@ -716,12 +716,12 @@ def test_a_call_appended_to_the_real_source_is_reported() -> None:
 
 def test_a_removed_or_added_registry_entry_is_reported() -> None:
     found = scan_package()
-    victim = "coordinator.py:self._chart_log.save"
+    victim = "chart_live.py:self.history.save"
     assert unclassified(found, {k: v for k, v in REGISTRY.items() if k != victim}) == [victim]
     assert stale(found, {**REGISTRY, "coordinator.py:gone_fn": io("x")}) == [
         "coordinator.py:gone_fn: no longer handed to an executor or worker"
     ]
-    over = {**REGISTRY, "coordinator.py:self._chart_log.save": short_cpu(900, "x", "too slow")}
+    over = {**REGISTRY, "chart_live.py:self.history.save": short_cpu(900, "x", "too slow")}
     assert any("worker job" in p for p in budget_problems(found, over))
     assert budget_problems(found, {**REGISTRY, "coordinator.py:process_job:nope": worker("x")}) != []
 

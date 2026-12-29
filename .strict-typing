@@ -23,6 +23,8 @@ custom_components.climate_advisor.blower_balance_live
 custom_components.climate_advisor.blower_learning
 custom_components.climate_advisor.briefing
 custom_components.climate_advisor.briefing_live
+custom_components.climate_advisor.chart_data
+custom_components.climate_advisor.chart_live
 custom_components.climate_advisor.chart_log
 custom_components.climate_advisor.chart_setback
 custom_components.climate_advisor.classification_fsm

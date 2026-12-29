@@ -71,7 +71,7 @@ def _coordinator(threads: _Threads) -> MagicMock:
     coord._event_log = []
     coord._indoor_temp_history = [("2026-11-18T10:00:00+00:00", 70.0)]
     coord._outdoor_temp_history = []
-    coord._chart_log = _ChartLog(threads)
+    coord.chart.log = _ChartLog(threads)
     coord.automation_engine = _Engine(threads)
     coord.watch.stats = _PromiseStats(threads, {"comfort": {"hits": 1, "last_ts": None}})
     coord.get_debug_state.return_value = {}

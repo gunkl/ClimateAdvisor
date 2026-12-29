@@ -7,7 +7,7 @@ sensor. Each switch is now written once to the log and once to the Activity log,
 so a continuous-looking line never silently changes meaning. Nothing is written for repeated identical reads, nothing
 during the startup coalesce, and the first source after it is a single "using" line. Chart only: no Repairs card.
 
-Drives the real coordinator methods (``_read_chart_humidity`` -> ``sensor_health.note_humidity_source`` -> the shared
+Drives the real methods (``chart.humidity`` -> ``sensor_health.note_humidity_source`` -> the shared
 ``_source_changed`` / ``_announce_source`` that the room temperature uses) over the real resolver and the real
 companion discovery (registry faked).
 """
@@ -159,7 +159,7 @@ class Env:
             patch.object(_coord_mod(), "_in_sleep_window", return_value=sleep),
             patch.object(cls, "_emit_event", self.emit),
         ):
-            out = self.coord._read_chart_humidity(indoor_f=76.0, outdoor_f=92.0)
+            out = self.coord.chart.humidity(indoor_f=76.0, outdoor_f=92.0)
         self.last = out
         return [
             r.getMessage()
@@ -372,6 +372,12 @@ def _class_functions(module: str = "coordinator.py", name: str = "ClimateAdvisor
     return {n.name: n for n in cls.body if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)}
 
 
+def _chart_functions():
+    tree = ast.parse((PKG / "chart_live.py").read_text(encoding="utf-8"))
+    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "ChartLive")
+    return {n.name: n for n in cls.body if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)}
+
+
 def _callers(fns: dict, attr: str) -> set[str]:
     return {
         name
@@ -383,22 +389,32 @@ def _callers(fns: dict, attr: str) -> set[str]:
 def test_change_tracking_is_only_reached_from_the_event_loop():
     """The announced-source map has no lock: every path into it must run on the event loop, never an executor."""
     fns = _class_functions()
-    assert _callers(fns, "note_humidity_source") == {"_read_chart_humidity"}
-    assert _callers(fns, "_read_chart_humidity") == {"_read_chart_context"}
-    ctx_callers = _callers(fns, "_read_chart_context")
-    occ_callers = _callers(fns, "_append_occupancy_chart_row")
-    assert len(ctx_callers) >= 3 and occ_callers
-    for name in ctx_callers - {"_append_occupancy_chart_row"} | occ_callers:
-        assert isinstance(fns[name], ast.AsyncFunctionDef), f"{name} must be a coroutine on the event loop"
+    chart = _chart_functions()
+    assert _callers(fns, "note_humidity_source") == set()
+    assert _callers(chart, "note_humidity_source") == {"humidity"}
+    assert _callers(chart, "humidity") == {"row_context"}
+    ctx_callers = _callers(chart, "row_context")
+    assert ctx_callers == {
+        "add_occupancy_row",
+        "add_thermostat_row",
+        "add_poll_row",
+        "add_day_type_row",
+        "add_override_row",
+    }
+    writers = {w: _callers(fns, w) for w in ctx_callers}
+    for writer, callers in writers.items():
+        assert callers, f"nothing writes {writer}"
+        for name in callers:
+            assert isinstance(fns[name], ast.AsyncFunctionDef), f"{name} must be a coroutine on the event loop"
     for name in part_files():  # a part writes the row through ``host.add_chart_row``
         for fn in ast.walk(ast.parse((PKG / name).read_text(encoding="utf-8"))):
             if isinstance(fn, ast.FunctionDef):
                 assert "add_chart_row(" not in ast.unparse(fn), f"{name}: {fn.name} must be a coroutine"
-    src = (PKG / "coordinator.py").read_text(encoding="utf-8")
-    for line in src.splitlines():
-        if "executor_job(" in line:
-            for name in ("_read_chart_context", "_read_chart_humidity", "_append_occupancy_chart_row"):
-                assert name not in line
+    for module in ("coordinator.py", "chart_live.py"):
+        for line in (PKG / module).read_text(encoding="utf-8").splitlines():
+            if "executor_job(" in line:
+                for name in ("row_context", "humidity(", "self.humidity", *writers):
+                    assert name not in line
 
 
 def test_temperature_and_humidity_share_one_announcement_helper():

@@ -151,7 +151,7 @@ def _make_obs_coord(
     coord.observations._pending = {}
     coord._pre_heat_sample_buffer = []
     coord._last_outdoor_temp = outdoor_temp
-    coord._chart_log = None  # no chart_log wired — _run_vent_*_chart_log_fit no-ops cleanly
+    coord.chart.log = None  # no chart_log wired — _run_vent_*_chart_log_fit no-ops cleanly
 
     coord._get_indoor_temp = MagicMock(return_value=indoor_temp)
     # Issue #895: see the analogous comment in test_thermal_observations.py's

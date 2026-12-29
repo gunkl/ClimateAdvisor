@@ -521,7 +521,10 @@ def _capture_hold(coordinator: Any, engine: Any) -> dict[str, Any]:
     now = _dt.now()
     hour0 = now.replace(minute=0, second=0, microsecond=0)
     hourly = [{"datetime": (hour0 + timedelta(hours=h)).isoformat(), "temperature": 60.0} for h in range(-24, 49)]
-    builder = getattr(coordinator, "_chart_display_band", None) or coordinator._build_target_band_for
+    chart = getattr(coordinator, "chart", None)  # trees before the chart part: the coordinator has it
+    builder = (
+        chart.display_band if chart else getattr(coordinator, "_chart_display_band", coordinator._build_target_band_for)
+    )
     # Issue #1443: the coordinator owns the thermal model (pre-#1443 trees: the engine's copy).
     model = coordinator._thermal_model if hasattr(engine, "inputs") else engine._thermal_model
     band = builder(now, model, hourly_forecast_override=hourly)

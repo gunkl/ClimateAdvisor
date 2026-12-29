@@ -33,7 +33,7 @@ async def test_v3_off_rows_are_judged_against_no_change_only(
     # 5 days of 30-minute rows, heating 06-08 every day (heating days), no v3 prediction (pred_indoor) logged
     for k in range(5 * 48, 0, -1):
         ts = now - timedelta(minutes=30 * k)
-        coordinator._chart_log.append(
+        coordinator.chart.log.append(
             hvac="heating" if 6 <= ts.hour < 8 else "idle",
             fan=False,
             indoor=_indoor(ts),

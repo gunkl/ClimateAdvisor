@@ -41,7 +41,7 @@ def _no_writes_after_stop(coord) -> None:
     """The process exits after STOP: the old instance's unload must not save anything (it would mask the bug)."""
     coord._async_save_state = AsyncMock()
     coord._flush_prediction_files = AsyncMock()
-    coord._chart_log.save = lambda: True
+    coord.chart.log.save = lambda: True
 
 
 async def test_stop_without_unload_keeps_runtime_event_rows_and_v4_record(make_house) -> None:
@@ -57,7 +57,7 @@ async def test_stop_without_unload_keeps_runtime_event_rows_and_v4_record(make_h
 
     marker_ts = dt_util.now().isoformat()
     # A distinctive event row (the clock is frozen, so the restored zone's own rows share this timestamp).
-    coord._chart_log.append(hvac="heating", fan=False, indoor=63.37, outdoor=30.0, event="override", ts=marker_ts)
+    coord.chart.log.append(hvac="heating", fan=False, indoor=63.37, outdoor=30.0, event="override", ts=marker_ts)
     v4_slot = slot_key(dt_util.now() + timedelta(hours=5))
     coord.v4.archive.put("_ca", v4_slot, "1h", 66.66)
 
@@ -76,7 +76,7 @@ async def test_stop_without_unload_keeps_runtime_event_rows_and_v4_record(make_h
     restored = new._today_record.hvac_runtime_minutes
     events = [
         r
-        for r in new._chart_log.raw_entries()
+        for r in new.chart.log.raw_entries()
         if r.get("ts") == marker_ts and r.get("event") == "override" and r.get("indoor") == 63.37
     ]
     v4_value = new.v4.archive.series("_ca", "1h", v4_slot, v4_slot + 1).get(v4_slot)

@@ -59,7 +59,7 @@ async def _chart_data(hass, entry_id: str, *, before: datetime, range_str: str =
 
 def _rows(coord, start: datetime, end: datetime) -> list[dict]:
     out = []
-    for e in coord._chart_log.raw_entries():
+    for e in coord.chart.log.raw_entries():
         ts = datetime.fromisoformat(e["ts"])
         if start <= ts < end:
             out.append(e)

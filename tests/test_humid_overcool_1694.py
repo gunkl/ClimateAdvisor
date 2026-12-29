@@ -15,6 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from custom_components.climate_advisor import chart_data
 from custom_components.climate_advisor import humid_overcool as ho
 from custom_components.climate_advisor.const import (
     CONF_HUMID_OVERCOOL_ENABLED,
@@ -568,20 +569,20 @@ def test_api_reads_the_notice_only_with_the_option_on():
 
 # ── coordinator pieces: chart, ODE, cycle recorder ──────────────────────────────────────────────────────────────────
 def test_chart_target_band_and_ode_window():
-    from custom_components.climate_advisor import coordinator as co
+    from custom_components.climate_advisor import chart_live
 
     active = SimpleNamespace(overcool_view=lambda: {"active": True, "comfort_target_f": 76.0})
-    assert co._chart_overcool_target(active) == 76.0
-    assert co._chart_overcool_target(SimpleNamespace(overcool_view=lambda: {"active": False})) is None
-    assert co._chart_overcool_target(SimpleNamespace()) is None
-    assert co._chart_overcool_target(SimpleNamespace(overcool_view=lambda: 1 / 0)) is None
+    assert chart_live._overcool_target(active) == 76.0
+    assert chart_live._overcool_target(SimpleNamespace(overcool_view=lambda: {"active": False})) is None
+    assert chart_live._overcool_target(SimpleNamespace()) is None
+    assert chart_live._overcool_target(SimpleNamespace(overcool_view=lambda: 1 / 0)) is None
     band = [{"ts": (T0 + timedelta(hours=h)).isoformat(), "lower": 68.0, "upper": 76.0} for h in range(0, 4)] + [
         {"ts": "bad", "lower": 68.0, "upper": 76.0}
     ]
-    out = co._band_with_commanded_window(band, (T0 + timedelta(minutes=90), 74.0), T0)
+    out = chart_data.band_with_commanded_window(band, (T0 + timedelta(minutes=90), 74.0), T0)
     assert [b["upper"] for b in out] == [74.0, 74.0, 76.0, 76.0, 76.0]
     assert [b["upper"] for b in band] == [76.0] * 5  # the chart's own band is untouched
-    assert co._band_with_commanded_window(band, None, T0) is band
+    assert chart_data.band_with_commanded_window(band, None, T0) is band
 
 
 def test_cycle_recorder_keeps_a_run_whole_across_an_overcool_step():
@@ -761,14 +762,14 @@ def test_coordinator_stub_safety():
     st = SimpleNamespace(state="cool", attributes={"temperature": 75.0})
     assert co._is_own_setpoint_echo(coord, st) is False
     assert coord.cycles.overcool_echo(st) is False
-    assert coord._overcool_commanded_window() is None
+    assert coord.chart._overcool_commanded_window() is None
     coord.automation_engine = SimpleNamespace(
         overcool_adjustment_echo=lambda sp: 1 / 0, overcool_commanded_window=lambda: 1 / 0
     )
     assert co._is_own_setpoint_echo(coord, st) is False
-    assert coord._overcool_commanded_window() is None
+    assert coord.chart._overcool_commanded_window() is None
     coord.automation_engine = SimpleNamespace(overcool_commanded_window=lambda: (T0, 74.0))
-    assert coord._overcool_commanded_window() == (T0, 74.0)
+    assert coord.chart._overcool_commanded_window() == (T0, 74.0)
     coord._shut_down = False
     coord._startup_coalesce_active = True
     asyncio.run(coord._async_overcool_tick())  # silent in the startup window
@@ -800,10 +801,9 @@ def test_coordinator_stub_safety():
 
 
 def test_band_window_mixed_clock_entry_is_left_alone():
-    from custom_components.climate_advisor import coordinator as co
 
     band = [{"ts": "2026-07-12T14:30:00", "lower": 68.0, "upper": 76.0}]  # naive: cannot compare with an aware now
-    assert co._band_with_commanded_window(band, (T0 + timedelta(hours=1), 74.0), T0)[0]["upper"] == 76.0
+    assert chart_data.band_with_commanded_window(band, (T0 + timedelta(hours=1), 74.0), T0)[0]["upper"] == 76.0
 
 
 def test_briefing_and_ai_name_todays_overcooled_runs():
@@ -1072,7 +1072,7 @@ def _chart_rows(scenario: dict) -> list[dict]:
     session = FakeHassSession(scenario, use_coordinator=True)
     try:
         drive_scenario(session, scenario)
-        return list(session.coordinator._chart_log._entries)
+        return list(session.coordinator.chart.log._entries)
     finally:
         session.close()
 

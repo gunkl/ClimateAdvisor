@@ -7,7 +7,7 @@ disagreed about the same afternoon. chart_log now records the band the chart DRE
 the prediction and the comfort score); history draws the hold when a row has it and the old shape otherwise.
 
 These tests drive the real ``ChartStateLog`` (append, hourly and daily buckets), the real coordinator
-``_chart_display_band()`` the live chart uses (``_read_chart_hold``), and the real ``get_chart_data()`` historical
+``chart.display_band()`` the live chart uses (``chart._row_hold``), and the real ``get_chart_data()`` historical
 path. Nothing re-implements the band.
 """
 
@@ -21,6 +21,8 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 import pytest
+
+from custom_components.climate_advisor import chart_data
 
 if "homeassistant" not in sys.modules:
     from conftest import _install_ha_stubs
@@ -47,14 +49,14 @@ def _chart_log_mod():
 
 # ── the coordinator: the hold comes from the live chart's own band ─────────────────────────────────────────────────
 def _hold_at(coord, at: datetime) -> tuple[tuple, dict]:
-    """(lower, upper) the row persists and the hold fields ``_read_chart_hold`` adds, at ``at``."""
+    """(lower, upper) the row persists and the hold fields ``chart._row_hold`` adds, at ``at``."""
     mod = _coord_mod()
     coord._target_band_schedule = coord._build_target_band_for(at, None)
     with (
         patch.object(mod.dt_util, "now", return_value=at),
         patch.object(mod.dt_util, "as_local", side_effect=lambda x: x),
     ):
-        return coord._target_band_lower_upper_now(), coord._read_chart_hold()
+        return coord._target_band_lower_upper_now(), coord.chart._row_hold()
 
 
 @pytest.mark.tz_sensitive  # Issue #1982: rows on the household clock
@@ -68,7 +70,7 @@ class TestRowHold:
     def test_hold_is_the_live_chart_band_for_the_same_instant(self) -> None:
         coord = _chart_coord()
         _band, hold = _hold_at(coord, NOW)
-        live = {e["ts"]: e for e in coord._chart_display_band(NOW, None, raw_band=coord._target_band_schedule)}
+        live = {e["ts"]: e for e in coord.chart.display_band(NOW, None, raw_band=coord._target_band_schedule)}
         drawn = live[NOW.isoformat()]
         assert (hold["hold_lower"], hold["hold_upper"]) == (drawn["lower"], drawn["upper"])
 
@@ -77,7 +79,7 @@ class TestRowHold:
         the thermostat holds heat 63 inside the 60-80 band, so the chart draws 63-80."""
         coord = _coordinator(mode="heat", target=63.0)
 
-        def build(self, now, thermal_model, hourly_forecast_override=None, *, with_tou_window=True):
+        def build(self, now, thermal_model, hourly_forecast_override=None, *, with_tou_window=True, **_other):
             out = []
             for h in range(11, 18):
                 ts = datetime(2026, 7, 13, h, 0, tzinfo=HA_TZ)
@@ -135,7 +137,7 @@ class TestRowHold:
             patch.object(mod.dt_util, "now", return_value=NOW),
             patch.object(mod.dt_util, "as_local", side_effect=lambda x: x),
         ):
-            ctx = coord._read_chart_context()
+            ctx = coord.chart.row_context()
         assert (ctx["hold_lower"], ctx["hold_upper"]) == (60.0, 77.0)
 
     def test_a_display_fault_never_breaks_the_row(self) -> None:
@@ -144,14 +146,14 @@ class TestRowHold:
         def boom(*_a, **_k):
             raise RuntimeError("display")
 
-        coord._chart_display_band = boom
+        coord.chart.display_band = boom
         _band, hold = _hold_at(coord, NOW)
         assert hold == {}
 
     def test_no_schedule_yet_carries_no_hold(self) -> None:
         coord = _chart_coord()
         coord._target_band_schedule = None
-        assert coord._read_chart_hold() == {}
+        assert coord.chart._row_hold() == {}
 
 
 # ── ChartStateLog: the field, its buckets, its size ────────────────────────────────────────────────────────────────
@@ -273,11 +275,11 @@ def _historical_chart(tmp_path, range_str: str, temp_unit: str) -> dict:
                 **extra,
             )
     coord = _make_full_chart_coord(daily_forecast_full=_daily_6day_forecast(), temp_unit=temp_unit)
-    coord._chart_log = log
+    coord.chart.log = log
     coord_mod = _coord_mod()
     now_p, as_local_p = _patched_dt_util(coord_mod, now=now_utc)
     with now_p, as_local_p:
-        return coord.get_chart_data(range_str, before_ts=anchor.timestamp())
+        return coord.chart.get_chart_data(range_str, before_ts=anchor.timestamp())
 
 
 def _c(f: float) -> float:
@@ -328,13 +330,12 @@ def test_historical_buckets_draw_the_averaged_hold(tmp_path, range_str, temp_uni
 
 
 def test_extract_historical_target_band_prefers_a_complete_hold() -> None:
-    mod = _coord_mod()
     rows = [
         {"ts": "a", "lower": 77.0, "upper": 80.0, "hold_lower": 60.0, "hold_upper": 77.0},
         {"ts": "b", "lower": 77.0, "upper": 80.0},
         {"ts": "c", "lower": 77.0, "upper": 80.0, "hold_lower": 60.0, "hold_upper": None},
     ]
-    assert mod._extract_historical_target_band(rows) == [
+    assert chart_data.extract_historical_target_band(rows) == [
         {"ts": "a", "lower": 60.0, "upper": 77.0},
         {"ts": "b", "lower": 77.0, "upper": 80.0},
         {"ts": "c", "lower": 77.0, "upper": 80.0},

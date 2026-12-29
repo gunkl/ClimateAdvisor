@@ -252,7 +252,7 @@ def _tracker(monkeypatch, states: dict, *, band=BAND, rooms=(ROOM,), unit="fahre
             "climate_entity": "climate.house",
         },
         automation_enabled=True,
-        _read_chart_hvac_action=lambda: hvac,
+        chart=SimpleNamespace(hvac_action=lambda: hvac),
         _companion_temp_sensors=lambda: ("sensor.companion",),
     )
     hass = SimpleNamespace(states=_States(states))
@@ -524,7 +524,7 @@ class TestTracker:
         tracker = _tracker(monkeypatch, {ROOM["sensor"]: _state(72.0), "sensor.den": _state(72.0)}, rooms=rooms)
         tracker.async_start()
         assert tracker.reading(ROOM["id"]).zone_hvac_action == "heating"
-        tracker.coordinator._read_chart_hvac_action = lambda: "idle"
+        tracker.coordinator.chart.hvac_action = lambda: "idle"
         thermostat_event = SimpleNamespace(data={"entity_id": "climate.house"})
         tracker._async_sensor_changed(thermostat_event)
         assert tracker.reading(ROOM["id"]).zone_hvac_action == "idle"
@@ -537,7 +537,7 @@ class TestTracker:
         tracker.async_start()
         followed = [ids for kind, ids, _ in tracker.subscriptions if "climate.house" in ids]
         assert followed == [["climate.house", "climate.split"]]
-        tracker.coordinator._read_chart_hvac_action = lambda: "cooling"
+        tracker.coordinator.chart.hvac_action = lambda: "cooling"
         tracker._async_sensor_changed(SimpleNamespace(data={"entity_id": "climate.split"}))
         assert tracker.reading(ROOM["id"]).zone_hvac_action == "cooling"
 
@@ -852,10 +852,10 @@ class TestChartLog:
         assert "room_temps" not in log._bucket_daily(log._entries)[0]
 
     def test_every_append_site_writes_room_temps(self):
-        """Structural: a new self._chart_log.append(...) that forgets the field fails here."""
-        import custom_components.climate_advisor.coordinator as coord_mod
+        """Structural: a new self.history.append(...) that forgets the field fails here."""
+        import custom_components.climate_advisor.chart_live as chart_mod
 
-        tree = ast.parse(Path(inspect.getsourcefile(coord_mod)).read_text(encoding="utf-8"))
+        tree = ast.parse(Path(inspect.getsourcefile(chart_mod)).read_text(encoding="utf-8"))
         calls = [
             n
             for n in ast.walk(tree)
@@ -863,23 +863,23 @@ class TestChartLog:
             and isinstance(n.func, ast.Attribute)
             and n.func.attr == "append"
             and isinstance(n.func.value, ast.Attribute)
-            and n.func.value.attr == "_chart_log"
+            and n.func.value.attr == "history"
         ]
         assert len(calls) >= 4
         for call in calls:
             kw = {k.arg: k.value for k in call.keywords}
-            assert "room_temps" in kw, f"chart_log.append at coordinator.py:{call.lineno} lacks room_temps"
-            assert ast.unparse(kw["room_temps"]) == "self._read_chart_room_temps()"
+            assert "room_temps" in kw, f"chart_log.append at chart_live.py:{call.lineno} lacks room_temps"
+            assert ast.unparse(kw["room_temps"]) == "self.room_temps()"
 
     def test_coordinator_snapshot_none_without_rooms_and_never_raises(self):
         coord = object.__new__(ClimateAdvisorCoordinator)  # no hass or config at all
-        assert coord._read_chart_room_temps() is None
+        assert coord.chart.room_temps() is None
         coord.config = {}
         coord.hass = MagicMock()
-        assert coord._read_chart_room_temps() is None
+        assert coord.chart.room_temps() is None
         coord.config = {"rooms": [ROOM], "temp_unit": "fahrenheit"}
         coord.hass = SimpleNamespace(states=_States({ROOM["sensor"]: _state(70.25, seen=datetime.now(UTC))}))
-        assert coord._read_chart_room_temps() == {ROOM["id"]: 70.25}
+        assert coord.chart.room_temps() == {ROOM["id"]: 70.25}
 
 
 # ---------------------------------------------------------------------------

@@ -42,7 +42,7 @@ _BASE = {
 
 
 def _rows(house, since: int = 0) -> list[dict]:
-    return house.coordinator._chart_log.raw_entries()[since:]
+    return house.coordinator.chart.log.raw_entries()[since:]
 
 
 def _drawn(row: dict) -> tuple[float, float]:

@@ -6,7 +6,7 @@ Win plan from 5 PM to 7 AM, drawn from ``chart_data.predicted_activity`` (an old
 close step and the night strategy). The person could not tell what the chart was showing.
 
 Covered here: ``timeline_surfaces.strip_spans`` (every strip rule), ``planned_windows_open`` (the chart log's new
-``windows_planned``), ``coordinator._compute_predicted_activity`` derived from the plan, the latch moving a nat-vent
+``windows_planned``), ``chart_data.compute_predicted_activity`` derived from the plan, the latch moving a nat-vent
 stop with its window close (Issue #1439, the mirror found while building this), the chart log field, and the P8
 ``strip_check`` that fails on the old predictor's shape.
 """
@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
+from custom_components.climate_advisor import chart_data
 from custom_components.climate_advisor.operation_timeline import (
     Actor,
     DetailedTimeline,
@@ -331,7 +332,7 @@ def _band(hours):
 
 
 def test_predicted_activity_window_and_fan_flags_are_the_plans():
-    fn = _coord_mod()._compute_predicted_activity
+    fn = chart_data.compute_predicted_activity
     regime = {e["ts"]: {"nat_vent_active": True, "hvac_mode": "off"} for e in _band(range(1, 16))}
     tl = _tl(
         _step(_at(19, 14), StepKind.WINDOWS_CLOSE, Actor.YOU),
@@ -345,7 +346,7 @@ def test_predicted_activity_window_and_fan_flags_are_the_plans():
 
 
 def test_predicted_activity_degraded_path_keeps_the_walk_and_fan_mode_on_keeps_the_fan():
-    fn = _coord_mod()._compute_predicted_activity
+    fn = chart_data.compute_predicted_activity
     regime = {e["ts"]: {"nat_vent_active": True, "hvac_mode": "off"} for e in _band(range(1, 4))}
     assert all(e["fan_active"] and e["windows_recommended"] for e in fn(_band(range(1, 4)), regime, {}))
     out = fn(_band(range(1, 4)), regime, {"fan_mode": "on"}, plan_spans=[])
@@ -533,7 +534,7 @@ def test_no_plan_yet_reads_as_none_and_builds_nothing():
     coord = _fresh_coord()
     coord.timeline.latch.timeline = None  # startup: before the first cycle
     assert coord.timeline.shown() is None
-    assert coord._read_chart_windows_planned() == {}
+    assert coord.chart._windows_planned() == {}
     assert coord.timeline.payload() is None  # the REST endpoint answers 503 "no plan yet"
     assert coord.timeline.operations_lines() == []
     coord.timeline.run.assert_not_called()
@@ -561,15 +562,15 @@ _READ_PATHS = (
     "timeline.payload",  # GET /timeline
     "timeline.night_payload",  # GET /night_strategy
     "tomorrow_plan",  # GET /learning (Analysis "Tomorrow (plan)")
-    "get_chart_data",  # GET /chart_data
+    "chart.get_chart_data",  # GET /chart_data
     "get_debug_state",  # GET /automation_state, diagnostics
     "timeline.debug",
     "timeline.operations_lines",
     "_compute_next_action",  # Next Action card (cycle, TOU-bank card refresh)
     "_compute_next_automation_action",  # Next Automation card
     "_push_tou_bank_card_status",
-    "_read_chart_context",  # every chart log row
-    "_read_chart_windows_planned",
+    "chart.row_context",  # every chart log row
+    "chart._windows_planned",
     "timeline.shown",
     "current_hold_payload",  # GET /status, timeline
 )
@@ -589,20 +590,32 @@ def _call_graph():
 
     package = Path(_coord_mod().__file__).parent
     graph: dict[str, set[str]] = {}
-    # The coordinator's methods, and the timeline part's own as ``timeline.<name>``. The part's calls back into the
-    # zone go through its host; none of those members plans (they are readings and the ventilation answer).
+    # The coordinator's methods, and the timeline and chart parts' own as ``timeline.<name>`` / ``chart.<name>``. The
+    # timeline part's calls back into the zone go through its host; none of those members plans (they are readings and
+    # the ventilation answer). What the chart part asks its host for is followed into the coordinator (``host.<name>``).
     for file, owner, prefix in (
         ("coordinator.py", "ClimateAdvisorCoordinator", ""),
         ("timeline_live.py", "TimelineLive", "timeline."),
+        ("chart_live.py", "ChartLive", "chart."),
+        ("chart_live.py", "ChartHost", "host."),
+        ("v4_live.py", "ForecastHost", "host."),
+        ("zone_part.py", "ZoneHost", "host."),
     ):
         src = (package / file).read_text(encoding="utf-8")
         cls = next(n for n in ast.parse(src).body if isinstance(n, ast.ClassDef) and n.name == owner)
         for fn in cls.body:
             if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 named = [n for n in ast.walk(fn) if isinstance(n, ast.Attribute)]
-                graph[prefix + fn.name] = {prefix + n.attr for n in named if ast.unparse(n.value) == "self"} | {
-                    "timeline." + n.attr for n in named if ast.unparse(n.value) == "self.timeline"
-                }
+                reads = {(ast.unparse(n.value), n.attr) for n in named}
+                calls = {prefix + attr for of, attr in reads if of == "self"}
+                calls |= {"timeline." + attr for of, attr in reads if of in ("self.timeline", "self._c.timeline")}
+                calls |= {"chart." + attr for of, attr in reads if of in ("self.chart", "self._c.chart")}
+                if prefix == "chart.":
+                    calls |= {"timeline." + attr for of, attr in reads if of == "self.host.timeline"}
+                    calls |= {"host." + attr for of, attr in reads if of == "self.host"}
+                if prefix == "host.":
+                    calls |= {attr for of, attr in reads if of == "self._c"}
+                graph[prefix + fn.name] = calls
     return graph
 
 

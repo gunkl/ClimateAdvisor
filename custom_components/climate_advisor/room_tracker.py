@@ -459,7 +459,7 @@ class RoomDemandTracker:
             target_high_f=edges[1] if edges else None,
             band_context=context if isinstance(context, str) else None,
             offset_f=offset_from_main(temp_f, self._safe_main_temp_f(room_id)),
-            zone_hvac_action=coordinator._read_chart_hvac_action() or None,
+            zone_hvac_action=coordinator.chart.hvac_action() or None,
             automation_enabled=bool(coordinator.automation_enabled),
             own_low_f=own.low_f if own is not None else None,
             own_high_f=own.high_f if own is not None else None,

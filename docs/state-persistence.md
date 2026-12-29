@@ -225,7 +225,7 @@ HA unloads config entries only on a reload or removal, never on a restart, so `a
 3. Flush the prediction files (`_flush_prediction_files`: among them the v4 archive and model file, `V4Live.flush`).
 4. Write the restart-cause diagnostics (learning file).
 
-It is idempotent with `async_shutdown()`: the flush resets the on-since time to now, so a later flush (a reload, a second stop) adds only the seconds since. `async_shutdown()` now also saves the chart log, through the same `_persist_runtime_and_state` / `_persist_chart_log` helpers. Pinned by `tests_ha/test_stop_persists_1434_1438.py` (STOP with no unload, then restore) and `tests/test_stop_persists_1434_1438.py` (no double count).
+It is idempotent with `async_shutdown()`: the flush resets the on-since time to now, so a later flush (a reload, a second stop) adds only the seconds since. `async_shutdown()` now also saves the chart log, through the same `_persist_runtime_and_state` / `chart.persist` helpers. Pinned by `tests_ha/test_stop_persists_1434_1438.py` (STOP with no unload, then restore) and `tests/test_stop_persists_1434_1438.py` (no double count).
 
 Audit of every store (#1438), verdict for a real restart before 0.9.8:
 

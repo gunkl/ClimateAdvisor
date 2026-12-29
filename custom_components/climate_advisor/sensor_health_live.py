@@ -425,7 +425,7 @@ class SensorHealthLive(ZonePart):
     def _indoor_readings(self) -> dict[str, float | None]:
         """Every known indoor sensor's reading now, for the "instead of" value of a switch line (never raises).
 
-        Same reads as ``_read_chart_indoor_sensors`` but over the candidates already held by the resolver's
+        Same reads as the chart part's ``indoor_sensors`` but over the candidates already held by the resolver's
         ``CompanionSensors``, so it neither refreshes the registry cache nor mutates any state.
         """
         try:
@@ -587,7 +587,7 @@ class SensorHealthLive(ZonePart):
         INFO line and one ``humidity_source_changed`` event per real change per role per zone, nothing for a repeat,
         nothing while the startup coalesce is active, and the first source after it is a "using" line only. "No
         source" (``None``) is a source here, so a dead bedroom sensor with no fallback is announced too. Called from
-        ``_read_chart_humidity``, whose every caller (the five chart-row sites) runs on the event loop. Chart only:
+        the chart part's ``humidity``, whose every caller (the five chart-row sites) runs on the event loop. Chart only:
         no Repairs card. Never raises.
         """
         try:

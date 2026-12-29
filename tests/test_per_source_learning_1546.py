@@ -546,7 +546,7 @@ def test_the_second_sources_fit_trains_on_its_own_view_and_stores_apart(monkeypa
     _with_models(coord, main=_model(5.0), second=None)
     store = coord.source_learning.store
     store.runs = _runs(("main", -4 * H, -3 * H, "heat"), ("second", -2 * H, -H, "heat"), since=T0 - 5 * H)
-    coord._chart_log._entries = [
+    coord.chart.log._entries = [
         _row(-3.5 * H, hvac="heating"),
         _row(-1.5 * H, hvac="heating", learn_excl=["second_source"]),
     ]
@@ -772,7 +772,7 @@ def _display_setup(monkeypatch, *, emitter: bool):
         coord.emitter.store.model = main
     now = scheduler.now()
     coord._current_classification = None
-    monkeypatch.setattr(coord._chart_log, "last_entry", lambda: {"ts": now.isoformat(), "outdoor": 40.0})
+    monkeypatch.setattr(coord.chart.log, "last_entry", lambda: {"ts": now.isoformat(), "outdoor": 40.0})
     monkeypatch.setattr(
         coord.v4,
         "prediction_inputs",
@@ -848,9 +848,7 @@ def test_the_chart_row_setpoint_is_the_running_sources_and_the_display_hold_read
             SECOND, "heat", {"hvac_modes": SPLIT_MODES, "temperature": 71.0, "hvac_action": "heating"}
         )
         scheduler.advance_by(1)
-    assert (
-        coord.sources.chart_entity() == SECOND and coord._read_chart_setpoint() == 71.0
-    )  # the row's run is the split's
+    assert coord.sources.chart_entity() == SECOND and coord.chart.setpoint() == 71.0  # the row's run is the split's
     lead = coord._control_climate_entity()
     assert lead == MAIN
     coord._automation_enabled = False  # observe-only: the display holds the lead's own mode and setpoint

@@ -14,8 +14,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from custom_components.climate_advisor import chart_data, window_advice_live
 from custom_components.climate_advisor import coordinator as coord_mod
-from custom_components.climate_advisor import window_advice_live
 from custom_components.climate_advisor.automation import AutomationEngine, active_thresholds_for
 from custom_components.climate_advisor.briefing import generate_briefing
 from custom_components.climate_advisor.comfort_periods import comfort_setting
@@ -116,7 +116,7 @@ def _walk(monkeypatch, period_cool: float, indoor: float) -> tuple[list[str], li
     band = [{"ts": h.isoformat(), "lower": 68.0, "upper": SAVED_COOL} for h in HOURS]
     curve = [{"ts": e["ts"], "temp": indoor} for e in band]
     outdoor = [{"ts": e["ts"], "temp": 80.0} for e in band]
-    regime = coord_mod._walk_forward_regime(
+    regime = chart_data.walk_forward_regime(
         {HOURS[0].date(): "off"}, curve, outdoor, band, config, "home", model, False, None, SAVED_COOL, False
     )
     decided = []

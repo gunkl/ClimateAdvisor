@@ -69,6 +69,8 @@ custom_components/climate_advisor/
 ├── ai_limits.py         # Provider limit reader (Issue #1336): async_read_limits() reads the chosen AI Task entity's max_tokens / num_ctx (read-only, boundary exception §3) for the options-flow warning and GET ai_limits.
 ├── ai_settings_sync.py  # Install-wide AI settings (Issue #1336): AI_SHARED_KEYS, provider_of, is_ai_configured, pick_install_ai_values / unified_entry_data (migration v21), async_copy_to_other_entries (AI step save).
 ├── ai_skills.py         # AI skills framework: lightweight registry for pluggable AI analysis capabilities. Skills register a context builder, response parser, and optional fallback.
+├── chart_live.py        # The Status chart of one zone (slot `chart`): writes the history rows, builds the answer of GET /chart_data
+├── chart_data.py        # Its pure calculations: lines read from the history, predicted activity, effective target
 ├── chart_log.py         # Chart state log: persistent 1-year ring buffer of HVAC/fan/temp data points and event markers, used by the Temperature Forecast chart.
 ├── chart_setback.py     # Display only: the chart's Away / Vacation hours as the thermostat holds them (widen, hold, safe temperatures)
 ├── cycle_model.py       # Pooled heating/cooling cycle model (Issues #1512/#1516): fit_cycles, clean_series, infer_resolution, grade, typical_prior, prior_from_cache. Pure math, no HA imports; shared with tools/thermal_replay.py and tools/predict_backtest.py. See 05-LEARNING-ENGINE-DESIGN.md. Since #1722 the pooled refit runs in a worker: `refit_job`, `refit_job_payload`.

@@ -57,7 +57,7 @@ def _zone(entry: str, occupancy: str = "away", **kw):
         config=config,
         early=kw.pop("early", None),
         arrival=kw.pop("arrival", None),
-        _chart_log=SimpleNamespace(raw_entries=lambda: kw.get("rows", [])),
+        chart=SimpleNamespace(history=SimpleNamespace(raw_entries=lambda: kw.get("rows", []))),
         tou=SimpleNamespace(
             bank_owns_setpoint=lambda: kw.get("bank", False),
             peak_at=lambda: SimpleNamespace(adjusts=kw.get("peak", False)),

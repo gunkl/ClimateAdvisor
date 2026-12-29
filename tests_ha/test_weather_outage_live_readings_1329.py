@@ -53,7 +53,7 @@ async def test_dashboard_and_chart_keep_live_readings_while_the_weather_service_
     await house.advance(minutes=31)
 
     assert coord._current_classification is not None
-    polls = [e for e in coord._chart_log._entries if e.get("hvac") is not None][-3:]
+    polls = [e for e in coord.chart.log._entries if e.get("hvac") is not None][-3:]
     assert polls, "precondition: the cycle wrote chart entries"
     last = polls[-1]
     assert last["outdoor"] == pytest.approx(57.5), "the chart log blanked the outdoor sensor during the outage"

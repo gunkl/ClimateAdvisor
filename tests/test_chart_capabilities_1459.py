@@ -4,16 +4,15 @@ Occupant view: a chart-key control locks only when the home cannot have it as se
 door/window sensors, no occupancy switches, no humidity source, v4 switched off). A home that HAS the thing keeps the
 control switchable even with nothing in view, so feels-like can be switched on before the weather lines up.
 
-Drives the real ``ClimateAdvisorCoordinator.chart_capabilities`` / ``get_chart_data`` on a partially built coordinator,
+Drives the real ``ChartLive.capabilities`` / ``get_chart_data`` on a partially built coordinator,
 the real humidity resolver over the real companion discovery (registry faked) and the real cache that
-``_read_chart_humidity`` keeps warm on the event loop.
+``chart.humidity`` keeps warm on the event loop.
 """
 
 from __future__ import annotations
 
 import ast
 import sys
-import types
 from unittest.mock import AsyncMock, MagicMock, patch
 
 if "homeassistant" not in sys.modules:
@@ -23,6 +22,7 @@ if "homeassistant" not in sys.modules:
 
 import pytest  # noqa: E402
 
+from tests.helpers.part_files import zone_files  # noqa: E402
 from tests.test_chart_humidity_1414 import (  # noqa: E402
     BED_RH,
     BED_TEMP,
@@ -75,18 +75,17 @@ def _coord(states: dict | None = None, **cfg):
     ae._grace_active = False
     coord.automation_engine = ae
     coord._companion_sensors_cache = {}
-    coord.chart_capabilities = types.MethodType(cls.chart_capabilities, coord)
     return coord
 
 
 def _caps(coord) -> dict[str, bool]:
-    return coord.chart_capabilities()
+    return coord.chart.capabilities()
 
 
 def _warm(coord, *, sleep: bool) -> None:
-    """One chart row on the event loop (the real ``_read_chart_humidity``), which fills the companion cache."""
+    """One chart row on the event loop (the real ``chart.humidity``), which fills the companion cache."""
     with patch.object(_coord_mod(), "_in_sleep_window", return_value=sleep):
-        coord._read_chart_humidity(indoor_f=75.0, outdoor_f=80.0)
+        coord.chart.humidity(indoor_f=75.0, outdoor_f=80.0)
 
 
 # ── each flag, true and false ────────────────────────────────────────────────────────────────────────────────────────
@@ -287,8 +286,10 @@ def _chart(*, historical: bool, **cfg) -> dict:
     now_p, as_local_p = _patched_dt_util(_coord_mod(), now=_NOW.replace(tzinfo=UTC) if historical else _NOW)
     with now_p, as_local_p:
         if historical:
-            return coord.get_chart_data("24h", before_ts=(_NOW - timedelta(days=3)).replace(tzinfo=UTC).timestamp())
-        return coord.get_chart_data("24h")
+            return coord.chart.get_chart_data(
+                "24h", before_ts=(_NOW - timedelta(days=3)).replace(tzinfo=UTC).timestamp()
+            )
+        return coord.chart.get_chart_data("24h")
 
 
 @pytest.mark.parametrize("historical", [False, True])
@@ -312,14 +313,12 @@ def test_chart_data_carries_the_block_when_every_check_fails():
 
 
 def test_only_get_chart_data_calls_it():
-    src = (PKG / "coordinator.py").read_text(encoding="utf-8")
-    tree = ast.parse(src)
-    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "ClimateAdvisorCoordinator")
     callers = {
         fn.name
-        for fn in cls.body
+        for name in zone_files()
+        for fn in ast.walk(ast.parse((PKG / name).read_text(encoding="utf-8")))
         if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef)
         for n in ast.walk(fn)
-        if isinstance(n, ast.Attribute) and n.attr == "chart_capabilities"
+        if isinstance(n, ast.Attribute) and ast.unparse(n) in ("self.capabilities", "self.chart.capabilities")
     }
     assert callers == {"get_chart_data"}  # display only: no decision path reads it

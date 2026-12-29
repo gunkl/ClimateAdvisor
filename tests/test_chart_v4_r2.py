@@ -83,7 +83,7 @@ def _rows(n: int = 8) -> list[dict]:
 def _coord(tmp_path: Path, *, unit="fahrenheit", rows=None, backtest=None, model=None, archive=None, last_future=None):
     cls = _get_coordinator_class()
     coord = _make_full_chart_coord(daily_forecast_full=None, temp_unit=unit)
-    coord._chart_log.get_entries = MagicMock(return_value=rows if rows is not None else _rows())
+    coord.chart.log.get_entries = MagicMock(return_value=rows if rows is not None else _rows())
     coord.hass = MagicMock()
     coord.hass.config.config_dir = str(tmp_path)
     coord.hass.states.get = lambda eid: types.SimpleNamespace(
@@ -115,7 +115,7 @@ def _chart(coord, range_str="24h", now=_NOW, **kw):
     mod = _get_coordinator_module()
     now_p, as_local_p = _patched_dt_util(mod, now=now)
     with now_p, as_local_p:
-        return coord.get_chart_data(range_str, **kw)
+        return coord.chart.get_chart_data(range_str, **kw)
 
 
 def _model() -> dict:

@@ -185,7 +185,7 @@ class TestOnlyCompleteAcDaysCount:
         e = LearningEngine(tmp_path)
         e.load_state()
         stub = SimpleNamespace(
-            _chart_log=SimpleNamespace(_entries=day("2026-06-12") + day("2026-06-13")),
+            chart=SimpleNamespace(log=SimpleNamespace(_entries=day("2026-06-12") + day("2026-06-13"))),
             learning=e,
         )
         run = HistoryFitsLive(stub).fit_solar_phase_ac

@@ -45,20 +45,20 @@ class TestStartupChartEntry:
     def test_skipped_while_starting_up_before_the_thermostat_reports(self):
         coord = _coord({"climate_entity": "climate.t"}, {"climate.t": "unavailable"})
         coord._startup_coalesce_active = True
-        assert coord._chart_poll_waits_for_startup(None) is True
+        assert coord.chart._poll_waits_for_startup(None) is True
 
     def test_skipped_while_starting_up_without_an_indoor_reading(self):
         coord = _coord({"climate_entity": "climate.t"}, {"climate.t": "heat"})
         coord._startup_coalesce_active = True
-        assert coord._chart_poll_waits_for_startup(None) is True
+        assert coord.chart._poll_waits_for_startup(None) is True
 
     def test_written_once_the_thermostat_reports_during_start_up(self):
         coord = _coord({"climate_entity": "climate.t"}, {"climate.t": "heat"})
         coord._startup_coalesce_active = True
-        assert coord._chart_poll_waits_for_startup(66.5) is False
+        assert coord.chart._poll_waits_for_startup(66.5) is False
 
     def test_a_real_thermostat_outage_after_start_up_is_still_charted(self):
         """Issue #1039: outside start-up an empty indoor reading is a real outage and stays in the chart."""
         coord = _coord({"climate_entity": "climate.t"}, {"climate.t": "unavailable"})
         coord._startup_coalesce_active = False
-        assert coord._chart_poll_waits_for_startup(None) is False
+        assert coord.chart._poll_waits_for_startup(None) is False

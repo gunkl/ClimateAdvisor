@@ -246,7 +246,7 @@ def _make_coordinator(unit: str):
     learning._state.clean_shutdown = True
     coord.learning = learning
     coord._state_persistence = MagicMock()
-    coord._chart_log = MagicMock()
+    coord.chart.log = MagicMock()
     coord._event_log = []
     coord.observations._rejection_log = {}
     coord._current_classification = None

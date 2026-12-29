@@ -70,8 +70,8 @@ async def test_turning_it_off_marks_rows_and_blocks_fits_then_a_one_hour_tail(ma
     assert co.v4.start_fit("nightly") is False  # the nightly refit is skipped
     assert co._learning_indoor_f() is None  # no observation is fed
 
-    co._append_occupancy_chart_row("occupancy_change")  # a real chart_log write site
-    assert co._chart_log.raw_entries()[-1].get("learn_excl") == ["paused"]
+    co.chart.add_occupancy_row("occupancy_change")  # a real chart_log write site
+    assert co.chart.log.raw_entries()[-1].get("learn_excl") == ["paused"]
     # the zone still heats: the pause stops learning, not control
     assert house.thermostat.mode == "heat"
 
@@ -82,8 +82,8 @@ async def test_turning_it_off_marks_rows_and_blocks_fits_then_a_one_hour_tail(ma
     assert co.learning_exclusion() == {"paused"}
     await house.advance(seconds=900)
     assert co.learning_exclusion() == frozenset()
-    co._append_occupancy_chart_row("occupancy_change")
-    assert "learn_excl" not in co._chart_log.raw_entries()[-1]
+    co.chart.add_occupancy_row("occupancy_change")
+    assert "learn_excl" not in co.chart.log.raw_entries()[-1]
 
 
 async def test_the_pause_survives_a_restart_and_keeps_the_switch_off(make_house):
@@ -114,8 +114,8 @@ async def test_the_tail_survives_a_restart(make_house):
 async def test_the_switch_on_one_zone_does_not_pause_another_instance_state(make_house):
     """Control: a house that never touched the switch learns normally (the exclusion is not global)."""
     house = await _house(make_house)
-    house.coordinator._append_occupancy_chart_row("occupancy_change")
-    assert "learn_excl" not in house.coordinator._chart_log.raw_entries()[-1]
+    house.coordinator.chart.add_occupancy_row("occupancy_change")
+    assert "learn_excl" not in house.coordinator.chart.log.raw_entries()[-1]
     assert house.coordinator._learning_indoor_f() is not None
 
 
@@ -142,8 +142,8 @@ async def test_a_pause_between_polls_marks_the_row_written_at_the_moment_it_star
     house = await _house(make_house)
     co = house.coordinator
     await house.advance(minutes=7)  # between two 30-minute polls
-    before = len(co._chart_log.raw_entries())
+    before = len(co.chart.log.raw_entries())
     await _turn(house, False)
-    rows = co._chart_log.raw_entries()[before:]
+    rows = co.chart.log.raw_entries()[before:]
     assert rows and rows[0].get("learn_excl") == ["paused"]
     assert all("learn_excl" in r for r in rows)

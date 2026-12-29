@@ -1015,8 +1015,8 @@ class TestRowContextFields:
         import re
         from pathlib import Path
 
-        src = (Path(__file__).resolve().parent.parent / "custom_components/climate_advisor/coordinator.py").read_text(
+        src = (Path(__file__).resolve().parent.parent / "custom_components/climate_advisor/chart_live.py").read_text(
             encoding="utf-8"
         )
-        sites = re.findall(r"self\._chart_log\.append\(", src)
-        assert len(sites) == 5 and src.count("**self._read_chart_context(") == 5  # Issue #1425: occupancy rows
+        sites = re.findall(r"self\.history\.append\(", src)
+        assert len(sites) == 5 and src.count("**self.row_context(") == 5  # Issue #1425: occupancy rows

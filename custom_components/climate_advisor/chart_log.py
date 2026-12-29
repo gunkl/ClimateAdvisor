@@ -103,7 +103,7 @@ def _bucket_comfort_target(group: list[dict[str, Any]]) -> float | None:
 
     Issue #1194 (d): ``comfort_target`` exists only on rows where the remote-sensor outer loop held an offset; on
     every other row the room's target IS the thermostat ``setpoint``. Each row therefore contributes its comfort target
-    when it has one and its setpoint otherwise -- the same preference ``_extract_historical_effective_target()``
+    when it has one and its setpoint otherwise -- the same preference ``extract_historical_effective_target()``
     applies to a raw row -- so a 7d/30d/1y bucket that holds part of an offset night still charts the room's target,
     not the commanded value. Buckets without any offset row get no key (unchanged; the extractor uses setpoint).
     """

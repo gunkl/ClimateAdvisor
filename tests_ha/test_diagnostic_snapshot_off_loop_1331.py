@@ -45,7 +45,7 @@ async def _diagnostics(house) -> dict:
 async def test_report_runs_in_the_executor_and_is_returned(make_house, path) -> None:
     house = await make_house()
     await house.advance(minutes=65)  # a few cycles of real chart rows
-    assert house.coordinator._chart_log.entry_count > 0
+    assert house.coordinator.chart.log.entry_count > 0
 
     loop_thread = threading.get_ident()
     seen: list[int] = []

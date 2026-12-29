@@ -50,7 +50,7 @@ def _seed_heating(house, hours: float, office_offset: float, bedroom_offset: flo
     """Half-hourly chart rows ending 30 minutes ago, heating and idle in turn, the main sensor at 70, the rooms offset
     from it, the comfort range 69-71 °F (so the Office at 68 is below its target between runs, the Bedroom at 72
     above)."""
-    log = house.coordinator._chart_log
+    log = house.coordinator.chart.log
     now = dt_util.now()
     steps = int(hours * 2)
     for i in range(steps, 0, -1):

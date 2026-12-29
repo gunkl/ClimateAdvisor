@@ -55,16 +55,16 @@ async def test_cards_read_now_not_the_last_chart_row(make_house) -> None:
     assert metas[BED]["role_code"] == "bedroom_sensor" and metas[BED]["name"] == "Bedroom"
 
     # The house warms a degree and the bedroom cools: no chart row is written, the payload says so anyway.
-    rows_before = len(house.coordinator._chart_log.raw_entries())
+    rows_before = len(house.coordinator.chart.log.raw_entries())
     climate = house.hass.states.get(CLIMATE_ENTITY)
     house.hass.states.async_set(CLIMATE_ENTITY, climate.state, {**climate.attributes, "current_temperature": 71.2})
     house.hass.states.async_set(BED, "65.3", _ATTRS)
     await house.hass.async_block_till_done()
-    assert len(house.coordinator._chart_log.raw_entries()) == rows_before, "precondition: no new chart row"
+    assert len(house.coordinator.chart.log.raw_entries()) == rows_before, "precondition: no new chart row"
 
     body = await _status(house)
     assert body["indoor_sensors_now"] == {CLIMATE_ENTITY: 71.2, BED: 65.3}
-    last = house.coordinator._chart_log.raw_entries()[-1].get("indoor_sensors") or {}
+    last = house.coordinator.chart.log.raw_entries()[-1].get("indoor_sensors") or {}
     assert last.get(CLIMATE_ENTITY) != 71.2, "the chart's last row still holds the old reading"
 
     # A sensor that drops out reads null (the card then falls back to the chart's last point), and keeps its card.

@@ -423,8 +423,11 @@ class FakeScheduler:
                 "custom_components.climate_advisor.api.async_call_later",
                 side_effect=_fake_async_call_later,
             ),
-            patch(
-                "custom_components.climate_advisor.coordinator.async_track_time_change",
+            _patch_each(
+                (
+                    "custom_components.climate_advisor.coordinator.async_track_time_change",
+                    "custom_components.climate_advisor.v4_live.async_track_time_change",  # the nightly fit
+                ),
                 side_effect=_fake_async_track_time_change,
             ),
             patch(

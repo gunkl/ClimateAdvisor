@@ -31,6 +31,7 @@ from custom_components.climate_advisor import coordinator as coordinator_mod
 from custom_components.climate_advisor import night_replay as nr
 from custom_components.climate_advisor import prediction_accuracy as pa
 from custom_components.climate_advisor import v4_archive as va
+from custom_components.climate_advisor import v4_live
 from custom_components.climate_advisor import v4_shadow as vs
 from custom_components.climate_advisor.const import V3_ARCHIVE_LEADS, V4_ARCHIVE_LEADS
 from custom_components.climate_advisor.forecast_archive import ForecastArchive, _parse_iso, decode_snapshot
@@ -886,7 +887,7 @@ def test_worker_decodes_compact_snapshots_and_degrades_like_the_archive_read() -
     json.dumps(payload)
 
 
-# ---------------------------------------------------------------------------------- coordinator._v4_display_pending
+# ---------------------------------------------------------------------------------- coordinator.v4._display_pending
 @pytest.mark.parametrize("order", ["sorted", "out_of_order"])
 def test_display_pending_reads_the_same_30_days(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, order: str) -> None:
     rows = make_rows(120)
@@ -900,9 +901,10 @@ def test_display_pending_reads_the_same_30_days(tmp_path: Path, monkeypatch: pyt
 
     monkeypatch.setattr(vs, "display_pending", fake_pending)
     monkeypatch.setattr(coordinator_mod.dt_util, "now", lambda: NOW, raising=False)
-    stub = SimpleNamespace(_chart_log=log, _v4_node_inputs=lambda: {"primary": SENSORS[0], "sensors": SENSORS[:2]})
-    assert coordinator_mod.ClimateAdvisorCoordinator._v4_display_pending(stub, {"confidence": "low"}) == ["sensor.x"]
-    days = coordinator_mod.V4_FIT_TRAIN_DAYS
+    v4 = v4_live.V4Live(SimpleNamespace(_chart_log=log))
+    monkeypatch.setattr(v4, "node_inputs", lambda: {"primary": SENSORS[0], "sensors": SENSORS[:2]})
+    assert v4._display_pending({"confidence": "low"}) == ["sensor.x"]
+    days = v4_live.V4_FIT_TRAIN_DAYS
     # what display_pending does with the rows (it windows them itself) is the same either way
     assert vs.rows_in_window(seen["entries"], NOW, days) == vs.rows_in_window(log.raw_entries(), NOW, days)
     if order == "sorted":

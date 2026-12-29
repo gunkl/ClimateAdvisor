@@ -30,9 +30,19 @@ fails on a new raw ``now - self._x`` elapsed pattern.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, tzinfo
+from typing import cast
 
 from homeassistant.util import dt as dt_util
+
+
+def aware_tz(moment: datetime) -> tzinfo:
+    """The tzinfo of a timezone-aware datetime (``dt_util.now()`` and ``astimezone()`` always give one).
+
+    typeshed declares ``datetime.tzinfo`` as ``tzinfo | None``; the callers here pass an aware "now", so this is a
+    typing-only narrowing (no runtime check, same value).
+    """
+    return cast(tzinfo, moment.tzinfo)
 
 
 def instant_after(seconds: float, *, now: datetime | None = None) -> datetime:

@@ -198,6 +198,12 @@ def without_record_keeping() -> Any:
         promises = (WatchLive, "tick")
     else:  # an old release: the coordinator had the check itself
         promises = (Coordinator, "_tick_household_promises")
+    if hasattr(Coordinator, "v4"):
+        from custom_components.climate_advisor.v4_live import V4Live
+
+        model = (V4Live, "shadow_cycle")
+    else:
+        model = (Coordinator, "_v4_shadow_cycle")
     with (
         patch.object(Coordinator, "async_update_listeners", lambda _self: None),
         patch.object(Coordinator, "_timeline_shadow_run", lambda _self, _trigger: None),
@@ -205,7 +211,7 @@ def without_record_keeping() -> Any:
         patch.object(ChartStateLog, "save", lambda _self: None),
         patch.object(LearningEngine, "save_state", lambda _self: None),
         patch.object(*promises, lambda _self: None),
-        patch.object(Coordinator, "_v4_shadow_cycle", _nothing),
+        patch.object(*model, _nothing),
     ):
         yield
 

@@ -48,6 +48,9 @@ async def test_turning_the_blower_off_mid_fire_stops_climate_advisors_blower_wit
         extra_states={SIGNAL: "off"},
     )
     hass, entry = house.hass, house.ca_entry
+    # When the 5-minute refresh runs just before the startup window ends, startup finishes one refresh cooldown later.
+    await house.advance(seconds=15)
+    assert not house.coordinator._startup_coalesce_active
     hass.states.async_set(ROOM, "68.0", {"unit_of_measurement": "°F", "device_class": "temperature"})
     await house._drain()
     # a first save of the section as it is (stores the section's defaults), so the second save changes one key only

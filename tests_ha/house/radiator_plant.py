@@ -2,7 +2,7 @@
 
 The nightly v4 fit learns from the chart log. Running the real sim for the 10+ days the fit wants costs minutes of
 frozen-clock steps, so a scenario that is about what the fit and the surfaces make of a radiator home seeds the log
-with the plant below and then drives the REAL fit job (``coordinator._v4_start_fit``), the way
+with the plant below and then drives the REAL fit job (``coordinator.v4.start_fit``), the way
 ``test_loop_responsiveness_1728`` does. The plant is the dev sim's emitter model (``dE/dt = (u*rate - E)/tau_e``,
 ``dev_tools/.../hvac_profile.emitter_step``) with a thermostat that starts the boiler 1 F below its setpoint and stops
 it 0.5 F above, a day/night setback and a daily outdoor swing, in whole F steps of 15 minutes.

@@ -67,7 +67,7 @@ async def test_turning_it_off_marks_rows_and_blocks_fits_then_a_one_hour_tail(ma
     assert house.state(_switch_entity_id(house)).state == "off"
     assert co.learning_exclusion() == {"paused"}
     assert co._learning_fits_blocked() is True
-    assert co._v4_start_fit("nightly") is False  # the nightly refit is skipped
+    assert co.v4.start_fit("nightly") is False  # the nightly refit is skipped
     assert co._learning_indoor_f() is None  # no observation is fed
 
     co._append_occupancy_chart_row("occupancy_change")  # a real chart_log write site
@@ -97,7 +97,7 @@ async def test_the_pause_survives_a_restart_and_keeps_the_switch_off(make_house)
     assert co.thermal_learning_enabled is False
     assert house.state(_switch_entity_id(house)).state == "off"
     assert co.learning_exclusion() == {"paused"}
-    assert co._v4_start_fit("nightly") is False
+    assert co.v4.start_fit("nightly") is False
 
 
 async def test_the_tail_survives_a_restart(make_house):

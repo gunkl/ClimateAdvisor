@@ -47,11 +47,11 @@ def _setup(days: int = 7, **daily_kw):
 
 def _kwargs(coord, scheduler, model, *, week: bool):
     now = scheduler.now()
-    return coord._v4_cycle_kwargs(now, coord._v4_live_row(now), model, coord._v4_store, week=week)
+    return coord.v4.prediction_inputs(now, coord.v4.live_row(now), model, week=week)
 
 
 def _last_real_hour(coord, now: datetime) -> datetime:
-    return datetime.fromisoformat(coord._v4_hourly_until(now))
+    return datetime.fromisoformat(coord.v4.hourly_until(now))
 
 
 def _key(i) -> tuple:
@@ -82,7 +82,7 @@ class TestDecisionsUnchanged:
         coord, scheduler, model = _setup()
         with_daily = [_key(i) for i in _kwargs(coord, scheduler, model, week=False)["inputs"]]
         coord._daily_forecast_full = []
-        coord._v4_later_window_plans = lambda now: pytest.fail("the decisions' cycle must not plan later days")
+        coord.v4._later_window_plans = lambda now: pytest.fail("the decisions' cycle must not plan later days")
         without = [_key(i) for i in _kwargs(coord, scheduler, model, week=False)["inputs"]]
         assert with_daily == without
 
@@ -138,11 +138,11 @@ class TestDisplayReach:
         from tests.test_v4_shadow_wiring import _cycle, _seed_cycle_inputs  # noqa: PLC0415
 
         coord, scheduler, _model = _setup()
-        coord._v4_store.v4_model = v4_model_from_spec({"confidence": "ok", "primary": coord.config["climate_entity"]})
+        coord.v4.store.v4_model = v4_model_from_spec({"confidence": "ok", "primary": coord.config["climate_entity"]})
         _seed_cycle_inputs(coord, scheduler)
         _cycle(coord, scheduler)
-        future = coord._v4_last_future
-        assert future is not None and future["hourly_until"] == coord._v4_hourly_until(scheduler.now())
+        future = coord.v4.last_future
+        assert future is not None and future["hourly_until"] == coord.v4.hourly_until(scheduler.now())
         last = max(t for pts in future["predictions"].values() for t, _v in pts)
         assert last > datetime.fromisoformat(future["hourly_until"]) + timedelta(hours=24)
 
@@ -153,7 +153,7 @@ class TestLaterDayWindows:
         """Day N's plan = classify_day on its own high/low in the 'today' position, trend stable, no hysteresis."""
         coord, scheduler, _model = _setup()
         now = scheduler.now()
-        plans = coord._v4_later_window_plans(now)
+        plans = coord.v4._later_window_plans(now)
         assert len(plans) == PLAN_DAYS_AHEAD - 1  # the day after tomorrow up to today + PLAN_DAYS_AHEAD
         for k, plan in enumerate(plans, start=2):
             hi, lo, prev_lo = 66.0 + k, 48.0 + k, 48.0 + k - 1
@@ -167,14 +167,14 @@ class TestLaterDayWindows:
 
     def test_a_day_the_forecast_does_not_cover_is_closed(self):
         coord, scheduler, _model = _setup(skip=(3,))
-        plans = coord._v4_later_window_plans(scheduler.now())
+        plans = coord.v4._later_window_plans(scheduler.now())
         assert plans[1] is None  # today + 3
         assert plans[0] is not None and plans[2] is not None
 
     def test_a_day_without_a_low_is_closed(self):
         coord, scheduler, _model = _setup()
         coord._daily_forecast_full[4]["templow"] = None  # today + 4
-        assert coord._v4_later_window_plans(scheduler.now())[2] is None
+        assert coord.v4._later_window_plans(scheduler.now())[2] is None
 
     def test_celsius_daily_forecast_is_read_in_fahrenheit(self, monkeypatch):
         """The daily forecast is in the provider's unit; the classifier is fed degrees F (internal unit)."""
@@ -194,7 +194,7 @@ class TestLaterDayWindows:
         fed: list[ForecastSnapshot] = []
         real = coord_mod.classify_day
         monkeypatch.setattr(coord_mod, "classify_day", lambda fc, **kw: fed.append(fc) or real(fc, **kw))
-        coord._v4_later_window_plans(now)
+        coord.v4._later_window_plans(now)
         assert [(round(f.today_high, 2), round(f.today_low, 2)) for f in fed] == [
             (66.0 + k, 48.0 + k) for k in range(2, PLAN_DAYS_AHEAD + 1)
         ]
@@ -203,7 +203,7 @@ class TestLaterDayWindows:
         coord, scheduler, model = _setup()
         now = scheduler.now()
         day3 = now.astimezone(now.tzinfo).date() + timedelta(days=3)
-        coord._v4_later_window_plans = lambda _now: [None, (True, time(10, 0), time(14, 0)), None, None, None]
+        coord.v4._later_window_plans = lambda _now: [None, (True, time(10, 0), time(14, 0)), None, None, None]
         week = _kwargs(coord, scheduler, model, week=True)["inputs"]
         opened = [
             i.ts.astimezone(now.tzinfo) for i in week if i.windows_open and i.ts.astimezone(now.tzinfo).date() == day3
@@ -238,7 +238,7 @@ def test_the_plan_reads_the_week_long_line_up_to_its_outlook():
     coord, scheduler, _model = _setup()
     now = scheduler.now()
     week = [(now + timedelta(minutes=15 * k), 70.0) for k in range(1, V4_PREDICT_HORIZON_HOURS * 4 + 1)]
-    coord._v4_last_future = {"at": now.isoformat(), "predictions": {"_ca": week}, "corrected": [], "baseline": {}}
+    coord.v4.last_future = {"at": now.isoformat(), "predictions": {"_ca": week}, "corrected": [], "baseline": {}}
     with scheduler.installed():
         snap = coord._timeline_snapshot(_mild_day())
     last = max(t for t, _v in snap.selected_path)

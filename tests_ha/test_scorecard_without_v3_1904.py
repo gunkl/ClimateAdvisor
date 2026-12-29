@@ -40,7 +40,7 @@ async def test_v3_off_rows_are_judged_against_no_change_only(
             outdoor=40.0,
             ts=ts.isoformat(),
         )
-        coordinator._v4_archive.put("_ca", slot_key(ts), "4h", round(_indoor(ts) + 0.2, 2))
+        coordinator.v4.archive.put("_ca", slot_key(ts), "4h", round(_indoor(ts) + 0.2, 2))
 
     client = await hass_client()
     resp = await client.get(

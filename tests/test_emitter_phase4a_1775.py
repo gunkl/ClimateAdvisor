@@ -179,7 +179,7 @@ def _emitter_source(tau_e: float | None = None) -> Any:
 
 def _v4_source() -> Any:
     model = v4_model_from_spec({"confidence": "ok", "house": {"a_o": 0.06, "q_h": 7.0, "q_c": 7.0, "c_mh": 0.15}})
-    return SimpleNamespace(_v4_store=SimpleNamespace(v4_model=model))
+    return SimpleNamespace(v4=SimpleNamespace(store=SimpleNamespace(v4_model=model)))
 
 
 def test_v4s_stepper_is_exactly_what_it_was() -> None:
@@ -187,7 +187,7 @@ def test_v4s_stepper_is_exactly_what_it_was() -> None:
     assert stepper is not None
     assert (stepper.step_heat, stepper.coast, stepper.e_start) == (None, None, None)
     assert stepper.coast_minutes(68.0, 68.0, 0.0, 30.0, 0.0, 0.0, 12.0) is None
-    house = tuple(float(p4.from_dict(_v4_source()._v4_store.v4_model).house[k]) for k in p4.HOUSE_KEYS)  # type: ignore[union-attr]
+    house = tuple(float(p4.from_dict(_v4_source().v4.store.v4_model).house[k]) for k in p4.HOUSE_KEYS)  # type: ignore[union-attr]
     for t, m, out, win, fan, hour in ((68.0, 66.0, 30.0, 0.0, 0.0, 3.0), (60.0, 64.0, 55.0, 1.0, 1.0, 13.5)):
         assert stepper.step(t, m, out, win, fan, hour) == p4.free_step(
             house, t, m, out=out, win=win, fan=fan, hour=hour

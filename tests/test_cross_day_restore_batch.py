@@ -124,7 +124,7 @@ def _coord(persisted_state: dict, *, claude_client=None, config=None):
     coord.async_load_investigation_reports = AsyncMock()  # Issue #1415: the async wrapper owns the zone list
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
-    coord._rejection_log = {}
+    coord.observations._rejection_log = {}
     coord._state_persistence = MagicMock()
     coord._state_persistence.load = MagicMock(return_value=persisted_state)
     coord._event_log = []

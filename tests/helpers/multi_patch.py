@@ -31,4 +31,4 @@ class MultiPatch:
 
 def patch_zone_clock(new: Any) -> MultiPatch:
     """``dt_util`` replaced in the coordinator and in the parts that learn from readings."""
-    return MultiPatch(("coordinator", "history_fits", "history_fits_live"), "dt_util", new)
+    return MultiPatch(("coordinator", "history_fits", "history_fits_live", "observations_live"), "dt_util", new)

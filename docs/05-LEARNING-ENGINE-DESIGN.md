@@ -179,11 +179,11 @@ T(t+dt) = T_outdoor + (T - T_outdoor) * exp(k_p * dt) + (Q/k_p) * (exp(k_p * dt)
 
 ### v3 Parallel Observation Architecture (Issue #121)
 
-The v2 architecture had a single `PendingThermalEvent` state machine — only one observation could accumulate at a time. v3 replaces this with a `_pending_observations: dict[str, PendingObservation]` dict keyed by observation type string. All types can run concurrently; each targets a different thermal parameter.
+The v2 architecture had a single `PendingThermalEvent` state machine — only one observation could accumulate at a time. v3 replaces this with a `_pending: dict[str, PendingObservation]` dict keyed by observation type string. All types can run concurrently; each targets a different thermal parameter.
 
 #### Observation Types
 
-*Updated Issue #587: `fan_only_decay` retired outright (confirmed dead — see [§Physics Model](#physics-model-issue-114-v2--issue-121-v3) above); `ventilated_decay` split into `vent_window_decay`/`vent_fan_decay` keyed on fan/WHF state, via one shared trigger table (`_VENT_SPLIT_TYPES`) and one shared commit/abandon method (`_evaluate_vent_split_observation`) rather than duplicated per-type logic — see the Territory spec's [§k_vent / fan_only_decay retirement](thermal-model-v3-spec.md#k_vent--fan_only_decay-retirement-issue-587) for full rationale.*
+*Updated Issue #587: `fan_only_decay` retired outright (confirmed dead — see [§Physics Model](#physics-model-issue-114-v2--issue-121-v3) above); `ventilated_decay` split into `vent_window_decay`/`vent_fan_decay` keyed on fan/WHF state, via one shared trigger table (`_VENT_SPLIT_TYPES`) and one shared commit/abandon method (`_evaluate_vent_split`) rather than duplicated per-type logic — see the Territory spec's [§k_vent / fan_only_decay retirement](thermal-model-v3-spec.md#k_vent--fan_only_decay-retirement-issue-587) for full rationale.*
 
 | Type | Trigger conditions | Target parameter | Min samples |
 |---|---|---|---|
@@ -216,7 +216,7 @@ The coordinator polls every 30 seconds. Sampling all slow decay phenomena at pol
 | `vent_fan_decay` | 5 min (`THERMAL_PASSIVE_SAMPLE_INTERVAL_S`) | Same rationale as vent_window_decay; retired `fan_only_decay`'s separate 2-min gate is not carried over |
 | `solar_gain` | 5 min (`THERMAL_SOLAR_SAMPLE_INTERVAL_S`) | Solar ramp is slow; 5-min gives adequate resolution |
 
-The gate is stored as `"last_sample_time"` in the observation dict. Section A of `_sample_all_observations()` checks `elapsed_since_last >= _interval_s` before appending a sample.
+The gate is stored as `"last_sample_time"` in the observation dict. Section A of `sample()` checks `elapsed_since_last >= _interval_s` before appending a sample.
 
 **Convergence improvement:** With 5-min decimation, a 6-hour passive overnight window yields ~72 samples vs. the noise-ridden 720 samples at 30-s poll rate. The 30-sample minimum (`THERMAL_PASSIVE_MIN_SAMPLES`) is calibrated to 5-min intervals, requiring ~2.5 hours of clean signal.
 
@@ -224,7 +224,7 @@ The gate is stored as `"last_sample_time"` in the observation dict. Section A of
 
 Long observation windows are accurate but slow to accumulate. Rolling commits break each long observation into overlapping 30-minute windows. After `THERMAL_ROLLING_WINDOW_MINUTES (30 min)` elapses, the observation is committed and immediately restarted (if conditions still hold on the next poll).
 
-Rolling commit rules (in `_commit_rolling_window_obs()`):
+Rolling commit rules (in `_commit_rolling_window()`):
 - Minimum 3 samples in the window (absolute floor)
 - For `passive_decay` and `solar_gain`: total indoor ΔT ≥ `THERMAL_ROLLING_MIN_DELTA_T_F (0.2°F)` — prevents noise-fitting on near-flat data
 - For `vent_window_decay` and `vent_fan_decay`: the ΔT guard is skipped (`skip_delta_guard=True`); the signal guarantee for those types is the indoor–outdoor differential (checked by the trigger condition), not the temperature trend
@@ -241,16 +241,16 @@ Rolling commit rules (in `_commit_rolling_window_obs()`):
 
 | Method | Owner | Role |
 |---|---|---|
-| `_start_hvac_observation(session_mode)` | `coordinator.py` | Begins `hvac_heat` or `hvac_cool`; abandons/commits non-HVAC obs; records the on-edge indoor reading |
-| `_start_decay_observation(obs_type)` | `coordinator.py` | Creates `passive_decay`, `vent_window_decay`, `vent_fan_decay`, or `solar_gain` observation dict |
-| `_sample_all_observations()` | `coordinator.py` | Section A: samples all active obs with per-type decimation gate. Section B: checks trigger conditions (vent split via `_VENT_SPLIT_TYPES` table) and starts new non-HVAC obs. Section C: evaluates exit conditions and calls commit/abandon per type (`_evaluate_vent_split_observation` for both vent types) |
-| `_end_hvac_active_phase(obs_type)` | `coordinator.py` | At the off edge closes the pending HVAC observation (no rate is committed here any more: the cycle recorder closes the cycle and the cycle model refits, Issues #1512/#1516) |
+| `start_hvac(session_mode)` | `observations_live.py` | Begins `hvac_heat` or `hvac_cool`; abandons/commits non-HVAC obs; records the on-edge indoor reading |
+| `_start_decay(obs_type)` | `observations_live.py` | Creates `passive_decay`, `vent_window_decay`, `vent_fan_decay`, or `solar_gain` observation dict |
+| `sample()` | `observations_live.py` | Section A: samples all active obs with per-type decimation gate. Section B: checks trigger conditions (vent split via `_VENT_SPLIT_TYPES` table) and starts new non-HVAC obs. Section C: evaluates exit conditions and calls commit/abandon per type (`_evaluate_vent_split` for both vent types) |
+| `end_hvac(obs_type)` | `observations_live.py` | At the off edge closes the pending HVAC observation (no rate is committed here any more: the cycle recorder closes the cycle and the cycle model refits, Issues #1512/#1516) |
 | `CycleRecorder` / `CycleStore` | `cycle_recorder.py`, `cycle_store.py` | Records every heating or cooling cycle with the room readings, outdoor readings and flags around it, and stores it in `climate_advisor_cycles.json` (see [§The cycle model](#the-cycle-model-issues-1512-1516)) |
 | `fit_cycles(cycles, mode, prior, now_ts)` | `cycle_model.py` | The pooled cycle model (pure math): each closed cycle is judged alone at once, the full refit per mode is throttled (30 min / 3 new eligible cycles / first eligible cycle / startup); `learning.apply_cycle_fit` stores the result |
-| `_commit_observation(obs_type)` | `coordinator.py` | Passes observation dict to `learning._commit_event_from_dict()`; pops from `_pending_observations` |
-| `_commit_observation_if_sufficient(obs_type, abandon_reason)` | `coordinator.py` | Commits if `len(samples) >= min_samples` (with short-window ΔT guard), else abandons |
-| `_commit_rolling_window_obs(obs_type, obs)` | `coordinator.py` | Commits a 30-min rolling window slice; pops observation so it can be restarted |
-| `_abandon_observation(obs_type, reason)` | `coordinator.py` | Discards pending observation; logs WARNING with type, reason, sample count, and ΔT |
+| `_commit(obs_type)` | `observations_live.py` | Passes observation dict to `learning._commit_event_from_dict()`; pops from `_pending` |
+| `_commit_if_sufficient(obs_type, abandon_reason)` | `observations_live.py` | Commits if `len(samples) >= min_samples` (with short-window ΔT guard), else abandons |
+| `_commit_rolling_window(obs_type, obs)` | `observations_live.py` | Commits a 30-min rolling window slice; pops observation so it can be restarted |
+| `abandon(obs_type, reason)` | `observations_live.py` | Discards pending observation; logs WARNING with type, reason, sample count, and ΔT |
 | `_update_thermal_model_cache(obs)` | `learning.py` | Applies committed observation to EWMA cache; routes each mode to the correct parameter |
 
 **Pre-heat buffer (removed, Issue #1512):** it existed to feed a closed-house fit from the minutes before a run and a post-run decay fit. The cycle recorder keeps the readings around each cycle itself, so nothing consumes it. A heating/cooling session that starts while the indoor (or outdoor) reading is unavailable is still not started and records an `indoor_unavailable` rejection (Issue #1035) — see [thermal-model-v3-spec.md](thermal-model-v3-spec.md#indoor-sensor-outage-handling-issue-1035).
@@ -492,8 +492,8 @@ Issue #130 fixed zero `k_active_heat` / `k_active_cool` observations by lowering
 Before Phase A, most HVAC observation starts and abandons were invisible — the rejection
 log showed only 1 entry across 38 historical cycles. Phase A adds INFO-level log lines at:
 
-- Observation start (`_start_hvac_observation()`)
-- Observation abandon (`_abandon_observation()`) — already existed at WARNING; downgraded
+- Observation start (`start_hvac()`)
+- Observation abandon (`abandon()`) — already existed at WARNING; downgraded
   to INFO in Issue #124; Phase A confirms coverage
 - Observation commit (`_commit_event_from_dict()`)
 
@@ -773,7 +773,7 @@ The legacy `heating_rate_f_per_hour` and `cooling_rate_f_per_hour` fields are ke
 |---|---|---|
 | `thermal_model_cache` | `dict \| None` | EWMA-accumulated model parameters for all six observation types |
 
-**No startup recovery of in-flight observations (Issue #1437):** A heating or cooling run in progress during an HA restart or zone reload teaches the thermal model only from the part after the restart, by design (Issue #1437). In-flight observations (`coordinator._pending_observations`) live in memory only and are never persisted; after the restart the Issue #96 late start (`_initialize_hvac_session_from_current_state`) opens a fresh observation from startup. The pre-restart part is never fitted because the thermostat keeps running while HA is down and Climate Advisor cannot see whether the run stopped and restarted in the gap, so a curve fitted across it would be invalid: a shorter clean observation beats a longer contaminated one. Non-HVAC decay observations restart on the next poll if their conditions still hold. The retired `LearningState.pending_observations` field (written only before Issue #133) and the v2 `pending_thermal_event` field are dropped silently on load if an old learning file still holds them, and are not written again.
+**No startup recovery of in-flight observations (Issue #1437):** A heating or cooling run in progress during an HA restart or zone reload teaches the thermal model only from the part after the restart, by design (Issue #1437). In-flight observations (`coordinator.observations._pending`) live in memory only and are never persisted; after the restart the Issue #96 late start (`_initialize_hvac_session_from_current_state`) opens a fresh observation from startup. The pre-restart part is never fitted because the thermostat keeps running while HA is down and Climate Advisor cannot see whether the run stopped and restarted in the gap, so a curve fitted across it would be invalid: a shorter clean observation beats a longer contaminated one. Non-HVAC decay observations restart on the next poll if their conditions still hold. The retired `LearningState.pending_observations` field (written only before Issue #133) and the v2 `pending_thermal_event` field are dropped silently on load if an old learning file still holds them, and are not written again.
 
 ### Sanity Bounds (from `const.py`)
 

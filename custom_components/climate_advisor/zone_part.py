@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, overload
 
 from . import prediction_engines
 from .automation import _latched, _refuse_if_shut_down, active_thresholds_for
+from .const import THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT
 from .engine_inputs import decide, decide_sync
 
 if TYPE_CHECKING:
@@ -35,6 +36,7 @@ if TYPE_CHECKING:
     from .fireplace_live import FireplaceLive
     from .forecast_archive import ForecastArchive
     from .heat_sources_live import HeatSourcesLive
+    from .history_fits_live import HistoryFitsLive
     from .learning import LearningEngine
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
@@ -250,11 +252,10 @@ class ZoneHost:
 
     def rejections(self, obs_type: str) -> list[Any]:
         """The recorded reasons why observations of ``obs_type`` taught nothing, oldest first."""
-        log: dict[str, list[Any]] = getattr(self._c, "_rejection_log", None) or {}
-        return log.get(obs_type, [])
+        return self._c.observations.rejections(obs_type)
 
     def append_rejection(self, obs_type: str, event: dict[str, Any]) -> None:
-        self._c._append_rejection(obs_type, event)
+        self._c.observations.add_rejection(obs_type, event)
 
     def primary_house(self) -> Mapping[str, Any] | None:
         """The main source's learned house, as the decisions step it."""
@@ -276,7 +277,35 @@ class ZoneHost:
         """Plan a coming overnight pre-cool again; what was already decided, in words for the log."""
         return self._c._replan_pre_cool_for_new_times()
 
+    def learning_indoor_f(self) -> float | None:
+        """The main sensor's reading to learn from; None while nothing may be learned from it."""
+        return self._c._learning_indoor_f()
+
+    def learning_outdoor_f(self) -> float | None:
+        """The outdoor temperature to learn from: with the weather service down the sensor or the kept forecast, never
+        a placeholder (Issue #1337)."""
+        weather_attrs, weather_down = self._c._weather_attrs_and_down()
+        return self._c._get_outdoor_temp(weather_attrs, weather_down=weather_down)
+
+    def fan_running(self) -> bool:
+        """Whether the fan really runs, not whether a session holds it."""
+        return self._c._fan_physically_running()
+
+    def ventilation_fractions(self, now: datetime) -> tuple[float, float]:
+        """How much the mechanical ventilator runs now: with heat recovery, and bringing outdoor air in (0 to 1)."""
+        return self._c._ventilation_fractions(now)
+
+    def sun_strength(self, local_hour: int) -> float:
+        """How strongly the sun warms the house at this hour (0 to 1), with the delay learned for it."""
+        from .coordinator import _solar_factor
+
+        return _solar_factor(local_hour, getattr(self._c, "_solar_phase_offset", THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT))
+
     # ---- learning from the history ----
+
+    @property
+    def history_fits(self) -> HistoryFitsLive:
+        return self._c.history_fits
 
     def learning_fits_blocked(self) -> bool:
         """Thermal learning is paused or off: no model is fitted again."""

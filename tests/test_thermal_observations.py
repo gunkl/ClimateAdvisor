@@ -1,10 +1,10 @@
 """Tests for the thermal model v3 parallel observation state machine (coordinator.py).
 
 Covers the new multi-type observation pipeline:
-  _start_hvac_observation / _start_decay_observation
-  _sample_all_observations
-  _abandon_observation / _commit_observation_if_sufficient
-  _end_hvac_active_phase (HVAC runs commit at the off edge, Issue #1512)
+  observations.start_hvac / _start_decay
+  observations.sample
+  observations.abandon / _commit_if_sufficient
+  observations.end_hvac (HVAC runs commit at the off edge, Issue #1512)
   LearningEngine load of legacy fields (pending_thermal_event, pending_observations)
 """
 
@@ -51,6 +51,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
 )
 from custom_components.climate_advisor.indoor_temp import IndoorTempReading  # noqa: E402
 from custom_components.climate_advisor.learning import LearningEngine, _grade_passive_confidence  # noqa: E402
+from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Shared helpers
@@ -113,7 +114,7 @@ def _make_obs_coord(
     def _exec_job(fn, *args):
         # Issue #491: mirrors real HA semantics for both calling conventions used in
         # coordinator.py — some call sites `await hass.async_add_executor_job(...)`
-        # (needs an awaitable Future), others (_abandon_observation, sync, fire-and-
+        # (needs an awaitable Future), others (observations.abandon, sync, fire-and-
         # forget) call it with no running loop at all. asyncio.get_running_loop()
         # tells us which context we are in; Python 3.14 removed the implicit event
         # loop, so this cannot unconditionally use get_event_loop().
@@ -166,8 +167,7 @@ def _make_obs_coord(
     coord.learning = learning
 
     # ── thermal state ────────────────────────────────────────────────────────
-    coord._pending_observations = {}
-    coord._pending_thermal_event = None
+    coord.observations._pending = {}
     coord._last_outdoor_temp = outdoor_temp
 
     # ── helper methods ───────────────────────────────────────────────────────
@@ -192,21 +192,9 @@ def _make_obs_coord(
             "elapsed_minutes": elapsed,
         }
 
-    coord._get_current_sample = _get_current_sample
+    coord.observations._current_sample = _get_current_sample
 
     # ── bind real observation methods ─────────────────────────────────────────
-    for method_name in (
-        "_ensure_pending_observations",
-        "_start_hvac_observation",
-        "_start_decay_observation",
-        "_sample_all_observations",
-        "_abandon_observation",
-        "_commit_observation_if_sufficient",
-        "_commit_observation",
-        "_end_hvac_active_phase",
-    ):
-        method = getattr(ClimateAdvisorCoordinator, method_name)
-        setattr(coord, method_name, types.MethodType(method, coord))
 
     return coord
 
@@ -217,24 +205,24 @@ def _make_obs_coord(
 
 
 class TestPassiveDecayObservation:
-    """Passive-decay observation lifecycle via _sample_all_observations()."""
+    """Passive-decay observation lifecycle via observations.sample()."""
 
     def test_starts_on_hvac_off_with_sufficient_delta(self):
         # delta = 75 - 55 = 20 > THERMAL_PASSIVE_MIN_DELTA_F (3.0)
         coord = _make_obs_coord(hvac_action="idle", indoor_temp=75.0, outdoor_temp=55.0)
         dt_mock = _make_dt_mock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
-        assert OBS_TYPE_PASSIVE_DECAY in coord._pending_observations
-        obs = coord._pending_observations[OBS_TYPE_PASSIVE_DECAY]
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
+        assert OBS_TYPE_PASSIVE_DECAY in coord.observations._pending
+        obs = coord.observations._pending[OBS_TYPE_PASSIVE_DECAY]
         assert obs["status"] == "monitoring"
 
     def test_does_not_start_when_hvac_heating(self):
         coord = _make_obs_coord(hvac_action="heating", indoor_temp=70.0, outdoor_temp=50.0)
         dt_mock = _make_dt_mock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
-        assert OBS_TYPE_PASSIVE_DECAY not in coord._pending_observations
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
+        assert OBS_TYPE_PASSIVE_DECAY not in coord.observations._pending
 
     def test_does_not_start_when_sensor_open(self):
         coord = _make_obs_coord(
@@ -244,22 +232,22 @@ class TestPassiveDecayObservation:
             any_sensor_open=True,
         )
         dt_mock = _make_dt_mock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
-        assert OBS_TYPE_PASSIVE_DECAY not in coord._pending_observations
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
+        assert OBS_TYPE_PASSIVE_DECAY not in coord.observations._pending
 
     def test_does_not_start_when_delta_below_threshold(self):
         # delta = 72 - 71 = 1.0 < THERMAL_PASSIVE_MIN_DELTA_F (3.0)
         coord = _make_obs_coord(hvac_action="idle", indoor_temp=72.0, outdoor_temp=71.0)
         dt_mock = _make_dt_mock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
-        assert OBS_TYPE_PASSIVE_DECAY not in coord._pending_observations
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
+        assert OBS_TYPE_PASSIVE_DECAY not in coord.observations._pending
 
     def test_abandons_when_hvac_starts(self):
         # Place an active passive_decay observation with 5 samples (below min)
         coord = _make_obs_coord(hvac_action="idle", indoor_temp=75.0, outdoor_temp=55.0)
-        coord._pending_observations[OBS_TYPE_PASSIVE_DECAY] = {
+        coord.observations._pending[OBS_TYPE_PASSIVE_DECAY] = {
             "obs_type": OBS_TYPE_PASSIVE_DECAY,
             "obs_id": "test-passive-1",
             "start_time": _FAKE_NOW.isoformat(),
@@ -288,10 +276,10 @@ class TestPassiveDecayObservation:
             )
         )
         dt_mock = _make_dt_mock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
         # 5 samples < THERMAL_PASSIVE_MIN_SAMPLES (30) → abandoned
-        assert OBS_TYPE_PASSIVE_DECAY not in coord._pending_observations
+        assert OBS_TYPE_PASSIVE_DECAY not in coord.observations._pending
 
     def test_stays_alive_with_sufficient_samples_while_hvac_idle(self):
         """passive_decay stays alive when HVAC is still idle, even with sufficient samples and signal.
@@ -315,7 +303,7 @@ class TestPassiveDecayObservation:
                     "elapsed_minutes": float(i),
                 }
             )
-        coord._pending_observations[OBS_TYPE_PASSIVE_DECAY] = {
+        coord.observations._pending[OBS_TYPE_PASSIVE_DECAY] = {
             "obs_type": OBS_TYPE_PASSIVE_DECAY,
             "obs_id": "test-passive-2",
             "start_time": _FAKE_NOW.isoformat(),
@@ -331,12 +319,12 @@ class TestPassiveDecayObservation:
 
         coord.hass.async_create_task = _consume_coro
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
         # With HVAC still idle and no external events, the observation must remain alive.
         # chart_log endpoint only fires on external events (HVAC start, sensor open, fan, hard cap).
-        assert OBS_TYPE_PASSIVE_DECAY in coord._pending_observations, (
+        assert OBS_TYPE_PASSIVE_DECAY in coord.observations._pending, (
             "passive_decay should stay alive when HVAC is idle — chart_log endpoint is "
             "event-driven, not sample-count-driven"
         )
@@ -361,10 +349,10 @@ class TestConcurrentObservations:
     """Multiple observation types cannot contaminate each other."""
 
     def test_hvac_start_abandons_passive_decay(self):
-        """_start_hvac_observation() abandons (or commits-if-sufficient) passive_decay."""
+        """observations.start_hvac() abandons (or commits-if-sufficient) passive_decay."""
         coord = _make_obs_coord(hvac_action="idle", indoor_temp=75.0, outdoor_temp=55.0)
         # Pre-seed an active passive_decay with 3 insufficient samples
-        coord._pending_observations[OBS_TYPE_PASSIVE_DECAY] = {
+        coord.observations._pending[OBS_TYPE_PASSIVE_DECAY] = {
             "obs_type": OBS_TYPE_PASSIVE_DECAY,
             "obs_id": "test-passive-3",
             "start_time": _FAKE_NOW.isoformat(),
@@ -382,13 +370,13 @@ class TestConcurrentObservations:
             "schema_version": 1,
         }
         dt_mock = _make_dt_mock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            asyncio.run(coord._start_hvac_observation("heat"))
+        with patch_zone_clock(dt_mock):
+            asyncio.run(coord.observations.start_hvac("heat"))
 
         # passive_decay must be gone (3 < min_samples → abandoned)
-        assert OBS_TYPE_PASSIVE_DECAY not in coord._pending_observations
+        assert OBS_TYPE_PASSIVE_DECAY not in coord.observations._pending
         # hvac_heat observation must be started
-        assert OBS_TYPE_HVAC_HEAT in coord._pending_observations
+        assert OBS_TYPE_HVAC_HEAT in coord.observations._pending
 
     def test_passive_abandoned_on_fan_activation_no_new_obs_without_open_sensor(self):
         """When fan activates while passive_decay is monitoring, passive_decay is abandoned.
@@ -404,7 +392,7 @@ class TestConcurrentObservations:
             fan_active=False,
         )
         # Pre-seed passive_decay with 3 insufficient samples
-        coord._pending_observations[OBS_TYPE_PASSIVE_DECAY] = {
+        coord.observations._pending[OBS_TYPE_PASSIVE_DECAY] = {
             "obs_type": OBS_TYPE_PASSIVE_DECAY,
             "obs_id": "test-passive-4",
             "start_time": _FAKE_NOW.isoformat(),
@@ -425,15 +413,15 @@ class TestConcurrentObservations:
         coord.automation_engine._fan_active = True
 
         dt_mock = _make_dt_mock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
         # passive_decay should be abandoned (fan_activated condition)
-        assert OBS_TYPE_PASSIVE_DECAY not in coord._pending_observations
+        assert OBS_TYPE_PASSIVE_DECAY not in coord.observations._pending
         # No vent-split type should start: vent_window requires fan OFF, vent_fan
         # requires sensors open (they're closed here) — and fan_only no longer exists.
-        assert OBS_TYPE_VENT_WINDOW_DECAY not in coord._pending_observations
-        assert OBS_TYPE_VENT_FAN_DECAY not in coord._pending_observations
+        assert OBS_TYPE_VENT_WINDOW_DECAY not in coord.observations._pending
+        assert OBS_TYPE_VENT_FAN_DECAY not in coord.observations._pending
 
 
 # ---------------------------------------------------------------------------
@@ -442,11 +430,11 @@ class TestConcurrentObservations:
 
 
 class TestAbandonmentLogging:
-    """_abandon_observation() logs at INFO level with type and reason."""
+    """observations.abandon() logs at INFO level with type and reason."""
 
     def test_abandon_logs_at_info_level(self):
         coord = _make_obs_coord()
-        coord._pending_observations[OBS_TYPE_PASSIVE_DECAY] = {
+        coord.observations._pending[OBS_TYPE_PASSIVE_DECAY] = {
             "obs_type": OBS_TYPE_PASSIVE_DECAY,
             "obs_id": "test-abandon-1",
             "start_time": _FAKE_NOW.isoformat(),
@@ -464,8 +452,8 @@ class TestAbandonmentLogging:
             "schema_version": 1,
         }
 
-        with patch("custom_components.climate_advisor.coordinator._LOGGER") as mock_logger:
-            coord._abandon_observation(OBS_TYPE_PASSIVE_DECAY, "hvac_started")
+        with patch("custom_components.climate_advisor.observations_live._LOGGER") as mock_logger:
+            coord.observations.abandon(OBS_TYPE_PASSIVE_DECAY, "hvac_started")
 
         assert mock_logger.info.called, "Expected _LOGGER.info() to be called on abandonment"
         call_args = mock_logger.info.call_args
@@ -478,7 +466,7 @@ class TestAbandonmentLogging:
 
     def test_abandon_removes_obs_from_pending(self):
         coord = _make_obs_coord()
-        coord._pending_observations[OBS_TYPE_PASSIVE_DECAY] = {
+        coord.observations._pending[OBS_TYPE_PASSIVE_DECAY] = {
             "obs_type": OBS_TYPE_PASSIVE_DECAY,
             "obs_id": "test-abandon-2",
             "start_time": _FAKE_NOW.isoformat(),
@@ -487,15 +475,15 @@ class TestAbandonmentLogging:
             "flags_at_start": {},
             "schema_version": 1,
         }
-        coord._abandon_observation(OBS_TYPE_PASSIVE_DECAY, "test_reason")
-        assert OBS_TYPE_PASSIVE_DECAY not in coord._pending_observations
+        coord.observations.abandon(OBS_TYPE_PASSIVE_DECAY, "test_reason")
+        assert OBS_TYPE_PASSIVE_DECAY not in coord.observations._pending
 
     def test_abandon_noop_when_obs_not_present(self):
-        """_abandon_observation on a missing obs_type must not raise."""
+        """observations.abandon on a missing obs_type must not raise."""
         coord = _make_obs_coord()
         # Should not raise
-        coord._abandon_observation(OBS_TYPE_PASSIVE_DECAY, "no_such_obs")
-        assert OBS_TYPE_PASSIVE_DECAY not in coord._pending_observations
+        coord.observations.abandon(OBS_TYPE_PASSIVE_DECAY, "no_such_obs")
+        assert OBS_TYPE_PASSIVE_DECAY not in coord.observations._pending
 
 
 # ---------------------------------------------------------------------------
@@ -887,7 +875,7 @@ class TestWallClockTimeout:
             outdoor_temp=outdoor,
             any_sensor_open=True,  # sensor open keeps ventilated_decay alive under normal logic
         )
-        coord._pending_observations[OBS_TYPE_VENT_WINDOW_DECAY] = _make_stale_obs(
+        coord.observations._pending[OBS_TYPE_VENT_WINDOW_DECAY] = _make_stale_obs(
             OBS_TYPE_VENT_WINDOW_DECAY,
             n_samples=THERMAL_VENT_MIN_SAMPLES + 5,  # enough samples, but low signal
             indoor_temp=indoor,
@@ -898,13 +886,13 @@ class TestWallClockTimeout:
         import logging
 
         with (
-            patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock),
-            caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.coordinator"),
+            patch_zone_clock(dt_mock),
+            caplog.at_level(logging.INFO, logger="custom_components.climate_advisor"),
         ):
-            coord._sample_all_observations()
+            coord.observations.sample()
 
         # At 61 min with low signal the obs should be kept alive, not abandoned
-        assert OBS_TYPE_VENT_WINDOW_DECAY in coord._pending_observations, (
+        assert OBS_TYPE_VENT_WINDOW_DECAY in coord.observations._pending, (
             "ventilated_decay observation should be kept alive at 61 min with low signal "
             f"(between THERMAL_ROLLING_MIN_WINDOW_MINUTES={THERMAL_ROLLING_MIN_WINDOW_MINUTES} "
             f"and THERMAL_ROLLING_MAX_WINDOW_MINUTES={THERMAL_ROLLING_MAX_WINDOW_MINUTES})"
@@ -922,7 +910,7 @@ class TestWallClockTimeout:
             outdoor_temp=outdoor,
             any_sensor_open=True,  # sensor open keeps ventilated_decay alive under normal logic
         )
-        coord._pending_observations[OBS_TYPE_VENT_WINDOW_DECAY] = _make_very_stale_obs(
+        coord.observations._pending[OBS_TYPE_VENT_WINDOW_DECAY] = _make_very_stale_obs(
             OBS_TYPE_VENT_WINDOW_DECAY,
             n_samples=3,  # below THERMAL_MIN_DECAY_SAMPLES+1 threshold → abandon not commit
             indoor_temp=indoor,
@@ -933,17 +921,17 @@ class TestWallClockTimeout:
         import logging
 
         with (
-            patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock),
-            caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.coordinator"),
+            patch_zone_clock(dt_mock),
+            caplog.at_level(logging.INFO, logger="custom_components.climate_advisor"),
         ):
-            coord._sample_all_observations()
+            coord.observations.sample()
 
-        assert OBS_TYPE_VENT_WINDOW_DECAY not in coord._pending_observations, (
+        assert OBS_TYPE_VENT_WINDOW_DECAY not in coord.observations._pending, (
             "ventilated_decay observation should be abandoned after THERMAL_ROLLING_MAX_WINDOW_MINUTES "
             f"({THERMAL_ROLLING_MAX_WINDOW_MINUTES} min) with low signal"
         )
         # Issue #1775: the re-open at the cap is deliberate, not an outcome: no rejection event, no abandonment log line
-        assert not getattr(coord, "_rejection_log", {}).get(OBS_TYPE_VENT_WINDOW_DECAY)
+        assert not coord.observations._rejection_log.get(OBS_TYPE_VENT_WINDOW_DECAY)
         assert not any("max_window_exceeded" in r.message for r in caplog.records)
 
     def test_ventilated_decay_with_signal_mid_stretch_is_not_fitted_from_live_samples(self):
@@ -961,7 +949,7 @@ class TestWallClockTimeout:
             any_sensor_open=True,
         )
         coord.history_fits.fit_windows = MagicMock()
-        coord._pending_observations[OBS_TYPE_VENT_WINDOW_DECAY] = _make_stale_obs_rising_temps(
+        coord.observations._pending[OBS_TYPE_VENT_WINDOW_DECAY] = _make_stale_obs_rising_temps(
             OBS_TYPE_VENT_WINDOW_DECAY,
             n_samples=THERMAL_VENT_MIN_SAMPLES + 5,
             indoor_start=indoor_start,
@@ -972,17 +960,17 @@ class TestWallClockTimeout:
 
         def _fake_async_create_task(coro):
             coro_name = getattr(coro, "__name__", getattr(coro, "__qualname__", ""))
-            if "_commit_observation" in coro_name:
+            if "_commit" in coro_name:
                 committed_obs_types.append(OBS_TYPE_VENT_WINDOW_DECAY)
             coro.close()
 
         coord.hass.async_create_task = _fake_async_create_task
         dt_mock = _make_dt_mock(_FAKE_NOW)
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
-        obs_still_present = coord._pending_observations.get(OBS_TYPE_VENT_WINDOW_DECAY)
+        obs_still_present = coord.observations._pending.get(OBS_TYPE_VENT_WINDOW_DECAY)
         was_committed_status = obs_still_present is not None and obs_still_present.get("status") == "committing"
         was_queued = len(committed_obs_types) > 0
 
@@ -1003,7 +991,7 @@ class TestWallClockTimeout:
             outdoor_temp=outdoor,
             any_sensor_open=True,
         )
-        coord._pending_observations[OBS_TYPE_VENT_WINDOW_DECAY] = _make_stale_obs(
+        coord.observations._pending[OBS_TYPE_VENT_WINDOW_DECAY] = _make_stale_obs(
             OBS_TYPE_VENT_WINDOW_DECAY,
             n_samples=THERMAL_VENT_MIN_SAMPLES + 5,
             indoor_temp=indoor,  # flat — range=0
@@ -1014,12 +1002,12 @@ class TestWallClockTimeout:
         import logging
 
         with (
-            patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock),
-            caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.coordinator"),
+            patch_zone_clock(dt_mock),
+            caplog.at_level(logging.INFO, logger="custom_components.climate_advisor"),
         ):
-            coord._sample_all_observations()
+            coord.observations.sample()
 
-        assert OBS_TYPE_VENT_WINDOW_DECAY in coord._pending_observations, (
+        assert OBS_TYPE_VENT_WINDOW_DECAY in coord.observations._pending, (
             "ventilated_decay with flat indoor temps should be kept alive at 61 min "
             "even when indoor-outdoor snapshot diff is large (12°F). "
             "Signal check must use indoor sample range, not snapshot differential."
@@ -1037,7 +1025,7 @@ class TestWallClockTimeout:
 # _make_obs_coord_with_sample_thermal_event was removed in v3 — it bound the
 # now-deleted _sample_thermal_event method.  The two tests that used it
 # (test_post_heat_decimated_at_5min, test_post_heat_appended_after_5min) were
-# also removed; post-heat decimation is now handled inside _sample_all_observations.
+# also removed; post-heat decimation is now handled inside observations.sample.
 
 
 def _make_obs_31min_ago() -> datetime:
@@ -1074,14 +1062,14 @@ class TestSampleDecimation:
         coord = _make_obs_coord(hvac_action="idle", indoor_temp=75.0, outdoor_temp=55.0)
         # Pre-seed obs with last_sample_time only 30s ago — below the 300s interval
         obs = self._make_obs_with_last_sample(OBS_TYPE_PASSIVE_DECAY, last_sample_offset_s=30)
-        coord._pending_observations[OBS_TYPE_PASSIVE_DECAY] = obs
+        coord.observations._pending[OBS_TYPE_PASSIVE_DECAY] = obs
 
         dt_mock = _make_dt_mock(_FAKE_NOW)
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
         # No new sample should have been appended (30s < 300s interval)
-        assert len(coord._pending_observations.get(OBS_TYPE_PASSIVE_DECAY, {}).get("samples", [])) == 0, (
+        assert len(coord.observations._pending.get(OBS_TYPE_PASSIVE_DECAY, {}).get("samples", [])) == 0, (
             "passive_decay should not append a sample when only 30s has elapsed (interval=300s)"
         )
 
@@ -1090,13 +1078,13 @@ class TestSampleDecimation:
         coord = _make_obs_coord(hvac_action="idle", indoor_temp=75.0, outdoor_temp=55.0)
         # last_sample_time was 310s ago — above the 300s interval
         obs = self._make_obs_with_last_sample(OBS_TYPE_PASSIVE_DECAY, last_sample_offset_s=310)
-        coord._pending_observations[OBS_TYPE_PASSIVE_DECAY] = obs
+        coord.observations._pending[OBS_TYPE_PASSIVE_DECAY] = obs
 
         dt_mock = _make_dt_mock(_FAKE_NOW)
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
-        assert len(coord._pending_observations.get(OBS_TYPE_PASSIVE_DECAY, {}).get("samples", [])) == 1, (
+        assert len(coord.observations._pending.get(OBS_TYPE_PASSIVE_DECAY, {}).get("samples", [])) == 1, (
             "passive_decay should append a sample after 310s (interval=300s)"
         )
 
@@ -1114,13 +1102,13 @@ class TestSampleDecimation:
         )
         # last_sample_time was only 60s ago — below the 300s interval
         obs = self._make_obs_with_last_sample(OBS_TYPE_VENT_WINDOW_DECAY, last_sample_offset_s=60)
-        coord._pending_observations[OBS_TYPE_VENT_WINDOW_DECAY] = obs
+        coord.observations._pending[OBS_TYPE_VENT_WINDOW_DECAY] = obs
 
         dt_mock = _make_dt_mock(_FAKE_NOW)
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
-        assert len(coord._pending_observations.get(OBS_TYPE_VENT_WINDOW_DECAY, {}).get("samples", [])) == 0, (
+        assert len(coord.observations._pending.get(OBS_TYPE_VENT_WINDOW_DECAY, {}).get("samples", [])) == 0, (
             "vent_window_decay should not append a sample when only 60s has elapsed (interval=300s)"
         )
 
@@ -1133,13 +1121,13 @@ class TestSampleDecimation:
             any_sensor_open=True,
         )
         obs = self._make_obs_with_last_sample(OBS_TYPE_VENT_WINDOW_DECAY, last_sample_offset_s=310)
-        coord._pending_observations[OBS_TYPE_VENT_WINDOW_DECAY] = obs
+        coord.observations._pending[OBS_TYPE_VENT_WINDOW_DECAY] = obs
 
         dt_mock = _make_dt_mock(_FAKE_NOW)
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
-        assert len(coord._pending_observations.get(OBS_TYPE_VENT_WINDOW_DECAY, {}).get("samples", [])) == 1, (
+        assert len(coord.observations._pending.get(OBS_TYPE_VENT_WINDOW_DECAY, {}).get("samples", [])) == 1, (
             "vent_window_decay should append a sample after 310s (interval=300s)"
         )
 
@@ -1147,7 +1135,7 @@ class TestSampleDecimation:
         """HVAC active obs is not in the interval map — every poll appends (interval=0)."""
         coord = _make_obs_coord(hvac_action="heating", indoor_temp=70.0, outdoor_temp=50.0)
         # Pre-seed an HVAC heat obs in active phase
-        coord._pending_observations[OBS_TYPE_HVAC_HEAT] = {
+        coord.observations._pending[OBS_TYPE_HVAC_HEAT] = {
             "obs_type": OBS_TYPE_HVAC_HEAT,
             "obs_id": "test-hvac-nodecim",
             "start_time": _FAKE_NOW.isoformat(),
@@ -1161,16 +1149,16 @@ class TestSampleDecimation:
             "schema_version": 1,
         }
         dt_mock = _make_dt_mock(_FAKE_NOW)
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
         # Active HVAC samples should be appended immediately (no decimation)
-        active_samples = coord._pending_observations.get(OBS_TYPE_HVAC_HEAT, {}).get("active_samples", [])
+        active_samples = coord.observations._pending.get(OBS_TYPE_HVAC_HEAT, {}).get("active_samples", [])
         assert len(active_samples) == 1, f"HVAC active obs should append every poll — got {len(active_samples)} samples"
 
     # test_post_heat_decimated_at_5min and test_post_heat_appended_after_5min were
     # removed in v3.  They called coord._sample_thermal_event() which no longer exists.
-    # Post-heat decimation in v3 is handled inside _sample_all_observations() for
+    # Post-heat decimation in v3 is handled inside observations.sample() for
     # OBS_TYPE_HVAC_HEAT post-phase samples — covered by test_hvac_active_not_decimated
     # and the passive/fan interval tests above.
 
@@ -1221,7 +1209,7 @@ class TestRollingWindowCommit:
         """
         coord = _make_obs_coord(hvac_action="idle", indoor_temp=74.0, outdoor_temp=55.0)
         obs = self._make_31min_obs(OBS_TYPE_PASSIVE_DECAY, n_samples=6)
-        coord._pending_observations[OBS_TYPE_PASSIVE_DECAY] = obs
+        coord.observations._pending[OBS_TYPE_PASSIVE_DECAY] = obs
 
         def _consume_coro(coro):
             coro.close()
@@ -1229,10 +1217,10 @@ class TestRollingWindowCommit:
         coord.hass.async_create_task = _consume_coro
 
         dt_mock = _make_dt_mock(_FAKE_NOW)
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
-        obs_after = coord._pending_observations.get(OBS_TYPE_PASSIVE_DECAY)
+        obs_after = coord.observations._pending.get(OBS_TYPE_PASSIVE_DECAY)
         assert obs_after is not None and obs_after.get("status") == "monitoring", (
             "passive_decay should remain alive (monitoring) when HVAC is still idle — "
             "chart_log endpoint only fires on external events, not elapsed time"
@@ -1262,15 +1250,15 @@ class TestRollingWindowCommit:
             "flags_at_start": {},
             "schema_version": 1,
         }
-        coord._pending_observations[OBS_TYPE_PASSIVE_DECAY] = obs
+        coord.observations._pending[OBS_TYPE_PASSIVE_DECAY] = obs
 
         dt_mock = _make_dt_mock(_FAKE_NOW)
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
         # The obs should be popped (abandoned with "insufficient_total_delta" path)
         # It should NOT have status "committing"
-        obs_after = coord._pending_observations.get(OBS_TYPE_PASSIVE_DECAY)
+        obs_after = coord.observations._pending.get(OBS_TYPE_PASSIVE_DECAY)
         if obs_after is not None:
             assert obs_after.get("status") != "committing", (
                 "Flat-temperature short window should be abandoned, not committed "
@@ -1287,7 +1275,7 @@ class TestRollingWindowCommit:
         """
         coord = _make_obs_coord(hvac_action="idle", indoor_temp=74.0, outdoor_temp=55.0)
         obs = self._make_31min_obs(OBS_TYPE_PASSIVE_DECAY, n_samples=6)
-        coord._pending_observations[OBS_TYPE_PASSIVE_DECAY] = obs
+        coord.observations._pending[OBS_TYPE_PASSIVE_DECAY] = obs
 
         def _consume_coro(coro):
             coro.close()
@@ -1295,10 +1283,10 @@ class TestRollingWindowCommit:
         coord.hass.async_create_task = _consume_coro
 
         dt_mock = _make_dt_mock(_FAKE_NOW)
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
-        obs_after = coord._pending_observations.get(OBS_TYPE_PASSIVE_DECAY)
+        obs_after = coord.observations._pending.get(OBS_TYPE_PASSIVE_DECAY)
         assert obs_after is not None and obs_after.get("status") == "monitoring", (
             "passive_decay should remain in 'monitoring' status when HVAC is still idle"
         )
@@ -1339,9 +1327,9 @@ class TestNatVentAndVentilatedDecay:
             hvac_action="idle",
         )
         dt_mock = _make_dt_mock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
-        assert OBS_TYPE_PASSIVE_DECAY not in coord._pending_observations, (
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
+        assert OBS_TYPE_PASSIVE_DECAY not in coord.observations._pending, (
             "passive_decay must not start while nat_vent_active=True"
         )
 
@@ -1357,9 +1345,9 @@ class TestNatVentAndVentilatedDecay:
             hvac_action="idle",
         )
         dt_mock = _make_dt_mock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
-        assert OBS_TYPE_VENT_WINDOW_DECAY in coord._pending_observations, (
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
+        assert OBS_TYPE_VENT_WINDOW_DECAY in coord.observations._pending, (
             "ventilated_decay should start when delta=1.5 >= THERMAL_VENTILATED_MIN_DELTA_F=1.0"
         )
 
@@ -1375,9 +1363,9 @@ class TestNatVentAndVentilatedDecay:
             hvac_action="idle",
         )
         dt_mock = _make_dt_mock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
-        assert OBS_TYPE_VENT_WINDOW_DECAY not in coord._pending_observations, (
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
+        assert OBS_TYPE_VENT_WINDOW_DECAY not in coord.observations._pending, (
             "ventilated_decay must not start when delta=0.7 < THERMAL_VENTILATED_MIN_DELTA_F=1.0"
         )
 
@@ -1402,19 +1390,19 @@ class TestNatVentAndVentilatedDecay:
             hvac_action="idle",
         )
         dt_mock = _make_dt_mock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
-        assert OBS_TYPE_PASSIVE_DECAY not in coord._pending_observations, (
+        assert OBS_TYPE_PASSIVE_DECAY not in coord.observations._pending, (
             "passive_decay must be blocked when nat_vent_active=True"
         )
-        assert OBS_TYPE_VENT_WINDOW_DECAY not in coord._pending_observations, (
+        assert OBS_TYPE_VENT_WINDOW_DECAY not in coord.observations._pending, (
             "vent_window_decay must not start when fan_active (via nat_vent)=True"
         )
-        assert OBS_TYPE_SOLAR_GAIN not in coord._pending_observations, (
+        assert OBS_TYPE_SOLAR_GAIN not in coord.observations._pending, (
             "solar_gain must not start when nat_vent_active=True"
         )
-        assert OBS_TYPE_VENT_FAN_DECAY in coord._pending_observations, (
+        assert OBS_TYPE_VENT_FAN_DECAY in coord.observations._pending, (
             "vent_fan_decay must start: sensor open, delta=4.0 >= 1.0, HVAC idle, fan_active=True"
         )
 
@@ -2145,7 +2133,7 @@ class TestTwoParamPrimaryPath:
 
 
 class TestSolarKeepAliveGuard:
-    """Solar accumulation keep-alive guard in coordinator._sample_all_observations().
+    """Solar accumulation keep-alive guard in coordinator.observations.sample().
 
     The guard suppresses _vent_signal_sufficient during daytime (8–18h) when
     sf_range < THERMAL_SOLAR_FACTOR_MIN_RANGE, preventing a 30-min early commit
@@ -2161,7 +2149,7 @@ class TestSolarKeepAliveGuard:
         now_hour: int,
         base_signal_sufficient: bool,
     ) -> bool:
-        """Replicate the solar keep-alive guard from coordinator._sample_all_observations().
+        """Replicate the solar keep-alive guard from coordinator.observations.sample().
 
         Returns the effective _vent_signal_sufficient value after applying the guard.
         """
@@ -2252,7 +2240,7 @@ class TestHvacObservationLogging:
 
     These tests validate that the coordinator emits visible, parseable log lines at:
       1. HVAC action state-change detection (was_running / is_running)
-      2. _start_hvac_observation entry (obs_type, prior obs list)
+      2. observations.start_hvac entry (obs_type, prior obs list)
       3. (retired, Issue #1512: the post-run stabilization pre-abandon log; runs commit at the off edge)
     """
 
@@ -2277,7 +2265,7 @@ class TestHvacObservationLogging:
 
     @staticmethod
     def _make_coord_with_thermostat_handler():
-        """Coordinator stub with _async_thermostat_changed and _start_hvac_observation bound."""
+        """Coordinator stub with _async_thermostat_changed and observations.start_hvac bound."""
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
 
@@ -2292,7 +2280,7 @@ class TestHvacObservationLogging:
             # Issue #491: mirrors real HA semantics for both calling conventions used
             # in coordinator.py — some call sites
             # `await hass.async_add_executor_job(...)` (needs an awaitable Future),
-            # others (_abandon_observation, sync, fire-and-forget) call it with no
+            # others (observations.abandon, sync, fire-and-forget) call it with no
             # running loop at all. asyncio.get_running_loop() tells us which context
             # we are in; Python 3.14 removed the implicit event loop, so this cannot
             # unconditionally use get_event_loop().
@@ -2327,8 +2315,7 @@ class TestHvacObservationLogging:
         learning.save_state = MagicMock()
         coord.learning = learning
 
-        coord._pending_observations = {}
-        coord._pending_thermal_event = None
+        coord.observations._pending = {}
         coord._last_outdoor_temp = 55.0
         coord._hvac_on_since = None
 
@@ -2349,16 +2336,9 @@ class TestHvacObservationLogging:
                 "elapsed_minutes": elapsed,
             }
 
-        coord._get_current_sample = _get_current_sample
+        coord.observations._current_sample = _get_current_sample
 
-        for method_name in (
-            "_ensure_pending_observations",
-            "_start_hvac_observation",
-            "_abandon_observation",
-            "_commit_observation_if_sufficient",
-            "_end_hvac_active_phase",
-            "_async_thermostat_changed",
-        ):
+        for method_name in ("_async_thermostat_changed",):
             method = getattr(ClimateAdvisorCoordinator, method_name)
             setattr(coord, method_name, types.MethodType(method, coord))
 
@@ -2401,15 +2381,15 @@ class TestHvacObservationLogging:
     # ── test 2: observation start log ────────────────────────────────────────
 
     def test_hvac_observation_start_logged(self):
-        """_start_hvac_observation emits an INFO log that includes obs_type and 'starting'."""
+        """observations.start_hvac emits an INFO log that includes obs_type and 'starting'."""
         coord = _make_obs_coord(hvac_action="heating", indoor_temp=72.0, outdoor_temp=55.0)
         dt_mock = _make_dt_mock()
 
         with (
-            patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock),
-            patch("custom_components.climate_advisor.coordinator._LOGGER") as mock_log,
+            patch_zone_clock(dt_mock),
+            patch("custom_components.climate_advisor.observations_live._LOGGER") as mock_log,
         ):
-            asyncio.run(coord._start_hvac_observation("heat"))
+            asyncio.run(coord.observations.start_hvac("heat"))
 
         info_messages = []
         for call in mock_log.info.call_args_list:
@@ -2448,8 +2428,8 @@ class TestHvacShortCycle:
         # Simulate: weather entity unavailable → outdoor is None at line 2590
         coord._last_outdoor_temp = None
         # But we have a recent last-known reading
-        coord._last_known_outdoor_f = 55.0
-        coord._last_known_outdoor_ts = _FAKE_NOW - timedelta(minutes=20)
+        coord.observations._last_known_outdoor_f = 55.0
+        coord.observations._last_known_outdoor_ts = _FAKE_NOW - timedelta(minutes=20)
 
         # Start a passive_decay trigger so we can observe whether outdoor was used:
         # passive_decay trigger fires when delta >= THERMAL_PASSIVE_MIN_DELTA_F (3°F)
@@ -2457,14 +2437,14 @@ class TestHvacShortCycle:
         # But first: patch _FAKE_NOW into dt_util so now() returns the right time
         dt_mock = _make_dt_mock(_FAKE_NOW)
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
         # If outdoor fallback worked: delta=20 > 3 → passive_decay should have started
-        assert OBS_TYPE_PASSIVE_DECAY in coord._pending_observations, (
+        assert OBS_TYPE_PASSIVE_DECAY in coord.observations._pending, (
             "With _last_outdoor_temp=None but fresh _last_known_outdoor_f=55.0 (20min ago), "
             "passive_decay trigger should fire using fallback outdoor=55.0. "
-            f"pending={list(coord._pending_observations.keys())}"
+            f"pending={list(coord.observations._pending.keys())}"
         )
 
     def test_outdoor_none_skips_when_stale_beyond_30min(self):
@@ -2474,37 +2454,37 @@ class TestHvacShortCycle:
         coord = _make_obs_coord(indoor_temp=75.0, outdoor_temp=55.0)
         coord._last_outdoor_temp = None
         # Stale reading: 31 minutes old → should NOT be used
-        coord._last_known_outdoor_f = 55.0
-        coord._last_known_outdoor_ts = _FAKE_NOW - timedelta(minutes=31)
+        coord.observations._last_known_outdoor_f = 55.0
+        coord.observations._last_known_outdoor_ts = _FAKE_NOW - timedelta(minutes=31)
 
         dt_mock = _make_dt_mock(_FAKE_NOW)
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
         # With no valid outdoor, passive_decay trigger should NOT fire
-        assert OBS_TYPE_PASSIVE_DECAY not in coord._pending_observations, (
+        assert OBS_TYPE_PASSIVE_DECAY not in coord.observations._pending, (
             "With _last_known_outdoor_ts=31min ago (stale), outdoor fallback must NOT be used. "
-            f"pending={list(coord._pending_observations.keys())}"
+            f"pending={list(coord.observations._pending.keys())}"
         )
 
     def test_outdoor_updates_last_known_on_valid_reading(self):
         """D16: A valid outdoor reading must update _last_known_outdoor_f and _last_known_outdoor_ts."""
         coord = _make_obs_coord(indoor_temp=75.0, outdoor_temp=57.0)
         # Ensure the attribute exists (will be added in B3 __init__ fix, but test sets it)
-        coord._last_known_outdoor_f = None
-        coord._last_known_outdoor_ts = None
+        coord.observations._last_known_outdoor_f = None
+        coord.observations._last_known_outdoor_ts = None
         # _last_outdoor_temp = 57.0 (set by _make_obs_coord via outdoor_temp=57.0)
 
         dt_mock = _make_dt_mock(_FAKE_NOW)
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
-        assert coord._last_known_outdoor_f == 57.0, (
-            f"Expected _last_known_outdoor_f=57.0 after valid reading, got {coord._last_known_outdoor_f}"
+        assert coord.observations._last_known_outdoor_f == 57.0, (
+            f"Expected _last_known_outdoor_f=57.0 after valid reading, got {coord.observations._last_known_outdoor_f}"
         )
-        assert coord._last_known_outdoor_ts is not None, (
+        assert coord.observations._last_known_outdoor_ts is not None, (
             "_last_known_outdoor_ts must be set after valid outdoor reading"
         )
 
@@ -2928,17 +2908,28 @@ class TestSwingComputation:
 
 import ast as _ast  # noqa: E402
 
-_COORDINATOR_PY = Path(__file__).parent.parent / "custom_components" / "climate_advisor" / "coordinator.py"
+_PACKAGE = Path(__file__).parent.parent / "custom_components" / "climate_advisor"
 
 # The four call sites confirmed (by exhaustive grep of every self._get_indoor_temp()
-# call site in coordinator.py) to feed the thermal-learning OLS regression. Add a new
+# call site) to feed the thermal-learning OLS regression. Add a new
 # entry here whenever thermal-observation sampling gains a new indoor-temp read site.
-_THERMAL_INDOOR_TEMP_CALL_SITES: set[str] = {
-    "_get_current_sample",
-    "_start_hvac_observation",
-    "_sample_all_observations",
-    "_end_hvac_active_phase",
+_THERMAL_INDOOR_TEMP_CALL_SITES: set[tuple[str, str]] = {
+    ("observations_live.py", "_current_sample"),
+    ("observations_live.py", "start_hvac"),
+    ("observations_live.py", "sample"),
+    ("observations_live.py", "end_hvac"),
+    ("coordinator.py", "_learning_indoor_f"),  # the one read behind the part's ``host.learning_indoor_f()``
 }
+
+
+def _thermal_functions() -> dict[tuple[str, str], _ast.AST]:
+    """Every function of the files in the registry, by file and name."""
+    return {
+        (file, node.name): node
+        for file in {file for file, _name in _THERMAL_INDOOR_TEMP_CALL_SITES}
+        for node in _ast.walk(_ast.parse((_PACKAGE / file).read_text(encoding="utf-8")))
+        if isinstance(node, (_ast.FunctionDef, _ast.AsyncFunctionDef))
+    }
 
 
 def _find_thermal_indoor_temp_violations(fn_node: _ast.AST) -> list[_ast.AST]:
@@ -2954,12 +2945,7 @@ def _find_thermal_indoor_temp_violations(fn_node: _ast.AST) -> list[_ast.AST]:
     class _Visitor(_ast.NodeVisitor):
         def visit_Call(self, node: _ast.Call) -> None:  # noqa: N802
             func = node.func
-            if (
-                isinstance(func, _ast.Attribute)
-                and func.attr == "_get_indoor_temp"
-                and isinstance(func.value, _ast.Name)
-                and func.value.id == "self"
-            ):
+            if isinstance(func, _ast.Attribute) and func.attr == "_get_indoor_temp":
                 violations.append(node)
             self.generic_visit(node)
 
@@ -2987,17 +2973,11 @@ class TestThermalSamplingNeverUsesSleepSensor:
     """
 
     def test_no_swap_aware_indoor_temp_reads_in_registered_functions(self):
-        source = _COORDINATOR_PY.read_text(encoding="utf-8")
-        tree = _ast.parse(source)
-
         offenders: list[tuple[str, _ast.AST]] = []
-        for node in _ast.walk(tree):
-            if (
-                isinstance(node, (_ast.FunctionDef, _ast.AsyncFunctionDef))
-                and node.name in _THERMAL_INDOOR_TEMP_CALL_SITES
-            ):
+        for key, node in _thermal_functions().items():
+            if key in _THERMAL_INDOOR_TEMP_CALL_SITES:
                 for violation in _find_thermal_indoor_temp_violations(node):
-                    offenders.append((node.name, violation))
+                    offenders.append((key[1], violation))
 
         assert not offenders, (
             "Thermal-observation function(s) read the sleep-window-swapped indoor temp "
@@ -3008,13 +2988,8 @@ class TestThermalSamplingNeverUsesSleepSensor:
             "the bedroom sensor swap, even while it's active elsewhere in the same cycle."
         )
 
-    def test_registry_functions_all_exist_in_coordinator(self):
+    def test_registry_functions_all_exist(self):
         """Guard against the registry itself drifting from reality (e.g. a renamed
         or removed function silently dropping out of coverage)."""
-        source = _COORDINATOR_PY.read_text(encoding="utf-8")
-        tree = _ast.parse(source)
-        defined_names = {
-            node.name for node in _ast.walk(tree) if isinstance(node, (_ast.FunctionDef, _ast.AsyncFunctionDef))
-        }
-        missing = _THERMAL_INDOOR_TEMP_CALL_SITES - defined_names
-        assert not missing, f"Registered thermal call sites no longer exist in coordinator.py: {missing}"
+        missing = _THERMAL_INDOOR_TEMP_CALL_SITES - set(_thermal_functions())
+        assert not missing, f"Registered thermal call sites no longer exist: {missing}"

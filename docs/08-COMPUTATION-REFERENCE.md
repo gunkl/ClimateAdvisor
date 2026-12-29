@@ -395,9 +395,9 @@ From Issue #119, the chart's "Target Band" overlay is no longer two static scala
 
 The thermal model collects observations from six parallel observation types, not just
 HVAC heat/cool cycles. Multiple observation types can run concurrently in a
-`_pending_observations` dict keyed by obs_type string.
+`_pending` dict keyed by obs_type string.
 
-**Restart mid-run (Issue #1437):** A heating or cooling run in progress during an HA restart or zone reload teaches the thermal model only from the part after the restart, by design (Issue #1437). In-flight observations (`coordinator._pending_observations`) live in memory only and are never persisted; after the restart the Issue #96 late start (`_initialize_hvac_session_from_current_state`) opens a fresh observation from startup. The pre-restart part is never fitted because the thermostat keeps running while HA is down and Climate Advisor cannot see whether the run stopped and restarted in the gap, so a curve fitted across it would be invalid: a shorter clean observation beats a longer contaminated one. Non-HVAC decay observations restart on the next poll if their conditions still hold.
+**Restart mid-run (Issue #1437):** A heating or cooling run in progress during an HA restart or zone reload teaches the thermal model only from the part after the restart, by design (Issue #1437). In-flight observations (`coordinator.observations._pending`) live in memory only and are never persisted; after the restart the Issue #96 late start (`_initialize_hvac_session_from_current_state`) opens a fresh observation from startup. The pre-restart part is never fitted because the thermostat keeps running while HA is down and Climate Advisor cannot see whether the run stopped and restarted in the gap, so a curve fitted across it would be invalid: a shorter clean observation beats a longer contaminated one. Non-HVAC decay observations restart on the next poll if their conditions still hold.
 
 | Type | Trigger | Measures | Min samples |
 |------|---------|----------|-------------|
@@ -445,7 +445,7 @@ diagnostic tools, Issue #1277); they are not stored in the learning JSON.
 
 The coordinator polls every 30 seconds. Sampling slow decay phenomena at poll rate yields
 noise — inter-sample temperature change is dominated by sensor quantisation, not the
-signal. A per-type wall-clock gate in `_sample_all_observations()` section A limits how
+signal. A per-type wall-clock gate in `sample()` section A limits how
 often a sample is appended to each observation's `samples` list:
 
 | Type | Sample interval | Constant |
@@ -470,7 +470,7 @@ requires roughly 2.5 hours of clean uninterrupted signal to commit.
 Long observation windows are accurate but slow to yield a commit. Rolling commits break
 each long passive/vent/solar observation into consecutive 30-minute slices. When
 `THERMAL_ROLLING_WINDOW_MINUTES (30 min)` elapses since the observation started (or
-since the last rolling commit), `_commit_rolling_window_obs()` fires:
+since the last rolling commit), `_commit_rolling_window()` fires:
 
 1. Requires at least 3 samples in the window.
 2. For `passive_decay` and `solar_gain`: requires total indoor ΔT ≥
@@ -481,8 +481,8 @@ since the last rolling commit), `_commit_rolling_window_obs()` fires:
    differential (already checked by the observation's trigger condition), not the
    temperature trend.
 4. All rolling commits use `force_grade="low"` (EWMA α = 0.05).
-5. After commit, the observation is popped from `_pending_observations`. Section B of
-   `_sample_all_observations()` restarts it on the next poll if conditions still hold.
+5. After commit, the observation is popped from `_pending`. Section B of
+   `sample()` restarts it on the next poll if conditions still hold.
 
 **Convergence impact**: Rolling windows yield ~16 `passive_decay` commits per 8-hour
 overnight window (480 min ÷ 30 min) vs. 1 commit per full-night window in v2. The model
@@ -5347,7 +5347,7 @@ hallway, is cooled by outdoors, puts a register plume on its SENSOR while the fu
 | `TestSelectPredIndoor` (archive wins, warm-up fallback, none, archived 0.0 still archive) | `tests/test_pred_archive.py` |
 | `test_pred_indoor_warmup_fallback_uses_real_select_pred_indoor` | `tests/test_coordinator_chart.py` |
 | `TestChartLogAppendIndoorNone` (`pred_indoor` written with null indoor, accurate DEBUG text, written with indoor present) | `tests/test_temperature_sensors.py` |
-| Issue #1035 thermal outage: `_get_current_sample` None, HVAC start skipped + `indoor_unavailable` rejection, learning-health and AI-context registries, event-driven skip | `tests/test_thermal_sample_outage.py` |
+| Issue #1035 thermal outage: `_current_sample` None, HVAC start skipped + `indoor_unavailable` rejection, learning-health and AI-context registries, event-driven skip | `tests/test_thermal_sample_outage.py` |
 | Issue #1036 snapshots: `HomeDecision.indoor_temp_f`, `OdeCeilingGuardDecision.indoor/outdoor`, no crash when indoor vanishes | `tests/test_indoor_snapshot_decisions.py` |
 | Issue #1038 engine event indoor: Celsius conversion, sensor source, implausible readings | `tests/test_engine_event_indoor_unit.py` |
 | Issue #1037 blind-fan safety: detection, once-per-episode alert, 30-min stop through the real `_exit_nat_vent`, cycling-off stop, override/economizer alert-only, min-runtime ignored, rate-limited retry, stale-episode gap, recovery before/after stop, backstop wiring + failure isolation, coordinator recovery hook, Fan-card suffix | `tests/test_indoor_blind_fan_stop.py` |
@@ -5376,7 +5376,7 @@ hallway, is cooled by outdoors, puts a register plume on its SENSOR while the fu
 
 The thermal learning engine uses OLS regression and quality gates to ensure only reliable observations update the model. Prior to Issue #124, rejections were logged as warnings with no persistent audit trail, making it impossible to distinguish "correctly rejecting noise" from "not learning anything" without SSH access. Issue #124 adds structured rejection events and a `learning_health` surface so the model's decision process is auditable without log access.
 
-No OLS math, automation behavior, or thermal thresholds changed in Issue #124. The only behavioral difference is that `_abandon_observation()` now logs at `INFO` level (downgraded from `WARNING`) because rejections are expected steady-state behavior, not anomalies.
+No OLS math, automation behavior, or thermal thresholds changed in Issue #124. The only behavioral difference is that `abandon()` now logs at `INFO` level (downgraded from `WARNING`) because rejections are expected steady-state behavior, not anomalies.
 
 ### 21.2 Rejection Reason Codes
 
@@ -5391,7 +5391,7 @@ Seven `REJECT_*` constants in `const.py` identify every point where an observati
 | `REJECT_OLS_BOUNDS` | `"ols_bounds"` | k_passive outside `[THERMAL_K_PASSIVE_MIN, THERMAL_K_PASSIVE_MAX]` = `[-0.5, -0.001]` hr⁻¹ |
 | `REJECT_ABANDONED` | `"abandoned"` | Observation abandoned before OLS could run (e.g., HVAC mode change, wall-clock timeout) |
 | `REJECT_STRETCH_ENDED` | `"stretch_ended"` | A passive or ventilation stretch ended normally (HVAC started, a window or the fan changed, the window cap, equilibrium) after its chart-log fit already ran over it (Issue #1775). Not a rejection: the Analysis card and the Debug tab call it "ended", the AI context counts it as a normal end, and a vent stretch re-opened at the rolling-window cap (still going, no fit yet) leaves no event at all. Older versions stored these ends as `abandoned` with no `reason` key; for the passive and ventilation types the display reads such an entry as an end (not claiming a fit). A new `abandoned` event (it has a `reason`, e.g. HVAC started before the stretch had enough readings and no fit ran) is a real skip |
-| `REJECT_INDOOR_UNAVAILABLE` | `"indoor_unavailable"` | An HVAC observation could not start because the indoor sensor was unreadable at session start (Issue #1035). Operational interruption, not a signal-quality failure; recorded via `_append_rejection()`, no OLS ran |
+| `REJECT_INDOOR_UNAVAILABLE` | `"indoor_unavailable"` | An HVAC observation could not start because the indoor sensor was unreadable at session start (Issue #1035). Operational interruption, not a signal-quality failure; recorded via `add_rejection()`, no OLS ran |
 
 ### 21.3 `ThermalRejectionEvent` Fields
 
@@ -5424,7 +5424,7 @@ Seven `REJECT_*` constants in `const.py` identify every point where an observati
 | R² < minimum | `None` | r_squared | `REJECT_OLS_BAD_FIT` |
 | Success | k_passive | r_squared | `None` |
 
-All callers in `coordinator.py` unpack the 3-tuple and use the `reason_code` to populate the `ThermalRejectionEvent` before calling `_abandon_observation()`.
+All callers in `observations_live.py` unpack the 3-tuple and use the `reason_code` to populate the `ThermalRejectionEvent` before calling `abandon()`.
 
 ### 21.5 `THERMAL_MIN_DECAY_SAMPLES` Alignment Contract
 
@@ -5436,7 +5436,7 @@ The coordinator pre-gates on `THERMAL_MIN_DECAY_SAMPLES + 1 = 5` pairs before ca
 
 ### 21.6 `learning_health` Dict in `get_thermal_model()`
 
-`get_thermal_model()` returns a `learning_health` key containing per-obs-type health summaries aggregated from the coordinator's `_rejection_log`:
+`get_thermal_model()` returns a `learning_health` key containing per-obs-type health summaries aggregated from the `observations` part's `_rejection_log`:
 
 ```
 learning_health: {
@@ -5503,7 +5503,7 @@ vent_fan_decay      0         0          0           —
 solar_gain          1         0          1           small_delta (ΔT=0.1°F/0.2°F)
 ```
 
-**Section 2 — Current Observations** (added in Issue #125): reads `thermal_pipeline` from `GET /api/climate_advisor/automation_state`. Shows a live table of every observation currently accumulating samples. Fields are sourced from `_build_thermal_pipeline_summary()` in `coordinator.py`.
+**Section 2 — Current Observations** (added in Issue #125): reads `thermal_pipeline` from `GET /api/climate_advisor/automation_state`. Shows a live table of every observation currently accumulating samples. Fields are sourced from `pipeline_summary()` in `observations_live.py`.
 
 ```
 Current Observations
@@ -5537,10 +5537,10 @@ Issue #125 adds structured log lines at key points in the observation lifecycle.
 
 | Log line format | Level | Source method | What it means |
 |---|---|---|---|
-| `Thermal rolling window: obs_type=<T> n=<N> elapsed=<E>min indoor=[<lo>..<hi>] (ΔT=<dt>°F) outdoor=<out>` | INFO | `_commit_rolling_window_obs()` | Fires immediately before every rolling-window commit attempt, including ones that will be rejected. `n` = sample count; `ΔT` = max−min indoor temp across samples; `outdoor` = last sample's outdoor temp or `?` if unavailable. |
+| `Thermal rolling window: obs_type=<T> n=<N> elapsed=<E>min indoor=[<lo>..<hi>] (ΔT=<dt>°F) outdoor=<out>` | INFO | `_commit_rolling_window()` | Fires immediately before every rolling-window commit attempt, including ones that will be rejected. `n` = sample count; `ΔT` = max−min indoor temp across samples; `outdoor` = last sample's outdoor temp or `?` if unavailable. |
 | `Thermal pipeline: <N> pending observations active` | INFO | `_async_update_data()` | Emitted once per coordinator update cycle when at least one pending observation exists. Confirms the pipeline is alive without requiring full debug-state output. |
 | `Thermal event commit failed (<T>): k_passive rejected (R²=<r2>, n=<N>, indoor_ΔT=<dt>°F) code=<code>` | INFO | `_commit_event_from_dict()` | Rejection of a decay observation after OLS. `indoor_ΔT` is the max−min span across all sample indoor temps. `code` is one of the `REJECT_*` constants. |
-| `Thermal obs abandoned [type=<T> reason=<code> n=<N>/<req> dt=<dt>°F/? elapsed=<E>m]` | INFO | `_abandon_observation()` | Fires whenever an observation is discarded before commit. `elapsed` is now always populated from `obs["start_time"]` — the `?` value that appeared in Issue #124 logs no longer occurs. |
+| `Thermal obs abandoned [type=<T> reason=<code> n=<N>/<req> dt=<dt>°F/? elapsed=<E>m]` | INFO | `abandon()` | Fires whenever an observation is discarded before commit. `elapsed` is now always populated from `obs["start_time"]` — the `?` value that appeared in Issue #124 logs no longer occurs. |
 | `compute_k_passive: wrong sign k_p=<v> (must be < 0) n=<N>` | DEBUG | `compute_k_passive()` | OLS returned a positive k_passive — a physics violation. The observation is rejected with `REJECT_OLS_WRONG_SIGN`. |
 | `compute_k_passive: out of bounds k_p=<v> (must be in [<min>, <max>]) n=<N>` | DEBUG | `compute_k_passive()` | OLS result is outside the `[THERMAL_K_PASSIVE_MIN, THERMAL_K_PASSIVE_MAX]` interval. Rejected with `REJECT_OLS_BOUNDS`. |
 
@@ -5558,7 +5558,7 @@ Thermal obs abandoned [type=vent_window_decay reason=ols_bad_fit n=6/4 dt=0.00°
 
 ### 21.12 `thermal_pipeline` Key in `/api/climate_advisor/automation_state`
 
-Issue #125 adds a `thermal_pipeline` key to the debug-state API response. This key is built on every call by `_build_thermal_pipeline_summary()` in `coordinator.py` and reflects the live state of all pending observations at the moment of the request.
+Issue #125 adds a `thermal_pipeline` key to the debug-state API response. This key is built on every call by `pipeline_summary()` in `observations_live.py` and reflects the live state of all pending observations at the moment of the request.
 
 **Response shape:**
 
@@ -5588,7 +5588,7 @@ Issue #125 adds a `thermal_pipeline` key to the debug-state API response. This k
 
 | Field | Type | Description |
 |---|---|---|
-| `pending` | `list` | One entry per obs_type currently in `_pending_observations`. Empty list when no observations are active. |
+| `pending` | `list` | One entry per obs_type currently in `_pending`. Empty list when no observations are active. |
 | `pending[].obs_type` | `str` | Observation type key (e.g., `"passive_decay"`, `"vent_window_decay"`) |
 | `pending[].status` | `str` | Raw `status` field from the pending observation dict (e.g., `"monitoring"`) |
 | `pending[].elapsed_minutes` | `float \| null` | Minutes since observation started; `null` if `start_time` is absent or unparseable |

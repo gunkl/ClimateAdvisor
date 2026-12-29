@@ -282,11 +282,10 @@ def _make_update_data_coord(
     coord._pred_archive = {}
 
     # Thermal event pipeline (v3)
-    coord._pending_thermal_event = None
-    coord._pending_observations = {}
+    coord.observations._pending = {}
     coord._pre_heat_sample_buffer = []
     coord._update_pre_heat_buffer = MagicMock()
-    coord._sample_all_observations = MagicMock()
+    coord.observations.sample = MagicMock()
     coord._check_hvac_stabilization = AsyncMock()
 
     coord.history_fits._solar_phase_backfill = False  # Issue #310: periodic refit guard

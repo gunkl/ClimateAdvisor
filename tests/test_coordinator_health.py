@@ -106,7 +106,7 @@ def _make_restore_coord_stub(persisted_state: dict):
     coord.learning.load_state = MagicMock()
     coord.claude_client = None
 
-    coord._rejection_log = {}
+    coord.observations._rejection_log = {}
     coord._state_persistence = MagicMock()
     coord._state_persistence.load = MagicMock(return_value=persisted_state)
     coord._event_log = []

@@ -51,7 +51,7 @@ def _make_nat_vent_coord_stub(*, config: dict) -> object:
     coord._occupancy_away_timer_cancel = None
     coord._startup_coalesce_active = False
     coord._startup_coalesce_expiry = None
-    coord._build_thermal_pipeline_summary = MagicMock(return_value={})
+    coord.observations.pipeline_summary = MagicMock(return_value={})
     # Issue #912: get_debug_state() now also calls get_thermostat_fan_only_runtime_today(),
     # which reads these via getattr()/direct access — object.__new__() skips __init__, so
     # this partial-instantiation stub must set them explicitly.

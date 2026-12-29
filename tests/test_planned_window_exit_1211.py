@@ -95,7 +95,7 @@ def _tick_coordinator(engine):
     coord._tick_household_promises = MagicMock()
     coord._refresh_indoor_sensor_health = MagicMock()
     coord._get_indoor_temp = MagicMock(return_value=None)
-    coord._sample_all_observations = MagicMock()
+    coord.observations.sample = MagicMock()
     created: list = []
 
     def _spawn(coro, **_kw):

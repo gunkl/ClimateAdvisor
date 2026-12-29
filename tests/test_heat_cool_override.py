@@ -167,13 +167,12 @@ def _make_coordinator_stub(
     # __init__, so partial-instantiation stubs must set these explicitly.
     coord._thermostat_fan_only_on_since = None
     coord._hvac_session_mode = None
-    coord._pending_thermal_event = None
     coord._pre_heat_sample_buffer = []
     coord._flush_hvac_runtime = MagicMock()
-    coord._start_hvac_observation = AsyncMock()
-    # _end_hvac_active_phase and _abandon_observation are sync calls (not awaited)
-    coord._end_hvac_active_phase = MagicMock()
-    coord._abandon_observation = MagicMock()
+    coord.observations.start_hvac = AsyncMock()
+    # observations.end_hvac and observations.abandon are sync calls (not awaited)
+    coord.observations.end_hvac = MagicMock()
+    coord.observations.abandon = MagicMock()
     coord._get_indoor_temp = MagicMock(return_value=76.0)
     coord._get_outdoor_temp = MagicMock(return_value=96.0)
     coord._chart_log = MagicMock()

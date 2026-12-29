@@ -525,7 +525,7 @@ class TestRealEntryPointsFeedThePromises:
         c = self._entry_coord()
         c._refresh_outdoor_temp = MagicMock()
         c._refresh_indoor_sensor_health = MagicMock()
-        c._sample_all_observations = MagicMock()
+        c.observations.sample = MagicMock()
         with _now_patch():
             c._async_thermal_sample_tick(NOW)
         window = c._promise_journal.window(NOW)

@@ -12,9 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
-import types
 from datetime import UTC, datetime, timedelta
-from unittest.mock import patch
 
 import pytest
 
@@ -34,6 +32,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     THERMAL_COAST_MAX_S,
 )
 from custom_components.climate_advisor.history_fits import ventilation_row_states  # noqa: E402
+from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402
 from tests.test_thermal_event import _make_dt_mock, _make_v3_coord  # noqa: E402
 
 ClimateAdvisorCoordinator = _coord_mod.ClimateAdvisorCoordinator
@@ -46,18 +45,18 @@ def _set_indoor(coord, value: float) -> None:
 
 
 def _start(coord, mode: str, at: datetime) -> None:
-    with patch(f"{_COORD_MOD}.dt_util", _make_dt_mock(at)):
-        asyncio.run(coord._start_hvac_observation(mode))
+    with patch_zone_clock(_make_dt_mock(at)):
+        asyncio.run(coord.observations.start_hvac(mode))
 
 
 def _off_edge(coord, obs_type: str, at: datetime) -> None:
-    with patch(f"{_COORD_MOD}.dt_util", _make_dt_mock(at)):
-        coord._end_hvac_active_phase(obs_type)
+    with patch_zone_clock(_make_dt_mock(at)):
+        coord.observations.end_hvac(obs_type)
 
 
 def _coord(**kw):
     coord = _make_v3_coord(**kw)
-    coord._rejection_log = {}
+    coord.observations._rejection_log = {}
     return coord
 
 
@@ -71,9 +70,9 @@ class TestOffEdgeCommit:
         _start(coord, "heat", _T0)
         _set_indoor(coord, 70.0)
         _off_edge(coord, OBS_TYPE_HVAC_HEAT, _T0 + timedelta(minutes=30))
-        assert OBS_TYPE_HVAC_HEAT not in coord._pending_observations
+        assert OBS_TYPE_HVAC_HEAT not in coord.observations._pending
         coord.learning.apply_cycle_fit.assert_not_called()
-        assert coord._rejection_log == {}
+        assert coord.observations._rejection_log == {}
         assert coord._today_record.thermal_session_count == 0
 
     def test_cool_off_edge_commits_nothing_per_run(self):
@@ -82,9 +81,9 @@ class TestOffEdgeCommit:
         _start(coord, "cool", _T0)
         _set_indoor(coord, 74.0)
         _off_edge(coord, OBS_TYPE_HVAC_COOL, _T0 + timedelta(minutes=40))
-        assert OBS_TYPE_HVAC_COOL not in coord._pending_observations
+        assert OBS_TYPE_HVAC_COOL not in coord.observations._pending
         coord.learning.apply_cycle_fit.assert_not_called()
-        assert coord._rejection_log == {}
+        assert coord.observations._rejection_log == {}
 
     def test_new_session_no_longer_abandons_a_finished_run(self):
         coord = _coord(indoor_temp=68.0)
@@ -93,14 +92,14 @@ class TestOffEdgeCommit:
         _off_edge(coord, OBS_TYPE_HVAC_HEAT, _T0 + timedelta(minutes=20))
         _start(coord, "heat", _T0 + timedelta(minutes=25))
 
-        assert coord._rejection_log == {}
-        assert OBS_TYPE_HVAC_HEAT in coord._pending_observations
+        assert coord.observations._rejection_log == {}
+        assert OBS_TYPE_HVAC_HEAT in coord.observations._pending
 
     def test_new_session_over_a_run_that_never_ended_is_rejected_with_its_code(self):
         coord = _coord(indoor_temp=68.0)
         _start(coord, "heat", _T0)
         _start(coord, "heat", _T0 + timedelta(minutes=10))
-        (event,) = coord._rejection_log[OBS_TYPE_HVAC_HEAT]
+        (event,) = coord.observations._rejection_log[OBS_TYPE_HVAC_HEAT]
         assert event["reason_code"] == REJECT_NEW_SESSION
         assert event["minutes"] == 10.0
 
@@ -108,12 +107,14 @@ class TestOffEdgeCommit:
         coord = _coord(indoor_temp=68.0)
         _start(coord, "heat", _T0)
         _set_indoor(coord, 69.0)
-        with patch(f"{_COORD_MOD}.dt_util", _make_dt_mock(_T0 + timedelta(minutes=6))):
-            coord._pending_observations[OBS_TYPE_HVAC_HEAT]["active_samples"].append(coord._get_current_sample(6.0))
-            coord._abandon_observation(
+        with patch_zone_clock(_make_dt_mock(_T0 + timedelta(minutes=6))):
+            coord.observations._pending[OBS_TYPE_HVAC_HEAT]["active_samples"].append(
+                coord.observations._current_sample(6.0)
+            )
+            coord.observations.abandon(
                 OBS_TYPE_HVAC_HEAT, "heat_cool mode switch mid-session", reason_code=REJECT_HVAC_MODE_SWITCH
             )
-        (event,) = coord._rejection_log[OBS_TYPE_HVAC_HEAT]
+        (event,) = coord.observations._rejection_log[OBS_TYPE_HVAC_HEAT]
         assert event["reason_code"] == REJECT_HVAC_MODE_SWITCH
         assert event["signal_f"] == pytest.approx(1.0)
         assert event["minutes"] == 6.0
@@ -122,9 +123,8 @@ class TestOffEdgeCommit:
     def test_learning_health_lists_the_cycle_codes(self):
         coord = _coord()
         coord.learning._state.thermal_observations = []
-        coord._rejection_log = {OBS_TYPE_HVAC_HEAT: [{"reason_code": "cycle_signal_below_resolution"}]}
-        coord._build_learning_health = types.MethodType(ClimateAdvisorCoordinator._build_learning_health, coord)
-        counts = coord._build_learning_health()[OBS_TYPE_HVAC_HEAT]["rejections"]
+        coord.observations._rejection_log = {OBS_TYPE_HVAC_HEAT: [{"reason_code": "cycle_signal_below_resolution"}]}
+        counts = coord.observations.learning_health()[OBS_TYPE_HVAC_HEAT]["rejections"]
         for code in (
             "cycle_too_short",
             "cycle_signal_below_resolution",
@@ -156,7 +156,7 @@ class TestTickSamplerPeak:
         from tests.test_thermal_observations import _FAKE_NOW, _make_obs_coord
 
         coord = _make_obs_coord(hvac_action="heating" if mode == "heat" else "cooling", indoor_temp=indoor)
-        coord._pending_observations[obs_type] = {
+        coord.observations._pending[obs_type] = {
             "obs_type": obs_type,
             "obs_id": "tick-peak",
             "start_time": _FAKE_NOW.isoformat(),
@@ -166,9 +166,9 @@ class TestTickSamplerPeak:
             "active_samples": [],
             "peak_indoor_f": prior,
         }
-        with patch(f"{_COORD_MOD}.dt_util", _make_dt_mock(_FAKE_NOW)):
-            coord._sample_all_observations()
-        assert coord._pending_observations[obs_type]["peak_indoor_f"] == expected
+        with patch_zone_clock(_make_dt_mock(_FAKE_NOW)):
+            coord.observations.sample()
+        assert coord.observations._pending[obs_type]["peak_indoor_f"] == expected
 
 
 def _local(*args: int) -> datetime:

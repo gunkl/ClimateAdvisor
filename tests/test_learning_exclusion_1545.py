@@ -176,7 +176,7 @@ class Env:
         coord._thermostat_recal_active = lambda: recal  # type: ignore[method-assign]
         coord._coast_candidates = {"heat": {"off_dt": T0}}
         coord._swing_candidates = {"heat": {"ts": T0.isoformat()}}
-        coord._pending_observations = {"hvac_heat": {"obs_id": "a"}}
+        coord.observations._pending = {"hvac_heat": {"obs_id": "a"}}
         coord.cycles.gap = MagicMock()
         coord._spawn = MagicMock()
         coord._async_save_state = MagicMock(return_value="save-coro")
@@ -261,7 +261,7 @@ def test_switch_off_pauses_closes_windows_announces_and_saves():
     assert (
         env.coord._coast_candidates == {}
         and env.coord._swing_candidates == {}
-        and env.coord._pending_observations == {}
+        and env.coord.observations._pending == {}
     )
     # a distinct cut reason: the recorder must not claim the thermostat went unavailable
     env.coord.cycles.gap.assert_called_once_with("learning_excluded")
@@ -338,9 +338,9 @@ def test_per_zone_isolation():
 def test_hvac_observation_does_not_start_while_excluded():
     for env in (Env(paused=True), Env(learning=False), Env(recal=True)):
         env.coord.learning = MagicMock()
-        env.coord._pending_observations = {}
-        env.run(env.coord._start_hvac_observation("heat"))
-        assert env.coord._pending_observations == {}
+        env.coord.observations._pending = {}
+        env.run(env.coord.observations.start_hvac("heat"))
+        assert env.coord.observations._pending == {}
         assert env.coord.learning.mock_calls == []
 
 
@@ -350,17 +350,17 @@ def test_observation_sampling_stops_while_excluded():
     env.coord.automation_engine = MagicMock()
     env.coord._last_outdoor_temp = 40.0
     with env.patches()[0]:
-        env.coord._sample_all_observations()
+        env.coord.observations.sample()
     env.coord.hass.states.get.assert_not_called()  # it returned before reading anything
 
 
 def test_commit_drops_the_observation_instead_of_fitting_it_while_blocked():
     env = Env(paused=True)
-    env.coord._pending_observations = {"hvac_heat": {"obs_id": "a"}}
+    env.coord.observations._pending = {"hvac_heat": {"obs_id": "a"}}
     env.coord.learning = MagicMock()
     env.coord._executor_job = AsyncMock()
-    env.run(env.coord._commit_observation("hvac_heat"))
-    assert env.coord._pending_observations == {}
+    env.run(env.coord.observations._commit("hvac_heat"))
+    assert env.coord.observations._pending == {}
     env.coord.learning._commit_event_from_dict.assert_not_called()
 
 

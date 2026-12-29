@@ -19,8 +19,11 @@ from custom_components.climate_advisor.const import (
     WINDOW_OPPORTUNITY_MAX_LOW_F,
     WINDOWS_RECOMMENDED_HYSTERESIS_F,
 )
-from custom_components.climate_advisor.coordinator import _REJECTION_LOG_CAP, ClimateAdvisorCoordinator
+from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 from custom_components.climate_advisor.cycle_recording_live import CycleRecordingLive
+from custom_components.climate_advisor.observations_live import (
+    REJECTION_LOG_CAP,  # noqa: E402
+)
 
 from .test_nat_vent_dashboard_target import _make_nat_vent_coord_stub
 
@@ -216,7 +219,7 @@ class TestDebugState:
 
 def test_thermal_pipeline_reports_the_rejection_cap():
     coord = object.__new__(ClimateAdvisorCoordinator)
-    coord._pending_observations = {}
-    coord._rejection_log = {"solar_gain": [{}] * _REJECTION_LOG_CAP}
-    out = ClimateAdvisorCoordinator._build_thermal_pipeline_summary(coord)
-    assert out["rejection_log_cap"] == _REJECTION_LOG_CAP == out["rejection_log_counts"]["solar_gain"]
+    coord.observations._pending = {}
+    coord.observations._rejection_log = {"solar_gain": [{}] * REJECTION_LOG_CAP}
+    out = coord.observations.pipeline_summary()
+    assert out["rejection_log_cap"] == REJECTION_LOG_CAP == out["rejection_log_counts"]["solar_gain"]

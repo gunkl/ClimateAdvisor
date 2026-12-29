@@ -81,7 +81,7 @@ async def test_a_weather_service_install_never_reads_the_65f_placeholder(make_ho
     _weather_down(house)
     await house.advance(minutes=6)  # the 5-minute outdoor refresh runs during the outage
     assert 84.0 <= coord._last_outdoor_temp <= 96.0, f"engine outdoor was {coord._last_outdoor_temp}, not the forecast"
-    sample = coord._get_current_sample(elapsed_minutes=0)
+    sample = coord.observations._current_sample(elapsed_minutes=0)
     assert sample is not None and 84.0 <= sample["outdoor_temp_f"] <= 96.0, "thermal learning sampled a fake outdoor"
     await coord.async_refresh()
     assert coord.data.get("outdoor_temp") is not None, "the dashboard lost outdoor although the forecast covers now"

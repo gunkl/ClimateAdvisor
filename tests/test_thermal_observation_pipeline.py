@@ -1,7 +1,7 @@
 """TDD tests for thermal observation pipeline bug fixes (Issue #xxx).
 
 Covers:
-  Bug 1 — 'samples': [] key shadow in _start_hvac_observation discards all HVAC obs
+  Bug 1 — 'samples': [] key shadow in observations.start_hvac discards all HVAC obs
   Bug 2 — Startup recovery reads wrong key for HVAC obs
   Bug 3 — Event-driven sampling missing: thermostat changes during active HVAC don't sample
   Bug 4 — Silent abandonment: 'new HVAC session started' path must route through rejection log
@@ -16,7 +16,7 @@ import importlib
 import sys
 import types
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -35,6 +35,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     OBS_TYPE_HVAC_HEAT,
 )
 from custom_components.climate_advisor.history_fits_live import HistoryFitsLive  # noqa: E402
+from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Shared helpers
@@ -89,10 +90,10 @@ def _make_hvac_coord(
 ):
     """Build a minimal coordinator stub with HVAC observation methods bound.
 
-    Binds: _ensure_pending_observations, _start_hvac_observation,
-    _abandon_observation, _commit_observation_if_sufficient,
-    _commit_observation (as no-op stub), _sample_all_observations,
-    _end_hvac_active_phase.
+    Binds: observations.start_hvac,
+    observations.abandon, _commit_if_sufficient,
+    _commit (as no-op stub), observations.sample,
+    observations.end_hvac.
     """
     ClimateAdvisorCoordinator = _get_coordinator_class()
     coord = object.__new__(ClimateAdvisorCoordinator)
@@ -103,7 +104,7 @@ def _make_hvac_coord(
     def _exec_job(fn, *args):
         # Issue #491: mirrors real HA semantics for both calling conventions used in
         # coordinator.py — some call sites `await hass.async_add_executor_job(...)`
-        # (needs an awaitable Future), others (_abandon_observation, sync, fire-and-
+        # (needs an awaitable Future), others (observations.abandon, sync, fire-and-
         # forget) call it with no running loop at all. asyncio.get_running_loop()
         # tells us which context we are in; Python 3.14 removed the implicit event
         # loop, so this cannot unconditionally use get_event_loop().
@@ -154,9 +155,9 @@ def _make_hvac_coord(
     learning._state = state_stub
     coord.learning = learning
 
-    coord._pending_observations = {}
+    coord.observations._pending = {}
     coord._last_outdoor_temp = outdoor_temp
-    coord._rejection_log = {}
+    coord.observations._rejection_log = {}
 
     coord._get_indoor_temp = MagicMock(return_value=indoor_temp)
     coord._any_sensor_open = MagicMock(return_value=False)
@@ -170,20 +171,12 @@ def _make_hvac_coord(
             "elapsed_minutes": elapsed,
         }
 
-    coord._get_current_sample = _get_current_sample
+    coord.observations._current_sample = _get_current_sample
 
     # Bind real observation methods
-    for method_name in (
-        "_ensure_pending_observations",
-        "_start_hvac_observation",
-        "_abandon_observation",
-        "_commit_observation_if_sufficient",
-    ):
-        method = getattr(ClimateAdvisorCoordinator, method_name)
-        setattr(coord, method_name, types.MethodType(method, coord))
 
-    # _commit_observation as no-op stub (we don't want to run OLS in these tests)
-    coord._commit_observation = MagicMock()
+    # _commit as no-op stub (we don't want to run OLS in these tests)
+    coord.observations._commit = MagicMock()
 
     return coord
 
@@ -194,10 +187,10 @@ def _make_hvac_coord(
 
 
 class TestHvacObsDictHasNoSamplesKey:
-    """After _start_hvac_observation, the obs dict must NOT have 'samples' key.
+    """After observations.start_hvac, the obs dict must NOT have 'samples' key.
 
     Bug 1: 'samples': [] was initialised in the obs dict alongside 'active_samples'.
-    All reader code (e.g. _abandon_observation, startup recovery) that uses
+    All reader code (e.g. observations.abandon, startup recovery) that uses
     obs.get('samples', obs.get('active_samples', [])) would always return [],
     silently reporting n=0 and discarding the obs on restart.
     """
@@ -205,11 +198,11 @@ class TestHvacObsDictHasNoSamplesKey:
     def test_no_samples_key_after_cool_start(self):
         coord = _make_hvac_coord(hvac_action="cooling")
         dt_mock = _make_dt_mock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            asyncio.run(coord._start_hvac_observation("cool"))
+        with patch_zone_clock(dt_mock):
+            asyncio.run(coord.observations.start_hvac("cool"))
 
-        assert OBS_TYPE_HVAC_COOL in coord._pending_observations
-        obs = coord._pending_observations[OBS_TYPE_HVAC_COOL]
+        assert OBS_TYPE_HVAC_COOL in coord.observations._pending
+        obs = coord.observations._pending[OBS_TYPE_HVAC_COOL]
         assert "samples" not in obs, (
             "'samples' key must be absent from HVAC obs dict; its presence shadows active_samples in all fallback reads"
         )
@@ -217,31 +210,31 @@ class TestHvacObsDictHasNoSamplesKey:
     def test_no_samples_key_after_heat_start(self):
         coord = _make_hvac_coord(hvac_action="heating")
         dt_mock = _make_dt_mock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            asyncio.run(coord._start_hvac_observation("heat"))
+        with patch_zone_clock(dt_mock):
+            asyncio.run(coord.observations.start_hvac("heat"))
 
-        assert OBS_TYPE_HVAC_HEAT in coord._pending_observations
-        obs = coord._pending_observations[OBS_TYPE_HVAC_HEAT]
+        assert OBS_TYPE_HVAC_HEAT in coord.observations._pending
+        obs = coord.observations._pending[OBS_TYPE_HVAC_HEAT]
         assert "samples" not in obs
 
     def test_active_samples_has_initial_entry(self):
         """First sample must be appended to active_samples at start time."""
         coord = _make_hvac_coord(hvac_action="cooling")
         dt_mock = _make_dt_mock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            asyncio.run(coord._start_hvac_observation("cool"))
+        with patch_zone_clock(dt_mock):
+            asyncio.run(coord.observations.start_hvac("cool"))
 
-        obs = coord._pending_observations[OBS_TYPE_HVAC_COOL]
+        obs = coord.observations._pending[OBS_TYPE_HVAC_COOL]
         assert len(obs["active_samples"]) >= 1, "active_samples must have at least 1 entry after start"
 
 
 # ---------------------------------------------------------------------------
-# Bug 1b — _abandon_observation reports real sample count
+# Bug 1b — observations.abandon reports real sample count
 # ---------------------------------------------------------------------------
 
 
 class TestAbandonLogsRealSampleCount:
-    """_abandon_observation must report n >= 3 when active_samples has 3 entries.
+    """observations.abandon must report n >= 3 when active_samples has 3 entries.
 
     Bug 1: obs.get('samples', obs.get('active_samples', [])) returns []
     because 'samples': [] is present. The rejection log always shows n=0
@@ -267,14 +260,14 @@ class TestAbandonLogsRealSampleCount:
             "post_heat_samples": [],
             "_phase": "active",
         }
-        coord._pending_observations[OBS_TYPE_HVAC_COOL] = obs
+        coord.observations._pending[OBS_TYPE_HVAC_COOL] = obs
         coord.learning._state.rejection_log = {}
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._abandon_observation(OBS_TYPE_HVAC_COOL, "test reason")
+        with patch_zone_clock(dt_mock):
+            coord.observations.abandon(OBS_TYPE_HVAC_COOL, "test reason")
 
         # Rejection log must exist and show n >= 3
-        bucket = coord._rejection_log.get(OBS_TYPE_HVAC_COOL, [])
+        bucket = coord.observations._rejection_log.get(OBS_TYPE_HVAC_COOL, [])
         assert bucket, "rejection log bucket must not be empty after abandonment"
         n_logged = bucket[-1]["n_samples"]
         assert n_logged >= 3, (
@@ -286,7 +279,7 @@ class TestAbandonLogsRealSampleCount:
         """If a restored obs somehow has both 'samples' and 'active_samples',
         the larger of the two should determine the reported count.
 
-        After the fix, _abandon_observation should prefer active_samples for HVAC types.
+        After the fix, observations.abandon should prefer active_samples for HVAC types.
         This test ensures we don't regress to n=0 when active_samples is present.
         """
         coord = _make_hvac_coord(hvac_action="cooling")
@@ -306,13 +299,13 @@ class TestAbandonLogsRealSampleCount:
             "post_heat_samples": [],
             "_phase": "active",
         }
-        coord._pending_observations[OBS_TYPE_HVAC_COOL] = obs
+        coord.observations._pending[OBS_TYPE_HVAC_COOL] = obs
         coord.learning._state.rejection_log = {}
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._abandon_observation(OBS_TYPE_HVAC_COOL, "test reason")
+        with patch_zone_clock(dt_mock):
+            coord.observations.abandon(OBS_TYPE_HVAC_COOL, "test reason")
 
-        bucket = coord._rejection_log.get(OBS_TYPE_HVAC_COOL, [])
+        bucket = coord.observations._rejection_log.get(OBS_TYPE_HVAC_COOL, [])
         assert bucket, "rejection log bucket must not be empty"
         n_logged = bucket[-1]["n_samples"]
         assert n_logged >= 2, (
@@ -351,7 +344,7 @@ class TestFirstCycleRecoveryRecoversNothing1437:
         }
         coord.history_fits.first_cycle()
         assert coord.history_fits._first_run is False
-        assert coord._pending_observations == {}, "no persisted observation may be resumed across a restart"
+        assert coord.observations._pending == {}, "no persisted observation may be resumed across a restart"
 
     def test_first_cycle_recovery_source_has_no_persisted_pending_reference(self):
         """Structural guard against re-introducing the dead recovery path."""
@@ -424,8 +417,8 @@ class TestThermostatChangeDuringActiveHvacAddsSample:
         learning._state = state_stub
         coord.learning = learning
 
-        coord._pending_observations = {}
-        coord._rejection_log = {}
+        coord.observations._pending = {}
+        coord.observations._rejection_log = {}
         coord._hvac_on_since = None
         coord._current_classification = MagicMock()
         coord._current_classification.hvac_mode = "cool"
@@ -455,19 +448,9 @@ class TestThermostatChangeDuringActiveHvacAddsSample:
                 "elapsed_minutes": elapsed,
             }
 
-        coord._get_current_sample = _get_current_sample
+        coord.observations._current_sample = _get_current_sample
 
-        for method_name in (
-            "_ensure_pending_observations",
-            "_start_hvac_observation",
-            "_abandon_observation",
-            "_commit_observation_if_sufficient",
-            "_end_hvac_active_phase",
-        ):
-            method = getattr(ClimateAdvisorCoordinator, method_name)
-            setattr(coord, method_name, types.MethodType(method, coord))
-
-        coord._commit_observation = MagicMock()
+        coord.observations._commit = MagicMock()
         coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
         coord._async_thermostat_changed = types.MethodType(ClimateAdvisorCoordinator._async_thermostat_changed, coord)
 
@@ -501,7 +484,7 @@ class TestThermostatChangeDuringActiveHvacAddsSample:
         dt_mock = _make_dt_mock()
 
         # Set up an in-flight hvac_cool observation in 'active' phase
-        # with 1 initial sample (as placed by _start_hvac_observation)
+        # with 1 initial sample (as placed by observations.start_hvac)
         initial_sample = {
             "timestamp": _FAKE_NOW.isoformat(),
             "indoor_temp_f": 72.5,
@@ -521,19 +504,19 @@ class TestThermostatChangeDuringActiveHvacAddsSample:
             "session_mode": "cool",
             "peak_indoor_f": 72.5,
         }
-        coord._pending_observations[OBS_TYPE_HVAC_COOL] = obs
+        coord.observations._pending[OBS_TYPE_HVAC_COOL] = obs
 
         # Simulate: hvac_action stays 'cooling', but thermostat fires (temperature changed)
         event = self._make_event("cooling", "cooling", same_temp=False)
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
+        with patch_zone_clock(dt_mock):
             asyncio.run(coord._async_thermostat_changed(event))
 
         # After fix: active_samples should have 2 entries
-        updated_obs = coord._pending_observations.get(OBS_TYPE_HVAC_COOL)
+        updated_obs = coord.observations._pending.get(OBS_TYPE_HVAC_COOL)
         if updated_obs is None:
             pytest.fail(
-                "hvac_cool obs was removed from _pending_observations — "
+                "hvac_cool obs was removed from _pending — "
                 "event handler should not remove obs on mid-cycle thermostat change"
             )
         n_active = len(updated_obs["active_samples"])
@@ -552,9 +535,9 @@ class TestNewSessionStartedAbandonmentLogged:
     """When a new HVAC session starts while one is in-flight, the in-flight obs
     must be recorded in the rejection log with a recognisable reason code.
 
-    Bug 4: _abandon_observation is called with reason='new HVAC session started'
-    but the path must route through _log_rejection (which it does via _abandon_observation).
-    This test confirms the rejection entry reaches coord._rejection_log.
+    Bug 4: observations.abandon is called with reason='new HVAC session started'
+    but the path must route through _log_rejection (which it does via observations.abandon).
+    This test confirms the rejection entry reaches coord.observations._rejection_log.
     """
 
     def test_new_hvac_cool_session_abandons_prior_and_logs(self):
@@ -576,14 +559,14 @@ class TestNewSessionStartedAbandonmentLogged:
             "hvac_mode": "cool",
             "session_mode": "cool",
         }
-        coord._pending_observations[OBS_TYPE_HVAC_COOL] = obs
+        coord.observations._pending[OBS_TYPE_HVAC_COOL] = obs
         coord.learning._state.rejection_log = {}
 
         # Starting a new hvac_cool session should abandon the prior one
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            asyncio.run(coord._start_hvac_observation("cool"))
+        with patch_zone_clock(dt_mock):
+            asyncio.run(coord.observations.start_hvac("cool"))
 
-        bucket = coord._rejection_log.get(OBS_TYPE_HVAC_COOL, [])
+        bucket = coord.observations._rejection_log.get(OBS_TYPE_HVAC_COOL, [])
         assert bucket, "No rejection log entry for hvac_cool after new session started — abandonment is silent (Bug 4)"
         reason = bucket[-1].get("reason_code", "")
         assert "new" in reason.lower() or "session" in reason.lower() or "abandon" in reason.lower(), (
@@ -605,11 +588,11 @@ class TestNewSessionStartedAbandonmentLogged:
             "hvac_mode": "heat",
             "session_mode": "heat",
         }
-        coord._pending_observations[OBS_TYPE_HVAC_HEAT] = obs
+        coord.observations._pending[OBS_TYPE_HVAC_HEAT] = obs
         coord.learning._state.rejection_log = {}
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            asyncio.run(coord._start_hvac_observation("heat"))
+        with patch_zone_clock(dt_mock):
+            asyncio.run(coord.observations.start_hvac("heat"))
 
-        bucket = coord._rejection_log.get(OBS_TYPE_HVAC_HEAT, [])
+        bucket = coord.observations._rejection_log.get(OBS_TYPE_HVAC_HEAT, [])
         assert bucket, "No rejection log entry for hvac_heat after new session started"

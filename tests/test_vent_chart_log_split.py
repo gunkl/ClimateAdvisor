@@ -165,7 +165,7 @@ class TestExtractVentilatedWindowsFanFilter:
 
 class TestVentChartLogFitSharedEstimator:
     def test_vent_window_chart_log_fit_uses_shared_endpoint_estimator(self):
-        """_run_vent_window_chart_log_fit commits via the shared vent_endpoint_estimate,
+        """fit_windows commits via the shared vent_endpoint_estimate,
         tagged hvac_mode="vent_window" (fan_state=False, current — not yet RK4-fixed — formula).
         """
         entries = _make_vent_chart_log_entries(
@@ -188,7 +188,7 @@ class TestVentChartLogFitSharedEstimator:
         assert committed["k_passive"] < 0, "cooling window should yield a negative k"
 
     def test_vent_fan_chart_log_fit_uses_shared_endpoint_estimator(self):
-        """_run_vent_fan_chart_log_fit commits via the SAME shared vent_endpoint_estimate
+        """fit_fan commits via the SAME shared vent_endpoint_estimate
         body (fan_state=True), tagged hvac_mode="vent_fan" — proving the split didn't fork
         the estimator function itself.
         """

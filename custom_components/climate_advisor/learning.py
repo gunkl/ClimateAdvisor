@@ -1508,7 +1508,7 @@ class LearningEngine:
         Issue #493: uses tempfile.mkstemp() for a unique per-call temp filename,
         mirroring state.py's save() — a fixed, shared ".tmp" path let concurrent
         calls (9 call sites in coordinator.py, one of them fire-and-forget from
-        _abandon_observation) race on os.replace(), raising ENOENT for whichever
+        ObservationsLive.abandon) race on os.replace(), raising ENOENT for whichever
         call lost the race.
         """
         try:

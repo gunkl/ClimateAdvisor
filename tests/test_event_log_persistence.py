@@ -37,6 +37,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     EVENT_LOG_CAP,
     EVENT_LOG_MAX_AGE_HOURS,
 )
+from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402
 
 # Fixed datetime for tests — used via dt_mock injected into coordinator module scope
 _FIXED_NOW = datetime(2026, 6, 3, 10, 0, 0)
@@ -145,7 +146,7 @@ def _make_restore_coordinator():
 
     # ── runtime state ─────────────────────────────────────────────────────
     coord._event_log = []
-    coord._rejection_log = {}
+    coord.observations._rejection_log = {}
     coord._current_classification = None
     coord._today_record = None
     coord._outdoor_temp_history = []
@@ -213,7 +214,7 @@ def _run_restore(coord, *, state_data: dict):
     coord.hass.async_add_executor_job = _fake_executor
 
     dt_mock = _make_dt_mock()
-    with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
+    with patch_zone_clock(dt_mock):
         asyncio.run(coord.async_restore_state())
 
 
@@ -231,7 +232,7 @@ class TestEventLogSerialization:
         coord = _make_minimal_coordinator(initial_event_log=[event])
 
         dt_mock = _make_dt_mock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
+        with patch_zone_clock(dt_mock):
             result = coord._build_state_dict()
 
         assert "event_log" in result
@@ -389,7 +390,7 @@ class TestPruneEventLog:
         coord = _make_minimal_coordinator()
         dt_mock = _make_dt_mock()
         with (
-            patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock),
+            patch_zone_clock(dt_mock),
             patch("custom_components.climate_advisor.coordinator._prune_event_log", _tracking_prune),
         ):
             coord._emit_event("test_evt", {})

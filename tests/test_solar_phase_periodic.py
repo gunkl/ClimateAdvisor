@@ -191,7 +191,7 @@ def _make_restore_coord_stub():
     ae._fan_override_active = False
     coord.automation_engine = ae
 
-    coord._rejection_log = {}
+    coord.observations._rejection_log = {}
     coord._current_classification = None
     coord._outdoor_temp_history = []
     coord._indoor_temp_history = []

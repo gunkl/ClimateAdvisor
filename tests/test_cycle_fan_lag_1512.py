@@ -30,6 +30,7 @@ if "homeassistant" not in sys.modules:
 from custom_components.climate_advisor import cycle_model as cm  # noqa: E402
 from custom_components.climate_advisor import hvac_action as ha  # noqa: E402
 from custom_components.climate_advisor.learning import LearningEngine  # noqa: E402
+from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402
 from tests.test_cycle_model_1512 import fit, synth  # noqa: E402
 from tests.test_cycle_wiring_1512 import _Rig, _state  # noqa: E402
 from tests.test_hvac_session_detection import (  # noqa: E402
@@ -70,7 +71,7 @@ class TestBlowerIsNeverARun:
         assert coord._hvac_on_since is None, "the blower overrun must not arm the runtime timer"
         _fire(coord, _t(10), (mode, "fan"), (mode, "idle"))
         assert coord._today_record.hvac_runtime_minutes == pytest.approx(8.0)
-        coord._start_hvac_observation.assert_called_once_with(mode)
+        coord.observations.start_hvac.assert_called_once_with(mode)
         assert coord._thermostat_has_reported_runs() is True
 
     @pytest.mark.parametrize("mode", ["heat", "cool"])
@@ -82,7 +83,7 @@ class TestBlowerIsNeverARun:
         _fire(coord, _t(8), (mode, act), (mode, "fan"))
         _fire(coord, _t(10), (mode, "fan"), (mode, "idle"))
         assert coord._today_record.hvac_runtime_minutes == pytest.approx(8.0)
-        coord._start_hvac_observation.assert_called_once_with(mode)
+        coord.observations.start_hvac.assert_called_once_with(mode)
 
     @pytest.mark.parametrize("mode", ["heat", "cool"])
     def test_lead_in_before_the_start_is_not_part_of_the_run(self, mode):
@@ -97,7 +98,7 @@ class TestBlowerIsNeverARun:
         _fire(coord, _t(71), (mode, act), (mode, "fan"))
         _fire(coord, _t(73), (mode, "fan"), (mode, "idle"))
         assert coord._today_record.hvac_runtime_minutes == pytest.approx(15.0)
-        assert coord._start_hvac_observation.call_count == 2
+        assert coord.observations.start_hvac.call_count == 2
 
     def test_mode_off_mid_run_then_overrun(self):
         """Switched Off mid-run, the unit goes straight into overrun (fan whatever the mode): no new session."""
@@ -106,7 +107,7 @@ class TestBlowerIsNeverARun:
         _fire(coord, _t(6), ("heat", "heating"), ("off", "fan"))
         _fire(coord, _t(8), ("off", "fan"), ("off", "idle"))
         assert coord._today_record.hvac_runtime_minutes == pytest.approx(6.0)
-        coord._start_hvac_observation.assert_called_once_with("heat")
+        coord.observations.start_hvac.assert_called_once_with("heat")
 
     @pytest.mark.parametrize("mode", ["heat", "cool"])
     @pytest.mark.parametrize("action", ["", "fan"])
@@ -119,7 +120,7 @@ class TestBlowerIsNeverARun:
         _fire(coord, _t(0), ("off", action), (mode, action))
         _fire(coord, _t(50), (mode, action), ("off", action))
         assert coord._today_record.hvac_runtime_minutes == 0.0
-        coord._start_hvac_observation.assert_not_called()
+        coord.observations.start_hvac.assert_not_called()
         assert coord._thermostat_has_reported_runs() is False
 
     @pytest.mark.parametrize("mode", ["heat", "cool"])
@@ -128,7 +129,7 @@ class TestBlowerIsNeverARun:
         _fire(coord, _t(0), (mode, "idle"), (mode, _ACTION[mode]))
         _fire(coord, _t(12), (mode, _ACTION[mode]), (mode, "idle"))
         assert coord._today_record.hvac_runtime_minutes == pytest.approx(12.0)
-        coord._start_hvac_observation.assert_called_once_with(mode)
+        coord.observations.start_hvac.assert_called_once_with(mode)
 
     def test_fan_only_mode_is_still_a_fan_only_session(self):
         """Learned blower rule never touches the fan_only session (#912)."""
@@ -188,10 +189,10 @@ def edge_rig(tmp_path):
     c._thermostat_fan_only_on_since = None
     c._start_runtime_timer = MagicMock()
     c._flush_runtime_for_mode = MagicMock()
-    c._start_hvac_observation = AsyncMock()
-    c._end_hvac_active_phase = MagicMock()
+    c.observations.start_hvac = AsyncMock()
+    c.observations.end_hvac = MagicMock()
     c._glide_hvac_session_mode = MagicMock()
-    c._abandon_observation = MagicMock()
+    c.observations.abandon = MagicMock()
     c._async_save_state = AsyncMock()
     yield r
     r.close()
@@ -261,7 +262,7 @@ class TestCoastThroughTheBlower:
             assert after[-1][0] - c["t_off"] > 25 * 60
         assert not any(
             r.get("reason_code") == "cycle_too_short"
-            for rows in (edge_rig.c._rejection_log or {}).values()
+            for rows in (edge_rig.c.observations._rejection_log or {}).values()
             for r in (rows if isinstance(rows, list) else [])
         )
         fit_ = edge_rig.c.learning._state.thermal_model_cache[f"cycle_fit_{mode}"]
@@ -747,20 +748,19 @@ class TestFirstLeadInAfterInstall:
 
         def _start(m):  # the real start's contract: a still-pending observation is abandoned (rejected) first
             key = f"hvac_{m}"
-            if key in coord._pending_observations:
-                coord._abandon_observation(key, "new HVAC session started")
-            coord._pending_observations[key] = {"_phase": "active"}
+            if key in coord.observations._pending:
+                coord.observations.abandon(key, "new HVAC session started")
+            coord.observations._pending[key] = {"_phase": "active"}
 
-        coord._start_hvac_observation = AsyncMock(side_effect=_start)
-        coord._abandon_observation = MagicMock()
-        coord._pending_observations = {}
-        coord._ensure_pending_observations = lambda: None
+        coord.observations.start_hvac = AsyncMock(side_effect=_start)
+        coord.observations.abandon = MagicMock()
+        coord.observations._pending = {}
         act = _ACTION[mode]
         _fire(coord, _t(0), (mode, "idle"), (mode, "fan"))  # never seen heating yet: #93 fallback opens it
         _fire(coord, _t(1), (mode, "fan"), (mode, act))
         _fire(coord, _t(11), (mode, act), (mode, "idle"))
         assert coord._today_record.hvac_runtime_minutes == pytest.approx(10.0)
-        coord._abandon_observation.assert_not_called()
+        coord.observations.abandon.assert_not_called()
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -860,7 +860,7 @@ class TestAFanIsNeverInferredToBeARun:
         act = _ACTION[mode]
         _fire(coord, _t(0), (mode, "idle"), (mode, act))  # the thermostat reports its burner / compressor
         _fire(coord, _t(5), (mode, act), (mode, "idle"))
-        coord._start_hvac_observation.reset_mock()
+        coord.observations.start_hvac.reset_mock()
         before = coord._today_record.hvac_runtime_minutes
         if ca_fan == "fan":
             coord.automation_engine._fan_active = True
@@ -872,7 +872,7 @@ class TestAFanIsNeverInferredToBeARun:
                 _fire(coord, _t(minute), (mode, "fan"), (mode, "fan"))
             _fire(coord, _t(125), (mode, "fan"), (mode, "idle"))
         assert coord._today_record.hvac_runtime_minutes == before
-        coord._start_hvac_observation.assert_not_called()
+        coord.observations.start_hvac.assert_not_called()
         assert coord._hvac_session_mode is None and coord._thermostat_has_reported_runs() is True
         assert not hasattr(coord, "_check_unlearn_reports_action")
 
@@ -1072,23 +1072,23 @@ class TestNoSunOrLeakLearningOnUnreportedRuns:
         noon = datetime(2026, 4, 28, 12, 0, 0, tzinfo=__import__("datetime").UTC)
         coord = _make_obs_coord(hvac_action=action, indoor_temp=72.0, outdoor_temp=50.0)
         coord.hass.states.get("climate.test").state = mode
-        with patch(_DT, _make_dt_mock(noon)):
-            coord._sample_all_observations()
-        assert OBS_TYPE_SOLAR_GAIN not in coord._pending_observations
-        assert OBS_TYPE_PASSIVE_DECAY not in coord._pending_observations
+        with patch_zone_clock(_make_dt_mock(noon)):
+            coord.observations.sample()
+        assert OBS_TYPE_SOLAR_GAIN not in coord.observations._pending
+        assert OBS_TYPE_PASSIVE_DECAY not in coord.observations._pending
         # a running observation is abandoned with the code
-        coord._pending_observations[OBS_TYPE_SOLAR_GAIN] = {
+        coord.observations._pending[OBS_TYPE_SOLAR_GAIN] = {
             "obs_type": OBS_TYPE_SOLAR_GAIN,
             "obs_id": "sg",
             "start_time": noon.isoformat(),
             "status": "monitoring",
             "samples": [],
         }
-        coord._abandon_observation = MagicMock()
-        with patch(_DT, _make_dt_mock(noon)):
-            coord._sample_all_observations()
+        coord.observations.abandon = MagicMock()
+        with patch_zone_clock(_make_dt_mock(noon)):
+            coord.observations.sample()
         assert any(
-            c.kwargs.get("reason_code") == REJECT_HVAC_UNREPORTED for c in coord._abandon_observation.call_args_list
+            c.kwargs.get("reason_code") == REJECT_HVAC_UNREPORTED for c in coord.observations.abandon.call_args_list
         )
 
     def test_reported_idle_still_learns(self):
@@ -1099,9 +1099,9 @@ class TestNoSunOrLeakLearningOnUnreportedRuns:
         noon = datetime(2026, 4, 28, 12, 0, 0, tzinfo=__import__("datetime").UTC)
         coord = _make_obs_coord(hvac_action="idle", indoor_temp=72.0, outdoor_temp=50.0)
         coord.hass.states.get("climate.test").state = "heat"
-        with patch(_DT, _make_dt_mock(noon)):
-            coord._sample_all_observations()
-        assert OBS_TYPE_SOLAR_GAIN in coord._pending_observations
+        with patch_zone_clock(_make_dt_mock(noon)):
+            coord.observations.sample()
+        assert OBS_TYPE_SOLAR_GAIN in coord.observations._pending
 
     def test_a_fan_row_is_not_a_closed_house_row(self):
         """``_extract_passive_windows``: a "fan" chart row breaks a passive window (the #109 remap is gone)."""

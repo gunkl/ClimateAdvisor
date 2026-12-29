@@ -32,11 +32,12 @@ import dataclasses
 import math
 import operator
 import statistics
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any, cast
 
+from . import real_sun
 from .awake_schedule import plan_from_token
 
 V4_SCHEMA_VERSION = 1
@@ -169,6 +170,9 @@ _MODE_GAIN = {"heat": "q_h", "cool": "q_c"}
 # window has data for them, the window alone fits them (R1b: older rows are not evidence for the fan rate).
 _CARRY_HOUSE_PARAMS = ("a_w", "a_f", "a_v", "a_b", "c_n", "q_n")
 _CARRY_NODE_PARAMS = ("b_w", "q_b")
+# Issue #2134: the sun's strength, its lag, and what a room node gets of it: carried only from the same sun curve
+_SUN_HOUSE_PARAMS = ("s", "phase")
+_SUN_NODE_PARAMS = ("s_b",)
 
 # Display-only sensor nodes (Issue #1422). A sensor whose per-sensor history began recently (``indoor_sensors``) is
 # judged over the span since ITS first row, not the whole training window, so it draws its own line within days. It
@@ -436,11 +440,9 @@ def _local_hour(ts: datetime, tz: tzinfo) -> float:
     return lt.hour + lt.minute / 60.0 + lt.second / 3600.0
 
 
-def _sun(hour: float, phase: float) -> float:
-    e = hour - phase
-    if 8.0 <= e < 18.0:
-        return math.sin((e - 8.0) * 0.3141592653589793)
-    return 0.0
+def _sun_hours(times: Iterable[datetime], tz: tzinfo, fit: Any) -> list[float]:
+    """The clock hours a model with this ``fit`` record steps through, with the real sun if it learned it (#2134)."""
+    return [real_sun.for_model(real_sun.with_sun(_local_hour(t, tz), t), fit) for t in times]
 
 
 def _is_heating(s: V4Sample) -> bool:
@@ -638,8 +640,7 @@ def _roll_house(
     h = h0
     m = m0
     hs = [0.0] * n
-    sun = [0.0] * n
-    sin = math.sin
+    sun = real_sun.sun_terms(hours, ph)
     dt = _DT_H
     emulate = therm is not None
     if emulate:
@@ -665,13 +666,10 @@ def _roll_house(
         uh_l = list(heat_u) if heat_u is not None else [0.0] * n
         uc_l = list(cool_u) if cool_u is not None else [0.0] * n
     for k in range(n):
-        e = hours[k] - ph
-        sol = sin((e - 8.0) * 0.3141592653589793) if 8.0 <= e < 18.0 else 0.0
-        sun[k] = sol
         leak = a_o + a_w * win[k] + a_f * fan[k]
         if vx is not None:
             leak += vx[k]
-        base = leak * (out[k] - h) + c_hm * (m - h) + s_h * sol
+        base = leak * (out[k] - h) + c_hm * (m - h) + s_h * sun[k]
         if nx is not None:
             base += nx[k][0] * (nx[k][1] - h) + nx[k][2]
         u_h = uh_l[k]
@@ -1254,6 +1252,7 @@ class _Problem:
         tz: tzinfo,
         horizon_steps: int,
         max_anchors: int,
+        fit: Any,
     ) -> None:
         self.primary = primary
         self.extra = list(extra)
@@ -1261,7 +1260,8 @@ class _Problem:
         self.n = len(samples)
         self.ts = [s.ts for s in samples]
         self.cont = [k > 0 and _contiguous(samples[k - 1].ts, s.ts) for k, s in enumerate(samples)]
-        self.hours = [_local_hour(s.ts, tz) for s in samples]
+        # ``fit``: the model's record (or the start of one): it says which sun the model has (Issue #2134)
+        self.hours = _sun_hours((s.ts for s in samples), tz, fit)
         out = [s.outdoor_f for s in samples]
         self.out = out
         self.win = [1.0 if s.windows_open else 0.0 for s in samples]
@@ -1335,6 +1335,7 @@ class _Problem:
         self.heat_steps = sum(1 for a in self.anchors for v in a.uh if v > 0)
         self.cool_steps = sum(1 for a in self.anchors for v in a.uc if v > 0)
         self.win_steps = sum(1 for a in self.anchors for v in a.win if v > 0)
+        self.sun_steps = real_sun.sunny_steps([h for a in self.anchors for h in a.hours])
         self.fan_steps = sum(1 for a in self.anchors for v in a.fan if v > 0)
         self.vent_steps = sum(1 for a in self.anchors for v in a.vent if v > 0)
         self.bypass_steps = sum(1 for a in self.anchors for v in a.bypass if v > 0)
@@ -1817,7 +1818,13 @@ def _keep_carry_source(model: V4Model, source: V4Model | None) -> V4Model:
     return dataclasses.replace(model, fit={**dict(model.fit), "carry_source": kept})
 
 
-def _carried_params(prev: V4Model | None, primary: str, extra: Sequence[str]) -> dict[tuple[Any, ...], float]:
+def _same_sun(a: Any, b: Any) -> bool:
+    return real_sun.learned_with_real_sun(a) == real_sun.learned_with_real_sun(b)
+
+
+def _carried_params(
+    prev: V4Model | None, primary: str, extra: Sequence[str], fit: Any = None
+) -> dict[tuple[Any, ...], float]:
     """Window / fan / node parameters ``prev`` had learned (not in its ``frozen`` list), by this fit's parameter keys.
 
     Only these may be pinned at ``prev``'s value when this window has no data for them (Issue #1525)."""
@@ -1825,7 +1832,8 @@ def _carried_params(prev: V4Model | None, primary: str, extra: Sequence[str]) ->
     if prev is None or not _carry_source(prev, primary):
         return out
     pfrozen = {str(x) for x in (prev.fit.get("frozen") or ())}
-    for k in _CARRY_HOUSE_PARAMS:
+    same_sun = _same_sun(prev.fit, fit)
+    for k in (*_CARRY_HOUSE_PARAMS, *(_SUN_HOUSE_PARAMS if same_sun else ())):
         if f"h/{k}" not in pfrozen and k in prev.house:
             out[("h", k)] = float(prev.house[k])
     prev_extra = [s for s in prev.sensors if s != prev.primary]
@@ -1833,7 +1841,7 @@ def _carried_params(prev: V4Model | None, primary: str, extra: Sequence[str]) ->
         if sid not in prev_extra or sid not in prev.nodes:
             continue
         jp = prev_extra.index(sid)
-        for k in _CARRY_NODE_PARAMS:
+        for k in (*_CARRY_NODE_PARAMS, *(_SUN_NODE_PARAMS if same_sun else ())):
             if f"n/{jp}/{k}" not in pfrozen:
                 out[("n", j, k)] = float(prev.nodes[sid][k])
     return out
@@ -1877,6 +1885,10 @@ def _no_data_params(prob: _Problem, n_extra: int, heat_seen: bool, cool_seen: bo
         frozen.add(("h", "a_v"))
     if getattr(prob, "bypass_steps", 0) < GATE_MIN_MODE_STEPS:
         frozen.add(("h", "a_b"))
+    # Issue #2134: a polar winter shows nothing about the sun: its terms wait at the value learned before it
+    if getattr(prob, "sun_steps", GATE_MIN_MODE_STEPS) < GATE_MIN_MODE_STEPS:
+        frozen.update({("h", "s"), ("h", "phase")})
+        frozen.update(("n", j, "s_b") for j in range(n_extra))
     # heat and cool gains are tied by the production ratio when only one mode is observed
     if not heat_seen:
         frozen.add(("h", "q_h"))
@@ -1985,10 +1997,56 @@ def fit(
     seeds the parameters so a nightly refit converges in a handful of iterations. Never raises on
     thin or degenerate data: it returns a model with ``confidence == "none"``.
     """
+    source = carry_source(carry_from if carry_from is not None else warm_start)
+
+    def fit_with(sun: Mapping[str, str], start: V4Model | None) -> V4Model:
+        return _fit_with_sun(
+            samples,
+            primary=primary,
+            sensors=sensors,
+            tz=tz,
+            now=now,
+            horizon_h=horizon_h,
+            max_iterations=max_iterations,
+            max_anchors=max_anchors,
+            warm_start=start if start is not None else warm_start,
+            source=source,
+            served_modes=served_modes,
+            sun=sun,
+        )
+
+    model: V4Model = real_sun.fit_best(fit_with, source.fit if source is not None else None, (s.ts for s in samples))
+    if display_sensors and model.confidence != "none":
+        model = with_display_nodes(
+            model,
+            samples,
+            display_sensors=display_sensors,
+            tz=tz,
+            warm=warm_start.display_nodes if warm_start is not None else None,
+            max_anchors=max_anchors,
+        )
+    return model
+
+
+def _fit_with_sun(
+    samples: Sequence[V4Sample],
+    *,
+    primary: str,
+    sensors: Sequence[str],
+    tz: tzinfo,
+    now: datetime,
+    horizon_h: int,
+    max_iterations: int,
+    max_anchors: int,
+    warm_start: V4Model | None,
+    source: V4Model | None,
+    served_modes: Collection[str] | None,
+    sun: Mapping[str, str],
+) -> V4Model:
+    """:func:`fit` with one sun (Issue #2134; ``sun`` starts the ``fit`` record), without the display-only nodes."""
     sensor_list = [primary, *[s for s in sensors if s != primary]]
     extra = sensor_list[1:]
     fitted_at = now.isoformat()
-    source = carry_source(carry_from if carry_from is not None else warm_start)
     thermostat, tstats = learn_thermostat_detail(samples, primary=primary)
     forecast = learn_forecast_correction(samples, tz=tz)
     openness = learn_openness(samples, tz=tz)
@@ -2016,6 +2074,7 @@ def fit(
         "starts_total": {"heat": tstats.heat_starts, "cool": tstats.cool_starts},
         "thermostat_calibration": {},
         "openness_days": openness.days,
+        **sun,
     }
     served = _served_set(served_modes)
     if served_modes is not None:
@@ -2027,7 +2086,13 @@ def fit(
         return _keep_carry_source(base, source)
     try:
         prob = _Problem(
-            samples, primary=primary, extra=extra, tz=tz, horizon_steps=horizon_steps, max_anchors=max_anchors
+            samples,
+            primary=primary,
+            extra=extra,
+            tz=tz,
+            horizon_steps=horizon_steps,
+            max_anchors=max_anchors,
+            fit=sun,
         )
         if len(prob.anchors) < GATE_MIN_ANCHORS:
             base.fit["n_anchors"] = len(prob.anchors)
@@ -2058,15 +2123,6 @@ def fit(
         return _keep_carry_source(base, source)
     if model.confidence == "none":
         return _keep_carry_source(model, source)
-    if display_sensors and model.confidence != "none":
-        model = with_display_nodes(
-            model,
-            samples,
-            display_sensors=display_sensors,
-            tz=tz,
-            warm=warm_start.display_nodes if warm_start is not None else None,
-            max_anchors=max_anchors,
-        )
     return model
 
 
@@ -2104,10 +2160,15 @@ def _fit_problem(
         and warm_start.fit.get("reason") != REASON_UNDER_MIN_DAYS
     ):
         warm_applied = True
-        hp0.update({k: float(v) for k, v in warm_start.house.items() if k in _FIT_HOUSE_BOUNDS})
+        # Issue #2134: a strength and lag learned with the other sun curve say nothing about this one
+        other_sun = not _same_sun(warm_start.fit, info)
+        skip = (*_SUN_HOUSE_PARAMS, *_SUN_NODE_PARAMS) if other_sun else ()
+        hp0.update({k: float(v) for k, v in warm_start.house.items() if k in _FIT_HOUSE_BOUNDS and k not in skip})
         for j, sid in enumerate(extra):
             if sid in warm_start.nodes:
-                nd0[j].update({k: float(v) for k, v in warm_start.nodes[sid].items() if k in NODE_BOUNDS})
+                nd0[j].update(
+                    {k: float(v) for k, v in warm_start.nodes[sid].items() if k in NODE_BOUNDS and k not in skip}
+                )
     # Issue #1525: what the previous model learned carries through a window that holds no evidence of it
     seen = {"heat": heat_seen, "cool": cool_seen}
     window_ok = {
@@ -2131,7 +2192,7 @@ def _fit_problem(
     # A frozen parameter the previous model had learned is pinned at that value (Issue #1525): an unseen mode's gain
     # (not re-derived by the ratio), and the window / fan / node rates. Pinned values hold through the restart too.
     pinned: dict[tuple[Any, ...], float] = {
-        p: v for p, v in _carried_params(carry_from, sensor_list[0], extra).items() if p in frozen
+        p: v for p, v in _carried_params(carry_from, sensor_list[0], extra, info).items() if p in frozen
     }
     for mode, rec in carries.items():
         if not graded[mode]:
@@ -2550,6 +2611,7 @@ def fit_display_nodes(
                 tz=tz,
                 horizon_steps=horizon_steps,
                 max_anchors=max_anchors,
+                fit=fit_info,
             )
             n_node = sum(1 for a in prob.anchors if a.b0[0] is not None and a.targets[1])
             if n_node < GATE_MIN_ANCHORS:
@@ -2703,7 +2765,7 @@ def predict(
             node_ids.append(sid)
             node_params.append([params[k] for k in NODE_KEYS])
             b0.append(float(r))
-    hours = [_local_hour(i.ts, tz) for i in inputs]
+    hours = _sun_hours((i.ts for i in inputs), tz, model.fit)
     lead_h = [(i.ts.timestamp() - now.timestamp()) / 3600.0 for i in inputs]
     out = _corrected_outdoor(
         model.forecast,
@@ -3059,7 +3121,7 @@ def summary_line(model: V4Model) -> str:
         f"v4 fit: confidence={model.confidence} reason={f.get('reason', '')!r} anchors={f.get('n_anchors')} "
         f"days={f.get('sample_days')} mae={mae} flat={flat} iterations={f.get('iterations')} "
         f"thermostat=({model.thermostat.on_below_f}/{model.thermostat.on_above_f} F, "
-        f"{model.thermostat.burst_minutes} min, step {model.thermostat.reading_step_f})"
+        f"{model.thermostat.burst_minutes} min, step {model.thermostat.reading_step_f}) {real_sun.describe(f)}"
         + (
             f" carried={_carried_words(f)}"
             if isinstance(f, Mapping) and (f.get("carried") or f.get("carried_params"))
@@ -3668,7 +3730,7 @@ def score_ca_lines(
         for label, m in models.items():
             extra = [s for s in m.sensors if s != m.primary]
             probs[label] = _Problem(
-                samples, primary=m.primary, extra=extra, tz=tz, horizon_steps=horizon, max_anchors=10**9
+                samples, primary=m.primary, extra=extra, tz=tz, horizon_steps=horizon, max_anchors=10**9, fit=m.fit
             )
         usable: set[int] | None = None
         for label, m in models.items():

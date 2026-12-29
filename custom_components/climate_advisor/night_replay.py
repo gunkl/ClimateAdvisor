@@ -26,7 +26,7 @@ from typing import Any, cast
 
 from . import night_strategy as ns
 from . import predictor_v4 as p4
-from . import v4_shadow
+from . import real_sun, v4_shadow
 from .awake_schedule import SleepPlan, plan_from_token
 from .const import V4_FIT_TRAIN_DAYS
 
@@ -159,7 +159,7 @@ def replay_night(
     out = [float(cast(float, r.outdoor_f)) for r in steps]
     win = [1.0 if r.windows_open else 0.0 for r in steps]
     fan = [1.0 if r.fan_running else 0.0 for r in steps]
-    hrs = [p4._local_hour(r.ts, tz) for r in steps]
+    hrs = p4._sun_hours((r.ts for r in steps), tz, model.fit)
     uh = [
         float(r.heat_duty if r.heat_duty is not None else (1.0 if r.hvac_action == "heating" else 0.0)) for r in steps
     ]
@@ -521,6 +521,7 @@ def nightly_job_payload(
             snapshots_fn, raw_snapshots_fn, nightly_snapshot_window(now, horizon_days), "night replay"
         ),
         "tz": v4_shadow.encode_tz(tz, now),
+        "home": real_sun.encode_home(),
         "now": now.isoformat(),
         "primary": primary,
         "sensors": list(sensors),

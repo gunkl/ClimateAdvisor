@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from custom_components.climate_advisor import predictor_v4 as p4
+from custom_components.climate_advisor import real_sun
 from tests.test_night_strategy import BED, HALL, make_model
 from tests.test_night_strategy_replay import _history as replay_history
 from tests.timeline_fixtures import TZ
@@ -24,8 +25,8 @@ T0 = datetime(2026, 6, 1, 0, 0, tzinfo=TZ)
 
 # ------------------------------------------------------------------------------------------------ small pure helpers
 def test_sun_is_zero_outside_its_ten_hour_arc() -> None:
-    assert p4._sun(5.0, 0.0) == 0.0 and p4._sun(19.0, 0.0) == 0.0
-    assert p4._sun(13.0, 0.0) == pytest.approx(1.0)
+    assert real_sun.sun_term(5.0, 0.0) == 0.0 and real_sun.sun_term(19.0, 0.0) == 0.0
+    assert real_sun.sun_term(13.0, 0.0) == pytest.approx(1.0)
 
 
 def test_iso_epoch_of_garbage_is_none() -> None:

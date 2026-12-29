@@ -19,7 +19,8 @@ from typing import Any
 
 import homeassistant.helpers.config_validation as cv
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_CORE_CONFIG_UPDATE
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.start import async_at_started
@@ -31,6 +32,7 @@ from . import (
     linked_zones,
     linked_zones_live,
     log_capture,
+    real_sun,
     room_steering,
     rooms,
     zone_registry,
@@ -756,12 +758,32 @@ def _reconcile_bedroom_room(hass: HomeAssistant, entry: ConfigEntry) -> None:
     _LOGGER.info("Rooms list updated to match the bedroom sensor: rooms=%d", len(updated))
 
 
+def _take_home_location(hass: HomeAssistant) -> None:
+    """Give the house models the home's location (Issue #2134). The location itself is never logged."""
+    if real_sun.set_home(getattr(hass.config, "latitude", None), getattr(hass.config, "longitude", None)):
+        _LOGGER.info(
+            "Indoor forecast: %s",
+            "using the real sun for the home's location and date"
+            if real_sun.home_known()
+            else "the home's location is not set in Home Assistant, so a fixed 10-hour sun is used",
+        )
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ClimateAdvisorConfigEntry) -> bool:
     """Set up Climate Advisor from a config entry."""
     # Issue #578: capture real WARNING+/ERROR log records for the AI
     # Investigator's "System Errors/Warnings" section (see log_capture.py).
     # Install-wide, so under its own hass.data key (Issue #1639: the zones themselves are entry.runtime_data).
     log_capture.install(hass)
+
+    # Issue #2134: the house models use the real sun of the home's location; install-wide, like Home Assistant's own.
+    _take_home_location(hass)
+
+    @callback
+    def _location_may_have_changed(_event: Event) -> None:
+        _take_home_location(hass)
+
+    entry.async_on_unload(hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, _location_may_have_changed))
 
     # Issue #1341: read the translation catalogs (blocking file reads) once, in the executor, before
     # anything renders. Issue #1673: ``async_setup`` already loaded them before any zone; this call is a no-op

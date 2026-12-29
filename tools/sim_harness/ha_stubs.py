@@ -683,6 +683,7 @@ def _async_at_started(hass: Any, at_start_cb: Any) -> Any:
 
 
 EVENT_HOMEASSISTANT_STARTED = "homeassistant_started"
+EVENT_CORE_CONFIG_UPDATE = "core_config_updated"
 
 
 class ConfigEntryState(_enum.StrEnum):
@@ -970,6 +971,7 @@ def install_ha_stubs() -> None:
     sys.modules["homeassistant.helpers.service"].async_register_admin_service = _async_register_admin_service
     helpers.service = sys.modules["homeassistant.helpers.service"]
     sys.modules["homeassistant.const"].EVENT_HOMEASSISTANT_STARTED = EVENT_HOMEASSISTANT_STARTED
+    sys.modules["homeassistant.const"].EVENT_CORE_CONFIG_UPDATE = EVENT_CORE_CONFIG_UPDATE
 
     # Issue #808: real AbortFlow exception so _abort_if_unique_id_configured()
     # can raise it and test drivers can catch it, mirroring the real

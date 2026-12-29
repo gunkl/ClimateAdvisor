@@ -29,7 +29,7 @@ from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from datetime import time as dtime
 from typing import Any, NamedTuple
 
-from . import i18n
+from . import i18n, real_sun
 from .awake_schedule import SleepPlan
 from .const import V4_PREDICT_HORIZON_HOURS, V4_UNUSABLE_WARN_REFITS
 from .linked_zones import NeighbourForecast
@@ -249,6 +249,7 @@ def fit_job_payload(
         "chart_entries": entries,
         **snapshot_payload(snapshots_fn, raw_snapshots_fn, fit_snapshot_window(now, train_days), "v4 fit"),
         "tz": encode_tz(tz, now),
+        "home": real_sun.encode_home(),
         "now": now.isoformat(),
         "primary": primary,
         "sensors": list(sensors),
@@ -271,6 +272,7 @@ def job_clock_and_archive(
     ``tz = now.tzinfo``) and a ``snapshots_fn`` that returns the prefetched archive rows (``None`` when the payload has
     no archive). The three job functions share it (Issue #1722)."""
     tz = decode_tz(payload.get("tz"))
+    real_sun.take_home(payload.get("home"))
     now = datetime.fromisoformat(str(payload["now"])).astimezone(tz)
     snaps = payload.get("snapshots")
     raw = payload.get("snapshots_raw")
@@ -330,6 +332,7 @@ def display_fit_job_payload(
     return {
         "chart_entries": entries,
         "tz": encode_tz(tz, now),
+        "home": real_sun.encode_home(),
         "now": now.isoformat(),
         "primary": primary,
         "sensors": list(sensors),
@@ -364,7 +367,7 @@ def add_heating_demand_check(model_dict: dict[str, Any], samples: Sequence[Any],
 
     try:
         model_dict[heating_demand.CHECK_KEY] = heating_demand.energy_check(
-            samples, model_dict["house"], primary=str(model_dict["primary"]), tz=tz
+            samples, model_dict["house"], primary=str(model_dict["primary"]), tz=tz, fit=model_dict.get("fit")
         )
     except Exception:  # noqa: BLE001
         _LOGGER.warning("heating demand check failed; the Heating demand sensor stays empty", exc_info=True)

@@ -44,6 +44,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Protocol, TypeGuard, cast, runtime_checkable
 
+from . import real_sun
 from .const import (
     CONF_HEATING_SYSTEM,
     CONF_PRIMARY_ENGINE,
@@ -787,6 +788,7 @@ def _house_stepper(
         full = tuple(predictor_v4.house_vector({**model.house, **values})) if beside is not None else house
 
         def _step(t: float, mass: float, outdoor: float, win: float, fan: float, hour: float) -> tuple[float, float]:
+            hour = real_sun.for_model(hour, model.fit)  # Issue #2134: the sun this model learned
             if beside is None:
                 return predictor_v4.free_step(house, t, mass, out=outdoor, win=win, fan=fan, hour=hour)
             return predictor_v4.free_step(full, t, mass, out=outdoor, win=win, fan=fan, hour=hour, near=beside(hour))
@@ -800,13 +802,14 @@ def _house_stepper(
                 t: float, mass: float, e: float, u: float, outdoor: float, win: float, fan: float, hour: float
             ) -> tuple[float, float, float]:
                 return predictor_emitter.step_heat(
-                    house, tau_e, t, mass, e, u, out=outdoor, win=win, fan=fan, hour=hour
+                    house, tau_e, t, mass, e, u, out=outdoor, win=win, fan=fan, hour=real_sun.for_model(hour, model.fit)
                 )
 
             def _coast(
                 t: float, mass: float, e: float, outdoor: float, win: float, fan: float, hour: float
             ) -> tuple[float, float]:
-                return predictor_emitter.coast(house, tau_e, t, mass, e, out=outdoor, win=win, fan=fan, hour=hour)
+                at = real_sun.for_model(hour, model.fit)
+                return predictor_emitter.coast(house, tau_e, t, mass, e, out=outdoor, win=win, fan=fan, hour=at)
 
             return HouseStepper(
                 step=_step,
@@ -926,6 +929,6 @@ def emitter_coast_from_state(
         out=float(outdoor_f),
         win=0.0,
         fan=0.0,
-        hour=hour,
+        hour=real_sun.for_model(hour, model.fit),
     )
     return float(minutes), float(peak)

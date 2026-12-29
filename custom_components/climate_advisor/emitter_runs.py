@@ -38,7 +38,7 @@ from bisect import bisect_right
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from . import predictor_emitter
+from . import predictor_emitter, real_sun
 from .const import (
     CYCLE_FLAG_EXCLUDED,
     CYCLE_FLAG_FAN,
@@ -265,8 +265,17 @@ def predict_coast(
         e = _advance_emitter(e, q_h, tau, t_off - on_from, 1.0)
         m = _num(mass_f)
         house = tuple(float(model.house[k]) for k in predictor_emitter.EMITTER_KEYS if k != "tau_e")  # v4's nine
+        at_stop = real_sun.for_model(hour, model.fit)
         minutes, peak = predictor_emitter.coast(
-            house, tau, level, m if m is not None else level, e, out=out, win=0.0, fan=0.0, hour=hour % 24.0
+            house,
+            tau,
+            level,
+            m if m is not None else level,
+            e,
+            out=out,
+            win=0.0,
+            fan=0.0,
+            hour=at_stop,
         )
         return {
             "peak_f": round(peak, 3),

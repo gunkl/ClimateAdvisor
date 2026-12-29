@@ -28,7 +28,7 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any
 
-from . import predictor_emitter, v4_shadow
+from . import predictor_emitter, real_sun, v4_shadow
 from .const import (
     DEFAULT_HEATING_SYSTEM,
     HEATING_SYSTEM_UNDERFLOOR,
@@ -76,6 +76,7 @@ def fit_job_payload(
     train_days: float | None = None,
     raw_snapshots_fn: Any = None,
     chart_window_fn: Any = None,
+    previous_fit: Any = None,
 ) -> dict[str, Any]:
     """The JSON payload of :func:`run_fit_job`: :func:`run_fit`'s arguments, callables as data.
 
@@ -91,11 +92,13 @@ def fit_job_payload(
             snapshots_fn, raw_snapshots_fn, v4_shadow.fit_snapshot_window(now, train_days), "emitter fit"
         ),
         "tz": v4_shadow.encode_tz(tz, now),
+        "home": real_sun.encode_home(),
         "now": now.isoformat(),
         "heating_system": heating_system,
         "primary_aliases": list(primary_aliases),
         "sleep_window": v4_shadow.jsonable_window(sleep_window),
         "train_days": train_days,
+        "previous_fit": real_sun.sun_record(previous_fit),
     }
 
 
@@ -113,6 +116,7 @@ def run_fit_job(payload: Mapping[str, Any]) -> list[Any]:
         primary_aliases=tuple(payload.get("primary_aliases") or ()),
         in_sleep=v4_shadow.sleep_predicate(payload.get("sleep_window")),
         train_days=payload.get("train_days"),
+        previous_fit=payload.get("previous_fit"),
     )
     return list(out)
 
@@ -127,6 +131,7 @@ def run_fit(
     primary_aliases: Sequence[str] = (),
     in_sleep: Any = None,
     train_days: float | None = None,
+    previous_fit: Any = None,
 ) -> tuple[dict[str, Any], float, str]:
     """Fit the emitter model on the reading Climate Advisor uses. Blocking and CPU-bound: a worker process only.
 
@@ -160,13 +165,14 @@ def run_fit(
         horizon_h=FIT_HORIZON_H,
         tau_bounds=tau_bounds(heating_system),
         tau_starts=tau_starts(heating_system),
+        previous_fit=previous_fit,
     )
     out = predictor_emitter.to_dict(model)
     v4_shadow.add_heating_demand_check(out, samples, tz)
     diag = predictor_emitter.emitter_diagnostics(model)
     line = (
         f"confidence={diag['confidence']} tau_e={diag['tau_e_h']}h cost_cut={diag['cost_cut']} "
-        f"anchors={(model.fit or {}).get('n_anchors')}"
+        f"anchors={(model.fit or {}).get('n_anchors')} {real_sun.describe(model.fit)}"
     )
     return out, time.perf_counter() - t0, line
 

@@ -17,6 +17,7 @@ from homeassistant.util import dt as dt_util
 
 from . import heating_demand as hd
 from . import prediction_engines as pe
+from . import real_sun
 from . import zone_capability as zc
 from .automation import active_thresholds_for
 
@@ -72,7 +73,7 @@ def _answer(coordinator: Any, now: datetime, last: int | None) -> hd.HeatingDema
         target=float(target),
         indoor=float(indoor),
         outdoor=float(outdoor),
-        hour=now.hour + now.minute / 60.0,
+        hour=real_sun.for_model(real_sun.with_sun(now.hour + now.minute / 60.0, now), state.get("fit")),
     )
     return hd.HeatingDemand(round(percent), hd.REASON_OK, error)
 

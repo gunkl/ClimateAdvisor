@@ -5,8 +5,8 @@ humidity from another one, the Activity log and the log say so once. A configure
 unavailable is also a notification, at most one a day while it lasts.
 
 Choosing the reading itself stays with the coordinator (``_get_indoor_temp_with_provenance``, ``_get_outdoor_temp``,
-``_read_dew_point``): it tells this part which source it used. The pure half is ``entity_health``: which entities are watched
-and what a missing one means.
+``_read_dew_point``): it tells this part which source it used. The pure half is ``entity_health``: which entities
+are watched and what a missing one means.
 """
 
 from __future__ import annotations

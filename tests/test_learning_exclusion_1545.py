@@ -30,6 +30,7 @@ from custom_components.climate_advisor import cycle_model as cm  # noqa: E402
 from custom_components.climate_advisor import i18n  # noqa: E402
 from custom_components.climate_advisor import learning_exclusion as lx  # noqa: E402
 from custom_components.climate_advisor.ai_skills_context import _NO_DEDUP, EVENT_RENDERERS  # noqa: E402
+from custom_components.climate_advisor.chart_live import ChartLive
 from custom_components.climate_advisor.chart_log import ChartStateLog  # noqa: E402
 from custom_components.climate_advisor.const import CYCLE_FLAG_EXCLUDED  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
@@ -217,8 +218,8 @@ def test_resolver_on_the_coordinator_asks_one_place():
             "learning_off",
             "recal",
         }
-        assert Env().coord._chart_learn_excl() is None
-        assert Env(paused=True, recal=True).coord._chart_learn_excl() == ["paused", "recal"]
+        assert Env().coord.chart.learn_excl() is None
+        assert Env(paused=True, recal=True).coord.chart.learn_excl() == ["paused", "recal"]
         # only paused and learning_off stop the refits; a recalibration only withholds its own readings
         assert Env(recal=True).coord._learning_fits_blocked() is False
         assert Env(paused=True).coord._learning_fits_blocked() is True
@@ -254,14 +255,14 @@ def test_learning_inputs_read_nothing_while_excluded():
 
 def test_switch_off_pauses_closes_windows_announces_and_saves():
     env = Env()
-    env.coord._append_occupancy_chart_row = MagicMock()  # type: ignore[method-assign]
+    env.coord.chart.add_occupancy_row = MagicMock()  # type: ignore[method-assign]
     env.run(env.coord.async_set_thermal_learning(False))
     assert env.coord.thermal_learning_enabled is False
     assert env.kinds() == ["thermal_learning_paused"]
     assert env.coord.swing._coasts == {} and env.coord.swing._cycles == {} and env.coord.observations._pending == {}
     # a distinct cut reason: the recorder must not claim the thermostat went unavailable
     env.coord.cycles.gap.assert_called_once_with("learning_excluded")
-    env.coord._append_occupancy_chart_row.assert_called_once_with(None)  # a marked row at the moment of the pause
+    env.coord.chart.add_occupancy_row.assert_called_once_with(None)  # a marked row at the moment of the pause
     env.coord._spawn.assert_called_once_with("save-coro")
     env.run(env.coord.async_set_thermal_learning(False))  # a repeat does nothing
     assert env.kinds() == ["thermal_learning_paused"]
@@ -539,9 +540,9 @@ def test_every_chart_row_site_writes_the_mask():
     import inspect
     import re
 
-    src = inspect.getsource(sys.modules[COORD])
-    sites = re.findall(r"recal_false=self\._chart_recal_false\(\),\s*learn_excl=self\._chart_learn_excl\(\),", src)
-    assert len(sites) == src.count("recal_false=self._chart_recal_false()") == 5
+    src = inspect.getsource(sys.modules[ChartLive.__module__])
+    sites = re.findall(r"recal_false=self\.recal_false\(\),\s*learn_excl=self\.learn_excl\(\),", src)
+    assert len(sites) == src.count("recal_false=self.recal_false()") == 5
 
 
 def _clean_row(minute, indoor=68.0, **extra):
@@ -672,7 +673,7 @@ def test_v3_chart_log_fits_end_their_windows_at_marked_rows():
         row = {"ts": _at(m - 600).isoformat(), "hvac": "idle", "indoor": 70.0 - m * 0.01, "outdoor": 40.0, "fan": False}
         rows.append(row)
     rows[15]["learn_excl"] = ["paused"]  # one marked row in the middle
-    c._chart_log = SimpleNamespace(_entries=rows)
+    c.chart.log = SimpleNamespace(_entries=rows)
     seen = c.history_fits._learning_rows()
     assert seen[15]["indoor"] is None and seen[15]["outdoor"] is None and rows[15]["indoor"] is not None  # a copy
     assert all(seen[i] is rows[i] for i in range(len(rows)) if i != 15)
@@ -698,7 +699,7 @@ def test_ac_duty_solar_phase_counts_no_day_with_a_marked_row():
         for i in range(144)
     ]
     rows[40]["learn_excl"] = ["paused"]
-    c._chart_log = SimpleNamespace(
+    c.chart.log = SimpleNamespace(
         _entries=rows + [{"ts": _at(0).isoformat(), "hvac": "idle", "indoor": 70, "outdoor": 40}]
     )
     c.learning = MagicMock()
@@ -863,10 +864,10 @@ def test_the_pause_writes_a_marked_chart_row_at_once(tmp_path):
 
     env = Env()
     c = env.coord
-    c._chart_log = ChartStateLog(tmp_path)
+    c.chart.log = ChartStateLog(tmp_path)
     appended = []
-    real = c._chart_log.append
-    c._chart_log.append = lambda **kw: (appended.append(kw), real(**kw))[1]  # type: ignore[method-assign]
+    real = c.chart.log.append
+    c.chart.log.append = lambda **kw: (appended.append(kw), real(**kw))[1]  # type: ignore[method-assign]
     c._resolve_target_band_schedule = MagicMock()  # type: ignore[method-assign]
     c._weather_attrs_and_down = lambda: ({}, False)  # type: ignore[method-assign]
     c._compute_fan_status = lambda: "disabled"  # type: ignore[method-assign]
@@ -877,15 +878,15 @@ def test_the_pause_writes_a_marked_chart_row_at_once(tmp_path):
     c._get_outdoor_temp = lambda *a, **k: 40.0  # type: ignore[method-assign]
     c._any_sensor_open = lambda: False  # type: ignore[method-assign]
     c._current_classification = None
-    c._read_chart_hvac_action = lambda fs: "idle"  # type: ignore[method-assign]
+    c.chart.hvac_action = lambda fs: "idle"  # type: ignore[method-assign]
     c._fan_is_running = lambda fs: False  # type: ignore[method-assign]
     c._fan_physically_running = lambda fs: False  # type: ignore[method-assign]
-    c._read_chart_setpoint = lambda: 68.0  # type: ignore[method-assign]
-    c._read_chart_comfort_target = lambda: None  # type: ignore[method-assign]
+    c.chart.setpoint = lambda: 68.0  # type: ignore[method-assign]
+    c.chart.comfort_target = lambda: None  # type: ignore[method-assign]
     c._nat_vent_target_now = lambda: None  # type: ignore[method-assign]
-    c._read_chart_indoor_sensors = lambda: None  # type: ignore[method-assign]
-    c._read_chart_room_temps = lambda: None  # type: ignore[method-assign]
-    c._read_chart_context = lambda **kw: {}  # type: ignore[method-assign]
+    c.chart.indoor_sensors = lambda: None  # type: ignore[method-assign]
+    c.chart.room_temps = lambda: None  # type: ignore[method-assign]
+    c.chart.row_context = lambda **kw: {}  # type: ignore[method-assign]
     env.run(c.async_set_thermal_learning(False))
     assert appended and appended[-1]["learn_excl"] == ["paused"]  # written right after the switch went off
     assert appended[-1]["event"] is None

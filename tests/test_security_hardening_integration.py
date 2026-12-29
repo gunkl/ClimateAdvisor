@@ -370,11 +370,11 @@ class TestInputValidation:
         response = _run_view(api.ClimateAdvisorChartDataView, coord, query={"before_ts": value})
         assert response.status == 400
         assert response.json_data["error_code"] == "invalid_before_ts"
-        coord.get_chart_data.assert_not_called()
+        coord.chart.get_chart_data.assert_not_called()
 
     def test_chart_before_ts_number_still_works(self):
         coord = _coord()
-        coord.get_chart_data.return_value = {}
+        coord.chart.get_chart_data.return_value = {}
         response = _run_view(api.ClimateAdvisorChartDataView, coord, query={"before_ts": "1700000000000"})
         assert response.status == 200
 

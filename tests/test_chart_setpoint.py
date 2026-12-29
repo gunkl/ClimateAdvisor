@@ -2,9 +2,9 @@
 
 Part 4a — ChartStateLog.append() accepts a `setpoint` parameter.
 Part 4b — get_chart_data() returns "predicted_setpoint" (or a helper
-           _derive_predicted_setpoint exists in coordinator.py).
+           derive_predicted_setpoint exists in coordinator.py).
 Part 4c — get_chart_data() returns "historical_setpoint" (or a helper
-           _extract_historical_setpoint exists in coordinator.py).
+           extract_historical_setpoint exists in coordinator.py).
 
 All tests must fail for the right reason (AttributeError / AssertionError /
 ImportError), NOT for import-level failures.
@@ -14,6 +14,9 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+
+from custom_components.climate_advisor import chart_data
+from custom_components.climate_advisor.chart_live import ChartLive
 
 # conftest installs the shared homeassistant stubs (Issue #1186: real, aware dt defaults).
 from custom_components.climate_advisor.chart_log import ChartStateLog  # noqa: E402
@@ -161,21 +164,21 @@ class TestAppendSetpoint:
 
 
 # ===========================================================================
-# Part 4b — _derive_predicted_setpoint helper in coordinator.py
+# Part 4b — derive_predicted_setpoint helper in coordinator.py
 # ===========================================================================
 
 
 class TestDerivePredictedSetpoint:
-    """coordinator.py must expose _derive_predicted_setpoint(target_band, hvac_mode)."""
+    """coordinator.py must expose derive_predicted_setpoint(target_band, hvac_mode)."""
 
     def _import_helper(self):
-        """Import _derive_predicted_setpoint from coordinator.py."""
+        """Import derive_predicted_setpoint from coordinator.py."""
         # Delay import so the test module loads even when the function is absent.
         # The AttributeError/ImportError IS the expected red-phase failure.
         import importlib
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        return mod._derive_predicted_setpoint
+        importlib.import_module("custom_components.climate_advisor.coordinator")
+        return chart_data.derive_predicted_setpoint
 
     def _make_band(self, entries: list[tuple[str, float, float]]) -> list[dict]:
         """Build a target_band list: [(ts, lower, upper)]."""
@@ -242,29 +245,29 @@ class TestDerivePredictedSetpoint:
         # by checking that the key name appears in coordinator source.
         import importlib
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
+        importlib.import_module("custom_components.climate_advisor.coordinator")
         # The key must be referenced in the module source
         import inspect
 
-        src = inspect.getsource(mod.ClimateAdvisorCoordinator.get_chart_data)
+        src = inspect.getsource(ChartLive.get_chart_data)
         assert "predicted_setpoint" in src, (
             "get_chart_data() does not return 'predicted_setpoint' — Part 4b not implemented"
         )
 
 
 # ===========================================================================
-# Part 4c — _extract_historical_setpoint helper in coordinator.py
+# Part 4c — extract_historical_setpoint helper in coordinator.py
 # ===========================================================================
 
 
 class TestExtractHistoricalSetpoint:
-    """coordinator.py must expose _extract_historical_setpoint(log_entries)."""
+    """coordinator.py must expose extract_historical_setpoint(log_entries)."""
 
     def _import_helper(self):
         import importlib
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        return mod._extract_historical_setpoint
+        importlib.import_module("custom_components.climate_advisor.coordinator")
+        return chart_data.extract_historical_setpoint
 
     def test_extracts_ts_and_setpoint_pairs(self) -> None:
         """Returns [{ts, setpoint}] for each log entry."""
@@ -303,20 +306,20 @@ class TestExtractHistoricalSetpoint:
         import importlib
         import inspect
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        src = inspect.getsource(mod.ClimateAdvisorCoordinator.get_chart_data)
+        importlib.import_module("custom_components.climate_advisor.coordinator")
+        src = inspect.getsource(ChartLive.get_chart_data)
         assert "historical_setpoint" in src, (
             "get_chart_data() does not return 'historical_setpoint' — Part 4c not implemented"
         )
 
 
 # ===========================================================================
-# Issue #153 — _compute_defense_lines helper in coordinator.py
+# Issue #153 — compute_defense_lines helper in coordinator.py
 # ===========================================================================
 
 
 class TestComputeDefenseLines:
-    """coordinator.py must expose _compute_defense_lines(target_band).
+    """coordinator.py must expose compute_defense_lines(target_band).
 
     Always returns both heat (lower) and cool (upper) bounds regardless of HVAC mode.
     """
@@ -324,8 +327,8 @@ class TestComputeDefenseLines:
     def _import_helper(self):
         import importlib
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        return mod._compute_defense_lines
+        importlib.import_module("custom_components.climate_advisor.coordinator")
+        return chart_data.compute_defense_lines
 
     def _make_band(self, entries: list[tuple[str, float, float]]) -> list[dict]:
         return [{"ts": ts, "lower": lower, "upper": upper} for ts, lower, upper in entries]
@@ -396,20 +399,20 @@ class TestComputeDefenseLines:
         import importlib
         import inspect
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        src = inspect.getsource(mod.ClimateAdvisorCoordinator.get_chart_data)
+        importlib.import_module("custom_components.climate_advisor.coordinator")
+        src = inspect.getsource(ChartLive.get_chart_data)
         assert "defense_lines" in src, (
             "get_chart_data() does not return 'defense_lines' — Issue #153 Part 1 not implemented"
         )
 
 
 # ===========================================================================
-# Issue #153 — _compute_predicted_activity helper in coordinator.py
+# Issue #153 — compute_predicted_activity helper in coordinator.py
 # ===========================================================================
 
 
 class TestComputePredictedActivity:
-    """coordinator.py must expose _compute_predicted_activity(target_band, forecast_outdoor,
+    """coordinator.py must expose compute_predicted_activity(target_band, forecast_outdoor,
     predicted_indoor, classification, config).
 
     Returns [{ts, hvac_mode, fan_active, windows_recommended}] per forecast hour.
@@ -418,8 +421,8 @@ class TestComputePredictedActivity:
     def _import_helper(self):
         import importlib
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        return mod._compute_predicted_activity
+        importlib.import_module("custom_components.climate_advisor.coordinator")
+        return chart_data.compute_predicted_activity
 
     def _make_band(self, ts: str, lower: float = 68.0, upper: float = 76.0) -> list[dict]:
         return [{"ts": ts, "lower": lower, "upper": upper}]
@@ -434,9 +437,9 @@ class TestComputePredictedActivity:
         cfg.update(overrides)
         return cfg
 
-    # Issue #802: _compute_predicted_activity() no longer does its own temperature
+    # Issue #802: compute_predicted_activity() no longer does its own temperature
     # comparisons — it's a thin projection of the already-resolved per-hour
-    # `regime_by_ts` map (produced by `_walk_forward_regime()`, a genuine forward walk of
+    # `regime_by_ts` map (produced by `walk_forward_regime()`, a genuine forward walk of
     # the real decide_nat_vent_gate()/decide_nat_vent_exit()/decide_ode_ceiling_guard()
     # functions — see tests/test_walk_forward_regime.py for coverage of THOSE decisions).
     # The old tests here (test_fan_active_natural_vent_conditions,
@@ -528,8 +531,8 @@ class TestComputePredictedActivity:
         import importlib
         import inspect
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        src = inspect.getsource(mod.ClimateAdvisorCoordinator.get_chart_data)
+        importlib.import_module("custom_components.climate_advisor.coordinator")
+        src = inspect.getsource(ChartLive.get_chart_data)
         assert "predicted_activity" in src, (
             "get_chart_data() does not return 'predicted_activity' — Issue #153 Part 2 not implemented"
         )

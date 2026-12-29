@@ -73,7 +73,7 @@ async def test_the_room_does_what_the_main_zones_schedule_says(make_house, units
             engine = coordinator.automation_engine
             band = engine._resolved_comfort_band(coordinator.current_classification)
             assert band.floor == pytest.approx(expected, abs=0.5)
-            row = coordinator._chart_log.raw_entries()[-1]
+            row = coordinator.chart.log.raw_entries()[-1]
             drawn = row.get("hold_lower") if row.get("hold_lower") is not None else row["lower"]
             assert drawn == pytest.approx(expected, abs=0.6)
         await house.advance_to(_at(17, 3))

@@ -70,7 +70,7 @@ def _seed_cycle_inputs(coord, scheduler, *, indoor: float = 70.0) -> None:
     now = scheduler.now()
     coord._hourly_forecast_temps = _hourly(now)
     coord._target_band_schedule = _bands(now)
-    coord._chart_log.append(
+    coord.chart.log.append(
         hvac="idle",
         fan=False,
         indoor=indoor,
@@ -461,7 +461,7 @@ def test_cycle_without_this_cycles_chart_row_is_skipped(fake: FakePredictor) -> 
     _cycle(coord, scheduler)  # no chart row at all
     assert fake.predict_calls == []
     coord._hourly_forecast_temps = _hourly(scheduler.now())
-    coord._chart_log.append(
+    coord.chart.log.append(
         hvac="idle", fan=False, indoor=70.0, outdoor=41.0, ts=(scheduler.now() - timedelta(hours=1)).isoformat()
     )
     _cycle(coord, scheduler)  # a stale row
@@ -632,7 +632,7 @@ def test_corrupt_model_file_at_restore_triggers_a_first_fit(fake: FakePredictor)
     with scheduler.installed():
         run_coro(coord.async_restore_state())
     assert coord.v4.store.v4_model is None
-    coord._chart_log.append(hvac="idle", fan=False, indoor=70.0, outdoor=41.0, ts=scheduler.now().isoformat())
+    coord.chart.log.append(hvac="idle", fan=False, indoor=70.0, outdoor=41.0, ts=scheduler.now().isoformat())
     _cycle(coord, scheduler, drain=True)
     assert len(fake.fit_calls) == 1 and coord.v4.store.v4_model is not None
 

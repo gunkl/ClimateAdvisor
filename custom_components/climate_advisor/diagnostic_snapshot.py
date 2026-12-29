@@ -268,7 +268,7 @@ def _control_quality_inputs(coordinator: Any, config: dict[str, Any]) -> dict[st
     the same way ``get_chart_data`` reads it.
     """
     try:
-        chart_log = getattr(coordinator, "_chart_log", None)
+        chart_log = getattr(getattr(coordinator, "chart", None), "log", None)
         if chart_log is None:
             return None
         engine = getattr(coordinator, "automation_engine", None)

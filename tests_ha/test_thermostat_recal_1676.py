@@ -64,7 +64,7 @@ async def _trip_and_settle(house) -> dict:
         "indoor": coord._get_indoor_temp(),
         "learning": coord._learning_indoor_f(),
         "status": coord._thermostat_recal_status(),
-        "chart_false": coord._chart_recal_false(),
+        "chart_false": coord.chart.recal_false(),
     }
     await house.advance(minutes=3)
     house.set_indoor(71.0)

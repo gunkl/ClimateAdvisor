@@ -50,7 +50,7 @@ def _history(coord, days: int = 14) -> None:
         outdoor = 38.0 + 10.0 * math.sin((ts.hour + ts.minute / 60 - 9) / 24 * 2 * math.pi)
         heating = indoor < 67.5
         indoor += -0.06 * (indoor - outdoor) * 0.5 + (1.6 * 0.5 if heating else 0.0)
-        coord._chart_log.append(
+        coord.chart.log.append(
             hvac="heating" if heating else "idle",
             fan=False,
             indoor=round(indoor),
@@ -83,7 +83,7 @@ def test_real_fit_then_cycle_archives_and_is_cheap(real) -> None:
     now = scheduler.now()
     coord._hourly_forecast_temps = _hourly(now)
     coord._target_band_schedule = _bands(now)
-    coord._chart_log.append(
+    coord.chart.log.append(
         hvac="idle", fan=False, indoor=70.0, outdoor=40.0, pred_outdoor=40.5, setpoint=68.0,
         indoor_sensors={coord.config["climate_entity"]: 70.2}, ts=now.isoformat(),
     )  # fmt: skip

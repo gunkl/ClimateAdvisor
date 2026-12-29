@@ -813,7 +813,7 @@ class TestCoordinatorWiring:
         ns = SimpleNamespace(
             automation_engine=engine,
             config={"temp_unit": "fahrenheit"},
-            _chart_log=SimpleNamespace(raw_entries=lambda: rows),
+            chart=SimpleNamespace(history=SimpleNamespace(raw_entries=lambda: rows)),
         )
         return V4Live(ns)
 

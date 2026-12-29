@@ -298,9 +298,9 @@ DISPLAY_NAMES = {
     "current_hold_payload",
     "tou_bank_holds_setpoint",
     "bank_hold",
-    "_chart_display_band",
-    "_chart_bank_band",
-    "_chart_widened_band",  # Issue #1984: the hour in force follows the live hold
+    "display_band",
+    "_bank_band",
+    "_widened_band",  # Issue #1984: the hour in force follows the live hold
 }
 # The functions allowed to read the display resolver (all display: cards, payloads, briefing, chart, the bank-refresh).
 DISPLAY_CALLERS = {
@@ -314,9 +314,9 @@ DISPLAY_CALLERS = {
     "_briefing_tou_bank_key",
     "_maybe_regenerate_briefing_for_drift",  # text only: regenerates the shown briefing, never a setpoint
     "timeline_payload",
-    "_chart_display_band",
-    "_chart_bank_band",
-    "_chart_hold_lower_upper_now",  # Issue #1406: chart_log hold_lower/hold_upper, read only by the chart history
+    "display_band",
+    "_bank_band",
+    "_hold_now",  # Issue #1406: chart_log hold_lower/hold_upper, read only by the chart history
     "get_chart_data",
     "active_thresholds_for",
     "_current_hold_payload",
@@ -368,7 +368,16 @@ def _chart_coord(*, owns: bool = True) -> ClimateAdvisorCoordinator:
     if not owns:
         coord.automation_engine._paused_by_door = True
 
-    def build(self, now, thermal_model, hourly_forecast_override=None, *, with_tou_window=True, with_tou_peaks=True):
+    def build(
+        self,
+        now,
+        thermal_model,
+        hourly_forecast_override=None,
+        *,
+        with_tou_window=True,
+        with_tou_peaks=True,
+        occupancy_mode=None,
+    ):
         out = []
         for h in range(11, 18):
             ts = datetime(2026, 7, 13, h, 0, tzinfo=HA_TZ)
@@ -385,7 +394,7 @@ def _chart_coord(*, owns: bool = True) -> ClimateAdvisorCoordinator:
 def test_chart_draws_the_bank_hours_as_the_hold() -> None:
     coord = _chart_coord()
     raw = coord._build_target_band_for(NOW, None)
-    shown = {e["ts"][11:16]: (e["lower"], e["upper"]) for e in coord._chart_display_band(NOW, None, raw_band=raw)}
+    shown = {e["ts"][11:16]: (e["lower"], e["upper"]) for e in coord.chart.display_band(NOW, None, raw_band=raw)}
     assert shown["11:00"] == (60.0, 80.0)  # before the window: untouched
     assert shown["13:00"] == shown["14:00"] == shown["15:00"] == shown["16:00"] == (60.0, 77.0)
     assert shown["17:00"] == (60.0, 83.0)  # the high-cost period: the Away band widened by its 3 F expansion
@@ -395,7 +404,7 @@ def test_chart_draws_the_bank_hours_as_the_hold() -> None:
 
 def test_chart_current_hour_follows_a_deferred_bank() -> None:
     """A bank a door pause defers right now: the current hour shows the band the thermostat is actually on."""
-    shown = {e["ts"][11:16]: (e["lower"], e["upper"]) for e in _chart_coord(owns=False)._chart_display_band(NOW, None)}
+    shown = {e["ts"][11:16]: (e["lower"], e["upper"]) for e in _chart_coord(owns=False).chart.display_band(NOW, None)}
     assert shown["14:00"] == (60.0, 80.0)
     assert shown["15:00"] == (60.0, 77.0)  # later bank hours stay the plan
 
@@ -440,10 +449,10 @@ def test_chart_draws_the_widened_away_period() -> None:
         for h in (15, 16, 17, 21)
     ]
     at = datetime(2026, 7, 13, 16, 20, tzinfo=HA_TZ)
-    got = {e["ts"][11:16]: e["upper"] for e in coord._chart_widened_band(band, at)}
+    got = {e["ts"][11:16]: e["upper"] for e in coord.chart._widened_band(band, at)}
     assert got == {"15:00": 80.0, "16:00": 83.0, "17:00": 83.0, "21:00": 80.0}  # 16:00 holds now (16:20)
     coord._occupancy_mode = OCCUPANCY_HOME
-    assert coord._chart_widened_band(band, at) == band
+    assert coord.chart._widened_band(band, at) == band
 
 
 def test_next_automation_bank_end_card_carries_the_after_clause_as_a_message() -> None:

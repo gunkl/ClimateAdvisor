@@ -386,8 +386,8 @@ class TestReviewFollowUps:
         co = object.__new__(ClimateAdvisorCoordinator)
         co.config = {"sleep_indoor_temp_entity": "sensor.bedroom"}
         co.v4.last_future = {"corrected": [1]}
-        co._chart_log = MagicMock()
-        co._chart_log.last_entry.return_value = {}
+        co.chart.log = MagicMock()
+        co.chart.log.last_entry.return_value = {}
         co.v4.store = MagicMock()
         co._timeline_latch = MagicMock()
         co._timeline_latch.timeline = None

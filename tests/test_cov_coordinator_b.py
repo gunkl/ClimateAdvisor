@@ -88,7 +88,7 @@ def _decay_rows(
 
 def _fit_coord(entries: list[dict], *, record_returns: bool = True):
     coord = object.__new__(ClimateAdvisorCoordinator)
-    coord._chart_log = SimpleNamespace(_entries=entries)
+    coord.chart.log = SimpleNamespace(_entries=entries)
     coord.learning = MagicMock()
     coord.learning.record_thermal_observation = MagicMock(return_value=record_returns)
     return coord
@@ -150,12 +150,12 @@ class TestPassiveChartLogFit:
 
     def test_no_chart_log_or_empty_or_no_window(self, night_now):
         coord = _fit_coord([])
-        coord._chart_log = None
+        coord.chart.log = None
         coord.history_fits.fit_passive()
-        coord._chart_log = SimpleNamespace(_entries=[])
+        coord.chart.log = SimpleNamespace(_entries=[])
         coord.history_fits.fit_passive()
         # only daytime rows: the solar guard rejects them
-        coord._chart_log = SimpleNamespace(
+        coord.chart.log = SimpleNamespace(
             _entries=_decay_rows(t0=_local(2026, 1, 1, 10, 0), hours=4),
         )
         coord.history_fits.fit_passive()
@@ -253,15 +253,15 @@ class TestVentChartLogFit:
 
     def test_nothing_to_fit(self, night_now):
         coord = _fit_coord([])
-        coord._chart_log = None
+        coord.chart.log = None
         coord.history_fits.fit_windows()
-        coord._chart_log = SimpleNamespace(_entries=[])
+        coord.chart.log = SimpleNamespace(_entries=[])
         coord.history_fits.fit_windows()
         # closed windows: no ventilated window
-        coord._chart_log = SimpleNamespace(_entries=_decay_rows(t0=_local(2026, 1, 2, 0, 0), hours=4))
+        coord.chart.log = SimpleNamespace(_entries=_decay_rows(t0=_local(2026, 1, 2, 0, 0), hours=4))
         coord.history_fits.fit_windows()
         # flat open-window night: a window, but no estimate
-        coord._chart_log = SimpleNamespace(
+        coord.chart.log = SimpleNamespace(
             _entries=_decay_rows(t0=_local(2026, 1, 2, 0, 0), hours=4, windows_open=True, k=-0.001)
         )
         coord.history_fits.fit_windows()
@@ -341,7 +341,7 @@ def _solar_rows(day: datetime, *, naive: bool = False) -> list[dict]:
 class TestSolarPhaseChartLogFit:
     def _coord(self, entries, *, update_returns=True):
         coord = object.__new__(ClimateAdvisorCoordinator)
-        coord._chart_log = SimpleNamespace(_entries=entries)
+        coord.chart.log = SimpleNamespace(_entries=entries)
         coord.learning = MagicMock()
         coord.learning._state.thermal_model_cache = {"solar_phase_offset_h": 1.5}
         coord.learning.update_solar_phase_offset = MagicMock(return_value=update_returns)
@@ -350,10 +350,10 @@ class TestSolarPhaseChartLogFit:
     def test_skips_without_chart_log(self, frozen_now, caplog):
         frozen_now(_local(2026, 1, 2, 18, 0))
         coord = self._coord([])
-        coord._chart_log = None
+        coord.chart.log = None
         with caplog.at_level(logging.DEBUG, logger=_LOG):
             HistoryFitsLive(coord).fit_solar_phase()
-            coord._chart_log = SimpleNamespace(_entries=[])
+            coord.chart.log = SimpleNamespace(_entries=[])
             HistoryFitsLive(coord).fit_solar_phase()
         assert "chart_log not initialized" in caplog.text
         assert "chart_log empty" in caplog.text
@@ -405,11 +405,11 @@ class TestSolarPhaseChartLogFit:
 
 class TestAcDutySolarPhaseFit:
     def test_skips_without_chart_log(self, caplog):
-        stub = SimpleNamespace(_chart_log=None, learning=MagicMock())
+        stub = SimpleNamespace(chart=SimpleNamespace(log=None), learning=MagicMock())
         with caplog.at_level(logging.DEBUG, logger=_LOG):
             part = HistoryFitsLive(stub)
             part.fit_solar_phase_ac()
-            stub._chart_log = SimpleNamespace(_entries=[])
+            stub.chart.log = SimpleNamespace(_entries=[])
             part.fit_solar_phase_ac()
         assert "AC duty solar phase fit: chart_log not initialized" in caplog.text
         assert "AC duty solar phase fit: chart_log empty" in caplog.text
@@ -427,7 +427,7 @@ class TestAcDutySolarPhaseFit:
             {"ts": "2026-06-11T12:00:00+00:00", "hvac": "cooling"},
             {"ts": "2026-06-12T12:00:00+00:00", "hvac": "cooling"},
         ]
-        stub = SimpleNamespace(_chart_log=SimpleNamespace(_entries=rows), learning=learning)
+        stub = SimpleNamespace(chart=SimpleNamespace(log=SimpleNamespace(_entries=rows)), learning=learning)
         with (
             patch.object(history_fits_live, "entry_hour", side_effect=[None, 12, 12, 12]),
             patch.object(
@@ -446,7 +446,7 @@ class TestAcDutySolarPhaseFit:
         frozen_now(_local(2026, 6, 20, 12, 0))
         learning = MagicMock(spec=["update_ac_duty_solar_phase_offset"])
         rows = [{"hvac": "cooling"}]
-        stub = SimpleNamespace(_chart_log=SimpleNamespace(_entries=rows), learning=learning)
+        stub = SimpleNamespace(chart=SimpleNamespace(log=SimpleNamespace(_entries=rows)), learning=learning)
         with (
             patch.object(history_fits_live, "entry_hour", return_value=12),
             caplog.at_level(logging.INFO, logger=_LOG),

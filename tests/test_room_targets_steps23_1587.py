@@ -304,7 +304,7 @@ def _tracker(
         config={"temp_unit": "fahrenheit", "climate_entity": "climate.house", **(config or {})},
         automation_enabled=True,
         _occupancy_mode=occupancy,
-        _read_chart_hvac_action=lambda: "heating",
+        chart=SimpleNamespace(hvac_action=lambda: "heating"),
         _companion_temp_sensors=lambda: (),
         last_update_success=True,
         _restored_room_comfort=restored or {},

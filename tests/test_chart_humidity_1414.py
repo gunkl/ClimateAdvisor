@@ -6,8 +6,8 @@ shown while the bedroom sensor is the one in use, never the hallway's. A mild da
 line. None of it changes what the thermostat is told: chart display only.
 
 Drives the real resolver (``humidity_sources.resolve_humidity``) over the real companion discovery
-(``indoor_temp.discover_companion_sensors``, registry faked), the real coordinator methods (``_read_chart_humidity``,
-``_read_chart_context``, ``_get_indoor_temp_with_provenance``, ``get_chart_data``) and the real ``ChartStateLog``.
+(``indoor_temp.discover_companion_sensors``, registry faked), the real coordinator methods (``chart.humidity``,
+``chart.row_context``, ``_get_indoor_temp_with_provenance``, ``get_chart_data``) and the real ``ChartStateLog``.
 """
 
 from __future__ import annotations
@@ -260,7 +260,7 @@ def _coord(states: dict, **cfg):
 
 def _humidity(coord, *, sleep: bool, indoor=76.0, outdoor=92.0):
     with patch.object(_coord_mod(), "_in_sleep_window", return_value=sleep):
-        return coord._read_chart_humidity(indoor_f=indoor, outdoor_f=outdoor)
+        return coord.chart.humidity(indoor_f=indoor, outdoor_f=outdoor)
 
 
 class TestDayNightPairing:
@@ -341,10 +341,10 @@ class TestFeelsLikeOnRows:
     def test_row_context_carries_the_fields(self, registry, frozen_now):
         frozen_now(NOW)
         coord = _coord(_house(**{HALL_RH: _state("70.0")}))
-        coord._read_chart_hold = lambda: {}
-        coord._read_chart_windows_planned = lambda: {}
+        coord.chart._row_hold = lambda: {}
+        coord.chart._windows_planned = lambda: {}
         with patch.object(_coord_mod(), "_in_sleep_window", return_value=False):
-            ctx = coord._read_chart_context(indoor=90.0, outdoor=92.0)
+            ctx = coord.chart.row_context(indoor=90.0, outdoor=92.0)
         assert ctx["humidity"] == 70.0 and ctx["band_sensor"] == CLIMATE
         assert ctx["feelslike"] == pytest.approx(105.922, abs=1e-3)
 
@@ -470,10 +470,12 @@ def _historical(tmp_path, temp_unit: str) -> dict:
                 ts=(anchor - timedelta(hours=3) + timedelta(minutes=30 * i)).isoformat(),
             )
     coord = _make_full_chart_coord(daily_forecast_full=_daily_6day_forecast(), temp_unit=temp_unit)
-    coord._chart_log = log
+    coord.chart.log = log
     now_p, as_local_p = _patched_dt_util(_coord_mod(), now=now_utc)
     with now_p, as_local_p:
-        return {r: coord.get_chart_data(r, before_ts=anchor.timestamp())["state_log"] for r in ("24h", "7d", "1y")}
+        return {
+            r: coord.chart.get_chart_data(r, before_ts=anchor.timestamp())["state_log"] for r in ("24h", "7d", "1y")
+        }
 
 
 @pytest.mark.parametrize(("temp_unit", "fl", "ofl"), [("fahrenheit", 104.0, 14.0), ("celsius", 40.0, -10.0)])
@@ -496,8 +498,10 @@ def _live(forecast: list[dict], *, temp_unit="fahrenheit", wind_unit="mph", hist
     now_p, as_local_p = _patched_dt_util(_coord_mod(), now=_NOW.replace(tzinfo=UTC) if historical else _NOW)
     with now_p, as_local_p:
         if historical:
-            return coord.get_chart_data("24h", before_ts=(_NOW - timedelta(days=3)).replace(tzinfo=UTC).timestamp())
-        return coord.get_chart_data("24h")
+            return coord.chart.get_chart_data(
+                "24h", before_ts=(_NOW - timedelta(days=3)).replace(tzinfo=UTC).timestamp()
+            )
+        return coord.chart.get_chart_data("24h")
 
 
 def _fc(hours: list[tuple[int, float, float | None, float | None]]) -> list[dict]:
@@ -555,8 +559,7 @@ _FEELS_LIKE_NAMES = {
     "feels_like_f",
     "heat_index_f",
     "wind_chill_f",
-    "_read_chart_humidity",
-    "_build_outdoor_humidity_feelslike_forecast",
+    "build_outdoor_humidity_feelslike_forecast",
 }
 _FEELS_LIKE_STRINGS = {"feelslike", "outdoor_feelslike"}
 _HUMIDITY_NAMES = {
@@ -580,6 +583,8 @@ _ALLOWED_MODULES = {
     "humidity_sources.py",
     "chart_log.py",
     "coordinator.py",
+    "chart_live.py",
+    "chart_data.py",
     "const.py",
     "config_flow.py",
 }
@@ -632,23 +637,23 @@ def test_humidity_reaches_only_the_dew_point_reader():
     )
 
 
-def test_in_the_coordinator_only_the_chart_paths_touch_it():
+def test_in_the_zone_only_the_chart_paths_touch_it():
     src = (PKG / "coordinator.py").read_text(encoding="utf-8")
     tree = ast.parse(src)
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "ClimateAdvisorCoordinator")
     fns = [fn for fn in cls.body if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef)]
+    chart_src = (PKG / "chart_live.py").read_text(encoding="utf-8")
+    chart_cls = next(n for n in ast.parse(chart_src).body if isinstance(n, ast.ClassDef) and n.name == "ChartLive")
+    chart_fns = [fn for fn in chart_cls.body if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef)]
 
-    def users(names: set[str]) -> set[str]:
-        return {fn.name for fn in fns if _names_and_strings(fn) & names}
+    def users(names: set[str], functions: list = fns) -> set[str]:
+        return {fn.name for fn in functions if _names_and_strings(fn) & names}
 
     # Feels-like: the chart paths only, exactly as before Issue #1690 (no decision function names it).
-    assert users(_FEELS_LIKE_NAMES | _FEELS_LIKE_STRINGS) == {
-        "_read_chart_humidity",
-        "_read_chart_context",
-        "get_chart_data",
-    }
+    assert users(_FEELS_LIKE_NAMES | _FEELS_LIKE_STRINGS) == set()
+    assert users(_FEELS_LIKE_NAMES | _FEELS_LIKE_STRINGS, chart_fns) == {"humidity", "_humidity_ahead"}
     # Humidity: the chart paths (Issue #1459: ``_humidity_role_inputs`` is the one config read of the resolver's inputs,
-    # shared by the chart rows and the capabilities block; ``chart_capabilities`` only feeds the chart key) plus, since
+    # shared by the chart rows and the capabilities block; ``capabilities`` only feeds the chart key) plus, since
     # Issue #1690, the decision dew point: its pure reader (``_read_dew_point``, through ``humidity_facts``), the
     # smoothed fact (``_dew_point_fact``) that ``engine_facts`` carries, the 5-minute sample that keeps the median and
     # the latches (``_sample_humidity_facts``) and the #1689 outdoor reconnect check (``_outdoor_reading_glitched``,
@@ -658,9 +663,7 @@ def test_in_the_coordinator_only_the_chart_paths_touch_it():
     # Adding a function here is a deliberate decision: say why in this comment.
     humidity_names = _HUMIDITY_NAMES | _HUMIDITY_STRINGS | {"read_humidity_state", "read_dew_point", "_read_dew_point"}
     assert users(humidity_names | {"_humidity_role_inputs", "_dew_point_fact"}) == {
-        "_read_chart_humidity",
         "_humidity_role_inputs",
-        "chart_capabilities",
         "_read_dew_point",
         "_dew_point_fact",
         "_sample_humidity_facts",
@@ -668,17 +671,17 @@ def test_in_the_coordinator_only_the_chart_paths_touch_it():
         "engine_facts",
         "humidity_display",
     }
+    assert users(humidity_names | {"humidity_role_inputs"}, chart_fns) == {"humidity", "capabilities"}
     # The decision facts carry a dew point, never a raw RH: engine_facts names only the smoothed dew-point fact.
     engine_facts = next(fn for fn in fns if fn.name == "engine_facts")
     assert "_dew_point_fact" in _names_and_strings(engine_facts)
     assert not _names_and_strings(engine_facts) & (humidity_names | _FEELS_LIKE_NAMES | {"_humidity_role_inputs"})
-    # and _read_chart_context's output only ever goes into a chart_log row
+    # and ChartLive.row_context's output only ever goes into a chart_log row
     readers = set()
-    for fn in cls.body:
-        if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef):
-            for n in ast.walk(fn):
-                if isinstance(n, ast.Attribute) and n.attr == "_read_chart_context":
-                    readers.add(fn.name)
-    assert src.count("**self._read_chart_context(") == 5
-    assert src.count("self._read_chart_context(") == 5
-    assert readers and "_read_chart_context" not in readers
+    for fn in chart_fns:
+        for n in ast.walk(fn):
+            if isinstance(n, ast.Attribute) and n.attr == "row_context":
+                readers.add(fn.name)
+    assert chart_src.count("**self.row_context(") == 5
+    assert chart_src.count("self.row_context(") == 5 and ".row_context(" not in src
+    assert readers and "row_context" not in readers

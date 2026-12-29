@@ -429,7 +429,7 @@ class TestThermostatChangeDuringActiveHvacAddsSample:
         coord._get_outdoor_temp = MagicMock(return_value=55.0)
         coord._any_sensor_open = MagicMock(return_value=False)
         coord._fan_is_running = MagicMock(return_value=False)
-        coord._read_chart_hvac_action = MagicMock(return_value=hvac_action)
+        coord.chart.hvac_action = MagicMock(return_value=hvac_action)
         coord._async_save_state = AsyncMock()
         coord._is_recent_hvac_command = MagicMock(return_value=False)
         coord._emit_event = MagicMock()
@@ -438,7 +438,7 @@ class TestThermostatChangeDuringActiveHvacAddsSample:
         chart_log = MagicMock()
         chart_log.append = MagicMock()
         chart_log.save = MagicMock()
-        coord._chart_log = chart_log
+        coord.chart.log = chart_log
 
         def _get_current_sample(elapsed: float) -> dict:
             return {

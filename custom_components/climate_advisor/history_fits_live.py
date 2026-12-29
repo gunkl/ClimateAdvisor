@@ -52,7 +52,7 @@ class HistoryHost(ZoneHost):
     @property
     def chart_log(self) -> ChartStateLog | None:
         """The chart's history; None for a zone built without its files (tests, tools)."""
-        return getattr(self._c, "_chart_log", None)
+        return self._c.chart.log
 
 
 class HistoryFitsLive(ZonePart):

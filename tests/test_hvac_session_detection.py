@@ -69,7 +69,7 @@ def _make_thermostat_coord(*, hvac_on_since=None):
 
     hass = MagicMock()
     # Issue #543: _chart_log.save() is now awaited via the executor — must actually
-    # invoke the wrapped function so coord._chart_log.save.assert_called() below works.
+    # invoke the wrapped function so coord.chart.log.save.assert_called() below works.
     hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
     hass.async_create_task = MagicMock(side_effect=_consume_coroutine)
 
@@ -154,7 +154,7 @@ def _make_thermostat_coord(*, hvac_on_since=None):
     coord._last_outdoor_temp = 65.0
     coord._any_sensor_open = MagicMock(return_value=False)
     coord._cancel_all_debounce_timers = MagicMock()
-    coord._chart_log = MagicMock()
+    coord.chart.log = MagicMock()
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
 
     coord._async_thermostat_changed = types.MethodType(ClimateAdvisorCoordinator._async_thermostat_changed, coord)
@@ -318,7 +318,7 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
     coord._last_briefing_short = ""
     coord._get_indoor_temp = MagicMock(return_value=72.0)
 
-    coord._chart_log = MagicMock()
+    coord.chart.log = MagicMock()
 
     # Suppress violation tracking helper
     coord._last_violation_check = None
@@ -631,11 +631,11 @@ class TestChartLogEventDriven:
             mock_dt.now.return_value = datetime(2026, 4, 17, 14, 26, 17)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
-        append_calls = coord._chart_log.append.call_args_list
+        append_calls = coord.chart.log.append.call_args_list
         event_calls = [c for c in append_calls if c.kwargs.get("event") == "hvac_action_change"]
         assert len(event_calls) == 1, f"Expected 1 hvac_action_change append, got: {append_calls}"
         assert event_calls[0].kwargs.get("hvac") == "heating"
-        coord._chart_log.save.assert_called()
+        coord.chart.log.save.assert_called()
 
     def test_heating_end_writes_chart_log(self):
         """heating → idle transition writes hvac_action_change entry with hvac='idle'."""
@@ -647,11 +647,11 @@ class TestChartLogEventDriven:
 
         asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
-        append_calls = coord._chart_log.append.call_args_list
+        append_calls = coord.chart.log.append.call_args_list
         event_calls = [c for c in append_calls if c.kwargs.get("event") == "hvac_action_change"]
         assert len(event_calls) == 1, f"Expected 1 hvac_action_change append, got: {append_calls}"
         assert event_calls[0].kwargs.get("hvac") == "idle"
-        coord._chart_log.save.assert_called()
+        coord.chart.log.save.assert_called()
 
     def test_idle_to_idle_no_event_chart_write(self):
         """hvac_action staying idle → no event-driven chart_log write."""
@@ -661,7 +661,7 @@ class TestChartLogEventDriven:
 
         asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
-        append_calls = coord._chart_log.append.call_args_list
+        append_calls = coord.chart.log.append.call_args_list
         event_calls = [c for c in append_calls if c.kwargs.get("event") == "hvac_action_change"]
         assert len(event_calls) == 0, f"Expected no hvac_action_change writes for idle→idle, got: {event_calls}"
 
@@ -693,8 +693,8 @@ class TestChartLogOverrideEvent:
         # _get_outdoor_temp is mocked to return 65.0 in _make_thermostat_coord
         self._trigger_override(coord)
 
-        override_calls = [c for c in coord._chart_log.append.call_args_list if c.kwargs.get("event") == "override"]
-        assert len(override_calls) == 1, f"Expected 1 override append; got: {coord._chart_log.append.call_args_list}"
+        override_calls = [c for c in coord.chart.log.append.call_args_list if c.kwargs.get("event") == "override"]
+        assert len(override_calls) == 1, f"Expected 1 override append; got: {coord.chart.log.append.call_args_list}"
         assert override_calls[0].kwargs.get("outdoor") == 65.0
 
     def test_override_event_outdoor_from_weather_not_climate_entity(self):
@@ -703,7 +703,7 @@ class TestChartLogOverrideEvent:
         coord._get_outdoor_temp = MagicMock(return_value=45.0)
         self._trigger_override(coord)
 
-        override_calls = [c for c in coord._chart_log.append.call_args_list if c.kwargs.get("event") == "override"]
+        override_calls = [c for c in coord.chart.log.append.call_args_list if c.kwargs.get("event") == "override"]
         assert len(override_calls) == 1
         assert override_calls[0].kwargs.get("outdoor") == 45.0, (
             "outdoor should come from _get_outdoor_temp (weather source), not the climate entity"
@@ -773,9 +773,9 @@ class TestChartLogFanIsRunning:
         asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
         hvac_action_calls = [
-            c for c in coord._chart_log.append.call_args_list if c.kwargs.get("event") == "hvac_action_change"
+            c for c in coord.chart.log.append.call_args_list if c.kwargs.get("event") == "hvac_action_change"
         ]
-        all_calls = coord._chart_log.append.call_args_list
+        all_calls = coord.chart.log.append.call_args_list
         assert len(hvac_action_calls) == 1, f"Expected 1 hvac_action_change write; got {all_calls}"
         assert hvac_action_calls[0].kwargs.get("fan") is True, (
             "chart_log fan= should be True when fan is running (untracked)"
@@ -794,7 +794,7 @@ class TestChartLogFanIsRunning:
         asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
         hvac_action_calls = [
-            c for c in coord._chart_log.append.call_args_list if c.kwargs.get("event") == "hvac_action_change"
+            c for c in coord.chart.log.append.call_args_list if c.kwargs.get("event") == "hvac_action_change"
         ]
         assert len(hvac_action_calls) == 1
         assert hvac_action_calls[0].kwargs.get("fan") is False

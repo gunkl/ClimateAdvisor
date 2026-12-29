@@ -160,9 +160,9 @@ class ZoneHost:
         """The thermostat Climate Advisor drives now."""
         return self._c._control_climate_entity()
 
-    def current_hold(self) -> CurrentHold | None:
+    def current_hold(self, now: datetime | None = None) -> CurrentHold | None:
         """What the house is held to now. For display only."""
-        return self._c.current_hold()
+        return self._c.current_hold(now)
 
     def thresholds(self) -> dict[str, Any]:
         """The Heat and Cool Threshold in force."""
@@ -307,7 +307,7 @@ class ZoneHost:
         """Whether the fan really runs, not whether a session holds it."""
         return self._c._fan_physically_running()
 
-    def ventilation_fractions(self, now: datetime) -> tuple[float, float]:
+    def ventilation_fractions(self, now: datetime | None = None) -> tuple[float, float]:
         """How much the mechanical ventilator runs now: with heat recovery, and bringing outdoor air in (0 to 1)."""
         return self._c._ventilation_fractions(now)
 
@@ -328,7 +328,7 @@ class ZoneHost:
         return self._c._learning_fits_blocked()
 
     def chart_rows(self) -> list[dict[str, Any]]:
-        return self._c._chart_log.raw_entries()
+        return self._c.chart.history.raw_entries()
 
     @property
     def forecast_archive(self) -> ForecastArchive:
@@ -433,7 +433,7 @@ class ZoneHost:
 
     def add_chart_row(self) -> None:
         """The band changes now: the chart's history gets a row at this minute."""
-        self._c._append_occupancy_chart_row(None)
+        self._c.chart.add_occupancy_row(None)
 
     def chart_entry_at(self, band: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
         """The hour of a chart band that is in force at ``now``."""

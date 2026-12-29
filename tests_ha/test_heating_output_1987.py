@@ -20,7 +20,7 @@ async def test_rows_follow_the_heating_output(hass: HomeAssistant, tmp_path) -> 
     climate_id = _seed_entry()["data"]["climate_entity"]
     entry = await _setup_zone(hass, tmp_path)
     coordinator = entry.runtime_data
-    log = coordinator._chart_log
+    log = coordinator.chart.log
 
     def _heat(output: str, action: str = "heating") -> None:
         attrs = dict(hass.states.get(climate_id).attributes)
@@ -42,7 +42,7 @@ async def test_rows_follow_the_heating_output(hass: HomeAssistant, tmp_path) -> 
     await hass.async_block_till_done()
     coordinator = entry.runtime_data
     coordinator.config["heating_output_entity"] = OUTPUT
-    log = coordinator._chart_log
+    log = coordinator.chart.log
     rows = await _tick()
     assert [r["heat_out"] for r in rows] == [0.4]
     _heat("45")

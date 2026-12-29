@@ -64,7 +64,7 @@ ALLOWED: dict[tuple[str, str, str], str] = {
     ("coordinator.py", "_compute_fan_status", "_stale_now - _stale_last"): _LOG_THROTTLE,
     ("coordinator.py", "_compute_whf_status_parts", "_whf_stale_now - _whf_stale_last"): _LOG_THROTTLE,
     ("coordinator.py", "_compute_hvac_fan_status", "_hvac_stale_now - _hvac_stale_last"): _LOG_THROTTLE,
-    ("coordinator.py", "get_chart_data", "now - anchor_dt"): _UTC_OR_HA_STATE + " (fromtimestamp(tz=UTC))",
+    ("chart_live.py", "get_chart_data", "now - anchor_dt"): _UTC_OR_HA_STATE + " (fromtimestamp(tz=UTC))",
     ("observations_live.py", "pipeline_summary", "now - start_ts"): _ISO,
     ("observations_live.py", "pipeline_summary", "now - last_ts"): _ISO,
     ("coordinator.py", "get_debug_state", "dt_util.now() - ae._decision_lock_held_since"): _OUT_OF_SCOPE,

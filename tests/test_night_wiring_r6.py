@@ -350,7 +350,7 @@ def _coordinator(*, gate: bool = True, validation=True, snap_now: datetime = NOW
         },
         "corrected": [(t, 50.0 - 0.02 * i) for i, t in enumerate(steps)],
     }
-    c._chart_log = _Chart()
+    c.chart.log = _Chart()
     caps = SimpleNamespace(supports_heat=True, supports_cool=True)
     c.automation_engine = SimpleNamespace(_get_thermostat_capabilities=lambda: caps)
     c.config = {"sleep_indoor_temp_entity": BED, "fan_mode": fan_mode, "temp_unit": "fahrenheit"}

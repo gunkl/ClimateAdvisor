@@ -88,8 +88,8 @@ async def test_the_fire_hold_on_every_surface_and_across_a_restart(make_house):
     assert "fireplace" in body["current_hold"]["text"] and "fireplace" in body["automation_status"]
     assert body["fireplace"]["on"] and body["fireplace"]["hold"] and body["fireplace"]["learning_masked"]
     assert "fireplace" in co.learning_exclusion()
-    co._append_occupancy_chart_row("occupancy_change")
-    assert co._chart_log.raw_entries()[-1].get("learn_excl") == ["fireplace"]
+    co.chart.add_occupancy_row("occupancy_change")
+    assert co.chart.log.raw_entries()[-1].get("learn_excl") == ["fireplace"]
 
     await co._async_save_state()
     await house.restart(down_for_seconds=120)

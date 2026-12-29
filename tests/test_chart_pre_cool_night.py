@@ -83,7 +83,7 @@ def test_chart_shows_the_night_the_thermostat_holds(monkeypatch, unit, start, fi
         coord = self._session.coordinator
         hour = now.replace(minute=0, second=0, microsecond=0)
         forecast = [{"datetime": hour.isoformat(), "temperature": 85.0}]
-        row = coord._chart_display_band(now, coord._thermal_model, hourly_forecast_override=forecast)[0]
+        row = coord.chart.display_band(now, coord._thermal_model, hourly_forecast_override=forecast)[0]
         seen[now.strftime("%d %H:%M")] = (row["upper"], armed.ceiling)
         return real(self, label, now, armed)
 

@@ -30,6 +30,7 @@ from custom_components.climate_advisor import room_balance as rb
 from custom_components.climate_advisor import room_tracker
 from custom_components.climate_advisor.api import ClimateAdvisorRoomsView, async_rooms_payload
 from custom_components.climate_advisor.automation import AutomationEngine
+from custom_components.climate_advisor.chart_live import ChartLive
 from custom_components.climate_advisor.const import (
     DOMAIN,
     ROOM_BALANCE_BETWEEN_MIN_HOURS_24H,
@@ -178,21 +179,21 @@ def test_steer_by_records_the_rooms_and_the_bedroom_but_never_a_remote_main_sens
 )
 def test_the_coordinator_reads_the_engine_tolerantly(value: Any, expected: Any) -> None:
     stub = SimpleNamespace(automation_engine=SimpleNamespace(steer_by_now=lambda: value))
-    assert ClimateAdvisorCoordinator._read_chart_steer_by(stub) == expected
+    assert ChartLive(stub).steer_by() == expected
 
 
 def test_a_failed_or_missing_read_never_breaks_a_chart_row() -> None:
     def _boom() -> None:
         raise RuntimeError("engine gone")
 
-    assert ClimateAdvisorCoordinator._read_chart_steer_by(SimpleNamespace(automation_engine=None)) is None
-    assert ClimateAdvisorCoordinator._read_chart_steer_by(SimpleNamespace(automation_engine=SimpleNamespace())) is None
+    assert ChartLive(SimpleNamespace(automation_engine=None)).steer_by() is None
+    assert ChartLive(SimpleNamespace(automation_engine=SimpleNamespace())).steer_by() is None
     stub = SimpleNamespace(automation_engine=SimpleNamespace(steer_by_now=_boom))
-    assert ClimateAdvisorCoordinator._read_chart_steer_by(stub) is None
+    assert ChartLive(stub).steer_by() is None
 
 
 def test_every_chart_row_writer_records_who_steered() -> None:
-    tree = ast.parse((ROOT / "custom_components" / "climate_advisor" / "coordinator.py").read_text(encoding="utf-8"))
+    tree = ast.parse((ROOT / "custom_components" / "climate_advisor" / "chart_live.py").read_text(encoding="utf-8"))
     calls = [
         node
         for node in ast.walk(tree)
@@ -200,7 +201,7 @@ def test_every_chart_row_writer_records_who_steered() -> None:
         and isinstance(node.func, ast.Attribute)
         and node.func.attr == "append"
         and isinstance(node.func.value, ast.Attribute)
-        and node.func.value.attr == "_chart_log"
+        and node.func.value.attr == "history"
     ]
     assert len(calls) >= 5
     for call in calls:
@@ -232,10 +233,10 @@ def test_the_chart_payload_never_carries_it(temp_unit: str) -> None:
         for h in (3, 2, 1)
     ]
     coord = _make_full_chart_coord(daily_forecast_full=_daily_6day_forecast(), temp_unit=temp_unit)
-    coord._chart_log.get_entries.return_value = rows
+    coord.chart.log.get_entries.return_value = rows
     now_p, as_local_p = _patched_dt_util(_get_coordinator_module(), now=_NOW)
     with now_p, as_local_p:
-        result = coord.get_chart_data("24h")
+        result = coord.chart.get_chart_data("24h")
     assert result["state_log"] and all("steer_by" not in e for e in result["state_log"])
 
 

@@ -176,7 +176,7 @@ class TestSolarPhaseFitLogging:
         chart_log._entries = entries
 
         coord = MagicMock()
-        coord._chart_log = chart_log
+        coord.chart.log = chart_log
         return coord
 
     def test_solar_phase_fit_logs_entry_with_zero_windows(self, caplog):
@@ -215,7 +215,7 @@ class TestSolarPhaseFitLogging:
 
             # Build a real coordinator method call via a partial self substitute
             class _FakeCoord:
-                _chart_log = chart_log_stub
+                chart = MagicMock(log=chart_log_stub)
                 learning = MagicMock()
 
             fc = _FakeCoord()
@@ -265,7 +265,7 @@ class TestSolarPhaseFitLogging:
             mock_dt.as_local.side_effect = _as_local
 
             class _FakeCoord:
-                _chart_log = chart_log_stub
+                chart = MagicMock(log=chart_log_stub)
                 learning = MagicMock()
 
             fc = _FakeCoord()

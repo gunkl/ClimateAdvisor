@@ -275,7 +275,7 @@ def _make_update_data_coord(
         return_value=IndoorTempReading(indoor_temp, "climate.test", indoor_temp)
     )
 
-    coord._chart_log = MagicMock()
+    coord.chart.log = MagicMock()
     coord._last_violation_check = None
     coord._check_comfort_violations = MagicMock()
     coord._last_predicted_indoor = []
@@ -355,13 +355,12 @@ def _make_chart_data_coord(
         return entries_map.get(range_str, [])
 
     chart_log.get_entries = MagicMock(side_effect=_get_entries)
-    coord._chart_log = chart_log
+    coord.chart.log = chart_log
 
     coord._thermal_factors = None
     coord._get_indoor_temp = MagicMock(return_value=None)
     coord._occupancy_mode = "home"
 
-    coord.get_chart_data = types.MethodType(ClimateAdvisorCoordinator.get_chart_data, coord)
     return coord
 
 
@@ -476,7 +475,7 @@ class TestGetChartDataUsesChartLog:
             # break downstream .date() calls, so pin it to identity per CLAUDE.md's documented
             # dt_util.as_local mocking convention for this stub environment.
             mock_dt.as_local.side_effect = lambda x: x
-            result = coord.get_chart_data("7d")
+            result = coord.chart.get_chart_data("7d")
 
         actual_indoor = result["actual_indoor"]
         assert len(actual_indoor) > 0, "actual_indoor should have entries from chart_log for 7d range"
@@ -498,7 +497,7 @@ class TestGetChartDataUsesChartLog:
             # break downstream .date() calls, so pin it to identity per CLAUDE.md's documented
             # dt_util.as_local mocking convention for this stub environment.
             mock_dt.as_local.side_effect = lambda x: x
-            result = coord.get_chart_data("7d")
+            result = coord.chart.get_chart_data("7d")
 
         actual_outdoor = result["actual_outdoor"]
         assert len(actual_outdoor) > 0, "actual_outdoor should have entries from chart_log for 7d range"
@@ -520,7 +519,7 @@ class TestGetChartDataUsesChartLog:
             # break downstream .date() calls, so pin it to identity per CLAUDE.md's documented
             # dt_util.as_local mocking convention for this stub environment.
             mock_dt.as_local.side_effect = lambda x: x
-            result = coord.get_chart_data("1y")
+            result = coord.chart.get_chart_data("1y")
 
         actual_indoor = result["actual_indoor"]
         assert len(actual_indoor) > 0, "actual_indoor should have entries from chart_log for 1y range"
@@ -562,7 +561,7 @@ class TestGetChartDataUsesChartLog:
             # break downstream .date() calls, so pin it to identity per CLAUDE.md's documented
             # dt_util.as_local mocking convention for this stub environment.
             mock_dt.as_local.side_effect = lambda x: x
-            result = coord.get_chart_data("7d")
+            result = coord.chart.get_chart_data("7d")
 
         actual_indoor = result["actual_indoor"]
         assert len(actual_indoor) == 1, f"Expected 1 entry (None excluded), got {len(actual_indoor)}: {actual_indoor}"
@@ -591,7 +590,7 @@ class TestGetChartDataUsesChartLog:
             # break downstream .date() calls, so pin it to identity per CLAUDE.md's documented
             # dt_util.as_local mocking convention for this stub environment.
             mock_dt.as_local.side_effect = lambda x: x
-            result = coord.get_chart_data("24h")
+            result = coord.chart.get_chart_data("24h")
 
         # Either source is acceptable for 24h; just verify the arrays are present
         assert "actual_indoor" in result
@@ -670,12 +669,12 @@ class TestChartLogAppendIndoorNone:
         with (
             patch("custom_components.climate_advisor.coordinator.dt_util") as cdt,
             patch("custom_components.climate_advisor.automation.dt_util") as adt,
-            caplog.at_level(logging.DEBUG, logger="custom_components.climate_advisor.coordinator"),
+            caplog.at_level(logging.DEBUG, logger="custom_components.climate_advisor"),
         ):
             cdt.now.return_value = now
             adt.now.return_value = now
             asyncio.run(coord._async_update_data())
-        polls = [c for c in coord._chart_log.append.call_args_list if c.kwargs.get("event") is None]
+        polls = [c for c in coord.chart.log.append.call_args_list if c.kwargs.get("event") is None]
         return coord, polls
 
     def test_pred_indoor_written_with_null_indoor(self, caplog):

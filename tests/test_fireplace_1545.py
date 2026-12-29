@@ -519,7 +519,7 @@ def test_learning_is_masked_for_the_fire_and_its_tail(fires):
     assert "fireplace" not in f.coord.learning_exclusion()
     f.set_signal(30, "on")
     assert "fireplace" in f.coord.learning_exclusion()
-    assert f.coord._chart_learn_excl() == ["fireplace"]
+    assert f.coord.chart.learn_excl() == ["fireplace"]
     f.room(60, 75.0)
     f.set_signal(90, "off")
     assert "fireplace" in f.coord.learning_exclusion()  # the room is still 7 F over the hall

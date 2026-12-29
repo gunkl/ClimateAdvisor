@@ -47,6 +47,7 @@ _READERS = {
     "operation_timeline.py",
     "timeline_surfaces.py",
     "coordinator.py",
+    "chart_live.py",  # the chart part: only the display readers below
     "briefing.py",
     "api.py",
     "night_strategy.py",
@@ -191,11 +192,11 @@ _SURFACE_READERS = {
     "timeline_payload",
     "timeline_operations_lines",
     "_surface_timeline",
-    # Issue #1436: the chart's forward window/nat-vent flags (get_chart_data -> predicted_activity) and the chart log's
-    # ``windows_planned`` row field read the plan's spans; display only, like timeline_payload
-    "get_chart_data",
-    "_read_chart_windows_planned",
 }
+# The chart part (chart_live.py). Issue #1436: the chart's forward window/nat-vent flags (get_chart_data ->
+# predicted_activity) and the chart log's ``windows_planned`` row field read the plan's spans; display only, like
+# timeline_payload. ``surface_timeline`` is how the part asks the zone for the plan.
+_CHART_READERS = {"_plan_spans", "_windows_planned", "surface_timeline"}
 
 
 def test_coordinator_mentions_the_timeline_only_in_its_build_wiring_and_surface_readers() -> None:
@@ -215,6 +216,15 @@ def test_coordinator_mentions_the_timeline_only_in_its_build_wiring_and_surface_
     assert stray == [], "coordinator code outside the timeline wiring and surface readers references it:\n" + "\n".join(
         stray
     )
+
+
+def test_the_chart_part_reads_the_timeline_only_for_display() -> None:
+    stray = [
+        f"line {getattr(node, 'lineno', '?')} {name} in {'.'.join(where)}"
+        for node, name, where in _references(_tree(_PKG / "chart_live.py"))
+        if where and where[-1] not in _CHART_READERS
+    ]
+    assert stray == [], "chart code outside its display readers references the timeline:\n" + "\n".join(stray)
 
 
 def test_each_wiring_point_is_one_discarded_call_and_nothing_uses_the_result() -> None:

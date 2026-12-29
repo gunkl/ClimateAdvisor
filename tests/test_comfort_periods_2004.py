@@ -406,8 +406,8 @@ SAVED_READS = {
     "coordinator.py:_compute_and_cache_nat_vent_plan": "the base temperatures; each hour reads its own",
     "coordinator.py:_tick_bedtime_windows_notice": "only the fallback for an unset sleep temperature",
     "coordinator.py:_timeline_snapshot": "the fallback cooling limit; the plan reads comfort_cool_at and band_at",
-    "coordinator.py:_walk_forward_regime": "the base the hourly ceiling is counted from; each hour reads its own",
-    "coordinator.py:get_chart_data": "the day-level window forecast",
+    "chart_data.py:walk_forward_regime": "the base the hourly ceiling is counted from; each hour reads its own",
+    "chart_live.py:_regime_ahead": "the day-level window forecast",
     "scheduler.py:schedule_limit_warnings": "a warning about the saved settings",
 }
 
@@ -433,7 +433,7 @@ def _saved_reads(module: str) -> set[str]:
 
 
 def test_every_reader_of_the_saved_comfort_setting_is_a_decision():
-    found = set().union(*(_saved_reads(m) for m in ("automation.py", *zone_files(), "scheduler.py")))
+    found = set().union(*(_saved_reads(m) for m in ("automation.py", *zone_files(), "chart_data.py", "scheduler.py")))
     assert found == set(SAVED_READS), sorted(found ^ set(SAVED_READS))
 
 

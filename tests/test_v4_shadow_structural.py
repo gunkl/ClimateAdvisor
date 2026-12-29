@@ -92,12 +92,6 @@ _COORDINATOR_WIRING = {
     "_flush_prediction_files",  # the same write for both: v3's archive, then each model's files
     "_async_update_data_impl",
     "get_debug_state",
-    # Issue #1230 R2: the Status chart DISPLAYS v4 (when v4 has data or the occupant selected it). Display only:
-    # see test_get_chart_data_only_displays_v4 for how narrowly it may touch v4.
-    "get_chart_data",
-    # Issue #1459: the chart key's capabilities block says whether v4 runs, so a v4 chip is locked only when v4 is
-    # switched off. Display only, called only by get_chart_data (pinned in tests/test_chart_capabilities_1459.py).
-    "chart_capabilities",
     # Issue #1230 R6: the night strategy ADVISES (DP-7: nothing commands a fan, window or setpoint). These two read the
     # v4 model/state to plan tonight's bedroom advice and publish it read-only; they never feed v4 back
     # (test_night_wiring_is_advisory_only pins what they may write and call).
@@ -111,6 +105,15 @@ _COORDINATOR_WIRING = {
     "shadow_engine_id",
     "engine_running",
     "prediction_engines_payload",
+}
+# The chart part (chart_live.py).
+_CHART_PART_METHODS = {
+    # Issue #1230 R2: the Status chart DISPLAYS v4 (when v4 has data or the occupant selected it). Display only:
+    # see test_get_chart_data_only_displays_v4 for how narrowly it may touch v4.
+    "get_chart_data",
+    # Issue #1459: the chart key's capabilities block says whether v4 runs, so a v4 chip is locked only when v4 is
+    # switched off. Display only, called only by get_chart_data (pinned in tests/test_chart_capabilities_1459.py).
+    "capabilities",
 }
 # The radiator / underfloor part (emitter_live.py): v4 only through ``EmitterHost`` (its one list of what it asks v4
 # for) and in these methods, for the same reasons as the coordinator's above. Its checks that stop the heating ahead
@@ -217,7 +220,7 @@ def test_no_module_outside_the_shadow_wiring_mentions_v4() -> None:
             | _RUNNER_MODULES
             | _SOURCE_LEARNING_MODULES
             | {"v4_live.py"}  # the part that runs the model; what it may touch is checked below
-            | {"coordinator.py", "emitter_live.py"}  # each checked method by method below
+            | {"coordinator.py", "emitter_live.py", "chart_live.py"}  # each checked method by method below
         ):
             continue
         for node, name, where in _references(_tree(path)):
@@ -342,6 +345,15 @@ def test_the_emitter_part_mentions_v4_only_in_its_host_and_the_shadow_methods() 
     assert stray == [], "radiator / underfloor code outside the shadow methods references v4:\n" + "\n".join(stray)
 
 
+def test_the_chart_part_mentions_v4_only_where_it_displays_it() -> None:
+    stray = [
+        f"line {getattr(node, 'lineno', '?')} {name} in {'.'.join(where)}"
+        for node, name, where in _references(_tree(_PKG / "chart_live.py"))
+        if where and where[0] != "ChartHost" and where[-1] not in _CHART_PART_METHODS
+    ]
+    assert stray == [], "chart code outside its display methods references v4:\n" + "\n".join(stray)
+
+
 def _method(name: str, *, module: str = "coordinator.py", owner: str = "ClimateAdvisorCoordinator") -> ast.AST:
     cls = next(n for n in ast.walk(_tree(_PKG / module)) if isinstance(n, ast.ClassDef) and n.name == owner)
     return next(n for n in cls.body if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef) and n.name == name)
@@ -415,10 +427,12 @@ def test_get_chart_data_only_displays_v4() -> None:
     The result of ``v4.chart_series`` may only flow into the returned dict (never into a band, target, activity or any
     other series), so a v4 value can be drawn but can never steer what the chart says Climate Advisor will do.
     """
-    method = _method("get_chart_data")
-    names = {name for _node, name, where in _coordinator_refs() if "get_chart_data" in where}
+    method = _method("get_chart_data", module="chart_live.py", owner="ChartLive")
+    names = {name for _node, name, where in _references(_tree(_PKG / "chart_live.py")) if "get_chart_data" in where}
     assert names <= {"_v4_block", "v4"}, names
-    calls = {n.attr for n in ast.walk(method) if isinstance(n, ast.Attribute) and ast.unparse(n.value) == "self.v4"}
+    calls = {
+        n.attr for n in ast.walk(method) if isinstance(n, ast.Attribute) and ast.unparse(n.value) == "self.host.v4"
+    }
     assert calls == {"chart_series", "sensors_meta"}, calls
     block_uses = [n for n in ast.walk(method) if isinstance(n, ast.Name) and n.id == "_v4_block"]
     stores = [n for n in block_uses if isinstance(n.ctx, ast.Store)]
@@ -466,8 +480,6 @@ _SELECTION_MODULES = {
 _SELECTION_COORDINATOR_METHODS = {
     "_timeline_snapshot",
     "_timeline_night_apply",
-    "get_chart_data",
-    "chart_capabilities",  # Issue #1459: display only (the chart key's v4_running flag)
     "decision_rates_summary",  # Issue #1468: Debug tab only (which engine each decision rate comes from)
     # Issue #1529: AI investigator only - the engine block's read-only "last refit unusable; decisions still use the
     # model from <date>" line. No decision reads it.
@@ -485,6 +497,8 @@ _SELECTION_COORDINATOR_METHODS = {
 }
 # The same for a zone part's methods: a part is zone code, never a decision module by its file name alone.
 _SELECTION_PART_METHODS = {
+    ("chart_live.py", "get_chart_data"),  # display only: the engine block of the chart's payload
+    ("chart_live.py", "capabilities"),  # Issue #1459: display only (the chart key's v4_running flag)
     # Issue #1512 finding 8: learning bookkeeping, not a decision - whether the cycle model's fit is written into the
     # rates v3 reads (on a v4 zone v4's own rates drive the decisions and the fit is only shown), read the way
     # decision_rates_summary reads it instead of an identity probe of control_thermal_model.
@@ -615,7 +629,7 @@ def test_every_predicted_indoor_handed_to_control_comes_from_the_registry_primar
                 continue
             src = ast.unparse(kw.value)
             seen += 1
-            # ``_remaining_predicted_indoor`` is ``_walk_forward_regime``'s own slice of the curve it was handed (the
+            # ``_remaining_predicted_indoor`` is ``walk_forward_regime``'s own slice of the curve it was handed (the
             # chart's walk; get_chart_data gives it the control path when the primary is not v3).
             if src not in ("self.control_predicted_indoor()", "_remaining_predicted_indoor"):
                 bad.append(f"line {node.lineno}: predicted_indoor={src}")
@@ -652,7 +666,6 @@ def test_the_shadow_is_never_read_by_a_decision_path() -> None:
                 "shadow_engine_id",
                 "effective_engines",
                 "prediction_engines_payload",
-                "get_chart_data",
             }, f"line {line}: shadow name {name} in {method}"
     for line, name, where in _selection_refs(_tree(_PKG / "v4_live.py")):
         if name in _SHADOW_NAMES:

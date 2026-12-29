@@ -393,14 +393,14 @@ class TestCoordinatorSurfaces:
         assert coord._is_tolerated_comfort_deviation(82.0, 70.0, 75.0) is False
 
     def test_band_advisory_and_defense_lines(self):
-        from custom_components.climate_advisor.coordinator import _compute_defense_lines
+        from custom_components.climate_advisor.chart_data import compute_defense_lines
 
         assert _coord(COOL_LOCKED)._band_advisory() == {"family": "cool", "reason": "outdoor_lockout"}
         assert _coord(COOL_ONLY)._band_advisory() == {"family": "heat", "reason": "equipment"}
         assert _coord(zc.FULL_SERVICE)._band_advisory() is None
         band = [{"ts": "t", "lower": 70.0, "upper": 75.0}]
-        assert _compute_defense_lines(band, HEAT_ONLY) == [{"ts": "t", "heat": 70.0, "cool": None}]
-        assert _compute_defense_lines(band) == [{"ts": "t", "heat": 70.0, "cool": 75.0}]
+        assert compute_defense_lines(band, HEAT_ONLY) == [{"ts": "t", "heat": 70.0, "cool": None}]
+        assert compute_defense_lines(band) == [{"ts": "t", "heat": 70.0, "cool": 75.0}]
 
     def test_predicted_curve_does_not_cool_a_heat_only_zone(self):
         from unittest.mock import patch
@@ -608,8 +608,8 @@ class TestHeadlessCoordinator:
         with scheduler.installed():
             snap = coord._timeline_snapshot(_hot_classification())
             coord.v4.last_future = {"corrected": [(NOW, 90.0)], "predictions": None}
-            coord._chart_log = MagicMock()
-            coord._chart_log.last_entry.return_value = {}
+            coord.chart.log = MagicMock()
+            coord.chart.log.last_entry.return_value = {}
             coord._timeline_latch = MagicMock(timeline=None)
             with patch.object(v4_shadow, "night_inputs", side_effect=_capture), pytest.raises(RuntimeError):
                 coord._timeline_night_plan(snap, NOW, NOW + timedelta(hours=8), MagicMock(), MagicMock(), {}, None)
@@ -753,7 +753,7 @@ def test_chart_activity_never_shows_cooling_on_a_heat_only_zone():
             {"datetime": (NOW + timedelta(hours=h)).isoformat(), "temperature": 98.0} for h in range(1, 30)
         ]
         coord._thermal_model = {"confidence": "high", "k_passive": -0.2, "k_active_heat": 2.0, "k_active_cool": -3.0}
-        data = coord.get_chart_data("24h")
+        data = coord.chart.get_chart_data("24h")
     modes = {e.get("hvac_mode") for e in data.get("predicted_activity") or []}
     assert data["predicted_activity"], "no forward activity to judge"
     assert "cool" not in modes
@@ -953,7 +953,7 @@ class TestReviewCurrentHour:
                 "k_active_heat": 2.0,
                 "k_active_cool": -3.0,
             }
-            data = coord.get_chart_data("24h")
+            data = coord.chart.get_chart_data("24h")
         rows = [(dt_util_parse(e["ts"]), e.get("hvac_mode")) for e in data["predicted_activity"]]
         now_rows = [m for t, m in rows if t is not None and t <= NOW + timedelta(hours=1)]
         later = [m for t, m in rows if t is not None and t > NOW + timedelta(hours=1)]
@@ -1025,7 +1025,7 @@ class TestReviewSignatureAndHistory:
         coord, scheduler = _headless(("off", "heat"))
         with scheduler.installed():
             coord._current_classification = _hot_classification()
-            data = coord.get_chart_data("24h", before_ts=(NOW - timedelta(days=2)).timestamp())
+            data = coord.chart.get_chart_data("24h", before_ts=(NOW - timedelta(days=2)).timestamp())
         assert data["band_advisory"] is None
 
 

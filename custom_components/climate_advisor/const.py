@@ -311,6 +311,8 @@ CONF_VACATION_TOGGLE = "vacation_toggle_entity"
 CONF_VACATION_TOGGLE_INVERT = "vacation_toggle_invert"
 CONF_GUEST_TOGGLE = "guest_toggle_entity"
 CONF_GUEST_TOGGLE_INVERT = "guest_toggle_invert"
+# The occupancy toggles a zone can configure (home / vacation / guest): the listeners and the chart capability block.
+OCCUPANCY_TOGGLE_KEYS: tuple[str, ...] = (CONF_HOME_TOGGLE, CONF_VACATION_TOGGLE, CONF_GUEST_TOGGLE)
 # Issue #1986: a room zone's link to its main zone (``linked_zones``). An ordinary zone has none of these keys.
 CONF_LINKED_MAIN_ZONE = "linked_main_zone"  # the main zone's config entry id
 CONF_LINKED_FOLLOW_OCCUPANCY = "linked_follow_occupancy"  # default on: use the main zone's home / away / vacation

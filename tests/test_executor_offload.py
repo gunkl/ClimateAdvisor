@@ -125,7 +125,7 @@ class TestODEExecutorOffload:
 
         get_chart_data() runs _build_predicted_indoor_future inline (ODE+OLS math).
         Calling it directly from the async aiohttp handler blocks the event loop.
-        Fix: await hass.async_add_executor_job(functools.partial(coordinator.get_chart_data, ...))
+        Fix: await hass.async_add_executor_job(functools.partial(coordinator.chart.get_chart_data, ...))
         """
         source = API_PY.read_text(encoding="utf-8")
         tree = ast.parse(source)
@@ -165,9 +165,9 @@ class TestODEExecutorOffload:
         _ChartVisitor().visit(get_method)
 
         assert not direct_chart_calls, (
-            f"coordinator.get_chart_data() called directly (not via executor) in "
+            f"coordinator.chart.get_chart_data() called directly (not via executor) in "
             f"ClimateAdvisorChartDataView.get() at line(s): {[c.lineno for c in direct_chart_calls]}. "
-            "Offload via await hass.async_add_executor_job(functools.partial(coordinator.get_chart_data, ...))."
+            "Offload via await hass.async_add_executor_job(functools.partial(coordinator.chart.get_chart_data, ...))."
         )
 
         # Also verify async_add_executor_job IS referenced in the get() method
@@ -197,8 +197,8 @@ class TestODEExecutorOffload:
 # Add an entry here whenever a new I/O sub-component is introduced (chart_log.py,
 # state.py, learning.py are the existing ones as of Issue #543/#545).
 _BLOCKING_METHODS: set[tuple[str, str]] = {
-    ("_chart_log", "load"),
-    ("_chart_log", "save"),
+    ("history", "load"),
+    ("history", "save"),
     ("_forecast_archive", "load"),
     ("_forecast_archive", "save"),
     ("archive", "load"),  # a forecast model's archive (v4_live, emitter_live)
@@ -219,7 +219,7 @@ def _find_blocking_calls_in_node(fn_node: ast.AST) -> list[ast.Call]:
 
     Correctly-offloaded code never produces this Call shape at all — the fix passes
     self.<attr>.<method> by reference to hass.async_add_executor_job(...) without
-    invoking it (e.g. `await self.hass.async_add_executor_job(self._chart_log.save)`).
+    invoking it (e.g. `await self.hass.async_add_executor_job(self.chart.log.save)`).
     So unlike _find_direct_calls_in_node above (which must skip functools.partial's
     arguments, since those ARE real calls to the wrapped function), no exclusion
     logic is needed here: any matching Call node is, by construction, a direct

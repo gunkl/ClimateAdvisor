@@ -8,14 +8,13 @@ data window.  Fix requires a before_ts/before anchor threaded through all four l
 
 Test classes:
   TestGetEntriesBeforeAnchor   — ChartStateLog.get_entries() with before= param
-  TestGetChartDataBeforeTs     — coordinator.get_chart_data() with before_ts= param
+  TestGetChartDataBeforeTs     — coordinator.chart.get_chart_data() with before_ts= param
 """
 
 from __future__ import annotations
 
 import importlib
 import sys
-import types
 from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
@@ -140,7 +139,7 @@ class TestGetEntriesBeforeAnchor:
 
 
 # ---------------------------------------------------------------------------
-# Test 3 & 4: coordinator.get_chart_data() with before_ts= param
+# Test 3 & 4: coordinator.chart.get_chart_data() with before_ts= param
 # ---------------------------------------------------------------------------
 
 
@@ -221,10 +220,9 @@ class TestGetChartDataBeforeTs:
 
         chart_log = ChartStateLog(Path(tmp_path), max_days=365)
         t_old, t_mid, t_recent = _populate_three_entries(chart_log)
-        coord._chart_log = chart_log
+        coord.chart.log = chart_log
 
         # Bind get_chart_data as an instance method
-        coord.get_chart_data = types.MethodType(ClimateAdvisorCoordinator.get_chart_data, coord)
         # Bind observations.learning_health
         coord.observations = ObservationsLive(coord)
         # Bind _get_indoor_temp
@@ -259,7 +257,7 @@ class TestGetChartDataBeforeTs:
                 return_value=_FAKE_NOW,
             ),
         ):
-            result = coord.get_chart_data("3d", before_ts=before_ts_seconds)
+            result = coord.chart.get_chart_data("3d", before_ts=before_ts_seconds)
 
         state_log = result.get("state_log", [])
         assert len(state_log) == 1, (
@@ -299,7 +297,7 @@ class TestGetChartDataBeforeTs:
                 return_value=_FAKE_NOW,
             ),
         ):
-            result = coord.get_chart_data("3d")
+            result = coord.chart.get_chart_data("3d")
 
         state_log = result.get("state_log", [])
         assert len(state_log) == 2, (
@@ -399,9 +397,8 @@ class TestGetChartDataHistoricalTargetBand:
         # The historical entry's persisted band (what the fix must read back).
         chart_log.append(hvac="heat", fan=False, indoor=65.0, outdoor=30.0, lower=66.0, upper=74.0, ts=_iso(t_old))
         chart_log.append(hvac="off", fan=False, indoor=72.0, outdoor=55.0, lower=68.0, upper=76.0, ts=_iso(t_recent))
-        coord._chart_log = chart_log
+        coord.chart.log = chart_log
 
-        coord.get_chart_data = types.MethodType(ClimateAdvisorCoordinator.get_chart_data, coord)
         coord.observations = ObservationsLive(coord)
         coord._get_indoor_temp = MagicMock(return_value=None)
 
@@ -422,7 +419,7 @@ class TestGetChartDataHistoricalTargetBand:
                 return_value=_FAKE_NOW,
             ),
         ):
-            result = coord.get_chart_data("3d", before_ts=before_ts_seconds)
+            result = coord.chart.get_chart_data("3d", before_ts=before_ts_seconds)
 
         target_band = result.get("target_band", [])
         assert len(target_band) == 1, (
@@ -460,7 +457,7 @@ class TestGetChartDataHistoricalTargetBand:
                 return_value=_FAKE_NOW,
             ),
         ):
-            result = coord.get_chart_data("24h")
+            result = coord.chart.get_chart_data("24h")
 
         target_band = result.get("target_band", [])
         # With no hourly forecast temps, _build_target_band_for() has nothing to

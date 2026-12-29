@@ -23,6 +23,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from custom_components.climate_advisor import prediction_accuracy as pa
+from custom_components.climate_advisor.chart_live import ChartLive
 from custom_components.climate_advisor.const import V4_ARCHIVE_LEADS
 from custom_components.climate_advisor.v4_archive import V4Archive, slot_key
 from tests.v4_fake_predictor import install
@@ -159,16 +160,14 @@ class TestChartCaLine:
 
     def test_the_chart_path_computes_the_swaps_from_the_zone_config(self, tmp_path, monkeypatch):
         from custom_components.climate_advisor.v4_live import V4Live  # noqa: PLC0415
-        from tests.test_chart_v4_r2 import _get_coordinator_class  # noqa: PLC0415
 
-        cls = _get_coordinator_class()
         coord = types.SimpleNamespace(
             _entry_id="zone1",
             hass=types.SimpleNamespace(config=types.SimpleNamespace(config_dir=str(tmp_path))),
             config={"sleep_indoor_temp_entity": BED, "sleep_time": "22:30", "wake_time": "07:00"},
             engine_running=lambda _e: True,
         )
-        coord._chart_ca_swaps = types.MethodType(cls._chart_ca_swaps, coord)
+        coord.chart = ChartLive(coord)
         v4 = V4Live(coord)
         v4.store = types.SimpleNamespace(v4_model={"primary": "_ca", "sensors": ["_ca"], "confidence": "ok"})
         v4.archive = _ca_archive(tmp_path)
@@ -311,11 +310,12 @@ class TestAccuracyEachEngineOnItsOwn:
         from custom_components.climate_advisor.v4_live import V4Live  # noqa: PLC0415
 
         coord = types.SimpleNamespace(
-            _read_chart_indoor_sensors=lambda: [HALL],
             config={},
             _entry_id="zone1",
             hass=types.SimpleNamespace(config=types.SimpleNamespace(config_dir=str(tmp_path))),
-            _chart_log=types.SimpleNamespace(raw_entries=lambda: []),
+            chart=types.SimpleNamespace(
+                indoor_sensors=lambda: [HALL], history=types.SimpleNamespace(raw_entries=lambda: [])
+            ),
             primary_engine_id=lambda: "v4",
             shadow_engine_id=lambda: "none",
         )

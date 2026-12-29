@@ -358,7 +358,7 @@ def test_enter_and_leave_with_the_bedroom_sensor(caplog):
     assert coord._learning_indoor_f() is None
     assert coord.swing._coasts == {}
     coord.cycles.gap.assert_called_once_with("unavailable")
-    assert coord._chart_recal_false() == [CLIMATE]
+    assert coord.chart.recal_false() == [CLIMATE]
     assert coord._thermostat_recal_status()["entity"] == SLEEP
 
     env.settle()
@@ -368,7 +368,7 @@ def test_enter_and_leave_with_the_bedroom_sensor(caplog):
     assert [e["to_entity"] for e in switch] == [SLEEP, CLIMATE]
     assert switch[1]["reason_key"] == "status.indoor_source.reason_recal_settled"
     assert coord._get_indoor_temp() == 68.0 and coord._learning_indoor_f() == 68.0
-    assert coord._chart_recal_false() is None and coord._thermostat_recal_status() is None
+    assert coord.chart.recal_false() is None and coord._thermostat_recal_status() is None
     assert len(_warnings(caplog, "Thermostat recalibration")) == 1  # the settle line is INFO
 
 

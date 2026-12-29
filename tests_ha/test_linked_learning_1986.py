@@ -27,14 +27,14 @@ async def test_a_linked_room_zone_records_its_main_zone(make_house) -> None:
         main_climate = main.config["climate_entity"]
 
         async def tick() -> list[dict]:
-            before = room._chart_log.entry_count
+            before = room.chart.log.entry_count
             room._async_thermal_sample_tick(dt_util.utcnow() + timedelta(minutes=5))
             await hass.async_block_till_done()
-            return [r for r in room._chart_log.raw_entries()[before:] if r.get("event") == "linked_zone_change"]
+            return [r for r in room.chart.log.raw_entries()[before:] if r.get("event") == "linked_zone_change"]
 
         assert await tick() == []  # not linked: no extra row, no column
         assert room._neighbour_forecast(dt_util.now()) is None
-        assert all("near_u" not in r for r in room._chart_log.raw_entries())
+        assert all("near_u" not in r for r in room.chart.log.raw_entries())
 
         room.config[LINK_MAIN] = main_entry.entry_id
         rows = await tick()
@@ -46,22 +46,22 @@ async def test_a_linked_room_zone_records_its_main_zone(make_house) -> None:
         state = hass.states.get(main_climate)
         hass.states.async_set(main_climate, state.state, {**state.attributes, "hvac_action": "heating"})
         assert [r["near_u"] for r in await tick()] == [1.0]
-        assert all("near_u" not in r for r in main._chart_log.raw_entries())
+        assert all("near_u" not in r for r in main.chart.log.raw_entries())
 
         expected = room._neighbour_forecast(dt_util.now())
         assert expected is not None
         assert expected.temp_at(dt_util.utcnow().timestamp()) is not None
         assert room.control_house_stepper() is None or room.control_house_stepper().step is not None
         # the chart the dashboard reads never gets the raw degrees F
-        assert all("near_f" not in r for r in room.get_chart_data()["state_log"])
+        assert all("near_f" not in r for r in room.chart.get_chart_data()["state_log"])
 
         # the main zone gone (deleted, or not loaded after a restart): the room carries on alone
         room.config[LINK_MAIN] = "gone"
-        assert room._read_chart_neighbour() == {}
+        assert room.chart.neighbour_columns() == {}
         assert room._neighbour_forecast(dt_util.now()) is None
         assert await tick() == []
         room.config[LINK_MAIN] = room_entry.entry_id  # a zone is never its own main zone
-        assert room._read_chart_neighbour() == {}
+        assert room.chart.neighbour_columns() == {}
     finally:
         for entry in reversed(added):
             if entry.state is ConfigEntryState.LOADED:

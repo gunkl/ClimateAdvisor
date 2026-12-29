@@ -13,6 +13,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from custom_components.climate_advisor import chart_data
 from custom_components.climate_advisor import coordinator as coord_mod
 from custom_components.climate_advisor.classification_fsm import (
     ClassificationFsmEvent,
@@ -291,9 +292,9 @@ class TestHouseStepperReachesTheGuard:
             "natural_vent_delta": 3.0, "nat_vent_hysteresis_f": 1.0, "aggressive_savings": False,
         }  # fmt: skip
         model = {"k_passive": -0.05, "confidence_k_passive": "high", "k_active_cool": -2.0}
-        with patch.object(coord_mod, "decide_ode_ceiling_guard") as guard:
+        with patch.object(chart_data, "decide_ode_ceiling_guard") as guard:
             guard.return_value = MagicMock(outcome="no_breach_predicted")
-            coord_mod._walk_forward_regime(
+            chart_data.walk_forward_regime(
                 {date(2026, 7, 13): "off"}, indoor, outdoor, band, config, "home", model, False, None, 76.0, False,
                 house_stepper=_STEP,
             )  # fmt: skip

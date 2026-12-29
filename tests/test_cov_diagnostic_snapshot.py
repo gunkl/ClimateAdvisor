@@ -60,7 +60,7 @@ class TestBuilder:
             automation_engine = None
 
             @property
-            def _chart_log(self):
+            def chart(self):
                 raise RuntimeError("chart log broken")
 
         snap = ds.build_diagnostic_snapshot(_hass({}), _Exploding())

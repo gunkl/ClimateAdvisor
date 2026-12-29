@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
+from custom_components.climate_advisor import chart_data
 from custom_components.climate_advisor.operation_timeline import (
     Actor,
     DetailedTimeline,
@@ -331,7 +332,7 @@ def _band(hours):
 
 
 def test_predicted_activity_window_and_fan_flags_are_the_plans():
-    fn = _coord_mod()._compute_predicted_activity
+    fn = chart_data.compute_predicted_activity
     regime = {e["ts"]: {"nat_vent_active": True, "hvac_mode": "off"} for e in _band(range(1, 16))}
     tl = _tl(
         _step(_at(19, 14), StepKind.WINDOWS_CLOSE, Actor.YOU),
@@ -345,7 +346,7 @@ def test_predicted_activity_window_and_fan_flags_are_the_plans():
 
 
 def test_predicted_activity_degraded_path_keeps_the_walk_and_fan_mode_on_keeps_the_fan():
-    fn = _coord_mod()._compute_predicted_activity
+    fn = chart_data.compute_predicted_activity
     regime = {e["ts"]: {"nat_vent_active": True, "hvac_mode": "off"} for e in _band(range(1, 4))}
     assert all(e["fan_active"] and e["windows_recommended"] for e in fn(_band(range(1, 4)), regime, {}))
     out = fn(_band(range(1, 4)), regime, {"fan_mode": "on"}, plan_spans=[])
@@ -533,7 +534,7 @@ def test_no_plan_yet_reads_as_none_and_builds_nothing():
     coord = _fresh_coord()
     coord._timeline_latch.timeline = None  # startup: before the first cycle
     assert coord._surface_timeline() is None
-    assert coord._read_chart_windows_planned() == {}
+    assert coord.chart._windows_planned() == {}
     assert coord.timeline_payload() is None  # the REST endpoint answers 503 "no plan yet"
     assert coord.timeline_operations_lines() == []
     coord._timeline_shadow_run.assert_not_called()
@@ -570,8 +571,8 @@ _READ_PATHS = (
     "_compute_next_action",  # Next Action card (cycle, TOU-bank card refresh)
     "_compute_next_automation_action",  # Next Automation card
     "_push_tou_bank_card_status",
-    "_read_chart_context",  # every chart log row
-    "_read_chart_windows_planned",
+    "row_context",  # every chart log row
+    "_windows_planned",
     "_surface_timeline",
     "current_hold_payload",  # GET /status, timeline
 )
@@ -589,16 +590,24 @@ def _call_graph():
     import ast
     from pathlib import Path
 
-    src = Path(_coord_mod().__file__).read_text(encoding="utf-8")
-    cls = next(n for n in ast.parse(src).body if isinstance(n, ast.ClassDef) and n.name == "ClimateAdvisorCoordinator")
     graph: dict[str, set[str]] = {}
-    for fn in cls.body:
-        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            graph[fn.name] = {
-                n.attr
-                for n in ast.walk(fn)
-                if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "self"
-            }
+    # The coordinator, and the chart part with what it asks the zone for (``self.host.x`` -> ``self._c.y``).
+    for module, names in (
+        ("coordinator.py", {"ClimateAdvisorCoordinator"}),
+        ("chart_live.py", {"ChartLive", "ChartHost"}),
+        ("v4_live.py", {"ForecastHost"}),
+        ("zone_part.py", {"ZoneHost"}),
+    ):
+        src = (Path(_coord_mod().__file__).parent / module).read_text(encoding="utf-8")
+        for cls in (n for n in ast.parse(src).body if isinstance(n, ast.ClassDef) and n.name in names):
+            for fn in cls.body:
+                if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    graph.setdefault(fn.name, set()).update(
+                        n.attr
+                        for n in ast.walk(fn)
+                        if isinstance(n, ast.Attribute)
+                        and ast.unparse(n.value) in ("self", "self.host", "self._c", "self.chart", "self._c.chart")
+                    )
     return graph
 
 

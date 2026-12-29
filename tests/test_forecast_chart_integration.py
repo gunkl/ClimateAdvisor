@@ -174,9 +174,8 @@ def _make_full_chart_coord(*, daily_forecast_full: list[dict] | None, temp_unit:
 
     chart_log = MagicMock()
     chart_log.get_entries = MagicMock(return_value=[])
-    coord._chart_log = chart_log
+    coord.chart.log = chart_log
 
-    coord.get_chart_data = types.MethodType(ClimateAdvisorCoordinator.get_chart_data, coord)
     coord._build_target_band_for = types.MethodType(ClimateAdvisorCoordinator._build_target_band_for, coord)
     coord._resolve_target_band_schedule = types.MethodType(
         ClimateAdvisorCoordinator._resolve_target_band_schedule, coord
@@ -224,7 +223,7 @@ class TestChartConsistencyAcrossAllForwardFields:
 
         now_p, as_local_p = _patched_dt_util(coord_mod)
         with now_p, as_local_p:
-            result = coord.get_chart_data("7d")
+            result = coord.chart.get_chart_data("7d")
 
         def _last_ts(entries: list[dict], key: str) -> datetime | None:
             if not entries:
@@ -283,7 +282,7 @@ class TestDayModesWiringAffectsRegimeValue:
     only synthetic day whose forecast high reaches THRESHOLD_HOT (85) — so with the
     extended forecast wired in, `_compute_day_hvac_modes()` classifies it "cool"; with
     the wiring reverted to the un-extended 48h real forecast, that date is entirely
-    absent from `_day_modes`, and `_walk_forward_regime()`'s `day_modes.get(day, "off")`
+    absent from `_day_modes`, and `walk_forward_regime()`'s `day_modes.get(day, "off")`
     default silently produces "off" instead — a stale/default value, not a real
     classification of that day's actual forecast."""
 
@@ -302,7 +301,7 @@ class TestDayModesWiringAffectsRegimeValue:
         coord = _make_full_chart_coord(daily_forecast_full=_daily_6day_forecast())
         now_p, as_local_p = _patched_dt_util(coord_mod)
         with now_p, as_local_p:
-            result_wired = coord.get_chart_data("7d")
+            result_wired = coord.chart.get_chart_data("7d")
         wired_modes = _hvac_modes_for_date(result_wired, target_date)
 
         assert wired_modes == {"cool"}, (
@@ -325,7 +324,7 @@ class TestDayModesWiringAffectsRegimeValue:
             as_local_p2,
             patch.object(coord_mod, "_compute_day_hvac_modes", side_effect=_reverted),
         ):
-            result_reverted = coord2.get_chart_data("7d")
+            result_reverted = coord2.chart.get_chart_data("7d")
         reverted_modes = _hvac_modes_for_date(result_reverted, target_date)
 
         assert wired_modes != reverted_modes, (
@@ -503,7 +502,7 @@ class TestHistoricalViewportSuppressesForecastSeries:
 
         now_p, as_local_p = _patched_dt_util(coord_mod, now=aware_now)
         with now_p, as_local_p:
-            result = coord.get_chart_data("30d", before_ts=before_ts)
+            result = coord.chart.get_chart_data("30d", before_ts=before_ts)
 
         assert result["predicted_indoor"] == []
         assert result["forecast_outdoor"] == []
@@ -528,7 +527,7 @@ class TestDailyForecastFullUnset:
 
         now_p, as_local_p = _patched_dt_util(coord_mod)
         with now_p, as_local_p:
-            result = coord.get_chart_data("7d")  # must not raise AttributeError
+            result = coord.chart.get_chart_data("7d")  # must not raise AttributeError
 
         assert "predicted_indoor" in result
         assert "forecast_outdoor" in result

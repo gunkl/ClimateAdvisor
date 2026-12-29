@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.20] — 2026-12-29
+
+### Changed
+- **#2140: The code and the developer docs no longer carry the names of the built-in Claude that was removed in 0.9.101.** AI reports go through the AI provider you choose in Home Assistant, as before. Nothing changes for you.
+
 ## [1.1.19] — 2026-12-29
 
 ### Fixed

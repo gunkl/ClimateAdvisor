@@ -88,6 +88,7 @@ def _make_coord_stub():
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
     coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
+    coord.weather.async_load = AsyncMock()  # Issue #1230: the forecast archive
     coord.cycles.persist = AsyncMock()  # Issue #1512: the open heat/cool cycle is closed and saved at unload
 
     coord._rejection_log = {}

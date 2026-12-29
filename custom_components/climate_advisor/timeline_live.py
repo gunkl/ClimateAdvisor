@@ -60,7 +60,7 @@ if TYPE_CHECKING:
     from .classifier import DayClassification
     from .coordinator import ClimateAdvisorCoordinator
     from .early_start_live import EarlyStartLive
-    from .humid_air_guard import HumidAirVerdict
+    from .humidity_facts import HumidAirVerdict
     from .time_of_use_live import TimeOfUseLive
     from .v4_live import V4Live
 

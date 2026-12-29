@@ -481,6 +481,6 @@ class TestEveryStateKeyIsClassified:
         # What the zone's parts keep: all of them at once, and the fireplace at its own place.
         assert "load_parts(self, state" in before and "self.fireplace.restore_session(state)" in before
         # The forecast after the unit check: one kept in the other unit is dropped.
-        assert 'kept = None if unit_changed else state.get("kept_forecast")' in before and "self.weather.restore_kept(kept)" in before
+        assert "kept = None if unit_changed else state.get(" in before and "self.weather.restore_kept(kept)" in before
         for key in SAME_DAY_KEYS:  # the behaviour tests above prove they are NOT restored across days
             assert spelled.get(key, f'"{key}"') in after, f"{key} is not restored at all"

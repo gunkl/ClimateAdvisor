@@ -1,7 +1,7 @@
 """What the zone says: Status, "For you", the next step, and the reasons (Issues #321, #527, #1341).
 
 Occupant view: Status says what happens now and why, "For you" what you can do for your comfort, "Next automation" what
-Climate Advisor does next. Each card answers its own question only (claude.md, Status Card Ontology).
+Climate Advisor does next. Each card answers its own question only.
 
 Read only: nothing here decides or commands anything. The other parts supply the code and values of their own sentence;
 this part owns the wording that belongs to no single feature and the rank (the first match wins). The plan's window

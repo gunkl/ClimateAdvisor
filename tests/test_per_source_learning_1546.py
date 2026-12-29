@@ -318,7 +318,7 @@ def test_model_rates_grades_and_overlays():
 
 def test_the_stepper_takes_the_planning_sources_gain_and_after_heat():
     source = type("S", (), {})()
-    source.v4.store = type("V", (), {"v4_model": _model(7.0)})()
+    source.v4 = type("P", (), {"store": type("V", (), {"v4_model": _model(7.0)})()})()
     plain = pe.control_stepper(source, {"primary_engine": "v4"})
     assert plain is not None and plain.heat_gain == 7.0 and plain.step_heat is None
     same = pe.control_stepper(source, {"primary_engine": "v4"}, gains=None, heat_tau_e=None)

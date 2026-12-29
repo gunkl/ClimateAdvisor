@@ -20,6 +20,7 @@ if "homeassistant" not in sys.modules:
 
     _install_ha_stubs()
 
+from custom_components.climate_advisor import chart_data  # noqa: E402
 from custom_components.climate_advisor.const import OCCUPANCY_AWAY  # noqa: E402
 from custom_components.climate_advisor.zone_capability import ZoneService  # noqa: E402
 from tests.test_forecast_chart_integration import (  # noqa: E402
@@ -168,3 +169,37 @@ def test_the_heating_output_row_is_written_only_when_it_moved(zone) -> None:
     zone.chart.log = SimpleNamespace(last_entry=lambda: {"heat_out": 0.2})
     zone.chart.tick_heating_output()
     zone._spawn.assert_called_once()
+
+
+# ---- a damaged history file or forecast: a row or hour without a time is skipped, the others are drawn ----
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        chart_data.extract_historical_setpoint,
+        chart_data.extract_historical_target_band,
+        chart_data.extract_historical_effective_target,
+        chart_data.extract_historical_commanded_setpoint,
+    ],
+)
+def test_a_history_row_without_a_time_is_skipped(line) -> None:
+    row = {"ts": _NOW.isoformat(), "setpoint": 72.0, "lower": 68.0, "upper": 76.0}
+    assert line([{"setpoint": 50.0, "lower": 40.0, "upper": 41.0}, row]) == line([row])
+    assert len(line([row])) == 1
+
+
+def test_a_measured_row_without_a_time_is_skipped() -> None:
+    row = {"ts": _NOW.isoformat(), "indoor": 71.0, "outdoor": 60.0}
+    outdoor, indoor = chart_data.actual_lines([{"indoor": 1.0, "outdoor": 1.0}, row], "fahrenheit")
+    assert (outdoor, indoor) == chart_data.actual_lines([row], "fahrenheit")
+    assert len(outdoor) == len(indoor) == 1
+
+
+def test_an_hour_without_a_time_is_not_drawn() -> None:
+    hour = {"ts": _NOW.isoformat(), "lower": 68.0, "upper": 76.0}
+    band = [{"lower": 1.0, "upper": 2.0}, hour]
+    activity = chart_data.compute_predicted_activity(band, {hour["ts"]: {"hvac_mode": "cool"}}, {})
+    assert [h["ts"] for h in activity] == [hour["ts"]]
+    ahead = chart_data.compute_effective_target_forward(band, activity, {hour["ts"]: "cool"}, 1.0, {})
+    assert ahead == [{"ts": hour["ts"], "target": 76.0}]

@@ -329,7 +329,7 @@ jobs:
             isolated=15
             coverage=5
             typing=10
-            ha-real (*/4)=8
+            ha-real (*/4)=10
             tz-matrix (*/7)=12
 
       - name: Every lint, unit slice, isolation, coverage, typing and timezone/unit matrix job passed
@@ -355,7 +355,7 @@ jobs:
   ha-slice:
     name: ha-real (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10  # the same slice takes 4:42 on a fast runner and 7:47 on a slow one
     env:
       CA_HA_WORKERS: "4"
       CA_HA_SHARD: "${{ matrix.shard }}/4"
@@ -422,7 +422,7 @@ jobs:
             isolated=15
             coverage=5
             typing=10
-            ha-real (*/4)=8
+            ha-real (*/4)=10
             tz-matrix (*/7)=12
 
       - name: Every real-HA slice passed
@@ -461,5 +461,5 @@ jobs:
             isolated=15
             coverage=5
             typing=10
-            ha-real (*/4)=8
+            ha-real (*/4)=10
             tz-matrix (*/7)=12

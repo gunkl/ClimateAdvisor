@@ -3,6 +3,13 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.18] — 2026-12-29
+
+### Added
+- **#2134: The indoor forecast knows the real sun.** It used one sun all year, 8 AM to 6 PM and as strong in December as in June. Now each night it learns your home with the real sunrise, sunset and sun height for your location and date, and uses them where they describe your home better. There is nothing to set, and nothing leaves your home for it.
+- **#2134: Optional: the expected sunshine.** Choose a **Sunlight Forecast Sensor** (Settings, temperature sources), and after about a week the forecast also takes clouds into account, but only if that is more accurate in your home. The documentation has a ready-made sensor.
+- **#2134: Analysis > Your house shows today's sunrise and sunset**, how sunny the rest of the day should be, and which sun the forecast uses. Expect a more accurate forecast line; heating and cooling hardly change.
+
 ## [1.1.17] — 2026-12-29
 
 ### Changed

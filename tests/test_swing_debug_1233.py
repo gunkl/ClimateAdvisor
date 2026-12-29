@@ -21,7 +21,7 @@ from tests.test_swing_hysteresis_1234 import _MODES, _past, _Rig, _settled
 
 _T0 = datetime(2026, 11, 1, 14, 0, 0, tzinfo=UTC)
 _TOOLS_DIR = Path(__file__).parent.parent / "tools"
-_COORD_LOGGER = "custom_components.climate_advisor.coordinator"
+_SWING_LOGGER = "custom_components.climate_advisor.swing_live"
 
 
 def _tool(name: str):
@@ -219,7 +219,7 @@ def test_accepted_sample_logs_one_info_line_with_zone_and_median_move(tmp_path, 
     rig.coord._entry_id = "entry_zone_a"
     sp = _sp(mode)
     _settled(rig, sp)
-    with caplog.at_level(logging.DEBUG, logger=_COORD_LOGGER):
+    with caplog.at_level(logging.DEBUG, logger=_SWING_LOGGER):
         rig.cycle(_T0, sp=sp, on_indoor=_past(mode, sp, 1.36), off_indoor=_past(mode, sp, 0.9))
     lines = [r for r in caplog.records if "Swing sample" in r.getMessage()]
     assert len(lines) == 1
@@ -236,7 +236,7 @@ def test_accepted_sample_logs_one_info_line_with_zone_and_median_move(tmp_path, 
 def test_rejected_sample_logs_one_debug_line_naming_the_reason(tmp_path, mode, reason, caplog):
     rig = _Rig(tmp_path, mode)
     rig.coord._entry_id = "entry_zone_a"
-    with caplog.at_level(logging.DEBUG, logger=_COORD_LOGGER):
+    with caplog.at_level(logging.DEBUG, logger=_SWING_LOGGER):
         _drive_reject(rig, reason)
     lines = [r for r in caplog.records if "Swing sample" in r.getMessage()]
     assert len(lines) == 1
@@ -249,7 +249,7 @@ def test_zone_falls_back_to_the_climate_entity_when_there_is_no_entry_id(tmp_pat
     rig = _Rig(tmp_path, "heat")
     sp = 69.0
     _settled(rig, sp)
-    with caplog.at_level(logging.INFO, logger=_COORD_LOGGER):
+    with caplog.at_level(logging.INFO, logger=_SWING_LOGGER):
         rig.cycle(_T0, sp=sp, on_indoor=sp - 1.4, off_indoor=sp - 0.9)
     assert any("zone=climate.test" in r.getMessage() for r in caplog.records if "Swing sample" in r.getMessage())
 
@@ -264,7 +264,7 @@ def test_hvac_observation_start_log_carries_the_zone(caplog):
     coord._entry_id = "entry_zone_a"
     with (
         patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_mock()),
-        caplog.at_level(logging.INFO, logger=_COORD_LOGGER),
+        caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.coordinator"),
     ):
         asyncio.run(coord._start_hvac_observation("heat"))
     starts = [r.getMessage() for r in caplog.records if "HVAC observation started" in r.getMessage()]
@@ -614,7 +614,7 @@ def test_a_commanded_stop_reported_in_a_later_event_starts_no_coast(tmp_path, mo
     rig.fire(t + timedelta(seconds=20), action="idle", indoor=_past(mode, sp, 0.9))  # the stop, one event later
     rig.fire(t + timedelta(minutes=4), indoor=_past(mode, sp, 0.3))
     rig.fire(t + timedelta(minutes=40), indoor=_past(mode, sp, 0.5))  # past the bound: a window would close here
-    assert not (rig.coord._coast_candidates or {})
+    assert not (rig.coord.swing._coasts or {})
     assert rig.model()[f"observation_count_coast_{mode}"] == 0
 
 
@@ -756,12 +756,19 @@ def test_coast_persistence_does_not_delay_the_swing_on_edge(tmp_path):
     rig._indoor = _past("heat", sp, 1.4)
 
     async def both():
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.swing_live.dt_util", mock_dt),
+        ):
             mock_dt.now.side_effect = [on_t, on_t, on_t + timedelta(minutes=8)] + [on_t + timedelta(minutes=8)] * 50
-            t1 = asyncio.create_task(rig.coord._track_swing_edges(*ev("idle", "heating", rig._indoor).data.values()))
+            t1 = asyncio.create_task(
+                rig.coord.swing.async_note_edges(*ev("idle", "heating", rig._indoor).data.values())
+            )
             await asyncio.sleep(0)
             rig._indoor = _past("heat", sp, 0.9)
-            t2 = asyncio.create_task(rig.coord._track_swing_edges(*ev("heating", "idle", rig._indoor).data.values()))
+            t2 = asyncio.create_task(
+                rig.coord.swing.async_note_edges(*ev("heating", "idle", rig._indoor).data.values())
+            )
             await asyncio.gather(t1, t2)
 
     before = len(_cache(rig)["swing_heat_audit"])

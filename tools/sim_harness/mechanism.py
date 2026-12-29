@@ -10,7 +10,7 @@ Sources (all read-only):
 
 * command service / target / mode / origin  <- the journal ``Command`` (``promise_journal.Command``)
 * cause                                     <- ``Command.cause``, which production fills from the engine's
-                                               ``_mode_change_reason`` (``coordinator._promise_observe_command``)
+                                               ``_mode_change_reason`` (``coordinator.watch.observe_command``)
 * command reason                            <- the ``reason`` label of the ``thermostat_mode_set`` event CA
                                                emitted for that command (``AutomationEngine._emit_thermostat_mode_set``)
 * episode kind / source / grace seconds     <- the derived ``Episode`` and the ``Mark`` attrs (``grace_started``

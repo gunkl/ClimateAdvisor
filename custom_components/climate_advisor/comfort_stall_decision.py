@@ -9,8 +9,8 @@ active in the needed direction** (heat when below the band, cool when above) -- 
 signature all those failures share and which a thermostat that is merely slow never produces.
 
 Stateless per call, like ``confirmed_transition.py`` whose ``resolve_candidate_since`` /
-``is_confirmed`` it reuses for the clock.  The shell (``coordinator.py``
-``_update_comfort_stall``) owns the clock state, the announcement/reminder bookkeeping and the
+``is_confirmed`` it reuses for the clock.  The shell
+(``comfort_stall_live.ComfortStallLive.check``) owns the clock state, the announcement/reminder bookkeeping and the
 side effects.  An exclusion resets the clock (the sustain period restarts when the exclusion
 ends) -- except a mode-not-obeyed episode, which the shell handles itself by suppressing the
 announcement while keeping this clock running.

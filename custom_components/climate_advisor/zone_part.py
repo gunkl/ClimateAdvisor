@@ -41,6 +41,7 @@ if TYPE_CHECKING:
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
     from .source_learning_live import SourceLearningLive
+    from .zone_capability import ZoneService
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -100,14 +101,6 @@ class ZoneHost:
         """What log lines call the zone."""
         return self._c._zone_log_id()
 
-    def friendly_name(self, entity_id: str | None) -> str:
-        """What Home Assistant calls an entity, for logs and Activity; its id when it has no name."""
-        return self._c._indoor_friendly_name(entity_id)
-
-    def indoor_reading(self) -> IndoorTempReading:
-        """The room temperature with the sensor it comes from and why."""
-        return self._c._get_indoor_temp_with_provenance()
-
     @property
     def thermostat_device_sensors(self) -> tuple[str, ...]:
         """The temperature sensors on the thermostat's own device, as last looked up."""
@@ -125,6 +118,14 @@ class ZoneHost:
         self._c._flush_hvac_runtime()
         record = self._c._today_record
         return record.hvac_runtime_minutes if record else 0.0
+
+    def friendly_name(self, entity_id: str | None) -> str:
+        """What Home Assistant calls an entity, for logs and Activity; its id when it has no name."""
+        return self._c._indoor_friendly_name(entity_id)
+
+    def indoor_reading(self) -> IndoorTempReading:
+        """The room temperature with the sensor it comes from and why."""
+        return self._c._get_indoor_temp_with_provenance()
 
     def main_sensor_f(self) -> float | None:
         """The main sensor's own reading, never the bedroom sensor's."""
@@ -170,6 +171,12 @@ class ZoneHost:
     def thresholds(self) -> dict[str, Any]:
         """The Heat and Cool Threshold in force."""
         return active_thresholds_for(self._c)
+
+    def zone_service(self) -> ZoneService:
+        """Which of heating and cooling the zone can run and defends now."""
+        from .coordinator import _zone_service_of
+
+        return _zone_service_of(self._c)
 
     # ---- the zone's thermostats (docs/zone-parts-spec.md) ----
 
@@ -357,9 +364,12 @@ class ZoneHost:
         """The zone was unloaded, or Home Assistant is stopping: nothing new may begin."""
         return _latched(self._c)
 
-    def notify(self, title: i18n.Msg, message: i18n.Msg, kind: str) -> None:
-        """Tell the user, through the notification settings for ``kind``."""
-        self._c._notify_in_background(title, message, kind)
+    def notify(self, title: i18n.Msg, message: i18n.Msg, kind: str, *, email: bool = True) -> None:
+        """Tell the user, through the notification settings for ``kind``. ``email=False``: never by email."""
+        if email:
+            self._c._notify_in_background(title, message, kind)
+        else:
+            self._c._notify_in_background(title, message, kind, email=False)
 
     async def apply_away_choice(self) -> None:
         """Plan the temperatures and the thermostats again for the "When away" choice in force."""
@@ -418,7 +428,7 @@ class ZoneHost:
 
     def drop_coast_windows(self) -> list[str]:
         """Forget the overshoot being measured after a run; the modes that had one, for the log."""
-        return self._c._drop_coast_windows()
+        return self._c.swing.drop_coasts()
 
     def spawn(self, coro: Coroutine[Any, Any, Any], *, background: bool = False) -> asyncio.Task[Any]:
         """Run ``coro`` as a task of the zone. ``background``: cancelled on unload instead of awaited."""

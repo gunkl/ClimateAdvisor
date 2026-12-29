@@ -61,7 +61,7 @@ def _record_events(house) -> list:
 
 
 def _window(house):
-    return house.coordinator._promise_journal.window(dt_util.now())
+    return house.coordinator.watch._journal.window(dt_util.now())
 
 
 async def _house(make_house, fan: str, caplog, **overrides):

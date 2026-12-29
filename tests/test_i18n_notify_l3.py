@@ -491,7 +491,7 @@ class TestCoordinatorShells:
         )
         ae._hvac_cmd_fail_announced = None
         coord.automation_engine = ae
-        coord._stall_status = None
+        coord.comfort_stall._status = None
         state = MagicMock()
         state.state = "off"
         coord.hass.states.get = lambda _e: state

@@ -24,6 +24,7 @@ from custom_components.climate_advisor import automation as automation_module
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 from custom_components.climate_advisor.diagnostic_snapshot import REDACTED, recent_hvac_events, redact_sensitive
 from custom_components.climate_advisor.diagnostic_snapshot import _build_last_command as build_last_command
+from custom_components.climate_advisor.watch_live import WatchLive
 from tests.test_heat_cool_override import (
     _NOW_BASE,
     _PATCH_CALLBACK,
@@ -146,10 +147,7 @@ class TestSetpointWriteOutcomeIsRecorded:
         coord = MagicMock()
         coord.automation_engine = engine
         coord.hass.states.get.side_effect = lambda eid: engine.hass.states.get(eid)
-        coord._thermostat_incident_context = types.MethodType(
-            ClimateAdvisorCoordinator._thermostat_incident_context, coord
-        )
-        return coord._thermostat_incident_context()
+        return WatchLive(coord)._thermostat_context()
 
     def test_setpoint_raise_while_already_in_heat_reports_failed_not_sent(self):
         engine = _engine("heat")  # already in the commanded mode: only the setpoint call runs

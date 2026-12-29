@@ -107,9 +107,12 @@ def _one_history(mode: str, seed: int, sensor: bool):
     def tick(at, value):
         nonlocal last_tick
         rig._indoor = value
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.swing_live.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = at
-            rig.coord._coast_feed(at)
+            rig.coord.swing.feed_coast(at)
         sens.append(f"{at.isoformat()} | {value} | x=1")
         last_tick = at
 

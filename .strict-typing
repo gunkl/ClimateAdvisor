@@ -33,6 +33,7 @@ custom_components.climate_advisor.comfort_family_fsm
 custom_components.climate_advisor.comfort_period_runtime
 custom_components.climate_advisor.comfort_periods
 custom_components.climate_advisor.comfort_stall_decision
+custom_components.climate_advisor.comfort_stall_live
 custom_components.climate_advisor.config_flow
 custom_components.climate_advisor.confirmed_transition
 custom_components.climate_advisor.const
@@ -171,6 +172,7 @@ custom_components.climate_advisor.status_text
 custom_components.climate_advisor.storage_paths
 custom_components.climate_advisor.store_json
 custom_components.climate_advisor.swing
+custom_components.climate_advisor.swing_live
 custom_components.climate_advisor.switch
 custom_components.climate_advisor.temperature
 custom_components.climate_advisor.temperature_settings
@@ -187,6 +189,7 @@ custom_components.climate_advisor.v4_archive
 custom_components.climate_advisor.v4_shadow
 custom_components.climate_advisor.ventilation
 custom_components.climate_advisor.ventilation_signal
+custom_components.climate_advisor.watch_live
 custom_components.climate_advisor.week_schedule
 custom_components.climate_advisor.whf_safety_decision
 custom_components.climate_advisor.whf_signal

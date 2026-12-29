@@ -64,7 +64,7 @@ async def test_the_vacation_band_is_judged_against_the_thermostat_not_the_bedroo
     assert co._resolve_active_comfort_band() == (60.0, 82.0)
     assert co._get_indoor_temp() == pytest.approx(59.0)  # not the bedroom's 57.4
     co._event_log[:] = [e for e in co._event_log if e.get("type") != "incident_detected"]
-    co._detect_and_emit_incidents()
+    co.watch.detect_incidents()
     assert _comfort_incidents(co) == []
     await co.async_refresh()
     assert co.data["sleep_indoor_sensor_active"] is False
@@ -76,7 +76,7 @@ async def test_a_real_shortfall_on_the_thermostat_still_raises_the_incident(make
     co = house.coordinator
     house.set_indoor(58.0)  # past the 1.5 F swing below the 60 F vacation floor
     co._event_log[:] = [e for e in co._event_log if e.get("type") != "incident_detected"]
-    co._detect_and_emit_incidents()
+    co.watch.detect_incidents()
     (incident,) = _comfort_incidents(co)
     assert incident["incident_class"] == "comfort_undertemp"
     assert incident["indoor_f"] == pytest.approx(58.0) and incident["indoor_primary_f"] == pytest.approx(58.0)

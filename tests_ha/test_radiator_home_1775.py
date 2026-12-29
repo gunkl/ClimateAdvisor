@@ -376,7 +376,7 @@ async def test_the_slow_first_hour_of_a_call_for_heat_raises_no_alarm(radiator_h
         if started is not None and i - started == 30:
             at_30 = sim._current_temp
         if i % 15 == 14:
-            window = coord._promise_journal.window(dt_util.now())
+            window = coord.watch._journal.window(dt_util.now())
             hits.update(f"P{spec.code}" for spec in PROMISES for _ in spec.check(window, PromiseConfig()))
     assert started is not None and started < 20, "the call for heat never started"
     assert at_start is not None and at_30 is not None and emitter_15 is not None
@@ -393,7 +393,7 @@ async def test_the_slow_first_hour_of_a_call_for_heat_raises_no_alarm(radiator_h
     ], kinds
     assert coord._compute_hvac_control_issues() == []
     assert not coord.recalibration.watch.active and coord.recalibration.watch.count == 0
-    assert coord._stall_last_push is None
+    assert coord.comfort_stall._last_push is None
     assert not ir.async_get(house.hass).issues, list(ir.async_get(house.hass).issues)
     assert house.notifications == []
     assert hits == set(), hits

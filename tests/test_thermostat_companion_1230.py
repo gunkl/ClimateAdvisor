@@ -410,14 +410,14 @@ def test_swing_resolution_and_primary_entity_follow_the_companion():
         patch("custom_components.climate_advisor.indoor_temp.dt_util.utcnow", return_value=NOW),
     ):
         assert coord._primary_indoor_entity() == COMP
-        assert coord._swing_reading_resolution_f() == 0.0
+        assert coord.swing._reading_resolution_f() == 0.0
     off = _coordinator(states, CompanionSensors((COMP,)), source="climate_fallback", setting="off", sleep_on=False)
     with (
         patch("custom_components.climate_advisor.coordinator._in_sleep_window", return_value=False),
         patch("custom_components.climate_advisor.indoor_temp.dt_util.utcnow", return_value=NOW),
     ):
         assert off._primary_indoor_entity() == CLIMATE
-        assert off._swing_reading_resolution_f() == 1.0
+        assert off.swing._reading_resolution_f() == 1.0
 
 
 # ---------------------------------------------------------------------------

@@ -202,7 +202,7 @@ def _control_issues(requested: str, live: str | None, *, failed: str | None = No
     ae._hvac_cmd_fail_mode = failed
     ae._hvac_cmd_fail_since = now - datetime.timedelta(minutes=30)
     coord.automation_engine = ae
-    coord._stall_status = None
+    coord.comfort_stall._status = None
     coord.hass.states.get = lambda _e: SimpleNamespace(state=live)
     return mod.ClimateAdvisorCoordinator._compute_hvac_control_issues(coord)
 
@@ -249,7 +249,7 @@ class TestStallDiag:
     @pytest.mark.parametrize("mode", ["heat", "cool", "heat_cool", "off", "unknown"])
     @pytest.mark.parametrize("action", ["idle", "off", "fan", "heating", "cooling", "drying"])
     def test_stall_diag_message_words(self, mode, action):
-        # The coordinator builds the diag from the live state with these helpers (coordinator.py, stall alert).
+        # The coordinator builds the diag from the live state with these helpers (comfort_stall_live.py).
         msg = i18n.Msg("notify.stall_diag", mode=hvac_mode_word(mode), action=hvac_action_word(action))
         assert i18n.render_en(msg) == f"thermostat mode {mode}, action {action}"
         for lang in OTHER:
@@ -258,7 +258,7 @@ class TestStallDiag:
             _assert_word_not_code(text, lang, f"common.hvac_action.{action}", action)
 
     def test_coordinator_uses_the_word_helpers_for_the_stall_diag(self):
-        src = (Path(i18n.__file__).parent / "coordinator.py").read_text(encoding="utf-8")
+        src = (Path(i18n.__file__).parent / "comfort_stall_live.py").read_text(encoding="utf-8")
         assert 'i18n.Msg("notify.stall_diag", mode=hvac_mode_word(mode_txt), action=hvac_action_word(action))' in src
 
 

@@ -792,9 +792,14 @@
       },
       "ai_settings": {
         "title": "AI 설정",
-        "description": "이 설정은 모든 구역에 적용됩니다.\n\nHome Assistant의 AI 통합구성요소 중 하나에서 AI 작업 엔티티를 선택하거나, 비워 두면 Home Assistant가 선호하는 엔티티를 사용합니다.\n\nAI 제공자는 최소 16k 토큰의 컨텍스트 창과 최소 8192 토큰의 출력 한도가 필요하며, 추론은 보통으로 설정해야 합니다.",
+        "description": "These settings apply to all zones.\n\nChoose Home Assistant AI Task to use an AI integration in Home Assistant, or the direct OpenAI-compatible endpoint to call a local server (Splash, Ollama, LM Studio) directly, with no conversation/AI integration needed.\n\nWith an AI Task entity, choose one from any AI integration in Home Assistant, or leave it empty to use Home Assistant's preferred one. The AI provider needs a context window of at least 16k tokens and an output limit of at least 8192 tokens, with reasoning set to medium.",
         "data": {
           "ai_enabled": "AI 기능 사용",
+          "ai_backend": "AI Backend",
+          "ai_endpoint_url": "Direct Endpoint Base URL",
+          "ai_endpoint_model": "Direct Endpoint Model",
+          "ai_endpoint_api_key": "Direct Endpoint API Key",
+          "ai_endpoint_max_tokens": "Direct Endpoint Max Tokens",
           "ai_task_entity": "AI 작업 엔티티",
           "ai_auto_requests_per_day": "하루 자동 요청 수",
           "ai_manual_requests_per_day": "하루 수동 요청 수",
@@ -803,6 +808,11 @@
         },
         "data_description": {
           "ai_enabled": "모든 AI 기반 기능의 마스터 스위치입니다. 끄면 Climate Advisor는 내장된 코드 로직만 사용합니다.",
+          "ai_backend": "How AI requests are sent: through a Home Assistant AI Task entity, or directly to an OpenAI-compatible local server.",
+          "ai_endpoint_url": "Base URL of the OpenAI-compatible server, ending in /v1 (e.g. http://10.0.0.133:8000/v1). Used only with the direct endpoint backend.",
+          "ai_endpoint_model": "The model id on the direct endpoint (as listed by its /v1/models). Used only with the direct endpoint backend.",
+          "ai_endpoint_api_key": "Optional key sent as a Bearer token. Leave empty for local servers that need no key. Used only with the direct endpoint backend.",
+          "ai_endpoint_max_tokens": "Maximum tokens per direct-endpoint reply. Reasoning models spend tokens thinking before answering, so keep this high (8192). Used only with the direct endpoint backend.",
           "ai_task_entity": "사용할 AI 작업 엔티티입니다. 비워 두면 Home Assistant가 선호하는 AI 작업 엔티티를 사용합니다.",
           "ai_auto_requests_per_day": "하루 자동 AI 요청의 최대 횟수입니다 (자정에 초기화).",
           "ai_manual_requests_per_day": "하루 사용자 실행 AI 요청의 최대 횟수입니다 (자정에 초기화).",
@@ -888,7 +898,13 @@
       "away_off_safety_cool_blank_warning": "외출 중 꺼짐으로 설정된 온도조절기가 있고 최고 안전 온도가 비어 있어 대신 휴가 냉방 온도로 유지됩니다. 더 절약하려면 최고 안전 온도를 설정하세요. 그대로 사용하려면 다시 제출하세요.",
       "away_full_off_warning": "완전히 꺼짐: 집에 아무도 없는 동안 Climate Advisor는 이 온도조절기를 예비용으로도, 안전 온도를 벗어나도 켜지 않습니다. 겨울에는 배관이 얼고 여름에는 집이 과열될 수 있습니다. 그대로 사용하려면 다시 제출하세요.",
       "away_restart_warning": "꺼짐, 안전 온도를 벗어나면 다시 켜짐: 집에 아무도 없는 동안 이 온도조절기는 Home Assistant만 다시 켤 수 있습니다. Home Assistant나 Wi-Fi가 멈추면 집이 동결이나 과열로부터 보호되지 않습니다. 그대로 사용하려면 다시 제출하세요.",
-      "schedule_on_arrival_choose": "이 기간 중에 누군가 집에 오면 어떻게 할지 선택한 후 다시 제출하세요."
+      "schedule_on_arrival_choose": "이 기간 중에 누군가 집에 오면 어떻게 할지 선택한 후 다시 제출하세요.",
+      "ai_endpoint_missing": "The direct endpoint needs both a base URL and a model.",
+      "ai_endpoint_unreachable": "The direct endpoint did not answer. Check the base URL and that the server is running.",
+      "ai_endpoint_auth_failed": "The direct endpoint refused the API key (HTTP 401). Check the key, or leave it empty.",
+      "ai_endpoint_model_not_found": "The direct endpoint does not list this model. Check the model name against its /v1/models list.",
+      "ai_endpoint_http_error": "The direct endpoint answered with an error. Check the base URL and model.",
+      "ai_endpoint_empty_reply": "The direct endpoint answered but with no text. Try a higher max tokens value."
     }
   },
   "issues": {
@@ -1551,6 +1567,12 @@
       "options": {
         "same_times": "매일 같은 시간",
         "ha_schedule": "Home Assistant 일정"
+      }
+    },
+    "ai_backend": {
+      "options": {
+        "ha_ai_task": "Home Assistant AI Task",
+        "openai_compatible": "Direct OpenAI-compatible endpoint (local server)"
       }
     }
   },

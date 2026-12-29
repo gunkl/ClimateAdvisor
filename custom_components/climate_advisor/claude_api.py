@@ -19,8 +19,12 @@ from datetime import date
 from typing import Any
 
 from .const import (
+    AI_BACKEND_OPENAI_COMPATIBLE,
+    AI_BACKENDS,
     AI_CIRCUIT_BREAKER_COOLDOWN_SECONDS,
     AI_CIRCUIT_BREAKER_THRESHOLD,
+    AI_ENDPOINT_PING_MAX_TOKENS,
+    AI_ENDPOINT_TIMEOUT_SECONDS,
     AI_ERROR_CONTEXT_LIMIT,
     AI_ERROR_NO_ENTITY,
     AI_ERROR_OUTPUT_LIMIT,
@@ -29,12 +33,19 @@ from .const import (
     AI_TASK_NAME,
     AI_TASK_TIMEOUT_SECONDS,
     CONF_AI_AUTO_REQUESTS_PER_DAY,
+    CONF_AI_BACKEND,
     CONF_AI_ENABLED,
+    CONF_AI_ENDPOINT_API_KEY,
+    CONF_AI_ENDPOINT_MAX_TOKENS,
+    CONF_AI_ENDPOINT_MODEL,
+    CONF_AI_ENDPOINT_URL,
     CONF_AI_INVESTIGATOR_ENABLED,
     CONF_AI_INVESTIGATOR_RPD,
     CONF_AI_MANUAL_REQUESTS_PER_DAY,
     CONF_AI_TASK_ENTITY,
     DEFAULT_AI_AUTO_REQUESTS_PER_DAY,
+    DEFAULT_AI_BACKEND,
+    DEFAULT_AI_ENDPOINT_MAX_TOKENS,
     DEFAULT_AI_INVESTIGATOR_ENABLED,
     DEFAULT_AI_INVESTIGATOR_RPD,
     DEFAULT_AI_MANUAL_REQUESTS_PER_DAY,
@@ -199,6 +210,112 @@ async def _async_ai_task_generate(hass: Any, *, entity_id: str | None, instructi
     )
 
 
+def endpoint_chat_url(base_url: str) -> str:
+    """``{base}/chat/completions`` for a base URL given with or without a trailing ``/v1`` slash."""
+    return base_url.strip().rstrip("/") + "/chat/completions"
+
+
+def endpoint_models_url(base_url: str) -> str:
+    """``{base}/models`` for a base URL given with or without a trailing slash."""
+    return base_url.strip().rstrip("/") + "/models"
+
+
+def _endpoint_headers(api_key: str) -> dict[str, str]:
+    """Auth only when a key is set; local servers (Splash/Ollama/LM Studio) usually need none."""
+    return {"Authorization": f"Bearer {api_key}"} if api_key else {}
+
+
+def _extract_choice_text(payload: Any) -> tuple[str, bool]:
+    """``(text, reasoning_only)`` from a chat-completions reply.
+
+    ``content`` wins. A reasoning model may spend its whole budget thinking and return only
+    ``reasoning_content`` (or an empty ``content``); fall back to it so the reply is not lost,
+    and report that case so the caller can tell a reasoning-only reply from a normal one.
+    """
+    try:
+        message = payload["choices"][0]["message"]
+    except KeyError, IndexError, TypeError:
+        return "", False
+    if not isinstance(message, dict):
+        return "", False
+    content = message.get("content")
+    if isinstance(content, str) and content.strip():
+        return content, False
+    reasoning = message.get("reasoning_content")
+    if isinstance(reasoning, str) and reasoning.strip():
+        return reasoning, True
+    return "", False
+
+
+def _endpoint_error_text(payload: Any) -> str:
+    """The ``error.message`` of a chat-completions reply, or "" when there is none."""
+    try:
+        error = payload["error"]
+    except KeyError, TypeError:
+        return ""
+    if isinstance(error, dict) and isinstance(error.get("message"), str):
+        return error["message"]
+    return ""
+
+
+def _client_timeout(seconds: float) -> Any:
+    """``aiohttp.ClientTimeout(total=seconds)``, or None when aiohttp is not installed (stub tier)."""
+    try:
+        import aiohttp  # noqa: PLC0415
+
+        return aiohttp.ClientTimeout(total=seconds)
+    except ImportError:
+        return None
+
+
+async def async_validate_openai_endpoint(
+    hass: Any, *, base_url: str, model: str, api_key: str = ""
+) -> tuple[bool, str]:
+    """Check a direct endpoint from the config flow: ``(ok, error_key)``.
+
+    GET ``{base}/models`` first; when the model is listed, done. When the listing is
+    unreadable or omits the model, fall back to a tiny chat ping so servers without a
+    usable ``/models`` still validate. Never raises.
+    """
+    if not base_url.strip() or not model.strip():
+        return False, "ai_endpoint_missing"
+    try:
+        from homeassistant.helpers.aiohttp_client import async_get_clientsession  # noqa: PLC0415
+    except ImportError:
+        return False, "ai_endpoint_unreachable"
+    session = async_get_clientsession(hass)
+    headers = _endpoint_headers(api_key)
+    try:
+        async with asyncio.timeout(AI_ENDPOINT_TIMEOUT_SECONDS):
+            async with session.get(endpoint_models_url(base_url), headers=headers, timeout=_client_timeout(15)) as resp:
+                if resp.status == 200:
+                    payload = await resp.json()
+                    ids = {entry.get("id") for entry in payload.get("data", []) if isinstance(entry, dict)}
+                    if model in ids:
+                        return True, ""
+                    if ids:
+                        return False, "ai_endpoint_model_not_found"
+                elif resp.status == 401:
+                    return False, "ai_endpoint_auth_failed"
+            async with session.post(
+                endpoint_chat_url(base_url),
+                headers=headers,
+                json={
+                    "model": model,
+                    "messages": [{"role": "user", "content": "Reply with the word ok."}],
+                    "max_tokens": AI_ENDPOINT_PING_MAX_TOKENS,
+                },
+                timeout=_client_timeout(15),
+            ) as resp:
+                if resp.status != 200:
+                    return False, "ai_endpoint_http_error"
+                text, _ = _extract_choice_text(await resp.json())
+                return (bool(text.strip()), "" if text.strip() else "ai_endpoint_empty_reply")
+    except Exception:  # noqa: BLE001 - any transport failure is "unreachable" to the occupant
+        _LOGGER.info("Direct endpoint validation: no answer from %s", endpoint_models_url(base_url))
+        return False, "ai_endpoint_unreachable"
+
+
 @dataclass
 class _CircuitBreaker:
     """Simple circuit breaker for provider resilience."""
@@ -253,6 +370,38 @@ class ClaudeAPIClient:
         """The chosen AI Task entity, or "" for Home Assistant's preferred one."""
         return str(self._config.get(CONF_AI_TASK_ENTITY) or "")
 
+    @property
+    def ai_backend(self) -> str:
+        """The configured backend: ``ha_ai_task`` (default, also for missing/unknown) or ``openai_compatible``."""
+        backend = self._config.get(CONF_AI_BACKEND)
+        return str(backend) if backend in AI_BACKENDS else DEFAULT_AI_BACKEND
+
+    @property
+    def endpoint_url(self) -> str:
+        return str(self._config.get(CONF_AI_ENDPOINT_URL) or "").strip()
+
+    @property
+    def endpoint_model(self) -> str:
+        return str(self._config.get(CONF_AI_ENDPOINT_MODEL) or "").strip()
+
+    @property
+    def endpoint_api_key(self) -> str:
+        return str(self._config.get(CONF_AI_ENDPOINT_API_KEY) or "").strip()
+
+    @property
+    def endpoint_max_tokens(self) -> int:
+        try:
+            value = int(self._config.get(CONF_AI_ENDPOINT_MAX_TOKENS, DEFAULT_AI_ENDPOINT_MAX_TOKENS))
+        except TypeError, ValueError:
+            return DEFAULT_AI_ENDPOINT_MAX_TOKENS
+        return value if value > 0 else DEFAULT_AI_ENDPOINT_MAX_TOKENS
+
+    async def _async_dispatch_call(self, system_prompt: str, user_message: str) -> ClaudeResponse:
+        """One AI request on the configured backend, through the same guards as the ai_task path."""
+        if self.ai_backend == AI_BACKEND_OPENAI_COMPATIBLE:
+            return await self._async_endpoint_call(system_prompt, user_message)
+        return await self._async_ai_task_call(system_prompt, user_message)
+
     async def async_request(
         self,
         system_prompt: str,
@@ -288,7 +437,7 @@ class ClaudeAPIClient:
                 success=False, content="", latency_ms=0.0, error="Rate limit exceeded", rate_limited=True
             )
 
-        response = await self._async_ai_task_call(system_prompt, user_message)
+        response = await self._async_dispatch_call(system_prompt, user_message)
         if response.success:
             self._record_success(triggered_by)
         else:
@@ -407,6 +556,98 @@ class ClaudeAPIClient:
             latency_ms=latency_ms,
         )
 
+    async def _async_endpoint_call(self, system_prompt: str, user_message: str) -> ClaudeResponse:
+        """One direct OpenAI-compatible request (Splash/Ollama/LM Studio). Never raises.
+
+        Uses HA's shared aiohttp session, so the request leaves with the rest of HA's
+        HTTP traffic. The reply's ``choices[0].message.content`` is the answer; a
+        reasoning model that spent its budget thinking returns only
+        ``reasoning_content``, which is used instead (and logged). Auth is sent only
+        when a key is configured.
+        """
+        start_time = time.monotonic()
+        skill_name = self._extract_skill_name(system_prompt)
+
+        def _failure(error: str, code: str = AI_ERROR_PROVIDER) -> ClaudeResponse:
+            return ClaudeResponse(
+                success=False,
+                content="",
+                latency_ms=(time.monotonic() - start_time) * 1000.0,
+                error=error,
+                error_code=code,
+            )
+
+        if self.hass is None:
+            return _failure("Direct endpoint client is not attached to Home Assistant")
+        if not self.endpoint_url or not self.endpoint_model:
+            return _failure("Direct endpoint is not configured (base URL and model are required)")
+
+        _LOGGER.debug(
+            "Direct endpoint request: skill=%s model=%s url=%s max_tokens=%d",
+            skill_name,
+            self.endpoint_model,
+            endpoint_chat_url(self.endpoint_url),
+            self.endpoint_max_tokens,
+        )
+        try:
+            from homeassistant.helpers.aiohttp_client import async_get_clientsession  # noqa: PLC0415
+
+            async with asyncio.timeout(AI_ENDPOINT_TIMEOUT_SECONDS):
+                async with async_get_clientsession(self.hass).post(
+                    endpoint_chat_url(self.endpoint_url),
+                    headers=_endpoint_headers(self.endpoint_api_key),
+                    json={
+                        "model": self.endpoint_model,
+                        "messages": [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": user_message},
+                        ],
+                        "max_tokens": self.endpoint_max_tokens,
+                    },
+                    timeout=_client_timeout(AI_ENDPOINT_TIMEOUT_SECONDS),
+                ) as resp:
+                    status = resp.status
+                    payload = await resp.json() if status == 200 else None
+        except TimeoutError:
+            _LOGGER.warning("Direct endpoint timed out: skill=%s model=%s", skill_name, self.endpoint_model)
+            return _failure(f"Direct endpoint timed out after {AI_ENDPOINT_TIMEOUT_SECONDS} s")
+        except Exception as exc:  # noqa: BLE001 - transport / JSON failures go to the breaker
+            _LOGGER.warning(
+                "Direct endpoint request failed: skill=%s model=%s error=%s",
+                skill_name,
+                self.endpoint_model,
+                sanitize_provider_error(exc),
+            )
+            return _failure(f"Direct endpoint error: {sanitize_provider_error(exc)}")
+
+        if status != 200:
+            _LOGGER.warning("Direct endpoint HTTP %s: skill=%s model=%s", status, skill_name, self.endpoint_model)
+            return _failure(f"Direct endpoint returned HTTP {status}")
+        text, reasoning_only = _extract_choice_text(payload)
+        if not text.strip():
+            detail = _endpoint_error_text(payload)
+            _LOGGER.warning(
+                "Direct endpoint returned an empty reply: skill=%s model=%s", skill_name, self.endpoint_model
+            )
+            return _failure(f"Direct endpoint returned an empty reply{': ' + detail if detail else ''}")
+        if reasoning_only:
+            _LOGGER.warning(
+                "Direct endpoint reply had no content, only reasoning: skill=%s model=%s",
+                skill_name,
+                self.endpoint_model,
+            )
+        _LOGGER.debug(
+            "Direct endpoint response finished: skill=%s chars=%d latency_ms=%.0f",
+            skill_name,
+            len(text),
+            (time.monotonic() - start_time) * 1000.0,
+        )
+        return ClaudeResponse(
+            success=True,
+            content=text,
+            latency_ms=(time.monotonic() - start_time) * 1000.0,
+        )
+
     async def async_request_streaming(
         self,
         system_prompt: str,
@@ -437,10 +678,10 @@ class ClaudeAPIClient:
         if not self._check_rate_limit(triggered_by):
             raise RuntimeError("Rate limit exceeded")
 
-        response = await self._async_ai_task_call(system_prompt, user_message)
+        response = await self._async_dispatch_call(system_prompt, user_message)
         if not response.success:
             self._record_failure()
-            raise AIProviderError(response.error or "AI Task request failed", response.error_code)
+            raise AIProviderError(response.error or "AI request failed", response.error_code)
         yield {"type": "text", "text": response.content}
         self._record_success(triggered_by)
         self._record_history(system_prompt, response.latency_ms, True, None)
@@ -466,6 +707,8 @@ class ClaudeAPIClient:
             "total_requests": self._total_requests,
             "last_request_time": self._last_request_time,
             "ai_task_entity": self.ai_task_entity,
+            "ai_backend": self.ai_backend,
+            "endpoint_model": self.endpoint_model if self.ai_backend == AI_BACKEND_OPENAI_COMPATIBLE else "",
             "circuit_breaker_state": self._circuit_breaker.state,
             "auto_requests_today": self._rate_counters.auto_requests_today,
             "manual_requests_today": self._rate_counters.manual_requests_today,

@@ -792,9 +792,14 @@
       },
       "ai_settings": {
         "title": "Yapay zekâ ayarları",
-        "description": "Bu ayarlar tüm bölgeler için geçerlidir.\n\nHome Assistant'taki herhangi bir yapay zekâ entegrasyonundan bir Yapay Zekâ Görevi varlığı seçin ya da Home Assistant'ın tercih ettiği varlığı kullanmak için boş bırakın.\n\nYapay zekâ sağlayıcısının en az 16k token bağlam penceresine ve en az 8192 token çıktı sınırına ihtiyacı vardır; akıl yürütme orta olarak ayarlanmalıdır.",
+        "description": "These settings apply to all zones.\n\nChoose Home Assistant AI Task to use an AI integration in Home Assistant, or the direct OpenAI-compatible endpoint to call a local server (Splash, Ollama, LM Studio) directly, with no conversation/AI integration needed.\n\nWith an AI Task entity, choose one from any AI integration in Home Assistant, or leave it empty to use Home Assistant's preferred one. The AI provider needs a context window of at least 16k tokens and an output limit of at least 8192 tokens, with reasoning set to medium.",
         "data": {
           "ai_enabled": "Yapay zekâ özelliklerini etkinleştir",
+          "ai_backend": "AI Backend",
+          "ai_endpoint_url": "Direct Endpoint Base URL",
+          "ai_endpoint_model": "Direct Endpoint Model",
+          "ai_endpoint_api_key": "Direct Endpoint API Key",
+          "ai_endpoint_max_tokens": "Direct Endpoint Max Tokens",
           "ai_task_entity": "Yapay Zekâ Görevi varlığı",
           "ai_auto_requests_per_day": "Günlük otomatik istek sayısı",
           "ai_manual_requests_per_day": "Günlük manuel istek sayısı",
@@ -803,6 +808,11 @@
         },
         "data_description": {
           "ai_enabled": "Tüm yapay zekâ özellikleri için ana anahtar. Kapalıyken Climate Advisor yalnızca yerleşik kodlanmış mantığını kullanır.",
+          "ai_backend": "How AI requests are sent: through a Home Assistant AI Task entity, or directly to an OpenAI-compatible local server.",
+          "ai_endpoint_url": "Base URL of the OpenAI-compatible server, ending in /v1 (e.g. http://10.0.0.133:8000/v1). Used only with the direct endpoint backend.",
+          "ai_endpoint_model": "The model id on the direct endpoint (as listed by its /v1/models). Used only with the direct endpoint backend.",
+          "ai_endpoint_api_key": "Optional key sent as a Bearer token. Leave empty for local servers that need no key. Used only with the direct endpoint backend.",
+          "ai_endpoint_max_tokens": "Maximum tokens per direct-endpoint reply. Reasoning models spend tokens thinking before answering, so keep this high (8192). Used only with the direct endpoint backend.",
           "ai_task_entity": "Kullanılacak Yapay Zekâ Görevi varlığı. Home Assistant'ın tercih ettiği Yapay Zekâ Görevi varlığını kullanmak için boş bırakın.",
           "ai_auto_requests_per_day": "Günlük azami otomatik yapay zekâ isteği sayısı (gece yarısı sıfırlanır).",
           "ai_manual_requests_per_day": "Günlük azami kullanıcı tarafından başlatılan yapay zekâ isteği sayısı (gece yarısı sıfırlanır).",
@@ -888,7 +898,13 @@
       "away_off_safety_cool_blank_warning": "Bir termostat evde kimse yokken Kapalı olarak ayarlı ve en yüksek güvenli sıcaklık boş, bu yüzden bunun yerine tatil soğutma sıcaklığında tutuluyor. Daha fazla tasarruf için en yüksek güvenli sıcaklığı ayarlayın. Korumak için yeniden gönderin.",
       "away_full_off_warning": "Tamamen kapalı: Climate Advisor evde kimse yokken bu termostatı yedek olarak veya güvenli bir sıcaklık aşıldığında bile çalıştırmaz. Kışın borular donabilir, yazın ev aşırı ısınabilir. Korumak için yeniden gönderin.",
       "away_restart_warning": "Kapalı, güvenli bir sıcaklık aşılınca yeniden çalışır: evde kimse yokken bu termostatı yalnızca Home Assistant yeniden çalıştırabilir. Home Assistant veya Wi-Fi çalışmıyorsa evi donmaya veya aşırı ısınmaya karşı hiçbir şey korumaz. Korumak için yeniden gönderin.",
-      "schedule_on_arrival_choose": "Bu dönemde biri eve gelirse ne olacağını seçin, sonra yeniden gönderin."
+      "schedule_on_arrival_choose": "Bu dönemde biri eve gelirse ne olacağını seçin, sonra yeniden gönderin.",
+      "ai_endpoint_missing": "The direct endpoint needs both a base URL and a model.",
+      "ai_endpoint_unreachable": "The direct endpoint did not answer. Check the base URL and that the server is running.",
+      "ai_endpoint_auth_failed": "The direct endpoint refused the API key (HTTP 401). Check the key, or leave it empty.",
+      "ai_endpoint_model_not_found": "The direct endpoint does not list this model. Check the model name against its /v1/models list.",
+      "ai_endpoint_http_error": "The direct endpoint answered with an error. Check the base URL and model.",
+      "ai_endpoint_empty_reply": "The direct endpoint answered but with no text. Try a higher max tokens value."
     }
   },
   "issues": {
@@ -1551,6 +1567,12 @@
       "options": {
         "same_times": "Her gün aynı saatler",
         "ha_schedule": "Bir Home Assistant programı"
+      }
+    },
+    "ai_backend": {
+      "options": {
+        "ha_ai_task": "Home Assistant AI Task",
+        "openai_compatible": "Direct OpenAI-compatible endpoint (local server)"
       }
     }
   },

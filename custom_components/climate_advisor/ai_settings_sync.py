@@ -24,13 +24,19 @@ from typing import Any
 from homeassistant.core import HomeAssistant, callback
 
 from .const import (
+    AI_BACKEND_OPENAI_COMPATIBLE,
     AI_PROVIDER_BUILTIN_CLAUDE,
     AI_PROVIDER_HA_AI_TASK,
     AI_RETIRED_KEYS,
     AI_SETTINGS_BACKUP_KEY,
     CONF_AI_API_KEY,
     CONF_AI_AUTO_REQUESTS_PER_DAY,
+    CONF_AI_BACKEND,
     CONF_AI_ENABLED,
+    CONF_AI_ENDPOINT_API_KEY,
+    CONF_AI_ENDPOINT_MAX_TOKENS,
+    CONF_AI_ENDPOINT_MODEL,
+    CONF_AI_ENDPOINT_URL,
     CONF_AI_INVESTIGATOR_ENABLED,
     CONF_AI_INVESTIGATOR_RPD,
     CONF_AI_MANUAL_REQUESTS_PER_DAY,
@@ -42,7 +48,12 @@ from .const import (
 # Every key the AI settings step owns. These are kept identical on every zone's entry.
 AI_SHARED_KEYS: tuple[str, ...] = (
     CONF_AI_ENABLED,
+    CONF_AI_BACKEND,
     CONF_AI_TASK_ENTITY,
+    CONF_AI_ENDPOINT_URL,
+    CONF_AI_ENDPOINT_MODEL,
+    CONF_AI_ENDPOINT_API_KEY,
+    CONF_AI_ENDPOINT_MAX_TOKENS,
     CONF_AI_AUTO_REQUESTS_PER_DAY,
     CONF_AI_MANUAL_REQUESTS_PER_DAY,
     CONF_AI_INVESTIGATOR_ENABLED,
@@ -67,9 +78,16 @@ def original_ai_values(data: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def provider_of(values: Mapping[str, Any]) -> str:
-    """The provider these values select (v21/v22 migrations only). Without one, a key means built-in Claude."""
+    """The provider these values select (v21/v22 migrations only, and the backend choice).
+
+    The live ``ai_backend`` key wins (``openai_compatible`` for the direct endpoint);
+    without one, the retired ``ai_provider`` is read, and a key means built-in Claude.
+    """
+    backend = values.get(CONF_AI_BACKEND)
+    if backend in (AI_PROVIDER_HA_AI_TASK, AI_BACKEND_OPENAI_COMPATIBLE):
+        return str(backend)
     provider = values.get(CONF_AI_PROVIDER)
-    if provider in (AI_PROVIDER_HA_AI_TASK, AI_PROVIDER_BUILTIN_CLAUDE):
+    if provider in (AI_PROVIDER_HA_AI_TASK, AI_PROVIDER_BUILTIN_CLAUDE, AI_BACKEND_OPENAI_COMPATIBLE):
         return str(provider)
     return AI_PROVIDER_BUILTIN_CLAUDE if values.get(CONF_AI_API_KEY) else AI_PROVIDER_HA_AI_TASK
 

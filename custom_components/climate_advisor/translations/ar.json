@@ -792,9 +792,14 @@
       },
       "ai_settings": {
         "title": "إعدادات الذكاء الاصطناعي",
-        "description": "تنطبق هذه الإعدادات على جميع المناطق.\n\nاختر كيان مهمة الذكاء الاصطناعي من أي تكامل للذكاء الاصطناعي في Home Assistant، أو اتركه فارغًا لاستخدام الكيان المفضل لدى Home Assistant.\n\nيحتاج مزود الذكاء الاصطناعي إلى نافذة سياق لا تقل عن 16k رمز وحد إخراج لا يقل عن 8192 رمزًا، مع ضبط التفكير على متوسط.",
+        "description": "These settings apply to all zones.\n\nChoose Home Assistant AI Task to use an AI integration in Home Assistant, or the direct OpenAI-compatible endpoint to call a local server (Splash, Ollama, LM Studio) directly, with no conversation/AI integration needed.\n\nWith an AI Task entity, choose one from any AI integration in Home Assistant, or leave it empty to use Home Assistant's preferred one. The AI provider needs a context window of at least 16k tokens and an output limit of at least 8192 tokens, with reasoning set to medium.",
         "data": {
           "ai_enabled": "تفعيل ميزات الذكاء الاصطناعي",
+          "ai_backend": "AI Backend",
+          "ai_endpoint_url": "Direct Endpoint Base URL",
+          "ai_endpoint_model": "Direct Endpoint Model",
+          "ai_endpoint_api_key": "Direct Endpoint API Key",
+          "ai_endpoint_max_tokens": "Direct Endpoint Max Tokens",
           "ai_task_entity": "كيان مهمة الذكاء الاصطناعي",
           "ai_auto_requests_per_day": "الطلبات التلقائية يوميًا",
           "ai_manual_requests_per_day": "الطلبات اليدوية يوميًا",
@@ -803,6 +808,11 @@
         },
         "data_description": {
           "ai_enabled": "المفتاح الرئيسي لجميع الميزات المدعومة بالذكاء الاصطناعي. عند التعطيل، يستخدم Climate Advisor منطقه البرمجي المدمج فقط.",
+          "ai_backend": "How AI requests are sent: through a Home Assistant AI Task entity, or directly to an OpenAI-compatible local server.",
+          "ai_endpoint_url": "Base URL of the OpenAI-compatible server, ending in /v1 (e.g. http://10.0.0.133:8000/v1). Used only with the direct endpoint backend.",
+          "ai_endpoint_model": "The model id on the direct endpoint (as listed by its /v1/models). Used only with the direct endpoint backend.",
+          "ai_endpoint_api_key": "Optional key sent as a Bearer token. Leave empty for local servers that need no key. Used only with the direct endpoint backend.",
+          "ai_endpoint_max_tokens": "Maximum tokens per direct-endpoint reply. Reasoning models spend tokens thinking before answering, so keep this high (8192). Used only with the direct endpoint backend.",
           "ai_task_entity": "كيان مهمة الذكاء الاصطناعي المراد استخدامه. اتركه فارغًا لاستخدام كيان مهمة الذكاء الاصطناعي المفضل لدى Home Assistant.",
           "ai_auto_requests_per_day": "الحد الأقصى لطلبات الذكاء الاصطناعي التلقائية يوميًا (يُعاد ضبطه عند منتصف الليل).",
           "ai_manual_requests_per_day": "الحد الأقصى لطلبات الذكاء الاصطناعي التي يبدؤها المستخدم يوميًا (يُعاد ضبطه عند منتصف الليل).",
@@ -888,7 +898,13 @@
       "away_off_safety_cool_blank_warning": "منظم حرارة مضبوط على إيقاف ما دام لا أحد في المنزل وأعلى درجة حرارة آمنة فارغة، لذا يُثبَّت على درجة حرارة تبريد العطلة بدلًا منها. اضبط أعلى درجة حرارة آمنة لتوفير المزيد. أرسل مرة أخرى للإبقاء على هذا.",
       "away_full_off_warning": "إيقاف تام: لن يشغّل Climate Advisor منظم الحرارة هذا ما دام لا أحد في المنزل، ولا حتى كاحتياطي أو عند تجاوز درجة حرارة آمنة. قد تتجمد الأنابيب شتاءً وقد ترتفع حرارة المنزل كثيرًا صيفًا. أرسل مرة أخرى للإبقاء على هذا.",
       "away_restart_warning": "إيقاف مع إعادة تشغيل عند تجاوز درجة حرارة آمنة: وحده Home Assistant يستطيع إعادة تشغيل منظم الحرارة هذا ما دام لا أحد في المنزل. إذا تعطل Home Assistant أو شبكة Wi-Fi، فلا شيء يحمي المنزل من التجمد أو الحرارة الزائدة. أرسل مرة أخرى للإبقاء على هذا.",
-      "schedule_on_arrival_choose": "اختر ما يحدث إذا عاد أحد إلى المنزل خلال هذه الفترة، ثم أرسل مرة أخرى."
+      "schedule_on_arrival_choose": "اختر ما يحدث إذا عاد أحد إلى المنزل خلال هذه الفترة، ثم أرسل مرة أخرى.",
+      "ai_endpoint_missing": "The direct endpoint needs both a base URL and a model.",
+      "ai_endpoint_unreachable": "The direct endpoint did not answer. Check the base URL and that the server is running.",
+      "ai_endpoint_auth_failed": "The direct endpoint refused the API key (HTTP 401). Check the key, or leave it empty.",
+      "ai_endpoint_model_not_found": "The direct endpoint does not list this model. Check the model name against its /v1/models list.",
+      "ai_endpoint_http_error": "The direct endpoint answered with an error. Check the base URL and model.",
+      "ai_endpoint_empty_reply": "The direct endpoint answered but with no text. Try a higher max tokens value."
     }
   },
   "issues": {
@@ -1551,6 +1567,12 @@
       "options": {
         "same_times": "الأوقات نفسها كل يوم",
         "ha_schedule": "جدول في Home Assistant"
+      }
+    },
+    "ai_backend": {
+      "options": {
+        "ha_ai_task": "Home Assistant AI Task",
+        "openai_compatible": "Direct OpenAI-compatible endpoint (local server)"
       }
     }
   },

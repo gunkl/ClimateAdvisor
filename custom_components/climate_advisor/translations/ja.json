@@ -792,9 +792,14 @@
       },
       "ai_settings": {
         "title": "AI の設定",
-        "description": "これらの設定はすべてのゾーンに適用されます。\n\nHome Assistant の任意の AI 連携から AI タスクエンティティを選んでください。空欄にすると Home Assistant の優先エンティティを使います。\n\nAI プロバイダーには、16k トークン以上のコンテキストウィンドウと 8192 トークン以上の出力上限が必要です。推論は中に設定してください。",
+        "description": "These settings apply to all zones.\n\nChoose Home Assistant AI Task to use an AI integration in Home Assistant, or the direct OpenAI-compatible endpoint to call a local server (Splash, Ollama, LM Studio) directly, with no conversation/AI integration needed.\n\nWith an AI Task entity, choose one from any AI integration in Home Assistant, or leave it empty to use Home Assistant's preferred one. The AI provider needs a context window of at least 16k tokens and an output limit of at least 8192 tokens, with reasoning set to medium.",
         "data": {
           "ai_enabled": "AI 機能を有効にする",
+          "ai_backend": "AI Backend",
+          "ai_endpoint_url": "Direct Endpoint Base URL",
+          "ai_endpoint_model": "Direct Endpoint Model",
+          "ai_endpoint_api_key": "Direct Endpoint API Key",
+          "ai_endpoint_max_tokens": "Direct Endpoint Max Tokens",
           "ai_task_entity": "AI タスクエンティティ",
           "ai_auto_requests_per_day": "1日あたりの自動リクエスト数",
           "ai_manual_requests_per_day": "1日あたりの手動リクエスト数",
@@ -803,6 +808,11 @@
         },
         "data_description": {
           "ai_enabled": "すべての AI 機能のマスタースイッチです。無効にすると、Climate Advisor は組み込みのロジックのみを使用します。",
+          "ai_backend": "How AI requests are sent: through a Home Assistant AI Task entity, or directly to an OpenAI-compatible local server.",
+          "ai_endpoint_url": "Base URL of the OpenAI-compatible server, ending in /v1 (e.g. http://10.0.0.133:8000/v1). Used only with the direct endpoint backend.",
+          "ai_endpoint_model": "The model id on the direct endpoint (as listed by its /v1/models). Used only with the direct endpoint backend.",
+          "ai_endpoint_api_key": "Optional key sent as a Bearer token. Leave empty for local servers that need no key. Used only with the direct endpoint backend.",
+          "ai_endpoint_max_tokens": "Maximum tokens per direct-endpoint reply. Reasoning models spend tokens thinking before answering, so keep this high (8192). Used only with the direct endpoint backend.",
           "ai_task_entity": "使用する AI タスクエンティティ。空欄にすると Home Assistant の優先 AI タスクエンティティを使います。",
           "ai_auto_requests_per_day": "1日あたりの自動 AI リクエストの上限です(午前0時にリセット)。",
           "ai_manual_requests_per_day": "1日あたりのユーザー操作による AI リクエストの上限です(午前0時にリセット)。",
@@ -888,7 +898,13 @@
       "away_off_safety_cool_blank_warning": "不在中オフに設定されたサーモスタットがあり、最高安全温度が空欄のため、代わりに休暇時の冷房温度に保たれます。さらに節約するには最高安全温度を設定してください。このまま使う場合はもう一度送信してください。",
       "away_full_off_warning": "完全にオフ：誰もいない間、Climate Advisor はこのサーモスタットを起動しません。バックアップとしても、安全温度を超えた場合でも起動しません。冬は水道管が凍結し、夏は家が高温になるおそれがあります。このまま使う場合はもう一度送信してください。",
       "away_restart_warning": "オフ、安全温度を超えたら再起動：誰もいない間、このサーモスタットを再び起動できるのは Home Assistant だけです。Home Assistant または Wi-Fi が停止すると、家は凍結や高温から保護されません。このまま使う場合はもう一度送信してください。",
-      "schedule_on_arrival_choose": "この期間中に誰かが帰宅したときの動作を選んで、もう一度送信してください。"
+      "schedule_on_arrival_choose": "この期間中に誰かが帰宅したときの動作を選んで、もう一度送信してください。",
+      "ai_endpoint_missing": "The direct endpoint needs both a base URL and a model.",
+      "ai_endpoint_unreachable": "The direct endpoint did not answer. Check the base URL and that the server is running.",
+      "ai_endpoint_auth_failed": "The direct endpoint refused the API key (HTTP 401). Check the key, or leave it empty.",
+      "ai_endpoint_model_not_found": "The direct endpoint does not list this model. Check the model name against its /v1/models list.",
+      "ai_endpoint_http_error": "The direct endpoint answered with an error. Check the base URL and model.",
+      "ai_endpoint_empty_reply": "The direct endpoint answered but with no text. Try a higher max tokens value."
     }
   },
   "issues": {
@@ -1551,6 +1567,12 @@
       "options": {
         "same_times": "毎日同じ時刻",
         "ha_schedule": "Home Assistant のスケジュール"
+      }
+    },
+    "ai_backend": {
+      "options": {
+        "ha_ai_task": "Home Assistant AI Task",
+        "openai_compatible": "Direct OpenAI-compatible endpoint (local server)"
       }
     }
   },

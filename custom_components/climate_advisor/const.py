@@ -2478,6 +2478,47 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         ),
         "category": "ai_settings",
     },
+    "ai_backend": {
+        "label": "AI Backend",
+        "description": (
+            "How AI requests are sent. Home Assistant AI Task uses an AI integration in Home Assistant;"
+            " Direct OpenAI-compatible endpoint calls a local server (Splash, Ollama, LM Studio) directly,"
+            " with no conversation/AI integration needed. Applies to all zones."
+        ),
+        "category": "ai_settings",
+    },
+    "ai_endpoint_url": {
+        "label": "Direct Endpoint Base URL",
+        "description": (
+            "Base URL of the OpenAI-compatible server, ending in /v1 (e.g. http://10.0.0.133:8000/v1)."
+            " Used only with the Direct OpenAI-compatible endpoint backend."
+        ),
+        "category": "ai_settings",
+    },
+    "ai_endpoint_model": {
+        "label": "Direct Endpoint Model",
+        "description": (
+            "The model id on the direct endpoint (as listed by its /v1/models), e.g. muse-glimmer-1.5-30b."
+            " Used only with the Direct OpenAI-compatible endpoint backend."
+        ),
+        "category": "ai_settings",
+    },
+    "ai_endpoint_api_key": {
+        "label": "Direct Endpoint API Key",
+        "description": (
+            "Optional key sent as a Bearer token. Leave empty for local servers that need no key."
+            " Used only with the Direct OpenAI-compatible endpoint backend."
+        ),
+        "category": "ai_settings",
+    },
+    "ai_endpoint_max_tokens": {
+        "label": "Direct Endpoint Max Tokens",
+        "description": (
+            "Maximum tokens per direct-endpoint reply. Reasoning models spend tokens thinking before"
+            " answering, so keep this high (8192). Used only with the Direct OpenAI-compatible endpoint backend."
+        ),
+        "category": "ai_settings",
+    },
     "ai_auto_requests_per_day": {
         "label": "Auto Requests Per Day",
         "description": (
@@ -3126,6 +3167,23 @@ DEFAULT_AI_TASK_ENTITY = ""
 AI_TASK_NAME = "Climate Advisor investigation"
 AI_TASK_TIMEOUT_SECONDS = 300  # ai_task sets no timeout of its own
 
+# Direct OpenAI-compatible endpoint backend: call a local server (Splash, Ollama, LM Studio)
+# straight from HA, with no conversation/AI integration exposing an ai_task entity.
+# ``ai_backend`` is a live key (unlike the retired ``ai_provider`` above, which only the
+# v21/v22 migrations read). Missing/unknown backend means the default, ha_ai_task.
+CONF_AI_BACKEND = "ai_backend"
+DEFAULT_AI_BACKEND = AI_PROVIDER_HA_AI_TASK
+AI_BACKEND_OPENAI_COMPATIBLE = "openai_compatible"
+AI_PROVIDER_OPENAI_COMPATIBLE = AI_BACKEND_OPENAI_COMPATIBLE
+AI_BACKENDS = (AI_PROVIDER_HA_AI_TASK, AI_BACKEND_OPENAI_COMPATIBLE)
+CONF_AI_ENDPOINT_URL = "ai_endpoint_url"
+CONF_AI_ENDPOINT_MODEL = "ai_endpoint_model"
+CONF_AI_ENDPOINT_API_KEY = "ai_endpoint_api_key"
+CONF_AI_ENDPOINT_MAX_TOKENS = "ai_endpoint_max_tokens"
+DEFAULT_AI_ENDPOINT_MAX_TOKENS = 8192
+AI_ENDPOINT_TIMEOUT_SECONDS = 300
+AI_ENDPOINT_PING_MAX_TOKENS = 16
+
 # Documented provider requirements (Issue #1336, docs/ai-integration.md):
 # input needs a context window of at least 16k tokens; output needs an output limit of at
 # least 8192 tokens at medium reasoning; a window that holds both (Ollama num_ctx) needs both.
@@ -3249,6 +3307,8 @@ _METADATA_DEFAULTS: dict[str, Any] = {
     "push_indoor_blind_fan": True,
     "email_indoor_blind_fan": True,
     "ai_enabled": DEFAULT_AI_ENABLED,
+    "ai_backend": DEFAULT_AI_BACKEND,
+    "ai_endpoint_max_tokens": DEFAULT_AI_ENDPOINT_MAX_TOKENS,
     "ai_auto_requests_per_day": DEFAULT_AI_AUTO_REQUESTS_PER_DAY,
     "ai_manual_requests_per_day": DEFAULT_AI_MANUAL_REQUESTS_PER_DAY,
     "ai_investigator_enabled": DEFAULT_AI_INVESTIGATOR_ENABLED,
@@ -3288,6 +3348,9 @@ _METADATA_NO_DEFAULT: frozenset[str] = frozenset(
         "guest_toggle_entity",
         CONF_LINKED_MAIN_ZONE,  # Issue #1986
         "ai_task_entity",
+        "ai_endpoint_url",
+        "ai_endpoint_model",
+        "ai_endpoint_api_key",
         CONF_FIREPLACE_ENTITY,
         CONF_FIREPLACE_ROOM_SENSOR,
         CONF_OUTDOOR_AIR_BLOCK_ENTITY,

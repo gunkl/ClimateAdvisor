@@ -71,7 +71,12 @@ class TestForm:
         keys = {str(k): k for k in result["data_schema"].schema}
         assert set(keys) == {
             "ai_enabled",
+            "ai_backend",
             "ai_task_entity",
+            "ai_endpoint_url",
+            "ai_endpoint_model",
+            "ai_endpoint_api_key",
+            "ai_endpoint_max_tokens",
             "ai_auto_requests_per_day",
             "ai_manual_requests_per_day",
             "ai_investigator_enabled",

@@ -792,9 +792,14 @@
       },
       "ai_settings": {
         "title": "AI 設定",
-        "description": "這些設定會套用至所有區域。\n\n請從 Home Assistant 中任一 AI 整合選擇一個 AI 任務實體，或留空以使用 Home Assistant 的偏好 AI 任務實體。\n\nAI 服務提供者的上下文視窗需至少 16k 個 token，輸出上限需至少 8192 個 token，並將推理等級設為「中」。",
+        "description": "These settings apply to all zones.\n\nChoose Home Assistant AI Task to use an AI integration in Home Assistant, or the direct OpenAI-compatible endpoint to call a local server (Splash, Ollama, LM Studio) directly, with no conversation/AI integration needed.\n\nWith an AI Task entity, choose one from any AI integration in Home Assistant, or leave it empty to use Home Assistant's preferred one. The AI provider needs a context window of at least 16k tokens and an output limit of at least 8192 tokens, with reasoning set to medium.",
         "data": {
           "ai_enabled": "啟用 AI 功能",
+          "ai_backend": "AI Backend",
+          "ai_endpoint_url": "Direct Endpoint Base URL",
+          "ai_endpoint_model": "Direct Endpoint Model",
+          "ai_endpoint_api_key": "Direct Endpoint API Key",
+          "ai_endpoint_max_tokens": "Direct Endpoint Max Tokens",
           "ai_task_entity": "AI 任務實體",
           "ai_auto_requests_per_day": "每日自動請求次數",
           "ai_manual_requests_per_day": "每日手動請求次數",
@@ -803,6 +808,11 @@
         },
         "data_description": {
           "ai_enabled": "所有 AI 功能的總開關。停用時，Climate Advisor 只會使用內建的程式邏輯。",
+          "ai_backend": "How AI requests are sent: through a Home Assistant AI Task entity, or directly to an OpenAI-compatible local server.",
+          "ai_endpoint_url": "Base URL of the OpenAI-compatible server, ending in /v1 (e.g. http://10.0.0.133:8000/v1). Used only with the direct endpoint backend.",
+          "ai_endpoint_model": "The model id on the direct endpoint (as listed by its /v1/models). Used only with the direct endpoint backend.",
+          "ai_endpoint_api_key": "Optional key sent as a Bearer token. Leave empty for local servers that need no key. Used only with the direct endpoint backend.",
+          "ai_endpoint_max_tokens": "Maximum tokens per direct-endpoint reply. Reasoning models spend tokens thinking before answering, so keep this high (8192). Used only with the direct endpoint backend.",
           "ai_task_entity": "要使用的 AI 任務實體。留空則使用 Home Assistant 的偏好 AI 任務實體。",
           "ai_auto_requests_per_day": "每日自動 AI 請求次數上限（於午夜重置）。",
           "ai_manual_requests_per_day": "每日由使用者觸發的 AI 請求次數上限（於午夜重置）。",
@@ -888,7 +898,13 @@
       "away_off_safety_cool_blank_warning": "有一台溫控器設為離家時關閉，且最高安全溫度為空，因此改為維持在度假冷氣溫度。設定最高安全溫度可節省更多。若要保留此設定，請再次傳送。",
       "away_full_off_warning": "完全關閉：家中無人期間，Climate Advisor 不會啟動此溫控器，即使作為備用或超出安全溫度也不會。冬季水管可能結凍，夏季房屋可能過熱。若要保留此設定，請再次傳送。",
       "away_restart_warning": "關閉，超出安全溫度時重新啟動：家中無人期間，只有 Home Assistant 能重新啟動此溫控器。如果 Home Assistant 或 Wi-Fi 停止運作，房屋不會受到防凍或過熱保護。若要保留此設定，請再次傳送。",
-      "schedule_on_arrival_choose": "請選擇此時段內有人回家時怎麼做，然後再次傳送。"
+      "schedule_on_arrival_choose": "請選擇此時段內有人回家時怎麼做，然後再次傳送。",
+      "ai_endpoint_missing": "The direct endpoint needs both a base URL and a model.",
+      "ai_endpoint_unreachable": "The direct endpoint did not answer. Check the base URL and that the server is running.",
+      "ai_endpoint_auth_failed": "The direct endpoint refused the API key (HTTP 401). Check the key, or leave it empty.",
+      "ai_endpoint_model_not_found": "The direct endpoint does not list this model. Check the model name against its /v1/models list.",
+      "ai_endpoint_http_error": "The direct endpoint answered with an error. Check the base URL and model.",
+      "ai_endpoint_empty_reply": "The direct endpoint answered but with no text. Try a higher max tokens value."
     }
   },
   "issues": {
@@ -1551,6 +1567,12 @@
       "options": {
         "same_times": "每天相同的時間",
         "ha_schedule": "Home Assistant 排程"
+      }
+    },
+    "ai_backend": {
+      "options": {
+        "ha_ai_task": "Home Assistant AI Task",
+        "openai_compatible": "Direct OpenAI-compatible endpoint (local server)"
       }
     }
   },

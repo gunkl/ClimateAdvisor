@@ -140,6 +140,11 @@ EXPECTED_KEYS = {
     "comfort_deadband_cold_f",
     "comfort_family_recency_window_min",
     "ai_enabled",
+    "ai_backend",
+    "ai_endpoint_url",
+    "ai_endpoint_model",
+    "ai_endpoint_api_key",
+    "ai_endpoint_max_tokens",
     "ai_task_entity",  # Issue #1336
     "ai_auto_requests_per_day",
     "ai_manual_requests_per_day",

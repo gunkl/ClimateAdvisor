@@ -792,9 +792,14 @@
       },
       "ai_settings": {
         "title": "Impostazioni IA",
-        "description": "Queste impostazioni valgono per tutte le zone.\n\nScegli un’entità Attività IA da qualsiasi integrazione IA di Home Assistant, oppure lascia vuoto per usare quella preferita di Home Assistant.\n\nIl fornitore IA richiede una finestra di contesto di almeno 16k token e un limite di output di almeno 8192 token, con il ragionamento su medio.",
+        "description": "These settings apply to all zones.\n\nChoose Home Assistant AI Task to use an AI integration in Home Assistant, or the direct OpenAI-compatible endpoint to call a local server (Splash, Ollama, LM Studio) directly, with no conversation/AI integration needed.\n\nWith an AI Task entity, choose one from any AI integration in Home Assistant, or leave it empty to use Home Assistant's preferred one. The AI provider needs a context window of at least 16k tokens and an output limit of at least 8192 tokens, with reasoning set to medium.",
         "data": {
           "ai_enabled": "Attiva le funzioni IA",
+          "ai_backend": "AI Backend",
+          "ai_endpoint_url": "Direct Endpoint Base URL",
+          "ai_endpoint_model": "Direct Endpoint Model",
+          "ai_endpoint_api_key": "Direct Endpoint API Key",
+          "ai_endpoint_max_tokens": "Direct Endpoint Max Tokens",
           "ai_task_entity": "Entità Attività IA",
           "ai_auto_requests_per_day": "Richieste automatiche al giorno",
           "ai_manual_requests_per_day": "Richieste manuali al giorno",
@@ -803,6 +808,11 @@
         },
         "data_description": {
           "ai_enabled": "Interruttore generale di tutte le funzioni basate sull’IA. Se disattivato, Climate Advisor usa solo la sua logica integrata.",
+          "ai_backend": "How AI requests are sent: through a Home Assistant AI Task entity, or directly to an OpenAI-compatible local server.",
+          "ai_endpoint_url": "Base URL of the OpenAI-compatible server, ending in /v1 (e.g. http://10.0.0.133:8000/v1). Used only with the direct endpoint backend.",
+          "ai_endpoint_model": "The model id on the direct endpoint (as listed by its /v1/models). Used only with the direct endpoint backend.",
+          "ai_endpoint_api_key": "Optional key sent as a Bearer token. Leave empty for local servers that need no key. Used only with the direct endpoint backend.",
+          "ai_endpoint_max_tokens": "Maximum tokens per direct-endpoint reply. Reasoning models spend tokens thinking before answering, so keep this high (8192). Used only with the direct endpoint backend.",
           "ai_task_entity": "L’entità Attività IA da usare. Lascia vuoto per usare l’entità Attività IA preferita di Home Assistant.",
           "ai_auto_requests_per_day": "Numero massimo di richieste IA automatiche al giorno (si azzera a mezzanotte).",
           "ai_manual_requests_per_day": "Numero massimo di richieste IA avviate dall’utente al giorno (si azzera a mezzanotte).",
@@ -888,7 +898,13 @@
       "away_off_safety_cool_blank_warning": "Un termostato è su Spento quando non c’è nessuno e la temperatura massima sicura è vuota, quindi viene mantenuto alla temperatura di raffrescamento per le vacanze. Imposta una temperatura massima sicura per risparmiare di più. Invia di nuovo per mantenerla.",
       "away_full_off_warning": "Completamente spento: Climate Advisor non avvierà questo termostato finché non c’è nessuno, nemmeno come riserva o oltre una temperatura sicura. In inverno le tubature possono congelare e in estate la casa può surriscaldarsi. Invia di nuovo per mantenerlo.",
       "away_restart_warning": "Spento con riavvio oltre una temperatura sicura: solo Home Assistant può riavviare questo termostato finché non c’è nessuno. Se Home Assistant o il Wi-Fi non funziona, niente protegge la casa dal gelo o dal surriscaldamento. Invia di nuovo per mantenerlo.",
-      "schedule_on_arrival_choose": "Scegli cosa succede se qualcuno torna a casa durante questo periodo, poi invia di nuovo."
+      "schedule_on_arrival_choose": "Scegli cosa succede se qualcuno torna a casa durante questo periodo, poi invia di nuovo.",
+      "ai_endpoint_missing": "The direct endpoint needs both a base URL and a model.",
+      "ai_endpoint_unreachable": "The direct endpoint did not answer. Check the base URL and that the server is running.",
+      "ai_endpoint_auth_failed": "The direct endpoint refused the API key (HTTP 401). Check the key, or leave it empty.",
+      "ai_endpoint_model_not_found": "The direct endpoint does not list this model. Check the model name against its /v1/models list.",
+      "ai_endpoint_http_error": "The direct endpoint answered with an error. Check the base URL and model.",
+      "ai_endpoint_empty_reply": "The direct endpoint answered but with no text. Try a higher max tokens value."
     }
   },
   "issues": {
@@ -1551,6 +1567,12 @@
       "options": {
         "same_times": "Stessi orari ogni giorno",
         "ha_schedule": "Una pianificazione di Home Assistant"
+      }
+    },
+    "ai_backend": {
+      "options": {
+        "ha_ai_task": "Home Assistant AI Task",
+        "openai_compatible": "Direct OpenAI-compatible endpoint (local server)"
       }
     }
   },

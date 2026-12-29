@@ -36,11 +36,18 @@ from .awake_schedule import build_plan, check_week
 from .awake_schedule_text import finding_msg, own_times_msg
 from .comfort_periods import CONF_COMFORT_PERIODS, MAX_COMFORT_PERIODS, placed
 from .const import (
+    AI_BACKEND_OPENAI_COMPATIBLE,
+    AI_PROVIDER_HA_AI_TASK,
     AWAKE_SCHEDULE_DOCS_URL,
     COMPANION_SENSOR_AUTO,
     COMPANION_SENSOR_OFF,
     CONF_AI_AUTO_REQUESTS_PER_DAY,
+    CONF_AI_BACKEND,
     CONF_AI_ENABLED,
+    CONF_AI_ENDPOINT_API_KEY,
+    CONF_AI_ENDPOINT_MAX_TOKENS,
+    CONF_AI_ENDPOINT_MODEL,
+    CONF_AI_ENDPOINT_URL,
     CONF_AI_INVESTIGATOR_ENABLED,
     CONF_AI_INVESTIGATOR_RPD,
     CONF_AI_MANUAL_REQUESTS_PER_DAY,
@@ -155,7 +162,9 @@ from .const import (
     CONF_VENTILATION_OUTDOOR_AIR_ENTITY,
     CONF_WELCOME_HOME_DEBOUNCE,
     DEFAULT_AI_AUTO_REQUESTS_PER_DAY,
+    DEFAULT_AI_BACKEND,
     DEFAULT_AI_ENABLED,
+    DEFAULT_AI_ENDPOINT_MAX_TOKENS,
     DEFAULT_AI_INVESTIGATOR_ENABLED,
     DEFAULT_AI_INVESTIGATOR_RPD,
     DEFAULT_AI_MANUAL_REQUESTS_PER_DAY,
@@ -4049,10 +4058,36 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
             # A cleared AI Task picker is dropped by voluptuous; store "" (HA's preferred entity).
             merged = {**user_input, CONF_AI_TASK_ENTITY: user_input.get(CONF_AI_TASK_ENTITY) or DEFAULT_AI_TASK_ENTITY}
             # Apply int() conversion for number fields
-            for key in (CONF_AI_AUTO_REQUESTS_PER_DAY, CONF_AI_MANUAL_REQUESTS_PER_DAY, CONF_AI_INVESTIGATOR_RPD):
+            for key in (
+                CONF_AI_AUTO_REQUESTS_PER_DAY,
+                CONF_AI_MANUAL_REQUESTS_PER_DAY,
+                CONF_AI_INVESTIGATOR_RPD,
+                CONF_AI_ENDPOINT_MAX_TOKENS,
+            ):
                 if key in merged:
                     merged[key] = int(merged[key])
+            merged[CONF_AI_BACKEND] = (
+                AI_BACKEND_OPENAI_COMPATIBLE
+                if merged.get(CONF_AI_BACKEND) == AI_BACKEND_OPENAI_COMPATIBLE
+                else AI_PROVIDER_HA_AI_TASK
+            )
+            for key in (CONF_AI_ENDPOINT_URL, CONF_AI_ENDPOINT_MODEL, CONF_AI_ENDPOINT_API_KEY):
+                if isinstance(merged.get(key), str):
+                    merged[key] = merged[key].strip()
+            errors: dict[str, str] = {}
+            if merged[CONF_AI_BACKEND] == AI_BACKEND_OPENAI_COMPATIBLE and merged.get(CONF_AI_ENABLED, True):
+                from .claude_api import async_validate_openai_endpoint  # noqa: PLC0415
 
+                ok, error_key = await async_validate_openai_endpoint(
+                    self.hass,
+                    base_url=str(merged.get(CONF_AI_ENDPOINT_URL) or ""),
+                    model=str(merged.get(CONF_AI_ENDPOINT_MODEL) or ""),
+                    api_key=str(merged.get(CONF_AI_ENDPOINT_API_KEY) or ""),
+                )
+                if not ok:
+                    errors[CONF_AI_ENDPOINT_URL] = error_key or "ai_endpoint_unreachable"
+            if errors:
+                return self._ai_settings_form(current, errors, merged)
             await self._commit_section(merged)
             saved = dict(self.config_entry.data)
             # Issue #1336: AI settings are install-wide; every other zone gets the same values.
@@ -4065,44 +4100,83 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                 return await self.async_step_ai_limits_warning()
             return await self.async_step_init()
 
+        return self._ai_settings_form(current)
+
+    def _ai_settings_form(
+        self,
+        current: Mapping[str, Any],
+        errors: dict[str, str] | None = None,
+        override: Mapping[str, Any] | None = None,
+    ) -> config_entries.ConfigFlowResult:
+        """The AI settings form. ``override`` (a just-submitted, rejected set) wins over stored values."""
+        values: Mapping[str, Any] = override if override is not None else current
         schema = vol.Schema(
             {
                 vol.Optional(
                     CONF_AI_ENABLED,
-                    default=current.get(CONF_AI_ENABLED, DEFAULT_AI_ENABLED),
+                    default=values.get(CONF_AI_ENABLED, DEFAULT_AI_ENABLED),
                 ): selector.BooleanSelector(),
+                vol.Optional(
+                    CONF_AI_BACKEND,
+                    default=values.get(CONF_AI_BACKEND, DEFAULT_AI_BACKEND),
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=[AI_PROVIDER_HA_AI_TASK, AI_BACKEND_OPENAI_COMPATIBLE],
+                        mode=selector.SelectSelectorMode.DROPDOWN,
+                        translation_key="ai_backend",
+                    )
+                ),
                 # Empty = Home Assistant's preferred AI Task entity (Settings > System > AI).
                 # Same filter as HA's own ai_task/services.yaml.
                 vol.Optional(
                     CONF_AI_TASK_ENTITY,
-                    description={"suggested_value": current.get(CONF_AI_TASK_ENTITY) or None},
+                    description={"suggested_value": values.get(CONF_AI_TASK_ENTITY) or None},
                 ): _ai_task_entity_selector(),
+                # Direct endpoint settings (used only when the backend is openai_compatible).
+                vol.Optional(
+                    CONF_AI_ENDPOINT_URL,
+                    description={"suggested_value": values.get(CONF_AI_ENDPOINT_URL) or None},
+                ): selector.TextSelector(),
+                vol.Optional(
+                    CONF_AI_ENDPOINT_MODEL,
+                    description={"suggested_value": values.get(CONF_AI_ENDPOINT_MODEL) or None},
+                ): selector.TextSelector(),
+                vol.Optional(
+                    CONF_AI_ENDPOINT_API_KEY,
+                    description={"suggested_value": values.get(CONF_AI_ENDPOINT_API_KEY) or None},
+                ): selector.TextSelector(),
+                vol.Optional(
+                    CONF_AI_ENDPOINT_MAX_TOKENS,
+                    default=values.get(CONF_AI_ENDPOINT_MAX_TOKENS, DEFAULT_AI_ENDPOINT_MAX_TOKENS),
+                ): selector.NumberSelector(
+                    selector.NumberSelectorConfig(min=1, max=65536, step=1, mode=selector.NumberSelectorMode.BOX)
+                ),
                 vol.Optional(
                     CONF_AI_AUTO_REQUESTS_PER_DAY,
-                    default=current.get(CONF_AI_AUTO_REQUESTS_PER_DAY, DEFAULT_AI_AUTO_REQUESTS_PER_DAY),
+                    default=values.get(CONF_AI_AUTO_REQUESTS_PER_DAY, DEFAULT_AI_AUTO_REQUESTS_PER_DAY),
                 ): selector.NumberSelector(
                     selector.NumberSelectorConfig(min=1, max=50, step=1, mode=selector.NumberSelectorMode.BOX)
                 ),
                 vol.Optional(
                     CONF_AI_MANUAL_REQUESTS_PER_DAY,
-                    default=current.get(CONF_AI_MANUAL_REQUESTS_PER_DAY, DEFAULT_AI_MANUAL_REQUESTS_PER_DAY),
+                    default=values.get(CONF_AI_MANUAL_REQUESTS_PER_DAY, DEFAULT_AI_MANUAL_REQUESTS_PER_DAY),
                 ): selector.NumberSelector(
                     selector.NumberSelectorConfig(min=1, max=100, step=1, mode=selector.NumberSelectorMode.BOX)
                 ),
                 vol.Optional(
                     CONF_AI_INVESTIGATOR_ENABLED,
-                    default=current.get(CONF_AI_INVESTIGATOR_ENABLED, DEFAULT_AI_INVESTIGATOR_ENABLED),
+                    default=values.get(CONF_AI_INVESTIGATOR_ENABLED, DEFAULT_AI_INVESTIGATOR_ENABLED),
                 ): selector.BooleanSelector(),
                 vol.Optional(
                     CONF_AI_INVESTIGATOR_RPD,
-                    default=current.get(CONF_AI_INVESTIGATOR_RPD, DEFAULT_AI_INVESTIGATOR_RPD),
+                    default=values.get(CONF_AI_INVESTIGATOR_RPD, DEFAULT_AI_INVESTIGATOR_RPD),
                 ): selector.NumberSelector(
                     selector.NumberSelectorConfig(min=1, max=20, mode=selector.NumberSelectorMode.BOX)
                 ),
             }
         )
 
-        return self.async_show_form(step_id="ai_settings", data_schema=schema)
+        return self.async_show_form(step_id="ai_settings", data_schema=schema, errors=errors or {})
 
     async def _async_failed_ai_limits(self, data: Mapping[str, Any]) -> list[dict[str, Any]]:
         """The provider limit checks that failed for these saved values (Issue #1336). Never raises.
@@ -4112,6 +4186,8 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
         """
         if not ai_settings_sync.is_ai_configured(data):
             return []
+        if data.get(CONF_AI_BACKEND) == AI_BACKEND_OPENAI_COMPATIBLE:
+            return []  # the direct endpoint has no AI Task provider limits to read
         try:
             from . import ai_limits  # noqa: PLC0415
         except ImportError:

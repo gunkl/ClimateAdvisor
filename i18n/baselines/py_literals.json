@@ -9,11 +9,12 @@
     "claude_api.py": 1,
     "config_flow.py": 8,
     "const.py": 6,
-    "coordinator.py": 14,
+    "coordinator.py": 8,
     "invariant_watchdog.py": 1,
     "operation_timeline.py": 1,
     "prediction_accuracy.py": 1,
     "v4_live.py": 1,
-    "v4_shadow.py": 1
+    "v4_shadow.py": 1,
+    "window_advice_live.py": 6
   }
 }

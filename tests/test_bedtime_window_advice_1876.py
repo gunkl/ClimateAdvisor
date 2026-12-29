@@ -258,7 +258,7 @@ class TestOnlyBeforeBedAndOnlyWhenRelevant:
         with _session(DAY, indoor=67.0, low=35.0) as session:
             session.advance_to(_at(NEXT, "06:00"))
             c = session.coordinator
-            assert c._bedtime_close_windows_f() is None
+            assert c.window_advice.bedtime_close_windows_f() is None
             full, _short = c._build_briefing_text(c._current_classification)
             assert "before bed" not in str(full)
 
@@ -267,7 +267,7 @@ class TestOnlyBeforeBedAndOnlyWhenRelevant:
             _go(session, DAY, "22:30", {"type": "sensor_open", "entity": WINDOW})
             session.advance_to(_at(DAY, "23:00"))
             c = session.coordinator
-            assert c._bedtime_close_windows_f() is None
+            assert c.window_advice.bedtime_close_windows_f() is None
             card = c._compute_next_action(
                 c._current_classification,
                 indoor_temp=67.0,
@@ -308,7 +308,7 @@ class TestOnlyBeforeBedAndOnlyWhenRelevant:
             session.advance_to(_at(DAY, "20:10"))
             assert session.coordinator._current_classification.windows_recommended is False
             session.advance_to(_at(NEXT, "07:00"))
-            assert session.coordinator._bedtime_window_advice() is None, "the advice period ends at wake"
+            assert session.coordinator.window_advice.bedtime_advice() is None, "the advice period ends at wake"
             _go(
                 session,
                 NEXT,
@@ -324,7 +324,7 @@ class TestOnlyBeforeBedAndOnlyWhenRelevant:
                     "window_close_time": "18:00",
                 },
             )
-            session.coordinator._apply_outdoor_windows_gate()
+            session.coordinator.window_advice.apply_outdoor_gate()
             assert session.coordinator._current_classification.windows_recommended is True
 
     def test_notice_rearms_the_next_night(self):
@@ -365,11 +365,11 @@ class TestNoWindowCoolingSessionWhileTheAdviceHolds:
 class TestRoomWording:
     def test_bedroom_with_a_sleep_sensor(self):
         with _session(DAY, indoor=67.0, low=48.0, sleep_indoor_temp_entity="sensor.bedroom_temp") as session:
-            assert session.coordinator._bedtime_room() == "bedroom"
+            assert session.coordinator.window_advice.bedtime_room() == "bedroom"
 
     def test_house_without_one(self):
         with _session(DAY, indoor=67.0, low=48.0) as session:
-            assert session.coordinator._bedtime_room() == "house"
+            assert session.coordinator.window_advice.bedtime_room() == "house"
 
 
 class TestOneCloseWindowsGate:
@@ -440,13 +440,13 @@ class TestTheGatesCoolingNeed:
         warm_tomorrow = [58, 56, 55, 54, 53, 52, 51, 50, 49, 48, 48, 48, 48, 49, 55, 62, 68, 72, 74, 75, 74, 70, 65, 60]
         with _session(DAY, indoor=67.0, low=48.0, temps=warm_tomorrow) as session:
             session.advance_to(_at(DAY, "20:10"))
-            advice = session.coordinator._bedtime_window_advice()
+            advice = session.coordinator.window_advice.bedtime_advice()
             assert advice is not None and advice.outcome == ADVICE_COOLING_NEEDED
 
     def test_without_a_cool_edge_forecast_the_same_evening_is_advised(self):
         with _session(DAY, indoor=67.0, low=48.0) as session:
             session.advance_to(_at(DAY, "20:10"))
-            advice = session.coordinator._bedtime_window_advice()
+            advice = session.coordinator.window_advice.bedtime_advice()
             assert advice is not None and advice.close_before_bed
 
 

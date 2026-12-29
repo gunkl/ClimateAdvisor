@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import dataclasses
 import logging
-from collections.abc import Mapping
 from dataclasses import replace
 from datetime import datetime, time, timedelta
 from time import perf_counter as _perf_counter
@@ -60,9 +59,9 @@ if TYPE_CHECKING:
     from .classifier import DayClassification
     from .coordinator import ClimateAdvisorCoordinator
     from .early_start_live import EarlyStartLive
-    from .humidity_facts import HumidAirVerdict
     from .time_of_use_live import TimeOfUseLive
     from .v4_live import V4Live
+    from .window_advice_live import WindowAdviceLive
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -93,17 +92,16 @@ class TimelineHost(ForecastHost):
     def v4(self) -> V4Live:
         return self._c.v4
 
+    @property
+    def window_advice(self) -> WindowAdviceLive:
+        return self._c.window_advice
+
     # ---- the plan ----
 
     @property
     def target_band(self) -> list[dict[str, Any]] | None:
         """The hourly target band of this cycle, None before the first one."""
         return self._c._target_band_schedule
-
-    @property
-    def nat_vent_plan(self) -> Mapping[str, Any]:
-        """When the windows close and open again; empty without a plan."""
-        return getattr(self._c, "_nat_vent_plan", None) or {}
 
     @property
     def pre_cool_target(self) -> float | None:
@@ -120,16 +118,6 @@ class TimelineHost(ForecastHost):
 
     def comfort_period_windows(self, now: datetime, ahead: timedelta) -> tuple[tuple[datetime, datetime, str], ...]:
         return self._c.comfort_period_windows(now, ahead)
-
-    def predicted_nat_vent_start(
-        self, now: datetime, c: DayClassification | None
-    ) -> tuple[datetime | None, float | None]:
-        """When natural ventilation would start, and the outdoor temperature its fan starts at."""
-        return self._c._predict_nat_vent_start(now, c)
-
-    def bedtime_room(self) -> str:
-        """The room the night's advice reads ("bedroom" or "house")."""
-        return self._c._bedtime_room()
 
     def current_hold_payload(self) -> dict[str, Any] | None:
         return self._c.current_hold_payload()
@@ -160,20 +148,9 @@ class TimelineHost(ForecastHost):
 
     # ---- outdoor air now ----
 
-    def thermostat_mode(self) -> str | None:
-        return self._c._thermostat_hvac_mode()
-
-    def humid_blocks(self, now: datetime) -> HumidAirVerdict | None:
-        """The Humid-Air Guard keeps outdoor air out now; None when it does not."""
-        return self._c._humid_blocks(now)
-
     def humid_blocking_dp(self, now: datetime | None = None) -> float | None:
         """The outdoor dew point while the Humid-Air Guard keeps outdoor air out."""
         return self._c._humid_blocking_dp(now)
-
-    def outdoor_air_blocked(self) -> bool:
-        """The "Outdoor air not suitable" entity is on."""
-        return self._c._outdoor_air_blocked()
 
     def card_live(self) -> CardLive | None:
         """The live readings that the Next Action card applies on top of the plan."""
@@ -309,7 +286,7 @@ class TimelineLive(ZonePart):
         # Issue #1483: the plan's outlook runs on past the real hourly forecast on the daily highs and lows
         hourly_until = max((d for d, _t in hourly), default=None)
         hourly = self.host.weather.outlook_hourly(hourly, now)
-        plan = self.host.nat_vent_plan
+        plan = self.host.window_advice.plan or {}
         cutoff = plan.get("nat_vent_cutoff")
         opportunity: list[tuple[time, time]] = []
         for start, end in (
@@ -449,7 +426,7 @@ class TimelineLive(ZonePart):
                 _tou_av_band = (float(_period_band.floor), float(_period_band.ceiling))
             except Exception:  # noqa: BLE001 - the plan then quotes the plain widened setback
                 _LOGGER.debug("away high-cost period band unavailable", exc_info=True)
-        _nv_predicted = self.host.predicted_nat_vent_start(now, c)  # Issue #1876 B-F7: (start, fan_starts_at)
+        _nv_predicted = self.host.window_advice.predict_nat_vent_start(now, c)  # #1876 B-F7: (start, fan_starts_at)
         return TimelineSnapshot(
             now=now,
             zone=self.host.entry_id,
@@ -514,7 +491,7 @@ class TimelineLive(ZonePart):
             nat_vent_predicted_start=_nv_predicted[0],
             nat_vent_predicted_fan_starts_at=_nv_predicted[1],  # Issue #1876: the start would begin idle
             # Issue #1876 A-F6 / #1879: the room the predicted start reads (the sleep sensor only inside the night)
-            sleep_room=self.host.bedtime_room()
+            sleep_room=self.host.window_advice.bedtime_room()
             if _nv_predicted[0] is not None and _in_sleep_window(_nv_predicted[0], self.host.config)
             else "house",
             plan_days=plan_days,

@@ -695,8 +695,8 @@ class RealHASession:
                 # predicts, the nat-vent plan is computed from what the decisions read, the classification re-applied.
                 coordinator._last_predicted_indoor = predicted or []
                 await coordinator._refresh_control_prediction()
-                coordinator._compute_and_cache_nat_vent_plan()
-                plan = getattr(coordinator, "_nat_vent_plan", None) or {}
+                coordinator.window_advice.compute_plan()
+                plan = coordinator.window_advice.plan or {}
                 await engine.apply_classification(
                     engine._current_classification,
                     predicted_indoor=coordinator.control_predicted_indoor(),

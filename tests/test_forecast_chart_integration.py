@@ -22,7 +22,7 @@ Four groups, matching the plan's "Tests" section:
 2. ``TestRegressionGuardAutomationPathsUnaffected`` — the scope-boundary table
    made executable: ``self._last_predicted_indoor``,
    ``self._target_band_schedule`` (via ``_resolve_target_band_schedule()``),
-   ``self._nat_vent_plan`` (via ``_compute_and_cache_nat_vent_plan()``), and
+   ``window_advice.plan`` (via ``compute_plan()``), and
    the nat-vent gate's forecast input (``coordinator.py`` ~line 9494) are
    byte-identical whether or not ``self.weather.daily`` is populated.
 3. ``TestHistoricalViewportSuppressesForecastSeries`` /
@@ -150,9 +150,6 @@ def _make_full_chart_coord(*, daily_forecast_full: list[dict] | None, temp_unit:
     coord._pre_cool_trigger_dt = None
     coord._pre_cool_target = None
     coord._last_predicted_indoor = []
-    coord._nat_vent_plan = None
-    coord._nat_vent_cutoff_reason_candidate = None
-    coord._nat_vent_cutoff_reason_candidate_since = None
     coord._get_indoor_temp = MagicMock(return_value=70.0)
     coord._thermal_factors = None
 
@@ -181,14 +178,8 @@ def _make_full_chart_coord(*, daily_forecast_full: list[dict] | None, temp_unit:
     coord._resolve_target_band_schedule = types.MethodType(
         ClimateAdvisorCoordinator._resolve_target_band_schedule, coord
     )
-    coord._compute_and_cache_nat_vent_plan = types.MethodType(
-        ClimateAdvisorCoordinator._compute_and_cache_nat_vent_plan, coord
-    )
     coord._compute_pre_cool_trigger_time = types.MethodType(
         ClimateAdvisorCoordinator._compute_pre_cool_trigger_time, coord
-    )
-    coord._stabilize_nat_vent_cutoff_reason = types.MethodType(
-        ClimateAdvisorCoordinator._stabilize_nat_vent_cutoff_reason, coord
     )
     return coord
 
@@ -348,8 +339,8 @@ class TestDayModesWiringAffectsRegimeValue:
 class TestRegressionGuardAutomationPathsUnaffected:
     """The plan's scope-boundary table claims the extended forecast is
     chart-only: self._last_predicted_indoor, self._target_band_schedule (via
-    _resolve_target_band_schedule()), self._nat_vent_plan (via
-    _compute_and_cache_nat_vent_plan()), and the nat-vent gate's forecast
+    _resolve_target_band_schedule()), window_advice.plan (via
+    compute_plan()), and the nat-vent gate's forecast
     input (coordinator.py ~line 9494) must never see it. This makes that
     claim executable instead of asserted-in-prose-only."""
 
@@ -373,7 +364,7 @@ class TestRegressionGuardAutomationPathsUnaffected:
 
     def test_nat_vent_plan_cache_unaffected_by_daily_forecast_full(self):
         coord_mod = _get_coordinator_module()
-        # _compute_and_cache_nat_vent_plan() requires a non-empty _last_predicted_indoor
+        # compute_plan() requires a non-empty _last_predicted_indoor
         # to do anything other than short-circuit to None — give it a minimal real-shaped
         # curve so the comparison actually exercises compute_nat_vent_plan().
         predicted_indoor = [
@@ -388,13 +379,13 @@ class TestRegressionGuardAutomationPathsUnaffected:
 
         now_p1, as_local_p1 = _patched_dt_util(coord_mod)
         with now_p1, as_local_p1:
-            coord_without._compute_and_cache_nat_vent_plan()
+            coord_without.window_advice.compute_plan()
         now_p2, as_local_p2 = _patched_dt_util(coord_mod)
         with now_p2, as_local_p2:
-            coord_with._compute_and_cache_nat_vent_plan()
+            coord_with.window_advice.compute_plan()
 
-        assert coord_without._nat_vent_plan == coord_with._nat_vent_plan, (
-            "_compute_and_cache_nat_vent_plan()'s cached plan must be byte-identical regardless of "
+        assert coord_without.window_advice.plan == coord_with.window_advice.plan, (
+            "compute_plan()'s cached plan must be byte-identical regardless of "
             "self.weather.daily — it must keep building its outdoor curve from "
             "self.weather.hourly directly, per the plan's scope-boundary table"
         )
@@ -469,8 +460,12 @@ class TestRegressionGuardAutomationPathsUnaffected:
 
         # Issue #1230 R3b: the nat-vent start prediction moved out of the card into a helper the timeline snapshot also
         # calls (same code, extracted unchanged), so the structural check reads the helper.
-        src = inspect.getsource(coord_mod.ClimateAdvisorCoordinator._predict_nat_vent_start)
-        assert "_build_future_forecast_outdoor(self.weather.hourly, c)" in src, (
+        src = inspect.getsource(type(coord_with.window_advice).predict_nat_vent_start)
+        host_src = inspect.getsource(type(coord_with.window_advice.host).outdoor_curve)
+        assert (
+            "self.host.outdoor_curve(c)" in src
+            and "_build_future_forecast_outdoor(self.weather.hourly, classification)" in host_src
+        ), (
             "expected the nat-vent-gate forecast input to be built from self.weather.hourly "
             "directly, not an extended/synthetic list — scope-boundary table violation if this changed"
         )

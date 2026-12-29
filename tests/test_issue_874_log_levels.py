@@ -105,7 +105,7 @@ def _make_coordinator_for_next_action():
     coord = object.__new__(ClimateAdvisorCoordinator)
     coord.config = {"temp_unit": "fahrenheit", "comfort_cool": 75, "comfort_heat": 70}
     coord._occupancy_mode = "home"
-    coord._nat_vent_plan = None
+    coord.window_advice._plan = None
     coord._compute_next_action = types.MethodType(ClimateAdvisorCoordinator._compute_next_action, coord)
     return coord
 

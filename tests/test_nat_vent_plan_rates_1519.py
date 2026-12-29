@@ -10,6 +10,7 @@ import types
 from unittest.mock import MagicMock, patch
 
 from custom_components.climate_advisor import coordinator as coord_mod
+from custom_components.climate_advisor import window_advice_live
 from custom_components.climate_advisor.const import DAY_TYPE_HOT, DAY_TYPE_WARM
 
 
@@ -24,17 +25,17 @@ def _stub(day_type: str):
     stub._thermal_model = {}
     stub.weather = types.SimpleNamespace(hourly=[])
     stub.config = {"comfort_cool": 76, "comfort_heat": 68}
-    stub._stabilize_nat_vent_cutoff_reason = lambda plan: plan
     return stub
 
 
 def _run(day_type: str) -> dict:
-    stub = _stub(day_type)
+    part = window_advice_live.WindowAdviceLive(_stub(day_type))
+    part._stabilize_cutoff_reason = lambda plan: plan
     with (
-        patch.object(coord_mod, "compute_nat_vent_plan", return_value={}) as plan,
+        patch.object(window_advice_live, "compute_nat_vent_plan", return_value={}) as plan,
         patch.object(coord_mod, "_build_future_forecast_outdoor", return_value=[]),
     ):
-        coord_mod.ClimateAdvisorCoordinator._compute_and_cache_nat_vent_plan(stub)
+        part.compute_plan()
     return plan.call_args.kwargs
 
 

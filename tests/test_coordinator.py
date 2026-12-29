@@ -364,7 +364,7 @@ class TestComputeNextAction:
         assert "hold heat" in result
 
     def test_next_action_prefers_ode_cutoff_over_static_close_time(self):
-        """Issue #817: when self._nat_vent_plan has an ODE-adjusted cutoff earlier than
+        """Issue #817: when window_advice.plan has an ODE-adjusted cutoff earlier than
         the static classifier window_close_time, the card must show the earlier ODE
         time — the exact "Today's Strategy said close earlier, but Next User Action
         still said the old static hour" gap the plan closes. Also confirms the
@@ -379,14 +379,14 @@ class TestComputeNextAction:
         coord = object.__new__(ClimateAdvisorCoordinator)
         coord.config = {}
         coord._occupancy_mode = OCCUPANCY_HOME
-        coord._nat_vent_plan = {"nat_vent_cutoff": datetime.datetime(2026, 6, 1, 9, 15)}
+        coord.window_advice._plan = {"nat_vent_cutoff": datetime.datetime(2026, 6, 1, 9, 15)}
         fixed_dt = datetime.datetime(2026, 6, 1, 7, 0, 0)
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=fixed_dt):
             result = ClimateAdvisorCoordinator._compute_next_action(coord, c)
         assert "Close windows by 9:15 AM" in result
 
     def test_next_action_falls_back_to_static_close_time_without_plan(self):
-        """No self._nat_vent_plan cached (e.g. before the first cycle) → falls back to
+        """No window_advice.plan cached (e.g. before the first cycle) → falls back to
         the static classifier window_close_time, not an exception."""
         c = _make_classification(
             day_type=DAY_TYPE_WARM,
@@ -767,7 +767,7 @@ class TestBriefingNotificationSplit:
         # Stubs for Phase 2 ceiling guard (not under test here)
         coord._get_indoor_temp = MagicMock(return_value=None)
         coord._occupancy_mode = "home"
-        coord._apply_outdoor_windows_gate = MagicMock()
+        coord.window_advice.apply_outdoor_gate = MagicMock()
         coord._last_predicted_indoor = []
         # Issue #1230 R6b: the primary engine's prediction and rates feed the decisions. With v3 as the primary (what
         # this bare mock models) the curve is v3's and the model is the learning engine's, unchanged.
@@ -1460,12 +1460,12 @@ class TestBriefingRegeneration:
         coord._briefing_windows_recommended = None  # Issue #1211 drift trigger: bare MagicMock otherwise
         # Issue #847: _maybe_regenerate_briefing_for_drift() gained a third
         # nat_vent_cutoff/nat_vent_cutoff_reason drift trigger, which reads these
-        # three fields via getattr(..., None)/self._nat_vent_plan directly. `coord`
+        # three fields via getattr(..., None)/window_advice.plan directly. `coord`
         # here is a bare MagicMock() (not object.__new__()), so any unstubbed
         # attribute silently returns a child MagicMock instead of None — comparing
         # that against a real float/datetime in the new drift math raises. Stub
         # them the same way _briefing_today_high already is.
-        coord._nat_vent_plan = None
+        coord.window_advice.plan = None
         coord._briefing_nat_vent_cutoff = None
         coord._briefing_nat_vent_cutoff_reason = None
         # Issue #876: evening_open_time drift trigger, same MagicMock-autospec hazard
@@ -1500,7 +1500,7 @@ class TestBriefingRegeneration:
         # Stubs for Phase 2 ceiling guard (not under test here)
         coord._get_indoor_temp = MagicMock(return_value=None)
         coord._occupancy_mode = "home"
-        coord._apply_outdoor_windows_gate = MagicMock()
+        coord.window_advice.apply_outdoor_gate = MagicMock()
         coord._last_predicted_indoor = []
         # Issue #1230 R6b: v3 as the primary (what this bare mock models): v3's curve and model, unchanged.
         coord._refresh_control_prediction = AsyncMock()

@@ -428,8 +428,8 @@ class TestCoordinatorPlanCacheReadsTheArmedCeiling:
         ]
         now_p, as_local_p = _patched_dt_util(_get_coordinator_module())
         with now_p, as_local_p:
-            coord._compute_and_cache_nat_vent_plan()
-        return coord._nat_vent_plan
+            coord.window_advice.compute_plan()
+        return coord.window_advice.plan
 
     def test_savings_on_breach_is_the_77_crossing(self):
         assert self._plan(True)["ceiling_breach_time"] == datetime(2026, 6, 1, 12, 0, 0)

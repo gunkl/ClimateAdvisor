@@ -521,7 +521,7 @@ class TestWindowsRecommendedPauseSuppression:
 
 
 # ---------------------------------------------------------------------------
-# Stub factory for _apply_outdoor_windows_gate() tests
+# Stub factory for apply_outdoor_gate() tests
 # ---------------------------------------------------------------------------
 
 
@@ -535,7 +535,7 @@ def _make_gate_coord_stub(
     comfort_heat=70.0,
     indoor=None,
 ):
-    """Create a minimal coordinator stub for _apply_outdoor_windows_gate() tests.
+    """Create a minimal coordinator stub for apply_outdoor_gate() tests.
 
     ``indoor`` is the live indoor reading (None = no sensor): Issue #1211 made the gate indoor-aware.
     """
@@ -570,16 +570,16 @@ def _make_gate_coord_stub(
 
 
 class TestOutdoorTempGate:
-    """Validate _apply_outdoor_windows_gate() on ClimateAdvisorCoordinator.
+    """Validate apply_outdoor_gate() on WindowAdviceLive.
 
     Issue #111: windows_recommended must account for current outdoor conditions.
     The gate clears windows_recommended=True when outdoor temp is:
       - above comfort_cool (would push indoor over comfort ceiling), OR
       - below comfort_heat - 15 degrees F (extreme cold, not comfortable to open)
 
-    All 7 tests FAIL before _apply_outdoor_windows_gate() is implemented
+    All 7 tests FAIL before apply_outdoor_gate() is implemented
     (AttributeError: 'ClimateAdvisorCoordinator' object has no attribute
-    '_apply_outdoor_windows_gate').
+    'apply_outdoor_gate').
     """
 
     def test_outdoor_above_comfort_cool_disables(self):
@@ -587,7 +587,7 @@ class TestOutdoorTempGate:
         coord = _make_gate_coord_stub(80.0, comfort_cool=75.0)
         assert coord._current_classification.windows_recommended is True
 
-        coord._apply_outdoor_windows_gate()
+        coord.window_advice.apply_outdoor_gate()
 
         assert coord._current_classification.windows_recommended is False, (
             "outdoor=80 > comfort_cool=75 should disable windows_recommended"
@@ -596,7 +596,7 @@ class TestOutdoorTempGate:
     def test_outdoor_at_comfort_cool_allows(self):
         """Outdoor at exactly comfort_cool stays True (> is the disable condition, not >=)."""
         coord = _make_gate_coord_stub(75.0, comfort_cool=75.0)
-        coord._apply_outdoor_windows_gate()
+        coord.window_advice.apply_outdoor_gate()
         assert coord._current_classification.windows_recommended is True, (
             "outdoor=75 == comfort_cool=75 should NOT disable windows_recommended"
         )
@@ -604,13 +604,13 @@ class TestOutdoorTempGate:
     def test_outdoor_in_range_allows(self):
         """Outdoor temp well within comfort range keeps windows_recommended True."""
         coord = _make_gate_coord_stub(68.0)
-        coord._apply_outdoor_windows_gate()
+        coord.window_advice.apply_outdoor_gate()
         assert coord._current_classification.windows_recommended is True
 
     def test_outdoor_extreme_cold_disables(self):
         """Outdoor below comfort_heat - 15 clears windows_recommended to False."""
         coord = _make_gate_coord_stub(52.0, comfort_heat=70.0)
-        coord._apply_outdoor_windows_gate()
+        coord.window_advice.apply_outdoor_gate()
         assert coord._current_classification.windows_recommended is False, (
             "outdoor=52 < threshold=55 (comfort_heat=70 - 15) should disable windows_recommended"
         )
@@ -618,7 +618,7 @@ class TestOutdoorTempGate:
     def test_outdoor_at_cold_threshold_allows(self):
         """Outdoor at exactly comfort_heat - 15 stays True (< is the disable condition)."""
         coord = _make_gate_coord_stub(55.0, comfort_heat=70.0)
-        coord._apply_outdoor_windows_gate()
+        coord.window_advice.apply_outdoor_gate()
         assert coord._current_classification.windows_recommended is True, (
             "outdoor=55 == threshold=55 should NOT disable windows_recommended"
         )
@@ -626,7 +626,7 @@ class TestOutdoorTempGate:
     def test_outdoor_none_preserves_classifier(self):
         """No outdoor temp data keeps the classifier's recommendation unchanged."""
         coord = _make_gate_coord_stub(None)
-        coord._apply_outdoor_windows_gate()
+        coord.window_advice.apply_outdoor_gate()
         assert coord._current_classification.windows_recommended is True, (
             "outdoor=None should keep windows_recommended=True from classifier"
         )
@@ -640,7 +640,7 @@ class TestOutdoorTempGate:
             windows_recommended=True,
             comfort_cool=75.0,
         )
-        coord._apply_outdoor_windows_gate()
+        coord.window_advice.apply_outdoor_gate()
         assert coord._current_classification.windows_recommended is False, (
             "WARM day with outdoor=80 > comfort_cool=75 should disable windows_recommended"
         )
@@ -654,32 +654,32 @@ class TestOutdoorGateIsIndoorAware:
         # indoor 65 < floor 70; outdoor 60 is colder -> windows would chill it further. (60 is not under the old
         # floor-15 = 55 cutoff, so this is the new behaviour.)
         coord = _make_gate_coord_stub(60.0, comfort_heat=70.0, indoor=65.0)
-        coord._apply_outdoor_windows_gate()
+        coord.window_advice.apply_outdoor_gate()
         assert coord._current_classification.windows_recommended is False
         coord._schedule_planned_window_exit_check.assert_called_once()
 
     def test_cold_house_and_warmer_outdoor_keeps(self):
         coord = _make_gate_coord_stub(68.0, comfort_heat=70.0, indoor=65.0)
-        coord._apply_outdoor_windows_gate()
+        coord.window_advice.apply_outdoor_gate()
         assert coord._current_classification.windows_recommended is True
         coord._schedule_planned_window_exit_check.assert_not_called()
 
     def test_hot_house_and_warmer_outdoor_clears(self):
         coord = _make_gate_coord_stub(74.0, comfort_cool=75.0, indoor=78.0 + 1.0)
-        coord._apply_outdoor_windows_gate()
+        coord.window_advice.apply_outdoor_gate()
         assert coord._current_classification.windows_recommended is True  # 74 < 79: cooler, helps
         coord = _make_gate_coord_stub(74.0, comfort_cool=72.0, indoor=73.0 - 0.5)
-        coord._apply_outdoor_windows_gate()
+        coord.window_advice.apply_outdoor_gate()
         assert coord._current_classification.windows_recommended is False  # outdoor 74 > comfort_cool 72
 
     def test_in_band_house_is_not_vetoed_by_cold_outdoor(self):
         coord = _make_gate_coord_stub(45.0, comfort_heat=70.0, comfort_cool=75.0, indoor=72.0)
-        coord._apply_outdoor_windows_gate()
+        coord.window_advice.apply_outdoor_gate()
         assert coord._current_classification.windows_recommended is True
 
     def test_no_indoor_reading_keeps_the_extreme_cold_cutoff(self):
         coord = _make_gate_coord_stub(52.0, comfort_heat=70.0, indoor=None)
-        coord._apply_outdoor_windows_gate()
+        coord.window_advice.apply_outdoor_gate()
         assert coord._current_classification.windows_recommended is False
 
 

@@ -587,7 +587,13 @@ _ALLOWED_MODULES = {
 # facts it fills. Nothing else (see the comment above).
 # assistant_helper.py (Issue #1943): the assistant's setup guides and entity checks name the humidity SETTINGS as text
 # keys only; it never reads a humidity value.
-_HUMIDITY_ALLOWED_MODULES = _ALLOWED_MODULES | {"humidity_facts.py", "engine_inputs.py", "assistant_helper.py"}
+# sensor_health_live.py (Issue #2122): the note on which source a chart humidity line reads, moved from the coordinator.
+_HUMIDITY_ALLOWED_MODULES = _ALLOWED_MODULES | {
+    "humidity_facts.py",
+    "engine_inputs.py",
+    "assistant_helper.py",
+    "sensor_health_live.py",
+}
 
 
 def _names_and_strings(tree: ast.AST) -> set[str]:

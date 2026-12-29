@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -186,6 +187,26 @@ class TestNothingReadsTheRetiredSettingsAnyMore:
             if path.name not in allowed and f'"{key}"' in path.read_text(encoding="utf-8")
         ]
         assert offenders == []
+
+
+class TestThePackageHasNoAiClientOfItsOwn:
+    """Issue #2140: AI requests go only through Home Assistant's AI Task, and no name suggests otherwise."""
+
+    def _offenders(self, pattern: str) -> list[str]:
+        files = [p for suffix in ("py", "js", "html") for p in _PKG.rglob(f"*.{suffix}")]
+        assert len(files) > 50  # the scan sees the package
+        return [p.name for p in files if re.search(pattern, p.read_text(encoding="utf-8"))]
+
+    def test_the_integration_installs_no_library(self):
+        assert json.loads((_PKG / "manifest.json").read_text(encoding="utf-8"))["requirements"] == []
+
+    def test_no_module_imports_or_calls_an_ai_provider(self):
+        providers = r"api\.anthropic\.com|api\.openai\.com|generativelanguage\.googleapis\.com|openrouter\.ai/api"
+        assert self._offenders(providers) == []
+        assert self._offenders(r"(?m)^\s*(?:import|from)\s+(?:anthropic|openai|google\.genai|ollama)\b") == []
+
+    def test_the_old_clients_names_are_gone(self):
+        assert self._offenders(r"claude_api|claude_client|Claude(?:API|Client|Response)") == []
 
 
 def _unified_issue_count(create) -> int:

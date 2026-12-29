@@ -422,7 +422,7 @@ class TestSettingsApiI18n:
 
         coord = MagicMock()
         coord.config = config
-        coord._outdoor_sensor_fallback_reason = None
+        coord.sensor_health.outdoor_reason = None
         resp = asyncio.run(ClimateAdvisorConfigView().get(_make_view_request(coord)))
         return {s["key"]: s for s in resp.json_data["settings"]}
 

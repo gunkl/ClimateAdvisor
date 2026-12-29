@@ -1,7 +1,7 @@
 """Indoor sensor failure visibility: once-per-episode announcements (Issue #1033).
 
-Exercises the real ``ClimateAdvisorCoordinator._refresh_indoor_sensor_health`` /
-``_note_indoor_sensor_state`` funnel through the real listeners registered by the real
+Exercises the real ``SensorHealthLive.refresh`` /
+``_note_indoor_sensor`` funnel through the real listeners registered by the real
 ``async_setup`` (sim harness dispatch), plus the object.__new__() + types.MethodType() pattern
 for the bare-coordinator cases. Never a re-implementation of the logic under test.
 """
@@ -28,7 +28,7 @@ _PRIMARY = "sensor.indoor_temp"
 _SLEEP = "sensor.bedroom_temp"
 _CLIMATE = "climate.test_thermostat"
 STALE_H = INDOOR_SENSOR_STALE_HOURS
-_LOGGER_NAME = "custom_components.climate_advisor.coordinator"
+_LOGGER_NAME = "custom_components.climate_advisor.sensor_health_live"
 # 22:00 -> 09:00 window: the harness clock starts at 08:00 UTC (inside), 10:00 is outside.
 _SLEEP_CFG = {"sleep_time": "22:00", "wake_time": "09:00"}
 
@@ -127,13 +127,13 @@ class TestPrimarySensorEpisodes:
                 _PRIMARY,
                 FakeState(state="70.0", attributes={}, last_reported=now - timedelta(hours=STALE_H - 1)),
             )
-            coordinator._refresh_indoor_sensor_health()
+            coordinator.sensor_health.refresh()
             assert _types(log, "indoor_sensor_unavailable") == []
             hass.states.set(
                 _PRIMARY,
                 FakeState(state="70.0", attributes={}, last_reported=now - timedelta(hours=STALE_H + 1)),
             )
-            coordinator._refresh_indoor_sensor_health()
+            coordinator.sensor_health.refresh()
         events = _types(log, "indoor_sensor_unavailable")
         assert [e[1]["reason"] for e in events] == ["stale"]
 
@@ -161,7 +161,7 @@ class TestStartupCoalesceGate:
         with sched.installed():
             hass.states.async_set(_PRIMARY, "unavailable")
             sched.advance_to(sched.now())
-        assert coordinator._indoor_primary_fallback_reason == "unavailable"
+        assert coordinator.sensor_health._primary.reason == "unavailable"
         assert _types(log, "indoor_sensor_unavailable") == []
 
     def test_failure_and_recovery_inside_window_announce_nothing(self):
@@ -170,7 +170,7 @@ class TestStartupCoalesceGate:
         _set(hass, sched, _PRIMARY, "70.5")
         assert _types(log, "indoor_sensor_unavailable") == []
         assert _types(log, "indoor_sensor_recovered") == []
-        assert coordinator._indoor_primary_fallback_reason is None
+        assert coordinator.sensor_health._primary.reason is None
 
     def test_still_failing_after_window_is_announced_once(self):
         coordinator, hass, sched, log = _build(skip_startup_coalesce=False)
@@ -212,15 +212,15 @@ class TestSleepRole:
         coordinator, hass, sched, log = _build(self._cfg())
         self._seed_sleep(hass, "68.0")
         _set(hass, sched, _SLEEP, "unavailable")
-        assert coordinator._indoor_sleep_fallback_announced == "unavailable"
+        assert coordinator.sensor_health._sleep.announced == "unavailable"
         before = len(log)
         with sched.installed():
             sched.advance_to(sched.now() + timedelta(hours=2))  # 10:00, window ended at 09:00
             hass.states.async_set(_PRIMARY, "70.2")  # primary listener runs the funnel
             sched.advance_to(sched.now())
-        assert coordinator._indoor_sleep_fallback_reason is None
-        assert coordinator._indoor_sleep_fallback_announced is None
-        assert coordinator._indoor_sleep_fallback_since is None
+        assert coordinator.sensor_health._sleep.reason is None
+        assert coordinator.sensor_health._sleep.announced is None
+        assert coordinator.sensor_health._sleep.since is None
         assert [e for e in log[before:] if e[0].startswith("indoor_sensor_")] == []
 
     def test_sleep_listener_runs_funnel_outside_window(self):
@@ -232,7 +232,7 @@ class TestSleepRole:
             sched.advance_to(sched.now() + timedelta(hours=2))
             hass.states.async_set(_SLEEP, "68.4")
             sched.advance_to(sched.now())
-        assert coordinator._indoor_sleep_fallback_announced is None
+        assert coordinator.sensor_health._sleep.announced is None
         assert len(_types(log, "indoor_sensor_recovered")) == 0  # cleared silently, not a recovery
 
     def test_reentering_the_window_with_the_sensor_still_bad_announces_exactly_once_more(self):
@@ -244,7 +244,7 @@ class TestSleepRole:
             sched.advance_to(sched.now() + timedelta(hours=2))  # 10:00, outside: silent clear
             hass.states.async_set(_PRIMARY, "70.2")
             sched.advance_to(sched.now())
-        assert coordinator._indoor_sleep_fallback_announced is None
+        assert coordinator.sensor_health._sleep.announced is None
         with sched.installed():
             sched.advance_to(sched.now() + timedelta(hours=12, minutes=30))  # 22:30, inside again
             hass.states.async_set(_PRIMARY, "70.4")  # funnel runs; sleep sensor is STILL unavailable
@@ -275,27 +275,23 @@ class TestIndependentZones:
             coord.hass = hass
             coord._emit_event = MagicMock()
             coord._startup_coalesce_active = False
-            for name in (
-                "_refresh_indoor_sensor_health",
-                "_note_indoor_sensor_state",
-                "_get_indoor_temp_with_provenance",
-            ):
+            for name in ("_get_indoor_temp_with_provenance",):
                 setattr(coord, name, types.MethodType(getattr(cls, name), coord))
             return coord
 
         a, b = make(), make()
-        a._refresh_indoor_sensor_health()
-        a._refresh_indoor_sensor_health()
+        a.sensor_health.refresh()
+        a.sensor_health.refresh()
         assert a._emit_event.call_count == 1
         assert b._emit_event.call_count == 0
-        b._refresh_indoor_sensor_health()
+        b.sensor_health.refresh()
         assert b._emit_event.call_count == 1
         assert a._emit_event.call_args.args[0] == "indoor_sensor_unavailable"
         assert b._emit_event.call_args.args[0] == "indoor_sensor_unavailable"
 
 
 class TestDesignRule:
-    def test_event_names_only_in_coordinator_and_never_from_read_paths(self):
+    def test_event_names_only_in_the_part_and_never_from_read_paths(self):
         pkg = Path(inspect.getsourcefile(_get_coordinator_class())).parent
         for name in ("indoor_sensor_unavailable", "indoor_sensor_recovered"):
             emitters = []
@@ -303,23 +299,24 @@ class TestDesignRule:
                 text = py.read_text(encoding="utf-8")
                 if re.search(rf"""_?emit_event\(\s*["']{name}["']""", text):
                     emitters.append(py.name)
-            assert emitters == ["coordinator.py"], (name, emitters)
+            assert emitters == ["sensor_health_live.py"], (name, emitters)
 
         cls = _get_coordinator_class()
         for fn in ("_get_indoor_temp", "_get_indoor_temp_with_provenance", "_emit_event"):
-            assert "_refresh_indoor_sensor_health" not in inspect.getsource(getattr(cls, fn)), fn
-        assert "refresh_indoor_sensor_health" not in inspect.getsource(cls.chart._cls.get_chart_data)
+            assert "sensor_health.refresh" not in inspect.getsource(getattr(cls, fn)), fn
+        assert "sensor_health.refresh" not in inspect.getsource(cls.chart._cls.get_chart_data)
         # And only the funnel calls the note method.
-        mod_src = inspect.getsource(importlib.import_module("custom_components.climate_advisor.coordinator"))
-        callers = re.findall(r"self\._note_indoor_sensor_state\(", mod_src)
-        assert len(callers) == 2  # primary + sleep, both inside _refresh_indoor_sensor_health
-        assert mod_src.count("_note_indoor_sensor_state(") == 3  # 2 calls + the def
-        funnel_src = inspect.getsource(cls._refresh_indoor_sensor_health)
-        assert funnel_src.count("self._note_indoor_sensor_state(") == 2
+        part = importlib.import_module("custom_components.climate_advisor.sensor_health_live")
+        mod_src = inspect.getsource(part)
+        callers = re.findall(r"self\._note_indoor_sensor\(", mod_src)
+        assert len(callers) == 2  # primary + sleep, both inside refresh
+        assert mod_src.count("_note_indoor_sensor(") == 3  # 2 calls + the def
+        funnel_src = inspect.getsource(part.SensorHealthLive.refresh)
+        assert funnel_src.count("self._note_indoor_sensor(") == 2
 
     def test_other_modules_do_not_import_the_funnel(self):
         pkg = Path(inspect.getsourcefile(_get_coordinator_class())).parent
         for py in sorted(pkg.glob("*.py")):
             if py.name == "coordinator.py":
                 continue
-            assert "._refresh_indoor_sensor_health(" not in py.read_text(encoding="utf-8"), py.name
+            assert ".sensor_health.refresh(" not in py.read_text(encoding="utf-8"), py.name

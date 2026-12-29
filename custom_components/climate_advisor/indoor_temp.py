@@ -40,10 +40,10 @@ unavailable (``IndoorTempReading.reason`` / ``sleep_reason``: ``not_configured``
 ``entity_missing``, ``unavailable``, ``no_reading``, ``non_numeric``, ``non_finite``,
 ``implausible``, ``stale``). It stays a pure read: it holds no state and never announces —
 the once-per-episode log line and Activity Log events are owned by exactly one event-loop
-caller (``coordinator._refresh_indoor_sensor_health``). Announcing from here would be unsafe:
+caller (``sensor_health.refresh``). Announcing from here would be unsafe:
 ``get_chart_data`` reaches this module from an executor thread, and ``coordinator._emit_event``
 itself calls back into the indoor read. Per-call diagnostics are therefore DEBUG only; the one INFO line per real
-change of the room's sensor (Issue #1230 R1c) is written by ``coordinator._note_indoor_source``.
+change of the room's sensor (Issue #1230 R1c) is written by ``sensor_health_live._note_indoor_source``.
 """
 
 from __future__ import annotations
@@ -544,7 +544,7 @@ def read_indoor_sensors_f(
     a failed read is ``None``, never a placeholder. Values are internal degrees F rounded to 2 decimals (a 0.18 F-step
     sensor keeps its resolution). Independent of the sleep window and of which source is in use.
 
-    Pure read: no events, nothing above DEBUG (``_refresh_indoor_sensor_health`` already announces failures), safe on an
+    Pure read: no events, nothing above DEBUG (``sensor_health.refresh`` already announces failures), safe on an
     executor thread, never raises (a failing source reads ``None``).
     """
     now = now or dt_util.utcnow()
@@ -648,8 +648,8 @@ def _log_indoor_source(source: str | None, value_f: float | None) -> None:
     """DEBUG detail of the sleep-sensor swap, per call.
 
     Issue #1230 R1c: the one INFO line per real change of the room's sensor (and its Activity entry) is owned by
-    ``coordinator._note_indoor_source``, which has the zone, the friendly names and the reason. This resolver runs on
-    several paths (every minute in the sleep window, chart rows on an executor thread) and keeps no memory.
+    ``sensor_health_live._note_indoor_source``, which has the zone, the friendly names and the reason. This resolver
+    runs on several paths (every minute in the sleep window, chart rows on an executor thread) and keeps no memory.
     """
     _LOGGER.debug(
         "Using sleep indoor sensor entity=%s value=%.1f°F", source, value_f if value_f is not None else float("nan")

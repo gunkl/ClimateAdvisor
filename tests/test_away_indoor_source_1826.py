@@ -278,14 +278,14 @@ class TestReturnHome:
         n.co._startup_coalesce_active = False
         n.co._emit_event = MagicMock(wraps=n.co._emit_event)
         with n.sch.installed():
-            n.co._refresh_indoor_sensor_health()  # at home, asleep: the bedroom sensor (first announcement, no row)
+            n.co.sensor_health.refresh()  # at home, asleep: the bedroom sensor (first announcement, no row)
             n.co._occupancy_mode = "vacation"
             n.ae.set_occupancy_mode("vacation")
-            n.co._refresh_indoor_sensor_health()
-            n.co._refresh_indoor_sensor_health()  # no second row for the same switch
+            n.co.sensor_health.refresh()
+            n.co.sensor_health.refresh()  # no second row for the same switch
             n.co._occupancy_mode = "home"
             n.ae.set_occupancy_mode("home")
-            n.co._refresh_indoor_sensor_health()
+            n.co.sensor_health.refresh()
         rows = [c.args[1] for c in n.co._emit_event.call_args_list if c.args[0] == "indoor_source_changed"]
         assert [r["reason_key"] for r in rows] == [
             "status.indoor_source.reason_away_thermostat_only",
@@ -316,7 +316,7 @@ class TestListenerGate:
         coord.automation_engine = MagicMock()
         coord.automation_engine._occupancy_mode = occupancy
         coord._occupancy_mode = occupancy
-        coord._refresh_indoor_sensor_health = MagicMock()
+        coord.sensor_health.refresh = MagicMock()
         coord._async_run_temp_reactive_checks = AsyncMock()
         coord._async_remote_offset_tick = AsyncMock()
         return coord
@@ -333,7 +333,7 @@ class TestListenerGate:
         ):
             asyncio.run(ClimateAdvisorCoordinator._on_sleep_indoor_temp_changed(coord, MagicMock()))
         assert coord._async_run_temp_reactive_checks.called is runs
-        coord._refresh_indoor_sensor_health.assert_called_once()  # the health funnel runs before the gate either way
+        coord.sensor_health.refresh.assert_called_once()  # the health funnel runs before the gate either way
 
 
 # --------------------------------------------------------------------------------------------- the plan
@@ -405,7 +405,7 @@ class TestReviewFollowUps:
 
     def test_a_failing_health_refresh_cannot_skip_the_occupancy_change(self) -> None:
         n = Night("hvac_fan", "heat", bedroom_f=57.4, config=_SETBACK)
-        n.co._refresh_indoor_sensor_health = MagicMock(side_effect=RuntimeError("boom"))
+        n.co.sensor_health.refresh = MagicMock(side_effect=RuntimeError("boom"))
         n.co._compute_occupancy_mode = MagicMock(return_value="vacation")
         with n.sch.installed():
             asyncio.run(n.co._apply_confirmed_occupancy_change("input_boolean.vacation"))

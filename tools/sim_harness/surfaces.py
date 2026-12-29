@@ -15,7 +15,7 @@ coordinator session; this module never re-derives a band.
 * chart band ............. ``coordinator.chart.display_band(...)`` (what the chart draws) +
   ``_target_band_lower_upper_now()``
 * Status API ............. the real ``ClimateAdvisorStatusView.get()`` (``ca_target_heat/cool``)
-* briefing ............... the real ``coordinator._build_briefing_text()`` HVAC Mode row
+* briefing ............... the real ``coordinator.briefing.build_text()`` HVAC Mode row
 * Next Action ............ the real ``coordinator._compute_next_action()``, boundary-probed
 * ODE ceiling guard ...... ``engine._ceiling_threshold(comfort_cool)``
 * nat-vent target ........ ``coordinator._nat_vent_target_now()`` (must sit inside the armed band)
@@ -377,7 +377,7 @@ _BRIEFING_ROW = re.compile(r"HVAC Mode:\s*(Heat|Cool) at (-?\d+(?:\.\d+)?)")
 
 
 def read_briefing(session: Any) -> Shown | None:
-    """The quoted edge of the real briefing's HVAC Mode row (``coordinator._build_briefing_text``), when it applies.
+    """The quoted edge of the real briefing's HVAC Mode row (``coordinator.briefing.build_text``), when it applies.
 
     The briefing is a morning snapshot built for the awake window, so it is compared only while the
     engine is itself awake (not in the sleep window, and not stopped early ahead of bedtime by the Radiator /
@@ -397,7 +397,7 @@ def read_briefing(session: Any) -> Shown | None:
         return None
     # The coordinator's own briefing builder (the one the morning send and the drift regeneration use),
     # not a re-assembled generate_briefing() call: the reader must see what the occupant is sent.
-    _full, text = coord._build_briefing_text(c)
+    _full, text = coord.briefing.build_text(c)
     m = _BRIEFING_ROW.search(text)
     if not m:
         return None

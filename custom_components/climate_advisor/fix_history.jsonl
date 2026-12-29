@@ -938,3 +938,5 @@
 {"issue": 2122, "version_fixed": "1.1.8", "title": "Move learning out of the coordinator", "scope_covered": "history fits and live observations moved to zone parts"}
 {"issue": 2122, "version_fixed": "1.1.9", "title": "Move window advice out of the coordinator", "scope_covered": "window advice moved to a zone part"}
 {"issue": 2122, "version_fixed": "1.1.10", "title": "Move forecast and timeline out of the coordinator", "scope_covered": "weather forecast and day timeline moved to zone parts"}
+{"issue": 2122, "version_fixed": "1.1.11", "title": "Move sensor health out of the coordinator", "scope_covered": "sensor health and thermostat recalibration moved to zone parts"}
+{"issue": 2122, "version_fixed": "1.1.12", "title": "Move the daily briefing out of the coordinator", "scope_covered": "daily briefing moved to a zone part"}

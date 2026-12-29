@@ -58,7 +58,7 @@ def _coordinator(states: dict, unit: str = "fahrenheit", forecast: list | None =
     coord._occupancy_mode = "home"
     coord.current_classification = _make_classification()
     coord._compute_contact_details.return_value = []
-    coord._indoor_companion_in_use = None
+    coord.sensor_health.companion_in_use = None
     coord.v4 = V4Live(coord)
     coord.weather.hourly = forecast or []
     coord._companion_temp_sensors = lambda: ()

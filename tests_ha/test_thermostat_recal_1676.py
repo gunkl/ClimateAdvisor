@@ -60,18 +60,18 @@ async def _trip_and_settle(house) -> dict:
     house.set_indoor(75.0)
     await house.advance(seconds=10)
     during = {
-        "active": coord._recal.active,
+        "active": coord.recalibration.watch.active,
         "indoor": coord._get_indoor_temp(),
         "learning": coord._learning_indoor_f(),
-        "status": coord._thermostat_recal_status(),
-        "chart_false": coord.chart.recal_false(),
+        "status": coord.recalibration.status(),
+        "chart_false": coord.recalibration.false_entities(),
     }
     await house.advance(minutes=3)
     house.set_indoor(71.0)
     await house.advance(minutes=3)
     house.set_indoor(68.0)
     await house.advance(minutes=8)
-    during["after_active"] = coord._recal.active
+    during["after_active"] = coord.recalibration.watch.active
     during["after_indoor"] = coord._get_indoor_temp()
     return during
 
@@ -200,7 +200,7 @@ async def test_ignore_forever_survives_quiet_weeks_until_the_occupant_unignores(
     await _trip_and_settle(house)
     result = await _fix_step(house, "ignore_forever")
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "issue_ignored"
-    assert _recal_issue(house).dismissed_version is not None and coord._recal_notice.ignore_forever is True
+    assert _recal_issue(house).dismissed_version is not None and coord.recalibration._notice.ignore_forever is True
 
     await _quiet_week(house)
     assert _recal_issue(house) is not None and _recal_issue(house).dismissed_version is not None
@@ -208,11 +208,11 @@ async def test_ignore_forever_survives_quiet_weeks_until_the_occupant_unignores(
     assert _recal_issue(house).dismissed_version is not None, "'Ignore forever' showed the notice again"
 
     await house.restart()  # the flag is saved with the zone's state
-    assert house.coordinator._recal_notice.ignore_forever is True
+    assert house.coordinator.recalibration._notice.ignore_forever is True
     ir.async_ignore_issue(house.hass, DOMAIN, _recal_issue(house).issue_id, False)  # Home Assistant's Unignore
     await house.advance(seconds=30)
     assert _recal_issue(house).dismissed_version is None
-    assert house.coordinator._recal_notice.ignore_forever is False, "Unignore did not drop 'Ignore forever'"
+    assert house.coordinator.recalibration._notice.ignore_forever is False, "Unignore did not drop 'Ignore forever'"
     await _quiet_week(house)
     assert _recal_issue(house) is None  # back to the ordinary rule
 
@@ -223,7 +223,7 @@ async def test_ignore_until_it_comes_back_from_the_fix_step(make_house) -> None:
     result = await _fix_step(house, "ignore_until_back")
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "issue_ignored"
     assert _recal_issue(house).dismissed_version is not None
-    assert house.coordinator._recal_notice.ignore_forever is False
+    assert house.coordinator.recalibration._notice.ignore_forever is False
     await _quiet_week(house)
     assert _recal_issue(house) is None
 

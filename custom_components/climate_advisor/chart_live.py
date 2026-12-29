@@ -117,11 +117,6 @@ class ChartHost(ForecastHost):
 
     # ---- the zone ----
 
-    @property
-    def thermostat_device_sensors(self) -> tuple[str, ...]:
-        """The temperature sensors on the thermostat's own device, as last looked up."""
-        return tuple(getattr(getattr(self._c, "_companion", None), "entities", ()))
-
     def thermostat_temp_sensors(self) -> tuple[str, ...]:
         """The same sensors, looked up again now and then. Event loop only."""
         return self._c._companion_temp_sensors()
@@ -167,7 +162,7 @@ class ChartHost(ForecastHost):
 
     def note_humidity_source(self, role: str, source: str | None, value: float | None, chosen: str | None) -> None:
         """Tell once when a humidity line reads another sensor."""
-        self._c._note_humidity_source(role, source, value, chosen)
+        self._c.sensor_health.note_humidity_source(role, source, value, chosen)
 
     # ---- the fan ----
 
@@ -349,7 +344,7 @@ class ChartLive(ZonePart):
                 room_temps=self.room_temps(),
                 steer_f=self.steer_f(),
                 steer_by=self.steer_by(),
-                recal_false=self.recal_false(),
+                recal_false=self.host.recalibration.false_entities(),
                 learn_excl=self.learn_excl(),
                 **self.row_context(indoor=_indoor_occ, outdoor=_outdoor_occ),
             )
@@ -393,7 +388,7 @@ class ChartLive(ZonePart):
                 room_temps=self.room_temps(),
                 steer_f=self.steer_f(),
                 steer_by=self.steer_by(),
-                recal_false=self.recal_false(),
+                recal_false=self.host.recalibration.false_entities(),
                 learn_excl=self.learn_excl(),
                 # outdoor=None on this row, so no outdoor feels-like (same value the row stores)
                 **self.row_context(indoor=_indoor_hac, outdoor=None),
@@ -455,7 +450,7 @@ class ChartLive(ZonePart):
                     room_temps=self.room_temps(),
                     steer_f=self.steer_f(),
                     steer_by=self.steer_by(),
-                    recal_false=self.recal_false(),
+                    recal_false=self.host.recalibration.false_entities(),
                     learn_excl=self.learn_excl(),
                     **self.row_context(indoor=indoor_temp, outdoor=outdoor_temp),
                 )
@@ -502,7 +497,7 @@ class ChartLive(ZonePart):
                 room_temps=self.room_temps(),
                 steer_f=self.steer_f(),
                 steer_by=self.steer_by(),
-                recal_false=self.recal_false(),
+                recal_false=self.host.recalibration.false_entities(),
                 learn_excl=self.learn_excl(),
                 **self.row_context(indoor=indoor, outdoor=outdoor),
             )
@@ -540,7 +535,7 @@ class ChartLive(ZonePart):
                 room_temps=self.room_temps(),
                 steer_f=self.steer_f(),
                 steer_by=self.steer_by(),
-                recal_false=self.recal_false(),
+                recal_false=self.host.recalibration.false_entities(),
                 learn_excl=self.learn_excl(),
                 **self.row_context(indoor=_indoor, outdoor=_outdoor_val),
             )
@@ -716,16 +711,6 @@ class ChartLive(ZonePart):
         if isinstance(push, bool) or not isinstance(push, (int, float)) or not math.isfinite(push):
             return None
         return {"ids": list(ids), "push_f": round(float(push), 2)}
-
-    def recal_false(self) -> list[str] | None:
-        """The entities reading falsely on a chart row (the thermostat and the sensors on its device) while it
-        recalibrates, else None. Written as the row's ``recal_false`` so the v4 fit skips them (Issue #1676); the
-        readings themselves are still logged as received."""
-        if not self.host.thermostat_recalibrating():
-            return None
-        ids = {str(self.host.config.get("climate_entity") or "")}
-        ids.update(str(e) for e in self.host.thermostat_device_sensors)
-        return sorted(i for i in ids if i)
 
     def learn_excl(self) -> list[str] | None:
         """The chart row's ``learn_excl`` mask (the reasons learning is excluded as the row is written), else None."""

@@ -30,6 +30,7 @@ from custom_components.climate_advisor.const import (
     TEMP_SOURCE_SENSOR,
     TEMP_SOURCE_WEATHER_SERVICE,
 )
+from custom_components.climate_advisor.sensor_health_live import SensorHealthLive
 
 
 def _get_coordinator_class():
@@ -61,13 +62,10 @@ def _make_coordinator(outdoor_temp_source: str = TEMP_SOURCE_WEATHER_SERVICE, **
     coord._get_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_outdoor_temp, coord)
     coord._get_weather_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_weather_outdoor_temp, coord)
     coord._read_outdoor_sensor = types.MethodType(ClimateAdvisorCoordinator._read_outdoor_sensor, coord)
-    coord._note_outdoor_sensor_state = types.MethodType(ClimateAdvisorCoordinator._note_outdoor_sensor_state, coord)
+    coord.sensor_health = SensorHealthLive(coord)
     coord._refresh_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._refresh_outdoor_temp, coord)
     coord._emit_event = MagicMock()
     coord._startup_coalesce_active = False
-    coord._outdoor_sensor_fallback_reason = None
-    coord._outdoor_sensor_fallback_announced = None
-    coord._outdoor_sensor_fallback_since = None
     coord._async_thermal_sample_tick = types.MethodType(ClimateAdvisorCoordinator._async_thermal_sample_tick, coord)
     coord.observations.sample = MagicMock()
     return coord
@@ -277,8 +275,8 @@ class TestAsyncEndOfDayRefetchesHourlyForecast:
         coord = object.__new__(ClimateAdvisorCoordinator)
         coord.config = {"learning_enabled": True}
         coord._today_record = None
-        coord._briefing_sent_today = True
-        coord._briefing_day_type = "warm"
+        coord.briefing._sent_today = True
+        coord.briefing._day_type = "warm"
         coord._hvac_on_since = None
         coord._last_violation_check = None
         coord._outdoor_temp_history = [("2026-05-11T12:00:00", 70.0)]

@@ -53,6 +53,7 @@ COMP = "sensor.thermostat_current_temperature"
 SLEEP = "sensor.primary_bedroom_temperature_temperature"
 DEDICATED = "sensor.dedicated_indoor"
 COORD = "custom_components.climate_advisor.coordinator"
+PART = "custom_components.climate_advisor.recalibration_live"
 
 
 def _at(minutes: float) -> _dt.datetime:
@@ -288,7 +289,7 @@ class Env:
             "thermostat_recalibration_guard": guard,
         }
         coord._companion = CompanionSensors(())
-        coord._recal = ThermostatRecal()
+        coord.recalibration.watch = ThermostatRecal()
         coord._startup_coalesce_active = False
         coord.swing._coasts = {"heat": {"off_dt": T0}}
         coord.cycles.gap = MagicMock()
@@ -304,12 +305,13 @@ class Env:
     def tick(self):
         with (
             patch(f"{COORD}._in_sleep_window", return_value=False),
+            patch("custom_components.climate_advisor.sensor_health_live._in_sleep_window", return_value=False),
             patch(f"{COORD}.dt_util.now", side_effect=lambda: self.now),
             patch("custom_components.climate_advisor.indoor_temp.dt_util.utcnow", side_effect=lambda: self.now),
             patch.object(ClimateAdvisorCoordinator, "_emit_event", self.emit),
-            patch(f"{COORD}.ir", self.ir),
+            patch(f"{PART}.ir", self.ir),
         ):
-            self.coord._refresh_indoor_sensor_health()
+            self.coord.sensor_health.refresh()
 
     def events(self, kind):
         return [c.args[1] for c in self.emit.call_args_list if c.args[0] == kind]
@@ -358,8 +360,8 @@ def test_enter_and_leave_with_the_bedroom_sensor(caplog):
     assert coord._learning_indoor_f() is None
     assert coord.swing._coasts == {}
     coord.cycles.gap.assert_called_once_with("unavailable")
-    assert coord.chart.recal_false() == [CLIMATE]
-    assert coord._thermostat_recal_status()["entity"] == SLEEP
+    assert coord.recalibration.false_entities() == [CLIMATE]
+    assert coord.recalibration.status()["entity"] == SLEEP
 
     env.settle()
     ended = env.events("thermostat_recalibration_ended")
@@ -368,7 +370,7 @@ def test_enter_and_leave_with_the_bedroom_sensor(caplog):
     assert [e["to_entity"] for e in switch] == [SLEEP, CLIMATE]
     assert switch[1]["reason_key"] == "status.indoor_source.reason_recal_settled"
     assert coord._get_indoor_temp() == 68.0 and coord._learning_indoor_f() == 68.0
-    assert coord.chart.recal_false() is None and coord._thermostat_recal_status() is None
+    assert coord.recalibration.false_entities() is None and coord.recalibration.status() is None
     assert len(_warnings(caplog, "Thermostat recalibration")) == 1  # the settle line is INFO
 
 
@@ -380,7 +382,7 @@ def test_enter_and_leave_with_no_other_sensor_warns_only(caplog):
     assert env.events("indoor_source_changed") == []  # nothing to switch to
     assert env.coord._get_indoor_temp() == 75.0  # still the thermostat's reading ...
     assert env.coord._learning_indoor_f() is None  # ... but never learned from
-    assert env.coord._thermostat_recal_status() == {"since": _at(1).isoformat(), "entity": None, "name": None}
+    assert env.coord.recalibration.status() == {"since": _at(1).isoformat(), "entity": None, "name": None}
     env.settle()
     assert [e["how"] for e in env.events("thermostat_recalibration_ended")] == ["settled"]
     assert env.events("indoor_source_changed") == []
@@ -423,32 +425,33 @@ def test_previous_action_from_the_listener_counts_as_heating():
     with (
         patch(f"{COORD}.dt_util.now", side_effect=lambda: env.now),
         patch.object(ClimateAdvisorCoordinator, "_emit_event", env.emit),
-        patch(f"{COORD}.ir", env.ir),
+        patch(f"{PART}.ir", env.ir),
     ):
-        env.coord._observe_thermostat_recal(previous_action="heating")  # ... but the event's old state was heating
-    assert env.coord._recal.active
+        env.coord.recalibration.observe(previous_action="heating")  # ... but the event's old state was heating
+    assert env.coord.recalibration.watch.active
 
 
 def test_sleep_window_taking_over_the_fallback_sensor_is_not_a_settle():
     env = Env()
     env.trip()
     coord = env.coord
-    assert coord._indoor_source_announced_recal is True
+    assert coord.sensor_health._announced_recal is True
     with (
         patch(f"{COORD}._in_sleep_window", return_value=True),
+        patch("custom_components.climate_advisor.sensor_health_live._in_sleep_window", return_value=True),
         patch(f"{COORD}.dt_util.now", side_effect=lambda: env.now),
         patch.object(ClimateAdvisorCoordinator, "_emit_event", env.emit),
-        patch(f"{COORD}.ir", env.ir),
+        patch(f"{PART}.ir", env.ir),
     ):
-        coord._refresh_indoor_sensor_health()  # the sleep window starts: same bedroom sensor, now as sleep sensor
-    assert coord._indoor_source_announced_recal is False
+        coord.sensor_health.refresh()  # the sleep window starts: same bedroom sensor, now as sleep sensor
+    assert coord.sensor_health._announced_recal is False
 
 
 def test_watch_never_raises(caplog):
     env = Env()
     env.coord.hass.states.get = MagicMock(side_effect=RuntimeError("boom"))
     with patch(f"{COORD}.dt_util.now", return_value=T0):
-        env.coord._observe_thermostat_recal()
+        env.coord.recalibration.observe()
     assert any("Thermostat recalibration watch failed" in r.getMessage() for r in caplog.records)
 
 
@@ -460,20 +463,20 @@ def test_repairs_failure_never_raises(caplog):
     assert any("Repairs notice failed" in r.getMessage() for r in caplog.records)
 
 
-def test_helpers_on_a_coordinator_without_the_state():
+def test_helpers_on_a_bare_coordinator_with_the_guard_off():
     coord = object.__new__(ClimateAdvisorCoordinator)
-    coord.config = {"climate_entity": CLIMATE}
-    assert coord._recal_for_resolver() is None
-    assert coord._thermostat_recal_active() is False
-    assert coord._thermostat_recal_status() is None
-    coord._observe_thermostat_recal()  # no state: a no-op
+    coord.config = {"climate_entity": CLIMATE, "thermostat_recalibration_guard": False}
+    assert coord.recalibration.for_resolver() is None
+    assert coord.recalibration.active is False
+    assert coord.recalibration.status() is None
+    coord.recalibration.observe()  # nothing is watched: a no-op
 
 
 def test_close_learning_windows_without_coast_windows():
     coord = object.__new__(ClimateAdvisorCoordinator)
     coord.swing._coasts = {}
     coord.cycles.gap = MagicMock()
-    coord._recal_close_learning_windows()
+    coord.recalibration._close_learning_windows()
     coord.cycles.gap.assert_called_once_with("unavailable")
 
 

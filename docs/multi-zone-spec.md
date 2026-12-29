@@ -1356,7 +1356,7 @@ fallback test already proved once for the happy-path branch.
 
 ##### 10e — every zone independently sent its own daily briefing notification (Issue #817 Part 3/4)
 
-**What:** `_async_send_briefing()` unconditionally sends push+email whenever
+**What:** `BriefingLive.send()` unconditionally sends push+email whenever
 `push_briefing`/`email_briefing` are true, with zero awareness of sibling
 zones. Correctly, from a zone-isolation lens, each zone computes its own
 correct daily plan — but from a notification-count lens, N correctly-computed
@@ -1387,12 +1387,12 @@ they didn't ask for.
   (`__init__.py`) and `config_flow.py`'s first-run default for a brand-new
   zone — one implementation of "pick the stably-first zone," not two that
   could silently diverge.
-- `coordinator.py`: `_async_send_briefing()` gains `send_notifications` and
+- `coordinator.py` (now `briefing_live.py`, `BriefingLive`): `send()` gains `send_notifications` and
   `respect_notification_mute` parameters. Only the scheduled `briefing_time`
-  trigger (via the new `_async_send_briefing_scheduled()` wrapper, registered
+  trigger (via the new `_send_scheduled()` wrapper, registered
   with `async_track_time_change` in place of the bare method) passes
   `respect_notification_mute=True` — both dashboard buttons call
-  `_async_send_briefing()` directly and never set it, so a manual send always
+  `send()` (through `resend()`) and never set it, so a manual send always
   means what it says regardless of a zone's mute state. Regenerate passes
   `send_notifications=False`; the debug tab's Send Briefing button leaves it
   at the default `True`.
@@ -1410,7 +1410,7 @@ they didn't ask for.
 ##### 10f — remaining zone-attribution gaps closed: coordinator callbacks and api.py (Issue #911)
 
 **What:** #812's 10c fix wrapped only 7 call sites in `log_capture.zone_scope()`
-— the main update cycle, `_async_send_briefing()`, and 5 dashboard service
+— the main update cycle, `BriefingLive.send()`, and 5 dashboard service
 handlers in `__init__.py`. It never audited every HA-registered
 scheduled/event callback in `coordinator.py` (`async_track_time_change`,
 `async_track_time_interval`, `async_call_later`, `async_track_state_change_event`,
@@ -1464,8 +1464,8 @@ didn't.
   cancel-override views) is wrapped directly, the same shape as
   `_persist_shutdown_diagnostics` above.
 
-**Verified, not wrapped:** `_async_send_briefing_scheduled` needs no wrap —
-it delegates directly into the already-wrapped `_async_send_briefing()`.
+**Verified, not wrapped:** `BriefingLive._send_scheduled` needs no wrap —
+it delegates directly into the already-wrapped `BriefingLive.send()`.
 `_schedule_retry` (inside `_async_update_data_impl()`, itself inside
 `_async_update_data()`'s own `zone_scope()` block) was verified rather than
 assumed correct: `tests/test_log_capture.py::test_call_later_captures_context_at_schedule_time_not_fire_time`
@@ -2562,7 +2562,7 @@ document.
   This was a real gap, not just a refactor target — it is now fixed for both
   callers by construction, since both delegate to the same guarded helper.
 
-  **(as built, Issue #1033):** the resolver stays stateless for readings and is still shared by both callers (since Issue #1230 R1c it keeps no memory at all and logs at DEBUG only; the once-per-change INFO line is the coordinator funnel's `_note_indoor_source`, per zone), but the process-global `_sleep_sensor_miss_streaks` dict that Issue #895 added to it (a per-entity-id counter advanced by both the coordinator and the engine, therefore shared across zones using one sensor and cadence-dependent) is **gone**. Indoor-sensor episode state is now plain per-zone instance fields on each `ClimateAdvisorCoordinator` (`_indoor_primary_fallback_*`, `_indoor_sleep_fallback_*`: reason announced / since), driven only by `_refresh_indoor_sensor_health()`, so two zones sharing one sensor announce independently in their own logs. See `docs/08-COMPUTATION-REFERENCE.md` section 20. **Issue #1194 (a):** the remote-sensor outer loop's state (`_remote_*` fields: offset, applied value, startup-wait clock, measured latency) lives on each zone's own `AutomationEngine`, and its 1-minute floor timer is registered per coordinator; two zones sharing one sleep sensor each offset their own thermostat independently. **Issue #1194 (c):** the context entry/exit bookkeeping (`_remote_target_context`, `_remote_entered_at`, `_remote_exit_at`) is per engine too, so each zone's thermostat gets its own bedtime band before its own first decision and its own plain-target write at the end of the night; one zone's wake routine never delays or races another zone's exit.
+  **(as built, Issue #1033):** the resolver stays stateless for readings and is still shared by both callers (since Issue #1230 R1c it keeps no memory at all and logs at DEBUG only; the once-per-change INFO line is the `sensor_health` part's `_note_indoor_source`, per zone), but the process-global `_sleep_sensor_miss_streaks` dict that Issue #895 added to it (a per-entity-id counter advanced by both the coordinator and the engine, therefore shared across zones using one sensor and cadence-dependent) is **gone**. Indoor-sensor episode state is now plain per-zone instance fields on each zone's `sensor_health` part (`_primary`, `_sleep`: reason announced / since), driven only by `sensor_health.refresh()`, so two zones sharing one sensor announce independently in their own logs. See `docs/08-COMPUTATION-REFERENCE.md` section 20. **Issue #1194 (a):** the remote-sensor outer loop's state (`_remote_*` fields: offset, applied value, startup-wait clock, measured latency) lives on each zone's own `AutomationEngine`, and its 1-minute floor timer is registered per coordinator; two zones sharing one sleep sensor each offset their own thermostat independently. **Issue #1194 (c):** the context entry/exit bookkeeping (`_remote_target_context`, `_remote_entered_at`, `_remote_exit_at`) is per engine too, so each zone's thermostat gets its own bedtime band before its own first decision and its own plain-target write at the end of the night; one zone's wake routine never delays or races another zone's exit.
 
   Shared logic is now `indoor_temp.resolve_indoor_temp_f()`
   (`indoor_temp.py:44-97`, new module, `indoor_temp.py:1-24`'s module

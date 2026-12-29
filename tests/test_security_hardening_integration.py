@@ -22,6 +22,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from custom_components.climate_advisor import api, cooldown
+from custom_components.climate_advisor.briefing_live import BriefingLive
 from custom_components.climate_advisor.const import AI_SETTINGS_BACKUP_KEY, github_repo_valid
 from tools.sim_harness.ha_stubs import set_loaded_zones
 
@@ -62,7 +63,8 @@ def _coord(**attrs):
     coord = MagicMock()
     coord.zone_label = "entry1"
     coord.config = {}
-    coord._async_send_briefing = AsyncMock()
+    coord.briefing = BriefingLive(coord)
+    coord.briefing.send = AsyncMock()
     for key, value in attrs.items():
         setattr(coord, key, value)
     return coord
@@ -343,7 +345,7 @@ class TestInputValidation:
         req.json = AsyncMock(return_value=body)
         response = asyncio.run(api.ClimateAdvisorSendBriefingView().post(req))
         assert response.status == 200
-        coord._async_send_briefing.assert_awaited_once()
+        coord.briefing.send.assert_awaited_once()
 
     @pytest.mark.parametrize("view_cls", [api.ClimateAdvisorDeleteReportView, api.ClimateAdvisorSubmitGithubIssueView])
     @pytest.mark.parametrize("body", [[1], "x", 3])
@@ -393,13 +395,13 @@ class TestThrottle:
         assert second.status == 429
         assert second.json_data["error_code"] == "too_frequent"
         assert second.json_data["error_msg"]["params"]["seconds"] >= 1
-        assert coord._async_send_briefing.await_count == 1
+        assert coord.briefing.send.await_count == 1
 
     def test_regenerate_without_notification_is_not_throttled(self):
         coord = _coord()
         for _ in range(3):
             assert _run_view(api.ClimateAdvisorSendBriefingView, coord, body={"notify": False}).status == 200
-        assert coord._async_send_briefing.await_count == 3
+        assert coord.briefing.send.await_count == 3
 
     def test_window_reopens(self):
         coord = _coord()
@@ -421,15 +423,15 @@ class TestThrottle:
         """The push goes out before the email step; if the email then fails, releasing the claim would let repeated
         presses send unlimited pushes. A failed send therefore still counts."""
         coord = _coord()
-        coord._async_send_briefing = AsyncMock(side_effect=[RuntimeError("notify.send_email missing"), None])
+        coord.briefing.send = AsyncMock(side_effect=[RuntimeError("notify.send_email missing"), None])
         with pytest.raises(RuntimeError):
             _run_view(api.ClimateAdvisorSendBriefingView, coord, body={"notify": True})
         assert _run_view(api.ClimateAdvisorSendBriefingView, coord, body={"notify": True}).status == 429
-        assert coord._async_send_briefing.await_count == 1
+        assert coord.briefing.send.await_count == 1
 
     def test_a_failed_regenerate_does_not_reopen_a_real_sends_window(self):
         coord = _coord()
-        coord._async_send_briefing = AsyncMock(side_effect=[None, RuntimeError("boom"), None])
+        coord.briefing.send = AsyncMock(side_effect=[None, RuntimeError("boom"), None])
         assert _run_view(api.ClimateAdvisorSendBriefingView, coord, body={"notify": True}).status == 200
         with pytest.raises(RuntimeError):
             _run_view(api.ClimateAdvisorSendBriefingView, coord, body={"notify": False})
@@ -439,7 +441,7 @@ class TestThrottle:
         from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
         coord = _coord(_entry_id="entry1")
-        coord._async_send_briefing = AsyncMock(side_effect=[RuntimeError("gone"), None])
+        coord.briefing.send = AsyncMock(side_effect=[RuntimeError("gone"), None])
         hass, handlers = self._service_handlers(coord)
         call = SimpleNamespace(data={"entry_id": "entry1"})
         with pytest.raises(HomeAssistantError) as first:
@@ -447,7 +449,7 @@ class TestThrottle:
         assert not isinstance(first.value, ServiceValidationError)
         with pytest.raises(ServiceValidationError):
             asyncio.run(handlers["resend_briefing"](call))
-        assert coord._async_send_briefing.await_count == 1
+        assert coord.briefing.send.await_count == 1
 
     def test_zones_do_not_share_a_window(self):
         a, b = _coord(), _coord()
@@ -476,7 +478,7 @@ class TestThrottle:
         asyncio.run(handlers["resend_briefing"](call))
         with pytest.raises(ServiceValidationError):
             asyncio.run(handlers["resend_briefing"](call))
-        assert coord._async_send_briefing.await_count == 1
+        assert coord.briefing.send.await_count == 1
 
     def test_dump_diagnostics_service_refuses_a_repeat(self):
         from homeassistant.exceptions import ServiceValidationError

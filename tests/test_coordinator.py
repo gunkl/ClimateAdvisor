@@ -23,6 +23,7 @@ if "homeassistant" not in sys.modules:
     _install_ha_stubs()
 
 from custom_components.climate_advisor.automation import ComfortBand
+from custom_components.climate_advisor.briefing_live import BriefingLive
 from custom_components.climate_advisor.classifier import DayClassification
 from custom_components.climate_advisor.const import (
     CONF_BRIEFING_NOTIFICATIONS_ENABLED,
@@ -697,7 +698,7 @@ class TestBriefingNotificationSplit:
     """Tests for push (TLDR) vs email (full) briefing dispatch (Issue #34)."""
 
     def _make_coordinator_stub(self, config_overrides=None):
-        """Build a minimal coordinator-like object for testing _async_send_briefing."""
+        """Build a minimal coordinator-like object for testing BriefingLive.send."""
         import types
 
         from custom_components.climate_advisor.coordinator import (
@@ -724,10 +725,11 @@ class TestBriefingNotificationSplit:
             config.update(config_overrides)
         coord.config = config
 
-        coord._briefing_sent_today = False
-        coord._last_briefing = ""
-        coord._last_briefing_short = ""
-        coord._briefing_day_type = None
+        coord.briefing = BriefingLive(coord)
+        coord.briefing._sent_today = False
+        coord.briefing._full = ""
+        coord.briefing._short = ""
+        coord.briefing._day_type = None
         coord._automation_enabled = True
         coord._today_record = None
 
@@ -739,7 +741,7 @@ class TestBriefingNotificationSplit:
         coord.automation_engine.is_paused_by_door = False
         coord.automation_engine.apply_classification = AsyncMock()
 
-        # Issue #948: _build_briefing_text() now calls get_hvac_runtime_today()
+        # Issue #948: BriefingLive.build_text() now calls get_hvac_runtime_today()
         # directly (real coordinator method, computed live from hvac_action
         # transitions) — `coord` here is a bare MagicMock, not a real coordinator
         # instance, so it needs an explicit numeric stub rather than falling
@@ -775,10 +777,10 @@ class TestBriefingNotificationSplit:
         coord.control_predicted_indoor = MagicMock(side_effect=lambda: coord._last_predicted_indoor)
         coord.control_thermal_model = MagicMock(side_effect=lambda base: base)
 
-        # async_add_executor_job is now awaited by _async_send_briefing for ODE offload.
+        # async_add_executor_job is now awaited by _async_plan_day_for_briefing for ODE offload.
         # Execute the partial synchronously so patched _build_predicted_indoor_future is used.
         coord.hass.async_add_executor_job = AsyncMock(side_effect=lambda fn: fn())
-        # Issue #812: _async_send_briefing/_async_update_data now route ODE offload
+        # Issue #812: _async_plan_day_for_briefing/_async_update_data now route ODE offload
         # through self._executor_job() (zone-tags the executor call — see
         # coordinator.py/log_capture.py) instead of self.hass.async_add_executor_job()
         # directly. `coord` here is a bare MagicMock, not a real coordinator instance,
@@ -787,8 +789,9 @@ class TestBriefingNotificationSplit:
         coord._executor_job = AsyncMock(side_effect=lambda fn, *args: fn(*args))
 
         # Bind the real methods to our mock
-        coord._async_send_briefing = types.MethodType(ClimateAdvisorCoordinator._async_send_briefing, coord)
-        coord._build_briefing_text = types.MethodType(ClimateAdvisorCoordinator._build_briefing_text, coord)
+        coord._async_plan_day_for_briefing = types.MethodType(
+            ClimateAdvisorCoordinator._async_plan_day_for_briefing, coord
+        )
 
         return coord
 
@@ -801,7 +804,7 @@ class TestBriefingNotificationSplit:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_generate_briefing,
     )
     @patch("custom_components.climate_advisor.coordinator.classify_day")
@@ -816,7 +819,7 @@ class TestBriefingNotificationSplit:
         _bind_refresh_hourly_forecast(coord)
         coord.weather.hourly = []
 
-        asyncio.run(coord._async_send_briefing(MagicMock()))
+        asyncio.run(coord.briefing.send(MagicMock()))
 
         coord.weather._fetch_hourly.assert_awaited_once()
         # Issue #1443: the coordinator's list is the only one (the engine reads it through its inputs provider).
@@ -831,7 +834,7 @@ class TestBriefingNotificationSplit:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_generate_briefing,
     )
     @patch("custom_components.climate_advisor.coordinator.classify_day")
@@ -843,7 +846,7 @@ class TestBriefingNotificationSplit:
         coord.weather.async_snapshot = AsyncMock(return_value=MagicMock())
         coord.weather._fetch_hourly = AsyncMock(return_value=[])
         _bind_refresh_hourly_forecast(coord)
-        asyncio.run(coord._async_send_briefing(MagicMock()))
+        asyncio.run(coord.briefing.send(MagicMock()))
 
         calls = coord.hass.services.async_call.call_args_list
         notify_calls = [c for c in calls if c[0][0] == "notify"]
@@ -866,7 +869,7 @@ class TestBriefingNotificationSplit:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_generate_briefing,
     )
     @patch("custom_components.climate_advisor.coordinator.classify_day")
@@ -883,7 +886,7 @@ class TestBriefingNotificationSplit:
         coord.weather._fetch_hourly = AsyncMock(return_value=[])
         _bind_refresh_hourly_forecast(coord)
         coord._shut_down = True
-        asyncio.run(coord._async_send_briefing(MagicMock()))
+        asyncio.run(coord.briefing.send(MagicMock()))
 
         calls = coord.hass.services.async_call.call_args_list
         assert [c for c in calls if c[0][0] == "notify"] == []
@@ -898,7 +901,7 @@ class TestBriefingNotificationSplit:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_generate_briefing,
     )
     @patch("custom_components.climate_advisor.coordinator.classify_day")
@@ -910,7 +913,7 @@ class TestBriefingNotificationSplit:
         coord.weather.async_snapshot = AsyncMock(return_value=MagicMock())
         coord.weather._fetch_hourly = AsyncMock(return_value=[])
         _bind_refresh_hourly_forecast(coord)
-        asyncio.run(coord._async_send_briefing(MagicMock()))
+        asyncio.run(coord.briefing.send(MagicMock()))
 
         calls = coord.hass.services.async_call.call_args_list
         notify_calls = [c for c in calls if c[0][0] == "notify"]
@@ -926,21 +929,21 @@ class TestBriefingNotificationSplit:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_generate_briefing,
     )
     @patch("custom_components.climate_advisor.coordinator.classify_day")
     def test_last_briefing_stores_full_version(self, mock_classify, mock_gen, mock_pred, mock_outdoor):
-        """_last_briefing should contain the full briefing, not the TLDR."""
+        """briefing.full should contain the full briefing, not the TLDR."""
         mock_classify.return_value = _make_classification()
 
         coord = self._make_coordinator_stub()
         coord.weather.async_snapshot = AsyncMock(return_value=MagicMock())
         coord.weather._fetch_hourly = AsyncMock(return_value=[])
         _bind_refresh_hourly_forecast(coord)
-        asyncio.run(coord._async_send_briefing(MagicMock()))
+        asyncio.run(coord.briefing.send(MagicMock()))
 
-        assert coord._last_briefing == FULL_BRIEFING
+        assert coord.briefing._full == FULL_BRIEFING
 
     @patch(
         "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
@@ -951,7 +954,7 @@ class TestBriefingNotificationSplit:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_generate_briefing,
     )
     @patch("custom_components.climate_advisor.coordinator.classify_day")
@@ -964,10 +967,10 @@ class TestBriefingNotificationSplit:
         coord.weather.async_snapshot = AsyncMock(return_value=MagicMock())
         coord.weather._fetch_hourly = AsyncMock(return_value=[])
         _bind_refresh_hourly_forecast(coord)
-        asyncio.run(coord._async_send_briefing(MagicMock()))
+        asyncio.run(coord.briefing.send(MagicMock()))
 
         coord.hass.services.async_call.assert_not_called()
-        assert coord._last_briefing == FULL_BRIEFING
+        assert coord.briefing._full == FULL_BRIEFING
 
     @patch(
         "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
@@ -978,26 +981,26 @@ class TestBriefingNotificationSplit:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_generate_briefing,
     )
     @patch("custom_components.climate_advisor.coordinator.classify_day")
     def test_last_briefing_short_populated_and_shorter(self, mock_classify, mock_gen, mock_pred, mock_outdoor):
-        """_last_briefing_short is populated after _async_send_briefing and shorter than _last_briefing."""
+        """briefing.short is populated after BriefingLive.send and shorter than briefing.full."""
         mock_classify.return_value = _make_classification()
 
         coord = self._make_coordinator_stub()
         coord.weather.async_snapshot = AsyncMock(return_value=MagicMock())
         coord.weather._fetch_hourly = AsyncMock(return_value=[])
         _bind_refresh_hourly_forecast(coord)
-        asyncio.run(coord._async_send_briefing(MagicMock()))
+        asyncio.run(coord.briefing.send(MagicMock()))
 
-        assert coord._last_briefing_short  # non-empty string
-        assert len(coord._last_briefing_short) < len(coord._last_briefing)
+        assert coord.briefing._short  # non-empty string
+        assert len(coord.briefing._short) < len(coord.briefing._full)
 
 
 class TestBriefingSameCycleReuse:
-    """Issue #817 Part 2: _async_send_briefing() reuses a fresh same-cycle classification
+    """Issue #817 Part 2: BriefingLive.send() reuses a fresh same-cycle classification
     instead of independently re-fetching forecast + re-running classify_day() — the source
     of two back-to-back weather.get_forecasts calls returning different today_high within
     under a second."""
@@ -1018,7 +1021,7 @@ class TestBriefingSameCycleReuse:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_generate_briefing,
     )
     @patch("custom_components.climate_advisor.coordinator.classify_day")
@@ -1029,12 +1032,12 @@ class TestBriefingSameCycleReuse:
         coord._last_outdoor_temp = 65.0
 
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
-            asyncio.run(coord._async_send_briefing(now))
+            asyncio.run(coord.briefing.send(now))
 
         coord.weather.async_snapshot.assert_not_called()
         mock_classify.assert_not_called()
         # Briefing still generated and sent from the reused classification.
-        assert coord._last_briefing == FULL_BRIEFING
+        assert coord.briefing._full == FULL_BRIEFING
         calls = coord.hass.services.async_call.call_args_list
         notify_calls = [c for c in calls if c[0][0] == "notify"]
         assert len(notify_calls) == 2
@@ -1048,7 +1051,7 @@ class TestBriefingSameCycleReuse:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_generate_briefing,
     )
     @patch("custom_components.climate_advisor.coordinator.classify_day")
@@ -1059,7 +1062,7 @@ class TestBriefingSameCycleReuse:
         coord = self._make_stub(fetched_at=now - datetime.timedelta(minutes=45))
 
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
-            asyncio.run(coord._async_send_briefing(now))
+            asyncio.run(coord.briefing.send(now))
 
         coord.weather.async_snapshot.assert_called_once()
         mock_classify.assert_called_once()
@@ -1073,7 +1076,7 @@ class TestBriefingSameCycleReuse:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_generate_briefing,
     )
     @patch("custom_components.climate_advisor.coordinator.classify_day")
@@ -1084,7 +1087,7 @@ class TestBriefingSameCycleReuse:
         coord.update_interval = datetime.timedelta(minutes=30)
         assert coord._current_classification is None
 
-        asyncio.run(coord._async_send_briefing(MagicMock()))
+        asyncio.run(coord.briefing.send(MagicMock()))
 
         coord.weather.async_snapshot.assert_called_once()
         mock_classify.assert_called_once()
@@ -1106,7 +1109,7 @@ class TestBriefingNotificationGating:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_generate_briefing,
     )
     @patch("custom_components.climate_advisor.coordinator.classify_day")
@@ -1115,12 +1118,12 @@ class TestBriefingNotificationGating:
         mock_classify.return_value = _make_classification()
         coord = self._make_stub(config_overrides={CONF_BRIEFING_NOTIFICATIONS_ENABLED: False})
 
-        asyncio.run(coord._async_send_briefing(MagicMock(), respect_notification_mute=True))
+        asyncio.run(coord.briefing.send(MagicMock(), respect_notification_mute=True))
 
         coord.hass.services.async_call.assert_not_called()
         # Text is still generated/cached even though notifications were skipped.
-        assert coord._last_briefing == FULL_BRIEFING
-        assert coord._briefing_sent_today is True
+        assert coord.briefing._full == FULL_BRIEFING
+        assert coord.briefing._sent_today is True
 
     @patch(
         "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
@@ -1131,7 +1134,7 @@ class TestBriefingNotificationGating:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_generate_briefing,
     )
     @patch("custom_components.climate_advisor.coordinator.classify_day")
@@ -1140,7 +1143,7 @@ class TestBriefingNotificationGating:
         mock_classify.return_value = _make_classification()
         coord = self._make_stub(config_overrides={CONF_BRIEFING_NOTIFICATIONS_ENABLED: False})
 
-        asyncio.run(coord._async_send_briefing(MagicMock()))
+        asyncio.run(coord.briefing.send(MagicMock()))
 
         calls = coord.hass.services.async_call.call_args_list
         notify_calls = [c for c in calls if c[0][0] == "notify"]
@@ -1155,7 +1158,7 @@ class TestBriefingNotificationGating:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_generate_briefing,
     )
     @patch("custom_components.climate_advisor.coordinator.classify_day")
@@ -1164,7 +1167,7 @@ class TestBriefingNotificationGating:
         mock_classify.return_value = _make_classification()
         coord = self._make_stub(config_overrides={CONF_BRIEFING_NOTIFICATIONS_ENABLED: True})
 
-        asyncio.run(coord._async_send_briefing(MagicMock(), respect_notification_mute=True))
+        asyncio.run(coord.briefing.send(MagicMock(), respect_notification_mute=True))
 
         calls = coord.hass.services.async_call.call_args_list
         notify_calls = [c for c in calls if c[0][0] == "notify"]
@@ -1179,7 +1182,7 @@ class TestBriefingNotificationGating:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_generate_briefing,
     )
     @patch("custom_components.climate_advisor.coordinator.classify_day")
@@ -1188,11 +1191,11 @@ class TestBriefingNotificationGating:
         mock_classify.return_value = _make_classification()
         coord = self._make_stub()
 
-        asyncio.run(coord._async_send_briefing(MagicMock(), send_notifications=False))
+        asyncio.run(coord.briefing.send(MagicMock(), send_notifications=False))
 
         coord.hass.services.async_call.assert_not_called()
-        assert coord._last_briefing == FULL_BRIEFING
-        assert coord._briefing_sent_today is True
+        assert coord.briefing._full == FULL_BRIEFING
+        assert coord.briefing._sent_today is True
 
     @patch(
         "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
@@ -1203,7 +1206,7 @@ class TestBriefingNotificationGating:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_generate_briefing,
     )
     @patch("custom_components.climate_advisor.coordinator.classify_day")
@@ -1212,7 +1215,7 @@ class TestBriefingNotificationGating:
         mock_classify.return_value = _make_classification()
         coord = self._make_stub()
 
-        asyncio.run(coord._async_send_briefing(MagicMock(), send_notifications=True))
+        asyncio.run(coord.briefing.send(MagicMock(), send_notifications=True))
 
         calls = coord.hass.services.async_call.call_args_list
         notify_calls = [c for c in calls if c[0][0] == "notify"]
@@ -1261,7 +1264,6 @@ class TestTemperatureNormalization:
         # Issue #1689: the sensor read checks the reconnect glitch through the last three.
         for _helper in (
             "_read_outdoor_sensor",
-            "_note_outdoor_sensor_state",
             "_get_weather_outdoor_temp",
             "_outdoor_reading_glitched",
             "_cached_companions",
@@ -1431,11 +1433,6 @@ class TestBriefingRegeneration:
 
     def _make_coord(self):
         """Build a minimal coordinator stub for regeneration tests."""
-        import types
-
-        from custom_components.climate_advisor.coordinator import (
-            ClimateAdvisorCoordinator,
-        )
 
         coord = MagicMock()
         coord.hass = MagicMock()
@@ -1454,25 +1451,27 @@ class TestBriefingRegeneration:
             "email_briefing": True,
         }
 
-        coord._briefing_sent_today = True
-        coord._briefing_day_type = DAY_TYPE_WARM
-        coord._briefing_today_high = 85
-        coord._briefing_windows_recommended = None  # Issue #1211 drift trigger: bare MagicMock otherwise
-        # Issue #847: _maybe_regenerate_briefing_for_drift() gained a third
+        coord.briefing = BriefingLive(coord)
+        coord.briefing._sent_today = True
+        coord.briefing._day_type = DAY_TYPE_WARM
+        coord.briefing._today_high = 85
+        coord.briefing._windows_recommended = None  # Issue #1211 drift trigger: bare MagicMock otherwise
+        coord._humid_blocks = MagicMock(return_value=None)  # dry air, as when the briefing was written
+        # Issue #847: BriefingLive.regenerate_if_stale() gained a third
         # nat_vent_cutoff/nat_vent_cutoff_reason drift trigger, which reads these
         # three fields via getattr(..., None)/window_advice.plan directly. `coord`
         # here is a bare MagicMock() (not object.__new__()), so any unstubbed
         # attribute silently returns a child MagicMock instead of None — comparing
         # that against a real float/datetime in the new drift math raises. Stub
-        # them the same way _briefing_today_high already is.
+        # them the same way _today_high already is.
         coord.window_advice.plan = None
-        coord._briefing_nat_vent_cutoff = None
-        coord._briefing_nat_vent_cutoff_reason = None
+        coord.briefing._nat_vent_cutoff = None
+        coord.briefing._nat_vent_cutoff_reason = None
         # Issue #876: evening_open_time drift trigger, same MagicMock-autospec hazard
         # as nat_vent_cutoff/nat_vent_cutoff_reason above — must be stubbed explicitly.
-        coord._briefing_evening_open_time = None
-        coord._last_briefing = "Old warm briefing"
-        coord._last_briefing_short = "Old warm TLDR"
+        coord.briefing._evening_open_time = None
+        coord.briefing._full = "Old warm briefing"
+        coord.briefing._short = "Old warm TLDR"
         coord._automation_enabled = True
 
         coord.automation_engine = MagicMock()
@@ -1482,7 +1481,7 @@ class TestBriefingRegeneration:
         coord.automation_engine.is_paused_by_door = False
         coord.automation_engine.apply_classification = AsyncMock()
 
-        # Issue #948: _build_briefing_text() now calls get_hvac_runtime_today()
+        # Issue #948: BriefingLive.build_text() now calls get_hvac_runtime_today()
         # directly — see the identical stub/comment in
         # TestBriefingNotificationSplit._make_coordinator_stub() above.
         coord.get_hvac_runtime_today = MagicMock(return_value=0.0)
@@ -1508,20 +1507,15 @@ class TestBriefingRegeneration:
         coord.control_thermal_model = MagicMock(side_effect=lambda base: base)
         coord._current_classification = None
 
-        # async_add_executor_job is now awaited by _async_update_data/_async_send_briefing for ODE offload.
+        # async_add_executor_job is now awaited by _async_update_data/_async_plan_day_for_briefing for ODE offload.
         coord.hass.async_add_executor_job = AsyncMock(side_effect=lambda fn: fn())
-        # Issue #812: _async_send_briefing/_async_update_data now route ODE offload
+        # Issue #812: _async_plan_day_for_briefing/_async_update_data now route ODE offload
         # through self._executor_job() (zone-tags the executor call — see
         # coordinator.py/log_capture.py) instead of self.hass.async_add_executor_job()
         # directly. `coord` here is a bare MagicMock, not a real coordinator instance,
         # so `coord._executor_job` needs its own explicit stub with the same
         # synchronous-passthrough behavior as the hass-level stub above.
         coord._executor_job = AsyncMock(side_effect=lambda fn, *args: fn(*args))
-
-        coord._build_briefing_text = types.MethodType(ClimateAdvisorCoordinator._build_briefing_text, coord)
-        coord._maybe_regenerate_briefing_for_drift = types.MethodType(
-            ClimateAdvisorCoordinator._maybe_regenerate_briefing_for_drift, coord
-        )
 
         return coord
 
@@ -1534,24 +1528,24 @@ class TestBriefingRegeneration:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_regen,
     )
     def test_regenerated_on_day_type_change(self, mock_gen, mock_pred, mock_outdoor):
         """When day_type changes and briefing was already sent, text is regenerated.
 
-        Calls the real _maybe_regenerate_briefing_for_drift() — not a copy of its
+        Calls the real BriefingLive.regenerate_if_stale() — not a copy of its
         condition — so this test actually exercises production logic.
         """
         coord = self._make_coord()
         coord._current_classification = _make_classification(day_type=DAY_TYPE_HOT, today_high=85)
 
-        regenerated = coord._maybe_regenerate_briefing_for_drift()
+        regenerated = coord.briefing.regenerate_if_stale()
 
         assert regenerated is True
-        assert coord._last_briefing == REGEN_FULL
-        assert coord._last_briefing_short == REGEN_SHORT
-        assert coord._briefing_day_type == DAY_TYPE_HOT
+        assert coord.briefing._full == REGEN_FULL
+        assert coord.briefing._short == REGEN_SHORT
+        assert coord.briefing._day_type == DAY_TYPE_HOT
 
     @patch(
         "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
@@ -1562,54 +1556,54 @@ class TestBriefingRegeneration:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_regen,
     )
     def test_regenerated_when_the_classifiers_windows_answer_flips(self, mock_gen, mock_pred, mock_outdoor):
         """Issue #1211: the header/windows row/tips depend on whether windows are recommended, so a flip of
         the CLASSIFIER's answer (same day type, same high) must regenerate the text."""
         coord = self._make_coord()
-        coord._briefing_windows_recommended = False
+        coord.briefing._windows_recommended = False
         c = _make_classification(day_type=DAY_TYPE_WARM, today_high=85)
         c.forecast_windows_recommended = True
         coord._current_classification = c
 
-        assert coord._maybe_regenerate_briefing_for_drift() is True
-        assert coord._briefing_windows_recommended is True
+        assert coord.briefing.regenerate_if_stale() is True
+        assert coord.briefing._windows_recommended is True
 
     def test_not_regenerated_when_only_the_live_gated_flag_flaps(self):
         """Issue #1211: the live outdoor gate clears ``windows_recommended`` several times a day; that must
         not regenerate (the classifier's own answer is unchanged)."""
         coord = self._make_coord()
-        coord._briefing_windows_recommended = True
+        coord.briefing._windows_recommended = True
         c = _make_classification(day_type=DAY_TYPE_WARM, today_high=85)
         c.forecast_windows_recommended = True
         c.windows_recommended = False  # cleared by the live gate
         coord._current_classification = c
 
-        assert coord._maybe_regenerate_briefing_for_drift() is False
+        assert coord.briefing.regenerate_if_stale() is False
 
     def test_not_regenerated_when_same_day_type_and_high(self):
         """When neither day_type nor today_high has meaningfully changed, no regeneration."""
         coord = self._make_coord()
         coord._current_classification = _make_classification(day_type=DAY_TYPE_WARM, today_high=85)
 
-        regenerated = coord._maybe_regenerate_briefing_for_drift()
+        regenerated = coord.briefing.regenerate_if_stale()
 
         assert regenerated is False
-        assert coord._last_briefing == "Old warm briefing"
+        assert coord.briefing._full == "Old warm briefing"
 
     def test_not_regenerated_on_small_today_high_jitter(self):
         """A small forecast jitter (below the drift threshold) must not spam regeneration."""
         coord = self._make_coord()
-        # _make_coord() bakes in _briefing_today_high=85; 1.5°F is below
+        # _make_coord() bakes in _today_high=85; 1.5°F is below
         # BRIEFING_TODAY_HIGH_DRIFT_THRESHOLD_F (3.0) — should be treated as noise.
         coord._current_classification = _make_classification(day_type=DAY_TYPE_WARM, today_high=86.5)
 
-        regenerated = coord._maybe_regenerate_briefing_for_drift()
+        regenerated = coord.briefing.regenerate_if_stale()
 
         assert regenerated is False
-        assert coord._last_briefing == "Old warm briefing"
+        assert coord.briefing._full == "Old warm briefing"
 
     @patch(
         "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
@@ -1620,7 +1614,7 @@ class TestBriefingRegeneration:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_regen,
     )
     def test_regenerated_on_today_high_drift_same_day_type(self, mock_gen, mock_pred, mock_outdoor):
@@ -1632,30 +1626,30 @@ class TestBriefingRegeneration:
         so the displayed high could go stale for hours.
         """
         coord = self._make_coord()
-        # _make_coord() bakes in _briefing_today_high=85; 5°F drift is above
+        # _make_coord() bakes in _today_high=85; 5°F drift is above
         # BRIEFING_TODAY_HIGH_DRIFT_THRESHOLD_F (3.0).
         coord._current_classification = _make_classification(day_type=DAY_TYPE_WARM, today_high=90)
 
-        regenerated = coord._maybe_regenerate_briefing_for_drift()
+        regenerated = coord.briefing.regenerate_if_stale()
 
         assert regenerated is True
-        assert coord._last_briefing == REGEN_FULL
-        assert coord._briefing_today_high == 90
+        assert coord.briefing._full == REGEN_FULL
+        assert coord.briefing._today_high == 90
 
     def test_not_regenerated_before_first_briefing(self):
         """Before briefing has been sent today, no regeneration."""
         coord = self._make_coord()
-        coord._briefing_sent_today = False
-        coord._briefing_day_type = None
+        coord.briefing._sent_today = False
+        coord.briefing._day_type = None
         coord._current_classification = _make_classification(day_type=DAY_TYPE_HOT)
 
-        regenerated = coord._maybe_regenerate_briefing_for_drift()
+        regenerated = coord.briefing.regenerate_if_stale()
 
         assert regenerated is False
-        assert coord._last_briefing == "Old warm briefing"
+        assert coord.briefing._full == "Old warm briefing"
 
-    def test_briefing_day_type_set_after_send(self):
-        """After _async_send_briefing, _briefing_day_type matches classification."""
+    def test_day_type_set_after_send(self):
+        """After BriefingLive.send, _day_type matches classification."""
         import types
 
         from custom_components.climate_advisor.coordinator import (
@@ -1663,15 +1657,17 @@ class TestBriefingRegeneration:
         )
 
         coord = self._make_coord()
-        coord._briefing_sent_today = False
-        coord._briefing_day_type = None
+        coord.briefing._sent_today = False
+        coord.briefing._day_type = None
         coord._today_record = None
 
         coord.weather.async_snapshot = AsyncMock(return_value=MagicMock())
         coord.weather._fetch_hourly = AsyncMock(return_value=[])
         _bind_refresh_hourly_forecast(coord)
 
-        coord._async_send_briefing = types.MethodType(ClimateAdvisorCoordinator._async_send_briefing, coord)
+        coord._async_plan_day_for_briefing = types.MethodType(
+            ClimateAdvisorCoordinator._async_plan_day_for_briefing, coord
+        )
 
         with (
             patch(
@@ -1679,7 +1675,7 @@ class TestBriefingRegeneration:
                 return_value=_make_classification(day_type=DAY_TYPE_HOT),
             ),
             patch(
-                "custom_components.climate_advisor.coordinator.generate_briefing",
+                "custom_components.climate_advisor.briefing_live.generate_briefing",
                 side_effect=_side_effect_regen,
             ),
             patch(
@@ -1691,9 +1687,9 @@ class TestBriefingRegeneration:
                 return_value=[],
             ),
         ):
-            asyncio.run(coord._async_send_briefing(MagicMock()))
+            asyncio.run(coord.briefing.send(MagicMock()))
 
-        assert coord._briefing_day_type == DAY_TYPE_HOT
+        assert coord.briefing._day_type == DAY_TYPE_HOT
 
     @patch(
         "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
@@ -1704,7 +1700,7 @@ class TestBriefingRegeneration:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_regen,
     )
     def test_regeneration_does_not_send_notifications(self, mock_gen, mock_pred, mock_outdoor):
@@ -1714,42 +1710,42 @@ class TestBriefingRegeneration:
 
         coord._current_classification = new_classification
         if (
-            coord._briefing_sent_today
-            and coord._briefing_day_type is not None
-            and coord._current_classification.day_type != coord._briefing_day_type
+            coord.briefing._sent_today
+            and coord.briefing._day_type is not None
+            and coord._current_classification.day_type != coord.briefing._day_type
         ):
-            coord._last_briefing, coord._last_briefing_short = coord._build_briefing_text(coord._current_classification)
-            coord._briefing_day_type = coord._current_classification.day_type
+            coord.briefing._full, coord.briefing._short = coord.briefing.build_text(coord._current_classification)
+            coord.briefing._day_type = coord._current_classification.day_type
 
         # Briefing text was updated
-        assert coord._last_briefing == REGEN_FULL
+        assert coord.briefing._full == REGEN_FULL
         # But no notification services were called
         coord.hass.services.async_call.assert_not_called()
 
     def test_state_persistence_round_trip(self):
-        """_briefing_day_type survives save → restore cycle."""
+        """_day_type survives save → restore cycle."""
         coord = self._make_coord()
-        coord._briefing_day_type = DAY_TYPE_WARM
+        coord.briefing._day_type = DAY_TYPE_WARM
 
         # Simulate _build_state_dict briefing_state section
         briefing_state = {
-            "sent_today": coord._briefing_sent_today,
-            "last_text": coord._last_briefing,
-            "last_text_short": coord._last_briefing_short,
-            "briefing_day_type": coord._briefing_day_type,
+            "sent_today": coord.briefing._sent_today,
+            "last_text": coord.briefing._full,
+            "last_text_short": coord.briefing._short,
+            "briefing_day_type": coord.briefing._day_type,
         }
 
         # Simulate _restore_state for briefing section
         restored_coord = self._make_coord()
-        restored_coord._briefing_day_type = None  # start clean
-        restored_coord._briefing_day_type = briefing_state.get("briefing_day_type")
+        restored_coord.briefing._day_type = None  # start clean
+        restored_coord.briefing._day_type = briefing_state.get("briefing_day_type")
 
-        assert restored_coord._briefing_day_type == DAY_TYPE_WARM
+        assert restored_coord.briefing._day_type == DAY_TYPE_WARM
 
     def test_state_persistence_backward_compatible(self):
         """Old state files without briefing_day_type restore as None."""
         coord = self._make_coord()
-        coord._briefing_day_type = "something"
+        coord.briefing._day_type = "something"
 
         # Old state file has no briefing_day_type key
         old_briefing_state = {
@@ -1757,9 +1753,9 @@ class TestBriefingRegeneration:
             "last_text": "old briefing",
             "last_text_short": "old tldr",
         }
-        coord._briefing_day_type = old_briefing_state.get("briefing_day_type")
+        coord.briefing._day_type = old_briefing_state.get("briefing_day_type")
 
-        assert coord._briefing_day_type is None
+        assert coord.briefing._day_type is None
 
     def test_pred_archive_persistence_round_trip(self):
         """pred_archive survives _build_state_dict → async_restore_state cycle.
@@ -1823,8 +1819,8 @@ class TestBriefingRegeneration:
         assert len(coord._pred_archive) == 1
         assert coord._pred_archive[1747202400] == 72.5
 
-    def test_end_of_day_resets_briefing_day_type(self):
-        """_async_end_of_day resets _briefing_day_type to None."""
+    def test_end_of_day_resets_day_type(self):
+        """_async_end_of_day resets _day_type to None."""
         import types
 
         from custom_components.climate_advisor.coordinator import (
@@ -1832,8 +1828,8 @@ class TestBriefingRegeneration:
         )
 
         coord = self._make_coord()
-        coord._briefing_day_type = DAY_TYPE_HOT
-        coord._briefing_sent_today = True
+        coord.briefing._day_type = DAY_TYPE_HOT
+        coord.briefing._sent_today = True
         coord._today_record = None
         coord._hvac_on_since = None
         coord._last_violation_check = None
@@ -1845,8 +1841,8 @@ class TestBriefingRegeneration:
 
         asyncio.run(coord._async_end_of_day(MagicMock()))
 
-        assert coord._briefing_day_type is None
-        assert coord._briefing_sent_today is False
+        assert coord.briefing._day_type is None
+        assert coord.briefing._sent_today is False
 
     def test_end_of_day_watchdog_not_triggered_by_fan_only_only_night(self):
         """Issue #912 direct regression: a fan-only-only night must NOT trip the

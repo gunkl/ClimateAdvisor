@@ -79,7 +79,7 @@ class TestOccupancyModeChangedEvent:
         n = _house()
         n.co._startup_coalesce_active = False
         with n.sch.installed():
-            n.co._refresh_indoor_sensor_health()  # asleep at home: the bedroom sensor
+            n.co.sensor_health.refresh()  # asleep at home: the bedroom sensor
         n.fh.states.set(VACATION, FakeState(state="on"))
         n.run(n.co._apply_confirmed_occupancy_change(VACATION))
         n.fh.states.set(VACATION, FakeState(state="off"))

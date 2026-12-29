@@ -252,8 +252,8 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
     coord.weather.hourly = MagicMock()
     coord._startup_retries_remaining = 0
     coord._startup_retry_delay = 30
-    coord._briefing_sent_today = False
-    coord._briefing_day_type = None
+    coord.briefing._sent_today = False
+    coord.briefing._day_type = None
     coord.history_fits._first_run = False
     coord._occupancy_mode = "home"
     coord._last_violation_check = None
@@ -314,8 +314,8 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
     coord._compute_fan_status = MagicMock(return_value="active" if ca_fan_active else "inactive")
     coord._compute_contact_status = MagicMock(return_value="closed")
     coord._any_sensor_open = MagicMock(return_value=False)
-    coord._last_briefing = ""
-    coord._last_briefing_short = ""
+    coord.briefing._full = ""
+    coord.briefing._short = ""
     coord._get_indoor_temp = MagicMock(return_value=72.0)
 
     coord.chart.log = MagicMock()

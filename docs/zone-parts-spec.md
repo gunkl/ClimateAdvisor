@@ -112,6 +112,8 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | Heat sources and backup | `sources`, `source_learning`, `away_off` |
 | Heating-run recording and the rates learned from it | `cycles` |
 | Radiator / underfloor: model, watched runs, early stop, overshoot limiter's 5-minute check | `emitter` |
+| The thermostat's recalibration after a heating shutdown, and its Repairs notice | `recalibration` |
+| Sensor failures, source changes, missing entities | `sensor_health` |
 | Learning from the chart's history (passive, ventilated, solar, AC duty) | `history_fits` |
 | Learning from the readings of now (heating, cooling, drift, airing, ventilator, sun) | `observations` |
 | Standard model (v4): files, nightly fit, forecasts | `v4` |
@@ -121,6 +123,7 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | Window advice: the natural ventilation plan, the outdoor-air gate, the close-the-windows notices | `window_advice` |
 | Weather forecast (daily and hourly, the kept one during an outage, its archive) | `weather` |
 | Day timeline and its night plan | `timeline` |
+| Daily briefing: when it is written, sent and written again, and what it was written from | `briefing` |
 | The Status chart: what the dashboard draws, and the rows of its history | `chart` |
 | Awake schedule, blower balancing, comfort periods, linked zones, room steering | own modules; switch to `ZonePart` when next worked on |
 | Status text, current outdoor reading, occupancy, fan remote | in the coordinator |

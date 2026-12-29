@@ -148,7 +148,7 @@ async def test_the_briefing_lists_the_coming_period_with_its_temperatures(make_h
     await house._drain()
     await house.advance(minutes=6)
     c = house.coordinator
-    full, short = c._build_briefing_text(c._current_classification)
+    full, short = c.briefing.build_text(c._current_classification)
     hours = [f"{now + timedelta(hours=h):%I:%M %p}".lstrip("0") for h in (2, 4)]
     await hass.data["entity_components"]["schedule"].async_remove_entity("schedule.office")
     for text in (full, short):

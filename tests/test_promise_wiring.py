@@ -369,10 +369,10 @@ class TestPersistence:
         c._today_record = None
         c._outdoor_temp_history = []
         c._indoor_temp_history = []
-        c._briefing_sent_today = False
-        c._last_briefing = ""
-        c._last_briefing_short = ""
-        c._briefing_day_type = None
+        c.briefing._sent_today = False
+        c.briefing._full = ""
+        c.briefing._short = ""
+        c.briefing._day_type = None
         c._automation_enabled = True
         c._occupancy_mode = "home"
         c._occupancy_away_since = None
@@ -514,7 +514,7 @@ class TestRealEntryPointsFeedThePromises:
     def test_the_real_five_minute_tick_records_and_evaluates(self):
         c = self._entry_coord()
         c._refresh_outdoor_temp = MagicMock()
-        c._refresh_indoor_sensor_health = MagicMock()
+        c.sensor_health.refresh = MagicMock()
         c.observations.sample = MagicMock()
         with _now_patch():
             c._async_thermal_sample_tick(NOW)

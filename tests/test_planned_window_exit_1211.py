@@ -93,7 +93,7 @@ def _tick_coordinator(engine):
     coord.automation_engine = engine
     coord._refresh_outdoor_temp = MagicMock()
     coord.watch.tick = MagicMock()
-    coord._refresh_indoor_sensor_health = MagicMock()
+    coord.sensor_health.refresh = MagicMock()
     coord._get_indoor_temp = MagicMock(return_value=None)
     coord.observations.sample = MagicMock()
     created: list = []

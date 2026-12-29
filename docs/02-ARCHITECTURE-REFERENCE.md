@@ -206,7 +206,7 @@ One day's tracked data: what was recommended, what actually happened, outcomes (
 
 | Time | Event | Handler |
 |------|-------|---------|
-| Briefing time (default 6:00 AM) | Send daily briefing | `_async_send_briefing` |
+| Briefing time (default 6:00 AM) | Send daily briefing | `BriefingLive.send` |
 | Wake time (default 6:30 AM) | Restore comfort setpoint | `_async_morning_wakeup` |
 | Sleep time (default 10:30 PM) | Apply bedtime setback | `_async_bedtime` |
 | 11:59 PM | Save daily record, reset | `_async_end_of_day` |
@@ -790,7 +790,7 @@ success.
 |---|---|
 | `coordinator._async_update_data` | returns current `data` (tripwire: HA's own post-shutdown gate is silent) |
 | `_zone_scoped` / `_zone_scoped_sync` wrappers (every wrapped timer/listener) | return `None` |
-| `coordinator._async_send_briefing` (registered unwrapped; push + email) | return |
+| `briefing.send` (registered unwrapped; push + email) | return |
 | `coordinator._async_command_fan_entity` | `False` |
 | `AutomationEngine._call_climate` | `ClimateCallResult(REJECTED)` |
 | `_set_hvac_mode` (incl. off-assert blower call), `_set_temperature_impl` | `HvacCommandResult.FAILED`, before `_write_seq` / `_note_*` / verify / retry |
@@ -810,7 +810,7 @@ INFO ("Home Assistant is stopping: ... skipped") instead of the leak WARNING. It
 `_shut_down` because `async_shutdown()`'s run-once gate reads `_shut_down` only, so an unload after
 a stop still saves and releases. HA's own `hass.is_stopping` is not used: it covers only the
 `stopping`/`final_write` states, and `not_running` is also the boot state. The startup mirror
-(alerts before entities load) is the startup-coalesce gate in `_run_entity_health_check()`.
+(alerts before entities load) is the startup-coalesce gate in `sensor_health.check_entities()`.
 Real-HA test: `tests_ha/test_shutdown_1183.py`. A restart never cancels timers armed before it,
 so every coordinator timer/listener registers through `_zone_scoped`/`_zone_scoped_sync` (the
 startup-coalesce, occupancy-away, weather-retry and door-debounce timers were not; an unwrapped door

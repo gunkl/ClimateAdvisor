@@ -115,7 +115,7 @@ the zone does not use it, never sent as null. One zone with every feature stays 
 | `running`, `unit`, `thermostat_name`, `thermostat_mode`, `thermostat_reports`, `automation_enabled`, `status`, `next_automation_action`, `next_automation_time`, `advice_for_you`, `last_action_reason`, `fan`, `pre_cooling`, `lockout`, `day_type`, `trend`, `occupancy`, `indoor_temperature`, `outdoor_temperature`, `aiming_for`, `forecast_high_today`, `forecast_low_today`, `note` | text, number or bool | the fields every zone has (Issue #1864): `coordinator.data`, the thermostat's state, the Automation switch |
 | `blower_balancing` | what the blower balancing does now | `assistant_helper.blower_balancing_summary` on `coordinator.blower_balance_view()` (Issue #1587) |
 | `plan_today` | list of text, at most `PLAN_TODAY_MAX_LINES` (12) | `coordinator.timeline.operations_lines(lang="en")`: the briefing's operations list, bullets removed |
-| `briefing` | text | `coordinator.briefing_short_en()`: today's short daily briefing |
+| `briefing` | text | `coordinator.briefing.short_en()`: today's short daily briefing |
 | `forecast_high_tomorrow`, `forecast_low_tomorrow` | number | `coordinator.data` |
 | `holds` | list of text | as before; the hold sentence is rendered in English from its message (`text_msg`) |
 | `fireplace` | `burning`, `holds_heating`, `heating_held_at`, `effect` (the Status line), `blower_spreading_heat`, `fire_room`, `fire_room_temperature` (never a stove's: left out when no sensor in the room can be read), `signal_unavailable`; while the Fireplace Room Sensor is on the stove (Issue #2072): `room_sensor_on_stove`, `heat_alerts_read` (main sensor / fireplace room's own sensor) | `coordinator.fireplace.status()`, `rooms.fire_room()` |

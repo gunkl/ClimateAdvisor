@@ -47,11 +47,11 @@ _PASS_THROUGH = {
     "_pause_for_door_window": "notify_type",
     "_pause_for_door_window_action": "notify_type",
 }
-# The daily briefing reads push_briefing / email_briefing itself (coordinator._async_send_briefing); it never goes
+# The daily briefing reads push_briefing / email_briefing itself (BriefingLive.send); it never goes
 # through _notify, so it is the one switch with no _notify call site.
 _SENT_DIRECTLY = {"briefing"}
 # The only functions allowed to call the notify domain: the filtered sender and the briefing.
-_NOTIFY_SENDERS = {"_notify", "_async_send_briefing"}
+_NOTIFY_SENDERS = {"_notify", "send"}
 
 
 @dataclass(frozen=True)

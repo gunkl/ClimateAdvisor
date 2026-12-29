@@ -43,7 +43,7 @@ from custom_components.climate_advisor.repairs import (  # noqa: E402
 T0 = datetime(2026, 12, 1, 8, 0, tzinfo=UTC)
 ENTRY = "01ABC"
 RECAL_ID = f"thermostat_recalibration_{ENTRY}"
-COORD = "custom_components.climate_advisor.coordinator"
+PART = "custom_components.climate_advisor.recalibration_live"
 
 
 # ---- a small stand-in for Home Assistant's issue registry ----------------------------------------------------------
@@ -131,14 +131,14 @@ class _Env:
         self.ir = self.registry.module()
 
     def call(self, name: str, *args: Any) -> Any:
-        with patch(f"{COORD}.ir", self.ir), patch(f"{COORD}.i18n.render", return_value="Dec 1, 8:00 AM"):
-            return getattr(self.coord, name)(*args)
+        with patch(f"{PART}.ir", self.ir), patch(f"{PART}.i18n.render", return_value="Dec 1, 8:00 AM"):
+            return getattr(self.coord.recalibration, name)(*args)
 
     def trip(self, when: datetime) -> None:
-        self.call("_raise_thermostat_recal_issue", "Bedroom", when)
+        self.call("_raise_issue", "Bedroom", when)
 
     def tick(self, when: datetime) -> None:
-        self.call("_tick_recal_notice", when)
+        self.call("tick", when)
 
     def issue(self) -> _Issue | None:
         return self.registry.issues.get(RECAL_ID)
@@ -149,7 +149,7 @@ def test_trip_raises_a_fixable_notice_and_saves_its_time() -> None:
     env.trip(T0)
     kwargs = env.ir.async_create_issue.call_args.kwargs
     assert kwargs["is_fixable"] is True and kwargs["is_persistent"] is True and kwargs["data"] == {"entry_id": ENTRY}
-    assert env.coord._recal_notice.last_trip == T0
+    assert env.coord.recalibration._notice.last_trip == T0
     env.coord._spawn.assert_called()  # the trip time is saved at once
 
 
@@ -170,7 +170,7 @@ def test_ignored_notice_refreshes_while_trips_continue_and_is_deleted_after_a_qu
 def test_ignore_forever_is_never_deleted_after_a_quiet_spell() -> None:
     env = _Env()
     env.trip(T0)
-    env.coord.set_recal_notice_ignore_forever(True)
+    env.coord.recalibration.set_ignore_forever(True)
     env.registry.ignore(None, "", RECAL_ID, True)
     env.tick(T0 + timedelta(days=60))
     assert env.issue() is not None and env.issue().dismissed_version is not None
@@ -179,16 +179,16 @@ def test_ignore_forever_is_never_deleted_after_a_quiet_spell() -> None:
 def test_guard_off_deletes_the_notice_and_the_forever_flag() -> None:
     env = _Env(guard=False)
     env.trip(T0)
-    env.coord.set_recal_notice_ignore_forever(True)
+    env.coord.recalibration.set_ignore_forever(True)
     env.tick(T0 + timedelta(minutes=5))
-    assert env.issue() is None and env.coord._recal_notice.ignore_forever is False
+    assert env.issue() is None and env.coord.recalibration._notice.ignore_forever is False
 
 
 def test_a_notice_from_before_the_fix_starts_its_quiet_spell_at_the_first_tick() -> None:
     env = _Env()
     env.registry.create(None, "", RECAL_ID)  # left by 1.0.33: no trip time stored
     env.tick(T0)
-    assert env.issue() is not None and env.coord._recal_notice.last_trip == T0
+    assert env.issue() is not None and env.coord.recalibration._notice.last_trip == T0
     env.tick(T0 + timedelta(days=7))
     assert env.issue() is None
 
@@ -197,34 +197,34 @@ def test_no_notice_no_tick_work() -> None:
     env = _Env()
     env.tick(T0)
     env.ir.async_delete_issue.assert_not_called()
-    assert env.coord._recal_notice_state().last_trip is None
+    assert env.coord.recalibration._notice.last_trip is None
 
 
 def test_unignore_and_delete_drop_the_forever_flag_other_issues_do_not() -> None:
     env = _Env()
     env.trip(T0)
-    env.coord.set_recal_notice_ignore_forever(True)
+    env.coord.recalibration.set_ignore_forever(True)
     env.registry.ignore(None, "", RECAL_ID, True)
-    env.call("_on_recal_issue_updated", {"action": "update", "domain": "climate_advisor", "issue_id": RECAL_ID})
-    assert env.coord._recal_notice.ignore_forever is True  # still ignored (a refresh)
+    env.call("_issue_updated", {"action": "update", "domain": "climate_advisor", "issue_id": RECAL_ID})
+    assert env.coord.recalibration._notice.ignore_forever is True  # still ignored (a refresh)
     other = {"action": "update", "domain": "climate_advisor", "issue_id": "thermostat_recalibration_OTHER"}
     env.registry.ignore(None, "", RECAL_ID, False)
-    env.call("_on_recal_issue_updated", other)
-    env.call("_on_recal_issue_updated", {"action": "update", "domain": "shelly", "issue_id": RECAL_ID})
-    assert env.coord._recal_notice.ignore_forever is True
-    env.call("_on_recal_issue_updated", {"action": "update", "domain": "climate_advisor", "issue_id": RECAL_ID})
-    assert env.coord._recal_notice.ignore_forever is False  # the occupant un-ignored it
-    env.coord.set_recal_notice_ignore_forever(True)
-    env.call("_on_recal_issue_updated", {"action": "remove", "domain": "climate_advisor", "issue_id": RECAL_ID})
-    assert env.coord._recal_notice.ignore_forever is False
+    env.call("_issue_updated", other)
+    env.call("_issue_updated", {"action": "update", "domain": "shelly", "issue_id": RECAL_ID})
+    assert env.coord.recalibration._notice.ignore_forever is True
+    env.call("_issue_updated", {"action": "update", "domain": "climate_advisor", "issue_id": RECAL_ID})
+    assert env.coord.recalibration._notice.ignore_forever is False  # the occupant un-ignored it
+    env.coord.recalibration.set_ignore_forever(True)
+    env.call("_issue_updated", {"action": "remove", "domain": "climate_advisor", "issue_id": RECAL_ID})
+    assert env.coord.recalibration._notice.ignore_forever is False
 
 
 def test_state_dict_carries_the_additive_key() -> None:
     env = _Env()
     env.trip(T0)
-    assert env.coord._recal_notice_state().to_state() == {"last_trip": T0.isoformat(), "ignore_forever": False}
-    env.coord._restore_recal_notice({"last_trip": T0.isoformat(), "ignore_forever": True})
-    assert env.coord._recal_notice == RecalNotice(last_trip=T0, ignore_forever=True)
+    assert env.coord.recalibration._notice.to_state() == {"last_trip": T0.isoformat(), "ignore_forever": False}
+    env.coord.recalibration.restore({"last_trip": T0.isoformat(), "ignore_forever": True})
+    assert env.coord.recalibration._notice == RecalNotice(last_trip=T0, ignore_forever=True)
 
 
 # ---- the Fix step ----------------------------------------------------------------------------------------------------
@@ -269,7 +269,7 @@ def test_fix_flow_choices(step: str, forever: bool, ignored: bool | None, kind: 
     with patch("custom_components.climate_advisor.repairs.ir", ir):
         result = asyncio.run(getattr(flow, step)())
     assert result["type"] == kind
-    coordinator.set_recal_notice_ignore_forever.assert_called_once_with(forever)
+    coordinator.recalibration.set_ignore_forever.assert_called_once_with(forever)
     if ignored is None:
         assert registry.issues.get(RECAL_ID) is None  # "It's been fixed": deleted now
     else:

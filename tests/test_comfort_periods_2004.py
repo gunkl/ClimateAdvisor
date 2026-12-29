@@ -399,7 +399,7 @@ SAVED_READS = {
     "automation.py:handle_bedtime": "the logged setback depth, from the normal temperature",
     "coordinator.py:__init__": "startup log line",
     "window_advice_live.py:bedtime_advice": "overnight advice; no period applies while asleep",
-    "coordinator.py:_build_briefing_text": "the briefing's summary; its steps show the periods",
+    "briefing_live.py:build_text": "the briefing's summary; its steps show the periods",
     "coordinator.py:_build_predicted_indoor_future": "only the fallback for unset sleep temperatures",
     "coordinator.py:_classify_kwargs": "the day type is about the whole day",
     "coordinator.py:async_restore_state": "the day type again, after a restart",

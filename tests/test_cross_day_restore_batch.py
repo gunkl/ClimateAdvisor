@@ -28,6 +28,7 @@ if "homeassistant" not in sys.modules:
 
     _install_ha_stubs()
 
+from custom_components.climate_advisor.briefing_live import BriefingLive  # noqa: E402
 from custom_components.climate_advisor.const import VERSION  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.history_fits_live import HistoryFitsLive  # noqa: E402
@@ -77,7 +78,6 @@ ANY_RESTART_KEYS = frozenset(
         "blower_balance",  # Issue #1587: blower learning results and the owed blower-off (BLOWER_BALANCE_STATE_KEY)
         # Keys written through a module constant (the guard below resolves the constant's value):
         "thermal_learning",  # THERMAL_LEARNING_STATE_KEY
-        "thermostat_recal_notice",  # RECAL_NOTICE_STATE_KEY
         "held_schedule_times",  # HELD_KEY
     }
 )
@@ -143,8 +143,9 @@ def _coord(persisted_state: dict, *, claude_client=None, config=None):
     coord._outdoor_temp_history = []
     coord._indoor_temp_history = []
     coord._today_record = None
-    coord._briefing_sent_today = False
-    coord._last_briefing = ""
+    coord.briefing = BriefingLive(coord)
+    coord.briefing._sent_today = False
+    coord.briefing._full = ""
     coord._occupancy_mode = "home"
     coord._occupancy_away_since = None
     for flag in _BACKFILL_FLAGS:
@@ -407,8 +408,8 @@ class TestSameDayOnlyFieldsStayGated:
         assert coord._outdoor_temp_history == []
         assert coord._indoor_temp_history == []
         assert coord._today_record is None
-        assert coord._briefing_sent_today is False
-        assert coord._last_briefing == ""
+        assert coord.briefing._sent_today is False
+        assert coord.briefing._full == ""
         assert coord._occupancy_mode == "home"
         assert coord._occupancy_away_since is None
         coord.automation_engine.set_occupancy_mode.assert_not_called()
@@ -434,8 +435,8 @@ class TestSameDayOnlyFieldsStayGated:
         assert len(coord._outdoor_temp_history) == 1
         assert len(coord._indoor_temp_history) == 1
         assert coord._today_record is not None
-        assert coord._briefing_sent_today is True
-        assert coord._last_briefing == "Good morning"
+        assert coord.briefing._sent_today is True
+        assert coord.briefing._full == "Good morning"
         assert coord._occupancy_mode == "vacation"
         assert coord._occupancy_away_since is not None
         coord.automation_engine.set_occupancy_mode.assert_called_once_with("vacation")

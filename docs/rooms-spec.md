@@ -640,8 +640,8 @@ Display only: nothing here changes how the rooms steer, and the card has no writ
   `AutomationEngine.room_steering_offset_in_force_f`: the loop's offset while the rooms' context is the one in force
   (also while it is held for a window or door, or eased off after the rooms' context ended), 0 in observe only and
   in any other context (`sleep`, `main`). A zone with no steering room writes no key, so its rows are unchanged. All
-  five row writers in the coordinator pass it (`_read_chart_steer_f`, which never raises into a row). Same retention
-  as the rest of the row. `get_chart_data()` strips it from `state_log` (`_CHART_LOG_STATE_LOG_STRIPPED_KEYS`); the
+  five row writers of the chart part pass it (`chart.steer_f`, which never raises into a row). Same retention
+  as the rest of the row. `get_chart_data()` strips it from `state_log` (`chart_data.CHART_LOG_STATE_LOG_STRIPPED_KEYS`); the
   hourly and daily summaries do not carry it. **Older rows:** a row without `steer_f` is unknown, never 0: its point
   has `push: null` and the push line has a gap there (the setting line is unaffected), with a note on the card while
   any point in the window is unknown; with no recorded push at all the push figure says it has not been recorded yet.
@@ -697,7 +697,7 @@ one additive chart-log field.
   room's id (`rooms.bedroom_room_id`, `"bedroom_sensor"` when no room has the sleep sensor) while the sleep window's
   bedroom sensor steers. Absent when nobody steered, while a remote main sensor steers, in observe-only mode and while
   the steered thermostat is not set to heat or cool. Source: `AutomationEngine.steering_who_now` /
-  `steer_by_now`; the coordinator re-checks the value (`_read_chart_steer_by`) and passes it to every
+  `steer_by_now`; the coordinator re-checks the value (`chart.steer_by`) and passes it to every
   `ChartLog.append`. It is left out of the state log's copy of the chart log. Older rows lack it; older releases ignore it.
 - **The day.** `day` = `{start, end}`: the last 24 hours (`ROOM_BALANCE_DAY_HOURS`). `heating_runs` lists the
   stretches of heating or cooling rows within it (`{from, to, season}`), merged while touching.

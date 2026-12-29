@@ -121,5 +121,6 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | Window advice: the natural ventilation plan, the outdoor-air gate, the close-the-windows notices | `window_advice` |
 | Weather forecast (daily and hourly, the kept one during an outage, its archive) | `weather` |
 | Day timeline and its night plan | `timeline` |
+| The Status chart: what the dashboard draws, and the rows of its history | `chart` |
 | Awake schedule, blower balancing, comfort periods, linked zones, room steering | own modules; switch to `ZonePart` when next worked on |
-| Status text, current outdoor reading, chart, occupancy, fan remote | in the coordinator |
+| Status text, current outdoor reading, occupancy, fan remote | in the coordinator |

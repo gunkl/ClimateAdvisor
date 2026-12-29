@@ -9,7 +9,7 @@
     "claude_api.py": 1,
     "config_flow.py": 8,
     "const.py": 6,
-    "coordinator.py": 15,
+    "coordinator.py": 14,
     "invariant_watchdog.py": 1,
     "operation_timeline.py": 1,
     "prediction_accuracy.py": 1,

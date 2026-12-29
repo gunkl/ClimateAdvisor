@@ -11,6 +11,7 @@ from datetime import timedelta
 
 import pytest
 
+from custom_components.climate_advisor import briefing
 from custom_components.climate_advisor.classifier import DayClassification
 from custom_components.climate_advisor.const import (
     ATTR_BRIEFING_SHORT,
@@ -198,3 +199,12 @@ def test_a_restart_keeps_todays_briefing_and_what_it_was_written_from(zone):
     assert fresh.sent_today is True
     run_coro(fresh.send(clock.now()))
     assert len(_messages(hass)) == 2  # not sent twice on one day
+
+
+def test_a_removed_sentence_inside_a_stored_list_still_shows_words():
+    """A briefing saved by an older version may name a sentence that was replaced since, at any depth (Issue #2058)."""
+    old = {"key": "briefing.cold.bedtime_conservative", "params": {}}
+    assert briefing._current_keys({"key": "x", "params": {"lines": [old]}}) == {
+        "key": "x",
+        "params": {"lines": [{"key": "briefing.cold.bedtime", "params": {}}]},
+    }

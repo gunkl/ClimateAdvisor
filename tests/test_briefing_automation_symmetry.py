@@ -19,7 +19,7 @@ Proofing" #2/#3), this file is that enforcement mechanism:
    the shared helper, for both WARM and MILD day types.
 2. TestBriefingStalenessOnCutoffDrift — reproduces the exact reported scenario: a
    frozen "sent" briefing baked in a comfort_floor/8AM cutoff; the live
-   self._nat_vent_plan has since moved to outdoor_rise/11AM with no day_type or
+   window_advice.plan has since moved to outdoor_rise/11AM with no day_type or
    today_high change. _maybe_regenerate_briefing_for_drift() must now return True
    (a third staleness trigger on nat_vent_cutoff/nat_vent_cutoff_reason drift) —
    pre-fix, the function only checks day_type and today_high, so this is expected
@@ -107,7 +107,7 @@ def _mild_plan(c, mild_events=None, **kw):
 def _shared_nat_vent_plan(reason: str, cutoff: datetime) -> dict:
     """Build one nat_vent_plan-shaped dict — the exact shape compute_nat_vent_plan()
     returns (nat_vent_plan.py) — reused identically by both the briefing call sites
-    and coord._nat_vent_plan below, so both consumers really are reading the SAME
+    and coord.window_advice.plan below, so both consumers really are reading the SAME
     fact, not two independently-constructed fixtures that happen to look similar."""
     return {
         "nat_vent_cutoff": cutoff,
@@ -271,7 +271,7 @@ def _side_effect_regen(**kwargs):
 
 class TestBriefingStalenessOnCutoffDrift:
     """Issue #847 bug 1: a briefing generated early in the day can bake in a
-    comfort_floor cutoff at 8 AM; by later cycles the live self._nat_vent_plan
+    comfort_floor cutoff at 8 AM; by later cycles the live window_advice.plan
     has moved to an outdoor_rise cutoff at 11 AM (the comfort-floor risk
     resolved) — but _maybe_regenerate_briefing_for_drift() pre-fix only checks
     day_type and today_high, neither of which changed, so the frozen briefing
@@ -335,7 +335,7 @@ class TestBriefingStalenessOnCutoffDrift:
 
         # Live plan has since moved: outdoor_rise/11AM. No day_type or today_high
         # change — this is the crux of the reported bug.
-        coord._nat_vent_plan = _shared_nat_vent_plan("outdoor_rise", datetime(2026, 5, 11, 11, 0, 0, tzinfo=UTC))
+        coord.window_advice._plan = _shared_nat_vent_plan("outdoor_rise", datetime(2026, 5, 11, 11, 0, 0, tzinfo=UTC))
 
         coord._build_briefing_text = types.MethodType(ClimateAdvisorCoordinator._build_briefing_text, coord)
         coord._maybe_regenerate_briefing_for_drift = types.MethodType(

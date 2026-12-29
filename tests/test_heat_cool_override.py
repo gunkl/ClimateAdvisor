@@ -167,13 +167,12 @@ def _make_coordinator_stub(
     # __init__, so partial-instantiation stubs must set these explicitly.
     coord._thermostat_fan_only_on_since = None
     coord._hvac_session_mode = None
-    coord._pending_thermal_event = None
     coord._pre_heat_sample_buffer = []
     coord._flush_hvac_runtime = MagicMock()
-    coord._start_hvac_observation = AsyncMock()
-    # _end_hvac_active_phase and _abandon_observation are sync calls (not awaited)
-    coord._end_hvac_active_phase = MagicMock()
-    coord._abandon_observation = MagicMock()
+    coord.observations.start_hvac = AsyncMock()
+    # observations.end_hvac and observations.abandon are sync calls (not awaited)
+    coord.observations.end_hvac = MagicMock()
+    coord.observations.abandon = MagicMock()
     coord._get_indoor_temp = MagicMock(return_value=76.0)
     coord._get_outdoor_temp = MagicMock(return_value=96.0)
     coord._chart_log = MagicMock()
@@ -342,7 +341,7 @@ class TestBugAFanOverrideSuppression:
 class TestBugBHvacModeInData:
     """hvac_mode must appear in coordinator.data after _async_update_data.
 
-    Without the fix, _detect_and_emit_incidents() reads current_data.get("hvac_mode") → None,
+    Without the fix, watch.detect_incidents() reads current_data.get("hvac_mode") → None,
     making HVAC mode incidents invisible.
     """
 
@@ -377,7 +376,7 @@ class TestBugBHvacModeInData:
     def test_hvac_mode_key_is_string_not_attr_constant(self):
         """The hvac_mode key must be the literal string 'hvac_mode', not a module constant.
 
-        _detect_and_emit_incidents() reads current_data.get('hvac_mode') by string key.
+        watch.detect_incidents() reads current_data.get('hvac_mode') by string key.
         """
         import ast
         import pathlib
@@ -396,7 +395,7 @@ class TestBugBHvacModeInData:
         # If we reach here without finding it as a string literal:
         raise AssertionError(
             "The key 'hvac_mode' in the result dict must be a plain string literal "
-            "so that current_data.get('hvac_mode') works in _detect_and_emit_incidents()."
+            "so that current_data.get('hvac_mode') works in watch.detect_incidents()."
         )
 
 

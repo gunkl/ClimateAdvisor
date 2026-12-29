@@ -1,6 +1,6 @@
 """Shared ``incident_detected`` payload builder and climate-error classifier (Issue #1049).
 
-Before this module the coordinator's ``_emit_incident()`` and four hand-built copies inside
+Before this module the coordinator's ``_emit_incident()`` (now ``watch_live``) and four hand-built copies inside
 ``AutomationEngine`` each assembled the same envelope (``incident_class``, ``incident_id``,
 ``comfort_heat``, ``comfort_cool``, ``occupancy_mode`` + class-specific extras) independently,
 and the copies drifted (one carried the display-unit setpoint under a ``_f`` key). Everything

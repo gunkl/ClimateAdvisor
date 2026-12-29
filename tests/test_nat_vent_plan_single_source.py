@@ -87,16 +87,16 @@ _ALLOWED_CALL_SITES: set[tuple[str, str, int]] = {
     ("briefing.py", "generate_briefing_msg", 1),
     ("briefing.py", "generate_briefing_msg", 2),
     ("briefing.py", "generate_briefing_msg", 3),
-    # coordinator.py: the ONE per-cycle computation, cached on self._nat_vent_plan.
+    # window_advice_live.py: the ONE per-cycle computation, read as window_advice.plan.
     # Every other production consumer reads that cache — see
-    # _compute_and_cache_nat_vent_plan()'s docstring. Two ordinals (Issue #876):
+    # compute_plan()'s docstring. Two ordinals (Issue #876):
     # HOT days need a differently-bounded/gated call (window_opportunity_morning_start,
     # no comfort-floor scan) than WARM/MILD (window_open_time, comfort-floor scan) —
     # an if/else choosing between them, not two calls in sequence, but the AST
     # visitor still counts both branches as ordinals 1 and 2 within the same
     # enclosing function.
-    ("coordinator.py", "_compute_and_cache_nat_vent_plan", 1),
-    ("coordinator.py", "_compute_and_cache_nat_vent_plan", 2),
+    ("window_advice_live.py", "compute_plan", 1),
+    ("window_advice_live.py", "compute_plan", 2),
 }
 
 
@@ -159,9 +159,9 @@ def test_compute_nat_vent_plan_has_no_unlisted_call_sites():
     unlisted = sorted(set(found) - _ALLOWED_CALL_SITES)
     assert not unlisted, (
         f"New, unreviewed call site(s) of compute_nat_vent_plan() found: {unlisted}. "
-        "If this is a deliberate new consumer, read _compute_and_cache_nat_vent_plan()'s "
+        "If this is a deliberate new consumer, read compute_plan()'s "
         "docstring first — the coordinator already computes this once per cycle on "
-        "self._nat_vent_plan; a new caller should almost always read that cache instead "
+        "window_advice.plan; a new caller should almost always read that cache instead "
         "of calling compute_nat_vent_plan() directly. If a direct call is genuinely "
         "warranted, add it to _ALLOWED_CALL_SITES with a comment explaining why."
     )

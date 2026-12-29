@@ -195,12 +195,11 @@ def _make_thermostat_coordinator_stub(*, temp_command_pending: bool = False):
     coord.fan.is_recent_command = MagicMock(return_value=False)
     coord._emit_event = MagicMock()
     coord._hvac_on_since = None
-    coord._pending_thermal_event = None
     coord._pre_heat_sample_buffer = []
     coord._flush_hvac_runtime = MagicMock()
-    coord._start_hvac_observation = AsyncMock()
-    coord._end_hvac_active_phase = AsyncMock()
-    coord._abandon_observation = AsyncMock()
+    coord.observations.start_hvac = AsyncMock()
+    coord.observations.end_hvac = AsyncMock()
+    coord.observations.abandon = AsyncMock()
     coord._get_indoor_temp = MagicMock(return_value=72.0)
     coord._get_outdoor_temp = MagicMock(return_value=65.0)
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
@@ -528,9 +527,9 @@ class TestDailyRecordBriefingPreservation:
 
         coord._get_forecast = AsyncMock(return_value=MagicMock(current_outdoor_temp=65.0))
         coord._get_hourly_forecast_data = AsyncMock(return_value=[])
-        coord._apply_outdoor_windows_gate = MagicMock()
+        coord.window_advice.apply_outdoor_gate = MagicMock()
         coord._build_briefing_text = MagicMock(return_value=("briefing text", "short"))
-        coord._build_learning_health = MagicMock(return_value={})
+        coord.observations.learning_health = MagicMock(return_value={})
         coord._get_indoor_temp = MagicMock(return_value=72.0)
         coord._async_save_state = AsyncMock()
 
@@ -603,9 +602,9 @@ class TestDailyRecordBriefingPreservation:
 
         coord._get_forecast = AsyncMock(return_value=MagicMock(current_outdoor_temp=65.0))
         coord._get_hourly_forecast_data = AsyncMock(return_value=[])
-        coord._apply_outdoor_windows_gate = MagicMock()
+        coord.window_advice.apply_outdoor_gate = MagicMock()
         coord._build_briefing_text = MagicMock(return_value=("briefing text", "short"))
-        coord._build_learning_health = MagicMock(return_value={})
+        coord.observations.learning_health = MagicMock(return_value={})
         coord._get_indoor_temp = MagicMock(return_value=72.0)
         coord._async_save_state = AsyncMock()
 

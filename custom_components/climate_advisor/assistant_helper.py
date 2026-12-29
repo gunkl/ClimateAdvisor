@@ -920,14 +920,17 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             ),
             GuideStep(
                 ("away_delay_minutes",),
-                note="How long to wait after everyone leaves, 15 minutes unless changed. Vacation starts at once.",
+                note="How long to wait after everyone leaves, 15 minutes unless changed. Until then the house keeps "
+                "its home temperatures, so a short errand changes nothing. Vacation starts at once. A new value counts "
+                "from the next time everyone leaves.",
             ),
             GuideStep(
                 note="If a heat pump or AC keeps starting and stopping while nobody is home, choose an option that "
                 "restarts past a safe temperature. Plain Off leaves it on at your lowest or highest safe temperature, "
                 "and some units then run in short bursts. The restart needs Home Assistant: while it or Wi-Fi is down, "
-                "nothing protects the home from freezing in winter or overheating in summer. The Status chart shows "
-                "the temperatures it restarts at as dashed lines."
+                "nothing protects the home from freezing in winter or overheating in summer. While every "
+                "thermostat in the zone is off, the Status chart shows the temperatures that restart one as dashed "
+                "lines, named Restarts below and Restarts above, and no comfort band."
             ),
             # Issue #1981
             GuideStep(
@@ -985,6 +988,11 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "The heat pump short cycles while the house is empty",
             "Turn the heating down sooner after we leave",
             "Stop cooling the house sooner after everyone leaves",
+            "Wait longer before it switches to away",
+            "It changes to away too soon after we go out",
+            "Don't turn the heat down for a short errand",
+            "How soon does the thermostat turn off after we leave?",
+            "What do Restarts below and Restarts above mean?",
         ),
     ),
     "doors_windows": FeatureGuide(

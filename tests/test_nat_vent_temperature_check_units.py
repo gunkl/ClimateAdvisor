@@ -127,12 +127,11 @@ def _make_coord(*, temp_unit: str, resolved_indoor: float = 72.0) -> MagicMock:
     # __init__, so partial-instantiation stubs must set these explicitly.
     coord._hvac_session_mode = None
     coord._thermostat_fan_only_on_since = None
-    coord._pending_thermal_event = None
     coord._pre_heat_sample_buffer = []
     coord._flush_hvac_runtime = MagicMock()
-    coord._start_hvac_observation = AsyncMock()
-    coord._end_hvac_active_phase = MagicMock()
-    coord._abandon_observation = AsyncMock()
+    coord.observations.start_hvac = AsyncMock()
+    coord.observations.end_hvac = MagicMock()
+    coord.observations.abandon = AsyncMock()
     coord._get_indoor_temp = MagicMock(return_value=resolved_indoor)
     coord._get_outdoor_temp = MagicMock(return_value=65.0)
     coord._last_outdoor_temp = 65.0

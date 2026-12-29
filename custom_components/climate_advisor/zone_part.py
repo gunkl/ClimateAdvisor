@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, overload
 
 from . import prediction_engines
 from .automation import _latched, _refuse_if_shut_down, active_thresholds_for
+from .const import THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT
 from .engine_inputs import decide, decide_sync
 
 if TYPE_CHECKING:
@@ -37,11 +38,15 @@ if TYPE_CHECKING:
     from .fireplace_live import FireplaceLive
     from .forecast_archive import ForecastArchive
     from .heat_sources_live import HeatSourcesLive
+    from .history_fits_live import HistoryFitsLive
+    from .humidity_facts import HumidAirVerdict
+    from .indoor_temp import IndoorTempReading
     from .learning import LearningEngine
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
     from .source_learning_live import SourceLearningLive
     from .whf_safety_live import WhfSafetyLive
+    from .zone_capability import ZoneService
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -114,6 +119,14 @@ class ZoneHost:
         record = self._c._today_record
         return record.hvac_runtime_minutes if record else 0.0
 
+    def friendly_name(self, entity_id: str | None) -> str:
+        """What Home Assistant calls an entity, for logs and Activity; its id when it has no name."""
+        return self._c._indoor_friendly_name(entity_id)
+
+    def indoor_reading(self) -> IndoorTempReading:
+        """The room temperature with the sensor it comes from and why."""
+        return self._c._get_indoor_temp_with_provenance()
+
     def main_sensor_f(self) -> float | None:
         """The main sensor's own reading, never the bedroom sensor's."""
         return self._c._get_indoor_temp_with_provenance().primary_value
@@ -142,6 +155,14 @@ class ZoneHost:
         """Whether a monitored door or window is open now."""
         return self._c._any_sensor_open()
 
+    def any_sensor_settled_open(self) -> bool:
+        """Whether a monitored door or window reads open now and has been open longer than its delay."""
+        return self._c._any_sensor_open_and_settled()
+
+    def thermostat_mode(self) -> str | None:
+        """The mode the thermostat reports now."""
+        return self._c._thermostat_hvac_mode()
+
     @property
     def away_delay_running(self) -> bool:
         """Everybody just left and the away temperatures are not in force yet."""
@@ -158,6 +179,39 @@ class ZoneHost:
     def thresholds(self) -> dict[str, Any]:
         """The Heat and Cool Threshold in force."""
         return active_thresholds_for(self._c)
+
+    # ---- the outdoor air ----
+
+    def humid_blocks(self, now: datetime | None = None) -> HumidAirVerdict | None:
+        """The verdict while humid outdoor air is kept out, None when it is not."""
+        return self._c._humid_blocks(now)
+
+    def outdoor_air_blocked(self) -> bool:
+        """The zone's "Outdoor air not suitable" entity reads on."""
+        return self._c._outdoor_air_blocked()
+
+    def outdoor_curve(self, classification: DayClassification | None) -> list[dict[str, Any]]:
+        """The coming hours' outdoor temperatures; the day's high and low stand in without an hourly forecast."""
+        from .coordinator import _build_future_forecast_outdoor
+
+        return _build_future_forecast_outdoor(self._c._hourly_forecast_temps, classification)
+
+    def forecast_temps(self, start: datetime, end: datetime) -> list[float]:
+        """The hourly forecast's outdoor temperatures from ``start`` to ``end``, both included."""
+        from .coordinator import _aware_le, _parse_forecast_entries
+
+        entries = _parse_forecast_entries(getattr(self._c, "_hourly_forecast_temps", None))
+        return [t for d, t in entries if _aware_le(start, d) and _aware_le(d, end)]
+
+    def check_planned_window_end(self) -> None:
+        """The planned window time may have ended: a window left open then pauses the thermostat."""
+        self._c._schedule_planned_window_exit_check()
+
+    def zone_service(self) -> ZoneService:
+        """Which of heating and cooling the zone can run and defends now."""
+        from .coordinator import _zone_service_of
+
+        return _zone_service_of(self._c)
 
     # ---- the zone's thermostats (docs/zone-parts-spec.md) ----
 
@@ -232,6 +286,10 @@ class ZoneHost:
         """The hold at the safe temperatures in force now ("When away: Off", or a linked zone's turn)."""
         return self._c._engine_safety_hold_now(now)
 
+    def predicted_indoor(self) -> list[dict[str, Any]] | None:
+        """The predicted indoor curve every decision of this cycle reads."""
+        return self._c.control_predicted_indoor()
+
     def learned_model(self) -> dict[str, Any] | None:
         """The learned rates that lead times may use now."""
         return self._c.control_thermal_model(self._c._thermal_model)
@@ -261,11 +319,10 @@ class ZoneHost:
 
     def rejections(self, obs_type: str) -> list[Any]:
         """The recorded reasons why observations of ``obs_type`` taught nothing, oldest first."""
-        log: dict[str, list[Any]] = getattr(self._c, "_rejection_log", None) or {}
-        return log.get(obs_type, [])
+        return self._c.observations.rejections(obs_type)
 
     def append_rejection(self, obs_type: str, event: dict[str, Any]) -> None:
-        self._c._append_rejection(obs_type, event)
+        self._c.observations.add_rejection(obs_type, event)
 
     def primary_house(self) -> Mapping[str, Any] | None:
         """The main source's learned house, as the decisions step it."""
@@ -287,7 +344,35 @@ class ZoneHost:
         """Plan a coming overnight pre-cool again; what was already decided, in words for the log."""
         return self._c._replan_pre_cool_for_new_times()
 
+    def learning_indoor_f(self) -> float | None:
+        """The main sensor's reading to learn from; None while nothing may be learned from it."""
+        return self._c._learning_indoor_f()
+
+    def learning_outdoor_f(self) -> float | None:
+        """The outdoor temperature to learn from: with the weather service down the sensor or the kept forecast, never
+        a placeholder (Issue #1337)."""
+        weather_attrs, weather_down = self._c._weather_attrs_and_down()
+        return self._c._get_outdoor_temp(weather_attrs, weather_down=weather_down)
+
+    def fan_running(self) -> bool:
+        """Whether the fan really runs, not whether a session holds it."""
+        return self._c.fan.physically_running()
+
+    def ventilation_fractions(self, now: datetime) -> tuple[float, float]:
+        """How much the mechanical ventilator runs now: with heat recovery, and bringing outdoor air in (0 to 1)."""
+        return self._c._ventilation_fractions(now)
+
+    def sun_strength(self, local_hour: int) -> float:
+        """How strongly the sun warms the house at this hour (0 to 1), with the delay learned for it."""
+        from .coordinator import _solar_factor
+
+        return _solar_factor(local_hour, getattr(self._c, "_solar_phase_offset", THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT))
+
     # ---- learning from the history ----
+
+    @property
+    def history_fits(self) -> HistoryFitsLive:
+        return self._c.history_fits
 
     def learning_fits_blocked(self) -> bool:
         """Thermal learning is paused or off: no model is fitted again."""
@@ -302,11 +387,11 @@ class ZoneHost:
 
     def fit_node_inputs(self) -> dict[str, Any]:
         """Which sensors a fit reads and how the history's rows map onto them."""
-        return self._c._v4_node_inputs()
+        return self._c.v4.node_inputs()
 
     def fit_lock(self) -> asyncio.Lock:
         """One fit at a time in the whole Home Assistant."""
-        return self._c._v4_fit_lock()
+        return self._c.v4.fit_lock()
 
     @property
     def executor_job(self) -> Callable[..., Any]:
@@ -349,9 +434,12 @@ class ZoneHost:
         """The zone was unloaded, or Home Assistant is stopping: nothing new may begin."""
         return _latched(self._c)
 
-    def notify(self, title: i18n.Msg, message: i18n.Msg, kind: str) -> None:
-        """Tell the user, through the notification settings for ``kind``."""
-        self._c._notify_in_background(title, message, kind)
+    def notify(self, title: i18n.Msg, message: i18n.Msg, kind: str, *, email: bool = True) -> None:
+        """Tell the user, through the notification settings for ``kind``. ``email=False``: never by email."""
+        if email:
+            self._c._notify_in_background(title, message, kind)
+        else:
+            self._c._notify_in_background(title, message, kind, email=False)
 
     async def apply_away_choice(self) -> None:
         """Plan the temperatures and the thermostats again for the "When away" choice in force."""

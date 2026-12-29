@@ -73,7 +73,7 @@ def _record_events(house) -> list:
 def _p4_hits(house) -> list:
     from homeassistant.util import dt as dt_util
 
-    window = house.coordinator._promise_journal.window(dt_util.now())
+    window = house.coordinator.watch._journal.window(dt_util.now())
     return check_p4_override_respected(window, PromiseConfig())
 
 

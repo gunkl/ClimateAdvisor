@@ -201,10 +201,9 @@ _BLOCKING_METHODS: set[tuple[str, str]] = {
     ("_chart_log", "save"),
     ("_forecast_archive", "load"),
     ("_forecast_archive", "save"),
-    ("_v4_archive", "load"),
-    ("_v4_archive", "save"),
-    ("_v4_store", "load"),
-    ("_v4_store", "save"),
+    ("archive", "load"),  # a forecast model's archive (v4_live, emitter_live)
+    ("archive", "save"),
+    ("_files", "save"),  # its model store
     ("_state_persistence", "load"),
     ("_state_persistence", "save"),
     ("store", "load"),  # a zone part's own file (cycle_recording_live)

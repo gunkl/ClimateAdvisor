@@ -74,10 +74,10 @@ from .const import (
     THERMOSTAT_SOURCE_MAIN,
     THERMOSTAT_SOURCE_SECOND,
 )
-from .coordinator import _REJECTION_LOG_CAP
 from .fan_status import is_ca_fan_running
 from .hvac_action import is_hvac_action_active
 from .indoor_temp import main_sensor_remote
+from .observations_live import REJECTION_LOG_CAP
 from .record_text import record_en
 from .remote_offset import remote_offset_lines, remote_offset_view_for
 from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, never_sleeps, schedule_time
@@ -957,8 +957,8 @@ async def build_learning_context(hass: Any, coordinator: Any, **kwargs: Any) -> 
             # used everywhere else (coordinator.py, sensor.py) — otherwise the returned
             # dict is structurally incomplete (learning_health always {}).
             _learning_health = (
-                coordinator._build_learning_health()
-                if callable(getattr(coordinator, "_build_learning_health", None))
+                coordinator.observations.learning_health()
+                if callable(getattr(getattr(coordinator, "observations", None), "learning_health", None))
                 else {}
             )
             thermal: dict[str, Any] = learning.get_thermal_model(learning_health=_learning_health) or {}
@@ -1062,17 +1062,17 @@ async def build_learning_context(hass: Any, coordinator: Any, **kwargs: Any) -> 
 async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: Any) -> str:
     """Build THERMAL OBSERVATION PIPELINE section for the investigator context.
 
-    Calls coordinator._build_learning_health() and coordinator._build_thermal_pipeline_summary()
+    Calls observations.learning_health() and observations.pipeline_summary()
     to surface per-obs-type rejection counts, pending observation state, and engine status so the
     AI can distinguish 'k_active_cool=None because never learned' from 'pipeline failure'.
     """
     lines: list[str] = ["=== THERMAL OBSERVATION PIPELINE ==="]
 
-    # --- Per-type health from _build_learning_health() ---
+    # --- Per-type health from learning_health() ---
     try:
         health: dict = (
-            coordinator._build_learning_health(for_display=True)
-            if callable(getattr(coordinator, "_build_learning_health", None))
+            coordinator.observations.learning_health(for_display=True)
+            if callable(getattr(getattr(coordinator, "observations", None), "learning_health", None))
             else {}
         )
     except Exception:
@@ -1144,7 +1144,7 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
     lines.append("Per-type rejection summary:")
     lines.append(
         "  (committed = still kept, capped per type, none leaves with time (#1523); rejected is capped at"
-        f" {_REJECTION_LOG_CAP} per type — compare against observation_count_heat/cool in LEARNING —"
+        f" {REJECTION_LOG_CAP} per type — compare against observation_count_heat/cool in LEARNING —"
         " THERMAL MODEL above only as a floor, not an exact match; Issue #586)"
     )
     hvac_heat_committed = 0
@@ -1186,7 +1186,7 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
         suffix = f"  [{', '.join(suffix_parts)}]" if suffix_parts else ""
 
         rejected_display = (
-            f"{_REJECTION_LOG_CAP}+ (capped)" if total_rejected >= _REJECTION_LOG_CAP else str(total_rejected)
+            f"{REJECTION_LOG_CAP}+ (capped)" if total_rejected >= REJECTION_LOG_CAP else str(total_rejected)
         )
         lines.append(f"  {obs_type}: {committed} committed, {rejected_display} rejected{suffix}")
         if ended > 0:
@@ -5668,7 +5668,7 @@ async def build_state_cross_validation_context(hass: Any, coordinator: Any, **kw
     learning = getattr(coordinator, "learning", None)
     if learning is not None and callable(getattr(learning, "get_thermal_model", None)):
         try:
-            _build_health = getattr(coordinator, "_build_learning_health", None)
+            _build_health = getattr(getattr(coordinator, "observations", None), "learning_health", None)
             _health = _build_health() if callable(_build_health) else {}
             _thermal = learning.get_thermal_model(learning_health=_health)
             _swing_heat_f = _thermal.get("swing_heat_f", _thermal.get("swing_heat_f_display"))

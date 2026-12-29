@@ -252,7 +252,7 @@ def build_headless_coordinator(
 
     # 7b. Issue #481 / Issue #666: coordinator-originated events (e.g.
     #     _emit_incident()'s incident_detected, occupancy_transition/
-    #     rapid_override_after_automation from _detect_and_emit_incidents()) call
+    #     rapid_override_after_automation from watch.detect_incidents()) call
     #     self._emit_event() DIRECTLY — a bound coordinator method — while
     #     engine-originated events reach the identical coordinator._emit_event()
     #     only via automation_engine._emit_event_callback. In real production both

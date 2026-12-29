@@ -16,7 +16,7 @@ if "homeassistant" not in sys.modules:
 
     install_ha_stubs()
 
-from custom_components.climate_advisor import coordinator, status_text  # noqa: E402
+from custom_components.climate_advisor import coordinator, status_text, v4_live  # noqa: E402
 
 FE = Path(coordinator.__file__).parent / "frontend"
 STATUS_JS = (FE / "nd_status.js").read_text(encoding="utf-8")
@@ -25,7 +25,7 @@ DASH = json.loads((FE / "i18n" / "dashboard" / "en.json").read_text(encoding="ut
 
 
 def test_sensor_role_codes_are_the_backends():
-    roles = set(coordinator._SENSOR_ROLE_KEYS)
+    roles = set(v4_live._SENSOR_ROLE_KEYS)
     for src, name in ((STATUS_JS, "nd_status.js"), (CHART_JS, "chart_v2.js")):
         used = set(re.findall(r"role_code\s*===\s*'([a-z_]+)'", src))
         assert used and used <= roles | {"ca_reading"}, (name, used - roles)

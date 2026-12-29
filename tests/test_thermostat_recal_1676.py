@@ -290,7 +290,7 @@ class Env:
         coord._companion = CompanionSensors(())
         coord._recal = ThermostatRecal()
         coord._startup_coalesce_active = False
-        coord._coast_candidates = {"heat": {"off_dt": T0}}
+        coord.swing._coasts = {"heat": {"off_dt": T0}}
         coord.cycles.gap = MagicMock()
         coord._async_save_state = MagicMock()  # Issue #1880: a trip saves its time at once
         self.coord = coord
@@ -356,7 +356,7 @@ def test_enter_and_leave_with_the_bedroom_sensor(caplog):
     assert coord._get_indoor_temp() == 70.5
     # learning: no reading, coast windows dropped, cycle recorder gap; chart rows flag the thermostat
     assert coord._learning_indoor_f() is None
-    assert coord._coast_candidates == {}
+    assert coord.swing._coasts == {}
     coord.cycles.gap.assert_called_once_with("unavailable")
     assert coord._chart_recal_false() == [CLIMATE]
     assert coord._thermostat_recal_status()["entity"] == SLEEP
@@ -471,7 +471,7 @@ def test_helpers_on_a_coordinator_without_the_state():
 
 def test_close_learning_windows_without_coast_windows():
     coord = object.__new__(ClimateAdvisorCoordinator)
-    coord._coast_candidates = None
+    coord.swing._coasts = {}
     coord.cycles.gap = MagicMock()
     coord._recal_close_learning_windows()
     coord.cycles.gap.assert_called_once_with("unavailable")

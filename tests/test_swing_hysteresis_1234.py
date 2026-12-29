@@ -78,7 +78,10 @@ class _Rig:
         new = self._state(self.action, self.setpoint, self.indoor_attr, self.state_mode)
         event = MagicMock()
         event.data = {"old_state": old, "new_state": new}
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.swing_live.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = t
             asyncio.run(self.coord._async_thermostat_changed(event))
 
@@ -275,7 +278,7 @@ def test_phantom_mode_fallback_session_starts_no_observation_and_no_sample(tmp_p
     rig.fire(_T0 - timedelta(hours=3), setpoint=sp, indoor=sp, state_mode="off")
     rig.fire(_T0, state_mode=_MODES[mode]["state"], indoor=_past(mode, sp, 1.4))  # action stays idle
     rig.fire(_T0 + timedelta(minutes=9), state_mode="off", indoor=sp)
-    rig.coord._start_hvac_observation.assert_not_called()
+    rig.coord.observations.start_hvac.assert_not_called()
     assert rig.count == 0
 
 
@@ -285,9 +288,9 @@ def test_real_run_after_a_phantom_session_still_gets_its_observation(tmp_path, m
     sp = 69.0 if mode == "heat" else 75.0
     rig.fire(_T0 - timedelta(hours=3), setpoint=sp, indoor=sp, state_mode="off")
     rig.fire(_T0 - timedelta(minutes=30), state_mode=_MODES[mode]["state"], indoor=sp)  # phantom
-    rig.coord._start_hvac_observation.reset_mock()
+    rig.coord.observations.start_hvac.reset_mock()
     rig.fire(_T0, action=_MODES[mode]["running"], indoor=_past(mode, sp, 1.4))
-    rig.coord._start_hvac_observation.assert_called_once_with(mode)
+    rig.coord.observations.start_hvac.assert_called_once_with(mode)
 
 
 # ---------------------------------------------------------------------------

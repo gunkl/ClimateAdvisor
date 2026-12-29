@@ -2,8 +2,8 @@
 
 * F2: the settings payload carries ``effective`` on the two engine rows (``prediction_engines.primary_id`` /
   ``shadow_id``) and the Settings tab shows it (a Python / JS agreement run through Node when it is installed).
-* F3: ``_build_learning_health(for_display=True)`` sends ``skips`` / ``skipped`` / ``last_skip``; the Analysis card
-  and the investigator context read them.
+* F3: ``observations.learning_health(for_display=True)`` sends ``skips`` / ``skipped`` / ``last_skip``; the Analysis
+  card and the investigator context read them.
 * F5: ``rooms.main_indoor_entity`` is the one main-entity rule, and the live room offset reads the main sensor the
   way the resolver (and so the Rooms panel's ``indoor_sensors``) does.
 * Nit: ``is_emitter_system`` has one copy.
@@ -170,7 +170,7 @@ def _passive_log():
 
 
 def test_the_display_health_decides_skipped_and_the_last_real_skip_once():
-    h = _health_coord(_passive_log(), committed=["passive"])._build_learning_health(for_display=True)
+    h = _health_coord(_passive_log(), committed=["passive"]).observations.learning_health(for_display=True)
     passive = h[OBS_TYPE_PASSIVE_DECAY]
     assert passive["ended"] == 3
     assert passive["skips"] == {"ols_bad_fit": 1, REJECT_ABANDONED: 1}
@@ -184,15 +184,15 @@ def test_the_display_health_decides_skipped_and_the_last_real_skip_once():
 
 def test_no_skip_means_no_last_skip_and_the_sensor_attribute_keeps_its_shape():
     coord = _health_coord({OBS_TYPE_PASSIVE_DECAY: [{"reason_code": REJECT_STRETCH_ENDED}]})
-    display = coord._build_learning_health(for_display=True)[OBS_TYPE_PASSIVE_DECAY]
+    display = coord.observations.learning_health(for_display=True)[OBS_TYPE_PASSIVE_DECAY]
     assert (display["skipped"], display["last_skip"], display["skips"]) == (0, None, {})
-    sensor = coord._build_learning_health()[OBS_TYPE_PASSIVE_DECAY]
+    sensor = coord.observations.learning_health()[OBS_TYPE_PASSIVE_DECAY]
     assert not {"ended", "skips", "skipped", "last_skip"} & sensor.keys()
 
 
 @needs_node
 def test_the_analysis_card_shows_the_numbers_python_computed(tmp_path):
-    h = _health_coord(_passive_log(), committed=["passive"])._build_learning_health(for_display=True)
+    h = _health_coord(_passive_log(), committed=["passive"]).observations.learning_health(for_display=True)
     text = _node(tmp_path, {"mode": "health", "health": h})
     passive = h[OBS_TYPE_PASSIVE_DECAY]
     assert f"ended normally: {passive['ended']} · skipped: {passive['skipped']} · last skipped: " in text, text
@@ -204,11 +204,11 @@ def test_the_analysis_card_shows_the_numbers_python_computed(tmp_path):
 def test_the_investigator_context_reads_the_servers_numbers():
     from custom_components.climate_advisor import ai_skills_context as asc
 
-    h = _health_coord(_passive_log(), committed=["passive"])._build_learning_health(for_display=True)
+    h = _health_coord(_passive_log(), committed=["passive"]).observations.learning_health(for_display=True)
     coord = MagicMock()
-    coord._build_learning_health.return_value = h
+    coord.observations.learning_health.return_value = h
     coord.learning.get_thermal_model.return_value = {"k_active_heat": 1.0, "k_active_cool": 1.0}
-    coord._build_thermal_pipeline_summary.return_value = {"pending": [], "rejection_log_counts": {}}
+    coord.observations.pipeline_summary.return_value = {"pending": [], "rejection_log_counts": {}}
     coord.decision_rates_summary.return_value = []
     ctx = asyncio.run(asc.build_thermal_pipeline_context(MagicMock(), coord))
     block = ctx.split("passive_decay:")[1].split("solar_gain")[0]

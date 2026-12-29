@@ -28,7 +28,7 @@ The automation logic table and all threshold constants in this document are expr
 | What dew point does Climate Advisor carry for decisions, and what makes it unknown (Issue #1690)? | `EngineFacts.indoor_dew_point_f` / `outdoor_dew_point_f` (+ the source used): the chart's humidity source paired with the same device's temperature (read as the temperature readers read it), Magnus (`feels_like.dew_point_f`), median of 15 min of 5-min samples. Unknown on no source, stale (indoor 120 min, outdoor 6 h), non-% unit, no same-device temperature (indoor; outdoor falls back to the weather entity's dew point, else its temperature + humidity, Issue #1709), thermostat recalibrating, or a reconnect glitch (0 % / 32 °F, a lone 0 % RH). Sleep window: bedroom, else the room. Read by the humid-air guard on fan starts (Issue #1691). | [Dew-point facts](08-COMPUTATION-REFERENCE.md#dew-point-facts-issue-1690) |
 | Why did the fan not start on a humid night (Issue #1691)? | The humid-air guard: outdoor dew point at or above `humid_air_guard_ceiling_f` (65 °F), or at least 55 °F and 2 °F above the house's (1 °F hysteresis). Every fan start asks it (5 nat-vent start profiles incl. soft start, economizer, cycling-on, whole-house-fan min-runtime); the Next Automation prediction does not. One `nat_vent_humid_skip` row per humid spell, INFO `Fan start skipped: humid outdoor air ...`, a Status line on the outdoor card. | [Humid-air guard on fan starts](08-COMPUTATION-REFERENCE.md#humid-air-guard-on-fan-starts-issue-1691) |
 | Why are the windows kept closed and the fan off while my air-quality or pollen sensor says so (Issue #1867)? | The optional per-zone `outdoor_air_block_entity` (binary_sensor, input_boolean or switch). Only the state `on` blocks (`AutomationEngine.outdoor_air_blocked`); unset, off, unavailable, unknown or a missing entity is today's behaviour. While on: guard 0 of `decide_nat_vent_start_veto` (`outdoor_air`), the economizer, the cycling-on and the whole-house-fan min-runtime starts are refused; the windows gate clears `windows_recommended`; the Next Action card says keep / close the windows for the outdoor air; Climate Advisor's own nat-vent, economizer or whole-house-fan cycle is stopped (`stop_fan_for_outdoor_air`), an occupant's fan never. | [Outdoor air not suitable](08-COMPUTATION-REFERENCE.md#outdoor-air-not-suitable-issue-1867) |
-| Where does a Status tab sensor card's temperature come from (Issue #1870)? | The status API's `indoor_sensors_now` (`api.live_readings_view`: each sensor read now by `_read_chart_indoor_sensors`, the chart rows' own parse / plausibility / stale rules, in the display unit), refreshed on every status poll (once a minute); the card's tooltip is the read time (`indoor_sensors_now_at`). Which sensors are shown comes from `indoor_sensors_meta` (`v4_indoor_sensors_meta`, as the chart names them), so it does not depend on the chart. Each thermostat has a card; the zone's other indoor sensors are a short line on it, shown only when the reading differs from the thermostat's at one decimal; the bedroom sensor is a line on the Room steering card, or on the thermostat card when the zone has no Room steering card. Only a sensor with no reading now shows the chart's last point (`actual_indoor_sensors`), with its logged time. "The weather service says" is `weather_service_now`, the forecast for this hour (a chart row's `pred_outdoor`), read now. | [REST API: status](rest-api.md#get-endpoints) |
+| Where does a Status tab sensor card's temperature come from (Issue #1870)? | The status API's `indoor_sensors_now` (`api.live_readings_view`: each sensor read now by `_read_chart_indoor_sensors`, the chart rows' own parse / plausibility / stale rules, in the display unit), refreshed on every status poll (once a minute); the card's tooltip is the read time (`indoor_sensors_now_at`). Which sensors are shown comes from `indoor_sensors_meta` (`V4Live.sensors_meta`, as the chart names them), so it does not depend on the chart. Each thermostat has a card; the zone's other indoor sensors are a short line on it, shown only when the reading differs from the thermostat's at one decimal; the bedroom sensor is a line on the Room steering card, or on the thermostat card when the zone has no Room steering card. Only a sensor with no reading now shows the chart's last point (`actual_indoor_sensors`), with its logged time. "The weather service says" is `weather_service_now`, the forecast for this hour (a chart row's `pred_outdoor`), read now. | [REST API: status](rest-api.md#get-endpoints) |
 | With `hvac_fan_restrict_mode` Heat only, why did the blower run (or not) right after cooling (Issue #1693)? | The "cooled within the last 2 h" clause holds only while the house is humid: indoor dew point at or above `HVAC_FAN_RESTRICT_DP_F` (55 °F), released at `HVAC_FAN_RESTRICT_DP_RELEASE_F` (54 °F), latch `hvac_fan_restrict_humid` in `humidity_facts.LATCH_SPECS` (5-minute tick, read from `EngineFacts`). Unknown indoor dew point = the 2 h rule as before. "Currently in cool mode", `both` (default), the whole-house fan and the Cool only ("heated within 2 h") restriction ignore humidity. INFO `Feature suppressed: HVAC fan not activated — ... humid indoors (indoor_dew_point_f=X)` or `HVAC fan restriction lifted: ... dry indoors`. | [hvac_fan_restrict_mode](08-COMPUTATION-REFERENCE.md#hvac_fan_restrict_mode--heatcoolboth-restriction-issue-835) |
 | Can the outdoor sensor's reconnect value (0 % / 32 °F) reach an outdoor temperature decision (Issue #1689)? | No: `_read_outdoor_sensor` rejects it (`paired_glitch`: 0 % same-device humidity with exactly 32.0 °F, or a first reading of exactly 32.0 °F within 30 s after `unavailable` / `unknown`) as `implausible`; the weather service answers until the sensor's next reading or the 5-minute refresh. Any other first reading is used at once. | [Dew-point facts](08-COMPUTATION-REFERENCE.md#dew-point-facts-issue-1690) |
 | What temperature thresholds map to each day type? | HOT ≥ 85°F, WARM ≥ 75°F, MILD ≥ 60°F, COOL ≥ 45°F, COLD < 45°F; all thresholds are °F constants in `const.py`. | [§1. Day Classification](08-COMPUTATION-REFERENCE.md#1-day-classification) |
@@ -64,7 +64,7 @@ The automation logic table and all threshold constants in this document are expr
 | What override and grace state is preserved vs discarded on HA restart (Issue #282/#306)? | Both pause state (`_paused_by_door`, `_pre_pause_mode`) and override state (`_manual_override_active`, `_grace_active`, `_override_confirm_pending`) are discarded — CA always starts in full clean-slate automation mode — except the narrow restores in §11 (fan-off grace #1006, fan manual run #1045, and an occupant's confirmed heat/cool change with a window open, Issue #1872). Open sensors are re-detected within 30–90 s via the state-change listener (None → "on" transition). A 5-minute `_first_run` settling window provides startup debounce. | [§11 Clean-Slate Override State on HA Restart](08-COMPUTATION-REFERENCE.md#clean-slate-override-state-on-ha-restart-issue-282--306) |
 | What notification does the user receive when PATH B (transient thermostat adjustment) fires (Issue #200)? | "Brief thermostat adjustment detected — treated as transient. Climate Advisor continues normal operation." No grace period starts; automation resumes immediately. | [§11 PATH B Notification](08-COMPUTATION-REFERENCE.md#path-b-notification--transient-thermostat-adjustment-issue-200) |
 | What happens if the user changes to a different HVAC mode while a grace period is already active (Issue #201)? | The current override and grace are cleared, and a fresh 10-minute confirmation window starts for the new mode. Latest user action wins. | [§11 Second Override During Active Grace](08-COMPUTATION-REFERENCE.md#second-override-during-active-grace-issue-201) |
-| How does `_run_solar_phase_chart_log_fit()` stay current without re-scanning months of history on every cycle (Issue #310)? | Two-tier schedule: one-shot backfill (30-day lookback, `backfill_done` flag) runs once on fresh install; periodic daily re-fit (2-day lookback, `_last_solar_phase_fit_date` gate) runs at most once per calendar day thereafter. | [§5e-v Two-tier fit scheduling](08-COMPUTATION-REFERENCE.md#two-tier-fit-scheduling-issue-310) |
+| How does `fit_solar_phase()` stay current without re-scanning months of history on every cycle (Issue #310)? | Two-tier schedule: one-shot backfill (30-day lookback, `backfill_done` flag) runs once on fresh install; periodic daily re-fit (2-day lookback, `_last_solar_phase_fit_date` gate) runs at most once per calendar day thereafter. | [§5e-v Two-tier fit scheduling](08-COMPUTATION-REFERENCE.md#two-tier-fit-scheduling-issue-310) |
 | What guarantees that a running fan always has an owner after Issues #327 and #347? | Restart now clears `_fan_override_active` for a clean slate; `_do_startup_coalesce` reconciles the physical fan state (adopt-on / turn-off / no-fan); `fan_thermostat_check()` re-evaluates on every indoor or outdoor temp change; the economizer gains an `outdoor < indoor` direction guard. Post-startup `hvac_action` transitions to `"fan"` while CA does not own the fan are caught in `_async_thermostat_changed` and resolved by `reconcile_fan_on_startup` immediately (Issue #347). `"Running (untracked)"` remains only as a brief transient, not an indefinite limbo. | [§9e Thermostatic Fan Loop and Startup Reconciliation (Issue #327)](08-COMPUTATION-REFERENCE.md#9e-thermostatic-fan-loop-and-startup-reconciliation-issue-327) |
 | Why did overnight nat-vent flap between `nat-vent` and `paused — door/window open` every ~5 min with the window never actually closing? | All 5 reactivation-gate call sites used the flat daytime `comfort_heat` floor even during sleep, but the sleep-aware cycling functions used `sleep_heat`. Fixed by a shared `_nat_vent_reactivation_floor()` helper (Issue #417). | [§17 Issue #417 — sleep-aware comfort_heat, and a 5th site folded in](08-COMPUTATION-REFERENCE.md#issue-417--sleep-aware-comfort_heat-and-a-5th-site-folded-in) |
 | Which nat-vent exit sites still bypass the `_exit_nat_vent()` choke point, and what changed when the last two were fixed? | None. The last two sites (`handle_all_doors_windows_closed()` and `fan_thermostat_check()`'s fast-loop) were unified in Issue #418. | [Exit Hierarchy — Unified exit handoff](08-COMPUTATION-REFERENCE.md#exit-hierarchy) |
@@ -84,7 +84,7 @@ The automation logic table and all threshold constants in this document are expr
 | What happens when a configured setpoint is outside the thermostat's own `min_temp`/`max_temp` (e.g. away heat 42 F on a 45 F-minimum thermostat; Issue #1367)? | CA sends the limit instead (45 F): `_fit_to_thermostat_limits()` in the one setpoint path `_set_temperature_impl()` (every writer, retry and nudge), limits read in HA's system unit and sent as-is. Before, HA refused the write (`temp_out_of_range`) and the empty house stayed at comfort. No override, grace or rejection: verify and the #1232 echo memory compare the fitted value. | [Command shapes since #301](#command-shapes-since-301--explicit-mode-switch-issue-1049-part-of-1048) |
 | How does CA make sure a heat/cool setpoint actually switches the thermostat on, and how does it notice a thermostat that ignores the mode (Sensi/ecobee)? | `_ensure_hvac_mode_for_write()` awaits an explicit `climate.set_hvac_mode` before the setpoint (`decide_explicit_mode_switch`, 120 s dedupe), all climate calls go through the blocking `_call_climate()`, and a 10 s / 130 s read-back (`decide_mode_alignment`) raises `hvac_mode_not_applied` once per episode. Issue #1049. | [Command shapes since #301](08-COMPUTATION-REFERENCE.md#command-shapes-since-301--explicit-mode-switch-issue-1049-part-of-1048) |
 | What happens when I arrive home during a manual thermostat change, a door/window pause or an open window? | The comfort restore waits (`occupancy_restore_deferred`, `_occupancy_restore_hold_reason()`); the push says comfort resumes once the reason clears. Leaving home with an unconfirmed change cancels it and applies the setback. Nat-vent behavior is unchanged. | [Arriving-home restore hold](#arriving-home-restore-hold-issue-1050-part-of-1048) |
-| What does CA do when the house stays off-target for hours and no equipment runs? | After 3 h more than 1 F (and, in the matching thermostat mode, more than the thermostat's learned swing, Issue #1258) outside the active band with no heating/cooling `hvac_action` in the needed direction, `_update_comfort_stall` raises `hvac_output_stall` (push only, reminder every 12 h) and a Status line; `hvac_output_stall_recovered` closes it. | [House-off-target stall alert](#house-off-target-stall-alert-issue-1050-part-of-1048) |
+| What does CA do when the house stays off-target for hours and no equipment runs? | After 3 h more than 1 F (and, in the matching thermostat mode, more than the thermostat's learned swing, Issue #1258) outside the active band with no heating/cooling `hvac_action` in the needed direction, `comfort_stall.check` raises `hvac_output_stall` (push only, reminder every 12 h) and a Status line; `hvac_output_stall_recovered` closes it. | [House-off-target stall alert](#house-off-target-stall-alert-issue-1050-part-of-1048) |
 | What if a whole-house-fan switch ignores the on-command? | The fan command read-back (`_whf_command_readback_on`, `_reconcile_fan_physical_drift`) releases the AC without a grace period and retries once; a second ignore gives up with one warning. `assumed_state` / remote fans are left alone. | [Physical-Drift Self-Healing](#e-physical-drift-self-healing-issue-423) |
 
 ## 1. Day Classification
@@ -395,9 +395,9 @@ From Issue #119, the chart's "Target Band" overlay is no longer two static scala
 
 The thermal model collects observations from six parallel observation types, not just
 HVAC heat/cool cycles. Multiple observation types can run concurrently in a
-`_pending_observations` dict keyed by obs_type string.
+`_pending` dict keyed by obs_type string.
 
-**Restart mid-run (Issue #1437):** A heating or cooling run in progress during an HA restart or zone reload teaches the thermal model only from the part after the restart, by design (Issue #1437). In-flight observations (`coordinator._pending_observations`) live in memory only and are never persisted; after the restart the Issue #96 late start (`_initialize_hvac_session_from_current_state`) opens a fresh observation from startup. The pre-restart part is never fitted because the thermostat keeps running while HA is down and Climate Advisor cannot see whether the run stopped and restarted in the gap, so a curve fitted across it would be invalid: a shorter clean observation beats a longer contaminated one. Non-HVAC decay observations restart on the next poll if their conditions still hold.
+**Restart mid-run (Issue #1437):** A heating or cooling run in progress during an HA restart or zone reload teaches the thermal model only from the part after the restart, by design (Issue #1437). In-flight observations (`coordinator.observations._pending`) live in memory only and are never persisted; after the restart the Issue #96 late start (`_initialize_hvac_session_from_current_state`) opens a fresh observation from startup. The pre-restart part is never fitted because the thermostat keeps running while HA is down and Climate Advisor cannot see whether the run stopped and restarted in the gap, so a curve fitted across it would be invalid: a shorter clean observation beats a longer contaminated one. Non-HVAC decay observations restart on the next poll if their conditions still hold.
 
 | Type | Trigger | Measures | Min samples |
 |------|---------|----------|-------------|
@@ -445,7 +445,7 @@ diagnostic tools, Issue #1277); they are not stored in the learning JSON.
 
 The coordinator polls every 30 seconds. Sampling slow decay phenomena at poll rate yields
 noise — inter-sample temperature change is dominated by sensor quantisation, not the
-signal. A per-type wall-clock gate in `_sample_all_observations()` section A limits how
+signal. A per-type wall-clock gate in `sample()` section A limits how
 often a sample is appended to each observation's `samples` list:
 
 | Type | Sample interval | Constant |
@@ -470,7 +470,7 @@ requires roughly 2.5 hours of clean uninterrupted signal to commit.
 Long observation windows are accurate but slow to yield a commit. Rolling commits break
 each long passive/vent/solar observation into consecutive 30-minute slices. When
 `THERMAL_ROLLING_WINDOW_MINUTES (30 min)` elapses since the observation started (or
-since the last rolling commit), `_commit_rolling_window_obs()` fires:
+since the last rolling commit), `_commit_rolling_window()` fires:
 
 1. Requires at least 3 samples in the window.
 2. For `passive_decay` and `solar_gain`: requires total indoor ΔT ≥
@@ -481,8 +481,8 @@ since the last rolling commit), `_commit_rolling_window_obs()` fires:
    differential (already checked by the observation's trigger condition), not the
    temperature trend.
 4. All rolling commits use `force_grade="low"` (EWMA α = 0.05).
-5. After commit, the observation is popped from `_pending_observations`. Section B of
-   `_sample_all_observations()` restarts it on the next poll if conditions still hold.
+5. After commit, the observation is popped from `_pending`. Section B of
+   `sample()` restarts it on the next poll if conditions still hold.
 
 **Convergence impact**: Rolling windows yield ~16 `passive_decay` commits per 8-hour
 overnight window (480 min ÷ 30 min) vs. 1 commit per full-night window in v2. The model
@@ -573,7 +573,7 @@ periods where lag averages out; (b) the EWMA smoothing (α = 0.05 at "low" grade
 attenuates single-observation error; (c) a cloud-aware, lag-corrected solar model is
 deferred to future scope.
 
-**`_run_solar_phase_chart_log_fit()` — structured INFO logging (Issue #308):** This method
+**`fit_solar_phase()` — structured INFO logging (Issue #308):** This method
 (`coordinator.py`) estimates `solar_phase_offset_h` from passive-daytime chart_log windows
 (regime: HVAC off, fan off, windows closed, local hours 8–20). As of Issue #308 it emits
 structured `INFO` log lines at three points useful for diagnosing solar phase offset
@@ -587,7 +587,7 @@ Individual window rejections are logged at DEBUG level with the reject reason.
 
 ##### Two-tier fit scheduling (Issue #310)
 
-`_run_solar_phase_chart_log_fit()` is invoked on two distinct schedules so the EWMA stays current without redundant computation.
+`fit_solar_phase()` is invoked on two distinct schedules so the EWMA stays current without redundant computation.
 
 1. **One-shot backfill** (`backfill=True`, lookback up to 30 days): runs once on fresh install via `_solar_phase_backfill`, gated by a `backfill_done` flag persisted in coordinator state. This captures the full available chart_log history and produces an initial `solar_phase_offset_h` estimate before the first daily cycle runs.
 2. **Periodic daily re-fit** (`backfill=False`, lookback 2 days): gated by `_last_solar_phase_fit_date` (persisted in coordinator state). Runs at most once per calendar day, and only after the one-shot backfill has completed. Each daily run folds the two most recent days of chart_log windows into the EWMA, keeping the phase offset current as new observations accumulate.
@@ -670,7 +670,7 @@ Retired: `abs(T_end - T_start) / 2` (half the rise per run) and its `THERMAL_HVA
 | `swing_heat_f` | 0.1 F | 5.0 F | `THERMAL_SWING_MIN_F` / `THERMAL_SWING_MAX_F`; non-positive (on at/inside the setpoint) gives no sample |
 | `swing_cool_f` | 0.1 F | 5.0 F | Same bounds, independent |
 
-**Exclusions:** on-transition within `THERMAL_SWING_SETPOINT_CHANGE_WINDOW_S` of a setpoint/HVAC-mode change (startup counts as one: `async_setup` stamps `_last_setpoint_change_ts`, which is not persisted, so a change made just before a restart can't be learned as hysteresis — Issue #1256; at most one sample is lost per restart); phantom (mode-fallback) sessions; `hvac_action` flapping (on within `THERMAL_SWING_REARM_WINDOW_S` of the previous off, same direction); wrong-direction runs (heat that cooled / cool that warmed). Rules: `swing.evaluate_swing_cycle` (shared by `coordinator.py` and `tools/thermal_replay.py`).
+**Exclusions:** on-transition within `THERMAL_SWING_SETPOINT_CHANGE_WINDOW_S` of a setpoint/HVAC-mode change (startup counts as one: `async_setup` stamps `swing._last_setpoint_change_ts`, which is not persisted, so a change made just before a restart can't be learned as hysteresis — Issue #1256; at most one sample is lost per restart); phantom (mode-fallback) sessions; `hvac_action` flapping (on within `THERMAL_SWING_REARM_WINDOW_S` of the previous off, same direction); wrong-direction runs (heat that cooled / cool that warmed). Rules: `swing.evaluate_swing_cycle` (shared by `coordinator.py` and `tools/thermal_replay.py`).
 
 **Estimator:** median of the last `THERMAL_SWING_ESTIMATOR_WINDOW` samples, using only the finest-resolution samples in that window when it mixes resolutions (`swing.finest_resolution_samples`, Issue #1477), rounded UP to the next half degree F (`swing.round_swing_up_f`):
 ```
@@ -737,8 +737,8 @@ The solar phase offset (`solar_phase_offset_h`) corrects the `solar_factor` sinu
 
 | EWMA | Cache key | Alpha | Source | Trust |
 |---|---|---|---|---|
-| Primary | `solar_phase_offset_h` | 0.10 (`THERMAL_SOLAR_PHASE_ALPHA`) | Passive-decay chart_log windows (`_run_solar_phase_chart_log_fit()`) | Higher — measures thermal response directly, no confound |
-| Secondary | `solar_phase_offset_ac_h` | 0.07 (`THERMAL_SOLAR_PHASE_AC_ALPHA`) | AC duty cycle peak hour (`_run_ac_duty_solar_phase_fit()`) | Lower — AC cycling is an indirect proxy; alpha is slower to reflect this |
+| Primary | `solar_phase_offset_h` | 0.10 (`THERMAL_SOLAR_PHASE_ALPHA`) | Passive-decay chart_log windows (`fit_solar_phase()`) | Higher — measures thermal response directly, no confound |
+| Secondary | `solar_phase_offset_ac_h` | 0.07 (`THERMAL_SOLAR_PHASE_AC_ALPHA`) | AC duty cycle peak hour (`fit_solar_phase_ac()`) | Lower — AC cycling is an indirect proxy; alpha is slower to reflect this |
 
 The two EWMAs never cross-update: `update_solar_phase_offset()` in `learning.py` writes only `solar_phase_offset_h`; `update_ac_duty_solar_phase_offset()` writes only `solar_phase_offset_ac_h`.
 
@@ -763,7 +763,7 @@ The secondary requires at least 3 accepted observations (`THERMAL_SOLAR_PHASE_AC
 
 `get_thermal_model()` returns `solar_phase_offset_h` as the **resolved** value — call sites (ODE, chart) receive the best available estimate without needing to know which source was used. The raw secondary EWMA is also exposed as `solar_phase_offset_ac_h` for diagnostic inspection.
 
-**AC duty cycle quality filter — `_is_ac_duty_solar_day(day_entries)` (`coordinator.py`):**
+**AC duty cycle quality filter — `is_ac_duty_solar_day(day_entries)` (`history_fits.py`):**
 
 The AC duty method is only meaningful on days where the thermostat was cooling steadily in the midday window. Days that don't meet the quality criteria are rejected before estimation.
 
@@ -777,7 +777,7 @@ The AC duty method is only meaningful on days where the thermostat was cooling s
 
 Gates are evaluated in order; the first failure returns `(False, reject_code)`. A day passing all gates returns `(True, "")`. The function is a pure module-level helper — no coordinator state.
 
-**Estimation — `_estimate_ac_duty_solar_phase(day_entries)` (`coordinator.py`):**
+**Estimation — `estimate_ac_duty_solar_phase(day_entries)` (`history_fits.py`):**
 
 1. For each hour in 11:00–16:00, compute `duty_fraction = cool_entries / total_entries`.
 2. Identify `peak_hour = argmax(duty_fraction)`.
@@ -785,9 +785,9 @@ Gates are evaluated in order; the first failure returns `(False, reject_code)`. 
 
 A `peak_hour` of 14 (2 pm) yields `offset = 1`; a peak at 16 (4 pm) yields `offset = 3`. Returns `None` if no cool entries exist in the window (should not occur after gate 3, but guards the return).
 
-**Integration — `_run_ac_duty_solar_phase_fit()` (`coordinator.py`):**
+**Integration — `fit_solar_phase_ac()` (`history_fits_live.py`):**
 
-Called once per coordinator update cycle (inside the `_run_solar_phase_chart_log_fit()` block). Iterates chart_log entries grouped by date. For each date, calls `_is_ac_duty_solar_day()` then `_estimate_ac_duty_solar_phase()`; on success calls `learning.update_ac_duty_solar_phase_offset(offset, date_str)`. Rejection reasons are logged at DEBUG level; accepted estimates at INFO.
+Called once per coordinator update cycle (inside the `fit_solar_phase()` block). Iterates chart_log entries grouped by date. For each date, calls `is_ac_duty_solar_day()` then `estimate_ac_duty_solar_phase()`; on success calls `learning.update_ac_duty_solar_phase_offset(offset, date_str)`. Rejection reasons are logged at DEBUG level; accepted estimates at INFO.
 
 **Constants summary:**
 
@@ -1035,7 +1035,7 @@ When `apply_classification()` runs and the day type is `warm` or `hot` and the i
 
 **Legacy events — `warm_day_state_confirmed` / `warm_day_setback_applied` / `warm_day_comfort_gap`:** retired with the comfort band (Issue #249); nothing emits them today and they appear only in old logs (Issue #1269). Before #249 `warm_day_state_confirmed` was a 30-minute heartbeat (60+ firings in 48 hours on a sustained warm day was normal). Today a warm or mild day's `hvac_mode` "off" is a day-plan label: CA arms the comfort band every cycle (`select_comfort_band`, event `comfort_band_applied`), and the nearest-edge selector picks heat or cool, so a heat or cool start inside the band is expected. The AI context (`_OPERATIONAL_DESIGN_TEXT`) says the same.
 
-**Event frequency — `incident_detected`:** Emitted at most once per 30-min cycle per incident class (deduplicated within each call to `_detect_and_emit_incidents()`). The proactive variant (`setpoint_mode_inconsistency`) may fire at command time inside `_set_temperature()` rather than post-cycle, once per inconsistent command issued. See [Incident Classes](incident-classes.md) for the full list of classes and their detection timing.
+**Event frequency — `incident_detected`:** Emitted at most once per 30-min cycle per incident class (deduplicated within each call to `watch.detect_incidents()`). The proactive variant (`setpoint_mode_inconsistency`) may fire at command time inside `_set_temperature()` rather than post-cycle, once per inconsistent command issued. See [Incident Classes](incident-classes.md) for the full list of classes and their detection timing.
 
 **Test coverage:** `tests/test_warm_day_comfort_gap.py`
 
@@ -1296,7 +1296,7 @@ had already moved to `outdoor_rise` ("outdoor will stop helping," 11:00 AM) — 
 framings of one fact, on the same dashboard. #847's five-whys chain traced this to the same
 recurring duplication-drift pattern documented in project memory
 (`project_natvent_duplicate_threshold_logic`): the *time* half of this value had already been
-unified onto one shared `self._nat_vent_plan` object (#814/#817/#818), but the *reason→phrase*
+unified onto one shared `window_advice.plan` object (#814/#817/#818), but the *reason→phrase*
 mapping was still two independently-written inline branches, and the briefing's staleness check
 (`_maybe_regenerate_briefing_for_drift()`) never watched `nat_vent_cutoff`/`nat_vent_cutoff_reason`
 for drift at all.
@@ -1373,7 +1373,7 @@ The fix, landed in #847:
 → 9:00 AM) and producing contradictory briefing framing ("hold the heat in" vs. "before outdoor
 air warms past indoor" for the same underlying fact) minutes apart.
 
-Five-whys root cause: `self._nat_vent_plan` — meant to be a stable, single-per-cycle cache
+Five-whys root cause: `window_advice.plan` — meant to be a stable, single-per-cycle cache
 (#817) — was actually being recomputed dozens of times between 6:00–8:21 AM, confirmed against
 live logs (`tools/ha_logs.py`). The 30-min `update_interval` is not the only rebuild trigger:
 `coordinator.py`'s indoor/outdoor temperature state-change listeners (predates #817, traces to
@@ -1385,8 +1385,8 @@ minutes of each other, so small shifts in the live sensor reading between recomp
 one wins. Nothing sustained a reason transition before accepting it, unlike the time-drift check
 next to it in `_maybe_regenerate_briefing_for_drift()`.
 
-**Fix:** a new `_stabilize_nat_vent_cutoff_reason()` method in `coordinator.py` wraps every
-`compute_nat_vent_plan()` call in `_compute_and_cache_nat_vent_plan()`. It sustain-confirms a
+**Fix:** a new `_stabilize_cutoff_reason()` method (now in `window_advice_live.py`) wraps every
+`compute_nat_vent_plan()` call in `compute_plan()`. It sustain-confirms a
 `nat_vent_cutoff_reason` transition — via `confirmed_transition.py`'s existing
 `resolve_candidate_since()`/`is_confirmed()` primitive, the same shared sustain-confirmation
 mechanism `nat_vent_exit.py`'s exit reasons and the comfort-family switch lockout already use
@@ -1404,7 +1404,7 @@ window and applies immediately, mirroring the "one side has a cutoff and the oth
 always regenerate" precedent already established in `_maybe_regenerate_briefing_for_drift()`.
 
 **Scope — deliberately narrow:** only the `nat_vent_cutoff`/`nat_vent_cutoff_reason` pair is
-stabilized. Every other key in `self._nat_vent_plan` (`comfort_floor_crossing_time`,
+stabilized. Every other key in `window_advice.plan` (`comfort_floor_crossing_time`,
 `ceiling_breach_time`, `precool_start_time`, `any_nat_vent_window`, `nat_vent_recovers`,
 `recovery_time`) continues to update fresh every cycle, unstabilized. This is intentional, not an
 oversight: `comfort_floor_crossing_time` is consumed for display and nat-vent planning (the ODE floor guard that once read it was removed in Issue #1066, §6f), and must never lag behind the live
@@ -1414,7 +1414,7 @@ reason pair is protected.
 
 **Blast radius beyond display text:** `automation.py`'s `_is_within_planned_window_period()` (see §16) reads
 `self._nat_vent_cutoff` and `self._nat_vent_cutoff_already_reached` — propagated from
-`self._nat_vent_plan["nat_vent_cutoff"]` / `["nat_vent_cutoff_already_reached"]` via
+`window_advice.plan["nat_vent_cutoff"]` / `["nat_vent_cutoff_already_reached"]` via
 `apply_classification()` (Issues #817, #1231) — as a real control boundary: the end of the planned window
 period, not just briefing text. A cutoff-*reason* flip therefore moved that boundary on knife-edge mornings;
 the sustain-confirm above holds the cutoff/reason/evening-open trio during a pending flip, so both the display
@@ -1590,7 +1590,7 @@ The Status card surfaces open episodes through `coordinator.data["hvac_control_i
 |---|---|
 | Pure decision | `comfort_stall_decision.decide_comfort_stall()` -> `StallDecision(direction, since, effective_since, reason, excluded_by, confirmed)`; reuses `confirmed_transition.resolve_candidate_since` / `is_confirmed` for the clock |
 | Constants | `COMFORT_STALL_MARGIN_F = 1.0`, `COMFORT_STALL_SUSTAIN_SECONDS = 3 h`, `COMFORT_STALL_REMINDER_SECONDS = 12 h` (`const.py`; not user-configurable) |
-| Shell | `coordinator._update_comfort_stall()`, called (exception-isolated) from the comfort block of `_detect_and_emit_incidents()` with the same active band (sleep/away/vacation aware) |
+| Shell | `coordinator.comfort_stall.check()`, called (exception-isolated) from the comfort block of `watch.detect_incidents()` with the same active band (sleep/away/vacation aware) |
 | Equipment signal | `_note_equipment_activity()` stamps the last `hvac_action` of `heating`/`cooling` per direction (`_equipment_last_active`); fed by the thermostat state listener before any early return and by the shell itself, so a short cycle between two 30-min updates is never missed. Only `hvac_action` counts, never the thermostat mode. Equipment that ran in the needed direction after the house left the band restarts the 3 h count |
 | Not persisted | A restart restarts the clock |
 
@@ -1790,7 +1790,7 @@ when ODE forecast curves aren't calibrated yet.
 **Shared outside-air rule (Issue #1211, `temperature.outdoor_air_helps()` / `outdoor_direction_ok()`):** one rule answers "would outside air help today?" for warm AND mild days, with the occupant's configured comfort band (the old warm rule used the DEFAULT ceiling, and mild days were always recommended).
 
 - **Stage A, forecast range (classifier):** `today_high >= comfort_heat` and `today_low <= comfort_cool - ECONOMIZER_TEMP_DELTA` (= `comfort_cool - 3`; **71°F at the default 74°F ceiling** — the earlier "75 - 3 = 72°F" here was stale). `today_high` is already `max(forecast high, outdoor seen so far)`, so the recommendation recovers on its own as the day warms (the forecast ran 5-10°F low on every recorded flip day). `WINDOWS_RECOMMENDED_HYSTERESIS_F = 1.5°F` of slack keeps an already-recommended day recommended so a forecast on a threshold does not flip every 30-minute cycle. A missing or estimated forecast low (`low_is_estimated`, the old `outdoor - 15` stand-in) returns `None` → **not recommended**; the stored value is unchanged so the ODE and outdoor curve keep working, and the daily record stores no forecast low for it.
-- **Stage B, direction (live gate and Next User Action card):** with an indoor reading, indoor above the ceiling needs outdoor cooler, indoor below the floor needs outdoor warmer, indoor in the band does not veto — **except at a band edge the thermostat holds (Issue #1276):** within one heat swing above the floor (`swing.swing_tolerance(swing_heat_f)`, default 1.5°F) while the thermostat's mode holds heat (`swing.thermostat_holds_direction`: heat/heat_cool/auto), cooler air is vetoed like below the floor — it would only start the heat; mirror at the ceiling with the cool side held and warmer air. During a door/window pause the mode the pause interrupted (`_pre_pause_mode`) stands in for CA's own Off. Thermostat Off (not a pause) holds nothing, so the plain band applies. One coordinator helper, `_outdoor_direction_ok()` (margins passed to `temperature.outdoor_direction_ok(..., heat_margin=, cool_margin=)`), is used by **every** branch of the card. The live gate keeps the plain band rule (no held-edge margin): clearing `windows_recommended` also ends the planned-window period and removes the morning "Open windows at" plan, a control change left to the owner. Before, the windows-day evening branch used the raw `free_cooling_direction_ok` (outdoor < indoor; since d646727, #428) and told a house at its 68°F floor with the heat on to "Open windows — outdoor's cooler now (61°F vs 68°F)"; it now says "Keep windows closed to hold heat …" (closed) or "Close windows to hold heat …" (open). Pinned by `tests/test_next_action_evening_direction_1276.py` (all three fan modes). Open owner question: whether stage A's hysteresis should keep a day recommended when the observed high never reached the floor (here the live rule handles the symptom either way). `_apply_outdoor_windows_gate()` clears `windows_recommended` when outdoor > `comfort_cool` or stage B fails (no indoor reading: the old floor−15°F extreme-cold cutoff). Stage A is never applied to a live reading (outdoor only reaches the floor around midday).
+- **Stage B, direction (live gate and Next User Action card):** with an indoor reading, indoor above the ceiling needs outdoor cooler, indoor below the floor needs outdoor warmer, indoor in the band does not veto — **except at a band edge the thermostat holds (Issue #1276):** within one heat swing above the floor (`swing.swing_tolerance(swing_heat_f)`, default 1.5°F) while the thermostat's mode holds heat (`swing.thermostat_holds_direction`: heat/heat_cool/auto), cooler air is vetoed like below the floor — it would only start the heat; mirror at the ceiling with the cool side held and warmer air. During a door/window pause the mode the pause interrupted (`_pre_pause_mode`) stands in for CA's own Off. Thermostat Off (not a pause) holds nothing, so the plain band applies. One coordinator helper, `_outdoor_direction_ok()` (margins passed to `temperature.outdoor_direction_ok(..., heat_margin=, cool_margin=)`), is used by **every** branch of the card. The live gate keeps the plain band rule (no held-edge margin): clearing `windows_recommended` also ends the planned-window period and removes the morning "Open windows at" plan, a control change left to the owner. Before, the windows-day evening branch used the raw `free_cooling_direction_ok` (outdoor < indoor; since d646727, #428) and told a house at its 68°F floor with the heat on to "Open windows — outdoor's cooler now (61°F vs 68°F)"; it now says "Keep windows closed to hold heat …" (closed) or "Close windows to hold heat …" (open). Pinned by `tests/test_next_action_evening_direction_1276.py` (all three fan modes). Open owner question: whether stage A's hysteresis should keep a day recommended when the observed high never reached the floor (here the live rule handles the symptom either way). `window_advice.apply_outdoor_gate()` clears `windows_recommended` when outdoor > `comfort_cool` or stage B fails (no indoor reading: the old floor−15°F extreme-cold cutoff). Stage A is never applied to a live reading (outdoor only reaches the floor around midday).
 - `DayClassification.forecast_windows_recommended` keeps the classifier's own answer (hysteresis seed, briefing drift trigger #4); `windows_recommended` is what the live gate may clear. The restore path puts the persisted values back (`__post_init__` would recompute and resurrect a gate-cleared flag).
 - The record flag (`DailyRecord.windows_recommended`) means "recommended at any point today" (credit and denominator agree: both use the live-gated flag, so the record is created/upgraded after the outdoor update that runs the gate).
 - Briefing: header `Comfort band 68–74°F` plus ` (windows day)` only when recommended and someone is home; no window tip, fan-ventilation sentence, "close up by" or "reopen" line otherwise, and none at all for away/vacation on **any** day type (hot, warm, mild, cool, cold — Issue #1231; #1211 had covered only warm/mild; the lead line is "A <day> day, and the house is empty, so the away settings below are what apply."); a mild forecast high within `WINDOWS_NEAR_MISS_F` (5°F) below the floor says outside air may help later. Pinned by `tests/test_briefing_window_corpus_1211.py`.
@@ -2357,7 +2357,7 @@ The grace-period trigger in the same block also now compares against `ae._last_c
 
 #### `hvac_mode` in Coordinator Data (Issue #269 Bug B)
 
-`hvac_mode` — the thermostat's current operating mode string (`"heat_cool"`, `"cool"`, `"heat"`, `"off"`) — is now included in the coordinator's data dict returned by `_async_update_data()`. `_detect_and_emit_incidents()` reads it from `coordinator.data` to populate incident records with the actual thermostat mode at detection time, rather than deriving it indirectly from other attributes.
+`hvac_mode` — the thermostat's current operating mode string (`"heat_cool"`, `"cool"`, `"heat"`, `"off"`) — is now included in the coordinator's data dict returned by `_async_update_data()`. `watch.detect_incidents()` reads it from `coordinator.data` to populate incident records with the actual thermostat mode at detection time, rather than deriving it indirectly from other attributes.
 
 **Test coverage:** `tests/test_override_automation_boundary.py` — compound guard invariant.
 
@@ -3539,7 +3539,7 @@ All three must be true simultaneously for the check to return `True`:
 `window_open_time` and `close_dt` comes from `nat_vent_plan.effective_window_close()` — the same helper the
 briefing uses, so the period and the briefed close time cannot disagree:
 
-| State of `self._nat_vent_cutoff` (set by `apply_classification()` from `self._nat_vent_plan`) | Close used |
+| State of `self._nat_vent_cutoff` (set by `apply_classification()` from `window_advice.plan`) | Close used |
 |---|---|
 | `nat_vent_cutoff_already_reached` is True (the forward-only scan found the crossing already behind us; the cutoff is only the next grid point after "now") | The period has **ended** — the predicate returns False |
 | Dated another day than now (e.g. tomorrow 11:00 or 16:00) | Today's static close (`window_close_time`) |
@@ -3555,10 +3555,10 @@ early or kept it open. `apply_classification()` now takes `nat_vent_cutoff_alrea
 `coordinator.py`, the engine's own re-assert, the grace-expiry re-apply (`_apply_current_scheduled_state()`) and the
 cancel-override follow-up in `api.py`. The last two used to pass neither, which reset the engine to the static
 close and re-opened a period the plan had already ended, for up to one 30-minute cycle; an AST test now requires
-every production call to carry both. The held plan (`_stabilize_nat_vent_cutoff_reason()`, §6d) holds the flag
+every production call to carry both. The held plan (`_stabilize_cutoff_reason()`, §6d) holds the flag
 together with the cutoff it describes.
 
-**What #869 does and does not stabilize:** the sustain-confirm (`_stabilize_nat_vent_cutoff_reason()`, §6d)
+**What #869 does and does not stabilize:** the sustain-confirm (`_stabilize_cutoff_reason()`, §6d)
 only holds the cutoff/reason/evening-open trio while a cutoff-*reason* flip is pending (90 s). It does not
 freeze the cutoff time against ordinary recomputes, and the already-reached flag is not held. The earlier claim
 here that the control boundary "no longer flickers" was therefore too strong: the boundary still follows the
@@ -4016,7 +4016,7 @@ the fan stays off, and the in-session cycling rule above switches it on at the o
   (the cycling rule is what keeps the fan off); otherwise it names the block (`coordinator.fan.nat_vent_held_by()`:
   humid air, outdoor air not suitable, fireplace, the occupant's fan-off pause, outside not cooler, the 5-minute switch
   floor, other). The Next Automation card and the plan read "Natural ventilation (fan starts at X)"
-  (`natvent_start.predicted_idle`) when the engine's predicted start would begin idle (`_predict_nat_vent_start`
+  (`natvent_start.predicted_idle`) when the engine's predicted start would begin idle (`window_advice.predict_nat_vent_start`
   returns `(start, fan_starts_at)`); in the sleep window the prediction reads the predicted curve shifted by today's
   bedroom-vs-main difference when a sleep sensor is configured, so it judges the same room as the live start.
 
@@ -4047,7 +4047,7 @@ bedroom would drop to about X by morning." Advice only.
     period an invitation to open becomes `keep_closed_tonight` ("Keep the windows closed tonight ...");
   - the briefing Windows row: only before the sleep time and only with a window open or the day's forecast
     recommending windows (so the 06:00 briefing on a cold night with everything shut never says "close before bed");
-  - one notice per night (`_tick_bedtime_windows_notice`): before the sleep time only, a window open past its delay,
+  - one notice per night (`WindowAdviceLive._tick_bedtime_notice`): before the sleep time only, a window open past its delay,
     keyed on the wake date in memory, through the ONE close-the-windows sender and gate shared with the humid (#1692)
     and blower (#1142 D7) pushes (`automation.close_windows_notice_refusal` / `claim_close_windows_notice`: the humid and
     blower pushes one per ventilation session; none within 60 minutes of another of a different kind; an earlier humid
@@ -4656,7 +4656,7 @@ tick, stepped with the decision's own dew points), so the fan and the advice can
 
 | Surface | Humid (guard blocks) | Code |
 |---|---|---|
-| Windows gate (`windows_recommended`) | cleared, after the temperature reasons (INFO `Window advice withdrawn: humid outside reason=... outdoor_dp=... indoor_dp=... ceiling=...`); only ever clears, the next classification (30-minute cycle) restores it once the latch releases | `_apply_outdoor_windows_gate` |
+| Windows gate (`windows_recommended`) | cleared, after the temperature reasons (INFO `Window advice withdrawn: humid outside reason=... outdoor_dp=... indoor_dp=... ceiling=...`); only ever clears, the next classification (30-minute cycle) restores it once the latch releases | `window_advice.apply_outdoor_gate` |
 | Planned window period | ends with the advice (`_schedule_planned_window_exit_check`): a window left open then pauses HVAC through the existing pause-only reconcile (rule 3). Intended: a humid night is not a window night | `consume_planned_window_exit_edge` |
 | Learning (window compliance) and the chart | the day's `DailyRecord` "windows recommended" flag and the chart row's `windows_recommended` read the gated flag: the record's flag latches "recommended at any point today", so a day the guard withdraws all day is not a window day (no compliance credit or miss), a day it withdraws for part of the day still is; the chart row is not green for advice while it blocks. Intended (owner plan #1507 H1) | `_ensure_today_record`, chart rows |
 | Live direction rule | `_outdoor_direction_ok` answers False (humid air never helps, whatever its temperature) | coordinator |
@@ -4666,7 +4666,7 @@ tick, stepped with the decision's own dew points), so the fan and the advice can
 | Briefing | written while the guard blocks: the day's plan is not a window plan (a copy of the classification with the window flags off), the Windows row says "Closed for now — humid outside (dew point X); I'll update the plan if it dries out". The SHOWN text regenerates when the guard engages or releases (`_briefing_humid_blocking`, saved in `briefing_state`; a state from before 0.9.76 reads as "not blocking"); the morning push itself is never re-sent. A briefing stored before 0.9.76 is restored with the new humidity slot empty (`_BRIEFING_FULL_SLOTS_ADDED`) | `briefing.generate_briefing_msg` |
 | Status line | the ONE humid-air line of #1691, `humid_air_guard` (`api.humid_air_view`, live from `AutomationEngine.humid_air_verdict()`; element `#status-humid-air` on the dashboard). While the guard blocks it says the window advice is withheld; with a fan for ventilation it also says the fan was not started: "Fan not started, no open-window advice: humid outside (dew point X, at or above the ceiling Y)", fan-less "No open-window advice: humid outside (...)" (`status.humid_air.blocking_ceiling` / `_wetter`, `fan` select; payload `fan`) | `api.humid_air_view` |
 | Operation timeline | `TimelineSnapshot.humid_air_blocks` (the live latch): no CA nat-vent start step is promised for a window period, and no predicted start; a running session's stop step stays (D4). The night strategy's fan / window advice is withheld with its options (`withhold_outdoor_air`), so with the CA start step gone it never tells the occupant to run the fan or open up instead (REVIEW-W2A-C N2) | `operation_timeline.build_timeline`, `_timeline_snapshot` |
-| Close-the-windows notice | windows open past their delay while the guard blocks: one push (`door_window_pause` preference, no email) and one `humid_windows_close_notice` Activity row per episode. A new episode waits 60 min (`HUMID_WINDOWS_NOTICE_MIN_INTERVAL_MINUTES`) after the last notice; one held back by that interval is sent when it runs out if the window is still open (one reminder an hour later). The spacing is in memory: a restart can send one more. Wording: "... close the windows and the AC will take over." only when the thermostat can cool and the mode it returns to (live, else the one the pause or the fan session interrupted, else the active edge of the comfort band the engine arms once the windows close: a blower session holds the thermostat Off with no recorded mode, and on a cooling day that band's ceiling is active) is cool / heat_cool (`ac_takes_over` in the row); otherwise "... close the windows to keep the moisture out." Not while away / vacation (`automation.close_windows_advice_deferred`, shared with the blower close-windows advice). Sent also while Climate Advisor's own fan / nat-vent session is still running (a running session is kept, #1691 D4): humid air is the reason to close, and closing stops the fan (sealed-house stop) and lets the thermostat resume. One close-the-windows push per ventilation session: this notice and the blower advice share `_close_windows_advised`, whichever goes first stands for both | `_tick_humid_windows_notice` (5-minute tick, after the dew-point sample) |
+| Close-the-windows notice | windows open past their delay while the guard blocks: one push (`door_window_pause` preference, no email) and one `humid_windows_close_notice` Activity row per episode. A new episode waits 60 min (`HUMID_WINDOWS_NOTICE_MIN_INTERVAL_MINUTES`) after the last notice; one held back by that interval is sent when it runs out if the window is still open (one reminder an hour later). The spacing is in memory: a restart can send one more. Wording: "... close the windows and the AC will take over." only when the thermostat can cool and the mode it returns to (live, else the one the pause or the fan session interrupted, else the active edge of the comfort band the engine arms once the windows close: a blower session holds the thermostat Off with no recorded mode, and on a cooling day that band's ceiling is active) is cool / heat_cool (`ac_takes_over` in the row); otherwise "... close the windows to keep the moisture out." Not while away / vacation (`automation.close_windows_advice_deferred`, shared with the blower close-windows advice). Sent also while Climate Advisor's own fan / nat-vent session is still running (a running session is kept, #1691 D4): humid air is the reason to close, and closing stops the fan (sealed-house stop) and lets the thermostat resume. One close-the-windows push per ventilation session: this notice and the blower advice share `_close_windows_advised`, whichever goes first stands for both | `WindowAdviceLive._tick_humid_notice` (5-minute tick, after the dew-point sample) |
 
 Dew points are shown in the user's unit (`i18n.Temp`); the notice's payload uses #1691's field names (`outdoor_dew_point`, `indoor_dew_point`, `ceiling`, internal °F). Log lines format dew points with `humidity_facts.fmt_dp_log`.
 
@@ -4686,7 +4686,7 @@ window-cooling session it started. A fan they turned on themselves is left alone
 | The one read: only `on` blocks; unset, `off`, `unavailable`, `unknown` or a missing entity never block (entity health reports an unreadable one: optional, "treats the outdoor air as suitable") | `AutomationEngine.outdoor_air_blocked()`, `coordinator._outdoor_air_blocked()` |
 | Fan starts: guard 0 of the start veto (before the humid-air guard; every nat-vent start profile incl. soft start), the economizer (with or without a fan: a running session is ended on the next check), the cycling-on and the whole-house-fan min-runtime cycle (deferred 5 min). A blower min-runtime cycle recirculates indoor air with the windows shut and is not affected (the humid-air guard's scope). The Next Automation scan promises no fan start while on. INFO `Fan start skipped: outdoor air not suitable starter=...` once per spell | `nat_vent_gate.decide_nat_vent_start_veto`, `_outdoor_air_blocks_fan_start`, `_check_window_cooling_opportunity_fsm` |
 | Running sessions: on the entity's state change (and the 5-minute tick as the backstop) Climate Advisor ends its own nat-vent session (`_exit_nat_vent`: an open window then pauses HVAC), its economizer session, or its whole-house-fan min-runtime cycle; Activity reason "outdoor air not suitable: ventilation stopped". A fan the occupant started (override active) is never touched, and the fan reconcile neither adopts nor turns off a fan Climate Advisor did not start while the entity is on. The stop obeys the fan's 5-minute minimum between switching, so a fan started moments earlier stops when that ends. Not during the start-up window (the next tick does it) | `AutomationEngine.stop_fan_for_outdoor_air`, `coordinator._async_outdoor_air_update`, `_reconcile_fan_on_startup_locked` |
-| Window advice: the windows gate clears `windows_recommended` (the planned window period ends); the next classification after the entity turns off restores it. Next Action: an inviting card (or "isn't cooler yet") becomes "Keep windows closed for now — the outdoor air isn't suitable right now"; open windows get "Close the windows — ...". The plan's open step is held (`held.direction_veto.outdoor_air`), `windows_recommended` reason `outdoor_air`, the night strategy withholds its window options, the briefing Windows row says why (regenerated on a flip) | `_apply_outdoor_windows_gate`, `_compute_next_action`, `timeline_surfaces`, `night_strategy.withhold_outdoor_air`, `briefing` |
+| Window advice: the windows gate clears `windows_recommended` (the planned window period ends); the next classification after the entity turns off restores it. Next Action: an inviting card (or "isn't cooler yet") becomes "Keep windows closed for now — the outdoor air isn't suitable right now"; open windows get "Close the windows — ...". The plan's open step is held (`held.direction_veto.outdoor_air`), `windows_recommended` reason `outdoor_air`, the night strategy withholds its window options, the briefing Windows row says why (regenerated on a flip) | `window_advice.apply_outdoor_gate`, `_compute_next_action`, `timeline_surfaces`, `night_strategy.withhold_outdoor_air`, `briefing` |
 | Status line `outdoor_air_block` (`api.outdoor_air_view`, `#status-outdoor-air`): "Fan not started, no open-window advice: outdoor air not suitable right now", fan-less "No open-window advice: ..." | `api.outdoor_air_view` |
 
 Tests: `tests/test_outdoor_air_block_1867.py`, `tests_ha/test_outdoor_air_block_1867.py`.
@@ -5002,7 +5002,7 @@ thermostat's built-in source the main sensor IS the thermostat.
 * **Forecast and plan.** The plan simulates the main sensor's room (it is seeded from `IndoorTempReading.primary_value`,
   which is the main sensor) and holds it at the band edges, which is what all-day steering does, so it needs no change.
   The v4 display forecast emulates the loop (`RemoteLoopEmulator`) on the main sensor's node all day when the main sensor
-  is remote and is a node of the model other than its primary (`coordinator._v4_main_node`, `predictor_v4.predict(
+  is remote and is a node of the model other than its primary (`coordinator.v4._main_node`, `predictor_v4.predict(
   ca_main_node=, ca_main_rest_window=)`); the rest window is the sleep window when a sleep sensor is configured (that
   sensor steers there), and a handover step starts the emulated loop from 0. A primary node is the room the emulated
   thermostat already holds, and the stitched `_ca` and emitter models have no room node, so those forecasts stay plain.
@@ -5347,7 +5347,7 @@ hallway, is cooled by outdoors, puts a register plume on its SENSOR while the fu
 | `TestSelectPredIndoor` (archive wins, warm-up fallback, none, archived 0.0 still archive) | `tests/test_pred_archive.py` |
 | `test_pred_indoor_warmup_fallback_uses_real_select_pred_indoor` | `tests/test_coordinator_chart.py` |
 | `TestChartLogAppendIndoorNone` (`pred_indoor` written with null indoor, accurate DEBUG text, written with indoor present) | `tests/test_temperature_sensors.py` |
-| Issue #1035 thermal outage: `_get_current_sample` None, HVAC start skipped + `indoor_unavailable` rejection, learning-health and AI-context registries, event-driven skip | `tests/test_thermal_sample_outage.py` |
+| Issue #1035 thermal outage: `_current_sample` None, HVAC start skipped + `indoor_unavailable` rejection, learning-health and AI-context registries, event-driven skip | `tests/test_thermal_sample_outage.py` |
 | Issue #1036 snapshots: `HomeDecision.indoor_temp_f`, `OdeCeilingGuardDecision.indoor/outdoor`, no crash when indoor vanishes | `tests/test_indoor_snapshot_decisions.py` |
 | Issue #1038 engine event indoor: Celsius conversion, sensor source, implausible readings | `tests/test_engine_event_indoor_unit.py` |
 | Issue #1037 blind-fan safety: detection, once-per-episode alert, 30-min stop through the real `_exit_nat_vent`, cycling-off stop, override/economizer alert-only, min-runtime ignored, rate-limited retry, stale-episode gap, recovery before/after stop, backstop wiring + failure isolation, coordinator recovery hook, Fan-card suffix | `tests/test_indoor_blind_fan_stop.py` |
@@ -5376,7 +5376,7 @@ hallway, is cooled by outdoors, puts a register plume on its SENSOR while the fu
 
 The thermal learning engine uses OLS regression and quality gates to ensure only reliable observations update the model. Prior to Issue #124, rejections were logged as warnings with no persistent audit trail, making it impossible to distinguish "correctly rejecting noise" from "not learning anything" without SSH access. Issue #124 adds structured rejection events and a `learning_health` surface so the model's decision process is auditable without log access.
 
-No OLS math, automation behavior, or thermal thresholds changed in Issue #124. The only behavioral difference is that `_abandon_observation()` now logs at `INFO` level (downgraded from `WARNING`) because rejections are expected steady-state behavior, not anomalies.
+No OLS math, automation behavior, or thermal thresholds changed in Issue #124. The only behavioral difference is that `abandon()` now logs at `INFO` level (downgraded from `WARNING`) because rejections are expected steady-state behavior, not anomalies.
 
 ### 21.2 Rejection Reason Codes
 
@@ -5391,7 +5391,7 @@ Seven `REJECT_*` constants in `const.py` identify every point where an observati
 | `REJECT_OLS_BOUNDS` | `"ols_bounds"` | k_passive outside `[THERMAL_K_PASSIVE_MIN, THERMAL_K_PASSIVE_MAX]` = `[-0.5, -0.001]` hr⁻¹ |
 | `REJECT_ABANDONED` | `"abandoned"` | Observation abandoned before OLS could run (e.g., HVAC mode change, wall-clock timeout) |
 | `REJECT_STRETCH_ENDED` | `"stretch_ended"` | A passive or ventilation stretch ended normally (HVAC started, a window or the fan changed, the window cap, equilibrium) after its chart-log fit already ran over it (Issue #1775). Not a rejection: the Analysis card and the Debug tab call it "ended", the AI context counts it as a normal end, and a vent stretch re-opened at the rolling-window cap (still going, no fit yet) leaves no event at all. Older versions stored these ends as `abandoned` with no `reason` key; for the passive and ventilation types the display reads such an entry as an end (not claiming a fit). A new `abandoned` event (it has a `reason`, e.g. HVAC started before the stretch had enough readings and no fit ran) is a real skip |
-| `REJECT_INDOOR_UNAVAILABLE` | `"indoor_unavailable"` | An HVAC observation could not start because the indoor sensor was unreadable at session start (Issue #1035). Operational interruption, not a signal-quality failure; recorded via `_append_rejection()`, no OLS ran |
+| `REJECT_INDOOR_UNAVAILABLE` | `"indoor_unavailable"` | An HVAC observation could not start because the indoor sensor was unreadable at session start (Issue #1035). Operational interruption, not a signal-quality failure; recorded via `add_rejection()`, no OLS ran |
 
 ### 21.3 `ThermalRejectionEvent` Fields
 
@@ -5424,7 +5424,7 @@ Seven `REJECT_*` constants in `const.py` identify every point where an observati
 | R² < minimum | `None` | r_squared | `REJECT_OLS_BAD_FIT` |
 | Success | k_passive | r_squared | `None` |
 
-All callers in `coordinator.py` unpack the 3-tuple and use the `reason_code` to populate the `ThermalRejectionEvent` before calling `_abandon_observation()`.
+All callers in `observations_live.py` unpack the 3-tuple and use the `reason_code` to populate the `ThermalRejectionEvent` before calling `abandon()`.
 
 ### 21.5 `THERMAL_MIN_DECAY_SAMPLES` Alignment Contract
 
@@ -5436,7 +5436,7 @@ The coordinator pre-gates on `THERMAL_MIN_DECAY_SAMPLES + 1 = 5` pairs before ca
 
 ### 21.6 `learning_health` Dict in `get_thermal_model()`
 
-`get_thermal_model()` returns a `learning_health` key containing per-obs-type health summaries aggregated from the coordinator's `_rejection_log`:
+`get_thermal_model()` returns a `learning_health` key containing per-obs-type health summaries aggregated from the `observations` part's `_rejection_log`:
 
 ```
 learning_health: {
@@ -5503,7 +5503,7 @@ vent_fan_decay      0         0          0           —
 solar_gain          1         0          1           small_delta (ΔT=0.1°F/0.2°F)
 ```
 
-**Section 2 — Current Observations** (added in Issue #125): reads `thermal_pipeline` from `GET /api/climate_advisor/automation_state`. Shows a live table of every observation currently accumulating samples. Fields are sourced from `_build_thermal_pipeline_summary()` in `coordinator.py`.
+**Section 2 — Current Observations** (added in Issue #125): reads `thermal_pipeline` from `GET /api/climate_advisor/automation_state`. Shows a live table of every observation currently accumulating samples. Fields are sourced from `pipeline_summary()` in `observations_live.py`.
 
 ```
 Current Observations
@@ -5537,10 +5537,10 @@ Issue #125 adds structured log lines at key points in the observation lifecycle.
 
 | Log line format | Level | Source method | What it means |
 |---|---|---|---|
-| `Thermal rolling window: obs_type=<T> n=<N> elapsed=<E>min indoor=[<lo>..<hi>] (ΔT=<dt>°F) outdoor=<out>` | INFO | `_commit_rolling_window_obs()` | Fires immediately before every rolling-window commit attempt, including ones that will be rejected. `n` = sample count; `ΔT` = max−min indoor temp across samples; `outdoor` = last sample's outdoor temp or `?` if unavailable. |
+| `Thermal rolling window: obs_type=<T> n=<N> elapsed=<E>min indoor=[<lo>..<hi>] (ΔT=<dt>°F) outdoor=<out>` | INFO | `_commit_rolling_window()` | Fires immediately before every rolling-window commit attempt, including ones that will be rejected. `n` = sample count; `ΔT` = max−min indoor temp across samples; `outdoor` = last sample's outdoor temp or `?` if unavailable. |
 | `Thermal pipeline: <N> pending observations active` | INFO | `_async_update_data()` | Emitted once per coordinator update cycle when at least one pending observation exists. Confirms the pipeline is alive without requiring full debug-state output. |
 | `Thermal event commit failed (<T>): k_passive rejected (R²=<r2>, n=<N>, indoor_ΔT=<dt>°F) code=<code>` | INFO | `_commit_event_from_dict()` | Rejection of a decay observation after OLS. `indoor_ΔT` is the max−min span across all sample indoor temps. `code` is one of the `REJECT_*` constants. |
-| `Thermal obs abandoned [type=<T> reason=<code> n=<N>/<req> dt=<dt>°F/? elapsed=<E>m]` | INFO | `_abandon_observation()` | Fires whenever an observation is discarded before commit. `elapsed` is now always populated from `obs["start_time"]` — the `?` value that appeared in Issue #124 logs no longer occurs. |
+| `Thermal obs abandoned [type=<T> reason=<code> n=<N>/<req> dt=<dt>°F/? elapsed=<E>m]` | INFO | `abandon()` | Fires whenever an observation is discarded before commit. `elapsed` is now always populated from `obs["start_time"]` — the `?` value that appeared in Issue #124 logs no longer occurs. |
 | `compute_k_passive: wrong sign k_p=<v> (must be < 0) n=<N>` | DEBUG | `compute_k_passive()` | OLS returned a positive k_passive — a physics violation. The observation is rejected with `REJECT_OLS_WRONG_SIGN`. |
 | `compute_k_passive: out of bounds k_p=<v> (must be in [<min>, <max>]) n=<N>` | DEBUG | `compute_k_passive()` | OLS result is outside the `[THERMAL_K_PASSIVE_MIN, THERMAL_K_PASSIVE_MAX]` interval. Rejected with `REJECT_OLS_BOUNDS`. |
 
@@ -5558,7 +5558,7 @@ Thermal obs abandoned [type=vent_window_decay reason=ols_bad_fit n=6/4 dt=0.00°
 
 ### 21.12 `thermal_pipeline` Key in `/api/climate_advisor/automation_state`
 
-Issue #125 adds a `thermal_pipeline` key to the debug-state API response. This key is built on every call by `_build_thermal_pipeline_summary()` in `coordinator.py` and reflects the live state of all pending observations at the moment of the request.
+Issue #125 adds a `thermal_pipeline` key to the debug-state API response. This key is built on every call by `pipeline_summary()` in `observations_live.py` and reflects the live state of all pending observations at the moment of the request.
 
 **Response shape:**
 
@@ -5588,7 +5588,7 @@ Issue #125 adds a `thermal_pipeline` key to the debug-state API response. This k
 
 | Field | Type | Description |
 |---|---|---|
-| `pending` | `list` | One entry per obs_type currently in `_pending_observations`. Empty list when no observations are active. |
+| `pending` | `list` | One entry per obs_type currently in `_pending`. Empty list when no observations are active. |
 | `pending[].obs_type` | `str` | Observation type key (e.g., `"passive_decay"`, `"vent_window_decay"`) |
 | `pending[].status` | `str` | Raw `status` field from the pending observation dict (e.g., `"monitoring"`) |
 | `pending[].elapsed_minutes` | `float \| null` | Minutes since observation started; `null` if `start_time` is absent or unparseable |
@@ -5743,4 +5743,4 @@ Thresholds from the two-node simulation (`tools/sim_harness/fire_night.py`: the 
 
 ## Next Action and Next Automation read the operation timeline (Issue #1230 R3b)
 
-**Next Action:** the window advice is the timeline's window step for today (`timeline_surfaces.card_user_step` / `window_card_text`); the occupancy, direction-rule (#1276), windows-physically-open, cold/hot-day guards are applied on top with the live reading, and no branch may invite a window the timeline does not hold. The live direction veto is a property of the plan step (`apply_direction_veto`: the running period's open step becomes `held`, worded as the card, on every surface; the briefing row reads `Closed for now - ...`), and with outdoor air that would help a house above its ceiling but no window step the card says "Opening windows would help now - ... Climate Advisor didn't plan a window period today, so this one is your call." **Next Automation:** the card is the earliest automation-executed timeline step ahead (`next_automation_candidates`): briefing send, wake/bedtime band, pre-cool / TOU, the ceiling-guard AC start (`ceiling_guard`, from the nat-vent plan's `ceiling_breach_time`) and the nat-vent start prediction (`_predict_nat_vent_start`, the extracted #528/#1142 scan, carried into the timeline as `natvent_start.predicted`). Window steps never appear (CA has no window actuator, #849); the ontology test scans `NEXT_AUTOMATION_LABELS`. An empty house gets no wake/bedtime candidates (the engine does not write them). Full table, decisions D1-D4 and the degraded path: [Operation Timeline Spec](operation-timeline-spec.md#authoritative-surfaces-r3b).
+**Next Action:** the window advice is the timeline's window step for today (`timeline_surfaces.card_user_step` / `window_card_text`); the occupancy, direction-rule (#1276), windows-physically-open, cold/hot-day guards are applied on top with the live reading, and no branch may invite a window the timeline does not hold. The live direction veto is a property of the plan step (`apply_direction_veto`: the running period's open step becomes `held`, worded as the card, on every surface; the briefing row reads `Closed for now - ...`), and with outdoor air that would help a house above its ceiling but no window step the card says "Opening windows would help now - ... Climate Advisor didn't plan a window period today, so this one is your call." **Next Automation:** the card is the earliest automation-executed timeline step ahead (`next_automation_candidates`): briefing send, wake/bedtime band, pre-cool / TOU, the ceiling-guard AC start (`ceiling_guard`, from the nat-vent plan's `ceiling_breach_time`) and the nat-vent start prediction (`window_advice.predict_nat_vent_start`, the extracted #528/#1142 scan, carried into the timeline as `natvent_start.predicted`). Window steps never appear (CA has no window actuator, #849); the ontology test scans `NEXT_AUTOMATION_LABELS`. An empty house gets no wake/bedtime candidates (the engine does not write them). Full table, decisions D1-D4 and the degraded path: [Operation Timeline Spec](operation-timeline-spec.md#authoritative-surfaces-r3b).

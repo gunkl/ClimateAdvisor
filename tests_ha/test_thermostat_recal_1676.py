@@ -77,7 +77,7 @@ async def _trip_and_settle(house) -> dict:
 
 
 def _no_false_samples(coord) -> None:
-    for obs in (coord._pending_observations or {}).values():
+    for obs in (coord.observations._pending or {}).values():
         for sample in obs.get("active_samples", []) + obs.get("samples", []):
             assert sample.get("indoor_temp_f", 0) < 74, sample
 

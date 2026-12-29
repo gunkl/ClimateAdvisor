@@ -169,12 +169,11 @@ def _make_coord(*, fan_command_time=None):
     # __init__, so partial-instantiation stubs must set these explicitly.
     coord._hvac_session_mode = None
     coord._thermostat_fan_only_on_since = None
-    coord._pending_thermal_event = None
     coord._pre_heat_sample_buffer = []
     coord._flush_hvac_runtime = MagicMock()
-    coord._start_hvac_observation = AsyncMock()
-    coord._end_hvac_active_phase = MagicMock()
-    coord._abandon_observation = AsyncMock()
+    coord.observations.start_hvac = AsyncMock()
+    coord.observations.end_hvac = MagicMock()
+    coord.observations.abandon = AsyncMock()
     coord._get_indoor_temp = MagicMock(return_value=72.0)
     coord._get_outdoor_temp = MagicMock(return_value=65.0)
     coord._last_outdoor_temp = 65.0
@@ -323,10 +322,10 @@ class TestFanEntityChangedGuard:
     def test_a_promise_reading_is_taken_at_every_fan_transition(self):
         """Issue #1215: P9 needs a reading AT the transition to measure a sealed-house run (87 s vs 177 s)."""
         coord = _make_coord(fan_command_time=_NOW)
-        coord._record_promise_reading = MagicMock()
+        coord.watch.record_reading = MagicMock()
         with _fixed_now(_NOW):
             asyncio.run(coord.fan.async_entity_changed(_make_fan_entity_event("off", "on")))
-        coord._record_promise_reading.assert_called()
+        coord.watch.record_reading.assert_called()
 
     def test_the_lagging_off_reading_after_ca_turn_off_is_still_its_echo(self):
         coord = _make_coord(fan_command_time=_NOW - timedelta(seconds=15))

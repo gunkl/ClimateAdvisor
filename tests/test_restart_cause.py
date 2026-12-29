@@ -83,13 +83,14 @@ def _make_coord_stub():
     coord._cancel_occupancy_away_timer = MagicMock()
     coord._unsubscribe_door_window_listeners = MagicMock()
     coord._async_save_state = AsyncMock()
-    coord._v4_flush_on_shutdown = AsyncMock()  # Issue #1230 R1: the v4 shadow flush is awaited at unload
+    coord._flush_prediction_files = AsyncMock()  # Issue #1230 R1: the v4 shadow flush is awaited at unload
     coord._release_command_adjustments = AsyncMock()  # review FINAL-B F1: the unload's plain-setpoint release
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
+    coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
     coord.cycles.persist = AsyncMock()  # Issue #1512: the open heat/cool cycle is closed and saved at unload
 
-    coord._rejection_log = {}
+    coord.observations._rejection_log = {}
     coord._state_persistence = MagicMock()
     # Minimal same-day persisted state so async_restore_state() reaches the
     # restart-cause classification block (it returns early on falsy/other-day state).

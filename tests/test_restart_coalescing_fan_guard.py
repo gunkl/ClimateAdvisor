@@ -13,7 +13,7 @@ deploying #489 (0.5.20), neither caused by #489 itself:
    of copy-pasting the guard (the "sibling copies drift" defect class this codebase has
    paid for repeatedly).
 
-2. Coordinator crash / "Climate Advisor unavailable" banner: `_abandon_observation()`
+2. Coordinator crash / "Climate Advisor unavailable" banner: `observations.abandon()`
    wrapped `hass.async_add_executor_job(...)` (already a scheduled awaitable) in
    `hass.async_create_task(...)` (which requires a coroutine), raising
    `TypeError: a coroutine was expected, got <Future ...>` on every restart that hit
@@ -264,13 +264,13 @@ class TestFanRemoteChangedCoalescingGuard:
 
 
 # ---------------------------------------------------------------------------
-# _abandon_observation() — executor-job crash
+# observations.abandon() — executor-job crash
 # ---------------------------------------------------------------------------
 
 
 class TestAbandonObservationExecutorJob:
     def test_does_not_wrap_executor_job_in_create_task(self):
-        """_abandon_observation() must call hass.async_add_executor_job() directly,
+        """observations.abandon() must call hass.async_add_executor_job() directly,
         not wrap it in hass.async_create_task() — the latter raised
         'TypeError: a coroutine was expected, got <Future ...>' on every restart that
         hit this abandonment path, crashing the whole coordinator update
@@ -284,7 +284,7 @@ class TestAbandonObservationExecutorJob:
         coord = object.__new__(ClimateAdvisorCoordinator)
 
         hass = MagicMock()
-        # A bare MagicMock (not a coroutine/Future) — if _abandon_observation ever
+        # A bare MagicMock (not a coroutine/Future) — if observations.abandon ever
         # wraps this in hass.async_create_task() again, asyncio.iscoroutine() inside
         # HA's real async_create_task would reject it exactly like production does;
         # here we assert the wrapper is never called at all.
@@ -297,8 +297,8 @@ class TestAbandonObservationExecutorJob:
         learning._state = MagicMock()
         learning._state.rejection_log = {}
         coord.learning = learning
-        coord._rejection_log = {}
-        coord._pending_observations = {
+        coord.observations._rejection_log = {}
+        coord.observations._pending = {
             "passive_decay": {
                 "obs_type": "passive_decay",
                 "start_time": "2026-07-12T16:30:00+00:00",
@@ -306,12 +306,10 @@ class TestAbandonObservationExecutorJob:
             }
         }
 
-        coord._abandon_observation = types.MethodType(ClimateAdvisorCoordinator._abandon_observation, coord)
-
         # Must not raise — the original bug crashed here with a TypeError.
-        coord._abandon_observation("passive_decay", "test_reason")
+        coord.observations.abandon("passive_decay", "test_reason")
 
-        # Issue #812: _abandon_observation() now routes through
+        # Issue #812: observations.abandon() now routes through
         # coordinator._executor_job(), which wraps the target callable with
         # log_capture.bind_zone_for_executor() for zone attribution before
         # handing it to hass.async_add_executor_job() — so the argument is no

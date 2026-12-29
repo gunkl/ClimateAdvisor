@@ -476,7 +476,7 @@ def live_readings_view(coordinator: Any, unit: str) -> dict[str, Any]:
 
     - ``indoor_sensors_now``: ``{entity_id: temp | None}``, every indoor sensor a chart row records, read under the
       chart rows' own parse / plausibility / stale rules (``_read_chart_indoor_sensors``);
-    - ``indoor_sensors_meta``: those sensors named like the chart names them (``v4_indoor_sensors_meta``: name, role,
+    - ``indoor_sensors_meta``: those sensors named like the chart names them (``V4Live.sensors_meta``: name, role,
       role_code, role_msg, primary), so the cards are the same before and after the chart data arrives;
     - ``indoor_sensors_now_at``: when they were read (now, ISO);
     - ``weather_service_now``: the weather service's forecast for this hour (what a chart row's ``pred_outdoor`` holds).
@@ -493,7 +493,7 @@ def live_readings_view(coordinator: Any, unit: str) -> dict[str, Any]:
         readings = coordinator._read_chart_indoor_sensors()
         if isinstance(readings, dict):
             out["indoor_sensors_now"] = {sid: display_temp(v, unit) for sid, v in readings.items()}
-            out["indoor_sensors_meta"] = list(coordinator.v4_indoor_sensors_meta(list(readings)))
+            out["indoor_sensors_meta"] = list(coordinator.v4.sensors_meta(list(readings)))
     except Exception:  # noqa: BLE001 - a status read must never break the endpoint
         _LOGGER.debug("status: live indoor sensor read failed", exc_info=True)
     try:
@@ -1951,8 +1951,8 @@ class ClimateAdvisorEnginesView(HomeAssistantView):
             status = coordinator.learning.get_engine_status()
             status["unit"] = coordinator.config.get("temp_unit", "fahrenheit")
             # Issue #1230 R1: the v4 shadow model beside the v3 engines (Debug visibility only).
-            if hasattr(coordinator, "v4_model_summary"):
-                status["v4"] = coordinator.v4_model_summary()
+            if hasattr(coordinator, "v4"):
+                status["v4"] = coordinator.v4.model_summary()
             # Issue #1775: the radiator / underfloor model in shadow, only for a radiators / underfloor zone
             if hasattr(coordinator, "emitter"):
                 emitter = coordinator.emitter.model_summary()
@@ -2003,7 +2003,7 @@ class ClimateAdvisorPredictionAccuracyView(HomeAssistantView):
                 if before is not None and before.tzinfo is None:
                     before = before.replace(tzinfo=dt_util.now().tzinfo)
 
-            inputs = coordinator.v4_accuracy_inputs()
+            inputs = coordinator.v4.accuracy_inputs()
             config_dir = inputs.pop("config_dir")
             entry_id = inputs["zone"]
             # Issue #1431: the bedtime / wake-up swap rule's settings, read on the loop (ca_swaps in the payload).

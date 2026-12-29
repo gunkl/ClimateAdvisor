@@ -17,9 +17,8 @@ from __future__ import annotations
 
 import importlib
 import sys
-import types
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 # ── HA module stubs ──────────────────────────────────────────────────────────
 if "homeassistant" not in sys.modules:
@@ -43,6 +42,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     THERMAL_VENTILATED_MIN_DELTA_F,
 )
 from custom_components.climate_advisor.indoor_temp import IndoorTempReading  # noqa: E402
+from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Shared helpers (mirrors tests/test_thermal_observations.py::_make_obs_coord)
@@ -148,8 +148,7 @@ def _make_obs_coord(
     learning._commit_event_from_dict = MagicMock(return_value={"hvac_mode": "heat"})
     coord.learning = learning
 
-    coord._pending_observations = {}
-    coord._pending_thermal_event = None
+    coord.observations._pending = {}
     coord._pre_heat_sample_buffer = []
     coord._last_outdoor_temp = outdoor_temp
     coord._chart_log = None  # no chart_log wired — _run_vent_*_chart_log_fit no-ops cleanly
@@ -173,26 +172,7 @@ def _make_obs_coord(
             "elapsed_minutes": elapsed,
         }
 
-    coord._get_current_sample = _get_current_sample
-
-    for method_name in (
-        "_ensure_pending_observations",
-        "_start_hvac_observation",
-        "_start_decay_observation",
-        "_sample_all_observations",
-        "_evaluate_vent_split_observation",
-        "_evaluate_rolling_window",
-        "_commit_rolling_window_obs",
-        "_abandon_observation",
-        "_commit_observation_if_sufficient",
-        "_commit_observation",
-        "_end_hvac_active_phase",
-        "_run_vent_window_chart_log_fit",
-        "_run_vent_fan_chart_log_fit",
-        "_run_vent_chart_log_fit_impl",
-    ):
-        method = getattr(ClimateAdvisorCoordinator, method_name)
-        setattr(coord, method_name, types.MethodType(method, coord))
+    coord.observations._current_sample = _get_current_sample
 
     return coord
 
@@ -238,13 +218,13 @@ class TestVentSplitTrigger:
             hvac_action="idle",
         )
         dt_mock = _make_dt_mock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
-        assert OBS_TYPE_VENT_WINDOW_DECAY in coord._pending_observations, (
+        assert OBS_TYPE_VENT_WINDOW_DECAY in coord.observations._pending, (
             "vent_window_decay should start when sensor open, fan off, delta >= threshold"
         )
-        assert OBS_TYPE_VENT_FAN_DECAY not in coord._pending_observations, (
+        assert OBS_TYPE_VENT_FAN_DECAY not in coord.observations._pending, (
             "vent_fan_decay must not start when fan is off"
         )
 
@@ -258,13 +238,13 @@ class TestVentSplitTrigger:
             hvac_action="idle",
         )
         dt_mock = _make_dt_mock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
-        assert OBS_TYPE_VENT_FAN_DECAY in coord._pending_observations, (
+        assert OBS_TYPE_VENT_FAN_DECAY in coord.observations._pending, (
             "vent_fan_decay should start when sensor open, fan on, delta >= threshold"
         )
-        assert OBS_TYPE_VENT_WINDOW_DECAY not in coord._pending_observations, (
+        assert OBS_TYPE_VENT_WINDOW_DECAY not in coord.observations._pending, (
             "vent_window_decay must not start when fan is on"
         )
 
@@ -282,17 +262,17 @@ class TestVentSplitTrigger:
             hvac_action="idle",
         )
         dt_mock = _make_dt_mock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
-        assert OBS_TYPE_VENT_WINDOW_DECAY not in coord._pending_observations
-        assert OBS_TYPE_VENT_FAN_DECAY not in coord._pending_observations
-        assert OBS_TYPE_PASSIVE_DECAY not in coord._pending_observations, (
+        assert OBS_TYPE_VENT_WINDOW_DECAY not in coord.observations._pending
+        assert OBS_TYPE_VENT_FAN_DECAY not in coord.observations._pending
+        assert OBS_TYPE_PASSIVE_DECAY not in coord.observations._pending, (
             "passive_decay also must not start — fan is active"
         )
-        assert OBS_TYPE_SOLAR_GAIN not in coord._pending_observations, "solar_gain also must not start — fan is active"
-        assert coord._pending_observations == {}, (
-            f"no observation should be pending at all; got {list(coord._pending_observations.keys())}"
+        assert OBS_TYPE_SOLAR_GAIN not in coord.observations._pending, "solar_gain also must not start — fan is active"
+        assert coord.observations._pending == {}, (
+            f"no observation should be pending at all; got {list(coord.observations._pending.keys())}"
         )
 
 
@@ -308,7 +288,7 @@ class TestVentSplitToggle:
         vent_fan_decay for the new regime.
         """
         # Enough samples + enough indoor movement to satisfy _evaluate_rolling_window's
-        # min-window/signal gates and _commit_observation_if_sufficient's min_samples,
+        # min-window/signal gates and _commit_if_sufficient's min_samples,
         # so the toggle path actually reaches "commit" rather than being swallowed by
         # the shared rolling-window early-return.
         n = 25
@@ -346,39 +326,39 @@ class TestVentSplitToggle:
             any_sensor_open=True,
             hvac_action="idle",
         )
-        coord._pending_observations[OBS_TYPE_VENT_WINDOW_DECAY] = obs
+        coord.observations._pending[OBS_TYPE_VENT_WINDOW_DECAY] = obs
 
         committed_types: list[str] = []
 
         def _fake_async_create_task(coro):
             name = getattr(coro, "__name__", getattr(coro, "__qualname__", ""))
-            if "_commit_observation" in name:
+            if "_commit" in name:
                 committed_types.append(OBS_TYPE_VENT_WINDOW_DECAY)
             coro.close()
 
         coord.hass.async_create_task = _fake_async_create_task
 
         dt_mock = _make_dt_mock()
-        coord._run_vent_window_chart_log_fit = MagicMock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        coord.history_fits.fit_windows = MagicMock()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
         # The stretch ended: its chart_log window is fitted, nothing is committed from the live samples.
-        coord._run_vent_window_chart_log_fit.assert_called_once_with(backfill=False)
+        coord.history_fits.fit_windows.assert_called_once_with(backfill=False)
         assert committed_types == [], "the live samples must not be fitted on their own (Issue #1505)"
-        vw_obs = coord._pending_observations.get(OBS_TYPE_VENT_WINDOW_DECAY)
+        vw_obs = coord.observations._pending.get(OBS_TYPE_VENT_WINDOW_DECAY)
         assert vw_obs is None or vw_obs.get("status") != "monitoring"
 
         # vent_fan_decay should start on the SAME poll cycle to continue the observation
         # under the new (fan-on) regime.
-        assert OBS_TYPE_VENT_FAN_DECAY in coord._pending_observations, (
+        assert OBS_TYPE_VENT_FAN_DECAY in coord.observations._pending, (
             "vent_fan_decay should start in the same cycle the fan toggled on"
         )
 
     def test_fan_toggle_with_insufficient_samples_falls_through_to_abandon(self):
         """A toggle with too few accumulated samples abandons rather than commits.
 
-        _commit_observation_if_sufficient already falls back to _abandon_observation
+        _commit_if_sufficient already falls back to observations.abandon
         internally when the accumulated count is below minimum — this test confirms
         that fallback fires (not a silent no-op) for the vent-split toggle path.
         """
@@ -399,13 +379,13 @@ class TestVentSplitToggle:
             any_sensor_open=True,
             hvac_action="idle",
         )
-        coord._pending_observations[OBS_TYPE_VENT_WINDOW_DECAY] = obs
+        coord.observations._pending[OBS_TYPE_VENT_WINDOW_DECAY] = obs
 
         dt_mock = _make_dt_mock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._sample_all_observations()
+        with patch_zone_clock(dt_mock):
+            coord.observations.sample()
 
-        assert OBS_TYPE_VENT_WINDOW_DECAY not in coord._pending_observations, (
+        assert OBS_TYPE_VENT_WINDOW_DECAY not in coord.observations._pending, (
             "insufficient-sample toggle must not leave the stale obs pending"
         )
 
@@ -449,30 +429,30 @@ class TestVentSplitPhysicalFan1505:
     def test_paused_session_starts_neither_vent_type(self):
         """Nat-vent armed with the fan paused between cycles: neither windows-only nor fan (was counted as fan)."""
         coord = _make_obs_coord(indoor_temp=74.0, outdoor_temp=60.0, nat_vent_active=True, any_sensor_open=True)
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_mock()):
-            coord._sample_all_observations()
-        assert OBS_TYPE_VENT_WINDOW_DECAY not in coord._pending_observations
-        assert OBS_TYPE_VENT_FAN_DECAY not in coord._pending_observations
+        with patch_zone_clock(_make_dt_mock()):
+            coord.observations.sample()
+        assert OBS_TYPE_VENT_WINDOW_DECAY not in coord.observations._pending
+        assert OBS_TYPE_VENT_FAN_DECAY not in coord.observations._pending
 
     def test_running_whf_starts_vent_fan_even_without_ca_flag(self):
         """The trigger reads the physical fan: running (e.g. a manual whole-house fan) is the fan regime."""
         coord = _make_obs_coord(
             indoor_temp=74.0, outdoor_temp=60.0, fan_active=False, fan_running=True, any_sensor_open=True
         )
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_mock()):
-            coord._sample_all_observations()
-        assert OBS_TYPE_VENT_FAN_DECAY in coord._pending_observations
-        assert OBS_TYPE_VENT_WINDOW_DECAY not in coord._pending_observations
+        with patch_zone_clock(_make_dt_mock()):
+            coord.observations.sample()
+        assert OBS_TYPE_VENT_FAN_DECAY in coord.observations._pending
+        assert OBS_TYPE_VENT_WINDOW_DECAY not in coord.observations._pending
 
     def test_fan_pausing_ends_the_fan_stretch_with_a_fit(self):
         coord = _make_obs_coord(indoor_temp=74.0, outdoor_temp=60.0, nat_vent_active=True, any_sensor_open=True)
-        coord._pending_observations[OBS_TYPE_VENT_FAN_DECAY] = _vent_obs(OBS_TYPE_VENT_FAN_DECAY)
-        coord._run_vent_fan_chart_log_fit = MagicMock()
-        coord._abandon_observation = MagicMock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_mock()):
-            coord._sample_all_observations()
-        coord._run_vent_fan_chart_log_fit.assert_called_once_with(backfill=False)
-        coord._abandon_observation.assert_any_call(
+        coord.observations._pending[OBS_TYPE_VENT_FAN_DECAY] = _vent_obs(OBS_TYPE_VENT_FAN_DECAY)
+        coord.history_fits.fit_fan = MagicMock()
+        coord.observations.abandon = MagicMock()
+        with patch_zone_clock(_make_dt_mock()):
+            coord.observations.sample()
+        coord.history_fits.fit_fan.assert_called_once_with(backfill=False)
+        coord.observations.abandon.assert_any_call(
             OBS_TYPE_VENT_FAN_DECAY, "fan_paused", reason_code=REJECT_STRETCH_ENDED
         )
 
@@ -485,11 +465,11 @@ class TestVentSplitPhysicalFan1505:
         coord = _make_obs_coord(indoor_temp=74.0, outdoor_temp=60.0, any_sensor_open=True)
         obs = _vent_obs(OBS_TYPE_VENT_WINDOW_DECAY, n=48)
         obs["start_time"] = (_FAKE_NOW - timedelta(minutes=THERMAL_ROLLING_MAX_WINDOW_MINUTES + 1)).isoformat()
-        coord._pending_observations[OBS_TYPE_VENT_WINDOW_DECAY] = obs
-        coord._run_vent_window_chart_log_fit = MagicMock()
-        coord._abandon_observation = MagicMock()
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_mock()):
-            coord._sample_all_observations()
-        coord._run_vent_window_chart_log_fit.assert_not_called()
+        coord.observations._pending[OBS_TYPE_VENT_WINDOW_DECAY] = obs
+        coord.history_fits.fit_windows = MagicMock()
+        coord.observations.abandon = MagicMock()
+        with patch_zone_clock(_make_dt_mock()):
+            coord.observations.sample()
+        coord.history_fits.fit_windows.assert_not_called()
         # Issue #1775: a deliberate re-open leaves no rejection event
-        coord._abandon_observation.assert_any_call(OBS_TYPE_VENT_WINDOW_DECAY, "max_window_exceeded", record=False)
+        coord.observations.abandon.assert_any_call(OBS_TYPE_VENT_WINDOW_DECAY, "max_window_exceeded", record=False)

@@ -162,7 +162,7 @@ def _fresh_record(n: Night) -> None:
 def _scan(n: Night) -> list[dict]:
     n.co._event_log[:] = [e for e in n.co._event_log if e.get("type") != "incident_detected"]
     with n.sch.installed():
-        n.co._detect_and_emit_incidents()
+        n.co.watch.detect_incidents()
     return [
         e
         for e in n.co._event_log
@@ -385,10 +385,10 @@ class TestReviewFollowUps:
         monkeypatch.setattr(coord_mod.v4_shadow, "night_inputs", _stop)
         co = object.__new__(ClimateAdvisorCoordinator)
         co.config = {"sleep_indoor_temp_entity": "sensor.bedroom"}
-        co._v4_last_future = {"corrected": [1]}
+        co.v4.last_future = {"corrected": [1]}
         co._chart_log = MagicMock()
         co._chart_log.last_entry.return_value = {}
-        co._v4_store = MagicMock()
+        co.v4.store = MagicMock()
         co._timeline_latch = MagicMock()
         co._timeline_latch.timeline = None
         snap = MagicMock()

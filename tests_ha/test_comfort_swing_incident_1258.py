@@ -44,7 +44,7 @@ async def _scan_at(house, indoor_f: float) -> list[dict]:
     coord._event_log[:] = [e for e in coord._event_log if e.get("type") != "incident_detected"]
     house.set_indoor(indoor_f)
     coord._get_indoor_temp = lambda: indoor_f  # the scan's fresh indoor reading, pinned to the value under test
-    coord._detect_and_emit_incidents()
+    coord.watch.detect_incidents()
     return _incidents(coord)
 
 

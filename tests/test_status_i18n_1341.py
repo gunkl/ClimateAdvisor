@@ -509,9 +509,9 @@ class TestSmallSinks:
         coord.hass = SimpleNamespace(config=SimpleNamespace(language="en"), states=SimpleNamespace(get=lambda _e: None))
         coord.config = {"climate_entity": "climate.t", "sleep_indoor_temp_entity": "sensor.bed"}
         coord._indoor_companion_in_use = "sensor.finer"
-        coord._v4_store = None
+        coord.v4.store = None
         ids = ["climate.t", "sensor.bed", "sensor.finer", "sensor.x"]
-        rows = {r["id"]: r for r in coord.v4_indoor_sensors_meta(ids)}
+        rows = {r["id"]: r for r in coord.v4.sensors_meta(ids)}
         assert (rows["climate.t"]["role"], rows["climate.t"]["role_code"]) == ("thermostat", "thermostat")
         assert rows["sensor.bed"]["role"] == "bedroom sensor"
         assert rows["sensor.finer"]["role_code"] == "finer_sensor"

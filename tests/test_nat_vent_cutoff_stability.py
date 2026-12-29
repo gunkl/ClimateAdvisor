@@ -1,4 +1,4 @@
-"""Tests for Issue #869 — ``ClimateAdvisorCoordinator._stabilize_nat_vent_cutoff_reason()``.
+"""Tests for Issue #869 — ``WindowAdviceLive._stabilize_cutoff_reason()``.
 
 Root cause (see coordinator.py's docstring on the method under test):
 ``compute_nat_vent_plan()`` races two independent crossing scans against each
@@ -9,7 +9,7 @@ shifts between the coordinator's frequent recomputes (event-driven, not just
 the 30-min timer) flip which crossing wins — flapping the reported reason and
 the wording shown to the occupant on the briefing/status cards.
 
-``_stabilize_nat_vent_cutoff_reason()`` fixes this by requiring a *new* reason
+``_stabilize_cutoff_reason()`` fixes this by requiring a *new* reason
 to read consistently for ``NAT_VENT_CUTOFF_REASON_SUSTAIN_S`` (90s) before it's
 accepted, via the shared ``confirmed_transition.py`` primitive. ``evening_open_time``
 is held alongside ``nat_vent_cutoff``/``nat_vent_cutoff_reason`` as one coherent
@@ -20,7 +20,7 @@ etc.) must still pass through fresh every cycle regardless — freezing those to
 silently stall the live floor-crossing display input.
 
 Per this project's CLAUDE.md testing doctrine, these tests invoke the real
-``_stabilize_nat_vent_cutoff_reason()`` method directly (via
+``_stabilize_cutoff_reason()`` method directly (via
 ``object.__new__()`` + ``types.MethodType()``, the established coordinator
 partial-instantiation pattern — see test_contact_status.py's
 ``_make_real_coordinator``, test_daily_record_accuracy.py's
@@ -32,7 +32,6 @@ from __future__ import annotations
 
 import importlib
 import sys
-import types
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
@@ -57,20 +56,19 @@ def _get_coordinator_class():
     return mod.ClimateAdvisorCoordinator
 
 
-_DT_PATCH_TARGET = "custom_components.climate_advisor.coordinator.dt_util.now"
+_DT_PATCH_TARGET = "custom_components.climate_advisor.window_advice_live.dt_util.now"
 
 _T0 = datetime(2026, 9, 6, 8, 0, 0, tzinfo=UTC)
 
 
 def _make_coord(nat_vent_plan: dict | None, candidate: str | None = None, candidate_since: datetime | None = None):
-    """Bare coordinator bound only to _stabilize_nat_vent_cutoff_reason(), with
+    """Bare coordinator bound only to _stabilize_cutoff_reason(), with
     the specific self.* attributes that method reads/writes set directly."""
     coord_cls = _get_coordinator_class()
     coord = object.__new__(coord_cls)
-    coord._nat_vent_plan = nat_vent_plan
-    coord._nat_vent_cutoff_reason_candidate = candidate
-    coord._nat_vent_cutoff_reason_candidate_since = candidate_since
-    coord._stabilize_nat_vent_cutoff_reason = types.MethodType(coord_cls._stabilize_nat_vent_cutoff_reason, coord)
+    coord.window_advice._plan = nat_vent_plan
+    coord.window_advice._cutoff_candidate = candidate
+    coord.window_advice._cutoff_candidate_since = candidate_since
     return coord
 
 
@@ -102,7 +100,7 @@ class TestBootstrap:
         coord = _make_coord(nat_vent_plan=None)
         raw = _plan("comfort_floor", _T0)
         with patch(_DT_PATCH_TARGET, return_value=_T0):
-            result = coord._stabilize_nat_vent_cutoff_reason(raw)
+            result = coord.window_advice._stabilize_cutoff_reason(raw)
         assert result is raw or result == raw
         assert result["nat_vent_cutoff_reason"] == "comfort_floor"
         assert result["nat_vent_cutoff"] == _T0
@@ -119,12 +117,12 @@ class TestUnchangedReason:
         new_cutoff = _T0 + timedelta(minutes=30)
         raw = _plan("outdoor_rise", new_cutoff, comfort_floor_crossing_time=_T0 + timedelta(minutes=5))
         with patch(_DT_PATCH_TARGET, return_value=_T0 + timedelta(minutes=30)):
-            result = coord._stabilize_nat_vent_cutoff_reason(raw)
+            result = coord.window_advice._stabilize_cutoff_reason(raw)
         assert result["nat_vent_cutoff_reason"] == "outdoor_rise"
         assert result["nat_vent_cutoff"] == new_cutoff
         # Candidate state cleared even though nothing was being tracked.
-        assert coord._nat_vent_cutoff_reason_candidate is None
-        assert coord._nat_vent_cutoff_reason_candidate_since is None
+        assert coord.window_advice._cutoff_candidate is None
+        assert coord.window_advice._cutoff_candidate_since is None
 
 
 class TestAppearDisappearNoSustainRequired:
@@ -134,22 +132,22 @@ class TestAppearDisappearNoSustainRequired:
         raw = _plan("outdoor_rise", _T0)
         # Called back-to-back with zero elapsed time — still accepted immediately.
         with patch(_DT_PATCH_TARGET, return_value=_T0):
-            result = coord._stabilize_nat_vent_cutoff_reason(raw)
+            result = coord.window_advice._stabilize_cutoff_reason(raw)
         assert result["nat_vent_cutoff_reason"] == "outdoor_rise"
         assert result["nat_vent_cutoff"] == _T0
-        assert coord._nat_vent_cutoff_reason_candidate is None
-        assert coord._nat_vent_cutoff_reason_candidate_since is None
+        assert coord.window_advice._cutoff_candidate is None
+        assert coord.window_advice._cutoff_candidate_since is None
 
     def test_reason_disappears_to_none_accepted_immediately(self):
         previous = _plan("comfort_floor", _T0)
         coord = _make_coord(nat_vent_plan=previous)
         raw = _plan(None, None)
         with patch(_DT_PATCH_TARGET, return_value=_T0):
-            result = coord._stabilize_nat_vent_cutoff_reason(raw)
+            result = coord.window_advice._stabilize_cutoff_reason(raw)
         assert result["nat_vent_cutoff_reason"] is None
         assert result["nat_vent_cutoff"] is None
-        assert coord._nat_vent_cutoff_reason_candidate is None
-        assert coord._nat_vent_cutoff_reason_candidate_since is None
+        assert coord.window_advice._cutoff_candidate is None
+        assert coord.window_advice._cutoff_candidate_since is None
 
 
 class TestKnifeEdgeFlipNotYetConfirmed:
@@ -187,7 +185,7 @@ class TestKnifeEdgeFlipNotYetConfirmed:
         # Called moments later — well under the 90s sustain window.
         later = _T0 + timedelta(seconds=5)
         with patch(_DT_PATCH_TARGET, return_value=later):
-            result = coord._stabilize_nat_vent_cutoff_reason(raw)
+            result = coord.window_advice._stabilize_cutoff_reason(raw)
 
         # Cutoff/reason/evening_open_time held at the OLD confirmed values, together.
         assert result["nat_vent_cutoff_reason"] == "comfort_floor"
@@ -201,8 +199,8 @@ class TestKnifeEdgeFlipNotYetConfirmed:
         assert result["any_nat_vent_window"] is False
 
         # Candidate state now tracks the not-yet-confirmed new reason.
-        assert coord._nat_vent_cutoff_reason_candidate == "outdoor_rise"
-        assert coord._nat_vent_cutoff_reason_candidate_since == later
+        assert coord.window_advice._cutoff_candidate == "outdoor_rise"
+        assert coord.window_advice._cutoff_candidate_since == later
 
     def test_flip_moments_later_prevents_stale_cutoff_fresh_reopen_inversion(self):
         """Issue #940 regression: previously, evening_open_time passed through fresh
@@ -226,7 +224,7 @@ class TestKnifeEdgeFlipNotYetConfirmed:
 
         later = _T0 + timedelta(seconds=5)
         with patch(_DT_PATCH_TARGET, return_value=later):
-            result = coord._stabilize_nat_vent_cutoff_reason(raw)
+            result = coord.window_advice._stabilize_cutoff_reason(raw)
 
         # Held cutoff and held evening_open_time must remain a coherent pair —
         # evening_open_time is never allowed to be <= the (held) nat_vent_cutoff.
@@ -258,7 +256,7 @@ class TestReasonHeldPendingDoesNotAffectOtherFields:
             now = _T0 + timedelta(seconds=10 * (i + 1))
             raw = _plan("outdoor_rise", _T0 + timedelta(hours=1), comfort_floor_crossing_time=crossing)
             with patch(_DT_PATCH_TARGET, return_value=now):
-                result = coord._stabilize_nat_vent_cutoff_reason(raw)
+                result = coord.window_advice._stabilize_cutoff_reason(raw)
             # Reason/cutoff still held at the original comfort_floor values...
             assert result["nat_vent_cutoff_reason"] == "comfort_floor"
             assert result["nat_vent_cutoff"] == _T0
@@ -301,7 +299,7 @@ class TestReproducedFlappingSequence:
         for now, reason in sequence:
             raw = _plan(reason, new_cutoff)
             with patch(_DT_PATCH_TARGET, return_value=now):
-                result = coord._stabilize_nat_vent_cutoff_reason(raw)
+                result = coord.window_advice._stabilize_cutoff_reason(raw)
             # The displayed/cached reason never changes from the original
             # comfort_floor value across the entire burst — no single candidate
             # (outdoor_rise) ever holds long enough to confirm before flipping
@@ -322,11 +320,11 @@ class TestReproducedFlappingSequence:
                 # Only the reason string is this method's guarantee on this tick.
                 assert result["nat_vent_cutoff"] == new_cutoff
                 expected_confirmed_cutoff = new_cutoff
-            # coord._nat_vent_plan is never reassigned by the method itself (the
-            # caller, _compute_and_cache_nat_vent_plan(), owns that) — simulate
+            # coord.window_advice.plan is never reassigned by the method itself (the
+            # caller, compute_plan(), owns that) — simulate
             # the caller's real behavior between cycles so previous_plan reflects
             # what would actually be cached (the stabilized result).
-            coord._nat_vent_plan = result
+            coord.window_advice._plan = result
 
 
 class TestGenuineSustainedChangeAccepted:
@@ -343,28 +341,28 @@ class TestGenuineSustainedChangeAccepted:
         t1 = _T0 + timedelta(seconds=5)
         raw1 = _plan("outdoor_rise", new_cutoff)
         with patch(_DT_PATCH_TARGET, return_value=t1):
-            result1 = coord._stabilize_nat_vent_cutoff_reason(raw1)
+            result1 = coord.window_advice._stabilize_cutoff_reason(raw1)
         assert result1["nat_vent_cutoff_reason"] == "comfort_floor"
-        coord._nat_vent_plan = result1
+        coord.window_advice._plan = result1
 
         # Second call: candidate held, still not confirmed (elapsed < sustain).
         t2 = t1 + timedelta(seconds=NAT_VENT_CUTOFF_REASON_SUSTAIN_S - 10)
         raw2 = _plan("outdoor_rise", new_cutoff)
         with patch(_DT_PATCH_TARGET, return_value=t2):
-            result2 = coord._stabilize_nat_vent_cutoff_reason(raw2)
+            result2 = coord.window_advice._stabilize_cutoff_reason(raw2)
         assert result2["nat_vent_cutoff_reason"] == "comfort_floor"
-        coord._nat_vent_plan = result2
+        coord.window_advice._plan = result2
 
         # Third call: elapsed since candidate first appeared (t1) now >= sustain window.
         t3 = t1 + timedelta(seconds=NAT_VENT_CUTOFF_REASON_SUSTAIN_S + 1)
         raw3 = _plan("outdoor_rise", new_cutoff)
         with patch(_DT_PATCH_TARGET, return_value=t3):
-            result3 = coord._stabilize_nat_vent_cutoff_reason(raw3)
+            result3 = coord.window_advice._stabilize_cutoff_reason(raw3)
         assert result3["nat_vent_cutoff_reason"] == "outdoor_rise"
         assert result3["nat_vent_cutoff"] == new_cutoff
         # Candidate state cleared once confirmed.
-        assert coord._nat_vent_cutoff_reason_candidate is None
-        assert coord._nat_vent_cutoff_reason_candidate_since is None
+        assert coord.window_advice._cutoff_candidate is None
+        assert coord.window_advice._cutoff_candidate_since is None
 
 
 class TestHeldPlanHoldsAlreadyReached_1231:
@@ -377,6 +375,6 @@ class TestHeldPlanHoldsAlreadyReached_1231:
         coord = _make_coord(nat_vent_plan=previous)
         raw = {**_plan("outdoor_rise", _T0 + timedelta(hours=1)), "nat_vent_cutoff_already_reached": True}
         with patch(_DT_PATCH_TARGET, return_value=_T0 + timedelta(seconds=5)):
-            result = coord._stabilize_nat_vent_cutoff_reason(raw)
+            result = coord.window_advice._stabilize_cutoff_reason(raw)
         assert result["nat_vent_cutoff"] == _T0 + timedelta(hours=3)  # held
         assert result["nat_vent_cutoff_already_reached"] is False  # held with it

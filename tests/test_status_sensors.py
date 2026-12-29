@@ -142,14 +142,6 @@ def _make_real_coordinator(
     coord._pre_cool_target = None
     coord.tou._phase = tou_phase_resolution
     coord.tou._active_period = tou_active_cost_resolution
-    # Issue #869: _compute_and_cache_nat_vent_plan() now routes through
-    # _stabilize_nat_vent_cutoff_reason(), which reads self._nat_vent_plan (and the
-    # two candidate-tracking attrs) unconditionally — this bare instance bypasses
-    # ClimateAdvisorCoordinator.__init__(), so these must be seeded here the same
-    # way __init__ seeds them, or the very first call blows up with AttributeError.
-    coord._nat_vent_plan = None
-    coord._nat_vent_cutoff_reason_candidate = None
-    coord._nat_vent_cutoff_reason_candidate_since = None
     coord.config = {}
     coord._compute_automation_status = types.MethodType(ClimateAdvisorCoordinator._compute_automation_status, coord)
     coord._compute_next_automation_action = types.MethodType(
@@ -892,7 +884,7 @@ def _compute_next_automation_action_with_forecast(
     don't need it.
 
     Issue #817: production now derives the WARM/MILD-day forecast events
-    (self._nat_vent_plan) once per cycle via _compute_and_cache_nat_vent_plan(),
+    (window_advice.plan) once per cycle via compute_plan(),
     called right after self._last_predicted_indoor is (re)built — not on demand
     inside _compute_next_automation_action() itself anymore. Calling the real
     method here (rather than hand-building a nat_vent_plan dict) keeps this test
@@ -926,7 +918,7 @@ def _compute_next_automation_action_with_forecast(
         patch.object(_coord_mod.dt_util, "now", return_value=now_dt),
         patch.object(_coord_mod.dt_util, "as_local", side_effect=lambda x: x),
     ):
-        coord._compute_and_cache_nat_vent_plan()
+        coord.window_advice.compute_plan()
         return coord._compute_next_automation_action(c)
 
 
@@ -1097,7 +1089,7 @@ class TestHotDayNextActionWindowPairOrdering:
         coord.config = {"comfort_cool": 75.0, "temp_unit": "fahrenheit"}
         # Same incident shape as the briefing fix: dynamic close resolves to 18:00,
         # no dynamic reopen crossing exists past it.
-        coord._nat_vent_plan = {
+        coord.window_advice._plan = {
             "nat_vent_cutoff": datetime(2026, 7, 10, 18, 0),
             "evening_open_time": None,
         }
@@ -1142,7 +1134,7 @@ class TestHotDayNextActionWindowPairOrdering:
         coord = _make_real_coordinator(True, ae)
         coord._compute_next_action = types.MethodType(ClimateAdvisorCoordinator._compute_next_action, coord)
         coord.config = {"comfort_cool": 75.0, "temp_unit": "fahrenheit"}
-        coord._nat_vent_plan = {
+        coord.window_advice._plan = {
             "nat_vent_cutoff": datetime(2026, 7, 10, 19, 0),
             "nat_vent_cutoff_already_reached": True,
             "evening_open_time": None,
@@ -1185,7 +1177,7 @@ class TestHotDayNextActionWindowPairOrdering:
         coord = _make_real_coordinator(True, ae)
         coord._compute_next_action = types.MethodType(ClimateAdvisorCoordinator._compute_next_action, coord)
         coord.config = {"comfort_cool": 75.0, "temp_unit": "fahrenheit"}
-        coord._nat_vent_plan = {
+        coord.window_advice._plan = {
             "nat_vent_cutoff": None,
             "evening_open_time": datetime(2026, 7, 10, 19, 0),
         }
@@ -1518,10 +1510,10 @@ class TestWarmDayForecastEventCandidates:
         """Issue #849: the evening_open_time-driven (renamed from recovery_time by
         Issue #876) "Reopen windows — outdoor helping again" candidate was removed
         for the same reason as the close-windows candidate above — CA cannot reopen
-        windows itself. self._nat_vent_plan is set directly with a future
+        windows itself. window_advice.plan is set directly with a future
         evening_open_time (the field compute_nat_vent_plan() populates per
         nat_vent_plan.py's docstring: "first timestamp after cutoff where outdoor <
-        indoor again") rather than routed through _compute_and_cache_nat_vent_plan(),
+        indoor again") rather than routed through compute_plan(),
         which would recompute a fresh plan from forecast curves and could obscure
         whether the candidate is gone or just never triggered — this proves the
         candidate is gone even when evening_open_time is unambiguously present and
@@ -1532,7 +1524,7 @@ class TestWarmDayForecastEventCandidates:
         coord = _make_real_coordinator(True, ae)
         coord.config = {"primary_engine": "v3", "comfort_cool": 100.0}
         coord._current_classification = c
-        coord._nat_vent_plan = {
+        coord.window_advice._plan = {
             "nat_vent_cutoff": None,
             "nat_vent_cutoff_reason": None,
             "comfort_floor_crossing_time": None,
@@ -1564,10 +1556,10 @@ class TestWarmDayForecastEventCandidates:
 
     def test_nat_vent_plan_reflects_latest_classification_not_stale_one(self):
         """Issue #817 edge case: a classification change landing mid-cycle must not
-        leave self._nat_vent_plan built from a stale classification. Simulates two
+        leave window_advice.plan built from a stale classification. Simulates two
         consecutive cycles — a MILD day (no ceiling breach candidate at these temps)
         followed by a re-classification to WARM with a lower comfort_cool — and
-        asserts the second cycle's _compute_and_cache_nat_vent_plan() call produces a
+        asserts the second cycle's compute_plan() call produces a
         plan reflecting the NEW classification's window_open_time/comfort_cool, not
         anything cached from the first."""
         from custom_components.climate_advisor import coordinator as _coord_mod
@@ -1590,17 +1582,17 @@ class TestWarmDayForecastEventCandidates:
             c_mild = _make_classification(day_type="mild", hvac_mode="off", windows_recommended=True)
             coord.config = {"primary_engine": "v3", "comfort_cool": 100.0}
             coord._current_classification = c_mild
-            coord._compute_and_cache_nat_vent_plan()
-            assert coord._nat_vent_plan["ceiling_breach_time"] is None
+            coord.window_advice.compute_plan()
+            assert coord.window_advice.plan["ceiling_breach_time"] is None
 
             # Cycle 2: re-classified to WARM with a lower comfort_cool that IS crossed
             # by the same indoor curve — the cached plan must update to match.
             c_warm = _make_classification(day_type="warm", hvac_mode="off", windows_recommended=True)
             coord.config = {"primary_engine": "v3", "comfort_cool": 75.0}
             coord._current_classification = c_warm
-            coord._compute_and_cache_nat_vent_plan()
-            assert coord._nat_vent_plan["ceiling_breach_time"] is not None
-            assert coord._nat_vent_plan["ceiling_breach_time"].hour == 15  # indoor 76 > comfort_cool 75
+            coord.window_advice.compute_plan()
+            assert coord.window_advice.plan["ceiling_breach_time"] is not None
+            assert coord.window_advice.plan["ceiling_breach_time"].hour == 15  # indoor 76 > comfort_cool 75
 
 
 # ---------------------------------------------------------------------------

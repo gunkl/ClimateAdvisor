@@ -5,7 +5,7 @@ later. It changes nothing the occupant sees or feels: no decision, setpoint, Sta
 any error here is caught by the coordinator and only logged. The Status chart keeps drawing v3.
 
 This module holds no state and touches no Home Assistant objects, so every function is safe to run on an executor
-thread. The coordinator (``_v4_*`` methods) owns scheduling, the persisted model and the archive; the lane-A engine
+thread. The zone part ``v4_live.V4Live`` owns scheduling, the persisted model and the archive; the lane-A engine
 (``predictor_v4``) is imported lazily through ``_predictor()`` so a missing or broken engine disables the shadow
 instead of breaking setup.
 

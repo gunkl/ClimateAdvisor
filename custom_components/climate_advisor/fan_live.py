@@ -88,11 +88,11 @@ class FanHost(ZoneHost):
 
     def record_promise_reading(self) -> None:
         """Take a reading for the promise check (evidence only)."""
-        self._c._record_promise_reading()
+        self._c.watch.record_reading()
 
     def observe_command(self, domain: str, service: str, data: dict[str, Any], source: str) -> None:
         """Tell the promise check about a command that does not go through the engine."""
-        self._c._promise_observe_command(domain, service, data, source)
+        self._c.watch.observe_command(domain, service, data, source)
 
     def reassert_setpoint(self, reason: str) -> Coroutine[Any, Any, None]:
         """Send today's plan to the thermostat again."""

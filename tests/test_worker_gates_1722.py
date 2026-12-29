@@ -38,30 +38,30 @@ def test_v4_fit_does_not_start_once_ha_is_stopping(fake: FakePredictor, monkeypa
     spy = _spy(monkeypatch, v4_fit=_model_result(coord), v4_night_replay=_record())
     coord._ha_stopping = True  # what EVENT_HOMEASSISTANT_STOP sets (``_async_homeassistant_stop``)
     with scheduler.installed():
-        assert coord._v4_start_fit("nightly") is False
+        assert coord.v4.start_fit("nightly") is False
         scheduler.advance_by(0)
-    assert spy.calls == [] and coord._v4_fit_running is False and getattr(coord, "_v4_fit_task", None) is None
+    assert spy.calls == [] and coord.v4.fit_running is False and coord.v4._fit_task is None
     coord._ha_stopping = False  # control: the same call starts a worker when HA is running
     with scheduler.installed():
-        assert coord._v4_start_fit("nightly") is True
+        assert coord.v4.start_fit("nightly") is True
         scheduler.advance_by(0)
     assert spy.jobs[0] == "v4_fit"
 
 
 def test_night_replay_does_not_start_once_ha_is_stopping(fake: FakePredictor, monkeypatch: pytest.MonkeyPatch) -> None:
     coord, _hass, scheduler = _build()
-    coord._v4_store.v4_model = _fake_model_dict(coord)
+    coord.v4.store.v4_model = _fake_model_dict(coord)
     _seed_cycle_inputs(coord, scheduler)
     spy = _spy(monkeypatch, v4_night_replay=_record())
     coord._ha_stopping = True
 
     async def scenario() -> None:
         coord._spawn = lambda coro, background=False: asyncio.ensure_future(coro)
-        assert coord._v4_start_night_replay("night_replay") is False
-        assert coord._v4_night_replay_running is False and coord._v4_night_replay_task_handle is None
+        assert coord.v4._start_night_replay("night_replay") is False
+        assert coord.v4._night_replay_running is False and coord.v4._night_replay_handle is None
         coord._ha_stopping = False  # control
-        assert coord._v4_start_night_replay("night_replay") is True
-        await asyncio.wait_for(coord._v4_night_replay_task_handle, 5)
+        assert coord.v4._start_night_replay("night_replay") is True
+        await asyncio.wait_for(coord.v4._night_replay_handle, 5)
 
     with scheduler.installed():
         run_coro(scenario())

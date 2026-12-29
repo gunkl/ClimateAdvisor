@@ -238,7 +238,7 @@ class SourceLearningLive(ZonePart):
         view = self.host.engine._source_views(router).get(router.second)
         if view is None or not view.hvac_modes or not view.available:
             # unknown while the thermostat is unavailable: keep the modes the stored model was fitted on (as the main
-            # source's ``_v4_equipment_modes``), so a heat-only second source does not fall to "low" for a night
+            # source's ``V4Live._equipment_modes``), so a heat-only second source does not fall to "low" for a night
             model = self._model()
             fit = model.get("fit") if isinstance(model, dict) else None
             stored = fit.get("served_modes") if isinstance(fit, dict) else None

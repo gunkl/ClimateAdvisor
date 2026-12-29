@@ -1317,7 +1317,7 @@ def check_assertion(
     # a behavior decision — see module docstring) so it never appears in the decisions
     # list. This is a negative GUARANTEE assertion, same shape as override_not_detected
     # above: scan event_log directly for the absence of the named incident_class. Used to
-    # prove _detect_and_emit_incidents() does NOT fire a false-positive comfort incident
+    # prove watch.detect_incidents() does NOT fire a false-positive comfort incident
     # when indoor temp is within the currently-ACTIVE band (e.g. the sleep band) even
     # though it would be outside the static daytime comfort_heat/comfort_cool band — the
     # exact false positive Issue #481 fixes. Scans the whole event_log unconditionally

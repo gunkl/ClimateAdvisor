@@ -394,7 +394,7 @@ class FakeHassPromiseSource:
         """Record the engine's ``_mode_change_reason`` and the automation state for every command, at send time.
 
         Same values production journals as ``Command.cause`` / ``Command.automation_enabled``
-        (``coordinator._promise_observe_command``, which runs in the same hook, before the command goes out).
+        (``coordinator.watch.observe_command``, which runs in the same hook, before the command goes out).
         Read-only: the original observer still runs first and nothing is sent or changed here.
 
         Issue #1717 (test-infrastructure change, rule-8 justification): the automation state used to be read at
@@ -531,7 +531,7 @@ class FakeHassPromiseSource:
             contacts_open=contacts_open,
             automation_enabled=self._automation_enabled(),
             occupancy=self._occupancy(),
-            # Issue #1544: as production's reading (``_promise_reading_now``): the families the zone serves.
+            # Issue #1544: as production's reading (``watch._reading_now``): the families the zone serves.
             serves_heat=self._serves("heat"),
             serves_cool=self._serves("cool"),
             tou_peak_adjusted=self._tou_peak_adjusted(),
@@ -539,9 +539,9 @@ class FakeHassPromiseSource:
 
     def _tou_peak_adjusted(self) -> bool | None:
         """Issue #1984: a "Lower" high-cost period lowers the band now, as production's reading takes it
-        (``coordinator._promise_tou_peak_adjusted``); None without a coordinator."""
+        (``coordinator.watch.peak_adjusted``); None without a coordinator."""
         coord = self._s.coordinator
-        fn = getattr(coord, "_promise_tou_peak_adjusted", None) if coord is not None else None
+        fn = getattr(getattr(coord, "watch", None), "peak_adjusted", None)
         if not callable(fn):
             return None
         try:

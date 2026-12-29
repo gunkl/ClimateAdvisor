@@ -73,10 +73,10 @@ async def _process_job(self, job: str, payload_fn: Callable[[], dict], timeout_s
 
 | Symbol | Caller(s) | Purpose |
 |---|---|---|
-| `coordinator._process_job()` | `_v4_run_fit`, `_v4_run_display_fit`, `_v4_run_night_replay`, `CycleRecordingLive._refit`, `EmitterLive._run_fit` | Builds the payload in the executor, runs the worker, returns the result. Call it inside `log_capture.zone_scope` so relayed log lines carry the zone. |
+| `coordinator._process_job()` | `V4Live._run_fit`, `V4Live._run_display_fit`, `V4Live._run_night_replay`, `CycleRecordingLive._refit`, `EmitterLive._run_fit` | Builds the payload in the executor, runs the worker, returns the result. Call it inside `log_capture.zone_scope` so relayed log lines carry the zone. |
 | `process_offload.async_run_job()` | `_process_job` | Spawn, pipe, wait with a timeout, relay logs, decode. |
 | `process_offload.run_job()` | the child, `_thread_run` | Resolve the job from `JOBS` and call it. Looks the function up by attribute at call time, so monkeypatches work in thread mode. |
-| `coordinator._v4_cancel_fit()` | unload, HA stop | Cancels the fit task and the night-replay task (its handle is kept); cancelling kills the worker. |
+| `coordinator.v4.cancel_fit()` | unload, HA stop | Cancels the fit task and the night-replay task (its handle is kept); cancelling kills the worker. |
 | `CycleRecordingLive.cancel_refit()` | unload, HA stop | Cancels a running cycle refit, so the stop-time save is not blocked on the cycle lock. |
 
 ## Job allowlist
@@ -85,9 +85,9 @@ async def _process_job(self, job: str, payload_fn: Callable[[], dict], timeout_s
 
 | Job | Function | Payload builder (runs in the executor) | Timeout constant | Coordinator call site |
 |---|---|---|---|---|
-| `v4_fit` | `v4_shadow.run_fit_job` | `v4_shadow.fit_job_payload` | `WORKER_TIMEOUT_V4_FIT_S` (900 s) | `_v4_run_fit` |
-| `v4_display_fit` | `v4_shadow.run_display_fit_job` | `v4_shadow.display_fit_job_payload` | `WORKER_TIMEOUT_V4_DISPLAY_FIT_S` (600 s) | `_v4_run_display_fit` |
-| `v4_night_replay` | `night_replay.run_nightly_job` | `night_replay.nightly_job_payload` | `WORKER_TIMEOUT_V4_NIGHT_REPLAY_S` (1800 s) | `_v4_run_night_replay` |
+| `v4_fit` | `v4_shadow.run_fit_job` | `v4_shadow.fit_job_payload` | `WORKER_TIMEOUT_V4_FIT_S` (900 s) | `V4Live._run_fit` |
+| `v4_display_fit` | `v4_shadow.run_display_fit_job` | `v4_shadow.display_fit_job_payload` | `WORKER_TIMEOUT_V4_DISPLAY_FIT_S` (600 s) | `V4Live._run_display_fit` |
+| `v4_night_replay` | `night_replay.run_nightly_job` | `night_replay.nightly_job_payload` | `WORKER_TIMEOUT_V4_NIGHT_REPLAY_S` (1800 s) | `V4Live._run_night_replay` |
 | `cycle_refit` | `cycle_model.refit_job` | `cycle_model.refit_job_payload` | `WORKER_TIMEOUT_CYCLE_REFIT_S` (600 s) | `CycleRecordingLive._refit` |
 | `emitter_fit` | `emitter_shadow.run_fit_job` | `emitter_shadow.fit_job_payload` | `WORKER_TIMEOUT_EMITTER_FIT_S` (900 s) | `EmitterLive._run_fit` |
 
@@ -159,7 +159,7 @@ If the process cannot be spawned (`OSError`), `async_run_job` logs one WARNING (
 4. Every result is applied by the coordinator, after the job returns and after the `_shut_down` check.
 5. A failed, killed or timed-out worker never replaces a model or rates: the caller's existing failure handling keeps the previous ones.
 6. At most one worker per job kind runs at a time, across all zones: the v4 jobs and the emitter fit hold the domain-wide v4 fit lock; the cycle refit holds the domain-wide cycle-refit worker lock (`CycleRecordingLive._worker_lock`, key `_FIT_LOCK_KEY` in `hass.data`), taken inside the zone's cycle lock and held only while the worker runs.
-6a. No worker starts once Home Assistant is stopping (`_ha_stopping`): `_v4_start_fit`, `_v4_start_night_replay`, `CycleRecordingLive._spawn_refit` and the refit step of `CycleRecordingLive._process` check it.
+6a. No worker starts once Home Assistant is stopping (`_ha_stopping`): `V4Live.start_fit`, `V4Live._start_night_replay`, `CycleRecordingLive._spawn_refit` and the refit step of `CycleRecordingLive._process` check it.
 7. A worker never outlives its task: cancel and timeout kill and reap it.
 8. Payload building (row windowing, forecast-archive reads, JSON encoding) and result decoding run in the executor, never on the event loop.
 
@@ -170,7 +170,7 @@ If the process cannot be spawned (`OSError`), `async_run_job` logs one WARNING (
 3. Add the name to `JOBS` in `process_offload.py`.
 4. Add a `WORKER_TIMEOUT_*` constant to `const.py`, about five times the longest measured time on a Pi.
 5. Call it from the coordinator with `await self._process_job("my_job", functools.partial(my_job_payload, ...), WORKER_TIMEOUT_...)`, inside `log_capture.zone_scope`, under the lock that serialises the work. Apply the result in the coordinator. Let `ProcessJobError` reach the site's existing failure handler.
-6. Cancel it on unload: keep the task handle and cancel it from `_v4_cancel_fit` or an equivalent.
+6. Cancel it on unload: keep the task handle and cancel it from `V4Live.cancel_fit` or an equivalent.
 7. Classify any new executor callable in `tests/test_executor_job_registry_1728.py`. Add the function name to `_HEAVY_FIT_FUNCS` in `tests/test_executor_offload.py` if a direct in-process call would be a mistake, add the module to the import-closure test, and add a wiring test (see `tests/test_process_offload_wiring_1722.py`) and a job test (see `tests/test_offload_jobs_1722.py`).
 8. Update this brief's job table and the [HA Boundary Exceptions §4](HA-BOUNDARY-EXCEPTIONS.md#4-worker-processes-for-long-pure-python-jobs-issue-1722) scope list.
 

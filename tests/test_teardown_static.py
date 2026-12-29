@@ -247,7 +247,7 @@ _BARE_TASK_RATCHET = {
     ("fan_live.py", "on_grace_ended"): 1,
     ("coordinator.py", "_on_startup_coalesce_timer"): 1,
     ("coordinator.py", "_schedule_retry"): 1,
-    ("coordinator.py", "_update_comfort_stall"): 2,
+    ("comfort_stall_live.py", "check"): 2,
     ("time_of_use_live.py", "_tou_av_window_start"): 1,
 }
 

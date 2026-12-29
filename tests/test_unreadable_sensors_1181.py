@@ -521,7 +521,7 @@ def _both_judges(coord) -> tuple[bool, bool | None]:
     """(enforcer says sealed, P9 reading says contacts_open)."""
     with patch.object(coordinator_module.dt_util, "utcnow", return_value=_NOW):
         sealed = house_is_sealed(coord.whf_safety.snapshot().sensors)
-        contacts_open = coord._promise_reading_now(_NOW).contacts_open
+        contacts_open = coord.watch._reading_now(_NOW).contacts_open
     return sealed, contacts_open
 
 

@@ -72,6 +72,7 @@ def _make_coord_stub():
     coord._executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
     coord.async_load_investigation_reports = AsyncMock()  # Issue #1415: restore awaits the per-zone loader
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
+    coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
 
     coord.last_update_error = None
@@ -98,6 +99,7 @@ def _make_restore_coord_stub(persisted_state: dict):
     coord._executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
     coord.async_load_investigation_reports = AsyncMock()  # Issue #1415: restore awaits the per-zone loader
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
+    coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
 
     coord.config = {"climate_entity": "climate.thermostat"}
@@ -106,7 +108,7 @@ def _make_restore_coord_stub(persisted_state: dict):
     coord.learning.load_state = MagicMock()
     coord.claude_client = None
 
-    coord._rejection_log = {}
+    coord.observations._rejection_log = {}
     coord._state_persistence = MagicMock()
     coord._state_persistence.load = MagicMock(return_value=persisted_state)
     coord._event_log = []
@@ -254,13 +256,13 @@ class TestBuildStateDictIncludesHealthFields:
         coord._occupancy_away_since = None
         coord.claude_client = None
         coord._pred_archive = {}
-        coord._passive_k_backfilled = False
+        coord.history_fits._passive_k_backfilled = False
         coord._vent_k_backfilled = False
-        coord._passive_k_backfill_v2 = False
+        coord.history_fits._passive_k_backfill_v2 = False
         coord._vent_k_backfill_v2 = False
-        coord._solar_phase_backfill = False
-        coord._solar_phase_ac_backfill = False
-        coord._last_solar_phase_fit_date = None
+        coord.history_fits._solar_phase_backfill = False
+        coord.history_fits._solar_phase_ac_backfill = False
+        coord.history_fits._last_solar_phase_fit_date = None
         coord._event_log = []
 
         coord._build_state_dict = types.MethodType(ClimateAdvisorCoordinator._build_state_dict, coord)

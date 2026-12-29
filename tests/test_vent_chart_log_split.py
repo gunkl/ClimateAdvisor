@@ -2,8 +2,8 @@
 
 Covers:
   6. _extract_ventilated_windows filters by fan_state
-  7. _run_vent_window_chart_log_fit routes through the shared _vent_endpoint_estimate
-  8. _run_vent_fan_chart_log_fit routes through the shared _vent_endpoint_estimate
+  7. fit_windows routes through the shared vent_endpoint_estimate
+  8. fit_fan routes through the shared vent_endpoint_estimate
   9. OLS commit path (_commit_event_from_dict) routes vent_window_decay and
      vent_fan_decay to their own cache fields (k_vent_window / k_vent_fan) separately
   10. The shared 2-param solar-separation logic (compute_k_env_solar) applies to both
@@ -12,9 +12,9 @@ Covers:
 NOTE on items 7/8: this phase (Part 1 Step 1 of the combined #587+Defect-A/B plan)
 deliberately does NOT implement Defect A (the RK4/bisection endpoint-estimator fix) —
 the old closed-form t_out_avg/ratio/math.log formula stays in place inside the shared
-_vent_endpoint_estimate() for now. So these two tests verify the *structural* claim
+vent_endpoint_estimate() for now. So these two tests verify the *structural* claim
 that's actually true in this phase — that both split call sites route through the one
-shared _vent_endpoint_estimate() body (proving the #587 refactor didn't fork behavior)
+shared vent_endpoint_estimate() body (proving the #587 refactor didn't fork behavior)
 and produce distinctly-tagged commits — rather than the plan's literal "uses the
 RK4-fixed estimator" wording, which is Phase 2 (Defect A) work landing later.
 """
@@ -36,7 +36,9 @@ if "homeassistant" not in sys.modules:
     _install_ha_stubs()
 
 from custom_components.climate_advisor import coordinator as _coord_mod  # noqa: E402
+from custom_components.climate_advisor.history_fits import vent_endpoint_estimate, ventilation_row_states  # noqa: E402
 from custom_components.climate_advisor.learning import LearningEngine  # noqa: E402
+from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402
 
 ClimateAdvisorCoordinator = _coord_mod.ClimateAdvisorCoordinator
 
@@ -95,22 +97,6 @@ def _make_coord_with_chart_log(entries: list[dict]):
     coord.learning = MagicMock()
     coord.learning.record_thermal_observation = MagicMock()
 
-    import types
-
-    # _is_solar_hour is a @staticmethod — assign directly (no self-binding needed).
-    coord._is_solar_hour = ClimateAdvisorCoordinator._is_solar_hour
-
-    for method_name in (
-        "_extract_ventilated_windows",
-        "_vent_endpoint_estimate",
-        "_run_vent_window_chart_log_fit",
-        "_run_vent_fan_chart_log_fit",
-        "_run_vent_chart_log_fit_impl",
-        "_select_estimator",
-    ):
-        method = getattr(ClimateAdvisorCoordinator, method_name)
-        setattr(coord, method_name, types.MethodType(method, coord))
-
     return coord
 
 
@@ -162,9 +148,9 @@ class TestExtractVentilatedWindowsFanFilter:
         coord = _make_coord_with_chart_log(entries)
 
         dt_mock = _make_dt_mock(datetime(2026, 1, 3, 12, 0, 0, tzinfo=UTC))
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            fan_off_windows = coord._extract_ventilated_windows(entries, days=30, fan_state=False)
-            fan_on_windows = coord._extract_ventilated_windows(entries, days=30, fan_state=True)
+        with patch_zone_clock(dt_mock):
+            fan_off_windows = coord.history_fits._extract_ventilated_windows(entries, days=30, fan_state=False)
+            fan_on_windows = coord.history_fits._extract_ventilated_windows(entries, days=30, fan_state=True)
 
         assert len(fan_off_windows) == 1, f"expected exactly the fan-off window, got {len(fan_off_windows)}"
         assert len(fan_on_windows) == 1, f"expected exactly the fan-on window, got {len(fan_on_windows)}"
@@ -179,7 +165,7 @@ class TestExtractVentilatedWindowsFanFilter:
 
 class TestVentChartLogFitSharedEstimator:
     def test_vent_window_chart_log_fit_uses_shared_endpoint_estimator(self):
-        """_run_vent_window_chart_log_fit commits via the shared _vent_endpoint_estimate,
+        """fit_windows commits via the shared vent_endpoint_estimate,
         tagged hvac_mode="vent_window" (fan_state=False, current — not yet RK4-fixed — formula).
         """
         entries = _make_vent_chart_log_entries(
@@ -192,8 +178,8 @@ class TestVentChartLogFitSharedEstimator:
         coord = _make_coord_with_chart_log(entries)
 
         dt_mock = _make_dt_mock(datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC))
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._run_vent_window_chart_log_fit(backfill=True)
+        with patch_zone_clock(dt_mock):
+            coord.history_fits.fit_windows(backfill=True)
 
         assert coord.learning.record_thermal_observation.called, "expected a committed observation"
         committed = coord.learning.record_thermal_observation.call_args[0][0]
@@ -202,7 +188,7 @@ class TestVentChartLogFitSharedEstimator:
         assert committed["k_passive"] < 0, "cooling window should yield a negative k"
 
     def test_vent_fan_chart_log_fit_uses_shared_endpoint_estimator(self):
-        """_run_vent_fan_chart_log_fit commits via the SAME shared _vent_endpoint_estimate
+        """fit_fan commits via the SAME shared vent_endpoint_estimate
         body (fan_state=True), tagged hvac_mode="vent_fan" — proving the split didn't fork
         the estimator function itself.
         """
@@ -216,8 +202,8 @@ class TestVentChartLogFitSharedEstimator:
         coord = _make_coord_with_chart_log(entries)
 
         dt_mock = _make_dt_mock(datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC))
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._run_vent_fan_chart_log_fit(backfill=True)
+        with patch_zone_clock(dt_mock):
+            coord.history_fits.fit_fan(backfill=True)
 
         assert coord.learning.record_thermal_observation.called, "expected a committed observation"
         committed = coord.learning.record_thermal_observation.call_args[0][0]
@@ -226,7 +212,7 @@ class TestVentChartLogFitSharedEstimator:
         assert committed["k_passive"] < 0
 
     def test_vent_window_and_vent_fan_share_identical_estimator_output_for_same_window(self):
-        """Direct proof of test 5's shared-helper claim: _vent_endpoint_estimate produces
+        """Direct proof of test 5's shared-helper claim: vent_endpoint_estimate produces
         identical output regardless of which fan-state window list feeds it — the endpoint
         math doesn't care why the window is a decay window.
         """
@@ -244,12 +230,11 @@ class TestVentChartLogFitSharedEstimator:
             k_passive=-0.07,
             fan=True,
         )
-        coord = _make_coord_with_chart_log([])
 
-        result_a = coord._vent_endpoint_estimate(
+        result_a = vent_endpoint_estimate(
             [{"ts": e["ts"], "indoor": e["indoor"], "outdoor": e["outdoor"]} for e in entries_a]
         )
-        result_b = coord._vent_endpoint_estimate(
+        result_b = vent_endpoint_estimate(
             [{"ts": e["ts"], "indoor": e["indoor"], "outdoor": e["outdoor"]} for e in entries_b]
         )
         assert result_a is not None and result_b is not None
@@ -409,7 +394,7 @@ CLOSED = {"windows_open": False, "fan": False, "fan_running": False, "nat_vent_a
 
 class TestVentilationRowStates1505:
     def test_paused_session_is_neither_and_legacy_rows_fall_back(self):
-        states = _coord_mod._ventilation_row_states(
+        states = ventilation_row_states(
             [
                 {"ts": "2026-01-01T00:00:00+00:00", **PAUSED},
                 {"ts": "2026-01-01T00:15:00+00:00", "windows_open": True, "fan": True},  # pre-#331: no fan_running
@@ -423,7 +408,7 @@ class TestVentilationRowStates1505:
 
     def test_settle_after_fan_stop_and_after_windows_close(self):
         rows = _rows([(1, FAN), (3, WIN), (1, CLOSED)])
-        states = _coord_mod._ventilation_row_states(rows)
+        states = ventilation_row_states(rows)
         t = [datetime.fromisoformat(r["ts"]) for r in rows]
         stop = t[3]  # last fan row
         for ts, st in zip(t, states, strict=True):
@@ -439,17 +424,13 @@ class TestVentilationRowStates1505:
 
 class TestExtractorsUseRowStates1505:
     def _coord(self, rows):
-        coord = _make_coord_with_chart_log(rows)
-        import types
-
-        coord._extract_passive_windows = types.MethodType(ClimateAdvisorCoordinator._extract_passive_windows, coord)
-        return coord
+        return _make_coord_with_chart_log(rows)
 
     def test_windows_only_starts_after_the_fan_settle_time(self):
         rows = _rows([(2, FAN), (5, WIN)])
         coord = self._coord(rows)
-        with patch.object(_coord_mod, "dt_util", _make_dt_mock(datetime(2026, 1, 1, 12, tzinfo=UTC))):
-            wins = coord._extract_ventilated_windows(rows, days=30, fan_state=False)
+        with patch_zone_clock(_make_dt_mock(datetime(2026, 1, 1, 12, tzinfo=UTC))):
+            wins = coord.history_fits._extract_ventilated_windows(rows, days=30, fan_state=False)
         assert len(wins) == 1
         first = datetime.fromisoformat(wins[0][0]["ts"])
         last_fan = datetime.fromisoformat(rows[7]["ts"])
@@ -458,9 +439,9 @@ class TestExtractorsUseRowStates1505:
     def test_paused_rows_split_the_fan_stretch_and_are_not_windows_only(self):
         rows = _rows([(3, FAN), (0.5, PAUSED), (3, FAN)])
         coord = self._coord(rows)
-        with patch.object(_coord_mod, "dt_util", _make_dt_mock(datetime(2026, 1, 1, 12, tzinfo=UTC))):
-            fan_w = coord._extract_ventilated_windows(rows, days=30, fan_state=True)
-            win_w = coord._extract_ventilated_windows(rows, days=30, fan_state=False)
+        with patch_zone_clock(_make_dt_mock(datetime(2026, 1, 1, 12, tzinfo=UTC))):
+            fan_w = coord.history_fits._extract_ventilated_windows(rows, days=30, fan_state=True)
+            win_w = coord.history_fits._extract_ventilated_windows(rows, days=30, fan_state=False)
         assert len(fan_w) == 2  # was one window spanning the pause (legacy ``fan`` stays True while paused)
         assert all(r["ts"] not in {x["ts"] for x in rows[12:14]} for w in fan_w for r in w)
         assert win_w == []
@@ -468,8 +449,8 @@ class TestExtractorsUseRowStates1505:
     def test_passive_waits_after_the_windows_close(self):
         rows = _rows([(1, WIN), (6, CLOSED)])
         coord = self._coord(rows)
-        with patch.object(_coord_mod, "dt_util", _make_dt_mock(datetime(2026, 1, 1, 12, tzinfo=UTC))):
-            wins = coord._extract_passive_windows(rows, days=30)
+        with patch_zone_clock(_make_dt_mock(datetime(2026, 1, 1, 12, tzinfo=UTC))):
+            wins = coord.history_fits._extract_passive_windows(rows, days=30)
         assert wins, "a settled closed-up stretch is still learned from"
         first = datetime.fromisoformat(wins[0][0]["ts"])
         close = datetime.fromisoformat(rows[4]["ts"])
@@ -478,8 +459,8 @@ class TestExtractorsUseRowStates1505:
     def test_live_fit_fits_every_recent_window_once(self):
         rows = _rows([(3, FAN), (0.5, PAUSED), (3, FAN)])
         coord = self._coord(rows)
-        with patch.object(_coord_mod, "dt_util", _make_dt_mock(datetime(2026, 1, 1, 7, tzinfo=UTC))):
-            coord._run_vent_fan_chart_log_fit(backfill=False)
+        with patch_zone_clock(_make_dt_mock(datetime(2026, 1, 1, 7, tzinfo=UTC))):
+            coord.history_fits.fit_fan(backfill=False)
         assert coord.learning.record_thermal_observation.call_count == 2
 
 

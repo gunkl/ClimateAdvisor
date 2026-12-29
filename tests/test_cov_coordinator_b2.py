@@ -27,12 +27,12 @@ from custom_components.climate_advisor.const import (
     THERMAL_ROLLING_MAX_WINDOW_MINUTES,
     THERMAL_SOLAR_MIN_SAMPLES,
 )
+from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402
 from tests.test_thermal_observations import _FAKE_NOW, _make_dt_mock, _make_obs_coord
 
 ClimateAdvisorCoordinator = _coord_mod.ClimateAdvisorCoordinator
-_LOG = "custom_components.climate_advisor.coordinator"
+_LOG = "custom_components.climate_advisor"
 _PART_LOG = "custom_components.climate_advisor.cycle_recording_live"
-_DT = "custom_components.climate_advisor.coordinator.dt_util"
 
 
 def _sample(ts, indoor, outdoor=55.0, elapsed=0.0):
@@ -67,121 +67,121 @@ def _closing_spawn(coord):
 
 
 # ---------------------------------------------------------------------------
-# _sample_all_observations
+# observations.sample
 # ---------------------------------------------------------------------------
 
 
 class TestSamplerGuards:
     def test_learning_off_starts_nothing(self):
         coord = _make_obs_coord(learning_enabled=False)
-        with patch(_DT, _make_dt_mock()):
-            coord._sample_all_observations()
-        assert coord._pending_observations == {}
+        with patch_zone_clock(_make_dt_mock()):
+            coord.observations.sample()
+        assert coord.observations._pending == {}
 
     def test_no_learning_engine_starts_nothing(self):
         coord = _make_obs_coord()
         del coord.learning
-        with patch(_DT, _make_dt_mock()):
-            coord._sample_all_observations()
-        assert coord._pending_observations == {}
+        with patch_zone_clock(_make_dt_mock()):
+            coord.observations.sample()
+        assert coord.observations._pending == {}
 
     def test_non_monitoring_observation_is_left_alone(self):
         coord = _make_obs_coord(indoor_temp=72.0, outdoor_temp=71.0)
         held = _obs(OBS_TYPE_VENT_WINDOW_DECAY, start=_FAKE_NOW, status="committing")
-        coord._pending_observations[OBS_TYPE_VENT_WINDOW_DECAY] = held
-        with patch(_DT, _make_dt_mock()):
-            coord._sample_all_observations()
-        assert coord._pending_observations[OBS_TYPE_VENT_WINDOW_DECAY] is held
+        coord.observations._pending[OBS_TYPE_VENT_WINDOW_DECAY] = held
+        with patch_zone_clock(_make_dt_mock()):
+            coord.observations.sample()
+        assert coord.observations._pending[OBS_TYPE_VENT_WINDOW_DECAY] is held
         assert held["samples"] == []
 
 
 class TestSamplerSampling:
     def test_hvac_run_with_unreadable_start_and_no_sample(self):
         coord = _make_obs_coord(hvac_action="heating", indoor_temp=68.0, outdoor_temp=40.0)
-        coord._pending_observations[OBS_TYPE_HVAC_HEAT] = {
+        coord.observations._pending[OBS_TYPE_HVAC_HEAT] = {
             "status": "monitoring",
             "active_start": "bad",
             "active_samples": [],
         }
-        coord._get_current_sample = MagicMock(return_value=None)
+        coord.observations._current_sample = MagicMock(return_value=None)
         dt = _make_dt_mock()
         dt.parse_datetime.side_effect = ValueError("bad stamp")
-        with patch(_DT, dt):
-            coord._sample_all_observations()
-        coord._get_current_sample.assert_called_once_with(0.0)  # an unreadable start reads as "now"
-        assert coord._pending_observations[OBS_TYPE_HVAC_HEAT]["active_samples"] == []
+        with patch_zone_clock(dt):
+            coord.observations.sample()
+        coord.observations._current_sample.assert_called_once_with(0.0)  # an unreadable start reads as "now"
+        assert coord.observations._pending[OBS_TYPE_HVAC_HEAT]["active_samples"] == []
 
     def test_decay_observation_start_stamp_variants(self):
         """Unreadable start → elapsed 0; no start → elapsed 0; a start that parses to None → elapsed 0."""
         coord = _make_obs_coord(indoor_temp=75.0, outdoor_temp=55.0, any_sensor_open=True)
-        coord._get_current_sample = MagicMock(return_value=None)
-        coord._pending_observations[OBS_TYPE_VENT_WINDOW_DECAY] = _obs(OBS_TYPE_VENT_WINDOW_DECAY)
-        coord._evaluate_vent_split_observation = MagicMock()
+        coord.observations._current_sample = MagicMock(return_value=None)
+        coord.observations._pending[OBS_TYPE_VENT_WINDOW_DECAY] = _obs(OBS_TYPE_VENT_WINDOW_DECAY)
+        coord.observations._evaluate_vent_split = MagicMock()
         for start in ("raise", None, "none"):
-            obs = coord._pending_observations[OBS_TYPE_VENT_WINDOW_DECAY]
+            obs = coord.observations._pending[OBS_TYPE_VENT_WINDOW_DECAY]
             obs.pop("start_time", None)
             if start is not None:
                 obs["start_time"] = start
             dt = _make_dt_mock()
             if start == "raise":
                 dt.parse_datetime.side_effect = ValueError("bad")
-            with patch(_DT, dt):
-                coord._sample_all_observations()
-        assert [c.args[0] for c in coord._get_current_sample.call_args_list] == [0.0, 0.0, 0.0]
+            with patch_zone_clock(dt):
+                coord.observations.sample()
+        assert [c.args[0] for c in coord.observations._current_sample.call_args_list] == [0.0, 0.0, 0.0]
 
     def test_full_sample_buffer_commits_instead_of_growing(self):
         coord = _make_obs_coord(indoor_temp=75.0, outdoor_temp=55.0, any_sensor_open=True)
         samples = [_sample(_FAKE_NOW, 75.0)] * THERMAL_MAX_OBS_SAMPLES
-        coord._pending_observations[OBS_TYPE_VENT_WINDOW_DECAY] = _obs(
+        coord.observations._pending[OBS_TYPE_VENT_WINDOW_DECAY] = _obs(
             OBS_TYPE_VENT_WINDOW_DECAY, start=_FAKE_NOW - timedelta(hours=1), samples=list(samples)
         )
-        coord._commit_observation_if_sufficient = MagicMock()
-        coord._evaluate_vent_split_observation = MagicMock()
-        with patch(_DT, _make_dt_mock()):
-            coord._sample_all_observations()
-        coord._commit_observation_if_sufficient.assert_called_once_with(
+        coord.observations._commit_if_sufficient = MagicMock()
+        coord.observations._evaluate_vent_split = MagicMock()
+        with patch_zone_clock(_make_dt_mock()):
+            coord.observations.sample()
+        coord.observations._commit_if_sufficient.assert_called_once_with(
             OBS_TYPE_VENT_WINDOW_DECAY, "max_samples_reached"
         )
-        assert len(coord._pending_observations[OBS_TYPE_VENT_WINDOW_DECAY]["samples"]) == THERMAL_MAX_OBS_SAMPLES
+        assert len(coord.observations._pending[OBS_TYPE_VENT_WINDOW_DECAY]["samples"]) == THERMAL_MAX_OBS_SAMPLES
 
 
 class TestSamplerSolarGain:
     def _coord(self, **kw):
         coord = _make_obs_coord(**kw)
-        coord._evaluate_rolling_window = MagicMock(return_value=False)
-        coord._abandon_observation = MagicMock()
-        coord._commit_observation_if_sufficient = MagicMock()
+        coord.observations._evaluate_rolling_window = MagicMock(return_value=False)
+        coord.observations.abandon = MagicMock()
+        coord.observations._commit_if_sufficient = MagicMock()
         return coord
 
     def test_heating_starts_abandons_sun_stretch(self):
         coord = self._coord(hvac_action="heating", indoor_temp=70.0, outdoor_temp=50.0)
-        coord._pending_observations[OBS_TYPE_SOLAR_GAIN] = _obs(OBS_TYPE_SOLAR_GAIN, start=_FAKE_NOW)
-        with patch(_DT, _make_dt_mock()):
-            coord._sample_all_observations()
-        coord._abandon_observation.assert_called_once_with(OBS_TYPE_SOLAR_GAIN, "hvac_started")
+        coord.observations._pending[OBS_TYPE_SOLAR_GAIN] = _obs(OBS_TYPE_SOLAR_GAIN, start=_FAKE_NOW)
+        with patch_zone_clock(_make_dt_mock()):
+            coord.observations.sample()
+        coord.observations.abandon.assert_called_once_with(OBS_TYPE_SOLAR_GAIN, "hvac_started")
 
     def test_steady_sun_warming_is_committed(self):
         start = _FAKE_NOW - timedelta(hours=2)
         samples = [_sample(start + timedelta(minutes=6 * i), 68.0 + 0.1 * i) for i in range(THERMAL_SOLAR_MIN_SAMPLES)]
         coord = self._coord(indoor_temp=70.0, outdoor_temp=60.0)
-        coord._pending_observations[OBS_TYPE_SOLAR_GAIN] = _obs(
+        coord.observations._pending[OBS_TYPE_SOLAR_GAIN] = _obs(
             OBS_TYPE_SOLAR_GAIN, start=start, samples=samples, last_sample_time=_FAKE_NOW.isoformat()
         )
-        with patch(_DT, _make_dt_mock()):
-            coord._sample_all_observations()
-        coord._commit_observation_if_sufficient.assert_called_once_with(OBS_TYPE_SOLAR_GAIN, "insufficient_rate")
+        with patch_zone_clock(_make_dt_mock()):
+            coord.observations.sample()
+        coord.observations._commit_if_sufficient.assert_called_once_with(OBS_TYPE_SOLAR_GAIN, "insufficient_rate")
 
     def test_first_sample_stamped_now_is_not_judged(self):
         """Elapsed time 0 since the first sample: no rate can be computed, the stretch keeps collecting."""
         samples = [_sample(_FAKE_NOW, 68.0 + 0.1 * i) for i in range(THERMAL_SOLAR_MIN_SAMPLES)]
         coord = self._coord(indoor_temp=70.0, outdoor_temp=60.0)
-        coord._pending_observations[OBS_TYPE_SOLAR_GAIN] = _obs(
+        coord.observations._pending[OBS_TYPE_SOLAR_GAIN] = _obs(
             OBS_TYPE_SOLAR_GAIN, start=_FAKE_NOW, samples=samples, last_sample_time=_FAKE_NOW.isoformat()
         )
-        with patch(_DT, _make_dt_mock()):
-            coord._sample_all_observations()
-        coord._commit_observation_if_sufficient.assert_not_called()
-        coord._abandon_observation.assert_not_called()
+        with patch_zone_clock(_make_dt_mock()):
+            coord.observations.sample()
+        coord.observations._commit_if_sufficient.assert_not_called()
+        coord.observations.abandon.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
@@ -192,9 +192,9 @@ class TestSamplerSolarGain:
 class TestCommitIfSufficient:
     def test_missing_observation_is_a_no_op(self):
         coord = _make_obs_coord()
-        coord._abandon_observation = MagicMock()
-        coord._commit_observation_if_sufficient(OBS_TYPE_PASSIVE_DECAY, "why")
-        coord._abandon_observation.assert_not_called()
+        coord.observations.abandon = MagicMock()
+        coord.observations._commit_if_sufficient(OBS_TYPE_PASSIVE_DECAY, "why")
+        coord.observations.abandon.assert_not_called()
 
 
 class TestCommitObservation:
@@ -206,59 +206,62 @@ class TestCommitObservation:
 
     def test_missing_observation_is_a_no_op(self):
         coord = self._coord()
-        asyncio.run(coord._commit_observation(OBS_TYPE_PASSIVE_DECAY))
+        asyncio.run(coord.observations._commit(OBS_TYPE_PASSIVE_DECAY))
         coord._executor_job.assert_not_awaited()
 
     def test_learning_switched_off_drops_without_recording(self):
         coord = self._coord(learning_enabled=False)
-        coord._pending_observations[OBS_TYPE_PASSIVE_DECAY] = _obs(OBS_TYPE_PASSIVE_DECAY)
-        asyncio.run(coord._commit_observation(OBS_TYPE_PASSIVE_DECAY))
-        assert OBS_TYPE_PASSIVE_DECAY not in coord._pending_observations
+        coord.observations._pending[OBS_TYPE_PASSIVE_DECAY] = _obs(OBS_TYPE_PASSIVE_DECAY)
+        asyncio.run(coord.observations._commit(OBS_TYPE_PASSIVE_DECAY))
+        assert OBS_TYPE_PASSIVE_DECAY not in coord.observations._pending
         coord._executor_job.assert_awaited_once_with(coord.learning.save_state)
 
     def test_hvac_commit_counts_a_thermal_session(self):
         coord = self._coord()
-        coord._pending_observations[OBS_TYPE_HVAC_HEAT] = _obs(OBS_TYPE_HVAC_HEAT)
-        asyncio.run(coord._commit_observation(OBS_TYPE_HVAC_HEAT, force_grade="low"))
+        coord.observations._pending[OBS_TYPE_HVAC_HEAT] = _obs(OBS_TYPE_HVAC_HEAT)
+        asyncio.run(coord.observations._commit(OBS_TYPE_HVAC_HEAT, force_grade="low"))
         assert coord._today_record.thermal_session_count == 3
-        assert OBS_TYPE_HVAC_HEAT not in coord._pending_observations
+        assert OBS_TYPE_HVAC_HEAT not in coord.observations._pending
 
 
 class TestRollingWindow:
     def _coord(self):
         coord = _make_obs_coord()
-        coord._abandon_observation = MagicMock()
+        coord.observations.abandon = MagicMock()
         spawned = _closing_spawn(coord)
-        coord._pending_observations[OBS_TYPE_SOLAR_GAIN] = {}
+        coord.observations._pending[OBS_TYPE_SOLAR_GAIN] = {}
         return coord, spawned
 
     def test_unreadable_start_keeps_collecting(self):
         coord, _ = self._coord()
         dt = _make_dt_mock()
         dt.parse_datetime.side_effect = ValueError("bad")
-        with patch(_DT, dt):
-            assert coord._evaluate_rolling_window(OBS_TYPE_SOLAR_GAIN, {"start_time": "x"}, False) is False
+        with patch_zone_clock(dt):
+            assert coord.observations._evaluate_rolling_window(OBS_TYPE_SOLAR_GAIN, {"start_time": "x"}, False) is False
 
     def test_start_parsing_to_none_reads_as_just_started(self):
         coord, _ = self._coord()
-        with patch(_DT, _make_dt_mock()):
-            assert coord._evaluate_rolling_window(OBS_TYPE_SOLAR_GAIN, {"start_time": "garbage"}, False) is False
+        with patch_zone_clock(_make_dt_mock()):
+            assert (
+                coord.observations._evaluate_rolling_window(OBS_TYPE_SOLAR_GAIN, {"start_time": "garbage"}, False)
+                is False
+            )
 
     def test_long_weak_window_is_trimmed_and_kept(self, caplog):
         coord, _ = self._coord()
         start = _FAKE_NOW - timedelta(minutes=90)
         obs = {"start_time": start.isoformat(), "samples": [_sample(_FAKE_NOW, 70.0) for _ in range(120)]}
-        with patch(_DT, _make_dt_mock()), caplog.at_level(logging.INFO, logger=_LOG):
-            assert coord._evaluate_rolling_window(OBS_TYPE_SOLAR_GAIN, obs, False) is False
+        with patch_zone_clock(_make_dt_mock()), caplog.at_level(logging.INFO, logger=_LOG):
+            assert coord.observations._evaluate_rolling_window(OBS_TYPE_SOLAR_GAIN, obs, False) is False
         assert len(obs["samples"]) == 96
         assert "keeping alive" in caplog.text
 
     def test_too_few_samples_at_commit_abandons(self):
         coord, spawned = self._coord()
         obs = {"start_time": (_FAKE_NOW - timedelta(minutes=40)).isoformat(), "samples": [_sample(_FAKE_NOW, 70.0)]}
-        with patch(_DT, _make_dt_mock()):
-            assert coord._evaluate_rolling_window(OBS_TYPE_SOLAR_GAIN, obs, True) is True
-        coord._abandon_observation.assert_called_once_with(OBS_TYPE_SOLAR_GAIN, "window_elapsed_too_few_samples")
+        with patch_zone_clock(_make_dt_mock()):
+            assert coord.observations._evaluate_rolling_window(OBS_TYPE_SOLAR_GAIN, obs, True) is True
+        coord.observations.abandon.assert_called_once_with(OBS_TYPE_SOLAR_GAIN, "window_elapsed_too_few_samples")
         assert spawned == []
 
     def test_flat_window_at_commit_is_dropped(self, caplog):
@@ -267,9 +270,9 @@ class TestRollingWindow:
             "start_time": (_FAKE_NOW - timedelta(minutes=40)).isoformat(),
             "samples": [_sample(_FAKE_NOW, 70.0) for _ in range(6)],
         }
-        with patch(_DT, _make_dt_mock()), caplog.at_level(logging.INFO, logger=_LOG):
-            assert coord._evaluate_rolling_window(OBS_TYPE_SOLAR_GAIN, obs, True) is True
-        assert OBS_TYPE_SOLAR_GAIN not in coord._pending_observations
+        with patch_zone_clock(_make_dt_mock()), caplog.at_level(logging.INFO, logger=_LOG):
+            assert coord.observations._evaluate_rolling_window(OBS_TYPE_SOLAR_GAIN, obs, True) is True
+        assert OBS_TYPE_SOLAR_GAIN not in coord.observations._pending
         assert "insufficient total ΔT" in caplog.text
         assert spawned == []
 
@@ -279,10 +282,10 @@ class TestRollingWindow:
             "start_time": (_FAKE_NOW - timedelta(minutes=THERMAL_ROLLING_MAX_WINDOW_MINUTES + 5)).isoformat(),
             "samples": [_sample(_FAKE_NOW, 70.0) for _ in range(6)],
         }
-        with patch(_DT, _make_dt_mock()):
-            assert coord._evaluate_rolling_window(OBS_TYPE_SOLAR_GAIN, obs, False) is True
+        with patch_zone_clock(_make_dt_mock()):
+            assert coord.observations._evaluate_rolling_window(OBS_TYPE_SOLAR_GAIN, obs, False) is True
         assert obs["status"] == "committing"
-        assert spawned == ["_commit_observation"]
+        assert spawned == ["_commit"]
 
 
 # ---------------------------------------------------------------------------

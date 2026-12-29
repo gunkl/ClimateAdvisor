@@ -112,8 +112,15 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | Heat sources and backup | `sources`, `source_learning`, `away_off` |
 | Heating-run recording and the rates learned from it | `cycles` |
 | Radiator / underfloor: model, watched runs, early stop, overshoot limiter's 5-minute check | `emitter` |
+| Learning from the chart's history (passive, ventilated, solar, AC duty) | `history_fits` |
+| Learning from the readings of now (heating, cooling, drift, airing, ventilator, sun) | `observations` |
+| Standard model (v4): files, nightly fit, forecasts | `v4` |
+| Household promises, hard-invariant watchdog, incidents | `watch` |
+| Comfort stall alert (off target for hours, nothing running) | `comfort_stall` |
+| Thermostat swing and overshoot after a run | `swing` |
+| Window advice: the natural ventilation plan, the outdoor-air gate, the close-the-windows notices | `window_advice` |
 | Fan: its own changes and the occupant's, ownership, reconciliation, Status | `fan` |
 | Fan's wall remote, with its timer and speed | `fan_remote` |
 | Whole-house fan's safety check | `whf_safety` |
 | Awake schedule, blower balancing, comfort periods, linked zones, room steering | own modules; switch to `ZonePart` when next worked on |
-| Status text, v3 learning, forecast, chart, occupancy, incident watch | in the coordinator |
+| Status text, forecast, chart, occupancy | in the coordinator |

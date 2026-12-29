@@ -85,7 +85,7 @@ def _no_phantom(house, mode: str) -> list[dict]:
     for c in cycles:
         if c["t_off"] is not None and c["cut"] is None:
             assert c["t_off"] - c["t_on"] >= 180, ("a blower period was recorded as a run", c["t_off"] - c["t_on"])
-    rej = house.coordinator._rejection_log or {}
+    rej = house.coordinator.observations._rejection_log or {}
     flat = [r for rows in rej.values() if isinstance(rows, list) for r in rows if isinstance(r, dict)]
     assert not [r for r in flat if r.get("reason_code") == "cycle_too_short"], flat
     return cycles

@@ -295,7 +295,7 @@ class TestEnginesView:
         """An older coordinator without the v4 / decision summaries still answers, without those sections."""
         coord = _coordinator(config={"temp_unit": "celsius"})
         coord.learning.get_engine_status.return_value = {"engines": []}
-        del coord.v4_model_summary
+        del coord.v4
         del coord.decision_rates_summary
         del coord.emitter
 
@@ -307,7 +307,7 @@ class TestEnginesView:
 class TestPredictionAccuracyView:
     def test_naive_before_gets_the_local_timezone(self):
         coord = _coordinator(config={})
-        coord.v4_accuracy_inputs.return_value = {"config_dir": "/config", "zone": "entry1"}
+        coord.v4.accuracy_inputs.return_value = {"config_dir": "/config", "zone": "entry1"}
         seen: dict[str, Any] = {}
 
         def _build(**kwargs):

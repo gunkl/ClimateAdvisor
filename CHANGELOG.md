@@ -3,6 +3,31 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.9] — 2026-12-29
+
+### Changed
+- **#2122: the advice to open and close windows has a place of their own in the code.** Nothing changes in how they work.
+
+## [1.1.8] — 2026-12-29
+
+### Changed
+- **#2122: learning how the house warms and cools has a place of their own in the code.** Nothing changes in how they work.
+
+## [1.1.7] — 2026-12-29
+
+### Changed
+- **#2122: the Standard forecasting model has a place of their own in the code.** Nothing changes in how they work.
+
+## [1.1.6] — 2026-12-29
+
+### Changed
+- **#2122: the promise and incident watch, the comfort alert and the thermostat swing have a place of their own in the code.** Nothing changes in how they work.
+
+## [1.1.5] — 2026-12-28
+
+### Changed
+- **#1943: Home Assistant's assistant answers more questions about leaving the house.** Say "It switches to away too soon" or "Don't turn the heat down for short errands" and it explains **Delay After Leaving**. Ask "What does Restarts below mean on the chart?" and it explains those lines.
+
 ## [1.1.4] — 2026-12-28
 
 ### Changed

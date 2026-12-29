@@ -2,10 +2,10 @@
 
 When fan_state_feedback=False the fan entity only echoes the last command; it cannot
 signal physical overrides. The coordinator must:
-  - Suppress _async_fan_entity_changed override dispatch (echo, not an override signal)
-  - Idempotently re-assert the desired fan state each 30-min cycle via _async_command_fan_entity
-  - Reset _last_commanded_fan_state in post-grace so the next cycle re-asserts cleanly
-  - Return None from _get_fan_physical_state (no physical feedback available)
+  - Suppress fan.async_entity_changed override dispatch (echo, not an override signal)
+  - Idempotently re-assert the desired fan state each 30-min cycle via fan._async_command_entity
+  - Reset fan._last_commanded in post-grace so the next cycle re-asserts cleanly
+  - Return None from fan.physical_state (no physical feedback available)
 
 Coordinator infrastructure: ClimateAdvisorCoordinator cannot be instantiated without a
 live HA instance.  Real methods are bound to minimal MagicMock stubs via types.MethodType
@@ -22,7 +22,7 @@ import types
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock
 
-COORDINATOR_LOGGER = "custom_components.climate_advisor.coordinator"
+FAN_LOGGER = "custom_components.climate_advisor.fan_live"
 
 if "homeassistant" not in sys.modules:
     from tools.sim_harness.ha_stubs import install_ha_stubs
@@ -45,6 +45,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     FAN_MODE_HVAC,
     FAN_MODE_WHOLE_HOUSE,
 )
+from tests.helpers.fan_parts import attach_fan_parts  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -84,8 +85,8 @@ def _make_mock_engine() -> MagicMock:
 def _make_coord_stub(config: dict | None = None) -> MagicMock:
     """Minimal coordinator stub for command-only mode tests.
 
-    _fan_state_feedback_enabled is bound as a real method so production guards that
-    call self._fan_state_feedback_enabled() read from coord.config, not a truthy MagicMock.
+    fan.state_feedback is bound as a real method so production guards that
+    call coordinator.fan.state_feedback() read from coord.config, not a truthy MagicMock.
     """
     if config is None:
         config = {
@@ -100,23 +101,21 @@ def _make_coord_stub(config: dict | None = None) -> MagicMock:
     hass.async_create_task = MagicMock(side_effect=_consume_coroutine)
 
     coord = MagicMock()
-    coord._fan_remote_confirm_burst = None  # Issue #1198: no remote press awaiting the fan
+    attach_fan_parts(coord)
+    coord.fan_remote._pending_press = None  # Issue #1198: no remote press awaiting the fan
     coord.hass = hass
     coord.config = config
     coord.automation_engine = _make_mock_engine()
-    coord._last_commanded_fan_state = None
-    coord._fan_state_entity_unavailable_warned = False
-    coord._is_recent_fan_command = MagicMock(return_value=False)
-    # Issue #589: explicit, not a truthy-by-default MagicMock attr — _async_command_fan_entity
+    coord.fan._last_commanded = None
+    coord.fan._state_entity_warned = False
+    coord.fan.is_recent_command = MagicMock(return_value=False)
+    # Issue #589: explicit, not a truthy-by-default MagicMock attr — fan._async_command_entity
     # reads this directly to gate the dry-run/automation-disabled check.
     coord._automation_enabled = True
 
-    # Bind the real implementation so guards that call self._fan_state_feedback_enabled()
+    # Bind the real implementation so guards that call coordinator.fan.state_feedback()
     # get the actual config value rather than a truthy MagicMock.
     mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-    coord._fan_state_feedback_enabled = types.MethodType(
-        mod.ClimateAdvisorCoordinator._fan_state_feedback_enabled, coord
-    )
 
     # Issue #491: same reasoning — bind the real _suppress_during_startup_coalescing()
     # guard rather than let a bare MagicMock return a truthy value and silently
@@ -129,38 +128,32 @@ def _make_coord_stub(config: dict | None = None) -> MagicMock:
     return coord
 
 
-def _bind(method_name: str, coord: MagicMock):
-    """Bind a real coordinator method to a stub coord."""
-    mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-    return types.MethodType(getattr(mod.ClimateAdvisorCoordinator, method_name), coord)
-
-
 # ---------------------------------------------------------------------------
 # TestFanStateFeedbackHelper
 # ---------------------------------------------------------------------------
 
 
 class TestFanStateFeedbackHelper:
-    """Unit tests for _fan_state_feedback_enabled() and _get_fan_physical_state()."""
+    """Unit tests for fan.state_feedback() and fan.physical_state()."""
 
     def test_feedback_disabled_by_default(self):
-        """No fan_state_feedback key in config → _fan_state_feedback_enabled() returns False."""
+        """No fan_state_feedback key in config → fan.state_feedback() returns False."""
         coord = _make_coord_stub({"climate_entity": "climate.t", CONF_FAN_ENTITY: "switch.whf"})
-        method = _bind("_fan_state_feedback_enabled", coord)
+        method = coord.fan.state_feedback
         assert method() is False
 
     def test_feedback_enabled_when_true(self):
-        """fan_state_feedback=True → _fan_state_feedback_enabled() returns True."""
+        """fan_state_feedback=True → fan.state_feedback() returns True."""
         coord = _make_coord_stub(
             {"climate_entity": "climate.t", CONF_FAN_ENTITY: "switch.whf", CONF_FAN_STATE_FEEDBACK: True}
         )
-        method = _bind("_fan_state_feedback_enabled", coord)
+        method = coord.fan.state_feedback
         assert method() is True
 
     def test_get_fan_physical_state_returns_none_when_disabled(self):
-        """fan_state_feedback=False → _get_fan_physical_state() returns None (no feedback available)."""
+        """fan_state_feedback=False → fan.physical_state() returns None (no feedback available)."""
         coord = _make_coord_stub()
-        method = _bind("_get_fan_physical_state", coord)
+        method = coord.fan.physical_state
         result = method()
         assert result is None
 
@@ -171,10 +164,10 @@ class TestFanStateFeedbackHelper:
 
 
 class TestFanEntityChangedCommandOnly:
-    """_async_fan_entity_changed must be a no-op when fan_state_feedback=False."""
+    """fan.async_entity_changed must be a no-op when fan_state_feedback=False."""
 
     def _run_changed(self, coord: MagicMock, old_state_str: str, new_state_str: str):
-        method = _bind("_async_fan_entity_changed", coord)
+        method = coord.fan.async_entity_changed
         old_state = _make_fake_state(old_state_str)
         new_state = _make_fake_state(new_state_str)
         event = MagicMock()
@@ -205,7 +198,7 @@ class TestFanEntityChangedCommandOnly:
         ae._fan_active = False
         ae._fan_override_active = False
         ae._fan_command_pending = False
-        coord._is_recent_fan_command = MagicMock(return_value=False)
+        coord.fan.is_recent_command = MagicMock(return_value=False)
 
         self._run_changed(coord, "off", "on")
 
@@ -221,36 +214,36 @@ class TestCommandOnlyReconcile:
     """Tests for the command-only reconcile block inside _async_update_data().
 
     _async_update_data is too complex to run fully in a stub environment.  We test
-    _async_command_fan_entity directly and verify _last_commanded_fan_state transitions
+    fan._async_command_entity directly and verify fan._last_commanded transitions
     by calling it with the same conditions the reconcile block uses.
     """
 
     def test_command_only_commands_on_when_fan_active_and_no_last_command(self):
-        """desired=on, last_commanded=None, no grace → turn_on issued and _last_commanded_fan_state=True."""
+        """desired=on, last_commanded=None, no grace → turn_on issued and fan._last_commanded=True."""
         coord = _make_coord_stub()
         ae = coord.automation_engine
         ae._fan_active = True
         ae._grace_active = False
         ae._fan_override_active = False
-        coord._last_commanded_fan_state = None
+        coord.fan._last_commanded = None
 
         desired_on = bool(ae._fan_active)
         grace_on = bool(ae._grace_active)
         override_on = bool(ae._fan_override_active)
-        last_cmd = coord._last_commanded_fan_state
+        last_cmd = coord.fan._last_commanded
 
         async def _run():
             if desired_on and last_cmd is not True and not grace_on and not override_on:
-                method = _bind("_async_command_fan_entity", coord)
+                method = coord.fan._async_command_entity
                 await method(on=True)
-                coord._last_commanded_fan_state = True
+                coord.fan._last_commanded = True
 
         asyncio.run(_run())
 
         coord.hass.services.async_call.assert_awaited_once()
         call_kwargs = coord.hass.services.async_call.await_args
         assert call_kwargs.args[1] == "turn_on"
-        assert coord._last_commanded_fan_state is True
+        assert coord.fan._last_commanded is True
 
     def test_command_only_no_command_when_already_commanded_on(self):
         """desired=on, last_commanded=True → idempotent: no new command issued."""
@@ -259,49 +252,49 @@ class TestCommandOnlyReconcile:
         ae._fan_active = True
         ae._grace_active = False
         ae._fan_override_active = False
-        coord._last_commanded_fan_state = True
+        coord.fan._last_commanded = True
 
         desired_on = bool(ae._fan_active)
         grace_on = bool(ae._grace_active)
         override_on = bool(ae._fan_override_active)
-        last_cmd = coord._last_commanded_fan_state
+        last_cmd = coord.fan._last_commanded
 
         async def _run():
             if desired_on and last_cmd is not True and not grace_on and not override_on:
-                method = _bind("_async_command_fan_entity", coord)
+                method = coord.fan._async_command_entity
                 await method(on=True)
-                coord._last_commanded_fan_state = True
+                coord.fan._last_commanded = True
 
         asyncio.run(_run())
 
         coord.hass.services.async_call.assert_not_awaited()
 
     def test_command_only_commands_off_when_fan_inactive_and_no_last_command(self):
-        """desired=off, last_commanded=None, no grace → turn_off issued and _last_commanded_fan_state=False."""
+        """desired=off, last_commanded=None, no grace → turn_off issued and fan._last_commanded=False."""
         coord = _make_coord_stub()
         ae = coord.automation_engine
         ae._fan_active = False
         ae._grace_active = False
         ae._fan_override_active = False
-        coord._last_commanded_fan_state = None
+        coord.fan._last_commanded = None
 
         desired_on = bool(ae._fan_active)
         grace_on = bool(ae._grace_active)
         override_on = bool(ae._fan_override_active)
-        last_cmd = coord._last_commanded_fan_state
+        last_cmd = coord.fan._last_commanded
 
         async def _run():
             if not desired_on and last_cmd is not False and not grace_on and not override_on:
-                method = _bind("_async_command_fan_entity", coord)
+                method = coord.fan._async_command_entity
                 await method(on=False)
-                coord._last_commanded_fan_state = False
+                coord.fan._last_commanded = False
 
         asyncio.run(_run())
 
         coord.hass.services.async_call.assert_awaited_once()
         call_kwargs = coord.hass.services.async_call.await_args
         assert call_kwargs.args[1] == "turn_off"
-        assert coord._last_commanded_fan_state is False
+        assert coord.fan._last_commanded is False
 
     def test_command_only_skips_when_grace_active(self):
         """Grace active → command-only reconcile must not issue any command."""
@@ -310,18 +303,18 @@ class TestCommandOnlyReconcile:
         ae._fan_active = True
         ae._grace_active = True
         ae._fan_override_active = False
-        coord._last_commanded_fan_state = None
+        coord.fan._last_commanded = None
 
         desired_on = bool(ae._fan_active)
         grace_on = bool(ae._grace_active)
         override_on = bool(ae._fan_override_active)
-        last_cmd = coord._last_commanded_fan_state
+        last_cmd = coord.fan._last_commanded
 
         async def _run():
             if desired_on and last_cmd is not True and not grace_on and not override_on:
-                method = _bind("_async_command_fan_entity", coord)
+                method = coord.fan._async_command_entity
                 await method(on=True)
-                coord._last_commanded_fan_state = True
+                coord.fan._last_commanded = True
 
         asyncio.run(_run())
 
@@ -340,18 +333,18 @@ class TestCommandOnlyReconcile:
         ae._fan_active = True
         ae._grace_active = False
         ae._fan_override_active = False
-        coord._last_commanded_fan_state = None
+        coord.fan._last_commanded = None
 
-        # The reconcile block only executes when _fan_state_feedback_enabled() is False
-        feedback_method = _bind("_fan_state_feedback_enabled", coord)
+        # The reconcile block only executes when fan.state_feedback() is False
+        feedback_method = coord.fan.state_feedback
         assert feedback_method() is True, "Precondition: feedback is enabled"
 
         # With feedback enabled the block is not entered; no command should be issued
         async def _run():
             if not feedback_method():
-                method = _bind("_async_command_fan_entity", coord)
+                method = coord.fan._async_command_entity
                 await method(on=True)
-                coord._last_commanded_fan_state = True
+                coord.fan._last_commanded = True
 
         asyncio.run(_run())
 
@@ -366,7 +359,7 @@ class TestCommandOnlyReconcile:
 class TestCommandOnlyReconcileDryRun:
     """Issue #589: command-only fan reconciliation must honor automation_enabled/dry_run.
 
-    _async_command_fan_entity() was the one action choke point in the automation
+    fan._async_command_entity() was the one action choke point in the automation
     engine that did not check dry_run — disabling automation left this specific
     fan-reconciliation path free to keep issuing real hardware commands every
     ~30-min cycle. These tests confirm the gate added at that choke point.
@@ -376,8 +369,8 @@ class TestCommandOnlyReconcileDryRun:
         coord = _make_coord_stub()
         coord._automation_enabled = False
 
-        method = _bind("_async_command_fan_entity", coord)
-        with caplog.at_level(logging.INFO, logger=COORDINATOR_LOGGER):
+        method = coord.fan._async_command_entity
+        with caplog.at_level(logging.INFO, logger=FAN_LOGGER):
             result = asyncio.run(method(on=True))
 
         assert result is False
@@ -390,8 +383,8 @@ class TestCommandOnlyReconcileDryRun:
         coord = _make_coord_stub()
         coord._automation_enabled = False
 
-        method = _bind("_async_command_fan_entity", coord)
-        with caplog.at_level(logging.INFO, logger=COORDINATOR_LOGGER):
+        method = coord.fan._async_command_entity
+        with caplog.at_level(logging.INFO, logger=FAN_LOGGER):
             result = asyncio.run(method(on=False))
 
         assert result is False
@@ -401,14 +394,14 @@ class TestCommandOnlyReconcileDryRun:
         coord = _make_coord_stub()
         coord._automation_enabled = True
 
-        method = _bind("_async_command_fan_entity", coord)
+        method = coord.fan._async_command_entity
         result = asyncio.run(method(on=True))
 
         assert result is True
         coord.hass.services.async_call.assert_awaited_once()
 
     def test_reconcile_block_does_not_update_last_commanded_when_dry_run(self):
-        """Reconcile block only updates _last_commanded_fan_state when a command was actually issued —
+        """Reconcile block only updates fan._last_commanded when a command was actually issued —
         so it re-asserts once automation is re-enabled instead of believing a command it never sent."""
         coord = _make_coord_stub()
         coord._automation_enabled = False
@@ -416,17 +409,17 @@ class TestCommandOnlyReconcileDryRun:
         ae._fan_active = True
         ae._grace_active = False
         ae._fan_override_active = False
-        coord._last_commanded_fan_state = None
+        coord.fan._last_commanded = None
 
         async def _run():
-            method = _bind("_async_command_fan_entity", coord)
+            method = coord.fan._async_command_entity
             if await method(on=True):
-                coord._last_commanded_fan_state = True
+                coord.fan._last_commanded = True
 
         asyncio.run(_run())
 
         coord.hass.services.async_call.assert_not_awaited()
-        assert coord._last_commanded_fan_state is None
+        assert coord.fan._last_commanded is None
 
 
 # ---------------------------------------------------------------------------
@@ -435,25 +428,25 @@ class TestCommandOnlyReconcileDryRun:
 
 
 class TestPostGraceCommandOnly:
-    """_async_post_grace_fan_reconcile must reset _last_commanded_fan_state when feedback=False."""
+    """fan._async_reconcile_after_grace must reset fan._last_commanded when feedback=False."""
 
     def test_post_grace_resets_last_commanded_when_feedback_false(self):
-        """Post-grace with command-only: _last_commanded_fan_state becomes None for next cycle."""
+        """Post-grace with command-only: fan._last_commanded becomes None for next cycle."""
         coord = _make_coord_stub()
-        coord._last_commanded_fan_state = True
+        coord.fan._last_commanded = True
 
-        method = _bind("_async_post_grace_fan_reconcile", coord)
+        method = coord.fan._async_reconcile_after_grace
         asyncio.run(method())
 
-        assert coord._last_commanded_fan_state is None
+        assert coord.fan._last_commanded is None
 
     def test_post_grace_does_not_call_reconcile_on_startup_when_feedback_false(self):
         """Post-grace command-only path must NOT call reconcile_fan_on_startup (no state to read)."""
         coord = _make_coord_stub()
         ae = coord.automation_engine
-        coord._last_commanded_fan_state = True
+        coord.fan._last_commanded = True
 
-        method = _bind("_async_post_grace_fan_reconcile", coord)
+        method = coord.fan._async_reconcile_after_grace
         asyncio.run(method())
 
         ae.reconcile_fan_on_startup.assert_not_awaited()
@@ -472,7 +465,7 @@ class TestWHFModeInData:
         if fan_mode_val is not None:
             config = {**config, CONF_FAN_MODE: fan_mode_val}
         coord = _make_coord_stub(config)
-        feedback_method = _bind("_fan_state_feedback_enabled", coord)
+        feedback_method = coord.fan.state_feedback
         fan_mode_cfg = coord.config.get(CONF_FAN_MODE, "")
         if fan_mode_cfg in ("", "none", None, FAN_MODE_DISABLED):
             return "disabled"

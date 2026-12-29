@@ -31,13 +31,9 @@ from custom_components.climate_advisor.promise_journal import PromiseJournal  # 
 
 NOW = datetime(2026, 7, 15, 14, 0, tzinfo=UTC)
 COORD_MOD = "custom_components.climate_advisor.coordinator"
+FAN_MOD = "custom_components.climate_advisor.fan_live"
 
-_BOUND = (
-    "_build_state_dict",
-    "_async_command_fan_entity",
-    "_async_fan_entity_changed",
-    "_fan_state_feedback_enabled",
-)
+_BOUND = ("_build_state_dict",)
 
 
 def _coordinator_class():
@@ -64,7 +60,7 @@ def _make_coord(*, automation_enabled=True, unit="fahrenheit", hvac_action="idle
     c._current_classification = SimpleNamespace(today_high=80.0)
     c._automation_enabled = automation_enabled
     c._get_indoor_temp = lambda: 70.0
-    c._get_fan_physical_state = lambda: fan_on
+    c.fan.physical_state = lambda: fan_on
     c._last_outdoor_temp = 80.0
     c._emit_event = MagicMock()
     c._notify_in_background = MagicMock()
@@ -453,8 +449,8 @@ class TestIssue1129FanReconcileEcho:
             c.automation_engine._fan_active = False
             c.automation_engine.fan_command_context_matches = MagicMock(return_value=False)
             with _now_patch():
-                assert asyncio.run(c._async_command_fan_entity(on=on)) is True
-                asyncio.run(c._async_fan_entity_changed(self._echo(c, old, new)))
+                assert asyncio.run(c.fan._async_command_entity(on=on)) is True
+                asyncio.run(c.fan.async_entity_changed(self._echo(c, old, new)))
             c.hass.services.async_call.assert_awaited_once()
             c.automation_engine.handle_fan_manual_override.assert_not_awaited()
             c.automation_engine.on_fan_turned_off.assert_not_awaited()
@@ -463,37 +459,35 @@ class TestIssue1129FanReconcileEcho:
     def test_the_command_is_journalled_even_though_it_bypasses_the_choke_point(self):
         c = _make_coord(feedback=False)
         with _now_patch():
-            asyncio.run(c._async_command_fan_entity(on=True))
+            asyncio.run(c.fan._async_command_entity(on=True))
         (cmd,) = c.watch._journal.window(NOW).commands
         assert (cmd.target, cmd.fan_on, cmd.origin) == ("fan", True, "ca")
 
     def test_automation_off_means_no_command_and_nothing_journalled(self):
         c = _make_coord(automation_enabled=False, feedback=False)
         with _now_patch():
-            assert asyncio.run(c._async_command_fan_entity(on=True)) is False
+            assert asyncio.run(c.fan._async_command_entity(on=True)) is False
         c.hass.services.async_call.assert_not_awaited()
         assert c.watch._journal.window(NOW).commands == ()
 
     def test_every_caller_is_gated_on_command_only_mode(self):
         """The guarantee above holds only while no caller can run with fan-state feedback enabled."""
-        src = Path(importlib.import_module(COORD_MOD).__file__).read_text(encoding="utf-8")
+        src = Path(importlib.import_module(FAN_MOD).__file__).read_text(encoding="utf-8")
         tree = ast.parse(src)
         parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
         callers = [
             n
             for n in ast.walk(tree)
-            if isinstance(n, ast.Call)
-            and isinstance(n.func, ast.Attribute)
-            and n.func.attr == "_async_command_fan_entity"
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "_async_command_entity"
         ]
         assert len(callers) == 2
         for call in callers:
             node, gated = call, False
             while node in parents:
                 node = parents[node]
-                if isinstance(node, ast.If) and "_fan_state_feedback_enabled" in ast.unparse(node.test):
+                if isinstance(node, ast.If) and "state_feedback" in ast.unparse(node.test):
                     gated = True
-            assert gated, f"_async_command_fan_entity called at line {call.lineno} outside the command-only gate"
+            assert gated, f"_async_command_entity called at line {call.lineno} outside the command-only gate"
 
 
 class TestRealEntryPointsFeedThePromises:

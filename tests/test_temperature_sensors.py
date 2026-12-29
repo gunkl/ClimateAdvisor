@@ -199,7 +199,7 @@ def _make_update_data_coord(
     coord._resolve_monitored_sensors = MagicMock(return_value=[])
     coord._unsubscribe_door_window_listeners = MagicMock()
     coord._subscribe_door_window_listeners = MagicMock()
-    coord._fan_remote_speed_sensor_eid = None  # Issue #524: read by _compute_fan_remote_status_fields()
+    coord.fan_remote._speed_sensor_id = None  # Issue #524: read by fan_remote.status_fields()
 
     # Forecast — use a real ForecastSnapshot so classify_day() runs cleanly.
     # When forecast_returns_none=True, skip the whole if-forecast block.
@@ -261,7 +261,7 @@ def _make_update_data_coord(
     coord._compute_next_automation_action = MagicMock(return_value=("No action", ""))
     coord._compute_next_action = MagicMock(return_value="No action")
     coord._compute_automation_status = MagicMock(return_value="active")
-    coord._compute_fan_status = MagicMock(return_value="off")
+    coord.fan.status = MagicMock(return_value="off")
     coord._compute_contact_status = MagicMock(return_value="closed")
     coord._any_sensor_open = MagicMock(return_value=False)
     coord.briefing._full = ""
@@ -298,7 +298,7 @@ def _make_update_data_coord(
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
     coord._startup_timer_fired = False  # Bug 1 (Issue #321)
     coord._startup_coalesce_expiry = None  # Bug 1 (Issue #321)
-    coord._last_commanded_fan_state = None
+    coord.fan._last_commanded = None
     coord._async_update_data = types.MethodType(ClimateAdvisorCoordinator._async_update_data, coord)
     return coord
 

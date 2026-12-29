@@ -271,7 +271,7 @@ def _refusal_cases():
             _is(False),
         ),
         ("engine._start_fan_thermo_backstop", lambda c, ae: ae._start_fan_thermo_backstop(), _is(None)),
-        ("coordinator._async_command_fan_entity", lambda c, ae: c._async_command_fan_entity(on=True), _is(False)),
+        ("coordinator.fan._async_command_entity", lambda c, ae: c.fan._async_command_entity(on=True), _is(False)),
         # Issue #1117: reachable headless now (was the "as_local harness gap"); the
         # positive control is test_live_instance_sends_briefing below.
         ("briefing.send", lambda c, ae: c.briefing.send(_T0), _is(None)),

@@ -19,6 +19,8 @@ from unittest import mock
 import tools.sim_harness.ha_stubs  # noqa: F401  (installs the stubs via tests/conftest.py)
 from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+from custom_components.climate_advisor.fan_live import FanLive  # noqa: E402
+from custom_components.climate_advisor.whf_safety_live import WhfSafetyLive  # noqa: E402
 
 
 def test_stub_callback_returns_the_function_unchanged():
@@ -32,8 +34,12 @@ def test_stub_callback_returns_the_function_unchanged():
 
 
 def test_decorated_coordinator_methods_are_real_functions():
-    for name in ("_async_whf_safety_tick", "_async_thermal_sample_tick", "_on_post_grace_fan_check"):
-        assert inspect.isfunction(getattr(ClimateAdvisorCoordinator, name)), name
+    for cls, name in (
+        (WhfSafetyLive, "_on_tick"),
+        (ClimateAdvisorCoordinator, "_async_thermal_sample_tick"),
+        (FanLive, "on_grace_ended"),
+    ):
+        assert inspect.isfunction(getattr(cls, name)), name
 
 
 def test_no_production_class_attribute_is_a_mock():

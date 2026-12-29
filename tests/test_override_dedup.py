@@ -185,8 +185,8 @@ def _make_thermostat_coordinator_stub(
     # _is_recent_temp_command: no recent temp command in these dedup tests
     coord._is_recent_temp_command = MagicMock(return_value=False)
 
-    # _is_recent_fan_command: no recent fan command in these dedup tests
-    coord._is_recent_fan_command = MagicMock(return_value=False)
+    # fan.is_recent_command: no recent fan command in these dedup tests
+    coord.fan.is_recent_command = MagicMock(return_value=False)
 
     # Mock _is_recent_hvac_command based on hvac_command_age_seconds:
     # Returns True (within threshold) if age < threshold, else False.

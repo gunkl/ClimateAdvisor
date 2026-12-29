@@ -103,10 +103,9 @@ class RuntimeToday:
         """The whole-house fan runs, or (a zone without one) the blower runs without heating or cooling."""
         coordinator = self._coordinator
         if coordinator.config.get(CONF_FAN_MODE) in (FAN_MODE_WHOLE_HOUSE, FAN_MODE_BOTH):
-            reported = (
-                coordinator._get_fan_physical_state()
-            )  # the fan's own state first; without one, what we commanded
-            return coordinator._fan_physically_running() if reported is None else reported
+            fan = coordinator.fan
+            reported = fan.physical_state()  # the fan's own state first; without one, what we commanded
+            return fan.physically_running() if reported is None else reported
         entity = coordinator._control_climate_entity()
         state = self._hass.states.get(entity) if entity else None
         if state is None:
@@ -120,7 +119,7 @@ class RuntimeToday:
         fan_mode = str(state.attributes.get("fan_mode") or "")
         return (
             is_thermostat_fan_physically_active(fan_mode, action, profile=coordinator._fan_profile())
-            or coordinator._fan_physically_running()
+            or coordinator.fan.physically_running()
         )
 
     @callback

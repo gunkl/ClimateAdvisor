@@ -113,8 +113,8 @@ async def test_whf_rule2_stop_ends_the_older_fan_override(make_house, caplog, gr
     assert house.fan.is_on is False, "rule 2: the occupant's newer Cool stops the older fan"
     assert house.thermostat.mode == "cool", "the occupant's Cool is kept"
     assert engine._fan_override_active is False, "the fan is off: its override must end with the stop"
-    assert "manual override" not in coordinator._compute_fan_status()
-    assert "manual override" not in coordinator._compute_whf_status()
+    assert "manual override" not in coordinator.fan.status()
+    assert "manual override" not in coordinator.fan.whf_status()
     cleared = [d for t, d in events if t == "fan_override_cleared"]
     assert [d.get("reason") for d in cleared] == ["whf_safety_stop"], cleared
 
@@ -300,8 +300,8 @@ async def _occupant_heat_or_cool_then_check(house, engine, events, caplog, mode:
     assert house.fan.is_on is False, "rule 2: the occupant's newer heat/cool stops the older fan"
     assert house.thermostat.mode == mode, "the occupant's change is kept"
     assert engine._fan_override_active is False, "the fan is off: its override must end with the stop"
-    assert "manual override" not in house.coordinator._compute_fan_status()
-    assert "manual override" not in house.coordinator._compute_whf_status()
+    assert "manual override" not in house.coordinator.fan.status()
+    assert "manual override" not in house.coordinator.fan.whf_status()
     assert [d.get("reason") for t, d in events if t == "fan_override_cleared"] == ["whf_safety_stop"]
 
 

@@ -149,7 +149,7 @@ def _make_coordinator_stub(
     coord._async_save_state = AsyncMock()
 
     coord._is_recent_temp_command = MagicMock(return_value=False)
-    coord._is_recent_fan_command = MagicMock(return_value=False)
+    coord.fan.is_recent_command = MagicMock(return_value=False)
 
     if hvac_command_age_seconds is None:
         coord._is_recent_hvac_command = MagicMock(return_value=False)
@@ -178,7 +178,7 @@ def _make_coordinator_stub(
     coord._chart_log = MagicMock()
     # Suppress chart helpers — wrapped in contextlib.suppress in coordinator anyway
     coord._read_chart_hvac_action = MagicMock(return_value="cool")
-    coord._fan_is_running = MagicMock(return_value=False)
+    coord.fan.is_running = MagicMock(return_value=False)
     coord._any_sensor_open = MagicMock(return_value=False)
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
 

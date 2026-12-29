@@ -152,7 +152,7 @@ class V4Host(ForecastHost):
         return self._c._read_chart_hvac_action()
 
     def fan_running(self) -> bool:
-        return bool(self._c._fan_physically_running())
+        return bool(self._c.fan.physically_running())
 
     def chart_setpoint(self) -> float | None:
         return self._c._read_chart_setpoint()

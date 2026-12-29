@@ -871,7 +871,7 @@ def test_the_pause_writes_a_marked_chart_row_at_once(tmp_path):
     c._chart_log.append = lambda **kw: (appended.append(kw), real(**kw))[1]  # type: ignore[method-assign]
     c._resolve_target_band_schedule = MagicMock()  # type: ignore[method-assign]
     c._weather_attrs_and_down = lambda: ({}, False)  # type: ignore[method-assign]
-    c._compute_fan_status = lambda: "disabled"  # type: ignore[method-assign]
+    c.fan.status = lambda: "disabled"  # type: ignore[method-assign]
     c.automation_engine = None
     c._target_band_lower_upper_now = lambda: (68.0, 74.0)  # type: ignore[method-assign]
     c._occupancy_mode = "home"
@@ -880,8 +880,8 @@ def test_the_pause_writes_a_marked_chart_row_at_once(tmp_path):
     c._any_sensor_open = lambda: False  # type: ignore[method-assign]
     c._current_classification = None
     c._read_chart_hvac_action = lambda fs: "idle"  # type: ignore[method-assign]
-    c._fan_is_running = lambda fs: False  # type: ignore[method-assign]
-    c._fan_physically_running = lambda fs: False  # type: ignore[method-assign]
+    c.fan.is_running = lambda fs: False  # type: ignore[method-assign]
+    c.fan.physically_running = lambda fs: False  # type: ignore[method-assign]
     c._read_chart_setpoint = lambda: 68.0  # type: ignore[method-assign]
     c._read_chart_comfort_target = lambda: None  # type: ignore[method-assign]
     c._nat_vent_target_now = lambda: None  # type: ignore[method-assign]

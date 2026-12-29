@@ -794,7 +794,7 @@ class TestDualEntityTransmitterFlipNotesOccupantAction:
         event = _make_fan_entity_event("off", "on")
         event.data["entity_id"] = "fan.whf"
         with _fixed_now(_NOW):
-            _run(coord._async_fan_entity_changed(event))
+            _run(coord.fan.async_entity_changed(event))
         return ae
 
     def test_a_non_ca_transmitter_flip_is_noted_but_is_not_an_override(self) -> None:

@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.13] — 2026-12-29
+
+### Changed
+- **#2122: the fan, its remote and the whole-house fan's safety check have a place of their own in the code.** Nothing changes in how they work.
+
 ## [1.1.12] — 2026-12-29
 
 ### Changed

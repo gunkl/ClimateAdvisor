@@ -37,7 +37,7 @@ def _build(fan_mode, fan_attr, action, **extra):
     cfg = {"fan_mode": fan_mode, "comfort_heat": 70, "comfort_cool": 78}
     cfg.update(extra)
     co, fh, sch, ev = build_headless_coordinator(config=cfg, skip_startup_coalesce=True)
-    co._read_live_remote_timer_provenance = lambda: None
+    co.fan_remote.running_timer = lambda: None
     co._resolved_sensors = []
     fh.states.set(co.config["climate_entity"], _thermo(fan_attr, action))
     return co, fh, sch, ev
@@ -58,8 +58,8 @@ def test_thermostat_schedule_blower_is_not_untracked_and_not_reconciled():
     for mode in ("hvac_fan", "both"):
         co, fh, sch, ev = _build(mode, "auto", "fan")
         co.automation_engine.reconcile_fan_on_startup = AsyncMock()
-        assert co._compute_fan_status() == "running (thermostat)", mode
-        assert co._compute_hvac_fan_status() == "running (thermostat)", mode
+        assert co.fan.status() == "running (thermostat)", mode
+        assert co.fan.hvac_status() == "running (thermostat)", mode
         _refresh(co, sch)
         assert "fan_running_untracked" not in _names(ev), mode
         assert not co.automation_engine.reconcile_fan_on_startup.await_args_list, mode
@@ -67,8 +67,8 @@ def test_thermostat_schedule_blower_is_not_untracked_and_not_reconciled():
 
 def test_thermostat_status_counts_as_running_not_ca_owned():
     co, fh, sch, ev = _build("hvac_fan", "auto", "fan")
-    status = co._compute_fan_status()
-    assert co._fan_is_running(status) and co._fan_physically_running(status)
+    status = co.fan.status()
+    assert co.fan.is_running(status) and co.fan.physically_running(status)
     assert is_ca_fan_running(status)  # keeps the contradiction-warning/chart behaviour of the old untracked label
     assert co.automation_engine._fan_active is False
 
@@ -77,8 +77,8 @@ def test_manual_fan_on_missed_by_detector_is_still_untracked_with_event_and_reco
     """fan_mode attribute reads 'on' and CA has no command record: still 'running (untracked)' + event + reconcile."""
     co, fh, sch, ev = _build("hvac_fan", "on", "fan")
     co.automation_engine.reconcile_fan_on_startup = AsyncMock()
-    assert co._compute_fan_status() == "running (untracked)"
-    assert co._compute_hvac_fan_status() == "running (untracked)"
+    assert co.fan.status() == "running (untracked)"
+    assert co.fan.hvac_status() == "running (untracked)"
     _refresh(co, sch)
     assert "fan_running_untracked" in _names(ev)
     assert co.automation_engine.reconcile_fan_on_startup.await_args_list
@@ -87,20 +87,20 @@ def test_manual_fan_on_missed_by_detector_is_still_untracked_with_event_and_reco
 
 def test_manual_on_with_idle_action_is_untracked_too():
     co, fh, sch, ev = _build("hvac_fan", "on", "idle")
-    assert co._compute_fan_status() == "running (untracked)"
+    assert co.fan.status() == "running (untracked)"
 
 
 def test_whf_untracked_unchanged():
     """A whole-house-fan entity that is on with no CA record stays 'running (untracked)'."""
     co, fh, sch, ev = _build("whole_house_fan", "auto", "idle", fan_entity="fan.whf", fan_state_feedback=True)
-    co._get_fan_physical_state = lambda: True
-    assert co._compute_fan_status() == "running (untracked)"
-    assert co._compute_whf_status() == "running (untracked)"
+    co.fan.physical_state = lambda: True
+    assert co.fan.status() == "running (untracked)"
+    assert co.fan.whf_status() == "running (untracked)"
 
 
 def test_disabled_mode_unchanged():
     co, fh, sch, ev = _build("disabled", "auto", "fan")
-    assert co._compute_fan_status() == "disabled"
+    assert co.fan.status() == "disabled"
     _refresh(co, sch)
     assert "fan_running_untracked" not in _names(ev)
 
@@ -110,7 +110,7 @@ def test_ca_owned_fan_still_active_not_thermostat():
     with sch.installed():
         run_coro(co.automation_engine._activate_fan(reason="test"))
         sch.advance_to(sch.now())
-    assert co._compute_fan_status() in ("active", "active (unconfirmed)")
+    assert co.fan.status() in ("active", "active (unconfirmed)")
 
 
 def test_classifier_requires_no_ca_record():

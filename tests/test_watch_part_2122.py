@@ -76,7 +76,7 @@ def test_open_windows_reach_the_promise_reading():
         reading = sensor_reading(
             state="on" if is_open else "off", is_open=is_open, age_s=600.0, since_start_s=600.0, readable_for_s=600.0
         )
-        c._whf_sensor_readings = lambda reading=reading: ((reading,), [])
+        c.whf_safety.sensor_readings = lambda reading=reading: ((reading,), [])
         assert c.watch.host.contacts_open() is is_open
 
 

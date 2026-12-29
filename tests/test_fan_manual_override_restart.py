@@ -39,7 +39,7 @@ def _build(*, fan_running: bool = True, window_open: bool = True, config: dict |
     # sealed-house rule does not apply (sealed-ness cannot be judged).
     coordinator._resolved_sensors = ["binary_sensor.window"]
     fake_hass.states.set("binary_sensor.window", FakeState(state="on" if window_open else "off", attributes={}))
-    coordinator._read_live_remote_timer_provenance = lambda: None
+    coordinator.fan_remote.running_timer = lambda: None
     return coordinator, fake_hass, scheduler, event_log
 
 
@@ -170,7 +170,7 @@ class TestPersistedOverrideDropped:
 class TestRfTimerPrecedence:
     def test_live_rf_token_wins_over_persisted_stash(self) -> None:
         coordinator, _fake_hass, scheduler, event_log = _build()
-        coordinator._read_live_remote_timer_provenance = lambda: (3000.0, 2.0)
+        coordinator.fan_remote.running_timer = lambda: (3000.0, 2.0)
         _restart(coordinator, scheduler, _persisted(scheduler, remaining_s=9000))
         ae = coordinator.automation_engine
         assert ae._fan_remote_timer_hours == 2.0

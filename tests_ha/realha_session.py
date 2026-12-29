@@ -869,8 +869,8 @@ class RealHASession:
             return "direct-callback"
 
         if etype == "fan_backstop_tick":
-            is_untracked = coordinator._compute_fan_status() == "running (untracked)"
-            if coordinator._should_run_untracked_fan_backstop(is_untracked):
+            is_untracked = coordinator.fan.status() == "running (untracked)"
+            if coordinator.fan.should_run_backstop(is_untracked):
                 st = hass.states.get(CLIMATE_ENTITY)
                 fan_mode = str(st.attributes.get("fan_mode", "")) if st else ""
                 action = str(st.attributes.get("hvac_action", "")).lower() if st else ""
@@ -878,7 +878,7 @@ class RealHASession:
                     await engine.reconcile_fan_on_startup(
                         indoor=coordinator._get_indoor_temp(),
                         outdoor=coordinator._last_outdoor_temp,
-                        thermostat_fan_running=coordinator._derive_thermostat_fan_running_for_reconcile(
+                        thermostat_fan_running=coordinator.fan.running_for_reconcile(
                             fan_mode_attr=fan_mode, hvac_action_attr=action
                         ),
                         any_sensor_open=coordinator._any_sensor_open(),

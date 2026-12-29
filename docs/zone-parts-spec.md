@@ -124,5 +124,8 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | Weather forecast (daily and hourly, the kept one during an outage, its archive) | `weather` |
 | Day timeline and its night plan | `timeline` |
 | Daily briefing: when it is written, sent and written again, and what it was written from | `briefing` |
+| Fan: its own changes and the occupant's, ownership, reconciliation, Status | `fan` |
+| Fan's wall remote, with its timer and speed | `fan_remote` |
+| Whole-house fan's safety check | `whf_safety` |
 | Awake schedule, blower balancing, comfort periods, linked zones, room steering | own modules; switch to `ZonePart` when next worked on |
-| Status text, current outdoor reading, chart, occupancy, fan remote | in the coordinator |
+| Status text, current outdoor reading, chart, occupancy | in the coordinator |

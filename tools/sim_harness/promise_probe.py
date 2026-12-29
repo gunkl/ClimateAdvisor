@@ -445,7 +445,7 @@ class FakeHassPromiseSource:
     def _fan_physical_state(self, states: Any) -> bool | None:
         """The fan's physical state exactly as production reads it (adapter parity, Issue #1128 I9).
 
-        ``ClimateAdvisorCoordinator._get_fan_physical_state()``: None ("unknown", never "off") in
+        ``coordinator.fan.physical_state()``: None ("unknown", never "off") in
         command-only mode (``fan_state_feedback`` false, the default) or for an ``assumed_state`` /
         unavailable entity; otherwise the optional state entity, then the command entity, read
         through the shared ``fan_status.fan_entity_on``.  The first version of this adapter read the
@@ -492,10 +492,11 @@ class FakeHassPromiseSource:
             inverted = bool(s.config.get("sensor_polarity_inverted", False))
             open_state = "off" if inverted else "on"
             coord = s.coordinator
-            started = getattr(coord, "_whf_safety_started_at", None) if coord is not None else None
+            safety = getattr(coord, "whf_safety", None)
+            started = getattr(safety, "started_at", None)
             since_start = max(0.0, (ts - started).total_seconds()) if isinstance(started, datetime) else None
             # Issue #1389: the grace waits for Home Assistant to finish starting, as in the coordinator's reading.
-            readable_fn = getattr(coord, "_whf_sensor_readable_for_s", None) if coord is not None else None
+            readable_fn = getattr(safety, "sensors_readable_for_s", None)
             readable_for = readable_fn(ts) if callable(readable_fn) else None
             readings = []
             for e in self._contacts:

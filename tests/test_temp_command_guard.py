@@ -341,7 +341,7 @@ def _make_state_cool(temp: float) -> MagicMock:
 class TestFanCommandSetpointGuard:
     """Fan command guards must suppress setpoint override detection.
 
-    Before Bug 1A fix: _fan_command_pending and _is_recent_fan_command were
+    Before Bug 1A fix: _fan_command_pending and fan.is_recent_command were
     NOT checked in the setpoint-override block, so a CA-issued fan command
     could race with the thermostat event and be recorded as a manual override.
     """
@@ -353,7 +353,7 @@ class TestFanCommandSetpointGuard:
         fan_command_time,
     ):
         """Coordinator stub configured for fan-guard setpoint tests."""
-        ClimateAdvisorCoordinator = _get_coordinator_class()
+        _get_coordinator_class()
         coord = _make_coord(temp_command_time=None)
 
         ae = coord.automation_engine
@@ -369,8 +369,7 @@ class TestFanCommandSetpointGuard:
         ae._last_commanded_hvac_mode = "cool"
         ae._last_commanded_hvac_time = datetime(2026, 6, 7, 11, 55, 0)
 
-        # Bind real _is_recent_fan_command so it reads ae._fan_command_time
-        coord._is_recent_fan_command = types.MethodType(ClimateAdvisorCoordinator._is_recent_fan_command, coord)
+        # Bind real fan.is_recent_command so it reads ae._fan_command_time
         # _is_recent_hvac_command is already mocked to return False in _make_coord()
 
         # Update classification to hvac_mode='cool' so mode-match logic fires
@@ -403,7 +402,7 @@ class TestFanCommandSetpointGuard:
         )
 
     def test_recent_fan_command_suppresses_override(self):
-        """_is_recent_fan_command(30s) must suppress setpoint override detection.
+        """fan.is_recent_command(30s) must suppress setpoint override detection.
 
         FAILS before Bug 1A fix: the recency check is not in the setpoint block,
         so a setpoint change arriving 15 s after a CA fan command is wrongly
@@ -425,7 +424,7 @@ class TestFanCommandSetpointGuard:
 
         coord.automation_engine.handle_manual_override.assert_not_called()
         assert coord._today_record.manual_overrides == 0, (
-            "_is_recent_fan_command(30s) should suppress override but manual_overrides > 0"
+            "fan.is_recent_command(30s) should suppress override but manual_overrides > 0"
         )
 
     def test_expired_fan_command_allows_genuine_override(self):

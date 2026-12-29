@@ -125,7 +125,7 @@ class SensorHealthHost(ZoneHost):
         """The whole-house fan runs, or Climate Advisor believes that it does."""
         ae = getattr(self._c, "automation_engine", None)
         return bool(
-            ae is not None and (self._c._get_fan_physical_state() is True or ae._fan_active or ae._fan_override_active)
+            ae is not None and (self._c.fan.physical_state() is True or ae._fan_active or ae._fan_override_active)
         )
 
 

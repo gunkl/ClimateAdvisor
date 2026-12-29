@@ -359,7 +359,7 @@ class TestNoWindowCoolingSessionWhileTheAdviceHolds:
             _go(session, DAY, "21:05", {"type": "temp_update", "indoor_f": 66.9, "outdoor_f": 55.0})
             session.advance_to(_at(DAY, "21:10"))
             assert session.engine._natural_vent_active is True and session.engine._fan_active is False
-            assert session.coordinator.nat_vent_fan_held() is None, "below the on-point: the cycling rule waits"
+            assert session.coordinator.fan.nat_vent_held_by() is None, "below the on-point: the cycling rule waits"
 
 
 class TestRoomWording:
@@ -428,7 +428,7 @@ class TestStatusNamesWhatHoldsTheFan:
             ae = session.engine
             ae._get_indoor_temp_f = lambda: 68.4
             setup(ae)
-            assert session.coordinator.nat_vent_fan_held() == code
+            assert session.coordinator.fan.nat_vent_held_by() == code
 
 
 class TestTheGatesCoolingNeed:

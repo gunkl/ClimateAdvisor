@@ -35,7 +35,7 @@ def _build(fan_mode, *, fan_attr="auto", action="idle", indoor=72.0):
     co, fh, sch, ev = build_headless_coordinator(
         config={"fan_mode": fan_mode, "comfort_heat": 70, "comfort_cool": 78}, skip_startup_coalesce=True
     )
-    co._read_live_remote_timer_provenance = lambda: None
+    co.fan_remote.running_timer = lambda: None
     co._resolved_sensors = []
     ce = co.config["climate_entity"]
     fh.states.set(ce, _thermo(indoor, fan_attr, action))
@@ -119,7 +119,7 @@ def test_self_heal_emits_event_and_clears_flag():
     ae._fan_on_since = sch.now().isoformat()
     with sch.installed():
         sch.advance_by(40 * 60)
-        co._self_heal_fan_ownership()
+        co.fan.self_heal_ownership()
     assert ae._fan_active is False
     healed = [e[1] for e in ev if e[0] == "fan_ownership_self_healed"]
     assert len(healed) == 1 and healed[0]["was_on_since"] and healed[0]["fan_mode_config"] == "hvac_fan"

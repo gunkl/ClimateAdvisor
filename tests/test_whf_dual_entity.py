@@ -1,25 +1,23 @@
-"""Tests for Issue #359 Fix E: WHF Type 2 dual-entity support in _get_fan_physical_state().
+"""Tests for Issue #359 Fix E: WHF Type 2 dual-entity support in fan.physical_state().
 
 WHF Type 1: single fan_entity for both command and state reading.
 WHF Type 2: separate fan_entity (command) and fan_state_entity (physical on/off reading).
 
-_get_fan_physical_state() must:
+fan.physical_state() must:
   - When fan_state_entity is configured: read that entity's state for physical on/off.
   - When fan_state_entity is unavailable/unknown: fall back to fan_entity and log a WARNING
-    (once per unavailability, using _fan_state_entity_unavailable_warned flag).
+    (once per unavailability, using fan._state_entity_warned flag).
   - When only fan_entity is configured (Type 1): read fan_entity state directly.
 
 Coordinator infrastructure: ClimateAdvisorCoordinator cannot be instantiated in test stubs.
-We test _get_fan_physical_state() and _async_fan_entity_changed() by binding them to a
+We test fan.physical_state() and fan.async_entity_changed() by binding them to a
 minimal stub coordinator (same pattern as test_fan_cancel.py).
 """
 
 from __future__ import annotations
 
 import asyncio
-import importlib
 import sys
-import types
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock
 
@@ -42,6 +40,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     CONF_FAN_STATE_FEEDBACK,
     FAN_MODE_WHOLE_HOUSE,
 )
+from tests.helpers.fan_parts import attach_fan_parts  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -65,10 +64,12 @@ def _make_coord_stub(config: dict) -> MagicMock:
     hass.async_create_task = MagicMock(side_effect=_consume_coroutine)
 
     coord = MagicMock()
-    coord._fan_remote_confirm_burst = None  # Issue #1198: no remote press awaiting the fan
+    attach_fan_parts(coord)
+    coord.fan_remote._pending_press = None  # Issue #1198: no remote press awaiting the fan
     coord.hass = hass
     coord.config = config
-    coord._fan_state_entity_unavailable_warned = False
+    coord.fan._state_entity_warned = False
+    coord.fan.state_feedback = MagicMock(return_value=True)
 
     ae = MagicMock()
     ae._fan_active = False
@@ -80,9 +81,9 @@ def _make_coord_stub(config: dict) -> MagicMock:
     ae.handle_fan_manual_override = MagicMock()
     coord.automation_engine = ae
 
-    coord._is_recent_fan_command = MagicMock(return_value=False)
+    coord.fan.is_recent_command = MagicMock(return_value=False)
     coord.async_request_refresh = AsyncMock()
-    # Issue #491: _async_fan_entity_changed now calls the real
+    # Issue #491: fan.async_entity_changed now calls the real
     # _suppress_during_startup_coalescing() guard; coord being a bare MagicMock would
     # otherwise return a truthy MagicMock and silently suppress dispatch tests below.
     coord._suppress_during_startup_coalescing = MagicMock(return_value=False)
@@ -96,32 +97,30 @@ def _make_coord_stub(config: dict) -> MagicMock:
 
 
 class TestWHFDualEntity:
-    """Tests for _get_fan_physical_state() WHF Type 1 and Type 2 support (Issue #359 Fix E)."""
+    """Tests for fan.physical_state() WHF Type 1 and Type 2 support (Issue #359 Fix E)."""
 
     def test_type1_get_fan_physical_state_reads_fan_entity(self):
-        """Type 1 (no fan_state_entity): _get_fan_physical_state reads fan_entity state."""
+        """Type 1 (no fan_state_entity): fan.physical_state reads fan_entity state."""
         config = {CONF_FAN_ENTITY: "fan.whole_house"}
         coord = _make_coord_stub(config)
 
         fan_state = _make_fake_state("on")
         coord.hass.states.get = MagicMock(return_value=fan_state)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._get_fan_physical_state, coord)
+        method = coord.fan.physical_state
 
         result = method()
         assert result is True
 
     def test_type1_fan_entity_off_returns_false(self):
-        """Type 1: fan_entity state 'off' → _get_fan_physical_state returns False."""
+        """Type 1: fan_entity state 'off' → fan.physical_state returns False."""
         config = {CONF_FAN_ENTITY: "fan.whole_house"}
         coord = _make_coord_stub(config)
 
         fan_state = _make_fake_state("off")
         coord.hass.states.get = MagicMock(return_value=fan_state)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._get_fan_physical_state, coord)
+        method = coord.fan.physical_state
 
         result = method()
         assert result is False
@@ -143,8 +142,7 @@ class TestWHFDualEntity:
 
         coord.hass.states.get = MagicMock(side_effect=_states_get)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._get_fan_physical_state, coord)
+        method = coord.fan.physical_state
 
         result = method()
         assert result is True, "Type 2 must read from fan_state_entity, not fan_entity"
@@ -164,8 +162,7 @@ class TestWHFDualEntity:
 
         coord.hass.states.get = MagicMock(side_effect=_states_get)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._get_fan_physical_state, coord)
+        method = coord.fan.physical_state
 
         result = method()
         assert result is False
@@ -177,7 +174,7 @@ class TestWHFDualEntity:
             CONF_FAN_STATE_ENTITY: "binary_sensor.whf_running",
         }
         coord = _make_coord_stub(config)
-        coord._fan_state_entity_unavailable_warned = False
+        coord.fan._state_entity_warned = False
 
         def _states_get(entity_id):
             if entity_id == "binary_sensor.whf_running":
@@ -188,13 +185,12 @@ class TestWHFDualEntity:
 
         coord.hass.states.get = MagicMock(side_effect=_states_get)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._get_fan_physical_state, coord)
+        method = coord.fan.physical_state
 
         result = method()
         assert result is True, "Should fall back to fan_entity when state_entity is unavailable"
         # Warning flag should be set so subsequent calls don't re-log
-        assert coord._fan_state_entity_unavailable_warned is True
+        assert coord.fan._state_entity_warned is True
 
     def test_type2_state_entity_unknown_falls_back_to_fan_entity(self):
         """Type 2: fan_state_entity='unknown' falls back to fan_entity state."""
@@ -203,7 +199,7 @@ class TestWHFDualEntity:
             CONF_FAN_STATE_ENTITY: "binary_sensor.whf_running",
         }
         coord = _make_coord_stub(config)
-        coord._fan_state_entity_unavailable_warned = False
+        coord.fan._state_entity_warned = False
 
         def _states_get(entity_id):
             if entity_id == "binary_sensor.whf_running":
@@ -214,20 +210,19 @@ class TestWHFDualEntity:
 
         coord.hass.states.get = MagicMock(side_effect=_states_get)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._get_fan_physical_state, coord)
+        method = coord.fan.physical_state
 
         result = method()
         assert result is False, "Fallback to fan_entity='off' → False"
 
     def test_type2_warned_flag_prevents_double_log(self):
-        """Type 2 fallback: _fan_state_entity_unavailable_warned prevents redundant log."""
+        """Type 2 fallback: fan._state_entity_warned prevents redundant log."""
         config = {
             CONF_FAN_ENTITY: "switch.whf_command",
             CONF_FAN_STATE_ENTITY: "binary_sensor.whf_running",
         }
         coord = _make_coord_stub(config)
-        coord._fan_state_entity_unavailable_warned = True  # already warned
+        coord.fan._state_entity_warned = True  # already warned
 
         def _states_get(entity_id):
             if entity_id == "binary_sensor.whf_running":
@@ -236,8 +231,7 @@ class TestWHFDualEntity:
 
         coord.hass.states.get = MagicMock(side_effect=_states_get)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._get_fan_physical_state, coord)
+        method = coord.fan.physical_state
 
         # Should still return fallback value without crashing
         result = method()
@@ -251,8 +245,7 @@ class TestWHFDualEntity:
         ae._fan_active = False
         ae._fan_override_active = False
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("off")
         new_state = _make_fake_state("on")
@@ -267,7 +260,7 @@ class TestWHFDualEntity:
     def test_type2_state_entity_change_off_routes_to_on_fan_turned_off(self):
         """Type 2: fan_state_entity changes on→off while CA expects fan on → on_fan_turned_off.
 
-        Note: _async_fan_entity_changed is registered for BOTH fan_entity and fan_state_entity.
+        Note: fan.async_entity_changed is registered for BOTH fan_entity and fan_state_entity.
         When fan_state_entity goes off→on or on→off with _fan_active=True, it should dispatch
         the same way as fan_entity changes.
         """
@@ -280,8 +273,7 @@ class TestWHFDualEntity:
         ae._fan_active = True  # CA expects fan is on
         ae._fan_override_active = False
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("on")
         new_state = _make_fake_state("off")
@@ -313,13 +305,12 @@ class TestUnavailableBlipGroundTruthCheck:
             CONF_FAN_STATE_FEEDBACK: True,
         }
         coord = _make_coord_stub(config)
-        coord._get_fan_physical_state = MagicMock(return_value=True)  # ground truth: still on
+        coord.fan.physical_state = MagicMock(return_value=True)  # ground truth: still on
         ae = coord.automation_engine
         ae._fan_active = True  # CA already believes the fan is on (it never stopped)
         ae._fan_override_active = False
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("on")
         new_state = _make_fake_state("unavailable")
@@ -340,13 +331,12 @@ class TestUnavailableBlipGroundTruthCheck:
             CONF_FAN_STATE_FEEDBACK: True,
         }
         coord = _make_coord_stub(config)
-        coord._get_fan_physical_state = MagicMock(return_value=True)  # ground truth: still on
+        coord.fan.physical_state = MagicMock(return_value=True)  # ground truth: still on
         ae = coord.automation_engine
         ae._fan_active = True
         ae._fan_override_active = False
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("unavailable")
         new_state = _make_fake_state("on")
@@ -368,13 +358,12 @@ class TestUnavailableBlipGroundTruthCheck:
             CONF_FAN_STATE_FEEDBACK: True,
         }
         coord = _make_coord_stub(config)
-        coord._get_fan_physical_state = MagicMock(return_value=True)  # ground truth: on
+        coord.fan.physical_state = MagicMock(return_value=True)  # ground truth: on
         ae = coord.automation_engine
         ae._fan_active = False  # CA believes the fan is off
         ae._fan_override_active = False
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("unavailable")
         new_state = _make_fake_state("on")
@@ -395,13 +384,12 @@ class TestUnavailableBlipGroundTruthCheck:
             CONF_FAN_STATE_FEEDBACK: True,
         }
         coord = _make_coord_stub(config)
-        coord._get_fan_physical_state = MagicMock(return_value=False)  # ground truth: off
+        coord.fan.physical_state = MagicMock(return_value=False)  # ground truth: off
         ae = coord.automation_engine
         ae._fan_active = True
         ae._fan_override_active = False
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("on")
         new_state = _make_fake_state("unavailable")
@@ -418,13 +406,12 @@ class TestUnavailableBlipGroundTruthCheck:
         cannot be confidently classified — must not dispatch override/cancel."""
         config = {CONF_FAN_ENTITY: "fan.whole_house"}  # no CONF_FAN_STATE_ENTITY, feedback off
         coord = _make_coord_stub(config)
-        coord._get_fan_physical_state = MagicMock(return_value=None)  # command-only mode
+        coord.fan.physical_state = MagicMock(return_value=None)  # command-only mode
         ae = coord.automation_engine
         ae._fan_active = True
         ae._fan_override_active = False
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("on")
         new_state = _make_fake_state("unavailable")
@@ -443,10 +430,10 @@ class TestUnavailableBlipGroundTruthCheck:
 
 
 class TestComputeFanStatusWHF:
-    """Tests for WHF ground-truth fallback in _compute_fan_status() (Issue #363)."""
+    """Tests for WHF ground-truth fallback in fan.status() (Issue #363)."""
 
     def _make_whf_coord(self, config: dict) -> MagicMock:
-        """Build a coord stub for _compute_fan_status tests with CA flags all clear."""
+        """Build a coord stub for fan.status tests with CA flags all clear."""
         coord = _make_coord_stub(config)
         ae = coord.automation_engine
         ae._fan_active = False
@@ -474,15 +461,9 @@ class TestComputeFanStatusWHF:
 
         coord.hass.states.get = MagicMock(side_effect=_states_get)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        compute = types.MethodType(mod.ClimateAdvisorCoordinator._compute_fan_status, coord)
-        get_physical = types.MethodType(mod.ClimateAdvisorCoordinator._get_fan_physical_state, coord)
-        feedback_enabled = types.MethodType(mod.ClimateAdvisorCoordinator._fan_state_feedback_enabled, coord)
-        coord._compute_fan_status = compute
-        coord._get_fan_physical_state = get_physical
-        coord._fan_state_feedback_enabled = feedback_enabled
+        del coord.fan.state_feedback  # the real one, from the settings
 
-        result = compute()
+        result = coord.fan.status()
         assert result == "running (untracked)"
 
     def test_type2_status_inactive_when_state_entity_off(self):
@@ -502,15 +483,9 @@ class TestComputeFanStatusWHF:
 
         coord.hass.states.get = MagicMock(side_effect=_states_get)
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        compute = types.MethodType(mod.ClimateAdvisorCoordinator._compute_fan_status, coord)
-        get_physical = types.MethodType(mod.ClimateAdvisorCoordinator._get_fan_physical_state, coord)
-        feedback_enabled = types.MethodType(mod.ClimateAdvisorCoordinator._fan_state_feedback_enabled, coord)
-        coord._compute_fan_status = compute
-        coord._get_fan_physical_state = get_physical
-        coord._fan_state_feedback_enabled = feedback_enabled
+        del coord.fan.state_feedback  # the real one, from the settings
 
-        result = compute()
+        result = coord.fan.status()
         assert result == "inactive"
 
     def test_type1_status_running_untracked_when_fan_entity_on(self):
@@ -524,19 +499,13 @@ class TestComputeFanStatusWHF:
 
         coord.hass.states.get = MagicMock(return_value=_make_fake_state("on"))
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        compute = types.MethodType(mod.ClimateAdvisorCoordinator._compute_fan_status, coord)
-        get_physical = types.MethodType(mod.ClimateAdvisorCoordinator._get_fan_physical_state, coord)
-        feedback_enabled = types.MethodType(mod.ClimateAdvisorCoordinator._fan_state_feedback_enabled, coord)
-        coord._compute_fan_status = compute
-        coord._get_fan_physical_state = get_physical
-        coord._fan_state_feedback_enabled = feedback_enabled
+        del coord.fan.state_feedback  # the real one, from the settings
 
-        result = compute()
+        result = coord.fan.status()
         assert result == "running (untracked)"
 
     def test_command_only_mode_returns_inactive(self):
-        """command-only mode (fan_state_feedback=False): _get_fan_physical_state returns None → 'inactive'."""
+        """command-only mode (fan_state_feedback=False): fan.physical_state returns None → 'inactive'."""
         config = {
             CONF_FAN_ENTITY: "switch.whf_command",
             CONF_FAN_MODE: FAN_MODE_WHOLE_HOUSE,
@@ -547,15 +516,9 @@ class TestComputeFanStatusWHF:
         # fan_entity appears on, but feedback is disabled — should not count as running
         coord.hass.states.get = MagicMock(return_value=_make_fake_state("on"))
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        compute = types.MethodType(mod.ClimateAdvisorCoordinator._compute_fan_status, coord)
-        get_physical = types.MethodType(mod.ClimateAdvisorCoordinator._get_fan_physical_state, coord)
-        feedback_enabled = types.MethodType(mod.ClimateAdvisorCoordinator._fan_state_feedback_enabled, coord)
-        coord._compute_fan_status = compute
-        coord._get_fan_physical_state = get_physical
-        coord._fan_state_feedback_enabled = feedback_enabled
+        del coord.fan.state_feedback  # the real one, from the settings
 
-        result = compute()
+        result = coord.fan.status()
         assert result == "inactive"
 
 
@@ -565,7 +528,7 @@ class TestComputeFanStatusWHF:
 
 
 class TestComputeFanStatusOverride:
-    """Tests for _compute_fan_status() override branch fix (Issue #365).
+    """Tests for fan.status() override branch fix (Issue #365).
 
     When _fan_override_active=True and _fan_active=False, the fan may still be
     physically running (user manually turned it on but CA didn't adopt it as
@@ -581,7 +544,7 @@ class TestComputeFanStatusOverride:
         physical_on: bool | None,
         fan_state_entity: str | None = None,
     ) -> MagicMock:
-        """Build a coord stub wired for _compute_fan_status tests."""
+        """Build a coord stub wired for fan.status tests."""
         config: dict = {
             CONF_FAN_ENTITY: "switch.whf_command",
             CONF_FAN_MODE: fan_mode,
@@ -596,8 +559,8 @@ class TestComputeFanStatusOverride:
         ae._fan_override_active = fan_override_active
         ae._natural_vent_active = False
 
-        # Stub _get_fan_physical_state to return the desired physical result
-        coord._get_fan_physical_state = MagicMock(return_value=physical_on)
+        # Stub fan.physical_state to return the desired physical result
+        coord.fan.physical_state = MagicMock(return_value=physical_on)
 
         return coord
 
@@ -616,14 +579,13 @@ class TestComputeFanStatusOverride:
             fan_state_entity="binary_sensor.whf_running",
         )
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._compute_fan_status, coord)
+        method = coord.fan.status
 
         result = method()
         assert result == "running (manual override)", (
             f"Expected 'running (manual override)' when fan is physically on under override, got {result!r}"
         )
-        coord._get_fan_physical_state.assert_called_once()
+        coord.fan.physical_state.assert_called_once()
 
     def test_override_active_fan_physically_off_returns_off_override(self):
         """_fan_override_active=True, _fan_active=False, physical=off → 'off (manual override)'.
@@ -639,8 +601,7 @@ class TestComputeFanStatusOverride:
             fan_state_entity="binary_sensor.whf_running",
         )
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._compute_fan_status, coord)
+        method = coord.fan.status
 
         result = method()
         assert result == "off (manual override)", (
@@ -660,14 +621,13 @@ class TestComputeFanStatusOverride:
             physical_on=None,  # should not be consulted
         )
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._compute_fan_status, coord)
+        method = coord.fan.status
 
         result = method()
         assert result == "running (manual override)", (
             f"Expected 'running (manual override)' when _fan_active=True under override, got {result!r}"
         )
-        coord._get_fan_physical_state.assert_not_called()
+        coord.fan.physical_state.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
@@ -699,8 +659,7 @@ class TestOverrideActiveRequestsRefresh:
         ae._fan_active = False
         ae._fan_override_active = True  # override already active
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("off")
         new_state = _make_fake_state("on")
@@ -723,8 +682,7 @@ class TestOverrideActiveRequestsRefresh:
         ae = coord.automation_engine
         ae._fan_override_active = True
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         same_state = _make_fake_state("on")
         event = MagicMock()
@@ -749,8 +707,7 @@ class TestOverrideActiveRequestsRefresh:
         ae._fan_override_active = False
         ae._fan_active = False  # will be picked up as a manual override below too
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("off")
         new_state = _make_fake_state("on")
@@ -790,8 +747,7 @@ class TestOverrideActiveRequestsRefresh:
 
         coord.async_request_refresh = MagicMock(side_effect=lambda: order.append("refresh") or _noop())
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
         event = MagicMock()
         event.data = {"old_state": _make_fake_state(before), "new_state": _make_fake_state(after)}
 
@@ -812,8 +768,7 @@ class TestOverrideActiveRequestsRefresh:
         ae._fan_active = False
         ae._fan_override_active = True
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("off")
         new_state = _make_fake_state("on")
@@ -851,8 +806,7 @@ class TestOverrideActiveFanOffStillDispatches:
         ae._fan_active = False
         ae._fan_override_active = True  # override already active, protecting the fan-on state
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("on")
         new_state = _make_fake_state("off")
@@ -878,8 +832,7 @@ class TestOverrideActiveFanOffStillDispatches:
         ae._fan_active = False
         ae._fan_override_active = True
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
 
         old_state = _make_fake_state("off")
         new_state = _make_fake_state("on")

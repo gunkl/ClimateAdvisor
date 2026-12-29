@@ -11,7 +11,7 @@ Three scenarios:
 3. Recent fan command (deactivation) → fan_mode changes "on" → "auto"
    → NOT detected as override.
 
-Also tests the _async_fan_entity_changed path for belt-and-suspenders coverage.
+Also tests the fan.async_entity_changed path for belt-and-suspenders coverage.
 """
 
 from __future__ import annotations
@@ -94,7 +94,7 @@ def _make_fan_entity_event(old_state_str: str, new_state_str: str) -> MagicMock:
 
 
 def _make_coord(*, fan_command_time=None):
-    """Coordinator stub with real _async_thermostat_changed / _async_fan_entity_changed bound."""
+    """Coordinator stub with real _async_thermostat_changed / fan.async_entity_changed bound."""
     ClimateAdvisorCoordinator = _get_coordinator_class()
     coord = object.__new__(ClimateAdvisorCoordinator)
 
@@ -183,17 +183,11 @@ def _make_coord(*, fan_command_time=None):
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
 
     coord._async_thermostat_changed = types.MethodType(ClimateAdvisorCoordinator._async_thermostat_changed, coord)
-    coord._async_fan_entity_changed = types.MethodType(ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
     coord._is_recent_hvac_command = types.MethodType(ClimateAdvisorCoordinator._is_recent_hvac_command, coord)
     coord._is_recent_temp_command = types.MethodType(ClimateAdvisorCoordinator._is_recent_temp_command, coord)
-    coord._is_recent_fan_command = types.MethodType(ClimateAdvisorCoordinator._is_recent_fan_command, coord)
     # Issue #423: archetype-aware fan-running derivation, bound for real so tests can mock
-    # just _get_fan_physical_state/_fan_state_feedback_enabled underneath it.
-    coord._derive_thermostat_fan_running_for_reconcile = types.MethodType(
-        ClimateAdvisorCoordinator._derive_thermostat_fan_running_for_reconcile, coord
-    )
-    coord._fan_state_feedback_enabled = types.MethodType(ClimateAdvisorCoordinator._fan_state_feedback_enabled, coord)
-    coord._get_fan_physical_state = MagicMock(return_value=None)  # default: command-only / no feedback
+    # just fan.physical_state/fan.state_feedback underneath it.
+    coord.fan.physical_state = MagicMock(return_value=None)  # default: command-only / no feedback
     return coord
 
 
@@ -203,7 +197,7 @@ def _make_coord(*, fan_command_time=None):
 
 
 class TestFanCommandGuard:
-    """_is_recent_fan_command suppresses false override on CA's own fan echo."""
+    """fan.is_recent_command suppresses false override on CA's own fan echo."""
 
     def test_recent_fan_command_suppresses_thermostat_echo(self):
         """fan_command_time=now → fan_mode echo auto→on → override NOT fired.
@@ -280,7 +274,7 @@ class TestFanCommandGuard:
 
 
 class TestFanEntityChangedGuard:
-    """_async_fan_entity_changed also respects _is_recent_fan_command (belt-and-suspenders)."""
+    """fan.async_entity_changed also respects fan.is_recent_command (belt-and-suspenders)."""
 
     def test_recent_fan_command_suppresses_fan_entity_echo(self):
         """fan_command_time=now → fan entity state off→on → override NOT fired.
@@ -293,7 +287,7 @@ class TestFanEntityChangedGuard:
 
         event = _make_fan_entity_event("off", "on")
         with _fixed_now(_NOW):
-            asyncio.run(coord._async_fan_entity_changed(event))
+            asyncio.run(coord.fan.async_entity_changed(event))
 
         coord.automation_engine.handle_fan_manual_override.assert_not_called()
 
@@ -309,7 +303,7 @@ class TestFanEntityChangedGuard:
 
         event = _make_fan_entity_event("off", "on")
         with _fixed_now(_NOW):
-            asyncio.run(coord._async_fan_entity_changed(event))
+            asyncio.run(coord.fan.async_entity_changed(event))
 
         coord.automation_engine.handle_fan_manual_override.assert_called_once()
 
@@ -321,7 +315,7 @@ class TestFanEntityChangedGuard:
         coord.automation_engine.last_whf_command_direction = MagicMock(return_value="off")
 
         with _fixed_now(_NOW):
-            asyncio.run(coord._async_fan_entity_changed(_make_fan_entity_event("off", "on")))
+            asyncio.run(coord.fan.async_entity_changed(_make_fan_entity_event("off", "on")))
 
         coord.automation_engine.handle_fan_manual_override.assert_called_once()
 
@@ -330,7 +324,7 @@ class TestFanEntityChangedGuard:
         coord = _make_coord(fan_command_time=_NOW)
         coord.watch.record_reading = MagicMock()
         with _fixed_now(_NOW):
-            asyncio.run(coord._async_fan_entity_changed(_make_fan_entity_event("off", "on")))
+            asyncio.run(coord.fan.async_entity_changed(_make_fan_entity_event("off", "on")))
         coord.watch.record_reading.assert_called()
 
     def test_the_lagging_off_reading_after_ca_turn_off_is_still_its_echo(self):
@@ -340,7 +334,7 @@ class TestFanEntityChangedGuard:
         coord.automation_engine.last_whf_command_direction = MagicMock(return_value="off")
 
         with _fixed_now(_NOW):
-            asyncio.run(coord._async_fan_entity_changed(_make_fan_entity_event("on", "off")))
+            asyncio.run(coord.fan.async_entity_changed(_make_fan_entity_event("on", "off")))
 
         coord.automation_engine.on_fan_turned_off.assert_not_called()
         coord.automation_engine.handle_fan_manual_override.assert_not_called()
@@ -370,7 +364,7 @@ class TestDualEntityTransmitterIsNotAnOccupantWitness:
 
     def _run(self, coord, event):
         with _fixed_now(_NOW):
-            asyncio.run(coord._async_fan_entity_changed(event))
+            asyncio.run(coord.fan.async_entity_changed(event))
 
     def test_example_a_firmware_flips_the_entity_off_after_a_failed_start_no_hold(self):
         coord = self._dual()
@@ -550,16 +544,16 @@ class TestPostStartupUntrackedFanReconcile:
 
 
 class TestDeriveThermostatFanRunningForReconcile:
-    """_derive_thermostat_fan_running_for_reconcile() — archetype-aware ground truth."""
+    """fan.running_for_reconcile() — archetype-aware ground truth."""
 
     def test_hvac_mode_uses_thermostat_attrs_regardless_of_physical_state(self):
         """FAN_MODE_HVAC: thermostat attrs ARE the fan — trust them, ignore physical state."""
         coord = _make_coord()
         coord.config[CONF_FAN_MODE] = FAN_MODE_HVAC
-        coord._get_fan_physical_state = MagicMock(return_value=False)
+        coord.fan.physical_state = MagicMock(return_value=False)
 
-        assert coord._derive_thermostat_fan_running_for_reconcile(fan_mode_attr="", hvac_action_attr="fan") is True
-        coord._get_fan_physical_state.assert_not_called()
+        assert coord.fan.running_for_reconcile(fan_mode_attr="", hvac_action_attr="fan") is True
+        coord.fan.physical_state.assert_not_called()
 
     def test_whole_house_mode_uses_physical_state_not_thermostat_attrs(self):
         """FAN_MODE_WHOLE_HOUSE regression test for Issue #423: thermostat attrs say the fan
@@ -567,9 +561,9 @@ class TestDeriveThermostatFanRunningForReconcile:
         — must return False, not adopt a fan that was never actually turned on."""
         coord = _make_coord()
         coord.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
-        coord._get_fan_physical_state = MagicMock(return_value=False)
+        coord.fan.physical_state = MagicMock(return_value=False)
 
-        result = coord._derive_thermostat_fan_running_for_reconcile(fan_mode_attr="", hvac_action_attr="fan")
+        result = coord.fan.running_for_reconcile(fan_mode_attr="", hvac_action_attr="fan")
 
         assert result is False, "Issue #423: WHF physical state=off must win over a thermostat-only signal"
 
@@ -577,15 +571,15 @@ class TestDeriveThermostatFanRunningForReconcile:
         """FAN_MODE_WHOLE_HOUSE: physical state confirms on -> True."""
         coord = _make_coord()
         coord.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
-        coord._get_fan_physical_state = MagicMock(return_value=True)
+        coord.fan.physical_state = MagicMock(return_value=True)
 
-        assert coord._derive_thermostat_fan_running_for_reconcile(fan_mode_attr="", hvac_action_attr="idle") is True
+        assert coord.fan.running_for_reconcile(fan_mode_attr="", hvac_action_attr="idle") is True
 
     @staticmethod
     def _command_only_whf(*, fan_active=False, override=False, rearm_end=None):
         coord = _make_coord()
         coord.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
-        coord._get_fan_physical_state = MagicMock(return_value=None)
+        coord.fan.physical_state = MagicMock(return_value=None)
         ae = coord.automation_engine
         ae._fan_active = fan_active
         ae._fan_override_active = override
@@ -598,18 +592,15 @@ class TestDeriveThermostatFanRunningForReconcile:
         an AC cycle ending with the blower on must not read as an unwarranted WHF (needless turn-off,
         nat-vent exit row, #790 lockout; in observe-only a stale running flag, #1499)."""
         coord = self._command_only_whf()
-        assert coord._derive_thermostat_fan_running_for_reconcile(fan_mode_attr="on", hvac_action_attr="fan") is False
-        assert coord._derive_thermostat_fan_running_for_reconcile(fan_mode_attr="", hvac_action_attr="idle") is False
+        assert coord.fan.running_for_reconcile(fan_mode_attr="on", hvac_action_attr="fan") is False
+        assert coord.fan.running_for_reconcile(fan_mode_attr="", hvac_action_attr="idle") is False
 
     def test_command_only_mode_reads_climate_advisors_own_record(self):
         """Issue #1500: with no physical reading CA's own record is the reading -- a run it started, the
         occupant's live run, or the occupant's run persisted across a restart awaiting re-arm (#1045)."""
         for kw in ({"fan_active": True}, {"override": True}, {"rearm_end": "2026-05-12T23:00:00+00:00"}):
             coord = self._command_only_whf(**kw)
-            assert (
-                coord._derive_thermostat_fan_running_for_reconcile(fan_mode_attr="auto", hvac_action_attr="idle")
-                is True
-            ), kw
+            assert coord.fan.running_for_reconcile(fan_mode_attr="auto", hvac_action_attr="idle") is True, kw
 
     def test_both_mode_ors_whf_and_thermostat_signals(self):
         """FAN_MODE_BOTH: ORs the real WHF physical state with the thermostat signal — a
@@ -617,10 +608,10 @@ class TestDeriveThermostatFanRunningForReconcile:
         follow-up gap, not solved here)."""
         coord = _make_coord()
         coord.config[CONF_FAN_MODE] = FAN_MODE_BOTH
-        coord._get_fan_physical_state = MagicMock(return_value=False)
+        coord.fan.physical_state = MagicMock(return_value=False)
 
         # WHF physically off, but thermostat's own blower attrs say running -> True (OR).
-        assert coord._derive_thermostat_fan_running_for_reconcile(fan_mode_attr="", hvac_action_attr="fan") is True
+        assert coord.fan.running_for_reconcile(fan_mode_attr="", hvac_action_attr="fan") is True
 
 
 class TestReconcileSite3ArchetypeAware:
@@ -646,7 +637,7 @@ class TestReconcileSite3ArchetypeAware:
         """
         coord = _make_coord()
         coord.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
-        coord._get_fan_physical_state = MagicMock(return_value=False)
+        coord.fan.physical_state = MagicMock(return_value=False)
         event = self._make_fan_action_event(old_action="idle", new_action="fan")
 
         asyncio.run(coord._async_thermostat_changed(event))
@@ -666,7 +657,7 @@ class TestReconcileSite3ArchetypeAware:
         correct when the signal disagrees with reality."""
         coord = _make_coord()
         coord.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
-        coord._get_fan_physical_state = MagicMock(return_value=True)
+        coord.fan.physical_state = MagicMock(return_value=True)
         event = self._make_fan_action_event(old_action="idle", new_action="fan")
 
         asyncio.run(coord._async_thermostat_changed(event))

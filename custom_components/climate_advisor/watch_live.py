@@ -123,7 +123,7 @@ class WatchHost(ZoneHost):
 
     def fan_runs(self) -> bool | None:
         """Whether the whole-house fan physically runs (None: not known)."""
-        return self._c._get_fan_physical_state()
+        return self._c.fan.physical_state()
 
     def fan_profile(self) -> Any:
         """What the fan modes of the thermostat in use do."""
@@ -133,10 +133,10 @@ class WatchHost(ZoneHost):
         """Whether a monitored door or window counts as open; None without sensors."""
         if not getattr(self._c, "_resolved_sensors", None):
             return None
-        # Issue #1177: the enforcer's own reading (``_whf_sensor_readings``) and verdict
+        # Issue #1177: the enforcer's own reading (``whf_safety.sensor_readings``) and verdict
         # (``house_is_sealed``), so the whf_sealed promise can never disagree with it -- including for a
         # MISSING sensor, which gets the same 60 s from start-up instead of counting closed at once.
-        return not house_is_sealed(self._c._whf_sensor_readings()[0])
+        return not house_is_sealed(self._c.whf_safety.sensor_readings()[0])
 
     def acting_occupancy(self) -> str | None:
         """The occupancy mode Climate Advisor acts on now."""
@@ -217,7 +217,7 @@ class WatchLive(ZonePart):
         engine's own command-layer fixes (e.g. ``_deactivate_fan()``) are the sole
         enforcement path for the invariants checked here; see invariant_watchdog.py's
         module docstring for the full rationale. Reads ground truth directly
-        (``hvac_action`` from the caller, ``_get_fan_physical_state()`` here) rather than
+        (``hvac_action`` from the caller, ``fan.physical_state()`` here) rather than
         any derived/session-blended status — see Issue #739/#748.
         """
         violations = [

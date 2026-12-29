@@ -103,7 +103,7 @@ def _make_real_coordinator(*, whf_physically_on, fan_mode, is_duplicate: bool = 
     coord.config = {"fan_mode": fan_mode}
     coord.hass = MagicMock()
     coord.hass.async_create_task = MagicMock(side_effect=lambda coro: coro.close())
-    coord._get_fan_physical_state = MagicMock(return_value=whf_physically_on)
+    coord.fan.physical_state = MagicMock(return_value=whf_physically_on)
     coord._emit_event = MagicMock()
     coord.automation_engine = MagicMock()
     coord.automation_engine._recent_duplicate = MagicMock(return_value=is_duplicate)

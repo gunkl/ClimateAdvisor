@@ -173,7 +173,7 @@ _HA_MODULES = [
     "homeassistant.helpers.issue_registry",
     "homeassistant.helpers.config_validation",
     # Issue #519: entity/device registry, for the QuietCool ambient-speed sensor's
-    # sibling-entity discovery (coordinator._resolve_fan_remote_speed_sensor()) — the
+    # sibling-entity discovery (coordinator.fan_remote._speed_sensor()) — the
     # first feature in this codebase needing registry stubs.
     "homeassistant.helpers.entity_registry",
     "homeassistant.helpers.device_registry",

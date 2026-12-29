@@ -61,7 +61,7 @@ def _coordinator(states: dict, unit: str = "fahrenheit", forecast: list | None =
     coord._compute_contact_details.return_value = []
     coord.sensor_health.companion_in_use = None
     coord.v4 = V4Live(coord)
-    coord._hourly_forecast_temps = forecast or []
+    coord.weather.hourly = forecast or []
     coord._companion_temp_sensors = lambda: ()
     coord._read_chart_indoor_sensors = types.MethodType(ClimateAdvisorCoordinator._read_chart_indoor_sensors, coord)
     ae = MagicMock()
@@ -148,7 +148,7 @@ class TestNeverRaises:
     def test_failed_sensor_read_leaves_empty_readings(self, now):
         coord = MagicMock()
         coord._read_chart_indoor_sensors.side_effect = RuntimeError("boom")
-        coord._hourly_forecast_temps = []
+        coord.weather.hourly = []
         out = live_readings_view(coord, "fahrenheit")
         assert out == {
             "indoor_sensors_now": {},
@@ -159,7 +159,7 @@ class TestNeverRaises:
 
     def test_non_dict_reading_is_ignored(self, now):
         coord = MagicMock()  # an unset MagicMock read (no dict): nothing to show
-        coord._hourly_forecast_temps = []
+        coord.weather.hourly = []
         out = live_readings_view(coord, "fahrenheit")
         assert out["indoor_sensors_now"] == {} and out["indoor_sensors_meta"] == []
 
@@ -167,7 +167,7 @@ class TestNeverRaises:
         coord = MagicMock()
         coord._read_chart_indoor_sensors.return_value = {CLIMATE: 70.0}
         coord.v4.sensors_meta.return_value = [{"id": CLIMATE}]
-        coord._hourly_forecast_temps = [object()]  # not a forecast entry: the parser raises
+        coord.weather.hourly = [object()]  # not a forecast entry: the parser raises
         out = live_readings_view(coord, "fahrenheit")
         assert out["weather_service_now"] is None
         assert out["indoor_sensors_now"] == {CLIMATE: 70.0} and out["indoor_sensors_meta"] == [{"id": CLIMATE}]

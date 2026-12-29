@@ -511,12 +511,12 @@ def _fresh_coord(day_offset: int = 0):
     mod = _coord_mod()
     coord = object.__new__(mod.ClimateAdvisorCoordinator)
     today = mod.dt_util.now().date() + timedelta(days=day_offset)
-    coord._timeline_latch = MagicMock(timeline=MagicMock(day=today))
-    coord._timeline_last = {"at": "2000-01-01T00:00:00+00:00"}  # a run long ago: the old code rebuilt here
+    coord.timeline.latch = MagicMock(timeline=MagicMock(day=today))
+    coord.timeline.last_run = {"at": "2000-01-01T00:00:00+00:00"}  # a run long ago: the old code rebuilt here
     coord._current_classification = object()
     coord._shut_down = False
-    coord._timeline_shadow_run = MagicMock()
-    coord._apply_live_direction_veto = lambda tl: tl
+    coord.timeline.run = MagicMock()
+    coord.timeline._apply_direction_veto = lambda tl: tl
     return coord
 
 
@@ -525,46 +525,46 @@ def test_a_surface_read_returns_the_latched_plan_and_never_builds_it():
     last run was over two minutes old: on real HA the day's plan was latched from half-updated inputs, so the evening
     "open the windows" step moved from 7:30 PM to 7:00 PM and was already done when the occupant read it."""
     coord = _fresh_coord()
-    assert coord._surface_timeline() is coord._timeline_latch.timeline
-    coord._timeline_shadow_run.assert_not_called()
+    assert coord.timeline.shown() is coord.timeline.latch.timeline
+    coord.timeline.run.assert_not_called()
 
 
 def test_no_plan_yet_reads_as_none_and_builds_nothing():
     coord = _fresh_coord()
-    coord._timeline_latch.timeline = None  # startup: before the first cycle
-    assert coord._surface_timeline() is None
+    coord.timeline.latch.timeline = None  # startup: before the first cycle
+    assert coord.timeline.shown() is None
     assert coord._read_chart_windows_planned() == {}
-    assert coord.timeline_payload() is None  # the REST endpoint answers 503 "no plan yet"
-    assert coord.timeline_operations_lines() == []
-    coord._timeline_shadow_run.assert_not_called()
+    assert coord.timeline.payload() is None  # the REST endpoint answers 503 "no plan yet"
+    assert coord.timeline.operations_lines() == []
+    coord.timeline.run.assert_not_called()
 
 
 def test_yesterdays_plan_is_not_shown_and_the_five_minute_tick_plans_the_new_day():
     coord = _fresh_coord(day_offset=-1)
-    coord._timeline_dirty = None
-    assert coord._surface_timeline() is None
-    coord._timeline_shadow_run.assert_not_called()
-    coord._timeline_tick()  # a planning step
-    coord._timeline_shadow_run.assert_called_once_with("new_day")
+    coord.timeline._dirty = None
+    assert coord.timeline.shown() is None
+    coord.timeline.run.assert_not_called()
+    coord.timeline.tick()  # a planning step
+    coord.timeline.run.assert_called_once_with("new_day")
 
 
 def test_the_tick_does_not_rebuild_a_current_plan_with_nothing_marked():
     coord = _fresh_coord()
-    coord._timeline_dirty = None
-    coord._timeline_tick()
-    coord._timeline_shadow_run.assert_not_called()
+    coord.timeline._dirty = None
+    coord.timeline.tick()
+    coord.timeline.run.assert_not_called()
 
 
 # The read paths of the audit (docs: 0.9.8-strips-decisions.md). None of them may reach a plan build, directly or
 # through any other coordinator method; only the planning steps may.
 _READ_PATHS = (
-    "timeline_payload",  # GET /timeline
-    "night_strategy_payload",  # GET /night_strategy
+    "timeline.payload",  # GET /timeline
+    "timeline.night_payload",  # GET /night_strategy
     "tomorrow_plan",  # GET /learning (Analysis "Tomorrow (plan)")
     "get_chart_data",  # GET /chart_data
     "get_debug_state",  # GET /automation_state, diagnostics
-    "timeline_debug",
-    "timeline_operations_lines",
+    "timeline.debug",
+    "timeline.operations_lines",
     "_build_briefing_text",  # the briefing text (send, regenerate, drift)
     "_maybe_regenerate_briefing_for_drift",
     "_compute_next_action",  # Next Action card (cycle, TOU-bank card refresh)
@@ -572,33 +572,39 @@ _READ_PATHS = (
     "_push_tou_bank_card_status",
     "_read_chart_context",  # every chart log row
     "_read_chart_windows_planned",
-    "_surface_timeline",
+    "timeline.shown",
     "current_hold_payload",  # GET /status, timeline
 )
 _PLANNING_STEPS = {
     "_async_update_data_impl",
     "_apply_confirmed_occupancy_change",
     "_async_thermal_sample_tick",
-    "_timeline_tick",
+    "timeline.tick",
     "_async_send_briefing",
 }
-_BUILDERS = {"_timeline_shadow_run", "_timeline_shadow_run_impl", "_timeline_night_apply", "_timeline_night_plan"}
+_BUILDERS = {"timeline.run", "timeline._run", "timeline._apply_night", "timeline._plan_night"}
 
 
 def _call_graph():
     import ast
     from pathlib import Path
 
-    src = Path(_coord_mod().__file__).read_text(encoding="utf-8")
-    cls = next(n for n in ast.parse(src).body if isinstance(n, ast.ClassDef) and n.name == "ClimateAdvisorCoordinator")
+    package = Path(_coord_mod().__file__).parent
     graph: dict[str, set[str]] = {}
-    for fn in cls.body:
-        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            graph[fn.name] = {
-                n.attr
-                for n in ast.walk(fn)
-                if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "self"
-            }
+    # The coordinator's methods, and the timeline part's own as ``timeline.<name>``. The part's calls back into the
+    # zone go through its host; none of those members plans (they are readings and the ventilation answer).
+    for file, owner, prefix in (
+        ("coordinator.py", "ClimateAdvisorCoordinator", ""),
+        ("timeline_live.py", "TimelineLive", "timeline."),
+    ):
+        src = (package / file).read_text(encoding="utf-8")
+        cls = next(n for n in ast.parse(src).body if isinstance(n, ast.ClassDef) and n.name == owner)
+        for fn in cls.body:
+            if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                named = [n for n in ast.walk(fn) if isinstance(n, ast.Attribute)]
+                graph[prefix + fn.name] = {prefix + n.attr for n in named if ast.unparse(n.value) == "self"} | {
+                    "timeline." + n.attr for n in named if ast.unparse(n.value) == "self.timeline"
+                }
     return graph
 
 
@@ -626,10 +632,10 @@ def test_read_path_never_reaches_a_plan_build(path):
 
 def test_only_the_planning_steps_build_the_plan():
     graph = _call_graph()
-    builders = {m for m in graph if m not in _BUILDERS and graph[m] & {"_timeline_shadow_run"}}
-    # the 5-minute thermal tick reaches the build through _timeline_tick
+    builders = {m for m in graph if m not in _BUILDERS and graph[m] & {"timeline.run"}}
+    # the 5-minute thermal tick reaches the build through timeline.tick
     assert builders == _PLANNING_STEPS - {"_async_thermal_sample_tick"}, builders
-    assert "_timeline_tick" in graph["_async_thermal_sample_tick"]
+    assert "timeline.tick" in graph["_async_thermal_sample_tick"]
 
 
 def test_the_api_and_the_sensors_never_build_the_plan():
@@ -640,6 +646,9 @@ def test_the_api_and_the_sensors_never_build_the_plan():
         f = pkg / name
         if f.exists():
             text = f.read_text(encoding="utf-8")
-            assert "_timeline_shadow_run" not in text and "build_timeline" not in text and ".update(snap" not in text, (
-                name
-            )
+            assert (
+                "timeline.run(" not in text
+                and "timeline.tick(" not in text
+                and "build_timeline" not in text
+                and ".update(snap" not in text
+            ), name

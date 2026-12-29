@@ -84,8 +84,8 @@ def test_the_empty_house_gets_ready_and_goes_back_when_nobody_comes():
     plan = zone.arrival.plan
     assert plan.mode == "heat" and plan.goal == 68.0 and START + 5 * H <= plan.start_at < START + 9 * H
     with zone.clock.installed():
-        zone.c._timeline_shadow_run("test")
-        assert "arrival" in str(next_automation(zone.c._surface_timeline(live=False), START, "fahrenheit"))
+        zone.c.timeline.run("test")
+        assert "arrival" in str(next_automation(zone.c.timeline.shown(live=False), START, "fahrenheit"))
 
     zone.to(9 * H - timedelta(minutes=5))
     assert zone.arrival.preparing and zone.events().count("arrival_preheat_started") == 1

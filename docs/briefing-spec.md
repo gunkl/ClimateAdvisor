@@ -46,7 +46,7 @@ current and next calendar day at the moment of execution, regardless of whether 
 classification has fired.
 
 **Forecast data**: the briefing receives pre-processed `today_high`, `today_low`,
-`tomorrow_high`, `tomorrow_low` values from `_get_forecast()` (via the coordinator's
+`tomorrow_high`, `tomorrow_low` values from `WeatherLive.async_snapshot()` (via the coordinator's
 `data` dict). It does not perform its own forecast date matching. See
 [Forecast Pipeline Spec](forecast-pipeline-spec.md) for how these values are derived.
 
@@ -190,7 +190,7 @@ regenerate-on-change.
 
 ## Timeline-read windows and "Today's Steps" (Issue #1230 R3b)
 
-`generate_briefing(timeline=...)` (the coordinator passes `_surface_timeline()`): the window close/open times in the TLDR "Windows" row and the conversational body are the operation timeline's window steps for today (`timeline_surfaces.timeline_windows`), not a re-derivation; on a warm/mild day with no window period the briefing gives no window advice; a period whose open step is held by the live direction veto reads `Windows: Closed for now - outdoor air would cool the house below its floor` (or `... isn't cooler than indoor yet`) instead of `Close by T`; while a period's open is still ahead the warm/mild Windows row gives both times (`Open 10:00 AM - close by 5:00 PM`, owner redesign 2026-11-06, superseding the #876 close-only row for the timeline-read case), and only `Close by T` once the open is behind; a "Today's Steps" section lists the timeline's step sentences up to midnight (the daily briefing send itself excluded). Without a timeline (direct calls, tests, a degraded coordinator) every fact is gathered as before. See [Operation Timeline Spec](operation-timeline-spec.md#authoritative-surfaces-r3b).
+`generate_briefing(timeline=...)` (the coordinator passes `TimelineLive.shown()`): the window close/open times in the TLDR "Windows" row and the conversational body are the operation timeline's window steps for today (`timeline_surfaces.timeline_windows`), not a re-derivation; on a warm/mild day with no window period the briefing gives no window advice; a period whose open step is held by the live direction veto reads `Windows: Closed for now - outdoor air would cool the house below its floor` (or `... isn't cooler than indoor yet`) instead of `Close by T`; while a period's open is still ahead the warm/mild Windows row gives both times (`Open 10:00 AM - close by 5:00 PM`, owner redesign 2026-11-06, superseding the #876 close-only row for the timeline-read case), and only `Close by T` once the open is behind; a "Today's Steps" section lists the timeline's step sentences up to midnight (the daily briefing send itself excluded). Without a timeline (direct calls, tests, a degraded coordinator) every fact is gathered as before. See [Operation Timeline Spec](operation-timeline-spec.md#authoritative-surfaces-r3b).
 
 ## Humidity (Issues #1692, #1696)
 
@@ -293,7 +293,7 @@ the sensor-level cap should rarely/never actually trigger in practice.
 ## Stale/Missing Data Handling
 
 `_async_send_briefing()` (`coordinator.py`) returns early without generating a briefing if
-`await self._get_forecast()` returns falsy — no partial/stale briefing is ever sent when the
+`await self.weather.async_snapshot()` returns falsy — no partial/stale briefing is ever sent when the
 day's forecast is unavailable. Within `generate_briefing()` itself, every optional input
 degrades gracefully rather than raising: missing `predicted_indoor_future`/`predicted_outdoor_future`
 falls back to the classifier's static window/close-time constants (see § Single Source of Truth

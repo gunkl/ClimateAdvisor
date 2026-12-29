@@ -495,7 +495,11 @@ class RealHASession:
             self.coordinator._thermal_model = self.scenario["thermal_model"]
             pin_scenario_thermal_model(self.coordinator, self.scenario["thermal_model"])
         if isinstance(self.scenario.get("hourly_forecast"), list):
-            self.coordinator._hourly_forecast_temps = self.scenario["hourly_forecast"]
+            # an older tree (scripts/revert_proof.py) has no weather part: the coordinator holds the forecast itself
+            if hasattr(self.coordinator, "weather"):
+                self.coordinator.weather.hourly = self.scenario["hourly_forecast"]
+            else:
+                self.coordinator._hourly_forecast_temps = self.scenario["hourly_forecast"]
         # Issue #1230 R6b: the zone's fitted v4 model
         if isinstance(self.scenario.get("v4_model"), dict):
             pin_scenario_v4_model(self.coordinator, self.scenario["v4_model"])

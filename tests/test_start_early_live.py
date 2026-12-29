@@ -96,8 +96,8 @@ def test_a_period_is_planned_then_started_and_says_so():
     assert TEN - timedelta(minutes=50) <= start.start_at <= TEN - timedelta(minutes=40)
     assert zone.early.status_params() is None and zone.early.to_state() == []
     with zone.clock.installed():
-        zone.c._timeline_shadow_run("test")
-        upcoming = next_automation(zone.c._surface_timeline(live=False), zone.clock.now(), "fahrenheit")
+        zone.c.timeline.run("test")
+        upcoming = next_automation(zone.c.timeline.shown(live=False), zone.clock.now(), "fahrenheit")
     assert "early" in str(upcoming)
 
     zone.to(TEN - timedelta(minutes=30))
@@ -307,8 +307,8 @@ def test_the_plan_lists_the_start():
     zone = Zone()
     zone.resolve()
     with zone.clock.installed():
-        zone.c._timeline_shadow_run("test")
-        steps = zone.c._surface_timeline(live=False).steps
+        zone.c.timeline.run("test")
+        steps = zone.c.timeline.shown(live=False).steps
     (step,) = [s for s in steps if s.reason == "pre_heat_start.early"]
     assert step.kind == StepKind.PREHEAT_START and step.facts["ready"] == TEN.isoformat()
 

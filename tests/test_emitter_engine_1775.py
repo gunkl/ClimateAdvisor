@@ -429,7 +429,7 @@ def test_the_baseline_has_no_setpoints_and_no_loop(fitted: dict[str, Any]) -> No
 def _ready(coord, scheduler, fitted: dict[str, Any], *, primary: str = "emitter", system: str = "radiators") -> None:  # noqa: F811
     now = scheduler.now()
     coord.config.update({"primary_engine": primary, "shadow_engine": "none", "heating_system": system})
-    coord._hourly_forecast_temps = _hourly(now, base=55.0)
+    coord.weather.hourly = _hourly(now, base=55.0)
     coord._target_band_schedule = _bands(now)
     coord.emitter.store.model = fitted["model"] if fitted else None
 
@@ -470,7 +470,7 @@ def test_the_decisions_path_is_the_no_thermostat_baseline_that_can_leave_the_ban
     guard and the nat-vent plan ask "when does the house leave the band by itself?", which a held path never answers."""
     coord, _hass, scheduler = _build()
     _ready(coord, scheduler, fitted)
-    coord._hourly_forecast_temps = _hourly(scheduler.now(), base=0.0)  # a cold day: the house sinks fast on its own
+    coord.weather.hourly = _hourly(scheduler.now(), base=0.0)  # a cold day: the house sinks fast on its own
     seen: dict[str, Any] = {}
     real = emitter_shadow.run_cycle
 

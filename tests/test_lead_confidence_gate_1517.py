@@ -228,7 +228,7 @@ class TestCoordinatorPassesTheDecisionsConfidence:
             "confidence_k_passive": "low",
         }
         stub._thermal_model = {}
-        stub._hourly_forecast_temps = []
+        stub.weather.hourly = []
         stub.config = {"comfort_cool": 76, "comfort_heat": 68}
         part = window_advice_live.WindowAdviceLive(stub)
         part._stabilize_cutoff_reason = lambda plan: plan

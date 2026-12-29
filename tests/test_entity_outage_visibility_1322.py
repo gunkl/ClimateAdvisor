@@ -150,12 +150,12 @@ class TestHourlyForecastLog:
         coord.hass.states.get.return_value = MagicMock()
         failing = AsyncMock(side_effect=RuntimeError("weather unavailable"))
         working = AsyncMock(return_value={"weather.forecast_home": {"forecast": [{"temperature": 60}]}})
-        logger = "custom_components.climate_advisor.coordinator"
+        logger = "custom_components.climate_advisor.weather_live"
 
         with caplog.at_level(logging.DEBUG, logger=logger):
             for call in (failing, failing, working, failing):  # outage, still out, back, a second outage
                 coord.hass.services.async_call = call
-                asyncio.run(coord._get_hourly_forecast_data())
+                asyncio.run(coord.weather._fetch_hourly())
         errors = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
         infos = [r.getMessage() for r in caplog.records if r.levelno == logging.INFO]
         assert len(errors) == 2, "each outage is announced once, the second too"

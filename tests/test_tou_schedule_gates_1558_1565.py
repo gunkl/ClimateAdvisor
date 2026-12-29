@@ -194,7 +194,7 @@ def _coord(mode: str, schedule: dict, states: dict | None = None) -> ClimateAdvi
     c.control_house_stepper = lambda: None
     c._thermal_model = None
     c.tou._sync_away = MagicMock()
-    c._outdoor_forecast_at = lambda when: c._last_outdoor_temp
+    c.weather.outdoor_at = lambda when: c._last_outdoor_temp
     for name in (
         "_emit_event",
         "_compute_automation_status",

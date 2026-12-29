@@ -46,7 +46,7 @@ def _request(coordinators: dict, query: dict | None = None):
 def _coord(payload):
     c = MagicMock()
     c.zone_label = "Zone"
-    c.timeline_payload.return_value = payload
+    c.timeline.payload.return_value = payload
     return c
 
 
@@ -77,9 +77,9 @@ def test_an_ambiguous_zone_is_a_400_not_a_guess(monkeypatch: pytest.MonkeyPatch)
     a, b = _coord({"x": 1}), _coord({"x": 2})
     resp = asyncio.run(ClimateAdvisorTimelineView().get(_request({"zoneA": a, "zoneB": b})))
     assert resp.status == 400 and resp.json_data["zone_selection_required"] is True
-    assert not a.timeline_payload.called and not b.timeline_payload.called
+    assert not a.timeline.payload.called and not b.timeline.payload.called
     resp = asyncio.run(ClimateAdvisorTimelineView().get(_request({"zoneA": a, "zoneB": b}, {"zone": "zoneB"})))
-    assert resp.status == 200 and b.timeline_payload.called and not a.timeline_payload.called
+    assert resp.status == 200 and b.timeline.payload.called and not a.timeline.payload.called
 
 
 def test_the_payload_converts_temperatures_to_the_display_unit_and_keeps_the_contract() -> None:
@@ -112,7 +112,7 @@ def _plan_coord(tl):
         "expected_low": 58,
     }
     coord._tomorrow_classification_plan = lambda: dict(base)
-    coord._surface_timeline = lambda: tl
+    coord.timeline.shown = lambda: tl
     return coord
 
 

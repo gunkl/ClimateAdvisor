@@ -11,7 +11,6 @@ import asyncio
 import importlib
 import inspect
 import logging
-import types
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -33,15 +32,14 @@ def _coord(fetch_results: list[list[dict]], kept: list[dict] | None = None, sour
     coord = object.__new__(mod.ClimateAdvisorCoordinator)
     coord.config = {"weather_entity": _WEATHER, "outdoor_temp_source": source}
     coord.automation_engine = MagicMock()
-    coord._hourly_forecast_temps = kept if kept is not None else []
-    coord._get_hourly_forecast_data = AsyncMock(side_effect=fetch_results)
-    coord._refresh_hourly_forecast = types.MethodType(mod.ClimateAdvisorCoordinator._refresh_hourly_forecast, coord)
+    coord.weather.hourly = kept if kept is not None else []
+    coord.weather._fetch_hourly = AsyncMock(side_effect=fetch_results)
     return coord
 
 
 def _refresh(coord, now: datetime = _NOW) -> None:
     with patch.object(_mod().dt_util, "now", return_value=now):
-        asyncio.run(coord._refresh_hourly_forecast())
+        asyncio.run(coord.weather.async_refresh_hourly())
 
 
 class TestHourlyForecastKeptThroughOutage:
@@ -49,7 +47,7 @@ class TestHourlyForecastKeptThroughOutage:
         kept = _hourly(_NOW - timedelta(hours=3), 51)  # fetched 3 h before the outage
         coord = _coord([[]], kept=kept)
         _refresh(coord)
-        times = [datetime.fromisoformat(e["datetime"]) for e in coord._hourly_forecast_temps]
+        times = [datetime.fromisoformat(e["datetime"]) for e in coord.weather.hourly]
         assert times[0] == _NOW - timedelta(hours=1)  # one point behind now kept for interpolation
         assert times[-1] == _NOW + timedelta(hours=47)
         assert len(times) == 49
@@ -58,19 +56,19 @@ class TestHourlyForecastKeptThroughOutage:
         fresh = _hourly(_NOW, 48, base=40.0)
         coord = _coord([fresh], kept=_hourly(_NOW, 48))
         _refresh(coord)
-        assert coord._hourly_forecast_temps == fresh
+        assert coord.weather.hourly == fresh
 
     def test_the_kept_forecast_runs_out_and_only_then_is_empty(self):
         coord = _coord([[], []], kept=_hourly(_NOW, 3))
         _refresh(coord)
-        assert len(coord._hourly_forecast_temps) == 3
+        assert len(coord.weather.hourly) == 3
         _refresh(coord, _NOW + timedelta(hours=4))
-        assert coord._hourly_forecast_temps == []
+        assert coord.weather.hourly == []
 
     def test_nothing_kept_before_the_outage_stays_empty(self):
         coord = _coord([[]], kept=[])
         _refresh(coord)
-        assert coord._hourly_forecast_temps == []
+        assert coord.weather.hourly == []
 
     def test_logs_once_when_kept_and_once_when_it_runs_out(self, caplog):
         coord = _coord([[], [], [], [_hourly(_NOW, 48)][0]], kept=_hourly(_NOW, 3))
@@ -83,12 +81,12 @@ class TestHourlyForecastKeptThroughOutage:
         out_lines = [r for r in caplog.records if "last forecast has run out" in r.message]
         assert len(kept_lines) == 1 and kept_lines[0].levelno == logging.INFO
         assert len(out_lines) == 1 and out_lines[0].levelno == logging.WARNING
-        assert coord._hourly_forecast_cache_state == "live"
+        assert coord.weather._outage_state == "live"
 
     def test_midnight_reset_does_not_clear_the_hourly_forecast(self):
         src = inspect.getsource(_mod().ClimateAdvisorCoordinator._async_end_of_day)
-        assert "_hourly_forecast_temps.clear()" not in src
-        assert "await self._refresh_hourly_forecast()" in src
+        assert "weather.hourly.clear()" not in src
+        assert "await self.weather.async_refresh_hourly()" in src
 
 
 class TestConsumersUseTheKeptForecast:
@@ -98,7 +96,7 @@ class TestConsumersUseTheKeptForecast:
         _refresh(coord)
         classification = MagicMock(today_high=90.0, today_low=30.0)
         with patch.object(mod.dt_util, "now", return_value=_NOW):
-            curve = mod._build_future_forecast_outdoor(coord._hourly_forecast_temps, classification)
+            curve = mod._build_future_forecast_outdoor(coord.weather.hourly, classification)
         assert curve[0]["temp"] == 51.0  # the forecast's own value at now, not a 30-90 cosine day
         assert len(curve) == 48
 
@@ -128,9 +126,9 @@ def _outage_coord(source: str = "weather_service", daily=None, hourly=None):
     mod = _mod()
     coord = object.__new__(mod.ClimateAdvisorCoordinator)
     coord.config = {"weather_entity": _WEATHER, "outdoor_temp_source": source, "outdoor_temp_entity": "sensor.out"}
-    coord._daily_forecast_full = daily if daily is not None else []
-    coord._hourly_forecast_temps = hourly if hourly is not None else []
-    coord._build_forecast_snapshot = MagicMock(return_value="snapshot")
+    coord.weather.daily = daily if daily is not None else []
+    coord.weather.hourly = hourly if hourly is not None else []
+    coord.weather._build_snapshot = MagicMock(return_value="snapshot")
     return coord
 
 
@@ -138,20 +136,20 @@ class TestKeptForecastSnapshot:
     def test_built_from_the_kept_daily_forecast_with_a_real_outdoor_reading(self):
         coord = _outage_coord(daily=_daily(_NOW, 5), hourly=_hourly(_NOW - timedelta(hours=1), 3))
         with patch.object(_mod().dt_util, "now", return_value=_NOW):
-            assert coord._kept_forecast_snapshot() == "snapshot"
-        kept, outdoor, attrs = coord._build_forecast_snapshot.call_args.args
-        assert kept == coord._daily_forecast_full and outdoor == 61.0 and attrs == {}
-        assert coord._build_forecast_snapshot.call_args.kwargs == {"from_kept_forecast": True}
+            assert coord.weather._kept_snapshot() == "snapshot"
+        kept, outdoor, attrs = coord.weather._build_snapshot.call_args.args
+        assert kept == coord.weather.daily and outdoor == 61.0 and attrs == {}
+        assert coord.weather._build_snapshot.call_args.kwargs == {"from_kept_forecast": True}
 
     def test_none_when_nothing_kept_is_for_today(self):
         coord = _outage_coord(daily=_daily(_NOW + timedelta(days=1), 4), hourly=_hourly(_NOW, 3))
         with patch.object(_mod().dt_util, "now", return_value=_NOW):
-            assert coord._kept_forecast_snapshot() is None
+            assert coord.weather._kept_snapshot() is None
 
     def test_none_without_a_real_outdoor_reading(self):
         coord = _outage_coord(daily=_daily(_NOW, 5), hourly=[])
         with patch.object(_mod().dt_util, "now", return_value=_NOW):
-            assert coord._kept_forecast_snapshot() is None
+            assert coord.weather._kept_snapshot() is None
 
 
 class TestNoPlaceholderDuringOutage:

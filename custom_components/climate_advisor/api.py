@@ -496,11 +496,9 @@ def live_readings_view(coordinator: Any, unit: str) -> dict[str, Any]:
     except Exception:  # noqa: BLE001 - a status read must never break the endpoint
         _LOGGER.debug("status: live indoor sensor read failed", exc_info=True)
     try:
-        from .coordinator import _extract_current_hour_forecast_temp  # noqa: PLC0415 - coordinator imports late
+        from .forecast_source import current_hour_temp  # noqa: PLC0415
 
-        out["weather_service_now"] = display_temp(
-            _extract_current_hour_forecast_temp(coordinator._hourly_forecast_temps, dt_util.now()), unit
-        )
+        out["weather_service_now"] = display_temp(current_hour_temp(coordinator.weather.hourly, dt_util.now()), unit)
     except Exception:  # noqa: BLE001 - a status read must never break the endpoint
         _LOGGER.debug("status: weather service figure for this hour failed", exc_info=True)
     return out
@@ -2050,7 +2048,7 @@ class ClimateAdvisorTimelineView(HomeAssistantView):
         if not coordinator:
             return self.json(_error_body(hass, "not_loaded"), status_code=503)
         with log_capture.zone_scope(coordinator.zone_label):
-            payload = coordinator.timeline_payload()
+            payload = coordinator.timeline.payload()
             if payload is None:
                 return self.json(
                     {"error": "timeline_not_ready", **_coded_extra(hass, "timeline_not_ready")}, status_code=503
@@ -2083,7 +2081,7 @@ class ClimateAdvisorNightStrategyView(HomeAssistantView):
         if not coordinator:
             return self.json(_error_body(hass, "not_loaded"), status_code=503)
         with log_capture.zone_scope(coordinator.zone_label):
-            payload, reason = coordinator.night_strategy_payload()
+            payload, reason = coordinator.timeline.night_payload()
             if payload is None:
                 return self.json(
                     {

@@ -313,7 +313,7 @@ DISPLAY_CALLERS = {
     "_build_briefing_text",
     "_briefing_tou_bank_key",
     "_maybe_regenerate_briefing_for_drift",  # text only: regenerates the shown briefing, never a setpoint
-    "timeline_payload",
+    "payload",  # the timeline part's (timeline_live.py)
     "_chart_display_band",
     "_chart_bank_band",
     "_chart_hold_lower_upper_now",  # Issue #1406: chart_log hold_lower/hold_upper, read only by the chart history
@@ -453,7 +453,7 @@ def test_next_automation_bank_end_card_carries_the_after_clause_as_a_message() -
     from custom_components.climate_advisor import i18n
 
     coord = _coordinator()
-    coord._surface_timeline = lambda: types.SimpleNamespace(steps=())
+    coord.timeline.shown = lambda: types.SimpleNamespace(steps=())
     coord._automation_enabled = True
     coord._startup_coalesce_active = False
     coord._startup_coalesce_expiry = None

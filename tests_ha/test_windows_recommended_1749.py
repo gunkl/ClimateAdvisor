@@ -70,7 +70,7 @@ def _assert_sensor_agrees(house: Any, *, label: str, seen: dict[str, Any]) -> No
     c = house.coordinator
     now = dt_util.now()
     st = _state_of(house)
-    tl = c._surface_timeline()
+    tl = c.timeline.shown()
     if tl is None:
         assert st.state == "unavailable", (label, now, st.state)  # no plan yet: unavailable
         seen["unavailable"] += 1
@@ -102,7 +102,7 @@ def _assert_sensor_agrees(house: Any, *, label: str, seen: dict[str, Any]) -> No
         seen["card_closed"] += 1
 
     # --- the dashboard's body: the strip, and the plan's own window steps ------------------------------------------
-    payload = c.timeline_payload()
+    payload = c.timeline.payload()
     assert payload is not None
     in_strip = strip_covers(payload["strips"], "windowsplan", now)
     if st.state == "on":
@@ -218,7 +218,7 @@ async def test_unavailable_before_the_first_plan_then_follows_it(make_house) -> 
         startup="cold",
     )
     c = house.coordinator
-    assert c._surface_timeline() is None, "precondition: no plan yet (no forecast)"
+    assert c.timeline.shown() is None, "precondition: no plan yet (no forecast)"
     st = house.sensor(_KEY)
     assert st.state == "unavailable"
 
@@ -257,7 +257,7 @@ async def test_state_goes_on_at_the_plans_open_step_and_off_at_its_close_step(ma
     opened = datetime.fromisoformat(st.attributes["next_open"])
     closed = datetime.fromisoformat(st.attributes["next_close"])
     assert dt_util.now() < opened < closed and opened.date() == closed.date() == dt_util.now().date()
-    tl_steps = {s.kind.value: s.ts for s in c._surface_timeline().steps if s.kind.value.startswith("windows_")}
+    tl_steps = {s.kind.value: s.ts for s in c.timeline.shown().steps if s.kind.value.startswith("windows_")}
     assert opened == tl_steps["windows_open"] and closed == tl_steps["windows_close"]  # the plan's own steps
 
     # one second before the plan's open step: still off; at the step: on (the entity's own timer, not a cycle)

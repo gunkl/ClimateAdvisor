@@ -209,7 +209,7 @@ async def _end_of_day(coord, now):
     coord._outdoor_temp_history = []
     coord._indoor_temp_history = []
     coord.automation_engine = MagicMock()
-    coord._refresh_hourly_forecast = AsyncMock()
+    coord.weather.async_refresh_hourly = AsyncMock()
     coord._async_save_state = AsyncMock()
     with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
         await _coord_class()._async_end_of_day(coord, now)

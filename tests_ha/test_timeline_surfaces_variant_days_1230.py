@@ -53,7 +53,7 @@ def _clock(dt: datetime) -> str:
 
 def _assert_surfaces_agree(house, *, day_label: str, seen: dict) -> None:
     c = house.coordinator
-    tl = c._surface_timeline()
+    tl = c.timeline.shown()
     assert tl is not None, f"{day_label}: the coordinator has no timeline"
     # one plan, each step once: the latch must never duplicate a step (two identical "close before bed" lines)
     assert len({s.id for s in tl.steps}) == len(tl.steps), [(s.id, s.text) for s in tl.steps]
@@ -109,7 +109,7 @@ def _assert_surfaces_agree(house, *, day_label: str, seen: dict) -> None:
         assert "Closed all day" in row or "Closed for now" in row or row == "", row
 
     # --- endpoint: the same plan, in the display unit --------------------------------------------------------------
-    payload = c.timeline_payload()
+    payload = c.timeline.payload()
     assert payload is not None and payload["unit"] == c.config.get("temp_unit", "fahrenheit")
     assert [(s["ts"], s["kind"]) for s in payload["steps"]] == [(s.ts.isoformat(), s.kind.value) for s in tl.steps]
     assert payload["detail"]["days"][0]["day_type"] == cls.day_type

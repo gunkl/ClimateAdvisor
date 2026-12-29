@@ -28,7 +28,7 @@ def _coord(classification, outdoor, indoor):
     c._current_classification = classification
     c._outdoor_temp_history = outdoor
     c._indoor_temp_history = indoor
-    c._surface_timeline = lambda **_: object()
+    c.timeline.shown = lambda **_: object()
     return c
 
 
@@ -49,7 +49,7 @@ def test_today_live_without_history_or_timeline():
     c._current_classification = None
     c._outdoor_temp_history = []
     c._indoor_temp_history = []
-    c._surface_timeline = lambda **_: None
+    c.timeline.shown = lambda **_: None
     out = c.analysis_today_live()
     assert out["windows_recommended_now"] is None and out["plan_windows"] == []
     assert out["observed_high_f"] is None and out["avg_indoor_f"] is None
@@ -62,5 +62,5 @@ def test_today_live_never_raises():
     def boom(**_):
         raise RuntimeError
 
-    c._surface_timeline = boom
+    c.timeline.shown = boom
     assert c.analysis_today_live() == {}

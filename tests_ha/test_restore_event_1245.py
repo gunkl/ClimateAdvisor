@@ -88,7 +88,7 @@ async def test_arrival_while_the_blower_ventilates_reports_held_not_restored(mak
     assert _rows(house, "occupancy_comfort_restored") == [], "the report claims a restore the thermostat never got"
     held = _rows(house, "occupancy_comfort_restore_held")
     assert len(held) == 1 and held[0]["reason"] == "blower_hold", held
-    marks = [m for m in house.coordinator._promise_journal._marks if m.kind == "occupancy_comfort_restore_held"]
+    marks = [m for m in house.coordinator.watch._journal._marks if m.kind == "occupancy_comfort_restore_held"]
     assert marks, "the promise journal did not record the held arrival (P7 would treat the occupant as away)"
     assert sent, "precondition: a welcome-home push was sent"
     assert not any("Restoring comfort temperature" in m for m in sent), sent

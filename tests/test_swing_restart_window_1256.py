@@ -41,12 +41,12 @@ def _restart(before: _Rig, tmp_path, at) -> _Rig:
     after = _Rig(tmp_path, before.mode)
     after.setpoint, after.action, after.state_mode = before.setpoint, before.action, before.state_mode
     after._indoor, after.indoor_attr = before._indoor, before.indoor_attr
-    assert after.coord._last_setpoint_change_ts is None  # what a restart leaves today
+    assert after.coord.swing._last_setpoint_change_ts is None  # what a restart leaves today
     with patch(_DT) as mock_dt:
         mock_dt.now.return_value = at
         # What async_setup does on startup (the call order is pinned by the last test). Looked up with
         # getattr so a revert fails on the learned jump itself, not on a missing name.
-        stamp = getattr(after.coord, "_stamp_setpoint_change_at_startup", None)
+        stamp = getattr(after.coord.swing, "stamp_startup", None)
         if stamp is not None:
             stamp(at)
     return after
@@ -90,7 +90,7 @@ def test_async_setup_stamps_before_the_thermostat_listener_exists():
     stamp_line = listener_line = None
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-            if node.func.attr == "_stamp_setpoint_change_at_startup" and stamp_line is None:
+            if node.func.attr == "stamp_startup" and stamp_line is None:
                 stamp_line = node.lineno
             if node.func.attr == "_async_thermostat_changed" and listener_line is None:
                 listener_line = node.lineno

@@ -295,7 +295,7 @@ def _make_update_data_coord(
     coord._pre_cool_trigger_cancel = None
     coord._pre_cool_status = None
     coord._event_log = []
-    coord.data = None  # Required by _detect_and_emit_incidents (called from _async_update_data)
+    coord.data = None  # Required by watch.detect_incidents (called from _async_update_data)
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
     coord._startup_timer_fired = False  # Bug 1 (Issue #321)
     coord._startup_coalesce_expiry = None  # Bug 1 (Issue #321)

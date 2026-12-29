@@ -6,9 +6,9 @@ missed a command Climate Advisor really sent, every random-day verdict and every
 would silently describe a house that production never sees.
 
 How: a coordinator-mode session runs the REAL coordinator, whose production hooks fill
-``coordinator._promise_journal`` (``_record_promise_reading`` in the thermostat listener and the
-5-minute tick, ``_promise_observe_command`` via the engine's ``_command_observer`` in
-``_call_service_with_context``, ``_record_promise_event`` in ``_emit_event``).  The probe's
+``coordinator.watch._journal`` (``record_reading`` in the thermostat listener and the
+5-minute tick, ``observe_command`` via the engine's ``_command_observer`` in
+``_call_service_with_context``, ``record_event`` in ``_emit_event``).  The probe's
 ``FakeHassPromiseSource`` fills ``probe.journal`` from the very same run by polling states and
 diffing ``action_log``.  This file records every item either journal receives (test-only
 patch of the journal's ``record_*`` methods, so pruning cannot hide anything) and compares:
@@ -106,7 +106,7 @@ def _run_both(scenario: dict) -> tuple[dict, dict]:
     # view at the very moment production records (pure: it only reads states), so the two are compared on
     # the same house at the same instant -- including a silent sensor that ages from "open" to "closed".
     views: dict[str, list[tuple]] = {}
-    journal = session.coordinator._promise_journal
+    journal = session.coordinator.watch._journal
 
     def record_and_view(item):
         views.setdefault(item.ts.isoformat(), []).append(_reading_key(probe._source._reading(item.ts)))

@@ -78,7 +78,7 @@ def _incidents(n: Night) -> list[dict]:
 def _scan(n: Night) -> list[str]:
     """Run the real incident scan now; return the comfort incident classes logged so far."""
     with n.sch.installed():
-        n.co._detect_and_emit_incidents()
+        n.co.watch.detect_incidents()
     return [
         e["incident_class"] for e in _incidents(n) if e["incident_class"] in ("comfort_undertemp", "comfort_violation")
     ]
@@ -261,10 +261,10 @@ class TestP7OnTheLoopNight:
 def test_production_promise_reading_carries_the_target_while_the_loop_holds_an_offset() -> None:
     n = _with_zone1_swings(Night("hvac_fan", "heat", bedroom_f=_DRIFT["heat"][0]))
     with n.sch.installed():
-        assert n.co._promise_reading_now(n.sch.now()).comfort_target_f is None, "no offset yet: no target"
+        assert n.co.watch._reading_now(n.sch.now()).comfort_target_f is None, "no offset yet: no target"
     _drift_to_the_raise(n, "heat")
     with n.sch.installed():
-        r = n.co._promise_reading_now(n.sch.now())
+        r = n.co.watch._reading_now(n.sch.now())
     assert r.setpoint_f == pytest.approx(68.0) and r.comfort_target_f == pytest.approx(66.0)
     assert engine_comfort_target_f(n.ae) == pytest.approx(66.0)  # the one reader the sim adapter shares
 
@@ -505,18 +505,18 @@ def _minutes_after(n: Night, indoor: float) -> float:
 
 
 def _stall_inputs(n: Night, indoor: float, monkeypatch) -> dict:
-    import custom_components.climate_advisor.coordinator as coord_mod  # noqa: PLC0415
+    import custom_components.climate_advisor.comfort_stall_live as stall_mod  # noqa: PLC0415
 
     seen: dict = {}
-    real = coord_mod.decide_comfort_stall
+    real = stall_mod.decide_comfort_stall
 
     def spy(**kw):
         seen.update(kw)
         return real(**kw)
 
-    monkeypatch.setattr(coord_mod, "decide_comfort_stall", spy)
+    monkeypatch.setattr(stall_mod, "decide_comfort_stall", spy)
     with n.sch.installed():
-        n.co._update_comfort_stall(indoor, 66.0, 72.0, n.sch.now())
+        n.co.comfort_stall.check(indoor, 66.0, 72.0, n.sch.now())
     return seen
 
 
@@ -642,11 +642,11 @@ class TestReadsDegrade:
             monkeypatch.setattr(ae, "wake_band_step", lambda: ("not", "a", "band"))
             assert co._is_wake_step_recovery(64.0, 66.0, 72.0) is False
             monkeypatch.setattr(co, "_get_indoor_temp_with_provenance", boom)
-            assert "indoor_source_name" not in co._indoor_incident_context()
+            assert "indoor_source_name" not in co.watch._indoor_context()
             monkeypatch.setattr(co.hass.states, "get", lambda _e: None)
             assert co._thermostat_setpoint_f() is None
             monkeypatch.setattr(co, "automation_engine", None)
             assert co._remote_loop_view() is None
             assert co._is_wake_step_recovery(64.0, 66.0, 72.0) is False
             assert co._thermostat_setpoint_f() is None
-            assert co._indoor_incident_context() == {}
+            assert co.watch._indoor_context() == {}

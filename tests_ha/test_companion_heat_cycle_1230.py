@@ -82,7 +82,7 @@ async def _run(house, hours: int) -> dict:
         await house.advance(seconds=30)
         _mirror(house)
         if i % 60 == 59:  # every 30 min: every registered promise over the journal's window
-            window = coord._promise_journal.window(dt_util.now())
+            window = coord.watch._journal.window(dt_util.now())
             for spec in PROMISES:
                 for hit in spec.check(window, PromiseConfig()):
                     hits.add(f"P{spec.code}:{getattr(hit, 'start', '')}")

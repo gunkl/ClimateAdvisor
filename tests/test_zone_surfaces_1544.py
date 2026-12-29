@@ -625,7 +625,7 @@ class TestHeadlessCoordinator:
     def test_promise_reading_carries_the_served_families(self):
         coord, scheduler = _headless(("off", "heat"))
         with scheduler.installed():
-            r = coord._promise_reading_now(NOW)
+            r = coord.watch._reading_now(NOW)
         assert r.serves_heat is True and r.serves_cool is False
 
     def test_pre_cool_is_not_scheduled_without_cooling(self):
@@ -855,7 +855,7 @@ class TestReviewJudging:
         coord, scheduler = _headless(("off", "heat", "cool"), hvac_season="heat_only")
         with scheduler.installed():
             coord.automation_engine._zone_safety_released = {"heat": False, "cool": True}
-            r = coord._promise_reading_now(NOW)
+            r = coord.watch._reading_now(NOW)
         assert r.serves_cool is True
 
     def test_ai_cross_validation_flags_a_released_side(self):
@@ -905,10 +905,13 @@ class TestReviewJudging:
             captured.update(kw)
             return decide_comfort_stall(**kw)
 
-        with scheduler.installed(), patch("custom_components.climate_advisor.coordinator.decide_comfort_stall", _spy):
-            coord._update_comfort_stall(64.0, 70.0, 75.0, NOW)
+        with (
+            scheduler.installed(),
+            patch("custom_components.climate_advisor.comfort_stall_live.decide_comfort_stall", _spy),
+        ):
+            coord.comfort_stall.check(64.0, 70.0, 75.0, NOW)
         assert captured["defended"]("heat") is False and captured["defended"]("cool") is True
-        assert coord._stall_status is None
+        assert coord.comfort_stall.status is None
 
 
 class TestReviewCurrentHour:

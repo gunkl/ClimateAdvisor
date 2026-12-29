@@ -176,11 +176,10 @@ class TestMarks:
         from pathlib import Path
 
         import custom_components.climate_advisor as pkg
+        from tests.helpers.part_files import zone_files
 
         root = Path(pkg.__file__).parent
-        source = (root / "automation.py").read_text(encoding="utf-8") + (root / "coordinator.py").read_text(
-            encoding="utf-8"
-        )
+        source = "".join((root / f).read_text(encoding="utf-8") for f in ("automation.py", *zone_files()))
         missing = sorted(t for t in EVENT_MARK_MAP if f'"{t}"' not in source)
         assert missing == [], missing
 

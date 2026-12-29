@@ -329,10 +329,10 @@ class TestFanEntityChangedGuard:
     def test_a_promise_reading_is_taken_at_every_fan_transition(self):
         """Issue #1215: P9 needs a reading AT the transition to measure a sealed-house run (87 s vs 177 s)."""
         coord = _make_coord(fan_command_time=_NOW)
-        coord._record_promise_reading = MagicMock()
+        coord.watch.record_reading = MagicMock()
         with _fixed_now(_NOW):
             asyncio.run(coord._async_fan_entity_changed(_make_fan_entity_event("off", "on")))
-        coord._record_promise_reading.assert_called()
+        coord.watch.record_reading.assert_called()
 
     def test_the_lagging_off_reading_after_ca_turn_off_is_still_its_echo(self):
         coord = _make_coord(fan_command_time=_NOW - timedelta(seconds=15))

@@ -113,5 +113,8 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | Heating-run recording and the rates learned from it | `cycles` |
 | Radiator / underfloor: model, watched runs, early stop, overshoot limiter's 5-minute check | `emitter` |
 | Standard model (v4): files, nightly fit, forecasts | `v4` |
+| Household promises, hard-invariant watchdog, incidents | `watch` |
+| Comfort stall alert (off target for hours, nothing running) | `comfort_stall` |
+| Thermostat swing and overshoot after a run | `swing` |
 | Awake schedule, blower balancing, comfort periods, linked zones, room steering | own modules; switch to `ZonePart` when next worked on |
-| Status text, v3 learning, forecast, chart, occupancy, fan remote, incident watch | in the coordinator |
+| Status text, v3 learning, forecast, chart, occupancy, fan remote | in the coordinator |

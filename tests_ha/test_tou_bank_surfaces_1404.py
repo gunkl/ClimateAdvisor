@@ -89,7 +89,7 @@ async def test_status_payload_and_briefing_quote_the_bank(make_house):
     full, _ = coord.briefing.build_text(coord._current_classification, suggestions=[])
     assert f"Now: {sentence}." in full
 
-    assert coord.timeline_payload()["current_hold"]["text"] == sentence
+    assert coord.timeline.payload()["current_hold"]["text"] == sentence
     action, at = coord._compute_next_automation_action(coord._current_classification)
     assert (action, at) == ("High-cost period starts — back to the comfort band 66–78°F", "3:00 PM")
 

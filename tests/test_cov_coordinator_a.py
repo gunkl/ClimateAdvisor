@@ -23,7 +23,11 @@ if "homeassistant" not in sys.modules:
 
     _install_ha_stubs()
 
-from custom_components.climate_advisor import briefing, i18n  # noqa: E402
+from custom_components.climate_advisor import (  # noqa: E402
+    briefing,
+    i18n,
+    v4_live,  # noqa: E402
+)
 from custom_components.climate_advisor import coordinator as coord_mod  # noqa: E402
 from custom_components.climate_advisor.briefing_live import BriefingLive
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
@@ -122,6 +126,7 @@ def _restore_stub(persisted_state, **attrs):
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
     coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
+    coord.weather.async_load = AsyncMock()  # Issue #1230: the forecast archive
     coord.briefing = BriefingLive(coord)
     coord.config = {"climate_entity": "climate.thermostat"}
     coord.learning = MagicMock()
@@ -492,21 +497,24 @@ class TestDisplaySurfacesNeverRaise:
         assert coord.decision_rates_summary() == []
 
     def test_night_strategy_payload_error(self):
-        coord = _coord(_timeline_night={"strategy": object()})
+        coord = _coord()
+        coord.timeline._night = {"strategy": object()}
         with patch("custom_components.climate_advisor.night_strategy.api_payload", side_effect=_BOOM):
-            assert coord.night_strategy_payload() == (None, "error")
+            assert coord.timeline.night_payload() == (None, "error")
 
     def test_surface_timeline_error_is_none(self):
         latch = MagicMock()
         type(latch).timeline = property(lambda self: (_ for _ in ()).throw(RuntimeError("x")))
-        coord = _coord(_timeline_latch=latch, _shut_down=False, _current_classification=object())
-        assert coord._surface_timeline() is None
+        coord = _coord(_shut_down=False, _current_classification=object())
+        coord.timeline.latch = latch
+        assert coord.timeline.shown() is None
 
     def test_timeline_debug_error(self):
         latch = SimpleNamespace(timeline=object())
-        coord = _coord(_timeline_latch=latch, _timeline_last={})
-        with patch(f"{_MOD}.timeline_to_dict", side_effect=_BOOM):
-            assert coord.timeline_debug() == {"shadow": True, "error": True}
+        coord = _coord()
+        coord.timeline.latch, coord.timeline.last_run = latch, {}
+        with patch("custom_components.climate_advisor.timeline_live.timeline_to_dict", side_effect=_BOOM):
+            assert coord.timeline.debug() == {"shadow": True, "error": True}
 
     def test_v4_chart_series_error_reports_reason(self):
         coord = _coord(_entry_id="e1")
@@ -662,13 +670,13 @@ class TestForecastFetch:
     def test_missing_weather_entity_returns_empty(self):
         coord = _coord()
         coord.hass.states.get = MagicMock(return_value=None)
-        assert asyncio.run(coord._get_forecast_data()) == []
+        assert asyncio.run(coord.weather._fetch_daily()) == []
 
     def test_weather_entity_gone_after_failed_service_call(self):
         coord = _coord()
         coord.hass.states.get = MagicMock(side_effect=[SimpleNamespace(attributes={}), None])
         coord.hass.services.async_call = AsyncMock(side_effect=_BOOM)
-        assert asyncio.run(coord._get_forecast_data()) == []
+        assert asyncio.run(coord.weather._fetch_daily()) == []
 
     def test_hourly_non_dict_entries_pass_through(self):
         coord = _coord()
@@ -676,7 +684,7 @@ class TestForecastFetch:
         coord.hass.services.async_call = AsyncMock(
             return_value={"weather.home": {"forecast": ["odd", {"datetime": "2026-07-11T15:00:00", "temperature": 80}]}}
         )
-        out = asyncio.run(coord._get_hourly_forecast_data())
+        out = asyncio.run(coord.weather._fetch_hourly())
         assert out[0] == "odd"
         assert out[1]["temperature"] == 80.0
 
@@ -702,7 +710,7 @@ class TestForecastSnapshotBias:
         bias = {"confidence": "medium", "high_bias": 2.0, "low_bias": 0.01}
         coord = self._coord(bias)
         with patch(f"{_MOD}.dt_util.now", return_value=_NOW):
-            snap = coord._build_forecast_snapshot(self._forecast(), 80.0, {}, from_kept_forecast=False)
+            snap = coord.weather._build_snapshot(self._forecast(), 80.0, {}, from_kept_forecast=False)
         assert snap.tomorrow_high == 90.0
         assert snap.tomorrow_low == 64.0
 
@@ -710,9 +718,9 @@ class TestForecastSnapshotBias:
         history = [(_NOW.isoformat(), 120.0)]
         coord = self._coord({"confidence": "none"}, history)
         with caplog.at_level(logging.WARNING), patch(f"{_MOD}.dt_util.now", return_value=_NOW):
-            coord._build_forecast_snapshot(self._forecast(), 80.0, {}, from_kept_forecast=False)
+            coord.weather._build_snapshot(self._forecast(), 80.0, {}, from_kept_forecast=False)
             caplog.clear()
-            snap = coord._build_forecast_snapshot(self._forecast(), 80.0, {}, from_kept_forecast=False)
+            snap = coord.weather._build_snapshot(self._forecast(), 80.0, {}, from_kept_forecast=False)
         assert "Observed outdoor extreme" not in caplog.text
         assert snap.today_high == 120.0
 
@@ -781,7 +789,7 @@ class TestLiveDirectionVeto:
     def test_no_classification_returns_plan(self):
         coord = _coord(_current_classification=None)
         tl = object()
-        assert coord._apply_live_direction_veto(tl) is tl
+        assert coord.timeline._apply_direction_veto(tl) is tl
 
     def test_failure_returns_plan_as_latched(self):
         coord = _coord(_current_classification=object(), _last_outdoor_temp=70.0, _occupancy_mode="home")
@@ -789,7 +797,7 @@ class TestLiveDirectionVeto:
         coord.automation_engine = None
         tl = object()
         with patch(f"{_MOD}.resolve_active_band", side_effect=_BOOM) as rab:
-            assert coord._apply_live_direction_veto(tl) is tl
+            assert coord.timeline._apply_direction_veto(tl) is tl
         rab.assert_called_once()
 
 
@@ -817,7 +825,7 @@ class TestV4Guards:
         coord = _coord(_shut_down=False)
         coord.engine_running = MagicMock(return_value=True)
         coord._spawn = MagicMock(side_effect=_BOOM)
-        with patch.object(coord_mod.v4_shadow, "predictor_available", return_value=True), pytest.raises(RuntimeError):
+        with patch.object(v4_live.v4_shadow, "predictor_available", return_value=True), pytest.raises(RuntimeError):
             coord.v4._start_night_replay("upgrade")
         assert coord.v4._night_replay_running is False
 

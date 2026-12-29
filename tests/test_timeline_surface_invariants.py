@@ -97,7 +97,7 @@ def _check_all(snap, day_type: str, *, windows_open: bool, direction_ok: bool) -
     now = snap.now
     today = now.date()
     live = _live(snap, windows_open, direction_ok)
-    # every surface reads the plan with the live direction veto applied (what the coordinator's _surface_timeline does)
+    # every surface reads the plan with the live direction veto applied (what TimelineLive.shown does)
     tl = apply_direction_veto(build_timeline(snap), now, live)
 
     # --- Next Action: the card is the timeline's window step, never a window the plan does not hold -------------

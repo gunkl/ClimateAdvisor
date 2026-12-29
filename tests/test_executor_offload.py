@@ -199,9 +199,7 @@ class TestODEExecutorOffload:
 _BLOCKING_METHODS: set[tuple[str, str]] = {
     ("_chart_log", "load"),
     ("_chart_log", "save"),
-    ("_forecast_archive", "load"),
-    ("_forecast_archive", "save"),
-    ("archive", "load"),  # a forecast model's archive (v4_live, emitter_live)
+    ("archive", "load"),  # a forecast model's archive (v4_live, emitter_live), the weather's (weather_live)
     ("archive", "save"),
     ("_files", "save"),  # its model store
     ("_state_persistence", "load"),

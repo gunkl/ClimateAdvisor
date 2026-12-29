@@ -79,7 +79,7 @@ class BriefingHost(ZoneHost):
 
     def timeline(self) -> Any:
         """The plan of the coming hours, None without one. Read only."""
-        return self._c._surface_timeline()
+        return self._c.timeline.shown()
 
     @property
     def window_advice(self) -> WindowAdviceLive:

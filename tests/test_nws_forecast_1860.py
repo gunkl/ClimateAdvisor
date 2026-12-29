@@ -13,7 +13,6 @@ import importlib
 import inspect
 import logging
 import sys
-import types
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -239,10 +238,10 @@ def _coord(features: int | None, *, twice_daily=None, daily=None, hourly=None, u
     coord.config["learning_enabled"] = False
     coord._entry_id = "Z1"
     coord._indoor_zone_title = MagicMock(return_value="House")
-    coord._hourly_forecast_temps = hourly or []
-    coord._daily_forecast_full = kept or []
+    coord.weather.hourly = hourly or []
+    coord.weather.daily = kept or []
     coord._outdoor_temp_history = []
-    coord._weather_unit_checked = True
+    coord.weather._unit_checked = True
     coord._get_outdoor_temp = MagicMock(return_value=50.0)
     coord._get_indoor_temp = MagicMock(return_value=70.0)
     coord._outage_outdoor_temp = MagicMock(return_value=50.0)
@@ -252,7 +251,10 @@ def _coord(features: int | None, *, twice_daily=None, daily=None, hourly=None, u
 
 def _run(coro_fn, now: datetime = _MORNING):
     mod = _mod()
-    with patch.object(mod.dt_util, "now", return_value=now), patch.object(mod, "ir") as ir:
+    with (
+        patch.object(mod.dt_util, "now", return_value=now),
+        patch("custom_components.climate_advisor.weather_live.ir") as ir,
+    ):
         result = asyncio.run(coro_fn()) if inspect.iscoroutinefunction(coro_fn) else coro_fn()
     return result, ir
 
@@ -261,7 +263,7 @@ class TestCoordinatorForecastSource:
     def test_nws_today_and_tomorrow_come_from_the_twice_daily_forecast(self):
         """The reported bug: before #1860 the daily request was refused and today fell back to outdoor / outdoor-15."""
         coord, calls = _coord(_NWS_FEATURES, twice_daily=_nws_week())
-        snap, _ = _run(coord._get_forecast)
+        snap, _ = _run(coord.weather.async_snapshot)
         assert calls == ["twice_daily"]  # one call per cycle, as before
         assert (snap.today_high, snap.today_low) == (58.0, 41.0)
         assert (snap.tomorrow_high, snap.tomorrow_low) == (61.0, 41.0)
@@ -270,7 +272,7 @@ class TestCoordinatorForecastSource:
     def test_nws_in_celsius(self):
         week = [_period(_TODAY, 10, True, 14.0), _period(_TODAY, 18, False, 5.0)]
         coord, _ = _coord(_NWS_FEATURES, twice_daily=week, unit="celsius")
-        snap, _ = _run(coord._get_forecast)
+        snap, _ = _run(coord.weather.async_snapshot)
         assert snap.today_high == pytest.approx(to_fahrenheit(14.0, "celsius"))
         assert snap.today_low == pytest.approx(to_fahrenheit(5.0, "celsius"))
 
@@ -278,39 +280,39 @@ class TestCoordinatorForecastSource:
         week = [_period(_TODAY, 10, True, 14.0)]
         hourly = _hourly_f(datetime(2026, 12, 9, 18, 0, tzinfo=_PST), 12, lambda h: 41.0)  # °F, as kept
         coord, _ = _coord(_NWS_FEATURES, twice_daily=week, hourly=hourly, unit="celsius")
-        snap, _ = _run(coord._get_forecast)
+        snap, _ = _run(coord.weather.async_snapshot)
         assert snap.today_low == pytest.approx(41.0)
 
     def test_a_daily_provider_is_asked_for_daily_as_before(self):
         daily = [{"datetime": "2026-12-09T00:00:00+00:00", "temperature": 66.0, "templow": 47.0}]
         coord, calls = _coord(fs.FEATURE_FORECAST_DAILY | fs.FEATURE_FORECAST_HOURLY, daily=daily)
-        data, _ = _run(coord._get_forecast_data)
+        data, _ = _run(coord.weather._fetch_daily)
         assert calls == ["daily"] and data == daily
 
     def test_an_entity_that_does_not_report_its_features_is_asked_for_daily(self):
         daily = [{"datetime": "2026-12-09", "temperature": 66.0, "templow": 47.0}]
         coord, calls = _coord(None, daily=daily)
-        data, _ = _run(coord._get_forecast_data)
+        data, _ = _run(coord.weather._fetch_daily)
         assert calls == ["daily"] and data == daily
 
     def test_an_hourly_only_provider_uses_the_kept_hourly_forecast_without_another_call(self):
         hourly = _hourly_f(datetime(2026, 12, 9, 6, 0, tzinfo=_PST), 24, lambda h: 40.0 + h)
         coord, calls = _coord(fs.FEATURE_FORECAST_HOURLY, hourly=hourly)
-        data, _ = _run(coord._get_forecast_data)
+        data, _ = _run(coord.weather._fetch_daily)
         assert calls == []
         assert (data[0]["temperature"], data[0]["templow"]) == (51.0, 52.0)
 
     def test_a_failed_twice_daily_call_keeps_the_last_forecast(self):
         kept = [{"datetime": "2026-12-09T00:00:00-08:00", "temperature": 59.0, "templow": 40.0}]
         coord, _ = _coord(_NWS_FEATURES, twice_daily=[], kept=kept)
-        snap, _ = _run(coord._get_forecast)
+        snap, _ = _run(coord.weather.async_snapshot)
         assert (snap.today_high, snap.today_low) == (59.0, 40.0)
 
     def test_no_forecast_at_all_raises_the_repairs_notice_once_and_clears_it_when_one_returns(self, caplog):
         coord, calls = _coord(0)
         with caplog.at_level(logging.INFO):
-            data, ir = _run(coord._get_forecast_data)
-            _run(coord._get_forecast_data)
+            data, ir = _run(coord.weather._fetch_daily)
+            _run(coord.weather._fetch_daily)
         assert data == [] and calls == []
         ir.async_create_issue.assert_called_once()
         args, kwargs = ir.async_create_issue.call_args
@@ -320,25 +322,25 @@ class TestCoordinatorForecastSource:
         assert kwargs["is_fixable"] is True and kwargs["data"] == {"entry_id": "Z1"}
         assert len([r for r in caplog.records if "offers no forecast" in r.message]) == 1
         coord.hass.states.get.return_value.attributes["supported_features"] = _NWS_FEATURES
-        _, ir = _run(coord._get_forecast_data)
+        _, ir = _run(coord.weather._fetch_daily)
         ir.async_delete_issue.assert_called_once_with(coord.hass, "climate_advisor", "weather_no_forecast_Z1")
 
     def test_an_entity_without_hourly_is_not_asked_for_it_nor_announced_as_an_outage(self, caplog):
         """The mirror of the daily choice: Home Assistant always refuses it, so it is not an outage."""
         coord, calls = _coord(fs.FEATURE_FORECAST_DAILY)
         with caplog.at_level(logging.DEBUG):
-            data, _ = _run(coord._get_hourly_forecast_data)
+            data, _ = _run(coord.weather._fetch_hourly)
         assert data == [] and calls == []
         assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
         coord, calls = _coord(_NWS_FEATURES)
-        _run(coord._get_hourly_forecast_data)
+        _run(coord.weather._fetch_hourly)
         assert calls == ["hourly"]
 
     def test_the_forecast_type_is_logged_once_per_entity(self, caplog):
         coord, _ = _coord(_NWS_FEATURES, twice_daily=_nws_week())
         with caplog.at_level(logging.INFO):
             for _ in range(3):
-                _run(coord._get_forecast_data)
+                _run(coord.weather._fetch_daily)
         lines = [r for r in caplog.records if r.message.startswith("Daily forecast source:")]
         assert len(lines) == 1 and lines[0].levelno == logging.INFO
         assert "type=twice_daily" in lines[0].message and _WEATHER in lines[0].message
@@ -351,47 +353,45 @@ class TestKeptDailyForecastNeverStale:
         """The reported log: 21-26 November still in use on 9 December."""
         coord, _ = _coord(fs.FEATURE_FORECAST_DAILY, daily=[], kept=list(self._STALE))
         with caplog.at_level(logging.WARNING):
-            snap, _ = _run(coord._get_forecast)
-        assert coord._daily_forecast_full == []
+            snap, _ = _run(coord.weather.async_snapshot)
+        assert coord.weather.daily == []
         assert not [r for r in caplog.records if "no entry for today" in r.message]
         assert snap.today_high == 50.0  # no forecast for today: the live reading, as for any missing day
 
     def test_on_use_today_and_later_are_kept(self):
         today = {"datetime": "2026-12-09T00:00:00-08:00", "temperature": 59.0, "templow": 40.0}
         coord, _ = _coord(fs.FEATURE_FORECAST_DAILY, daily=[], kept=[*self._STALE, today])
-        snap, _ = _run(coord._get_forecast)
-        assert coord._daily_forecast_full == [today]
+        snap, _ = _run(coord.weather.async_snapshot)
+        assert coord.weather.daily == [today]
         assert snap.today_high == 59.0
 
     def test_the_outage_snapshot_drops_past_days(self):
         today = {"datetime": "2026-12-09T00:00:00-08:00", "temperature": 59.0, "templow": 40.0}
         coord, _ = _coord(fs.FEATURE_FORECAST_DAILY, kept=[*self._STALE, today])
-        snap, _ = _run(coord._kept_forecast_snapshot)
-        assert coord._daily_forecast_full == [today]
+        snap, _ = _run(coord.weather._kept_snapshot)
+        assert coord.weather.daily == [today]
         assert snap.from_kept_forecast is True and snap.today_high == 59.0
 
     def test_the_outage_snapshot_with_only_past_days_is_none(self):
         coord, _ = _coord(fs.FEATURE_FORECAST_DAILY, kept=list(self._STALE))
-        snap, _ = _run(coord._kept_forecast_snapshot)
-        assert snap is None and coord._daily_forecast_full == []
+        snap, _ = _run(coord.weather._kept_snapshot)
+        assert snap is None and coord.weather.daily == []
 
 
 class TestMissingDayWarnedOnce:
     def test_a_missing_today_is_a_warning_once_then_debug(self, caplog):
-        mod = _mod()
         coord, _ = _coord(fs.FEATURE_FORECAST_DAILY)
-        coord._build_forecast_snapshot = types.MethodType(mod.ClimateAdvisorCoordinator._build_forecast_snapshot, coord)
         later = [{"datetime": "2026-12-11T00:00:00-08:00", "temperature": 59.0, "templow": 40.0}]
-        with caplog.at_level(logging.DEBUG, logger="custom_components.climate_advisor.coordinator"):
+        with caplog.at_level(logging.DEBUG, logger="custom_components.climate_advisor.weather_live"):
             for _ in range(3):
-                _run(lambda: coord._build_forecast_snapshot(later, 50.0, {}, from_kept_forecast=False))
+                _run(lambda: coord.weather._build_snapshot(later, 50.0, {}, from_kept_forecast=False))
         today = [r for r in caplog.records if "no entry for today" in r.message]
         assert [r.levelno for r in today] == [logging.WARNING, logging.DEBUG, logging.DEBUG]
         # A new day is a new gap: warned again.
         caplog.clear()
-        with caplog.at_level(logging.DEBUG, logger="custom_components.climate_advisor.coordinator"):
+        with caplog.at_level(logging.DEBUG, logger="custom_components.climate_advisor.weather_live"):
             _run(
-                lambda: coord._build_forecast_snapshot(later, 50.0, {}, from_kept_forecast=False),
+                lambda: coord.weather._build_snapshot(later, 50.0, {}, from_kept_forecast=False),
                 now=_MORNING + timedelta(days=1),
             )
         tomorrow = [r for r in caplog.records if "no entry for today" in r.message]

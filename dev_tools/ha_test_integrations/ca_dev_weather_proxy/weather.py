@@ -104,7 +104,7 @@ class SyntheticWeatherEntity(WeatherEntity):
 
         Starts at day_offset=0 (today), not 1 — Climate Advisor's day
         classification looks up today's own forecast entry by date
-        (coordinator.py's _get_forecast) and falls back to a single
+        (weather_live.py's async_snapshot) and falls back to a single
         instantaneous reading (losing the whole point of a synthetic curve)
         if it's missing.
         """
@@ -132,7 +132,7 @@ class SyntheticWeatherEntity(WeatherEntity):
         """Project the sine curve forward hour-by-hour.
 
         Starts at hour_offset=0 (the current hour), not 1 — without a
-        current-hour entry, coordinator.py's _extract_current_hour_forecast_temp
+        current-hour entry, forecast_source.py's current_hour_temp
         has no bracketing pair and falls into its edge-clamped-interpolation
         fallback path every cycle.
         """

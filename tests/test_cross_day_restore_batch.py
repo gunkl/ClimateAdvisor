@@ -33,6 +33,7 @@ from custom_components.climate_advisor.const import VERSION  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.history_fits_live import HistoryFitsLive  # noqa: E402
 from custom_components.climate_advisor.learning import LearningState  # noqa: E402
+from custom_components.climate_advisor.weather_live import WeatherLive  # noqa: E402
 
 _NOW = datetime(2026, 11, 6, 0, 35, 0, tzinfo=UTC)
 _TODAY = "2026-11-06"
@@ -59,7 +60,6 @@ _BACKFILL_FLAGS = (
 # Structural guard (see TestEveryStateKeyIsClassified): a new persisted key must be put in one of the two sets.
 ANY_RESTART_KEYS = frozenset(
     {
-        "kept_forecast",
         "automation_state",
         "automation_enabled",
         "ai_stats",
@@ -152,8 +152,7 @@ def _coord(persisted_state: dict, *, claude_client=None, config=None):
         setattr(coord.history_fits, f"_{flag}", False)
     coord.history_fits._last_solar_phase_fit_date = None
     coord._pred_archive = {}
-    coord._daily_forecast_full = []
-    coord._hourly_forecast_temps = []
+    coord.weather = WeatherLive(coord)
     coord.async_restore_state = types.MethodType(ClimateAdvisorCoordinator.async_restore_state, coord)
     coord._classify_restart_and_mark = types.MethodType(ClimateAdvisorCoordinator._classify_restart_and_mark, coord)
     coord._emit_event = types.MethodType(ClimateAdvisorCoordinator._emit_event, coord)
@@ -228,8 +227,8 @@ class TestKeptForecastAndPredArchive1359:
             {"datetime": (_NOW + timedelta(hours=3)).isoformat(), "temperature": 58.0},
         ]
         coord = _restore(_base(saved_date, kept_forecast={"daily": daily, "hourly": hourly}))
-        assert coord._daily_forecast_full == daily
-        assert [e["temperature"] for e in coord._hourly_forecast_temps] == [52.0, 58.0]
+        assert coord.weather.daily == daily
+        assert [e["temperature"] for e in coord.weather.hourly] == [52.0, 58.0]
 
     @_CROSS_DAY
     def test_kept_daily_forecast_drops_past_days(self, saved_date):
@@ -242,7 +241,7 @@ class TestKeptForecastAndPredArchive1359:
             {"datetime": "2026-11-07", "temperature": 58, "templow": 42},
         ]
         coord = _restore(_base(saved_date, kept_forecast={"daily": daily, "hourly": []}))
-        assert [e["datetime"] for e in coord._daily_forecast_full] == ["2026-11-06", "2026-11-07"]
+        assert [e["datetime"] for e in coord.weather.daily] == ["2026-11-06", "2026-11-07"]
 
     @_CROSS_DAY
     def test_pred_archive_kept_and_week_old_entries_dropped(self, saved_date):
@@ -264,7 +263,7 @@ class TestKeptForecastAndPredArchive1359:
             pred_archive={str(_epoch(timedelta(hours=5))): 70.5},
         )
         coord = _restore(state, config={"climate_entity": "c", "temp_unit": "fahrenheit"})
-        assert coord._daily_forecast_full == []
+        assert coord.weather.daily == []
         assert coord._pred_archive == {}
 
 
@@ -490,5 +489,8 @@ class TestEveryStateKeyIsClassified:
             assert spelled.get(key, f'"{key}"') in before, f"{key} is not read above the date gate"
         # What the zone's parts keep: all of them at once, and the fireplace at its own place.
         assert "load_parts(self, state" in before and "self.fireplace.restore_session(state)" in before
+        # The forecast after the unit check: one kept in the other unit is dropped.
+        assert 'None if unit_changed else state.get("kept_forecast")' in before
+        assert "self.weather.restore_kept(kept)" in before
         for key in SAME_DAY_KEYS:  # the behaviour tests above prove they are NOT restored across days
             assert spelled.get(key, f'"{key}"') in after, f"{key} is not restored at all"

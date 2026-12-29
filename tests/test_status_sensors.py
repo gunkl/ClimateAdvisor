@@ -863,7 +863,7 @@ class TestComputeNextAutomationAction:
 def _curve(temps: list[float], start_hour: int, ts_key: str = "ts", temp_key: str = "temp") -> list[dict]:
     """Build a naive-datetime curve matching the (ts_key, temp_key) shape a given
     consumer expects — {"ts","temp"} for predicted-indoor curves, {"datetime","temperature"}
-    for raw self._hourly_forecast_temps entries."""
+    for raw self.weather.hourly entries."""
     base = datetime(2026, 7, 10, start_hour, 0, 0)
     return [{ts_key: (base + timedelta(hours=i)).isoformat(), temp_key: t} for i, t in enumerate(temps)]
 
@@ -879,7 +879,7 @@ def _compute_next_automation_action_with_forecast(
     window_reads_open: bool | None = None,
 ):
     """Like _compute_next_automation_action(), but also wires forecast-curve state
-    (self._last_predicted_indoor / self._hourly_forecast_temps) needed by the
+    (self._last_predicted_indoor / self.weather.hourly) needed by the
     Issue #528 candidates — not part of the base wrapper since most existing tests
     don't need it.
 
@@ -897,7 +897,7 @@ def _compute_next_automation_action_with_forecast(
     coord.config = {"primary_engine": "v3", **config}
     coord._current_classification = c
     coord._last_predicted_indoor = predicted_indoor
-    coord._hourly_forecast_temps = hourly_forecast_temps or []
+    coord.weather.hourly = hourly_forecast_temps or []
     # Issue #1299: the candidate needs a sensor that READS open (not dark). By default a door/window pause here
     # means a window that reads open; ``window_reads_open=False`` models a pause held only by a dark sensor.
     _reads_open = bool(automation_engine.is_paused_by_door) if window_reads_open is None else window_reads_open
@@ -1571,7 +1571,7 @@ class TestWarmDayForecastEventCandidates:
 
         coord = _make_real_coordinator(True, ae)
         coord._last_predicted_indoor = indoor
-        coord._hourly_forecast_temps = outdoor
+        coord.weather.hourly = outdoor
         now_dt = datetime.combine(date(2026, 7, 10), time(12, 0))
 
         with (

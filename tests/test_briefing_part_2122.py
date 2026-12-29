@@ -85,8 +85,8 @@ def test_no_forecast_no_briefing_and_the_next_try_still_sends(zone, monkeypatch)
 
     coord._classification_fetched_at = None
     with monkeypatch.context() as m:
-        m.setattr(coord, "_get_forecast", nothing)
-        m.setattr(coord, "_refresh_hourly_forecast", nothing)
+        m.setattr(coord.weather, "async_snapshot", nothing)
+        m.setattr(coord.weather, "async_refresh_hourly", nothing)
         run_coro(coord.briefing.send(clock.now()))
     assert _messages(hass) == [] and coord.briefing.sent_today is False and coord.briefing.short_en() == ""
 

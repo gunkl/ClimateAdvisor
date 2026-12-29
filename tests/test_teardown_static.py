@@ -49,8 +49,8 @@ _TIMER_GUARD_FUNCTIONS = {"_call_later", "_track_point_in_time"}
 
 # Read-only data fetches (weather.get_forecasts): no device, no notification.
 _SERVICE_CALL_ALLOWLIST = {
-    ("coordinator.py", "_get_forecast_data"),
-    ("coordinator.py", "_get_hourly_forecast_data"),
+    ("weather_live.py", "_fetch_daily"),
+    ("weather_live.py", "_fetch_hourly"),
 }
 
 

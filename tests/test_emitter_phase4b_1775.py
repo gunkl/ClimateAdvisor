@@ -475,7 +475,7 @@ def _coordinator(monkeypatch: pytest.MonkeyPatch, **attrs: Any) -> tuple[Any, li
 
     monkeypatch.setattr(zone_part, "decide", _decide)
     coord = object.__new__(coordinator_module.ClimateAdvisorCoordinator)  # tests build coordinators this way
-    coord._outdoor_forecast_at = lambda _when: 38.0  # type: ignore[method-assign]
+    coord.weather.outdoor_at = lambda _when: 38.0  # type: ignore[method-assign]
     coord._suppress_during_startup_coalescing = lambda _what: False  # type: ignore[method-assign]
     for key, value in attrs.items():
         setattr(coord, key, value)

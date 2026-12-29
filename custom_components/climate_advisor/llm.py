@@ -719,7 +719,7 @@ def _plan_today(coordinator: Any) -> dict[str, Any]:
     """``plan_today`` (the briefing's operations list, in English, without bullets, capped) and ``briefing`` (today's
     short daily briefing, English); each left out when there is none yet."""
     out: dict[str, Any] = {}
-    lines = _read(coordinator, "timeline_operations_lines", lang=i18n.DEFAULT_LANGUAGE)
+    lines = _read(getattr(coordinator, "timeline", None), "operations_lines", lang=i18n.DEFAULT_LANGUAGE)
     if isinstance(lines, list):
         plan = [text for line in lines if (text := str(line).strip().lstrip("•").strip())]
         if plan:

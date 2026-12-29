@@ -9,8 +9,8 @@ Covers:
     are discarded only when the persisted unit differs from the configured unit, in both
     directions; today_record/occupancy are kept; missing/non-str unit is a no-op
   - the restore WARNING and the "unit_changed" event
-  - _get_forecast(): one-shot weather-provider unit mismatch WARNING + debug-state fields
-  - _get_forecast(): observed-extreme override WARNING (> _OBSERVED_EXTREME_DELTA_F)
+  - async_snapshot(): one-shot weather-provider unit mismatch WARNING + debug-state fields
+  - async_snapshot(): observed-extreme override WARNING (> OBSERVED_EXTREME_DELTA_F)
   - diagnostics chart_data_summary range/age keys (incl. empty history)
 """
 
@@ -38,6 +38,7 @@ from custom_components.climate_advisor.temperature import (  # noqa: E402
     unit_key_from_attr,
     unit_mismatch,
 )
+from custom_components.climate_advisor.weather_live import WeatherLive
 
 pytestmark = pytest.mark.unit_sensitive
 
@@ -461,7 +462,7 @@ class TestRestoreUnitChange:
 
     def test_forecast_after_changed_unit_restore_uses_provider_values(self):
         """A poisoned same-day history (16.7 stored while unit mismatched) must not
-        survive a unit-change restore into the next real _get_forecast()."""
+        survive a unit-change restore into the next real async_snapshot()."""
         poisoned = _saved_state(unit=CELSIUS)
         poisoned["temp_history"]["outdoor"] = [["2026-05-15T05:00:00", 60.0], ["2026-05-15T05:30:00", 16.7]]
         fc = [_entry(_TODAY, 80.0, 59.5)]
@@ -474,7 +475,7 @@ class TestRestoreUnitChange:
             history=changed._outdoor_temp_history,
             forecast=fc,
         )
-        assert _run_get_forecast(fc_coord).today_low == pytest.approx(59.5)
+        assert _runasync_snapshot(fc_coord).today_low == pytest.approx(59.5)
 
         # Control: same unit keeps the history, so the poisoned low does win.
         same = _make_coordinator(FAHRENHEIT)
@@ -485,7 +486,7 @@ class TestRestoreUnitChange:
             history=same._outdoor_temp_history,
             forecast=fc,
         )
-        assert _run_get_forecast(fc_coord2).today_low == pytest.approx(16.7)
+        assert _runasync_snapshot(fc_coord2).today_low == pytest.approx(16.7)
 
     def test_missing_unit_is_noop(self, caplog):
         coord = _make_coordinator(CELSIUS)
@@ -512,7 +513,7 @@ class TestRestoreUnitChange:
 
 
 # ---------------------------------------------------------------------------
-# _get_forecast: weather-unit mismatch + observed-extreme override
+# async_snapshot: weather-unit mismatch + observed-extreme override
 # ---------------------------------------------------------------------------
 
 _PDT = timezone(-timedelta(hours=7))
@@ -521,7 +522,6 @@ _TODAY = date(2026, 5, 15)
 
 
 def _make_forecast_coord(*, unit: str, attrs: dict, outdoor_f: float = 65.0, history=None, forecast=None):
-    cls = _get_coordinator_class()
     coord = MagicMock()
     coord.hass = MagicMock()
     weather_state = MagicMock()
@@ -535,12 +535,10 @@ def _make_forecast_coord(*, unit: str, attrs: dict, outdoor_f: float = 65.0, his
         "learning_enabled": False,
     }
     coord._outdoor_temp_history = list(history or [])
-    coord._weather_unit_checked = False
-    coord._weather_unit_info = None
-    coord._get_forecast = types.MethodType(cls._get_forecast, coord)
-    # Issue #1337: the snapshot is built by a helper split out of _get_forecast().
-    coord._build_forecast_snapshot = types.MethodType(cls._build_forecast_snapshot, coord)
-    coord._get_forecast_data = AsyncMock(return_value=forecast or [])
+    coord.weather = WeatherLive(coord)
+    coord.weather._unit_checked = False
+    coord.weather.unit_info = None
+    coord.weather._fetch_daily = AsyncMock(return_value=forecast or [])
     coord._get_outdoor_temp = MagicMock(return_value=outdoor_f)
     coord._get_indoor_temp = MagicMock(return_value=72.0)
     coord.learning = MagicMock()
@@ -548,10 +546,10 @@ def _make_forecast_coord(*, unit: str, attrs: dict, outdoor_f: float = 65.0, his
     return coord
 
 
-def _run_get_forecast(coord):
+def _runasync_snapshot(coord):
     async def run():
         with patch(f"{_COORD_LOGGER}.dt_util.now", return_value=_NOW_LOCAL):
-            return await coord._get_forecast()
+            return await coord.weather.async_snapshot()
 
     return asyncio.run(run())
 
@@ -568,14 +566,14 @@ class TestWeatherUnitMismatch:
     def test_fires_once_and_latches(self, config_unit, provider_attr, provider_key, caplog):
         coord = _make_forecast_coord(unit=config_unit, attrs={"temperature": 18.0, "temperature_unit": provider_attr})
         with caplog.at_level(logging.WARNING, logger=_COORD_LOGGER):
-            _run_get_forecast(coord)
-            _run_get_forecast(coord)
+            _runasync_snapshot(coord)
+            _runasync_snapshot(coord)
         msgs = _mismatch_msgs(caplog)
         assert len(msgs) == 1
         assert f"provider_unit={provider_key}" in msgs[0]
         assert f"configured_unit={config_unit}" in msgs[0]
-        assert coord._weather_unit_checked is True
-        assert coord._weather_unit_info == {
+        assert coord.weather._unit_checked is True
+        assert coord.weather.unit_info == {
             "provider_unit": provider_key,
             "configured_unit": config_unit,
             "unit_mismatch": True,
@@ -585,37 +583,37 @@ class TestWeatherUnitMismatch:
     def test_silent_when_matching(self, config_unit, attr, caplog):
         coord = _make_forecast_coord(unit=config_unit, attrs={"temperature": 18.0, "temperature_unit": attr})
         with caplog.at_level(logging.WARNING, logger=_COORD_LOGGER):
-            _run_get_forecast(coord)
+            _runasync_snapshot(coord)
         assert _mismatch_msgs(caplog) == []
-        assert coord._weather_unit_checked is True
-        assert coord._weather_unit_info["unit_mismatch"] is False
+        assert coord.weather._unit_checked is True
+        assert coord.weather.unit_info["unit_mismatch"] is False
 
     def test_silent_and_unlatched_when_attribute_absent(self, caplog):
         coord = _make_forecast_coord(unit=CELSIUS, attrs={"temperature": 18.0})
         with caplog.at_level(logging.WARNING, logger=_COORD_LOGGER):
-            _run_get_forecast(coord)
+            _runasync_snapshot(coord)
         assert _mismatch_msgs(caplog) == []
-        assert coord._weather_unit_checked is False
-        assert coord._weather_unit_info is None
+        assert coord.weather._unit_checked is False
+        assert coord.weather.unit_info is None
 
     def test_silent_when_already_checked(self, caplog):
         coord = _make_forecast_coord(unit=CELSIUS, attrs={"temperature": 65.0, "temperature_unit": "°F"})
-        coord._weather_unit_checked = True
+        coord.weather._unit_checked = True
         with caplog.at_level(logging.WARNING, logger=_COORD_LOGGER):
-            _run_get_forecast(coord)
+            _runasync_snapshot(coord)
         assert _mismatch_msgs(caplog) == []
 
     def test_message_has_no_entity_id(self, caplog):
         coord = _make_forecast_coord(unit=CELSIUS, attrs={"temperature": 65.0, "temperature_unit": "°F"})
         with caplog.at_level(logging.WARNING, logger=_COORD_LOGGER):
-            _run_get_forecast(coord)
+            _runasync_snapshot(coord)
         assert "weather.test" not in _mismatch_msgs(caplog)[0]
 
     def _debug_state(self, unit_info):
         cls = _get_coordinator_class()
         coord = object.__new__(cls)
         coord.config = {"temp_unit": FAHRENHEIT}
-        coord._weather_unit_info = unit_info
+        coord.weather.unit_info = unit_info
         coord._resolved_sensors = []
         coord._door_open_timers = {}
         coord._current_classification = None
@@ -683,7 +681,7 @@ class TestObservedExtremeOverride:
             forecast=[_entry(_TODAY, 80.0, 59.5)],
         )
         with caplog.at_level(logging.WARNING, logger=_COORD_LOGGER):
-            result = _run_get_forecast(coord)
+            result = _runasync_snapshot(coord)
         msgs = self._warnings(caplog)
         assert len(msgs) == 1
         assert "kind=low" in msgs[0]
@@ -702,7 +700,7 @@ class TestObservedExtremeOverride:
             forecast=[_entry(_TODAY, 80.0, 59.5)],
         )
         with caplog.at_level(logging.WARNING, logger=_COORD_LOGGER):
-            result = _run_get_forecast(coord)
+            result = _runasync_snapshot(coord)
         msgs = self._warnings(caplog)
         assert len(msgs) == 1
         assert "kind=high" in msgs[0]
@@ -718,14 +716,14 @@ class TestObservedExtremeOverride:
             forecast=[_entry(_TODAY, 80.0, 59.5)],
         )
         with caplog.at_level(logging.WARNING, logger=_COORD_LOGGER):
-            _run_get_forecast(coord)
-            _run_get_forecast(coord)
-            _run_get_forecast(coord)
+            _runasync_snapshot(coord)
+            _runasync_snapshot(coord)
+            _runasync_snapshot(coord)
             assert len(self._warnings(caplog)) == 1
             # A new, lower extreme sample is a distinct (kind, ts) => warns again
             coord._outdoor_temp_history.append(("2026-05-15T06:00:00", 10.0))
-            _run_get_forecast(coord)
-            _run_get_forecast(coord)
+            _runasync_snapshot(coord)
+            _runasync_snapshot(coord)
         msgs = self._warnings(caplog)
         assert len(msgs) == 2
         assert "observed_ts=2026-05-15T06:00:00" in msgs[1]
@@ -735,7 +733,11 @@ class TestObservedExtremeOverride:
         import inspect
 
         src = inspect.getsource(_get_coordinator_class()._async_end_of_day)
-        assert "self._observed_extreme_warned = set()" in src
+        assert "self.weather.new_day()" in src
+        coord = _make_forecast_coord(unit="fahrenheit", attrs={})
+        coord.weather._observed_extreme_warned = {("low", "2026-05-15T05:00:00")}
+        coord.weather.new_day()
+        assert coord.weather._observed_extreme_warned == set()
 
     def test_normal_day_silent(self, caplog):
         history = [("2026-05-15T05:00:00", 55.0), ("2026-05-15T05:30:00", 84.0)]
@@ -746,7 +748,7 @@ class TestObservedExtremeOverride:
             forecast=[_entry(_TODAY, 80.0, 59.5)],
         )
         with caplog.at_level(logging.WARNING, logger=_COORD_LOGGER):
-            _run_get_forecast(coord)
+            _runasync_snapshot(coord)
         assert self._warnings(caplog) == []
 
     def test_large_fahrenheit_swing_inside_forecast_silent(self, caplog):
@@ -759,7 +761,7 @@ class TestObservedExtremeOverride:
             forecast=[_entry(_TODAY, 95.0, 40.0)],
         )
         with caplog.at_level(logging.WARNING, logger=_COORD_LOGGER):
-            _run_get_forecast(coord)
+            _runasync_snapshot(coord)
         assert self._warnings(caplog) == []
 
 

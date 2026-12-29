@@ -35,7 +35,7 @@ For temperature formulas and threshold values see [docs/08-COMPUTATION-REFERENCE
 ```mermaid
 graph TD
     A[30-min poll fires] --> B[Re-resolve door/window sensors]
-    B --> C[_get_forecast]
+    B --> C[WeatherLive.async_snapshot]
     C --> D{Weather entity ready?}
     D -->|No| E{Retries remaining?}
     E -->|Yes| F[Schedule backoff retry\n30s → 60s → 120s → 240s → 480s]
@@ -476,7 +476,7 @@ graph TD
     A[Integration loads] --> B[async_restore_state\nload persisted state from disk]
     B --> C[async_setup\nregister listeners and schedules]
     C --> D[First 30-min poll fires\n_first_run = True]
-    D --> E[_get_forecast called]
+    D --> E[WeatherLive.async_snapshot called]
     E --> F{Weather entity\navailable?}
     F -->|No| G{_startup_retries_remaining > 0?}
     G -->|Yes| H[Schedule retry\n30s → 60s → 120s → 240s → 480s\nDecrement retry counter]

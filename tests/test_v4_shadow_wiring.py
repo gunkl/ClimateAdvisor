@@ -68,7 +68,7 @@ def _build(*, coalesced: bool = True):
 def _seed_cycle_inputs(coord, scheduler, *, indoor: float = 70.0) -> None:
     """What a cycle leaves behind just before the v4 hook: a chart row, the hourly forecast and the band schedule."""
     now = scheduler.now()
-    coord._hourly_forecast_temps = _hourly(now)
+    coord.weather.hourly = _hourly(now)
     coord._target_band_schedule = _bands(now)
     coord._chart_log.append(
         hvac="idle",
@@ -173,7 +173,7 @@ def test_fit_inputs_are_chart_rows_and_forecast_archive_snapshots(fake: FakePred
     seen: list = []
     # Issue #1730: the payload carries the archive's compact snapshots and the worker decodes them
     snap = {"i": "2026-01-01T00:05+00:00", "s": "weather.home", "h0": "2026-01-01T00:00+00:00", "t": [50.0, None, 52.5]}
-    coord._forecast_archive.get_snapshots_raw = lambda s, e: seen.append((s, e)) or [snap]  # type: ignore[method-assign]
+    coord.weather.archive.get_snapshots_raw = lambda s, e: seen.append((s, e)) or [snap]  # type: ignore[method-assign]
     with scheduler.installed():
         assert coord.v4.start_fit("nightly") is True
         scheduler.advance_by(0)
@@ -434,10 +434,10 @@ def test_cycle_keeps_the_future_lines_for_the_status_chart(fake: FakePredictor) 
     assert all(i.heat_sp_f is None and i.cool_sp_f is None for i in base_call["inputs"])
     assert len(fake.predict_calls) == 2 and len(future["baseline"][climate]) == n
     # a cycle with nothing to predict from drops the stale lines instead of drawing yesterday's future
-    coord._hourly_forecast_temps = []
+    coord.weather.hourly = []
     _tick(scheduler, 1800)
     _seed_cycle_inputs(coord, scheduler)
-    coord._hourly_forecast_temps = []
+    coord.weather.hourly = []
     _cycle(coord, scheduler)
     assert coord.v4.last_future is None
 
@@ -460,7 +460,7 @@ def test_cycle_without_this_cycles_chart_row_is_skipped(fake: FakePredictor) -> 
     coord.v4.store.v4_model = _fake_model_dict(coord)
     _cycle(coord, scheduler)  # no chart row at all
     assert fake.predict_calls == []
-    coord._hourly_forecast_temps = _hourly(scheduler.now())
+    coord.weather.hourly = _hourly(scheduler.now())
     coord._chart_log.append(
         hvac="idle", fan=False, indoor=70.0, outdoor=41.0, ts=(scheduler.now() - timedelta(hours=1)).isoformat()
     )
@@ -502,7 +502,7 @@ def test_archive_file_write_is_throttled_and_flushed_on_shutdown(fake: FakePredi
 
 def _full_cycle(coord, fake_hass, scheduler) -> tuple[list, dict, list]:
     fake_hass.states.set(_WEATHER, FakeState(state="sunny", attributes={"temperature": 41, "forecast": []}))
-    coord._hourly_forecast_temps = _hourly(scheduler.now())
+    coord.weather.hourly = _hourly(scheduler.now())
     with scheduler.installed():
         run_coro(coord._async_update_data())
         scheduler.advance_by(0)
@@ -824,13 +824,13 @@ def test_a_model_without_a_night_record_gets_the_replay_without_a_refit(
         return _record()
 
     monkeypatch.setattr(night_replay, "run_nightly", fake_run)
-    coord._timeline_night = {"strategy": object(), "reason": "ok"}
+    coord.timeline._night = {"strategy": object(), "reason": "ok"}
     with scheduler.installed():
         run_coro(coord.v4.shadow_cycle())
         scheduler.advance_by(0)
     assert len(calls) == 1 and calls[0]["train_days"] == 30  # the live training rule
     assert coord.v4.store.night_validation == _record()
-    assert coord._timeline_night is None  # the next cycle plans against the new evidence
+    assert coord.timeline._night is None  # the next cycle plans against the new evidence
     assert not fake.fit_calls  # a replay alone never refits the model
     assert coord.v4._night_replay_running is False
     # saved next to the model

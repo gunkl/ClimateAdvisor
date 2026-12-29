@@ -71,13 +71,13 @@ async def test_nws_today_and_tomorrow_come_from_the_twice_daily_forecast(make_ho
     house = await make_house(units="us", profile="scripted", initial_indoor_f=72.0, high_f=66.0, low_f=50.0)
     _nws_like(house)
     coord = house.coordinator
-    snap = await coord._get_forecast()
+    snap = await coord.weather.async_snapshot()
     assert snap is not None
     assert (snap.today_high, snap.today_low) == (DAY_HIGH_F, NIGHT_LOW_F)
     assert (snap.tomorrow_high, snap.tomorrow_low) == (DAY_HIGH_F + 1, NIGHT_LOW_F + 1)
     from custom_components.climate_advisor.forecast_source import daily_entry_date
 
-    assert daily_entry_date(coord._daily_forecast_full[0]) == dt_util.now().date()
+    assert daily_entry_date(coord.weather.daily[0]) == dt_util.now().date()
     issue = ir.async_get(house.hass).async_get_issue(CA_DOMAIN, f"weather_no_forecast_{house.ca_entry.entry_id}")
     assert issue is None
 
@@ -88,11 +88,11 @@ async def test_a_weather_service_with_no_forecast_raises_a_repairs_notice_until_
     registry = ir.async_get(house.hass)
     house.weather._attr_supported_features = WeatherEntityFeature(0)
     house.weather.async_write_ha_state()
-    await house.coordinator._get_forecast()
+    await house.coordinator.weather.async_snapshot()
     issue = registry.async_get_issue(CA_DOMAIN, issue_id)
     assert issue is not None and issue.translation_key == "weather_no_forecast"
     _nws_like(house)
-    await house.coordinator._get_forecast()
+    await house.coordinator.weather.async_snapshot()
     assert registry.async_get_issue(CA_DOMAIN, issue_id) is None
 
 

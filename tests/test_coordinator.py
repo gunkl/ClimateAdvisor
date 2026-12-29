@@ -41,6 +41,7 @@ from custom_components.climate_advisor.const import (
     OCCUPANCY_VACATION,
     WARM_WINDOW_CLOSE_HOUR,
 )
+from custom_components.climate_advisor.weather_live import WeatherLive
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -48,14 +49,14 @@ from custom_components.climate_advisor.const import (
 
 
 def _bind_refresh_hourly_forecast(coord):
-    """Bind the REAL _refresh_hourly_forecast onto a bare-MagicMock coordinator stub.
+    """Bind the REAL refresh of the hourly forecast onto a bare-MagicMock coordinator stub.
 
     Issue #1015/#1016: the three hourly-forecast refresh sites now go through
-    _refresh_hourly_forecast(); on a MagicMock() coordinator that attribute is not
-    awaitable, so the real helper (which calls the stubbed _get_hourly_forecast_data)
+    ``weather.async_refresh_hourly()``; on a MagicMock() coordinator that attribute is not
+    awaitable, so the real helper (which calls the stubbed ``_fetch_hourly``)
     is bound instead of weakening any assertion.
     """
-    coord._refresh_hourly_forecast = types.MethodType(_get_coordinator_class()._refresh_hourly_forecast, coord)
+    coord.weather.async_refresh_hourly = types.MethodType(WeatherLive.async_refresh_hourly, coord.weather)
 
 
 def _make_classification(**overrides):
@@ -761,8 +762,8 @@ class TestBriefingNotificationSplit:
         coord._current_classification = None
 
         # Mock forecast methods
-        coord._get_forecast = AsyncMock(return_value=MagicMock())
-        coord._get_hourly_forecast_data = AsyncMock(return_value=[])
+        coord.weather.async_snapshot = AsyncMock(return_value=MagicMock())
+        coord.weather._fetch_hourly = AsyncMock(return_value=[])
         _bind_refresh_hourly_forecast(coord)
 
         # Stubs for Phase 2 ceiling guard (not under test here)
@@ -813,16 +814,16 @@ class TestBriefingNotificationSplit:
         mock_classify.return_value = _make_classification()
         coord = self._make_coordinator_stub()
         known = [{"datetime": "2026-06-01T10:00:00+00:00", "temperature": 70.0}]
-        coord._get_forecast = AsyncMock(return_value=MagicMock())
-        coord._get_hourly_forecast_data = AsyncMock(return_value=known)
+        coord.weather.async_snapshot = AsyncMock(return_value=MagicMock())
+        coord.weather._fetch_hourly = AsyncMock(return_value=known)
         _bind_refresh_hourly_forecast(coord)
-        coord._hourly_forecast_temps = []
+        coord.weather.hourly = []
 
         asyncio.run(coord.briefing.send(MagicMock()))
 
-        coord._get_hourly_forecast_data.assert_awaited_once()
+        coord.weather._fetch_hourly.assert_awaited_once()
         # Issue #1443: the coordinator's list is the only one (the engine reads it through its inputs provider).
-        assert coord._hourly_forecast_temps is known
+        assert coord.weather.hourly is known
 
     @patch(
         "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
@@ -842,8 +843,8 @@ class TestBriefingNotificationSplit:
         mock_classify.return_value = _make_classification()
 
         coord = self._make_coordinator_stub()
-        coord._get_forecast = AsyncMock(return_value=MagicMock())
-        coord._get_hourly_forecast_data = AsyncMock(return_value=[])
+        coord.weather.async_snapshot = AsyncMock(return_value=MagicMock())
+        coord.weather._fetch_hourly = AsyncMock(return_value=[])
         _bind_refresh_hourly_forecast(coord)
         asyncio.run(coord.briefing.send(MagicMock()))
 
@@ -881,8 +882,8 @@ class TestBriefingNotificationSplit:
         mock_classify.return_value = _make_classification()
 
         coord = self._make_coordinator_stub()
-        coord._get_forecast = AsyncMock(return_value=MagicMock())
-        coord._get_hourly_forecast_data = AsyncMock(return_value=[])
+        coord.weather.async_snapshot = AsyncMock(return_value=MagicMock())
+        coord.weather._fetch_hourly = AsyncMock(return_value=[])
         _bind_refresh_hourly_forecast(coord)
         coord._shut_down = True
         asyncio.run(coord.briefing.send(MagicMock()))
@@ -909,8 +910,8 @@ class TestBriefingNotificationSplit:
         mock_classify.return_value = _make_classification()
 
         coord = self._make_coordinator_stub({"email_briefing": False})
-        coord._get_forecast = AsyncMock(return_value=MagicMock())
-        coord._get_hourly_forecast_data = AsyncMock(return_value=[])
+        coord.weather.async_snapshot = AsyncMock(return_value=MagicMock())
+        coord.weather._fetch_hourly = AsyncMock(return_value=[])
         _bind_refresh_hourly_forecast(coord)
         asyncio.run(coord.briefing.send(MagicMock()))
 
@@ -937,8 +938,8 @@ class TestBriefingNotificationSplit:
         mock_classify.return_value = _make_classification()
 
         coord = self._make_coordinator_stub()
-        coord._get_forecast = AsyncMock(return_value=MagicMock())
-        coord._get_hourly_forecast_data = AsyncMock(return_value=[])
+        coord.weather.async_snapshot = AsyncMock(return_value=MagicMock())
+        coord.weather._fetch_hourly = AsyncMock(return_value=[])
         _bind_refresh_hourly_forecast(coord)
         asyncio.run(coord.briefing.send(MagicMock()))
 
@@ -963,8 +964,8 @@ class TestBriefingNotificationSplit:
 
         coord = self._make_coordinator_stub()
         coord._automation_enabled = False
-        coord._get_forecast = AsyncMock(return_value=MagicMock())
-        coord._get_hourly_forecast_data = AsyncMock(return_value=[])
+        coord.weather.async_snapshot = AsyncMock(return_value=MagicMock())
+        coord.weather._fetch_hourly = AsyncMock(return_value=[])
         _bind_refresh_hourly_forecast(coord)
         asyncio.run(coord.briefing.send(MagicMock()))
 
@@ -989,8 +990,8 @@ class TestBriefingNotificationSplit:
         mock_classify.return_value = _make_classification()
 
         coord = self._make_coordinator_stub()
-        coord._get_forecast = AsyncMock(return_value=MagicMock())
-        coord._get_hourly_forecast_data = AsyncMock(return_value=[])
+        coord.weather.async_snapshot = AsyncMock(return_value=MagicMock())
+        coord.weather._fetch_hourly = AsyncMock(return_value=[])
         _bind_refresh_hourly_forecast(coord)
         asyncio.run(coord.briefing.send(MagicMock()))
 
@@ -1033,7 +1034,7 @@ class TestBriefingSameCycleReuse:
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
             asyncio.run(coord.briefing.send(now))
 
-        coord._get_forecast.assert_not_called()
+        coord.weather.async_snapshot.assert_not_called()
         mock_classify.assert_not_called()
         # Briefing still generated and sent from the reused classification.
         assert coord.briefing._full == FULL_BRIEFING
@@ -1063,7 +1064,7 @@ class TestBriefingSameCycleReuse:
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
             asyncio.run(coord.briefing.send(now))
 
-        coord._get_forecast.assert_called_once()
+        coord.weather.async_snapshot.assert_called_once()
         mock_classify.assert_called_once()
 
     @patch(
@@ -1088,7 +1089,7 @@ class TestBriefingSameCycleReuse:
 
         asyncio.run(coord.briefing.send(MagicMock()))
 
-        coord._get_forecast.assert_called_once()
+        coord.weather.async_snapshot.assert_called_once()
         mock_classify.assert_called_once()
 
 
@@ -1493,7 +1494,7 @@ class TestBriefingRegeneration:
         coord._async_save_state = AsyncMock()
         # Issue #511: _async_end_of_day now refetches the hourly forecast immediately
         # after clearing it, to close the midnight interpolation data gap.
-        coord._get_hourly_forecast_data = AsyncMock(return_value=[])
+        coord.weather._fetch_hourly = AsyncMock(return_value=[])
         _bind_refresh_hourly_forecast(coord)
 
         # Stubs for Phase 2 ceiling guard (not under test here)
@@ -1661,8 +1662,8 @@ class TestBriefingRegeneration:
         coord.briefing._day_type = None
         coord._today_record = None
 
-        coord._get_forecast = AsyncMock(return_value=MagicMock())
-        coord._get_hourly_forecast_data = AsyncMock(return_value=[])
+        coord.weather.async_snapshot = AsyncMock(return_value=MagicMock())
+        coord.weather._fetch_hourly = AsyncMock(return_value=[])
         _bind_refresh_hourly_forecast(coord)
 
         coord._async_plan_day_for_briefing = types.MethodType(
@@ -1835,7 +1836,7 @@ class TestBriefingRegeneration:
         coord._last_violation_check = None
         coord._outdoor_temp_history = MagicMock()
         coord._indoor_temp_history = MagicMock()
-        coord._hourly_forecast_temps = MagicMock()
+        coord.weather.hourly = MagicMock()
 
         coord._async_end_of_day = types.MethodType(ClimateAdvisorCoordinator._async_end_of_day, coord)
 
@@ -1876,7 +1877,7 @@ class TestBriefingRegeneration:
         coord._last_violation_check = None
         coord._outdoor_temp_history = []
         coord._indoor_temp_history = []
-        coord._hourly_forecast_temps = []
+        coord.weather.hourly = []
         coord._emit_event = MagicMock()
 
         coord._async_end_of_day = types.MethodType(ClimateAdvisorCoordinator._async_end_of_day, coord)
@@ -1912,7 +1913,7 @@ class TestBriefingRegeneration:
         coord._last_violation_check = None
         coord._outdoor_temp_history = []
         coord._indoor_temp_history = []
-        coord._hourly_forecast_temps = []
+        coord.weather.hourly = []
         coord._emit_event = MagicMock()
 
         coord._async_end_of_day = types.MethodType(ClimateAdvisorCoordinator._async_end_of_day, coord)
@@ -1949,7 +1950,7 @@ class TestBriefingRegeneration:
         coord._last_violation_check = None
         coord._outdoor_temp_history = []
         coord._indoor_temp_history = []
-        coord._hourly_forecast_temps = []
+        coord.weather.hourly = []
         coord._emit_event = MagicMock()
         coord._structural_watchdog_warned = False
         coord.cycles.exclusions_for_day = lambda _day: {"cycle_setpoint_change": 1}  # a fault-like reason

@@ -151,7 +151,7 @@ class TestCoalescingAfterReconnectOnAColdMorning:
         coordinator.automation_engine._last_outdoor_temp = 44.4
         if hourly is not None:
             start = scheduler.now()
-            coordinator._hourly_forecast_temps = [
+            coordinator.weather.hourly = [
                 {"temperature": 48.0, "datetime": (start + timedelta(hours=h)).isoformat()} for h in range(1, 25)
             ]
         return coordinator, fake_hass, scheduler, event_log

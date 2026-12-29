@@ -445,7 +445,7 @@ class _Rig:
         c.cycles.recorder = CycleRecorder(True)
         c.cycles.store = CycleStore(tmp_path / "cycles.json")
         c.hass = SimpleNamespace(data={})  # the domain-wide refit worker lock lives in hass.data (Issue #1722)
-        c._rejection_log = {}
+        c.observations._rejection_log = {}
         c._today_record = SimpleNamespace(thermal_session_count=0)
         c._last_outdoor_temp = 40.0
         c.automation_engine = SimpleNamespace(_fan_active=False, _fan_override_active=False, _natural_vent_active=False)
@@ -533,7 +533,7 @@ class TestRecorderFeed:
         assert fit["applied"] is True and c["k_active_heat"] == pytest.approx(fit["q"], abs=1e-3)
         assert c["k_passive"] == -0.05
         assert rig.c._today_record.thermal_session_count == 1  # an eligible cycle counts as a session
-        assert rig.c._rejection_log == {}
+        assert rig.c.observations._rejection_log == {}
 
     def test_cool_cycle_mirror(self, rig):
         on, run = _state("cool", "idle"), _state("cool", "cooling")
@@ -594,7 +594,10 @@ class TestRecorderFeed:
         assert cyc["cut"] == "restart"
         assert cyc["samples"][0][2] & 16  # gap_before on the first post-restart sample
         # three minutes with one reading after the gap: the model's own verdict names why it is not usable evidence
-        assert rig.c._rejection_log[OBS_TYPE_HVAC_HEAT][0]["reason_code"] in ("cycle_gap_restart", "cycle_too_short")
+        assert rig.c.observations._rejection_log[OBS_TYPE_HVAC_HEAT][0]["reason_code"] in (
+            "cycle_gap_restart",
+            "cycle_too_short",
+        )
 
     def test_a_run_that_continues_through_a_setpoint_change_keeps_both_parts(self, rig):
         """Issue #1512 finding 3: the run up to the change and the run after it (chasing the new setpoint) are both
@@ -603,7 +606,7 @@ class TestRecorderFeed:
         first, cont = rig.c.cycles.store.cycles("heat")
         assert (first["cut"], first["t_off"]) == ("setpoint_change", None)
         assert cont["t_on"] == first["samples"][-1][0] and cont["cut"] is None and cont["t_off"] is not None
-        assert rig.c._rejection_log.get(OBS_TYPE_HVAC_HEAT, []) == []
+        assert rig.c.observations._rejection_log.get(OBS_TYPE_HVAC_HEAT, []) == []
         assert rig.c._today_record.thermal_session_count == 2  # both judged eligible at once
         rig.at(30 + 46 + 31)  # the throttled refit of the second one runs on the next due tick
         rig.c.cycles.tick()
@@ -651,7 +654,8 @@ class TestRecorderFeed:
         fit = rig.c.learning._state.thermal_model_cache[f"cycle_fit_{mode}"]
         assert (
             fit["ne"] == 1
-            and rig.c._rejection_log.get(OBS_TYPE_HVAC_HEAT if mode == "heat" else OBS_TYPE_HVAC_COOL) is None
+            and rig.c.observations._rejection_log.get(OBS_TYPE_HVAC_HEAT if mode == "heat" else OBS_TYPE_HVAC_COOL)
+            is None
         )
 
     def test_a_run_that_starts_with_the_setpoint_change_is_a_valid_cycle(self, rig):
@@ -663,7 +667,7 @@ class TestRecorderFeed:
     def test_window_open_during_the_run_is_labelled_excluded(self, rig):
         rig.windows = True
         _heat_cycle(rig, coast=False)
-        codes = [e["reason_code"] for e in rig.c._rejection_log.get(OBS_TYPE_HVAC_HEAT, [])]
+        codes = [e["reason_code"] for e in rig.c.observations._rejection_log.get(OBS_TYPE_HVAC_HEAT, [])]
         # #1775: open from the on edge, the door cut leaves nothing of the run: still the exclusion code
         assert codes == ["cycle_excluded_window_fan"]
         (cyc,) = rig.c.cycles.store.cycles("heat")
@@ -673,7 +677,7 @@ class TestRecorderFeed:
     def test_short_whole_degree_run_is_rejected_with_its_values(self, rig):
         """A 2 minute pulse on a whole-degree sensor cannot move 3 steps: a rejection with the model's code."""
         _heat_cycle(rig, run_min=2.0, rate=6.0, res=1.0, coast=False)
-        (ev,) = rig.c._rejection_log[OBS_TYPE_HVAC_HEAT]
+        (ev,) = rig.c.observations._rejection_log[OBS_TYPE_HVAC_HEAT]
         assert ev["reason_code"] in ("cycle_too_short", "cycle_signal_below_resolution")
         assert ev["minutes"] == pytest.approx(2.0, abs=0.1) and "steps" in ev and ev["cycle_id"]
         # the fit is still stored: never worse than the prior (grade none = prior unchanged)
@@ -861,7 +865,7 @@ class TestThrottleAndSave:
 class TestSurfaces:
     def test_learning_health_lists_cycle_codes_and_the_fit(self, rig):
         _heat_cycle(rig)
-        health = rig.c._build_learning_health()
+        health = rig.c.observations.learning_health()
         counts = health[OBS_TYPE_HVAC_HEAT]["rejections"]
         for code in (
             "cycle_too_short",

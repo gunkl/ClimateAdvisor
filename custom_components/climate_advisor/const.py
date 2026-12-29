@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.1.7"
+VERSION = "1.1.8"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -2560,8 +2560,8 @@ OBS_TYPE_HVAC_COOL = "hvac_cool"
 # OBS_TYPE_FAN_ONLY_DECAY retired entirely (Issue #587) — k_vent was confirmed dead
 # (the sole ODE consumer is always called with ventilation_active=False).
 
-# (obs_type, required fan state) pairing shared by the trigger loop (coordinator.py
-# _sample_all_observations), the abort/commit dispatch (_evaluate_vent_split_observation),
+# (obs_type, required fan state) pairing shared by the trigger loop (observations_live.py
+# sample), the abort/commit dispatch (_evaluate_vent_split),
 # and the HVAC contamination-abandon list — single source of truth so the two vent types
 # cannot silently drift apart the way nat-vent's parallel-function history did.
 _VENT_SPLIT_TYPES = (

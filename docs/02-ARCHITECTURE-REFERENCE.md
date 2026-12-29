@@ -12,7 +12,7 @@
 | What are the five coordinator-scheduled daily events and when do they fire? | Briefing (default 6:00 AM), morning wakeup (6:30 AM), bedtime setback (10:30 PM), end-of-day save (11:59 PM), and the 30-minute forecast refresh loop. | [§Coordinator Scheduled Events](02-ARCHITECTURE-REFERENCE.md#coordinator-scheduled-events) |
 | What is the debounce / grace period system and how do the three timers interact? | Debounce (default 10 min as of Issue #504) delays *any* reaction to a sensor state change until it holds steady for the configured time — pause/resume HVAC, and, since #504, nat-vent/WHF/HVAC-fan engage/exit. Manual grace (default 30 min) blocks new pauses after a user override. Automation grace (default 5 min) blocks re-pause after system resumes. Manual override always wins. | [§Debounce and Grace Period System](02-ARCHITECTURE-REFERENCE.md#debounce-and-grace-period-system) |
 | What sensors does Climate Advisor expose and what do their attributes carry? | Eight sensor entities: day type, trend, next action, daily briefing, comfort score, status, occupancy mode, and AI status — each with diagnostic attributes. | [§Sensors Exposed](02-ARCHITECTURE-REFERENCE.md#sensors-exposed) |
-| How does the thermal state machine (v3) work and which methods own each phase? | Ten coordinator methods drive six concurrent observation types in `_pending_observations` (Issue #121); observations are in memory only, so a run in progress at a restart is learned from only after it (Issue #1437). | [§Coordinator Thermal State Machine Methods](02-ARCHITECTURE-REFERENCE.md#coordinator-thermal-state-machine-methods) |
+| How does the thermal state machine (v3) work and which methods own each phase? | Ten methods of `observations_live.py` drive six concurrent observation types in `_pending` (Issue #121); observations are in memory only, so a run in progress at a restart is learned from only after it (Issue #1437). | [§Coordinator Thermal State Machine Methods](02-ARCHITECTURE-REFERENCE.md#coordinator-thermal-state-machine-methods) |
 | How does state persistence work — what is stored, where, and in what format? | Two JSON files: `climate_advisor_state.json` (runtime coordinator state, atomic write) and `climate_advisor_learning.json` (thermal model + observation history). State version mismatch discards and resets; no migration chain. | [§State Persistence Brief](state-persistence.md) |
 | How does unit conversion work between °F and °C? | `from_fahrenheit()` for absolute temperatures (subtracts 32, ×5/9); `convert_delta()` for differences and rates (×5/9 only, no offset). Unit is user-selected in config flow, not auto-detected from HA. | [§Temperature Conversion Brief](temperature-conversion.md) |
 | Why does a long fit not freeze Home Assistant, and where do I add a new heavy job (Issue #1722)? | Pure-Python CPU work in an executor thread holds the GIL and stalls the event loop (a Pi 4 froze for up to 90 s), so the v4 fit, display fit, night replay and cycle-model refit run in a short-lived worker process: `coordinator._process_job(job, payload_fn, timeout_s)` -> `process_offload.async_run_job`, jobs on the fixed `process_offload.JOBS` allowlist, JSON in and out, killed on timeout or unload, thread fallback if a process cannot start. Boundary exception §4. | [Process Offload Brief](process-offload-brief.md), [claude.md Thread-Safety](../claude.md#thread-safety-requirements-critical) |
@@ -235,20 +235,20 @@ These methods on `ClimateAdvisorCoordinator` implement the Issue #121 v3 concurr
 
 | Method | Role |
 |--------|------|
-| `_start_hvac_observation(session_mode)` | Begins an HVAC (heat or cool) observation; records the on-edge indoor reading |
-| `_start_decay_observation(obs_type)` | Begins one of the four rolling-decay observation types |
-| `_sample_all_observations()` | Per-tick: samples all active observations in `_pending_observations`; starts new decay types when trigger conditions first become true |
-| `_end_hvac_active_phase(obs_type)` | At the HVAC off edge closes the pending HVAC observation (swing/settle bookkeeping); no rate is committed here, the cycle recorder closes the cycle and the cycle model refits (Issues #1512/#1516) |
+| `start_hvac(session_mode)` | Begins an HVAC (heat or cool) observation; records the on-edge indoor reading |
+| `_start_decay(obs_type)` | Begins one of the four rolling-decay observation types |
+| `sample()` | Per-tick: samples all active observations in `_pending`; starts new decay types when trigger conditions first become true |
+| `end_hvac(obs_type)` | At the HVAC off edge closes the pending HVAC observation (swing/settle bookkeeping); no rate is committed here, the cycle recorder closes the cycle and the cycle model refits (Issues #1512/#1516) |
 | `_on_cycle_closed(cycle)` (cycle path) | Stores the closed cycle in `CycleStore`, refits that mode with `cycle_model.fit_cycles` in the executor, then `learning.apply_cycle_fit(mode, result, primary_is_v3)`; an ineligible or excluded cycle records a `cycle_*` rejection code |
 | `_evaluate_rolling_window(obs_type)` | Commit/keep-alive decision for rolling-window decay types (30-min min, 240-min cap) |
-| `_commit_rolling_window_obs(obs_type)` | Calls `_commit_observation()` for a rolling obs that has passed the signal check |
-| `_commit_observation_if_sufficient(obs_type)` | Commits if `len(samples) >= min_samples`, else abandons — used on HVAC-start contamination flush |
-| `_abandon_observation(obs_type, reason)` | Removes obs from `_pending_observations`; appends to rejection log; logs WARNING |
-| `_commit_observation(obs_type)` | Calls `learning.record_thermal_observation()` and pops obs from `_pending_observations` |
+| `_commit_rolling_window(obs_type)` | Calls `_commit()` for a rolling obs that has passed the signal check |
+| `_commit_if_sufficient(obs_type)` | Commits if `len(samples) >= min_samples`, else abandons — used on HVAC-start contamination flush |
+| `abandon(obs_type, reason)` | Removes obs from `_pending`; appends to rejection log; logs WARNING |
+| `_commit(obs_type)` | Calls `learning.record_thermal_observation()` and pops obs from `_pending` |
 
-All six concurrent types are tracked in `_pending_observations: dict[str, PendingObservation]`. Observations are never persisted: after an HA restart or zone reload the Issue #96 late start opens a fresh HVAC observation, and the pre-restart part of the run is not learned from, by design (Issue #1437: a fit across the blind gap would be invalid). See [Thermal Model v3 Spec](thermal-model-v3-spec.md) for the full observation-type matrix and lifecycle.
+All six concurrent types are tracked in `_pending: dict[str, PendingObservation]`. Observations are never persisted: after an HA restart or zone reload the Issue #96 late start opens a fresh HVAC observation, and the pre-restart part of the run is not learned from, by design (Issue #1437: a fit across the blind gap would be invalid). See [Thermal Model v3 Spec](thermal-model-v3-spec.md) for the full observation-type matrix and lifecycle.
 
-> **v2 pipeline (retired):** the v2 HVAC-specific methods (`_start_thermal_event`, `_sample_thermal_event`, `_end_active_phase`, `_check_stabilization`, `_commit_thermal_event`, `_abandon_thermal_event`) no longer exist, and since Issue #1512 neither do the pre-heat buffer (`_update_pre_heat_buffer`) and the v3 `_check_hvac_stabilization`: a heating/cooling run is committed or rejected at its off edge (`_end_hvac_active_phase`), so nothing after the off edge is sampled.
+> **v2 pipeline (retired):** the v2 HVAC-specific methods (`_start_thermal_event`, `_sample_thermal_event`, `_end_active_phase`, `_check_stabilization`, `_commit_thermal_event`, `_abandon_thermal_event`) no longer exist, and since Issue #1512 neither do the pre-heat buffer (`_update_pre_heat_buffer`) and the v3 `_check_hvac_stabilization`: a heating/cooling run is committed or rejected at its off edge (`end_hvac`), so nothing after the off edge is sampled.
 
 ## FSM Decision Layer
 
@@ -734,7 +734,7 @@ stopping" below).
 | Occupancy / door-window listeners | `_unsub_occupancy_listeners`, `_unsub_dw_listeners` | their `_unsubscribe_*` helpers, from `async_shutdown()` |
 | Engine timers (grace, fan cycles, backstop, revisit, override confirm, setpoint retry, mode-align recheck, fan verify) | own handle | `AutomationEngine.cleanup()` (#729) |
 | STARTED weather-validation hook (`__init__.py`) | `async_at_started` cancel | `entry.async_on_unload` |
-| Coordinator state-save / observation-commit tasks (Issue #1113 group A: `set_automation_enabled` save, thermostat-off save in `_async_thermostat_changed`, the two `_commit_observation` spawns) | `config_entry._tasks` via `coordinator._spawn(coro)` | HA awaits them on unload (up to 10 s, then one WARNING), before a reload's new setup starts |
+| Coordinator state-save / observation-commit tasks (Issue #1113 group A: `set_automation_enabled` save, thermostat-off save in `_async_thermostat_changed`, the two `_commit` spawns) | `config_entry._tasks` via `coordinator._spawn(coro)` | HA awaits them on unload (up to 10 s, then one WARNING), before a reload's new setup starts |
 
 A handle from `async_call_later` / `async_track_*` / `async_at_start(ed)` /
 `bus.async_listen(_once)` is never discarded: `tests/test_teardown_static.py` fails on a bare

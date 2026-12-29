@@ -4,7 +4,7 @@ learning health aggregation, and sensor attribute exposure (Issue #121 Phase 2).
 Coverage:
 - compute_k_passive() 3-tuple reason codes for all rejection paths
 - coordinator _rejection_log accumulation, capping, and per-type isolation
-- _build_learning_health() reason-code counting
+- observations.learning_health() reason-code counting
 - ClimateAdvisorComplianceSensor.extra_state_attributes thermal_learning_health key
 """
 
@@ -13,7 +13,6 @@ from __future__ import annotations
 import importlib
 import random
 import sys
-import types
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -191,13 +190,13 @@ class TestComputeKPassiveReasonCodes:
 
 
 def _make_coordinator_stub_for_rejection() -> object:
-    """Build a minimal coordinator stub with _abandon_observation bound."""
+    """Build a minimal coordinator stub with observations.abandon bound."""
     ClimateAdvisorCoordinator = _get_coordinator_class()
     coord = object.__new__(ClimateAdvisorCoordinator)
 
-    # Minimal attributes _abandon_observation needs
-    coord._rejection_log = {}
-    coord._pending_observations = {}
+    # Minimal attributes observations.abandon needs
+    coord.observations._rejection_log = {}
+    coord.observations._pending = {}
 
     # Mock hass — async_create_task must consume coroutines
     hass = MagicMock()
@@ -218,8 +217,6 @@ def _make_coordinator_stub_for_rejection() -> object:
     coord.learning = mock_learning
 
     # Bind the real methods
-    coord._abandon_observation = types.MethodType(ClimateAdvisorCoordinator._abandon_observation, coord)
-    coord._ensure_pending_observations = types.MethodType(ClimateAdvisorCoordinator._ensure_pending_observations, coord)
 
     return coord
 
@@ -229,7 +226,7 @@ class TestRejectionLog:
 
     def _call_abandon(self, coord, obs_type: str, reason: str = "test_reason") -> None:
         """Seed a pending observation then abandon it."""
-        coord._pending_observations[obs_type] = {
+        coord.observations._pending[obs_type] = {
             "obs_type": obs_type,
             "samples": [{"indoor_temp_f": 70.0, "outdoor_temp_f": 50.0, "elapsed_minutes": i * 5.0} for i in range(3)],
         }
@@ -238,24 +235,24 @@ class TestRejectionLog:
         mod = importlib.import_module("custom_components.climate_advisor.coordinator")
         with patch.object(mod, "dt_util") as mock_dt:
             mock_dt.now.return_value = mock_now
-            coord._abandon_observation(obs_type, reason)
+            coord.observations.abandon(obs_type, reason)
 
     def test_rejection_log_accumulates_on_abandon(self):
         """Two distinct obs_types both appear in _rejection_log after abandon."""
         coord = _make_coordinator_stub_for_rejection()
         self._call_abandon(coord, OBS_TYPE_PASSIVE_DECAY, "test_a")
         self._call_abandon(coord, OBS_TYPE_HVAC_HEAT, "test_b")
-        assert OBS_TYPE_PASSIVE_DECAY in coord._rejection_log
-        assert OBS_TYPE_HVAC_HEAT in coord._rejection_log
-        assert len(coord._rejection_log[OBS_TYPE_PASSIVE_DECAY]) == 1
-        assert len(coord._rejection_log[OBS_TYPE_HVAC_HEAT]) == 1
+        assert OBS_TYPE_PASSIVE_DECAY in coord.observations._rejection_log
+        assert OBS_TYPE_HVAC_HEAT in coord.observations._rejection_log
+        assert len(coord.observations._rejection_log[OBS_TYPE_PASSIVE_DECAY]) == 1
+        assert len(coord.observations._rejection_log[OBS_TYPE_HVAC_HEAT]) == 1
 
     def test_rejection_log_capped_at_100_per_obs_type(self):
         """After 105 abandons for the same obs_type, bucket length is capped at 100."""
         coord = _make_coordinator_stub_for_rejection()
         for _ in range(105):
             self._call_abandon(coord, OBS_TYPE_PASSIVE_DECAY, "overflow_test")
-        assert len(coord._rejection_log[OBS_TYPE_PASSIVE_DECAY]) == 100
+        assert len(coord.observations._rejection_log[OBS_TYPE_PASSIVE_DECAY]) == 100
 
     def test_rejection_log_per_type_independent(self):
         """50 events for type A and 50 for type B keep independent counts."""
@@ -264,8 +261,8 @@ class TestRejectionLog:
             self._call_abandon(coord, OBS_TYPE_PASSIVE_DECAY, "type_a")
         for _ in range(50):
             self._call_abandon(coord, OBS_TYPE_HVAC_COOL, "type_b")
-        assert len(coord._rejection_log[OBS_TYPE_PASSIVE_DECAY]) == 50
-        assert len(coord._rejection_log[OBS_TYPE_HVAC_COOL]) == 50
+        assert len(coord.observations._rejection_log[OBS_TYPE_PASSIVE_DECAY]) == 50
+        assert len(coord.observations._rejection_log[OBS_TYPE_HVAC_COOL]) == 50
 
 
 # ---------------------------------------------------------------------------
@@ -274,7 +271,7 @@ class TestRejectionLog:
 
 
 class TestLearningHealth:
-    """Verify get_thermal_model learning_health forwarding and _build_learning_health logic."""
+    """Verify get_thermal_model learning_health forwarding and observations.learning_health logic."""
 
     def test_learning_health_included_when_no_rejections(self, tmp_path: Path):
         """get_thermal_model(learning_health={}) includes key with empty dict value."""
@@ -297,12 +294,12 @@ class TestLearningHealth:
         assert model["learning_health"] == {}
 
     def test_build_learning_health_counts_by_reason(self):
-        """_build_learning_health() aggregates rejection events into per-reason counts."""
+        """observations.learning_health() aggregates rejection events into per-reason counts."""
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
 
         # Seed rejection log: 3 too_few_samples + 1 ols_bad_fit for passive_decay
-        coord._rejection_log = {
+        coord.observations._rejection_log = {
             OBS_TYPE_PASSIVE_DECAY: [
                 {"reason_code": REJECT_TOO_FEW_SAMPLES},
                 {"reason_code": REJECT_TOO_FEW_SAMPLES},
@@ -314,9 +311,7 @@ class TestLearningHealth:
         mock_learning._state.thermal_observations = []
         coord.learning = mock_learning
 
-        coord._build_learning_health = types.MethodType(ClimateAdvisorCoordinator._build_learning_health, coord)
-
-        health = coord._build_learning_health()
+        health = coord.observations.learning_health()
         pd = health[OBS_TYPE_PASSIVE_DECAY]
         assert pd["rejections"][REJECT_TOO_FEW_SAMPLES] == 3
         assert pd["rejections"][REJECT_OLS_BAD_FIT] == 1
@@ -325,7 +320,7 @@ class TestLearningHealth:
         assert pd["attempts"] == 4  # 0 committed + 4 rejections
 
     def test_build_learning_health_last_rejection_is_most_recent(self):
-        """_build_learning_health() last_rejection is the last event in the bucket."""
+        """observations.learning_health() last_rejection is the last event in the bucket."""
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
 
@@ -333,14 +328,12 @@ class TestLearningHealth:
             {"reason_code": REJECT_TOO_FEW_SAMPLES, "n_samples": 2},
             {"reason_code": REJECT_OLS_BAD_FIT, "n_samples": 12},
         ]
-        coord._rejection_log = {OBS_TYPE_HVAC_HEAT: events}
+        coord.observations._rejection_log = {OBS_TYPE_HVAC_HEAT: events}
         mock_learning = MagicMock()
         mock_learning._state.thermal_observations = []
         coord.learning = mock_learning
 
-        coord._build_learning_health = types.MethodType(ClimateAdvisorCoordinator._build_learning_health, coord)
-
-        health = coord._build_learning_health()
+        health = coord.observations.learning_health()
         # last_rejection should be the final event in the list
         assert health[OBS_TYPE_HVAC_HEAT]["last_rejection"]["reason_code"] == REJECT_OLS_BAD_FIT
 

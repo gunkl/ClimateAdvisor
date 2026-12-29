@@ -1164,7 +1164,7 @@ class TestEndpointEstimatorForecastRegressionPinned:
     the Issue #587 Defect A endpoint-estimator change.
 
     Defect A only touches how k is *derived* when a NEW chart_log window is fit
-    (_passive_endpoint_estimate / _vent_endpoint_estimate in coordinator.py, via
+    (passive_endpoint_estimate / vent_endpoint_estimate in history_fits.py, via
     compute_k_passive_endpoint() in learning.py) — it does not touch
     _build_predicted_indoor_future() or the ODE it drives. This test pins the forecast
     output for an already-populated thermal_model dict to prove that claim rather than

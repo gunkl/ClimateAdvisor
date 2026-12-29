@@ -16,7 +16,6 @@ import asyncio
 import importlib
 import math
 import sys
-import types
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -46,6 +45,7 @@ from custom_components.climate_advisor.coordinator import _build_predicted_indoo
 from custom_components.climate_advisor.entity_health import ENTITY_HEALTH_REGISTRY  # noqa: E402
 from custom_components.climate_advisor.indoor_temp import IndoorTempReading  # noqa: E402
 from custom_components.climate_advisor.learning import LearningEngine  # noqa: E402
+from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402
 from tests.test_config_flow import FULL_CONFIG, _make_options_flow  # noqa: E402
 
 VENT = "switch.erv"
@@ -202,16 +202,13 @@ def _dt(now):
     return m
 
 
-_DT = "custom_components.climate_advisor.coordinator.dt_util"
-
-
 class TestPassiveWindowsExcludeVentilation:
     def test_ventilation_rows_and_their_tail_are_not_passive(self):
         # 00:00-07:00, ventilator on 02:00-02:45 (rows 8..11); its 60-minute tail runs to 03:45
         rows = _night(-0.03, vent_rows=(8, 12))
         coord = _fit_coord(rows)
-        with patch(_DT, _dt(datetime(2026, 12, 9, 12, tzinfo=_TZ))):
-            windows = coord._extract_passive_windows(rows, 30)
+        with patch_zone_clock(_dt(datetime(2026, 12, 9, 12, tzinfo=_TZ))):
+            windows = coord.history_fits._extract_passive_windows(rows, 30)
         used = {r["ts"] for w in windows for r in w}
         lo, hi = datetime(2026, 12, 9, 2, tzinfo=_TZ), datetime(2026, 12, 9, 3, 45, tzinfo=_TZ)
         assert used, "the quiet hours after the tail still make a passive window"
@@ -223,8 +220,8 @@ class TestPassiveWindowsExcludeVentilation:
         for r in rows:
             del r["vent_on"], r["vent_bypass"]  # an older row: unknown, read as not running
         coord = _fit_coord(rows)
-        with patch(_DT, _dt(datetime(2026, 12, 9, 12, tzinfo=_TZ))):
-            windows = coord._extract_passive_windows(rows, 30)
+        with patch_zone_clock(_dt(datetime(2026, 12, 9, 12, tzinfo=_TZ))):
+            windows = coord.history_fits._extract_passive_windows(rows, 30)
         assert len(windows) == 1 and len(windows[0]) == len(rows)
 
 
@@ -236,9 +233,9 @@ class TestVentilatorFits:
     def test_fit_commits_its_own_kind(self, kind, bypass, mode):
         rows = _night(-0.12, vent_rows=(0, 10**6), bypass=bypass)
         coord = _fit_coord(rows)
-        with patch(_DT, _dt(datetime(2026, 12, 9, 12, tzinfo=_TZ))):
-            assert coord._extract_passive_windows(rows, 30) == []  # never a passive window
-            coord._run_mech_vent_chart_log_fit(kind, backfill=True)
+        with patch_zone_clock(_dt(datetime(2026, 12, 9, 12, tzinfo=_TZ))):
+            assert coord.history_fits._extract_passive_windows(rows, 30) == []  # never a passive window
+            coord.history_fits.fit_ventilator(kind, backfill=True)
         obs = coord.learning.record_thermal_observation.call_args[0][0]
         assert obs["hvac_mode"] == mode
         assert obs["k_passive"] == pytest.approx(-0.12, abs=0.02)
@@ -246,8 +243,8 @@ class TestVentilatorFits:
     def test_recovery_fit_ignores_bypass_rows(self):
         rows = _night(-0.12, vent_rows=(0, 10**6), bypass=True)
         coord = _fit_coord(rows)
-        with patch(_DT, _dt(datetime(2026, 12, 9, 12, tzinfo=_TZ))):
-            coord._run_mech_vent_chart_log_fit(vent.KIND_RECOVERY, backfill=True)
+        with patch_zone_clock(_dt(datetime(2026, 12, 9, 12, tzinfo=_TZ))):
+            coord.history_fits.fit_ventilator(vent.KIND_RECOVERY, backfill=True)
         coord.learning.record_thermal_observation.assert_not_called()
 
 
@@ -328,7 +325,7 @@ def _live_coord(states: dict[str, str], cfg: dict | None = None, *, indoor=72.0,
     ae._natural_vent_active = False
     coord.automation_engine = ae
     coord.learning = MagicMock()
-    coord._pending_observations = {}
+    coord.observations._pending = {}
     coord._last_outdoor_temp = outdoor
     coord._chart_log = None
     coord._get_indoor_temp_with_provenance = MagicMock(return_value=IndoorTempReading(indoor, "climate.test", indoor))
@@ -336,14 +333,12 @@ def _live_coord(states: dict[str, str], cfg: dict | None = None, *, indoor=72.0,
     coord._any_sensor_open = MagicMock(return_value=False)
     coord._fan_physically_running = MagicMock(return_value=False)
     coord._async_save_state = AsyncMock()
-    coord._get_current_sample = lambda elapsed: {
+    coord.observations._current_sample = lambda elapsed: {
         "timestamp": _NOW.isoformat(),
         "indoor_temp_f": indoor,
         "outdoor_temp_f": outdoor,
         "elapsed_minutes": elapsed,
     }
-    for name in ("_sample_all_observations", "_start_decay_observation", "_abandon_observation"):
-        setattr(coord, name, types.MethodType(getattr(cls, name), coord))
     return coord
 
 
@@ -351,60 +346,60 @@ def _sample(coord, now=_NOW):
     m = MagicMock()
     m.now.return_value = now
     m.parse_datetime.side_effect = lambda s: datetime.fromisoformat(s) if s else None
-    with patch(_DT, m):
-        coord._sample_all_observations()
+    with patch_zone_clock(m):
+        coord.observations.sample()
 
 
 class TestLiveTriggers:
     def test_running_ventilator_starts_its_own_kind_not_passive(self):
         coord = _live_coord({VENT: "on"})
         _sample(coord)
-        assert OBS_TYPE_VENT_MECH_DECAY in coord._pending_observations
-        assert OBS_TYPE_PASSIVE_DECAY not in coord._pending_observations
-        assert OBS_TYPE_VENT_BYPASS_DECAY not in coord._pending_observations
+        assert OBS_TYPE_VENT_MECH_DECAY in coord.observations._pending
+        assert OBS_TYPE_PASSIVE_DECAY not in coord.observations._pending
+        assert OBS_TYPE_VENT_BYPASS_DECAY not in coord.observations._pending
 
     def test_bypass_starts_the_outdoor_air_kind(self):
         coord = _live_coord({VENT: "on", BYPASS: "on"}, _cfg(bypass=True))
         _sample(coord)
-        assert OBS_TYPE_VENT_BYPASS_DECAY in coord._pending_observations
-        assert OBS_TYPE_VENT_MECH_DECAY not in coord._pending_observations
-        assert OBS_TYPE_PASSIVE_DECAY not in coord._pending_observations
+        assert OBS_TYPE_VENT_BYPASS_DECAY in coord.observations._pending
+        assert OBS_TYPE_VENT_MECH_DECAY not in coord.observations._pending
+        assert OBS_TYPE_PASSIVE_DECAY not in coord.observations._pending
 
     def test_passive_waits_out_the_tail(self):
         coord = _live_coord({VENT: "off"})
-        coord._mech_vent_last_on = {vent.KIND_RECOVERY: _NOW - timedelta(minutes=30)}
+        coord.observations._mech_vent_last_on = {vent.KIND_RECOVERY: _NOW - timedelta(minutes=30)}
         _sample(coord)
-        assert OBS_TYPE_PASSIVE_DECAY not in coord._pending_observations
+        assert OBS_TYPE_PASSIVE_DECAY not in coord.observations._pending
         _sample(coord, _NOW + timedelta(minutes=31))
-        assert OBS_TYPE_PASSIVE_DECAY in coord._pending_observations
+        assert OBS_TYPE_PASSIVE_DECAY in coord.observations._pending
 
     def test_without_a_ventilator_passive_starts_as_before(self):
         coord = _live_coord({VENT: "on"}, {})
         _sample(coord)
-        assert OBS_TYPE_PASSIVE_DECAY in coord._pending_observations
-        assert OBS_TYPE_VENT_MECH_DECAY not in coord._pending_observations
+        assert OBS_TYPE_PASSIVE_DECAY in coord.observations._pending
+        assert OBS_TYPE_VENT_MECH_DECAY not in coord.observations._pending
 
     def test_passive_stretch_ends_when_the_ventilator_starts(self):
         coord = _live_coord({VENT: "on"})
-        coord._pending_observations[OBS_TYPE_PASSIVE_DECAY] = {"status": "monitoring", "samples": []}
-        coord._run_passive_chart_log_fit = MagicMock()
-        coord._abandon_observation = MagicMock()
+        coord.observations._pending[OBS_TYPE_PASSIVE_DECAY] = {"status": "monitoring", "samples": []}
+        coord.history_fits.fit_passive = MagicMock()
+        coord.observations.abandon = MagicMock()
         _sample(coord)
-        coord._run_passive_chart_log_fit.assert_called_once()
-        assert coord._abandon_observation.call_args.args[:2] == (OBS_TYPE_PASSIVE_DECAY, "ventilation_started")
+        coord.history_fits.fit_passive.assert_called_once()
+        assert coord.observations.abandon.call_args.args[:2] == (OBS_TYPE_PASSIVE_DECAY, "ventilation_started")
 
     def test_ventilator_stretch_ends_with_a_fit(self):
         coord = _live_coord({VENT: "off"})
-        coord._pending_observations[OBS_TYPE_VENT_MECH_DECAY] = {
+        coord.observations._pending[OBS_TYPE_VENT_MECH_DECAY] = {
             "status": "monitoring",
             "samples": [],
             "start_time": (_NOW - timedelta(hours=2)).isoformat(),
         }
-        coord._run_mech_vent_chart_log_fit = MagicMock()
-        coord._abandon_observation = MagicMock()
+        coord.history_fits.fit_ventilator = MagicMock()
+        coord.observations.abandon = MagicMock()
         _sample(coord)
-        coord._run_mech_vent_chart_log_fit.assert_called_once_with(vent.KIND_RECOVERY, backfill=False)
-        call = coord._abandon_observation.call_args
+        coord.history_fits.fit_ventilator.assert_called_once_with(vent.KIND_RECOVERY, backfill=False)
+        call = coord.observations.abandon.call_args
         assert call.args[:2] == (OBS_TYPE_VENT_MECH_DECAY, "ventilation_stopped")
         assert call.kwargs["reason_code"] == REJECT_STRETCH_ENDED
 
@@ -419,7 +414,7 @@ _PRED_CONFIG = {"comfort_heat": 70, "comfort_cool": 75, "setback_heat": 60, "set
 
 def _forecast(model, ventilation):
     entries = [{"datetime": (_NOW + timedelta(hours=i)).isoformat(), "temperature": 65.0} for i in range(1, 6)]
-    with patch(_DT, _dt(_NOW)):
+    with patch_zone_clock(_dt(_NOW)):
         out = _build_predicted_indoor_future(
             entries, _PRED_CONFIG, _NOW, current_indoor_temp=72.0, thermal_model=model, ventilation=ventilation
         )
@@ -486,7 +481,7 @@ class TestUsualPattern:
         coord.hass = SimpleNamespace(states=SimpleNamespace(get=_getter({BYPASS: "on"})))
         now = _NOW + timedelta(minutes=20)
         hour = timedelta(hours=1)
-        with patch(_DT, _dt(now)):
+        with patch_zone_clock(_dt(now)):
             assert coord.planned_ventilation_hours(now) == [(_NOW, _NOW + hour)]
             later = (_NOW + 3 * hour + timedelta(minutes=5), _NOW + 4 * hour + timedelta(minutes=30))
             coord._recommended_ventilation_hours = lambda: [later]
@@ -523,7 +518,7 @@ class TestUsualPattern:
         coord._usual_recovery_hours = lambda now: frozenset({14})
         hour = timedelta(hours=1)
         hours = [_NOW + i * hour for i in range(3)]
-        with patch(_DT, _dt(_NOW)):
+        with patch_zone_clock(_dt(_NOW)):
             assert coord._ventilation_forecast_shares(hours, _NOW) == [
                 (_NOW, 0.5, 0.0),
                 (_NOW + hour, 0.0, 0.0),

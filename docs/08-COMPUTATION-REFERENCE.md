@@ -64,7 +64,7 @@ The automation logic table and all threshold constants in this document are expr
 | What override and grace state is preserved vs discarded on HA restart (Issue #282/#306)? | Both pause state (`_paused_by_door`, `_pre_pause_mode`) and override state (`_manual_override_active`, `_grace_active`, `_override_confirm_pending`) are discarded — CA always starts in full clean-slate automation mode — except the narrow restores in §11 (fan-off grace #1006, fan manual run #1045, and an occupant's confirmed heat/cool change with a window open, Issue #1872). Open sensors are re-detected within 30–90 s via the state-change listener (None → "on" transition). A 5-minute `_first_run` settling window provides startup debounce. | [§11 Clean-Slate Override State on HA Restart](08-COMPUTATION-REFERENCE.md#clean-slate-override-state-on-ha-restart-issue-282--306) |
 | What notification does the user receive when PATH B (transient thermostat adjustment) fires (Issue #200)? | "Brief thermostat adjustment detected — treated as transient. Climate Advisor continues normal operation." No grace period starts; automation resumes immediately. | [§11 PATH B Notification](08-COMPUTATION-REFERENCE.md#path-b-notification--transient-thermostat-adjustment-issue-200) |
 | What happens if the user changes to a different HVAC mode while a grace period is already active (Issue #201)? | The current override and grace are cleared, and a fresh 10-minute confirmation window starts for the new mode. Latest user action wins. | [§11 Second Override During Active Grace](08-COMPUTATION-REFERENCE.md#second-override-during-active-grace-issue-201) |
-| How does `_run_solar_phase_chart_log_fit()` stay current without re-scanning months of history on every cycle (Issue #310)? | Two-tier schedule: one-shot backfill (30-day lookback, `backfill_done` flag) runs once on fresh install; periodic daily re-fit (2-day lookback, `_last_solar_phase_fit_date` gate) runs at most once per calendar day thereafter. | [§5e-v Two-tier fit scheduling](08-COMPUTATION-REFERENCE.md#two-tier-fit-scheduling-issue-310) |
+| How does `fit_solar_phase()` stay current without re-scanning months of history on every cycle (Issue #310)? | Two-tier schedule: one-shot backfill (30-day lookback, `backfill_done` flag) runs once on fresh install; periodic daily re-fit (2-day lookback, `_last_solar_phase_fit_date` gate) runs at most once per calendar day thereafter. | [§5e-v Two-tier fit scheduling](08-COMPUTATION-REFERENCE.md#two-tier-fit-scheduling-issue-310) |
 | What guarantees that a running fan always has an owner after Issues #327 and #347? | Restart now clears `_fan_override_active` for a clean slate; `_do_startup_coalesce` reconciles the physical fan state (adopt-on / turn-off / no-fan); `fan_thermostat_check()` re-evaluates on every indoor or outdoor temp change; the economizer gains an `outdoor < indoor` direction guard. Post-startup `hvac_action` transitions to `"fan"` while CA does not own the fan are caught in `_async_thermostat_changed` and resolved by `reconcile_fan_on_startup` immediately (Issue #347). `"Running (untracked)"` remains only as a brief transient, not an indefinite limbo. | [§9e Thermostatic Fan Loop and Startup Reconciliation (Issue #327)](08-COMPUTATION-REFERENCE.md#9e-thermostatic-fan-loop-and-startup-reconciliation-issue-327) |
 | Why did overnight nat-vent flap between `nat-vent` and `paused — door/window open` every ~5 min with the window never actually closing? | All 5 reactivation-gate call sites used the flat daytime `comfort_heat` floor even during sleep, but the sleep-aware cycling functions used `sleep_heat`. Fixed by a shared `_nat_vent_reactivation_floor()` helper (Issue #417). | [§17 Issue #417 — sleep-aware comfort_heat, and a 5th site folded in](08-COMPUTATION-REFERENCE.md#issue-417--sleep-aware-comfort_heat-and-a-5th-site-folded-in) |
 | Which nat-vent exit sites still bypass the `_exit_nat_vent()` choke point, and what changed when the last two were fixed? | None. The last two sites (`handle_all_doors_windows_closed()` and `fan_thermostat_check()`'s fast-loop) were unified in Issue #418. | [Exit Hierarchy — Unified exit handoff](08-COMPUTATION-REFERENCE.md#exit-hierarchy) |
@@ -395,9 +395,9 @@ From Issue #119, the chart's "Target Band" overlay is no longer two static scala
 
 The thermal model collects observations from six parallel observation types, not just
 HVAC heat/cool cycles. Multiple observation types can run concurrently in a
-`_pending_observations` dict keyed by obs_type string.
+`_pending` dict keyed by obs_type string.
 
-**Restart mid-run (Issue #1437):** A heating or cooling run in progress during an HA restart or zone reload teaches the thermal model only from the part after the restart, by design (Issue #1437). In-flight observations (`coordinator._pending_observations`) live in memory only and are never persisted; after the restart the Issue #96 late start (`_initialize_hvac_session_from_current_state`) opens a fresh observation from startup. The pre-restart part is never fitted because the thermostat keeps running while HA is down and Climate Advisor cannot see whether the run stopped and restarted in the gap, so a curve fitted across it would be invalid: a shorter clean observation beats a longer contaminated one. Non-HVAC decay observations restart on the next poll if their conditions still hold.
+**Restart mid-run (Issue #1437):** A heating or cooling run in progress during an HA restart or zone reload teaches the thermal model only from the part after the restart, by design (Issue #1437). In-flight observations (`coordinator.observations._pending`) live in memory only and are never persisted; after the restart the Issue #96 late start (`_initialize_hvac_session_from_current_state`) opens a fresh observation from startup. The pre-restart part is never fitted because the thermostat keeps running while HA is down and Climate Advisor cannot see whether the run stopped and restarted in the gap, so a curve fitted across it would be invalid: a shorter clean observation beats a longer contaminated one. Non-HVAC decay observations restart on the next poll if their conditions still hold.
 
 | Type | Trigger | Measures | Min samples |
 |------|---------|----------|-------------|
@@ -445,7 +445,7 @@ diagnostic tools, Issue #1277); they are not stored in the learning JSON.
 
 The coordinator polls every 30 seconds. Sampling slow decay phenomena at poll rate yields
 noise — inter-sample temperature change is dominated by sensor quantisation, not the
-signal. A per-type wall-clock gate in `_sample_all_observations()` section A limits how
+signal. A per-type wall-clock gate in `sample()` section A limits how
 often a sample is appended to each observation's `samples` list:
 
 | Type | Sample interval | Constant |
@@ -470,7 +470,7 @@ requires roughly 2.5 hours of clean uninterrupted signal to commit.
 Long observation windows are accurate but slow to yield a commit. Rolling commits break
 each long passive/vent/solar observation into consecutive 30-minute slices. When
 `THERMAL_ROLLING_WINDOW_MINUTES (30 min)` elapses since the observation started (or
-since the last rolling commit), `_commit_rolling_window_obs()` fires:
+since the last rolling commit), `_commit_rolling_window()` fires:
 
 1. Requires at least 3 samples in the window.
 2. For `passive_decay` and `solar_gain`: requires total indoor ΔT ≥
@@ -481,8 +481,8 @@ since the last rolling commit), `_commit_rolling_window_obs()` fires:
    differential (already checked by the observation's trigger condition), not the
    temperature trend.
 4. All rolling commits use `force_grade="low"` (EWMA α = 0.05).
-5. After commit, the observation is popped from `_pending_observations`. Section B of
-   `_sample_all_observations()` restarts it on the next poll if conditions still hold.
+5. After commit, the observation is popped from `_pending`. Section B of
+   `sample()` restarts it on the next poll if conditions still hold.
 
 **Convergence impact**: Rolling windows yield ~16 `passive_decay` commits per 8-hour
 overnight window (480 min ÷ 30 min) vs. 1 commit per full-night window in v2. The model
@@ -573,7 +573,7 @@ periods where lag averages out; (b) the EWMA smoothing (α = 0.05 at "low" grade
 attenuates single-observation error; (c) a cloud-aware, lag-corrected solar model is
 deferred to future scope.
 
-**`_run_solar_phase_chart_log_fit()` — structured INFO logging (Issue #308):** This method
+**`fit_solar_phase()` — structured INFO logging (Issue #308):** This method
 (`coordinator.py`) estimates `solar_phase_offset_h` from passive-daytime chart_log windows
 (regime: HVAC off, fan off, windows closed, local hours 8–20). As of Issue #308 it emits
 structured `INFO` log lines at three points useful for diagnosing solar phase offset
@@ -587,7 +587,7 @@ Individual window rejections are logged at DEBUG level with the reject reason.
 
 ##### Two-tier fit scheduling (Issue #310)
 
-`_run_solar_phase_chart_log_fit()` is invoked on two distinct schedules so the EWMA stays current without redundant computation.
+`fit_solar_phase()` is invoked on two distinct schedules so the EWMA stays current without redundant computation.
 
 1. **One-shot backfill** (`backfill=True`, lookback up to 30 days): runs once on fresh install via `_solar_phase_backfill`, gated by a `backfill_done` flag persisted in coordinator state. This captures the full available chart_log history and produces an initial `solar_phase_offset_h` estimate before the first daily cycle runs.
 2. **Periodic daily re-fit** (`backfill=False`, lookback 2 days): gated by `_last_solar_phase_fit_date` (persisted in coordinator state). Runs at most once per calendar day, and only after the one-shot backfill has completed. Each daily run folds the two most recent days of chart_log windows into the EWMA, keeping the phase offset current as new observations accumulate.
@@ -737,8 +737,8 @@ The solar phase offset (`solar_phase_offset_h`) corrects the `solar_factor` sinu
 
 | EWMA | Cache key | Alpha | Source | Trust |
 |---|---|---|---|---|
-| Primary | `solar_phase_offset_h` | 0.10 (`THERMAL_SOLAR_PHASE_ALPHA`) | Passive-decay chart_log windows (`_run_solar_phase_chart_log_fit()`) | Higher — measures thermal response directly, no confound |
-| Secondary | `solar_phase_offset_ac_h` | 0.07 (`THERMAL_SOLAR_PHASE_AC_ALPHA`) | AC duty cycle peak hour (`_run_ac_duty_solar_phase_fit()`) | Lower — AC cycling is an indirect proxy; alpha is slower to reflect this |
+| Primary | `solar_phase_offset_h` | 0.10 (`THERMAL_SOLAR_PHASE_ALPHA`) | Passive-decay chart_log windows (`fit_solar_phase()`) | Higher — measures thermal response directly, no confound |
+| Secondary | `solar_phase_offset_ac_h` | 0.07 (`THERMAL_SOLAR_PHASE_AC_ALPHA`) | AC duty cycle peak hour (`fit_solar_phase_ac()`) | Lower — AC cycling is an indirect proxy; alpha is slower to reflect this |
 
 The two EWMAs never cross-update: `update_solar_phase_offset()` in `learning.py` writes only `solar_phase_offset_h`; `update_ac_duty_solar_phase_offset()` writes only `solar_phase_offset_ac_h`.
 
@@ -763,7 +763,7 @@ The secondary requires at least 3 accepted observations (`THERMAL_SOLAR_PHASE_AC
 
 `get_thermal_model()` returns `solar_phase_offset_h` as the **resolved** value — call sites (ODE, chart) receive the best available estimate without needing to know which source was used. The raw secondary EWMA is also exposed as `solar_phase_offset_ac_h` for diagnostic inspection.
 
-**AC duty cycle quality filter — `_is_ac_duty_solar_day(day_entries)` (`coordinator.py`):**
+**AC duty cycle quality filter — `is_ac_duty_solar_day(day_entries)` (`history_fits.py`):**
 
 The AC duty method is only meaningful on days where the thermostat was cooling steadily in the midday window. Days that don't meet the quality criteria are rejected before estimation.
 
@@ -777,7 +777,7 @@ The AC duty method is only meaningful on days where the thermostat was cooling s
 
 Gates are evaluated in order; the first failure returns `(False, reject_code)`. A day passing all gates returns `(True, "")`. The function is a pure module-level helper — no coordinator state.
 
-**Estimation — `_estimate_ac_duty_solar_phase(day_entries)` (`coordinator.py`):**
+**Estimation — `estimate_ac_duty_solar_phase(day_entries)` (`history_fits.py`):**
 
 1. For each hour in 11:00–16:00, compute `duty_fraction = cool_entries / total_entries`.
 2. Identify `peak_hour = argmax(duty_fraction)`.
@@ -785,9 +785,9 @@ Gates are evaluated in order; the first failure returns `(False, reject_code)`. 
 
 A `peak_hour` of 14 (2 pm) yields `offset = 1`; a peak at 16 (4 pm) yields `offset = 3`. Returns `None` if no cool entries exist in the window (should not occur after gate 3, but guards the return).
 
-**Integration — `_run_ac_duty_solar_phase_fit()` (`coordinator.py`):**
+**Integration — `fit_solar_phase_ac()` (`history_fits_live.py`):**
 
-Called once per coordinator update cycle (inside the `_run_solar_phase_chart_log_fit()` block). Iterates chart_log entries grouped by date. For each date, calls `_is_ac_duty_solar_day()` then `_estimate_ac_duty_solar_phase()`; on success calls `learning.update_ac_duty_solar_phase_offset(offset, date_str)`. Rejection reasons are logged at DEBUG level; accepted estimates at INFO.
+Called once per coordinator update cycle (inside the `fit_solar_phase()` block). Iterates chart_log entries grouped by date. For each date, calls `is_ac_duty_solar_day()` then `estimate_ac_duty_solar_phase()`; on success calls `learning.update_ac_duty_solar_phase_offset(offset, date_str)`. Rejection reasons are logged at DEBUG level; accepted estimates at INFO.
 
 **Constants summary:**
 
@@ -5347,7 +5347,7 @@ hallway, is cooled by outdoors, puts a register plume on its SENSOR while the fu
 | `TestSelectPredIndoor` (archive wins, warm-up fallback, none, archived 0.0 still archive) | `tests/test_pred_archive.py` |
 | `test_pred_indoor_warmup_fallback_uses_real_select_pred_indoor` | `tests/test_coordinator_chart.py` |
 | `TestChartLogAppendIndoorNone` (`pred_indoor` written with null indoor, accurate DEBUG text, written with indoor present) | `tests/test_temperature_sensors.py` |
-| Issue #1035 thermal outage: `_get_current_sample` None, HVAC start skipped + `indoor_unavailable` rejection, learning-health and AI-context registries, event-driven skip | `tests/test_thermal_sample_outage.py` |
+| Issue #1035 thermal outage: `_current_sample` None, HVAC start skipped + `indoor_unavailable` rejection, learning-health and AI-context registries, event-driven skip | `tests/test_thermal_sample_outage.py` |
 | Issue #1036 snapshots: `HomeDecision.indoor_temp_f`, `OdeCeilingGuardDecision.indoor/outdoor`, no crash when indoor vanishes | `tests/test_indoor_snapshot_decisions.py` |
 | Issue #1038 engine event indoor: Celsius conversion, sensor source, implausible readings | `tests/test_engine_event_indoor_unit.py` |
 | Issue #1037 blind-fan safety: detection, once-per-episode alert, 30-min stop through the real `_exit_nat_vent`, cycling-off stop, override/economizer alert-only, min-runtime ignored, rate-limited retry, stale-episode gap, recovery before/after stop, backstop wiring + failure isolation, coordinator recovery hook, Fan-card suffix | `tests/test_indoor_blind_fan_stop.py` |
@@ -5376,7 +5376,7 @@ hallway, is cooled by outdoors, puts a register plume on its SENSOR while the fu
 
 The thermal learning engine uses OLS regression and quality gates to ensure only reliable observations update the model. Prior to Issue #124, rejections were logged as warnings with no persistent audit trail, making it impossible to distinguish "correctly rejecting noise" from "not learning anything" without SSH access. Issue #124 adds structured rejection events and a `learning_health` surface so the model's decision process is auditable without log access.
 
-No OLS math, automation behavior, or thermal thresholds changed in Issue #124. The only behavioral difference is that `_abandon_observation()` now logs at `INFO` level (downgraded from `WARNING`) because rejections are expected steady-state behavior, not anomalies.
+No OLS math, automation behavior, or thermal thresholds changed in Issue #124. The only behavioral difference is that `abandon()` now logs at `INFO` level (downgraded from `WARNING`) because rejections are expected steady-state behavior, not anomalies.
 
 ### 21.2 Rejection Reason Codes
 
@@ -5391,7 +5391,7 @@ Seven `REJECT_*` constants in `const.py` identify every point where an observati
 | `REJECT_OLS_BOUNDS` | `"ols_bounds"` | k_passive outside `[THERMAL_K_PASSIVE_MIN, THERMAL_K_PASSIVE_MAX]` = `[-0.5, -0.001]` hr⁻¹ |
 | `REJECT_ABANDONED` | `"abandoned"` | Observation abandoned before OLS could run (e.g., HVAC mode change, wall-clock timeout) |
 | `REJECT_STRETCH_ENDED` | `"stretch_ended"` | A passive or ventilation stretch ended normally (HVAC started, a window or the fan changed, the window cap, equilibrium) after its chart-log fit already ran over it (Issue #1775). Not a rejection: the Analysis card and the Debug tab call it "ended", the AI context counts it as a normal end, and a vent stretch re-opened at the rolling-window cap (still going, no fit yet) leaves no event at all. Older versions stored these ends as `abandoned` with no `reason` key; for the passive and ventilation types the display reads such an entry as an end (not claiming a fit). A new `abandoned` event (it has a `reason`, e.g. HVAC started before the stretch had enough readings and no fit ran) is a real skip |
-| `REJECT_INDOOR_UNAVAILABLE` | `"indoor_unavailable"` | An HVAC observation could not start because the indoor sensor was unreadable at session start (Issue #1035). Operational interruption, not a signal-quality failure; recorded via `_append_rejection()`, no OLS ran |
+| `REJECT_INDOOR_UNAVAILABLE` | `"indoor_unavailable"` | An HVAC observation could not start because the indoor sensor was unreadable at session start (Issue #1035). Operational interruption, not a signal-quality failure; recorded via `add_rejection()`, no OLS ran |
 
 ### 21.3 `ThermalRejectionEvent` Fields
 
@@ -5424,7 +5424,7 @@ Seven `REJECT_*` constants in `const.py` identify every point where an observati
 | R² < minimum | `None` | r_squared | `REJECT_OLS_BAD_FIT` |
 | Success | k_passive | r_squared | `None` |
 
-All callers in `coordinator.py` unpack the 3-tuple and use the `reason_code` to populate the `ThermalRejectionEvent` before calling `_abandon_observation()`.
+All callers in `observations_live.py` unpack the 3-tuple and use the `reason_code` to populate the `ThermalRejectionEvent` before calling `abandon()`.
 
 ### 21.5 `THERMAL_MIN_DECAY_SAMPLES` Alignment Contract
 
@@ -5436,7 +5436,7 @@ The coordinator pre-gates on `THERMAL_MIN_DECAY_SAMPLES + 1 = 5` pairs before ca
 
 ### 21.6 `learning_health` Dict in `get_thermal_model()`
 
-`get_thermal_model()` returns a `learning_health` key containing per-obs-type health summaries aggregated from the coordinator's `_rejection_log`:
+`get_thermal_model()` returns a `learning_health` key containing per-obs-type health summaries aggregated from the `observations` part's `_rejection_log`:
 
 ```
 learning_health: {
@@ -5503,7 +5503,7 @@ vent_fan_decay      0         0          0           —
 solar_gain          1         0          1           small_delta (ΔT=0.1°F/0.2°F)
 ```
 
-**Section 2 — Current Observations** (added in Issue #125): reads `thermal_pipeline` from `GET /api/climate_advisor/automation_state`. Shows a live table of every observation currently accumulating samples. Fields are sourced from `_build_thermal_pipeline_summary()` in `coordinator.py`.
+**Section 2 — Current Observations** (added in Issue #125): reads `thermal_pipeline` from `GET /api/climate_advisor/automation_state`. Shows a live table of every observation currently accumulating samples. Fields are sourced from `pipeline_summary()` in `observations_live.py`.
 
 ```
 Current Observations
@@ -5537,10 +5537,10 @@ Issue #125 adds structured log lines at key points in the observation lifecycle.
 
 | Log line format | Level | Source method | What it means |
 |---|---|---|---|
-| `Thermal rolling window: obs_type=<T> n=<N> elapsed=<E>min indoor=[<lo>..<hi>] (ΔT=<dt>°F) outdoor=<out>` | INFO | `_commit_rolling_window_obs()` | Fires immediately before every rolling-window commit attempt, including ones that will be rejected. `n` = sample count; `ΔT` = max−min indoor temp across samples; `outdoor` = last sample's outdoor temp or `?` if unavailable. |
+| `Thermal rolling window: obs_type=<T> n=<N> elapsed=<E>min indoor=[<lo>..<hi>] (ΔT=<dt>°F) outdoor=<out>` | INFO | `_commit_rolling_window()` | Fires immediately before every rolling-window commit attempt, including ones that will be rejected. `n` = sample count; `ΔT` = max−min indoor temp across samples; `outdoor` = last sample's outdoor temp or `?` if unavailable. |
 | `Thermal pipeline: <N> pending observations active` | INFO | `_async_update_data()` | Emitted once per coordinator update cycle when at least one pending observation exists. Confirms the pipeline is alive without requiring full debug-state output. |
 | `Thermal event commit failed (<T>): k_passive rejected (R²=<r2>, n=<N>, indoor_ΔT=<dt>°F) code=<code>` | INFO | `_commit_event_from_dict()` | Rejection of a decay observation after OLS. `indoor_ΔT` is the max−min span across all sample indoor temps. `code` is one of the `REJECT_*` constants. |
-| `Thermal obs abandoned [type=<T> reason=<code> n=<N>/<req> dt=<dt>°F/? elapsed=<E>m]` | INFO | `_abandon_observation()` | Fires whenever an observation is discarded before commit. `elapsed` is now always populated from `obs["start_time"]` — the `?` value that appeared in Issue #124 logs no longer occurs. |
+| `Thermal obs abandoned [type=<T> reason=<code> n=<N>/<req> dt=<dt>°F/? elapsed=<E>m]` | INFO | `abandon()` | Fires whenever an observation is discarded before commit. `elapsed` is now always populated from `obs["start_time"]` — the `?` value that appeared in Issue #124 logs no longer occurs. |
 | `compute_k_passive: wrong sign k_p=<v> (must be < 0) n=<N>` | DEBUG | `compute_k_passive()` | OLS returned a positive k_passive — a physics violation. The observation is rejected with `REJECT_OLS_WRONG_SIGN`. |
 | `compute_k_passive: out of bounds k_p=<v> (must be in [<min>, <max>]) n=<N>` | DEBUG | `compute_k_passive()` | OLS result is outside the `[THERMAL_K_PASSIVE_MIN, THERMAL_K_PASSIVE_MAX]` interval. Rejected with `REJECT_OLS_BOUNDS`. |
 
@@ -5558,7 +5558,7 @@ Thermal obs abandoned [type=vent_window_decay reason=ols_bad_fit n=6/4 dt=0.00°
 
 ### 21.12 `thermal_pipeline` Key in `/api/climate_advisor/automation_state`
 
-Issue #125 adds a `thermal_pipeline` key to the debug-state API response. This key is built on every call by `_build_thermal_pipeline_summary()` in `coordinator.py` and reflects the live state of all pending observations at the moment of the request.
+Issue #125 adds a `thermal_pipeline` key to the debug-state API response. This key is built on every call by `pipeline_summary()` in `observations_live.py` and reflects the live state of all pending observations at the moment of the request.
 
 **Response shape:**
 
@@ -5588,7 +5588,7 @@ Issue #125 adds a `thermal_pipeline` key to the debug-state API response. This k
 
 | Field | Type | Description |
 |---|---|---|
-| `pending` | `list` | One entry per obs_type currently in `_pending_observations`. Empty list when no observations are active. |
+| `pending` | `list` | One entry per obs_type currently in `_pending`. Empty list when no observations are active. |
 | `pending[].obs_type` | `str` | Observation type key (e.g., `"passive_decay"`, `"vent_window_decay"`) |
 | `pending[].status` | `str` | Raw `status` field from the pending observation dict (e.g., `"monitoring"`) |
 | `pending[].elapsed_minutes` | `float \| null` | Minutes since observation started; `null` if `start_time` is absent or unparseable |

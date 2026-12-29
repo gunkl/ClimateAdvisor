@@ -1,9 +1,9 @@
-"""Tests for the dual-estimator framework: compute_k_passive_blocks + _select_estimator.
+"""Tests for the dual-estimator framework: compute_k_passive_blocks + select_estimator.
 
 Covers:
 1. compute_k_passive_blocks — clean window, too-few-blocks, sparse block, wrong sign,
    out-of-bounds k, bad R² (Issue #146, v0.3.45)
-2. _select_estimator — all 9 rows of the decision table
+2. select_estimator — all 9 rows of the decision table
 """
 
 from __future__ import annotations
@@ -11,7 +11,6 @@ from __future__ import annotations
 import math
 import sys
 from datetime import UTC, datetime, timedelta
-from unittest.mock import MagicMock
 
 import pytest
 
@@ -22,8 +21,6 @@ if "homeassistant" not in sys.modules:
     _install_ha_stubs()
 
 # ── Imports under test ───────────────────────────────────────────────────────
-# _select_estimator is a (non-static) method; import via coordinator module
-from custom_components.climate_advisor import coordinator as _coord_mod
 from custom_components.climate_advisor.const import (
     REJECT_OLS_BAD_FIT,
     REJECT_OLS_BOUNDS,
@@ -36,10 +33,12 @@ from custom_components.climate_advisor.const import (
     THERMAL_K_PASSIVE_MAX,
     THERMAL_K_PASSIVE_MIN,
 )
+from custom_components.climate_advisor.history_fits import (
+    passive_endpoint_estimate,
+    select_estimator,
+    vent_endpoint_estimate,
+)
 from custom_components.climate_advisor.learning import compute_k_passive_blocks, compute_k_passive_endpoint
-
-ClimateAdvisorCoordinator = _coord_mod.ClimateAdvisorCoordinator
-
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -156,29 +155,15 @@ def _make_sinusoidal_chart_log_entries(
 
 
 def _call_passive_endpoint_estimate(window):
-    """Call ClimateAdvisorCoordinator._passive_endpoint_estimate via a MagicMock-bound instance.
-
-    The method reads only its `window` argument (no `self` state), so binding to a
-    MagicMock is safe for unit testing — same pattern as _call_select_estimator below.
-    """
-    fake_self = MagicMock()
-    return ClimateAdvisorCoordinator._passive_endpoint_estimate(fake_self, window)
+    return passive_endpoint_estimate(window)
 
 
 def _call_vent_endpoint_estimate(window):
-    """Call ClimateAdvisorCoordinator._vent_endpoint_estimate via a MagicMock-bound instance."""
-    fake_self = MagicMock()
-    return ClimateAdvisorCoordinator._vent_endpoint_estimate(fake_self, window)
+    return vent_endpoint_estimate(window)
 
 
 def _call_select_estimator(result_a, result_b):
-    """Call _select_estimator via a MagicMock-bound coordinator instance.
-
-    _select_estimator is an instance method (not staticmethod) but only uses
-    self for logging — binding to a MagicMock is safe for unit testing.
-    """
-    fake_self = MagicMock()
-    return ClimateAdvisorCoordinator._select_estimator(fake_self, result_a, result_b)
+    return select_estimator(result_a, result_b)
 
 
 # ── TestComputeKPassiveBlocks ─────────────────────────────────────────────────
@@ -523,7 +508,7 @@ class TestComputeKPassiveEndpoint:
         assert k_new is None
 
     def test_vent_endpoint_shares_passive_helper(self):
-        """_vent_endpoint_estimate and _passive_endpoint_estimate produce identical
+        """vent_endpoint_estimate and passive_endpoint_estimate produce identical
         output for the same synthetic window — proves the Issue #587 Phase 1
         shared-helper refactor didn't fork behavior, and this phase's Defect A fix
         landed identically in both (both call the same compute_k_passive_endpoint()).

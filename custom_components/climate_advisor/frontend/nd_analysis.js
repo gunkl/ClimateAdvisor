@@ -362,7 +362,7 @@
       var tot = 0, lines = [];
       OBS_KEYS.forEach(function (k) {
         var h = health[k]; if (!h || !h.attempts && !h.ended) return;
-        // Issue #1775: the server decides which events are normal stretch ends (coordinator._is_stretch_end) and sends the
+        // Issue #1775: the server decides which events are normal stretch ends (observations_live.py, _is_stretch_end) and sends the
         // skipped total and the last real skip (an end is never one); this only displays them
         var ended = h.ended || 0, rej = h.skipped || 0;
         tot += rej;

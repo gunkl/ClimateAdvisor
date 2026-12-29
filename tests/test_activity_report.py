@@ -7,16 +7,15 @@ Test classes:
   TestEngineStatusFormat   — Bug A unit level: _format_engine_status_for_ai
   TestEngineStatusChain    — Bug A end-to-end: coordinator.learning chain
   TestComfortBandDeadband  — Bug B: comfort band swing/deadband
-  TestHvacPeakCapture      — Bug D hypothesis: _end_hvac_active_phase final sample
+  TestHvacPeakCapture      — Bug D hypothesis: observations.end_hvac final sample
 """
 
 from __future__ import annotations
 
 import importlib
 import sys
-import types
 from datetime import UTC, datetime
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 # ── HA module stubs ──────────────────────────────────────────────────────────
 if "homeassistant" not in sys.modules:
@@ -39,6 +38,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     OBS_TYPE_HVAC_HEAT,
 )
 from custom_components.climate_advisor.indoor_temp import IndoorTempReading  # noqa: E402
+from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -282,8 +282,7 @@ class TestHvacPeakCapture:
             "learning_enabled": True,
         }
 
-        coord._pending_observations = {}
-        coord._pending_thermal_event = None
+        coord.observations._pending = {}
         coord._today_record = None
         coord.learning = MagicMock()
         coord._executor_job = MagicMock()
@@ -314,10 +313,10 @@ class TestHvacPeakCapture:
             "end_indoor_f": None,
             "_phase": "active",
         }
-        coord._pending_observations[OBS_TYPE_HVAC_HEAT] = obs
+        coord.observations._pending[OBS_TYPE_HVAC_HEAT] = obs
 
         coord._get_indoor_temp = MagicMock(return_value=indoor_temp)
-        # Issue #895: _end_hvac_active_phase() reads .primary_value off
+        # Issue #895: observations.end_hvac() reads .primary_value off
         # _get_indoor_temp_with_provenance(), not .value via _get_indoor_temp().
         coord._get_indoor_temp_with_provenance = MagicMock(
             return_value=IndoorTempReading(indoor_temp, "climate.test", indoor_temp)
@@ -331,13 +330,7 @@ class TestHvacPeakCapture:
                 "elapsed_minutes": elapsed,
             }
 
-        coord._get_current_sample = _get_current_sample
-
-        # Bind the real _end_hvac_active_phase and _ensure_pending_observations
-        for method_name in ("_end_hvac_active_phase", "_ensure_pending_observations"):
-            if hasattr(ClimateAdvisorCoordinator, method_name):
-                method = getattr(ClimateAdvisorCoordinator, method_name)
-                setattr(coord, method_name, types.MethodType(method, coord))
+        coord.observations._current_sample = _get_current_sample
 
         return coord
 
@@ -346,8 +339,8 @@ class TestHvacPeakCapture:
         dt_mock = MagicMock()
         dt_mock.now.return_value = _FAKE_NOW
         dt_mock.parse_datetime.side_effect = lambda s: datetime.fromisoformat(s) if s else None
-        with patch("custom_components.climate_advisor.coordinator.dt_util", dt_mock):
-            coord._end_hvac_active_phase(obs_type)
+        with patch_zone_clock(dt_mock):
+            coord.observations.end_hvac(obs_type)
 
     def test_off_edge_removes_the_pending_observation_and_learns_nothing(self):
         """Old: the off edge appended a final sample and handed learning a run dict with peak_f / n_active.
@@ -359,9 +352,9 @@ class TestHvacPeakCapture:
         for obs_type in (OBS_TYPE_HVAC_HEAT, OBS_TYPE_HVAC_COOL):  # mirror: cool behaves the same
             coord = self._make_coord_with_obs(indoor_temp=70.5, prior_peak=69.0, n_active_samples=2)
             if obs_type == OBS_TYPE_HVAC_COOL:
-                coord._pending_observations[OBS_TYPE_HVAC_COOL] = coord._pending_observations.pop(OBS_TYPE_HVAC_HEAT)
+                coord.observations._pending[OBS_TYPE_HVAC_COOL] = coord.observations._pending.pop(OBS_TYPE_HVAC_HEAT)
             self._end(coord, obs_type)
-            assert obs_type not in coord._pending_observations
+            assert obs_type not in coord.observations._pending
             coord.learning.apply_cycle_fit.assert_not_called()
 
 

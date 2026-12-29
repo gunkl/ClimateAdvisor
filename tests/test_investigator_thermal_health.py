@@ -35,7 +35,7 @@ def _make_learning_health(
     hvac_cool_top_reason: str = "new_session_started",
     passive_committed: int = 5,
 ) -> dict:
-    """Build a minimal learning_health dict matching _build_learning_health() shape."""
+    """Build a minimal learning_health dict matching observations.learning_health() shape."""
 
     def _type_health(committed: int, top_reason: str, n_rejections: int) -> dict:
         rejection_counts = {
@@ -164,8 +164,8 @@ def _make_coordinator(learning=None) -> MagicMock:
     coord._today_record = None
     coord._hvac_on_since = None
     coord.hass = MagicMock()
-    coord._build_learning_health.return_value = _make_learning_health()
-    coord._build_thermal_pipeline_summary.return_value = {
+    coord.observations.learning_health.return_value = _make_learning_health()
+    coord.observations.pipeline_summary.return_value = {
         "pending": [],
         "rejection_log_counts": {},
     }
@@ -236,7 +236,7 @@ class TestThermalPipelineSection:
             hvac_cool_top_reason="new_session_started",
         )
         coord = _make_coordinator()
-        coord._build_learning_health.return_value = health
+        coord.observations.learning_health.return_value = health
         hass = _make_hass()
 
         with patch(
@@ -303,7 +303,7 @@ class TestThermalPipelineSection:
     def test_pending_observations_shown_in_context(self):
         """If pending observations exist, they must appear in the pipeline section."""
         coord = _make_coordinator()
-        coord._build_thermal_pipeline_summary.return_value = {
+        coord.observations.pipeline_summary.return_value = {
             "pending": [
                 {
                     "obs_type": "hvac_cool",
@@ -342,7 +342,7 @@ class TestThermalPipelineSection:
             hvac_cool_top_reason="new_session_started",
         )
         coord = _make_coordinator()
-        coord._build_learning_health.return_value = health
+        coord.observations.learning_health.return_value = health
         hass = _make_hass()
 
         with patch(
@@ -414,17 +414,17 @@ class TestCumulativeVsWindowedCountScope:
         )
 
     def test_rejection_count_at_cap_rendered_as_capped_floor(self):
-        """A per-type rejected count landing exactly on _REJECTION_LOG_CAP (100) is a floor,
+        """A per-type rejected count landing exactly on REJECTION_LOG_CAP (100) is a floor,
         not an exact measurement — it must render as '100+ (capped)', not a bare '100'."""
-        from custom_components.climate_advisor.coordinator import _REJECTION_LOG_CAP
+        from custom_components.climate_advisor.observations_live import REJECTION_LOG_CAP
 
         health = _make_learning_health(
             hvac_heat_committed=0,
-            hvac_heat_rejections=_REJECTION_LOG_CAP,
+            hvac_heat_rejections=REJECTION_LOG_CAP,
             hvac_heat_top_reason="too_few_samples",
         )
         coord = _make_coordinator()
-        coord._build_learning_health.return_value = health
+        coord.observations.learning_health.return_value = health
         hass = _make_hass()
 
         with patch(
@@ -436,9 +436,9 @@ class TestCumulativeVsWindowedCountScope:
         pipeline_start = ctx.find("THERMAL OBSERVATION PIPELINE")
         assert pipeline_start != -1, "THERMAL OBSERVATION PIPELINE section not found"
         pipeline_excerpt = ctx[pipeline_start : pipeline_start + 1500]
-        assert f"{_REJECTION_LOG_CAP}+ (capped)" in pipeline_excerpt, (
-            f"Expected rejected count at cap to render as '{_REJECTION_LOG_CAP}+ (capped)'; excerpt: {pipeline_excerpt}"
+        assert f"{REJECTION_LOG_CAP}+ (capped)" in pipeline_excerpt, (
+            f"Expected rejected count at cap to render as '{REJECTION_LOG_CAP}+ (capped)'; excerpt: {pipeline_excerpt}"
         )
-        assert f"{_REJECTION_LOG_CAP} rejected" not in pipeline_excerpt, (
+        assert f"{REJECTION_LOG_CAP} rejected" not in pipeline_excerpt, (
             "A capped count must not render as a bare exact number"
         )

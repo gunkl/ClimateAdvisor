@@ -8,6 +8,7 @@ ever commands the equipment.
 from __future__ import annotations
 
 import ast
+import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -16,10 +17,11 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
-from custom_components.climate_advisor.watch_live import _promise_miss_rows
+from custom_components.climate_advisor.watch_live import WatchLive, _promise_miss_rows
 from custom_components.climate_advisor.whf_safety_decision import sensor_reading
 from tests.helpers.part_files import PACKAGE
 from tests.test_comfort_stall import T0, _rig
+from tests.test_cross_day_restore_batch import _NOW, _TODAY, _YESTERDAY, _base, _coord
 from tests.test_incident_detection import _make_coordinator_stub
 from tests.test_learning_exclusion_1545 import _swing_env, _thermostat
 from tests.test_promise_wiring import NOW, _make_coord, _now_patch
@@ -88,6 +90,17 @@ def test_the_counters_survive_a_restart_and_a_damaged_file_loads_as_empty():
         for damaged in ("text", [1], {"comfort_kept": 3, "unknown": {}}, None):
             c.watch.load({"promise_stats": damaged})
             assert c.watch.save() == {"promise_stats": {}}  # the key is always written
+
+
+@pytest.mark.parametrize("saved_date", [_YESTERDAY, _TODAY])
+def test_a_restart_the_next_day_keeps_the_promise_counters(saved_date):
+    stats = {"comfort_kept": {"days": {_YESTERDAY: 2}, "hits": 2, "last_ts": f"{_YESTERDAY}T10:00:00+00:00"}}
+    coord = _coord(_base(saved_date, promise_stats=stats))
+    coord.watch = WatchLive(coord)  # the shared stub's parts are mocks: this one is real
+    type(coord).ZONE_PARTS = ("watch",)  # a mock has a class of its own, so no other test sees this
+    with patch(f"{PKG}.coordinator.dt_util.now", return_value=_NOW):
+        asyncio.run(coord.async_restore_state())
+    assert coord.watch.stats == stats and coord.watch.save() == {"promise_stats": stats}
 
 
 def test_a_stored_miss_with_an_unreadable_time_is_still_listed():

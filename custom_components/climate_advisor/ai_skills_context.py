@@ -765,12 +765,12 @@ async def build_last_briefing_context(hass: Any, coordinator: Any, **kwargs: Any
     structured coordinator state that produced it.
     """
     try:
-        text = getattr(coordinator, "_last_briefing", "") or ""
+        text = getattr(getattr(coordinator, "briefing", None), "full", "") or ""
         if not text:
             return "=== LAST BRIEFING ===\n  not yet generated today\n"
         return "\n".join(["=== LAST BRIEFING ===", text, ""])
     except Exception:
-        _LOGGER.warning("investigator: failed to read coordinator._last_briefing — skipping")
+        _LOGGER.warning("investigator: failed to read coordinator.briefing — skipping")
         return "=== LAST BRIEFING ===\n  unavailable\n"
 
 

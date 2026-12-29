@@ -83,10 +83,10 @@ async def test_status_payload_and_briefing_quote_the_bank(make_house):
     assert body["automation_status"] == sentence[0].lower() + sentence[1:]
     assert house.sensor("cool_threshold").state == "68.0"
 
-    _full, short = coord._build_briefing_text(coord._current_classification, suggestions=[])
+    _full, short = coord.briefing.build_text(coord._current_classification, suggestions=[])
     row = next(ln.strip() for ln in short.splitlines() if ln.strip().startswith("HVAC Mode:"))
     assert row == "HVAC Mode: Cool at 68°F until the 3:00 PM high-cost period, then back to the comfort band 66–78°F"
-    full, _ = coord._build_briefing_text(coord._current_classification, suggestions=[])
+    full, _ = coord.briefing.build_text(coord._current_classification, suggestions=[])
     assert f"Now: {sentence}." in full
 
     assert coord.timeline_payload()["current_hold"]["text"] == sentence

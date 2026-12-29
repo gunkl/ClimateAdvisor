@@ -203,8 +203,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         )
         with log_capture.zone_scope(zone_coordinator.zone_label):
             try:
-                zone_coordinator._briefing_sent_today = False
-                await zone_coordinator._async_send_briefing(dt_util.now())
+                await zone_coordinator.briefing.resend(dt_util.now())
             except Exception as err:
                 # The claim is kept: the push may have gone out before a later step failed (see the REST view).
                 raise _failed("resend_briefing", err) from err

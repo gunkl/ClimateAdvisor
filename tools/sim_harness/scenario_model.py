@@ -476,7 +476,7 @@ def capture_next_action(coordinator: Any, engine: Any, scenario: dict) -> dict[s
     )
     classification = coordinator._current_classification
     if classification is not None:
-        _full, short = coordinator._build_briefing_text(classification, suggestions=[])
+        _full, short = coordinator.briefing.build_text(classification, suggestions=[])
         row = next((ln.strip() for ln in short.splitlines() if ln.strip().startswith("Windows:")), None)
         out["briefing_windows_row"] = row
     # Issue #1404 (additive): what each surface says the house is held to, so a time-of-use bank scenario can pin that
@@ -514,7 +514,7 @@ def _capture_hold(coordinator: Any, engine: Any) -> dict[str, Any]:
     classification = coordinator._current_classification
     hvac_row = None
     if classification is not None:
-        _full, short = coordinator._build_briefing_text(classification, suggestions=[])
+        _full, short = coordinator.briefing.build_text(classification, suggestions=[])
         hvac_row = next((ln.strip() for ln in short.splitlines() if ln.strip().startswith("HVAC Mode:")), None)
     # The chart band in force now: the band the chart draws (the display band where production has one), fed the same
     # synthetic hourly forecast the P8 chart reader uses (Tier A runs no weather entity).

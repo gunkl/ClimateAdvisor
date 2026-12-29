@@ -206,7 +206,7 @@ class HistoryFitsLive(ZonePart):
     def daily_solar_fit(self) -> None:
         """Run the incremental daily solar phase re-fit if due (Issue #310/#312).
 
-        Called once per day from _async_send_briefing after the primary backfill has
+        Called once per day from the coordinator's _async_plan_day_for_briefing after the primary backfill has
         completed. Runs both the primary passive-window estimator (backfill=False) and
         the secondary AC duty cycle estimator to pick up any new observations since the
         last backfill.

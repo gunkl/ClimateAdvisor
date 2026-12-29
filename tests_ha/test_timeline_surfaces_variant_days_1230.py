@@ -98,7 +98,7 @@ def _assert_surfaces_agree(house, *, day_label: str, seen: dict) -> None:
         assert not re.search(r"\b(waiting|paused|grace|window)\b", action, re.IGNORECASE), action
 
     # --- briefing: the window times it states are the timeline's -----------------------------------------------------
-    _full, short = c._build_briefing_text(cls, suggestions=[])
+    _full, short = c.briefing.build_text(cls, suggestions=[])
     row = next((ln.strip() for ln in short.splitlines() if ln.strip().startswith("Windows:")), "")
     periods = [p for p in timeline_windows(tl, now.date()).periods if p[1] > now]
     if "lose by" in row:  # "Close by T" or, while the open is ahead, "Open T \u2013 close by T"

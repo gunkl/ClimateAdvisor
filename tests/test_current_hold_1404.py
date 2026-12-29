@@ -310,9 +310,9 @@ DISPLAY_CALLERS = {
     "_compute_automation_status_core",
     "_compute_next_action",
     "_compute_next_automation_action",
-    "_build_briefing_text",
-    "_briefing_tou_bank_key",
-    "_maybe_regenerate_briefing_for_drift",  # text only: regenerates the shown briefing, never a setpoint
+    "build_text",  # the daily briefing
+    "send",  # remembers which high-cost bank the briefing text quotes
+    "regenerate_if_stale",  # text only: regenerates the shown briefing, never a setpoint
     "timeline_payload",
     "_chart_display_band",
     "_chart_bank_band",

@@ -295,7 +295,7 @@ class TestAllRefreshSitesUseHelper:
     test_briefing_refetch_mirrors_hourly_forecast_to_engine; the helper's
     mirror-to-engine behaviour is covered in TestRefreshHourlyForecast."""
 
-    @pytest.mark.parametrize("method", ["_async_update_data_impl", "_async_send_briefing", "_async_end_of_day"])
+    @pytest.mark.parametrize("method", ["_async_update_data_impl", "_async_plan_day_for_briefing", "_async_end_of_day"])
     def test_site_calls_helper_and_never_assigns_directly(self, method):
         src = inspect.getsource(getattr(_get_coordinator_class(), method))
         assert "await self._refresh_hourly_forecast()" in src

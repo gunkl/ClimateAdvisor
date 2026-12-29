@@ -189,7 +189,7 @@ def _coordinator_plan_and_briefing(coord: Any) -> tuple[Any, str | None]:
     coord._timeline_shadow_run_impl("zone_matrix")
     latch = getattr(coord, "_timeline_latch", None)
     timeline = latch.timeline if latch is not None else None
-    full, short = coord._build_briefing_text(c)
+    full, short = coord.briefing.build_text(c)
     return timeline, f"{full}\n{short}"
 
 

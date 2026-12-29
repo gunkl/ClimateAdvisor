@@ -247,10 +247,10 @@ class TestBuildStateDictIncludesHealthFields:
         coord._indoor_temp_history = []
         coord.automation_engine = MagicMock()
         coord.automation_engine.get_serializable_state.return_value = {}
-        coord._briefing_sent_today = False
-        coord._last_briefing = ""
-        coord._last_briefing_short = ""
-        coord._briefing_day_type = None
+        coord.briefing._sent_today = False
+        coord.briefing._full = ""
+        coord.briefing._short = ""
+        coord.briefing._day_type = None
         coord._automation_enabled = True
         coord._occupancy_mode = "home"
         coord._occupancy_away_since = None

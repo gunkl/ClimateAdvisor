@@ -212,10 +212,10 @@ class TestRestoreState:
         with patch(f"{_MOD}.dt_util.now", return_value=_NOW):
             asyncio.run(coord.async_restore_state())
         briefing.ensure_catalogs()
-        assert coord._last_briefing == "stored English"
-        assert "At bedtime I'll set back to 55°F." in i18n.render(coord._last_briefing.msg, "en")
+        assert coord.briefing._full == "stored English"
+        assert "At bedtime I'll set back to 55°F." in i18n.render(coord.briefing._full.msg, "en")
         for lang in i18n.LANGUAGES:
-            assert "briefing.cold" not in coord._last_briefing.rendered(lang), lang
+            assert "briefing.cold" not in coord.briefing._full.rendered(lang), lang
 
     def test_bad_today_record_and_bad_times_are_dropped(self, caplog):
         """A hand-edited or corrupt state file never stops the restore: the bad parts are dropped."""
@@ -229,8 +229,8 @@ class TestRestoreState:
         with caplog.at_level(logging.WARNING), patch(f"{_MOD}.dt_util.now", return_value=_NOW):
             asyncio.run(coord.async_restore_state())
         assert "Failed to restore today's record" in caplog.text
-        assert coord._briefing_nat_vent_cutoff is None
-        assert coord._briefing_evening_open_time is None
+        assert coord.briefing._nat_vent_cutoff is None
+        assert coord.briefing._evening_open_time is None
         assert coord._occupancy_away_since is None
 
     def test_bad_classification_is_dropped(self, caplog):

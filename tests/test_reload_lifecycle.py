@@ -274,7 +274,7 @@ def _refusal_cases():
         ("coordinator._async_command_fan_entity", lambda c, ae: c._async_command_fan_entity(on=True), _is(False)),
         # Issue #1117: reachable headless now (was the "as_local harness gap"); the
         # positive control is test_live_instance_sends_briefing below.
-        ("coordinator._async_send_briefing", lambda c, ae: c._async_send_briefing(_T0), _is(None)),
+        ("briefing.send", lambda c, ae: c.briefing.send(_T0), _is(None)),
     ]
 
 
@@ -306,7 +306,7 @@ def test_live_instance_sends_briefing():
     coord, _entry, fake_hass, scheduler = _build()
     with scheduler.installed():
         _seed_live_device_states(fake_hass)
-        run_coro(coord._async_send_briefing(scheduler.now()))
+        run_coro(coord.briefing.send(scheduler.now()))
         scheduler.advance_by(1)
     assert [a for a in fake_hass.action_log if a["domain"] == "notify"], "live briefing sent nothing"
 

@@ -181,8 +181,8 @@ async def async_get_diagnostics_payload(hass: HomeAssistant, entry: ConfigEntry)
                 "learning_summary": coordinator.learning.get_compliance_summary(),
                 "config": _config_for_diagnostics(coordinator.config),
                 "briefing_state": {
-                    "sent_today": coordinator._briefing_sent_today,
-                    "briefing_length": len(coordinator._last_briefing),
+                    "sent_today": coordinator.briefing.sent_today,
+                    "briefing_length": len(coordinator.briefing.full),
                 },
             }
         )

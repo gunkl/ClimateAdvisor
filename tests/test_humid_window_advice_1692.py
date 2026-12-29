@@ -24,7 +24,8 @@ import pytest
 
 from custom_components.climate_advisor import i18n
 from custom_components.climate_advisor import night_strategy as ns
-from custom_components.climate_advisor.briefing import BriefingHumidity, generate_briefing
+from custom_components.climate_advisor.briefing import BriefingHumidity, generate_briefing, restore_briefing_text
+from custom_components.climate_advisor.briefing_live import _tou_bank_key
 from custom_components.climate_advisor.classifier import DayClassification
 from custom_components.climate_advisor.const import CONF_HUMID_AIR_GUARD_ENABLED
 from custom_components.climate_advisor.engine_inputs import EngineFacts
@@ -880,7 +881,7 @@ class TestEdges:
                 "reason": "ceiling",
                 "ceiling_f": 65.0,
             }
-            facts = session.coordinator._briefing_humidity()
+            facts = session.coordinator.briefing._humidity()
             assert facts is not None and facts.blocking == "ceiling" and facts.outdoor_rh == pytest.approx(90.0)
 
     def test_shown_briefing_follows_the_guard(self):
@@ -890,29 +891,29 @@ class TestEdges:
             _window_day(session, "17:05")
             _air(session, "17:06", DRY)
             cls = c._current_classification
-            c._briefing_sent_today = True
-            c._briefing_day_type = cls.day_type
-            c._briefing_today_high = cls.today_high
-            c._briefing_windows_recommended = cls.forecast_windows_recommended
+            c.briefing._sent_today = True
+            c.briefing._day_type = cls.day_type
+            c.briefing._today_high = cls.today_high
+            c.briefing._windows_recommended = cls.forecast_windows_recommended
             plan = c.window_advice.plan or {}
-            c._briefing_nat_vent_cutoff = plan.get("nat_vent_cutoff")
-            c._briefing_nat_vent_cutoff_reason = plan.get("nat_vent_cutoff_reason")
-            c._briefing_evening_open_time = plan.get("evening_open_time")
-            c._briefing_tou_bank = c._briefing_tou_bank_key()
-            c._briefing_humid_blocking = False
-            assert c._maybe_regenerate_briefing_for_drift() is False  # dry: nothing to rewrite
+            c.briefing._nat_vent_cutoff = plan.get("nat_vent_cutoff")
+            c.briefing._nat_vent_cutoff_reason = plan.get("nat_vent_cutoff_reason")
+            c.briefing._evening_open_time = plan.get("evening_open_time")
+            c.briefing._tou_bank = _tou_bank_key(c.current_hold())
+            c.briefing._humid_blocking = False
+            assert c.briefing.regenerate_if_stale() is False  # dry: nothing to rewrite
             _air(session, "17:20", HUMID, hold_min=16)
-            assert c._maybe_regenerate_briefing_for_drift() is True
-            assert c._briefing_humid_blocking is True
-            assert "humid outside" in str(c._last_briefing_short)
-            assert c._maybe_regenerate_briefing_for_drift() is False  # once per flip
+            assert c.briefing.regenerate_if_stale() is True
+            assert c.briefing._humid_blocking is True
+            assert "humid outside" in str(c.briefing._short)
+            assert c.briefing.regenerate_if_stale() is False  # once per flip
             # A2 (mirror): the guard releases on dry air -> the shown text is rewritten back to a window plan
             _air(session, "18:00", DRY, hold_min=20)
             assert c._humid_blocks() is None
-            assert c._maybe_regenerate_briefing_for_drift() is True
-            assert c._briefing_humid_blocking is False
-            assert "humid outside" not in str(c._last_briefing_short)
-            assert c._maybe_regenerate_briefing_for_drift() is False
+            assert c.briefing.regenerate_if_stale() is True
+            assert c.briefing._humid_blocking is False
+            assert "humid outside" not in str(c.briefing._short)
+            assert c.briefing.regenerate_if_stale() is False
 
     @pytest.mark.parametrize("stored", [True, False, "missing"])
     def test_briefing_humid_baseline_survives_a_restart(self, stored):
@@ -923,22 +924,21 @@ class TestEdges:
 
         with _session() as session:
             c = session.coordinator
-            c._briefing_humid_blocking = stored is True
+            c.briefing._humid_blocking = stored is True
             saved = c._build_state_dict()
             if stored == "missing":
                 saved["briefing_state"].pop("briefing_humid_blocking")
             else:
                 assert saved["briefing_state"]["briefing_humid_blocking"] is stored
-            c._briefing_humid_blocking = None
+            c.briefing._humid_blocking = None
             c._state_persistence.load = lambda: saved
             run_coro(c.async_restore_state())
-            assert c._briefing_humid_blocking is (stored is True)
+            assert c.briefing._humid_blocking is (stored is True)
 
     def test_a_briefing_stored_by_0_9_73_still_renders(self, frozen_now):
         """B1: today's briefing saved before the upgrade has no humidity slot; restoring it must not show a raw key."""
         from custom_components.climate_advisor.briefing import generate_briefing_msg
 
-        coord_mod = importlib.import_module("custom_components.climate_advisor.coordinator")
         frozen_now(datetime(2026, 7, 15, 6, 0, tzinfo=UTC))
         c = DayClassification(
             day_type="cold",
@@ -961,7 +961,7 @@ class TestEdges:
         wire = msg.to_wire()
         old = {**wire, "params": {k: v for k, v in wire["params"].items() if k not in ("has_humidity", "humidity")}}
         assert old["key"] == "briefing.full.cold" and "has_humidity" not in old["params"]
-        text = coord_mod._restore_briefing_text("stored English", old)
+        text = restore_briefing_text("stored English", old)
         for lang in ("en", "de"):
             rendered = i18n.render(text.msg, lang)
             assert not rendered.startswith("briefing.full") and "========" in rendered

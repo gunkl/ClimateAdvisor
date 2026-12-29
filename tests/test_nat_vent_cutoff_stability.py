@@ -315,7 +315,7 @@ class TestReproducedFlappingSequence:
                 # takes the "unchanged reason" fast path (accept raw immediately)
                 # — the cutoff *timestamp* refreshing here is expected, separate,
                 # already-covered behavior (the existing today_high/time-drift
-                # threshold in _maybe_regenerate_briefing_for_drift() gates
+                # threshold in BriefingLive.regenerate_if_stale() gates
                 # whether that within-reason drift reaches the briefing text).
                 # Only the reason string is this method's guarantee on this tick.
                 assert result["nat_vent_cutoff"] == new_cutoff

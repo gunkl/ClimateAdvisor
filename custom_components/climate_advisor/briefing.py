@@ -89,8 +89,8 @@ _DAY_TYPE_NAMES = (DAY_TYPE_HOT, DAY_TYPE_WARM, DAY_TYPE_MILD, DAY_TYPE_COOL, DA
 class BriefingText(str):
     """A briefing's English text that also carries the message it was rendered from (Issue #1341).
 
-    It IS the English string (``_last_briefing`` consumers, the AI context and tests read it as before); ``msg`` lets
-    the coordinator re-render the same briefing in the current language and persist it. A plain ``str`` has no
+    It IS the English string (``BriefingLive.full`` consumers, the AI context and tests read it as before); ``msg`` lets
+    the briefing part re-render the same briefing in the current language and persist it. A plain ``str`` has no
     ``msg`` (a legacy stored briefing, or a test stub) and shows as it is.
     """
 
@@ -112,6 +112,62 @@ class BriefingText(str):
             ensure_catalogs()
             self._by_language[lang] = i18n.render(self.msg, lang)
         return self._by_language[lang]
+
+
+def briefing_display(hass: Any, text: Any) -> str:
+    """A stored briefing text in the current language (``hass.config.language``, Issue #1341).
+
+    ``briefing_live`` keeps the English strings (the AI context and records read them);
+    one that carries its message (``BriefingText``) renders that message, so a language change shows on the next
+    read. A text with no message (a state stored before this version, a stub) is shown as it is.
+    """
+    rendered = getattr(text, "rendered", None)
+    shown: str = rendered(i18n.hass_language(hass)) if callable(rendered) else text
+    return shown
+
+
+def briefing_msg_wire(text: Any) -> dict | None:
+    """The wire form of the message a briefing text carries (None for a plain string)."""
+    msg = getattr(text, "msg", None)
+    return msg.to_wire() if msg is not None else None
+
+
+# Issue #1692: slots a newer ``briefing.full.*`` message needs that a briefing stored by an older version lacks (an
+# absent paragraph, the ``briefing._slots`` convention), so today's restored briefing still renders after an upgrade.
+_FULL_SLOTS_ADDED: dict[str, str] = {"has_humidity": "no", "humidity": ""}
+
+
+# Issue #2058: a message removed from the catalog -> the one that says it now, so a briefing saved before the update
+# shows words after the restart, never the raw key.
+_KEYS_REPLACED: dict[str, str] = {"briefing.cold.bedtime_conservative": "briefing.cold.bedtime"}
+
+
+def _current_keys(node: Any) -> Any:
+    """A stored briefing message with every removed key (nested messages included) replaced by its current one."""
+    if isinstance(node, dict):
+        out = {k: _current_keys(v) for k, v in node.items()}
+        key = out.get("key")
+        if isinstance(key, str) and key in _KEYS_REPLACED:
+            out["key"] = _KEYS_REPLACED[key]
+        return out
+    if isinstance(node, list):
+        return [_current_keys(v) for v in node]
+    return node
+
+
+def restore_briefing_text(text: str, wire: Any) -> str:
+    """A stored briefing: its English plus, when a message was stored, the message (a malformed one is dropped)."""
+    if isinstance(wire, dict):
+        try:
+            wire = _current_keys(wire)
+            key = wire.get("key")
+            params = wire.get("params")
+            if isinstance(key, str) and key.startswith("briefing.full.") and isinstance(params, dict):
+                wire = {**wire, "params": {**_FULL_SLOTS_ADDED, **params}}  # a briefing stored before 0.9.76
+            return BriefingText(text, i18n.Msg.from_wire(wire))
+        except KeyError, TypeError, ValueError, i18n.I18nError:
+            _LOGGER.warning("Stored briefing message could not be read; showing the stored English text")
+    return text
 
 
 def _clock(value: datetime | time) -> i18n.Time:

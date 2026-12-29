@@ -676,7 +676,7 @@ class TestHeadlessCoordinator:
         coord, scheduler = _headless(("off", "heat"))
         with scheduler.installed():
             coord._current_classification = _hot_classification()
-            full, _short = coord._build_briefing_text(coord._current_classification, suggestions=[])
+            full, _short = coord.briefing.build_text(coord._current_classification, suggestions=[])
         assert "Bedtime Setback: 62°F" in full and "HVAC Mode: Heat" in full
         assert re.search(r"\bAC\b", full) is None
 
@@ -765,7 +765,7 @@ def test_briefing_bedtime_quotes_the_side_the_zone_holds():
     coord, scheduler = _headless(("off", "heat"), sleep_heat=63.0, sleep_cool=71.0)
     with scheduler.installed():
         coord._current_classification = _hot_classification()
-        full, _short = coord._build_briefing_text(coord._current_classification, suggestions=[])
+        full, _short = coord.briefing.build_text(coord._current_classification, suggestions=[])
     assert "Bedtime Setback: 63°F" in full, full
 
 
@@ -1005,7 +1005,7 @@ class TestReviewDayLevel:
         coord, scheduler, _day = self._desert(98.0)
         with scheduler.installed():
             coord._current_classification = _hot_classification()
-            full, _short = coord._build_briefing_text(coord._current_classification, suggestions=[])
+            full, _short = coord.briefing.build_text(coord._current_classification, suggestions=[])
             coord._today_record = None
             coord._ensure_today_record(coord._current_classification)
         assert "Cooling is off" not in full and "no cooling" not in full

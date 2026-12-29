@@ -166,7 +166,7 @@ class TestBriefingDispatch:
     """Test briefing notification filtering in the coordinator.
 
     Since the coordinator is hard to instantiate without HA, we replicate
-    the dispatch logic inline — matching coordinator.py _async_send_briefing().
+    the dispatch logic inline — matching briefing_live.py BriefingLive.send().
     """
 
     def _dispatch_briefing(self, config: dict) -> list[str]:

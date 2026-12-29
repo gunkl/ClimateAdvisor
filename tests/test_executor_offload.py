@@ -98,8 +98,8 @@ class TestODEExecutorOffload:
             "blocking the HA event loop."
         )
 
-    def test_no_direct_calls_in_async_send_briefing(self):
-        """_async_send_briefing must use async_add_executor_job for the ODE call.
+    def test_no_direct_calls_in_async_plan_day_for_briefing(self):
+        """_async_plan_day_for_briefing must use async_add_executor_job for the ODE call.
 
         Regression for Issue #376: direct call blocked the event loop on each
         morning briefing.
@@ -108,14 +108,14 @@ class TestODEExecutorOffload:
         tree = ast.parse(source)
 
         async_methods = {name: node for name, node in _extract_async_methods(tree)}
-        assert "_async_send_briefing" in async_methods, (
-            "_async_send_briefing not found in coordinator.py — method was renamed?"
+        assert "_async_plan_day_for_briefing" in async_methods, (
+            "_async_plan_day_for_briefing not found in coordinator.py — method was renamed?"
         )
 
-        direct = _find_direct_calls_in_node(async_methods["_async_send_briefing"])
+        direct = _find_direct_calls_in_node(async_methods["_async_plan_day_for_briefing"])
         assert not direct, (
             f"_build_predicted_indoor_future called directly (not via functools.partial) "
-            f"in _async_send_briefing at line(s): {[c.lineno for c in direct]}. "
+            f"in _async_plan_day_for_briefing at line(s): {[c.lineno for c in direct]}. "
             "Wrap in await hass.async_add_executor_job(functools.partial(...)) to avoid "
             "blocking the HA event loop."
         )

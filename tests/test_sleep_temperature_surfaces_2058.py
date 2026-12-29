@@ -106,7 +106,7 @@ def test_briefing_and_chart_quote_what_bedtime_arms(side, sleep, learning, old_s
         coord.automation_engine._current_classification = day
         run_coro(coord.automation_engine.handle_bedtime())
         armed = next(data for name, data, *_ in events if name == "bedtime_setback")
-        text, _short = coord._build_briefing_text(day, suggestions=[])
+        text, _short = coord.briefing.build_text(day, suggestions=[])
         chart = coord._build_target_band_for(
             NOW, coord.control_thermal_model(coord._thermal_model), [{"datetime": TWO_AM.isoformat()}]
         )[0]
@@ -128,7 +128,7 @@ def test_cooling_only_zone_warm_day_quotes_the_armed_ceiling(sleep, ceiling):
         day = _day("warm", trend="warming", magnitude=12.0)
         assert day.setback_modifier < 0
         coord._current_classification = day
-        text, _short = coord._build_briefing_text(day, suggestions=[])
+        text, _short = coord.briefing.build_text(day, suggestions=[])
     assert _bedtime_row(text) == ceiling
     assert re.search(rf"cool the home to {ceiling}°F", text), text
 
@@ -140,6 +140,6 @@ def test_heating_only_zone_warm_day_quotes_the_armed_floor(sleep, floor):
     with scheduler.installed():
         day = _day("warm", trend="warming", magnitude=12.0)
         coord._current_classification = day
-        text, _short = coord._build_briefing_text(day, suggestions=[])
+        text, _short = coord.briefing.build_text(day, suggestions=[])
     assert _bedtime_row(text) == floor
     assert "cool the home to" not in text

@@ -141,7 +141,7 @@ class TestForecastRecordSaving:
     """Tests for forecast_high_f/observed_high_f being saved in _today_record."""
 
     def test_forecast_high_low_saved_at_briefing_time(self, tmp_path: Path):
-        """After _async_send_briefing, _today_record.forecast_high_f is set."""
+        """After the briefing send, _today_record.forecast_high_f is set."""
         from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 
         hass = MagicMock()
@@ -163,7 +163,7 @@ class TestForecastRecordSaving:
 
         coordinator = ClimateAdvisorCoordinator(hass, config)
 
-        # Simulate what _async_send_briefing does after classification
+        # Simulate what the briefing send does after classification
         from custom_components.climate_advisor.classifier import DayClassification
 
         c = object.__new__(DayClassification)

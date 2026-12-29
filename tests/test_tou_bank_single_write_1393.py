@@ -242,7 +242,7 @@ class TestCoordinatorWiring:
         ("file", "func"),
         [
             ("coordinator.py", "_do_startup_coalesce"),
-            ("coordinator.py", "_async_send_briefing"),
+            ("coordinator.py", "_async_plan_day_for_briefing"),
             ("coordinator.py", "_async_reassert_setpoint_now"),
             ("api.py", "_apply_after_delay"),
             ("api.py", "_schedule_reclassify_after_cancel"),

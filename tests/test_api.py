@@ -10,6 +10,7 @@ from custom_components.climate_advisor.api import (
     API_VIEWS,
     _get_coordinator,
 )
+from custom_components.climate_advisor.briefing_live import BriefingLive
 from custom_components.climate_advisor.const import (
     API_AUTOMATION_STATE,
     API_BRIEFING,
@@ -1444,9 +1445,10 @@ class TestIssue911ZoneScopedHandlers:
     def _briefing_coordinator(self):
         coordinator = MagicMock()
         coordinator.zone_label = "zone_under_test"
-        coordinator._last_briefing = "full briefing text"
-        coordinator._last_briefing_short = "short briefing text"
-        coordinator._briefing_sent_today = False
+        coordinator.briefing = BriefingLive(coordinator)
+        coordinator.briefing._full = "full briefing text"
+        coordinator.briefing._short = "short briefing text"
+        coordinator.briefing._sent_today = False
         return coordinator
 
     def _briefing_get(self, coordinator, verbosity):
@@ -1459,7 +1461,7 @@ class TestIssue911ZoneScopedHandlers:
             request.rel_url.query = {"verbosity": verbosity}
         view = ClimateAdvisorBriefingView()
         view.json = lambda body, status_code=200: (body, status_code)
-        with patch("custom_components.climate_advisor.coordinator._briefing_display", side_effect=lambda h, t: t):
+        with patch("custom_components.climate_advisor.api.briefing_display", side_effect=lambda h, t: t):
             return asyncio.run(view.get(request))
 
     def test_briefing_view_tldr_only_serves_the_short_briefing_1577(self):
@@ -1476,7 +1478,7 @@ class TestIssue911ZoneScopedHandlers:
 
     def test_briefing_view_tldr_only_falls_back_to_the_full_text_when_no_short_exists_1577(self):
         coordinator = self._briefing_coordinator()
-        coordinator._last_briefing_short = ""
+        coordinator.briefing._short = ""
         body, _status = self._briefing_get(coordinator, "tldr_only")
         assert body["briefing"] == "full briefing text"
 
@@ -1568,8 +1570,9 @@ def test_briefing_view_renders_in_language_and_adds_msg_sibling():
     for lang, expect_en in (("en", True), ("fr", False)):
         coordinator = MagicMock()
         coordinator.zone_label = "z"
-        coordinator._last_briefing = text
-        coordinator._briefing_sent_today = False
+        coordinator.briefing = BriefingLive(coordinator)
+        coordinator.briefing._full = text
+        coordinator.briefing._sent_today = False
         hass = SimpleNamespace(config=SimpleNamespace(language=lang), data={}, config_entries=MagicMock())
         set_loaded_zones(hass, {"entry1": coordinator})
         req = MagicMock()
@@ -1581,6 +1584,6 @@ def test_briefing_view_renders_in_language_and_adds_msg_sibling():
         body = asyncio.run(view.get(req))
         assert body["briefing"] == (str(text) if expect_en else text.rendered("fr"))
         assert body["briefing_msg"] == msg.to_wire()
-    coordinator._last_briefing = "plain"
+    coordinator.briefing._full = "plain"
     body = asyncio.run(view.get(req))
     assert body["briefing"] == "plain" and body["briefing_msg"] is None

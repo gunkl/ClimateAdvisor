@@ -20,7 +20,7 @@ Proofing" #2/#3), this file is that enforcement mechanism:
 2. TestBriefingStalenessOnCutoffDrift — reproduces the exact reported scenario: a
    frozen "sent" briefing baked in a comfort_floor/8AM cutoff; the live
    window_advice.plan has since moved to outdoor_rise/11AM with no day_type or
-   today_high change. _maybe_regenerate_briefing_for_drift() must now return True
+   today_high change. BriefingLive.regenerate_if_stale() must now return True
    (a third staleness trigger on nat_vent_cutoff/nat_vent_cutoff_reason drift) —
    pre-fix, the function only checks day_type and today_high, so this is expected
    to FAIL until Craftsman-Impl's staleness trigger lands.
@@ -41,7 +41,6 @@ routing through the shared helper, not just if the wording happens to diverge.
 
 from __future__ import annotations
 
-import types
 from datetime import UTC, datetime, time
 from unittest.mock import MagicMock, patch
 
@@ -273,7 +272,7 @@ class TestBriefingStalenessOnCutoffDrift:
     """Issue #847 bug 1: a briefing generated early in the day can bake in a
     comfort_floor cutoff at 8 AM; by later cycles the live window_advice.plan
     has moved to an outdoor_rise cutoff at 11 AM (the comfort-floor risk
-    resolved) — but _maybe_regenerate_briefing_for_drift() pre-fix only checks
+    resolved) — but BriefingLive.regenerate_if_stale() pre-fix only checks
     day_type and today_high, neither of which changed, so the frozen briefing
     text never catches up. This reproduces exactly that scenario and asserts
     the function now returns True — expected to FAIL until Craftsman-Impl adds
@@ -290,23 +289,23 @@ class TestBriefingStalenessOnCutoffDrift:
             "sleep_time": "22:30",
         }
 
-        coord._briefing_sent_today = True
-        coord._briefing_day_type = DAY_TYPE_WARM
-        coord._briefing_today_high = 80
-        coord._last_briefing = "Old briefing — hold the heat in at 8:00 AM"
-        coord._last_briefing_short = "Old TLDR"
+        coord.briefing._sent_today = True
+        coord.briefing._day_type = DAY_TYPE_WARM
+        coord.briefing._today_high = 80
+        coord.briefing._full = "Old briefing — hold the heat in at 8:00 AM"
+        coord.briefing._short = "Old TLDR"
         coord._automation_enabled = True
 
         # Bug-1 setup: bake the comfort_floor/8AM cutoff into the "sent" briefing's
-        # frozen fields, per the task's instruction to set the _briefing_* frozen
-        # fields directly rather than driving a full _build_briefing_text() call
+        # frozen fields, per the task's instruction to set the briefing part's frozen
+        # fields directly rather than driving a full BriefingLive.build_text() call
         # for the baseline. These attributes don't exist on pre-fix
-        # ClimateAdvisorCoordinator instances, but setting them directly on this
+        # instances, but setting them directly on this
         # bare instance is harmless pre-fix (the pre-fix method simply never reads
         # them) and becomes load-bearing once Craftsman-Impl's staleness trigger
         # lands.
-        coord._briefing_nat_vent_cutoff = datetime(2026, 5, 11, 8, 0, 0, tzinfo=UTC)
-        coord._briefing_nat_vent_cutoff_reason = "comfort_floor"
+        coord.briefing._nat_vent_cutoff = datetime(2026, 5, 11, 8, 0, 0, tzinfo=UTC)
+        coord.briefing._nat_vent_cutoff_reason = "comfort_floor"
 
         coord.automation_engine = MagicMock()
         coord.automation_engine._grace_active = False
@@ -320,11 +319,11 @@ class TestBriefingStalenessOnCutoffDrift:
         coord._occupancy_mode = "home"
         coord._last_predicted_indoor = []
         coord._current_classification = None
-        # Issue #847/#430: _build_briefing_text() now reads self.data for the live
+        # Issue #847/#430: BriefingLive.build_text() now reads self.data for the live
         # outdoor-temp sanity check threaded into _warm_day_plan()/_mild_day_plan().
         # A bare object.__new__() instance has no DataUpdateCoordinator.data yet.
         coord.data = {}
-        # Issue #948: _build_briefing_text() now calls the real
+        # Issue #948: BriefingLive.build_text() now calls the real
         # get_hvac_runtime_today() -> _runtime_today_for_mode("heat"), which reads
         # self._today_record and self._hvac_on_since directly — neither exists on
         # this bare object.__new__() instance since __init__ never ran. Set the
@@ -337,10 +336,6 @@ class TestBriefingStalenessOnCutoffDrift:
         # change — this is the crux of the reported bug.
         coord.window_advice._plan = _shared_nat_vent_plan("outdoor_rise", datetime(2026, 5, 11, 11, 0, 0, tzinfo=UTC))
 
-        coord._build_briefing_text = types.MethodType(ClimateAdvisorCoordinator._build_briefing_text, coord)
-        coord._maybe_regenerate_briefing_for_drift = types.MethodType(
-            ClimateAdvisorCoordinator._maybe_regenerate_briefing_for_drift, coord
-        )
         return coord
 
     @patch(
@@ -352,7 +347,7 @@ class TestBriefingStalenessOnCutoffDrift:
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator.generate_briefing",
+        "custom_components.climate_advisor.briefing_live.generate_briefing",
         side_effect=_side_effect_regen,
     )
     def test_nat_vent_cutoff_reason_drift_triggers_regeneration(self, mock_gen, mock_pred, mock_outdoor):
@@ -363,7 +358,7 @@ class TestBriefingStalenessOnCutoffDrift:
         # True.
         coord._current_classification = _make_classification(DAY_TYPE_WARM, today_high=80)
 
-        regenerated = coord._maybe_regenerate_briefing_for_drift()
+        regenerated = coord.briefing.regenerate_if_stale()
 
         assert regenerated is True, (
             "Live nat_vent_plan moved from comfort_floor/8AM to outdoor_rise/11AM"

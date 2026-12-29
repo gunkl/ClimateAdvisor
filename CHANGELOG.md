@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.17] — 2026-12-29
+
+### Changed
+- **#2122: The developer docs name the functions that moved out of the coordinator by their new places.** Nothing changes in the integration.
+
 ## [1.1.16] — 2026-12-29
 
 ### Changed

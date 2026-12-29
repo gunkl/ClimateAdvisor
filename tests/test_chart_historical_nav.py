@@ -211,7 +211,7 @@ class TestGetChartDataBeforeTs:
         coord.hass = MagicMock()
 
         # Forecast and classification
-        coord._hourly_forecast_temps = []
+        coord.weather.hourly = []
         coord._current_classification = None
         coord._occupancy_mode = "home"
 
@@ -386,7 +386,7 @@ class TestGetChartDataHistoricalTargetBand:
         )
         coord.learning = mock_learning
         coord.hass = MagicMock()
-        coord._hourly_forecast_temps = []
+        coord.weather.hourly = []
         coord._current_classification = None
         coord._occupancy_mode = "home"
 

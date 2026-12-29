@@ -332,10 +332,8 @@ REGISTRY: dict[str, dict[str, Any]] = {
     "swing_live.py:self.host.learning.save_state": io(_LEARN, cpu_ms=85, at="max learning state"),
     "coordinator.py:self._state_persistence.load": io("small state JSON read"),
     "coordinator.py:self._state_persistence.save": io("small state JSON atomic write"),
-    "coordinator.py:self._forecast_archive.load": io(
-        "forecast archive JSON read", cpu_ms=55, at="8,760 hourly snapshots"
-    ),
-    "coordinator.py:self._forecast_archive.save": io(
+    "weather_live.py:self.archive.load": io("forecast archive JSON read", cpu_ms=55, at="8,760 hourly snapshots"),
+    "weather_live.py:self.archive.save": io(
         "forecast archive atomic JSON write", cpu_ms=30, at="8,760 hourly snapshots (365 days)"
     ),
     "v4_live.py:self.store.load": io("v4 model store JSON read (one model dict)"),

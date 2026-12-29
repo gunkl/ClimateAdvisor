@@ -129,7 +129,7 @@ class TestLearningEnabledToggle:
 
         tomorrow_high_raw = 75.0
 
-        # Simulate coordinator._get_forecast() guard: learning_enabled=False → skip bias
+        # Simulate coordinator.weather.async_snapshot() guard: learning_enabled=False → skip bias
         learning_enabled = False
         if learning_enabled:
             bias_h = max(-MAX_WEATHER_BIAS_APPLY_F, min(MAX_WEATHER_BIAS_APPLY_F, bias["high_bias"]))

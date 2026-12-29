@@ -55,7 +55,7 @@ def _warm_radiators(coord: Any, now: datetime, monkeypatch: pytest.MonkeyPatch) 
     store = coord.emitter.store
     store.mass_f, store.emitter_f, store.state_at = 67.0, 12.0, (now - timedelta(minutes=10)).isoformat()
     monkeypatch.setattr(coord.automation_engine, "heating_minutes_in_window", lambda _now, hours: 10.0)
-    monkeypatch.setattr(coord, "_outdoor_forecast_at", lambda _when: 30.0)
+    monkeypatch.setattr(coord.weather, "outdoor_at", lambda _when: 30.0)
 
 
 def test_warm_radiators_carry_the_room_above_its_reading(zone, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -87,9 +87,9 @@ def test_the_coast_is_unknown_without_a_model_a_fresh_state_or_the_weather(
     _warm_radiators(coord, now, monkeypatch)
     monkeypatch.setattr(prediction_engines, "emitter_coast_from_state", lambda *_a, **_k: None)
     assert emitter.coast_now(68.0, now) is None  # a time constant too small to matter
-    monkeypatch.setattr(coord, "_outdoor_forecast_at", lambda _when: None)
+    monkeypatch.setattr(coord.weather, "outdoor_at", lambda _when: None)
     assert emitter.coast_now(68.0, now) is None
-    monkeypatch.setattr(coord, "_outdoor_forecast_at", _broken)
+    monkeypatch.setattr(coord.weather, "outdoor_at", _broken)
     assert emitter.coast_now(68.0, now) is None
 
 

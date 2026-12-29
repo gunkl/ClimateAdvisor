@@ -197,7 +197,7 @@ def _minutes(indoor: float, mode: str, swings: dict | None = None) -> float:
     fake_hass.states.set(
         "weather.test_forecast", FakeState(state="sunny", attributes={"temperature": 55, "forecast": daily})
     )
-    coord._get_hourly_forecast_data = AsyncMock(
+    coord.weather._fetch_hourly = AsyncMock(
         return_value=[{"datetime": (_DAY + timedelta(hours=k)).isoformat(), "temperature": 50.0} for k in range(-2, 30)]
     )
     coord._last_violation_check = None

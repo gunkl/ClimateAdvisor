@@ -98,19 +98,23 @@ _COORDINATOR_WIRING = {
     # Issue #1459: the chart key's capabilities block says whether v4 runs, so a v4 chip is locked only when v4 is
     # switched off. Display only, called only by get_chart_data (pinned in tests/test_chart_capabilities_1459.py).
     "chart_capabilities",
-    # Issue #1230 R6: the night strategy ADVISES (DP-7: nothing commands a fan, window or setpoint). These two read the
-    # v4 model/state to plan tonight's bedroom advice and publish it read-only; they never feed v4 back
-    # (test_night_wiring_is_advisory_only pins what they may write and call).
-    "_timeline_night_apply",
-    "_timeline_night_plan",
-    "night_strategy_payload",
-    # Issue #1230: the DISPLAY reads which engine is primary/shadow (the Next 24 hours path source) and the engine
-    # status block; control never does (test_no_decision_path_reads_the_primary_or_shadow_engine_setting).
-    "_timeline_snapshot",
+    # Issue #1230: the engine status block; control never reads it
+    # (test_no_decision_path_reads_the_primary_or_shadow_engine_setting).
     "primary_engine_id",
     "shadow_engine_id",
     "engine_running",
     "prediction_engines_payload",
+}
+# The operation timeline's part (timeline_live.py): v4 only in these methods.
+_TIMELINE_PART_METHODS = {
+    # Issue #1230 R6: the night strategy ADVISES (DP-7: nothing commands a fan, window or setpoint). These two read the
+    # v4 model/state to plan tonight's bedroom advice and publish it read-only; they never feed v4 back
+    # (test_night_wiring_is_advisory_only pins what they may write and call).
+    "_apply_night",
+    "_plan_night",
+    "night_payload",
+    # Issue #1230: the DISPLAY reads which engine is primary/shadow (the Next 24 hours path source).
+    "_snapshot",
 }
 # The radiator / underfloor part (emitter_live.py): v4 only through ``EmitterHost`` (its one list of what it asks v4
 # for) and in these methods, for the same reasons as the coordinator's above. Its checks that stop the heating ahead
@@ -217,7 +221,7 @@ def test_no_module_outside_the_shadow_wiring_mentions_v4() -> None:
             | _RUNNER_MODULES
             | _SOURCE_LEARNING_MODULES
             | {"v4_live.py"}  # the part that runs the model; what it may touch is checked below
-            | {"coordinator.py", "emitter_live.py"}  # each checked method by method below
+            | {"coordinator.py", "emitter_live.py", "timeline_live.py"}  # each checked method by method below
         ):
             continue
         for node, name, where in _references(_tree(path)):
@@ -342,6 +346,15 @@ def test_the_emitter_part_mentions_v4_only_in_its_host_and_the_shadow_methods() 
     assert stray == [], "radiator / underfloor code outside the shadow methods references v4:\n" + "\n".join(stray)
 
 
+def test_the_timeline_part_references_v4_only_in_its_display_and_advice_methods() -> None:
+    stray = [
+        f"line {getattr(node, 'lineno', '?')} {name} in {'.'.join(where)}"
+        for node, name, where in _references(_tree(_PKG / "timeline_live.py"))
+        if where and where[0] != "TimelineHost" and not set(where) & _TIMELINE_PART_METHODS
+    ]
+    assert stray == [], "timeline code outside its display and advice methods references v4:\n" + "\n".join(stray)
+
+
 def _method(name: str, *, module: str = "coordinator.py", owner: str = "ClimateAdvisorCoordinator") -> ast.AST:
     cls = next(n for n in ast.walk(_tree(_PKG / module)) if isinstance(n, ast.ClassDef) and n.name == owner)
     return next(n for n in cls.body if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef) and n.name == name)
@@ -464,8 +477,6 @@ _SELECTION_MODULES = {
 # orchestration of v4 itself (is v4 the primary or shadow? then fit/predict/archive it), and (Issue #1230 R6b) the
 # two CONTROL FEED methods that hand the PRIMARY's prediction and rates to the decisions as plain values.
 _SELECTION_COORDINATOR_METHODS = {
-    "_timeline_snapshot",
-    "_timeline_night_apply",
     "get_chart_data",
     "chart_capabilities",  # Issue #1459: display only (the chart key's v4_running flag)
     "decision_rates_summary",  # Issue #1468: Debug tab only (which engine each decision rate comes from)
@@ -503,6 +514,10 @@ _SELECTION_PART_METHODS = {
     ("v4_live.py", "chart_series"),
     ("v4_live.py", "accuracy_inputs"),
     ("v4_live.py", "model_summary"),
+    # Display and advice: which engine draws the Next 24 hours path; is v4 on, for tonight's bedroom advice.
+    ("timeline_live.py", "_snapshot"),
+    ("timeline_live.py", "_apply_night"),
+    ("timeline_live.py", "primary_path"),  # the host member the snapshot draws that path from
     (
         "emitter_live.py",
         "active",

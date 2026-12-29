@@ -127,8 +127,8 @@ def test_it_starts_and_every_surface_says_so_then_hands_over_at_the_wake_up():
     zone.resolve()
     hours = [NIGHT + timedelta(minutes=30 * n) for n in range(18)]
     with zone.clock.installed():
-        zone.c._timeline_shadow_run("test")
-        timeline = zone.c._surface_timeline(live=False)
+        zone.c.timeline.run("test")
+        timeline = zone.c.timeline.shown(live=False)
         upcoming = str(next_automation(timeline, zone.clock.now(), "fahrenheit"))
         rows = _compute_target_band_schedule(hours, zone.c.config, "home", NIGHT)
     (step,) = [s for s in timeline.steps if s.reason == "pre_heat_start.early"]

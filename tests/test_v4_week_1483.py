@@ -41,7 +41,7 @@ def _setup(days: int = 7, **daily_kw):
     coord, _hass, scheduler = _build()
     model = v4_model_from_spec({"confidence": "ok", "primary": coord.config["climate_entity"]})
     _ready(coord, scheduler, "v4", model)
-    coord._daily_forecast_full = _daily(scheduler.now(), days, **daily_kw)
+    coord.weather.daily = _daily(scheduler.now(), days, **daily_kw)
     return coord, scheduler, model
 
 
@@ -81,7 +81,7 @@ class TestDecisionsUnchanged:
     def test_the_decisions_inputs_ignore_the_daily_forecast_and_the_later_days(self):
         coord, scheduler, model = _setup()
         with_daily = [_key(i) for i in _kwargs(coord, scheduler, model, week=False)["inputs"]]
-        coord._daily_forecast_full = []
+        coord.weather.daily = []
         coord.v4._later_window_plans = lambda now: pytest.fail("the decisions' cycle must not plan later days")
         without = [_key(i) for i in _kwargs(coord, scheduler, model, week=False)["inputs"]]
         assert with_daily == without
@@ -105,7 +105,7 @@ class TestDisplayReach:
         assert inputs[-1].ts > last_real + timedelta(hours=24), "nothing was added past the real hourly forecast"
         # the last forecast day ends the line: today + 4 days is the last daily entry. Its label's date is a day on
         # the household's calendar (Issue #1982: in Chicago that day ends at 05:30 UTC on the next date).
-        last_day = datetime.fromisoformat(coord._daily_forecast_full[-1]["datetime"]).date()
+        last_day = datetime.fromisoformat(coord.weather.daily[-1]["datetime"]).date()
         assert last_day == now.date() + timedelta(days=4)
         assert dt_util.as_local(inputs[-1].ts).date() <= last_day
         assert inputs[-1].ts <= now + timedelta(hours=V4_PREDICT_HORIZON_HOURS)
@@ -119,7 +119,7 @@ class TestDisplayReach:
 
     def test_no_daily_forecast_stops_at_the_hourly_forecast(self):
         coord, scheduler, model = _setup()
-        coord._daily_forecast_full = []
+        coord.weather.daily = []
         now = scheduler.now()
         inputs = _kwargs(coord, scheduler, model, week=True)["inputs"]
         assert inputs[-1].ts <= _last_real_hour(coord, now) + timedelta(minutes=30)
@@ -173,7 +173,7 @@ class TestLaterDayWindows:
 
     def test_a_day_without_a_low_is_closed(self):
         coord, scheduler, _model = _setup()
-        coord._daily_forecast_full[4]["templow"] = None  # today + 4
+        coord.weather.daily[4]["templow"] = None  # today + 4
         assert coord.v4._later_window_plans(scheduler.now())[2] is None
 
     def test_celsius_daily_forecast_is_read_in_fahrenheit(self, monkeypatch):
@@ -183,7 +183,7 @@ class TestLaterDayWindows:
         coord, scheduler, _model = _setup()
         now = scheduler.now()
         coord.config["temp_unit"] = "celsius"
-        coord._daily_forecast_full = [
+        coord.weather.daily = [
             {
                 **e,
                 "temperature": round((e["temperature"] - 32) / 1.8, 4),
@@ -240,7 +240,7 @@ def test_the_plan_reads_the_week_long_line_up_to_its_outlook():
     week = [(now + timedelta(minutes=15 * k), 70.0) for k in range(1, V4_PREDICT_HORIZON_HOURS * 4 + 1)]
     coord.v4.last_future = {"at": now.isoformat(), "predictions": {"_ca": week}, "corrected": [], "baseline": {}}
     with scheduler.installed():
-        snap = coord._timeline_snapshot(_mild_day())
+        snap = coord.timeline._snapshot(_mild_day())
     last = max(t for t, _v in snap.selected_path)
     assert snap.selected_path_model == "v4"
     assert last == now + timedelta(hours=TIMELINE_OUTLOOK_MAX_HOURS)

@@ -21,6 +21,7 @@ import pytest
 from custom_components.climate_advisor import binary_sensor as binary_sensor_platform
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 from custom_components.climate_advisor.operation_timeline import Actor, StepKind, build_timeline
+from custom_components.climate_advisor.timeline_live import TimelineLive
 from custom_components.climate_advisor.timeline_surfaces import (
     WINDOWS_REASONS,
     CardLive,
@@ -95,7 +96,7 @@ def _live(
 def _check_agreement(tl, snap, at: datetime, live: CardLive) -> WindowsRecommendation:
     """The sensor's answer at ``at`` against the card, the chart strip and the briefing's facts of the same plan."""
     reco = windows_recommendation(tl, at, live)
-    plan = apply_direction_veto(tl, at, live)  # what every surface reads (coordinator._surface_timeline)
+    plan = apply_direction_veto(tl, at, live)  # what every surface reads (coordinator.timeline.shown)
 
     # --- the dashboard's Win plan strip: on is always inside a strip span; off inside one only by the card's close rule
     in_strip = strip_covers(strip_spans(plan, at), "windowsplan", at)
@@ -489,7 +490,7 @@ def test_added_to_hass_registers_the_refresh_and_removal_cancels_the_timer(monke
 
 def _coordinator(timeline, live):
     c = object.__new__(ClimateAdvisorCoordinator)
-    c._surface_timeline = lambda live=True: timeline  # type: ignore[method-assign]
+    c.timeline.shown = lambda live=True: timeline  # type: ignore[method-assign]
     c._card_live = lambda: live  # type: ignore[method-assign]
     c.data = {"x": 1}
     c._windows_reco_listeners = []
@@ -563,11 +564,11 @@ def test_the_five_minute_tick_and_the_out_of_cycle_planning_steps_refresh_the_en
     """The tick asks the entities to re-read (a live reading may have moved); so does a non-cycle timeline run."""
     me = MagicMock()
     ClimateAdvisorCoordinator._async_thermal_sample_tick(me, NOW)
-    me._timeline_tick.assert_called_once_with()
+    me.timeline.tick.assert_called_once_with()
     me._push_windows_recommendation.assert_called_once_with()
     for trigger, pushed in (("occupancy", 1), ("briefing", 1), ("new_day", 1), ("cycle", 0)):
         run = MagicMock()
-        ClimateAdvisorCoordinator._timeline_shadow_run(run, trigger)
+        TimelineLive(run).run(trigger)
         assert run._push_windows_recommendation.call_count == pushed, trigger
 
 

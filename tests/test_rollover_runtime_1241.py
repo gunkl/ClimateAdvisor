@@ -61,8 +61,8 @@ def _coord():
     coord._async_end_of_day = types.MethodType(ClimateAdvisorCoordinator._async_end_of_day, coord)
     coord._outdoor_temp_history = []
     coord._indoor_temp_history = []
-    coord._hourly_forecast_temps = []
-    coord._refresh_hourly_forecast = AsyncMock()
+    coord.weather.hourly = []
+    coord.weather.async_refresh_hourly = AsyncMock()
     coord._async_save_state = AsyncMock()
     coord._cancel_pre_cool_trigger = MagicMock()
     coord._emit_event = MagicMock()

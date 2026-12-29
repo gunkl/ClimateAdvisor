@@ -374,7 +374,7 @@ class TestReviewFollowUps:
         ("occupancy", "expected"), [("home", "sensor.bedroom"), ("vacation", None), ("away", None)]
     )
     def test_the_night_plan_targets_the_bedroom_only_when_it_counts(self, occupancy, expected, monkeypatch) -> None:
-        from custom_components.climate_advisor import coordinator as coord_mod
+        from custom_components.climate_advisor import v4_shadow
 
         seen: dict = {}
 
@@ -382,15 +382,15 @@ class TestReviewFollowUps:
             seen.update(kw)
             raise RuntimeError("stop")
 
-        monkeypatch.setattr(coord_mod.v4_shadow, "night_inputs", _stop)
+        monkeypatch.setattr(v4_shadow, "night_inputs", _stop)
         co = object.__new__(ClimateAdvisorCoordinator)
         co.config = {"sleep_indoor_temp_entity": "sensor.bedroom"}
         co.v4.last_future = {"corrected": [1]}
         co._chart_log = MagicMock()
         co._chart_log.last_entry.return_value = {}
         co.v4.store = MagicMock()
-        co._timeline_latch = MagicMock()
-        co._timeline_latch.timeline = None
+        co.timeline.latch = MagicMock()
+        co.timeline.latch.timeline = None
         snap = MagicMock()
         snap.occupancy_mode = occupancy
         snap.band_at = lambda *_a: MagicMock(floor=60.0, ceiling=82.0)
@@ -398,7 +398,7 @@ class TestReviewFollowUps:
         snap.thermal_model = {}
         now = datetime(2026, 1, 5, 22, 0, tzinfo=UTC)
         with pytest.raises(RuntimeError, match="stop"):
-            co._timeline_night_plan(
+            co.timeline._plan_night(
                 snap, now, now + timedelta(hours=8), MagicMock(), MagicMock(), {"primary": "_ca"}, None
             )
         assert seen["target_sensor"] == expected

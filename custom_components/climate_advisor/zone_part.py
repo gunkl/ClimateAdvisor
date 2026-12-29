@@ -40,6 +40,7 @@ if TYPE_CHECKING:
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
     from .source_learning_live import SourceLearningLive
+    from .weather_live import WeatherLive
     from .zone_capability import ZoneService
 
 _LOGGER = logging.getLogger(__name__)
@@ -125,8 +126,12 @@ class ZoneHost:
         """The main sensor's own reading, never the bedroom sensor's."""
         return self._c._get_indoor_temp_with_provenance().primary_value
 
+    @property
+    def weather(self) -> WeatherLive:
+        return self._c.weather
+
     def outdoor_at(self, when: datetime) -> float | None:
-        return self._c._outdoor_forecast_at(when)
+        return self._c.weather.outdoor_at(when)
 
     @property
     def outdoor_temp(self) -> float | None:
@@ -303,7 +308,9 @@ class ZoneHost:
 
     @property
     def forecast_archive(self) -> ForecastArchive:
-        return self._c._forecast_archive
+        archive = self._c.weather.archive
+        assert archive is not None  # narrowing: a fit only runs in a zone with files
+        return archive
 
     def fit_node_inputs(self) -> dict[str, Any]:
         """Which sensors a fit reads and how the history's rows map onto them."""

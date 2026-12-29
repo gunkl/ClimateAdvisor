@@ -582,8 +582,8 @@ class FakeHassSession:
         if "emitter_model" in scenario and isinstance(scenario["emitter_model"], dict) and coordinator is not None:
             pin_scenario_emitter_model(coordinator, scenario["emitter_model"])
         if "hourly_forecast" in scenario and isinstance(scenario["hourly_forecast"], list) and coordinator is not None:
-            # Production's coordinator owns the forecast (_refresh_hourly_forecast); the engine holds no copy.
-            coordinator._hourly_forecast_temps = scenario["hourly_forecast"]
+            # Production's coordinator owns the forecast (its weather part); the engine holds no copy.
+            coordinator.weather.hourly = scenario["hourly_forecast"]
 
         # Issue #1310: a passive copy of each day record production finalizes (_async_end_of_day ->
         # learning.record_day), keyed by date, so a scenario can assert the day's runtime split with

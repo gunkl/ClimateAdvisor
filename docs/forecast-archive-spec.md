@@ -7,7 +7,7 @@
 | Question | Short answer | → Full answer |
 |---|---|---|
 | What does the archive record, and why? | One snapshot per local clock hour of what the provider's hourly forecast said (up to 72 h ahead), so forecast error can be scored at each lead time (1 h, 4 h, 12 h, 24 h...). chart_log `pred_outdoor` keeps only the current hour's value and cannot answer that. No automation decision, display or REST view reads it directly; its readers are training inputs: the v4 fit (`v4_shadow.run_fit`, forecast-correction learning, via `snapshots_fn=get_snapshots`), the nightly night-strategy replay (`night_replay.run_nightly`) and the offline `tools/predict_backtest.py` (raw file). A v4 PRIMARY then drives decisions from the model it learned (see [Prediction Engines Spec](prediction-engines-spec.md)). | [Scope](#scope) |
-| When is a snapshot recorded, and when is it not? | Only on a successful fetch that returned entries, from the single choke point `_refresh_hourly_forecast()`. A kept-forecast reuse during an outage and the chart's synthetic extended days are never recorded. | [Record Rules](#record-rules), [Outage Behavior](#outage-behavior) |
+| When is a snapshot recorded, and when is it not? | Only on a successful fetch that returned entries, from the single choke point `WeatherLive.async_refresh_hourly()`. A kept-forecast reuse during an outage and the chart's synthetic extended days are never recorded. | [Record Rules](#record-rules), [Outage Behavior](#outage-behavior) |
 | What if the forecast is fetched several times in one hour? | The latest fetch in a local clock hour REPLACES that hour's snapshot; a refetch with identical content (same source, grid start and temperatures, at any minute of the hour) changes nothing, keeps the earlier issue time and triggers no write. | [Record Rules](#record-rules) |
 | What is on disk, and how big does it get? | `climate_advisor_forecast_archive_<entry_id>.json`, `{"snapshots": [{"i","s","h0","t":[...]}]}`, one hourly grid per snapshot; 365 days at 72 h is about 3.9 MB. | [On-Disk Schema](#on-disk-schema), [Retention and Size](#retention-and-size) |
 | How do the v4 fit and the backtest read it? | `ForecastArchive.get_snapshots(start, end)` returns snapshots issued in `[start, end)`, ascending, as `{"issued","source","hours":[[iso_hour, temp_f], ...]}`; never raises. Since Issue #1730 `get_snapshots_raw(start, end)` returns the same selection in the compact stored form, for a worker job to decode with the hass-free `decode_snapshot`. | [R1 Consumer Contract](#r1-consumer-contract) |
@@ -19,7 +19,7 @@
 The persisted hourly-forecast snapshot archive added by Issue #1230 R0 and its coordinator wiring.
 
 - **File:** `custom_components/climate_advisor/forecast_archive.py` (class `ForecastArchive`); constants in `const.py` (`FORECAST_ARCHIVE_FILE`, `FORECAST_ARCHIVE_HORIZON_HOURS = 72`, `FORECAST_ARCHIVE_MAX_DAYS = 365`)
-- **Coordinator wiring:** construction (`coordinator.py` `__init__`), `async_restore_state` load, `_refresh_hourly_forecast()` → `_record_forecast_archive()`; readers `V4Live._run_fit` / the night replay pass `snapshots_fn=self._forecast_archive.get_snapshots` and, since Issue #1730, `raw_snapshots_fn=self._forecast_archive.get_snapshots_raw`
+- **Wiring (`weather_live.py`):** construction (`WeatherLive.open_files()`, from the coordinator's `__init__`), `async_restore_state` load (`WeatherLive.async_load()`), `WeatherLive.async_refresh_hourly()` → `WeatherLive._record_archive()`; readers `V4Live._run_fit` / the night replay pass `snapshots_fn=self.weather.archive.get_snapshots` and, since Issue #1730, `raw_snapshots_fn=self.weather.archive.get_snapshots_raw`
 - **Entry points:** `ForecastArchive.record()`, `.get_snapshots()`, `.get_snapshots_raw()`, `forecast_archive.decode_snapshot()`, `.load()`, `.save()`
 
 **Out of scope:**
@@ -49,12 +49,12 @@ Persistence mirrors `ChartStateLog` ([Chart Log Spec](chart-log-spec.md)): atomi
 ## Invariants
 
 1. **No direct decision reader:** no automation decision, sensor, REST view or frontend reads the archive; only the v4 fit, the nightly night replay (training inputs, in the executor) and the offline backtest do.
-2. **°F verbatim:** values are `round(temp, 1)` of what the caller passed; the module never converts units. A Celsius install stores °F (the list is normalised at `_get_hourly_forecast_data()`).
-3. **Real hours only:** entries flagged `synthetic` are filtered out by `_record_forecast_archive()`; no synthetic day, cosine curve or placeholder is ever stored, and a gap hour is `null`, never invented.
+2. **°F verbatim:** values are `round(temp, 1)` of what the caller passed; the module never converts units. A Celsius install stores °F (the list is normalised at `WeatherLive._fetch_hourly()`).
+3. **Real hours only:** entries flagged `synthetic` are filtered out by `WeatherLive._record_archive()`; no synthetic day, cosine curve or placeholder is ever stored, and a gap hour is `null`, never invented.
 4. **One snapshot per local clock hour:** the latest issue in the hour wins when its content differs; an unchanged refetch keeps the earlier issue time. Replacement is checked against the most recent stored snapshot (issue times arrive in order). Equality uses aware datetimes so a DST fall-back repeat hour stays distinct from its first occurrence.
 5. **Horizon `[floor_hour(issued), +72 h)`:** lead 0 is the hour containing the issue time; earlier hours are history and dropped; at most 72 hourly points (exclusive upper bound).
 6. **Atomic write isolation:** the original file is untouched until `os.replace()` succeeds; `save()` serialises a `list()` copy so the executor thread never iterates the list the event loop appends to.
-7. **Never breaks a cycle:** no public method raises, and `_refresh_hourly_forecast()` additionally wraps `_record_forecast_archive()` in try/except (WARNING). The forecast is installed on the coordinator and engine *before* the archive runs.
+7. **Never breaks a cycle:** no public method raises, and `WeatherLive.async_refresh_hourly()` additionally wraps `WeatherLive._record_archive()` in try/except (WARNING). The forecast is installed on the coordinator and engine *before* the archive runs.
 
 ## Record Rules
 
@@ -70,7 +70,7 @@ The coordinator then saves only when `record()` returned `True`: `await self._ex
 
 ## Outage Behavior
 
-During a weather outage `_get_hourly_forecast_data()` returns nothing and `_refresh_hourly_forecast()` reuses the kept forecast (Issue #1337). That branch never calls the archive: re-recording kept data under a new issue time would stamp stale forecasts as fresh and corrupt lead-time error scoring. The archive therefore has a gap for the outage, and no synthetic day is ever added. On recovery the next successful fetch records normally. See [Forecast Pipeline - Kept forecast](forecast-pipeline-spec.md#kept-forecast-issue-1337).
+During a weather outage `WeatherLive._fetch_hourly()` returns nothing and `WeatherLive.async_refresh_hourly()` reuses the kept forecast (Issue #1337). That branch never calls the archive: re-recording kept data under a new issue time would stamp stale forecasts as fresh and corrupt lead-time error scoring. The archive therefore has a gap for the outage, and no synthetic day is ever added. On recovery the next successful fetch records normally. See [Forecast Pipeline - Kept forecast](forecast-pipeline-spec.md#kept-forecast-issue-1337).
 
 ## On-Disk Schema
 
@@ -115,7 +115,7 @@ Decoded read shape (see below): `{"issued": "2026-11-06T14:05-07:00", "source": 
 | `store_json.dumps` raises | ERROR, return; no `.tmp`, file unchanged | `None` |
 | `OSError` on tempfile write or `os.replace` | ERROR, `.tmp` unlinked, file unchanged | `None` |
 | Exception inside `record()` | WARNING with traceback | `False` |
-| Exception in `_record_forecast_archive()` (incl. executor save failure) | WARNING in `_refresh_hourly_forecast()` | Cycle continues; forecast already installed |
+| Exception in `WeatherLive._record_archive()` (incl. executor save failure) | WARNING in `WeatherLive.async_refresh_hourly()` | Cycle continues; forecast already installed |
 | Exception inside `get_snapshots()` | WARNING | `[]` |
 
 ## R1 Consumer Contract
@@ -143,6 +143,6 @@ Decoded read shape (see below): `{"issued": "2026-11-06T14:05-07:00", "source": 
 - [`ForecastArchive._maybe_prune`](../custom_components/climate_advisor/forecast_archive.py#L282) - hourly-gated retention
 - [`ForecastArchive.get_snapshots`](../custom_components/climate_advisor/forecast_archive.py#L323) / [`get_snapshots_raw`](../custom_components/climate_advisor/forecast_archive.py#L335) / [`_select`](../custom_components/climate_advisor/forecast_archive.py#L348) / [`_time_sorted_snapshots`](../custom_components/climate_advisor/forecast_archive.py#L367) / [`decode_snapshot`](../custom_components/climate_advisor/forecast_archive.py#L92) - R1 read path
 - [`const.py`](../custom_components/climate_advisor/const.py) - `FORECAST_ARCHIVE_FILE`, `_HORIZON_HOURS`, `_MAX_DAYS`
-- [`ClimateAdvisorCoordinator._refresh_hourly_forecast`](../custom_components/climate_advisor/coordinator.py#L5536) - single choke point
-- [`ClimateAdvisorCoordinator._record_forecast_archive`](../custom_components/climate_advisor/coordinator.py#L5564) - filter synthetic, parse, record, save via executor
+- [`WeatherLive.async_refresh_hourly`](../custom_components/climate_advisor/weather_live.py#L580) - single choke point
+- [`WeatherLive._record_archive`](../custom_components/climate_advisor/weather_live.py#L701) - filter synthetic, parse, record, save via executor
 - `tests/test_forecast_archive.py` - unit and coordinator-wiring tests; `tests/test_executor_offload.py` (`_BLOCKING_METHODS`)

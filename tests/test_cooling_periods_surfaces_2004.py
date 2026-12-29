@@ -246,7 +246,7 @@ def test_the_running_house_plans_the_fan_by_the_live_temperatures(monkeypatch, u
 
     def spy(self, label, now, armed):
         coord = self._session.coordinator
-        snap = coord._timeline_snapshot(coord._current_classification)
+        snap = coord.timeline._snapshot(coord._current_classification)
         segment = build_segments(snap, now + timedelta(hours=2))[0]
         if not segment.asleep:
             planned, limit = _segment_band(snap, segment)

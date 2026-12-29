@@ -174,7 +174,7 @@ def _tomorrow_plan(coord):
     coord._tomorrow_classification_plan = functools.partial(
         ClimateAdvisorCoordinator._tomorrow_classification_plan, coord
     )
-    coord._surface_timeline = lambda: None
+    coord.timeline.shown = lambda: None
     return ClimateAdvisorCoordinator.tomorrow_plan.fget(coord)
 
 

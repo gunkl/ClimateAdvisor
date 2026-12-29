@@ -1,4 +1,4 @@
-"""Tests for weather bias application in coordinator._get_forecast() (Phase 5G)."""
+"""Tests for weather bias application in coordinator.weather.async_snapshot() (Phase 5G)."""
 
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ def _make_complete_record(
 class TestWeatherBiasApplicationLogic:
     """Tests for the weather bias application logic.
 
-    These tests validate the guard conditions from coordinator._get_forecast():
+    These tests validate the guard conditions from coordinator.weather.async_snapshot():
     - confidence == "none" → no correction
     - abs(bias) < MIN_WEATHER_BIAS_APPLY_F → no correction
     - abs(bias) > MAX_WEATHER_BIAS_APPLY_F → clamped

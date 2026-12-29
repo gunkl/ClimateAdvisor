@@ -319,13 +319,14 @@ class _Chart:
 
 def _coordinator(*, gate: bool = True, validation=True, snap_now: datetime = NOW, fan_mode: str = "whole_house_fan"):
     c = object.__new__(ClimateAdvisorCoordinator)
+    c.hass = None
     snap = make_snapshot("mild", now=snap_now, fan_mode=fan_mode, thermal_model=None)
     latch = TimelineLatch()
     latch.update(snap)
-    c._timeline_latch = latch
-    c._timeline_last = {"at": snap_now.isoformat()}
-    c._timeline_night = None
-    c._timeline_night_failed_logged = False
+    c.timeline.latch = latch
+    c.timeline.last_run = {"at": snap_now.isoformat()}
+    c.timeline._night = None
+    c.timeline._night_failed_logged = False
     model = make_model()
     c.v4.store = SimpleNamespace(
         v4_model=p4.to_dict(model),
@@ -361,65 +362,65 @@ def _coordinator(*, gate: bool = True, validation=True, snap_now: datetime = NOW
 
 def test_the_evening_adds_the_night_strategy_and_its_steps_to_the_timeline() -> None:
     c, snap = _coordinator(gate=True)
-    before = c._timeline_latch.timeline
-    c._timeline_night_apply(snap, True)
-    after = c._timeline_latch.timeline
+    before = c.timeline.latch.timeline
+    c.timeline._apply_night(snap, True)
+    after = c.timeline.latch.timeline
     night = [s for s in after.steps if s.kind == StepKind.NIGHT_STRATEGY]
     assert len(night) == 1 and night[0].actor == Actor.CA
     assert night[0].meta["show_numbers"] is True
     assert night[0].text and "nothing for you to do" in night[0].text or "bedroom plan" in night[0].text
-    assert c._timeline_night["strategy"] is not None and c._timeline_night["reason"] == "ok"
+    assert c.timeline._night["strategy"] is not None and c.timeline._night["reason"] == "ok"
     assert len(after.steps) > len(before.steps)
     # re-applying (the next cycle) is idempotent and never duplicates a step
-    c._timeline_night_apply(snap, False)
-    again = c._timeline_latch.timeline
+    c.timeline._apply_night(snap, False)
+    again = c.timeline.latch.timeline
     assert [(s.ts, s.kind, s.reason) for s in again.steps] == [(s.ts, s.kind, s.reason) for s in after.steps]
 
 
 def test_with_v4_off_there_is_no_night_plan_and_the_reason_says_so() -> None:
     c, snap = _coordinator(gate=False)
-    c._timeline_night_apply(snap, True)
-    assert c._timeline_night["strategy"] is None and c._timeline_night["reason"] == "v4_off"
-    assert not [s for s in c._timeline_latch.timeline.steps if s.kind == StepKind.NIGHT_STRATEGY]
-    c._surface_timeline = lambda: None
-    assert c.night_strategy_payload() == (None, "v4_off")
+    c.timeline._apply_night(snap, True)
+    assert c.timeline._night["strategy"] is None and c.timeline._night["reason"] == "v4_off"
+    assert not [s for s in c.timeline.latch.timeline.steps if s.kind == StepKind.NIGHT_STRATEGY]
+    c.timeline.shown = lambda: None
+    assert c.timeline.night_payload() == (None, "v4_off")
 
 
 def test_v4_as_the_comparison_engine_still_plans_the_night_without_any_gate() -> None:
     c, snap = _coordinator(gate=False)
     c.config.update({"primary_engine": "v3", "shadow_engine": "v4"})
-    c._timeline_night_apply(snap, True)
-    step = next(s for s in c._timeline_latch.timeline.steps if s.kind == StepKind.NIGHT_STRATEGY)
+    c.timeline._apply_night(snap, True)
+    step = next(s for s in c.timeline.latch.timeline.steps if s.kind == StepKind.NIGHT_STRATEGY)
     assert step.meta["show_numbers"] is True
 
 
 def test_the_night_steps_survive_the_latchs_next_update_without_duplicates() -> None:
     c, snap = _coordinator(gate=True)
-    c._timeline_night_apply(snap, True)
-    first = [s for s in c._timeline_latch.timeline.steps if s.kind == StepKind.NIGHT_STRATEGY]
-    out = c._timeline_latch.update(make_snapshot("mild", now=NOW + timedelta(minutes=30)))
-    c._timeline_night_apply(make_snapshot("mild", now=NOW + timedelta(minutes=30)), out.regenerated)
-    night = [s for s in c._timeline_latch.timeline.steps if s.kind == StepKind.NIGHT_STRATEGY]
+    c.timeline._apply_night(snap, True)
+    first = [s for s in c.timeline.latch.timeline.steps if s.kind == StepKind.NIGHT_STRATEGY]
+    out = c.timeline.latch.update(make_snapshot("mild", now=NOW + timedelta(minutes=30)))
+    c.timeline._apply_night(make_snapshot("mild", now=NOW + timedelta(minutes=30)), out.regenerated)
+    night = [s for s in c.timeline.latch.timeline.steps if s.kind == StepKind.NIGHT_STRATEGY]
     assert len(first) == 1 and len(night) == 1
-    keys = [(s.ts, s.kind, s.reason) for s in c._timeline_latch.timeline.steps]
+    keys = [(s.ts, s.kind, s.reason) for s in c.timeline.latch.timeline.steps]
     assert len(keys) == len(set(keys))
 
 
 def test_no_night_plan_in_the_daytime_or_without_a_model() -> None:
     c, snap = _coordinator(gate=True, snap_now=datetime(2026, 11, 6, 12, 0, tzinfo=TZ))
-    c._timeline_night_apply(snap, True)
-    assert c._timeline_night["strategy"] is None and c._timeline_night["reason"] == "no_night_in_view"
-    assert not [s for s in c._timeline_latch.timeline.steps if s.kind == StepKind.NIGHT_STRATEGY]
+    c.timeline._apply_night(snap, True)
+    assert c.timeline._night["strategy"] is None and c.timeline._night["reason"] == "no_night_in_view"
+    assert not [s for s in c.timeline.latch.timeline.steps if s.kind == StepKind.NIGHT_STRATEGY]
     c, snap = _coordinator(gate=True)
     c.v4.store.v4_model = None
-    c._timeline_night_apply(snap, True)
-    assert c._timeline_night["strategy"] is None and c._timeline_night["reason"] == "no_model"
+    c.timeline._apply_night(snap, True)
+    assert c.timeline._night["strategy"] is None and c.timeline._night["reason"] == "no_model"
 
 
 def test_a_missing_validation_offers_no_fan_option_and_no_figures_confidence() -> None:
     c, snap = _coordinator(gate=True, validation=False)
-    c._timeline_night_apply(snap, True)
-    strat = c._timeline_night["strategy"]
+    c.timeline._apply_night(snap, True)
+    strat = c.timeline._night["strategy"]
     assert strat is not None
     assert {o.key for o in strat.options} == {ns.OPT_CLOSED}  # nothing validated yet: only the baseline
     assert strat.show_numbers is False  # no evidence hours either: the baseline is low confidence
@@ -428,18 +429,18 @@ def test_a_missing_validation_offers_no_fan_option_and_no_figures_confidence() -
 def test_the_planning_failure_never_costs_the_timeline() -> None:
     c, snap = _coordinator(gate=True)
     c.v4.last_future = {"corrected": "not a list", "predictions": 3}
-    n_before = len(c._timeline_latch.timeline.steps)
-    c._timeline_night_apply(snap, True)  # swallowed, logged
-    assert len(c._timeline_latch.timeline.steps) == n_before
+    n_before = len(c.timeline.latch.timeline.steps)
+    c.timeline._apply_night(snap, True)  # swallowed, logged
+    assert len(c.timeline.latch.timeline.steps) == n_before
 
 
 def test_the_payload_reads_the_cache_and_answers_not_ready_before_a_night_is_in_view() -> None:
     c, snap = _coordinator(gate=True)
-    c._surface_timeline = lambda: None
-    body, reason = c.night_strategy_payload()
+    c.timeline.shown = lambda: None
+    body, reason = c.timeline.night_payload()
     assert body is None and reason == "not_ready"
-    c._timeline_night_apply(snap, True)
-    body, reason = c.night_strategy_payload()
+    c.timeline._apply_night(snap, True)
+    body, reason = c.timeline.night_payload()
     assert reason == "ok" and body["unit"] == "fahrenheit" and body["recommended"] and body["source_model"] == "v4"
     assert body["show_numbers"] is True  # no accuracy gate: the bedroom model's own confidence decides
 
@@ -459,7 +460,7 @@ def _request(coordinators: dict, query: dict | None = None):
 def _coord(result):
     c = MagicMock()
     c.zone_label = "Zone"
-    c.night_strategy_payload.return_value = result
+    c.timeline.night_payload.return_value = result
     return c
 
 
@@ -490,9 +491,9 @@ def test_the_endpoint_answers_200_503_and_400(monkeypatch: pytest.MonkeyPatch) -
     assert resp.status == 503
     a, b = _coord((payload, "ok")), _coord((payload, "ok"))
     resp = asyncio.run(ClimateAdvisorNightStrategyView().get(_request({"zoneA": a, "zoneB": b})))
-    assert resp.status == 400 and not a.night_strategy_payload.called  # several zones, no zone: never the wrong house
+    assert resp.status == 400 and not a.timeline.night_payload.called  # several zones, no zone: never the wrong house
     resp = asyncio.run(ClimateAdvisorNightStrategyView().get(_request({"zoneA": a, "zoneB": b}, {"zone": "zoneB"})))
-    assert resp.status == 200 and b.night_strategy_payload.called and not a.night_strategy_payload.called
+    assert resp.status == 200 and b.timeline.night_payload.called and not a.timeline.night_payload.called
 
 
 # ------------------------------------------------------------------------------------ nightly replay (task 2)
@@ -552,17 +553,23 @@ def test_the_model_file_round_trips_the_night_validation_and_old_files_read_as_n
 
 
 def test_night_wiring_is_advisory_only() -> None:
-    """The coordinator's night methods read v4 state and write only the night cache; they command nothing."""
+    """The timeline part's night methods read v4 state and write only the night cache; they command nothing."""
     import ast
 
     src = (
-        Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "coordinator.py"
+        Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "timeline_live.py"
     ).read_text()
-    cls = next(
-        n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.ClassDef) and n.name == "ClimateAdvisorCoordinator"
-    )
-    names = {"_timeline_night_apply", "_timeline_night_plan", "night_strategy_payload"}
-    forbidden = {"async_call", "services", "set_hvac_mode", "set_temperature", "_emit_event", "_emit_incident"}
+    cls = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.ClassDef) and n.name == "TimelineLive")
+    names = {"_apply_night", "_plan_night", "night_payload"}
+    forbidden = {
+        "async_call",
+        "services",
+        "set_hvac_mode",
+        "set_temperature",
+        "emit_event",
+        "_emit_event",
+        "_emit_incident",
+    }
     found = set()
     for fn in cls.body:
         if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef) and fn.name in names:
@@ -570,28 +577,28 @@ def test_night_wiring_is_advisory_only() -> None:
             for node in ast.walk(fn):
                 if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store):
                     assert isinstance(node.value, ast.Name) and node.value.id == "self"
-                    assert node.attr.startswith("_timeline_night"), f"{fn.name} writes self.{node.attr}"
+                    assert node.attr.startswith("_night"), f"{fn.name} writes self.{node.attr}"
                 if isinstance(node, ast.Attribute):
                     assert node.attr not in forbidden, f"{fn.name} reaches {node.attr}"
     assert found == names
     # Issue #1544: it reads no engine member at all -- the served families come from the timeline snapshot
     # (coordinator.zone_service()); it used to read the engine's thermostat capability getter
     for fn in cls.body:
-        if isinstance(fn, ast.FunctionDef) and fn.name == "_timeline_night_plan":
+        if isinstance(fn, ast.FunctionDef) and fn.name == "_plan_night":
             engine_attrs = {
                 n.attr
                 for n in ast.walk(fn)
                 if isinstance(n, ast.Attribute)
                 and isinstance(n.value, ast.Attribute)
-                and n.value.attr == "automation_engine"
+                and n.value.attr in {"automation_engine", "engine"}
             }
             assert engine_attrs == set()
 
 
 def test_the_night_methods_are_in_the_timeline_shadow_guard_list() -> None:
-    """Pin: the timeline structural test also guards the new methods (they write only ``_timeline*`` state)."""
+    """Pin: the timeline structural test also guards the new methods (they write only the part's own state)."""
     text = (Path(__file__).resolve().parent / "test_operation_timeline_structural.py").read_text()
-    assert "_timeline_night_apply" in text and "_timeline_night_plan" in text
+    assert '"_apply_night"' in text and '"_plan_night"' in text
 
 
 def test_the_replay_settles_the_hidden_mass_before_each_night() -> None:

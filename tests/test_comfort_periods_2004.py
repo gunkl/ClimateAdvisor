@@ -405,10 +405,10 @@ SAVED_READS = {
     "coordinator.py:async_restore_state": "the day type again, after a restart",
     "coordinator.py:_compute_and_cache_nat_vent_plan": "the base temperatures; each hour reads its own",
     "coordinator.py:_tick_bedtime_windows_notice": "only the fallback for an unset sleep temperature",
-    "coordinator.py:_timeline_snapshot": "the fallback cooling limit; the plan reads comfort_cool_at and band_at",
     "coordinator.py:_walk_forward_regime": "the base the hourly ceiling is counted from; each hour reads its own",
     "coordinator.py:get_chart_data": "the day-level window forecast",
     "scheduler.py:schedule_limit_warnings": "a warning about the saved settings",
+    "timeline_live.py:_snapshot": "the fallback cooling limit; the plan reads comfort_cool_at and band_at",
 }
 
 

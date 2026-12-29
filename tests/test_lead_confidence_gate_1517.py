@@ -227,7 +227,7 @@ class TestCoordinatorPassesTheDecisionsConfidence:
             "confidence_k_passive": "low",
         }
         stub._thermal_model = {}
-        stub._hourly_forecast_temps = []
+        stub.weather.hourly = []
         stub.config = {"comfort_cool": 76, "comfort_heat": 68}
         stub._stabilize_nat_vent_cutoff_reason = lambda plan: plan
         with (

@@ -450,7 +450,7 @@ class TestReviewFixes:
                 config=engine.config,
                 control_predicted_indoor=lambda: [("t", 76.0)],
                 _any_sensor_open=lambda: True,
-                _hourly_forecast_temps=[],
+                weather=SimpleNamespace(hourly=[]),
             )
             calls: list = []
             with (

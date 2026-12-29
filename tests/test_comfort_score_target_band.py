@@ -52,7 +52,7 @@ def _refresh_minutes(start: datetime, indoor: float, *, hourly: bool = True, **c
         if hourly
         else []
     )
-    coord._get_hourly_forecast_data = AsyncMock(return_value=hourly_rows)
+    coord.weather._fetch_hourly = AsyncMock(return_value=hourly_rows)
     coord._last_violation_check = None  # first check of the day counts a full 30 min
     before = coord._today_record.comfort_violations_minutes if coord._today_record else 0.0
     with scheduler.installed():

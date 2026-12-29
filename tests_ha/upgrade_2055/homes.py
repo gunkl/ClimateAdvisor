@@ -204,9 +204,15 @@ def without_record_keeping() -> Any:
         model = (V4Live, "shadow_cycle")
     else:
         model = (Coordinator, "_v4_shadow_cycle")
+    if hasattr(Coordinator, "timeline"):
+        from custom_components.climate_advisor.timeline_live import TimelineLive
+
+        plan = (TimelineLive, "run")
+    else:
+        plan = (Coordinator, "_timeline_shadow_run")
     with (
         patch.object(Coordinator, "async_update_listeners", lambda _self: None),
-        patch.object(Coordinator, "_timeline_shadow_run", lambda _self, _trigger: None),
+        patch.object(*plan, lambda _self, _trigger: None),
         patch.object(Coordinator, "_async_save_state", _nothing),
         patch.object(ChartStateLog, "save", lambda _self: None),
         patch.object(LearningEngine, "save_state", lambda _self: None),

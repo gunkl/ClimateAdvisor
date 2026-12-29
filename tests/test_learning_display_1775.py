@@ -221,12 +221,12 @@ def _end_of_day_coord(log, day="2026-04-05", runtime=45.0):
     coord._last_violation_check = None
     coord._outdoor_temp_history = []
     coord._indoor_temp_history = []
-    coord._hourly_forecast_temps = []
+    coord.weather.hourly = []
     coord._rejection_log = log
     coord._structural_watchdog_warned = False
     coord._emit_event = MagicMock()
     coord._executor_job = AsyncMock()
-    coord._refresh_hourly_forecast = AsyncMock()
+    coord.weather.async_refresh_hourly = AsyncMock()
     coord._async_save_state = AsyncMock()
     coord.cycles = CycleRecordingLive(coord)
     coord._async_end_of_day = types.MethodType(cls._async_end_of_day, coord)

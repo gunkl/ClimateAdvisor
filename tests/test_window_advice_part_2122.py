@@ -40,7 +40,7 @@ def zone() -> SimpleNamespace:
         _current_classification=SimpleNamespace(tomorrow_low=50.0, today_low=52.0, windows_recommended=True),
         _occupancy_mode="home",
         _startup_coalesce_active=False,
-        _hourly_forecast_temps=[],
+        weather=SimpleNamespace(hourly=[], points=list),
         control_predicted_indoor=lambda: [{"ts": NOW.isoformat(), "temp": 76.0}],
         _any_sensor_open=lambda: True,
         _any_sensor_open_and_settled=lambda: True,

@@ -23,7 +23,7 @@ coordinator session; this module never re-derives a band.
 * cards / fans ........... ``_compute_automation_status`` / ``_compute_next_automation_action`` /
   ``fan.status`` / ``fan.whf_status`` / ``fan.hvac_status`` must answer, and the
   fan cards must agree with the physical fan
-* chart strips (#1436) ... the chart's future activity strips (the real ``timeline_payload()["strips"]``) and the real
+* chart strips (#1436) ... the chart's future activity strips (the real ``timeline.payload()["strips"]``) and the real
   ``get_chart_data()["predicted_activity"]`` must follow the PLAN's window periods, sessions, runs and holds
   (``strip_check``); this surface's reference is the operation timeline, not the armed band
 
@@ -836,8 +836,8 @@ class SurfaceProbe(PromiseProbe):
         s = self._session
         coord = s.coordinator
         try:
-            tl = coord._surface_timeline() if hasattr(coord, "_surface_timeline") else None
-        except Exception:  # noqa: BLE001 - _surface_timeline never raises; belt and braces
+            tl = coord.timeline.shown() if hasattr(coord, "timeline") else None
+        except Exception:  # noqa: BLE001 - timeline.shown never raises; belt and braces
             tl = None
         if tl is None:
             return

@@ -610,7 +610,7 @@ def operations_msgs(tl: Timeline, now: datetime, *, until: datetime | None = Non
 
 
 def operations_lines(tl: Timeline, now: datetime, *, until: datetime | None = None, lang: str = "en") -> list[str]:
-    """``operations_msgs`` as bulleted text lines in ``lang`` (the coordinator's ``timeline_operations_lines``)."""
+    """``operations_msgs`` as bulleted text lines in ``lang`` (``TimelineLive.operations_lines``)."""
     return [f"  • {render_msg(m, lang)}" for m in operations_msgs(tl, now, until=until)]
 
 

@@ -70,7 +70,7 @@ class TestExecutorPathIsReadOnly:
         c.automation_engine = engine
         c._current_classification = None
         c._occupancy_mode = "home"
-        c._hourly_forecast_temps = []
+        c.weather.hourly = []
         c.tou.bank_window = lambda: None
         c._occupancy_restore_held_cache = cached
         c._build_target_band_for = types.MethodType(cls._build_target_band_for, c)

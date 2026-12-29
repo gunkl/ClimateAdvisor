@@ -155,7 +155,7 @@ def _ready(coord, scheduler, primary: str = "v4", model: dict | None = None, *, 
     now = scheduler.now()
     coord.config["primary_engine"] = primary
     coord.config["shadow_engine"] = shadow
-    coord._hourly_forecast_temps = _hourly(now, base=55.0)
+    coord.weather.hourly = _hourly(now, base=55.0)
     coord._target_band_schedule = _bands(now)
     coord.v4.store.v4_model = model
 
@@ -324,7 +324,7 @@ def test_without_a_forecast_the_decisions_get_no_curve_rather_than_a_guess() -> 
     coord, _hass, scheduler = _build()
     model = v4_model_from_spec({"confidence": "ok", "primary": coord.config["climate_entity"]})
     _ready(coord, scheduler, "v4", model)
-    coord._hourly_forecast_temps = []
+    coord.weather.hourly = []
     coord._control_cyclers.pop("v4", None)  # no pre-decision run of its own this cycle
     _refresh(coord, scheduler)
     assert coord._control_path == []

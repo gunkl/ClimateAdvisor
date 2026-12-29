@@ -1,7 +1,7 @@
 """Tests for outdoor-temperature interpolation (Issue #511).
 
 _parse_forecast_entries() is the shared field-extraction helper used by
-_extract_current_hour_forecast_temp, _build_future_forecast_outdoor, and the
+current_hour_temp, _build_future_forecast_outdoor, and the
 new _interpolate_hourly_outdoor_temp. _interpolate_hourly_outdoor_temp()
 estimates current outdoor temp by linearly interpolating between the two
 hourly-forecast entries bracketing `now`, instead of nearest-neighbor-picking
@@ -155,7 +155,7 @@ class TestInterpolateHourlyOutdoorTemp:
         assert method in ("interpolated", "edge-nearest")
 
     def test_naive_now_treated_as_utc(self):
-        """A naive `now` (no tzinfo) is treated as UTC, matching _extract_current_hour_forecast_temp."""
+        """A naive `now` (no tzinfo) is treated as UTC, matching current_hour_temp."""
         now = datetime(2026, 5, 11, 13, 30, 0)  # naive
         entries = [
             _entry(datetime(2026, 5, 11, 13, 0, 0, tzinfo=UTC), 70.0),

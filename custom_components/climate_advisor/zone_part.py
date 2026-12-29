@@ -45,6 +45,7 @@ if TYPE_CHECKING:
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
     from .source_learning_live import SourceLearningLive
+    from .weather_live import WeatherLive
     from .whf_safety_live import WhfSafetyLive
     from .zone_capability import ZoneService
 
@@ -131,8 +132,12 @@ class ZoneHost:
         """The main sensor's own reading, never the bedroom sensor's."""
         return self._c._get_indoor_temp_with_provenance().primary_value
 
+    @property
+    def weather(self) -> WeatherLive:
+        return self._c.weather
+
     def outdoor_at(self, when: datetime) -> float | None:
-        return self._c._outdoor_forecast_at(when)
+        return self._c.weather.outdoor_at(when)
 
     @property
     def outdoor_temp(self) -> float | None:
@@ -194,14 +199,13 @@ class ZoneHost:
         """The coming hours' outdoor temperatures; the day's high and low stand in without an hourly forecast."""
         from .coordinator import _build_future_forecast_outdoor
 
-        return _build_future_forecast_outdoor(self._c._hourly_forecast_temps, classification)
+        return _build_future_forecast_outdoor(self.weather.hourly, classification)
 
     def forecast_temps(self, start: datetime, end: datetime) -> list[float]:
         """The hourly forecast's outdoor temperatures from ``start`` to ``end``, both included."""
-        from .coordinator import _aware_le, _parse_forecast_entries
+        from .coordinator import _aware_le
 
-        entries = _parse_forecast_entries(getattr(self._c, "_hourly_forecast_temps", None))
-        return [t for d, t in entries if _aware_le(start, d) and _aware_le(d, end)]
+        return [t for d, t in self.weather.points() if _aware_le(start, d) and _aware_le(d, end)]
 
     def check_planned_window_end(self) -> None:
         """The planned window time may have ended: a window left open then pauses the thermostat."""
@@ -383,7 +387,9 @@ class ZoneHost:
 
     @property
     def forecast_archive(self) -> ForecastArchive:
-        return self._c._forecast_archive
+        archive = self._c.weather.archive
+        assert archive is not None  # narrowing: a fit only runs in a zone with files
+        return archive
 
     def fit_node_inputs(self) -> dict[str, Any]:
         """Which sensors a fit reads and how the history's rows map onto them."""

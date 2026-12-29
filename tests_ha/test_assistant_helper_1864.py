@@ -110,7 +110,7 @@ async def test_check_setup_reports_a_missing_entity_and_the_no_forecast_notice(m
     hass.config_entries.async_update_entry(entry, data={**entry.data, "home_toggle_entity": "input_boolean.gone"})
     house.weather._attr_supported_features = WeatherEntityFeature(0)
     house.weather.async_write_ha_state()
-    await house.coordinator._get_forecast()
+    await house.coordinator.weather.async_snapshot()
     (zone,) = (await _call(hass, tools[CHECK], zone=entry.title)).data["zones"]
     assert zone["ok"] is False
     by_kind = {(p["kind"], p.get("setting") or p.get("notice")): p for p in zone["problems"]}
@@ -213,7 +213,7 @@ async def test_no_forecast_fix_step_shows_the_setting_and_saves_it_like_the_opti
     await hass.data[DATA_COMPONENT].async_add_entities([bare("weather.bare"), other("weather.other")])
     house.weather._attr_supported_features = WeatherEntityFeature(0)
     house.weather.async_write_ha_state()
-    await house.coordinator._get_forecast()
+    await house.coordinator.weather.async_snapshot()
     issue_id = f"weather_no_forecast_{entry.entry_id}"
     registry = ir.async_get(hass)
     assert registry.async_get_issue(CA_DOMAIN, issue_id).is_fixable is True

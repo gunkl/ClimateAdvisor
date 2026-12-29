@@ -941,7 +941,7 @@ class TestLiveInstanceReproduction:
             hour_of_day = (15 + h) % 24
             return 68.0 + 8.0 * math.cos(2 * math.pi * (hour_of_day - 15) / 24)
 
-        coord._hourly_forecast_temps = [
+        coord.weather.hourly = [
             {"datetime": (_now_dt + timedelta(hours=h)).isoformat(), "temperature": round(_outdoor_at(h), 1)}
             for h in range(0, 30)
         ]

@@ -164,7 +164,7 @@ def test_the_coordinator_hands_the_plan_every_later_day_and_the_outlook_forecast
     now = scheduler.now()
     coord._current_classification = _mild_day()  # tomorrow's plan comes from the live classification
     with scheduler.installed():
-        snap = coord._timeline_snapshot(_mild_day())
+        snap = coord.timeline._snapshot(_mild_day())
     dates = [d["date"] for d in snap.plan_days]
     assert dates == [now.date() + timedelta(days=k) for k in range(7)]  # today, tomorrow, then today + 2..6
     later = coord._later_day_plans(now)

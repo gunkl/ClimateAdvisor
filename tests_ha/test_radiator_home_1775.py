@@ -699,7 +699,7 @@ async def test_the_emitter_primary_lowers_the_heating_setpoint_before_bedtime(ra
             stepper,
             indoor=indoor,
             comfort_floor=70.0,
-            outdoor_at=coord._outdoor_forecast_at,
+            outdoor_at=coord.weather.outdoor_at,
             now=when,
             minutes_to_drop=(_BEDTIME - when).total_seconds() / 60.0,
         )

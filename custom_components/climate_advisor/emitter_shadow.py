@@ -92,7 +92,7 @@ def fit_job_payload(
             snapshots_fn, raw_snapshots_fn, v4_shadow.fit_snapshot_window(now, train_days), "emitter fit"
         ),
         "tz": v4_shadow.encode_tz(tz, now),
-        "home": real_sun.encode_home(),
+        "home": real_sun.encode_home(entries),
         "now": now.isoformat(),
         "heating_system": heating_system,
         "primary_aliases": list(primary_aliases),

@@ -515,13 +515,14 @@ def nightly_job_payload(
     ``raw_snapshots_fn`` ships the snapshots compact for the worker to decode and ``chart_window_fn`` finds the chart
     rows by bisection (``v4_shadow.snapshot_payload`` / ``window_chart_rows``; Issue #1730): the same job result."""
     horizon_days = nightly_horizon_days(train_days, nights)
+    rows = v4_shadow.window_chart_rows(chart_entries, now, horizon_days, chart_window_fn)
     return {
-        "chart_entries": v4_shadow.window_chart_rows(chart_entries, now, horizon_days, chart_window_fn),
+        "chart_entries": rows,
         **v4_shadow.snapshot_payload(
             snapshots_fn, raw_snapshots_fn, nightly_snapshot_window(now, horizon_days), "night replay"
         ),
         "tz": v4_shadow.encode_tz(tz, now),
-        "home": real_sun.encode_home(),
+        "home": real_sun.encode_home(rows),
         "now": now.isoformat(),
         "primary": primary,
         "sensors": list(sensors),

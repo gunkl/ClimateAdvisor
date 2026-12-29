@@ -9,7 +9,10 @@ How it fits the models: a model's sun term is ``s * sun(t - phase)``, with the s
 location known that hour is a ``SunHour``: still the clock hour (a float), carrying the sunlight of the hours before it,
 so the lag can be looked up. A plain float gives the old fixed curve.
 
-Every nightly fit learns the home with both suns and keeps the one that describes it better (``fit_best``). Which sun a
+Clouds: a home may name a sensor that lists the coming hours of sunlight (``sunlight_forecast.py``). Each hour's value
+is kept as its share of a clear sky (``set_sunlight``); a third sun, the forecast one, is the real sun times that share.
+
+Every nightly fit learns the home with each sun and keeps the one that describes it best (``fit_best``). Which sun a
 stored model uses is recorded with its fit (``fit["sun"]``) and every step obeys it (``for_model``), so an update never
 pairs old learned values with a new curve.
 
@@ -29,6 +32,9 @@ from typing import Any
 #: ``fit[SUN_KEY]`` of a model learned with the real sun; absent = the fixed curve.
 SUN_KEY = "sun"
 SUN_REAL = "real"
+SUN_FORECAST = "forecast"
+#: ``fit[SHARE_KEY]`` of a model learned with the sunlight forecast: the usual share of a clear sky, for hours without.
+SHARE_KEY = "sun_share"
 #: The longest lag a model can learn (the upper bound of ``phase``), and the spacing of the sunlight carried for it.
 MAX_LAG_H = 5
 _LAG_STEPS_PER_H = 4
@@ -38,8 +44,19 @@ _LAG_POINTS = MAX_LAG_H * _LAG_STEPS_PER_H + 1
 FAINT_SUN = 0.02
 #: Fewer sunny 15-minute steps than this in the history teach nothing about the sun (about a day's worth).
 MIN_SUNNY_STEPS = 40
+#: The sunlight forecast is tried once this many sunny 15-minute steps have a value (about a week).
+MIN_FORECAST_STEPS = 200
+#: Sunlight (W/m2) on level ground with ``clear_sky`` 1.0, and the lowest sun whose cloudiness can be told.
+_CLEAR_W = 1000.0
+_LOW_SUN = 0.15
+_SOURCE_GONE_H = 48
+_JOB = "job"
 
 _home: tuple[float, float] | None = None
+#: Per zone that has a source: the hour (epoch / 3600) -> its share of a clear sky. ``_shares`` is all of them together
+#: (the zones of one home share the sky).
+_by_owner: dict[str, dict[int, float]] = {}
+_shares: dict[int, float] = {}
 
 
 # ------------------------------------------------------------------------------------------------- the home's location
@@ -61,17 +78,97 @@ def home_known() -> bool:
     return _home is not None
 
 
-def encode_home() -> list[float] | None:
-    """The location for a worker job's payload (``set_home`` takes it over there); None = unknown."""
-    return list(_home) if _home is not None else None
+def encode_home(rows: Sequence[Any] = ()) -> dict[str, Any] | None:
+    """The sun for a worker job's payload (``take_home`` takes it over there); None = no location.
+
+    ``rows``: the zone's chart rows. Their recorded sunlight goes along while the zone still has a source: the newest
+    value is less than ``_SOURCE_GONE_H`` older than the newest row."""
+    if _home is None:
+        return None
+    hours: dict[int, float] = {}
+    last = 0
+    for row in rows:
+        try:
+            last = max(last, hour := int(datetime.fromisoformat(str(row["ts"])).timestamp() // 3600))
+            if row.get("sunlight") is not None:
+                hours[hour] = float(row["sunlight"])
+        except AttributeError, KeyError, TypeError, ValueError:
+            continue
+    alive = bool(hours) and last - max(hours) < _SOURCE_GONE_H
+    return {"at": list(_home), "sunlight": [[h, v] for h, v in hours.items()] if alive else []}
 
 
 def take_home(raw: Any) -> None:
-    """The worker's side of ``encode_home``: a payload without a location means the fixed curve."""
-    if isinstance(raw, list | tuple) and len(raw) == 2:
-        set_home(raw[0], raw[1])
-    else:
+    """The worker's side of ``encode_home``: a payload without a location means the fixed curve.
+
+    Without worker processes a job runs inside Home Assistant itself: the zones' own sunlight stays, and the job's
+    recorded hours are added to it."""
+    at = raw.get("at") if isinstance(raw, Mapping) else None
+    if not isinstance(raw, Mapping) or not isinstance(at, list | tuple) or len(at) != 2:
         set_home(None, None)
+        return
+    set_home(at[0], at[1])
+    set_sunlight(_JOB, {int(h): float(v) for h, v in raw.get("sunlight") or ()})
+
+
+# ------------------------------------------------------------------------------------------------ the sunlight forecast
+def set_sunlight(owner: str, watts: Mapping[int, float]) -> None:
+    """Take over a zone's sunlight, W/m2 on level ground per hour (epoch / 3600), as shares of a clear sky.
+
+    An hour with the sun too low to tell is left out: the model then uses the home's usual share."""
+    shares: dict[int, float] = {}
+    if _home is not None:
+        for hour, value in watts.items():
+            clear = sum(_clear_sky_at(hour * 3600.0 + 450.0 + 900.0 * k, _home) for k in range(4)) / 4.0
+            if clear >= _LOW_SUN:
+                shares[hour] = min(1.2, max(0.0, value / (_CLEAR_W * clear)))
+    if shares:
+        _merge({**_by_owner, owner: shares})
+    else:
+        drop_sunlight(owner)
+
+
+def drop_sunlight(owner: str) -> None:
+    """The zone has no sunlight source (any more)."""
+    _merge({k: v for k, v in _by_owner.items() if k != owner})
+
+
+def _merge(by_owner: dict[str, dict[int, float]]) -> None:
+    # whole new dicts, so a model stepping in another thread never sees half of them; a zone's own values win
+    global _by_owner, _shares
+    merged: dict[int, float] = {}
+    for owner in sorted(by_owner, key=lambda o: o != _JOB):
+        merged.update(by_owner[owner])
+    _by_owner, _shares = by_owner, merged
+
+
+def sky_share(start: float, end: float) -> float | None:
+    """How sunny the time between two epochs is expected to be, as a share of a clear sky (None = not known)."""
+    if _home is None or not _shares:
+        return None
+    clear = seen = 0.0
+    for hour in range(int(start // 3600), int(end // 3600) + 1):
+        if hour in _shares:
+            c = _clear_sky_at(hour * 3600.0 + 1800.0, _home)
+            clear, seen = clear + c, seen + c * _shares[hour]
+    return seen / clear if clear > 0.0 else None
+
+
+def day_length(noon: datetime) -> tuple[datetime, datetime] | None:
+    """Sunrise and sunset around ``noon`` (its local date's midday) to the minute, None in a polar day or night."""
+    if _home is None:
+        return None
+    mid = noon.timestamp()
+
+    def crossing(step: int) -> datetime | None:
+        # the upper edge of the sun at the horizon, bent light included: its centre 0.833 degrees below
+        up = [elevation(mid + step * 60.0 * k, *_home) > -0.833 for k in range(0, 13 * 60)]
+        if not up[0] or all(up):
+            return None
+        return datetime.fromtimestamp(mid + step * 60.0 * up.index(False), noon.tzinfo)
+
+    rise, fall = crossing(-1), crossing(1)
+    return (rise, fall) if rise is not None and fall is not None else None
 
 
 # ---------------------------------------------------------------------------------------------------- the sun itself
@@ -122,14 +219,19 @@ class SunHour(float):
     """The local clock hour at the end of a step, carrying the sunlight of the ``MAX_LAG_H`` hours up to it
     (``light``: every 15 minutes, newest first). ``float(hour)`` drops the sunlight: the fixed curve."""
 
-    __slots__ = ("epoch", "light")
+    __slots__ = ("epoch", "light", "shares")
     epoch: float
     light: tuple[float, ...]
+    #: each point's share of a clear sky (None = not known); empty without a sunlight source
+    shares: tuple[float | None, ...]
 
-    def __new__(cls, hour: float, epoch: float, light: tuple[float, ...]) -> SunHour:
+    def __new__(
+        cls, hour: float, epoch: float, light: tuple[float, ...], shares: tuple[float | None, ...] = ()
+    ) -> SunHour:
         self = super().__new__(cls, hour)
         self.epoch = epoch
         self.light = light
+        self.shares = shares
         return self
 
 
@@ -137,12 +239,19 @@ def _light_before(epoch: float, home: tuple[float, float]) -> tuple[float, ...]:
     return tuple(_clear_sky_at(epoch - k * _LAG_STEP_S, home) for k in range(_LAG_POINTS))
 
 
+def _sun_hour(hour: float, epoch: float, home: tuple[float, float]) -> SunHour:
+    shares: tuple[float | None, ...] = ()
+    if _shares:
+        shares = tuple(_shares.get(int((epoch - k * _LAG_STEP_S) // 3600)) for k in range(_LAG_POINTS))
+    return SunHour(hour, epoch, _light_before(epoch, home), shares)
+
+
 def with_sun(hour: float, ts: datetime) -> float:
     """``hour`` (the local clock hour of ``ts``) with the real sunlight up to ``ts``; unchanged without a location."""
     if _home is None:
         return hour
     epoch = ts.timestamp()
-    return SunHour(hour, epoch, _light_before(epoch, _home))
+    return _sun_hour(hour, epoch, _home)
 
 
 def later(hour: float, hours: float) -> float:
@@ -151,7 +260,7 @@ def later(hour: float, hours: float) -> float:
     if not isinstance(hour, SunHour) or _home is None:
         return at
     epoch = hour.epoch + hours * 3600.0
-    return SunHour(at, epoch, _light_before(epoch, _home))
+    return _sun_hour(at, epoch, _home)
 
 
 def sun_term(hour: float, phase: float) -> float:
@@ -182,53 +291,90 @@ REAL_SUN: Mapping[str, str] = {SUN_KEY: SUN_REAL}
 SWITCH_GAIN = 0.02
 
 
-def learned_with_real_sun(fit: Any) -> bool:
-    return isinstance(fit, Mapping) and fit.get(SUN_KEY) == SUN_REAL
+def sun_of(fit: Any) -> str:
+    """The sun the model with this ``fit`` record was learned with: "real", "forecast", or "fixed"."""
+    name = fit.get(SUN_KEY) if isinstance(fit, Mapping) else None
+    return name if name in (SUN_REAL, SUN_FORECAST) else "fixed"
 
 
 def for_model(hour: float, fit: Any) -> float:
-    """``hour`` as the model with this ``fit`` record may read it: its sunlight only if it was learned with it."""
-    return hour if learned_with_real_sun(fit) else float(hour)
+    """``hour`` as the model with this ``fit`` record may read it: with the sun it was learned with, no other."""
+    sun = sun_of(fit)
+    if sun == "fixed" or not isinstance(hour, SunHour):
+        return float(hour)
+    if sun == SUN_REAL:
+        return hour
+    usual = fit.get(SHARE_KEY)
+    usual = float(usual) if isinstance(usual, int | float) else 1.0
+    shares = hour.shares or (None,) * len(hour.light)
+    light = tuple(v * (usual if s is None else s) for v, s in zip(hour.light, shares, strict=True))
+    return SunHour(float(hour), hour.epoch, light)
 
 
-def enough_sun(times: Iterable[datetime]) -> bool:
-    """Whether these moments (15 minutes apart) saw enough sun at home to learn from: not in a polar winter."""
-    return sunny_steps([with_sun(0.0, t) for t in times]) >= MIN_SUNNY_STEPS
+def _candidates(times: Iterable[datetime]) -> dict[str, Mapping[str, Any]]:
+    """The suns this history can teach, by name, each as the start of a ``fit`` record. Only the fixed curve without a
+    location; none to choose from in a polar winter, where any sun fits as well as none."""
+    suns: dict[str, Mapping[str, Any]] = {"fixed": FIXED_SUN}
+    if _home is None:
+        return suns
+    lit = [e for e in (t.timestamp() for t in times) if _clear_sky_at(e, _home) > FAINT_SUN]
+    if len(lit) < MIN_SUNNY_STEPS:
+        return suns
+    suns[SUN_REAL] = REAL_SUN
+    known = [s for s in (_shares.get(int(e // 3600)) for e in lit) if s is not None]
+    if len(known) >= MIN_FORECAST_STEPS:
+        suns[SUN_FORECAST] = {SUN_KEY: SUN_FORECAST, SHARE_KEY: round(sum(known) / len(known), 3)}
+    return suns
 
 
-def fit_best(fit_with: Callable[[Mapping[str, str], Any], Any], previous_fit: Any, times: Iterable[datetime]) -> Any:
+def fit_best(fit_with: Callable[[Mapping[str, Any], Any], Any], previous_fit: Any, times: Iterable[datetime]) -> Any:
     """Learn the home with each sun and return the model that describes its history best (Issue #2134).
 
     ``fit_with(sun, start)`` fits a model (it has ``fit`` with ``cost``, and ``confidence``) whose record starts with
-    ``sun``; ``start`` is the model just fitted with the first sun, a quicker start for the second (first time: None).
-    The sun of ``previous_fit`` (none: the fixed curve) stays unless another beats it by ``SWITCH_GAIN``. Both costs go
-    into the winner's ``fit["sun_costs"]``. Without a location, or with too little history or sun
-    (``times``: the moments learned from), one fit is made."""
-    current = REAL_SUN if learned_with_real_sun(previous_fit) and home_known() else FIXED_SUN
-    kept = fit_with(current, None)
-    cost = kept.fit.get("cost")
-    # In the dark any sun fits as well as none: a comparison would only make the home forget what the summer taught it.
-    if not home_known() or cost is None or not enough_sun(times):
+    ``sun``; ``start`` is the model just fitted with the first sun, a quicker start for the others (first time: None).
+    The sun of ``previous_fit`` stays unless another beats it by ``SWITCH_GAIN``. All costs go into the winner's
+    ``fit["sun_costs"]``. With one sun to choose from (no location, a polar winter: ``times`` are the moments learned
+    from) or too little history, one fit is made, with the sun in use."""
+    suns = _candidates(times)
+    name = sun_of(previous_fit)
+    if _home is None:
+        name = "fixed"
+    elif len(suns) == 1:  # a polar winter: nothing to compare, the sun in use stays
+        return fit_with(sun_record(previous_fit), None)
+    elif name not in suns:  # the sunlight source is gone
+        name = SUN_REAL
+    kept = fit_with(suns[name], None)
+    costs = {name: kept.fit.get("cost")}
+    if len(suns) == 1 or costs[name] is None:
         return kept
-    other = fit_with(FIXED_SUN if current is REAL_SUN else REAL_SUN, kept)
-    other_cost = other.fit.get("cost")
-    if other_cost is None:
-        return kept
-    real, fixed = (cost, other_cost) if current is REAL_SUN else (other_cost, cost)
-    better = other_cost < (1.0 - SWITCH_GAIN) * cost and not (other.confidence == "none" and kept.confidence != "none")
-    best = other if better else kept
-    return dataclasses.replace(best, fit={**best.fit, "sun_costs": {"real": real, "fixed": fixed}})
+    best, best_cost = kept, (1.0 - SWITCH_GAIN) * costs[name]
+    for other in (n for n in suns if n != name):
+        model = fit_with(suns[other], kept)
+        cost = costs[other] = model.fit.get("cost")
+        usable = not (model.confidence == "none" and kept.confidence != "none")
+        if cost is not None and cost < best_cost and usable:
+            best, best_cost = model, cost
+    return dataclasses.replace(best, fit={**best.fit, "sun_costs": costs})
 
 
-def sun_record(fit: Any) -> dict[str, str]:
+def sun_record(fit: Any) -> dict[str, Any]:
     """The part of a ``fit`` record that says which sun it has."""
-    return dict(REAL_SUN if learned_with_real_sun(fit) else FIXED_SUN)
+    return {} if sun_of(fit) == "fixed" else {k: fit[k] for k in (SUN_KEY, SHARE_KEY) if k in fit}
+
+
+def gains(fit: Any) -> dict[str, float]:
+    """How much closer (percent) each sun came to the home than the fixed curve at the last comparison."""
+    costs = fit.get("sun_costs") if isinstance(fit, Mapping) else None
+    base = costs.get("fixed") if isinstance(costs, Mapping) else None
+    if not isinstance(costs, Mapping) or not base:
+        return {}
+    # costs are squared errors; a typical miss follows their root
+    return {
+        n: round(100.0 * (1.0 - math.sqrt(c / base)), 1) for n, c in costs.items() if n != "fixed" and c is not None
+    }
 
 
 def describe(fit: Any) -> str:
-    """For the fit's log line: which sun the model uses and, once compared, how the real one's error compares."""
-    name = "real" if learned_with_real_sun(fit) else "fixed"
-    costs = fit.get("sun_costs") if isinstance(fit, Mapping) else None
-    if not isinstance(costs, Mapping) or not costs.get("fixed"):
-        return f"sun={name}"
-    return f"sun={name} (real sun error {100.0 * (costs['real'] / costs['fixed'] - 1.0):+.1f}%)"
+    """For the fit's log line: which sun the model uses and, once compared, how much each improves on the fixed one."""
+    better = " ".join(f"{n}:{g:+.1f}%" for n, g in gains(fit).items())
+    return f"sun={sun_of(fit)}" + (f" (better than fixed by {better})" if better else "")

@@ -34,7 +34,7 @@ dH    = leak*(out - H) + c_hm*(M - H) + s*sun + Ebar - q_c*u_cool
 dM    = c_mh*(H - M)                              hidden thermal mass, as v4
 ```
 
-`leak`, `sun`, the hidden-mass node and every other parameter are v4's. Cooling stays direct into the room air.
+`leak`, `sun` (Issue #2134: including the nightly choice of the [sun](predictor-v4-spec.md#the-sun-issue-2134)), the hidden-mass node and every other parameter are v4's. Cooling stays direct into the room air.
 
 **Mean, not end value.** The approved plan wrote `E'` in `dH`. With the end value the heat reaches the room half a step early and a 1-minute-resolution plant with `tau_e` = 0.25 / 0.5 / 1 / 2 h was fitted as 0.49 / 0.97 / 1.44 / 2.31 h. With the step mean (exact for a duty that is constant within the step) the 0.25 / 1 / 2 h plants are fitted as 0.23 / 0.99 / 2.06 h and `a_o` within 5 %. `tau_e` -> 0 makes `alpha` and `beta` 0, so `Ebar = q_h * u_heat` and the arithmetic is v4's.
 

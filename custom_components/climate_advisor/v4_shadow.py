@@ -249,7 +249,7 @@ def fit_job_payload(
         "chart_entries": entries,
         **snapshot_payload(snapshots_fn, raw_snapshots_fn, fit_snapshot_window(now, train_days), "v4 fit"),
         "tz": encode_tz(tz, now),
-        "home": real_sun.encode_home(),
+        "home": real_sun.encode_home(entries),
         "now": now.isoformat(),
         "primary": primary,
         "sensors": list(sensors),
@@ -332,7 +332,7 @@ def display_fit_job_payload(
     return {
         "chart_entries": entries,
         "tz": encode_tz(tz, now),
-        "home": real_sun.encode_home(),
+        "home": real_sun.encode_home(entries),
         "now": now.isoformat(),
         "primary": primary,
         "sensors": list(sensors),

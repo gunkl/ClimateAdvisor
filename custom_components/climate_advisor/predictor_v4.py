@@ -1252,7 +1252,7 @@ class _Problem:
         tz: tzinfo,
         horizon_steps: int,
         max_anchors: int,
-        fit: Any,
+        fit: Any = None,
     ) -> None:
         self.primary = primary
         self.extra = list(extra)
@@ -1819,7 +1819,7 @@ def _keep_carry_source(model: V4Model, source: V4Model | None) -> V4Model:
 
 
 def _same_sun(a: Any, b: Any) -> bool:
-    return real_sun.learned_with_real_sun(a) == real_sun.learned_with_real_sun(b)
+    return real_sun.sun_of(a) == real_sun.sun_of(b)
 
 
 def _carried_params(

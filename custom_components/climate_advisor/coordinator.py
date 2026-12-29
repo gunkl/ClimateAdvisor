@@ -380,6 +380,7 @@ from .state import StatePersistence
 from .status_live import StatusLive, armed_family_label, clock_time
 from .status_text import CodedText, code_of, msg_of, wire_of
 from .storage_paths import resolve_entry_scoped_path, split_shared_list_file
+from .sunlight_forecast_live import SunlightForecastLive
 from .swing import (
     pick_setpoint,
     within_band_step_recovery,
@@ -661,6 +662,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         "swing",
         "window_advice",
         "weather",
+        "sun",
         "timeline",
         "briefing",
         "fan",
@@ -688,6 +690,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     swing = PartSlot(SwingLive)  # Issues #1234 / #1233: the thermostat's swing and the overshoot after a run
     window_advice = PartSlot(WindowAdviceLive)  # Issues #817 / #1692 / #1876: when to open and close the windows
     weather = PartSlot(WeatherLive)  # Issues #1337 / #1860: the daily and hourly forecast, kept through an outage
+    sun = PartSlot(SunlightForecastLive)  # Issue #2134: the sunlight source, and what the dashboard says about the sun
     timeline = PartSlot(TimelineLive)  # Issue #1230: the plan of the day, and tonight's bedroom strategy
     briefing = PartSlot(BriefingLive)  # Issue #817: the daily briefing: when it is written, sent and written again
     fan = PartSlot(FanLive)  # Issues #37 / #359 / #361: the fan's changes (ours or theirs), its owner and its Status

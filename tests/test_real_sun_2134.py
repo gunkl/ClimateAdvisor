@@ -77,7 +77,7 @@ def test_a_worker_gets_the_location_with_its_job():
     real_sun.set_home(None, None)
     payload = {"now": "2026-06-01T12:00:00+00:00", "home": raw}
     v4_shadow.job_clock_and_archive(payload)
-    assert real_sun.encode_home() == list(DENVER)
+    assert real_sun.encode_home() == {"at": list(DENVER), "sunlight": []}
     v4_shadow.job_clock_and_archive({"now": payload["now"]})  # no location: not the previous job's one
     assert not real_sun.home_known()
 
@@ -106,7 +106,7 @@ def test_later_moves_the_sunlight_with_the_clock():
 
 
 # ---------------------------------------------------------------------------------------------- the house models
-def _samples(days, place=DENVER, tz=TZ, start=datetime(2026, 5, 1, tzinfo=UTC), house=HOUSE):
+def _samples(days, place=DENVER, tz=TZ, start=datetime(2026, 5, 1, tzinfo=UTC), house=HOUSE, fit=None):
     """A house that lives under the real sun of ``place``; the thermostat never runs."""
     real_sun.set_home(*place)
     hp = [house[k] for k in p4.HOUSE_KEYS]
@@ -115,7 +115,7 @@ def _samples(days, place=DENVER, tz=TZ, start=datetime(2026, 5, 1, tzinfo=UTC), 
         ts = start + timedelta(minutes=15 * k)
         lt = ts.astimezone(tz)
         o = 60.0 + 12.0 * math.sin((lt.hour + lt.minute / 60 - 9) * math.pi / 12) + 5 * math.sin(k / 211.0)
-        hour = real_sun.with_sun(lt.hour + lt.minute / 60.0, ts)
+        hour = real_sun.for_model(real_sun.with_sun(lt.hour + lt.minute / 60.0, ts), fit or {"sun": "real"})
         h, m = p4.free_step(hp, h, m, out=o, win=0.0, fan=0.0, hour=hour)
         out.append(
             p4.V4Sample(
@@ -207,14 +207,14 @@ def _best(costs, previous, confidence="ok", month=6):
     calls = []
 
     def fit_with(sun, _start):
-        name = "real" if sun else "fixed"
+        name = sun.get("sun", "fixed")
         calls.append(name)
         return p4.dataclasses.replace(
             _EMPTY, confidence=confidence, fit={**sun, **({} if costs[name] is None else {"cost": costs[name]})}
         )
 
     best = real_sun.fit_best(fit_with, previous, times)
-    return "real" if real_sun.learned_with_real_sun(best.fit) else "fixed", calls, best
+    return real_sun.sun_of(best.fit), calls, best
 
 
 @pytest.mark.parametrize(

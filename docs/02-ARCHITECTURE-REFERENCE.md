@@ -70,6 +70,9 @@ custom_components/climate_advisor/
 ├── ai_settings_sync.py  # Install-wide AI settings (Issue #1336): AI_SHARED_KEYS, provider_of, is_ai_configured, pick_install_ai_values / unified_entry_data (migration v21), async_copy_to_other_entries (AI step save).
 ├── ai_skills.py         # AI skills framework: lightweight registry for pluggable AI analysis capabilities. Skills register a context builder, response parser, and optional fallback.
 ├── chart_live.py        # The Status chart of one zone (slot `chart`): writes the history rows, builds the answer of GET /chart_data
+├── real_sun.py          # Issue #2134: the sun of the house models (fixed, real, real x expected cloud share) and the nightly choice (fit_best)
+├── sunlight_forecast.py # Issue #2134: reads the coming hours of sunlight from a sensor's attributes (pure)
+├── sunlight_forecast_live.py # The optional sunlight source of one zone (slot `sun`) and what "Your house" says about the sun
 ├── chart_data.py        # Its pure calculations: lines read from the history, predicted activity, effective target
 ├── chart_log.py         # Chart state log: persistent 1-year ring buffer of HVAC/fan/temp data points and event markers, used by the Temperature Forecast chart.
 ├── chart_setback.py     # Display only: the chart's Away / Vacation hours as the thermostat holds them (widen, hold, safe temperatures)

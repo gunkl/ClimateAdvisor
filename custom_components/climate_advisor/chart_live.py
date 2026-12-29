@@ -728,6 +728,7 @@ class ChartLive(ZonePart):
             out.update(self._ventilation())  # Issue #1914
             out.update(self.heating_output_column())  # Issue #1987
             out.update(self.neighbour_columns())  # Issue #1986
+            out.update(self.host.sun.chart_column(dt_util.now()))  # Issue #2134
             reading = self.host.indoor_reading()
             source = reading.source_entity
             if isinstance(source, str) and source:

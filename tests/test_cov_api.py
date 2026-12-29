@@ -298,6 +298,7 @@ class TestEnginesView:
         del coord.v4
         del coord.decision_rates_summary
         del coord.emitter
+        del coord.sun
 
         response, _ = _call(api.ClimateAdvisorEnginesView, coord)
 

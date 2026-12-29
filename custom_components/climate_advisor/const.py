@@ -988,6 +988,10 @@ CONF_INDOOR_HUMIDITY_ENTITY = "indoor_humidity_entity"
 CONF_SLEEP_INDOOR_HUMIDITY_ENTITY = "sleep_indoor_humidity_entity"
 CONF_OUTDOOR_HUMIDITY_ENTITY = "outdoor_humidity_entity"
 
+# Issue #2134: optional sensor that lists the coming hours of sunlight (``sunlight_forecast.py``). The indoor forecast
+# uses it only where it describes the home better. Unset = the sun's height alone.
+CONF_SUNLIGHT_FORECAST_ENTITY = "sunlight_forecast_entity"
+
 # Issue #1230 R1b ("Bug D"): use the thermostat's finer companion temperature sensor for CONTROL when it is provably
 # the same reading at finer resolution. ``auto`` (default, also for entries saved before the option existed) = use it
 # when proven; ``off`` = exact pre-0.9.2 behavior (the thermostat's own current_temperature).
@@ -1653,6 +1657,15 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
         "description": (
             "The outdoor humidity sensor shown on the Status chart with how warm or cold it feels outside."
             " Chart only: no heating or cooling decision uses it. Leave blank to detect automatically."
+        ),
+        "category": "sensors",
+    },
+    CONF_SUNLIGHT_FORECAST_ENTITY: {
+        "label": "Sunlight Forecast Sensor",
+        "description": (
+            "Optional: a sensor that lists the sunlight expected in the coming hours, in W/m²."
+            " Climate Advisor learns your home with and without it, and uses it for the indoor forecast only where it"
+            " is more accurate. Leave blank to use the sun's height alone."
         ),
         "category": "sensors",
     },
@@ -3265,6 +3278,7 @@ _METADATA_NO_DEFAULT: frozenset[str] = frozenset(
         CONF_INDOOR_HUMIDITY_ENTITY,
         CONF_SLEEP_INDOOR_HUMIDITY_ENTITY,
         CONF_OUTDOOR_HUMIDITY_ENTITY,
+        CONF_SUNLIGHT_FORECAST_ENTITY,
         "door_window_sensors",
         "fan_entity",
         "fan_remote_entity",

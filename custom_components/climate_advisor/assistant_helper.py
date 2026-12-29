@@ -1802,6 +1802,32 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             "Why has it stopped learning?",
         ),
     ),
+    "sunlight_forecast": FeatureGuide(
+        title="Sun in the indoor forecast",
+        summary="The indoor forecast uses the real sun for your location and date where that describes your home "
+        "better than a fixed sun; this is checked every night and needs no setting. A sensor that lists the coming "
+        "hours of sunlight can add clouds. It is used only once it has proven more accurate in your home, after about "
+        "a week of recorded values.",
+        needs=(
+            "The home's location in Home Assistant (Settings > System > General).",
+            "For clouds, optional: a sensor whose attributes list the coming hours of sunlight in W/m². The "
+            "documentation has a ready-made one for the Open-Meteo weather service.",
+        ),
+        steps=(
+            GuideStep(("sunlight_forecast_entity",)),
+            GuideStep(
+                note="Analysis > Your house shows today's sunrise and sunset, how sunny the rest of the day should be, "
+                "and which sun the forecast uses."
+            ),
+        ),
+        doc="docs/configuration-options.md#sun-in-the-indoor-forecast",
+        aliases=("sun", "sunlight", "solar", "sunlight forecast", "clouds", "cloudy", "sunny"),
+        questions=(
+            "Does it know when the sun shines?",
+            "Can the forecast use the clouds?",
+            "My house gets hot from the sun, does it plan for that?",
+        ),
+    ),
     "prediction_engines": FeatureGuide(
         title="Prediction engines",
         summary="The engine that plans the zone: the standard model, the radiator / underfloor model or the older v3. "
@@ -2798,6 +2824,7 @@ ASSISTANT_ENTITY_CHECKS: Final[dict[str, EntityCheck]] = {
     "sleep_indoor_humidity_entity": EntityCheck("optional"),
     "indoor_humidity_entity": EntityCheck("optional"),
     "outdoor_humidity_entity": EntityCheck("optional"),
+    "sunlight_forecast_entity": EntityCheck("optional"),
     "ai_task_entity": EntityCheck("optional", _ai_enabled),
 }
 # Each room's entities (read with the Rooms form's own readers, ``ROOM_FIELD_VALUES``).

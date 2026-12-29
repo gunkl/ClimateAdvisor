@@ -324,6 +324,7 @@ All setpoints accept 40–95°F (4–35°C), in steps of 1°F (0.5°C). If a com
 | **Outdoor Temperature Source** `outdoor_temp_source` | Where the outside temperature comes from. Pick a sensor if you have one outside: it is usually closer to your house than the weather service. | Weather service | Weather service, Dedicated sensor, Input helper |
 | **Outdoor Temperature Entity** `outdoor_temp_entity` | The outdoor sensor or input helper, when the source above is not the weather service. Picking one here also switches the source to match. | Blank | A temperature `sensor` or `input_number` |
 | **Outdoor Humidity Sensor** `outdoor_humidity_entity` | Shown on the Status chart, with how warm or cold it feels outside. Chart only: no heating or cooling decision uses it. | Blank: found automatically | A humidity `sensor` |
+| **Sunlight Forecast Sensor** `sunlight_forecast_entity` | A sensor that lists the sunlight expected in the coming hours, so the indoor forecast can tell a bright day from a grey one. Used only where it makes the forecast more accurate. See [the sun in the indoor forecast](#sun-in-the-indoor-forecast). | Blank: the sun's height alone | A `sensor` |
 | **Indoor Temperature Source** `indoor_temp_source` | Where the indoor temperature comes from. The thermostat's own sensor is fine for most homes; pick a room sensor if the thermostat sits somewhere unrepresentative. | Climate entity | Climate entity, Dedicated sensor, Input helper |
 | **Indoor Temperature Entity** `indoor_temp_entity` | The indoor sensor or input helper, when the source above is not the thermostat. | Blank | A temperature `sensor` or `input_number` |
 | **Main Sensor Location** `main_sensor_location` | Where the main indoor sensor is. At the thermostat: the thermostat holds the comfort temperature at its own sensor. Away from the thermostat: the main sensor is a separate sensor or an averaging helper elsewhere in the room, and Climate Advisor adjusts the thermostat all day so that sensor reaches the comfort range. See [Main sensor location](#main-sensor-location-issue-1838). Shown only when the indoor source is a dedicated sensor or input helper. | At the thermostat | At the thermostat, Away from the thermostat |
@@ -333,6 +334,57 @@ All setpoints accept 40–95°F (4–35°C), in steps of 1°F (0.5°C). If a com
 | **Sleep Humidity Sensor** `sleep_indoor_humidity_entity` | The bedroom humidity, shown on the Status chart at night. Chart only. | Blank: found automatically | A humidity `sensor` |
 | **Thermostat Finer Sensor** `thermostat_companion_sensor` | Many thermostats show whole degrees but have a finer sensor on the same device. Auto uses it once it proves to be the same reading (68.54°F instead of 69°F) and falls back to the thermostat if it goes missing or disagrees. Applies only when the indoor source is the thermostat. Choose Off if the finer reading looks wrong. | Auto | Auto, Off |
 | **Recalibration Guard** `thermostat_recalibration_guard` | Some thermostats read several degrees too high for up to about 40 minutes after the furnace shuts itself off (its high-limit safety trips) while the room is still below the setpoint. On: Climate Advisor spots the jump, logs a warning, shows a Repairs notice (removed after 7 days without a trip so the next trip shows again; its Fix step offers "It's been fixed", "Ignore until it stops and comes back" and "Ignore forever"), keeps those readings out of thermal learning, and reads the room from the sleep sensor or a dedicated indoor sensor until the thermostat settles. Applies only when the indoor source is the thermostat. Off ignores the jump. | On | On, Off |
+
+### Sun in the indoor forecast
+
+Issue #2134. The sun warms a house, more through some windows than others, and for longer in June than in December. The indoor forecast learns how much your home warms from it.
+
+**Without any setting:** Climate Advisor works out the real sun for your home's location and date (**Settings > System > General** in Home Assistant). Every night it learns your home twice, once with the real sun and once with a fixed 8 AM to 6 PM one, and keeps the one that describes your home better. Nothing is sent anywhere for this. Without a location it uses the fixed sun.
+
+**With clouds (optional):** choose a **Sunlight Forecast Sensor**. After about a week of recorded values, Climate Advisor also learns your home with the expected sunlight and uses it only if it does better than the sun's height alone. This helps most in homes with a lot of sunny glass; many homes gain nothing, and then it isn't used. Each zone learns separately, so choose the sensor in every zone that should try it.
+
+**Analysis > Your house** shows today's sunrise and sunset, how sunny the rest of the day should be, and which sun the forecast uses.
+
+What to expect: a more accurate indoor forecast line. It hardly changes when the heating or cooling runs.
+
+#### A sunlight sensor from Open-Meteo
+
+[Open-Meteo](https://open-meteo.com) is a free weather service (for private use) that needs no account. Add this to `configuration.yaml`, put in your own coordinates, and restart Home Assistant. **Your coordinates are sent to that service**; one decimal place is close enough.
+
+```yaml
+sensor:
+  - platform: rest
+    name: Sunlight forecast
+    unique_id: sunlight_forecast
+    resource: https://api.open-meteo.com/v1/forecast
+    params:
+      latitude: "52.5"
+      longitude: "13.4"
+      hourly: shortwave_radiation
+      forecast_days: "7"
+      timeformat: unixtime
+    scan_interval: 3600
+    timeout: 30
+    value_template: "{{ value_json.hourly.shortwave_radiation | max }}"
+    unit_of_measurement: W/m²
+    json_attributes_path: "$.hourly"
+    json_attributes:
+      - time
+      - shortwave_radiation
+```
+
+Then choose `sensor.sunlight_forecast` as the **Sunlight Forecast Sensor**.
+
+#### Your own source
+
+Any sensor works if its attributes list the coming hours in W/m² on level ground, in one of these two ways:
+
+| Attributes | Each value is |
+|---|---|
+| `forecast`: a list of `{"start": <time>, "value": <W/m²>}` | the average from `start` on, for up to an hour |
+| `time` and `shortwave_radiation`: two lists of the same length | the average of the hour before its time |
+
+A time is an ISO text or seconds since 1970; without a time zone it is your household's clock. A solar panel production forecast (in W or kWh) is not sunlight in W/m² and won't work directly. If the sensor stops giving values, the forecast goes on with your home's usual share of sunshine, and after two days it goes back to the sun's height alone at the next nightly learning.
 
 ### Main sensor location (Issue #1838)
 

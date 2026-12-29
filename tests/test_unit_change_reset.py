@@ -253,10 +253,10 @@ def _make_coordinator(unit: str):
     coord._today_record = None
     coord._outdoor_temp_history = []
     coord._indoor_temp_history = []
-    coord._briefing_sent_today = False
-    coord._last_briefing = ""
-    coord._last_briefing_short = ""
-    coord._briefing_day_type = None
+    coord.briefing._sent_today = False
+    coord.briefing._full = ""
+    coord.briefing._short = ""
+    coord.briefing._day_type = None
     coord._automation_enabled = True
     coord._occupancy_mode = "home"
     coord._occupancy_away_since = None

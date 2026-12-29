@@ -956,7 +956,7 @@ def _dispatch_event(
             # Issue #602: mirrors the real production hook (coordinator.py's regular
             # classification cycle) that ensures today's DailyRecord exists — without
             # this, self._today_record stays None for the whole scenario (it's
-            # otherwise only created by the once-daily _async_send_briefing() trigger,
+            # otherwise only created by the once-daily briefing send's trigger,
             # which this harness never fires unless a scenario explicitly seeds
             # weather), silently blocking setpoint-only override detection.
             coordinator._ensure_today_record(classification)

@@ -259,7 +259,7 @@ class TestOnlyBeforeBedAndOnlyWhenRelevant:
             session.advance_to(_at(NEXT, "06:00"))
             c = session.coordinator
             assert c.window_advice.bedtime_close_windows_f() is None
-            full, _short = c._build_briefing_text(c._current_classification)
+            full, _short = c.briefing.build_text(c._current_classification)
             assert "before bed" not in str(full)
 
     def test_inside_the_night_no_before_bed_text_even_with_a_window_open(self):

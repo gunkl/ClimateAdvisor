@@ -369,10 +369,10 @@ class TestPersistence:
         c._today_record = None
         c._outdoor_temp_history = []
         c._indoor_temp_history = []
-        c._briefing_sent_today = False
-        c._last_briefing = ""
-        c._last_briefing_short = ""
-        c._briefing_day_type = None
+        c.briefing._sent_today = False
+        c.briefing._full = ""
+        c.briefing._short = ""
+        c.briefing._day_type = None
         c._automation_enabled = True
         c._occupancy_mode = "home"
         c._occupancy_away_since = None

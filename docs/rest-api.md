@@ -322,7 +322,7 @@ Every occupant-facing prose field keeps its name and its meaning. It is rendered
 - **Prediction accuracy (Issue #1230 R1)**: the view calls the public `coordinator.v4.accuracy_inputs()` once on the event loop (shallow copies plus the archive object) and builds the payload in the executor, so no coordinator attribute is read off the loop.
 - **Primary**: `coordinator.data.get(key, default)` — reads from the last 30-minute update cycle snapshot.
 - **Freshness bypass**: `hass.states.get(climate_entity_id)` is called directly for live HVAC state to avoid serving stale data between update cycles.
-- **Private attribute access**: `api.py` reads these coordinator attributes directly by name: `coordinator._last_briefing`, `coordinator._briefing_sent_today`, `coordinator._occupancy_mode`, `coordinator._event_log`, `coordinator._current_classification`, `coordinator._last_outdoor_temp`, `coordinator.automation_engine` (and the engine's private fields).
+- **Private attribute access**: `api.py` reads these coordinator attributes directly by name: `coordinator._occupancy_mode`, `coordinator._event_log`, `coordinator._current_classification`, `coordinator._last_outdoor_temp`, `coordinator.automation_engine` (and the engine's private fields).
 
 ## Security Notes
 

@@ -145,7 +145,8 @@ def test_every_service_call_is_behind_the_shutdown_latch():
 
 # --- T7c (Issue #1108): every command site honours observe-only mode -----------------------
 
-_OBSERVE_ONLY_MARKERS = {"dry_run", "_automation_enabled"}
+# The last one is the name a part's host gives ``_automation_enabled``.
+_OBSERVE_ONLY_MARKERS = {"dry_run", "_automation_enabled", "automation_enabled"}
 
 
 def _checks_observe_only(fn: ast.AST) -> bool:
@@ -302,8 +303,8 @@ def test_no_new_bare_hass_async_create_task():
 
 # T7e (Issue #1183): registrations that must stay unwrapped, each with its reason.
 _UNWRAPPED_REGISTRATION_ALLOWLIST = {
-    # The briefing body latches itself (_async_send_briefing, see the #1102 latch table).
-    "_async_send_briefing_scheduled",
+    # The briefing body latches itself (BriefingLive.send, see the #1102 latch table).
+    "_send_scheduled",
     # Records an occupant-requested restart; it must run before EVENT_HOMEASSISTANT_STOP.
     "_async_call_service_event",
     # The STOP listener sets the stopping flag the wrapper reads.

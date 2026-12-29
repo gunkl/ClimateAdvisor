@@ -33,6 +33,7 @@ from . import (
 from .ai_skills_context import OUTDOOR_SENSOR_REASON_LABELS, build_event_timeline_table, build_event_timeline_wire
 from .ai_skills_investigator import report_cut_short
 from .awake_schedule_live import AwakeScheduleLive
+from .briefing import briefing_display, briefing_msg_wire
 from .const import (
     AI_CUT_SHORT,
     API_AI_INVESTIGATE,
@@ -970,21 +971,19 @@ class ClimateAdvisorBriefingView(HomeAssistantView):
                     status_code=400,
                 )
 
-            # Issue #1577: the coordinator builds both texts with every briefing (_build_briefing_text), so the short
+            # Issue #1577: the briefing part builds both texts with every briefing (build_text), so the short
             # one is served as is. There was never a regenerate method: the old hasattr() branch could not run, and
             # "tldr_only" silently returned the full briefing.
-            briefing = coordinator._last_briefing
-            if verbosity == "tldr_only" and coordinator._last_briefing_short:
-                briefing = coordinator._last_briefing_short
-
-            from .coordinator import _briefing_display  # noqa: PLC0415 - coordinator is heavy; same renderer as Status
+            briefing = coordinator.briefing.full
+            if verbosity == "tldr_only" and coordinator.briefing.short:
+                briefing = coordinator.briefing.short
 
             return self.json(
                 {
-                    "briefing": _briefing_display(hass, briefing),
+                    "briefing": briefing_display(hass, briefing),
                     # Issue #1341: the message the text renders from (None for a plain/legacy text).
-                    "briefing_msg": (msg.to_wire() if (msg := getattr(briefing, "msg", None)) is not None else None),
-                    "briefing_sent_today": coordinator._briefing_sent_today,
+                    "briefing_msg": briefing_msg_wire(briefing),
+                    "briefing_sent_today": coordinator.briefing.sent_today,
                     "verbosity": verbosity,
                 }
             )
@@ -1166,7 +1165,7 @@ class ClimateAdvisorSendBriefingView(HomeAssistantView):
             # must keep always sending a real push/email. The dashboard's "Regenerate" button
             # sends {"notify": false} — the user is already looking at the screen, so a real
             # notification is unnecessary. Either way this is a manual invocation, so it never
-            # sets respect_notification_mute — see _async_send_briefing()'s docstring.
+            # sets respect_notification_mute — see BriefingLive.send()'s docstring.
             body = await _json_object(request) or {}
             notify = bool(body.get("notify", True))
 
@@ -1176,12 +1175,11 @@ class ClimateAdvisorSendBriefingView(HomeAssistantView):
             ):
                 return _too_frequent(self, hass, wait)
 
-            coordinator._briefing_sent_today = False
             from homeassistant.util import dt as dt_util
 
             # A failed send keeps its claim: the push may already have gone out before a later step (email, saving
             # state) failed, so releasing it would let repeated presses send unlimited pushes.
-            await coordinator._async_send_briefing(dt_util.now(), send_notifications=notify)
+            await coordinator.briefing.resend(dt_util.now(), send_notifications=notify)
             return self.json(
                 {
                     "status": "ok",

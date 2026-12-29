@@ -159,14 +159,14 @@ class TestResendBriefing:
     def test_resend_clears_the_sent_flag_and_sends(self, zone):
         """The owner asked for the briefing again: today's "already sent" flag is cleared, then it is sent."""
         coord, entry_id, fake_hass = zone
-        coord._briefing_sent_today = True
+        coord.briefing._sent_today = True
         seen = {}
 
-        async def _send(now):
-            seen["flag_at_send"] = coord._briefing_sent_today
+        async def _send(now, **_kwargs):
+            seen["flag_at_send"] = coord.briefing._sent_today
             seen["now"] = now
 
-        coord._async_send_briefing = _send
+        coord.briefing.send = _send
 
         _call(fake_hass, "resend_briefing", {"entry_id": entry_id})
 
@@ -175,7 +175,7 @@ class TestResendBriefing:
 
     def test_a_failed_send_is_reported(self, zone):
         coord, entry_id, fake_hass = zone
-        coord._async_send_briefing = AsyncMock(side_effect=RuntimeError("notify service missing"))
+        coord.briefing.send = AsyncMock(side_effect=RuntimeError("notify service missing"))
         home_assistant_error, _ = _errors()
 
         with pytest.raises(home_assistant_error) as exc_info:

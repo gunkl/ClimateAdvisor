@@ -724,7 +724,7 @@ def _plan_today(coordinator: Any) -> dict[str, Any]:
         plan = [text for line in lines if (text := str(line).strip().lstrip("•").strip())]
         if plan:
             out["plan_today"] = plan[:PLAN_TODAY_MAX_LINES]
-    briefing = _read(coordinator, "briefing_short_en")
+    briefing = _read(getattr(coordinator, "briefing", None), "short_en")
     if isinstance(briefing, str) and briefing.strip():
         out["briefing"] = briefing.strip()
     return out

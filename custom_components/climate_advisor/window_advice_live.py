@@ -262,7 +262,7 @@ class WindowAdviceLive(ZonePart):
         if raw_reason is None or previous_reason is None:
             # The nat-vent window appeared or disappeared entirely (one side has a
             # cutoff, the other doesn't) — mirrors
-            # _maybe_regenerate_briefing_for_drift()'s own "one side has a cutoff and
+            # BriefingLive.regenerate_if_stale()'s own "one side has a cutoff and
             # the other doesn't -> always regenerate" precedent. Not a knife-edge race
             # between the two reasons, so no sustain-confirm needed.
             self._cutoff_candidate = None

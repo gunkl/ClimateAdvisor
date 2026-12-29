@@ -107,7 +107,7 @@ class TestNotifyServiceNameHidden:
 
 class TestProviderErrorSanitised:
     def test_sanitize_strips_urls_keys_and_caps_length(self):
-        from custom_components.climate_advisor.claude_api import sanitize_provider_error
+        from custom_components.climate_advisor.ai_client import sanitize_provider_error
 
         raw = (
             "401 from https://api.example.com/v1/chat?key=abc123 using sk-ant-api03-ABCDEFGH1234 "
@@ -135,7 +135,7 @@ class TestProviderErrorSanitised:
         ],
     )
     def test_short_secrets_in_key_value_form_are_removed(self, text):
-        from custom_components.climate_advisor.claude_api import sanitize_provider_error
+        from custom_components.climate_advisor.ai_client import sanitize_provider_error
 
         out = sanitize_provider_error(f"401 bad credentials ({text}) from provider")
         assert out.count("[redacted]") == 1
@@ -144,24 +144,24 @@ class TestProviderErrorSanitised:
         assert "401 bad credentials" in out
 
     def test_entity_ids_survive(self):
-        from custom_components.climate_advisor.claude_api import sanitize_provider_error
+        from custom_components.climate_advisor.ai_client import sanitize_provider_error
 
         text = "AI Task entity ai_task.openai_conversation_gpt4o_mini not found"
         assert sanitize_provider_error(text) == text
 
     def test_plain_message_is_kept(self):
-        from custom_components.climate_advisor.claude_api import sanitize_provider_error
+        from custom_components.climate_advisor.ai_client import sanitize_provider_error
 
         assert sanitize_provider_error("AI Task entity ai_task.x not found") == "AI Task entity ai_task.x not found"
 
     def test_stored_history_and_response_error_are_clean(self):
-        from custom_components.climate_advisor import claude_api
+        from custom_components.climate_advisor import ai_client
         from custom_components.climate_advisor.const import CONF_AI_ENABLED
 
-        client = claude_api.ClaudeAPIClient({CONF_AI_ENABLED: True})
+        client = ai_client.AIClient({CONF_AI_ENABLED: True})
         client.hass = MagicMock()
         boom = RuntimeError("bad request to https://private.example/v1 with key sk-ant-api03-SECRETSECRET99")
-        with patch.object(claude_api, "_async_ai_task_generate", AsyncMock(side_effect=boom)):
+        with patch.object(ai_client, "_async_ai_task_generate", AsyncMock(side_effect=boom)):
             resp = asyncio.run(client.async_request("SYS", "CTX"))
         assert resp.success is False
         assert "private.example" not in resp.error and "SECRETSECRET99" not in resp.error
@@ -652,6 +652,6 @@ class TestIssueTitlesFenced:
 
 def test_key_value_rule_keeps_ordinary_settings():
     """ "max_tokens: 4096" names a setting, not a secret; it must survive the key=value rule."""
-    from custom_components.climate_advisor.claude_api import sanitize_provider_error
+    from custom_components.climate_advisor.ai_client import sanitize_provider_error
 
     assert "4096" in sanitize_provider_error("bad request: max_tokens: 4096 too large")

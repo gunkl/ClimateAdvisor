@@ -39,21 +39,21 @@ from custom_components.climate_advisor.const import (
 )
 from tools.sim_harness.ha_stubs import set_loaded_zones
 
-_GEN = "custom_components.climate_advisor.claude_api._async_ai_task_generate"
+_GEN = "custom_components.climate_advisor.ai_client._async_ai_task_generate"
 
 
-def _claude_api():
+def _ai_client_module():
     import importlib  # noqa: PLC0415
 
-    return importlib.import_module("custom_components.climate_advisor.claude_api")
+    return importlib.import_module("custom_components.climate_advisor.ai_client")
 
 
-def ClaudeAPIClient(*args, **kwargs):  # noqa: N802 - stands in for the class
-    return _claude_api().ClaudeAPIClient(*args, **kwargs)
+def AIClient(*args, **kwargs):  # noqa: N802 - stands in for the class
+    return _ai_client_module().AIClient(*args, **kwargs)
 
 
 def classify_ai_task_error(exc):
-    return _claude_api().classify_ai_task_error(exc)
+    return _ai_client_module().classify_ai_task_error(exc)
 
 
 _FULL_REPORT = "\n".join(
@@ -72,7 +72,7 @@ _FULL_REPORT = "\n".join(
 
 def _task_client(**config):
     cfg = {"ai_enabled": True, "ai_task_entity": "", **config}
-    client = ClaudeAPIClient(cfg)
+    client = AIClient(cfg)
     client.hass = MagicMock()
     return client
 
@@ -105,7 +105,7 @@ class TestAITaskRequest:
             patch.dict(sys.modules, {"homeassistant.components.ai_task": fake_ai_task}),
             patch.object(sys.modules["homeassistant.components"], "ai_task", fake_ai_task, create=True),
         ):
-            asyncio.run(_claude_api()._async_ai_task_generate(hass, entity_id=None, instructions="I"))
+            asyncio.run(_ai_client_module()._async_ai_task_generate(hass, entity_id=None, instructions="I"))
         fake_ai_task.async_generate_data.assert_awaited_once_with(
             hass, task_name=AI_TASK_NAME, entity_id=None, instructions="I"
         )
@@ -134,7 +134,7 @@ class TestAITaskRequest:
         assert not {"provider", "model", "monthly_cost_estimate"} & set(st)
 
     def test_unattached_client_is_inactive_and_fails_cleanly(self):
-        client = ClaudeAPIClient({"ai_enabled": True})
+        client = AIClient({"ai_enabled": True})
         assert client.get_status()["status"] == "inactive"
         resp = asyncio.run(client.async_request("SYS", "CTX"))
         assert resp.success is False and resp.error_code == AI_ERROR_PROVIDER
@@ -195,7 +195,7 @@ class TestAITaskStreaming:
     def test_failure_raises_with_code(self):
         client = _task_client()
         err = HomeAssistantError("OpenAI response incomplete: max output tokens reached")
-        with patch(_GEN, AsyncMock(side_effect=err)), pytest.raises(_claude_api().AIProviderError) as info:
+        with patch(_GEN, AsyncMock(side_effect=err)), pytest.raises(_ai_client_module().AIProviderError) as info:
             asyncio.run(self._collect(client))
         assert info.value.error_code == AI_ERROR_OUTPUT_LIMIT
         assert client._circuit_breaker.consecutive_failures == 1
@@ -287,7 +287,7 @@ class TestCutShort:
         partial = _FULL_REPORT.split("## HYPOTHESES")[0]
         coord = MagicMock()
         coord.config = {"ai_enabled": True, "ai_investigator_enabled": True}
-        coord.claude_client.check_investigator_rate_limit.return_value = (True, "")
+        coord.ai_client.check_investigator_rate_limit.return_value = (True, "")
         coord.ai_skills.async_execute = AsyncMock(
             return_value={
                 "success": True,
@@ -527,7 +527,7 @@ class TestSharedClientLifecycle:
         )
         coords = [z["coordinator"] for z in zones.values()]
         shared = fake_hass.data[AI_SHARED_DATA_KEY]
-        assert coords[0].claude_client is coords[1].claude_client is shared["client"]
+        assert coords[0].ai_client is coords[1].ai_client is shared["client"]
         assert coords[0].ai_skills is coords[1].ai_skills is shared["skills"]
         assert shared["client"].hass is fake_hass
 

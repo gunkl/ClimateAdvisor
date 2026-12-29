@@ -12,8 +12,8 @@ dependency-free utility module" precedent used in this codebase).
 Data exposure (Issue #1049): a thermostat integration's attribute dict is third-party
 defined and *may* carry identifying values (serial numbers, MAC/IP addresses,
 latitude/longitude, the owner's name in `friendly_name`, picture URLs with tokens).
-Two of this snapshot's consumers leave the machine (the AI investigator posts it to
-the Claude API; log downloads end up pasted into public GitHub issues), so redaction
+Two of this snapshot's consumers leave the machine (the AI investigator sends it to
+the chosen AI Task provider; log downloads end up pasted into public GitHub issues), so redaction
 happens ONCE, here, inside the builder -- every consumer receives already-redacted
 output and none can forget to filter. `entity_id` strings stay (they are already
 printed in every investigator report). The redaction is key- and value-based
@@ -319,7 +319,7 @@ def build_diagnostic_snapshot(hass: Any, coordinator: Any, *, include_control_qu
     """Return version + live entity snapshot + thermostat capabilities + last command, redacted.
 
     Every identifying attribute is redacted here (see module docstring) so all consumers
-    -- including the AI investigator, which sends this to the Claude API -- get safe output.
+    -- including the AI investigator, which sends this to the AI Task provider -- get safe output.
 
     ``include_control_quality=False`` skips the (comparatively expensive) control-quality report and
     omits the key entirely; the Activity Record footer passes it because the compact footer never

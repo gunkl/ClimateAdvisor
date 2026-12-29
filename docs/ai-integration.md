@@ -1,4 +1,4 @@
-<!-- Nav: ← Context: [Architecture Reference](02-ARCHITECTURE-REFERENCE.md) | → Detail: [claude_api.py](../custom_components/climate_advisor/claude_api.py) · [ai_skills.py](../custom_components/climate_advisor/ai_skills.py) · [ai_skills_investigator.py](../custom_components/climate_advisor/ai_skills_investigator.py) · [ai_skills_context.py](../custom_components/climate_advisor/ai_skills_context.py) | ↔ Related: [Learning Engine Design](05-LEARNING-ENGINE-DESIGN.md) · [Computation Reference](08-COMPUTATION-REFERENCE.md) -->
+<!-- Nav: ← Context: [Architecture Reference](02-ARCHITECTURE-REFERENCE.md) | → Detail: [ai_client.py](../custom_components/climate_advisor/ai_client.py) · [ai_skills.py](../custom_components/climate_advisor/ai_skills.py) · [ai_skills_investigator.py](../custom_components/climate_advisor/ai_skills_investigator.py) · [ai_skills_context.py](../custom_components/climate_advisor/ai_skills_context.py) | ↔ Related: [Learning Engine Design](05-LEARNING-ENGINE-DESIGN.md) · [Computation Reference](08-COMPUTATION-REFERENCE.md) -->
 
 # AI Integration — Architecture Brief (Tier 2)
 
@@ -34,7 +34,7 @@ removed. AI Task is the only path; see [Built-in Claude removal](builtin-claude-
 | Is there still a separate "activity report" skill? | No (Issue #563) — it was merged into `"investigator"`. The dashboard's silent/scheduled report and the on-demand focus-driven investigation are now two entry modes of the same skill, same prompt, same context-provider registry. | [investigator](#investigator-merged-issue-563) |
 | Does the investigator have its own model/token/reasoning config? | No. Those settings were removed with built-in Claude (0.9.101); the provider's own settings apply. The v22 config migration deletes any stored values. | [investigator](#investigator-merged-issue-563) |
 | Why did the KNOWN-FIXED ISSUES context section used to grow without bound? | `_fix_is_relevant()`'s escape-hatch rule matched any entry with a non-empty `scope_not_covered` field, which was mandatory on every entry — so all 169 entries always passed regardless of the intended version-scoping. Fixed by removing the field entirely and bounding by recency count instead. | [Known Fixes Context](ai-skills-spec.md#known-fixes-context) |
-| What are the full pre/post/invariant contracts for `ClaudeAPIClient.async_request()` and the circuit breaker? | The Tier 3 spec covers the 5-row circuit breaker transition table, the guard sequence for `async_request()`, `ClaudeResponse` mutual-exclusivity invariants, and the AI Task call with its error classification. | [AI client spec](claude-api-spec.md) |
+| What are the full pre/post/invariant contracts for `AIClient.async_request()` and the circuit breaker? | The Tier 3 spec covers the 5-row circuit breaker transition table, the guard sequence for `async_request()`, `AIResponse` mutual-exclusivity invariants, and the AI Task call with its error classification. | [AI client spec](ai-client-spec.md) |
 | How do I move an install from built-in Claude to AI Task, and how is it tested on the owner's house? | Add HA's Anthropic integration and an AI Task subentry, untick *Recommended model settings*, set max tokens to 8192 or more and thinking effort to medium, then pick its entity in AI settings. Upgrading to 0.9.101 does not move you (it deletes the stored key and raises a Repairs notice). The owner's live-house checklist is in the migration doc. | [Built-in Claude removal](builtin-claude-removed.md) |
 | What are the full contracts for the skill registry, execution pipeline, and the registered skill? | The Tier 3 spec covers `AISkillRegistry` registration and lookup, the 6-step execution pipeline, return contract enforcement, the merged `investigator` skill's context/parse/fallback contracts, and caching behavior. | [AI Skills Framework — Territory Spec](ai-skills-spec.md) |
 
@@ -68,7 +68,7 @@ issues context still calls the cloud).
 plain text, which is what the `## SECTION` parser expects. The system prompt, the
 output-language instruction, the parser, the fallback, the circuit breaker, the daily
 limits and request history are reused unchanged. Only the transport inside
-`ClaudeAPIClient` differs ([AI client spec](claude-api-spec.md#the-call)):
+`AIClient` differs ([AI client spec](ai-client-spec.md#the-call)):
 
 - HA's AI Task always uses its own fixed system prompt and `language=None`, so Climate
   Advisor sends `system_prompt + "\n\n" + user_message` as the task's `instructions`.
@@ -97,8 +97,8 @@ request limits count across all zones together.
   Values take effect on reload, like every other options section (Issue #573); reloading the
   edited zone refreshes the shared client.
 - **One shared client** lives in `hass.data[f"{DOMAIN}_ai"]` as
-  `{"client": ClaudeAPIClient, "skills": AISkillRegistry}`, install-wide, so not on a config
-  entry (each zone's coordinator is its `entry.runtime_data`, Issue #1639). `coordinator.claude_client` and
+  `{"client": AIClient, "skills": AISkillRegistry}`, install-wide, so not on a config
+  entry (each zone's coordinator is its `entry.runtime_data`, Issue #1639). `coordinator.ai_client` and
   `coordinator.ai_skills` point at the shared objects, so callers don't change. It is created
   when `ai_settings_sync.is_ai_configured(entry.data)` (AI on; AI Task can rely on HA's
   preferred entity, so no key or entity is required). Each zone's setup or reload calls
@@ -253,7 +253,7 @@ One reader, called at three moments:
 `cut_short` is true when `parse_investigation_response` shows any required section empty
 while `full_text` is non-empty. Notices are
 16-language strings (frontend `ai` i18n area). Contracts:
-[claude-api-spec.md](claude-api-spec.md#error-classification),
+[ai-client-spec.md](ai-client-spec.md#error-classification),
 [ai-skills-spec.md](ai-skills-spec.md#cut-short-and-error-codes-issue-1336),
 [rest-api.md](rest-api.md#ai-investigate-stream-fields-issue-1336).
 
@@ -287,7 +287,7 @@ output limit (see [Provider requirements](#provider-requirements-issue-1336)).
 ## Scope
 
 **Owns:**
-- The AI transport: the AI Task call inside `ClaudeAPIClient` in `claude_api.py` (Issue #1336)
+- The AI transport: the AI Task call inside `AIClient` in `ai_client.py` (Issue #1336)
 - The provider limit reader (`ai_limits.py`, Issue #1336) and the install-wide AI settings helper (`ai_settings_sync.py`)
 - Circuit breaker state machine and rate-limit counters
 - Persistence of stats (counters) across HA restarts
@@ -327,7 +327,7 @@ output limit (see [Provider requirements](#provider-requirements-issue-1336)).
 
 | Module | Role |
 |---|---|
-| `claude_api.py` | `ClaudeAPIClient`: the AI Task transport, circuit breaker, daily rate limits, persistence (the module and class keep their pre-0.9.101 names). One shared instance per install in `hass.data[f"{DOMAIN}_ai"]` (Issue #1336) |
+| `ai_client.py` | `AIClient`: the AI Task transport, circuit breaker, daily rate limits, persistence. One shared instance per install in `hass.data[f"{DOMAIN}_ai"]` (Issue #1336) |
 | `ai_limits.py` | `async_read_limits(hass, config)`: reads the chosen provider's output limit / `num_ctx` and returns the `ai_limits` checks (Issue #1336) |
 | `ai_settings_sync.py` | Install-wide AI values: `AI_SHARED_KEYS`, `is_ai_configured`, `async_copy_to_other_entries`; plus the v21 migration helpers (`provider_of`, `pick_install_ai_values`, `unified_entry_data`) (Issue #1336) |
 | `ai_skills.py` | `AISkillRegistry` + `AISkillDefinition`: skill registration, lookup, execution pipeline, return contract enforcement |
@@ -336,9 +336,9 @@ output limit (see [Provider requirements](#provider-requirements-issue-1336)).
 
 ---
 
-## ClaudeAPIClient
+## AIClient
 
-The Tier 3 contract is the [AI client spec](claude-api-spec.md). In short:
+The Tier 3 contract is the [AI client spec](ai-client-spec.md). In short:
 
 ### Circuit Breaker
 
@@ -347,7 +347,7 @@ The circuit breaker is a three-state machine stored in `_CircuitBreaker`:
 | State | Meaning | Transition |
 |---|---|---|
 | `"closed"` | Normal operation; all calls proceed | → `"open"` after `AI_CIRCUIT_BREAKER_THRESHOLD` consecutive failures |
-| `"open"` | All calls blocked; returns `ClaudeResponse(circuit_open=True)` immediately | → `"half_open"` after `AI_CIRCUIT_BREAKER_COOLDOWN_SECONDS` from `opened_at` |
+| `"open"` | All calls blocked; returns `AIResponse(circuit_open=True)` immediately | → `"half_open"` after `AI_CIRCUIT_BREAKER_COOLDOWN_SECONDS` from `opened_at` |
 | `"half_open"` | One probe call allowed | → `"closed"` (zeros `consecutive_failures`) on success; → `"open"` on failure |
 
 `_check_circuit_breaker()` is called at the top of `async_request()`, before rate limiting or any call to the provider.
@@ -400,13 +400,13 @@ class AISkillDefinition:
 
 ### Execution Pipeline
 
-`async_execute(name, hass, coordinator, claude_client, **kwargs) → dict` runs the following steps in order:
+`async_execute(name, hass, coordinator, ai_client, **kwargs) → dict` runs the following steps in order:
 
 1. Look up `AISkillDefinition` by `name`; return `_error_result("skill not found")` if missing
 2. `await skill.context_builder(hass, coordinator, **kwargs)` → `context: str`; on exception, call `skill.fallback(...)` if defined and return, else return `_error_result()`
-3. `await claude_client.async_request(skill.system_prompt, context, triggered_by=skill.triggered_by)`
-4. On `ClaudeResponse.success=True`: `skill.response_parser(response.content)` → `data` dict; return `{success: True, source: "ai", data: data, ...}`
-5. On `ClaudeResponse.success=False`: call `skill.fallback(coordinator, context=context, **kwargs)` if defined → return `{success: False, source: "fallback", ...}`; else return `_error_result()`
+3. `await ai_client.async_request(skill.system_prompt, context, triggered_by=skill.triggered_by)`
+4. On `AIResponse.success=True`: `skill.response_parser(response.content)` → `data` dict; return `{success: True, source: "ai", data: data, ...}`
+5. On `AIResponse.success=False`: call `skill.fallback(coordinator, context=context, **kwargs)` if defined → return `{success: False, source: "fallback", ...}`; else return `_error_result()`
 
 ### Return Contract
 
@@ -505,12 +505,12 @@ Key public entry points called by external modules:
 
 | Symbol | Module | Caller(s) | Purpose |
 |---|---|---|---|
-| `ClaudeAPIClient.async_request()` / `async_request_streaming()` | `claude_api.py` | `ai_skills.py` (`async_execute` / `async_execute_streaming`) | Single gate for every AI call |
-| `ClaudeAPIClient.update_config()` | `claude_api.py` | `coordinator.py` (each zone's setup or reload, Issue #1336) | Refresh the shared client from the zone's entry data (identical on every entry) |
+| `AIClient.async_request()` / `async_request_streaming()` | `ai_client.py` | `ai_skills.py` (`async_execute` / `async_execute_streaming`) | Single gate for every AI call |
+| `AIClient.update_config()` | `ai_client.py` | `coordinator.py` (each zone's setup or reload, Issue #1336) | Refresh the shared client from the zone's entry data (identical on every entry) |
 | `ai_limits.async_read_limits()` | `ai_limits.py` | `api.py` (`GET ai_limits`), `config_flow.py` (`ai_limits_warning` step) | One limit reader for the save-time and pre-run warnings (Issue #1336) |
 | `ai_settings_sync.async_copy_to_other_entries()` | `ai_settings_sync.py` | `config_flow.py` (AI settings save) | Copy the saved AI values to every other zone (Issue #1336) |
-| `ClaudeAPIClient.get_persistent_stats()` / `restore_persistent_stats()` | `claude_api.py` | `coordinator.py` (startup/shutdown) | Persist the counters across reboots |
-| `ClaudeAPIClient.check_investigator_rate_limit()` | `claude_api.py` | `api.py` (`ClimateAdvisorInvestigateView`) | Gate the on-demand/focus-driven call path only — not skill registration (Issue #563) |
+| `AIClient.get_persistent_stats()` / `restore_persistent_stats()` | `ai_client.py` | `coordinator.py` (startup/shutdown) | Persist the counters across reboots |
+| `AIClient.check_investigator_rate_limit()` | `ai_client.py` | `api.py` (`ClimateAdvisorInvestigateView`) | Gate the on-demand/focus-driven call path only — not skill registration (Issue #563) |
 | `AISkillRegistry.register()` | `ai_skills.py` | `ai_skills_investigator.py` (module init, via `coordinator.py`) | Register the merged skill definition |
 | `AISkillRegistry.async_execute()` / `async_execute_streaming()` | `ai_skills.py` | `api.py` (`ClimateAdvisorInvestigateView`) | Run the skill end-to-end |
 
@@ -520,7 +520,7 @@ Key public entry points called by external modules:
 
 ```python
 @dataclass
-class ClaudeResponse:
+class AIResponse:
     success: bool
     content: str  # the AI's raw text; "" on failure
     latency_ms: float
@@ -592,6 +592,6 @@ class AISkillDefinition:
 
 ← Tier 1: [00-PROJECT-INSTRUCTIONS.md](00-PROJECT-INSTRUCTIONS.md)
 ← Tier 2 parent: [02-ARCHITECTURE-REFERENCE.md](02-ARCHITECTURE-REFERENCE.md)
-→ Tier 3: [AI client spec](claude-api-spec.md) · [AI Skills Framework spec](ai-skills-spec.md)
+→ Tier 3: [AI client spec](ai-client-spec.md) · [AI Skills Framework spec](ai-skills-spec.md)
 → Guides: [AI provider migration](ai-provider-migration.md) · [Built-in Claude removal](builtin-claude-removed.md) · [HA Boundary Exceptions §3](HA-BOUNDARY-EXCEPTIONS.md#3-ai-task-generate-data-and-the-limit-lookup-issue-1336)
 ↔ Siblings: [Learning Engine Design](05-LEARNING-ENGINE-DESIGN.md) · [Computation Reference](08-COMPUTATION-REFERENCE.md) · [State Persistence](state-persistence.md)

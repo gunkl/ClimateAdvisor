@@ -218,8 +218,8 @@ test.describe('Settings tab under en-XA (Issue #1341 S4)', () => {
       return out.filter(Boolean);
     });
     expect(texts.length).toBeGreaterThan(40);
-    // data the install supplies (a model name, a time-of-use schedule's own name) and weekday names, which Intl supplies
-    const DATA = ['claude-sonnet-5', 'Evening peak', 'Mon, Tue, Wed, Thu, Fri'];
+    // data the install supplies (a time-of-use schedule's own name) and weekday names, which Intl supplies
+    const DATA = ['Evening peak', 'Mon, Tue, Wed, Thu, Fri'];
     const ENTITY = /\b[a-z_]+\.[a-z0-9_]+(?:\.[a-z0-9_]+)*\b/g;   // entity ids and notify services are data
     const NUM = /[+−-]?\d+(?:[.,:]\d+)*(?:\s?[AaPp][Mm])?(?:\s?°\s?[CF])?%?/g;
     const bypass = [];

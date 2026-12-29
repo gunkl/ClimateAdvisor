@@ -20,12 +20,12 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.climate_advisor import ai_limits
-from custom_components.climate_advisor.claude_api import ClaudeAPIClient
+from custom_components.climate_advisor.ai_client import AIClient
 from custom_components.climate_advisor.const import AI_ERROR_NO_ENTITY
 
 
 async def test_ai_task_unavailable_reports_no_entity(hass) -> None:
-    client = ClaudeAPIClient({"ai_enabled": True, "ai_task_entity": ""})
+    client = AIClient({"ai_enabled": True, "ai_task_entity": ""})
     client.hass = hass
     resp = await client.async_request("S", "C")
     assert resp.success is False

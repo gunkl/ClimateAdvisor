@@ -264,7 +264,7 @@
     }
     var a = AI && AI.status;
     if (a) {
-      // status and breaker state are codes from the AI client (claude_api.py); an unknown code is shown as sent
+      // status and breaker state are codes from the AI client (ai_client.py); an unknown code is shown as sent
       var st = a.status || 'unknown', br = a.circuit_breaker_state || 'closed';
       var stText = AI_STATUS[st] ? T('ai.status.' + st) : String(st).toUpperCase();
       var brText = AI_BREAKER[br] ? T('ai.breaker.' + br) : String(br);

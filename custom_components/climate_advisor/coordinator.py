@@ -24,8 +24,8 @@ from time import monotonic as _monotonic
 from typing import TYPE_CHECKING, Any, ClassVar, Final, cast
 
 if TYPE_CHECKING:
+    from .ai_client import AIClient
     from .ai_skills import AISkillRegistry
-    from .claude_api import ClaudeAPIClient
 
 from homeassistant.const import EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
@@ -895,8 +895,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # AI subsystem (only if AI is enabled; the AI Task entity carries its own credentials, Issue #1336). One
         # client and skill registry serve every zone (install-wide AI settings, Issue #1336): attached from
-        # hass.data[AI_SHARED_DATA_KEY] in async_restore_state(), which sets self.claude_client.
-        self.claude_client: ClaudeAPIClient | None = None
+        # hass.data[AI_SHARED_DATA_KEY] in async_restore_state(), which sets self.ai_client.
+        self.ai_client: AIClient | None = None
         # Issue #1353 (R3a PR 5): the zone's room tracker, set by the sensor platform while the zone is loaded; read by
         # the Rooms panel's endpoint for each room's current state. None for a zone with no rooms or while unloaded.
         self.room_tracker: RoomDemandTracker | None = None
@@ -2135,7 +2135,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Issue #1356: investigation reports are their own file, not part of the state file, so they load on
         # every restore -- including the one with no state file at all (before the `if not state` return).
-        if self.claude_client:
+        if self.ai_client:
             await self.async_load_investigation_reports()
 
         # Issue #890: read with .get so a state file from before this key (or a downgrade round trip) loads as before.
@@ -2189,16 +2189,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 except (TypeError, KeyError) as err:
                     _LOGGER.warning("Failed to recover yesterday's record: %s", err)
 
-        # Restore AI stats regardless of date boundary — monthly budget and cumulative
+        # Restore AI stats regardless of date boundary — the cumulative
         # counters must persist across reboots. Daily counters self-correct via
         # _reset_daily_counters_if_needed() inside restore_persistent_stats().
         # Issue #1336: the client is shared by every zone, so only the first zone's saved stats are applied (every
         # zone saves the same install-wide counters).
         with _restored_part("AI counters"):
-            if self.claude_client and not getattr(self.claude_client, "stats_restored", False):
+            if self.ai_client and not getattr(self.ai_client, "stats_restored", False):
                 ai_stats = state.get("ai_stats")
                 if ai_stats and isinstance(ai_stats, dict):
-                    self.claude_client.restore_persistent_stats(ai_stats)
+                    self.ai_client.restore_persistent_stats(ai_stats)
 
         # Coordinator health (Issue #480): restore regardless of date boundary, same
         # reasoning as ai_stats above — a failure recorded just before an overnight
@@ -2551,7 +2551,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             BLOWER_BALANCE_STATE_KEY: self._blower_balance_state_for_save(),  # Issue #1587 step 4 (additive key)
             "occupancy_mode": self._occupancy_mode,
             "occupancy_away_since": (self._occupancy_away_since.isoformat() if self._occupancy_away_since else None),
-            "ai_stats": self.claude_client.get_persistent_stats() if self.claude_client else {},
+            "ai_stats": self.ai_client.get_persistent_stats() if self.ai_client else {},
             "pred_archive": {str(k): v for k, v in self._pred_archive.items()},
             "hvac_action_report": {
                 k: v for k, v in (getattr(self, "_hvac_report_watch", None) or {}).items() if k != "last_ts"
@@ -4884,7 +4884,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ATTR_HVAC_RUNTIME_TODAY: hvac_runtime_today,
             ATTR_THERMOSTAT_FAN_ONLY_RUNTIME_TODAY: thermostat_fan_only_runtime_today,
             ATTR_CONTACT_STATUS: self.status.contact_status(),
-            ATTR_AI_STATUS: self.claude_client.get_status()["status"] if self.claude_client else "disabled",
+            ATTR_AI_STATUS: self.ai_client.get_status()["status"] if self.ai_client else "disabled",
             ATTR_INDOOR_TEMP: indoor_temp,
             ATTR_EFFECTIVE_TARGET_TEMP: _effective_target_temp,
             "coast_adjusted": el.coast_adjusted_attr(el.coast_view_of(self)),  # Issue #1956: None unless acting
@@ -12102,12 +12102,12 @@ async def _async_attach_shared_ai_client(coord: Any, ai_client_config: dict[str,
     zone's report history. Without a real ``hass.data`` dict (partial test coordinators) the client is this
     zone's own, as before.
     """
-    from .claude_api import ClaudeAPIClient as _ClaudeAPIClient
+    from .ai_client import AIClient as _AIClient
 
     store = _shared_ai_store(coord)
     client = store.get("client") if store is not None else None
     if client is None:
-        client = _ClaudeAPIClient(ai_client_config)
+        client = _AIClient(ai_client_config)
         if store is not None:
             store["client"] = client
             if coord.ai_skills is not None:
@@ -12123,7 +12123,7 @@ async def _async_attach_shared_ai_client(coord: Any, ai_client_config: dict[str,
             store["skills"] = coord.ai_skills
         coord.ai_skills = store.get("skills") or coord.ai_skills
     client.hass = coord.hass
-    coord.claude_client = client
+    coord.ai_client = client
 
 
 def _refresh_shared_ai_client_config(coord: Any) -> None:

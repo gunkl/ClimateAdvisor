@@ -2,11 +2,11 @@
   "description": "hard-coded English at Python occupant sinks",
   "total": 48,
   "files": {
+    "ai_client.py": 1,
     "ai_skills_context.py": 7,
     "ai_skills_investigator.py": 2,
     "automation.py": 3,
     "chart_log.py": 2,
-    "claude_api.py": 1,
     "config_flow.py": 8,
     "const.py": 6,
     "coordinator.py": 7,

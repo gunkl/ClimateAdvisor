@@ -242,7 +242,7 @@ JSON result gets the same `error_code`, `cut_short` and `cut_short_code`.
 | `done` | `cut_short` (bool), and `cut_short_code: "ai_report_cut_short"` when true | `true` when `parse_investigation_response` shows any required section empty while `full_text` is non-empty |
 
 The text arrives as one `text` event (no streaming deltas or thinking). Contracts: [ai-skills-spec.md](ai-skills-spec.md#cut-short-and-error-codes-issue-1336),
-[claude-api-spec.md](claude-api-spec.md#error-classification).
+[ai-client-spec.md](ai-client-spec.md#error-classification).
 
 ## Sensitive Field Redaction
 

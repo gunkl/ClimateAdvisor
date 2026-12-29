@@ -8,12 +8,12 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from .claude_api import sanitize_provider_error
+from .ai_client import sanitize_provider_error
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
-    from .claude_api import ClaudeAPIClient
+    from .ai_client import AIClient
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -85,7 +85,7 @@ class AISkillRegistry:
         name: str,
         hass: HomeAssistant,
         coordinator: Any,  # ClimateAdvisorCoordinator (avoid circular import)
-        claude_client: ClaudeAPIClient,
+        ai_client: AIClient,
         **kwargs: Any,
     ) -> dict[str, Any]:
         """Execute a skill by name.
@@ -93,7 +93,7 @@ class AISkillRegistry:
         Flow:
         1. Look up skill definition
         2. Build context via skill.context_builder(hass, coordinator, **kwargs)
-        3. Call claude_client.async_request(skill.system_prompt, context)
+        3. Call ai_client.async_request(skill.system_prompt, context)
         4. If failed and fallback exists, call fallback(coordinator, **kwargs)
         5. Parse response via skill.response_parser(raw_response)
         6. Return structured result dict with keys:
@@ -101,8 +101,8 @@ class AISkillRegistry:
            - source: "ai" or "fallback"
            - data: parsed result dict
            - error: str or None
-           - input_context: the context string sent to Claude (for report persistence)
-           - raw_response: the raw Claude response text (for report persistence)
+           - input_context: the context string sent to the AI provider (for report persistence)
+           - raw_response: the raw AI response text (for report persistence)
         """
         skill = self._skills.get(name)
         if skill is None:
@@ -125,7 +125,7 @@ class AISkillRegistry:
                 return _run_fallback(skill, coordinator, **kwargs)
             return _error_result(f"Context builder failed for {name}")
 
-        response = await claude_client.async_request(
+        response = await ai_client.async_request(
             system_prompt=skill.system_prompt,
             user_message=context,
             triggered_by=skill.triggered_by,
@@ -172,7 +172,7 @@ class AISkillRegistry:
         name: str,
         hass: HomeAssistant,
         coordinator: Any,
-        claude_client: ClaudeAPIClient,
+        ai_client: AIClient,
         **kwargs: Any,
     ) -> AsyncIterator[dict[str, Any]]:
         """Execute a skill by name, streaming results as SSE-ready dicts.
@@ -187,7 +187,7 @@ class AISkillRegistry:
             name: Registered skill name.
             hass: Home Assistant instance.
             coordinator: ClimateAdvisorCoordinator.
-            claude_client: Initialized ClaudeAPIClient.
+            ai_client: The install's AIClient.
             **kwargs: Forwarded to the skill's context_builder.
 
         """
@@ -231,7 +231,7 @@ class AISkillRegistry:
 
         full_text = ""
         try:
-            async for event in claude_client.async_request_streaming(
+            async for event in ai_client.async_request_streaming(
                 system_prompt=skill.system_prompt,
                 user_message=context,
                 triggered_by=skill.triggered_by,

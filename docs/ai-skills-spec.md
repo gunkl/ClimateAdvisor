@@ -1,4 +1,4 @@
-<!-- Nav: ← Context: [AI Integration Brief](ai-integration.md) | → Detail: [ai_skills.py](../custom_components/climate_advisor/ai_skills.py) · [ai_skills_investigator.py](../custom_components/climate_advisor/ai_skills_investigator.py) · [ai_skills_context.py](../custom_components/climate_advisor/ai_skills_context.py) (source) | ↔ Related: [claude_api.py spec](claude-api-spec.md) (pending) -->
+<!-- Nav: ← Context: [AI Integration Brief](ai-integration.md) | → Detail: [ai_skills.py](../custom_components/climate_advisor/ai_skills.py) · [ai_skills_investigator.py](../custom_components/climate_advisor/ai_skills_investigator.py) · [ai_skills_context.py](../custom_components/climate_advisor/ai_skills_context.py) (source) | ↔ Related: [ai_client.py spec](ai-client-spec.md) (pending) -->
 
 # AI Skill Framework — Territory Spec (Tier 3)
 
@@ -34,7 +34,7 @@ audit.
 | Does the registry cache skill responses? | No. The registry has no response cache. Every `async_execute()` call builds a fresh context, calls the AI provider, and parses a new response. | [Caching](#caching) |
 | What invariant holds for `async_execute()` with respect to exceptions? | `async_execute()` never raises to the caller. Every exception inside context building, the AI call, parsing, and fallback invocation is caught and surfaced as a structured error dict. | [Invariants](#invariants) |
 | How does a caller know a report was cut off before the AI finished writing it? | AI Task returns no stop reason, and HA's Anthropic and OpenAI integrations raise an error at the output limit (`ai_output_limit`). So the investigate view sets `cut_short` when `parse_investigation_response` shows a required section empty while `full_text` is non-empty; then `cut_short_code = "ai_report_cut_short"`. The old `truncated` flag (Issue #420) came from built-in Claude's `stop_reason` and was removed in 0.9.101; reports saved before then may still carry it. | [Cut-short and error codes](#cut-short-and-error-codes-issue-1336) |
-| Does the skill pipeline depend on the AI provider (Issue #1336)? | No. `async_execute[_streaming]` calls `claude_client.async_request[_streaming]`, which calls AI Task. Prompt, context providers, parser and fallback are provider-independent. A failure carries an `error_code` (`ai_output_limit`, `ai_context_limit`, `ai_task_no_entity`, `ai_provider_error`), and status events carry an i18n `key`. | [Cut-short and error codes](#cut-short-and-error-codes-issue-1336) |
+| Does the skill pipeline depend on the AI provider (Issue #1336)? | No. `async_execute[_streaming]` calls `ai_client.async_request[_streaming]`, which calls AI Task. Prompt, context providers, parser and fallback are provider-independent. A failure carries an `error_code` (`ai_output_limit`, `ai_context_limit`, `ai_task_no_entity`, `ai_provider_error`), and status events carry an i18n `key`. | [Cut-short and error codes](#cut-short-and-error-codes-issue-1336) |
 | Where do the skills and client live with several zones? | One shared registry and client per install, `hass.data[f"{DOMAIN}_ai"]` (`{"client", "skills"}`); `coordinator.ai_skills` points at it. Each run still assembles only its own zone's context (Issue #1336). | [AI Integration: install-wide settings](ai-integration.md#install-wide-settings-and-the-shared-client) |
 
 ---
@@ -49,7 +49,7 @@ built-in skill implementation.
 - **File 3:** `custom_components/climate_advisor/ai_skills_context.py` — `ContextProviderRegistry` + all 15 individual context providers, including the render/timeline functions and the providers ported from the retired `ai_skills_activity.py`
 
 **Does NOT cover:**
-- The AI Task transport, circuit breaker, rate limiting, error classification — covered by `claude_api.py` ([AI client spec](claude-api-spec.md), [The call](claude-api-spec.md#the-call))
+- The AI Task transport, circuit breaker, rate limiting, error classification — covered by `ai_client.py` ([AI client spec](ai-client-spec.md), [The call](ai-client-spec.md#the-call))
 - HA service registration for the `investigator` skill's calls — owned by `coordinator.py`. The separate `ai_activity_report` service and skill entry point were retired entirely in Issue #578 (superseded by the deterministic, non-AI Activity Record).
 - Report history storage (`store_investigation_report()`, `get_investigation_report_history()`) — owned by `coordinator.py`
 
@@ -63,7 +63,7 @@ built-in skill implementation.
 |---|---|---|---|---|
 | `name` | `str` | Yes | — | Registry key; must be unique (duplicate triggers overwrite-with-warning) |
 | `description` | `str` | Yes | — | Human-readable summary; exposed via `list_skills()` |
-| `system_prompt` | `str` | Yes | — | Passed verbatim to `claude_client.async_request()` as the system prompt |
+| `system_prompt` | `str` | Yes | — | Passed verbatim to `ai_client.async_request()` as the system prompt |
 | `context_builder` | `Callable` | Yes | — | `async (hass, coordinator, **kwargs) → str`; raises are caught by `async_execute()` |
 | `response_parser` | `Callable` | Yes | — | `(raw_response: str) → dict[str, Any]`; raises are caught and cause fallback invocation |
 | `fallback` | `Callable \| None` | No | `None` | `(coordinator, **kwargs) → dict[str, Any]`; called when the AI call fails or parse fails |
@@ -105,14 +105,14 @@ No type enforcement is performed on callable signatures at registration time.
 
 ## Execution Pipeline
 
-`registry.async_execute(name, hass, coordinator, claude_client, **kwargs) → dict`
+`registry.async_execute(name, hass, coordinator, ai_client, **kwargs) → dict`
 
 ### Pre-conditions
 
 1. `name` is a string (may be any value; unknown names are handled gracefully).
 2. `hass` is a live `HomeAssistant` instance — the context builder may call `hass.states.get()`.
 3. `coordinator` has a `.config` attribute (dict or `None`) and a `.data` attribute (dict or `None`).
-4. `claude_client` is a `ClaudeAPIClient` instance with a callable `async_request()` coroutine method.
+4. `ai_client` is an `AIClient` instance with a callable `async_request()` coroutine method.
 
 ### Execution Steps (in order)
 
@@ -120,7 +120,7 @@ No type enforcement is performed on callable signatures at registration time.
 2. **Context build:** `await skill.context_builder(hass, coordinator, **kwargs)`. If an exception is raised:
    - If `skill.fallback` is defined → call `_run_fallback(skill, coordinator, **kwargs)` and return.
    - Else → return `_error_result(f"Context builder failed for {name}")`.
-3. **AI call:** `await claude_client.async_request(system_prompt=skill.system_prompt, user_message=context, triggered_by=skill.triggered_by)`.
+3. **AI call:** `await ai_client.async_request(system_prompt=skill.system_prompt, user_message=context, triggered_by=skill.triggered_by)`.
 4. **Success path:** If `response.success=True`:
    - Call `skill.response_parser(response.content)`. If the parser raises, fall through to step 5.
    - Return `{success: True, source: "ai", data: parsed, error: None, input_context: context, raw_response: response.content, error_code: None}`.
@@ -133,7 +133,7 @@ The fallback is invoked when any of the following occur and `skill.fallback is n
 | Trigger | Where in pipeline |
 |---|---|
 | `context_builder` raises any exception | Step 2 |
-| `ClaudeResponse.success=False` (includes rate limit and circuit open) | Step 5 |
+| `AIResponse.success=False` (includes rate limit and circuit open) | Step 5 |
 | `response_parser` raises any exception | Step 4 → fall through to step 5 |
 
 If `skill.fallback is None`, all three conditions instead return `_error_result()` with `source="error"`.
@@ -171,7 +171,7 @@ existing protocol is otherwise unchanged.
 | Field | On | Value | Rule |
 |---|---|---|---|
 | `key` (+ `params` if any) | every `{"type": "status", "text": ...}` event | `ai.status_gathering`, `ai.status_sending` or `ai.status_provider` | The dashboard renders `key` from `frontend/i18n/ai/<lang>.json` and falls back to `text` |
-| `error_code` | `{"type": "error", "message": ...}` events, and the non-streaming result | `ai_output_limit` / `ai_context_limit` / `ai_task_no_entity` / `ai_provider_error`, or `null` | From the client's classification ([Error classification](claude-api-spec.md#error-classification)); `null` for failures that are not provider errors (rate limit, circuit open, ...) |
+| `error_code` | `{"type": "error", "message": ...}` events, and the non-streaming result | `ai_output_limit` / `ai_context_limit` / `ai_task_no_entity` / `ai_provider_error`, or `null` | From the client's classification ([Error classification](ai-client-spec.md#error-classification)); `null` for failures that are not provider errors (rate limit, circuit open, ...) |
 | `cut_short` | the `done` event, and the non-streaming result | bool | `true` iff `parse_investigation_response(full_text)` has any required section empty while `full_text` is non-empty |
 | `cut_short_code` | same, only when `cut_short` | `"ai_report_cut_short"` (`AI_CUT_SHORT`) | Frontend i18n key for the notice |
 
@@ -197,7 +197,7 @@ told.
 
 The registry has no response cache. No memoisation, no TTL, no invalidation path. Every `async_execute()` call:
 - Awaits a fresh `context_builder` call
-- Makes a live AI Task request (subject to the `ClaudeAPIClient` circuit breaker and rate limits)
+- Makes a live AI Task request (subject to the `AIClient` circuit breaker and rate limits)
 - Parses a new response
 
 Response persistence (history storage, timestamps) is the responsibility of `coordinator.py`, not the registry.

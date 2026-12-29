@@ -5529,9 +5529,9 @@ def build_activity_summary_narrative(
     implementation; Issue #925 moved the primary, polished version to an
     LLM-authored `## ACTIVITY SUMMARY` section (see `_SYSTEM_PROMPT` in
     `ai_skills_investigator.py`), fed by `_group_timeline_sessions()`'s structured
-    facts. This function now exists only for `investigation_fallback()` (no Claude
+    facts. This function now exists only for `investigation_fallback()` (no AI
     available) so `activity_summary` is always populated on both paths without
-    calling Claude from the no-AI path or duplicating the LLM's phrasing logic.
+    calling the AI provider from the no-AI path or duplicating the LLM's phrasing logic.
     Terse by design — not meant to read as polished prose, just present and
     jargon-free — e.g. "Sat 11-21 10:53-10:58: 6 event(s)."
     """

@@ -5,22 +5,22 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
+from custom_components.climate_advisor.ai_client import AIResponse
 from custom_components.climate_advisor.ai_skills import AISkillDefinition, AISkillRegistry
-from custom_components.climate_advisor.claude_api import ClaudeResponse
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
 
-def _success_response(content: str = "test response") -> ClaudeResponse:
-    """Build a successful ClaudeResponse for use in tests."""
-    return ClaudeResponse(success=True, content=content, latency_ms=100.0)
+def _success_response(content: str = "test response") -> AIResponse:
+    """Build a successful AIResponse for use in tests."""
+    return AIResponse(success=True, content=content, latency_ms=100.0)
 
 
-def _failed_response(error: str = "API error") -> ClaudeResponse:
-    """Build a failed ClaudeResponse for use in tests."""
-    return ClaudeResponse(success=False, content="", latency_ms=0.0, error=error)
+def _failed_response(error: str = "API error") -> AIResponse:
+    """Build a failed AIResponse for use in tests."""
+    return AIResponse(success=False, content="", latency_ms=0.0, error=error)
 
 
 def _make_skill(
@@ -53,8 +53,8 @@ def _make_skill(
     )
 
 
-def _make_claude_client(response: ClaudeResponse) -> MagicMock:
-    """Build a mock ClaudeAPIClient that returns a fixed response."""
+def _make_ai_client(response: AIResponse) -> MagicMock:
+    """Build a mock AIClient that returns a fixed response."""
     client = MagicMock()
     client.async_request = AsyncMock(return_value=response)
     return client
@@ -130,7 +130,7 @@ class TestAISkillRegistryExecute:
         skill = _make_skill(name="success_skill", response_parser=parser)
         registry.register(skill)
 
-        client = _make_claude_client(_success_response(content="Great analysis here"))
+        client = _make_ai_client(_success_response(content="Great analysis here"))
         hass = MagicMock()
         coordinator = MagicMock()
 
@@ -154,7 +154,7 @@ class TestAISkillRegistryExecute:
         skill = _make_skill(name="fallback_skill", fallback=fallback)
         registry.register(skill)
 
-        client = _make_claude_client(_failed_response("Timeout"))
+        client = _make_ai_client(_failed_response("Timeout"))
         hass = MagicMock()
         coordinator = MagicMock()
 
@@ -171,7 +171,7 @@ class TestAISkillRegistryExecute:
     def test_execute_unknown_skill(self):
         """Executing an unknown skill returns success=False and source='error'."""
         registry = AISkillRegistry()
-        client = _make_claude_client(_success_response())
+        client = _make_ai_client(_success_response())
         hass = MagicMock()
         coordinator = MagicMock()
 
@@ -199,7 +199,7 @@ class TestAISkillRegistryExecute:
         )
         registry.register(skill)
 
-        client = _make_claude_client(_success_response())
+        client = _make_ai_client(_success_response())
         hass = MagicMock()
         coordinator = MagicMock()
 
@@ -219,7 +219,7 @@ class TestAISkillRegistryExecute:
         skill = _make_skill(name="no_fb_skill", context_builder=bad_context, fallback=None)
         registry.register(skill)
 
-        client = _make_claude_client(_success_response())
+        client = _make_ai_client(_success_response())
         hass = MagicMock()
         coordinator = MagicMock()
 
@@ -234,7 +234,7 @@ class TestAISkillRegistryExecute:
         skill = _make_skill(name="no_fallback_skill", fallback=None)
         registry.register(skill)
 
-        client = _make_claude_client(_failed_response("Server error"))
+        client = _make_ai_client(_failed_response("Server error"))
         hass = MagicMock()
         coordinator = MagicMock()
 
@@ -257,7 +257,7 @@ class TestAISkillRegistryExecute:
         skill = _make_skill(name="kwargs_skill", context_builder=capturing_context)
         registry.register(skill)
 
-        client = _make_claude_client(_success_response())
+        client = _make_ai_client(_success_response())
         hass = MagicMock()
         coordinator = MagicMock()
 
@@ -278,7 +278,7 @@ class TestAISkillRegistryExecute:
         skill = _make_skill(name="fb_kwargs_skill", fallback=capturing_fallback)
         registry.register(skill)
 
-        client = _make_claude_client(_failed_response())
+        client = _make_ai_client(_failed_response())
         hass = MagicMock()
         coordinator = MagicMock()
 
@@ -287,7 +287,7 @@ class TestAISkillRegistryExecute:
         assert received_kwargs.get("zone") == "upstairs"
 
     def test_execute_result_includes_input_context_on_ai_success(self):
-        """The result dict always carries the context string that was sent to Claude."""
+        """The result dict always carries the context string that was sent to the AI provider."""
         registry = AISkillRegistry()
 
         async def fixed_context(hass, coordinator, **kwargs) -> str:
@@ -296,7 +296,7 @@ class TestAISkillRegistryExecute:
         skill = _make_skill(name="ctx_skill", context_builder=fixed_context)
         registry.register(skill)
 
-        client = _make_claude_client(_success_response(content="AI said something"))
+        client = _make_ai_client(_success_response(content="AI said something"))
         hass = MagicMock()
         coordinator = MagicMock()
 
@@ -321,7 +321,7 @@ class TestAISkillRegistryExecute:
         )
         registry.register(skill)
 
-        client = _make_claude_client(_failed_response())
+        client = _make_ai_client(_failed_response())
         hass = MagicMock()
         coordinator = MagicMock()
 

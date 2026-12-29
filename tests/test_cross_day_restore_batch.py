@@ -108,7 +108,7 @@ class _Zone(MagicMock):
     ZONE_PARTS = ("history_fits",)  # the real part is restored on the stand-in
 
 
-def _coord(persisted_state: dict, *, claude_client=None, config=None):
+def _coord(persisted_state: dict, *, ai_client=None, config=None):
     """Coordinator stub with the real async_restore_state() / _classify_restart_and_mark() / _emit_event() bound."""
     coord = _Zone()
     coord.history_fits = HistoryFitsLive(coord)
@@ -118,7 +118,7 @@ def _coord(persisted_state: dict, *, claude_client=None, config=None):
     coord.config = config if config is not None else {"climate_entity": "climate.thermostat"}
     coord.learning = MagicMock()
     coord.learning._state = LearningState()
-    coord.claude_client = claude_client
+    coord.ai_client = ai_client
     coord._ai_client_config = None  # a MagicMock attribute would otherwise build a real API client
     coord.async_load_investigation_reports = AsyncMock()  # Issue #1415: the async wrapper owns the zone list
     coord.chart.async_load = AsyncMock()  # the chart log file
@@ -340,13 +340,13 @@ class TestInvestigationReports1356:
     def test_reports_loaded_when_ai_is_on(self, state):
         """Occupant impact: the AI investigation history shown on the dashboard is not empty after an overnight
         restart or a missing state file."""
-        coord = _restore(state, claude_client=MagicMock())
+        coord = _restore(state, ai_client=MagicMock())
         coord.async_load_investigation_reports.assert_awaited_once_with()
 
     @pytest.mark.parametrize("state", [_base(_YESTERDAY), {}], ids=["cross_day", "no_state"])
     def test_reports_not_loaded_without_ai(self, state):
         """Occupant impact: an install without the AI subsystem never touches the reports file."""
-        coord = _restore(state, claude_client=None)
+        coord = _restore(state, ai_client=None)
         coord.async_load_investigation_reports.assert_not_called()
 
 

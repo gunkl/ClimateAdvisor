@@ -1511,7 +1511,7 @@ class TestIssue911ZoneScopedHandlers:
         coordinator = MagicMock()
         coordinator.zone_label = "zone_under_test"
         coordinator.config = {CONF_AI_ENABLED: True, CONF_AI_INVESTIGATOR_ENABLED: True}
-        coordinator.claude_client.check_investigator_rate_limit.return_value = (True, None)
+        coordinator.ai_client.check_investigator_rate_limit.return_value = (True, None)
         coordinator.ai_skills.async_execute = AsyncMock(return_value={"success": True, "source": "ai"})
 
         async def _store(result):

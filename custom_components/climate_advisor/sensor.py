@@ -679,7 +679,7 @@ class ClimateAdvisorAIStatusSensor(ClimateAdvisorBaseSensor):
     """Sensor showing the AI integration status (diagnostic: about Climate Advisor itself, #1637)."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    # Quality scale entity-device-class (#1648): the fixed set ``ClaudeAPIClient.get_status()`` reports (the state
+    # Quality scale entity-device-class (#1648): the fixed set ``AIClient.get_status()`` reports (the state
     # names are in strings.json). The states are unchanged.
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = ["active", "inactive", "error", "disabled", "circuit_open"]
@@ -691,8 +691,8 @@ class ClimateAdvisorAIStatusSensor(ClimateAdvisorBaseSensor):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return AI status details."""
-        if self.coordinator.claude_client:
-            status = self.coordinator.claude_client.get_status()
+        if self.coordinator.ai_client:
+            status = self.coordinator.ai_client.get_status()
             return {
                 "last_request_time": status.get("last_request_time"),
                 "error_count": status.get("error_count", 0),

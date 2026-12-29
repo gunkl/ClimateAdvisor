@@ -116,7 +116,7 @@ def _make_coord_stub():
     )
     coord._event_log = []
     coord._emit_event = MagicMock()
-    coord.claude_client = None
+    coord.ai_client = None
 
     # Issue #1102: async_shutdown() now calls super().async_shutdown() (HA's base gate),
     # which needs isinstance(coord, ClimateAdvisorCoordinator); Mock honours __class__.

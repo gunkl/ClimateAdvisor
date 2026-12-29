@@ -1,7 +1,7 @@
 """Issue #1049 change 6: thermostat capabilities, last command and redaction in the diagnostic snapshot.
 
 The snapshot builder is shared by HA's "Download diagnostics" file, the log/Activity Record
-downloads and the AI investigator (which goes to the Claude API), so identifying thermostat
+downloads and the AI investigator (which goes to an AI Task provider), so identifying thermostat
 attributes (serial/MAC/IP/location/owner name) must be redacted INSIDE the builder.
 """
 

@@ -532,8 +532,8 @@ class ZoneHost:
     def emit_event(self, event: str, payload: dict[str, Any]) -> None:
         self._c._emit_event(event, payload)
 
-    async def save_state(self) -> None:
-        await self._c._async_save_state()
+    def save_state(self) -> Coroutine[Any, Any, None]:
+        return self._c._async_save_state()
 
     async def request_refresh(self) -> None:
         await self._c.async_request_refresh()

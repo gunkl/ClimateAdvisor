@@ -466,13 +466,13 @@ def test_comfort_stall_alert_recovers_when_heating_runs_in_the_repeated_hour():
         def tick(at_utc: datetime, indoor: float) -> None:
             r.now = at_utc.astimezone(_LA)
             r.dt.now.return_value = r.now
-            r.coord._update_comfort_stall(indoor, 68.0, 75.0, r.now)
+            r.coord.comfort_stall.check(indoor, 68.0, 75.0, r.now)
 
         start = datetime(2026, 11, 1, 5, 55, tzinfo=UTC)  # 22:55 PDT
         for half_hours in range(7):  # three hours below the band
             tick(start + timedelta(minutes=30 * half_hours), 62.0)
         assert r.names() == ["hvac_output_stall"], r.names()
-        assert r.coord._stall_announced_at.astimezone(UTC) == datetime(2026, 11, 1, 8, 55, tzinfo=UTC)
+        assert r.coord.comfort_stall._announced_at.astimezone(UTC) == datetime(2026, 11, 1, 8, 55, tzinfo=UTC)
 
         r.set_thermostat(mode="heat", action="heating")
         tick(datetime(2026, 11, 1, 9, 5, tzinfo=UTC), 62.0)  # 01:05 PST

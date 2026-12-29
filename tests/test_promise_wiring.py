@@ -33,14 +33,6 @@ NOW = datetime(2026, 7, 15, 14, 0, tzinfo=UTC)
 COORD_MOD = "custom_components.climate_advisor.coordinator"
 
 _BOUND = (
-    "_promise_reading_now",
-    "_record_promise_reading",
-    "_record_promise_event",
-    "_promise_observe_command",
-    "_tick_household_promises",
-    "_evaluate_household_promises",
-    "_run_invariant_watchdog",
-    "_ac_whf_overlap_confirmed",
     "_build_state_dict",
     "_async_command_fan_entity",
     "_async_fan_entity_changed",
@@ -66,9 +58,9 @@ def _make_coord(*, automation_enabled=True, unit="fahrenheit", hvac_action="idle
     climate = SimpleNamespace(state="cool", attributes={"hvac_action": hvac_action, "temperature": 74.0})
     c.hass.states.get = lambda eid: climate if eid == "climate.t" else None
     c.hass.services.async_call = AsyncMock()
-    c._promise_journal = PromiseJournal()
-    c._promise_stats = {}
-    c._promise_armed_logged = False
+    c.watch._journal = PromiseJournal()
+    c.watch._stats = {}
+    c.watch._armed_logged = False
     c._current_classification = SimpleNamespace(today_high=80.0)
     c._automation_enabled = automation_enabled
     c._get_indoor_temp = lambda: 70.0
@@ -94,8 +86,8 @@ class TestPromiseMissIsLoggedNotAlerted:
         """A command sent while automation was off: the occupant is not paged, but it is on record."""
         c = _make_coord(automation_enabled=False)
         with _now_patch(), caplog.at_level(logging.INFO):
-            c._promise_observe_command("climate", "set_hvac_mode", {"hvac_mode": "off"}, "climate")
-            reported = c._evaluate_household_promises()
+            c.watch.observe_command("climate", "set_hvac_mode", {"hvac_mode": "off"}, "climate")
+            reported = c.watch._evaluate()
         assert [h.promise for h in reported] == ["observe_only_silence"]
         c._emit_event.assert_called_once()
         event_type, payload = c._emit_event.call_args.args
@@ -106,40 +98,40 @@ class TestPromiseMissIsLoggedNotAlerted:
         assert any(
             "Household promise missed (log only): promise=observe_only_silence" in r.message for r in caplog.records
         )
-        assert c._promise_stats["observe_only_silence"]["hits"] == 1
+        assert c.watch._stats["observe_only_silence"]["hits"] == 1
 
     def test_same_occurrence_is_reported_once_across_ticks(self):
         c = _make_coord(automation_enabled=False)
         with _now_patch():
-            c._promise_observe_command("climate", "set_hvac_mode", {"hvac_mode": "off"}, "climate")
-            c._evaluate_household_promises()
-            second = c._evaluate_household_promises()
+            c.watch.observe_command("climate", "set_hvac_mode", {"hvac_mode": "off"}, "climate")
+            c.watch._evaluate()
+            second = c.watch._evaluate()
         assert second == []
         assert c._emit_event.call_count == 1
-        assert c._promise_stats["observe_only_silence"]["hits"] == 1
+        assert c.watch._stats["observe_only_silence"]["hits"] == 1
 
     def test_hit_requests_a_save_and_clean_run_does_not(self):
         c = _make_coord()
         with _now_patch():
-            c._evaluate_household_promises()
+            c.watch._evaluate()
         c._spawn.assert_not_called()
         c = _make_coord(automation_enabled=False)
         with _now_patch():
-            c._promise_observe_command("fan", "turn_off", {"entity_id": "switch.whf"}, "fan")
-            c._evaluate_household_promises()
+            c.watch.observe_command("fan", "turn_off", {"entity_id": "switch.whf"}, "fan")
+            c.watch._evaluate()
         c._spawn.assert_called_once()
 
     def test_armed_line_is_logged_once(self, caplog):
         c = _make_coord()
         with _now_patch(), caplog.at_level(logging.INFO):
-            c._evaluate_household_promises()
-            c._evaluate_household_promises()
+            c.watch._evaluate()
+            c.watch._evaluate()
         assert sum("Household promises armed" in r.message for r in caplog.records) == 1
 
     def test_tick_never_raises_even_when_the_journal_is_broken(self):
         c = _make_coord()
-        c._promise_journal = None  # simulate a corrupted attribute
-        c._tick_household_promises()  # must not raise
+        c.watch._journal = None  # simulate a corrupted attribute
+        c.watch.tick()  # must not raise
 
 
 class TestDualSetpointsAreRead:
@@ -157,7 +149,7 @@ class TestDualSetpointsAreRead:
         c = _make_coord(unit=unit)
         climate = SimpleNamespace(state="heat_cool", attributes={"hvac_action": "idle", **attrs})
         c.hass.states.get = lambda eid: climate if eid == "climate.t" else None
-        r = c._promise_reading_now(NOW)
+        r = c.watch._reading_now(NOW)
         got = (r.setpoint_low_f, r.setpoint_high_f)
         if want[0] is None:
             assert got == want
@@ -176,7 +168,7 @@ class TestExcusedDeadbandTimeAtHome:
 
         floor = PromiseConfig.from_config(c.config).floor_lo(NOW)
         for m in minutes:
-            c._promise_journal.record_reading(
+            c.watch._journal.record_reading(
                 Reading(
                     ts=NOW + timedelta(minutes=m),
                     hvac_mode="heat",
@@ -193,11 +185,11 @@ class TestExcusedDeadbandTimeAtHome:
         c = _make_coord()
         self._feed(c, range(-60, 1, 10))
         with _now_patch(), caplog.at_level(logging.INFO):
-            assert c._evaluate_household_promises() == []
-            assert c._evaluate_household_promises() == []  # same window again: nothing added
-        row = c._promise_stats["comfort_kept"]["excused"]["thermostat_deadband"]
+            assert c.watch._evaluate() == []
+            assert c.watch._evaluate() == []  # same window again: nothing added
+        row = c.watch._stats["comfort_kept"]["excused"]["thermostat_deadband"]
         assert row["runs"] == 1 and row["minutes"] == 60.0
-        assert c._promise_stats["comfort_kept"]["hits"] == 0
+        assert c.watch._stats["comfort_kept"]["hits"] == 0
         c._emit_event.assert_not_called()
         assert not any("Household promise missed" in r.message for r in caplog.records)
         assert sum("Household promise excused: promise=comfort_kept" in r.message for r in caplog.records) == 1
@@ -205,8 +197,8 @@ class TestExcusedDeadbandTimeAtHome:
 
         self._feed(c, (10, 20))
         with patch(f"{COORD_MOD}.dt_util.now", return_value=NOW + timedelta(minutes=20)):
-            assert c._evaluate_household_promises() == []
-        row = c._promise_stats["comfort_kept"]["excused"]["thermostat_deadband"]
+            assert c.watch._evaluate() == []
+        row = c.watch._stats["comfort_kept"]["excused"]["thermostat_deadband"]
         assert row["runs"] == 1 and row["minutes"] == 80.0  # only the growth was added
         c._spawn.assert_called_once()  # growth rides along with a later save
 
@@ -214,18 +206,18 @@ class TestExcusedDeadbandTimeAtHome:
         """The excused bookkeeping is visibility only: if it fails, the hits are still reported that tick."""
         c = _make_coord(automation_enabled=False)
         self._feed(c, range(-60, 1, 10))
-        c._promise_journal.excused_progress = MagicMock(side_effect=RuntimeError("boom"))
+        c.watch._journal.excused_progress = MagicMock(side_effect=RuntimeError("boom"))
         with _now_patch():
-            c._promise_observe_command("climate", "set_hvac_mode", {"hvac_mode": "off"}, "climate")
-            reported = c._evaluate_household_promises()
+            c.watch.observe_command("climate", "set_hvac_mode", {"hvac_mode": "off"}, "climate")
+            reported = c.watch._evaluate()
         assert [h.promise for h in reported] == ["observe_only_silence"]
-        assert c._promise_stats["observe_only_silence"]["hits"] == 1
+        assert c.watch._stats["observe_only_silence"]["hits"] == 1
 
 
 def _overlap_began_a_minute_ago(c):
     """Issue #1144: production alerts only on an AC/fan overlap of 30 s or more; the journal needs the earlier one."""
     with patch(f"{COORD_MOD}.dt_util.now", return_value=NOW - timedelta(seconds=60)):
-        c._record_promise_reading()
+        c.watch.record_reading()
 
 
 class TestMutexStillAlerts:
@@ -246,8 +238,8 @@ class TestMutexStillAlerts:
         seen = self._wire_dedup(c)
         _overlap_began_a_minute_ago(c)
         with _now_patch():
-            violations = c._run_invariant_watchdog(hvac_action="cooling")
-            c._run_invariant_watchdog(hvac_action="cooling")
+            violations = c.watch.check_invariants(hvac_action="cooling")
+            c.watch.check_invariants(hvac_action="cooling")
         assert [v.name for v in violations] == ["ac_whf_mutex"]
         assert "invariant_violation:ac_whf_mutex" in seen  # K4: its own slot, not a shared one
         c._notify_in_background.assert_called_once()
@@ -256,8 +248,8 @@ class TestMutexStillAlerts:
     def test_promise_evaluation_does_not_double_report_the_mutex(self):
         c = _make_coord(hvac_action="cooling", fan_on=True)
         with _now_patch():
-            c._record_promise_reading()
-            reported = c._evaluate_household_promises()
+            c.watch.record_reading()
+            reported = c.watch._evaluate()
         assert reported == []
         c._emit_event.assert_not_called()
         c._notify_in_background.assert_not_called()
@@ -267,11 +259,11 @@ class TestMutexStillAlerts:
         self._wire_dedup(c)
         _overlap_began_a_minute_ago(c)
         with _now_patch():
-            c._promise_observe_command("fan", "turn_off", {"entity_id": "switch.whf"}, "fan")
-            c._run_invariant_watchdog(hvac_action="cooling")
-            c._evaluate_household_promises()
-            c._run_invariant_watchdog(hvac_action="cooling")
-            c._evaluate_household_promises()
+            c.watch.observe_command("fan", "turn_off", {"entity_id": "switch.whf"}, "fan")
+            c.watch.check_invariants(hvac_action="cooling")
+            c.watch._evaluate()
+            c.watch.check_invariants(hvac_action="cooling")
+            c.watch._evaluate()
         kinds = [call.args[1]["invariant"] for call in c._emit_event.call_args_list]
         assert sorted(kinds) == ["ac_whf_mutex", "observe_only_silence"]
 
@@ -280,40 +272,38 @@ class TestCommandObserver:
     def test_celsius_setpoint_is_journalled_in_fahrenheit(self):
         c = _make_coord(unit="celsius")
         with _now_patch():
-            c._promise_observe_command(
-                "climate", "set_temperature", {"temperature": 22.0, "hvac_mode": "heat"}, "climate"
-            )
-        (cmd,) = c._promise_journal.window(NOW).commands
+            c.watch.observe_command("climate", "set_temperature", {"temperature": 22.0, "hvac_mode": "heat"}, "climate")
+        (cmd,) = c.watch._journal.window(NOW).commands
         assert cmd.target == "thermostat" and cmd.mode == "heat"
         assert cmd.setpoint_f == 71.6 and cmd.indoor_f == 70.0 and cmd.origin == "ca"
 
     def test_fan_commands_both_directions_and_both_domains(self):
         c = _make_coord()
         with _now_patch():
-            c._promise_observe_command("fan", "turn_on", {"entity_id": "fan.x"}, "fan")
-            c._promise_observe_command("switch", "turn_off", {"entity_id": "switch.x"}, "fan")
-        on, off = c._promise_journal.window(NOW).commands
+            c.watch.observe_command("fan", "turn_on", {"entity_id": "fan.x"}, "fan")
+            c.watch.observe_command("switch", "turn_off", {"entity_id": "switch.x"}, "fan")
+        on, off = c.watch._journal.window(NOW).commands
         assert (on.target, on.fan_on) == ("fan", True) and (off.target, off.fan_on) == ("fan", False)
 
     def test_blind_indoor_is_stamped_none_so_promise_5_can_see_it(self):
         c = _make_coord()
         c._get_indoor_temp = lambda: None
         with _now_patch():
-            c._promise_observe_command("fan", "turn_on", {"entity_id": "fan.x"}, "fan")
-            reported = c._evaluate_household_promises()
+            c.watch.observe_command("fan", "turn_on", {"entity_id": "fan.x"}, "fan")
+            reported = c.watch._evaluate()
         assert [h.promise for h in reported] == ["no_blind_fan_start"]
 
     def test_stamps_the_users_switch_not_the_engine_flag(self):
         c = _make_coord(automation_enabled=False)
         with _now_patch():
-            c._promise_observe_command("climate", "set_hvac_mode", {"hvac_mode": "heat"}, "climate")
-        assert c._promise_journal.window(NOW).commands[0].automation_enabled is False
+            c.watch.observe_command("climate", "set_hvac_mode", {"hvac_mode": "heat"}, "climate")
+        assert c.watch._journal.window(NOW).commands[0].automation_enabled is False
 
     def test_observer_fault_is_swallowed(self):
         c = _make_coord()
         c._get_indoor_temp = MagicMock(side_effect=RuntimeError("boom"))
         with _now_patch():
-            c._promise_observe_command("fan", "turn_on", {}, "fan")  # must not raise
+            c.watch.observe_command("fan", "turn_on", {}, "fan")  # must not raise
 
 
 def _make_engine(*, dry_run=False, shut_down=False):
@@ -402,7 +392,7 @@ class TestPersistence:
         c.history_fits._last_solar_phase_fit_date = None
         c.automation_engine = MagicMock()
         c.automation_engine.get_serializable_state = MagicMock(return_value={})
-        c._promise_stats = stats
+        c.watch._stats = stats
         return types.MethodType(cls._build_state_dict, c)()
 
     def test_promise_stats_are_persisted(self):
@@ -432,8 +422,8 @@ class TestPersistence:
     def test_missing_attribute_persists_as_empty(self):
         cls = _coordinator_class()
         c = object.__new__(cls)
-        # an old partial stub without _promise_stats must still serialise
-        assert getattr(c, "_promise_stats", None) is None
+        # a partial stub without any counters must still serialise
+        assert c.watch.save() == {"promise_stats": {}}
 
 
 class TestIssue1129FanReconcileEcho:
@@ -474,7 +464,7 @@ class TestIssue1129FanReconcileEcho:
         c = _make_coord(feedback=False)
         with _now_patch():
             asyncio.run(c._async_command_fan_entity(on=True))
-        (cmd,) = c._promise_journal.window(NOW).commands
+        (cmd,) = c.watch._journal.window(NOW).commands
         assert (cmd.target, cmd.fan_on, cmd.origin) == ("fan", True, "ca")
 
     def test_automation_off_means_no_command_and_nothing_journalled(self):
@@ -482,7 +472,7 @@ class TestIssue1129FanReconcileEcho:
         with _now_patch():
             assert asyncio.run(c._async_command_fan_entity(on=True)) is False
         c.hass.services.async_call.assert_not_awaited()
-        assert c._promise_journal.window(NOW).commands == ()
+        assert c.watch._journal.window(NOW).commands == ()
 
     def test_every_caller_is_gated_on_command_only_mode(self):
         """The guarantee above holds only while no caller can run with fan-state feedback enabled."""
@@ -528,16 +518,16 @@ class TestRealEntryPointsFeedThePromises:
         c.observations.sample = MagicMock()
         with _now_patch():
             c._async_thermal_sample_tick(NOW)
-        window = c._promise_journal.window(NOW)
+        window = c.watch._journal.window(NOW)
         assert window.latest is not None and window.latest.hvac_action == "heating"
-        assert c._promise_armed_logged is True  # the evaluator ran, not just the recorder
+        assert c.watch._armed_logged is True  # the evaluator ran, not just the recorder
 
     def test_the_real_thermostat_listener_records_a_reading_even_on_its_earliest_exit(self):
         c = self._entry_coord()
         event = SimpleNamespace(data={"new_state": None, "old_state": None})
         with _now_patch():
             asyncio.run(c._async_thermostat_changed(event))
-        assert c._promise_journal.window(NOW).latest is not None
+        assert c.watch._journal.window(NOW).latest is not None
 
     def test_the_real_emit_event_feeds_lifecycle_marks_to_the_journal(self):
         c = self._entry_coord()
@@ -546,7 +536,7 @@ class TestRealEntryPointsFeedThePromises:
         c._nat_vent_was_active = False
         with _now_patch():
             c._emit_event("override_detected", {"detected_mode": "heat", "source": "manual"})
-        (episode,) = c._promise_journal.window(NOW).episodes
+        (episode,) = c.watch._journal.window(NOW).episodes
         assert (episode.target, episode.kind, episode.value) == ("thermostat", "override", "heat")
 
     def test_an_unmapped_event_adds_no_mark(self):
@@ -556,4 +546,4 @@ class TestRealEntryPointsFeedThePromises:
         c._nat_vent_was_active = False
         with _now_patch():
             c._emit_event("briefing_sent", {})
-        assert c._promise_journal.window(NOW).marks == ()
+        assert c.watch._journal.window(NOW).marks == ()

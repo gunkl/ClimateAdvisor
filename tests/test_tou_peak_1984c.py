@@ -269,9 +269,9 @@ class TestCoordinator:
         with patch(_NOW, return_value=IN_WINDOW):
             assert c.tou.off_edge("heat") == 61.0
             assert c.tou.lowered_edge("heat") is None
-            assert c._promise_tou_peak_adjusted() is True
+            assert c.watch.peak_adjusted() is True
         with patch(_NOW, return_value=MON.replace(hour=20)):
-            assert c.tou.off_edge("heat") is None and c._promise_tou_peak_adjusted() is False
+            assert c.tou.off_edge("heat") is None and c.watch.peak_adjusted() is False
 
     def test_the_check_rewrites_when_an_off_period_starts_and_ends(self):
         c = _off_coord()

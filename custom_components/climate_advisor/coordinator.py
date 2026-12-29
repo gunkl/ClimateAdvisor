@@ -19,7 +19,7 @@ import statistics
 import threading
 from collections.abc import Callable, Coroutine, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, date, datetime, time, timedelta, tzinfo
+from datetime import UTC, date, datetime, time, timedelta
 from functools import cached_property
 from pathlib import Path
 from time import monotonic as _monotonic
@@ -92,7 +92,6 @@ from .automation import (
     fallback_edges_without_classification,
     hold_after_msg,
     hold_sentence_msg,
-    hvac_outcome_label,
     indoor_resolver_kwargs,
     linked_sentence_msg,
     pre_cool_sleep_window_config,
@@ -122,15 +121,13 @@ from .comfort_family_decision import (
     COMFORT_MIN_ARMING_MARGIN_F,
     ComfortFamilyInputs,
     ComfortFamilyOutcome,
-    _native_family,
     decide_comfort_family,
 )
 from .comfort_period_runtime import ComfortPeriodWatch
 from .comfort_periods import comfort_setting, early_edges, live_periods, saved_config
-from .comfort_stall_decision import StallReason, decide_comfort_stall, stall_margins
+from .comfort_stall_live import ComfortStallLive
 from .confirmed_transition import is_confirmed, resolve_candidate_since
 from .const import (
-    AC_WHF_OVERLAP_TOLERANCE_S,
     AI_SHARED_DATA_KEY,
     ATTR_AI_STATUS,
     ATTR_AUTOMATION_STATUS,
@@ -171,11 +168,6 @@ from .const import (
     BRIEFING_NAT_VENT_CUTOFF_DRIFT_THRESHOLD_MINUTES,
     BRIEFING_TODAY_HIGH_DRIFT_THRESHOLD_F,
     CHART_LOG_MAX_DAYS,
-    COMFORT_DEVIATION_FLOOR_F,
-    COMFORT_STALL_MARGIN_F,
-    COMFORT_STALL_REMINDER_SECONDS,
-    COMFORT_STALL_SUSTAIN_SECONDS,
-    COMFORT_SWING_TOLERANCE_MAX_F,
     COMPANION_CONSISTENCY_F,
     COMPANION_SENSOR_OFF,
     COMPANION_SENSOR_REFRESH_SECONDS,
@@ -303,22 +295,10 @@ from .const import (
     TREND_THRESHOLD_MODERATE,
     TREND_THRESHOLD_SIGNIFICANT,
     V3_ARCHIVE_SAVE_MIN_INTERVAL_S,
-    V4_ARCHIVE_SAVE_MIN_INTERVAL_S,
-    V4_CONTROL_HORIZON_HOURS,
-    V4_FIT_HOUR,
-    V4_FIT_MINUTE,
-    V4_FIT_RETRY_MIN_INTERVAL_S,
-    V4_FIT_STAGGER_S,
-    V4_FIT_TRAIN_DAYS,
-    V4_MASS_MAX_GAP_S,
-    V4_PREDICT_HORIZON_HOURS,
     VERSION,
     WAKE_STEP_GRACE_S,
     WINDOW_OPPORTUNITY_MAX_LOW_F,
     WINDOWS_RECOMMENDED_HYSTERESIS_F,
-    WORKER_TIMEOUT_V4_DISPLAY_FIT_S,
-    WORKER_TIMEOUT_V4_FIT_S,
-    WORKER_TIMEOUT_V4_NIGHT_REPLAY_S,
     is_availability_recovery,
     is_unavailable_state,
 )
@@ -390,14 +370,12 @@ from .humidity_sources import (
     resolve_humidity,
 )
 from .hvac_action import (
-    hvac_action_word,
     hvac_mode_word,
     is_hvac_action_active,
     is_hvac_compressor_active,
     is_session_running,
     thermostat_reports_running,
 )
-from .incident_payload import build_incident_payload
 from .indoor_temp import (
     CompanionSensors,
     IndoorTempReading,
@@ -406,15 +384,6 @@ from .indoor_temp import (
     main_sensor_remote,
     read_indoor_sensors_f,
     resolve_indoor_temp_with_provenance,
-)
-from .invariant_watchdog import (
-    LEVEL_ALERT,
-    PROMISES,
-    SCOPE_HOME,
-    PromiseConfig,
-    run_invariant_checks,
-    run_promise_checks,
-    run_promise_excused,
 )
 from .learning import (
     SHUTDOWN_KIND_HA_STOP,
@@ -470,22 +439,7 @@ from .operation_timeline import to_dict as timeline_to_dict
 from .override_confirm_split import ca_expected_mode
 from .peak_arrival import PeakArrival
 from .prediction_accuracy import RANGES as CHART_RANGE_DAYS
-from .prediction_accuracy import build_chart_v4, ca_swap_epochs, load_backtest
-from .promise_journal import (
-    PROMISE_STATS_WINDOW_DAYS,
-    PromiseJournal,
-    bump_promise_excused,
-    bump_promise_stats,
-    engine_comfort_target_f,
-    prune_promise_stats,
-    sanitize_promise_stats,
-)
-from .promise_journal import (
-    Command as _PromiseCommand,
-)
-from .promise_journal import (
-    Reading as _PromiseReading,
-)
+from .prediction_accuracy import ca_swap_epochs
 from .recal_notice import STATE_KEY as RECAL_NOTICE_STATE_KEY
 from .recal_notice import RecalNotice
 from .record_text import msg_text, split_msg_fields
@@ -528,26 +482,17 @@ from .state import StatePersistence
 from .status_text import CodedText, code_of, fan_status_text, msg_of, wire_of
 from .storage_paths import resolve_entry_scoped_path, split_shared_list_file
 from .swing import (
-    build_swing_audit_record,
-    coast_feed,
-    coast_thermostat_event,
-    evaluate_swing_cycle,
     measured_swing_f,
     pick_setpoint,
-    setpoint_or_mode_changed,
-    swing_tolerance,
-    thermostat_holds_direction,
-    whole_degree_resolution_f,
     within_band_step_recovery,
     within_thermostat_hysteresis,
 )
+from .swing_live import SwingLive
 from .temperature import (
-    UNIT_SYMBOL,
     convert_delta,
     display_delta,
     display_temp,
     find_temperature_crossing,
-    format_temp_delta,
     ha_system_unit,
     is_sensor_stale,
     next_fallback_episode,
@@ -571,14 +516,13 @@ from .thermostat_profile import (
     ThermostatProfile,
     ThermostatProfileStore,
     evidence_kind,
-    fan_command_starts_blower,
     live_fan_profile,
 )
 from .thermostat_recal import STARTED as RECAL_STARTED
 from .thermostat_recal import TIMED_OUT as RECAL_TIMED_OUT
 from .thermostat_recal import RecalStep, ThermostatRecal
 from .time_of_use_live import TimeOfUseLive
-from .time_utils import instant_after, restored_attempt_age, seconds_since
+from .time_utils import aware_tz, instant_after, seconds_since
 from .timeline_surfaces import (
     CardLive,
     WindowsRecommendation,
@@ -595,19 +539,20 @@ from .timeline_surfaces import (
     window_card_text,
 )
 from .timeline_surfaces import windows_recommendation as plan_windows_recommendation
-from .v4_archive import V3Archive, V4Archive, V4ModelStore
+from .v4_archive import V3Archive
+from .v4_live import V4Live
 from .ventilation_signal import (
     VentilationRecommendation,
     outdoor_air_ventilation_entity,
     ventilation_recommendation,
 )
+from .watch_live import WatchLive
 from .whf_safety_decision import (
     WHF_ACTIVE_HVAC_MODES,
     WHF_OWN_COMMAND_ECHO_S,
     WHF_SENSOR_UNKNOWN_GRACE_S,
     SensorReading,
     WhfSafetySnapshot,
-    house_is_sealed,
     sensor_reading,
 )
 from .whf_signal import WhfSignal, decide_whf_signal
@@ -618,9 +563,6 @@ _LOGGER = logging.getLogger(__name__)
 
 # Issue #1532: cycle exclusions that say the house cannot be learned from, not that something broke.
 _STRUCTURAL_CYCLE_REASONS = frozenset({REJECT_CYCLE_TOO_SHORT, REJECT_CYCLE_SIGNAL_BELOW_RESOLUTION})
-_V4_FIT_LOCK_KEY = "climate_advisor_v4_fit_lock"  # hass.data key of the domain-wide v4 fit lock (Issue #1230 R1b, M5)
-# Issue #1422: the off-cycle fit that only folds newly qualified display-only sensor nodes into the stored model.
-V4_DISPLAY_FIT_REASON = "display_nodes"
 # Issue #1415: the one-time split of the old shared investigation-reports file runs in executor threads; two zones
 # starting at once must not split it twice (each would copy, one would remove it under the other).
 _INVESTIGATION_MIGRATION_LOCK = threading.Lock()
@@ -927,63 +869,6 @@ _AUTO_STATUS_KEYS: Final[dict[str, str]] = {
     "tou_skipped": "status.auto.tou_skipped",  # Issues #1558/#1565
     "active": "status.auto.active",
 }
-
-
-_SENSOR_ROLE_KEYS: Final[dict[str, str]] = {
-    "finer_sensor": "status.sensor_role.finer_sensor",
-    "thermostat": "status.sensor_role.thermostat",
-    "bedroom_sensor": "status.sensor_role.bedroom_sensor",
-    "room_sensor": "status.sensor_role.room_sensor",
-}
-
-
-# Issue #1341: promise key -> the Debug tab's label (catalog key).
-_PROMISE_LABEL_KEYS: Final[dict[str, str]] = {
-    "settling_flip": "status.promise.settling_flip",
-    "ac_whf_mutex": "status.promise.ac_whf_mutex",
-    "observe_only_silence": "status.promise.observe_only_silence",
-    "override_respected": "status.promise.override_respected",
-    "no_blind_fan_start": "status.promise.no_blind_fan_start",
-    "blind_fan_continue": "status.promise.blind_fan_continue",
-    "mode_flip_rate": "status.promise.mode_flip_rate",
-    "comfort_kept": "status.promise.comfort_kept",
-    "whf_sealed": "status.promise.whf_sealed",
-    "heat_cool_settles": "status.promise.heat_cool_settles",
-}
-
-
-# The Analysis tab's list of misses (status payload ``promise_summary.misses``) is capped: the status is polled.
-PROMISE_SUMMARY_MAX_MISSES: Final[int] = 200
-
-
-def _promise_miss_rows(promise: str, entry: dict[str, Any]) -> list[dict[str, Any]]:
-    """Every miss of one promise's (pruned) stats entry, for the Analysis tab's list (display-safe: times, counts and
-    the ``notify.promise_*`` sentence only). A day with more misses than records is listed once, without a time."""
-    out: list[dict[str, Any]] = []
-    recorded: dict[str, int] = {}
-    for item in entry.get("misses") or []:
-        ts = item.get("ts") if isinstance(item, dict) else None
-        if not isinstance(ts, str):
-            continue
-        day = ts[:10]
-        with contextlib.suppress(ValueError, TypeError):
-            day = datetime.fromisoformat(ts).astimezone(dt_util.now().tzinfo).date().isoformat()
-        recorded[day] = recorded.get(day, 0) + 1
-        out.append({"promise": promise, "ts": ts, "date": day, "count": 1, "msg": item.get("msg")})
-    for day, count in (entry.get("days") or {}).items():
-        untimed = count - recorded.get(day, 0) if isinstance(count, int) else 0
-        if untimed > 0:
-            out.append({"promise": promise, "ts": None, "date": day, "count": untimed, "msg": None})
-    return out
-
-
-def _aware_tz(moment: datetime) -> tzinfo:
-    """The tzinfo of a timezone-aware datetime (``dt_util.now()`` and ``astimezone()`` always give one).
-
-    typeshed declares ``datetime.tzinfo`` as ``tzinfo | None``; the callers here pass an aware "now", so this is a
-    typing-only narrowing (no runtime check, same value).
-    """
-    return cast(tzinfo, moment.tzinfo)
 
 
 def _f_text(value: float | None) -> str:
@@ -1339,9 +1224,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         "arrival",
         "fireplace",
         "cycles",
+        "v4",
         "emitter",
         "history_fits",
         "observations",
+        "watch",
+        "comfort_stall",
+        "swing",
     )
     sources = PartSlot(HeatSourcesLive)  # Issues #1546 / #1983: two thermostats, and the backup takeover
     source_learning = PartSlot(SourceLearningLive)  # Issue #1546 (part 2): each source learned on its own
@@ -1351,9 +1240,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     arrival = PartSlot(ArrivalWindowLive)  # Issue #1981
     fireplace = PartSlot(FireplaceLive)  # Issue #1545
     cycles = PartSlot(CycleRecordingLive)  # Issues #1512 / #1516: heating and cooling runs, and the rates from them
+    v4 = PartSlot(V4Live)  # Issue #1230: the Standard model: its files, nightly fit and forecasts
     emitter = PartSlot(EmitterLive)  # Issues #1775 / #1956: radiators and underfloor heating
     history_fits = PartSlot(HistoryFitsLive)  # Issues #137 / #147 / #587: learning from the chart's history
     observations = PartSlot(ObservationsLive)  # Issues #114 / #121 / #587: learning from what happens now
+    watch = PartSlot(WatchLive)  # Issues #749 / #1128: household promises, hard invariants and incidents
+    comfort_stall = PartSlot(ComfortStallLive)  # Issue #1048: off target for hours with nothing running
+    swing = PartSlot(SwingLive)  # Issues #1234 / #1233: the thermostat's swing and the overshoot after a run
 
     # Issue #1545: a class-level default so a coordinator built without ``__init__`` (test stubs) reads "switch on,
     # nothing paused". ``__init__`` always assigns the instance's own pause state; nothing mutates this one.
@@ -1401,32 +1294,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             cfg.get(CONF_COOL_POWER_KW),
         )
 
-    # Issue #1048 change 9: comfort stall alert state. Class-level defaults (immutable or
-    # lazily created) so coordinators built via object.__new__ in tests still work. Not
-    # persisted -- a restart restarts the 3 h clock, matching confirmed_transition.py.
+    # Issue #1048 change 9: when the equipment last ran, for the comfort stall alert (``comfort_stall``). A class-level
+    # default so coordinators built via object.__new__ in tests still work. Not persisted.
     _equipment_last_active: dict[str, datetime] | None = None  # "heat"/"cool" -> last hvac_action seen
     # Issue #1443: the coordinator is the single owner of the facts the engine's decisions read (it passes them in at
     # each decision call, see engine_facts and engine_inputs.decide; no engine copy). Class-level defaults so
     # object.__new__ stubs work.
     _thermal_model: dict = {}  # learning.get_thermal_model()'s last answer; replaced, never mutated in place
-    # Issue #1234: swing sampling state (class-level defaults so object.__new__ test stubs work).
-    # Open heat/cool cycles awaiting their off-transition ("heat"/"cool" -> candidate dict); and when
-    # the thermostat's setpoint or HVAC mode last changed. Not persisted: setup stamps it instead (Issue #1256).
-    _swing_candidates: dict[str, dict] | None = None
-    _last_setpoint_change_ts: datetime | None = None
-    _swing_last_off_ts: dict[str, datetime] | None = None  # "heat"/"cool" -> last real off-edge (flap guard)
-    # Issue #1233: open coast windows ("heat"/"cool" -> {ts, off_indoor_f, extreme_f, setpoint_f, n_post, off_dt}):
-    # after an equipment stop we watch how far the room keeps going until the next on-edge, a setpoint/mode
-    # change or THERMAL_COAST_MAX_S. Not persisted (a restart drops the open window).
-    _coast_candidates: dict[str, dict] | None = None
-    _stall_direction: str | None = None
-    _stall_since: datetime | None = None
-    _stall_announced_direction: str | None = None
-    _stall_announced_at: datetime | None = None
-    _stall_last_push: datetime | None = None
     # Loop-computed once per cycle; read (never recomputed) by the executor-thread chart path.
     _occupancy_restore_held_cache: bool = False
-    _stall_status: dict[str, Any] | None = None  # the open hvac_control_issues entry, else None
     # Issue #1102: shut-down latch. Set once, first thing in async_shutdown(); a dead
     # instance (left reachable by a timer or listener after a reload) refuses to act.
     # Class-level default so coordinators built via object.__new__ in tests still work.
@@ -1487,35 +1363,21 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1230 R0: persisted record of what the hourly forecast said at each issue time. Record-only
         # (no automation reads it). load() is blocking -> async_restore_state(), like chart_log.
         self._forecast_archive = ForecastArchive(Path(hass.config.config_dir), entry_id=self._entry_id)
-        # Issue #1230 R1: prediction engine v4 in shadow. The archive keeps what v4 said 1/4/12/24 h ahead (first write
-        # wins); load() is blocking -> async_restore_state(). Nothing on a decision path reads any of these.
-        self._v4_archive = V4Archive(Path(hass.config.config_dir), entry_id=self._entry_id)
         # Issue #1492: what v3 said 1/4/12/24 h ahead, same first-write-wins format in its own file, so the live
         # scorecard can compare v3 at every look-ahead. Written only while v3's curve is built; read by nothing that
         # decides. load() is blocking -> async_restore_state().
         self._v3_archive = V3Archive(Path(hass.config.config_dir), entry_id=self._entry_id)
         self._v3_last_archive_save: float | None = None
-        self._v4_store = V4ModelStore(Path(hass.config.config_dir), entry_id=self._entry_id)
-        self._v4_fit_running = False
+        self.v4.open_files(Path(hass.config.config_dir), self._entry_id)
         self.emitter.open_files(Path(hass.config.config_dir), self._entry_id)
         self.cycles.open_files(Path(hass.config.config_dir), self._entry_id)
-        self._v4_fit_task: asyncio.Task[Any] | None = None
-        self._v4_last_fit_attempt: float | None = None
-        self._v4_last_display_check: float | None = None  # Issue #1422: newly qualified display nodes, every 6 h
-        self._v4_last_fit: dict[str, Any] = {}
-        self._v4_last_cycle: dict[str, Any] = {}
-        self._v4_last_future: dict[str, Any] | None = None  # newest display prediction (to a week, #1483) for the chart
-        self._v4_cycle_failed_logged = False
-        self._v4_last_archive_save: float | None = None
         # Issue #1230 R6b: the primary engine drives the decisions. ``_control_path`` is what they read as the predicted
-        # indoor curve (None = v3's own ``_last_predicted_indoor``, read live); ``_v4_control_future`` is v4's
-        # prediction computed THIS cycle before the decisions; ``_control_cyclers`` maps an engine id to its
-        # pre-decision cycle.
-        self._v4_control_future: dict[str, Any] | None = None
+        # indoor curve (None = v3's own ``_last_predicted_indoor``, read live); ``_control_cyclers`` maps an engine id
+        # to its pre-decision cycle.
         self._control_path: list[dict] | None = None
         self._control_mode: str | None = None  # last logged: "defaults" | "<engine id>"
         self._control_cyclers: dict[str, Any] = {
-            "v4": self._v4_control_cycle,
+            "v4": self.v4.control_cycle,
             "emitter": self.emitter.control_cycle,
         }
         # Issue #1230 R3a: the operation timeline in shadow. Computed beside the plan every cycle and on triggers,
@@ -1534,9 +1396,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1230 R6: tonight's bedroom strategy (advice) is computed beside the timeline and applied to it.
         self._timeline_night: dict[str, Any] | None = None
         self._timeline_night_failed_logged = False
-        self._v4_night_replay_failed_logged = False
-        self._v4_night_replay_running = False
-        self._v4_night_replay_task_handle: asyncio.Task[Any] | None = None  # Issue #1722: unload cancels it
         self.learning = LearningEngine(
             Path(hass.config.config_dir),
             entry_id=self._entry_id,
@@ -1704,12 +1563,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # the STATIC classification-time schedule.
         self._nat_vent_was_active: bool = False
 
-        # Issue #1128 (Step 3): household promises. The journal is in-memory only (a restart is a
-        # clean slate: no history -> no false alarm); promise_stats is persisted, capped, validated.
-        self._promise_journal: PromiseJournal = PromiseJournal()
-        self._promise_stats: dict[str, dict[str, Any]] = {}
-        self._promise_armed_logged: bool = False
-        self.automation_engine._command_observer = self._promise_observe_command
+        # Issue #1128 (Step 3): the household promises see every command the engine sends.
+        self.automation_engine._command_observer = self.watch.observe_command
 
         # Startup coalescing (Issue #321): suppress override detection for 5 min after restart
         self._startup_coalesce_active: bool = True
@@ -2455,20 +2310,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._whf_ha_starting = True
             self._unsub_listeners.append(async_at_started(self.hass, self._zone_scoped_sync(self._on_whf_ha_started)))
 
-        # Issue #1230 R1: nightly v4 fit (shadow). Kept in _unsub_listeners so unload cancels it; the callback is
-        # _zone_scoped so it refuses once the instance is shut down.
-        # M5: 03:15 plus a stable per-zone offset (up to 30 min); fits are also serialised domain-wide (_v4_run_fit).
-        _v4_off = v4_shadow.fit_offset_s(self._entry_id, V4_FIT_STAGGER_S)
-        self._unsub_listeners.append(
-            async_track_time_change(
-                self.hass,
-                self._zone_scoped(self._v4_nightly_fit),
-                hour=V4_FIT_HOUR,
-                minute=V4_FIT_MINUTE + _v4_off // 60,
-                second=_v4_off % 60,
-            )
-        )
-
         # Listeners: door/window sensors (resolve groups into individual sensors)
         self._resolved_sensors = self._resolve_monitored_sensors()
         self._subscribe_door_window_listeners()
@@ -2502,7 +2343,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._occupancy_away_since = dt_util.now()
 
         # Issue #1256: startup counts as a setpoint change for swing sampling (before the listener exists).
-        self._stamp_setpoint_change_at_startup(dt_util.now())
+        self.swing.stamp_startup(dt_util.now())
         self.cycles.start_recording()  # Issue #1512: before the thermostat's listener exists
 
         # Listeners: thermostat state (for tracking manual overrides and runtime)
@@ -2598,7 +2439,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 # Issue #1233: a dedicated sensor ticks between thermostat events - those ticks are the
                 # post-off readings the coast window needs. Never raises (diagnostic only).
                 try:
-                    if self._coast_feed(dt_util.now()):
+                    if self.swing.feed_coast(dt_util.now()):
                         self._spawn(self._save_learning_state())
                 except Exception:  # noqa: BLE001
                     _LOGGER.warning("Coast tracking on indoor sensor change failed", exc_info=True)
@@ -3072,7 +2913,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1211 (O4): the planned window period can end with the clock; nothing else fires then.
         self._schedule_planned_window_exit_check()
         # Issue #1128: the household promises' heartbeat (a 45 minute rule cannot ride a 30 minute poll).
-        self._tick_household_promises()
+        self.watch.tick()
         # Issue #1033: health monitoring must never abort thermal sampling.
         try:
             self._refresh_indoor_sensor_health()
@@ -3301,16 +3142,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # tests/test_executor_offload.py AST guard still sees it.
         if getattr(self, "_forecast_archive", None) is not None:
             await self._executor_job(self._forecast_archive.load)
-        # Issue #1230 R1: same contract for the v4 predictions archive (load() never raises).
-        if getattr(self, "_v4_archive", None) is not None:
-            await self._executor_job(self._v4_archive.load)
         if getattr(self, "_v3_archive", None) is not None:  # Issue #1492: same contract (load() never raises)
             await self._executor_job(self._v3_archive.load)
         await self.cycles.async_load()  # Issue #1512: same contract
-        if getattr(self, "_v4_store", None) is not None:
-            await self._executor_job(self._v4_store.load)
-            self._v4_last_fit = dict(self._v4_store.last_fit or {})
-            self._v4_restore_attempt_throttle()  # Issue #1722: a restart does not refit at once
+        await self.v4.async_load()  # Issue #1230 R1: same contract
         await self.emitter.async_load()  # Issue #1775: a no-op for a forced-air zone
         if isinstance(self.source_learning, SourceLearningLive):
             await self.source_learning.async_load()  # Issue #1546 (part 2): never raises; one thermostat: reads nothing
@@ -3389,12 +3224,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # restart is still the answer to "why did the dashboard freeze last night",
         # and that question doesn't respect the day boundary the rest of this
         # function gates on.
-        # Issue #1128: per-promise counters live across days (the "two quiet weeks" evidence).
-        # Issue #1490: only the last 30 days are kept; pre-#1490 lifetime totals are discarded here.
-        with _restored_part("promise counters"):
-            self._promise_stats = sanitize_promise_stats(
-                state.get("promise_stats"), {p.key for p in PROMISES}, dt_util.now()
-            )
         # Issue #1181: restored regardless of date, like the health fields below -- a sensor that has been
         # dark since yesterday still holds whatever it last read.
         with _restored_part("sensor readings"):
@@ -3827,8 +3656,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             **({AWAKE_STATE_KEY: in_use} if self.awake is not None and (in_use := self.awake.to_state()) else {}),
             **save_parts(self),
             "event_log": list(self._event_log),
-            # Issue #1128: capped (<= number of promises) and type-validated again on load.
-            "promise_stats": dict(getattr(self, "_promise_stats", None) or {}),
             # Coordinator health (Issue #480). getattr() defaults, not direct
             # attribute access: several existing tests build a coordinator via
             # object.__new__() (bypassing __init__, which is where these are
@@ -6401,7 +6228,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # that computed status blends in CA's own session/override bookkeeping, which is
         # exactly what stayed self-consistent while reality diverged during the 2026-08-22
         # incident (#739/#748) this module exists to catch.
-        _invariant_violations = self._run_invariant_watchdog(hvac_action=hvac_action)
+        _invariant_violations = self.watch.check_invariants(hvac_action=hvac_action)
         # Issue #1049 (change 7): the thermostat not following commands, surfaced on the Status card.
         # First let the engine close an episode that reality has overtaken (occupant took manual
         # control, or the thermostat is now in the requested mode), so Status never lingers.
@@ -6739,7 +6566,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ATTR_FAN_RUNNING: fan_running,
             ATTR_HVAC_ACTION: hvac_action,
             "invariant_violations": _invariant_rows(_invariant_violations),
-            "promise_summary": self._promise_summary(),  # Issue #1128 I8: Debug tab, null when none missed
+            "promise_summary": self.watch.summary(),  # Issue #1128 I8: Debug tab, null when none missed
             "hvac_control_issues": _hvac_control_issues,
             "entity_health_issues": _entity_health_rows(_entity_health_issues),
             "hvac_mode": hvac_mode,
@@ -6865,7 +6692,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1230 R1: v4 predicts and archives its values. Runs after the cycle's decisions and the chart row (it
         # reads that row, so it sees exactly what the fit trains on); errors are swallowed inside. Since R6b the primary
         # engine's path feeds the decisions through the control feed, not through this call (Issue #1398).
-        await self._v4_shadow_cycle()
+        await self.v4.shadow_cycle()
         # Issue #1775 (phase 2): the radiator / underfloor model in shadow, for radiators / underfloor zones only. After
         # v4 and fully isolated from it: it has its own try/except and never raises into the cycle.
         await self.emitter.shadow_cycle()
@@ -6876,7 +6703,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         await self.sources.async_hold_check("update")
 
         # Detect and emit post-cycle incidents
-        self._detect_and_emit_incidents()
+        self.watch.detect_incidents()
 
         # Issue #524: fan_remote_speed/fan_remote_timer_hours/fan_remote_timer_ends previously
         # only existed inside get_debug_state() (debug endpoint + diagnostics download), never in
@@ -7452,13 +7279,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         completed with data from after it (Issue #1545; the #1676 recalibration does the same): open coast windows
         and swing candidates are discarded unrecorded, open v3 observations are abandoned, and the cycle recorder sees
         a ``gap``. An open cycle keeps its clean part before the change."""
-        coast = getattr(self, "_coast_candidates", None)
-        swing = getattr(self, "_swing_candidates", None)
-        dropped = sorted(coast) if isinstance(coast, dict) else []
-        if isinstance(coast, dict):
-            coast.clear()
-        if isinstance(swing, dict):
-            swing.clear()
+        dropped = self.swing.drop_open()
         self.observations.drop_all()
         self.cycles.gap(CUT_LEARNING_EXCLUDED)
         _LOGGER.info("Thermal learning windows closed (%s): coast_windows_dropped=%s", why, dropped or "none")
@@ -7717,10 +7538,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         false reading. The cycle recorder treats it as the thermostat going unavailable (``gap``): an open cycle keeps
         its clean part before the jump. Samples taken while it lasts are skipped by ``_learning_indoor_f``.
         """
-        coast_candidates = getattr(self, "_coast_candidates", None)
-        dropped = sorted(coast_candidates or {}) if isinstance(coast_candidates, dict) else []
-        if dropped and isinstance(coast_candidates, dict):
-            coast_candidates.clear()
+        dropped = self.swing.drop_coasts()
         self.cycles.gap("unavailable")
         _LOGGER.info(
             "Thermal learning paused for the thermostat recalibration: coast_windows_dropped=%s", dropped or "none"
@@ -9130,543 +8948,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if hourly and archive.record(dt_util.now(), str(self.config.get("weather_entity", "")), hourly):
             await self._executor_job(self._forecast_archive.save)  # self.<attr> shape: AST offload guard
 
-    # ------------------------------------------------------------------
-    # Prediction engine v4 in shadow (Issue #1230 R1)
-    #
-    # Occupant view: v4 predicts beside v3 so its accuracy can be compared on the real house. It has ZERO effect on how
-    # the house is run or what Status shows: nothing here is read by a decision, and every failure is caught and logged.
-    # The pure/executor halves live in v4_shadow.py; the file in v4_archive.py; the REST view in api.py.
-    # ------------------------------------------------------------------
-
-    async def _v4_nightly_fit(self, _now: Any = None) -> None:
-        """03:15 local timer: refit this zone's v4 model (skipped when a fit is already running).
-
-        Issue #1775: a radiators / underfloor zone also refits its emitter model from this timer, but only AFTER this
-        zone's v4 fit and night replay finish (``EmitterLive.run_pending_fit``), so it never delays v4; an emitter
-        failure is caught here and never reaches the v4 fit."""
-        self._v4_start_fit("nightly")
-        try:
-            self.emitter.start_fit("nightly")
-        except Exception:  # noqa: BLE001 - the shadow model must never affect v4 or the timer
-            _LOGGER.warning("emitter fit (nightly): could not start; v4 is unaffected", exc_info=True)
-        try:
-            self.source_learning.start_fit("nightly")  # Issue #1546 (part 2): the second source's own model
-        except Exception:  # noqa: BLE001 - the second source's fit must never affect the main source's
-            _LOGGER.warning("second source fit (nightly): could not start", exc_info=True)
-
-    def _v4_start_fit(self, reason: str) -> bool:
-        """Start one background fit unless one is running or the v4 engine is unavailable. True when started.
-
-        The check-and-set of ``_v4_fit_running`` happens on the event loop, so two fits can never overlap.
-        """
-        if getattr(self, "_shut_down", False) is True or getattr(self, "_ha_stopping", False) is True:
-            return False  # Issue #1722: no worker is started once Home Assistant is stopping (``_persist_on_ha_stop``)
-        if self._learning_fits_blocked():
-            # Issue #1545: thermal learning is paused or off: no refit of any kind (nightly, first, retry, display); the
-            # stored model keeps predicting and the attempt is not stamped, so the first fit after the pause is prompt
-            _LOGGER.debug(
-                "v4 fit (%s): skipped, thermal learning is excluded (%s)", reason, sorted(self.learning_exclusion())
-            )
-            return False
-        if not self.engine_running("v4"):
-            _LOGGER.debug("v4 fit (%s): skipped, v4 is neither the primary nor the comparison engine", reason)
-            return False
-        if self._v4_fit_running:
-            _LOGGER.debug("v4 fit (%s): skipped, a fit is already running", reason)
-            return False
-        if not v4_shadow.predictor_available():
-            _LOGGER.debug("v4 fit (%s): skipped, the v4 engine is not available", reason)
-            return False
-        self._v4_fit_running = True
-        self._v4_last_fit_attempt = _monotonic()
-        self._v4_stamp_attempt()
-        # background=True: HA cancels it on unload instead of waiting up to a minute for the fit.
-        coro = self._v4_run_fit(reason)
-        try:
-            self._v4_fit_task = self._spawn(coro, background=True)
-        except Exception:
-            # Could not schedule (e.g. the entry is going away): never leave "running" stuck true, which would block
-            # every later fit, and close the coroutine instead of leaking it unawaited. The caller logs the error.
-            coro.close()
-            self._v4_fit_running = False
-            raise
-        return True
-
-    def _v4_fit_lock(self) -> asyncio.Lock:
-        """The lock every zone's v4 fit takes (one per Home Assistant instance, in ``hass.data``)."""
-        lock: asyncio.Lock = self.hass.data.setdefault(_V4_FIT_LOCK_KEY, asyncio.Lock())
-        return lock
-
-    def _v4_cancel_fit(self) -> None:
-        """Cancel the running fit and night-replay tasks (unload). Cancelling kills the worker process (Issue #1722)."""
-        task = getattr(self, "_v4_fit_task", None)
-        if task is not None and not task.done():
-            task.cancel()
-        self._v4_fit_task = None
-        self._v4_fit_running = False
-        # Issue #1722: the standalone night replay is a worker process now; cancelling its task kills the worker
-        replay = getattr(self, "_v4_night_replay_task_handle", None)
-        if replay is not None and not replay.done():
-            replay.cancel()
-        self._v4_night_replay_task_handle = None
-        self._v4_night_replay_running = False
-        self.emitter.cancel_fit()  # Issue #1775: the emitter fit worker is killed too
-
-    def _v4_node_inputs(self) -> dict[str, Any]:
-        """What ``v4_shadow.build_samples`` needs, captured on the event loop: the fit's node choice and row mapping.
-
-        Shared by the nightly fit and the nightly night-strategy replay so both read the chart log the same way."""
-        primary = self._primary_indoor_entity() or self.config.get("climate_entity", "")
-        sensors = list(self._read_chart_indoor_sensors())
-        # Rows older than the entity primary carry only ``indoor`` / the climate attribute: map them onto the primary
-        # node (M1). While a sleep sensor is configured, ``indoor`` inside the sleep window was the bedroom, so those
-        # rows are skipped for the primary node.
-        aliases = tuple(c for c in (self.config.get("climate_entity"),) if c)
-        cfg = dict(self.config)
-        # Issue #1722: the sleep rule travels to the worker as data ([sleep, wake]; the worker applies the same
-        # hass-free rule), under the same condition the in-process predicate was built.
-        sleep_window = list(sleep_window_times(cfg)) if cfg.get("sleep_indoor_temp_entity") else None
-        # Issue #1432: the separate sleep sensor (None: none configured, or it is the primary): the per-room model
-        # needs it modelled before it is used, so sleep hours are never forecast from the thermostat's room.
-        sleep = cfg.get("sleep_indoor_temp_entity") or None
-        sleep_sensor = sleep if sleep and sleep != primary else None
-        return {
-            "primary": primary,
-            "sensors": sensors,
-            "aliases": aliases,
-            "sleep_window": sleep_window,
-            "sleep_sensor": sleep_sensor,
-        }
-
-    async def _v4_run_night_replay(self, reason: str) -> None:
-        """The nightly recorded-night replay behind the night-strategy gate (Issue #1230 R6). Never raises.
-
-        Runs in a worker process (Issue #1722), after the v4 fit and serialised with every zone's fit under the same
-        domain lock, and stores its record next to the model (``night_validation``). A failure (including a failed or
-        timed-out worker) keeps the previous record."""
-        state = getattr(self, "_v4_store", None)
-        model_dict = state.v4_model if state is not None else None
-        if state is None or not isinstance(model_dict, dict) or model_dict.get("confidence", "none") == "none":
-            return
-        started = _monotonic()
-        try:
-            from . import night_replay  # noqa: PLC0415 - lazy: a broken engine costs the night plan, not setup
-
-            now = dt_util.now()
-            node = self._v4_node_inputs()
-            sleep_t = _parse_time(schedule_time(self.config, CONF_SLEEP_TIME, "22:30"))
-            wake_t = _parse_time(schedule_time(self.config, CONF_WAKE_TIME, "06:30"))
-            plan = sleep_plan(self.config)
-            async with self._v4_fit_lock():
-                record = await self._process_job(
-                    "v4_night_replay",
-                    functools.partial(
-                        night_replay.nightly_job_payload,
-                        chart_entries=self._chart_log.raw_entries(),
-                        snapshots_fn=self._forecast_archive.get_snapshots,
-                        raw_snapshots_fn=self._forecast_archive.get_snapshots_raw,
-                        chart_window_fn=self._chart_log.rows_between,
-                        tz=_aware_tz(now),
-                        now=now,
-                        primary=node["primary"],
-                        sensors=node["sensors"],
-                        primary_aliases=node["aliases"],
-                        sleep_window=node["sleep_window"],
-                        week=plan.token() if plan is not None else None,  # Issue #2008
-                        bed=(sleep_t.hour, sleep_t.minute),
-                        wake=(wake_t.hour, wake_t.minute),
-                        train_days=V4_FIT_TRAIN_DAYS,
-                        model_fitted_at=str(model_dict.get("fitted_at") or ""),
-                        # Issue #1525: what newer nights have not displaced carries over (never fades with time)
-                        previous=state.night_validation if isinstance(state.night_validation, dict) else None,
-                    ),
-                    WORKER_TIMEOUT_V4_NIGHT_REPLAY_S,
-                )
-            if getattr(self, "_shut_down", False) is True:
-                return
-            state.night_validation = record
-            state.dirty = True
-            self._timeline_night = None  # the next cycle plans against the new evidence
-            self._v4_night_replay_failed_logged = False
-            _LOGGER.info(
-                "night strategy replay (%s): %s nights replayed, %s with an ok fit, provisional=%s, took %.1fs",
-                reason,
-                record.get("n_nights_replayed"),
-                record.get("n_ok_confidence_fits"),
-                record.get("provisional"),
-                _monotonic() - started,
-            )
-            await self._executor_job(self._v4_store.save)
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - advisory data only; the previous record (or none) stays
-            if not getattr(self, "_v4_night_replay_failed_logged", False):
-                self._v4_night_replay_failed_logged = True
-                _LOGGER.warning("night strategy replay (%s) failed; keeping the previous record", reason, exc_info=True)
-            else:
-                _LOGGER.debug("night strategy replay failed again", exc_info=True)
-
-    def _v4_start_night_replay(self, reason: str) -> bool:
-        """Start the night-strategy replay alone (a model without a record: an upgrade, a failed replay).
-
-        Its own running flag, so it never makes a nightly fit skip; the domain lock serialises it with every fit."""
-        if (
-            getattr(self, "_shut_down", False) is True
-            or getattr(self, "_ha_stopping", False) is True  # Issue #1722: no worker once Home Assistant is stopping
-            or getattr(self, "_v4_night_replay_running", False)
-            or not self.engine_running("v4")
-            or self._learning_fits_blocked()  # Issue #1545: the replay re-reads the chart log: part of the refit
-        ):
-            return False
-        if not v4_shadow.predictor_available():
-            return False
-        self._v4_night_replay_running = True
-        self._v4_last_fit_attempt = _monotonic()
-        self._v4_stamp_attempt()
-        coro = self._v4_night_replay_task(reason)
-        try:
-            # Issue #1722: the handle lets unload cancel it (cancelling kills the worker process)
-            self._v4_night_replay_task_handle = self._spawn(coro, background=True)
-        except Exception:
-            coro.close()
-            self._v4_night_replay_running = False
-            raise
-        return True
-
-    def _v4_stamp_attempt(self) -> None:
-        """Remember in the model store that a fit or night replay is starting now (Issue #1722).
-
-        Wall clock, so it survives a restart: ``async_restore_state`` seeds the 6 h retry throttle from it, and a
-        restart within the retry interval no longer refits at once (a fit the restart killed wrote no ``last_fit``).
-        Persisted by ``_v4_persist_attempt`` as the first step of the task, before any work starts."""
-        store = getattr(self, "_v4_store", None)
-        if store is not None:
-            store.fit_attempt_at = dt_util.now().isoformat()
-            store.dirty = True
-
-    async def _v4_persist_attempt(self) -> None:
-        """Save the attempt stamp before the fit work starts (the start methods are sync). Never raises."""
-        try:
-            if getattr(self, "_v4_store", None) is not None and getattr(self, "_shut_down", False) is not True:
-                await self._executor_job(self._v4_store.save)
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - save() never raises; this only guards a closing executor
-            _LOGGER.debug("v4 fit: could not save the attempt stamp", exc_info=True)
-
-    def _v4_restore_attempt_throttle(self) -> None:
-        """Seed the 6 h fit-retry throttle from the stored attempt stamp after a restart (Issue #1722).
-
-        A stamp younger than ``V4_FIT_RETRY_MIN_INTERVAL_S`` makes ``_v4_last_fit_attempt`` that old, so the cycle's
-        first/retry fit and night replay wait out the rest of the interval. A future-dated, naive or unparseable
-        stamp is ignored. The 03:15 nightly fit never reads ``_v4_last_fit_attempt``: it is unaffected."""
-        raw = getattr(getattr(self, "_v4_store", None), "fit_attempt_at", None)
-        age_s = restored_attempt_age(raw, now=dt_util.now(), within_s=V4_FIT_RETRY_MIN_INTERVAL_S)
-        if age_s is not None:
-            self._v4_last_fit_attempt = _monotonic() - age_s
-            _LOGGER.info("v4 fit retry throttled after restart: last attempt %d min ago", int(age_s // 60))
-
-    async def _v4_night_replay_task(self, reason: str) -> None:
-        try:
-            with log_capture.zone_scope(self.zone_label):
-                await self._v4_persist_attempt()
-                await self._v4_run_night_replay(reason)
-        finally:
-            self._v4_night_replay_running = False
-            self._v4_night_replay_task_handle = None
-            self.emitter.run_pending_fit()
-
-    async def _v4_run_fit(self, reason: str) -> None:
-        """Fit off the event loop and store the model; on any failure the previous model is kept."""
-        started = _monotonic()
-        try:
-            with log_capture.zone_scope(self.zone_label):
-                await self._v4_persist_attempt()  # Issue #1722: before any work; a restart then does not refit at once
-                now = dt_util.now()
-                tz = _aware_tz(now)
-                node = self._v4_node_inputs()
-                primary, sensors, aliases, sleep_window = (
-                    node["primary"],
-                    node["sensors"],
-                    node["aliases"],
-                    node["sleep_window"],
-                )
-                # Captured on the loop (rule: no self.* reads inside the executor job); the row copy is shallow.
-                # One fit at a time across ALL zones (M5): several zones fitting at once starve the event loop (GIL).
-                if reason == V4_DISPLAY_FIT_REASON:
-                    await self._v4_run_display_fit(now, primary, sensors, aliases, sleep_window)
-                    return
-                async with self._v4_fit_lock():
-                    model_dict, seconds, fit_line = await self._process_job(
-                        "v4_fit",
-                        functools.partial(
-                            v4_shadow.fit_job_payload,
-                            chart_entries=self._chart_log.raw_entries(),
-                            snapshots_fn=self._forecast_archive.get_snapshots,
-                            raw_snapshots_fn=self._forecast_archive.get_snapshots_raw,
-                            chart_window_fn=self._chart_log.rows_between,
-                            tz=tz,
-                            now=now,
-                            primary=primary,
-                            sensors=sensors,
-                            previous_model=self._v4_store.v4_model,
-                            primary_aliases=aliases,
-                            sleep_window=sleep_window,
-                            train_days=V4_FIT_TRAIN_DAYS,
-                            sleep_sensor=node.get("sleep_sensor"),
-                            climate_entity=self.config.get("climate_entity") or None,
-                            served_modes=self._v4_equipment_modes(),
-                        ),
-                        WORKER_TIMEOUT_V4_FIT_S,
-                    )
-                if getattr(self, "_shut_down", False) is True:
-                    return  # unloaded while fitting: drop the result
-                state = self._v4_store
-                previous = state.v4_model if isinstance(state.v4_model, dict) else None
-                if previous is not None and v4_shadow.keep_previous_model(
-                    previous,
-                    model_dict,
-                    primaries=("_ca", primary),
-                    climate_entity=self.config.get("climate_entity") or None,
-                ):
-                    # Issue #1529: an unusable refit is not evidence against the model in use (D35). Keep it for the
-                    # decisions; record the refit for the Debug tab and the log; the next usable fit replaces it.
-                    state.unusable_fit = v4_shadow.unusable_fit_record(
-                        model_dict, at=now.isoformat(), reason=reason, kept=previous, previous_record=state.unusable_fit
-                    )
-                    state.dirty = True
-                    self._v4_last_fit = {
-                        "at": now.isoformat(),
-                        "reason": reason,
-                        "seconds": round(seconds, 1),
-                        "ok": True,
-                        "unusable": True,
-                    }
-                    state.last_fit = dict(self._v4_last_fit)
-                    state.last_fit_error = None
-                    notice = v4_shadow.unusable_fit_notice(state.unusable_fit)
-                    (_LOGGER.warning if notice else _LOGGER.info)(
-                        "v4 fit (%s): %s (%s) took %.1fs",
-                        reason,
-                        v4_shadow.describe_unusable_fit(state.unusable_fit),
-                        fit_line,
-                        seconds,
-                    )
-                    await self._executor_job(self._v4_store.save)
-                    return
-                state.v4_model = model_dict
-                state.unusable_fit = None
-                if previous is None or previous.get("primary") != model_dict.get("primary"):
-                    state.v4_mass_f = None  # a different primary node: re-seed the hidden node from the reading
-                    state.v4_mass_at = None
-                summary = v4_shadow.model_summary(model_dict)
-                self._v4_last_fit = {
-                    "at": now.isoformat(),
-                    "reason": reason,
-                    "seconds": round(seconds, 1),
-                    "ok": True,
-                }
-                state.last_fit = dict(self._v4_last_fit)
-                state.last_fit_error = None
-                mae = summary["mae_by_lead"]
-                _LOGGER.info(
-                    "v4 fit (%s): %s span=%sd primary=%s sensors=%d took %.1fs",
-                    reason,
-                    fit_line or f"confidence={summary['confidence']} anchors={summary['n_anchors']} mae={mae}",
-                    summary["span_days"],
-                    summary["primary"],
-                    len(summary["sensors"]),
-                    seconds,
-                )
-                self._v4_note_node_choice(reason, previous, model_dict)
-                await self._executor_job(self._v4_store.save)
-                # Issue #1230 R6: the night-strategy gate's evidence is re-run right after every fit (own failures).
-                await self._v4_run_night_replay(reason)
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - a failed shadow fit keeps the previous model; nothing else is affected
-            self._v4_last_fit = {
-                "at": dt_util.now().isoformat(),
-                "reason": reason,
-                "seconds": round(_monotonic() - started, 1),
-                "ok": False,
-            }
-            self._v4_store.last_fit = dict(self._v4_last_fit)
-            self._v4_store.last_fit_error = "fit failed; see the log"
-            self._v4_store.dirty = True
-            _LOGGER.warning("v4 fit (%s) failed; keeping the previous model", reason, exc_info=True)
-            # Persist the failure now: with no model the cycle returns before its own throttled save, so the Debug
-            # tab would otherwise lose last_fit_error on a restart.
-            if getattr(self, "_shut_down", False) is not True:
-                try:
-                    await self._executor_job(self._v4_store.save)
-                except Exception:  # noqa: BLE001 - save() never raises; this only guards a closing executor
-                    _LOGGER.debug("v4 fit: could not save the failure record", exc_info=True)
-        finally:
-            self._v4_fit_running = False
-            self._v4_fit_task = None
-            self.emitter.run_pending_fit()
-
-    def _v4_equipment_modes(self) -> list[str] | None:
-        """The modes the zone's EQUIPMENT can provide, for the v4 fit's confidence gates (Issue #1775), or None (both).
-
-        A mode counts as missing only when its reason is ``equipment`` (the thermostat cannot do it); the season
-        setting and the outdoor lockouts are policy, not equipment, and keep both modes required. While the thermostat
-        advertises nothing (entity unavailable or missing) the answer is unknown, not "both": the modes stored on the
-        current model are kept, so a heat-only home does not fall to ``low`` for a night. Never raises."""
-        try:
-            service = _zone_service_of(self)
-            modes = [
-                m
-                for m in (zc.FAMILY_HEAT, zc.FAMILY_COOL)
-                if service.serves(m) or service.reason(m) != zc.REASON_EQUIPMENT
-            ]
-            if len(modes) == 1:
-                return modes
-            if self._v4_thermostat_modes_unknown():
-                model = self._v4_store.v4_model
-                fit = model.get("fit") if isinstance(model, dict) else None
-                stored = fit.get("served_modes") if isinstance(fit, dict) else None
-                if isinstance(stored, list) and len(stored) == 1 and stored[0] in (zc.FAMILY_HEAT, zc.FAMILY_COOL):
-                    return [str(stored[0])]
-        except Exception:  # noqa: BLE001 - the gates then require both modes, as before
-            return None
-        return None
-
-    def _v4_thermostat_modes_unknown(self) -> bool:
-        """True when the configured thermostat advertises no ``hvac_modes`` now (missing / unavailable entity)."""
-        entity = self.config.get("climate_entity")
-        state = self.hass.states.get(entity) if entity else None
-        attrs = getattr(state, "attributes", None) or {}
-        return not attrs.get("hvac_modes")
-
-    def _v4_note_node_choice(
-        self, reason: str, previous: Mapping[str, Any] | None, model_dict: Mapping[str, Any]
-    ) -> None:
-        """Say which model v4's decisions now read and why (Issue #1432). Never raises.
-
-        Occupant view: pre-heat, pre-cool and the ceiling guard read v4's forecast of the reading CA
-        uses. One INFO line on every fit names the model (the stitched CA reading, or each room separately) and the
-        reason (which rooms qualified, a missing bedroom node, or the backtest scores); when the choice CHANGES between
-        fits a ``forecast_model_changed`` Activity row says so in plain words. Temperatures in the user's unit."""
-        try:
-            choice = v4_shadow.node_choice(model_dict)
-            if choice is None:
-                return
-            unit = self.config.get("temp_unit", "fahrenheit")
-            ids = [s for s in (choice.get("primary"), choice.get("sleep")) if isinstance(s, str)]
-            try:
-                names = {m["id"]: m["name"] for m in self.v4_indoor_sensors_meta(ids)}
-            except Exception:  # noqa: BLE001 - friendly names are cosmetic
-                names = {}
-            changed = v4_shadow.node_choice_changed(previous, model_dict)
-            headline, why = v4_shadow.describe_node_choice(
-                choice, fmt_delta=lambda f: format_temp_delta(f, unit, 2), names=names, changed=changed
-            )
-            _LOGGER.info(
-                "v4 fit (%s): decisions use the %s model (%s): %s: %s",
-                reason,
-                choice.get("model"),
-                choice.get("reason"),
-                headline,
-                why or "-",
-            )
-            if changed:
-                # The Activity row is rendered in the report's unit: its temperature differences are ``{tN}`` slots
-                # filled from ``temps_f`` (degrees F) at render time; braces in friendly names are escaped.
-                temps: dict[str, float] = {}
-
-                def _slot(f: float) -> str:
-                    key = f"t{len(temps)}"
-                    temps[key] = round(float(f), 3)
-                    return "{" + key + "}"
-
-                esc = {k: str(v).replace("{", "{{").replace("}", "}}") for k, v in names.items()}
-                _h, template = v4_shadow.describe_node_choice(choice, fmt_delta=_slot, names=esc, changed=True)
-                prev = v4_shadow.node_choice(previous) or {}
-                self._emit_event(
-                    "forecast_model_changed",
-                    {
-                        "zone": self.zone_label,
-                        "from_model": prev.get("model"),
-                        "to_model": choice.get("model"),
-                        "reason": choice.get("reason"),
-                        "headline": headline,
-                        "detail_template": template,
-                        "temps_f": temps,
-                    },
-                )
-        except Exception:  # noqa: BLE001 - a log line must never fail the fit
-            _LOGGER.debug("v4 node-choice note failed", exc_info=True)
-
-    async def _v4_run_display_fit(
-        self, now: datetime, primary: str, sensors: list[str], aliases: tuple[str, ...], sleep_window: Any
-    ) -> None:
-        """Fold newly qualified display-only sensor nodes into the stored model (Issue #1422, option b). Never raises.
-
-        Occupant view: the bedroom or thermostat line appears on the Status chart within about 6 h of the sensor
-        reaching 3 days of its own history. Display only: ``v4_shadow.run_display_fit`` copies every control key of
-        the stored model through unchanged (house, control nodes, thermostat, confidence, ``fitted_at``), so the
-        decisions read the same model; no night replay runs (its evidence depends on the control model alone). A
-        failure keeps the stored model and does not mark the fit as failed."""
-        state = self._v4_store
-        model_dict = state.v4_model
-        if not isinstance(model_dict, dict) or model_dict.get("confidence", "none") == "none":
-            return
-        try:
-            async with self._v4_fit_lock():
-                new_dict, seconds, line = await self._process_job(
-                    "v4_display_fit",
-                    functools.partial(
-                        v4_shadow.display_fit_job_payload,
-                        chart_entries=self._chart_log.raw_entries(),
-                        chart_window_fn=self._chart_log.rows_between,
-                        tz=_aware_tz(now),
-                        now=now,
-                        primary=primary,
-                        sensors=sensors,
-                        model_dict=model_dict,
-                        primary_aliases=aliases,
-                        sleep_window=sleep_window,
-                        train_days=V4_FIT_TRAIN_DAYS,
-                    ),
-                    WORKER_TIMEOUT_V4_DISPLAY_FIT_S,
-                )
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - display lines only; the stored model stays
-            _LOGGER.warning("v4 display-node fit failed; keeping the stored model", exc_info=True)
-            return
-        if getattr(self, "_shut_down", False) is True or state.v4_model is not model_dict:
-            return  # unloaded, or a full fit replaced the model meanwhile: drop this result
-        state.v4_model = new_dict
-        state.dirty = True
-        _LOGGER.info("v4 fit (%s): %s took %.1fs", V4_DISPLAY_FIT_REASON, line, seconds)
-        await self._executor_job(self._v4_store.save)
-
-    def _v4_display_pending(self, model_dict: Mapping[str, Any]) -> list[str]:
-        """Sensors that newly qualify as display-only nodes (Issue #1422); ``[]`` on any error. Event loop: one pass
-        over the last 30 days of chart rows, run at most every 6 h (the retry interval)."""
-        try:
-            node = self._v4_node_inputs()
-            now = dt_util.now()
-            # Issue #1730: only the last 30 days are read; they are found by bisection (the log is time-sorted), not by
-            # copying and parsing every row of up to a year on the event loop. display_pending windows them again.
-            t = now.timestamp()
-            rows = self._chart_log.rows_between(t - V4_FIT_TRAIN_DAYS * 86400.0, t + 1.0)
-            return v4_shadow.display_pending(
-                model_dict,
-                rows if rows is not None else self._chart_log.raw_entries(),
-                now=now,
-                tz=_aware_tz(now),
-                primary=node["primary"],
-                sensors=node["sensors"],
-                train_days=V4_FIT_TRAIN_DAYS,
-            )
-        except Exception:  # noqa: BLE001 - a display trigger must never break the cycle
-            _LOGGER.debug("v4 display-node check failed", exc_info=True)
-            return []
-
     # ── Issue #1230 R3a: operation timeline (shadow)─────────────────────────────────────────────────────────────
     # The pure plan lives in operation_timeline.py. Here: build the snapshot from the live plan, run the per-day latch,
     # keep the last result for the debug payload. Nothing below writes to the engine, the classification or a surface.
@@ -10035,9 +9316,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self._timeline_night = {"strategy": None, "reason": "no_night_in_view", "at": now}
                 return
             start, end = window
-            state = self._v4_store
-            model_dict = state.v4_model if isinstance(state.v4_model, dict) else None
-            record = state.night_validation if isinstance(state.night_validation, dict) else None
+            model_dict = self.v4.model
+            record = self.v4.night_record
             evidence_key = (
                 (model_dict or {}).get("fitted_at"),
                 (record or {}).get("generated"),
@@ -10074,6 +9354,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             else:
                 _LOGGER.debug("night strategy failed again", exc_info=True)
 
+    def _forget_night_plan(self) -> None:
+        """The recorded nights behind the advice were evaluated again: the next cycle plans the night anew."""
+        self._timeline_night = None
+
     def _timeline_night_plan(
         self,
         snap: TimelineSnapshot,
@@ -10087,7 +9371,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """``(NightStrategy | None, reason)`` for the night ``start``..``end`` from the live v4 state (pure reads)."""
         if model_dict is None:
             return None, "no_model"
-        future = getattr(self, "_v4_last_future", None)
+        future = self.v4.last_future
         if not future or not future.get("corrected"):
             return None, "no_forecast"
         band = snap.band_at(start + timedelta(minutes=1), snap.occupancy_mode) if snap.band_at else None
@@ -10127,11 +9411,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1477 owner decision: the emulated bedroom loop uses the measured swing, like the live loop
             loop_swing_heat_f=measured_swing_f(model_thermal, "heat"),
             loop_swing_cool_f=measured_swing_f(model_thermal, "cool"),
-            mass_f=self._v4_store.v4_mass_f,
+            mass_f=self.v4.mass_f,
             path=path,
             unit=snap.unit,
             # Issue #1593: a night already under way starts from the live loop and the run in progress
-            **self._v4_night_loop_now(snap.now),
+            **self.v4.night_loop_now(snap.now),
         )
         if inp is None:
             return None, "cannot_plan"
@@ -10149,85 +9433,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if climate is None:
             return None
         return str(climate.state), self._setpoint_of(entity)  # mode and setpoint of one thermostat (the lead)
-
-    def _v4_observe_inputs(self, inputs: Sequence[Any], hold: Any) -> list[Any]:
-        """Observe-only (automation off) adjustment of the display forecast's steps, after the armed band (Issue #1775):
-        the thermostat's own hold where no day classification exists yet (start-up; the armed band applies it
-        otherwise), else, when the thermostat pins no mode, the plan limited to the sides this zone serves. With
-        automation on the steps are returned as they are. Display only."""
-        out: list[Any] = list(inputs)
-        if getattr(self, "_automation_enabled", True) is not False:
-            return out
-        if self._current_classification is None:
-            out = v4_shadow.apply_hold(out, hold)
-        if hold is None:
-            _svc = _zone_service_of(self)
-            out = v4_shadow.mask_sides(out, can_heat=_svc.heat, can_cool=_svc.cool)
-        return out
-
-    def _v4_override_hold(self) -> Any:
-        """The occupant override the thermostat holds now, for the v4 display forecast (Issue #1616): a READ of the
-        engine's override flag and its grace end, and of the thermostat's live mode and setpoint. Display only.
-
-        Issue #1775: in observe-only Climate Advisor commands nothing, so the forecast follows the thermostat's own
-        mode and setpoint for the whole horizon instead (``v4_shadow.observe_hold``)."""
-        observed = self._observe_only_thermostat()
-        if observed is not None:
-            return v4_shadow.observe_hold(mode=observed[0], setpoint_f=observed[1])
-        entity = self._control_climate_entity()
-        climate = self.hass.states.get(entity)
-        return v4_shadow.override_hold(
-            self.automation_engine,
-            mode=climate.state if climate is not None else None,
-            setpoint_f=self._setpoint_of(entity),  # mode and setpoint of one thermostat (the lead)
-        )
-
-    def _v4_loop_facts(self) -> dict[str, Any]:
-        """The live bedroom loop's facts for the v4 forecasts (Issues #1593, #1616): the engine's loop description
-        (``remote_offset_state``, called through ``decide_sync`` so the coordinator's facts are passed in, as every
-        engine call from outside automation.py is), its raise clock and measured startup latency. READ-ONLY."""
-        engine = self.automation_engine
-        latency = getattr(engine, "_remote_startup_latency_s", None)
-        return {
-            "state": decide_sync(self, engine.remote_offset_state),
-            "raise_at": getattr(engine, "_remote_raise_at", None),
-            "latency_s": latency if isinstance(latency, (int, float)) else None,
-        }
-
-    def _v4_live_sleep_loop(self, now: datetime, gated_steps: int = 0) -> Any:
-        """The emulated bedroom loop for the v4 display forecast made now (Issue #1593): ``live_loop_emulator``
-        on the live loop's facts (``_v4_loop_facts``) and the live loop's own swing. Display only: the emulator moves
-        forecast setpoints, never the thermostat."""
-        engine = self.automation_engine
-        return v4_shadow.live_loop_emulator(
-            **self._v4_loop_facts(),
-            swing_heat_f=engine._remote_swing_f("heat"),
-            swing_cool_f=engine._remote_swing_f("cool"),
-            now=now,
-            unit=self.config.get("temp_unit", "fahrenheit"),
-            step_minutes=v4_shadow.step_minutes(),
-            gated_steps=gated_steps,
-        )
-
-    def _v4_night_loop_now(self, now: datetime) -> dict[str, Any]:
-        """The live bedroom loop and run for ``v4_shadow.night_inputs`` (Issue #1593; used only when the night is
-        already under way): the offset in force and its raise clock (``v4_shadow.live_loop_seed`` on
-        ``_v4_loop_facts``), the measured startup latency, and the heating / cooling run from the newest chart rows
-        (``run_state_from_rows``, as the display cycle reads it). Read-only; a failed read plans the night from the
-        loop's start (offset 0, no run)."""
-        try:
-            facts = self._v4_loop_facts()
-            offset, since = v4_shadow.live_loop_seed(facts["state"], facts["raise_at"], now)
-            action, minutes = v4_shadow.run_state_from_rows(self._chart_log.raw_entries()[-80:], now)
-        except Exception:  # noqa: BLE001 - advice never fails on a live read
-            _LOGGER.debug("night strategy: live loop state unreadable; planning from offset 0", exc_info=True)
-            return {}
-        return {
-            "loop_offset_f": offset,
-            "loop_since_raise_s": since,
-            "loop_startup_latency_s": facts["latency_s"],
-            "run_now": (1 if action == "heating" else -1, float(minutes or 0.0)) if action else None,
-        }
 
     def night_strategy_payload(self) -> tuple[dict[str, Any] | None, str]:
         """``(body, reason)`` for ``GET /api/climate_advisor/night_strategy``: the strategy in the display unit.
@@ -10526,77 +9731,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("timeline_debug failed", exc_info=True)
             return {"shadow": True, "error": True}
 
-    async def _v4_shadow_cycle(self) -> None:
-        """Per 30-minute cycle: predict 24 h with v4 and archive 1/4/12/24 h. Never raises into the cycle.
-
-        Skipped while v4 is neither the primary nor the shadow engine: an engine that is switched off is not fitted,
-        predicted or archived."""
-        if not self.engine_running("v4"):
-            return
-        try:
-            await self._v4_shadow_cycle_impl()
-            self._v4_cycle_failed_logged = False
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - v4 failure must never affect the cycle
-            # First failure at WARNING with the traceback, repeats at DEBUG: a broken shadow must not spam the log.
-            # getattr: the handler itself must never raise (a partially built coordinator has no flag yet).
-            if not getattr(self, "_v4_cycle_failed_logged", False):
-                self._v4_cycle_failed_logged = True
-                _LOGGER.warning("v4 shadow cycle failed (v3 and the house are unaffected)", exc_info=True)
-            else:
-                _LOGGER.debug("v4 shadow cycle failed again", exc_info=True)
-
-    def _v4_live_row(self, now: datetime) -> dict[str, Any]:
-        """The fields of a chart row from the live readings (what the 30-minute row will carry), without writing one."""
-        return {
-            "indoor_sensors": self._read_chart_indoor_sensors(),
-            "indoor": self._get_indoor_temp(),
-            "outdoor": self._last_outdoor_temp,
-            "pred_outdoor": _extract_current_hour_forecast_temp(self._hourly_forecast_temps, now),
-            "hvac": self._read_chart_hvac_action(),
-            "fan_running": bool(self._fan_physically_running()),
-            "windows_open": self._any_sensor_open(),
-            "setpoint": self._read_chart_setpoint(),
-        }
-
-    async def _v4_control_cycle(self) -> None:
-        """Before the decisions: predict 24 h with v4 from the live readings (Issue #1230 R6b; still 24 h on the real
-        hourly forecast after Issue #1483, which only lengthens the display line).
-
-        The curve the decisions scan is the house's own drift under the plan's windows with NO thermostat acting (the
-        v4 baseline): the ceiling guard and the nat-vent plan ask "when does the house leave the band on its own?", and
-        the plan path (setpoints at both band edges) holds the room at the edge, so it could never show a breach.
-        The post-chart shadow cycle cannot feed decisions (it runs after them and reads the row they write), so the
-        primary engine predicts here, in the executor, from the same inputs (``_v4_cycle_kwargs``). It writes no mass
-        state, archive or chart extras: the shadow cycle still owns those, so nothing is advanced twice. A failure
-        leaves ``_v4_control_future`` unset, which the caller reads as "nothing computed this cycle"."""
-        self._v4_control_future = None
-        state = getattr(self, "_v4_store", None)
-        model_dict = state.v4_model if state is not None else None
-        if not isinstance(model_dict, dict) or model_dict.get("confidence", "none") == "none":
-            return
-        started = _perf_counter()
-        try:
-            now = dt_util.now()
-            cycle = self._v4_cycle_kwargs(now, self._v4_live_row(now), model_dict, state)
-            predictions, _mass = await self._executor_job(
-                functools.partial(v4_shadow.run_cycle, baseline=True, **cycle)
-            )
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - the decisions use the schedule estimate for this cycle
-            _LOGGER.warning("v4 prediction for the decisions failed; using the schedule estimate", exc_info=True)
-            return
-        if getattr(self, "_shut_down", False) is True or not predictions or not cycle["inputs"]:
-            return
-        self._v4_control_future = {"at": now.isoformat(), "predictions": predictions}
-        _LOGGER.debug(
-            "v4 control prediction: %d points per sensor, cost=%.1fms",
-            len(next(iter(predictions.values()), [])),
-            (_perf_counter() - started) * 1000.0,
-        )
-
     def _tomorrow_window_plan(self) -> tuple[bool, Any, Any] | None:
         """Tomorrow's planned window period ``(recommended, open, close)`` for the prediction engines' inputs (Issue
         #1391: ``plan_days[1]``'s source, ``_tomorrow_classification_plan``), or None when unknown (windows closed)."""
@@ -10611,14 +9745,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         except Exception:  # noqa: BLE001 - optional context: tomorrow stays windows-closed
             return None
-
-    def _v4_hourly_until(self, now: datetime) -> str | None:
-        """ISO time of the last real hourly forecast hour (Issue #1483: where the chart draws v4's line as rougher)."""
-        pts = [
-            d if d.tzinfo is not None else d.replace(tzinfo=now.tzinfo)
-            for d, _t in _parse_forecast_entries(self._hourly_forecast_temps)
-        ]
-        return max(pts).isoformat() if pts else None
 
     def _later_day_plans(self, now: datetime) -> list[dict[str, Any] | None]:
         """The plan of each day after tomorrow, in order, up to today + ``PLAN_DAYS_AHEAD`` (Issue #1483).
@@ -10684,13 +9810,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return []
         return out
 
-    def _v4_later_window_plans(self, now: datetime) -> list[tuple[bool, Any, Any] | None]:
-        """Each later day's planned window period ``(recommended, open, close)`` for v4's week-long line (#1483)."""
-        return [
-            (p["windows_recommended"], p["window_open_time"], p["window_close_time"]) if p is not None else None
-            for p in self._later_day_plans(now)
-        ]
-
     def _outlook_hourly(self, hourly: list[tuple[datetime, float]], now: datetime) -> list[tuple[datetime, float]]:
         """``hourly`` (the real forecast) plus the hours built from the daily highs and lows after its last hour (#906).
 
@@ -10714,314 +9833,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if d2 > last_real
         ]
         return list(hourly) + more
-
-    def _v4_sleep_node(self, model_dict: Mapping[str, Any]) -> tuple[str | None, str | None, str | None]:
-        """``(sleep sensor id, sleep_time, wake_time)`` when the configured sleep sensor is a node of the model, or the
-        model's primary is a room node (Issue #1432: then ``_ca`` is always composed, and a sleep hour the bedroom
-        node cannot answer is left out instead of being filled from the thermostat's room)."""
-        sleep_entity = self.config.get("sleep_indoor_temp_entity")
-        primary = model_dict.get("primary")
-        sleep_node = (
-            sleep_entity
-            if sleep_entity
-            and sleep_entity != primary
-            and (sleep_entity in (model_dict.get("sensors") or []) or (isinstance(primary, str) and primary != "_ca"))
-            else None
-        )
-        bedtime, wake = sleep_window_times(self.config) if sleep_node else (None, None)
-        return sleep_node, bedtime, wake
-
-    def _v4_main_node(self, model_dict: Mapping[str, Any]) -> dict[str, Any]:
-        """``ca_main_node`` / ``ca_main_rest_window`` for the v4 display forecast (Issue #1838), or ``{}``.
-
-        With "Main Sensor Location" set to remote, the live loop steers the thermostat on the main sensor all day, so
-        the forecast emulates it on that sensor's node -- when it is a node of the model other than its primary (a
-        primary node is the room the emulated thermostat already holds, and the stitched ``_ca`` model has no room
-        node). The rest window is the sleep window when a sleep sensor is configured (it steers there); without one the
-        main sensor steers through the night too. Pure read."""
-        if not main_sensor_remote(self.config):
-            return {}
-        entity = self.config.get("indoor_temp_entity")
-        primary = model_dict.get("primary")
-        if not entity or entity == primary or entity not in (model_dict.get("sensors") or []):
-            return {}
-        rest: tuple[str, str] | None = None
-        if self.config.get("sleep_indoor_temp_entity"):
-            sleep_time, wake_time = sleep_window_times(self.config)
-            if sleep_time and wake_time:
-                rest = (sleep_time, wake_time)
-        return {"ca_main_node": entity, "ca_main_rest_window": rest}
-
-    def _v4_cycle_kwargs(
-        self,
-        now: datetime,
-        row: Mapping[str, Any],
-        model_dict: Mapping[str, Any],
-        state: Any,
-        *,
-        week: bool = False,
-    ) -> dict[str, Any]:
-        """Every input of one v4 prediction, as ``v4_shadow.run_cycle`` keywords (plus ``readings``/``inputs`` echoed).
-
-        Shared by the post-chart shadow cycle (``row`` = the chart row it just wrote) and the pre-decision control cycle
-        (``row`` = the live readings, ``_v4_live_row``), so the two cannot drift. Reads the stored hidden-mass state and
-        never writes it. Event loop only (reads entity states and the chart log).
-
-        ``week=True`` (the display cycle only, Issue #1483) predicts up to ``V4_PREDICT_HORIZON_HOURS`` (a week) on the
-        real hourly forecast followed by the hours built from the daily highs and lows, with each later day's planned
-        window period. The decisions' cycle keeps ``V4_CONTROL_HORIZON_HOURS`` (24 h) on the real hourly forecast, so
-        its inputs are unchanged; the first 24 h of both are the same inputs."""
-        run_action, run_minutes = v4_shadow.run_state_from_rows(self._chart_log.raw_entries()[-80:], now)
-        sleep_node, sleep_time, wake_time = self._v4_sleep_node(model_dict)
-        readings: dict[str, float | None] = dict(row.get("indoor_sensors") or {})
-        readings["_ca"] = row.get("indoor")
-        climate = self.hass.states.get(self._control_climate_entity())  # Issue #1546: the source in use
-        mode = climate.state if climate is not None else ""
-        setpoint = row.get("setpoint")
-        sample_fields = {
-            "outdoor_f": row.get("outdoor"),
-            "forecast_outdoor_f": row.get("pred_outdoor"),
-            "hvac_action": row.get("hvac") or None,
-            "fan_running": bool(row.get("fan_running")),
-            "windows_open": bool(row.get("windows_open")),
-            "heat_sp_f": setpoint if mode == "heat" else None,
-            "cool_sp_f": setpoint if mode == "cool" else None,
-        }
-
-        # The plan v3 follows: raw hourly forecast, target-band setpoints, per-day mode, window span.
-        local_tz = now.tzinfo
-        hourly = [
-            (d if d.tzinfo is not None else d.replace(tzinfo=local_tz), t)
-            for d, t in _parse_forecast_entries(self._hourly_forecast_temps)
-        ]
-        if week:
-            # Issue #1483: past the real hourly forecast, the chart's own hourly curve from the daily highs and lows
-            # (#906). Real hours are kept as they are; only the hours after the last real one are added.
-            hourly = self._outlook_hourly(hourly, now)
-        band: list[tuple[datetime, float | None, float | None]] = []
-        lower_now, upper_now = self._target_band_lower_upper_now()
-        band.append((now, lower_now, upper_now))
-        for b in getattr(self, "_target_band_schedule", None) or []:
-            b_ts = dt_util.parse_datetime(b.get("ts", ""))
-            if b_ts is not None and b_ts > now:
-                band.append((b_ts, b.get("lower"), b.get("upper")))
-        c = self._current_classification
-        windows = (
-            bool(c.windows_recommended) if c else False,
-            getattr(c, "window_open_time", None) if c else None,
-            getattr(c, "window_close_time", None) if c else None,
-        )
-        # Tomorrow's own planned window period (the timeline's plan_days[1]) for tomorrow's hours (Issue #1391);
-        # unknown -> None -> closed. The plan and control (baseline) cycles share these inputs.
-        tomorrow_windows = self._tomorrow_window_plan()
-        inputs = v4_shadow.build_inputs(
-            now=now,
-            hourly=hourly,
-            band=band,
-            day_modes=_compute_day_hvac_modes(self._hourly_forecast_temps, now, c),
-            windows=windows,
-            tomorrow_windows=tomorrow_windows,
-            later_windows=self._v4_later_window_plans(now) if week else (),
-            horizon_hours=V4_PREDICT_HORIZON_HOURS if week else V4_CONTROL_HORIZON_HOURS,
-            step_min=v4_shadow.step_minutes(),
-            # Issue #1914: the ventilator's expected shares per hour (same plan as the v3 forecast); none set -> ().
-            ventilation=(
-                self._ventilation_forecast_shares([d for d, _t in hourly], now)
-                if vent_input.ventilation_configured(getattr(self, "config", None))
-                else ()
-            ),
-            neighbour=self._neighbour_forecast(now),  # Issue #1986: None for a zone without a link
-        )
-
-        # Hidden thermal-mass node: step it for the time since it was last advanced, or re-seed after a long gap.
-        mass = state.v4_mass_f
-        at = dt_util.parse_datetime(state.v4_mass_at) if state.v4_mass_at else None
-        step_s = v4_shadow.step_minutes() * 60
-        gap = (now - at).total_seconds() if at is not None else None
-        if mass is None or gap is None or gap < 0 or gap > V4_MASS_MAX_GAP_S:
-            mass, mass_steps = None, 1
-        else:
-            mass_steps = max(1, round(gap / step_s))
-        return {
-            "model_dict": model_dict,
-            "now": now,
-            "tz": now.tzinfo,
-            "readings": readings,
-            "outdoor_now_f": row.get("outdoor"),
-            "forecast_now_f": row.get("pred_outdoor"),
-            "hvac_action_now": run_action,
-            "run_elapsed_min": run_minutes,
-            "ca_sleep_node": sleep_node,
-            "ca_sleep_time": sleep_time,
-            "ca_wake_time": wake_time,
-            **self._v4_main_node(model_dict),
-            "mass_f": mass,
-            "mass_steps": mass_steps,
-            "sample_fields": sample_fields,
-            "inputs": inputs,
-        }
-
-    async def _v4_shadow_cycle_impl(self) -> None:
-        if getattr(self, "_shut_down", False) is True:
-            return
-        state = getattr(self, "_v4_store", None)
-        if state is None or getattr(self, "_v4_archive", None) is None:
-            return  # a partially built coordinator (tests via __new__, headless tools): the shadow is simply off
-        model_dict = state.v4_model
-        has_model = isinstance(model_dict, dict)
-        # Issue #1529: while the last refit was unusable (a usable model kept in use) it is retried the same way.
-        if not has_model or model_dict.get("confidence", "none") == "none" or isinstance(state.unusable_fit, dict):
-            # First fit once startup coalescing is over (the chart log and forecast archive are loaded by then). A
-            # stored "none" model (too little history yet) counts as no model here: retried at most every 6 h instead
-            # of waiting for the 03:15 refit.
-            if getattr(self, "_startup_coalesce_active", False) is not True:
-                last = self._v4_last_fit_attempt
-                if last is None or _monotonic() - last >= V4_FIT_RETRY_MIN_INTERVAL_S:
-                    self._v4_start_fit("first" if not has_model else "retry")
-            if not has_model:
-                return
-        elif (
-            state.night_validation is None
-            and not self._v4_fit_running
-            and not getattr(self, "_v4_night_replay_running", False)
-            and getattr(self, "_startup_coalesce_active", False) is not True
-        ):
-            # Issue #1230 R6: a model without a night-strategy record (an upgrade; a failed replay) gets the replay
-            # now rather than at the next 03:15 fit, at most every 6 h.
-            last = self._v4_last_fit_attempt
-            if last is None or _monotonic() - last >= V4_FIT_RETRY_MIN_INTERVAL_S:
-                self._v4_start_night_replay("night_replay")
-        if (
-            model_dict.get("confidence", "none") != "none"
-            and not self._v4_fit_running
-            and getattr(self, "_startup_coalesce_active", False) is not True
-        ):
-            # Issue #1422: a sensor that newly qualifies as a display-only node (3+ days of its own history) is folded
-            # in at the 6-hourly retry instead of waiting for 03:15. Display only: the control model is not refitted.
-            last_chk = getattr(self, "_v4_last_display_check", None)
-            if last_chk is None or _monotonic() - last_chk >= V4_FIT_RETRY_MIN_INTERVAL_S:
-                self._v4_last_display_check = _monotonic()
-                if self._v4_display_pending(model_dict):
-                    self._v4_start_fit(V4_DISPLAY_FIT_REASON)
-        started = _perf_counter()
-        now = dt_util.now()
-        sleep_node, sleep_time, wake_time = self._v4_sleep_node(model_dict)
-        self._v4_archive.set_ca_source(
-            model_dict.get("primary"),
-            sleep=sleep_node,
-            sleep_time=sleep_time,
-            wake_time=wake_time,
-            tz=getattr(now.tzinfo, "key", None),
-        )
-        # The row this cycle just wrote: the fit trains on exactly these fields.
-        row = self._chart_log.last_entry()
-        row_ts = dt_util.parse_datetime(row.get("ts", "")) if row else None
-        if row is None or row.get("event") is not None or row_ts is None or abs((now - row_ts).total_seconds()) > 120:
-            _LOGGER.debug("v4 shadow: no chart row for this cycle; skipped")
-            return
-        # Issue #1483: the display line runs up to a week, as far as the forecast goes (decisions stay on 24 h).
-        cycle = self._v4_cycle_kwargs(now, row, model_dict, state, week=True)
-        readings = cycle["readings"]
-        inputs = cycle["inputs"]
-        # Issue #1553: inside the sleep window the house regulates the bedroom through the remote-sensor outer loop
-        # (#1194); the display forecast emulates it with the live rule, so the chart shows what the house will do.
-        # Issue #1593: the emulated loop starts from the live one (the offset in force, its raise clock, the live
-        # swing and startup wait), and the sleep-window steps carry the band the engine arms at bedtime, not the
-        # schedule's ramp into it (the schedule itself is unchanged: the chart, v3 and the comfort score read it).
-        # Issue #1610: every home's thermostat gets the flat sleep band at bedtime, with or without a sleep sensor.
-        # Issue #1616: and the awake band from wake time (no ramp), and an occupant's own setpoint until the override is
-        # due to end (the remote loop's gate is closed while it holds, as live).
-        hold = self._v4_override_hold()
-        if self._current_classification is not None:
-            inputs = cycle["inputs"] = v4_shadow.with_armed_band(
-                inputs,
-                band_at=band_resolver_for(
-                    self._current_classification,
-                    self.config,
-                    self.emitter.early_stop_until,
-                    hold_at=self._hold_at(),
-                    peak_at=self.tou.peak_at,
-                ),
-                occupancy_mode=self._occupancy_mode,
-                hold=hold,
-            )
-        inputs = cycle["inputs"] = self._v4_observe_inputs(inputs, hold)
-        held = sum(1 for i in inputs if hold is not None and hold.holds(i.ts))
-        steered = cycle.get("ca_sleep_node") or cycle.get("ca_main_node")
-        sleep_loop = self._v4_live_sleep_loop(now, gated_steps=held) if steered else None
-        predictions, new_mass = await self._executor_job(
-            functools.partial(v4_shadow.run_cycle, display=True, sleep_loop=sleep_loop, **cycle)
-        )
-        if getattr(self, "_shut_down", False) is True:
-            return
-        # Issue #1546 (part 2): the chart and the "Next 24 hours" plan follow the source in use. The main source's
-        # files (mass state, archive, scores) keep the main model's own run above; the planning source's forecast is a
-        # second run from the same start, shown only.
-        two = self.sources.router is not None
-        shown_loop = self._v4_live_sleep_loop(now, gated_steps=held) if steered and two else None  # a fresh one
-        shown = await self.source_learning.async_display_run(
-            model_dict, predictions, v4_shadow.run_cycle, {**cycle, "display": True, "sleep_loop": shown_loop}
-        )
-        state.v4_mass_f = new_mass
-        state.v4_mass_at = now.isoformat()
-        state.dirty = True
-        added = 0
-        if predictions and inputs:
-            added = self._v4_archive.record(now, predictions, model_dict.get("primary"))
-        # Status chart (R2): keep the newest 24 h lines, the corrected outdoor forecast and the no-plan baseline for
-        # get_chart_data (display only; each extra fails on its own into an empty line).
-        self._v4_last_future = None
-        if predictions and inputs:
-            try:
-                corrected, baseline = await self._executor_job(
-                    functools.partial(
-                        v4_shadow.chart_extras,
-                        model_dict=model_dict,
-                        now=now,
-                        tz=_aware_tz(now),
-                        readings=readings,
-                        mass_f=new_mass,
-                        inputs=inputs,
-                        outdoor_now_f=row.get("outdoor"),
-                        forecast_now_f=row.get("pred_outdoor"),
-                        ca_sleep_node=cycle["ca_sleep_node"],
-                        ca_sleep_time=cycle["ca_sleep_time"],
-                        ca_wake_time=cycle["ca_wake_time"],
-                    )
-                )
-            except Exception:  # noqa: BLE001 - the extra lines are optional; v4 lines still draw
-                _LOGGER.debug("v4 shadow: chart extras failed", exc_info=True)
-                corrected, baseline = [], {}
-            self._v4_last_future = {
-                "at": now.isoformat(),
-                "predictions": shown,
-                "corrected": corrected,
-                "baseline": baseline,
-                # Issue #1483: the last REAL hourly forecast hour; past it the line runs on the daily highs and lows
-                "hourly_until": self._v4_hourly_until(now),
-            }
-        # The archive file is a few MB: rewrite it at most hourly (and once at shutdown).
-        mono = _monotonic()
-        last_save = self._v4_last_archive_save
-        if (self._v4_archive.dirty or state.dirty) and (
-            last_save is None or mono - last_save >= V4_ARCHIVE_SAVE_MIN_INTERVAL_S
-        ):
-            self._v4_last_archive_save = mono
-            if self._v4_archive.dirty:
-                await self._executor_job(self._v4_archive.save)
-            if state.dirty:
-                await self._executor_job(self._v4_store.save)
-        cost_ms = (_perf_counter() - started) * 1000.0
-        self._v4_last_cycle = {
-            "at": now.isoformat(),
-            "ms": round(cost_ms, 1),
-            "predicted": bool(predictions),
-            "archived": added,
-            "inputs": len(inputs),
-        }
-        _LOGGER.debug(
-            "v4 shadow: predicted=%s inputs=%d archived=%d cost=%.1fms", bool(predictions), len(inputs), added, cost_ms
-        )
 
     async def _record_v3_archive(self, now: datetime) -> None:
         """Archive v3's curve 1/4/12/24 h ahead (Issue #1492), first write wins; save at most hourly. Never raises.
@@ -11050,205 +9861,18 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - record-only data must never break a coordinator cycle
             _LOGGER.warning("v3 archive: could not record this cycle's curve", exc_info=True)
 
-    async def _v4_flush_on_shutdown(self) -> None:
-        """Write the v4 archive and model file once more on unload if they changed. Never raises.
-
-        A failed write is retried once; if it still fails the loss is logged at WARNING (shadow data only).
-        """
-        archive = getattr(self, "_v4_archive", None)
-        store = getattr(self, "_v4_store", None)
+    async def _flush_prediction_files(self) -> None:
+        """Write the prediction archives and model files once more on unload if they changed. Never raises."""
         v3_archive = getattr(self, "_v3_archive", None)  # Issue #1492: v3's look-ahead archive, same once-more write
         try:
             if v3_archive is not None and v3_archive.dirty and not await self._executor_job(self._v3_archive.save):
                 _LOGGER.warning("v3 archive: could not be written at shutdown; the last hour of v3 predictions is lost")
-            for attempt in (1, 2):
-                if archive is not None and archive.dirty and not await self._executor_job(self._v4_archive.save):
-                    if attempt == 2:
-                        _LOGGER.warning(
-                            "v4 archive: could not be written at shutdown; up to %d slots of predictions are lost",
-                            sum(archive.slot_count().values()),
-                        )
-                    continue
-                break
-            for attempt in (1, 2):
-                if store is not None and store.dirty and not await self._executor_job(self._v4_store.save):
-                    if attempt == 2:
-                        _LOGGER.warning("v4 model: could not be written at shutdown; the last fit state is lost")
-                    continue
-                break
+            await self.v4.flush()
         except Exception:  # noqa: BLE001 - shutdown must continue
             _LOGGER.warning("v4: could not flush on shutdown", exc_info=True)
         await self.emitter.flush()  # Issue #1775: own try/except; a no-op for a forced-air zone
         if isinstance(self.source_learning, SourceLearningLive):
             await self.source_learning.async_flush()  # Issue #1546 (part 2): own try/except; no-op with one thermostat
-
-    def v4_accuracy_inputs(self) -> dict[str, Any]:
-        """Everything the prediction-accuracy endpoint needs from this zone, read on the event loop (Issue #1230 R1).
-
-        The endpoint builds its payload in the executor from these (shallow copies and the archive object), so no
-        coordinator attribute is read off the loop. Read-only: nothing here changes zone state.
-        """
-        model = self._v4_store.v4_model
-        # "_ca" has its own entry below; a _ca-only model also lists it among its sensors (Issue #1400: no duplicate).
-        ids = (
-            [s for s in (model.get("sensors") or []) if isinstance(s, str) and s != "_ca"]
-            if isinstance(model, dict)
-            else []
-        )
-        for sid in self._read_chart_indoor_sensors():
-            if sid not in ids:
-                ids.append(sid)
-        _lang = i18n.hass_language(getattr(self, "hass", None))
-        _ca_name = i18n.Msg("status.sensor_meta.ca_name")
-        _ca_role = i18n.Msg("status.sensor_meta.ca_role")
-        meta: list[dict[str, Any]] = [
-            {
-                "id": "_ca",
-                "name": i18n.render(_ca_name, _lang),
-                "name_msg": _ca_name.to_wire(),
-                "role": i18n.render(_ca_role, _lang),
-                "role_code": "ca_reading",
-                "role_msg": _ca_role.to_wire(),
-            }
-        ]
-        meta.extend(
-            {
-                "id": m["id"],
-                "name": m["name"],
-                "role": m["role"],
-                "role_code": m.get("role_code"),
-                "role_msg": m.get("role_msg"),
-            }
-            for m in self.v4_indoor_sensors_meta(ids)
-        )
-        return {
-            "zone": self._entry_id,
-            "unit": self.config.get("temp_unit", "fahrenheit"),
-            "config_dir": Path(self.hass.config.config_dir),
-            "chart_rows": self._chart_log.raw_entries(),
-            "chart_log": self._chart_log,  # Issue #1730: its sorted view is bisected
-            "archive": self._v4_archive,
-            "v3_archive": getattr(self, "_v3_archive", None),  # Issue #1492: v3 at 1/4/12/24 h for the scorecard
-            "model": self.v4_model_summary(),
-            "sensors_meta": meta,
-            "primary_engine": self.primary_engine_id(),
-            "shadow_engine": self.shadow_engine_id(),
-        }
-
-    def v4_indoor_sensors_meta(self, ids: Sequence[str]) -> list[dict[str, Any]]:
-        """``[{id, name, role, primary}]`` for indoor sensor entity ids: friendly name and a plain-language role.
-
-        Used by the prediction-accuracy page and the Status chart (Issue #1230 R2) so both name a sensor the same way.
-        """
-        climate = self.config.get("climate_entity", "")
-        companion = getattr(self, "_indoor_companion_in_use", None)
-        sleep_entity = self.config.get("sleep_indoor_temp_entity")
-        model = getattr(getattr(self, "_v4_store", None), "v4_model", None)
-        primary = (model.get("primary") if isinstance(model, dict) else None) or climate
-
-        def _name(entity_id: str) -> str:
-            try:
-                st = self.hass.states.get(entity_id)
-                friendly = st.attributes.get("friendly_name") if st is not None else None
-            except Exception:  # noqa: BLE001 - a name is cosmetic
-                friendly = None
-            return str(friendly) if isinstance(friendly, str) and friendly else entity_id
-
-        def _role(entity_id: str) -> str:
-            if entity_id == companion:
-                return "finer_sensor"
-            if entity_id == climate:
-                return "thermostat"
-            if entity_id == sleep_entity:
-                return "bedroom_sensor"
-            return "room_sensor"
-
-        _lang = i18n.hass_language(getattr(self, "hass", None))
-        out: list[dict[str, Any]] = []
-        for sid in ids:
-            code = _role(sid)
-            role_msg = i18n.Msg(_SENSOR_ROLE_KEYS[code])
-            out.append(
-                {
-                    "id": sid,
-                    "name": _name(sid),
-                    "role": i18n.render(role_msg, _lang),
-                    "role_code": code,
-                    "role_msg": role_msg.to_wire(),
-                    "primary": sid == primary,
-                }
-            )
-        return out
-
-    def v4_chart_series(
-        self,
-        *,
-        now: datetime,
-        start: float,
-        end: float,
-        range_str: str,
-        unit: str,
-        historical: bool,
-        sensor_ids: Sequence[str],
-        raw_log: Sequence[dict[str, Any]],
-    ) -> dict[str, Any]:
-        """The ``v4`` block of ``get_chart_data()`` (Issue #1230 R2). Runs in the chart-data executor job.
-
-        Occupant view: while v4 is the primary or comparison engine the Status chart draws its lines whenever it has
-        anything to draw - there is no accuracy gate. That
-        includes v4's "Climate Advisor reading" (``_ca``) line, the only line of a ``_ca``-only model (Issue #1400),
-        broken at every bedtime / wake-up sensor swap (``breaks["_ca"]``, from ``ca_swap_epochs``: the chart log's
-        ``band_sensor`` changes, else the configured sleep window), plus one line per modelled sensor. DISPLAY ONLY:
-        no decision reads this, and it never raises (a failure reads as "not ready").
-        """
-        off: dict[str, Any] = {"ready": False, "reason": "shadow_off", "gate": None, "leads": [], "sensors": []}
-        try:
-            store = getattr(self, "_v4_store", None)
-            archive = getattr(self, "_v4_archive", None)
-            if store is None or archive is None:
-                return off
-            if not self.engine_running("v4"):
-                return {**off, "reason": "not_running"}
-            backtest = load_backtest(Path(self.hass.config.config_dir), self._entry_id)
-            model_dict = store.v4_model if isinstance(store.v4_model, dict) else None
-            corrected_past: list[tuple[datetime, float]] = []
-            if model_dict is not None:
-                rows = [r for r in raw_log if r.get("pred_outdoor") is not None and r.get("ts")]
-                times = [parsed for parsed in (dt_util.parse_datetime(r["ts"]) for r in rows) if parsed is not None]
-                if times and len(times) == len(rows):
-                    try:
-                        corrected_past = v4_shadow.corrected_forecast(
-                            model_dict=model_dict,
-                            times=times,
-                            raw_f=[r["pred_outdoor"] for r in rows],
-                            tz=_aware_tz(now),
-                        )
-                    except Exception:  # noqa: BLE001 - optional line
-                        _LOGGER.debug("v4 chart: past corrected forecast failed", exc_info=True)
-            ids = list(sensor_ids)
-            for sid in (model_dict.get("sensors") or []) if model_dict else []:
-                if isinstance(sid, str) and sid not in ids:
-                    ids.append(sid)
-            # Issue #1400: the "_ca" line is broken wherever CA swaps the sensor it reads (bedtime / wake-up).
-            ca_swaps = self._chart_ca_swaps(raw_log, start, end, now=now, historical=historical)
-            return build_chart_v4(
-                now=now,
-                start=start,
-                end=end,
-                range_str=range_str,
-                unit=unit,
-                historical=historical,
-                archive=archive,
-                backtest=backtest,
-                model=self.v4_model_summary(),
-                last_future=getattr(self, "_v4_last_future", None),
-                sensor_ids=ids,
-                corrected_past=corrected_past,
-                ca_swaps=ca_swaps,
-            )
-        except Exception:  # noqa: BLE001 - display only; a failure must never break chart_data
-            _LOGGER.debug("v4 chart series failed", exc_info=True)
-            return {**off, "reason": "error"}
 
     # ------------------------------------------------------------------------------------------------------------
     # Issue #1230 R6b: the PRIMARY prediction engine drives the prediction-dependent decisions.
@@ -11658,61 +10282,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return str(self.prediction_engines_payload().get("refit_note") or "")
         except Exception:  # noqa: BLE001 - diagnostics only
             return ""
-
-    def v4_model_summary(self) -> dict[str, Any]:
-        """Debug/diagnostics view of the v4 shadow: model confidence, fit time, span, per-lead training MAE.
-
-        Temperatures and errors are shown in the user's unit. Never raises (a bad stored model reads as no model).
-        """
-        try:
-            unit = self.config.get("temp_unit", "fahrenheit")
-            state = self._v4_store
-            out = v4_shadow.model_summary(state.v4_model)
-            choice = out.pop("node_choice", None)  # raw degrees F: shown below in words, in the user's unit
-            out["mae_by_lead"] = {k: display_delta(v, unit, 2) for k, v in out.get("mae_by_lead", {}).items()}
-            out["unit"] = UNIT_SYMBOL.get(unit, "°F")
-            out["engine_available"] = v4_shadow.predictor_available()
-            out["mass"] = display_temp(state.v4_mass_f, unit)
-            out["fit_running"] = self._v4_fit_running
-            out["last_fit"] = dict(self._v4_last_fit)
-            out["last_cycle"] = dict(self._v4_last_cycle)
-            out["archive_slots"] = self._v4_archive.slot_count()
-            # Issue #1529: the last refit was unusable and the model from an earlier fit is still in use
-            unusable = getattr(state, "unusable_fit", None)
-            out["unusable_refit"] = (
-                {**unusable, "text": v4_shadow.describe_unusable_fit(unusable)} if isinstance(unusable, dict) else None
-            )
-            # Issue #1399: what the Debug tab needs to say it in words: when the archive starts, the modelled sensors'
-            # friendly names, and the primary/shadow engine status (the chart payload's block, display only). Cosmetic,
-            # so a failure here only drops these fields.
-            try:
-                out["prediction_engines"] = self.prediction_engines_payload()
-                why, by_mode = v4_shadow.describe_grade(out)
-                out["grade"] = {"why": why, "by_mode": by_mode}
-                oldest = self._v4_archive.oldest_slot()
-                out["archive_since"] = (
-                    datetime.fromtimestamp(oldest, tz=UTC).isoformat() if oldest is not None else None
-                )
-                ids = [s for s in out.get("sensors") or [] if s != "_ca"]
-                out["sensor_names"] = {m["id"]: m["name"] for m in self.v4_indoor_sensors_meta(ids)}
-                # Issue #1432: which model the decisions read, and why, in words and the user's unit
-                if isinstance(choice, Mapping):
-                    c_ids = [s for s in (choice.get("primary"), choice.get("sleep")) if isinstance(s, str)]
-                    c_names = {m["id"]: m["name"] for m in self.v4_indoor_sensors_meta(c_ids)}
-                    headline, why = v4_shadow.describe_node_choice(
-                        choice, fmt_delta=lambda f: format_temp_delta(f, unit, 2), names=c_names
-                    )
-                    out["forecast_model"] = {
-                        "model": choice.get("model"),
-                        "reason": choice.get("reason"),
-                        "text": headline + (f": {why}" if why else ""),
-                    }
-            except Exception:  # noqa: BLE001 - cosmetic
-                _LOGGER.debug("v4_model_summary names/archive start failed", exc_info=True)
-            return out
-        except Exception:  # noqa: BLE001 - a debug field must never break the debug payload
-            _LOGGER.debug("v4_model_summary failed", exc_info=True)
-            return {"has_model": False, "confidence": "none", "error": True}
 
     def _note_hourly_forecast_cache(self, kept: list[dict]) -> None:
         """Log, once per change, whether an outage is covered by the kept forecast or has run past it (#1337)."""
@@ -14452,7 +13021,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return
 
         # Issue #1215: a promise reading at the transition, so a sealed-house run (P9) ends where the window opened.
-        self._record_promise_reading()
+        self.watch.record_reading()
         self.cycles.flags()  # Issue #1512: windows are an exclusion flag on the open cycles
 
         # Issue #489: refresh immediately on every raw transition (open or closed) so
@@ -14860,7 +13429,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._observe_thermostat_recal(previous_action=_old.attributes.get("hvac_action") if _old else None)
         # Issue #1128: evidence first, before any early return below (sync, no I/O, never raises).
         if not recheck:
-            self._record_promise_reading()
+            self.watch.record_reading()
             self._linked_thermostat_changed(event)  # Issue #1986
         new_state = event.data.get("new_state")
         old_state = event.data.get("old_state")
@@ -14903,7 +13472,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
             # Issue #1234: sample the thermostat's own hysteresis at each REAL hvac_action edge. Before any
             # early return (like the equipment-activity stamp) so a short cycle is never missed; never raises.
-            await self._track_swing_edges(old_state, new_state)
+            await self.swing.async_note_edges(old_state, new_state)
 
             # Issue #1286: HVAC runtime/session edges are equipment facts, not occupant changes, so they are tracked
             # before the startup-coalescing return (which exists to suppress override detection only, #321). A
@@ -15758,7 +14327,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1128: this is the one command path that does not go through the engine's choke
         # point, so it reports to the promise journal itself (Issue #1129: no Context, by design --
         # it only runs in command-only mode where fan-entity echoes are never read as overrides).
-        self._promise_observe_command(domain, service, {"entity_id": fan_entity_id}, "fan")
+        self.watch.observe_command(domain, service, {"entity_id": fan_entity_id}, "fan")
         await self.hass.services.async_call(domain, service, {"entity_id": fan_entity_id})
         return True
 
@@ -15775,7 +14344,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1215: take a promise reading AT the transition (evidence first, before every early return), so the
         # whole-house-fan sealed-house promise (P9) sees when a run starts and when it ends, not only the last
         # periodic sample inside it (on 2026-11-01 it reported 87 s for a fan that ran 177 s).
-        self._record_promise_reading()
+        self.watch.record_reading()
         self.cycles.flags()  # Issue #1512: a fan run is an exclusion flag on the open cycles
         # Issue #361: command-only mode — entity state changes are command echoes, not physical signals.
         if not self._fan_state_feedback_enabled():
@@ -16714,130 +15283,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return fan_entity_on(self.hass.states.get(fan_entity_id))
         return None
 
-    def _run_invariant_watchdog(self, *, hvac_action: str | None) -> list:
-        """Check hard system invariants and alert on any violation (Issue #749).
-
-        Detect-and-alert only — never issues a corrective command. The automation
-        engine's own command-layer fixes (e.g. ``_deactivate_fan()``) are the sole
-        enforcement path for the invariants checked here; see invariant_watchdog.py's
-        module docstring for the full rationale. Reads ground truth directly
-        (``hvac_action`` from the caller, ``_get_fan_physical_state()`` here) rather than
-        any derived/session-blended status — see Issue #739/#748.
-        """
-        violations = [
-            v
-            for v in run_invariant_checks(
-                hvac_action=hvac_action,
-                whf_physically_on=self._get_fan_physical_state(),
-                fan_mode=self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED),
-            )
-            if v.name != "ac_whf_mutex" or self._ac_whf_overlap_confirmed()
-        ]
-        for violation in violations:
-            _LOGGER.critical("Hard invariant violated: %s — %s", violation.name, violation.detail)
-            # Issue #1128 (K4): one dedup slot PER invariant, so two interleaved violations cannot thrash.
-            if self.automation_engine is None or self.automation_engine._recent_duplicate(
-                f"invariant_violation:{violation.name}", (violation.name,), window_seconds=300
-            ):
-                continue
-            self._emit_event(
-                "invariant_violation",
-                {
-                    "invariant": violation.name,
-                    "detail": violation.detail,
-                    "detail_msg": violation.detail_msg.to_wire() if violation.detail_msg is not None else None,
-                },
-            )
-            self._notify_in_background(
-                i18n.Msg("notify.title.invariant_violated"),
-                i18n.Msg("notify.invariant_violated", detail=violation.detail_msg or violation.detail),
-                "invariant_violation",
-            )
-        return violations
-
-    def _ac_whf_overlap_confirmed(self) -> bool:
-        """True when the AC/fan overlap has lasted at least ``AC_WHF_OVERLAP_TOLERANCE_S`` (Issue #1144).
-
-        Asks the same P2 judge the household-promise layer uses (one authoritative definition of the
-        mutex), over the journal with a current reading recorded first. Fails toward alerting: if the
-        journal cannot answer, the instantaneous violation stands.
-        """
-        try:
-            self._record_promise_reading()
-            window = self._promise_journal.window(dt_util.now())
-            cfg = PromiseConfig.from_config(
-                self.config, p2_min_overlap_s=AC_WHF_OVERLAP_TOLERANCE_S, p2_excuse_observe_only=False
-            )
-            return any(h.promise == "ac_whf_mutex" for h in run_promise_checks(window, cfg, scope=SCOPE_HOME))
-        except Exception:
-            _LOGGER.debug(
-                "AC/WHF overlap confirmation unavailable; alerting on the instantaneous reading", exc_info=True
-            )
-            return True
-
-    # ── Household promises (Issue #1128, Step 3) ───────────────────────────────
-    # Pure checks live in invariant_watchdog.py; this block only feeds the journal and reports.
-    # Everything here is synchronous, in-memory and wrapped: a fault in the promise layer must never
-    # abort a thermostat listener, a command, or an update cycle (graceful degradation).
-
-    def _promise_reading_now(self, now: datetime) -> _PromiseReading:
-        """One ground-truth observation for the journal (all temperatures internal degF)."""
-        unit = self.config.get("temp_unit", "fahrenheit")
-        cs = self.hass.states.get(self._control_climate_entity())
-        mode = cs.state if cs is not None and cs.state not in ("unavailable", "unknown", "") else None
-        attrs = cs.attributes if cs is not None else {}
-        action = attrs.get("hvac_action") or None
-        classification = self._current_classification
-        contacts: bool | None = None
-        if getattr(self, "_resolved_sensors", None):
-            # Issue #1177: the enforcer's own reading (``_whf_sensor_readings``) and verdict
-            # (``house_is_sealed``), so the whf_sealed promise can never disagree with it -- including for a
-            # MISSING sensor, which gets the same 60 s from start-up instead of counting closed at once.
-            contacts = not house_is_sealed(self._whf_sensor_readings()[0])
-        service = _zone_service_of(self)
-        return _PromiseReading(
-            ts=now,
-            hvac_mode=mode,
-            hvac_action=str(action) if action else None,
-            indoor_f=self._get_indoor_temp(),
-            outdoor_f=getattr(self, "_last_outdoor_temp", None),
-            forecast_high_f=classification.today_high if classification is not None else None,
-            setpoint_f=read_state_temp_f(cs, "temperature", unit) if cs is not None else None,
-            setpoint_low_f=read_state_temp_f(cs, "target_temp_low", unit) if cs is not None else None,
-            setpoint_high_f=read_state_temp_f(cs, "target_temp_high", unit) if cs is not None else None,
-            comfort_target_f=self._promise_comfort_target(),
-            fan_on=self._get_fan_physical_state(),
-            contacts_open=contacts,
-            automation_enabled=bool(self._automation_enabled),
-            occupancy=self._promise_occupancy(),
-            # Issue #1544: P7 judges the DEFENDED view (a side the safety release runs now is judged).
-            serves_heat=service.defends("heat"),
-            serves_cool=service.defends("cool"),
-            fireplace_hold=self.fireplace.hold_in_force(),
-            tou_peak_adjusted=self._promise_tou_peak_adjusted(),
-            zone_hvac_action=self._promise_zone_hvac_action(),
-        )
-
-    def _promise_zone_hvac_action(self) -> str | None:
-        """Issue #1546: with a second thermostat, what the zone's equipment does, for the AC / whole-house-fan mutex
-        promise only (every other check reads the lead's mode, action and setpoint). None for one thermostat."""
-        if self.sources.router is None:
-            return None
-        return self.automation_engine.zone_hvac_action()
-
-    def _promise_tou_peak_adjusted(self) -> bool | None:
-        """Issue #1984: whether a "Lower" (or, part C, "Off") high-cost period, or a zone this one is linked with
-        (Issue #1986), changes the band in force now, for the comfort-kept promise (None: no engine or
-        classification)."""
-        if getattr(self, "automation_engine", None) is None or getattr(self, "_current_classification", None) is None:
-            return None
-        # Issue #1986: heating or cooling left to a linked zone is the occupant's choice too, held at the safe limits
-        linked = getattr(self.automation_engine, "_linked_hold", None)
-        if isinstance(linked, SafetyHold) and (linked.heat or linked.cool):
-            return True
-        mode = getattr(self._current_classification, "hvac_mode", None)
-        return mode in ("heat", "cool") and self.tou.peak_holds(mode)
-
     def _promise_occupancy(self) -> str | None:
         """The occupancy mode Climate Advisor acts on now, for the comfort-kept promise (Issues #1411/#1412).
 
@@ -16848,200 +15293,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if not isinstance(mode, str):
             mode = getattr(self, "_occupancy_mode", None)
         return mode if isinstance(mode, str) and mode else None
-
-    def _promise_comfort_target(self) -> float | None:
-        """The comfort target behind the setpoint while the remote loop holds an offset, for P7 (Issue #1678)."""
-        return engine_comfort_target_f(getattr(self, "automation_engine", None))
-
-    def _record_promise_reading(self) -> None:
-        try:
-            self._promise_journal.record_reading(self._promise_reading_now(dt_util.now()))
-        except Exception:
-            _LOGGER.debug("Household promise reading skipped", exc_info=True)
-
-    def _record_promise_event(self, now: datetime, event_type: str, data: dict) -> None:
-        try:
-            self._promise_journal.on_event(now, event_type, data)
-        except Exception:
-            _LOGGER.debug("Household promise event skipped: type=%s", event_type, exc_info=True)
-
-    def _promise_observe_command(self, domain: str, service: str, data: dict[str, Any], kind: str) -> None:
-        """Journal one command CA is about to send (engine choke point and the fan reconcile path)."""
-        try:
-            unit = self.config.get("temp_unit", "fahrenheit")
-            temp = data.get("temperature")
-            setpoint_f = to_fahrenheit(float(temp), unit) if isinstance(temp, (int, float)) else None
-            if domain == "climate":
-                target, mode = "thermostat", data.get("hvac_mode") or data.get("fan_mode")
-                # Issue #1556: a fan_mode command's effect comes from this thermostat's profile ("Low" is fan ON on a
-                # T6 Pro), so the promise checks see a fan start whatever the vendor calls it.
-                fan_on = (
-                    fan_command_starts_blower(data.get("fan_mode"), self._fan_profile())
-                    if service == "set_fan_mode"
-                    else None
-                )
-            else:
-                target, mode, fan_on = "fan", None, service == "turn_on" if service in ("turn_on", "turn_off") else None
-            self._promise_journal.record_command(
-                _PromiseCommand(
-                    ts=dt_util.now(),
-                    target=target,
-                    service=service,
-                    mode=str(mode) if mode is not None else None,
-                    setpoint_f=setpoint_f,
-                    fan_on=fan_on,
-                    origin="ca",
-                    automation_enabled=bool(self._automation_enabled),
-                    indoor_f=self._get_indoor_temp(),
-                    cause=getattr(self.automation_engine, "_mode_change_reason", None),
-                )
-            )
-        except Exception:
-            _LOGGER.debug("Household promise command skipped: kind=%s service=%s", kind, service, exc_info=True)
-
-    def _promise_summary(self) -> dict[str, Any] | None:
-        """Compact, display-safe digest of the household-promise counters (Issue #1128 I8).
-
-        Counts per promise and the last-hit time only -- no evidence, entity ids or settings.
-        Issue #1490: counts cover the last ``PROMISE_STATS_WINDOW_DAYS`` (30) days; the stats are pruned
-        here first. ``None`` when nothing missed in that window, so the Debug tab shows nothing.
-
-        ``misses`` lists every miss in the window for the Analysis tab, newest first: ``{promise, ts, msg}`` where
-        ``msg`` is the occupant sentence (a ``notify.promise_*`` message wire, or None). A miss counted before each
-        miss was recorded (an older version) is listed by day: ``{promise, date, count, ts: None, msg: None}``.
-        """
-        stats = getattr(self, "_promise_stats", None)
-        if not isinstance(stats, dict) or not stats:
-            return None
-        prune_promise_stats(stats, dt_util.now())
-        rows = []
-        misses: list[dict[str, Any]] = []
-        for spec in PROMISES:
-            entry = stats.get(spec.key)
-            if not isinstance(entry, dict):
-                continue
-            hits = entry.get("hits")
-            if not isinstance(hits, int) or isinstance(hits, bool) or hits <= 0:
-                continue
-            misses.extend(_promise_miss_rows(spec.key, entry))
-            last = entry.get("last_ts")
-            _label_key = _PROMISE_LABEL_KEYS.get(spec.key)
-            _label_msg = (
-                i18n.Msg(_label_key, n=spec.label)
-                if _label_key
-                else i18n.Msg("status.promise.other", n=spec.label, promise=spec.key.replace("_", " "))
-            )
-            rows.append(
-                {
-                    "promise": spec.key,
-                    "label": i18n.render(_label_msg, i18n.hass_language(getattr(self, "hass", None))),
-                    "label_msg": _label_msg.to_wire(),
-                    "hits": hits,
-                    "last_hit": last if isinstance(last, str) else None,
-                }
-            )
-        if not rows:
-            return None
-        misses.sort(key=lambda m: (m["date"], m["ts"] or ""), reverse=True)
-        return {
-            "promises": rows,
-            "total_hits": sum(r["hits"] for r in rows),
-            "window_days": PROMISE_STATS_WINDOW_DAYS,
-            # the newest PROMISE_SUMMARY_MAX_MISSES; an older one is counted in ``misses_not_listed``
-            "misses": misses[:PROMISE_SUMMARY_MAX_MISSES],
-            "misses_not_listed": sum(m["count"] for m in misses[PROMISE_SUMMARY_MAX_MISSES:]),
-        }
-
-    def _tick_household_promises(self) -> None:
-        """5-minute heartbeat: record a reading, then evaluate (never raises)."""
-        try:
-            self._record_promise_reading()
-            self._evaluate_household_promises()
-        except Exception:
-            _LOGGER.warning("Household promise evaluation failed; will retry next tick", exc_info=True)
-
-    def _evaluate_household_promises(self) -> list:
-        """Run the home-scope promise checks and report each NEW hit (Issue #1128).
-
-        Promise 2 (the AC/WHF mutex) keeps its existing alerting path in ``_run_invariant_watchdog``
-        and is skipped here. Promise 9 (whf_sealed, Issue #1144) ALERTS: a WARNING, an
-        ``invariant_violation`` event and one notification per episode. Every other promise is
-        LOG-ONLY today: a WARNING line and an ``invariant_violation`` event with ``severity="log"``
-        -- no notification, no Status line.
-        Promotion to alert is a one-line ``home_level`` change in ``invariant_watchdog.PROMISES``.
-        """
-        journal = self._promise_journal
-        if not self._promise_armed_logged:
-            self._promise_armed_logged = True
-            _LOGGER.info(
-                "Household promises armed: alert=%s log=%s",
-                ",".join(p.key for p in PROMISES if p.home_level == LEVEL_ALERT),
-                ",".join(p.key for p in PROMISES if p.home_level == "log"),
-            )
-        now = dt_util.now()
-        window = journal.window(now)
-        cfg = PromiseConfig.from_config(self.config, p2_min_overlap_s=AC_WHF_OVERLAP_TOLERANCE_S)
-        hits = run_promise_checks(window, cfg, scope=SCOPE_HOME)
-        # Issue #1260: time a promise did not count under a named exception, counted apart from hits.
-        excused_changed = False
-        try:  # bookkeeping only: a failure here must never stop the hits below (P9 alerts) from being reported
-            for ex in run_promise_excused(window, cfg, scope=SCOPE_HOME):
-                new_run, added = journal.excused_progress(ex.key, ex.intervals)
-                if new_run or added > 0:
-                    bump_promise_excused(
-                        self._promise_stats, ex.promise, ex.excused_by, ex.ts, added, new_run=new_run, now=now
-                    )
-                    if new_run:
-                        excused_changed = True  # persist when a run opens; its growth rides along with later saves
-                        _LOGGER.info(
-                            "Household promise excused: promise=%s excused_by=%s side=%s",
-                            ex.promise,
-                            ex.excused_by,
-                            dict(ex.evidence).get("side"),
-                        )
-        except Exception:
-            _LOGGER.warning("Household promise excused-time bookkeeping failed", exc_info=True)
-        reported = []
-        for hit in hits:
-            if hit.promise == "ac_whf_mutex":
-                continue  # existing alert path (state promise, 300 s dedup per invariant)
-            if not journal.is_new(hit.key):
-                _LOGGER.debug("Household promise already reported: promise=%s key=%s", hit.promise, hit.key)
-                continue
-            spec = next(p for p in PROMISES if p.key == hit.promise)
-            evidence = " ".join(f"{k}={v}" for k, v in hit.evidence)
-            _LOGGER.warning(
-                "Household promise missed (%s): promise=%s %s",
-                "alert" if spec.home_level == LEVEL_ALERT else "log only",
-                hit.promise,
-                evidence,
-            )
-            bump_promise_stats(
-                self._promise_stats, hit.promise, hit.ts, now, hit.msg.to_wire() if hit.msg is not None else None
-            )
-            self._emit_event(
-                "invariant_violation",
-                {
-                    "invariant": hit.promise,
-                    "detail": hit.detail,
-                    "detail_msg": hit.msg.to_wire() if hit.msg is not None else None,
-                    "promise": spec.label,
-                    "severity": spec.home_level,
-                    "episode_ts": hit.ts.isoformat(),
-                },
-            )
-            if spec.home_level == LEVEL_ALERT:
-                # Issue #1144: promise 9 (whf_sealed) alerts. Promise 2 has its own path above. The journal's
-                # is_new() dedup already limits this to one alert per episode.
-                self._notify_in_background(
-                    i18n.Msg("notify.title.whf_sealed_promise"),
-                    i18n.Msg("notify.whf_sealed_promise", detail=hit.msg or hit.detail),
-                    "invariant_violation",
-                )
-            reported.append(hit)
-        if reported or excused_changed:
-            self._spawn(self._async_save_state())
-        return reported
 
     def _notify_in_background(
         self, title: str | i18n.Msg, message: str | i18n.Msg, notification_type: str, *, email: bool = True
@@ -17468,256 +15719,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         setpoint: float | None = pick_setpoint(lambda attr: read_state_temp_f(state, attr, unit), mode)
         return setpoint
 
-    def _swing_reading_resolution_f(self) -> float:
-        """SOURCE-implied granularity of the primary indoor reading (a fallback only).
-
-        ``swing.summarize_swing_samples`` infers the real granularity from the readings themselves
-        (``infer_resolution_f``, in the configured unit) once there are enough distinct ones; this
-        value is used only before that: a configured sensor / input_number is taken as fine, the
-        climate_fallback ``current_temperature`` as one whole degree of the configured unit.
-        """
-        if self.config.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK) != TEMP_SOURCE_CLIMATE_FALLBACK:
-            return 0.0
-        if self._get_indoor_temp_with_provenance().companion_entity:  # Issue #1230 R1b: the finer sensor is in use
-            return 0.0
-        return whole_degree_resolution_f(self.config.get("temp_unit", "fahrenheit"))
-
-    def _stamp_setpoint_change_at_startup(self, now: datetime) -> None:
-        """Treat startup as a setpoint change for swing sampling (Issue #1256).
-
-        ``_last_setpoint_change_ts`` is in memory only, so after a restart a setpoint change made just
-        before it was unknown and the next on-edge inside ``THERMAL_SWING_SETPOINT_CHANGE_WINDOW_S`` was
-        learned as hysteresis when it was the command jump. Stamping at setup excludes that one edge:
-        at most one legitimate sample is lost per restart and a jump is never accepted. The same age
-        also keeps a stop inside the window from opening a coast window (``coast_stop_was_commanded``).
-        """
-        self._last_setpoint_change_ts = now
-
-    def _note_setpoint_change(self, old_state: Any, new_state: Any, now: datetime) -> bool:
-        """Stamp when the thermostat's setpoint or HVAC mode last changed (Issue #1234).
-
-        Both are commands (CA's or the occupant's) that can start equipment at once from wherever
-        the room is, so an on-transition shortly after is a jump, not the thermostat's hysteresis.
-        Returns True when this event carried such a change (Issue #1233: it also ends a coast window).
-        """
-        changed = setpoint_or_mode_changed(
-            old_state.state, old_state.attributes.get, new_state.state, new_state.attributes.get
-        )
-        if changed:
-            self._last_setpoint_change_ts = now
-        return changed
-
-    async def _track_swing_edges(self, old_state: Any, new_state: Any) -> None:
-        """Open/close swing-sample cycles on REAL ``hvac_action`` edges only (Issue #1234).
-
-        On a heating/cooling start: remember the setpoint and the finest indoor reading of the
-        thermostat's own temperature. On the matching stop: judge the cycle with the shared pure
-        ``swing.evaluate_swing_cycle`` and record the sample in the learning engine. Independent
-        of the k_active observation pipeline (a rejected k fit no longer drops the sample), and
-        a mode-fallback "phantom" session never has a real edge, so it never opens a cycle.
-
-        Issue #1233: the same edges drive the coast window (how far the room keeps going after the
-        equipment stops), which is recorded apart from the swing. Never raises: a bug here must not
-        break override detection.
-        """
-        try:
-            now = dt_util.now()
-            changed = self._note_setpoint_change(old_state, new_state, now)
-            old_action = str(old_state.attributes.get("hvac_action", "")).lower()
-            new_action = str(new_state.attributes.get("hvac_action", "")).lower()
-            dirs = {"heating": "heat", "cooling": "cool"}
-            old_dir = dirs.get(old_action) if is_hvac_compressor_active(old_action) else None
-            new_dir = dirs.get(new_action) if is_hvac_compressor_active(new_action) else None
-            if self.learning_exclusion(now):
-                # Issue #1545: paused / learning off / recalibrating: no swing or coast window opens, and one still open
-                # is dropped unrecorded (the setpoint-change stamp above is kept). The off edge is still stamped, so the
-                # short-restart guard (seconds_since_previous_off) works for the first start after learning resumes.
-                if old_dir is not None and old_dir != new_dir:
-                    if self._swing_last_off_ts is None:
-                        self._swing_last_off_ts = {}
-                    self._swing_last_off_ts[old_dir] = now
-                (self._coast_candidates or {}).clear()
-                (self._swing_candidates or {}).clear()
-                return
-            # Coast windows (Issue #1233): the start/end rules live in swing.coast_thermostat_event (shared with
-            # tools/swing_audit.py). Applied here, before any await, so an interleaved event sees them settled.
-            since_change = (
-                seconds_since(self._last_setpoint_change_ts, now=now)
-                if self._last_setpoint_change_ts is not None
-                else None
-            )
-            if self._coast_candidates is None:
-                self._coast_candidates = {}
-            coast_saved = self._coast_record(
-                coast_thermostat_event(
-                    self._coast_candidates,
-                    now=now,
-                    reading=self._learning_indoor_f(),
-                    changed=changed,
-                    old_dir=old_dir,
-                    new_dir=new_dir,
-                    seconds_since_setpoint_change=since_change,
-                    off_setpoint_f=self._read_thermostat_setpoint_f(new_state, old_dir) if old_dir else None,
-                )
-            )
-            if old_dir == new_dir:
-                if coast_saved:
-                    await self._executor_job(self.learning.save_state)
-                return
-            if self._swing_candidates is None:
-                self._swing_candidates = {}
-            if self._swing_last_off_ts is None:
-                self._swing_last_off_ts = {}
-            if old_dir is not None:
-                self._swing_last_off_ts[old_dir] = now
-                await self._close_swing_cycle(old_dir, new_state, now)
-            if new_dir is not None:
-                indoor = self._learning_indoor_f()
-                setpoint = self._read_thermostat_setpoint_f(new_state, new_dir)
-                since = (
-                    seconds_since(self._last_setpoint_change_ts, now=now)
-                    if self._last_setpoint_change_ts is not None
-                    else None
-                )
-                last_off = self._swing_last_off_ts.get(new_dir)
-                self._swing_candidates[new_dir] = {
-                    "ts": now.isoformat(),
-                    "setpoint_f": setpoint,
-                    "on_indoor_f": indoor,
-                    "seconds_since_setpoint_change": since,
-                    "seconds_since_previous_off": seconds_since(last_off, now=now) if last_off is not None else None,
-                    "resolution_f": self._swing_reading_resolution_f(),
-                    "indoor_entity": self._primary_indoor_entity(),
-                }
-            # Persist a closed coast window only now: an await before the swing state above is settled
-            # would let the next thermostat event run first and lose this edge (Issue #1233).
-            if coast_saved:
-                await self._executor_job(self.learning.save_state)
-        except Exception:  # noqa: BLE001 - diagnostic learning must never break the listener
-            _LOGGER.warning("Swing sampling edge handling failed", exc_info=True)
-
-    async def _close_swing_cycle(self, mode: str, new_state: Any, now: datetime) -> None:
-        """Judge the cycle that just ended; keep its inputs and verdict, and its sample if it earned one."""
-        cand = (self._swing_candidates or {}).pop(mode, None)
-        if cand is None or self.learning_exclusion(now):  # Issue #1545: excluded at the stop: nothing is recorded
-            return
-        off_indoor = self._learning_indoor_f()
-        unit = self.config.get("temp_unit", "fahrenheit")
-        verdict = evaluate_swing_cycle(
-            mode=mode,
-            ts=cand["ts"],
-            setpoint_f=cand["setpoint_f"],
-            on_indoor_f=cand["on_indoor_f"],
-            off_indoor_f=off_indoor,
-            off_setpoint_f=self._read_thermostat_setpoint_f(new_state, mode),
-            seconds_since_setpoint_change=cand["seconds_since_setpoint_change"],
-            resolution_f=cand["resolution_f"],
-            seconds_since_previous_off=cand.get("seconds_since_previous_off"),
-            reading_unit=unit,
-        )
-        # Issue #1233: every judged cycle is kept with its inputs, accepted or not.
-        record = build_swing_audit_record(
-            mode,
-            verdict,
-            ts=cand["ts"],
-            setpoint_f=cand["setpoint_f"],
-            setpoint_age_s=cand["seconds_since_setpoint_change"],
-            on_indoor_f=cand["on_indoor_f"],
-            off_indoor_f=off_indoor,
-            indoor_entity=cand.get("indoor_entity"),
-            resolution_f=cand["resolution_f"],
-            reading_unit=unit,
-            since_prev_off_s=cand.get("seconds_since_previous_off"),
-        )
-        before = (self.learning.get_thermal_model() or {}).get(f"swing_{mode}_f")
-        self.learning.record_swing_audit(mode, record)
-        if verdict.sample is not None:
-            self.learning.record_swing_sample(mode, verdict.sample)
-        await self._executor_job(self.learning.save_state)
-        if verdict.sample is None:
-            _LOGGER.debug(
-                "Swing sample rejected: zone=%s mode=%s reason=%s setpoint=%s setpoint_age_s=%s on=%s off=%s source=%s",
-                self._zone_log_id(),
-                mode,
-                verdict.reason,
-                record["setpoint_f"],
-                record["setpoint_age_s"],
-                record["on_indoor_f"],
-                record["off_indoor_f"],
-                record["indoor_entity"],
-            )
-            return
-        model = self.learning.get_thermal_model() or {}
-        # record_swing_sample() created the cache, but not necessarily still: the awaited save_state above lets
-        # learning.reset("thermal_model") (service, executor thread) set it to None. Read it again here and say so
-        # in the log instead of failing the handler (Issue #1645).
-        _cache_now = self.learning._state.thermal_model_cache
-        _sample_count: int | str = (
-            len(_cache_now.get(f"swing_{mode}_samples") or []) if _cache_now is not None else "unknown (model reset)"
-        )
-        _LOGGER.info(
-            "Swing sample accepted: zone=%s mode=%s value=%.2f setpoint=%.1f setpoint_age_s=%s on=%.2f off=%.2f"
-            " source=%s resolution=%.1f off_point=%s median %s->%s (n=%s)",
-            self._zone_log_id(),
-            mode,
-            verdict.sample["value_f"],
-            verdict.sample["setpoint_f"],
-            record["setpoint_age_s"],
-            verdict.sample["on_indoor_f"],
-            verdict.sample["off_indoor_f"],
-            record["indoor_entity"],
-            verdict.sample["resolution_f"],
-            verdict.sample["off_point_f"],
-            before,
-            model.get(f"swing_{mode}_f"),
-            _sample_count,
-        )
-
     # ------------------------------------------------------------------
     # Issue #1233 - coast overshoot (peak after heat-off / trough after cool-off)
     # ------------------------------------------------------------------
-
-    def _coast_feed(self, now: datetime) -> bool:
-        """A dedicated indoor sensor ticked: fold its reading into the open coast windows (``swing.coast_feed``).
-
-        Returns True when a window closed and changed the learning cache (caller persists).
-        """
-        if not self._coast_candidates:
-            return False
-        if self.learning_exclusion():  # Issue #1545: excluded: an open window is dropped, none is fed
-            self._coast_candidates.clear()
-            return False
-        return self._coast_record(coast_feed(self._coast_candidates, now, self._learning_indoor_f()))
-
-    def _coast_record(self, closed: list) -> bool:
-        """Log and record the coast windows the shared driver closed. True when a sample was recorded."""
-        recorded = False
-        for mode, ended_by, verdict in closed:
-            if verdict.sample is None:
-                _LOGGER.debug(
-                    "Coast sample skipped: zone=%s mode=%s reason=%s ended_by=%s",
-                    self._zone_log_id(),
-                    mode,
-                    verdict.reason,
-                    ended_by,
-                )
-                continue
-            self.learning.record_coast_sample(mode, verdict.sample)
-            recorded = True
-            _LOGGER.info(
-                "Coast sample recorded: zone=%s mode=%s coast=%.2f past_setpoint=%s off=%.2f %s=%.2f n_post=%d"
-                " ended_by=%s",
-                self._zone_log_id(),
-                mode,
-                verdict.sample["coast_f"],
-                verdict.sample["past_setpoint_f"],
-                verdict.sample["off_indoor_f"],
-                "peak" if mode == "heat" else "trough",
-                verdict.sample["extreme_f"],
-                verdict.sample["n_post"],
-                ended_by,
-            )
-        return recorded
 
     def _away_exception_action(self) -> tuple[str, i18n.Msg] | None:
         """ "For you" while nobody is home and the house is not on its Away or Vacation temperatures, else None: every
@@ -18194,7 +16198,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._event_log = _prune_event_log(self._event_log, _now)
         self._timeline_note_event(event_type)
         # Issue #1128: CA's declared lifecycle words feed promise 4 (and promise 7's exclusions).
-        self._record_promise_event(_now, event_type, data)
+        self.watch.record_event(_now, event_type, data)
 
         # #437 follow-up: detect a genuine nat-vent True->False exit transition (any of
         # the 5 real exit paths — comfort-floor, away-ceiling,
@@ -18230,51 +16234,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             band = decide_sync(self, self.automation_engine._resolved_comfort_band, classification)
             return band.floor, band.ceiling
         return fallback_edges_without_classification(dt_util.now(), self.config)
-
-    def _emit_incident(
-        self,
-        incident_class: str,
-        incident_id: str,
-        extra: dict | None = None,
-        *,
-        comfort_heat: float | None = None,
-        comfort_cool: float | None = None,
-    ) -> None:
-        """Emit an incident_detected event into the event log.
-
-        ``comfort_heat``/``comfort_cool`` default to the currently-active band (Issue #481,
-        via ``_resolve_active_comfort_band()``) rather than the static daytime config values,
-        so the persisted incident record reflects the band that was actually active — not
-        always the flat daytime numbers — for anyone reviewing incident history later. Callers
-        that already resolved the active band (e.g. ``_detect_and_emit_incidents()``) may pass
-        it explicitly to avoid re-resolving it.
-        """
-        # One incident, one record: _detect_and_emit_incidents() re-scans the last 35 minutes of the event log
-        # on every coordinator refresh, so an override/occupancy incident (id = the triggering event's time)
-        # was re-emitted on each refresh while it stayed in that window (Issue #1144: the safety enforcer's
-        # extra refreshes made the repeat adjacent in the log). Same class + id already logged -> skip.
-        if any(
-            e.get("type") == "incident_detected"
-            and e.get("incident_class") == incident_class
-            and e.get("incident_id") == incident_id
-            for e in self._event_log[-100:]
-        ):
-            return
-        if comfort_heat is None or comfort_cool is None:
-            _resolved_heat, _resolved_cool = self._resolve_active_comfort_band()
-            comfort_heat = _resolved_heat if comfort_heat is None else comfort_heat
-            comfort_cool = _resolved_cool if comfort_cool is None else comfort_cool
-        # Issue #1049: one shared payload builder (incident_payload.py) for this emitter and
-        # the engine's — no second _emit_incident.
-        payload = build_incident_payload(
-            incident_class,
-            incident_id,
-            comfort_heat=comfort_heat,
-            comfort_cool=comfort_cool,
-            occupancy_mode=(self.automation_engine._occupancy_mode if self.automation_engine else None),
-            extra=extra,
-        )
-        self._emit_event("incident_detected", payload)
 
     def _compute_hvac_control_issues(self) -> list[dict[str, Any]]:
         """Open "thermostat is not following commands" episodes for the Status card (Issue #1049, change 7).
@@ -18341,37 +16300,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 )
         # Issue #1048 change 9: the comfort stall entry. Hidden while a mode-not-obeyed
         # episode is open -- that entry already says why the equipment is not running.
-        stall = self._stall_status
+        stall = self.comfort_stall.status
         if isinstance(stall, dict) and stall and not any(i["issue"] == "mode_not_obeyed" for i in issues):
             issues.append(dict(stall))
         return issues
-
-    def _thermostat_incident_context(self) -> dict[str, Any]:
-        """What the thermostat is doing and what Climate Advisor last tried (Issue #1049, change 8).
-
-        Added to comfort incidents so "house too cold/hot" says whether the thermostat was
-        Off, in the wrong mode, or idle, and what CA last asked of it. Temperatures stay
-        internal Fahrenheit (renderers convert).
-        """
-        ae: AutomationEngine | None = self.automation_engine  # None on a partially built coordinator (tests)
-        ctx: dict[str, Any] = {}
-        if ae is None:
-            return ctx
-        state = self.hass.states.get(ae.climate_entity)
-        if state is not None:
-            ctx["thermostat_mode"] = getattr(state, "state", None)
-            attrs = getattr(state, "attributes", None)
-            if isinstance(attrs, dict):
-                ctx["thermostat_action"] = attrs.get("hvac_action")
-        mode = getattr(ae, "_last_commanded_hvac_mode", None)
-        if isinstance(mode, str):
-            ctx["last_commanded_mode"] = mode
-            setpoint = getattr(ae, "_pending_setpoint_single", None)
-            if isinstance(setpoint, (int, float)) and not isinstance(setpoint, bool):
-                ctx["last_commanded_setpoint_f"] = float(setpoint)
-            rec = getattr(ae, "_hvac_write_record", None)
-            ctx["last_command_result"] = hvac_outcome_label(getattr(rec, "result", None))
-        return ctx
 
     def _note_equipment_activity(self, *actions: Any, now: datetime | None = None) -> None:
         """Stamp "heating/cooling equipment was active" for the direction(s) in ``actions``.
@@ -18407,198 +16339,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             zone = ae.zone_hvac_action() if self.sources.router is not None else actions[0]
             if isinstance(zone, str) and zone:
                 ae.note_heating_state(zone.lower() == "heating", now or dt_util.now())
-
-    def _update_comfort_stall(
-        self, indoor: float | None, comfort_heat: float | None, comfort_cool: float | None, now: datetime
-    ) -> None:
-        """Track and announce "off-target for hours with no equipment running" (Issue #1048 change 9).
-
-        Occupant outcome: a house left cold (or hot) by a thermostat that never starts the
-        equipment now raises a push alert (not email) after 3 h, repeating every 12 h, instead
-        of going unnoticed for days. Decision lives in ``decide_comfort_stall`` (pure); this
-        shell owns the clock state, the Activity Log events, the push and the Status entry
-        (``hvac_control_issues``). Suppressed -- but the clock keeps running -- while a
-        mode-not-obeyed episode is open, because that entry already explains the idle equipment.
-        """
-        ae: AutomationEngine | None = self.automation_engine  # None on a partially built coordinator (tests)
-        if ae is None:
-            return
-        state = self.hass.states.get(ae.climate_entity)
-        state_str = getattr(state, "state", None)
-        raw_attrs = getattr(state, "attributes", None)
-        attrs: dict[str, Any] = raw_attrs if isinstance(raw_attrs, dict) else {}
-        action = attrs.get("hvac_action")
-        action = action if isinstance(action, str) and action else None
-        modes = attrs.get("hvac_modes")
-        if self.sources.router is not None:
-            # Issue #1546: what either source runs, and what either can do (a heat-only boiler plus a split can cool)
-            action = ae.zone_hvac_action() or action
-            modes = list(ae._source_capabilities().modes) or modes
-            if state is None or is_unavailable_state(state_str):
-                _avail = next((st for st in self.sources.states() if not is_unavailable_state(st.state)), None)
-                state, state_str = (_avail, _avail.state) if _avail is not None else (state, state_str)
-        self._note_equipment_activity(action, now=now)
-
-        # The same tolerances as _is_tolerated_comfort_deviation (nat-vent OR the control tolerances: swing, the remote
-        # loop, the wake step), kept apart only so the exclusion names the right reason in the log (#1258, #1678).
-        # (the three ``is not None`` checks are spelled out, not held in a flag, so the types narrow)
-        nat_vent_tolerated = (
-            indoor is not None
-            and comfort_heat is not None
-            and comfort_cool is not None
-            and self._is_nat_vent_tolerated_deviation(indoor, comfort_heat, comfort_cool)
-        )
-        swing_tolerated = (
-            indoor is not None
-            and comfort_heat is not None
-            and comfort_cool is not None
-            and not nat_vent_tolerated
-            and self._is_expected_control_deviation(indoor, comfort_heat, comfort_cool)
-        )
-        # Only a direction CA itself would act on counts: against the day's grain the margin
-        # includes the day-type comfort-family deadband (see stall_margins).
-        _day_type = getattr(self._current_classification, "day_type", None) if self._current_classification else None
-        _heat_margin, _cool_margin = stall_margins(
-            _native_family(_day_type),
-            ae._comfort_deadband_for_day_type(_day_type),
-            COMFORT_STALL_MARGIN_F,
-        )
-        decision = decide_comfort_stall(
-            indoor=indoor,
-            comfort_heat=comfort_heat,
-            comfort_cool=comfort_cool,
-            now=now,
-            heat_margin_f=_heat_margin,
-            cool_margin_f=_cool_margin,
-            sustain_seconds=COMFORT_STALL_SUSTAIN_SECONDS,
-            previous_direction=self._stall_direction,
-            previous_since=self._stall_since,
-            last_active=dict(self._equipment_last_active or {}),
-            thermostat_available=state is not None and not is_unavailable_state(state_str),
-            has_hvac_action=action is not None,
-            hvac_modes=modes if isinstance(modes, (list, tuple)) else None,
-            manual_control=bool(ae._manual_change_protected()),
-            sensor_open=self._any_sensor_open() or bool(getattr(ae, "_paused_by_door", False)),
-            startup_coalescing=bool(self._startup_coalesce_active),
-            nat_vent_tolerated=nat_vent_tolerated,
-            thermostat_swing_tolerated=swing_tolerated,
-            # Issue #1544: a direction the zone does not defend now (no equipment, a lockout or the season, not
-            # released by the safety rule) is outside what the zone can do: no "house is cold, nothing running" alert.
-            defended=_zone_service_of(self).defends,
-        )
-        self._stall_direction = decision.direction
-        self._stall_since = decision.since
-
-        if decision.reason is StallReason.EXCLUDED:
-            # Quiet: hide the Status entry; keep any announcement so recovery is still reported.
-            self._stall_status = None
-            _LOGGER.debug("Comfort stall check skipped: excluded_by=%s", decision.excluded_by)
-            return
-
-        announced = self._stall_announced_direction
-        if announced is not None:
-            # An announced episode closes ONLY on a real recovery: back in the band (or the
-            # house crossed to the opposite side), or heating/cooling equipment actually ran in
-            # the announced direction after the alert. A PENDING tick that merely follows an
-            # exclusion (thermostat unavailable, window opened...) is NOT a recovery -- the
-            # 3 h pending clock restarts but the episode, its reminder cadence and its
-            # "already announced" state carry on (no false recovery row, no second alert).
-            recovered_by: str | None = None
-            if decision.reason is StallReason.IN_BAND or (
-                decision.direction is not None and decision.direction != announced
-            ):
-                recovered_by = "in_band"
-            else:
-                _ran = (self._equipment_last_active or {}).get(announced)
-                if (
-                    _ran is not None
-                    and self._stall_announced_at is not None
-                    and seconds_since(self._stall_announced_at, now=_ran) > 0  # as instants (Issue #1244)
-                ):
-                    recovered_by = "equipment_ran"
-            if recovered_by is not None:
-                minutes = (
-                    round(seconds_since(self._stall_announced_at, now=now) / 60) if self._stall_announced_at else None
-                )
-                _LOGGER.info(
-                    "Comfort stall recovered: direction=%s reason=%s minutes=%s", announced, recovered_by, minutes
-                )
-                self._emit_event(
-                    "hvac_output_stall_recovered",
-                    {"direction": announced, "reason": recovered_by, "minutes_down": minutes},
-                )
-                self._stall_announced_direction = None
-                self._stall_announced_at = None
-                self._stall_last_push = None
-                announced = None
-                # hvac_control_issues was computed earlier in this cycle: refresh once (on the
-                # transition only, so no loop) so Status drops the entry now, not 30 min later.
-                self.hass.async_create_task(self.async_request_refresh())
-        if decision.reason is not StallReason.STALLED:
-            self._stall_status = None
-            return
-
-        # Confirmed stall.
-        direction = decision.direction or "heat"
-        if indoor is None or comfort_heat is None or comfort_cool is None:
-            return  # unreachable: the decision excludes missing inputs
-        unit = self.config.get("temp_unit", "fahrenheit")
-        edge = comfort_heat if direction == "heat" else comfort_cool
-        elapsed_s = seconds_since(decision.effective_since or now, now=now)
-        hours = max(1, round(elapsed_s / 3600))
-        gap = i18n.TempDelta(abs(indoor - edge), unit, 1)
-        mode_txt = state_str if isinstance(state_str, str) else "unknown"
-        diag = i18n.Msg("notify.stall_diag", mode=hvac_mode_word(mode_txt), action=hvac_action_word(action))
-        self._stall_status = None
-        if any(i["issue"] == "mode_not_obeyed" for i in self._compute_hvac_control_issues()):
-            _LOGGER.info(
-                "Comfort stall alert held: direction=%s hours=%d -- a mode-not-obeyed episode is open", direction, hours
-            )
-            return
-        _stall_msg = i18n.Msg("notify.control_output_stall", gap=gap, direction=direction, hours=hours, diag=diag)
-        self._stall_status = {
-            "issue": "output_stall",
-            "detail": i18n.render_en(_stall_msg),
-            "detail_msg": _stall_msg.to_wire(),
-        }
-        message = i18n.Msg(
-            "notify.stall_message", gap=gap, direction=direction, edge=i18n.Temp(edge, unit), hours=hours, diag=diag
-        )
-        if announced != direction:
-            _LOGGER.warning(
-                "Comfort stall detected: direction=%s indoor=%.1fF edge=%.1fF hours=%d thermostat_mode=%s action=%s",
-                direction,
-                indoor,
-                edge,
-                hours,
-                mode_txt,
-                action,
-            )
-            self._emit_event(
-                "hvac_output_stall",
-                {
-                    "direction": direction,
-                    "indoor_f": indoor,
-                    "edge_f": edge,
-                    "hours": hours,
-                    "thermostat_mode": mode_txt,
-                    "thermostat_action": action,
-                },
-            )
-            self._stall_announced_direction = direction
-            self._stall_announced_at = now
-            self._stall_last_push = now
-            self._notify_in_background(
-                i18n.Msg("notify.title.stall_off_target"), message, "hvac_output_stall", email=False
-            )
-            # Same lag as the recovery path: refresh once on the open transition only.
-            self.hass.async_create_task(self.async_request_refresh())
-        elif reminder_due(self._stall_last_push, now, COMFORT_STALL_REMINDER_SECONDS):
-            _LOGGER.info("Comfort stall reminder: direction=%s hours=%d", direction, hours)
-            self._stall_last_push = now
-            self._notify_in_background(
-                i18n.Msg("notify.title.stall_still_off_target"), message, "hvac_output_stall", email=False
-            )
 
     def _comfort_score_band_now(self) -> tuple[float, float]:
         """The (low, high) range the Comfort Score judges indoor against right now (Issue #1107).
@@ -18840,226 +16580,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         return self._is_nat_vent_tolerated_deviation(
             indoor, comfort_heat, comfort_cool
         ) or self._is_expected_control_deviation(indoor, comfort_heat, comfort_cool)
-
-    def _hysteresis_incident_context(self, direction: str) -> dict[str, Any]:
-        """Why a comfort incident fired despite the swing tolerance: the tolerance used for ``direction``.
-
-        ``direction`` is ``"heat"`` (under-temperature) or ``"cool"`` (over-temperature). Recorded in the
-        incident payload (Issue #1258): ``swing_tolerance_f`` (degF delta, floored at 0.5, capped at 2.5), its source
-        (``learned`` / ``default``, with `` (capped)`` when the cap bit) and whether the thermostat mode let it
-        apply at all. Issue #1678: ``tolerance_f`` / ``tolerance_kind`` name the tolerance that judged the reading:
-        ``remote_loop`` (the loop's measured swing + one sensor step, capped at 2.5), ``thermostat_swing`` or
-        ``fixed`` (0.5 F, the thermostat mode does not hold this side).
-        """
-        swing_heat, swing_cool = self._learned_swings()
-        tol, source = swing_tolerance(swing_heat if direction == "heat" else swing_cool)
-        applied = thermostat_holds_direction(direction, self._thermostat_hvac_mode())
-        view = self._remote_loop_view()
-        if view is not None and view.mode == direction and applied:
-            kind = "remote_loop"
-            used = min(view.swing_f + view.sensor_step_f, COMFORT_SWING_TOLERANCE_MAX_F)
-        elif applied:
-            kind, used = "thermostat_swing", tol
-        else:
-            kind, used = "fixed", COMFORT_DEVIATION_FLOOR_F
-        return {
-            "swing_tolerance_f": round(tol, 3),
-            "swing_tolerance_source": source,
-            "swing_tolerance_applied": applied,
-            "tolerance_f": round(used, 3),
-            "tolerance_kind": kind,
-        }
-
-    def _indoor_incident_context(self) -> dict[str, Any]:
-        """Which sensor the comfort incident judged, and the comfort target behind the setpoint (Issue #1678).
-
-        ``indoor_source_name`` (the sensor's friendly name, as the Activity table's source-change rows already show
-        it), ``indoor_source_role`` (``sleep_sensor`` / ``finer_sensor`` / ``thermostat`` / ``dedicated_sensor``) and,
-        while the remote-sensor loop holds an offset, ``comfort_target_f`` (the target; ``last_commanded_setpoint_f``
-        is the raised value the thermostat was told). ``indoor_primary_f`` (Issue #1826) is the primary source's
-        reading (the thermostat, its finer companion sensor or the dedicated sensor; never the bedroom sensor), so a
-        report can show what the primary source itself said.
-        """
-        ctx: dict[str, Any] = {}
-        try:
-            reading = self._get_indoor_temp_with_provenance()
-            primary = getattr(reading, "primary_value", None)
-            if isinstance(primary, (int, float)) and not isinstance(primary, bool):
-                ctx["indoor_primary_f"] = round(float(primary), 2)  # Issue #1826: the thermostat's own reading
-            entity = getattr(reading, "source_entity", None)
-            if isinstance(entity, str) and entity:
-                role = self._indoor_source_role(entity, reading)
-                name = self._indoor_friendly_name(entity)
-                if isinstance(role, str):
-                    ctx["indoor_source_role"] = role
-                if isinstance(name, str):
-                    ctx["indoor_source_name"] = name
-        except Exception:  # noqa: BLE001 - payload context must never block the incident
-            pass
-        getter = getattr(getattr(self, "automation_engine", None), "remote_comfort_target_f", None)
-        target = getter() if callable(getter) else None
-        if isinstance(target, (int, float)) and not isinstance(target, bool):
-            ctx["comfort_target_f"] = float(target)
-        return ctx
-
-    def _detect_and_emit_incidents(self) -> None:
-        """Scan recent event_log and state for noteworthy production incidents.
-
-        Emits incident_detected events for patterns that should trigger
-        auto-scenario generation in the simulation feedback loop.
-        """
-        now = dt_util.now()
-        recent_events = [
-            e for e in self._event_log[-20:] if e.get("time", "") >= (now - timedelta(minutes=35)).isoformat()
-        ]
-        event_types = [e.get("type") for e in recent_events]
-
-        if "occupancy_change" in event_types or any(
-            t in event_types for t in ["occupancy_away", "occupancy_home", "occupancy_vacation"]
-        ):
-            occ_event = next(
-                (
-                    e
-                    for e in recent_events
-                    if e.get("type") in ["occupancy_change", "occupancy_away", "occupancy_home", "occupancy_vacation"]
-                ),
-                None,
-            )
-            if occ_event:
-                self._emit_incident(
-                    "occupancy_transition",
-                    occ_event.get("time", now.isoformat()),
-                    extra={
-                        "occupancy_mode": self.automation_engine._occupancy_mode if self.automation_engine else None,
-                        "manual_override_active": (
-                            self.automation_engine._manual_override_active if self.automation_engine else None
-                        ),
-                    },
-                )
-
-        override_events = [e for e in recent_events if e.get("type") == "override_detected"]
-        automation_event_types = {
-            "classification_applied",
-            "classification_suppressed_paused",
-            "warm_day_setback_applied",
-            "warm_day_state_confirmed",
-            "ceiling_guard_fired",
-            "nat_vent_ceiling_escalation",
-            "nat_vent_ac_assist_armed",
-        }
-        for ov_event in override_events:
-            ov_time_str = ov_event.get("time", "")
-            if not ov_time_str:
-                continue
-            try:
-                ov_time = datetime.fromisoformat(ov_time_str)
-            except ValueError, TypeError:
-                continue
-            preceding = [
-                e for e in recent_events if e.get("type") in automation_event_types and e.get("time", "") < ov_time_str
-            ]
-            if preceding:
-                last_auto = preceding[-1]
-                try:
-                    last_auto_time = datetime.fromisoformat(last_auto.get("time", ""))
-                    gap_seconds = (ov_time - last_auto_time).total_seconds()
-                    if gap_seconds < 60:
-                        self._emit_incident(
-                            "rapid_override_after_automation",
-                            ov_time_str,
-                            extra={
-                                "automation_event_type": last_auto.get("type"),
-                                "gap_seconds": round(gap_seconds),
-                            },
-                        )
-                except ValueError, TypeError:
-                    pass
-
-        current_data = self.data or {}
-        # Issue #918: read indoor temp fresh via _get_indoor_temp() rather than the
-        # 30-minute-stale self.data["indoor_temp"] cache. self.data["indoor_temp"] is only
-        # refreshed once per coordinator update_interval (30 min), via
-        # _get_indoor_temp_with_provenance(), which resolves _in_sleep_window() AT WRITE
-        # TIME. _resolve_active_comfort_band() below resolves _in_sleep_window() FRESH on
-        # every call (Issue #481) — pairing a stale sleep/wake-aware indoor reading against
-        # an already-fresh comfort band produced false comfort_undertemp/comfort_violation
-        # incidents right at the sleep_time/wake_time boundary. _get_indoor_temp() is the
-        # same fresh, sleep-window-aware resolver every other comfort-facing call site in
-        # this file already uses — do not revert this back to a self.data read.
-        indoor = self._get_indoor_temp()
-        # Issue #481: resolve the currently-active band (sleep/away/vacation-aware) once,
-        # instead of reading the static daytime comfort_heat/comfort_cool config directly —
-        # used for both the violation-detection comparison below and the incident payload
-        # stamped by _emit_incident() so a reviewer sees the band that was actually active.
-        comfort_heat, comfort_cool = self._resolve_active_comfort_band()
-        # Issue #1048 change 9: isolated -- a bug in the stall tracker must never abort the
-        # incident scan (or the update cycle) that is detecting a different problem.
-        try:
-            self._update_comfort_stall(indoor, comfort_heat, comfort_cool, now)
-        except Exception:
-            _LOGGER.warning("Comfort stall tracking failed", exc_info=True)
-        if (
-            indoor
-            and comfort_cool
-            and indoor > comfort_cool + COMFORT_DEVIATION_FLOOR_F
-            and not self._is_tolerated_comfort_deviation(indoor, comfort_heat or 0.0, comfort_cool)
-        ):
-            recent_violations = [
-                e
-                for e in self._event_log[-50:]
-                if e.get("type") == "incident_detected"
-                and e.get("incident_class") == "comfort_violation"
-                and e.get("time", "") >= (now - timedelta(minutes=30)).isoformat()
-            ]
-            if not recent_violations:
-                self._emit_incident(
-                    "comfort_violation",
-                    now.isoformat(),
-                    extra={
-                        "indoor_f": indoor,
-                        "outdoor_f": current_data.get("outdoor_temp"),
-                        "hvac_mode": current_data.get("hvac_mode"),
-                        "nat_vent_active": (
-                            self.automation_engine._natural_vent_active if self.automation_engine else None
-                        ),
-                        **self._thermostat_incident_context(),
-                        **self._hysteresis_incident_context("cool"),
-                        **self._indoor_incident_context(),
-                    },
-                    comfort_heat=comfort_heat,
-                    comfort_cool=comfort_cool,
-                )
-        elif (
-            indoor
-            and comfort_heat
-            and indoor < comfort_heat - COMFORT_DEVIATION_FLOOR_F
-            and not self._is_tolerated_comfort_deviation(indoor, comfort_heat, comfort_cool or 999.0)
-        ):
-            recent_violations = [
-                e
-                for e in self._event_log[-50:]
-                if e.get("type") == "incident_detected"
-                and e.get("incident_class") == "comfort_undertemp"
-                and e.get("time", "") >= (now - timedelta(minutes=30)).isoformat()
-            ]
-            if not recent_violations:
-                self._emit_incident(
-                    "comfort_undertemp",
-                    now.isoformat(),
-                    extra={
-                        "indoor_f": indoor,
-                        "outdoor_f": current_data.get("outdoor_temp"),
-                        "hvac_mode": current_data.get("hvac_mode"),
-                        "nat_vent_active": (
-                            self.automation_engine._natural_vent_active if self.automation_engine else None
-                        ),
-                        **self._thermostat_incident_context(),
-                        **self._hysteresis_incident_context("heat"),
-                        **self._indoor_incident_context(),
-                    },
-                    comfort_heat=comfort_heat,
-                    comfort_cool=comfort_cool,
-                )
 
     def _compute_automation_status(self) -> CodedText:
         """Compute the current automation status (English text + stable ``code`` + translatable ``msg``).
@@ -20462,7 +17982,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 raw_log,
                 start,
                 end if historical else max(end, now.timestamp()) + ahead_s,
-                tz=now.tzinfo or _aware_tz(datetime.now().astimezone()),
+                tz=now.tzinfo or aware_tz(datetime.now().astimezone()),
                 sleep_sensor=self.config.get("sleep_indoor_temp_entity"),
                 sleep_time=sleep_window_times(self.config)[0],
                 wake_time=sleep_window_times(self.config)[1],
@@ -20663,7 +18183,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     _actual_by_sensor.setdefault(_sid, []).append({"time": _row_ts, "temp": _conv(_val)})
         _shown_sensor_ids = [sid for sid in _sensor_order if sid in _actual_by_sensor]
         _window_end = (anchor_dt or now).timestamp()
-        _v4_block = self.v4_chart_series(
+        _v4_block = self.v4.chart_series(
             now=now,
             start=_window_end - CHART_RANGE_DAYS.get(range_str, 1.0) * 86400.0,
             end=_window_end,
@@ -20697,7 +18217,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     historical=is_historical,
                 )
             ]
-        _indoor_sensors_out = self.v4_indoor_sensors_meta(_shown_sensor_ids)
+        _indoor_sensors_out = self.v4.sensors_meta(_shown_sensor_ids)
         _engines_block = self.prediction_engines_payload()
         # While the primary engine has no usable fit, the main line is the plain schedule estimate (the engine-agnostic
         # no-model path of _build_predicted_indoor_future), never the other engine. DISPLAY ONLY.
@@ -21173,7 +18693,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "thermal_learning": self.thermal_learning_status(),  # Issue #1545 (diagnostics download, Debug tab)
             "heat_source_learning": self.source_learning.status(),  # Issue #1546 (part 2); None: one thermostat
             "source_outage": self.sources.outage_debug(),  # Issue #1983; None: one thermostat
-            "promise_summary": self._promise_summary(),
+            "promise_summary": self.watch.summary(),
             "occupancy_mode": self._occupancy_mode,
             "paused_by_door": ae.is_paused_by_door,
             "pause_suppressed_classification": (
@@ -21277,7 +18797,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ),
             "thermal_pipeline": self.observations.pipeline_summary(),
             # Issue #1230 R1: prediction engine v4 (shadow) - model confidence, fit time, span, training MAE.
-            "v4_model": self.v4_model_summary(),
+            "v4_model": self.v4.model_summary(),
             # Issue #1230 R6b: what runs the decisions this cycle (output only). "mode" is the engine id, or "defaults"
             # while the primary has no usable fit; "path_points" is the length of the curve the decisions read.
             "control_feed": {
@@ -21403,12 +18923,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         only the seconds since; the saves are atomic rewrites of the same state. Each step is guarded on its own, so
         one failure cannot stop the others or raise into HA's stop."""
         self.cycles.cancel_refit()  # Issue #1722: a worker refit holds the cycle lock the cycle save below waits on
-        self._v4_cancel_fit()  # Issue #1722: a v4 fit or replay worker is killed now, not left to HA's final cancel
+        self.v4.cancel_fit()  # Issue #1722: a v4 fit or replay worker is killed now, not left to HA's final cancel
         steps: list[tuple[str, Any]] = [
             ("runtime and state", self._persist_runtime_and_state),
             ("chart log", self._persist_chart_log),
             ("heat/cool cycles", self.cycles.persist),
-            ("v4 archive", self._v4_flush_on_shutdown),
+            ("v4 archive", self._flush_prediction_files),
             ("diagnostics", functools.partial(self._persist_shutdown_diagnostics, kind=SHUTDOWN_KIND_HA_STOP)),
         ]
         for label, step in steps:
@@ -21487,7 +19007,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             await self._persist_runtime_and_state()
             await self._persist_chart_log()  # Issue #1438: event rows since the last 30-minute save
             await self.cycles.persist()  # Issue #1512: the open cycle's pre-restart part
-            await self._v4_flush_on_shutdown()
+            await self._flush_prediction_files()
         finally:
             # Issue #1102: release always runs, even if a save above raised.
             if self.awake is not None:
@@ -21495,7 +19015,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self.linked_group.stop()  # Issue #1986
             stop_parts(self)
             self._perf_stop()  # Issue #1730: the loop-lag probe's reference (the last zone cancels it)
-            self._v4_cancel_fit()  # Issue #1230 R1: a running fit's result is dropped; the executor thread just ends
             # Cancel any pending occupancy away setback timer
             self._cancel_occupancy_away_timer()
             self._cancel_occupancy_toggle_confirm()  # Issue #1739: no late mode change after unload/reload

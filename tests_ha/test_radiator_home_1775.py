@@ -151,10 +151,10 @@ async def _nightly_fit(house, monkeypatch) -> None:
     primary = coord.config["climate_entity"]
     coord._chart_log._entries.extend(radiator_chart_rows(dt_util.now(), primary))
     monkeypatch.setattr(coord, "_read_chart_indoor_sensors", lambda: {primary: 68.0})
-    monkeypatch.setattr(coord, "_v4_run_night_replay", _no_replay)
+    monkeypatch.setattr(coord.v4, "_run_night_replay", _no_replay)
     monkeypatch.setattr(process_offload, "default_mode", "thread")
-    assert coord._v4_start_fit("nightly") is True
-    await coord._v4_fit_task
+    assert coord.v4.start_fit("nightly") is True
+    await coord.v4._fit_task
 
 
 async def test_heat_only_thermostat_is_not_held_at_low_confidence(radiator_house, make_sim, monkeypatch) -> None:
@@ -376,7 +376,7 @@ async def test_the_slow_first_hour_of_a_call_for_heat_raises_no_alarm(radiator_h
         if started is not None and i - started == 30:
             at_30 = sim._current_temp
         if i % 15 == 14:
-            window = coord._promise_journal.window(dt_util.now())
+            window = coord.watch._journal.window(dt_util.now())
             hits.update(f"P{spec.code}" for spec in PROMISES for _ in spec.check(window, PromiseConfig()))
     assert started is not None and started < 20, "the call for heat never started"
     assert at_start is not None and at_30 is not None and emitter_15 is not None
@@ -393,7 +393,7 @@ async def test_the_slow_first_hour_of_a_call_for_heat_raises_no_alarm(radiator_h
     ], kinds
     assert coord._compute_hvac_control_issues() == []
     assert not coord._recal.active and coord._recal.count == 0
-    assert coord._stall_last_push is None
+    assert coord.comfort_stall._last_push is None
     assert not ir.async_get(house.hass).issues, list(ir.async_get(house.hass).issues)
     assert house.notifications == []
     assert hits == set(), hits
@@ -414,7 +414,7 @@ def _seed_history(house, monkeypatch, *, tau_e_min: float = 60.0) -> None:
     primary = coord.config["climate_entity"]
     coord._chart_log._entries.extend(radiator_chart_rows(dt_util.now(), primary, tau_e_min=tau_e_min))
     monkeypatch.setattr(coord, "_read_chart_indoor_sensors", lambda: {primary: 68.0})
-    monkeypatch.setattr(coord, "_v4_run_night_replay", _no_replay)
+    monkeypatch.setattr(coord.v4, "_run_night_replay", _no_replay)
     monkeypatch.setattr(process_offload, "default_mode", "thread")
 
 
@@ -447,9 +447,9 @@ async def test_emitter_shadow_runs_beside_v4_and_changes_no_control(radiator_hou
 
     _seed_history(house, monkeypatch)
     await _emitter_fit(coord)
-    assert coord._v4_start_fit("nightly") is True
-    await coord._v4_fit_task
-    emitter, v4 = coord.emitter.model_summary(), coord.v4_model_summary()
+    assert coord.v4.start_fit("nightly") is True
+    await coord.v4._fit_task
+    emitter, v4 = coord.emitter.model_summary(), coord.v4.model_summary()
     assert v4["has_model"] and emitter["has_model"], (v4.get("confidence"), emitter)
     assert emitter["heating_system"] == system and emitter["label"].endswith("(shadow)")
     assert emitter["confidence"] != "none" and emitter["last_fit"]["ok"] is True

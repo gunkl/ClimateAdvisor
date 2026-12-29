@@ -74,7 +74,7 @@ def test_ids_labels_and_files_are_unchanged() -> None:
         "climate_advisor_v4_archive.json",
     )
     assert [(e.fit_running_attr, e.store_attr, e.model_attr) for e in (pe.V4Engine(), pe.EmitterEngine())] == [
-        ("_v4_fit_running", "_v4_store", "v4_model"),
+        ("v4.fit_running", "v4.store", "v4_model"),
         ("emitter.fit_running", "emitter.store", "model"),
     ]
     assert (pe.V4Engine.emitter_aware, pe.EmitterEngine.emitter_aware) == (False, True)
@@ -102,7 +102,7 @@ def fake_v5() -> Iterator[_FakeV5]:
 
 def test_the_registry_reads_engine_attributes_not_ids(fake_v5: _FakeV5) -> None:
     cfg = {"primary_engine": "v5"}
-    model = _v4_source()._v4_store.v4_model
+    model = _v4_source().v4.store.v4_model
     ready = SimpleNamespace(_v5_store=SimpleNamespace(v4_model=model), _v5_fit_running=False)
     stepper = pe.control_stepper(ready, cfg)
     assert stepper is not None and stepper.step_heat is None  # a house stepper for an id the module never named
@@ -119,15 +119,21 @@ def test_the_registry_reads_engine_attributes_not_ids(fake_v5: _FakeV5) -> None:
     assert state["fitting"] is True and state["text"].startswith("Learning: v5 test is fitting")
     assert pe.engine_state(SimpleNamespace(_v5_fit_running=False), cfg)["fitting"] is False
     # the v4 flag does not leak into another engine's "fitting"
-    assert pe.engine_state(SimpleNamespace(_v4_fit_running=True, _v5_fit_running=False), cfg)["fitting"] is False
+    assert (
+        pe.engine_state(SimpleNamespace(v4=SimpleNamespace(fit_running=True), _v5_fit_running=False), cfg)["fitting"]
+        is False
+    )
 
 
 def test_a_fitting_flag_is_per_engine_and_v3_never_fits() -> None:
     em_cfg = {"primary_engine": "emitter", "heating_system": "radiators"}
-    src = SimpleNamespace(emitter=SimpleNamespace(fit_running=True), _v4_fit_running=False)
+    src = SimpleNamespace(emitter=SimpleNamespace(fit_running=True), v4=SimpleNamespace(fit_running=False))
     assert pe.engine_state(src, em_cfg)["fitting"] is True
     assert pe.engine_state(src, {"primary_engine": "v4"})["fitting"] is False
-    assert pe.engine_state(SimpleNamespace(_v4_fit_running=True), {"primary_engine": "v3"})["fitting"] is False
+    assert (
+        pe.engine_state(SimpleNamespace(v4=SimpleNamespace(fit_running=True)), {"primary_engine": "v3"})["fitting"]
+        is False
+    )
 
 
 def test_only_a_house_model_engine_gets_a_stepper() -> None:
@@ -139,7 +145,7 @@ def test_only_a_house_model_engine_gets_a_stepper() -> None:
 
 def test_the_unusable_fit_notes_are_v4s_only() -> None:
     assert hasattr(pe.V4Engine, "unusable_fit_notes") and not hasattr(pe.EmitterEngine, "unusable_fit_notes")
-    src = SimpleNamespace(_v4_store=SimpleNamespace(unusable_fit=None))
+    src = SimpleNamespace(v4=SimpleNamespace(store=SimpleNamespace(unusable_fit=None)))
     assert pe.V4Engine().unusable_fit_notes(src) == ("", "")
 
 

@@ -87,10 +87,10 @@ class TestSeededEmulator:
     def test_live_emulator_takes_swing_and_startup_wait_from_the_engine(self):
         now = datetime(2026, 11, 18, 0, 50, tzinfo=PST)
         eng = _FakeEngine(offset=2.0, context="sleep", raise_at=now - timedelta(seconds=60), latency=300.0, swing=1.44)
-        emu = _live_loop(TestCoordinatorWiring._coord(None, [], eng), now)
+        emu = _live_loop(TestCoordinatorWiring._v4(None, [], eng), now)
         assert _call(emu, 66.5) == (68.0, 72.0)  # the live +2 F
         assert eng.swing_modes == ["heat", "cool"]  # the engine's own swing (``_remote_swing_f``), one source
-        emu2 = _live_loop(TestCoordinatorWiring._coord(None, [], eng), now)
+        emu2 = _live_loop(TestCoordinatorWiring._v4(None, [], eng), now)
         assert _call(emu2, 64.0) == (68.0, 72.0)  # still inside the live startup wait
 
 
@@ -512,14 +512,14 @@ class TestArmedBandFromWakeAndOverrides:
     def test_the_display_cycle_passes_the_override_hold(self):
         import ast
 
-        src = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "coordinator.py"
+        src = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "v4_live.py"
         cls = next(
             n for n in ast.walk(ast.parse(src.read_text()))
-            if isinstance(n, ast.ClassDef) and n.name == "ClimateAdvisorCoordinator"
+            if isinstance(n, ast.ClassDef) and n.name == "V4Live"
         )  # fmt: skip
-        meth = next(n for n in cls.body if isinstance(n, ast.AsyncFunctionDef) and n.name == "_v4_shadow_cycle_impl")
+        meth = next(n for n in cls.body if isinstance(n, ast.AsyncFunctionDef) and n.name == "_shadow_cycle_impl")
         text = ast.unparse(meth)
-        assert "self._v4_override_hold()" in text and "hold=hold" in text and "gated_steps=held" in text
+        assert "self.override_hold()" in text and "hold=hold" in text and "gated_steps=held" in text
 
 
 class TestSleepBandFromBedtime:
@@ -805,59 +805,55 @@ class TestRealNights:
 
 # ============================================================================================ coordinator wiring
 class TestCoordinatorWiring:
-    def _coord(self, rows: list[dict], engine: Any) -> Any:
+    def _v4(self, rows: list[dict], engine: Any) -> Any:
         from types import SimpleNamespace
 
-        from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator as C
+        from custom_components.climate_advisor.v4_live import V4Live
 
         ns = SimpleNamespace(
             automation_engine=engine,
             config={"temp_unit": "fahrenheit"},
             _chart_log=SimpleNamespace(raw_entries=lambda: rows),
         )
-        ns._v4_loop_facts = lambda: C._v4_loop_facts(ns)
-        return ns
+        return V4Live(ns)
 
     def test_the_night_plan_reads_the_live_loop_and_the_run_in_progress(self):
-        from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator as C
-
         now = datetime(2026, 11, 18, 0, 50, tzinfo=PST)
         rows = [{"ts": (now - timedelta(minutes=6)).isoformat(), "hvac": "heating"}]
         eng = _FakeEngine(offset=2.0, context="sleep", raise_at=now - timedelta(minutes=6), latency=120.0)
-        got = C._v4_night_loop_now(self._coord(rows, eng), now)
+        got = self._v4(rows, eng).night_loop_now(now)
         assert got == {
             "loop_offset_f": 2.0,
             "loop_since_raise_s": 360.0,
             "loop_startup_latency_s": 120.0,
             "run_now": (1, pytest.approx(6.0)),
         }
-        assert C._v4_night_loop_now(self._coord(rows, object()), now) == {}  # unreadable: planned from offset 0
+        assert self._v4(rows, object()).night_loop_now(now) == {}  # unreadable: planned from offset 0
 
     def test_the_display_cycle_seeds_the_loop_and_arms_the_sleep_band(self):
         import ast
 
-        src = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "coordinator.py"
+        src = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "v4_live.py"
         tree = ast.parse(src.read_text())
-        cls = next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "ClimateAdvisorCoordinator")
+        cls = next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "V4Live")
         meth = {n.name: n for n in cls.body if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)}
         calls = {
             n.func.attr
-            for n in ast.walk(meth["_v4_shadow_cycle_impl"])
+            for n in ast.walk(meth["_shadow_cycle_impl"])
             if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
         }
-        assert {"_v4_live_sleep_loop", "with_armed_band"} <= calls
-        assert "RemoteLoopEmulator" not in ast.unparse(meth["_v4_shadow_cycle_impl"])  # never an unseeded loop
-        night = ast.unparse(meth["_timeline_night_plan"])
-        assert "_v4_night_loop_now" in night
+        assert {"live_sleep_loop", "with_armed_band"} <= calls
+        assert "RemoteLoopEmulator" not in ast.unparse(meth["_shadow_cycle_impl"])  # never an unseeded loop
+        coordinator = ast.parse((src.parent / "coordinator.py").read_text())
+        night = ast.unparse(next(n for n in ast.walk(coordinator) if getattr(n, "name", "") == "_timeline_night_plan"))
+        assert "self.v4.night_loop_now" in night
         eng = _FakeEngine(offset=2.0, context="sleep")
-        emu = _live_loop(self._coord([], eng))
+        emu = _live_loop(self._v4([], eng))
         assert _call(emu, 66.5) == (68.0, 72.0)
 
 
-def _live_loop(coord: Any, now: datetime | None = None) -> RemoteLoopEmulator:
-    from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator as C
-
-    return C._v4_live_sleep_loop(coord, now or datetime(2026, 11, 18, 0, 50, tzinfo=PST))
+def _live_loop(v4: Any, now: datetime | None = None) -> RemoteLoopEmulator:
+    return v4.live_sleep_loop(now or datetime(2026, 11, 18, 0, 50, tzinfo=PST))
 
 
 def test_every_home_gets_the_armed_sleep_band_not_only_one_with_a_sleep_sensor():
@@ -865,10 +861,10 @@ def test_every_home_gets_the_armed_sleep_band_not_only_one_with_a_sleep_sensor()
     the display forecast must not feed the schedule's ramp for those homes either."""
     import ast
 
-    src = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "coordinator.py"
+    src = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "v4_live.py"
     tree = ast.parse(src.read_text())
-    cls = next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "ClimateAdvisorCoordinator")
-    meth = next(n for n in cls.body if isinstance(n, ast.AsyncFunctionDef) and n.name == "_v4_shadow_cycle_impl")
+    cls = next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "V4Live")
+    meth = next(n for n in cls.body if isinstance(n, ast.AsyncFunctionDef) and n.name == "_shadow_cycle_impl")
     guarded = [
         n for n in ast.walk(meth) if isinstance(n, ast.If | ast.IfExp) and "ca_sleep_node" in ast.unparse(n.test)
     ]

@@ -244,11 +244,11 @@ def pin_scenario_v4_model(coordinator: Any, spec: dict) -> None:
     scenario a v4 model) could not express the situation at all; pinning cannot hide a real failure because a fit's
     own correctness is covered by its own tests (``test_v4_shadow_*``), not by a scenario.
     """
-    store = getattr(coordinator, "_v4_store", None)
+    store = getattr(getattr(coordinator, "v4", None), "store", None)
     if store is None:
         return
     store.v4_model = v4_model_from_spec(spec)
-    coordinator._v4_start_fit = lambda *_a, **_k: False  # noqa: SLF001 - the pinned model is not refitted
+    coordinator.v4.start_fit = lambda *_a, **_k: False  # noqa: SLF001 - the pinned model is not refitted
 
 
 def emitter_model_from_spec(spec: dict) -> dict:

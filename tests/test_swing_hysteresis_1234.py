@@ -78,7 +78,10 @@ class _Rig:
         new = self._state(self.action, self.setpoint, self.indoor_attr, self.state_mode)
         event = MagicMock()
         event.data = {"old_state": old, "new_state": new}
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.swing_live.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = t
             asyncio.run(self.coord._async_thermostat_changed(event))
 

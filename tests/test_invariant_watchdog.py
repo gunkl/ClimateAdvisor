@@ -88,13 +88,13 @@ class TestRunInvariantChecks:
 
 
 # ---------------------------------------------------------------------------
-# Coordinator wiring — real ClimateAdvisorCoordinator._run_invariant_watchdog()
+# Coordinator wiring — the real coordinator's watch.check_invariants()
 # ---------------------------------------------------------------------------
 
 
 def _make_real_coordinator(*, whf_physically_on, fan_mode, is_duplicate: bool = False):
     """Build a bare ClimateAdvisorCoordinator bound to the real
-    _run_invariant_watchdog method (object.__new__() + types.MethodType(), the
+    watch part (object.__new__() + types.MethodType(), the
     established partial-instantiation pattern — see test_contact_status.py).
     """
     from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
@@ -108,8 +108,8 @@ def _make_real_coordinator(*, whf_physically_on, fan_mode, is_duplicate: bool = 
     coord.automation_engine = MagicMock()
     coord.automation_engine._recent_duplicate = MagicMock(return_value=is_duplicate)
     coord.automation_engine._notify = MagicMock(side_effect=lambda *a, **kw: _noop())
-    coord._run_invariant_watchdog = types.MethodType(ClimateAdvisorCoordinator._run_invariant_watchdog, coord)
     coord._notify_in_background = types.MethodType(ClimateAdvisorCoordinator._notify_in_background, coord)
+    coord.watch._journal = None  # no evidence to confirm an overlap with: the reading of the moment counts
     return coord
 
 
@@ -121,7 +121,7 @@ class TestCoordinatorInvariantWatchdogWiring:
     def test_no_violation_emits_nothing(self):
         coord = _make_real_coordinator(whf_physically_on=False, fan_mode=FAN_MODE_WHOLE_HOUSE)
 
-        result = coord._run_invariant_watchdog(hvac_action="idle")
+        result = coord.watch.check_invariants(hvac_action="idle")
 
         assert result == []
         coord._emit_event.assert_not_called()
@@ -131,7 +131,7 @@ class TestCoordinatorInvariantWatchdogWiring:
     def test_violation_emits_event_and_notifies(self):
         coord = _make_real_coordinator(whf_physically_on=True, fan_mode=FAN_MODE_WHOLE_HOUSE)
 
-        result = coord._run_invariant_watchdog(hvac_action="cooling")
+        result = coord.watch.check_invariants(hvac_action="cooling")
 
         assert len(result) == 1
         assert result[0].name == "ac_whf_mutex"
@@ -147,7 +147,7 @@ class TestCoordinatorInvariantWatchdogWiring:
         cycle — dedup mirrors the existing state_contradiction_warning pattern."""
         coord = _make_real_coordinator(whf_physically_on=True, fan_mode=FAN_MODE_WHOLE_HOUSE, is_duplicate=True)
 
-        result = coord._run_invariant_watchdog(hvac_action="cooling")
+        result = coord.watch.check_invariants(hvac_action="cooling")
 
         assert len(result) == 1, "The violation itself is still returned/logged every cycle"
         coord._emit_event.assert_not_called()
@@ -166,16 +166,10 @@ class TestProductionOverlapTolerance:
         from custom_components.climate_advisor.promise_journal import PromiseJournal
 
         coord = _make_real_coordinator(whf_physically_on=True, fan_mode=FAN_MODE_WHOLE_HOUSE)
-        coord._ac_whf_overlap_confirmed = types.MethodType(
-            __import__(
-                "custom_components.climate_advisor.coordinator", fromlist=["ClimateAdvisorCoordinator"]
-            ).ClimateAdvisorCoordinator._ac_whf_overlap_confirmed,
-            coord,
-        )
-        coord._promise_journal = PromiseJournal()
-        coord._record_promise_reading = MagicMock()  # readings are supplied by the test
+        coord.watch._journal = PromiseJournal()
+        coord.watch.record_reading = MagicMock()  # readings are supplied by the test
         for r in readings:
-            coord._promise_journal.record_reading(r)
+            coord.watch._journal.record_reading(r)
         return coord
 
     @staticmethod
@@ -193,7 +187,7 @@ class TestProductionOverlapTolerance:
         from unittest.mock import patch
 
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
-            return coord._run_invariant_watchdog(hvac_action="cooling")
+            return coord.watch.check_invariants(hvac_action="cooling")
 
     def test_a_ten_second_overlap_does_not_alert(self):
         from datetime import UTC, datetime, timedelta

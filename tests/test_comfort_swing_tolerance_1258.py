@@ -42,8 +42,6 @@ _HYSTERESIS_BINDINGS = (
     "_remote_loop_view",
     "_is_wake_step_recovery",
     "_thermostat_setpoint_f",
-    "_hysteresis_incident_context",
-    "_indoor_incident_context",  # Issue #1678
 )
 
 
@@ -65,9 +63,12 @@ def _coord(*, mode: str, swing_heat=1.4, swing_cool=1.4, nat_vent=False, heat=68
 
 def _scan(coord, indoor: float) -> list[dict]:
     coord._get_indoor_temp.return_value = indoor
-    with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+    with (
+        patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+        patch("custom_components.climate_advisor.watch_live.dt_util", mock_dt),
+    ):
         mock_dt.now.return_value = datetime.now(UTC)
-        coord._detect_and_emit_incidents()
+        coord.watch.detect_incidents()
     return [e for e in coord._event_log if e.get("incident_class") in ("comfort_undertemp", "comfort_violation")]
 
 

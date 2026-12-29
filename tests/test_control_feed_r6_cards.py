@@ -31,7 +31,7 @@ _V3_BASE = {"k_passive": -0.15, "k_active_cool": -2.0, "confidence": "high", "co
 
 def _v4_src(confidence: str) -> SimpleNamespace:
     model = v4_model_from_spec({"confidence": confidence, "house": {"a_o": 0.15, "q_c": 2.0, "q_h": 2.0}})
-    return SimpleNamespace(_v4_store=SimpleNamespace(v4_model=model), _v4_fit_running=False)
+    return SimpleNamespace(v4=SimpleNamespace(store=SimpleNamespace(v4_model=model), fit_running=False))
 
 
 def _guard_decision(engine):
@@ -87,7 +87,9 @@ def test_every_usable_grade_of_v4_maps_to_a_v3_grade_name() -> None:
 # ---------------------------------------------------------------------------------------- card 10 note
 def test_the_learning_note_names_the_bank_the_guard_and_the_window_close_time() -> None:
     cfg = {"primary_engine": "v4", "shadow_engine": "v3"}
-    state = pe.engine_state(SimpleNamespace(_v4_store=SimpleNamespace(v4_model=None), _v4_fit_running=False), cfg)
+    state = pe.engine_state(
+        SimpleNamespace(v4=SimpleNamespace(store=SimpleNamespace(v4_model=None), fit_running=False)), cfg
+    )
     assert state["control"]["ready"] is False and state["control"]["source"] == "defaults"
     assert state["control"]["text"] == (
         "Climate Advisor is using its default plan for pre-heat, the time-of-use bank, the ceiling guard, "
@@ -103,7 +105,7 @@ def test_no_fit_primary_does_not_read_v3s_hot_curve_in_the_guard() -> None:
     schedule estimate, not v3's curve, in production; the scenario card pins that end to end)."""
     engine = _engine()
     engine.inputs.thermal = dict(_V3_BASE)  # v3 is good
-    src = SimpleNamespace(_v4_store=SimpleNamespace(v4_model=None), _v4_fit_running=False)
+    src = SimpleNamespace(v4=SimpleNamespace(store=SimpleNamespace(v4_model=None), fit_running=False))
     engine._control_model_provider = lambda base: pe.control_model(src, {"primary_engine": "v4"}, base)
     hot = _make_predicted_indoor(start_hour_utc=10, temps=[76.0, 77.0, 78.0])  # v3 curve of the same cycle
     with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:

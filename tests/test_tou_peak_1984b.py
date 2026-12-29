@@ -282,10 +282,10 @@ class TestCoordinator:
             _resolve(c, IN_WINDOW)
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=IN_WINDOW):
             assert c.tou.lowered_edge("heat") == 64.0
-            assert c._promise_tou_peak_adjusted() is True
+            assert c.watch.peak_adjusted() is True
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=MON.replace(hour=20)):
             assert c.tou.lowered_edge("heat") is None
-            assert c._promise_tou_peak_adjusted() is False
+            assert c.watch.peak_adjusted() is False
 
 
 def test_status_line_wording():

@@ -3,7 +3,7 @@ const FIX = require('../fixtures/new_dashboard_api.json');
 
 // Issue #1399: the new dashboard's Debug tab. No catch-all "Other" group, and no raw JSON in any value: the prediction
 // engine block, the decisions feed (control_feed) and the operation timeline ("Plan") read in words, in the user's
-// unit. The payloads below follow the live shapes (coordinator.v4_model_summary(), prediction_engines.engine_state(),
+// unit. The payloads below follow the live shapes (coordinator.v4.model_summary(), prediction_engines.engine_state(),
 // get_debug_state()'s control_feed and timeline_debug()), with the live model {"primary":"_ca","sensors":["_ca"]} and an
 // empty archive. The raw objects stay in Download diagnostics.
 
@@ -22,7 +22,7 @@ function v4Summary(celsius, pe) {
     archive_slots: {}, archive_since: null, sensor_names: {},
     // the live grade words (v4_shadow.describe_grade, built by the coordinator)
     grade: { why: 'too few usable cooling starts (ok needs 5 in each mode it has seen)', by_mode: 'heating 45 usable of 61 starts (enough) · cooling 0 usable of 2 starts (needs 5) in the last 30 days' },
-    // Issue #1432: which model the decisions read, already in words and the user's unit (coordinator.v4_model_summary)
+    // Issue #1432: which model the decisions read, already in words and the user's unit (coordinator.v4.model_summary)
     forecast_model: celsius
       ? { model: 'per_room', reason: 'per_room_no_worse', text: 'v4 forecasts each room separately (thermostat by day, bedroom at night): both rooms have 3+ days of readings (Hallway 6.0 days, Bedroom 6.0 days) and the per-room forecast scored 0.25°C vs 0.33°C at 4 h on this home\'s history' }
       : { model: 'per_room', reason: 'per_room_no_worse', text: 'v4 forecasts each room separately (thermostat by day, bedroom at night): both rooms have 3+ days of readings (Hallway 6.0 days, Bedroom 6.0 days) and the per-room forecast scored 0.45°F vs 0.60°F at 4 h on this home\'s history' },

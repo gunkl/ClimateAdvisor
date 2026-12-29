@@ -45,7 +45,7 @@ def _v4_primary(coord) -> None:
 
 def _refit(coord, scheduler, reason: str = "nightly") -> None:
     with scheduler.installed():
-        assert coord._v4_start_fit(reason)
+        assert coord.v4.start_fit(reason)
         scheduler.advance_by(0)
 
 
@@ -53,21 +53,21 @@ def test_an_unusable_refit_keeps_the_learned_model_for_the_decisions(fake, learn
     coord, _hass, scheduler = _build()
     _v4_primary(coord)
     _seed_cycle_inputs(coord, scheduler)
-    coord._v4_store.v4_model = dict(learned)
+    coord.v4.store.v4_model = dict(learned)
     before = pe.control_model(coord, coord.config, {})
     assert pe.control_ready(coord, coord.config) and before["k_active_heat"] > 0
     fake.confidence = "none"
     with caplog.at_level(logging.INFO):
         _refit(coord, scheduler)
-    assert coord._v4_store.v4_model == learned
+    assert coord.v4.store.v4_model == learned
     assert pe.control_ready(coord, coord.config)
     after = pe.control_model(coord, coord.config, {})
     assert after["k_active_heat"] == before["k_active_heat"] and after["confidence"] == before["confidence"]
-    rec = coord._v4_store.unusable_fit
+    rec = coord.v4.store.unusable_fit
     assert rec is not None and rec["kept_fitted_at"] == learned["fitted_at"]
     text = f"keeping the model from {learned['fitted_at'][:10]}"
     assert any("last refit unusable" in r.getMessage() and text in r.getMessage() for r in caplog.records)
-    summary = coord.v4_model_summary()
+    summary = coord.v4.model_summary()
     assert summary["confidence"] == learned["confidence"]
     assert (
         summary["unusable_refit"]["text"].startswith("last refit unusable (")
@@ -78,41 +78,41 @@ def test_an_unusable_refit_keeps_the_learned_model_for_the_decisions(fake, learn
 def test_a_usable_refit_then_replaces_it(fake, learned) -> None:
     coord, _hass, scheduler = _build()
     _seed_cycle_inputs(coord, scheduler)
-    coord._v4_store.v4_model = dict(learned)
+    coord.v4.store.v4_model = dict(learned)
     fake.confidence = "none"
     _refit(coord, scheduler)
-    assert coord._v4_store.unusable_fit is not None
-    coord._v4_fit_running = False
+    assert coord.v4.store.unusable_fit is not None
+    coord.v4.fit_running = False
     fake.confidence = "ok"
     _refit(coord, scheduler)
-    assert coord._v4_store.v4_model["confidence"] == "ok"
-    assert coord._v4_store.v4_model["fitted_at"] != learned["fitted_at"]
-    assert coord._v4_store.unusable_fit is None
-    assert coord.v4_model_summary()["unusable_refit"] is None
+    assert coord.v4.store.v4_model["confidence"] == "ok"
+    assert coord.v4.store.v4_model["fitted_at"] != learned["fitted_at"]
+    assert coord.v4.store.unusable_fit is None
+    assert coord.v4.model_summary()["unusable_refit"] is None
 
 
 @pytest.mark.parametrize("stored", [None, "none"])
 def test_a_home_that_never_had_a_usable_model_behaves_as_before(fake, stored) -> None:
     coord, _hass, scheduler = _build()
     _seed_cycle_inputs(coord, scheduler)
-    coord._v4_store.v4_model = None if stored is None else _fake_model_dict(coord, confidence="none")
+    coord.v4.store.v4_model = None if stored is None else _fake_model_dict(coord, confidence="none")
     fake.confidence = "none"
     _refit(coord, scheduler)
-    assert coord._v4_store.v4_model is not None and coord._v4_store.v4_model["confidence"] == "none"
-    assert coord._v4_store.unusable_fit is None
+    assert coord.v4.store.v4_model is not None and coord.v4.store.v4_model["confidence"] == "none"
+    assert coord.v4.store.unusable_fit is None
     assert not pe.control_ready(coord, coord.config | {"primary_engine": "v4", "shadow_engine": "none"})
 
 
 def test_save_and_load_across_the_unusable_night(fake, learned) -> None:
     coord, _hass, scheduler = _build()
     _seed_cycle_inputs(coord, scheduler)
-    coord._v4_store.v4_model = dict(learned)
+    coord.v4.store.v4_model = dict(learned)
     fake.confidence = "none"
     _refit(coord, scheduler)
     fresh = _store(coord)
     fresh.load()
     assert fresh.v4_model == learned
-    assert fresh.unusable_fit == coord._v4_store.unusable_fit and fresh.unusable_fit["kept_fitted_at"]
+    assert fresh.unusable_fit == coord.v4.store.unusable_fit and fresh.unusable_fit["kept_fitted_at"]
 
 
 def test_the_pure_rule() -> None:
@@ -137,14 +137,14 @@ def test_three_unusable_refits_in_a_row_warn_and_reach_status_and_ai(fake, learn
     coord, _hass, scheduler = _build()
     _v4_primary(coord)
     _seed_cycle_inputs(coord, scheduler)
-    coord._v4_store.v4_model = dict(learned)
+    coord.v4.store.v4_model = dict(learned)
     fake.confidence = "none"
     date = learned["fitted_at"][:10]
     for n in range(1, V4_UNUSABLE_WARN_REFITS + 1):
         caplog.clear()
         with caplog.at_level(logging.INFO):
             _refit(coord, scheduler)
-        assert coord._v4_store.unusable_fit["count"] == n
+        assert coord.v4.store.unusable_fit["count"] == n
         warned = [r for r in caplog.records if r.levelno == logging.WARNING and "unusable" in r.getMessage()]
         notice = pe.engine_state(coord, coord.config)["notice"]
         if n < V4_UNUSABLE_WARN_REFITS:
@@ -158,7 +158,7 @@ def test_three_unusable_refits_in_a_row_warn_and_reach_status_and_ai(fake, learn
     assert f"keeping the model from {date}" in text and "decisions still use that model" in text
     fake.confidence = "ok"
     _refit(coord, scheduler)
-    assert coord._v4_store.unusable_fit is None and pe.engine_state(coord, coord.config)["notice"] == ""
+    assert coord.v4.store.unusable_fit is None and pe.engine_state(coord, coord.config)["notice"] == ""
 
 
 def test_a_model_for_a_sensor_no_longer_configured_is_not_kept(fake, learned) -> None:
@@ -167,10 +167,10 @@ def test_a_model_for_a_sensor_no_longer_configured_is_not_kept(fake, learned) ->
     coord, _hass, scheduler = _build()
     _seed_cycle_inputs(coord, scheduler)
     old = dict(learned, primary="sensor.removed", sensors=["sensor.removed"])
-    coord._v4_store.v4_model = old
+    coord.v4.store.v4_model = old
     fake.confidence = "none"
     _refit(coord, scheduler)
-    assert coord._v4_store.v4_model["confidence"] == "none" and coord._v4_store.unusable_fit is None
+    assert coord.v4.store.v4_model["confidence"] == "none" and coord.v4.store.unusable_fit is None
     assert not v4_shadow.keep_previous_model(old, {"confidence": "none"}, primaries=("_ca", "sensor.hall"))
     assert v4_shadow.keep_previous_model(dict(learned, primary="_ca"), {"confidence": "none"}, primaries=("_ca", "x"))
 
@@ -181,14 +181,14 @@ def test_an_unusable_refit_is_retried_like_a_missing_model(fake, learned) -> Non
 
     coord, _hass, scheduler = _build()
     _seed_cycle_inputs(coord, scheduler)
-    coord._v4_store.v4_model = dict(learned)
+    coord.v4.store.v4_model = dict(learned)
     coord._startup_coalesce_active = False
     fake.confidence = "none"
     _refit(coord, scheduler)
     calls = len(fake.fit_calls)
     _cycle(coord, scheduler, drain=True)
     assert len(fake.fit_calls) == calls  # backed off
-    coord._v4_last_fit_attempt -= 7 * 3600
+    coord.v4._last_fit_attempt -= 7 * 3600
     _cycle(coord, scheduler, drain=True)
-    assert len(fake.fit_calls) == calls + 1 and coord._v4_last_fit["reason"] == "retry"
-    assert coord._v4_store.v4_model == learned and coord._v4_store.unusable_fit["count"] == 2
+    assert len(fake.fit_calls) == calls + 1 and coord.v4._last_fit["reason"] == "retry"
+    assert coord.v4.store.v4_model == learned and coord.v4.store.unusable_fit["count"] == 2

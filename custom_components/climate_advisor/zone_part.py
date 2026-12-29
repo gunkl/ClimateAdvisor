@@ -37,10 +37,12 @@ if TYPE_CHECKING:
     from .forecast_archive import ForecastArchive
     from .heat_sources_live import HeatSourcesLive
     from .history_fits_live import HistoryFitsLive
+    from .indoor_temp import IndoorTempReading
     from .learning import LearningEngine
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
     from .source_learning_live import SourceLearningLive
+    from .zone_capability import ZoneService
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -113,6 +115,14 @@ class ZoneHost:
         record = self._c._today_record
         return record.hvac_runtime_minutes if record else 0.0
 
+    def friendly_name(self, entity_id: str | None) -> str:
+        """What Home Assistant calls an entity, for logs and Activity; its id when it has no name."""
+        return self._c._indoor_friendly_name(entity_id)
+
+    def indoor_reading(self) -> IndoorTempReading:
+        """The room temperature with the sensor it comes from and why."""
+        return self._c._get_indoor_temp_with_provenance()
+
     def main_sensor_f(self) -> float | None:
         """The main sensor's own reading, never the bedroom sensor's."""
         return self._c._get_indoor_temp_with_provenance().primary_value
@@ -157,6 +167,12 @@ class ZoneHost:
     def thresholds(self) -> dict[str, Any]:
         """The Heat and Cool Threshold in force."""
         return active_thresholds_for(self._c)
+
+    def zone_service(self) -> ZoneService:
+        """Which of heating and cooling the zone can run and defends now."""
+        from .coordinator import _zone_service_of
+
+        return _zone_service_of(self._c)
 
     # ---- the zone's thermostats (docs/zone-parts-spec.md) ----
 
@@ -320,11 +336,11 @@ class ZoneHost:
 
     def fit_node_inputs(self) -> dict[str, Any]:
         """Which sensors a fit reads and how the history's rows map onto them."""
-        return self._c._v4_node_inputs()
+        return self._c.v4.node_inputs()
 
     def fit_lock(self) -> asyncio.Lock:
         """One fit at a time in the whole Home Assistant."""
-        return self._c._v4_fit_lock()
+        return self._c.v4.fit_lock()
 
     @property
     def executor_job(self) -> Callable[..., Any]:
@@ -367,9 +383,12 @@ class ZoneHost:
         """The zone was unloaded, or Home Assistant is stopping: nothing new may begin."""
         return _latched(self._c)
 
-    def notify(self, title: i18n.Msg, message: i18n.Msg, kind: str) -> None:
-        """Tell the user, through the notification settings for ``kind``."""
-        self._c._notify_in_background(title, message, kind)
+    def notify(self, title: i18n.Msg, message: i18n.Msg, kind: str, *, email: bool = True) -> None:
+        """Tell the user, through the notification settings for ``kind``. ``email=False``: never by email."""
+        if email:
+            self._c._notify_in_background(title, message, kind)
+        else:
+            self._c._notify_in_background(title, message, kind, email=False)
 
     async def apply_away_choice(self) -> None:
         """Plan the temperatures and the thermostats again for the "When away" choice in force."""

@@ -533,7 +533,7 @@ CA's own setpoint jumps supplied most samples, and falling-temperature and phant
 polluted it; the owner's thermostat heats ~1.4 F below setpoint while 0.59 F was learned. It was
 the original #102 design, not a regression.)
 
-**Where it is sampled:** `coordinator._track_swing_edges()` on every thermostat state change,
+**Where it is sampled:** `coordinator.swing.async_note_edges()` on every thermostat state change,
 independent of the k_active observation pipeline. A candidate opens at a real compressor-active
 `hvac_action` edge (setpoint + the finest indoor reading) and is judged when the cycle ends. The
 pure rules live in ONE module, `custom_components/climate_advisor/swing.py`
@@ -652,7 +652,7 @@ heating/cooling -> idle `hvac_action` edge with no setpoint/mode change in the s
 `THERMAL_SWING_SETPOINT_CHANGE_WINDOW_S` (120 s) before it - many thermostats report the command and the stop in
 two state changes; `swing.coast_stop_was_commanded`, the mirror of the swing's on-edge rule) the coordinator
 opens a coast window with the off reading as baseline (`swing.coast_thermostat_event`, called by
-`_track_swing_edges`; the one driver the coordinator and `tools/swing_audit.py` share). Every later indoor update - a
+`swing.async_note_edges`; the one driver the coordinator and `tools/swing_audit.py` share). Every later indoor update - a
 thermostat state change, or a tick of the dedicated indoor sensor - folds into it (`swing.coast_feed`; heat keeps
 the running peak, cool the running trough, `swing.coast_extreme`). The window ends at the first of: the
 equipment starting again (`next_on`), a setpoint or HVAC-mode change (`setpoint_change`), or

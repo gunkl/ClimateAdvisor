@@ -258,6 +258,9 @@ class House:
         while remaining > timedelta(0):
             step = min(SIM_STEP, remaining)
             self.freezer.tick(step)
+            # async_fire_time_changed runs what is due in list order, a real loop in the order it is due. The list is a
+            # heap, so sorting it changes nothing for the loop.
+            self.hass.loop._scheduled.sort()
             async_fire_time_changed(self.hass)
             await self._drain()
             remaining -= step

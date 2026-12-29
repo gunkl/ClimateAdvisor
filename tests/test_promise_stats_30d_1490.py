@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import sys
-import types
 from datetime import UTC, datetime, timedelta, timezone
 from unittest.mock import patch
 
@@ -167,9 +166,9 @@ def _coordinator_class():
 
 def _summary(stats, now):
     c = object.__new__(_coordinator_class())
-    c._promise_stats = stats
+    c.watch._stats = stats
     with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
-        return types.MethodType(_coordinator_class()._promise_summary, c)(), c
+        return c.watch.summary(), c
 
 
 class TestSummary:
@@ -178,7 +177,7 @@ class TestSummary:
         bump_promise_stats(stats, "settling_flip", DAY0, DAY0)
         summary, c = _summary(stats, day(31))
         assert summary is None
-        assert c._promise_stats == {}  # pruned when the summary is built
+        assert c.watch._stats == {}  # pruned when the summary is built
 
     def test_summary_counts_only_the_last_thirty_days(self):
         stats: dict = {}

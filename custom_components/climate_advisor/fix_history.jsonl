@@ -933,3 +933,5 @@
 {"issue": 2113, "version_fixed": "1.1.3", "title": "Heating-run recording and radiators are zone parts", "scope_covered": "cycles, emitter"}
 {"issue": 2113, "version_fixed": "1.1.4", "title": "High-cost periods are a zone part", "scope_covered": "tou"}
 {"issue": 1943, "version_fixed": "1.1.5", "title": "Assistant answers more questions about the delay after leaving and the chart's restart lines", "scope_covered": "assistant_helper.FEATURE_GUIDES occupancy guide: delay and restart line notes, five questions"}
+{"issue": 2122, "version_fixed": "1.1.6", "title": "The promise and incident watch, the comfort alert and the thermostat swing are zone parts", "scope_covered": "coordinator.py, watch_live.py, comfort_stall_live.py, swing_live.py; no behaviour change"}
+{"issue": 2122, "version_fixed": "1.1.7", "title": "The Standard forecasting model is a zone part", "scope_covered": "coordinator.py, v4_live.py; no behaviour change"}

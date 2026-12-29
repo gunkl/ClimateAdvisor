@@ -341,7 +341,7 @@ class TestBugAFanOverrideSuppression:
 class TestBugBHvacModeInData:
     """hvac_mode must appear in coordinator.data after _async_update_data.
 
-    Without the fix, _detect_and_emit_incidents() reads current_data.get("hvac_mode") → None,
+    Without the fix, watch.detect_incidents() reads current_data.get("hvac_mode") → None,
     making HVAC mode incidents invisible.
     """
 
@@ -376,7 +376,7 @@ class TestBugBHvacModeInData:
     def test_hvac_mode_key_is_string_not_attr_constant(self):
         """The hvac_mode key must be the literal string 'hvac_mode', not a module constant.
 
-        _detect_and_emit_incidents() reads current_data.get('hvac_mode') by string key.
+        watch.detect_incidents() reads current_data.get('hvac_mode') by string key.
         """
         import ast
         import pathlib
@@ -395,7 +395,7 @@ class TestBugBHvacModeInData:
         # If we reach here without finding it as a string literal:
         raise AssertionError(
             "The key 'hvac_mode' in the result dict must be a plain string literal "
-            "so that current_data.get('hvac_mode') works in _detect_and_emit_incidents()."
+            "so that current_data.get('hvac_mode') works in watch.detect_incidents()."
         )
 
 

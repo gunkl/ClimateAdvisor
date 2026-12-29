@@ -119,6 +119,7 @@ def _restore_stub(persisted_state, **attrs):
     coord._executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
     coord.async_load_investigation_reports = AsyncMock()
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
+    coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
     coord.config = {"climate_entity": "climate.thermostat"}
     coord.learning = MagicMock()
@@ -506,10 +507,11 @@ class TestDisplaySurfacesNeverRaise:
             assert coord.timeline_debug() == {"shadow": True, "error": True}
 
     def test_v4_chart_series_error_reports_reason(self):
-        coord = _coord(_v4_store=SimpleNamespace(v4_model=None), _v4_archive=object(), _entry_id="e1")
+        coord = _coord(_entry_id="e1")
+        coord.v4.store, coord.v4.archive = SimpleNamespace(v4_model=None), object()
         coord.engine_running = MagicMock(return_value=True)
-        with patch(f"{_MOD}.load_backtest", side_effect=_BOOM):
-            out = coord.v4_chart_series(
+        with patch("custom_components.climate_advisor.v4_live.load_backtest", side_effect=_BOOM):
+            out = coord.v4.chart_series(
                 now=_NOW,
                 start=0.0,
                 end=1.0,
@@ -791,29 +793,31 @@ class TestLiveDirectionVeto:
 
 class TestV4Guards:
     def test_display_fit_without_model_is_noop(self):
-        coord = _coord(_v4_store=SimpleNamespace(v4_model={"confidence": "none"}))
+        coord = _coord()
+        coord.v4.store = SimpleNamespace(v4_model={"confidence": "none"})
         coord._executor_job = AsyncMock()
-        asyncio.run(coord._v4_run_display_fit(_NOW, "p", [], (), None))
+        asyncio.run(coord.v4._run_display_fit(_NOW, "p", [], (), None))
         coord._executor_job.assert_not_awaited()
 
     def test_control_cycle_without_model_leaves_future_unset(self):
-        coord = _coord(_v4_store=SimpleNamespace(v4_model=None), _v4_control_future="old")
-        asyncio.run(coord._v4_control_cycle())
-        assert coord._v4_control_future is None
+        coord = _coord()
+        coord.v4.store, coord.v4.control_future = SimpleNamespace(v4_model=None), "old"
+        asyncio.run(coord.v4.control_cycle())
+        assert coord.v4.control_future is None
 
     def test_shadow_cycle_after_shutdown_is_noop(self):
         coord = _coord(_shut_down=True)
         coord._executor_job = AsyncMock()
-        asyncio.run(coord._v4_shadow_cycle_impl())
+        asyncio.run(coord.v4._shadow_cycle_impl())
         coord._executor_job.assert_not_awaited()
 
     def test_night_replay_spawn_failure_resets_flag(self):
-        coord = _coord(_shut_down=False, _v4_night_replay_running=False)
+        coord = _coord(_shut_down=False)
         coord.engine_running = MagicMock(return_value=True)
         coord._spawn = MagicMock(side_effect=_BOOM)
         with patch.object(coord_mod.v4_shadow, "predictor_available", return_value=True), pytest.raises(RuntimeError):
-            coord._v4_start_night_replay("upgrade")
-        assert coord._v4_night_replay_running is False
+            coord.v4._start_night_replay("upgrade")
+        assert coord.v4._night_replay_running is False
 
 
 class TestSmallPaths:

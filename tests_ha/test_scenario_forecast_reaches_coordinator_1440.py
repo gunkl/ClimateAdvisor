@@ -31,11 +31,13 @@ async def test_scenario_forecast_and_model_survive_the_real_refresh(hass, freeze
     try:
         await session.start()
         coordinator, engine = session.coordinator, session.engine
-        await coordinator._refresh_hourly_forecast()  # the real refresh: no weather entity -> keeps the future hours
+        await (
+            coordinator.weather.async_refresh_hourly()
+        )  # the real refresh: no weather entity -> keeps the future hours
         await coordinator._async_update_data_impl()  # and a whole real cycle (thermal-model refresh included)
 
         now = dt_util.now()
-        assert coordinator._hourly_forecast_temps, "the scenario forecast must survive the coordinator's refresh"
+        assert coordinator.weather.hourly, "the scenario forecast must survive the coordinator's refresh"
         future = [e for e in scenario["hourly_forecast"] if dt_util.parse_datetime(e["datetime"]) > now]
         assert future, "the scenario must have forecast hours after its start"
         # the engine holds no copy: the coordinator computes the peak into the facts it passes in

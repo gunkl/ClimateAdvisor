@@ -57,7 +57,6 @@ def _make_coordinator(outdoor_temp_source: str = TEMP_SOURCE_WEATHER_SERVICE, **
     coord._outdoor_temp_history = []
     coord.data = None
     coord.async_update_listeners = MagicMock()
-    coord._apply_outdoor_windows_gate = types.MethodType(ClimateAdvisorCoordinator._apply_outdoor_windows_gate, coord)
     coord._apply_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._apply_outdoor_temp, coord)
     coord._get_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_outdoor_temp, coord)
     coord._get_weather_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_weather_outdoor_temp, coord)
@@ -84,7 +83,7 @@ def _install_states(coord, *, sensor_state: str | None, weather_temp: float | No
     sensor.state = sensor_state
     weather = MagicMock()
     weather.attributes = {"temperature": weather_temp}
-    coord._hourly_forecast_temps = []  # force the weather nowcast attribute path
+    coord.weather.hourly = []  # force the weather nowcast attribute path
 
     def _get(entity_id):
         if entity_id == coord.config.get("outdoor_temp_entity"):
@@ -143,7 +142,7 @@ class TestRefreshWeatherServiceOutdoorTemp:
         weather_state = MagicMock()
         weather_state.attributes = {"temperature": 71.0}
         coord.hass.states.get = MagicMock(return_value=weather_state)
-        coord._hourly_forecast_temps = []  # forces fallback to the live attribute
+        coord.weather.hourly = []  # forces fallback to the live attribute
         coord._refresh_outdoor_temp()
         assert coord._last_outdoor_temp == 71.0
         coord.automation_engine.update_outdoor_temp.assert_called_once_with(71.0)
@@ -195,7 +194,7 @@ class TestRefreshWeatherServiceOutdoorTemp:
 
         with patch("custom_components.climate_advisor.coordinator.dt_util.now") as mock_now:
             mock_now.return_value = datetime(2026, 5, 11, 13, 10, 0, tzinfo=UTC)
-            coord._hourly_forecast_temps = [
+            coord.weather.hourly = [
                 _fc_entry("2026-05-11T13:00:00+00:00", 70.0),
                 _fc_entry("2026-05-11T14:00:00+00:00", 74.0),
             ]
@@ -234,7 +233,7 @@ class TestRefreshWeatherServiceOutdoorTemp:
         weather_state = MagicMock()
         weather_state.attributes = {"temperature": 65.0}
         coord.hass.states.get = MagicMock(return_value=weather_state)
-        coord._hourly_forecast_temps = []
+        coord.weather.hourly = []
         coord._async_thermal_sample_tick = types.MethodType(real_tick, coord)
 
         coord._async_thermal_sample_tick(datetime(2026, 5, 11, 13, 0, 0, tzinfo=UTC))
@@ -259,7 +258,7 @@ class TestChartMachineryNonRegressionGuardrail:
         weather_state = MagicMock()
         weather_state.attributes = {"temperature": 65.0}
         coord.hass.states.get = MagicMock(return_value=weather_state)
-        coord._hourly_forecast_temps = []
+        coord.weather.hourly = []
         mod = importlib.import_module("custom_components.climate_advisor.coordinator")
         with (
             patch.object(mod, "_build_predicted_indoor_future") as mock_ode,
@@ -284,7 +283,7 @@ class TestAsyncEndOfDayRefetchesHourlyForecast:
         coord._last_violation_check = None
         coord._outdoor_temp_history = [("2026-05-11T12:00:00", 70.0)]
         coord._indoor_temp_history = [("2026-05-11T12:00:00", 71.0)]
-        coord._hourly_forecast_temps = [_fc_entry("2026-05-11T13:00:00+00:00", 70.0)]
+        coord.weather.hourly = [_fc_entry("2026-05-11T13:00:00+00:00", 70.0)]
         coord.automation_engine = MagicMock()
         coord._pre_cool_trigger_cancel = None
         coord._pre_cool_trigger_scheduled = True
@@ -294,7 +293,7 @@ class TestAsyncEndOfDayRefetchesHourlyForecast:
         coord._hvac_session_mode = None  # set in __init__ in production (Issue #1241 reads it at rollover)
 
         new_forecast = [_fc_entry("2026-05-12T00:00:00+00:00", 60.0)]
-        coord._get_hourly_forecast_data = AsyncMock(return_value=new_forecast)
+        coord.weather._fetch_hourly = AsyncMock(return_value=new_forecast)
         coord._async_save_state = AsyncMock()
 
         coord._async_end_of_day = types.MethodType(ClimateAdvisorCoordinator._async_end_of_day, coord)
@@ -303,7 +302,7 @@ class TestAsyncEndOfDayRefetchesHourlyForecast:
 
         asyncio.run(coord._async_end_of_day(datetime(2026, 5, 11, 23, 59, 0, tzinfo=UTC)))
 
-        assert coord._hourly_forecast_temps == new_forecast
+        assert coord.weather.hourly == new_forecast
         assert coord._outdoor_temp_history == []
-        coord._get_hourly_forecast_data.assert_awaited_once()
+        coord.weather._fetch_hourly.assert_awaited_once()
         coord._async_save_state.assert_awaited_once()

@@ -24,6 +24,7 @@ from custom_components.climate_advisor.const import CLIMATE_FEATURE_TARGET_TEMP_
 
 AUTOMATION_LOGGER = "custom_components.climate_advisor.automation"
 COORDINATOR_LOGGER = "custom_components.climate_advisor.coordinator"
+WEATHER_LOGGER = "custom_components.climate_advisor.weather_live"
 
 
 # ---------------------------------------------------------------------------
@@ -104,7 +105,7 @@ def _make_coordinator_for_next_action():
     coord = object.__new__(ClimateAdvisorCoordinator)
     coord.config = {"temp_unit": "fahrenheit", "comfort_cool": 75, "comfort_heat": 70}
     coord._occupancy_mode = "home"
-    coord._nat_vent_plan = None
+    coord.window_advice._plan = None
     coord._compute_next_action = types.MethodType(ClimateAdvisorCoordinator._compute_next_action, coord)
     return coord
 
@@ -115,11 +116,10 @@ def _make_coordinator_for_outdoor_temp(hourly_forecast_temps=None):
     coord = object.__new__(ClimateAdvisorCoordinator)
     coord.config = {"outdoor_temp_source": "weather_service", "temp_unit": "fahrenheit"}
     coord.hass = MagicMock()
-    coord._hourly_forecast_temps = hourly_forecast_temps
+    coord.weather.hourly = hourly_forecast_temps
     coord._hourly_interp_unavailable_streak = 0
-    coord._hourly_forecast_confirmed_unsupported = False
+    coord.weather._hourly_down = False
     coord._get_outdoor_temp = ClimateAdvisorCoordinator._get_outdoor_temp.__get__(coord)
-    coord._get_hourly_forecast_data = ClimateAdvisorCoordinator._get_hourly_forecast_data.__get__(coord)
     return coord
 
 
@@ -308,7 +308,7 @@ class TestFix3HourlyForecastEscalation:
                 {"datetime": (now - timedelta(hours=1)).isoformat(), "temperature": 60},
                 {"datetime": (now + timedelta(hours=1)).isoformat(), "temperature": 64},
             ]
-            coord._hourly_forecast_temps = good_forecast
+            coord.weather.hourly = good_forecast
             coord._get_outdoor_temp({"temperature": 65})
         assert coord._hourly_interp_unavailable_streak == 0
 
@@ -320,15 +320,15 @@ class TestFix3HourlyForecastEscalation:
         coord.hass.services.async_call = AsyncMock(side_effect=RuntimeError("hourly not supported"))
         coord.config["weather_entity"] = "weather.forecast_home"
 
-        with caplog.at_level(logging.DEBUG, logger=COORDINATOR_LOGGER):
-            asyncio.run(coord._get_hourly_forecast_data())
+        with caplog.at_level(logging.DEBUG, logger=WEATHER_LOGGER):
+            asyncio.run(coord.weather._fetch_hourly())
         error_records = [r for r in caplog.records if r.levelno == logging.ERROR]
         assert len(error_records) == 1
-        assert coord._hourly_forecast_confirmed_unsupported is True
+        assert coord.weather._hourly_down is True
 
         caplog.clear()
-        with caplog.at_level(logging.DEBUG, logger=COORDINATOR_LOGGER):
-            asyncio.run(coord._get_hourly_forecast_data())
+        with caplog.at_level(logging.DEBUG, logger=WEATHER_LOGGER):
+            asyncio.run(coord.weather._fetch_hourly())
         assert not any(r.levelno == logging.ERROR for r in caplog.records)
         assert any(r.levelno == logging.DEBUG for r in caplog.records)
 

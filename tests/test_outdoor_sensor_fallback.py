@@ -52,7 +52,7 @@ def _make_coordinator(source: str = TEMP_SOURCE_SENSOR, **config_overrides):
         **config_overrides,
     }
     coord.hass = MagicMock()
-    coord._hourly_forecast_temps = []  # force the weather nowcast attribute path
+    coord.weather.hourly = []  # force the weather nowcast attribute path
     coord._hourly_interp_unavailable_streak = 0
     coord._emit_event = MagicMock()
     coord._startup_coalesce_active = False

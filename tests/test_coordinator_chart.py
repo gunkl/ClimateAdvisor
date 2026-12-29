@@ -511,7 +511,7 @@ class TestSingleChokePointBandConsolidation:
         coord.config = config
         coord._current_classification = classification
         coord._occupancy_mode = occupancy_mode
-        coord._hourly_forecast_temps = hourly_forecast_temps
+        coord.weather.hourly = hourly_forecast_temps
         coord.tou._phase = None
         coord._build_target_band_for = types.MethodType(ClimateAdvisorCoordinator._build_target_band_for, coord)
         coord._compute_pre_cool_trigger_time = types.MethodType(

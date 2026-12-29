@@ -160,7 +160,7 @@ class TestGetChartDataBeforeTs:
         _chart_log_mod.dt_util.now = orig
 
     def _make_coord_with_chart_log(self, tmp_path):
-        """Build a minimal coordinator stub with a populated _chart_log."""
+        """Build a minimal coordinator stub with a populated chart.log."""
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
 
@@ -211,7 +211,7 @@ class TestGetChartDataBeforeTs:
         coord.hass = MagicMock()
 
         # Forecast and classification
-        coord._hourly_forecast_temps = []
+        coord.weather.hourly = []
         coord._current_classification = None
         coord._occupancy_mode = "home"
 
@@ -385,7 +385,7 @@ class TestGetChartDataHistoricalTargetBand:
         )
         coord.learning = mock_learning
         coord.hass = MagicMock()
-        coord._hourly_forecast_temps = []
+        coord.weather.hourly = []
         coord._current_classification = None
         coord._occupancy_mode = "home"
 

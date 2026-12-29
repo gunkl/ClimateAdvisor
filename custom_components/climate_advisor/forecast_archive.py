@@ -16,14 +16,14 @@ no public method raises.
 Recording rules (anchors for the Tier 3 spec):
 
 * Called by the coordinator only after a *successful fetch that returned entries* at the single choke
-  point ``_refresh_hourly_forecast()``. A kept-forecast reuse during an outage is never recorded -
+  point ``WeatherLive.async_refresh_hourly()``. A kept-forecast reuse during an outage is never recorded -
   it would duplicate old data under a new issue time and corrupt error scoring (Issue #1337).
 * At most one snapshot per local clock hour: a later fetch in the same hour REPLACES that hour's
   snapshot (the latest issue in the hour wins - it is the freshest statement of what the provider
   expected, and the 30-minute cycle plus the briefing/midnight refreshes can fetch several times
   an hour). A refetch whose content (source, grid start, temps) is unchanged is not a change: the
   earlier issue time is kept and nothing is written.
-* Temperatures are internal degrees F, exactly as given. ``_get_hourly_forecast_data()`` already
+* Temperatures are internal degrees F, exactly as given. ``WeatherLive._fetch_hourly()`` already
   normalised the list to F at its source (Issue #1015); this module NEVER converts.
 * Only real provider hourly entries are recorded. The chart's synthetic extended days
   (``_build_extended_hourly_forecast``) are filtered out by the caller and never reach here.

@@ -32,6 +32,7 @@ from custom_components.climate_advisor import coordinator as coordinator_mod  # 
 from custom_components.climate_advisor import (
     emitter_shadow,  # noqa: E402
     fireplace_live,  # noqa: E402
+    v4_shadow,  # noqa: E402
 )
 from custom_components.climate_advisor import prediction_engines as pe  # noqa: E402
 from custom_components.climate_advisor import source_learning as sl  # noqa: E402
@@ -557,7 +558,7 @@ def test_the_second_sources_fit_trains_on_its_own_view_and_stores_apart(monkeypa
         return _model(12.0), 1.0, "fit ok"
 
     monkeypatch.setattr(coord, "_process_job", fake_job)
-    monkeypatch.setattr(coordinator_mod.v4_shadow, "predictor_available", lambda: True)
+    monkeypatch.setattr(v4_shadow, "predictor_available", lambda: True)
     with scheduler.installed():
         assert coord.source_learning.start_fit("first") is True
         scheduler.advance_by(5)
@@ -595,7 +596,7 @@ def test_a_failed_fit_keeps_the_model_and_a_blocked_or_running_fit_does_not_star
         raise RuntimeError("worker died")
 
     monkeypatch.setattr(coord, "_process_job", boom)
-    monkeypatch.setattr(coordinator_mod.v4_shadow, "predictor_available", lambda: True)
+    monkeypatch.setattr(v4_shadow, "predictor_available", lambda: True)
     with scheduler.installed():
         assert coord.source_learning.start_fit("nightly") is True
         scheduler.advance_by(5)
@@ -802,8 +803,8 @@ def test_the_main_v4_files_keep_the_main_model_while_the_chart_follows_the_split
         q_h = kw["model_dict"]["house"]["q_h"]
         return [q_h], q_h  # predictions and the mass state, marked with the model they came from
 
-    monkeypatch.setattr(coordinator_mod.v4_shadow, "run_cycle", run_cycle)
-    monkeypatch.setattr(coordinator_mod.v4_shadow, "chart_extras", lambda **kw: ([], {}))
+    monkeypatch.setattr(v4_shadow, "run_cycle", run_cycle)
+    monkeypatch.setattr(v4_shadow, "chart_extras", lambda **kw: ([], {}))
     monkeypatch.setattr(coord.v4.store, "save", lambda: True)
     coord.v4.store.night_validation = {}
     with scheduler.installed():
@@ -835,7 +836,7 @@ def test_the_operation_timeline_steps_the_source_in_use(monkeypatch):
     coord, hass, scheduler, _ = _coordinator(selection="second", main_modes=SPLIT_MODES)
     _with_models(coord, main=_model(5.0), second=_model(12.0))
     with scheduler.installed():
-        snap = coord._timeline_snapshot(_mild_day())
+        snap = coord.timeline._snapshot(_mild_day())
     assert snap.house_stepper is not None and snap.house_stepper.heat_gain == 12.0
 
 
@@ -1075,9 +1076,9 @@ def test_the_v4_shutdown_flush_also_writes_the_per_source_store(monkeypatch):
 
 def test_a_fit_does_not_start_while_shutting_down_without_the_predictor_or_when_spawning_fails(monkeypatch):
     coord, hass, scheduler = _two()
-    monkeypatch.setattr(coordinator_mod.v4_shadow, "predictor_available", lambda: False)
+    monkeypatch.setattr(v4_shadow, "predictor_available", lambda: False)
     assert coord.source_learning.start_fit("nightly") is False
-    monkeypatch.setattr(coordinator_mod.v4_shadow, "predictor_available", lambda: True)
+    monkeypatch.setattr(v4_shadow, "predictor_available", lambda: True)
     coord._shut_down = True
     assert coord.source_learning.start_fit("nightly") is False
     coord._shut_down = False
@@ -1113,7 +1114,7 @@ def test_the_nightly_timer_keeps_the_main_fit_when_the_second_sources_start_rais
 
 def test_a_fit_that_ends_after_shutdown_stores_nothing_and_a_cancel_passes_through(monkeypatch):
     coord, hass, scheduler = _two()
-    monkeypatch.setattr(coordinator_mod.v4_shadow, "predictor_available", lambda: True)
+    monkeypatch.setattr(v4_shadow, "predictor_available", lambda: True)
 
     async def late(job, payload_fn, _timeout):
         coord._shut_down = True  # the zone unloaded while the worker ran
@@ -1330,8 +1331,8 @@ def test_a_v4_cycle_that_ends_after_shutdown_records_nothing_and_failed_chart_ex
     def extras_fail(**kw):
         raise RuntimeError("no corrected line")
 
-    monkeypatch.setattr(coordinator_mod.v4_shadow, "run_cycle", run_cycle)
-    monkeypatch.setattr(coordinator_mod.v4_shadow, "chart_extras", extras_fail)
+    monkeypatch.setattr(v4_shadow, "run_cycle", run_cycle)
+    monkeypatch.setattr(v4_shadow, "chart_extras", extras_fail)
     monkeypatch.setattr(coord.v4.store, "save", lambda: True)
     coord.v4.store.night_validation = {}
     with scheduler.installed():
@@ -1344,7 +1345,7 @@ def test_a_v4_cycle_that_ends_after_shutdown_records_nothing_and_failed_chart_ex
         coord._shut_down = True  # the zone unloaded while the worker ran
         return run_cycle(**kw)
 
-    monkeypatch.setattr(coordinator_mod.v4_shadow, "run_cycle", late_run)
+    monkeypatch.setattr(v4_shadow, "run_cycle", late_run)
     mass_before = coord.v4.store.v4_mass_f
     with scheduler.installed():
         asyncio.run(coord.v4._shadow_cycle_impl())

@@ -171,7 +171,7 @@ User view: if the owner rolls back to a release without the shadow, their learne
 
 1. `V4Archive.load()` and `V4ModelStore.load()` ran (restore) before the first cycle; both are blocking and run through the executor.
 2. `save()` on either store is only called from the executor; `record()` is memory only and runs on the loop.
-3. `build_inputs` receives the same hourly forecast (`_hourly_forecast_temps`, internal degrees F) and target-band schedule v3 uses.
+3. `build_inputs` receives the same hourly forecast (`weather.hourly`, internal degrees F) and target-band schedule v3 uses.
 
 ## Post-conditions
 

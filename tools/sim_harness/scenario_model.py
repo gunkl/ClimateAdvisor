@@ -376,7 +376,7 @@ def snapshot_engine_state(engine: Any) -> dict[str, Any]:
 
 
 def run_planning_step(coordinator: Any) -> None:
-    """The cycle's planning step (``coordinator._timeline_shadow_run("cycle")``), run before the occupant surfaces are
+    """The cycle's planning step (``coordinator.timeline.run("cycle")``), run before the occupant surfaces are
     read (Issue #1436 mirror audit, test-infrastructure change).
 
     Semantic justification: the capture (and the P8 probe) read the surfaces, and until #1436 production's surface READ
@@ -389,8 +389,8 @@ def run_planning_step(coordinator: Any) -> None:
     as the cycle right after the last event, which is what the occupant reads on the dashboard after that cycle.
     The plan commands nothing (``tests/test_operation_timeline_structural.py``), so running it never changes the run.
     """
-    if hasattr(coordinator, "_timeline_shadow_run"):
-        coordinator._timeline_shadow_run("cycle")
+    if hasattr(coordinator, "timeline"):
+        coordinator.timeline.run("cycle")
 
 
 def capture_next_action(coordinator: Any, engine: Any, scenario: dict) -> dict[str, Any]:
@@ -425,7 +425,7 @@ def capture_next_action(coordinator: Any, engine: Any, scenario: dict) -> dict[s
     from custom_components.climate_advisor.timeline_surfaces import advises_opening  # noqa: PLC0415
 
     out: dict[str, Any] = {"text": text, "advises_opening_windows": advises_opening(text)}
-    tl = coordinator._surface_timeline() if hasattr(coordinator, "_surface_timeline") else None
+    tl = coordinator.timeline.shown() if hasattr(coordinator, "timeline") else None
     out["source"] = "timeline" if tl is not None else "legacy"
     action, at = coordinator._compute_next_automation_action(coordinator._current_classification)
     out["next_automation"] = {"action": action, "time": at}
@@ -533,7 +533,7 @@ def _capture_hold(coordinator: Any, engine: Any) -> dict[str, Any]:
     if current:
         last = max(current, key=lambda e: str(e["ts"]))
         chart_now = [last.get("lower"), last.get("upper")]
-    tl = coordinator.timeline_payload() if hasattr(coordinator, "timeline_payload") else None
+    tl = coordinator.timeline.payload() if hasattr(coordinator, "timeline") else None
     plan_now = ((tl or {}).get("current_hold") or {}).get("text")
     return {
         "status": coordinator._compute_automation_status(),
@@ -564,8 +564,8 @@ def sync_coordinator_occupancy(coordinator: Any, mode: str) -> None:
     # Issue #1981: production ends the arrival window here too. Additive: does nothing without a window.
     if getattr(coordinator, "arrival", None) is not None:
         coordinator.arrival.occupancy_changed(old, mode)
-    if hasattr(coordinator, "_timeline_shadow_run"):
-        coordinator._timeline_shadow_run("occupancy")
+    if hasattr(coordinator, "timeline"):
+        coordinator.timeline.run("occupancy")
 
 
 # Issue #1420: the coordinator's own daily schedule (``async_setup``: ``async_track_time_change`` at ``wake_time`` /

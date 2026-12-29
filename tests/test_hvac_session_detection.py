@@ -68,7 +68,7 @@ def _make_thermostat_coord(*, hvac_on_since=None):
     coord = object.__new__(ClimateAdvisorCoordinator)
 
     hass = MagicMock()
-    # Issue #543: _chart_log.save() is now awaited via the executor — must actually
+    # Issue #543: chart.log.save() is now awaited via the executor — must actually
     # invoke the wrapped function so coord.chart.log.save.assert_called() below works.
     hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
     hass.async_create_task = MagicMock(side_effect=_consume_coroutine)
@@ -244,12 +244,12 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
 
     # Forecast — return None so the `if forecast:` block is skipped entirely,
     # which lets the method fall straight through to the data dict section.
-    coord._get_forecast = AsyncMock(return_value=None)
+    coord.weather.async_snapshot = AsyncMock(return_value=None)
     # Issue #1337: with no forecast the cycle now runs its weather-independent work; this fixture only
     # exercises the data-dict section below, so that step is stubbed as the forecast block is.
     coord._run_weather_independent_cycle = AsyncMock()
-    coord._get_hourly_forecast_data = AsyncMock(return_value=MagicMock())
-    coord._hourly_forecast_temps = MagicMock()
+    coord.weather._fetch_hourly = AsyncMock(return_value=MagicMock())
+    coord.weather.hourly = MagicMock()
     coord._startup_retries_remaining = 0
     coord._startup_retry_delay = 30
     coord._briefing_sent_today = False

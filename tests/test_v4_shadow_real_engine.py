@@ -81,7 +81,7 @@ def test_real_fit_then_cycle_archives_and_is_cheap(real) -> None:
 
     # one cycle at "now": a chart row, the hourly forecast and the band
     now = scheduler.now()
-    coord._hourly_forecast_temps = _hourly(now)
+    coord.weather.hourly = _hourly(now)
     coord._target_band_schedule = _bands(now)
     coord.chart.log.append(
         hvac="idle", fan=False, indoor=70.0, outdoor=40.0, pred_outdoor=40.5, setpoint=68.0,

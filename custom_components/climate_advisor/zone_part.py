@@ -37,11 +37,13 @@ if TYPE_CHECKING:
     from .forecast_archive import ForecastArchive
     from .heat_sources_live import HeatSourcesLive
     from .history_fits_live import HistoryFitsLive
+    from .humidity_facts import HumidAirVerdict
     from .indoor_temp import IndoorTempReading
     from .learning import LearningEngine
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
     from .source_learning_live import SourceLearningLive
+    from .weather_live import WeatherLive
     from .zone_capability import ZoneService
 
 _LOGGER = logging.getLogger(__name__)
@@ -127,8 +129,12 @@ class ZoneHost:
         """The main sensor's own reading, never the bedroom sensor's."""
         return self._c._get_indoor_temp_with_provenance().primary_value
 
+    @property
+    def weather(self) -> WeatherLive:
+        return self._c.weather
+
     def outdoor_at(self, when: datetime) -> float | None:
-        return self._c._outdoor_forecast_at(when)
+        return self._c.weather.outdoor_at(when)
 
     @property
     def outdoor_temp(self) -> float | None:
@@ -151,6 +157,14 @@ class ZoneHost:
         """Whether a monitored door or window is open now."""
         return self._c._any_sensor_open()
 
+    def any_sensor_settled_open(self) -> bool:
+        """Whether a monitored door or window reads open now and has been open longer than its delay."""
+        return self._c._any_sensor_open_and_settled()
+
+    def thermostat_mode(self) -> str | None:
+        """The mode the thermostat reports now."""
+        return self._c._thermostat_hvac_mode()
+
     @property
     def away_delay_running(self) -> bool:
         """Everybody just left and the away temperatures are not in force yet."""
@@ -167,6 +181,32 @@ class ZoneHost:
     def thresholds(self) -> dict[str, Any]:
         """The Heat and Cool Threshold in force."""
         return active_thresholds_for(self._c)
+
+    # ---- the outdoor air ----
+
+    def humid_blocks(self, now: datetime | None = None) -> HumidAirVerdict | None:
+        """The verdict while humid outdoor air is kept out, None when it is not."""
+        return self._c._humid_blocks(now)
+
+    def outdoor_air_blocked(self) -> bool:
+        """The zone's "Outdoor air not suitable" entity reads on."""
+        return self._c._outdoor_air_blocked()
+
+    def outdoor_curve(self, classification: DayClassification | None) -> list[dict[str, Any]]:
+        """The coming hours' outdoor temperatures; the day's high and low stand in without an hourly forecast."""
+        from .coordinator import _build_future_forecast_outdoor
+
+        return _build_future_forecast_outdoor(self.weather.hourly, classification)
+
+    def forecast_temps(self, start: datetime, end: datetime) -> list[float]:
+        """The hourly forecast's outdoor temperatures from ``start`` to ``end``, both included."""
+        from .coordinator import _aware_le
+
+        return [t for d, t in self.weather.points() if _aware_le(start, d) and _aware_le(d, end)]
+
+    def check_planned_window_end(self) -> None:
+        """The planned window time may have ended: a window left open then pauses the thermostat."""
+        self._c._schedule_planned_window_exit_check()
 
     def zone_service(self) -> ZoneService:
         """Which of heating and cooling the zone can run and defends now."""
@@ -238,6 +278,10 @@ class ZoneHost:
     def safety_hold_now(self, now: datetime) -> SafetyHold | None:
         """The hold at the safe temperatures in force now ("When away: Off", or a linked zone's turn)."""
         return self._c._engine_safety_hold_now(now)
+
+    def predicted_indoor(self) -> list[dict[str, Any]] | None:
+        """The predicted indoor curve every decision of this cycle reads."""
+        return self._c.control_predicted_indoor()
 
     def learned_model(self) -> dict[str, Any] | None:
         """The learned rates that lead times may use now."""
@@ -332,7 +376,9 @@ class ZoneHost:
 
     @property
     def forecast_archive(self) -> ForecastArchive:
-        return self._c._forecast_archive
+        archive = self._c.weather.archive
+        assert archive is not None  # narrowing: a fit only runs in a zone with files
+        return archive
 
     def fit_node_inputs(self) -> dict[str, Any]:
         """Which sensors a fit reads and how the history's rows map onto them."""

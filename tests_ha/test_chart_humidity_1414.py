@@ -57,7 +57,7 @@ def _set_room(hass, climate_id, *, temp, rh) -> None:
 
 
 def _row(coordinator) -> dict:
-    coordinator.chart.add_occupancy_row("occupancy_change")  # a real append site, real _read_chart_context
+    coordinator.chart.add_occupancy_row("occupancy_change")  # a real append site, real row_context
     return coordinator.chart.log.raw_entries()[-1]
 
 

@@ -20,9 +20,9 @@ from custom_components.climate_advisor.coordinator import (
     _build_predicted_indoor_future,
     _compute_thermal_factors,
     _cosine_outdoor_curve,
-    _extract_current_hour_forecast_temp,
     _find_ceiling_breach_time,
 )
+from custom_components.climate_advisor.forecast_source import current_hour_temp
 
 # ---------------------------------------------------------------------------
 # Helpers shared by TestHourlyForecastOutdoorPrediction
@@ -241,7 +241,7 @@ def _make_chart_coordinator(temp_unit: str = "fahrenheit", thermal_model_return:
     coord = object.__new__(ClimateAdvisorCoordinator)
     coord.config = {"temp_unit": temp_unit}
     coord._current_classification = None
-    coord._hourly_forecast_temps = None
+    coord.weather.hourly = None
     coord._outdoor_temp_history = []
     coord._indoor_temp_history = []
 
@@ -315,9 +315,7 @@ class TestBandScheduleComputedOnce:
 
         coord = _make_chart_coordinator(temp_unit="fahrenheit")
         coord._current_classification = self._make_classification()
-        coord._hourly_forecast_temps = [
-            {"datetime": "2026-05-13T13:00:00+00:00", "temperature": 74.0 + i} for i in range(6)
-        ]
+        coord.weather.hourly = [{"datetime": "2026-05-13T13:00:00+00:00", "temperature": 74.0 + i} for i in range(6)]
         coord.config = {"comfort_heat": 68, "comfort_cool": 76, "setback_heat": 60, "setback_cool": 80}
 
         # Non-historical path (no before_ts) exercises both the ODE prediction curve
@@ -1000,7 +998,7 @@ class TestGetChartDataShape:
         entries = [_pred_entry(now + timedelta(hours=i), 70.0) for i in range(1, 25)]
 
         coord = _make_chart_coordinator()
-        coord._hourly_forecast_temps = entries
+        coord.weather.hourly = entries
 
         with patch(
             "custom_components.climate_advisor.coordinator.dt_util",
@@ -1025,7 +1023,7 @@ class TestGetChartDataShape:
         now = datetime(2026, 4, 10, 12, 0, 0, tzinfo=UTC)
         entries = [_pred_entry(now + timedelta(hours=i), 70.0) for i in range(1, 5)]
         coord = _make_chart_coordinator()
-        coord._hourly_forecast_temps = entries
+        coord.weather.hourly = entries
 
         with patch(
             "custom_components.climate_advisor.coordinator.dt_util",
@@ -1038,7 +1036,7 @@ class TestGetChartDataShape:
 
 
 class TestExtractCurrentHourForecastTemp:
-    """Tests for _extract_current_hour_forecast_temp nearest-entry logic.
+    """Tests for current_hour_temp nearest-entry logic.
 
     HA's hourly forecast returns entries starting at the NEXT full hour
     (e.g., at 12:27 the first entry is 13:00, not 12:00). The function
@@ -1055,34 +1053,34 @@ class TestExtractCurrentHourForecastTemp:
         """At 12:27 UTC, forecast starts at 13:00 — must return 13:00 temp."""
         now = datetime(2026, 5, 11, 12, 27, 0, tzinfo=UTC)
         entries = [self._entry(datetime(2026, 5, 11, h, 0, 0, tzinfo=UTC), 70.0 + h) for h in range(13, 19)]
-        result = _extract_current_hour_forecast_temp(entries, now)
+        result = current_hour_temp(entries, now)
         assert result == 83.0  # temp for hour 13
 
     def test_exact_hour_entry_returned(self):
         """When a forecast entry exists exactly at the current hour, return it."""
         now = datetime(2026, 5, 11, 12, 0, 0, tzinfo=UTC)
         entries = [self._entry(datetime(2026, 5, 11, 12, 0, 0, tzinfo=UTC), 68.5)]
-        result = _extract_current_hour_forecast_temp(entries, now)
+        result = current_hour_temp(entries, now)
         assert result == 68.5
 
     def test_past_entry_within_2h_returned(self):
         """Entry 45 minutes in the past is within the ±2h window and should be returned."""
         now = datetime(2026, 5, 11, 12, 45, 0, tzinfo=UTC)
         entries = [self._entry(datetime(2026, 5, 11, 12, 0, 0, tzinfo=UTC), 65.0)]
-        result = _extract_current_hour_forecast_temp(entries, now)
+        result = current_hour_temp(entries, now)
         assert result == 65.0
 
     def test_entry_beyond_2h_ignored(self):
         """Entry more than 2 hours away returns None — too stale to use."""
         now = datetime(2026, 5, 11, 12, 0, 0, tzinfo=UTC)
         entries = [self._entry(datetime(2026, 5, 11, 15, 0, 0, tzinfo=UTC), 80.0)]
-        result = _extract_current_hour_forecast_temp(entries, now)
+        result = current_hour_temp(entries, now)
         assert result is None
 
     def test_empty_list_returns_none(self):
         now = datetime(2026, 5, 11, 12, 0, 0, tzinfo=UTC)
-        assert _extract_current_hour_forecast_temp([], now) is None
-        assert _extract_current_hour_forecast_temp(None, now) is None
+        assert current_hour_temp([], now) is None
+        assert current_hour_temp(None, now) is None
 
     def test_nearest_entry_chosen_among_multiple(self):
         """When multiple entries are within 2h, the one nearest to now wins."""
@@ -1092,5 +1090,5 @@ class TestExtractCurrentHourForecastTemp:
             self._entry(datetime(2026, 5, 11, 13, 0, 0, tzinfo=UTC), 70.0),  # 30 min ahead
             self._entry(datetime(2026, 5, 11, 14, 0, 0, tzinfo=UTC), 75.0),  # 90 min ahead
         ]
-        result = _extract_current_hour_forecast_temp(entries, now)
+        result = current_hour_temp(entries, now)
         assert result == 70.0  # 13:00 is closest (30 min vs 90 min)

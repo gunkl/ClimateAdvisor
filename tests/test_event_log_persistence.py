@@ -141,7 +141,7 @@ def _make_restore_coordinator():
     # ── _state_persistence ────────────────────────────────────────────────
     coord._state_persistence = MagicMock()
 
-    # ── _chart_log (Issue #543: async_restore_state() now loads it) ────────
+    # ── chart.log (Issue #543: async_restore_state() now loads it) ────────
     coord.chart.log = MagicMock()
 
     # ── runtime state ─────────────────────────────────────────────────────

@@ -473,7 +473,7 @@ def _v4_env(**kw):
 def test_no_v4_refit_of_any_kind_while_paused_or_learning_is_off(kw):
     env = _v4_env(**kw)
     c = env.coord
-    with patch(f"{COORD}.v4_shadow.predictor_available", return_value=True), env.patches()[0]:
+    with patch("custom_components.climate_advisor.v4_shadow.predictor_available", return_value=True), env.patches()[0]:
         for reason in (
             "nightly",
             "first",
@@ -491,7 +491,7 @@ def test_no_v4_refit_of_any_kind_while_paused_or_learning_is_off(kw):
 def test_the_same_v4_and_emitter_fits_run_when_learning_is_on():
     env = _v4_env()
     c = env.coord
-    with patch(f"{COORD}.v4_shadow.predictor_available", return_value=True), env.patches()[0]:
+    with patch("custom_components.climate_advisor.v4_shadow.predictor_available", return_value=True), env.patches()[0]:
         assert c.v4.start_fit("nightly") is True
         c.v4.fit_running = False
         assert c.v4._start_night_replay("night_replay") is True
@@ -503,7 +503,7 @@ def test_the_nightly_timer_skips_both_fits_while_paused():
     env = _v4_env(paused=True)
     c = env.coord
     c.emitter.start_fit = MagicMock(wraps=c.emitter.start_fit)
-    with patch(f"{COORD}.v4_shadow.predictor_available", return_value=True), env.patches()[0]:
+    with patch("custom_components.climate_advisor.v4_shadow.predictor_available", return_value=True), env.patches()[0]:
         env.run(c.v4._nightly_fit())
     c._spawn.assert_not_called()
 

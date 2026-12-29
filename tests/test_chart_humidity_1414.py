@@ -494,7 +494,7 @@ def _live(forecast: list[dict], *, temp_unit="fahrenheit", wind_unit="mph", hist
     coord = _make_full_chart_coord(daily_forecast_full=None, temp_unit=temp_unit)
     coord.config["weather_entity"] = WEATHER
     coord.hass = _hass({WEATHER: _state("sunny", {"wind_speed_unit": wind_unit})})
-    coord._hourly_forecast_temps = forecast
+    coord.weather.hourly = forecast
     now_p, as_local_p = _patched_dt_util(_coord_mod(), now=_NOW.replace(tzinfo=UTC) if historical else _NOW)
     with now_p, as_local_p:
         if historical:

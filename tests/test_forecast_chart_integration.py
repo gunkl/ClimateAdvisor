@@ -7,7 +7,7 @@ Craftsman-1 built the two new pure functions (``_synthesize_hourly_day()``,
 ``get_chart_data()`` (the ``_extended_forecast`` local feeding
 ``predicted_indoor``/``forecast_outdoor``/``_build_target_band_for()``'s
 ``hourly_forecast_override``/``_compute_day_hvac_modes()``), added
-``self._daily_forecast_full`` caching in ``_get_forecast()``.
+``self.weather.daily`` caching in ``async_snapshot()``.
 
 This file covers what neither of those covers: ``get_chart_data()``'s
 INTEGRATION behavior end-to-end, plus the scope-boundary claim (extension
@@ -22,9 +22,9 @@ Four groups, matching the plan's "Tests" section:
 2. ``TestRegressionGuardAutomationPathsUnaffected`` — the scope-boundary table
    made executable: ``self._last_predicted_indoor``,
    ``self._target_band_schedule`` (via ``_resolve_target_band_schedule()``),
-   ``self._nat_vent_plan`` (via ``_compute_and_cache_nat_vent_plan()``), and
+   ``window_advice.plan`` (via ``compute_plan()``), and
    the nat-vent gate's forecast input (``coordinator.py`` ~line 9494) are
-   byte-identical whether or not ``self._daily_forecast_full`` is populated.
+   byte-identical whether or not ``self.weather.daily`` is populated.
 3. ``TestHistoricalViewportSuppressesForecastSeries`` /
    ``TestDailyForecastFullUnset`` — edge cases.
 4. Frontend assumption spot-check is reported in the Craftsman-3 handoff, not
@@ -144,15 +144,12 @@ def _make_full_chart_coord(*, daily_forecast_full: list[dict] | None, temp_unit:
     }
     coord._current_classification = _classification()
     coord._occupancy_mode = "home"
-    coord._hourly_forecast_temps = _real_48h_forecast()
-    coord._daily_forecast_full = daily_forecast_full
+    coord.weather.hourly = _real_48h_forecast()
+    coord.weather.daily = daily_forecast_full
     coord.tou._phase = None
     coord._pre_cool_trigger_dt = None
     coord._pre_cool_target = None
     coord._last_predicted_indoor = []
-    coord._nat_vent_plan = None
-    coord._nat_vent_cutoff_reason_candidate = None
-    coord._nat_vent_cutoff_reason_candidate_since = None
     coord._get_indoor_temp = MagicMock(return_value=70.0)
     coord._thermal_factors = None
 
@@ -180,14 +177,8 @@ def _make_full_chart_coord(*, daily_forecast_full: list[dict] | None, temp_unit:
     coord._resolve_target_band_schedule = types.MethodType(
         ClimateAdvisorCoordinator._resolve_target_band_schedule, coord
     )
-    coord._compute_and_cache_nat_vent_plan = types.MethodType(
-        ClimateAdvisorCoordinator._compute_and_cache_nat_vent_plan, coord
-    )
     coord._compute_pre_cool_trigger_time = types.MethodType(
         ClimateAdvisorCoordinator._compute_pre_cool_trigger_time, coord
-    )
-    coord._stabilize_nat_vent_cutoff_reason = types.MethodType(
-        ClimateAdvisorCoordinator._stabilize_nat_vent_cutoff_reason, coord
     )
     return coord
 
@@ -210,7 +201,7 @@ def _patched_dt_util(coord_mod, now=_NOW):
 
 class TestChartConsistencyAcrossAllForwardFields:
     """get_chart_data(range_str='7d') with a 48h real hourly forecast + a
-    populated 6-day self._daily_forecast_full: every non-empty forward-looking
+    populated 6-day self.weather.daily: every non-empty forward-looking
     field must extend out to the same calendar day, not stop at the 48h
     boundary. Structural assertion over the whole field set (not 7 hardcoded
     per-field checks) so it would also catch a *future* forgotten field —
@@ -272,7 +263,7 @@ class TestChartConsistencyAcrossAllForwardFields:
 class TestDayModesWiringAffectsRegimeValue:
     """Issue #906 verification round, Fix 3: the Verification agent proved by mutation
     testing that reverting the `_compute_day_hvac_modes()` call in `get_chart_data()`
-    back to `self._hourly_forecast_temps` (i.e. un-wiring `_day_modes` from the
+    back to `self.weather.hourly` (i.e. un-wiring `_day_modes` from the
     extension) makes the ENTIRE test suite pass — this exact wire site had zero
     value-level test protection, because `_day_modes` affects regime *values* (which
     HVAC mode a synthetic day resolves to), not the *timestamp set* the broad
@@ -310,13 +301,13 @@ class TestDayModesWiringAffectsRegimeValue:
         )
 
         # Reverted wiring: _compute_day_hvac_modes() called with the un-extended
-        # self._hourly_forecast_temps (48h real only), exactly as the Verification
+        # self.weather.hourly (48h real only), exactly as the Verification
         # agent's mutation test did.
         real_compute_day_hvac_modes = coord_mod._compute_day_hvac_modes
         coord2 = _make_full_chart_coord(daily_forecast_full=_daily_6day_forecast())
 
         def _reverted(hourly_forecast, now, classification=None):
-            return real_compute_day_hvac_modes(coord2._hourly_forecast_temps, now, classification)
+            return real_compute_day_hvac_modes(coord2.weather.hourly, now, classification)
 
         now_p2, as_local_p2 = _patched_dt_util(coord_mod)
         with (
@@ -331,7 +322,7 @@ class TestDayModesWiringAffectsRegimeValue:
             "hvac_mode at a post-48h synthetic-day timestamp must depend on _day_modes built from "
             "the extended forecast, not a stale/default value carried over from the last real day — "
             "this test must fail if the get_chart_data() wire site is reverted to "
-            "self._hourly_forecast_temps (Fix 3)"
+            "self.weather.hourly (Fix 3)"
         )
         assert reverted_modes == {"off"}, (
             f"expected the reverted wiring to fall back to the day_modes.get(day, 'off') default "
@@ -347,8 +338,8 @@ class TestDayModesWiringAffectsRegimeValue:
 class TestRegressionGuardAutomationPathsUnaffected:
     """The plan's scope-boundary table claims the extended forecast is
     chart-only: self._last_predicted_indoor, self._target_band_schedule (via
-    _resolve_target_band_schedule()), self._nat_vent_plan (via
-    _compute_and_cache_nat_vent_plan()), and the nat-vent gate's forecast
+    _resolve_target_band_schedule()), window_advice.plan (via
+    compute_plan()), and the nat-vent gate's forecast
     input (coordinator.py ~line 9494) must never see it. This makes that
     claim executable instead of asserted-in-prose-only."""
 
@@ -366,13 +357,13 @@ class TestRegressionGuardAutomationPathsUnaffected:
 
         assert coord_without._target_band_schedule == coord_with._target_band_schedule, (
             "_resolve_target_band_schedule()'s cache must be byte-identical regardless of "
-            "self._daily_forecast_full — it must keep calling _build_target_band_for() with no "
+            "self.weather.daily — it must keep calling _build_target_band_for() with no "
             "hourly_forecast_override, per the plan's scope-boundary table"
         )
 
     def test_nat_vent_plan_cache_unaffected_by_daily_forecast_full(self):
         coord_mod = _get_coordinator_module()
-        # _compute_and_cache_nat_vent_plan() requires a non-empty _last_predicted_indoor
+        # compute_plan() requires a non-empty _last_predicted_indoor
         # to do anything other than short-circuit to None — give it a minimal real-shaped
         # curve so the comparison actually exercises compute_nat_vent_plan().
         predicted_indoor = [
@@ -387,23 +378,23 @@ class TestRegressionGuardAutomationPathsUnaffected:
 
         now_p1, as_local_p1 = _patched_dt_util(coord_mod)
         with now_p1, as_local_p1:
-            coord_without._compute_and_cache_nat_vent_plan()
+            coord_without.window_advice.compute_plan()
         now_p2, as_local_p2 = _patched_dt_util(coord_mod)
         with now_p2, as_local_p2:
-            coord_with._compute_and_cache_nat_vent_plan()
+            coord_with.window_advice.compute_plan()
 
-        assert coord_without._nat_vent_plan == coord_with._nat_vent_plan, (
-            "_compute_and_cache_nat_vent_plan()'s cached plan must be byte-identical regardless of "
-            "self._daily_forecast_full — it must keep building its outdoor curve from "
-            "self._hourly_forecast_temps directly, per the plan's scope-boundary table"
+        assert coord_without.window_advice.plan == coord_with.window_advice.plan, (
+            "compute_plan()'s cached plan must be byte-identical regardless of "
+            "self.weather.daily — it must keep building its outdoor curve from "
+            "self.weather.hourly directly, per the plan's scope-boundary table"
         )
 
     def test_last_predicted_indoor_source_untouched_by_daily_forecast_full(self):
         """self._last_predicted_indoor is populated by the main 30-min cycle /
-        briefing pipeline via _build_predicted_indoor_future(self._hourly_forecast_temps, ...)
-        — never self._daily_forecast_full or an extended list. Proven directly:
+        briefing pipeline via _build_predicted_indoor_future(self.weather.hourly, ...)
+        — never self.weather.daily or an extended list. Proven directly:
         calling _build_predicted_indoor_future() with the same real hourly forecast
-        produces the same result whether or not self._daily_forecast_full happens to
+        produces the same result whether or not self.weather.daily happens to
         be populated on the coordinator (the function doesn't take self at all, so this
         also structurally proves no such coupling could exist)."""
         coord_mod = _get_coordinator_module()
@@ -440,10 +431,10 @@ class TestRegressionGuardAutomationPathsUnaffected:
         """coordinator.py ~line 9494 (inside _compute_next_automation_action(), the
         "Next Automation" nat-vent-start-prediction candidate): the forecast curve fed
         to decide_nat_vent_gate() via find_temperature_crossing() is built as
-        `_build_future_forecast_outdoor(self._hourly_forecast_temps, c)` — confirmed via
-        source grep, never `_extended_forecast`/`self._daily_forecast_full`. Proven
+        `_build_future_forecast_outdoor(self.weather.hourly, c)` — confirmed via
+        source grep, never `_extended_forecast`/`self.weather.daily`. Proven
         executable here by calling that exact expression directly against both an
-        un-populated and populated self._daily_forecast_full coordinator and asserting
+        un-populated and populated self.weather.daily coordinator and asserting
         byte-identical output — the pure function itself takes no `self`, so this also
         structurally proves the coupling the scope-boundary table forbids cannot exist."""
         coord_mod = _get_coordinator_module()
@@ -454,12 +445,10 @@ class TestRegressionGuardAutomationPathsUnaffected:
 
         now_p1, as_local_p1 = _patched_dt_util(coord_mod)
         with now_p1, as_local_p1:
-            curve_without = coord_mod._build_future_forecast_outdoor(
-                coord_without._hourly_forecast_temps, classification
-            )
+            curve_without = coord_mod._build_future_forecast_outdoor(coord_without.weather.hourly, classification)
         now_p2, as_local_p2 = _patched_dt_util(coord_mod)
         with now_p2, as_local_p2:
-            curve_with = coord_mod._build_future_forecast_outdoor(coord_with._hourly_forecast_temps, classification)
+            curve_with = coord_mod._build_future_forecast_outdoor(coord_with.weather.hourly, classification)
 
         assert curve_without == curve_with
 
@@ -470,9 +459,13 @@ class TestRegressionGuardAutomationPathsUnaffected:
 
         # Issue #1230 R3b: the nat-vent start prediction moved out of the card into a helper the timeline snapshot also
         # calls (same code, extracted unchanged), so the structural check reads the helper.
-        src = inspect.getsource(coord_mod.ClimateAdvisorCoordinator._predict_nat_vent_start)
-        assert "_build_future_forecast_outdoor(self._hourly_forecast_temps, c)" in src, (
-            "expected the nat-vent-gate forecast input to be built from self._hourly_forecast_temps "
+        src = inspect.getsource(type(coord_with.window_advice).predict_nat_vent_start)
+        host_src = inspect.getsource(type(coord_with.window_advice.host).outdoor_curve)
+        assert (
+            "self.host.outdoor_curve(c)" in src
+            and "_build_future_forecast_outdoor(self.weather.hourly, classification)" in host_src
+        ), (
+            "expected the nat-vent-gate forecast input to be built from self.weather.hourly "
             "directly, not an extended/synthetic list — scope-boundary table violation if this changed"
         )
 
@@ -485,7 +478,7 @@ class TestRegressionGuardAutomationPathsUnaffected:
 class TestHistoricalViewportSuppressesForecastSeries:
     """A historical viewport (before_ts far enough in the past that
     is_historical=True) must still fully suppress all forward-looking series,
-    unaffected by a populated self._daily_forecast_full."""
+    unaffected by a populated self.weather.daily."""
 
     def test_historical_view_all_forecast_series_empty_even_with_daily_forecast_full(self):
         coord_mod = _get_coordinator_module()
@@ -512,18 +505,17 @@ class TestHistoricalViewportSuppressesForecastSeries:
 
 
 class TestDailyForecastFullUnset:
-    """self._daily_forecast_full unset entirely (attribute never assigned —
+    """self.weather.daily at its default (never read —
     simulates a coordinator that hasn't completed its first update cycle)
-    must behave exactly as before this feature (via the
-    getattr(self, "_daily_forecast_full", None) default already wired into
-    get_chart_data()), not raise AttributeError."""
+    must behave exactly as before this feature (the part's empty default),
+    not raise AttributeError."""
 
     def test_get_chart_data_does_not_raise_when_daily_forecast_full_never_set(self):
         coord_mod = _get_coordinator_module()
         coord = _make_full_chart_coord(daily_forecast_full=None)
-        # Simulate "never assigned" (not merely None) — delete the attribute.
-        del coord._daily_forecast_full
-        assert not hasattr(coord, "_daily_forecast_full")
+        # "Never assigned": a new weather part, before its first reading of the daily forecast.
+        coord.weather.daily = type(coord.weather)(coord).daily
+        assert coord.weather.daily == []
 
         now_p, as_local_p = _patched_dt_util(coord_mod)
         with now_p, as_local_p:
@@ -536,5 +528,5 @@ class TestDailyForecastFullUnset:
         if result["predicted_indoor"]:
             last = max(datetime.fromisoformat(e["ts"]) for e in result["predicted_indoor"])
             assert last.date() <= date(2026, 6, 3), (
-                f"expected no synthetic extension when _daily_forecast_full was never set, got last ts={last}"
+                f"expected no synthetic extension when weather.daily was never set, got last ts={last}"
             )

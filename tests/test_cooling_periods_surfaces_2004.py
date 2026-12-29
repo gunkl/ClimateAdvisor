@@ -14,7 +14,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.climate_advisor import chart_data
+from custom_components.climate_advisor import chart_data, window_advice_live
 from custom_components.climate_advisor import coordinator as coord_mod
 from custom_components.climate_advisor.automation import AutomationEngine, active_thresholds_for
 from custom_components.climate_advisor.briefing import generate_briefing
@@ -188,9 +188,9 @@ def _window_plan(monkeypatch, config: dict, day_type: str = "warm") -> dict:
     coord.control_predicted_indoor.return_value = curve
     coord.control_house_stepper.return_value = None
     coord.control_thermal_model.return_value = {}
-    coord._stabilize_nat_vent_cutoff_reason.side_effect = lambda plan: plan
-    coord_mod.ClimateAdvisorCoordinator._compute_and_cache_nat_vent_plan(coord)
-    return coord._nat_vent_plan
+    part = window_advice_live.WindowAdviceLive(coord)
+    part.compute_plan()
+    return part.plan
 
 
 def _hour(at: datetime | None) -> int | None:
@@ -247,7 +247,7 @@ def test_the_running_house_plans_the_fan_by_the_live_temperatures(monkeypatch, u
 
     def spy(self, label, now, armed):
         coord = self._session.coordinator
-        snap = coord._timeline_snapshot(coord._current_classification)
+        snap = coord.timeline._snapshot(coord._current_classification)
         segment = build_segments(snap, now + timedelta(hours=2))[0]
         if not segment.asleep:
             planned, limit = _segment_band(snap, segment)

@@ -67,7 +67,7 @@ async def test_the_plan_for_today_the_briefing_and_tomorrow_in_english(make_hous
     tools, prompt = await _ours(hass, "homeassistant")
     assert "plan for today" in prompt and "today's plan" in tools[DESCRIBE].description
     zone = await _describe(house)
-    expected = [line.strip().lstrip("•").strip() for line in co.timeline_operations_lines(lang="en")]
+    expected = [line.strip().lstrip("•").strip() for line in co.timeline.operations_lines(lang="en")]
     assert expected and zone["plan_today"] == expected, "the briefing's operations list, without bullets"
     assert not any(line.startswith("•") for line in zone["plan_today"])
     assert zone["forecast_high_tomorrow"] == co.data["forecast_high_tomorrow"]
@@ -83,8 +83,8 @@ async def test_the_plan_for_today_the_briefing_and_tomorrow_in_english(make_hous
     zone = await _describe(house)
     assert zone["briefing"] == str(co._last_briefing_short).strip() and zone["briefing"]
     assert zone["plan_today"] == expected, "Home Assistant in German: the assistant still reads English"
-    german = co.timeline_operations_lines()
-    assert german and german != co.timeline_operations_lines(lang="en"), "the default stays Home Assistant's language"
+    german = co.timeline.operations_lines()
+    assert german and german != co.timeline.operations_lines(lang="en"), "the default stays Home Assistant's language"
 
     # what keeps outdoor air out, from the coordinator's own two reads (Humid-Air Guard, "Outdoor air not suitable")
     assert co.outdoor_air_blocks() == []
@@ -182,7 +182,7 @@ async def test_every_other_feature_only_when_configured_and_within_budget(make_h
         ),
         thermal_learning_status=lambda: {"switch_on": False, "excluded": True, "reasons": ["paused", "recal"]},
         current_hold_payload=lambda: {"text": "Kamin an", "text_msg": hold.to_wire()},
-        timeline_operations_lines=lambda lang=None: [f"  • step in {lang}"] * 20,
+        timeline=SimpleNamespace(operations_lines=lambda lang=None: [f"  • step in {lang}"] * 20),
         briefing_short_en=lambda: "A cold day.",
         runtime_today=SimpleNamespace(hours={KEY_HEATING: 1.504, KEY_COOLING: 0.0, KEY_FAN: 0.25}.get),
     )
@@ -241,7 +241,7 @@ async def test_every_other_feature_only_when_configured_and_within_budget(make_h
         raise RuntimeError("boom")
 
     stub.outdoor_air_blocks = _boom
-    stub.timeline_operations_lines = _boom
+    stub.timeline.operations_lines = _boom
     stub.whole_house_fan_recommendation = _boom
     stub.runtime_today.hours = _boom
     zone = llm._describe(hass, entry, texts)
@@ -290,7 +290,7 @@ async def test_partial_views_and_failures_leave_only_their_field_out(make_house,
         ),
         ventilation_recommendation=lambda: VentilationRecommendation(False, "learning", None, None, None, None),
         thermal_learning_status=lambda: None,
-        timeline_operations_lines=lambda lang=None: ["  • ", ""],
+        timeline=SimpleNamespace(operations_lines=lambda lang=None: ["  • ", ""]),
         current_hold_payload=lambda: {"text": "Held.", "text_msg": {"key": ""}},
         briefing_short_en=lambda: "  ",
     )

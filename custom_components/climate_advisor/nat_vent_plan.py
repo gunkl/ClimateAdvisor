@@ -283,7 +283,7 @@ def describe_nat_vent_cutoff_reason(reason: str | None) -> str:
     which reason actually won. ``_mild_day_plan()`` had no branch at all. That let the
     two dashboard surfaces show contradictory framing for one underlying fact even
     after #814/#817/#818 already unified the *time* onto one cached
-    ``self._nat_vent_plan``. This mirrors that fix for the *wording*: exactly one
+    ``window_advice.plan``. This mirrors that fix for the *wording*: exactly one
     function decides what each reason means in words; every consumer calls it and
     builds its own sentence/phrase shape around the returned fragment.
 

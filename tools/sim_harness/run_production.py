@@ -582,8 +582,8 @@ class FakeHassSession:
         if "emitter_model" in scenario and isinstance(scenario["emitter_model"], dict) and coordinator is not None:
             pin_scenario_emitter_model(coordinator, scenario["emitter_model"])
         if "hourly_forecast" in scenario and isinstance(scenario["hourly_forecast"], list) and coordinator is not None:
-            # Production's coordinator owns the forecast (_refresh_hourly_forecast); the engine holds no copy.
-            coordinator._hourly_forecast_temps = scenario["hourly_forecast"]
+            # Production's coordinator owns the forecast (its weather part); the engine holds no copy.
+            coordinator.weather.hourly = scenario["hourly_forecast"]
 
         # Issue #1310: a passive copy of each day record production finalizes (_async_end_of_day ->
         # learning.record_day), keyed by date, so a scenario can assert the day's runtime split with
@@ -1377,7 +1377,7 @@ def _feed_outdoor_temp(engine: Any, coordinator: Any | None, outdoor_f: float) -
     coordinator outdoor after economizer_check / reconcile_fan_on_startup. Could this
     let a real failure pass silently? No: the engine still receives the identical
     reading (via the same call production makes). The coordinator now sees it too,
-    which also runs production's outdoor windows gate (_apply_outdoor_windows_gate may
+    which also runs production's outdoor windows gate (window_advice.apply_outdoor_gate may
     clear windows_recommended on the shared classification) and updates its data
     attribute, exactly as the real listener does. Engine-only scenarios are unchanged.
     """
@@ -1543,8 +1543,8 @@ def _handle_temp_update(
                 # The rest of the production sequence (coordinator._async_update_data_impl): the nat-vent plan is
                 # computed from that curve and its cutoff handed to apply_classification. Only for ``plan_cycle``:
                 # an event that merely carries a curve keeps handing the engine no cutoff, as every golden was signed.
-                coordinator._compute_and_cache_nat_vent_plan()
-                _plan = getattr(coordinator, "_nat_vent_plan", None) or {}
+                coordinator.window_advice.compute_plan()
+                _plan = coordinator.window_advice.plan or {}
                 _plan_kwargs = {
                     "nat_vent_cutoff": _plan.get("nat_vent_cutoff"),
                     "nat_vent_cutoff_already_reached": bool(_plan.get("nat_vent_cutoff_already_reached", False)),

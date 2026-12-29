@@ -22,6 +22,7 @@ if "homeassistant" not in sys.modules:
 from homeassistant.util import dt as dt_util  # noqa: E402
 
 from custom_components.climate_advisor import coordinator as _coord_mod  # noqa: E402
+from custom_components.climate_advisor.forecast_source import unexpired_hourly_forecast  # noqa: E402
 
 # Issue #1982: hourly forecast moments are placed on the household's calendar (Home Assistant's zone) and the chart
 # points come back in that zone; daily entries stay UTC-midnight day labels (Issue #190). The tests build their hours
@@ -67,14 +68,14 @@ class TestUnexpiredHourlyForecast:
             {"datetime": "2026-01-02T13:00:00", "temperature": 51},  # naive: read in now's zone
             {"datetime": "2026-01-02T09:00:00+00:00", "temperature": 52},  # over an hour old
         ]
-        kept = _coord_mod._unexpired_hourly_forecast(entries, now)
+        kept = unexpired_hourly_forecast(entries, now)
         assert [e["temperature"] for e in kept] == [51]
 
     def test_naive_now_compares_naive(self):
         now = datetime(2026, 1, 2, 12, 0)
         entries = [{"datetime": "2026-01-02T12:30:00+00:00", "temperature": 50}]
-        assert _coord_mod._unexpired_hourly_forecast(entries, now) == entries
-        assert _coord_mod._unexpired_hourly_forecast([], now) == []
+        assert unexpired_hourly_forecast(entries, now) == entries
+        assert unexpired_hourly_forecast([], now) == []
 
 
 class TestExtendedHourlyForecast:

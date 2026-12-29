@@ -39,12 +39,12 @@ from .swing import measured_swing_f
 from .temperature import convert_delta, display_delta, display_temp
 from .timeline_surfaces import strip_covers
 
-# Issue #1015: chart-log temperature keys that get_chart_data()'s _conv_log_entry() converts
+# Issue #1015: chart-log temperature keys that get_chart_data()'s state_log_row() converts
 # from internal Fahrenheit to the display unit when building ``state_log``. These are exactly
 # the keys the frontend reads straight from ``state_log`` (the pred_* overlays and the
 # historical Target Band lower/upper). Deliberately NOT included: ``indoor``/``outdoor`` (read
 # pre-conversion into the actual_* series, which are converted separately) and
-# ``setpoint``/``nat_vent_target`` (consumed by _extract_historical_effective_target() AFTER
+# ``setpoint``/``nat_vent_target`` (consumed by extract_historical_effective_target() AFTER
 # this conversion and converted again via _conv(e["target"]) -- converting them here would
 # double-convert effective_target_history). tests/test_chart_celsius.py structurally requires
 # every temperature field ChartStateLog.append() emits to be listed here or on its allowlist.
@@ -708,7 +708,7 @@ def build_outdoor_humidity_feelslike_forecast(
 ) -> tuple[list[dict], list[dict]] | None:
     """Future (ts > now) outdoor humidity and feels-like points from the REAL hourly forecast (Issue #1414).
 
-    CHART DISPLAY ONLY. ``hourly_forecast`` is ``_hourly_forecast_temps`` (temperature already internal F; provider
+    CHART DISPLAY ONLY. ``hourly_forecast`` is ``weather.hourly`` (temperature already internal F; provider
     fields such as ``humidity`` / ``wind_speed`` kept as the weather entity reports them, wind in the entity's
     ``wind_speed_unit``). Returns ``(humidity, feelslike_f)`` as ``[{"ts", "value"}]`` lists, or None when no future
     entry carries a humidity (the provider does not forecast it: both lists are then left out of the payload).

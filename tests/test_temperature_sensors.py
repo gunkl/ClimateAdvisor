@@ -204,12 +204,12 @@ def _make_update_data_coord(
     # Forecast — use a real ForecastSnapshot so classify_day() runs cleanly.
     # When forecast_returns_none=True, skip the whole if-forecast block.
     if forecast_returns_none:
-        coord._get_forecast = AsyncMock(return_value=None)
+        coord.weather.async_snapshot = AsyncMock(return_value=None)
         # Issue #1337: with no forecast the cycle now runs its weather-independent work; this fixture only
         # exercises the data-dict section below, so that step is stubbed as the forecast block is.
         coord._run_weather_independent_cycle = AsyncMock()
     else:
-        coord._get_forecast = AsyncMock(
+        coord.weather.async_snapshot = AsyncMock(
             return_value=_make_forecast_snapshot(
                 indoor=indoor_temp,
                 outdoor=outdoor_temp,
@@ -220,8 +220,8 @@ def _make_update_data_coord(
             )
         )
 
-    coord._get_hourly_forecast_data = AsyncMock(return_value=MagicMock())
-    coord._hourly_forecast_temps = MagicMock()
+    coord.weather._fetch_hourly = AsyncMock(return_value=MagicMock())
+    coord.weather.hourly = MagicMock()
     coord._startup_retries_remaining = 0
     coord._startup_retry_delay = 30
     coord._briefing_sent_today = False
@@ -312,7 +312,7 @@ def _make_chart_data_coord(
     """Coordinator stub with real get_chart_data bound.
 
     chart_log_entries_by_range: maps range_str → list of entries returned by
-    _chart_log.get_entries(range_str).
+    chart.log.get_entries(range_str).
     """
     ClimateAdvisorCoordinator = _get_coordinator_class()
     coord = object.__new__(ClimateAdvisorCoordinator)
@@ -325,7 +325,7 @@ def _make_chart_data_coord(
 
     coord._current_classification = _make_classification_stub()
 
-    coord._hourly_forecast_temps = MagicMock()
+    coord.weather.hourly = MagicMock()
 
     ae = MagicMock()
     coord._thermal_model = None

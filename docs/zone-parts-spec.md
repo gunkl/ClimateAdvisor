@@ -118,5 +118,8 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | Household promises, hard-invariant watchdog, incidents | `watch` |
 | Comfort stall alert (off target for hours, nothing running) | `comfort_stall` |
 | Thermostat swing and overshoot after a run | `swing` |
+| Window advice: the natural ventilation plan, the outdoor-air gate, the close-the-windows notices | `window_advice` |
+| Weather forecast (daily and hourly, the kept one during an outage, its archive) | `weather` |
+| Day timeline and its night plan | `timeline` |
 | Awake schedule, blower balancing, comfort periods, linked zones, room steering | own modules; switch to `ZonePart` when next worked on |
-| Status text, forecast, chart, occupancy, fan remote | in the coordinator |
+| Status text, current outdoor reading, chart, occupancy, fan remote | in the coordinator |

@@ -7,7 +7,7 @@ disagreed about the same afternoon. chart_log now records the band the chart DRE
 the prediction and the comfort score); history draws the hold when a row has it and the old shape otherwise.
 
 These tests drive the real ``ChartStateLog`` (append, hourly and daily buckets), the real coordinator
-``_chart_display_band()`` the live chart uses (``_read_chart_hold``), and the real ``get_chart_data()`` historical
+``chart.display_band()`` the live chart uses (``chart._row_hold``), and the real ``get_chart_data()`` historical
 path. Nothing re-implements the band.
 """
 
@@ -49,7 +49,7 @@ def _chart_log_mod():
 
 # ── the coordinator: the hold comes from the live chart's own band ─────────────────────────────────────────────────
 def _hold_at(coord, at: datetime) -> tuple[tuple, dict]:
-    """(lower, upper) the row persists and the hold fields ``_read_chart_hold`` adds, at ``at``."""
+    """(lower, upper) the row persists and the hold fields ``chart._row_hold`` adds, at ``at``."""
     mod = _coord_mod()
     coord._target_band_schedule = coord._build_target_band_for(at, None)
     with (

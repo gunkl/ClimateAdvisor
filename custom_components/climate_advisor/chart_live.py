@@ -244,18 +244,11 @@ class ChartHost(ForecastHost):
         """What was predicted for this half hour, and where the value comes from."""
         return self._c._select_pred_indoor(now)
 
-    @property
-    def hourly_forecast(self) -> list[dict[str, Any]] | None:
-        """The hourly forecast as the weather service gave it, temperatures in F."""
-        return self._c._hourly_forecast_temps
-
     def extended_forecast(self, now: datetime, unit: str) -> list[dict[str, Any]]:
         """The hourly forecast, continued with hours made from the daily highs and lows. For display only."""
         from .coordinator import _build_extended_hourly_forecast
 
-        return _build_extended_hourly_forecast(
-            self._c._hourly_forecast_temps, getattr(self._c, "_daily_forecast_full", None), now, unit
-        )
+        return _build_extended_hourly_forecast(self.weather.hourly, self.weather.daily, now, unit)
 
     def outdoor_ahead(self, forecast: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """The outdoor line ahead; today's high and low stand in for an empty forecast."""
@@ -278,10 +271,6 @@ class ChartHost(ForecastHost):
     def ventilation_forecast(self, now: datetime) -> VentilationForecast | None:
         """When the ventilator is expected to run."""
         return self._c._ventilation_forecast(now)
-
-    def surface_timeline(self) -> Any:
-        """The day's plan as latched, None before the first one. Asking never plans."""
-        return self._c._surface_timeline()
 
 
 class ChartLive(ZonePart):
@@ -424,7 +413,7 @@ class ChartLive(ZonePart):
                     " (thermostat may be unknown/unavailable)"
                 )
             _now_dt = dt_util.now()
-            _pred_outdoor_val = self.host.forecast_now(_now_dt)
+            _pred_outdoor_val = self.host.weather.forecast_now(_now_dt)
             _pred_indoor_val, _pred_indoor_source = self.host.predicted_indoor_for(_now_dt)
             # Issue #982: compute once, reuse below — same "compute once" pattern as the
             # classification_change site (Issue #510 0.4), avoids 3 separate
@@ -805,7 +794,7 @@ class ChartLive(ZonePart):
         the plan said, the same meaning as the strip's faded part. Empty (key absent) with no timeline; never raises.
         """
         try:
-            tl = self.host.surface_timeline()  # a chart row is written mid-cycle: never build the plan here
+            tl = self.host.timeline.shown()  # a chart row is written mid-cycle: never build the plan here
             if tl is None:
                 return {}
             return {"windows_planned": bool(planned_windows_open(tl, dt_util.now()))}
@@ -1629,7 +1618,7 @@ class ChartLive(ZonePart):
     def _plan_spans(self, now: datetime) -> list[dict[str, Any]] | None:
         """The window and ventilation spans of the day's plan, None without a plan."""
         try:
-            _plan_tl = self.host.surface_timeline()  # never build the plan from a chart read
+            _plan_tl = self.host.timeline.shown()  # never build the plan from a chart read
             return strip_spans(_plan_tl, now) if _plan_tl is not None else None
         except Exception:  # noqa: BLE001 - the chart never fails on the plan; it falls back to the walk
             _LOGGER.debug("chart: plan strips unavailable", exc_info=True)
@@ -1640,9 +1629,7 @@ class ChartLive(ZonePart):
         try:
             _ws = self.host.hass.states.get(self.host.config.get("weather_entity") or "")
             _wind_unit = _ws.attributes.get("wind_speed_unit") if _ws is not None else None
-            _hf = build_outdoor_humidity_feelslike_forecast(
-                getattr(self.host, "hourly_forecast", None), now, _wind_unit
-            )
+            _hf = build_outdoor_humidity_feelslike_forecast(self.host.weather.hourly, now, _wind_unit)
             if _hf is not None:
                 return {
                     "outdoor_humidity_forecast": _hf[0],

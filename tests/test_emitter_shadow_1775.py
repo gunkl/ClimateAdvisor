@@ -734,7 +734,7 @@ def test_the_cycle_does_nothing_after_unload_and_without_this_cycles_row(
     fake: FakePredictor, fitted: dict[str, Any]
 ) -> None:
     coord, scheduler = _radiators(fitted)
-    coord._hourly_forecast_temps = []
+    coord.weather.hourly = []
     coord.chart.log.append(
         hvac="idle", fan=False, indoor=70.0, outdoor=41.0, ts=(scheduler.now() - timedelta(hours=1)).isoformat()
     )

@@ -347,28 +347,28 @@ def chart_activity(coord: Any, now: datetime, outdoor_f: float | None = None) ->
     reading is supplied for the duration of the call; a run that has a forecast (a scenario ``hourly_forecast``, real
     HA's weather entity) is used as it is.
     """
-    had = getattr(coord, "_hourly_forecast_temps", None)
+    had = coord.weather.hourly
     shim = not had
     if shim:
         hour0 = now.replace(minute=0, second=0, microsecond=0)
         out = float(outdoor_f) if isinstance(outdoor_f, (int, float)) else 60.0
-        coord._hourly_forecast_temps = [
+        coord.weather.hourly = [
             {"datetime": (hour0 + timedelta(hours=h)).isoformat(), "temperature": out} for h in range(-24, 49)
         ]
     try:
         data = coord.chart.get_chart_data("24h")
     finally:
         if shim:
-            coord._hourly_forecast_temps = had
+            coord.weather.hourly = had
     return list((data or {}).get("predicted_activity") or [])
 
 
 def check_coordinator(coord: Any, now: datetime, outdoor_f: float | None = None) -> dict[str, Any] | None:
     """Read both chart sources from a live coordinator and judge them (None before the coordinator has a plan)."""
-    tl = coord._surface_timeline() if hasattr(coord, "_surface_timeline") else None
+    tl = coord.timeline.shown() if hasattr(coord, "timeline") else None
     if tl is None:
         return None
-    payload = coord.timeline_payload() if hasattr(coord, "timeline_payload") else None
+    payload = coord.timeline.payload() if hasattr(coord, "timeline") else None
     strips = payload.get("strips") if isinstance(payload, dict) else None
     activity = chart_activity(coord, now, outdoor_f)
     fan_mode = str(coord.config.get("fan_mode", ""))

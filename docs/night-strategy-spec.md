@@ -144,15 +144,15 @@ Existing YOU window/fan steps inside the night span are replaced by the chosen o
 
 ## Coordinator Wiring (R6)
 
-`coordinator._timeline_night_apply(snap, regenerated)` runs right after every `TimelineLatch.update` (never raises; failures are logged once and the plan is unaffected):
+`coordinator.timeline._apply_night(snap, regenerated)` runs right after every `TimelineLatch.update` (never raises; failures are logged once and the plan is unaffected):
 
 1. **When:** `v4_shadow.night_window(now, sleep_time, wake_time)` - from 6 h before bedtime to wake time, `start` = the later of bedtime and now, and not for an empty house (away / vacation) or a night under 2 h. Outside it the card answers 503 `no_night_in_view`.
 2. **Inputs** (`v4_shadow.night_inputs`): the stored v4 model; the sleep band from the engine's own resolver at bedtime (`snap.band_at`); tonight's corrected forecast and the per-sensor predicted state at bedtime from the newest v4 shadow prediction (`V4Live.last_future`: v4's own plan path under the same band and windows as the timeline), falling back to the timeline's `_ca` path for the primary sensor and to the live readings otherwise (the timeline path itself is v3's `_ca` line; v4's per-sensor path is the same plan on the model that simulates the night); the stored `NightValidation` and evidence hours from the model file; thermostat capabilities (`supports_heat` / `supports_cool`); the learned swings; the fan mode.
-3. **Plan:** `plan_night` (no accuracy gate; C11 retired), cached per night in `_timeline_night` and re-planned on a plan regeneration, when the model fit, the validation record or the night changes, after an hour (10 minutes while nothing could be planned).
+3. **Plan:** `plan_night` (no accuracy gate; C11 retired), cached per night in `timeline._night` and re-planned on a plan regeneration, when the model fit, the validation record or the night changes, after an hour (10 minutes while nothing could be planned).
 4. **Apply:** `TimelineLatch.amend(apply_night_strategy(..., now=now))` on every update, after `withhold_outdoor_air` with the live humid-air verdict (Issue #1692; the REST view applies the same). The latch never keeps the night's steps itself (`_merge_latched` drops `source_module == "night_strategy"` steps): they are re-applied from the cache each cycle, so the builder's fresh path never leaves a stale night path and a regeneration never duplicates a step. Steps already in the past are marked done.
 5. **v4 running:** `Coordinator.engine_running("v4")` (v4 is the primary or comparison engine). When it is not, no night plan is made and the endpoint answers 503 `reason: v4_off`; there is no backtest gate.
 6. **Nightly evidence:** `V4Live._run_night_replay` runs after every successful v4 fit (and, once, for an install that has a model but no record yet). A failure keeps the previous record.
-7. **Endpoint:** `coordinator.night_strategy_payload()` -> `night_strategy.api_payload()` -> `GET /api/climate_advisor/night_strategy` (see [REST API](rest-api.md)).
+7. **Endpoint:** `coordinator.timeline.night_payload()` -> `night_strategy.api_payload()` -> `GET /api/climate_advisor/night_strategy` (see [REST API](rest-api.md)).
 
 The sentences in `NIGHT_SENTENCES` are registered in the timeline sentence table (`operation_timeline.SENTENCES`) at import; `night_strategy` still renders them itself (its temperatures are rounded to the half degree before unit conversion).
 

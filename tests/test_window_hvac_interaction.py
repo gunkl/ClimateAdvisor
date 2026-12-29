@@ -504,7 +504,7 @@ class TestIsWithinPlannedWindowPeriodOdeCutoff:
             assert ae._is_within_planned_window_period() is True
 
     def test_consumes_stabilized_cutoff_unchanged_by_reason_wording(self):
-        """Issue #869: the coordinator's _stabilize_nat_vent_cutoff_reason() may hold
+        """Issue #869: the window advice's _stabilize_cutoff_reason() may hold
         back a reason-flip and propagate an older confirmed nat_vent_cutoff time
         instead of a raced/flapping one, but _is_within_planned_window_period() has
         no knowledge of *why* self._nat_vent_cutoff carries the value it does — it
@@ -695,6 +695,8 @@ class TestCoordinatorPassesAlreadyReached_1231:
     def test_reassert_setpoint_now_passes_the_flag(self):
         import importlib
 
+        from custom_components.climate_advisor.window_advice_live import WindowAdviceLive
+
         mod = importlib.import_module("custom_components.climate_advisor.coordinator")
         coord = MagicMock()
         coord.automation_engine.apply_classification = AsyncMock()
@@ -702,7 +704,8 @@ class TestCoordinatorPassesAlreadyReached_1231:
         coord._last_predicted_indoor = []
         coord._get_indoor_temp = MagicMock(return_value=72.0)
         cutoff = datetime(2026, 7, 10, 19, 0, 0)
-        coord._nat_vent_plan = {"nat_vent_cutoff": cutoff, "nat_vent_cutoff_already_reached": True}
+        coord.window_advice = WindowAdviceLive(coord)
+        coord.window_advice._plan = {"nat_vent_cutoff": cutoff, "nat_vent_cutoff_already_reached": True}
         method = types.MethodType(mod.ClimateAdvisorCoordinator._async_reassert_setpoint_now, coord)
         asyncio.run(method("test"))
         kw = coord.automation_engine.apply_classification.await_args.kwargs

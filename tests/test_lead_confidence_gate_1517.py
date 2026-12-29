@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from custom_components.climate_advisor import chart_data
+from custom_components.climate_advisor import chart_data, window_advice_live
 from custom_components.climate_advisor import coordinator as coord_mod
 from custom_components.climate_advisor.classification_fsm import (
     ClassificationFsmEvent,
@@ -228,14 +228,15 @@ class TestCoordinatorPassesTheDecisionsConfidence:
             "confidence_k_passive": "low",
         }
         stub._thermal_model = {}
-        stub._hourly_forecast_temps = []
+        stub.weather.hourly = []
         stub.config = {"comfort_cool": 76, "comfort_heat": 68}
-        stub._stabilize_nat_vent_cutoff_reason = lambda plan: plan
+        part = window_advice_live.WindowAdviceLive(stub)
+        part._stabilize_cutoff_reason = lambda plan: plan
         with (
-            patch.object(coord_mod, "compute_nat_vent_plan", return_value={}) as plan,
+            patch.object(window_advice_live, "compute_nat_vent_plan", return_value={}) as plan,
             patch.object(coord_mod, "_build_future_forecast_outdoor", return_value=[]),
         ):
-            coord_mod.ClimateAdvisorCoordinator._compute_and_cache_nat_vent_plan(stub)
+            part.compute_plan()
         assert plan.call_args.kwargs["confidence_k_passive"] == "low"
 
 

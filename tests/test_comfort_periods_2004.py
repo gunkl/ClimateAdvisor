@@ -398,17 +398,17 @@ SAVED_READS = {
     "automation.py:fallback_edges_without_classification": "only the fallback for unset sleep temperatures",
     "automation.py:handle_bedtime": "the logged setback depth, from the normal temperature",
     "coordinator.py:__init__": "startup log line",
-    "coordinator.py:_bedtime_window_advice": "overnight advice; no period applies while asleep",
+    "window_advice_live.py:bedtime_advice": "overnight advice; no period applies while asleep",
     "coordinator.py:_build_briefing_text": "the briefing's summary; its steps show the periods",
     "coordinator.py:_build_predicted_indoor_future": "only the fallback for unset sleep temperatures",
     "coordinator.py:_classify_kwargs": "the day type is about the whole day",
     "coordinator.py:async_restore_state": "the day type again, after a restart",
-    "coordinator.py:_compute_and_cache_nat_vent_plan": "the base temperatures; each hour reads its own",
-    "coordinator.py:_tick_bedtime_windows_notice": "only the fallback for an unset sleep temperature",
-    "coordinator.py:_timeline_snapshot": "the fallback cooling limit; the plan reads comfort_cool_at and band_at",
+    "window_advice_live.py:compute_plan": "the base temperatures; each hour reads its own",
+    "window_advice_live.py:_tick_bedtime_notice": "only the fallback for an unset sleep temperature",
     "chart_data.py:walk_forward_regime": "the base the hourly ceiling is counted from; each hour reads its own",
     "chart_live.py:_regime_ahead": "the day-level window forecast",
     "scheduler.py:schedule_limit_warnings": "a warning about the saved settings",
+    "timeline_live.py:_snapshot": "the fallback cooling limit; the plan reads comfort_cool_at and band_at",
 }
 
 

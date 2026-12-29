@@ -3,7 +3,8 @@
 Occupant view: each thermostat can be left at the Away temperatures, turned off and started only past a safe
 temperature, or turned off completely while the house is empty. This says on Status which of these holds now, warns
 when nothing in the zone protects against freezing or overheating, and lets a thermostat that is off start again once
-the room passes a safe temperature. It applies to a zone with one thermostat too.
+the room passes a safe temperature. It applies to a zone with one thermostat too. While the delay after leaving runs,
+it says when that is over and what starts then: Off, or the Away temperatures (Issue #2119).
 
 The choice itself and its holds are the engine's (``AutomationEngine.away_off_view``, ``step_away_restart``,
 ``safety_hold``); ``heat_sources_live`` decides which of two thermostats does the job.
@@ -13,13 +14,15 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Mapping
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.util import dt as dt_util
 
 from . import i18n
+from .arrival_window import arrival_span
 from .automation import _hold_band_range_msg, hold_band_label_msg, safety_hold_sentence_msg
-from .const import is_unavailable_state
+from .const import OCCUPANCY_AWAY, is_unavailable_state
 from .safety_hold import HOLD_AWAY_OFF, RESTART_UNREAD
 from .setpoint_combinations import safety_limits
 from .source_router import SOURCE_FAILOVER_CONFIRM_S, SourceView
@@ -110,6 +113,27 @@ class AwayOffLive(ZonePart):
         full = getattr(self.host.engine, "full_off_now", None)
         now = full() if callable(full) else None
         return isinstance(now, frozenset) and entity in now
+
+    def coming(self) -> tuple[datetime, i18n.Msg] | None:
+        """While the delay after leaving runs (Issue #2119): when it is over, and what starts then by the "When away"
+        choices. For Next Automation and the assistant; None without a wait, and when an arrival window keeps the house
+        ready at that moment, so nothing changes then."""
+        ends = self.host.away_delay_ends
+        if ends is None or arrival_span(self.host.config, ends) is not None:
+            return None
+        ae = self.host.engine
+        off = ae._away_off_set(OCCUPANCY_AWAY)
+        router = self.host.sources.router
+        others = [e for e in router.sources if e not in off] if router is not None else []
+        if not off:
+            return ends, i18n.Msg("status.next_automation.away_temperatures")
+        if not others:
+            return ends, i18n.Msg("status.next_automation.away_off")
+        return ends, i18n.Msg(
+            "status.next_automation.away_off_sources",
+            sources=", ".join(ae._source_name(e) for e in off),
+            others=", ".join(ae._source_name(e) for e in others),
+        )
 
     def status_line(self) -> CodedText | None:
         """The Status line while a thermostat is set to Off with nobody home (Issue #1985), else None: the outage

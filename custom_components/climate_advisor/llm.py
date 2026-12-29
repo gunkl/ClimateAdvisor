@@ -824,8 +824,24 @@ def _feature_states(
     out["safety_limits"] = _safety_limits(config)
     if (away_off := _away_off(coordinator, config, texts, second)) is not None:
         out["away_off"] = away_off
+    if (leaving := _delay_after_leaving(coordinator)) is not None:
+        out["delay_after_leaving"] = leaving
     out["learning"] = _learning(coordinator, data)
     return out
+
+
+def _delay_after_leaving(coordinator: Any) -> dict[str, Any] | None:
+    """Issue #2119: everyone left and the house waits before it changes: when the wait ends (local time) and what starts
+    then, in the words of the Next Automation card. None while no such change is coming."""
+    coming = _read(getattr(coordinator, "away_off", None), "coming")
+    if not isinstance(coming, tuple):
+        return None
+    ends, then = coming
+    return {
+        "ends": ends.isoformat(timespec="minutes"),
+        "then": i18n.render_en(then),
+        "until_then": "nothing is changed for Away yet",  # also right when the house comes from Vacation
+    }
 
 
 def _ran_today(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:

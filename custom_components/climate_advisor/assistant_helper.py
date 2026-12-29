@@ -921,8 +921,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             GuideStep(
                 ("away_delay_minutes",),
                 note="How long to wait after everyone leaves, 15 minutes unless changed. Until then the house keeps "
-                "its home temperatures, so a short errand changes nothing. Vacation starts at once. A new value counts "
-                "from the next time everyone leaves.",
+                "its home temperatures, so a short errand changes nothing. Vacation starts at once. While it waits, "
+                "Next Automation says when it ends and what starts then. A new value counts from the next time "
+                "everyone leaves.",
             ),
             GuideStep(
                 note="If a heat pump or AC keeps starting and stopping while nobody is home, choose an option that "

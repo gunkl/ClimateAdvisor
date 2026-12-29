@@ -1333,6 +1333,11 @@ class StatusLive(ZonePart):
                 (_takeover[0], i18n.Msg("status.next_automation.heat_source_takeover", other=_takeover[1]))
             )
 
+        # Issue #2119: everyone left; the Away temperatures (or Off) start when the delay after leaving is over.
+        _leaving = self.host.away_off.coming()
+        if _leaving is not None:
+            _bank_cand.append(_leaving)
+
         _tl = self.host.plan()
         if _tl is not None:
             timeline_candidates: list[tuple[datetime, i18n.Msg | str]] = list(_bank_cand)

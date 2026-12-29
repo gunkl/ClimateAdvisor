@@ -379,7 +379,7 @@ jobs:
       - name: Run real-HA lifecycle tests (slice ${{ matrix.shard }} of 4)
         run: |  # uv run --locked --only-group test-ha (own venv)
           mkdir -p reports
-          python3 scripts/test.py ha --durations=15 --cov=custom_components/climate_advisor --cov-branch --cov-report=
+          python3 scripts/test.py ha --maxschedchunk 2 --durations=15 --cov=custom_components/climate_advisor --cov-branch --cov-report=
 
       - name: Upload this slice's coverage data
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -18,7 +18,6 @@ from __future__ import annotations
 import asyncio
 import importlib
 import sys
-import types
 from datetime import datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -37,6 +36,7 @@ def _frozen_now_value():
 
 
 from custom_components.climate_advisor.classifier import DayClassification  # noqa: E402
+from tests.helpers.thermostat_steps import bind_thermostat_listener  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -175,7 +175,7 @@ def _make_thermostat_coord_stub(
     coord.chart.log = MagicMock()
 
     # Bind the real method under test
-    coord._async_thermostat_changed = types.MethodType(ClimateAdvisorCoordinator._async_thermostat_changed, coord)
+    bind_thermostat_listener(coord, ClimateAdvisorCoordinator)
 
     return coord
 

@@ -236,7 +236,7 @@ class TestCoordinatorWiring:
     def test_the_regular_cycle_passes_the_ownership_flag(self):
         """Fails if the coordinator stops telling apply_classification() the bank owns the setpoint."""
         sites = _apply_classification_sites()
-        assert sites[("coordinator.py", "_async_update_data_impl")] == ["self.tou.bank_owns_setpoint()"]
+        assert sites[("coordinator.py", "_async_apply_day_plan")] == ["self.tou.bank_owns_setpoint()"]
 
     @pytest.mark.parametrize(
         ("file", "func"),

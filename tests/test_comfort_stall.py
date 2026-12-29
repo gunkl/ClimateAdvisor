@@ -478,7 +478,8 @@ class TestWiring:
     def test_thermostat_listener_feeds_the_accessor_before_any_early_return(self):
         """Guard against the equipment stamp being moved after the startup-coalesce early return."""
         src = inspect.getsource(_coordinator_class()._async_thermostat_changed)
-        stamp = src.index("_note_equipment_activity(")
+        assert "_note_equipment_activity(" in inspect.getsource(_coordinator_class()._async_track_equipment)
+        stamp = src.index("_async_track_equipment(")
         assert stamp < src.index("_suppress_during_startup_coalescing(")
 
     def test_comfort_block_calls_the_stall_update_with_the_active_band(self):

@@ -90,7 +90,7 @@ _COORDINATOR_WIRING = {
     # Issue #1423/#1438: the EVENT_HOMEASSISTANT_STOP write task flushes the v4 archive like async_shutdown does.
     "_persist_on_ha_stop",
     "_flush_prediction_files",  # the same write for both: v3's archive, then each model's files
-    "_async_update_data_impl",
+    "_async_run_shadow_models",
     "get_debug_state",
     # Issue #1230: the engine status block; control never reads it
     # (test_no_decision_path_reads_the_primary_or_shadow_engine_setting).
@@ -378,7 +378,7 @@ def _method(name: str, *, module: str = "coordinator.py", owner: str = "ClimateA
 
 
 def test_the_cycle_hook_is_a_discarded_await_and_the_debug_field_is_output_only() -> None:
-    cycle = _method("_async_update_data_impl")
+    cycle = _method("_async_run_shadow_models")
     hooks = [
         s
         for s in ast.walk(cycle)

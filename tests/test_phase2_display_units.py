@@ -104,9 +104,9 @@ class TestEffectiveTargetTempUnits:
         assert result[ATTR_EFFECTIVE_TARGET_TEMP] == 72.0
 
     def test_update_data_never_feeds_a_raw_attribute_into_the_effective_target(self):
-        src = inspect.getsource(_get_coordinator_class()._async_update_data_impl)
-        assert "target_temp=_target_temp_f" in src
-        assert "target_temp=_target_temp," not in src
+        src = inspect.getsource(_get_coordinator_class()._build_cycle_data)
+        assert "target_temp=thermostat.target_temp_f" in src
+        assert "target_temp=thermostat.target_temp," not in src
 
 
 # ---------------------------------------------------------------------------

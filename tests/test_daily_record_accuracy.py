@@ -37,6 +37,7 @@ def _frozen_now_value():
 
 from custom_components.climate_advisor.classifier import DayClassification  # noqa: E402
 from custom_components.climate_advisor.learning import DailyRecord  # noqa: E402
+from tests.helpers.thermostat_steps import bind_thermostat_listener  # noqa: E402
 
 
 def _get_coordinator_class():
@@ -205,7 +206,7 @@ def _make_thermostat_coordinator_stub(*, temp_command_pending: bool = False):
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
 
     # Bind the real method under test (use same class instance for correct __globals__)
-    coord._async_thermostat_changed = types.MethodType(ClimateAdvisorCoordinator._async_thermostat_changed, coord)
+    bind_thermostat_listener(coord, ClimateAdvisorCoordinator)
 
     return coord
 

@@ -14,7 +14,6 @@ from __future__ import annotations
 import asyncio
 import importlib
 import sys
-import types
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
@@ -36,6 +35,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
 )
 from custom_components.climate_advisor.history_fits_live import HistoryFitsLive  # noqa: E402
 from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402
+from tests.helpers.thermostat_steps import bind_thermostat_listener  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Shared helpers
@@ -452,7 +452,7 @@ class TestThermostatChangeDuringActiveHvacAddsSample:
 
         coord.observations._commit = MagicMock()
         coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
-        coord._async_thermostat_changed = types.MethodType(ClimateAdvisorCoordinator._async_thermostat_changed, coord)
+        bind_thermostat_listener(coord, ClimateAdvisorCoordinator)
 
         return coord
 

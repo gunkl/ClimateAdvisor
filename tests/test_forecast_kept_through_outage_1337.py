@@ -166,10 +166,10 @@ class TestNoPlaceholderDuringOutage:
     def test_a_failed_sensor_falls_back_to_the_kept_forecast_and_says_so(self):
         coord = _outage_coord(source="sensor", hourly=_hourly(_NOW - timedelta(hours=1), 3, base=80.0))
         coord._read_outdoor_sensor = MagicMock(return_value=(None, "unavailable"))
-        coord._note_outdoor_sensor_state = MagicMock()
+        coord.sensor_health.note_outdoor_sensor = MagicMock()
         with patch.object(_mod().dt_util, "now", return_value=_NOW):
             assert coord._get_outdoor_temp({}, weather_down=True) == 81.0
-        coord._note_outdoor_sensor_state.assert_called_with("unavailable", "sensor.out", "kept_forecast", 81.0)
+        coord.sensor_health.note_outdoor_sensor.assert_called_with("unavailable", "sensor.out", "kept_forecast", 81.0)
 
     def test_the_live_service_path_is_unchanged(self):
         coord = _outage_coord()

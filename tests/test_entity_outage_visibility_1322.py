@@ -40,10 +40,10 @@ class TestActivityRows:
         coord = _make_coordinator(BASE_CONFIG)
         _states(coord, {"climate.thermostat": "heat", "weather.home": "unavailable"})
 
-        coord._run_entity_health_check()  # outage starts
-        coord._run_entity_health_check()  # still out: no second row
+        coord.sensor_health.check_entities()  # outage starts
+        coord.sensor_health.check_entities()  # still out: no second row
         _states(coord, {"climate.thermostat": "heat", "weather.home": "sunny"})
-        coord._run_entity_health_check()  # recovered
+        coord.sensor_health.check_entities()  # recovered
 
         assert _kinds(coord) == ["entity_unavailable", "entity_recovered"]
         down, up = coord.emitted[0][1], coord.emitted[-1][1]
@@ -55,17 +55,17 @@ class TestActivityRows:
         _patch_now(monkeypatch, [T0, T0 + _datetime.timedelta(hours=25)])
         coord = _make_coordinator(BASE_CONFIG)
         _states(coord, {"climate.thermostat": "heat", "weather.home": "unavailable"})
-        coord._run_entity_health_check()
-        coord._run_entity_health_check()  # reminder notification is due here
+        coord.sensor_health.check_entities()
+        coord.sensor_health.check_entities()  # reminder notification is due here
         assert _kinds(coord) == ["entity_unavailable"]
 
     def test_unavailable_then_missing_is_the_same_outage(self, monkeypatch):
         _patch_now(monkeypatch, [T0, T0 + _datetime.timedelta(minutes=30)])
         coord = _make_coordinator(BASE_CONFIG)
         _states(coord, {"climate.thermostat": "heat", "weather.home": "unavailable"})
-        coord._run_entity_health_check()
+        coord.sensor_health.check_entities()
         _states(coord, {"climate.thermostat": "heat", "weather.home": None})
-        coord._run_entity_health_check()
+        coord.sensor_health.check_entities()
         assert _kinds(coord) == ["entity_unavailable"]
 
     def test_the_thermostat_and_a_door_sensor_get_rows_too(self, monkeypatch):
@@ -76,9 +76,9 @@ class TestActivityRows:
         _states(coord, {"weather.home": "sunny", "climate.thermostat": "unavailable"})
         coord._sensor_last_readings = lambda: {}
         coord.fan.physical_state = lambda: None
-        coord._run_entity_health_check()
+        coord.sensor_health.check_entities()
         _states(coord, {"weather.home": "sunny", "climate.thermostat": "heat", "binary_sensor.front_door": "off"})
-        coord._run_entity_health_check()
+        coord.sensor_health.check_entities()
         ids = [(k, d["entity_id"]) for k, d in coord.emitted]
         assert ("entity_unavailable", "climate.thermostat") in ids and ("entity_recovered", "climate.thermostat") in ids
         assert ("entity_unavailable", "binary_sensor.front_door") in ids
@@ -88,7 +88,7 @@ class TestActivityRows:
         coord = _make_coordinator(BASE_CONFIG)
         coord._startup_coalesce_active = True
         _states(coord, {"climate.thermostat": "heat", "weather.home": "unavailable"})
-        coord._run_entity_health_check()
+        coord.sensor_health.check_entities()
         assert coord.emitted == []
 
 
@@ -124,7 +124,7 @@ class TestNotificationTitle:
         coord = _make_coordinator(BASE_CONFIG)
         coord._notify_in_background = MagicMock()
         _states(coord, mapping)
-        coord._run_entity_health_check()
+        coord.sensor_health.check_entities()
         return i18n.render_en(coord._notify_in_background.call_args.args[0])
 
     def test_an_unavailable_entity_is_not_called_not_found(self):
@@ -173,7 +173,7 @@ def test_a_failure_recording_the_row_never_costs_the_notification():
 
     coord._emit_event = broken
     _states(coord, {"climate.thermostat": "heat", "weather.home": "unavailable"})
-    issues = coord._run_entity_health_check()
+    issues = coord.sensor_health.check_entities()
     assert [i.entity_id for i in issues] == ["weather.home"], "the sweep result was lost"
     coord._notify_in_background.assert_called_once()
 
@@ -188,9 +188,9 @@ class TestStandardMessageFields:
         _patch_now(monkeypatch, [T0, T0 + _datetime.timedelta(minutes=113)])
         coord = _make_coordinator(BASE_CONFIG)
         _states(coord, {"climate.thermostat": "heat", "weather.home": "unavailable"})
-        coord._run_entity_health_check()
+        coord.sensor_health.check_entities()
         _states(coord, {"climate.thermostat": "heat", "weather.home": "sunny"})
-        coord._run_entity_health_check()
+        coord.sensor_health.check_entities()
         down, up = coord.emitted[0][1], coord.emitted[-1][1]
         for payload in (down, up):
             assert not any(k.endswith("_msg") for k in payload), payload

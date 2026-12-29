@@ -173,7 +173,7 @@ class Env:
         coord._entry_id = "01ABC"
         coord._thermal_learning = lx.ThermalLearningPause()
         coord._thermal_learning_reminded = False
-        coord._thermostat_recal_active = lambda: recal  # type: ignore[method-assign]
+        coord.recalibration.watch.active = recal
         coord.swing._coasts = {"heat": {"off_dt": T0}}
         coord.swing._cycles = {"heat": {"ts": T0.isoformat()}}
         coord.observations._pending = {"hvac_heat": {"obs_id": "a"}}
@@ -540,8 +540,10 @@ def test_every_chart_row_site_writes_the_mask():
     import re
 
     src = inspect.getsource(sys.modules[COORD])
-    sites = re.findall(r"recal_false=self\._chart_recal_false\(\),\s*learn_excl=self\._chart_learn_excl\(\),", src)
-    assert len(sites) == src.count("recal_false=self._chart_recal_false()") == 5
+    sites = re.findall(
+        r"recal_false=self\.recalibration\.false_entities\(\),\s*learn_excl=self\._chart_learn_excl\(\),", src
+    )
+    assert len(sites) == src.count("recal_false=self.recalibration.false_entities()") == 5
 
 
 def _clean_row(minute, indoor=68.0, **extra):

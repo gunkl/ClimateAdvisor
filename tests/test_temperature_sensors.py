@@ -665,7 +665,6 @@ class TestChartLogAppendIndoorNone:
 
         now = datetime(2026, 4, 9, 14, 7, 0, tzinfo=UTC)
         coord = _make_update_data_coord(indoor_temp=indoor_temp)
-        coord._entity_health_state = {}
         coord._pred_archive[coord._pred_archive_key(now)] = 70.5
         with (
             patch("custom_components.climate_advisor.coordinator.dt_util") as cdt,

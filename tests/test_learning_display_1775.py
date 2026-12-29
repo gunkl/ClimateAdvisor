@@ -134,6 +134,10 @@ class TestStretchEnds:
         assert OBS_TYPE_VENT_WINDOW_DECAY not in coord.observations._pending
 
 
+def _learning_health(*args, for_display=False, **kwargs):
+    return _health_coord(*args, **kwargs).observations.learning_health(for_display=for_display)
+
+
 def _health_coord(log, config=None, committed=()):
     cls = _get_coordinator_class()
     coord = object.__new__(cls)

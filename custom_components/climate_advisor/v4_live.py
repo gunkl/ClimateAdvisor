@@ -144,7 +144,7 @@ class V4Host(ForecastHost):
     @property
     def companion_in_use(self) -> str | None:
         """The thermostat's own finer sensor that stands in for its reading now."""
-        return getattr(self._c, "_indoor_companion_in_use", None)
+        return self._c.sensor_health.companion_in_use
 
     # ---- the readings, as a chart row carries them ----
 

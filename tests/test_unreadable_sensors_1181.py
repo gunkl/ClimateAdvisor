@@ -304,7 +304,6 @@ def _health_coordinator(states: dict[str, str | None], *, sensors: list[str], la
         "fan_entity": "fan.whf",
     }
     coord._resolved_sensors = list(sensors)
-    coord._entity_health_state = {}
     coord._startup_coalesce_active = False
     coord._sensor_last_real_reading = dict(last or {})
 
@@ -346,7 +345,7 @@ class TestOccupantIsToldAboutADarkSensor:
         coord, sent = _health_coordinator(
             {**_BASE_STATES, WINDOW: "unavailable"}, sensors=[WINDOW], last={WINDOW: "open"}
         )
-        issues = coord._run_entity_health_check()
+        issues = coord.sensor_health.check_entities()
 
         assert len(sent) == 1
         title, message, kind = sent[0]
@@ -361,7 +360,7 @@ class TestOccupantIsToldAboutADarkSensor:
         coord, sent = _health_coordinator(
             {**_BASE_STATES, WINDOW: "unavailable"}, sensors=[WINDOW], last={WINDOW: "closed"}
         )
-        coord._run_entity_health_check()
+        coord.sensor_health.check_entities()
 
         message = sent[0][1]
         assert "last read closed" in message
@@ -372,11 +371,11 @@ class TestOccupantIsToldAboutADarkSensor:
     def test_second_sensor_failing_during_the_first_outage_is_announced(self):
         states = {**_BASE_STATES, WINDOW: "unavailable", DOOR: "off"}
         coord, sent = _health_coordinator(states, sensors=[WINDOW, DOOR], last={WINDOW: "open", DOOR: "closed"})
-        coord._run_entity_health_check()
+        coord.sensor_health.check_entities()
         assert len(sent) == 1
 
         states[DOOR] = "unavailable"  # the door drops off too while the window is still dark
-        coord._run_entity_health_check()
+        coord.sensor_health.check_entities()
 
         assert len(sent) == 2, "the second sensor's outage was never announced (shared config_key slot)"
         assert DOOR in sent[1][1]
@@ -386,18 +385,18 @@ class TestOccupantIsToldAboutADarkSensor:
         states = {**_BASE_STATES, WINDOW: "unavailable"}
         coord, sent = _health_coordinator(states, sensors=[WINDOW], last={WINDOW: "open"})
         for _ in range(3):
-            coord._run_entity_health_check()
+            coord.sensor_health.check_entities()
         assert len(sent) == 1
 
     def test_recovery_clears_the_slot_and_the_next_outage_is_announced_again(self):
         states = {**_BASE_STATES, WINDOW: "unavailable"}
         coord, sent = _health_coordinator(states, sensors=[WINDOW], last={WINDOW: "open"})
-        coord._run_entity_health_check()
+        coord.sensor_health.check_entities()
         states[WINDOW] = "off"
-        assert coord._run_entity_health_check() == []
-        assert coord._entity_health_state == {}
+        assert coord.sensor_health.check_entities() == []
+        assert coord.sensor_health._outages == {}
         states[WINDOW] = "unavailable"
-        coord._run_entity_health_check()
+        coord.sensor_health.check_entities()
         assert len(sent) == 2
 
     def test_issue_state_keys_are_per_sensor_for_door_sensors_and_per_key_otherwise(self):
@@ -413,7 +412,7 @@ class TestOccupantIsToldAboutADarkSensor:
             sensors=[WINDOW, DOOR],
             last={WINDOW: "open", DOOR: "closed"},
         )
-        issues = coord._run_entity_health_check()
+        issues = coord.sensor_health.check_entities()
         window_issue = next(i for i in issues if i.entity_id == WINDOW)
         assert "heating and cooling stay paused" in window_issue.detail  # the text the dashboard line carries
 
@@ -451,7 +450,7 @@ class TestThermostatDarkWhileTheFanRuns:
 
     def test_says_the_fan_and_heating_cooling_cannot_be_checked(self):
         coord, sent = self._coordinator(fan_running=True)  # climate.thermostat is missing from HA
-        coord._run_entity_health_check()
+        coord.sensor_health.check_entities()
         message = sent[0][1]
         assert "never on together" in message
         assert "until the thermostat responds" in message
@@ -460,12 +459,12 @@ class TestThermostatDarkWhileTheFanRuns:
         coord, sent = self._coordinator(fan_running=False)
         coord.fan.physical_state = lambda: None
         coord.automation_engine._fan_override_active = True
-        coord._run_entity_health_check()
+        coord.sensor_health.check_entities()
         assert "never on together" in sent[0][1]
 
     def test_fan_off_keeps_the_generic_text(self):
         coord, sent = self._coordinator(fan_running=False)
-        coord._run_entity_health_check()
+        coord.sensor_health.check_entities()
         assert "never on together" not in sent[0][1]
         assert "may not be able to control your HVAC" in sent[0][1]
 

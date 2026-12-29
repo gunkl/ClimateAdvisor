@@ -627,7 +627,7 @@ class TestThermalTickRecoveryHook:
         coord = object.__new__(cls)
         coord.automation_engine = MagicMock()
         coord._refresh_outdoor_temp = MagicMock()
-        coord._refresh_indoor_sensor_health = MagicMock()
+        coord.sensor_health.refresh = MagicMock()
         coord.observations.sample = MagicMock()
         coord._get_indoor_temp = MagicMock(return_value=indoor)
         return coord, tick

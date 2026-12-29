@@ -7,7 +7,7 @@ sensor. Each switch is now written once to the log and once to the Activity log,
 so a continuous-looking line never silently changes meaning. Nothing is written for repeated identical reads, nothing
 during the startup coalesce, and the first source after it is a single "using" line. Chart only: no Repairs card.
 
-Drives the real coordinator methods (``_read_chart_humidity`` -> ``_note_humidity_source`` -> the shared
+Drives the real coordinator methods (``_read_chart_humidity`` -> ``sensor_health.note_humidity_source`` -> the shared
 ``_source_changed`` / ``_announce_source`` that the room temperature uses) over the real resolver and the real
 companion discovery (registry faked).
 """
@@ -31,7 +31,7 @@ if "homeassistant" not in sys.modules:
 import pytest  # noqa: E402
 
 from custom_components.climate_advisor.ai_skills_context import _NO_DEDUP, EVENT_RENDERERS  # noqa: E402
-from tests.helpers.part_files import part_files  # noqa: E402
+from tests.helpers.part_files import part_files, zone_files  # noqa: E402
 
 NOW = _dt.datetime(2026, 7, 14, 15, 0, tzinfo=_dt.UTC)
 CLIMATE = "climate.hallway"
@@ -42,7 +42,7 @@ BED_RH = "sensor.bedroom_humidity"
 OUT_TEMP = "sensor.patio_temp"
 OUT_RH = "sensor.patio_humidity"
 CHOSEN = "sensor.chosen_humidity"
-COORD_LOGGER = "custom_components.climate_advisor.coordinator"
+PART_LOGGER = "custom_components.climate_advisor.sensor_health_live"
 PKG = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor"
 
 
@@ -164,7 +164,7 @@ class Env:
         return [
             r.getMessage()
             for r in caplog.records
-            if r.name == COORD_LOGGER and r.levelno == logging.INFO and "humidity" in r.getMessage()
+            if r.name == PART_LOGGER and r.levelno == logging.INFO and "humidity" in r.getMessage()
         ]
 
     def events(self) -> list[dict]:
@@ -330,8 +330,7 @@ def test_outdoor_no_source_reason(caplog):
 
 def test_an_announcement_failure_never_costs_the_chart_row(caplog):
     env = Env(_house())
-    cls = _get_coordinator_class()
-    with patch.object(cls, "_announce_source", side_effect=RuntimeError("boom")):
+    with patch.object(env.coord.sensor_health, "_announce_source", side_effect=RuntimeError("boom")):
         env.row(caplog)
     assert env.last["humidity"] == 52.4 and env.last["outdoor_humidity"] == 58.25
 
@@ -367,9 +366,9 @@ def test_activity_row_text_and_registration():
     assert render({}, "fahrenheit")[0]
 
 
-def _class_functions():
-    tree = ast.parse((PKG / "coordinator.py").read_text(encoding="utf-8"))
-    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "ClimateAdvisorCoordinator")
+def _class_functions(module: str = "coordinator.py", name: str = "ClimateAdvisorCoordinator"):
+    tree = ast.parse((PKG / module).read_text(encoding="utf-8"))
+    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == name)
     return {n.name: n for n in cls.body if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)}
 
 
@@ -384,7 +383,7 @@ def _callers(fns: dict, attr: str) -> set[str]:
 def test_change_tracking_is_only_reached_from_the_event_loop():
     """The announced-source map has no lock: every path into it must run on the event loop, never an executor."""
     fns = _class_functions()
-    assert _callers(fns, "_note_humidity_source") == {"_read_chart_humidity"}
+    assert _callers(fns, "note_humidity_source") == {"_read_chart_humidity"}
     assert _callers(fns, "_read_chart_humidity") == {"_read_chart_context"}
     ctx_callers = _callers(fns, "_read_chart_context")
     occ_callers = _callers(fns, "_append_occupancy_chart_row")
@@ -403,10 +402,10 @@ def test_change_tracking_is_only_reached_from_the_event_loop():
 
 
 def test_temperature_and_humidity_share_one_announcement_helper():
-    fns = _class_functions()
+    fns = _class_functions("sensor_health_live.py", "SensorHealthLive")
     # Issue #1709: the outdoor dew-point source (weather fallback) is announced through the same helper.
-    announcers = {"_note_indoor_source", "_note_humidity_source", "_note_outdoor_dew_point_source"}
+    announcers = {"_note_indoor_source", "note_humidity_source", "note_outdoor_dew_point"}
     assert _callers(fns, "_announce_source") == announcers
     assert _callers(fns, "_source_changed") == announcers
-    src = (PKG / "coordinator.py").read_text(encoding="utf-8")
+    src = "".join((PKG / name).read_text(encoding="utf-8") for name in zone_files())
     assert src.count('_LOGGER.info(\'Zone "%s": %s now from') == 1  # one writer of the switch line

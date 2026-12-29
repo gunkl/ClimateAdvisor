@@ -9,7 +9,7 @@ How it measures: a real-time ticker. A helper thread sleeps 5 ms of REAL time an
 ``call_soon_threadsafe``; a task on the Home Assistant loop records how late each wake-up ran. (The tier's loop clock is
 the frozen simulated one, so ``asyncio.sleep`` cannot be used as the ticker; this probe needs no loop timer.) An idle
 baseline is measured first, in the same test, then the same probe runs while the REAL coordinator path runs the job:
-``_v4_run_fit`` / ``_v4_run_night_replay`` / ``CycleRecordingLive._refit``. Thresholds are relative to that
+``V4Live._run_fit`` / ``V4Live._run_night_replay`` / ``CycleRecordingLive._refit``. Thresholds are relative to that
 baseline so a loaded CI runner does not flake. The simulated clock is held still (no
 ``house.advance()`` while a worker runs; see ``test_process_offload_realha_1722.py``).
 
@@ -292,9 +292,9 @@ def _thread_mode(monkeypatch) -> None:
 
 
 async def _v4_fit_only(coord) -> None:
-    """The v4 fit through the real ``_v4_start_fit`` / ``_v4_run_fit`` path, without the replay that follows it."""
-    assert coord._v4_start_fit("nightly") is True
-    await coord._v4_fit_task
+    """The v4 fit through the real ``V4Live.start_fit`` / ``_run_fit`` path, without the replay that follows it."""
+    assert coord.v4.start_fit("nightly") is True
+    await coord.v4._fit_task
 
 
 _CYCLES = 40  # about 0.8 s of CPU for the pooled heat refit on x86
@@ -309,10 +309,10 @@ async def _fitted_house(make_house, monkeypatch):
     house = await _v4_house(make_house, monkeypatch)
     coord = house.coordinator
     with monkeypatch.context() as local:  # the replay below is the real one; the caller picks its mode
-        local.setattr(coord, "_v4_run_night_replay", _noop_replay)
+        local.setattr(coord.v4, "_run_night_replay", _noop_replay)
         local.setattr(process_offload, "default_mode", "thread")
         await _v4_fit_only(coord)
-    assert coord._v4_store.v4_model.get("confidence", "none") != "none", "the setup fit gave no usable model"
+    assert coord.v4.store.v4_model.get("confidence", "none") != "none", "the setup fit gave no usable model"
     return house
 
 
@@ -332,16 +332,16 @@ async def _cycle_house(make_house):
 async def test_v4_fit_keeps_the_loop_responsive_in_a_worker(make_house, monkeypatch) -> None:
     house = await _v4_house(make_house, monkeypatch)
     coord = house.coordinator
-    monkeypatch.setattr(coord, "_v4_run_night_replay", _noop_replay)
+    monkeypatch.setattr(coord.v4, "_run_night_replay", _noop_replay)
     _process_mode(monkeypatch)
     await _assert_responsive_job("v4 fit / process", lambda: _v4_fit_only(coord))
-    assert coord._v4_store.v4_model, "the fit stored no model"
+    assert coord.v4.store.v4_model, "the fit stored no model"
 
 
 async def test_control_v4_fit_in_a_thread_starves_the_loop(make_house, monkeypatch, real_executor) -> None:
     house = await _v4_house(make_house, monkeypatch)
     coord = house.coordinator
-    monkeypatch.setattr(coord, "_v4_run_night_replay", _noop_replay)
+    monkeypatch.setattr(coord.v4, "_run_night_replay", _noop_replay)
     _thread_mode(monkeypatch)
     real_executor()
     idle, busy = await _measure(lambda: _v4_fit_only(coord))
@@ -352,8 +352,8 @@ async def test_night_replay_keeps_the_loop_responsive_in_a_worker(make_house, mo
     house = await _fitted_house(make_house, monkeypatch)
     coord = house.coordinator
     _process_mode(monkeypatch)
-    await _assert_responsive_job("night replay / process", lambda: coord._v4_run_night_replay("test"))
-    assert coord._v4_store.night_validation, "the replay stored no record"
+    await _assert_responsive_job("night replay / process", lambda: coord.v4._run_night_replay("test"))
+    assert coord.v4.store.night_validation, "the replay stored no record"
 
 
 async def test_control_night_replay_in_a_thread_starves_the_loop(make_house, monkeypatch, real_executor) -> None:
@@ -361,7 +361,7 @@ async def test_control_night_replay_in_a_thread_starves_the_loop(make_house, mon
     coord = house.coordinator
     _thread_mode(monkeypatch)
     real_executor()
-    idle, busy = await _measure(lambda: coord._v4_run_night_replay("test"))
+    idle, busy = await _measure(lambda: coord.v4._run_night_replay("test"))
     _assert_starved("night replay / thread (control)", idle, busy)
 
 

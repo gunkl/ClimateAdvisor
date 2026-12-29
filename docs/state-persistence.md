@@ -222,7 +222,7 @@ HA unloads config entries only on a reload or removal, never on a restart, so `a
 
 1. Flush the in-progress session's runtime into today's record (`_flush_runtime_for_mode(self._hvac_session_mode)`), then save the state file.
 2. Save the chart log.
-3. Flush the v4 archive and model file (`_v4_flush_on_shutdown`).
+3. Flush the prediction files (`_flush_prediction_files`: among them the v4 archive and model file, `V4Live.flush`).
 4. Write the restart-cause diagnostics (learning file).
 
 It is idempotent with `async_shutdown()`: the flush resets the on-since time to now, so a later flush (a reload, a second stop) adds only the seconds since. `async_shutdown()` now also saves the chart log, through the same `_persist_runtime_and_state` / `_persist_chart_log` helpers. Pinned by `tests_ha/test_stop_persists_1434_1438.py` (STOP with no unload, then restore) and `tests/test_stop_persists_1434_1438.py` (no double count).
@@ -237,8 +237,8 @@ Audit of every store (#1438), verdict for a real restart before 0.9.8:
 | Learning file | right after each change (`learning.save_state` at every mutation site) and by the diagnostics write | no | unchanged (the STOP task's diagnostics step writes it as before) |
 | Learning file `pending_observations` (in-flight thermal observations) | never (no writer) | lost on both paths, not a restart-only gap: tracked as #1437, a design decision | unchanged |
 | Forecast archive | right after each `record()` that changed it | no | unchanged |
-| Night-strategy evidence (`night_validation`, in the v4 model file) | right after the replay (`_v4_store.save`) | no | also covered by the v4 flush |
-| v4 fit attempt stamp (`fit_attempt_at`, in the v4 model file, Issue #1722) | before each fit or replay starts (`_v4_persist_attempt`) | no: a restart, even one during a fit, seeds the 6 h retry throttle from it | unchanged |
+| Night-strategy evidence (`night_validation`, in the v4 model file) | right after the replay (`V4Live.store.save`) | no | also covered by the v4 flush |
+| v4 fit attempt stamp (`fit_attempt_at`, in the v4 model file, Issue #1722) | before each fit or replay starts (`V4Live._persist_attempt`) | no: a restart, even one during a fit, seeds the 6 h retry throttle from it | unchanged |
 | v4 backtest file | never by the integration (written by `tools/predict_backtest.py --publish`) | no (read-only) | unchanged |
 | Per-zone investigation reports (#1415) | right after each report is stored | no | unchanged |
 | Operation-timeline latch | not persisted on either path (rebuilt from the live plan each cycle) | no data to lose | unchanged |

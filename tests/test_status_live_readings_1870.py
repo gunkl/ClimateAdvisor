@@ -23,6 +23,7 @@ import pytest
 from custom_components.climate_advisor.api import ClimateAdvisorStatusView, live_readings_view
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 from custom_components.climate_advisor.engine_inputs import TouAvWindow
+from custom_components.climate_advisor.v4_live import V4Live
 from tests.test_api import _make_classification, _make_view_request
 
 NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
@@ -59,11 +60,10 @@ def _coordinator(states: dict, unit: str = "fahrenheit", forecast: list | None =
     coord.current_classification = _make_classification()
     coord._compute_contact_details.return_value = []
     coord.sensor_health.companion_in_use = None
-    coord._v4_store = None
+    coord.v4 = V4Live(coord)
     coord._hourly_forecast_temps = forecast or []
     coord._companion_temp_sensors = lambda: ()
     coord._read_chart_indoor_sensors = types.MethodType(ClimateAdvisorCoordinator._read_chart_indoor_sensors, coord)
-    coord.v4_indoor_sensors_meta = types.MethodType(ClimateAdvisorCoordinator.v4_indoor_sensors_meta, coord)
     ae = MagicMock()
     ae._active_tou_av_window.return_value = TouAvWindow()
     ae._manual_override_active = False
@@ -166,7 +166,7 @@ class TestNeverRaises:
     def test_failed_forecast_read_is_null(self, now):
         coord = MagicMock()
         coord._read_chart_indoor_sensors.return_value = {CLIMATE: 70.0}
-        coord.v4_indoor_sensors_meta.return_value = [{"id": CLIMATE}]
+        coord.v4.sensors_meta.return_value = [{"id": CLIMATE}]
         coord._hourly_forecast_temps = [object()]  # not a forecast entry: the parser raises
         out = live_readings_view(coord, "fahrenheit")
         assert out["weather_service_now"] is None

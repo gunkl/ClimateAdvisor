@@ -158,22 +158,23 @@ class TestChartCaLine:
         assert v4["past"]["_ca"]["4h"][0]["temp"] == 70.2 and v4["future"]["_ca"][0]["temp"] == 70.0
 
     def test_the_chart_path_computes_the_swaps_from_the_zone_config(self, tmp_path, monkeypatch):
+        from custom_components.climate_advisor.v4_live import V4Live  # noqa: PLC0415
         from tests.test_chart_v4_r2 import _get_coordinator_class  # noqa: PLC0415
 
         cls = _get_coordinator_class()
         coord = types.SimpleNamespace(
-            _v4_store=types.SimpleNamespace(v4_model={"primary": "_ca", "sensors": ["_ca"], "confidence": "ok"}),
-            _v4_archive=_ca_archive(tmp_path),
-            _v4_last_future=_ca_future(),
             _entry_id="zone1",
             hass=types.SimpleNamespace(config=types.SimpleNamespace(config_dir=str(tmp_path))),
             config={"sleep_indoor_temp_entity": BED, "sleep_time": "22:30", "wake_time": "07:00"},
             engine_running=lambda _e: True,
-            v4_model_summary=lambda: CA_ONLY_MODEL,
         )
         coord._chart_ca_swaps = types.MethodType(cls._chart_ca_swaps, coord)
-        out = cls.v4_chart_series(
-            coord,
+        v4 = V4Live(coord)
+        v4.store = types.SimpleNamespace(v4_model={"primary": "_ca", "sensors": ["_ca"], "confidence": "ok"})
+        v4.archive = _ca_archive(tmp_path)
+        v4.last_future = _ca_future()
+        monkeypatch.setattr(v4, "model_summary", lambda: CA_ONLY_MODEL)
+        out = v4.chart_series(
             now=NOW,
             start=(NOW - timedelta(hours=24)).timestamp(),
             end=NOW.timestamp(),
@@ -242,14 +243,14 @@ class TestArchiveCaOnly:
         from tests.test_v4_shadow_wiring import _build, _cycle, _fake_model_dict, _seed_cycle_inputs  # noqa: PLC0415
 
         coord, _hass, scheduler = _build()
-        coord._v4_store.v4_model = _fake_model_dict(coord, primary="_ca", sensors=["_ca"])
+        coord.v4.store.v4_model = _fake_model_dict(coord, primary="_ca", sensors=["_ca"])
         _seed_cycle_inputs(coord, scheduler)
         _cycle(coord, scheduler)
-        assert fake.predict_calls and coord._v4_last_cycle["predicted"] is True
+        assert fake.predict_calls and coord.v4._last_cycle["predicted"] is True
         # the seeded forecast reaches about 60 h: 1/4/12/24 h and, since Issue #1483, 48 h (not 72 h / 5 d)
-        assert coord._v4_last_cycle["archived"] == 5
-        assert coord._v4_archive.slot_count() == {"_ca": 5}
-        assert coord._v4_last_future["predictions"]["_ca"]
+        assert coord.v4._last_cycle["archived"] == 5
+        assert coord.v4.archive.slot_count() == {"_ca": 5}
+        assert coord.v4.last_future["predictions"]["_ca"]
 
 
 # --------------------------------------------------------------------------------- 3. + 5. the accuracy endpoint
@@ -307,23 +308,22 @@ class TestAccuracyEachEngineOnItsOwn:
         assert ids == ["_ca"]
 
     def test_the_coordinator_does_not_list_ca_twice_for_a_ca_only_model(self, tmp_path):
-        from tests.test_chart_v4_r2 import _get_coordinator_class  # noqa: PLC0415
+        from custom_components.climate_advisor.v4_live import V4Live  # noqa: PLC0415
 
-        cls = _get_coordinator_class()
         coord = types.SimpleNamespace(
-            _v4_store=types.SimpleNamespace(v4_model={"primary": "_ca", "sensors": ["_ca"]}),
             _read_chart_indoor_sensors=lambda: [HALL],
-            v4_indoor_sensors_meta=lambda ids: [{"id": i, "name": i, "role": "room sensor"} for i in ids],
             config={},
             _entry_id="zone1",
             hass=types.SimpleNamespace(config=types.SimpleNamespace(config_dir=str(tmp_path))),
             _chart_log=types.SimpleNamespace(raw_entries=lambda: []),
-            _v4_archive=None,
-            v4_model_summary=lambda: {},
             primary_engine_id=lambda: "v4",
             shadow_engine_id=lambda: "none",
         )
-        meta = cls.v4_accuracy_inputs(coord)["sensors_meta"]
+        v4 = V4Live(coord)
+        v4.store = types.SimpleNamespace(v4_model={"primary": "_ca", "sensors": ["_ca"]})
+        v4.sensors_meta = lambda ids: [{"id": i, "name": i, "role": "room sensor"} for i in ids]
+        v4.model_summary = lambda: {}
+        meta = v4.accuracy_inputs()["sensors_meta"]
         assert [m["id"] for m in meta] == ["_ca", HALL]
 
 

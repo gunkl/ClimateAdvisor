@@ -327,7 +327,7 @@ def _coordinator(*, gate: bool = True, validation=True, snap_now: datetime = NOW
     c._timeline_night = None
     c._timeline_night_failed_logged = False
     model = make_model()
-    c._v4_store = SimpleNamespace(
+    c.v4.store = SimpleNamespace(
         v4_model=p4.to_dict(model),
         night_validation=nr.validation_record(
             {
@@ -343,7 +343,7 @@ def _coordinator(*, gate: bool = True, validation=True, snap_now: datetime = NOW
         v4_mass_f=67.0,
     )
     steps = p4.grid_steps(snap_now, 96)
-    c._v4_last_future = {
+    c.v4.last_future = {
         "predictions": {
             HALL: [(t, 67.0) for t in steps],
             BED: [(t, 66.8) for t in steps],
@@ -411,7 +411,7 @@ def test_no_night_plan_in_the_daytime_or_without_a_model() -> None:
     assert c._timeline_night["strategy"] is None and c._timeline_night["reason"] == "no_night_in_view"
     assert not [s for s in c._timeline_latch.timeline.steps if s.kind == StepKind.NIGHT_STRATEGY]
     c, snap = _coordinator(gate=True)
-    c._v4_store.v4_model = None
+    c.v4.store.v4_model = None
     c._timeline_night_apply(snap, True)
     assert c._timeline_night["strategy"] is None and c._timeline_night["reason"] == "no_model"
 
@@ -427,7 +427,7 @@ def test_a_missing_validation_offers_no_fan_option_and_no_figures_confidence() -
 
 def test_the_planning_failure_never_costs_the_timeline() -> None:
     c, snap = _coordinator(gate=True)
-    c._v4_last_future = {"corrected": "not a list", "predictions": 3}
+    c.v4.last_future = {"corrected": "not a list", "predictions": 3}
     n_before = len(c._timeline_latch.timeline.steps)
     c._timeline_night_apply(snap, True)  # swallowed, logged
     assert len(c._timeline_latch.timeline.steps) == n_before

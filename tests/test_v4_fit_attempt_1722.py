@@ -39,15 +39,15 @@ def _file(coord) -> V4ModelStore:
 
 def _restart(coord, scheduler) -> None:
     """What a restart does to the fit throttle: memory gone, the files read back."""
-    coord._v4_last_fit_attempt = None
-    coord._v4_store.fit_attempt_at = None
+    coord.v4._last_fit_attempt = None
+    coord.v4.store.fit_attempt_at = None
 
     async def _read() -> None:
-        await coord._executor_job(coord._v4_store.load)
+        await coord._executor_job(coord.v4.store.load)
 
     with scheduler.installed():
         run_coro(_read())
-        coord._v4_restore_attempt_throttle()
+        coord.v4._restore_attempt_throttle()
 
 
 def _write_stamp(coord, stamp: Any) -> None:
@@ -74,7 +74,7 @@ def test_fit_attempt_stamp_is_on_disk_before_the_fit_runs(fake: FakePredictor, m
 
     monkeypatch.setattr(v4_shadow, "run_fit", spy)
     with scheduler.installed():
-        assert coord._v4_start_fit("nightly") is True
+        assert coord.v4.start_fit("nightly") is True
         scheduler.advance_by(0)
         expected = scheduler.now().isoformat()
     assert seen["on_disk"] is not None, "the attempt stamp was not saved before the fit started"
@@ -85,7 +85,7 @@ def test_night_replay_stamp_is_on_disk_before_the_replay_runs(
     fake: FakePredictor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     coord, _hass, scheduler = _build()
-    coord._v4_store.v4_model = _fake_model_dict(coord)
+    coord.v4.store.v4_model = _fake_model_dict(coord)
     _seed_cycle_inputs(coord, scheduler)
     seen: dict[str, Any] = {}
 
@@ -95,7 +95,7 @@ def test_night_replay_stamp_is_on_disk_before_the_replay_runs(
 
     monkeypatch.setattr(night_replay, "run_nightly", spy)
     with scheduler.installed():
-        assert coord._v4_start_night_replay("night_replay") is True
+        assert coord.v4._start_night_replay("night_replay") is True
         scheduler.advance_by(0)
     assert seen["on_disk"] is not None, "the attempt stamp was not saved before the replay started"
 
@@ -119,7 +119,7 @@ def test_restart_within_the_retry_interval_does_not_refit(
     _write_stamp(coord, (scheduler.now() - timedelta(hours=1)).isoformat())
     caplog.set_level(logging.INFO)
     _restart(coord, scheduler)
-    assert coord._v4_last_fit_attempt is not None
+    assert coord.v4._last_fit_attempt is not None
     _cycle(coord, scheduler, drain=True)  # no model: the "first" fit would start here without the throttle
     assert fake.fit_calls == [], "a restart one hour after an attempt must not refit"
     msgs = [r.getMessage() for r in caplog.records if r.levelno == logging.INFO]
@@ -131,11 +131,11 @@ def test_async_restore_state_seeds_the_throttle(fake: FakePredictor, caplog: pyt
     coord, _hass, scheduler = _build()
     _seed_cycle_inputs(coord, scheduler)
     _write_stamp(coord, (scheduler.now() - timedelta(hours=1)).isoformat())
-    coord._v4_last_fit_attempt = None
+    coord.v4._last_fit_attempt = None
     caplog.set_level(logging.INFO)
     with scheduler.installed():
         run_coro(coord.async_restore_state())
-    assert coord._v4_last_fit_attempt is not None
+    assert coord.v4._last_fit_attempt is not None
     assert any("v4 fit retry throttled after restart" in r.getMessage() for r in caplog.records)
     _cycle(coord, scheduler, drain=True)
     assert fake.fit_calls == []
@@ -147,7 +147,7 @@ def test_restart_after_the_retry_interval_refits(fake: FakePredictor) -> None:
     _write_stamp(coord, (scheduler.now() - timedelta(seconds=V4_FIT_RETRY_MIN_INTERVAL_S + 60)).isoformat())
     _restart(coord, scheduler)
     _cycle(coord, scheduler, drain=True)
-    assert len(fake.fit_calls) == 1 and coord._v4_store.v4_model is not None
+    assert len(fake.fit_calls) == 1 and coord.v4.store.v4_model is not None
 
 
 def test_throttle_ends_when_the_remaining_time_has_passed(fake: FakePredictor) -> None:
@@ -157,7 +157,7 @@ def test_throttle_ends_when_the_remaining_time_has_passed(fake: FakePredictor) -
     _restart(coord, scheduler)
     _cycle(coord, scheduler, drain=True)
     assert fake.fit_calls == []
-    coord._v4_last_fit_attempt -= 2 * 3600  # 7 h since the attempt now
+    coord.v4._last_fit_attempt -= 2 * 3600  # 7 h since the attempt now
     _cycle(coord, scheduler, drain=True)
     assert len(fake.fit_calls) == 1
 
@@ -171,9 +171,9 @@ def test_restart_throttles_the_night_replay_too(fake: FakePredictor, monkeypatch
     store.fit_attempt_at = (scheduler.now() - timedelta(minutes=30)).isoformat()
     assert store.save() is True
     _restart(coord, scheduler)
-    assert coord._v4_store.v4_model is not None and coord._v4_store.night_validation is None
+    assert coord.v4.store.v4_model is not None and coord.v4.store.night_validation is None
     _cycle(coord, scheduler, drain=True)  # a model without a night record: replay due, but throttled
-    assert coord._v4_night_replay_running is False
+    assert coord.v4._night_replay_running is False
 
 
 @pytest.mark.parametrize(
@@ -194,7 +194,7 @@ def test_garbage_stamp_is_ignored(fake: FakePredictor, stamp: Any) -> None:
     store.fit_attempt_at = stamp if isinstance(stamp, str) else None
     store.save()
     _restart(coord, scheduler)
-    assert coord._v4_last_fit_attempt is None
+    assert coord.v4._last_fit_attempt is None
     _cycle(coord, scheduler, drain=True)
     assert len(fake.fit_calls) == 1  # unthrottled: the first fit runs
 
@@ -211,7 +211,7 @@ def test_future_dated_stamp_is_ignored(fake: FakePredictor) -> None:
     _seed_cycle_inputs(coord, scheduler)
     _write_stamp(coord, (scheduler.now() + timedelta(hours=2)).isoformat())
     _restart(coord, scheduler)
-    assert coord._v4_last_fit_attempt is None
+    assert coord.v4._last_fit_attempt is None
     _cycle(coord, scheduler, drain=True)
     assert len(fake.fit_calls) == 1
 
@@ -226,12 +226,12 @@ def test_restart_during_a_fit_still_throttles(fake: FakePredictor) -> None:
     coord, _hass, scheduler = _build()
     _seed_cycle_inputs(coord, scheduler)
     with scheduler.installed():
-        coord._v4_stamp_attempt()  # what _v4_start_fit does ...
-        run_coro(coord._v4_persist_attempt())  # ... and the task's first step: the stamp reaches the file, no work yet
+        coord.v4._stamp_attempt()  # what start_fit does ...
+        run_coro(coord.v4._persist_attempt())  # ... and the task's first step: the stamp reaches the file, no work yet
     on_disk = _file(coord)
     assert on_disk.fit_attempt_at is not None and on_disk.last_fit is None and on_disk.v4_model is None
     _restart(coord, scheduler)
-    assert coord._v4_last_fit_attempt is not None
+    assert coord.v4._last_fit_attempt is not None
     _cycle(coord, scheduler, drain=True)
     assert fake.fit_calls == [], "a restart during a fit must not start another at once"
 
@@ -244,15 +244,15 @@ def test_restart_during_a_fit_still_throttles(fake: FakePredictor) -> None:
 def test_nightly_fit_ignores_the_throttle(fake: FakePredictor) -> None:
     coord, _hass, scheduler = _build()
     _seed_cycle_inputs(coord, scheduler)
-    coord._v4_store.v4_model = _fake_model_dict(coord)
+    coord.v4.store.v4_model = _fake_model_dict(coord)
     _write_stamp(coord, (scheduler.now() - timedelta(minutes=5)).isoformat())
     _restart(coord, scheduler)
-    assert coord._v4_last_fit_attempt is not None  # throttled for the cycle's first/retry path ...
+    assert coord.v4._last_fit_attempt is not None  # throttled for the cycle's first/retry path ...
     with scheduler.installed():
-        run_coro(coord._v4_nightly_fit())  # ... but the 03:15 timer does not consult it
+        run_coro(coord.v4._nightly_fit())  # ... but the 03:15 timer does not consult it
         scheduler.advance_by(0)
     assert len(fake.fit_calls) == 1
-    assert coord._v4_last_fit["reason"] == "nightly"
+    assert coord.v4._last_fit["reason"] == "nightly"
 
 
 # ---------------------------------------------------------------------------

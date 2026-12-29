@@ -103,7 +103,7 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> FakePredictor:
 def _cycle(coord, scheduler, *, drain: bool = False) -> None:
     """Run the hook once. Draining the scheduler is opt-in: it would also run the harness's queued full refreshes."""
     with scheduler.installed():
-        run_coro(coord._v4_shadow_cycle())
+        run_coro(coord.v4.shadow_cycle())
         if drain:
             scheduler.advance_by(0)
 
@@ -126,7 +126,9 @@ def test_nightly_fit_registered_at_0315_and_gone_after_unload(fake: FakePredicto
     coord, entry = zone["coordinator"], zone["entry"]
 
     def nightly():
-        return [e for e in scheduler.live_callbacks() if "_v4_nightly_fit" in getattr(e.callback, "__qualname__", "")]
+        return [
+            e for e in scheduler.live_callbacks() if "V4Live._nightly_fit" in getattr(e.callback, "__qualname__", "")
+        ]
 
     # the daily job is armed for the next 03:15 local
     # (03:15 plus this zone's stable offset of up to 30 minutes - zones must not all fit at 03:15:00)
@@ -143,7 +145,7 @@ def test_nightly_fit_registered_at_0315_and_gone_after_unload(fake: FakePredicto
     leftover = [getattr(e.callback, "__qualname__", repr(e.callback)) for e in scheduler.live_callbacks()]
     assert leftover == [], f"timers still live after unload: {leftover}"
     assert nightly() == []
-    assert coord._v4_fit_running is False
+    assert coord.v4.fit_running is False
 
 
 def test_nightly_timer_fits_and_persists_model(fake: FakePredictor, caplog: pytest.LogCaptureFixture) -> None:
@@ -156,7 +158,7 @@ def test_nightly_timer_fits_and_persists_model(fake: FakePredictor, caplog: pyte
     assert len(fake.fit_calls) >= 1
     call = fake.fit_calls[0]
     assert call["primary"] == coord.config["climate_entity"] and call["samples"] >= 1
-    stored = coord._v4_store.v4_model
+    stored = coord.v4.store.v4_model
     assert stored is not None and stored["confidence"] == "ok"
     assert any("v4 fit (nightly)" in r.getMessage() and "confidence=ok" in r.getMessage() for r in caplog.records)
     # persisted in the model file (not the learning file)
@@ -173,7 +175,7 @@ def test_fit_inputs_are_chart_rows_and_forecast_archive_snapshots(fake: FakePred
     snap = {"i": "2026-01-01T00:05+00:00", "s": "weather.home", "h0": "2026-01-01T00:00+00:00", "t": [50.0, None, 52.5]}
     coord._forecast_archive.get_snapshots_raw = lambda s, e: seen.append((s, e)) or [snap]  # type: ignore[method-assign]
     with scheduler.installed():
-        assert coord._v4_start_fit("nightly") is True
+        assert coord.v4.start_fit("nightly") is True
         scheduler.advance_by(0)
     assert seen, "the forecast archive was not asked for snapshots"
     assert fake.sample_calls[0]["entries"] >= 1
@@ -189,10 +191,10 @@ def test_first_fit_waits_for_startup_coalescing_then_runs_once(fake: FakePredict
     _seed_cycle_inputs(coord, scheduler)
     assert coord._startup_coalesce_active is True
     _cycle(coord, scheduler)
-    assert fake.fit_calls == [] and coord._v4_fit_running is False
+    assert fake.fit_calls == [] and coord.v4.fit_running is False
     coord._startup_coalesce_active = False
     _cycle(coord, scheduler, drain=True)
-    assert len(fake.fit_calls) == 1 and coord._v4_store.v4_model is not None
+    assert len(fake.fit_calls) == 1 and coord.v4.store.v4_model is not None
     _cycle(coord, scheduler)  # a model exists now: no second first-fit
     assert len(fake.fit_calls) == 1
 
@@ -202,14 +204,14 @@ def test_failed_first_fit_retries_only_after_the_back_off(fake: FakePredictor) -
     _seed_cycle_inputs(coord, scheduler)
     fake.fail_fit = True
     _cycle(coord, scheduler, drain=True)
-    assert len(fake.fit_calls) == 1 and coord._v4_store.v4_model is None
-    assert coord._v4_last_fit["ok"] is False
+    assert len(fake.fit_calls) == 1 and coord.v4.store.v4_model is None
+    assert coord.v4._last_fit["ok"] is False
     _cycle(coord, scheduler, drain=True)  # immediately again: backed off
     assert len(fake.fit_calls) == 1
-    coord._v4_last_fit_attempt -= 7 * 3600
+    coord.v4._last_fit_attempt -= 7 * 3600
     fake.fail_fit = False
     _cycle(coord, scheduler, drain=True)
-    assert len(fake.fit_calls) == 2 and coord._v4_store.v4_model is not None
+    assert len(fake.fit_calls) == 2 and coord.v4.store.v4_model is not None
 
 
 def test_failed_first_fit_is_persisted_at_once(fake: FakePredictor) -> None:
@@ -222,27 +224,27 @@ def test_failed_first_fit_is_persisted_at_once(fake: FakePredictor) -> None:
     reloaded.load()
     assert reloaded.v4_model is None
     assert reloaded.last_fit_error == "fit failed; see the log" and reloaded.last_fit["ok"] is False
-    assert coord._v4_store.dirty is False
+    assert coord.v4.store.dirty is False
 
 
 def test_confidence_none_model_is_retried_like_no_model(fake: FakePredictor) -> None:
     """A fit on too little history stores a "none" model; it is refitted within 6 h, not only at 03:15."""
     coord, fake_hass, scheduler = _build(coalesced=False)
-    coord._v4_store.v4_model = _fake_model_dict(coord, confidence="none")
+    coord.v4.store.v4_model = _fake_model_dict(coord, confidence="none")
     _seed_cycle_inputs(coord, scheduler)
     _cycle(coord, scheduler, drain=True)  # startup coalescing: never during it
     assert fake.fit_calls == []
     coord._startup_coalesce_active = False
     fake.confidence = "none"
     _cycle(coord, scheduler, drain=True)  # first cycle after coalescing: retried at once
-    assert len(fake.fit_calls) == 1 and coord._v4_last_fit["reason"] == "retry"
+    assert len(fake.fit_calls) == 1 and coord.v4._last_fit["reason"] == "retry"
     _cycle(coord, scheduler, drain=True)  # still "none", but backed off
     assert len(fake.fit_calls) == 1
-    coord._v4_last_fit_attempt -= 7 * 3600
+    coord.v4._last_fit_attempt -= 7 * 3600
     fake.confidence = "ok"
     _cycle(coord, scheduler, drain=True)
-    assert len(fake.fit_calls) == 2 and coord._v4_store.v4_model["confidence"] == "ok"
-    coord._v4_last_fit_attempt -= 7 * 3600
+    assert len(fake.fit_calls) == 2 and coord.v4.store.v4_model["confidence"] == "ok"
+    coord.v4._last_fit_attempt -= 7 * 3600
     _cycle(coord, scheduler, drain=True)  # a usable model: only the nightly timer refits it
     assert len(fake.fit_calls) == 2
 
@@ -251,13 +253,13 @@ def test_failed_nightly_fit_keeps_the_previous_model(fake: FakePredictor, caplog
     coord, fake_hass, scheduler = _build()
     _seed_cycle_inputs(coord, scheduler)
     previous = _fake_model_dict(coord, fitted_at="2026-01-14T03:15:00+00:00")
-    coord._v4_store.v4_model = dict(previous)
+    coord.v4.store.v4_model = dict(previous)
     fake.fail_fit = True
     with scheduler.installed():
-        assert coord._v4_start_fit("nightly")
+        assert coord.v4.start_fit("nightly")
         scheduler.advance_by(0)
-    assert coord._v4_store.v4_model == previous
-    assert coord._v4_fit_running is False  # the next night can try again
+    assert coord.v4.store.v4_model == previous
+    assert coord.v4.fit_running is False  # the next night can try again
     assert any("keeping the previous model" in r.getMessage() for r in caplog.records)
 
 
@@ -265,16 +267,16 @@ def test_a_fit_never_overlaps_another(fake: FakePredictor) -> None:
     coord, fake_hass, scheduler = _build()
     _seed_cycle_inputs(coord, scheduler)
     with scheduler.installed():
-        assert coord._v4_start_fit("first") is True
-        assert coord._v4_fit_running is True
+        assert coord.v4.start_fit("first") is True
+        assert coord.v4.fit_running is True
         # the nightly timer firing, a cycle's first-fit check and a manual call all find the fit running
-        assert coord._v4_start_fit("nightly") is False
-        run_coro(coord._v4_nightly_fit())
+        assert coord.v4.start_fit("nightly") is False
+        run_coro(coord.v4._nightly_fit())
         scheduler.advance_by(0)
     assert len(fake.fit_calls) == 1
-    assert coord._v4_fit_running is False
+    assert coord.v4.fit_running is False
     with scheduler.installed():
-        assert coord._v4_start_fit("nightly") is True  # free again afterwards
+        assert coord.v4.start_fit("nightly") is True  # free again afterwards
         scheduler.advance_by(0)
     assert len(fake.fit_calls) == 2
 
@@ -287,12 +289,12 @@ def test_unload_while_a_fit_is_pending_drops_its_result(fake: FakePredictor) -> 
     coord, entry = zone["coordinator"], zone["entry"]
     coord.config_entry = None  # the harness entry stub has no task API; _spawn falls back to hass.async_create_task
     with scheduler.installed():
-        assert coord._v4_start_fit("nightly") is True
+        assert coord.v4.start_fit("nightly") is True
         run_coro(async_unload_entry_like_ha(fake_hass, entry))
         scheduler.advance_by(0)  # the queued fit task now runs on the dead instance
-    assert coord._v4_store.v4_model is None, "a fit finishing after unload must not store its model"
-    assert coord._v4_fit_running is False
-    assert coord._v4_start_fit("nightly") is False  # a shut-down instance never starts one
+    assert coord.v4.store.v4_model is None, "a fit finishing after unload must not store its model"
+    assert coord.v4.fit_running is False
+    assert coord.v4.start_fit("nightly") is False  # a shut-down instance never starts one
 
 
 def test_missing_engine_disables_the_shadow_quietly(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -300,11 +302,11 @@ def test_missing_engine_disables_the_shadow_quietly(monkeypatch: pytest.MonkeyPa
     coord, fake_hass, scheduler = _build()
     _seed_cycle_inputs(coord, scheduler)
     _cycle(coord, scheduler)  # no model, no engine: nothing happens, nothing raises
-    assert coord._v4_store.v4_model is None and coord._v4_fit_running is False
-    coord._v4_store.v4_model = _fake_model_dict(coord)
+    assert coord.v4.store.v4_model is None and coord.v4.fit_running is False
+    coord.v4.store.v4_model = _fake_model_dict(coord)
     _cycle(coord, scheduler)  # a stored model but no engine: logged once, cycle unaffected
-    assert coord._v4_archive.data == {}
-    summary = coord.v4_model_summary()
+    assert coord.v4.archive.data == {}
+    summary = coord.v4.model_summary()
     assert summary["engine_available"] is False and summary["has_model"] is True
 
 
@@ -315,7 +317,7 @@ def test_missing_engine_disables_the_shadow_quietly(monkeypatch: pytest.MonkeyPa
 
 def test_cycle_predicts_to_the_forecast_end_and_archives_first_write_wins(fake: FakePredictor) -> None:
     coord, fake_hass, scheduler = _build()
-    coord._v4_store.v4_model = _fake_model_dict(coord)
+    coord.v4.store.v4_model = _fake_model_dict(coord)
     _seed_cycle_inputs(coord, scheduler)
     _cycle(coord, scheduler)
 
@@ -333,17 +335,17 @@ def test_cycle_predicts_to_the_forecast_end_and_archives_first_write_wins(fake: 
     assert all(not i.windows_open and not i.fan_running for i in call["inputs"])
 
     climate = coord.config["climate_entity"]
-    assert set(coord._v4_archive.data) == {climate, "_ca"}
+    assert set(coord.v4.archive.data) == {climate, "_ca"}
     slot = slot_key(scheduler.now() + timedelta(hours=4))
-    first_4h = coord._v4_archive.data[climate][slot]["4h"]
-    assert set(coord._v4_archive.data[climate][slot]) == {"4h"}
+    first_4h = coord.v4.archive.data[climate][slot]["4h"]
+    assert set(coord.v4.archive.data[climate][slot]) == {"4h"}
 
     # a later cycle that predicts something else for the same slot/lead does not overwrite
     _tick(scheduler, 1800)
     _seed_cycle_inputs(coord, scheduler, indoor=75.0)
     _cycle(coord, scheduler)
-    assert coord._v4_archive.data[climate][slot]["4h"] == first_4h
-    assert coord._v4_last_cycle["predicted"] is True and coord._v4_last_cycle["archived"] > 0
+    assert coord.v4.archive.data[climate][slot]["4h"] == first_4h
+    assert coord.v4._last_cycle["predicted"] is True and coord.v4._last_cycle["archived"] > 0
 
 
 def _expected_outdoor(now: datetime, ts: datetime) -> float:
@@ -358,7 +360,7 @@ def _expected_outdoor(now: datetime, ts: datetime) -> float:
 
 def test_live_setpoints_are_both_band_edges_like_the_backtest(fake: FakePredictor) -> None:
     coord, fake_hass, scheduler = _build()
-    coord._v4_store.v4_model = _fake_model_dict(coord)
+    coord.v4.store.v4_model = _fake_model_dict(coord)
     _seed_cycle_inputs(coord, scheduler)
     # a cold day: classification says heat -> heat setpoint = band floor, no cool setpoint
     from custom_components.climate_advisor import coordinator as coord_mod
@@ -382,7 +384,7 @@ def test_live_setpoints_are_both_band_edges_like_the_backtest(fake: FakePredicto
 
 def test_hidden_node_is_stepped_and_reseeded_after_a_long_gap(fake: FakePredictor) -> None:
     coord, fake_hass, scheduler = _build()
-    state = coord._v4_store
+    state = coord.v4.store
     state.v4_model = _fake_model_dict(coord)
     _seed_cycle_inputs(coord, scheduler)
     _cycle(coord, scheduler)
@@ -405,21 +407,21 @@ def test_hidden_node_is_stepped_and_reseeded_after_a_long_gap(fake: FakePredicto
 
 def test_confidence_none_predicts_nothing_and_archives_nothing(fake: FakePredictor) -> None:
     coord, fake_hass, scheduler = _build()
-    coord._v4_store.v4_model = _fake_model_dict(coord, confidence="none")
+    coord.v4.store.v4_model = _fake_model_dict(coord, confidence="none")
     _seed_cycle_inputs(coord, scheduler)
     _cycle(coord, scheduler)
-    assert coord._v4_archive.data == {} and coord._v4_last_cycle["predicted"] is False
+    assert coord.v4.archive.data == {} and coord.v4._last_cycle["predicted"] is False
 
 
 def test_cycle_keeps_the_future_lines_for_the_status_chart(fake: FakePredictor) -> None:
     """Issue #1230 R2: the newest lines (to the forecast's end since #1483), corrected outdoor forecast and no-plan
     baseline are kept (display)."""
     coord, fake_hass, scheduler = _build()
-    coord._v4_store.v4_model = _fake_model_dict(coord)
+    coord.v4.store.v4_model = _fake_model_dict(coord)
     _seed_cycle_inputs(coord, scheduler)
-    assert coord._v4_last_future is None
+    assert coord.v4.last_future is None
     _cycle(coord, scheduler)
-    future = coord._v4_last_future
+    future = coord.v4.last_future
     assert future is not None and future["at"] == scheduler.now().isoformat()
     climate = coord.config["climate_entity"]
     n = _steps_to_forecast_end(scheduler.now())
@@ -437,12 +439,12 @@ def test_cycle_keeps_the_future_lines_for_the_status_chart(fake: FakePredictor) 
     _seed_cycle_inputs(coord, scheduler)
     coord._hourly_forecast_temps = []
     _cycle(coord, scheduler)
-    assert coord._v4_last_future is None
+    assert coord.v4.last_future is None
 
 
 def test_cycle_error_is_swallowed_and_warned_once(fake: FakePredictor, caplog: pytest.LogCaptureFixture) -> None:
     coord, fake_hass, scheduler = _build()
-    coord._v4_store.v4_model = _fake_model_dict(coord)
+    coord.v4.store.v4_model = _fake_model_dict(coord)
     _seed_cycle_inputs(coord, scheduler)
     fake.fail_predict = True
     caplog.set_level(logging.DEBUG)
@@ -450,12 +452,12 @@ def test_cycle_error_is_swallowed_and_warned_once(fake: FakePredictor, caplog: p
     _cycle(coord, scheduler)
     warns = [r for r in caplog.records if r.levelno == logging.WARNING and "v4 shadow cycle failed" in r.getMessage()]
     assert len(warns) == 1, "a repeating failure must not spam WARNINGs"
-    assert coord._v4_archive.data == {}
+    assert coord.v4.archive.data == {}
 
 
 def test_cycle_without_this_cycles_chart_row_is_skipped(fake: FakePredictor) -> None:
     coord, fake_hass, scheduler = _build()
-    coord._v4_store.v4_model = _fake_model_dict(coord)
+    coord.v4.store.v4_model = _fake_model_dict(coord)
     _cycle(coord, scheduler)  # no chart row at all
     assert fake.predict_calls == []
     coord._hourly_forecast_temps = _hourly(scheduler.now())
@@ -475,8 +477,8 @@ def test_archive_file_write_is_throttled_and_flushed_on_shutdown(fake: FakePredi
     fake_hass.states.set(
         "climate.zone_a", FakeState(state="heat", attributes={"current_temperature": 70, "temperature": 68})
     )
-    coord._v4_store.v4_model = _fake_model_dict(coord, primary="climate.zone_a", sensors=["climate.zone_a"])
-    path = coord._v4_archive._path
+    coord.v4.store.v4_model = _fake_model_dict(coord, primary="climate.zone_a", sensors=["climate.zone_a"])
+    path = coord.v4.archive._path
     _seed_cycle_inputs(coord, scheduler)
     _cycle(coord, scheduler)
     assert path.exists(), "the first dirty archive is written"
@@ -484,11 +486,11 @@ def test_archive_file_write_is_throttled_and_flushed_on_shutdown(fake: FakePredi
     _tick(scheduler, 1800)
     _seed_cycle_inputs(coord, scheduler, indoor=71.0)
     _cycle(coord, scheduler)
-    assert coord._v4_archive.dirty is True, "within the hour the file is not rewritten"
+    assert coord.v4.archive.dirty is True, "within the hour the file is not rewritten"
     assert path.stat().st_mtime_ns == first_mtime
     with scheduler.installed():
         run_coro(async_unload_entry_like_ha(fake_hass, entry))
-    assert coord._v4_archive.dirty is False, "unload flushes what changed"
+    assert coord.v4.archive.dirty is False, "unload flushes what changed"
     on_disk = json.loads(path.read_text())
     assert set(on_disk["sensors"]) == {"climate.zone_a"}  # "_ca" is derived from the primary line
 
@@ -519,11 +521,11 @@ def test_a_full_cycle_gives_the_same_v3_results_with_and_without_v4(monkeypatch:
             fake = install(monkeypatch, FakePredictor(fail_predict=(mode == "failing")))
         coord, fake_hass, scheduler = _build()
         if mode != "absent":
-            coord._v4_store.v4_model = _fake_model_dict(coord)
+            coord.v4.store.v4_model = _fake_model_dict(coord)
         outcomes.append((mode, _full_cycle(coord, fake_hass, scheduler)))
         if mode == "working":
             assert fake.predict_calls, "v4 did not run in the working case: this comparison would prove nothing"
-            assert coord._v4_archive.data, "v4 archived nothing in the working case"
+            assert coord.v4.archive.data, "v4 archived nothing in the working case"
     baseline = outcomes[0][1]
     for mode, got in outcomes[1:]:
         assert got == baseline, f"v3 results changed when v4 was {mode}"
@@ -626,24 +628,24 @@ def test_missing_or_corrupt_model_file_means_no_model(tmp_path: Path, content: s
 def test_corrupt_model_file_at_restore_triggers_a_first_fit(fake: FakePredictor) -> None:
     coord, fake_hass, scheduler = _build()
     _seed_cycle_inputs(coord, scheduler)
-    coord._v4_store._path.write_text("garbage", encoding="utf-8")
+    coord.v4.store._path.write_text("garbage", encoding="utf-8")
     with scheduler.installed():
         run_coro(coord.async_restore_state())
-    assert coord._v4_store.v4_model is None
+    assert coord.v4.store.v4_model is None
     coord._chart_log.append(hvac="idle", fan=False, indoor=70.0, outdoor=41.0, ts=scheduler.now().isoformat())
     _cycle(coord, scheduler, drain=True)
-    assert len(fake.fit_calls) == 1 and coord._v4_store.v4_model is not None
+    assert len(fake.fit_calls) == 1 and coord.v4.store.v4_model is not None
 
 
 def test_restart_restores_the_model_and_hidden_node_without_refitting(fake: FakePredictor) -> None:
     coord, fake_hass, scheduler = _build()
     _seed_cycle_inputs(coord, scheduler)
-    coord._v4_store.v4_model = _fake_model_dict(coord)
+    coord.v4.store.v4_model = _fake_model_dict(coord)
     _cycle(coord, scheduler)
-    saved_mass = coord._v4_store.v4_mass_f
+    saved_mass = coord.v4.store.v4_mass_f
     assert saved_mass is not None
     with scheduler.installed():
-        run_coro(coord._v4_flush_on_shutdown())
+        run_coro(coord._flush_prediction_files())
     fresh = _store(coord)
     fresh.load()
     assert fresh.v4_model == _fake_model_dict(coord) and fresh.v4_mass_f == saved_mass
@@ -653,9 +655,9 @@ def test_shutdown_flush_retries_once_then_warns_with_the_loss(
     fake: FakePredictor, caplog: pytest.LogCaptureFixture
 ) -> None:
     coord, fake_hass, scheduler = _build()
-    coord._v4_archive.data = {"_ca": {1800: {"4h": 1.0}, 3600: {"4h": 2.0}}}
-    coord._v4_archive.dirty = True
-    coord._v4_store.dirty = True
+    coord.v4.archive.data = {"_ca": {1800: {"4h": 1.0}, 3600: {"4h": 2.0}}}
+    coord.v4.archive.dirty = True
+    coord.v4.store.dirty = True
     calls = {"archive": 0, "store": 0}
 
     def archive_flaky() -> bool:
@@ -666,10 +668,10 @@ def test_shutdown_flush_retries_once_then_warns_with_the_loss(
         calls["store"] += 1
         return False
 
-    coord._v4_archive.save = archive_flaky  # type: ignore[method-assign]
-    coord._v4_store.save = store_dead  # type: ignore[method-assign]
+    coord.v4.archive.save = archive_flaky  # type: ignore[method-assign]
+    coord.v4.store.save = store_dead  # type: ignore[method-assign]
     with scheduler.installed():
-        run_coro(coord._v4_flush_on_shutdown())
+        run_coro(coord._flush_prediction_files())
     assert calls == {"archive": 2, "store": 2}
     warns = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
     assert not any("v4 archive" in w for w in warns), "a retry that worked must not warn"
@@ -678,7 +680,7 @@ def test_shutdown_flush_retries_once_then_warns_with_the_loss(
     calls["archive"] = -10
     caplog.clear()
     with scheduler.installed():
-        run_coro(coord._v4_flush_on_shutdown())
+        run_coro(coord._flush_prediction_files())
     assert any("2 slots" in r.getMessage() for r in caplog.records if r.levelno == logging.WARNING)
 
 
@@ -689,7 +691,7 @@ def test_shutdown_flush_warns_when_v3s_archive_cannot_be_written_and_never_raise
     coord._v3_archive.dirty = True
     coord._v3_archive.save = lambda: False  # type: ignore[method-assign]
     with scheduler.installed():
-        run_coro(coord._v4_flush_on_shutdown())
+        run_coro(coord._flush_prediction_files())
     warns = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
     assert any("v3 archive: could not be written at shutdown" in w for w in warns)
 
@@ -699,7 +701,7 @@ def test_shutdown_flush_warns_when_v3s_archive_cannot_be_written_and_never_raise
     coord._v3_archive.save = broken  # type: ignore[method-assign]
     caplog.clear()
     with scheduler.installed():
-        run_coro(coord._v4_flush_on_shutdown())  # shutdown continues
+        run_coro(coord._flush_prediction_files())  # shutdown continues
     assert any("v4: could not flush on shutdown" in r.getMessage() for r in caplog.records)
 
 
@@ -710,8 +712,8 @@ def test_shutdown_flush_warns_when_v3s_archive_cannot_be_written_and_never_raise
 
 def test_debug_summary_shows_confidence_fit_time_span_and_training_mae(fake: FakePredictor) -> None:
     coord, fake_hass, scheduler = _build()
-    coord._v4_store.v4_model = _fake_model_dict(coord)
-    summary = coord.v4_model_summary()
+    coord.v4.store.v4_model = _fake_model_dict(coord)
+    summary = coord.v4.model_summary()
     assert summary["has_model"] is True and summary["confidence"] == "ok"
     assert summary["fitted_at"] == "2026-01-15T03:15:00+00:00" and summary["span_days"] == 14.0
     assert summary["mae_by_lead"] == {"1h": 0.3, "4h": 0.8, "12h": 1.4}
@@ -723,24 +725,24 @@ def test_debug_summary_shows_confidence_fit_time_span_and_training_mae(fake: Fak
 def test_debug_summary_in_celsius_converts_errors_as_deltas(fake: FakePredictor) -> None:
     coord, fake_hass, scheduler = _build()
     coord.config["temp_unit"] = "celsius"
-    coord._v4_store.v4_model = _fake_model_dict(coord, fit={"span_days": 3, "mae_by_lead": {"4h": 1.8}})
-    coord._v4_store.v4_mass_f = 68.0
-    s = coord.v4_model_summary()
+    coord.v4.store.v4_model = _fake_model_dict(coord, fit={"span_days": 3, "mae_by_lead": {"4h": 1.8}})
+    coord.v4.store.v4_mass_f = 68.0
+    s = coord.v4.model_summary()
     assert s["mae_by_lead"]["4h"] == 1.0  # 1.8 F error = 1.0 C (scale only)
     assert s["mass"] == 20.0 and s["unit"] == "°C"
 
 
 def test_debug_summary_without_a_model(fake: FakePredictor) -> None:
     coord, fake_hass, scheduler = _build()
-    s = coord.v4_model_summary()
+    s = coord.v4.model_summary()
     assert s["has_model"] is False and s["confidence"] == "none"
 
 
 def test_debug_summary_carries_what_the_debug_tab_says_in_words(fake: FakePredictor) -> None:
     """Issue #1399: engine status, archive start and sensor names, so the Debug tab never shows a raw object."""
     coord, fake_hass, scheduler = _build()
-    coord._v4_store.v4_model = _fake_model_dict(coord)
-    s = coord.v4_model_summary()
+    coord.v4.store.v4_model = _fake_model_dict(coord)
+    s = coord.v4.model_summary()
     assert s["prediction_engines"]["primary"] in {"v3", "v4"} and isinstance(s["prediction_engines"]["engines"], list)
     assert s["archive_since"] is None  # empty archive
     assert set(s["sensor_names"]) == {x for x in s["sensors"] if x != "_ca"}
@@ -754,13 +756,13 @@ def test_summary_of_a_garbage_model_never_raises() -> None:
 def test_nowcast_inputs_and_warm_start_reach_the_engine(fake: FakePredictor) -> None:
     coord, fake_hass, scheduler = _build()
     previous = _fake_model_dict(coord)
-    coord._v4_store.v4_model = dict(previous)
+    coord.v4.store.v4_model = dict(previous)
     _seed_cycle_inputs(coord, scheduler)
     _cycle(coord, scheduler)
     call = fake.predict_calls[0]
     assert call["outdoor_now_f"] == 41.0 and call["forecast_now_f"] == 42.0  # today's observed outdoor + raw forecast
     with scheduler.installed():
-        assert coord._v4_start_fit("nightly")
+        assert coord.v4.start_fit("nightly")
         scheduler.advance_by(0)
     warm = fake.fit_calls[-1]["warm_start"]
     assert warm is not None and warm.primary == previous["primary"]  # the stored model warm-starts the refit
@@ -768,10 +770,10 @@ def test_nowcast_inputs_and_warm_start_reach_the_engine(fake: FakePredictor) -> 
 
 def test_low_confidence_still_predicts_and_is_archived(fake: FakePredictor) -> None:
     coord, fake_hass, scheduler = _build()
-    coord._v4_store.v4_model = _fake_model_dict(coord, confidence="low")
+    coord.v4.store.v4_model = _fake_model_dict(coord, confidence="low")
     _seed_cycle_inputs(coord, scheduler)
     _cycle(coord, scheduler)
-    assert coord._v4_archive.data and coord.v4_model_summary()["confidence"] == "low"
+    assert coord.v4.archive.data and coord.v4.model_summary()["confidence"] == "low"
 
 
 def test_a_fit_that_cannot_be_scheduled_does_not_block_later_fits(fake: FakePredictor, monkeypatch) -> None:
@@ -783,11 +785,11 @@ def test_a_fit_that_cannot_be_scheduled_does_not_block_later_fits(fake: FakePred
 
     monkeypatch.setattr(coord, "_spawn", boom)
     with pytest.raises(RuntimeError):
-        coord._v4_start_fit("nightly")
-    assert coord._v4_fit_running is False
+        coord.v4.start_fit("nightly")
+    assert coord.v4.fit_running is False
     monkeypatch.undo()
     with scheduler.installed():
-        assert coord._v4_start_fit("nightly") is True
+        assert coord.v4.start_fit("nightly") is True
 
 
 # ---------------------------------------------------------------------------
@@ -813,7 +815,7 @@ def test_a_model_without_a_night_record_gets_the_replay_without_a_refit(
     from custom_components.climate_advisor import night_replay
 
     coord, fake_hass, scheduler = _build()
-    coord._v4_store.v4_model = _fake_model_dict(coord)
+    coord.v4.store.v4_model = _fake_model_dict(coord)
     _seed_cycle_inputs(coord, scheduler)
     calls: list[dict] = []
 
@@ -824,13 +826,13 @@ def test_a_model_without_a_night_record_gets_the_replay_without_a_refit(
     monkeypatch.setattr(night_replay, "run_nightly", fake_run)
     coord._timeline_night = {"strategy": object(), "reason": "ok"}
     with scheduler.installed():
-        run_coro(coord._v4_shadow_cycle())
+        run_coro(coord.v4.shadow_cycle())
         scheduler.advance_by(0)
     assert len(calls) == 1 and calls[0]["train_days"] == 30  # the live training rule
-    assert coord._v4_store.night_validation == _record()
+    assert coord.v4.store.night_validation == _record()
     assert coord._timeline_night is None  # the next cycle plans against the new evidence
     assert not fake.fit_calls  # a replay alone never refits the model
-    assert coord._v4_night_replay_running is False
+    assert coord.v4._night_replay_running is False
     # saved next to the model
     again = V4ModelStore(Path(coord.hass.config.config_dir), entry_id=coord._entry_id)
     again.load()
@@ -839,10 +841,10 @@ def test_a_model_without_a_night_record_gets_the_replay_without_a_refit(
 
 def test_a_replay_in_flight_never_makes_the_nightly_fit_skip(fake: FakePredictor) -> None:
     coord, fake_hass, scheduler = _build()
-    coord._v4_night_replay_running = True
+    coord.v4._night_replay_running = True
     with scheduler.installed():
-        assert coord._v4_start_fit("nightly") is True
-    assert coord._v4_start_night_replay("night_replay") is False  # and a second replay is not started either
+        assert coord.v4.start_fit("nightly") is True
+    assert coord.v4._start_night_replay("night_replay") is False  # and a second replay is not started either
 
 
 def test_a_failed_replay_keeps_the_previous_record_and_logs_once(
@@ -851,17 +853,17 @@ def test_a_failed_replay_keeps_the_previous_record_and_logs_once(
     from custom_components.climate_advisor import night_replay
 
     coord, fake_hass, scheduler = _build()
-    coord._v4_store.v4_model = _fake_model_dict(coord)
-    coord._v4_store.night_validation = _record(generated="old")
+    coord.v4.store.v4_model = _fake_model_dict(coord)
+    coord.v4.store.night_validation = _record(generated="old")
 
     def boom(**_kw: Any) -> dict:
         raise RuntimeError("replay broke")
 
     monkeypatch.setattr(night_replay, "run_nightly", boom)
     with scheduler.installed(), caplog.at_level(logging.DEBUG):
-        run_coro(coord._v4_run_night_replay("nightly"))
-        run_coro(coord._v4_run_night_replay("nightly"))
-    assert coord._v4_store.night_validation["generated"] == "old"
+        run_coro(coord.v4._run_night_replay("nightly"))
+        run_coro(coord.v4._run_night_replay("nightly"))
+    assert coord.v4.store.night_validation["generated"] == "old"
     warnings = [r for r in caplog.records if r.levelno == logging.WARNING and "night strategy replay" in r.message]
     assert len(warnings) == 1  # the second failure is DEBUG
 
@@ -872,26 +874,26 @@ def test_no_replay_without_a_usable_model(fake: FakePredictor, monkeypatch: pyte
     coord, fake_hass, scheduler = _build()
     monkeypatch.setattr(night_replay, "run_nightly", lambda **_k: pytest.fail("must not run"))
     with scheduler.installed():
-        run_coro(coord._v4_run_night_replay("nightly"))  # no model at all
-        coord._v4_store.v4_model = _fake_model_dict(coord, confidence="none")
-        run_coro(coord._v4_run_night_replay("nightly"))  # a model that cannot predict
-    assert coord._v4_store.night_validation is None
+        run_coro(coord.v4._run_night_replay("nightly"))  # no model at all
+        coord.v4.store.v4_model = _fake_model_dict(coord, confidence="none")
+        run_coro(coord.v4._run_night_replay("nightly"))  # a model that cannot predict
+    assert coord.v4.store.night_validation is None
 
 
 def test_v4_is_not_fitted_predicted_or_archived_unless_primary_or_comparison(fake: FakePredictor) -> None:
     """Issue #1230: at most two engines run (primary + optional shadow). v4 off = no cycle, no fit, no archive."""
     coord, fake_hass, scheduler = _build()
     coord.config.update({"primary_engine": "v3", "shadow_engine": "none"})
-    coord._v4_store.v4_model = _fake_model_dict(coord)
+    coord.v4.store.v4_model = _fake_model_dict(coord)
     _seed_cycle_inputs(coord, scheduler)
     _cycle(coord, scheduler)
-    assert fake.predict_calls == [] and coord._v4_archive.data == {} and coord._v4_last_future is None
-    assert coord._v4_start_fit("first") is False and coord._v4_fit_running is False
-    assert coord._v4_start_night_replay("nightly") is False
+    assert fake.predict_calls == [] and coord.v4.archive.data == {} and coord.v4.last_future is None
+    assert coord.v4.start_fit("first") is False and coord.v4.fit_running is False
+    assert coord.v4._start_night_replay("nightly") is False
     # as the comparison engine v4 runs again
     coord.config["shadow_engine"] = "v4"
     _cycle(coord, scheduler)
-    assert fake.predict_calls and coord._v4_archive.data
+    assert fake.predict_calls and coord.v4.archive.data
 
 
 def test_switching_the_primary_to_v4_fits_from_history_first_then_takes_over(
@@ -900,11 +902,11 @@ def test_switching_the_primary_to_v4_fits_from_history_first_then_takes_over(
     """No model yet: the cycle starts the first fit (the learning state), and the chart says so until it lands."""
     coord, fake_hass, scheduler = _build()
     coord.config.update({"primary_engine": "v4", "shadow_engine": "none"})
-    coord._v4_store.v4_model = None
+    coord.v4.store.v4_model = None
     started: list[str] = []
-    monkeypatch.setattr(coord, "_v4_start_fit", lambda reason: started.append(reason) or True)
+    monkeypatch.setattr(coord.v4, "start_fit", lambda reason: started.append(reason) or True)
     coord._startup_coalesce_active = False
-    coord._v4_last_fit_attempt = None
+    coord.v4._last_fit_attempt = None
     _seed_cycle_inputs(coord, scheduler)
     _cycle(coord, scheduler)
     assert started == ["first"]
@@ -912,6 +914,6 @@ def test_switching_the_primary_to_v4_fits_from_history_first_then_takes_over(
 
     state = pe.engine_state(coord, coord.config)
     assert state["fallback"] is True and state["primary_state"] == "learning"
-    coord._v4_store.v4_model = _fake_model_dict(coord, confidence="medium")  # the fit landed: v4 takes over
+    coord.v4.store.v4_model = _fake_model_dict(coord, confidence="medium")  # the fit landed: v4 takes over
     state = pe.engine_state(coord, coord.config)
     assert state["fallback"] is False and state["primary_state"] == "ready" and state["text"] == ""

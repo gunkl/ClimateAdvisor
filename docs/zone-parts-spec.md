@@ -114,6 +114,7 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | Radiator / underfloor: model, watched runs, early stop, overshoot limiter's 5-minute check | `emitter` |
 | The thermostat's recalibration after a heating shutdown, and its Repairs notice | `recalibration` |
 | Sensor failures, source changes, missing entities, learning health | `sensor_health` |
+| Standard model (v4): files, nightly fit, forecasts | `v4` |
 | Household promises, hard-invariant watchdog, incidents | `watch` |
 | Comfort stall alert (off target for hours, nothing running) | `comfort_stall` |
 | Thermostat swing and overshoot after a run | `swing` |

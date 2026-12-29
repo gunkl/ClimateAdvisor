@@ -59,7 +59,7 @@ LOOP_HIGHLIGHT_MS = 20.0  # ... and highlighted from here
 HOT_FUNCTIONS = (
     ("custom_components.climate_advisor.operation_timeline", None, "build_timeline"),
     ("custom_components.climate_advisor.night_strategy", None, "plan_night"),
-    ("custom_components.climate_advisor.coordinator", "ClimateAdvisorCoordinator", "_v4_display_pending"),
+    ("custom_components.climate_advisor.v4_live", "V4Live", "_display_pending"),
     ("custom_components.climate_advisor.cycle_model", None, "fit_cycles"),
 )
 

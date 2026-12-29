@@ -29,7 +29,7 @@ def zone_can_heat(coordinator: Any) -> bool:
     service = coordinator.zone_service()
     if not isinstance(service, zc.ZoneService) or service.reason(zc.FAMILY_HEAT) != zc.REASON_EQUIPMENT:
         return True
-    return coordinator._v4_thermostat_modes_unknown() is True
+    return coordinator.v4.thermostat_modes_unknown() is True
 
 
 def _model(coordinator: Any) -> tuple[Mapping[str, Any] | None, str | None]:

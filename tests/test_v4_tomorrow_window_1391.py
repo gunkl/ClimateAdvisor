@@ -105,11 +105,11 @@ def test_plan_and_control_cycles_feed_the_same_tomorrow_window(monkeypatch) -> N
     tomorrow_inputs = [i for i in inputs if i.ts.astimezone(scheduler.now().tzinfo).date() == tomorrow]
     assert tomorrow_inputs and all(i.windows_open for i in tomorrow_inputs)
     # plan cycle: the shared kwargs builder is the one place the inputs come from
-    kwargs = coord._v4_cycle_kwargs(scheduler.now(), coord._v4_live_row(scheduler.now()), model, coord._v4_store)
+    kwargs = coord.v4.prediction_inputs(scheduler.now(), coord.v4.live_row(scheduler.now()), model)
     assert [i.windows_open for i in kwargs["inputs"]] == [i.windows_open for i in inputs]
     # tomorrow unknown -> closed
     coord._tomorrow_classification_plan = lambda: None
-    kwargs = coord._v4_cycle_kwargs(scheduler.now(), coord._v4_live_row(scheduler.now()), model, coord._v4_store)
+    kwargs = coord.v4.prediction_inputs(scheduler.now(), coord.v4.live_row(scheduler.now()), model)
     assert not any(i.windows_open for i in kwargs["inputs"])
 
 

@@ -93,16 +93,13 @@ def _coord(tmp_path: Path, *, unit="fahrenheit", rows=None, backtest=None, model
     coord.config["climate_entity"] = HALL
     coord.config["sleep_indoor_temp_entity"] = BED
     coord.sensor_health._companion_in_use = FINE
-    coord._v4_store = types.SimpleNamespace(v4_model=model, v4_mass_f=None)
-    coord._v4_archive = archive if archive is not None else V4Archive(tmp_path, entry_id=ENTRY)
-    coord._v4_fit_running = False
-    coord._v4_last_fit = {}
-    coord._v4_last_cycle = {}
-    coord._v4_last_future = last_future
+    coord.v4.store = types.SimpleNamespace(v4_model=model, v4_mass_f=None)
+    coord.v4.archive = archive if archive is not None else V4Archive(tmp_path, entry_id=ENTRY)
+    coord.v4.fit_running = False
+    coord.v4._last_fit = {}
+    coord.v4._last_cycle = {}
+    coord.v4.last_future = last_future
     for name in (
-        "v4_chart_series",
-        "v4_indoor_sensors_meta",
-        "v4_model_summary",
         "primary_engine_id",
         "shadow_engine_id",
         "engine_running",
@@ -278,9 +275,9 @@ class TestV4Block:
         # Issue #1398: since R6b the primary drives control; without a fit the decisions use defaults, never v3.
         assert "uses v3" not in msgs[0].getMessage()
         assert "default behaviour until it has learned" in msgs[0].getMessage()
-        coord._v4_store.v4_model = {**_model(), "confidence": "medium"}
+        coord.v4.store.v4_model = {**_model(), "confidence": "medium"}
         _chart(coord)  # the episode ends...
-        coord._v4_store.v4_model = None
+        coord.v4.store.v4_model = None
         _chart(coord)  # ...and a new one logs again
         assert len([r for r in caplog.records if "no usable fit yet" in r.getMessage()]) == 2
 
@@ -300,7 +297,7 @@ class TestV4Block:
         eng = _chart(coord)["prediction_engines"]
         assert eng["fallback"] is True and eng["primary_state"] == "learning"
         assert eng["text"] == "Prediction: learning \u2014 showing the schedule estimate"
-        coord._v4_fit_running = True
+        coord.v4.fit_running = True
         eng = _chart(coord)["prediction_engines"]
         assert eng["fitting"] is True and eng["text"] == "Learning: Standard model (v4) is fitting from your history"
 
@@ -392,7 +389,7 @@ class TestV4Block:
 
     def test_a_broken_v4_never_breaks_chart_data(self, tmp_path):
         coord = _coord(tmp_path, model=_model(), archive=_archive_with(tmp_path), backtest=READY)
-        coord._v4_archive = None
+        coord.v4.archive = None
         out = _chart(coord)
         assert out["v4"].get("past", {}) == {}
         for key in _OLD_KEYS:
@@ -400,6 +397,6 @@ class TestV4Block:
 
     def test_zone_without_the_shadow_reports_it_off(self, tmp_path):
         coord = _coord(tmp_path)
-        del coord._v4_store
+        coord.v4.store = None
         out = _chart(coord)
         assert out["v4"]["reason"] == "shadow_off" and out["v4"]["ready"] is False

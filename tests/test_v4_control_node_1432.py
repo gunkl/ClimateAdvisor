@@ -243,7 +243,9 @@ class TestNeverTheWrongRoom:
         kw["readings"] = {k: v for k, v in kw["readings"].items() if k != BED}
         preds, _m = v4_shadow.run_cycle(baseline=True, **kw)
         src = SimpleNamespace(
-            _v4_store=SimpleNamespace(v4_model=md), _v4_control_future={"at": END.isoformat(), "predictions": preds}
+            v4=SimpleNamespace(
+                store=SimpleNamespace(v4_model=md), control_future={"at": END.isoformat(), "predictions": preds}
+            )
         )
         path = prediction_engines.ENGINES["v4"].control_path(src, END)
         assert path["_ca"] and all(not _asleep(t) for t, _ in path["_ca"])
@@ -276,16 +278,17 @@ class TestNeverTheWrongRoom:
 def _note(md_prev: dict | None, md_new: dict, *, unit: str = "fahrenheit") -> tuple[list[tuple[str, dict]], Any]:
     from types import SimpleNamespace
 
-    from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+    from custom_components.climate_advisor.v4_live import V4Live
 
     events: list[tuple[str, dict]] = []
     fake = SimpleNamespace(
         config={"temp_unit": unit},
         zone_label="Zone 1",
-        v4_indoor_sensors_meta=lambda ids: [{"id": i, "name": {THERMO: "Hallway", BED: "Bedroom"}[i]} for i in ids],
         _emit_event=lambda t, d: events.append((t, d)),
     )
-    ClimateAdvisorCoordinator._v4_note_node_choice(fake, "nightly", md_prev, md_new)  # type: ignore[arg-type]
+    v4 = V4Live(fake)  # type: ignore[arg-type]
+    v4.sensors_meta = lambda ids: [{"id": i, "name": {THERMO: "Hallway", BED: "Bedroom"}[i]} for i in ids]
+    v4._note_node_choice("nightly", md_prev, md_new)
     return events, fake
 
 
@@ -296,7 +299,7 @@ class TestLogging:
 
     def test_the_change_to_per_room_is_one_activity_row(self, live_like, stitched, caplog):
         _rows_, per_room = live_like
-        with caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.coordinator"):
+        with caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.v4_live"):
             events, _f = _note(stitched, per_room)
         assert [t for t, _ in events] == ["forecast_model_changed"]
         ev = events[0][1]
@@ -310,7 +313,7 @@ class TestLogging:
 
     def test_a_refit_without_a_change_writes_no_row_but_logs(self, live_like, caplog):
         _rows_, per_room = live_like
-        with caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.coordinator"):
+        with caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.v4_live"):
             events, _f = _note(per_room, dict(per_room))
         assert events == []
         assert any("decisions use the per_room model" in r.getMessage() for r in caplog.records)
@@ -323,7 +326,7 @@ class TestLogging:
 
     def test_the_stay_on_stitched_reason_names_the_missing_bedroom(self, live_like, stitched, caplog):
         _rows_, per_room = live_like
-        with caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.coordinator"):
+        with caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.v4_live"):
             events, _f = _note(per_room, stitched)
         label, detail = EVENT_RENDERERS["forecast_model_changed"](events[0][1], "fahrenheit")
         assert label.startswith("The Standard model now forecasts from the stitched Climate Advisor reading")
@@ -358,8 +361,8 @@ class TestCoordinatorFit:
         _seed_cycle_inputs(coord, scheduler)
         _rows_, per_room = live_like
         stitched = _fake_model_dict(coord, primary="_ca", sensors=["_ca"])
-        coord._v4_store.v4_model = stitched
-        coord._v4_store.night_validation = {"n_nights_replayed": 0}
+        coord.v4.store.v4_model = stitched
+        coord.v4.store.night_validation = {"n_nights_replayed": 0}
         seen: list[dict] = []
 
         def fit(**kw):
@@ -373,16 +376,16 @@ class TestCoordinatorFit:
             return [e for e in coord._event_log if e.get("type") == "forecast_model_changed"]
 
         with scheduler.installed():
-            assert coord._v4_start_fit("nightly")
+            assert coord.v4.start_fit("nightly")
             scheduler.advance_by(0)
         assert seen[-1]["sleep_sensor"] == BED  # the configured sleep sensor reaches the rule
-        assert coord._v4_store.v4_model["primary"] == THERMO
+        assert coord.v4.store.v4_model["primary"] == THERMO
         assert len(rows()) == 1 and rows()[0]["to_model"] == "per_room"
         with scheduler.installed():
-            assert coord._v4_start_fit("nightly")
+            assert coord.v4.start_fit("nightly")
             scheduler.advance_by(0)
         assert len(rows()) == 1  # same choice again: no second row
-        summary = coord.v4_model_summary()
+        summary = coord.v4.model_summary()
         assert summary["forecast_model"]["model"] == "per_room"
         assert summary["forecast_model"]["text"].startswith("The Standard model forecasts each room separately")
         assert "node_choice" not in summary  # raw degrees F stay out of the debug payload
@@ -393,10 +396,10 @@ class TestCoordinatorFit:
         coord, _hass, _scheduler = _build()
         coord.config.update(sleep_indoor_temp_entity=BED, sleep_time="22:00", wake_time="06:00")
         _rows_, per_room = live_like
-        assert coord._v4_sleep_node(per_room) == (BED, "22:00", "06:00")
+        assert coord.v4.sleep_node(per_room) == (BED, "22:00", "06:00")
         older = {**per_room, "sensors": [THERMO]}  # a room primary without the bedroom node: still guarded
-        assert coord._v4_sleep_node(older)[0] == BED
-        assert coord._v4_sleep_node({"primary": "_ca", "sensors": ["_ca"]})[0] is None  # stitched: as before
+        assert coord.v4.sleep_node(older)[0] == BED
+        assert coord.v4.sleep_node({"primary": "_ca", "sensors": ["_ca"]})[0] is None  # stitched: as before
 
 
 # ----------------------------------------------------------------------------------------- the backtest mirror

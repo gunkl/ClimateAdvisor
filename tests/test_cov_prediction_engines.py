@@ -32,7 +32,7 @@ class _Boom:
 
 
 def _ready_v4_source(**extra):
-    return SimpleNamespace(_v4_store=SimpleNamespace(v4_model={"confidence": "medium"}), **extra)
+    return SimpleNamespace(v4=SimpleNamespace(store=SimpleNamespace(v4_model={"confidence": "medium"}), **extra))
 
 
 # ------------------------------------------------------------------------------------------------ usable / _parse
@@ -114,7 +114,7 @@ def test_v4_predict_trims_each_sensor_and_drops_empty_ones(monkeypatch: pytest.M
 
 def test_v4_paths_without_predictions_or_primary_have_no_ca_alias() -> None:
     v4 = pe.ENGINES["v4"]
-    src = SimpleNamespace(_v4_store=SimpleNamespace(v4_model={"primary": "climate.other"}))
+    src = SimpleNamespace(v4=SimpleNamespace(store=SimpleNamespace(v4_model={"primary": "climate.other"})))
     assert v4._paths(src, {"predictions": "bad"}) == {}
     assert v4._paths(src, None) == {}
     out = v4._paths(src, {"predictions": {"climate.hall": [(NOW, 70.0)]}})
@@ -128,12 +128,12 @@ def test_v4_control_model_without_a_mapping_state_is_the_base() -> None:
 def test_v4_control_path_rejects_bad_naive_future_and_stale_stamps() -> None:
     v4 = pe.ENGINES["v4"]
     preds = {"predictions": {"_ca": [(NOW, 70.0)]}}
-    assert v4.control_path(SimpleNamespace(_v4_control_future={**preds, "at": "garbage"}), NOW) == {}
+    assert v4.control_path(SimpleNamespace(v4=SimpleNamespace(control_future={**preds, "at": "garbage"})), NOW) == {}
     naive = NOW.replace(tzinfo=None).isoformat()
-    assert v4.control_path(SimpleNamespace(_v4_control_future={**preds, "at": naive}), NOW) == {}
+    assert v4.control_path(SimpleNamespace(v4=SimpleNamespace(control_future={**preds, "at": naive})), NOW) == {}
     old = (NOW - timedelta(hours=2)).isoformat()
-    assert v4.control_path(SimpleNamespace(_v4_control_future={**preds, "at": old}), NOW) == {}
-    fresh = SimpleNamespace(_v4_control_future={**preds, "at": NOW.isoformat()}, _v4_store=None)
+    assert v4.control_path(SimpleNamespace(v4=SimpleNamespace(control_future={**preds, "at": old})), NOW) == {}
+    fresh = SimpleNamespace(v4=SimpleNamespace(control_future={**preds, "at": NOW.isoformat()}, store=None))
     assert v4.control_path(fresh, NOW) == {"_ca": [(NOW, 70.0)]}
 
 
@@ -156,8 +156,8 @@ def test_engine_state_refit_notice_failure_reads_as_no_notice(monkeypatch: pytes
         raise RuntimeError("x")
 
     monkeypatch.setattr(v4_shadow, "unusable_fit_notice", broken)
-    src = _ready_v4_source(_v4_fit_running=False)
-    src._v4_store.unusable_fit = {"count": 3}
+    src = _ready_v4_source(fit_running=False)
+    src.v4.store.unusable_fit = {"count": 3}
     s = pe.engine_state(src, V4_CFG)
     assert s["notice"] == "" and s["refit_note"] == "" and s["primary_state"] == "ready"
 

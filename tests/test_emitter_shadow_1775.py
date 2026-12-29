@@ -364,7 +364,7 @@ def _emitter_files(coord) -> list[str]:
 def _cycle(coord, scheduler, *, drain: bool = False) -> None:
     """The two hooks the coordinator cycle runs, in its order: v4's, then the emitter's."""
     with scheduler.installed():
-        run_coro(coord._v4_shadow_cycle())
+        run_coro(coord.v4.shadow_cycle())
         run_coro(coord.emitter.shadow_cycle())
         if drain:
             scheduler.advance_by(0)
@@ -386,8 +386,8 @@ def test_forced_air_runs_nothing_and_stores_nothing(fake: FakePredictor, monkeyp
     _restore_and_cycle(coord, scheduler)
     with scheduler.installed():
         assert coord.emitter.start_fit("nightly") is False
-        run_coro(coord._v4_nightly_fit())
-        run_coro(coord._v4_flush_on_shutdown())
+        run_coro(coord.v4._nightly_fit())
+        run_coro(coord._flush_prediction_files())
         scheduler.advance_by(0)
     assert ran == [] and coord.emitter.fit_running is False
     assert coord.emitter.model_summary() is None
@@ -431,7 +431,7 @@ def test_nightly_fit_runs_beside_v4_and_is_stored(
     caplog.set_level(logging.INFO)
     with scheduler.installed():
         run_coro(coord.async_restore_state())
-        run_coro(coord._v4_nightly_fit())
+        run_coro(coord.v4._nightly_fit())
         scheduler.advance_by(0)
     assert len(stub_fit) == 1 and stub_fit[0]["heating_system"] == system
     assert len(fake.fit_calls) >= 1, "v4 fitted too"
@@ -455,9 +455,9 @@ def test_a_failing_emitter_fit_is_isolated_from_v4(
     _seed_cycle_inputs(coord, scheduler)
     with scheduler.installed():
         run_coro(coord.async_restore_state())
-        run_coro(coord._v4_nightly_fit())  # does not raise
+        run_coro(coord.v4._nightly_fit())  # does not raise
         scheduler.advance_by(0)
-    assert len(fake.fit_calls) >= 1 and coord._v4_store.v4_model is not None, "v4 fitted and stored its model"
+    assert len(fake.fit_calls) >= 1 and coord.v4.store.v4_model is not None, "v4 fitted and stored its model"
     assert coord.emitter.store.model is None
     assert coord.emitter.store.last_fit["ok"] is False and coord.emitter.store.last_fit_error
     assert coord.emitter.fit_running is False, "a failure frees the next fit"
@@ -476,7 +476,7 @@ def test_an_emitter_start_that_raises_cannot_stop_the_v4_fit(
 
     monkeypatch.setattr(coord.emitter, "start_fit", boom)
     with scheduler.installed():
-        run_coro(coord._v4_nightly_fit())  # does not raise
+        run_coro(coord.v4._nightly_fit())  # does not raise
         scheduler.advance_by(0)
     assert len(fake.fit_calls) >= 1
 
@@ -515,7 +515,7 @@ def test_the_cycle_predicts_archives_and_persists_state(fake: FakePredictor, fit
     assert coord.emitter.store.mass_f is not None and coord.emitter.store.state_at is not None
     assert coord.emitter.archive.slot_count().get("_ca", 0) > 0
     with scheduler.installed():
-        run_coro(coord._v4_flush_on_shutdown())
+        run_coro(coord._flush_prediction_files())
     assert len(_emitter_files(coord)) == 2
     reloaded = EmitterModelStore(Path(coord.hass.config.config_dir), entry_id=coord._entry_id)
     reloaded.load()
@@ -532,7 +532,7 @@ def test_a_failing_emitter_cycle_is_invisible_to_v4(
     coord, _hass, scheduler = _build()
     coord.config[CONF_HEATING_SYSTEM] = "radiators"
     coord.emitter.store.model = fitted["model"]
-    coord._v4_store.v4_model = {
+    coord.v4.store.v4_model = {
         "schema_version": 1,
         "fitted_at": "2026-01-15T03:15:00+00:00",
         "primary": coord.config["climate_entity"],
@@ -548,7 +548,7 @@ def test_a_failing_emitter_cycle_is_invisible_to_v4(
         r for r in caplog.records if r.levelno == logging.WARNING and "emitter shadow cycle failed" in r.getMessage()
     ]
     assert len(warns) == 1, "a repeating failure is warned once"
-    assert len(fake.predict_calls) >= 2 and coord._v4_archive.data != {}, "v4 predicted and archived regardless"
+    assert len(fake.predict_calls) >= 2 and coord.v4.archive.data != {}, "v4 predicted and archived regardless"
     assert coord.emitter.archive.slot_count() == {}
 
 
@@ -941,14 +941,14 @@ def test_the_emitter_fit_starts_only_after_v4_has_finished(
 
     def spy(*a: Any, **kw: Any):
         seen["emitter_started_during_v4"] = coord.emitter.fit_running or coord.emitter._fit_task is not None
-        seen["v4_running"] = coord._v4_fit_running
+        seen["v4_running"] = coord.v4.fit_running
         seen["emitter_fits_before_v4"] = len(stub_fit)
         return real_fit(*a, **kw)
 
     monkeypatch.setattr(fake, "fit", spy)
     with scheduler.installed():
         run_coro(coord.async_restore_state())
-        run_coro(coord._v4_nightly_fit())
+        run_coro(coord.v4._nightly_fit())
         assert coord.emitter._fit_pending == "nightly", "remembered, not started"
         scheduler.advance_by(0)
     assert seen == {"emitter_started_during_v4": False, "v4_running": True, "emitter_fits_before_v4": 0}
@@ -961,8 +961,8 @@ def test_first_and_retry_fits_wait_for_v4_too(fake: FakePredictor, stub_fit: lis
     coord.config[CONF_HEATING_SYSTEM] = "radiators"
     _seed_cycle_inputs(coord, scheduler)
     with scheduler.installed():
-        run_coro(coord._v4_shadow_cycle())  # starts v4's first fit
-        assert coord._v4_fit_running is True
+        run_coro(coord.v4.shadow_cycle())  # starts v4's first fit
+        assert coord.v4.fit_running is True
         run_coro(coord.emitter.shadow_cycle())  # the emitter's first fit is due, but v4's is running
         assert coord.emitter.fit_running is False and coord.emitter._fit_pending == "first"
         scheduler.advance_by(0)
@@ -972,9 +972,9 @@ def test_first_and_retry_fits_wait_for_v4_too(fake: FakePredictor, stub_fit: lis
 def test_a_replay_in_flight_also_holds_the_emitter_fit_back(fake: FakePredictor, stub_fit: list[dict]) -> None:
     coord, _hass, scheduler = _build()
     coord.config[CONF_HEATING_SYSTEM] = "radiators"
-    coord._v4_night_replay_running = True
+    coord.v4._night_replay_running = True
     assert coord.emitter.start_fit("nightly") is False and coord.emitter._fit_pending == "nightly"
-    coord._v4_night_replay_running = False
+    coord.v4._night_replay_running = False
     with scheduler.installed():
         coord.emitter.run_pending_fit()
         scheduler.advance_by(0)

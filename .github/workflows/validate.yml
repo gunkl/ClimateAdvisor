@@ -348,9 +348,8 @@ jobs:
   # auto-loads into any pytest run in the environment it is installed in.
   # Budget (02-step2-design.md section 11.2): 5 minutes target, 8 minutes hard cap. If it drifts, read the
   # --durations output below and fix the slowest step; do not raise the cap.
-  # Sliced like the unit tier (CA_HA_SHARD, tools/pytest_shard.py; round-robin while tools/test_durations.json lists
-  # no tests_ha test): one job took ~3 min, spread over
-  # many ~10 s tests (mostly the golden replays). To change the slice count, change the matrix list, the "/4" in the
+  # Sliced like the unit tier (CA_HA_SHARD, tools/pytest_shard.py; balanced with the measured times in
+  # tools/test_durations.json; Issue #2134 added this tier's). To change the slice count, change the matrix list, the "/4" in the
   # job name and CA_HA_SHARD, and the step name together.
   # Each slice also collects coverage for the per-module coverage ratchet (job `coverage`, Issue #1644).
   ha-slice:

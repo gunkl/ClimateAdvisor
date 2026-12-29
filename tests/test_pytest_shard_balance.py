@@ -22,6 +22,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class _Config:
+    rootpath = DURATIONS_FILE.parent.parent
+
     def __init__(self, spec: str | None):
         self.spec = spec
         self.deselected: list = []
@@ -159,7 +161,9 @@ def test_the_committed_file_is_usable_and_sorted():
     assert durations and 0 < default < 1
     raw = json.loads(DURATIONS_FILE.read_text(encoding="utf-8"))
     assert list(raw["durations"]) == sorted(raw["durations"])
-    assert all(n.startswith("tests/") and "::" in n for n in durations)
+    # both tiers are dealt from this file (Issue #2134 added the real-HA tests: one slice ran into its time limit)
+    assert all(n.startswith(("tests/", "tests_ha/")) and "::" in n for n in durations)
+    assert any(n.startswith("tests_ha/") for n in durations)
 
 
 _LOG = """\ufeff2026-12-17T03:32:00.0000000Z ============================= test session starts ==
@@ -225,3 +229,14 @@ def test_the_unit_matrix_job_name_option_and_limits_agree():
     assert run["name"].endswith(f"of {total})")
     limits = re.findall(r"^\s*unit \(\*/(\d+)\)=", text, flags=re.M)
     assert limits and set(limits) == {str(total)}
+
+
+@pytest.mark.parametrize(("folder", "prefix"), [("", ""), ("tests_ha", "tests_ha/")])
+def test_a_tier_run_from_its_own_folder_is_found_in_the_file(folder, prefix):
+    """Issue #2134: ``tests_ha`` runs with ``--rootdir=tests_ha``; unmatched names fell back to a split by count."""
+    from types import SimpleNamespace
+
+    from tools.pytest_shard import _names
+
+    config = SimpleNamespace(rootpath=DURATIONS_FILE.parent.parent / folder)
+    assert _names(config, [SimpleNamespace(nodeid="test_x.py::test_y")]) == [f"{prefix}test_x.py::test_y"]

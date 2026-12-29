@@ -1804,10 +1804,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
     ),
     "sunlight_forecast": FeatureGuide(
         title="Sun in the indoor forecast",
-        summary="The indoor forecast uses the real sun for your location and date where that describes your home "
-        "better than a fixed sun; this is checked every night and needs no setting. A sensor that lists the coming "
-        "hours of sunlight can add clouds. It is used only once it has proven more accurate in your home, after about "
-        "a week of recorded values.",
+        summary="The indoor forecast uses the real sun for your location and date where that fits your home better "
+        "than a fixed sun. This needs no setting. A sensor that lists the coming hours of sunlight can add clouds; it "
+        "is used only where it proves more accurate, after about a week.",
         needs=(
             "The home's location in Home Assistant (Settings > System > General).",
             "For clouds, optional: a sensor whose attributes list the coming hours of sunlight in W/m². The "

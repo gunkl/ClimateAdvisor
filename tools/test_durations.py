@@ -1,17 +1,18 @@
 """Build ``tools/test_durations.json``, the measured test times ``tools/pytest_shard.py`` balances CI slices with.
 
-Reads the unit tier's GitHub Actions job logs: each line starts with an ISO timestamp, and the verbose xdist result
-lines look like ``2026-12-17T03:32:39.8195572Z [gw3] [  0%] PASSED tests/test_x.py::test_y``. A test's time is the
-gap between its result line and the previous result line of the same worker (the first result of each worker counts
-from the ``4 workers [N items]`` line), so it includes setup and teardown and the coverage overhead of a CI slice:
-the numbers are for balancing slices, not for profiling. Times are averaged over every log a test appears in.
+Reads both tiers' GitHub Actions job logs (``unit (K/N)`` and ``ha-real (K/N)``): each line starts with an ISO
+timestamp, and the verbose xdist result lines look like ``2026-12-17T03:32:39.8195572Z [gw3] [  0%] PASSED
+tests/test_x.py::test_y``. A test's time is the gap between its result line and the previous result line of the same
+worker (the first result of each worker counts from the ``4 workers [N items]`` line), so it includes setup and
+teardown and the coverage overhead of a CI slice: the numbers are for balancing slices, not for profiling. Times are
+averaged over every log a test appears in.
 
 Only tests at or above ``--min-seconds`` (default 2 s) are stored, rounded to 0.1 s and sorted by node id, so the
 file stays small and its diffs readable. ``default`` is the mean time of every other test, the weight the slicer
 gives a test the file does not list.
 
     python tools/test_durations.py LOG [LOG ...]               # from downloaded job logs
-    python tools/test_durations.py --from-ci 3                 # unit jobs of the last 3 successful validate.yml runs
+    python tools/test_durations.py --from-ci 3                 # jobs of the last 3 successful validate.yml runs
     python tools/test_durations.py --from-ci 3 --branch main --out tools/test_durations.json
 
 ``--from-ci`` uses ``gh api`` (REST), so ``gh`` must be signed in. Refresh the file when the slow tests change; a
@@ -93,14 +94,14 @@ def _origin_repo() -> str:
 
 
 def fetch_ci_logs(repo: str, runs: int, branch: str | None) -> list[list[str]]:
-    """The ``unit (K/N)`` job logs of the last ``runs`` successful validate.yml runs."""
+    """The ``unit (K/N)`` and ``ha-real (K/N)`` job logs of the last ``runs`` successful validate.yml runs."""
     query = f"status=success&per_page={runs}" + (f"&branch={branch}" if branch else "")
     listing = _gh_json(f"repos/{repo}/actions/workflows/validate.yml/runs?{query}")
     logs: list[list[str]] = []
     for run in listing.get("workflow_runs", [])[:runs]:
         jobs = _gh_json(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100").get("jobs", [])
         for job in jobs:
-            if job.get("name", "").startswith("unit (") and job.get("conclusion") == "success":
+            if job.get("name", "").startswith(("unit (", "ha-real (")) and job.get("conclusion") == "success":
                 text = subprocess.run(
                     ["gh", "api", f"repos/{repo}/actions/jobs/{job['id']}/logs"],
                     check=True,
@@ -118,10 +119,8 @@ def render(data: dict) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("logs", nargs="*", type=Path, help="downloaded unit job logs")
-    parser.add_argument(
-        "--from-ci", type=int, metavar="N", help="also read the unit jobs of the last N successful runs"
-    )
+    parser.add_argument("logs", nargs="*", type=Path, help="downloaded job logs")
+    parser.add_argument("--from-ci", type=int, metavar="N", help="also read the jobs of the last N successful runs")
     parser.add_argument("--branch", help="with --from-ci: only runs on this branch")
     parser.add_argument("--repo", help="with --from-ci: OWNER/NAME (default: the origin remote)")
     parser.add_argument("--min-seconds", type=float, default=DEFAULT_MIN_SECONDS, help="store tests at least this slow")

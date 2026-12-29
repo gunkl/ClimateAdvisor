@@ -866,7 +866,7 @@ def fit(
     raises on thin or degenerate data: it returns a model with ``confidence == "none"``.
     """
 
-    def fit_with(sun: Mapping[str, str], _start: EmitterModel | None) -> EmitterModel:
+    def fit_with(sun: Mapping[str, str], start: EmitterModel | None) -> EmitterModel:
         return _fit_with_sun(
             samples,
             primary=primary,
@@ -878,6 +878,7 @@ def fit(
             tau_bounds=tau_bounds,
             tau_starts=tau_starts,
             sun=sun,
+            start=start,
         )
 
     best: EmitterModel = real_sun.fit_best(fit_with, previous_fit, (s.ts for s in samples))
@@ -896,6 +897,7 @@ def _fit_with_sun(
     tau_bounds: tuple[float, float],
     tau_starts: tuple[float, float],
     sun: Mapping[str, str],
+    start: EmitterModel | None = None,
 ) -> EmitterModel:
     """:func:`fit` with one sun (Issue #2134; ``sun`` starts the ``fit`` record)."""
     fitted_at = now.isoformat()
@@ -952,6 +954,7 @@ def _fit_with_sun(
             primary=primary,
             tau_bounds=tau_bounds,
             tau_starts=tau_starts,
+            warm=start,
             max_iterations=max_iterations,
         )
     except (ArithmeticError, ValueError, TypeError, IndexError, OverflowError) as exc:  # pragma: no cover
@@ -974,6 +977,7 @@ def _fit_problem(
     tau_bounds: tuple[float, float],
     tau_starts: tuple[float, float],
     max_iterations: int,
+    warm: EmitterModel | None = None,
 ) -> EmitterModel:
     heat_seen = prob.heat_steps >= GATE_MIN_MODE_STEPS
     cool_seen = prob.cool_steps >= GATE_MIN_MODE_STEPS
@@ -988,13 +992,16 @@ def _fit_problem(
     tie_cool = not cool_seen
     tie_heat = not heat_seen and cool_seen
 
+    cold = HOUSE_START if warm is None else warm.house
+    cold = {k: cold[k] for k in HOUSE_KEYS}
     best: _LmResult | None = None
     restarts = 0
-    for tau0 in tau_starts:
+    # Issue #2134: the same history under another sun starts where the first sun's fit ended, once
+    for tau0 in tau_starts if warm is None else (warm.house["tau_e"],):
         # the first start is cold; the second keeps the house the first found and only moves tau_e to the other basin
         # (a cold second search would double the cost for the same answer)
         start = {
-            **({k: HOUSE_START[k] for k in HOUSE_KEYS} if best is None else best.values),
+            **(cold if best is None else best.values),
             "tau_e": min(tau_bounds[1], max(tau_bounds[0], tau0)),
         }
         cand = _lm(

@@ -247,7 +247,8 @@ class TestSizeBudget:
         curve each. Live Zone 1 has two lines (about 2.2 MB at 400 days)."""
         n = V4_ARCHIVE_MAX_DAYS * 48
         now = datetime.now(UTC)
-        base = int(now.timestamp()) // SLOT * SLOT - (n - 1) * SLOT
+        # one slot ahead: the oldest is still within the retention when the clock passes a half hour during the test
+        base = int(now.timestamp()) // SLOT * SLOT - (n - 2) * SLOT
         arch = V4Archive(tmp_path, entry_id="z")
         lines = (CA, "climate.hall", "sensor.bed", "sensor.b")
         for sensor in lines:

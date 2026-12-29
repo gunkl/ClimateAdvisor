@@ -77,8 +77,10 @@ async def test_the_documented_sensor_gives_the_zone_its_sunlight(make_house, cap
     assert rows and {r["sunlight"] for r in rows} == {500.0}
     assert not [r for r in caplog.records if "Sunlight forecast" in r.getMessage() and r.levelname != "INFO"]
 
-    assert await house.hass.config_entries.async_unload(house.coordinator.config_entry.entry_id)
-    assert house.coordinator.config_entry.entry_id not in real_sun._by_owner
+    entry_id = house.coordinator.config_entry.entry_id
+    assert entry_id in real_sun._by_owner
+    assert await house.hass.config_entries.async_unload(entry_id)
+    assert entry_id not in real_sun._by_owner
 
 
 async def test_without_a_setting_the_forecast_knows_the_day_and_follows_a_move(make_house) -> None:

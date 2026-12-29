@@ -226,7 +226,7 @@ def _make_update_data_coord(
     coord._startup_retry_delay = 30
     coord._briefing_sent_today = False
     coord._briefing_day_type = None
-    coord._first_run = False
+    coord.history_fits._first_run = False
     coord._occupancy_mode = "home"
     coord._last_violation_check = None
 
@@ -282,15 +282,14 @@ def _make_update_data_coord(
     coord._pred_archive = {}
 
     # Thermal event pipeline (v3)
-    coord._pending_thermal_event = None
-    coord._pending_observations = {}
+    coord.observations._pending = {}
     coord._pre_heat_sample_buffer = []
     coord._update_pre_heat_buffer = MagicMock()
-    coord._sample_all_observations = MagicMock()
+    coord.observations.sample = MagicMock()
     coord._check_hvac_stabilization = AsyncMock()
 
-    coord._solar_phase_backfill = False  # Issue #310: periodic refit guard
-    coord._last_solar_phase_fit_date = None  # Issue #310
+    coord.history_fits._solar_phase_backfill = False  # Issue #310: periodic refit guard
+    coord.history_fits._last_solar_phase_fit_date = None  # Issue #310
     coord._pre_cool_trigger_scheduled = False
     coord._pre_cool_trigger_cancel = None
     coord._pre_cool_status = None

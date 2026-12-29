@@ -388,8 +388,8 @@ class TestPersistence:
             "_solar_phase_backfill",
             "_solar_phase_ac_backfill",
         ):
-            setattr(c, flag, False)
-        c._last_solar_phase_fit_date = None
+            setattr(c.history_fits, flag, False)
+        c.history_fits._last_solar_phase_fit_date = None
         c.automation_engine = MagicMock()
         c.automation_engine.get_serializable_state = MagicMock(return_value={})
         c.watch._stats = stats
@@ -515,7 +515,7 @@ class TestRealEntryPointsFeedThePromises:
         c = self._entry_coord()
         c._refresh_outdoor_temp = MagicMock()
         c.sensor_health.refresh = MagicMock()
-        c._sample_all_observations = MagicMock()
+        c.observations.sample = MagicMock()
         with _now_patch():
             c._async_thermal_sample_tick(NOW)
         window = c.watch._journal.window(NOW)

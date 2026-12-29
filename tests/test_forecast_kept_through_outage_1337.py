@@ -196,7 +196,6 @@ class TestWeatherIndependentCycle:
         coord._startup_timer_fired = True
         coord._startup_coalesce_active = True
         for name in (
-            "_run_first_cycle_recovery",
             "_check_climate_unit",
             "_check_unit_sources",
             "_ensure_today_record",
@@ -207,6 +206,7 @@ class TestWeatherIndependentCycle:
             "_track_indoor_comfort",
         ):
             setattr(coord, name, MagicMock())
+        coord.history_fits.first_cycle = MagicMock()
         coord._do_startup_coalesce = AsyncMock()
         coord.tou.resolve = MagicMock()
         coord.tou.async_apply_bank = AsyncMock()

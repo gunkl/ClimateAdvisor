@@ -6,7 +6,7 @@ build_thermal_pipeline_context()) previously called get_thermal_model() with no
 arguments, producing a structurally incomplete dict (learning_health always {})
 that differed from the canonical shape used by coordinator.py and sensor.py's
 ClimateAdvisorComplianceSensor for no principled reason. These tests prove the
-fix: each site now passes learning_health matching sensor_health.learning_health().
+fix: each site now passes learning_health matching coordinator.observations.learning_health().
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from custom_components.climate_advisor.ai_skills_context import (
 
 def _make_coordinator(learning_health: dict) -> MagicMock:
     coord = MagicMock()
-    coord.sensor_health.learning_health.return_value = learning_health
+    coord.observations.learning_health.return_value = learning_health
     coord.learning.get_compliance_summary.return_value = {}
     coord.learning.get_weather_bias.return_value = {}
     coord.learning.get_thermal_model.return_value = {
@@ -32,7 +32,7 @@ def _make_coordinator(learning_health: dict) -> MagicMock:
         "observation_count_heat": 5,
         "observation_count_cool": 3,
     }
-    coord._build_thermal_pipeline_summary.return_value = {}
+    coord.observations.pipeline_summary.return_value = {}
     coord.learning._state.thermal_model_cache = {}
     return coord
 
@@ -47,11 +47,11 @@ class TestBuildLearningContextThreadsLearningHealth:
 
         coord.learning.get_thermal_model.assert_called_once_with(learning_health=_health)
 
-    def test_no_learning_health_attribute_falls_back_gracefully(self):
-        """Coordinator without learning_health (e.g. a bare stub) must not crash —
+    def test_no_build_learning_health_attribute_falls_back_gracefully(self):
+        """Coordinator without observations.learning_health (e.g. a bare stub) must not crash —
         falls back to an empty dict, matching the pre-#468 behavior for that edge case."""
         coord = _make_coordinator({})
-        del coord.sensor_health.learning_health
+        del coord.observations.learning_health
         hass = MagicMock()
 
         ctx = asyncio.run(build_learning_context(hass, coord))

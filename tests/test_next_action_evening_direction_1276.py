@@ -3,7 +3,7 @@
 Occupant framing: on a mild evening the house is at 68F (the floor), the heat is on, outdoor is 60.6F. The
 Next User Action card told the occupant to open windows, which lets cold air into a house the thermostat is
 trying to warm (and once the window is open past its delay, rule 3 pauses the heat). These tests drive the REAL
-``_compute_next_action`` and ``_apply_outdoor_windows_gate`` with the reported state: ONE direction rule
+``_compute_next_action`` and ``window_advice.apply_outdoor_gate`` with the reported state: ONE direction rule
 (``_outdoor_direction_ok``: the band rule plus the thermostat's swing at an edge it holds) for every branch.
 """
 
@@ -179,7 +179,7 @@ def _gate(indoor: float, outdoor: float, mode: str | None = "heat") -> bool:
     coord._last_outdoor_temp = outdoor
     coord._get_indoor_temp = lambda: indoor
     coord._schedule_planned_window_exit_check = MagicMock()
-    coord_cls._apply_outdoor_windows_gate(coord)
+    coord.window_advice.apply_outdoor_gate()
     return coord._current_classification.windows_recommended
 
 

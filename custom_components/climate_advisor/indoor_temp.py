@@ -27,9 +27,9 @@ schedule is active, ``resolve_indoor_temp_with_provenance()`` swaps the *comfort
 reading to a second, bedroom-area sensor (falling back to the primary sensor if that
 sensor is unavailable). The result carries both the comfort-facing value and an
 always-primary ``primary_value`` field, because one consumer — thermal-learning's
-whole-house OLS parameter fitting (see coordinator.py's ``_get_current_sample()``,
-``_start_hvac_observation()``, ``_sample_all_observations()``,
-``_end_hvac_active_phase()``) — must never see the swapped value: the thermal model
+whole-house OLS parameter fitting (see ``ObservationsLive._current_sample()``,
+``ObservationsLive.start_hvac()``, ``ObservationsLive.sample()``,
+``ObservationsLive.end_hvac()``) — must never see the swapped value: the thermal model
 characterizes the whole house's envelope, not one room's comfort, so it always reads
 ``primary_value`` regardless of sleep-window state. Both fields are computed by one
 resolver call so a caller never has to re-derive which sensor is "the" primary sensor

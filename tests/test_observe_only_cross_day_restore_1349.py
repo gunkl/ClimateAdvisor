@@ -44,7 +44,7 @@ def _coord(persisted_state: dict):
     coord.learning = MagicMock()
     coord.learning._state = LearningState()
     coord.claude_client = None
-    coord._rejection_log = {}
+    coord.observations._rejection_log = {}
     coord._state_persistence = MagicMock()
     coord._state_persistence.load = MagicMock(return_value=persisted_state)
     coord._event_log = []

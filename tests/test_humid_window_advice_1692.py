@@ -577,13 +577,13 @@ class TestWindowsGate:
     )
     def test_gate_reads_the_shared_verdict(self, indoor_dp, outdoor_dp, withdrawn):
         coord = _gate_stub(indoor_dp, outdoor_dp)
-        coord._apply_outdoor_windows_gate()
+        coord.window_advice.apply_outdoor_gate()
         assert coord._current_classification.windows_recommended is (not withdrawn)
         assert coord._schedule_planned_window_exit_check.called is withdrawn
 
     def test_guard_off(self):
         coord = _gate_stub(55.0, 66.9, **{CONF_HUMID_AIR_GUARD_ENABLED: False})
-        coord._apply_outdoor_windows_gate()
+        coord.window_advice.apply_outdoor_gate()
         assert coord._current_classification.windows_recommended is True
 
     def test_direction_rule_says_no_on_humid_air(self):
@@ -780,8 +780,8 @@ class TestEdges:
         coord._any_sensor_open_and_settled = lambda: True
         coord._startup_coalesce_active = False
         coord._occupancy_mode = "home"
-        coord._humid_notice_episode = False
-        coord._humid_notice_last_at = None
+        coord.window_advice._humid_notice_episode = False
+        coord.window_advice._humid_notice_last_at = None
         coord.automation_engine = SimpleNamespace(
             humid_air_verdict=coord.automation_engine.humid_air_verdict,  # the production rule
             _get_thermostat_capabilities=lambda: SimpleNamespace(supports_heat=caps[0], supports_cool=caps[1]),
@@ -793,7 +793,7 @@ class TestEdges:
         coord._thermostat_hvac_mode = lambda: mode
         coord._emit_event = MagicMock()
         coord._notify_in_background = MagicMock()
-        coord._tick_humid_windows_notice(datetime(2026, 7, 15, 20, 0, tzinfo=UTC))
+        coord.window_advice._tick_humid_notice(datetime(2026, 7, 15, 20, 0, tzinfo=UTC))
         assert coord._emit_event.call_count == 1
         assert coord._notify_in_background.call_args.args[1].key == key
 
@@ -804,8 +804,8 @@ class TestEdges:
         coord._any_sensor_open_and_settled = lambda: True
         coord._startup_coalesce_active = False
         coord._occupancy_mode = "home"
-        coord._humid_notice_episode = False
-        coord._humid_notice_last_at = None
+        coord.window_advice._humid_notice_episode = False
+        coord.window_advice._humid_notice_last_at = None
         coord.automation_engine = SimpleNamespace(
             humid_air_verdict=coord.automation_engine.humid_air_verdict,
             _natural_vent_active=True,
@@ -813,9 +813,9 @@ class TestEdges:
         )
         coord._emit_event = MagicMock()
         coord._notify_in_background = MagicMock()
-        coord._tick_humid_windows_notice(datetime(2026, 7, 15, 20, 0, tzinfo=UTC))
+        coord.window_advice._tick_humid_notice(datetime(2026, 7, 15, 20, 0, tzinfo=UTC))
         assert not coord._emit_event.called and not coord._notify_in_background.called
-        assert coord._humid_notice_episode is True  # marked: no retry every tick
+        assert coord.window_advice._humid_notice_episode is True  # marked: no retry every tick
 
     def test_humid_notice_suppresses_the_blower_advice_of_the_same_session(self):
         from custom_components.climate_advisor.automation import AutomationEngine, close_windows_advice_deferred
@@ -843,7 +843,7 @@ class TestEdges:
         coord.engine_facts = _boom
         assert coord._humid_air_verdict() is None
         assert coord._humid_blocking_dp() is None and coord._humid_blocks() is None
-        coord._apply_outdoor_windows_gate()
+        coord.window_advice.apply_outdoor_gate()
         assert coord._current_classification.windows_recommended is True
 
     def test_ai_lines_when_clear_unknown_or_off(self):
@@ -894,7 +894,7 @@ class TestEdges:
             c._briefing_day_type = cls.day_type
             c._briefing_today_high = cls.today_high
             c._briefing_windows_recommended = cls.forecast_windows_recommended
-            plan = getattr(c, "_nat_vent_plan", None) or {}
+            plan = c.window_advice.plan or {}
             c._briefing_nat_vent_cutoff = plan.get("nat_vent_cutoff")
             c._briefing_nat_vent_cutoff_reason = plan.get("nat_vent_cutoff_reason")
             c._briefing_evening_open_time = plan.get("evening_open_time")

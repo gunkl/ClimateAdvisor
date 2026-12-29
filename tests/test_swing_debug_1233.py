@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402
 from tests.test_swing_hysteresis_1234 import _MODES, _past, _Rig, _settled
 
 _T0 = datetime(2026, 11, 1, 14, 0, 0, tzinfo=UTC)
@@ -256,17 +257,16 @@ def test_zone_falls_back_to_the_climate_entity_when_there_is_no_entry_id(tmp_pat
 
 def test_hvac_observation_start_log_carries_the_zone(caplog):
     import asyncio
-    from unittest.mock import patch
 
     from tests.test_thermal_observation_pipeline import _make_dt_mock, _make_hvac_coord
 
     coord = _make_hvac_coord(hvac_action="heating")
     coord._entry_id = "entry_zone_a"
     with (
-        patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_mock()),
-        caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.coordinator"),
+        patch_zone_clock(_make_dt_mock()),
+        caplog.at_level(logging.INFO, logger="custom_components.climate_advisor"),
     ):
-        asyncio.run(coord._start_hvac_observation("heat"))
+        asyncio.run(coord.observations.start_hvac("heat"))
     starts = [r.getMessage() for r in caplog.records if "HVAC observation started" in r.getMessage()]
     assert len(starts) == 1 and "zone=entry_zone_a" in starts[0]
     tries = [r.getMessage() for r in caplog.records if "_start_hvac_observation: " in r.getMessage()]
@@ -406,7 +406,7 @@ def test_ai_context_states_the_definition_and_the_reject_counts(tmp_path):
     rig.cycle(_T0 + timedelta(hours=1), sp=sp, on_indoor=sp + 0.3, off_indoor=sp + 0.5)
     coord = MagicMock()
     coord.learning = rig.coord.learning
-    coord.sensor_health.learning_health = lambda: {}
+    coord.observations.learning_health = lambda: {}
     coord.config = {"temp_unit": "fahrenheit"}
     text = asyncio.run(build_learning_context(MagicMock(), coord))
     assert "how far past the setpoint" in text

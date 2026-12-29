@@ -13,7 +13,6 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from custom_components.climate_advisor import learning_health
 from custom_components.climate_advisor.const import DOMAIN
 from custom_components.climate_advisor.recal_notice import STATE_KEY, RecalNotice
 from custom_components.climate_advisor.recalibration_live import RecalibrationLive
@@ -119,24 +118,3 @@ def test_a_source_that_cannot_be_announced_never_fails_the_sample(env, monkeypat
     with caplog.at_level(logging.DEBUG, logger=HEALTH):
         part.note_outdoor_dew_point(reading)
     assert "could not announce the outdoor dew-point source" in caplog.text
-
-
-# ---- learning health -------------------------------------------------------------------------------------------
-
-
-def _build(observations, config=None):
-    return learning_health.build(
-        thermal_observations=observations,
-        rejections=lambda _type: [],
-        model_cache=None,
-        config=config or {},
-        fan_disabled=False,
-    )
-
-
-def test_learning_health_with_unreadable_stored_values():
-    assert not learning_health.is_stretch_end("passive_decay", "damaged")
-    health = _build(None)
-    assert (health["source_endpoint_count"], health["source_block_ols_count"]) == (0, 0)
-    health = _build([{"source": "endpoint"}, "damaged", {"source": "block_ols"}, {"source": "endpoint"}])
-    assert (health["source_endpoint_count"], health["source_block_ols_count"]) == (2, 1)

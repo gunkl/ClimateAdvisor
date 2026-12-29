@@ -36,7 +36,7 @@ def _frozen_now_value():
 
 
 from custom_components.climate_advisor.chart_log import ChartStateLog  # noqa: E402
-from custom_components.climate_advisor.sensor_health_live import SensorHealthLive  # noqa: E402
+from custom_components.climate_advisor.observations_live import ObservationsLive  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -208,7 +208,7 @@ class TestGetChartDataBeforeTs:
         )
         coord.learning = mock_learning
 
-        # Stub hass for learning_health
+        # Stub hass for observations.learning_health
         coord.hass = MagicMock()
 
         # Forecast and classification
@@ -225,8 +225,8 @@ class TestGetChartDataBeforeTs:
 
         # Bind get_chart_data as an instance method
         coord.get_chart_data = types.MethodType(ClimateAdvisorCoordinator.get_chart_data, coord)
-        # Bind learning_health
-        coord.sensor_health = SensorHealthLive(coord)
+        # Bind observations.learning_health
+        coord.observations = ObservationsLive(coord)
         # Bind _get_indoor_temp
         coord._get_indoor_temp = MagicMock(return_value=None)
 
@@ -402,7 +402,7 @@ class TestGetChartDataHistoricalTargetBand:
         coord._chart_log = chart_log
 
         coord.get_chart_data = types.MethodType(ClimateAdvisorCoordinator.get_chart_data, coord)
-        coord.sensor_health = SensorHealthLive(coord)
+        coord.observations = ObservationsLive(coord)
         coord._get_indoor_temp = MagicMock(return_value=None)
 
         return coord, t_old, t_recent

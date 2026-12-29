@@ -58,7 +58,6 @@ def _make_coordinator(outdoor_temp_source: str = TEMP_SOURCE_WEATHER_SERVICE, **
     coord._outdoor_temp_history = []
     coord.data = None
     coord.async_update_listeners = MagicMock()
-    coord._apply_outdoor_windows_gate = types.MethodType(ClimateAdvisorCoordinator._apply_outdoor_windows_gate, coord)
     coord._apply_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._apply_outdoor_temp, coord)
     coord._get_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_outdoor_temp, coord)
     coord._get_weather_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_weather_outdoor_temp, coord)
@@ -68,7 +67,7 @@ def _make_coordinator(outdoor_temp_source: str = TEMP_SOURCE_WEATHER_SERVICE, **
     coord._emit_event = MagicMock()
     coord._startup_coalesce_active = False
     coord._async_thermal_sample_tick = types.MethodType(ClimateAdvisorCoordinator._async_thermal_sample_tick, coord)
-    coord._sample_all_observations = MagicMock()
+    coord.observations.sample = MagicMock()
     return coord
 
 
@@ -237,7 +236,7 @@ class TestRefreshWeatherServiceOutdoorTemp:
 
         coord._async_thermal_sample_tick(datetime(2026, 5, 11, 13, 0, 0, tzinfo=UTC))
         assert coord._last_outdoor_temp == 65.0
-        coord._sample_all_observations.assert_called_once()
+        coord.observations.sample.assert_called_once()
 
 
 class TestChartMachineryNonRegressionGuardrail:

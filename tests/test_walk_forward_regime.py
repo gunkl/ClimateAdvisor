@@ -20,6 +20,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from custom_components.climate_advisor.observations_live import ObservationsLive  # noqa: E402
+
 if "homeassistant" not in sys.modules:
     from conftest import _install_ha_stubs
 
@@ -964,9 +966,7 @@ class TestLiveInstanceReproduction:
         coord._chart_log = chart_log
 
         coord.get_chart_data = types.MethodType(ClimateAdvisorCoordinator.get_chart_data, coord)
-        from custom_components.climate_advisor.sensor_health_live import SensorHealthLive
-
-        coord.sensor_health = SensorHealthLive(coord)
+        coord.observations = ObservationsLive(coord)
         coord._get_indoor_temp = MagicMock(return_value=71.0)
         coord._any_sensor_open = MagicMock(return_value=True)
 

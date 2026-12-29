@@ -57,7 +57,7 @@ class TestIdleModeChangeIsNotRuntime:
 
         assert coord._today_record.hvac_runtime_minutes == 0.0
         assert coord._hvac_session_mode is None
-        coord._start_hvac_observation.assert_not_called()
+        coord.observations.start_hvac.assert_not_called()
 
     def test_idle_heat_window_contributes_nothing_to_live_or_rollover_total(self):
         """The day-rollover flush and the live getter both read the timer: nothing may be armed."""
@@ -77,7 +77,7 @@ class TestIdleModeChangeIsNotRuntime:
         _fire(coord, _t(12), ("heat", "idle"), ("off", "idle"))
 
         assert coord._today_record.hvac_runtime_minutes == pytest.approx(20.0)
-        coord._start_hvac_observation.assert_called_once_with("heat")
+        coord.observations.start_hvac.assert_called_once_with("heat")
 
     def test_real_cooling_after_idle_window_counts_only_the_cooling(self):
         coord = _make_thermostat_coord()
@@ -119,7 +119,7 @@ class TestSymmetryFanOnlyAndGlide:
         assert coord._today_record.thermostat_fan_only_runtime_minutes == pytest.approx(30.0)
         assert coord._today_record.hvac_runtime_minutes == 0.0
         assert coord._hvac_on_since is None
-        coord._start_hvac_observation.assert_not_called()
+        coord.observations.start_hvac.assert_not_called()
 
     def test_idle_heat_then_running_fan_only_tracks_only_the_fan(self):
         coord = _make_thermostat_coord()
@@ -157,4 +157,4 @@ class TestNoSignalFallbackRemoved:
         _fire(coord, _t(6, 50), (mode, action), ("off", action))
 
         assert coord._today_record.hvac_runtime_minutes == 0.0
-        coord._start_hvac_observation.assert_not_called()
+        coord.observations.start_hvac.assert_not_called()

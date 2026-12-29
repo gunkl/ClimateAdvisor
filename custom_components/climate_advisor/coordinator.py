@@ -52,7 +52,6 @@ from . import (
     forecast_source,
     heating_output,  # Issue #1987
     i18n,
-    learning_health,
     linked_group_live,  # Issue #1986
     linked_zones,  # Issue #1986
     log_capture,
@@ -68,7 +67,6 @@ from .ai_settings_sync import is_ai_configured
 from .arrival_window import arrival_span
 from .arrival_window_live import ArrivalWindowLive
 from .automation import (
-    NAT_VENT_START_PREDICTION,
     AutomationEngine,
     AutomationEngineCallbacks,
     ComfortBand,
@@ -85,9 +83,6 @@ from .automation import (
     arrival_edges,
     awake_comfort_edges,
     band_resolver_for,
-    claim_close_windows_notice,
-    close_windows_advice_deferred,
-    close_windows_notice_refusal,
     compute_pre_cool_target,
     fallback_edges_without_classification,
     hold_after_msg,
@@ -105,11 +100,6 @@ from .automation import (
 from .awake_schedule_live import STATE_KEY as AWAKE_STATE_KEY
 from .awake_schedule_live import AwakeScheduleLive
 from .away_off_live import AwayOffLive
-from .bedtime_window_advice import (
-    BedtimeWindowAdvice,
-    BedtimeWindowInputs,
-    decide_bedtime_window_advice,
-)
 from .blower_balance_live import BlowerBalanceLive
 from .blower_learning import STATE_KEY as BLOWER_BALANCE_STATE_KEY
 from .blower_learning import WouldHelp
@@ -126,9 +116,7 @@ from .comfort_family_decision import (
 from .comfort_period_runtime import ComfortPeriodWatch
 from .comfort_periods import comfort_setting, early_edges, live_periods, saved_config
 from .comfort_stall_live import ComfortStallLive
-from .confirmed_transition import is_confirmed, resolve_candidate_since
 from .const import (
-    _VENT_SPLIT_TYPES,
     AI_SHARED_DATA_KEY,
     ATTR_AI_STATUS,
     ATTR_AUTOMATION_STATUS,
@@ -163,7 +151,6 @@ from .const import (
     ATTR_TREND,
     ATTR_TREND_MAGNITUDE,
     ATTR_WHF_STATUS,
-    BEDTIME_WINDOW_ADVICE_LEAD_MINUTES,
     BLOWER_LEAD_IN_DEFER_S,
     BLOWER_OVERRUN_LINK_S,
     BRIEFING_NAT_VENT_CUTOFF_DRIFT_THRESHOLD_MINUTES,
@@ -218,7 +205,6 @@ from .const import (
     DEFAULT_AWAY_STRATEGY,
     DEFAULT_COMFORT_COOL,
     DEFAULT_COMFORT_HEAT,
-    DEFAULT_FAN_MODE,
     DEFAULT_MANUAL_GRACE_SECONDS,
     DEFAULT_NATURAL_VENT_DELTA,
     DEFAULT_SENSOR_DEBOUNCE_SECONDS,
@@ -241,7 +227,6 @@ from .const import (
     FAN_MODE_DISABLED,
     FAN_MODE_HVAC,
     FAN_MODE_WHOLE_HOUSE,
-    HUMID_WINDOWS_NOTICE_MIN_INTERVAL_MINUTES,
     HUMIDITY_INDOOR_FRESHNESS_MINUTES,
     HUMIDITY_MEDIAN_WINDOW_MINUTES,
     HVAC_CMD_FAIL_BANNER_MIN_AGE_MIN,
@@ -253,16 +238,9 @@ from .const import (
     MAX_WEATHER_BIAS_APPLY_F,
     MIN_PLAUSIBLE_OUTDOOR_F,
     MIN_WEATHER_BIAS_APPLY_F,
-    NAT_VENT_CUTOFF_REASON_SUSTAIN_S,
     NAT_VENT_HYSTERESIS_F,
     OBS_TYPE_HVAC_COOL,
     OBS_TYPE_HVAC_HEAT,
-    OBS_TYPE_PASSIVE_DECAY,
-    OBS_TYPE_SOLAR_GAIN,
-    OBS_TYPE_VENT_BYPASS_DECAY,
-    OBS_TYPE_VENT_FAN_DECAY,
-    OBS_TYPE_VENT_MECH_DECAY,
-    OBS_TYPE_VENT_WINDOW_DECAY,
     OCCUPANCY_AWAY,
     OCCUPANCY_GUEST,
     OCCUPANCY_HOME,
@@ -271,25 +249,9 @@ from .const import (
     OUTDOOR_SENSOR_STALE_HOURS,
     PLAN_DAYS_AHEAD,
     PRED_ARCHIVE_HORIZON_HOURS,
-    REJECT_ABANDONED,
-    REJECT_AC_INSUFFICIENT_MIDDAY_ACTIVITY,
-    REJECT_AC_NO_COOL_SETPOINTS,
-    REJECT_AC_NO_SETPOINT_BREACH,
-    REJECT_AC_SETPOINT_OUT_OF_RANGE,
-    REJECT_AC_SETPOINT_UNSTABLE,
     REJECT_CYCLE_SIGNAL_BELOW_RESOLUTION,
     REJECT_CYCLE_TOO_SHORT,
-    REJECT_FAN_ACTIVATED,
     REJECT_HVAC_MODE_SWITCH,
-    REJECT_HVAC_UNREPORTED,
-    REJECT_INDOOR_UNAVAILABLE,
-    REJECT_NEW_SESSION,
-    REJECT_NO_INTERIOR_PEAK,
-    REJECT_OLS_BAD_FIT,
-    REJECT_SMALL_DELTA,
-    REJECT_STRETCH_ENDED,
-    REJECT_TOO_FEW_SAMPLES,
-    REJECT_WINDOW_TOO_SHORT,
     REMOTE_BURST_WINDOW_SECONDS,
     REMOTE_CONFIRM_SECONDS,
     REMOTE_EVENT_MAX_AGE_SECONDS,
@@ -300,50 +262,11 @@ from .const import (
     TEMP_SOURCE_SENSOR,
     TEMP_SOURCE_WEATHER_SERVICE,
     THERMAL_BUCKET_INTERP_HALF_F,
-    THERMAL_CHART_LOG_PASSIVE_MIN_DT_F,
-    THERMAL_CHART_LOG_PASSIVE_MIN_MINUTES,
-    THERMAL_CHART_LOG_VENT_MIN_MINUTES,
-    THERMAL_COAST_MAX_S,
     THERMAL_COLD_BUCKET_LIMIT_F,
-    THERMAL_DUAL_AGREE_REL,
-    THERMAL_DUAL_OLS_GOOD,
-    THERMAL_DUAL_OLS_OK,
-    THERMAL_K_PASSIVE_MAX,
-    THERMAL_K_PASSIVE_MIN,
-    THERMAL_MAX_ACTIVE_SAMPLES,
-    THERMAL_MAX_OBS_SAMPLES,
     THERMAL_MILD_BUCKET_LIMIT_F,
-    THERMAL_MIN_DECAY_SAMPLES,
-    THERMAL_MIN_R_SQUARED,
-    THERMAL_PASSIVE_MIN_DELTA_F,
-    THERMAL_PASSIVE_MIN_SAMPLES,
-    THERMAL_PASSIVE_SAMPLE_INTERVAL_S,
-    THERMAL_POST_WINDOW_CLOSE_SETTLE_MINUTES,
-    THERMAL_ROLLING_MAX_WINDOW_MINUTES,
-    THERMAL_ROLLING_MIN_DELTA_T_F,
-    THERMAL_ROLLING_MIN_WINDOW_MINUTES,
     THERMAL_SOLAR_DAYTIME_END_H,
     THERMAL_SOLAR_DAYTIME_START_H,
-    THERMAL_SOLAR_MIN_RATE_F_PER_HR,
-    THERMAL_SOLAR_MIN_SAMPLES,
-    THERMAL_SOLAR_PHASE_AC_MIN_COOL_ENTRIES,
-    THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_END_H,
-    THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_START_H,
-    THERMAL_SOLAR_PHASE_AC_SETPOINT_MAX_F,
-    THERMAL_SOLAR_PHASE_AC_SETPOINT_MIN_F,
-    THERMAL_SOLAR_PHASE_AC_SETPOINT_STABILITY_F,
-    THERMAL_SOLAR_PHASE_AC_STABILITY_WINDOW_END_H,
-    THERMAL_SOLAR_PHASE_ALPHA,
-    THERMAL_SOLAR_PHASE_MIN_DT_F,
-    THERMAL_SOLAR_PHASE_MIN_ENTRIES,
-    THERMAL_SOLAR_PHASE_MIN_WINDOW_H,
     THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT,
-    THERMAL_SOLAR_PHASE_OFFSET_MAX,
-    THERMAL_SOLAR_PHASE_OFFSET_MIN,
-    THERMAL_SOLAR_SAMPLE_INTERVAL_S,
-    THERMAL_VENT_MIN_SAMPLES,
-    THERMAL_VENT_POST_FAN_SETTLE_MINUTES,
-    THERMAL_VENTILATED_MIN_DELTA_F,
     THERMOSTAT_NO_ACTION_NOTICE_S,
     THERMOSTAT_SOURCE_SECOND,
     THRESHOLD_HOT,
@@ -392,6 +315,7 @@ from .feels_like import feels_like_f, wind_speed_to_mph
 from .fireplace_live import FireplaceLive
 from .forecast_archive import ForecastArchive
 from .heat_sources_live import HeatSourcesLive
+from .history_fits_live import HistoryFitsLive
 from .humidity_facts import (
     HUMID_AIR_CEILING_LATCH,
     HUMID_AIR_WETTER_LATCH,
@@ -439,8 +363,6 @@ from .learning import (
     SHUTDOWN_KIND_UNLOAD,
     DailyRecord,
     LearningEngine,
-    compute_k_passive_blocks,
-    compute_k_passive_endpoint,
     estimate_daily_cost,
 )
 from .learning_exclusion import (
@@ -450,7 +372,6 @@ from .learning_exclusion import (
     THERMAL_TAIL_ANNOUNCE_WINDOW_S,
     ThermalLearningPause,
     blocks_fits,
-    reasons_from_row,
     row_field,
 )
 from .learning_exclusion import STATE_KEY as THERMAL_LEARNING_STATE_KEY
@@ -461,20 +382,15 @@ from .linked_zones import LINKED_CHOICE_KEYS
 from .nat_vent_cycling import NatVentBand, compute_nat_vent_target, nat_vent_band
 from .nat_vent_exit import NatVentExitInputs, NatVentExitReason, decide_nat_vent_exit
 from .nat_vent_gate import (
-    VENT_MODE_WINDOW,
     NatVentGateInputs,
     decide_nat_vent_gate,
-    nat_vent_cooling_need,
-    resolve_vent_rate,
 )
-from .nat_vent_lifecycle import NatVentLifecycleState
 from .nat_vent_plan import (
-    ComfortEdges,
-    compute_nat_vent_plan,
     nat_vent_ceiling_breach_reached,
     resolve_window_pair,
     resolve_with_fallback,
 )
+from .observations_live import ObservationsLive
 from .occupancy_priority import OccupancyPriorityInputs, decide_occupancy_priority
 from .ode_ceiling_guard import OdeCeilingGuardInputs, OdeCeilingGuardOutcome, decide_ode_ceiling_guard
 from .operation_timeline import (
@@ -543,10 +459,8 @@ from .temperature import (
     convert_delta,
     display_delta,
     display_temp,
-    find_temperature_crossing,
     ha_system_unit,
     is_sensor_stale,
-    outdoor_direction_ok,
     outdoor_direction_ok_for_thermostat,
     read_attribute_temp_f,
     read_sensor_state_f,
@@ -602,6 +516,7 @@ from .whf_safety_decision import (
     sensor_reading,
 )
 from .whf_signal import WhfSignal, decide_whf_signal
+from .window_advice_live import WindowAdviceLive
 from .zone_part import PartSlot, async_start_parts, load_parts, save_parts, stop_parts, update_parts, zone_parts
 
 _LOGGER = logging.getLogger(__name__)
@@ -626,13 +541,6 @@ _SENSOR_UNIT_ROLES: Final = (
 # unit mismatch). Observability only — never changes the returned values.
 _OBSERVED_EXTREME_DELTA_F: Final = 20.0
 
-# Degrees below comfort_heat at which outdoor temp is too cold to recommend opening windows.
-# With default comfort_heat=70°F this means outdoor must be ≥ 55°F for windows to be recommended.
-_WINDOWS_EXTREME_COLD_MARGIN = 15.0
-
-# Maximum rejection events retained per obs_type in the in-memory rejection log.
-# Matches the per-obs-type cap enforced by LearningState.rejection_log on load.
-_REJECTION_LOG_CAP: int = 100
 
 # Issue #625: short, Fan(WHF)-card-style cause labels for AutomationEngine._last_grace_trigger,
 # shown on the Status card's grace branch instead of a free-text _last_action_reason sentence
@@ -771,125 +679,6 @@ _VACATION_ACTION_MESSAGES: tuple[i18n.Msg, ...] = (
     i18n.Msg("status.next_action_vacation_9"),
     i18n.Msg("status.next_action_vacation_10"),
 )
-
-
-def _ventilation_row_states(entries: list[dict]) -> list[dict[str, bool]]:
-    """Per chart_log row: is the fan physically running, is a session armed with the fan paused, is the house still
-    settling after the fan stopped or the windows closed (Issue #1505).
-
-    The one rule both chart_log decay extractors read, so the passive, windows-only and fan fits agree on what each
-    row was. ``fan_running`` is the physical state (``_fan_physically_running``); rows written before it existed
-    (Issue #331) fall back to the legacy ``fan`` flag. The legacy ``fan`` flag, and ``nat_vent_active``, stay True while
-    a session is paused between fan cycles: such a row is neither windows-only nor fan. Settle times:
-    ``THERMAL_VENT_POST_FAN_SETTLE_MINUTES`` after the fan stops, ``THERMAL_POST_WINDOW_CLOSE_SETTLE_MINUTES`` after
-    the windows close. ``settling_hvac`` (Issue #1512) is True on a row that is NOT itself heating/cooling and falls
-    within ``THERMAL_COAST_MAX_S`` (the coast tracker's own window) after the last heating/cooling row: the furnace or
-    compressor has stopped but the house is still coasting, so the row is not a closed-house stretch. A row that is
-    itself heating or cooling is never ``settling_hvac`` (otherwise every active interval would look settling).
-
-    Issue #1914: ``vent_recovery`` / ``vent_outdoor_air`` are the mechanical ventilator's modes on the row (chart_log
-    ``vent_on`` / ``vent_bypass`` above 0; a row without them reads not running), and ``settling_vent_recovery`` /
-    ``settling_vent_outdoor_air`` are True within ``ventilation.VENT_SETTLE_MINUTES`` after that mode last ran (a row
-    in that mode is never settling from it).
-    """
-
-    def _flag(value: Any) -> bool:
-        # the legacy ``fan`` field is a bool on recent rows and "on"/"off" text on old ones (the solar extractor's
-        # reading); bool("off") would be True
-        if isinstance(value, str):
-            return value.strip().lower() in ("on", "true", "1")
-        return bool(value)
-
-    out: list[dict[str, bool]] = []
-    last_running: datetime | None = None
-    last_close: datetime | None = None
-    off_edge: datetime | None = None  # ts of the first row after a heating/cooling row (the off edge)
-    prev_active = False
-    prev_open: bool | None = None
-    last_vent: dict[str, datetime | None] = {vent_input.KIND_RECOVERY: None, vent_input.KIND_OUTDOOR_AIR: None}
-    for entry in entries:
-        has_physical = "fan_running" in entry
-        running = _flag(entry.get("fan_running")) if has_physical else _flag(entry.get("fan"))
-        armed = _flag(entry.get("nat_vent_active")) or (has_physical and _flag(entry.get("fan")))
-        win_open = bool(entry.get("windows_open"))
-        ts: datetime | None
-        try:
-            ts = datetime.fromisoformat(entry.get("ts", ""))
-            if ts.tzinfo is None:
-                ts = ts.replace(tzinfo=UTC)
-        except ValueError, TypeError:
-            ts = None
-        if ts is not None and prev_open and not win_open:
-            last_close = ts
-        settling_fan = (
-            not running
-            and ts is not None
-            and last_running is not None
-            and (ts - last_running).total_seconds() < THERMAL_VENT_POST_FAN_SETTLE_MINUTES * 60
-        )
-        settling_close = (
-            not win_open
-            and ts is not None
-            and last_close is not None
-            and (ts - last_close).total_seconds() < THERMAL_POST_WINDOW_CLOSE_SETTLE_MINUTES * 60
-        )
-        _hvac_txt = str(entry.get("hvac") or "").lower()
-        hvac_active = "heat" in _hvac_txt or "cool" in _hvac_txt
-        # The coast window is timed from the off edge, not from the last active row: a long run's last row can be
-        # many minutes before the equipment actually stopped being logged as off.
-        if hvac_active:
-            off_edge = None
-        elif prev_active and ts is not None:
-            off_edge = ts
-        prev_active = hvac_active
-        settling_hvac = (
-            not hvac_active
-            and ts is not None
-            and off_edge is not None
-            and (ts - off_edge).total_seconds() < THERMAL_COAST_MAX_S
-        )
-        vent_rec, vent_oa = vent_input.row_fractions(entry)
-        vent_now = {vent_input.KIND_RECOVERY: vent_rec > 0.0, vent_input.KIND_OUTDOOR_AIR: vent_oa > 0.0}
-        vent_settling = {
-            kind: (
-                not on
-                and ts is not None
-                and last_vent[kind] is not None
-                and (ts - cast(datetime, last_vent[kind])).total_seconds() < vent_input.VENT_SETTLE_MINUTES * 60
-            )
-            for kind, on in vent_now.items()
-        }
-        out.append(
-            {
-                "running": running,
-                "paused": armed and not running,
-                "settling_fan": settling_fan,
-                "settling_close": settling_close,
-                "settling_hvac": settling_hvac,
-                "vent_recovery": vent_now[vent_input.KIND_RECOVERY],
-                "vent_outdoor_air": vent_now[vent_input.KIND_OUTDOOR_AIR],
-                "settling_vent_recovery": vent_settling[vent_input.KIND_RECOVERY],
-                "settling_vent_outdoor_air": vent_settling[vent_input.KIND_OUTDOOR_AIR],
-            }
-        )
-        for kind, on in vent_now.items():
-            if on and ts is not None:
-                last_vent[kind] = ts
-        if running and ts is not None:
-            last_running = ts
-        prev_open = win_open
-    return out
-
-
-def _run_extremum(obs_type: str, current: float | None, reading: float | None) -> float | None:
-    """The running extremum of an HVAC run's indoor readings: the max for heat, the min for cool (Issue #1512).
-
-    The old tracker kept the max for both, so a cooling run's "peak" was its starting temperature."""
-    if reading is None:
-        return current
-    if current is None:
-        return reading
-    return min(current, reading) if obs_type == OBS_TYPE_HVAC_COOL else max(current, reading)
 
 
 def _swing_debug_for_display(summary: dict[str, Any], unit: str) -> dict[str, Any]:
@@ -1341,9 +1130,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         "emitter",
         "recalibration",
         "sensor_health",
+        "history_fits",
+        "observations",
         "watch",
         "comfort_stall",
         "swing",
+        "window_advice",
     )
     sources = PartSlot(HeatSourcesLive)  # Issues #1546 / #1983: two thermostats, and the backup takeover
     source_learning = PartSlot(SourceLearningLive)  # Issue #1546 (part 2): each source learned on its own
@@ -1357,9 +1149,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     emitter = PartSlot(EmitterLive)  # Issues #1775 / #1956: radiators and underfloor heating
     recalibration = PartSlot(RecalibrationLive)  # Issue #1676: the thermostat reads falsely high after a shutdown
     sensor_health = PartSlot(SensorHealthLive)  # Issues #805 / #1033: failures, source changes, missing entities
+    history_fits = PartSlot(HistoryFitsLive)  # Issues #137 / #147 / #587: learning from the chart's history
+    observations = PartSlot(ObservationsLive)  # Issues #114 / #121 / #587: learning from what happens now
     watch = PartSlot(WatchLive)  # Issues #749 / #1128: household promises, hard invariants and incidents
     comfort_stall = PartSlot(ComfortStallLive)  # Issue #1048: off target for hours with nothing running
     swing = PartSlot(SwingLive)  # Issues #1234 / #1233: the thermostat's swing and the overshoot after a run
+    window_advice = PartSlot(WindowAdviceLive)  # Issues #817 / #1692 / #1876: when to open and close the windows
 
     # Issue #1545: a class-level default so a coordinator built without ``__init__`` (test stubs) reads "switch on,
     # nothing paused". ``__init__`` always assigns the instance's own pause state; nothing mutates this one.
@@ -1544,7 +1339,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1230 R6b: the engine reads the primary engine's thermal-model scalars through this live provider (it
         # never names an engine); None on a bare engine (headless tools) = its own ``_thermal_model``.
         self.automation_engine._control_model_provider = self.control_thermal_model
-        self.automation_engine.set_bedtime_advice_provider(self._bedtime_advice_holds_at)  # Issue #1876
+        self.automation_engine.set_bedtime_advice_provider(self.window_advice.bedtime_advice_holds_at)  # Issue #1876
         # Issue #1517: and the primary's house model (engine-neutral stepper) for the lead times; None on a v3 zone.
         self.automation_engine._control_stepper_provider = self.control_house_stepper
         # Issue #1956 (Radiant overshoot control, alpha): the emitter model's live coast, learned numbers and stops.
@@ -1597,7 +1392,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("AI subsystem disabled — enabled: %s", config.get(CONF_AI_ENABLED, False))
 
         # Startup safety — first update checks HVAC state before applying classification
-        self._first_run: bool = True
         # Issue #1015: one-shot weather-provider unit check state (see _get_forecast)
         self._weather_unit_checked: bool = False
         self._climate_unit_checked: bool = False
@@ -1647,13 +1441,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # (None = not read yet; the first read that finds it on counts as turning on).
         self._briefing_outdoor_air_blocking: bool | None = None
         self._outdoor_air_was_blocked: bool | None = None
-        # Issue #1692: the close-the-windows notice's episode and spacing (memory only: a restart can send one more)
-        self._humid_notice_episode: bool = False
-        self._humid_notice_last_at: datetime | None = None
-        # Issue #1876: the wake date of the night whose "close the windows before bed" notice already went out (in
-        # memory: a restart can send one more), and the last logged advice outcome (log on change only).
-        self._bedtime_windows_notice_night: str | None = None
-        self._bedtime_advice_logged: tuple[str, float | None] | None = None
         self._door_open_timers: dict[str, Any] = {}
         self._door_open_timer_expiry: dict[str, str] = {}
         # Issue #645: last_changed timestamps known to be a reconnect/availability blip
@@ -1716,16 +1503,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # not shared with _whf_stale_flag_warned_at, because FAN_MODE_BOTH can have both
         # conditions live at the same time and one must not suppress logging the other.
         self._hvac_fan_stale_flag_warned_at: datetime | None = None
-        # Issue #817: the single per-cycle nat-vent window/cutoff computation — briefing
-        # text, the TLDR table, and the Next Automation/Next User Action cards all read
-        # this instead of independently recomputing it, so they can never disagree.
-        self._nat_vent_plan: dict | None = None
-        # Issue #869: sustain-confirmation state for nat_vent_cutoff_reason flapping
-        # (see _stabilize_nat_vent_cutoff_reason()). Not persisted across restart —
-        # matches confirmed_transition.py's own documented precedent for this exact
-        # kind of state.
-        self._nat_vent_cutoff_reason_candidate: str | None = None
-        self._nat_vent_cutoff_reason_candidate_since: datetime | None = None
         self._pred_archive: dict[int, float] = {}
 
         # Observe-only mode: when disabled, automation still runs but skips actions
@@ -1755,13 +1532,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # epoch seconds of the last burner/compressor stop (heating/cooling -> anything else), for the blower overrun
         self._last_compressor_stop_ts: float | None = None
         self._last_outdoor_temp: float | None = None  # most recent outdoor reading for gate checks
-        # Issue #130 D16: fallback outdoor temp when weather entity is temporarily unavailable
-        self._last_known_outdoor_f: float | None = None
-        self._last_known_outdoor_ts: datetime | None = None
-        # Thermal observation pipeline (Issue #114)
-        self._pending_thermal_event: dict | None = None
-        self._pending_observations: dict = {}  # keyed by obs_type string
-        self._rejection_log: dict[str, list[dict]] = {}  # keyed by obs_type; capped at _REJECTION_LOG_CAP
         self._structural_watchdog_warned: bool = False  # Issue #1532: in-memory, once per run (nothing stored)
         self._startup_hvac_initialized: bool = False  # Issue #96: prevents repeated late-start init
         self._untracked_fan_active: bool = False  # Issue #331 follow-up: entry/exit dedup for fan_running_untracked
@@ -1823,27 +1593,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         with contextlib.suppress(Exception):
             self._companion_temp_sensors()  # resolve the candidates now so the first reading already knows them
         self._last_violation_check: datetime | None = None
-        # Chart_log endpoint estimator backfill flags (Issue #137)
-        self._passive_k_backfilled: bool = False  # True after chart_log passive windows processed
-        # Issue #587: renamed from _vent_k_backfilled/_vent_k_backfill_v2 — deliberate,
-        # not just additive. Reusing the old flag name would make an in-place upgrade
-        # silently skip re-backfilling under the new narrower (fan-off-only) definition.
-        # The rename forces a fresh one-time 30-day backfill under the new filter on
-        # upgrade, which is desirable and costs nothing (backfill is idempotent).
-        self._vent_window_k_backfilled: bool = False  # True after vent_window_decay backfill processed
-        self._vent_fan_k_backfilled: bool = False  # True after vent_fan_decay backfill processed
-        # Dual-estimator backfill flags (v2): runs block-OLS alongside endpoint estimator
-        self._passive_k_backfill_v2: bool = False
-        self._vent_window_k_backfill_v2: bool = False
-        self._vent_fan_k_backfill_v2: bool = False
-        # Issue #1505: one-time re-learn of both vent rates under the physical-fan / settle rules
-        self._vent_k_relearn_1505: bool = False
         # Solar phase offset (Issue #147)
         self._solar_phase_offset: float = THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT
-        self._solar_phase_backfill: bool = False
-        self._solar_phase_ac_backfill: bool = False  # Issue #312: AC duty cycle estimator
-        # Periodic daily re-fit tracker (Issue #310): date of last incremental fit
-        self._last_solar_phase_fit_date: date | None = None
 
         # GitHub issues cache — separate TTL for open vs closed issues
         self._github_open_cache: list[dict] | None = None
@@ -3048,8 +2799,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._sample_humidity_facts(dt_util.now())
         except Exception:  # noqa: BLE001 - a humidity sample must never break thermal sampling
             _LOGGER.debug("dew point sample failed", exc_info=True)
-        self._tick_humid_windows_notice(dt_util.now())  # Issue #1692: after the sample (never raises)
-        self._tick_bedtime_windows_notice(dt_util.now())  # Issue #1876 (never raises)
+        self.window_advice.tick()  # Issues #1692 / #1876: close-the-windows notices, after the sample (never raises)
         if self.awake is not None:
             self.awake.tick(dt_util.now())  # Issue #2008: an awake schedule that stays unreadable
         if (getattr(self, "config", None) or {}).get(CONF_OUTDOOR_AIR_BLOCK_ENTITY):
@@ -3069,7 +2819,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _log = _LOGGER.debug if getattr(self, "_thermostat_profile_tick_failed", False) else _LOGGER.warning
             _log("Thermostat profile tick failed; thermal sampling continues", exc_info=True)
             self._thermostat_profile_tick_failed = True
-        self._sample_all_observations()
+        self.observations.sample()
 
     def _refresh_outdoor_temp(self, min_delta_f: float = 0.0) -> None:
         """Refresh the shared outdoor value between 30-min cycles (Issues #511, #1032).
@@ -3244,14 +2994,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if isinstance(self.source_learning, SourceLearningLive):
             await self.source_learning.async_load()  # Issue #1546 (part 2): never raises; one thermostat: reads nothing
         await self._executor_job(self.learning.load_state)
-        # Restore rejection_log from LearningState (load_state() already validated and capped it)
-        loaded_rl: object = self.learning._state.rejection_log  # restored JSON: may not be a dict
-        if isinstance(loaded_rl, dict):
-            self._rejection_log = {
-                k: v[-_REJECTION_LOG_CAP:] if isinstance(v, list) else [] for k, v in loaded_rl.items()
-            }
-        else:
-            self._rejection_log = {}
         state = await self._executor_job(self._state_persistence.load)
 
         # Issue #1356: investigation reports are their own file, not part of the state file, so they load on
@@ -3448,25 +3190,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Grace state is cleared by restore_state() (clean-slate design, Issue #282).
         # The coordinator does not reschedule grace timers on restart.
-        # Issue #1358: restored on any restart, not only a same-day one (before the date gate).
-
-        # Chart_log endpoint estimator backfill flags (Issue #137)
-        self._passive_k_backfilled = bool(state.get("passive_k_backfilled", False))
-        # Issue #587: new flag names (not vent_k_backfilled) — see __init__ comment.
-        self._vent_window_k_backfilled = bool(state.get("vent_window_k_backfilled", False))
-        self._vent_fan_k_backfilled = bool(state.get("vent_fan_k_backfilled", False))
-        # Dual-estimator backfill flags (v2)
-        self._passive_k_backfill_v2 = bool(state.get("passive_k_backfill_v2", False))
-        self._vent_window_k_backfill_v2 = bool(state.get("vent_window_k_backfill_v2", False))
-        self._vent_fan_k_backfill_v2 = bool(state.get("vent_fan_k_backfill_v2", False))
-        self._vent_k_relearn_1505 = bool(state.get("vent_k_relearn_1505", False))
-        # Solar phase offset backfill flag (Issue #147)
-        self._solar_phase_backfill = bool(state.get("solar_phase_backfill", False))
-        self._solar_phase_ac_backfill = bool(state.get("solar_phase_ac_backfill", False))  # Issue #312
-        # Periodic daily re-fit tracker (Issue #310)
-        with _restored_part("solar fit date"):
-            _fit_date_str = state.get("last_solar_phase_fit_date")
-            self._last_solar_phase_fit_date = date.fromisoformat(_fit_date_str) if _fit_date_str else None
 
         # Prediction archive (Issue #1359): time-stamped (epoch keys) and self-expiring, so restored on any
         # restart. Entries older than the 7-day expiry used in the update cycle are dropped.
@@ -3753,10 +3476,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "occupancy_away_since": (self._occupancy_away_since.isoformat() if self._occupancy_away_since else None),
             "ai_stats": self.claude_client.get_persistent_stats() if self.claude_client else {},
             "pred_archive": {str(k): v for k, v in self._pred_archive.items()},
-            "passive_k_backfilled": self._passive_k_backfilled,
-            "vent_window_k_backfilled": self._vent_window_k_backfilled,
-            "vent_fan_k_backfilled": self._vent_fan_k_backfilled,
-            "passive_k_backfill_v2": self._passive_k_backfill_v2,
             "hvac_action_report": {
                 k: v for k, v in (getattr(self, "_hvac_report_watch", None) or {}).items() if k != "last_ts"
             },
@@ -3777,14 +3496,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #2008: additive too, and written only while an awake schedule is in use.
             **({AWAKE_STATE_KEY: in_use} if self.awake is not None and (in_use := self.awake.to_state()) else {}),
             **save_parts(self),
-            "vent_window_k_backfill_v2": self._vent_window_k_backfill_v2,
-            "vent_fan_k_backfill_v2": self._vent_fan_k_backfill_v2,
-            "vent_k_relearn_1505": getattr(self, "_vent_k_relearn_1505", False),
-            "solar_phase_backfill": self._solar_phase_backfill,
-            "solar_phase_ac_backfill": self._solar_phase_ac_backfill,  # Issue #312
-            "last_solar_phase_fit_date": (
-                self._last_solar_phase_fit_date.isoformat() if self._last_solar_phase_fit_date else None
-            ),
             "event_log": list(self._event_log),
             # Coordinator health (Issue #480). getattr() defaults, not direct
             # attribute access: several existing tests build a coordinator via
@@ -4051,7 +3762,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         Observation continuity (Issue #912 follow-up): when the mode being left
         is ``"heat"`` or ``"cool"``, end its in-progress thermal observation the
         exact same way the real turn-off path does — by calling
-        ``_end_hvac_active_phase()`` for both HVAC observation types (mirrors
+        ``observations.end_hvac()`` for both HVAC observation types (mirrors
         the ``was_running and not is_running`` branch in
         ``_async_thermostat_changed``). That call commits (or rejects with a code) the run
         at this edge, using the indoor reading now — the glide is the off edge for
@@ -4061,7 +3772,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         back INTO heat/cool later does not resume anything here — a fresh
         observation starts normally through the real turn-on path, exactly as
         if it were a new session; this method deliberately never calls
-        ``_start_hvac_observation()``.
+        ``observations.start_hvac()``.
         """
         old_mode = self._hvac_session_mode
         if old_mode == new_mode:
@@ -4087,7 +3798,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             setattr(self, old_on_since_attr, None)
         if old_mode in ("heat", "cool"):
             for _hvac_ot in (OBS_TYPE_HVAC_HEAT, OBS_TYPE_HVAC_COOL):
-                self._end_hvac_active_phase(_hvac_ot)
+                self.observations.end_hvac(_hvac_ot)
         self._hvac_session_mode = new_mode
         self._start_runtime_timer(new_mode)
 
@@ -4263,10 +3974,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             predicted_indoor=self.control_predicted_indoor(),
             indoor_temp=self._get_indoor_temp(),
             tou_bank_owns_setpoint=self.tou.bank_owns_setpoint(),
-            nat_vent_cutoff=(getattr(self, "_nat_vent_plan", None) or {}).get("nat_vent_cutoff"),
-            nat_vent_cutoff_already_reached=bool(
-                (getattr(self, "_nat_vent_plan", None) or {}).get("nat_vent_cutoff_already_reached", False)
-            ),
+            nat_vent_cutoff=self.window_advice.cutoff,
+            nat_vent_cutoff_already_reached=self.window_advice.cutoff_already_reached,
         )
 
     def _unsubscribe_occupancy_listeners(self) -> None:
@@ -4765,90 +4474,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:
             _LOGGER.warning("Planned-window exit reconcile failed; the next cycle retries", exc_info=True)
 
-    def _apply_outdoor_windows_gate(self) -> None:
-        """Gate windows_recommended against the live outdoor/indoor readings (Issues #111, #1211).
-
-        The classifier decides ``windows_recommended`` from the day's FORECAST range (the shared
-        ``outdoor_air_helps`` rule). This method clears the flag when the air outside right now would move
-        the house the wrong way:
-          - outdoor > comfort_cool -> opening windows would overheat the house;
-          - indoor known: ``outdoor_direction_ok`` (stage B of the shared rule) -- a house below the floor needs
-            warmer air, a house above the ceiling cooler air. Replaces the old "outdoor more than 15 F below
-            the floor" cutoff, which ignored the house entirely (Issue #1211, owner decision O3);
-          - no indoor reading: the old extreme-cold cutoff (``_WINDOWS_EXTREME_COLD_MARGIN``) still applies;
-          - otherwise the humid-air guard (Issue #1692, ``_humid_air_verdict``): outdoor dew point at or above the
-            ceiling, or outdoor air wetter than the house. Learning's window-compliance day and the chart's
-            ``windows_recommended`` follow (a humid night is not a window night).
-
-        Only ever clears (the next classification restores it), so the 5-minute tick cannot flap it back on.
-        Clearing it ends the planned window period, so the pause-only reconcile is scheduled (O4).
-
-        Called after every classify_day() in _async_update_data() and async_send_briefing(). No-op when
-        classification is None, windows_recommended is already False, or outdoor temp is unavailable.
-        """
-        c = self._current_classification
-        if c is None or not c.windows_recommended:
-            return
-
-        if self._outdoor_air_blocked():
-            # Issue #1867 (owner decision): the user's "Outdoor air not suitable" entity is on: no window advice,
-            # whatever the temperatures. Like the humid-air guard it only clears; the next classification restores it.
-            _LOGGER.info("Window advice withdrawn: outdoor air not suitable (zone=%s)", self._zone_log_id())
-            c.windows_recommended = False
-            self._schedule_planned_window_exit_check()
-            return
-
-        _bed = self._bedtime_window_advice()
-        if _bed is not None and _bed.close_before_bed:
-            # Issue #1876: with the windows open the bedroom would reach the sleep floor before morning, so tonight is
-            # not a window night. Like the guards above it only clears; the next classification restores it.
-            _LOGGER.info(
-                "Window advice withdrawn: open windows would take the bedroom to about %.1f°F by morning (zone=%s)",
-                _bed.projected_wake_f or 0.0,
-                self._zone_log_id(),
-            )
-            c.windows_recommended = False
-            self._schedule_planned_window_exit_check()
-            return
-
-        outdoor = self._last_outdoor_temp
-        if outdoor is None:
-            return  # No current data — keep classifier's recommendation
-
-        comfort_cool = float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL))
-        comfort_heat = float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT))
-        indoor = self._get_indoor_temp()
-
-        reason: str | None = None
-        if outdoor > comfort_cool:
-            reason = f"outdoor {outdoor:.1f}°F above comfort_cool {comfort_cool:.1f}°F"
-        elif indoor is not None:
-            if not outdoor_direction_ok(outdoor, indoor, comfort_heat, comfort_cool):
-                reason = f"outdoor {outdoor:.1f}°F would move indoor {indoor:.1f}°F the wrong way"
-        elif outdoor < comfort_heat - _WINDOWS_EXTREME_COLD_MARGIN:
-            reason = (
-                f"outdoor {outdoor:.1f}°F below extreme-cold threshold "
-                f"{comfort_heat - _WINDOWS_EXTREME_COLD_MARGIN:.1f}°F (no indoor reading)"
-            )
-        if reason is None:
-            # Issue #1692 (plan #1507 H1): the same humid-air verdict the fan starts read. A humid night is not a
-            # window night: the advice is withdrawn, which also ends the planned window period (intended).
-            humid = self._humid_blocks()
-            if humid is not None:
-                _LOGGER.info(
-                    "Window advice withdrawn: humid outside reason=%s outdoor_dp=%s indoor_dp=%s ceiling=%s",
-                    humid.reason,
-                    fmt_dp_log(humid.outdoor_dp_f),
-                    fmt_dp_log(humid.indoor_dp_f),
-                    fmt_dp_log(humid.ceiling_f),
-                )
-                c.windows_recommended = False
-                self._schedule_planned_window_exit_check()
-            return
-        _LOGGER.debug("windows_recommended → False: %s", reason)
-        c.windows_recommended = False
-        self._schedule_planned_window_exit_check()
-
     def _humid_air_verdict(self, now: datetime | None = None) -> HumidAirVerdict | None:
         """The humid-air guard's verdict on this zone's facts now (Issues #1691/#1692), or None when it cannot be read.
 
@@ -4915,7 +4540,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         While it is on: Climate Advisor's own fan / window-cooling session is ended
         (``AutomationEngine.stop_fan_for_outdoor_air``; an occupant's fan is never touched) and the window advice is
-        withdrawn (``_apply_outdoor_windows_gate``). The tick repeats the stop, so a session restored at startup or
+        withdrawn (``window_advice.apply_outdoor_gate``). The tick repeats the stop, so a session restored at startup or
         whose stop was deferred by the fan-toggle floor is ended too. Turning on or off, or a stop, refreshes the plan
         so every advice surface (Next Action, the Windows recommended sensor, the briefing) says so at once; turning
         off lets the next classification give the window advice back.
@@ -4942,288 +4567,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             elif ae is not None:
                 stopped = bool(await decide(self, ae.stop_fan_for_outdoor_air))
             if blocked:
-                self._apply_outdoor_windows_gate()
+                self.window_advice.apply_outdoor_gate()
             if flipped or stopped:
                 await self.async_request_refresh()
         except Exception:  # noqa: BLE001 - this step must never break a listener or the tick
             _LOGGER.warning("Outdoor-air step failed (trigger=%s)", trigger, exc_info=True)
-
-    def _tick_humid_windows_notice(self, now: datetime) -> None:
-        """Tell the occupant once to close the windows when humid air is coming in (Issue #1692). Never raises.
-
-        Occupant view: the windows are open on a muggy night; the thermostat stays off while they are open (rule 3)
-        and no new fan session starts, so the house only gets stickier. One push: "Humid outside (dew point X): close
-        the windows and the AC will take over." when the thermostat can cool and the mode Climate Advisor returns to is
-        cool / heat_cool (``_humid_notice_cools``), else "... close the windows to keep the moisture out."
-
-        - Once per episode: the guard blocking with a window open past its delay. A new episode waits
-          ``HUMID_WINDOWS_NOTICE_MIN_INTERVAL_MINUTES`` after the last notice; one held back by that interval is sent
-          when it runs out if the window is still open. The spacing is in memory only: a restart can send one more.
-        - One close-the-windows push per window-open episode: during a ventilation session the blower advice
-          (``_close_windows_advised``, #1142 D7, re-armed per session) and this notice share the engine's flag, so
-          whichever goes out first stands for both.
-        - Sent while Climate Advisor's own fan / nat-vent session is still running (a running session is kept, #1691
-          D4): humid air is the reason to close; closing then stops the fan (sealed-house stop) and the thermostat
-          resumes.
-        - Not while away or on vacation (``automation.close_windows_advice_deferred``, shared with the blower advice).
-        Called on the 5-minute tick after the dew-point sample. The Status line is #1691's ``humid_air_guard`` (read
-        live by the status API, ``api.humid_air_view``), which also says the window advice is withheld.
-        """
-        try:
-            humid = self._humid_blocks(now)
-            if humid is None or humid.outdoor_dp_f is None or not self._any_sensor_open_and_settled():
-                self._humid_notice_episode = False
-                return
-            if self._humid_notice_episode:
-                return
-            if self._startup_coalesce_active or close_windows_advice_deferred(self._occupancy_mode):
-                return
-            ae = self.automation_engine
-            # Issue #1876 (B-F4): the one close-the-windows gate shared with the blower and bedtime pushes.
-            refusal = close_windows_notice_refusal(ae, "humid", now) if ae is not None else None
-            if refusal == "session_advised":
-                self._humid_notice_episode = True  # the session's close-windows push already asked this episode
-                _LOGGER.info(
-                    "Humid-window notice skipped: close-windows advice already sent outdoor_dp=%s",
-                    fmt_dp_log(humid.outdoor_dp_f),
-                )
-                return
-            if refusal is not None:
-                return  # another close-the-windows push went out within the hour; sent when that runs out
-            last = self._humid_notice_last_at
-            if (
-                isinstance(last, datetime)
-                and seconds_since(last, now=now) < HUMID_WINDOWS_NOTICE_MIN_INTERVAL_MINUTES * 60
-            ):
-                return
-            self._humid_notice_episode = True
-            self._humid_notice_last_at = now
-            unit = self.config.get("temp_unit", "fahrenheit")
-            cools = self._humid_notice_cools()
-            _LOGGER.info(
-                "Humid-window notice sent: reason=%s outdoor_dp=%s indoor_dp=%s ceiling=%s ac_takes_over=%s",
-                humid.reason,
-                fmt_dp_log(humid.outdoor_dp_f),
-                fmt_dp_log(humid.indoor_dp_f),
-                fmt_dp_log(humid.ceiling_f),
-                cools,
-            )
-            self._send_close_windows_notice(
-                "humid",
-                now,
-                title=i18n.Msg("notify.title.humid_windows_close"),
-                message=i18n.Msg(
-                    "notify.humid_windows_close" if cools else "notify.humid_windows_close_neutral",
-                    dew_point=i18n.Temp(float(humid.outdoor_dp_f), unit),
-                ),
-                event_type="humid_windows_close_notice",
-                payload={
-                    "reason": humid.reason,
-                    # Issue #1691's field names (internal °F, 0.1 °F like ``nat_vent_humid_skip``)
-                    "outdoor_dew_point": round(float(humid.outdoor_dp_f), 1),
-                    "indoor_dew_point": round(float(humid.indoor_dp_f), 1) if humid.indoor_dp_f is not None else None,
-                    "ceiling": humid.ceiling_f,
-                    "ac_takes_over": cools,
-                },
-            )
-        except Exception:  # noqa: BLE001 - a notice must never break the tick
-            _LOGGER.debug("humid-window notice check failed", exc_info=True)
-
-    def _bedtime_window_advice(self, now: datetime | None = None, *, log: bool = True) -> BedtimeWindowAdvice | None:
-        """Will open windows take the bedroom below the sleep floor before morning? (Issue #1876). Never raises.
-
-        None outside the bedtime period (``BEDTIME_WINDOW_ADVICE_LEAD_MINUTES`` before the sleep time until wake),
-        while away / on vacation, and with no engine or no wake time. Computed whether or not windows are recommended
-        or open (the surfaces decide what to say: withdraw an invitation to open, or ask to close). Otherwise
-        ``bedtime_window_advice.decide_bedtime_window_advice`` on: the sleep-window
-        comfort sensor (the bedroom when configured), the forecast low between now and wake, the learned open-window
-        rate (``k_vent_window``, else the slow default), the sleep floor and the cooling-need permit. Advice only.
-        """
-        try:
-            ae = self.automation_engine
-            c = self._current_classification
-            if ae is None or c is None or close_windows_advice_deferred(self._occupancy_mode):
-                return None
-            now = now or dt_util.now()
-            wake = next_schedule_event(self.config, CONF_WAKE_TIME, now)
-            bed = next_schedule_event(self.config, CONF_SLEEP_TIME, now)
-            if wake is None or bed is None:
-                return None
-            asleep = _in_sleep_window(now, self.config)
-            if not asleep and (bed - now).total_seconds() > BEDTIME_WINDOW_ADVICE_LEAD_MINUTES * 60:
-                return None
-            hours_to_wake = (wake - now).total_seconds() / 3600.0
-            entries = _parse_forecast_entries(getattr(self, "_hourly_forecast_temps", None))
-            overnight = [t for d, t in entries if _aware_le(now - timedelta(hours=1), d) and _aware_le(d, wake)]
-            low = min(overnight) if overnight else (c.tomorrow_low if wake.date() > now.date() else c.today_low)
-            comfort_heat = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
-            bedroom = ae.sleep_comfort_temp_f()
-            # Issue #1876 (review A-F2/B-F1): the start gate's ONE cooling-need predicate with the same margin, the band
-            # the gate reads at this moment and the same facts forecast, so the advice and a fan start never disagree.
-            facts = ae._facts(now)
-            # The gate's own band and cool edge at this moment (#1872: the away/vacation edge while nobody is home).
-            _gate_band, _gate_cool = ae._nat_vent_start_band(now)
-            high = facts.forecast_high_24h if facts.forecast_high_24h is not None else facts.day_high_max
-            advice = decide_bedtime_window_advice(
-                BedtimeWindowInputs(
-                    bedroom_f=bedroom,
-                    overnight_low_f=float(low) if low is not None else None,
-                    hours_to_wake=hours_to_wake,
-                    sleep_floor_f=float(self.config.get(CONF_SLEEP_HEAT, comfort_heat)),
-                    rate=resolve_vent_rate(ae._control_model(), mode=VENT_MODE_WINDOW),
-                    cooling_needed=nat_vent_cooling_need(
-                        indoor=bedroom,
-                        band=_gate_band,
-                        comfort_cool=_gate_cool,
-                        forecast_high_24h=facts.forecast_high_24h,
-                        day_high_max=facts.day_high_max,
-                    ),
-                )
-            )
-            _key = (advice.outcome, round(advice.projected_wake_f, 1) if advice.projected_wake_f is not None else None)
-            if log and _key != self._bedtime_advice_logged:
-                self._bedtime_advice_logged = _key
-                _LOGGER.info(
-                    "Bedtime window advice: outcome=%s bedroom=%s overnight_low=%s hours_to_wake=%.2f "
-                    "projected_wake=%s hours_to_floor=%s forecast_high=%s (zone=%s)",
-                    advice.outcome,
-                    bedroom,
-                    low,
-                    hours_to_wake,
-                    f"{advice.projected_wake_f:.2f}" if advice.projected_wake_f is not None else None,
-                    f"{advice.hours_to_floor:.2f}" if advice.hours_to_floor is not None else None,
-                    high,
-                    self._zone_log_id(),
-                )
-            return advice
-        except Exception:  # noqa: BLE001 - advice never breaks a surface or the tick
-            _LOGGER.debug("bedtime window advice unavailable", exc_info=True)
-            return None
-
-    def _bedtime_advice_holds_at(self, now: datetime) -> bool:
-        """The engine's start veto (Issue #1876): the projection says close up at ``now`` (no logging)."""
-        advice = self._bedtime_window_advice(now, log=False)
-        return advice is not None and advice.close_before_bed
-
-    def _bedtime_close_windows_f(self) -> float | None:
-        """The sleep-window room by morning when "close the windows before bed" is the advice now, else None (#1876).
-
-        Review A-F1: only BEFORE bed (never inside the sleep window: a 06:00 briefing on a cold night must not say
-        "close before bed") and only when a window is open or the day's forecast would otherwise recommend open windows
-        tonight (never on a cold night with everything shut). Inside the night the withdrawal still holds (the
-        windows gate, and the Next Action card's "keep the windows closed tonight" when it would invite opening).
-        """
-        if _in_sleep_window(dt_util.now(), self.config):
-            return None
-        c = self._current_classification
-        if not self._any_sensor_open() and not (c is not None and getattr(c, "forecast_windows_recommended", False)):
-            return None
-        advice = self._bedtime_window_advice()
-        return advice.projected_wake_f if advice is not None and advice.close_before_bed else None
-
-    def _tick_bedtime_windows_notice(self, now: datetime) -> None:
-        """Tell the occupant once per night to close the windows before bed (Issue #1876). Never raises.
-
-        Sent from 60 minutes before the sleep time until it (never inside the sleep window, review A-F1) when the
-        bedtime advice holds and a window is open past its delay. One per night (keyed on the wake date; in memory, so a
-        restart can send one more), through the ONE close-the-windows sender and gate shared with the humid and blower
-        pushes (``automation.close_windows_notice_refusal`` / ``claim_close_windows_notice``: none within an hour of
-        another kind; a humid or blower push earlier in a long session does not mute it).
-        Not while away / on vacation (``_bedtime_window_advice``). Called on the 5-minute tick.
-        """
-        try:
-            if self._startup_coalesce_active or not self._any_sensor_open_and_settled():
-                return
-            if _in_sleep_window(now, self.config):
-                return
-            advice = self._bedtime_window_advice(now)
-            if advice is None or not advice.close_before_bed or advice.projected_wake_f is None:
-                return
-            wake = next_schedule_event(self.config, CONF_WAKE_TIME, now)
-            night = wake.date().isoformat() if wake is not None else None
-            ae = self.automation_engine
-            if night is None or night == self._bedtime_windows_notice_night or ae is None:
-                return
-            refusal = close_windows_notice_refusal(ae, "bedtime", now)  # never "session_advised" for bedtime (C5)
-            if refusal is not None:
-                return  # another close-the-windows push went out within the hour; asked again when that runs out
-            self._bedtime_windows_notice_night = night
-            unit = self.config.get("temp_unit", "fahrenheit")
-            room = self._bedtime_room()
-            _LOGGER.info(
-                "Bedtime close-windows notice sent: projected_wake=%.2f hours_to_floor=%s night=%s (zone=%s)",
-                advice.projected_wake_f,
-                f"{advice.hours_to_floor:.2f}" if advice.hours_to_floor is not None else None,
-                night,
-                self._zone_log_id(),
-            )
-            self._send_close_windows_notice(
-                "bedtime",
-                now,
-                title=i18n.Msg("notify.title.bedtime_close_windows"),
-                message=i18n.Msg(
-                    "notify.bedtime_close_windows", room=room, temp=i18n.Temp(float(advice.projected_wake_f), unit)
-                ),
-                event_type="bedtime_close_windows_advised",
-                payload={
-                    "bedroom": ae.sleep_comfort_temp_f(),
-                    "projected_wake": round(float(advice.projected_wake_f), 1),
-                    "sleep_floor": float(self.config.get(CONF_SLEEP_HEAT, self.config.get("comfort_heat", 0.0))),
-                    "room": room,
-                },
-            )
-        except Exception:  # noqa: BLE001 - a notice must never break the tick
-            _LOGGER.debug("bedtime close-windows notice check failed", exc_info=True)
-
-    def _send_close_windows_notice(
-        self,
-        kind: str,
-        now: datetime,
-        *,
-        title: i18n.Msg,
-        message: i18n.Msg,
-        event_type: str,
-        payload: dict[str, Any],
-    ) -> None:
-        """The coordinator's ONE close-the-windows sender (Issue #1876 B-F4), for the humid and bedtime pushes: records
-        the push in the shared gate (``automation.claim_close_windows_notice``, read by the engine's blower advice
-        too), writes the Activity row and sends the push (``door_window_pause`` preference, no email)."""
-        ae = self.automation_engine
-        if ae is not None:
-            claim_close_windows_notice(ae, kind, now)
-        self._emit_event(event_type, payload)
-        self._notify_in_background(title, message, "door_window_pause", email=False)
-
-    def _bedtime_room(self) -> str:
-        """Which room the bedtime advice names (Issue #1876 A-F6): "bedroom" when a sleep sensor is configured (the
-        projection reads it), else "house" (the main reading)."""
-        return "bedroom" if self.config.get("sleep_indoor_temp_entity") else "house"
-
-    def _humid_notice_cools(self) -> bool:
-        """Whether "the AC will take over" is true once the windows close (Issue #1692): the thermostat can cool and the
-        mode it returns to is cool / heat_cool (the live mode, else the one the door/window pause or the fan session
-        interrupted, else the active edge of the comfort band the engine arms then: the ceiling = cool). A heat-only
-        thermostat, or one heating, gets the neutral wording."""
-        ae: AutomationEngine | None = self.automation_engine  # None on a partially built coordinator (tests)
-        if ae is None:
-            return False
-        try:
-            # Issue #1546: with a second thermostat, either source can cool
-            caps = ae._source_capabilities() if self.sources.router is not None else ae._get_thermostat_capabilities()
-            if caps is not None and caps.supports_heat and not caps.supports_cool:
-                return False
-            mode = self._thermostat_hvac_mode()
-            if mode in (None, "off"):
-                mode = (ae._pre_pause_mode if ae._paused_by_door else None) or getattr(ae, "_pre_fan_hvac_mode", None)
-            if mode in (None, "off"):
-                # N1: a blower (hvac_fan) session holds the thermostat Off with no recorded prior mode. Once the
-                # windows close the engine arms the day's comfort band, so its active edge says what will run.
-                c = self._current_classification
-                band = decide_sync(self, ae._resolved_comfort_band, c) if c is not None else None
-                mode = "cool" if getattr(band, "active", None) == "ceiling" else None
-            return mode in ("cool", "heat_cool")
-        except Exception:  # noqa: BLE001 - the wording falls back to the neutral sentence
-            return False
 
     def humidity_display(self, now: datetime | None = None) -> dict[str, Any]:
         """The house's and the outside air's moisture as the decisions see it (Issue #1696), for the briefing, the AI
@@ -5405,7 +4753,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         previous = getattr(self, "_last_outdoor_temp", None)
         self._last_outdoor_temp = value
         _zone_changed = self.automation_engine.update_outdoor_temp(value)
-        self._apply_outdoor_windows_gate()
+        self.window_advice.apply_outdoor_gate()
         if _zone_changed is True and getattr(self, "hass", None) is not None:
             # Issue #1699: an outdoor lockout engaged or released -- re-run the classification now, the way
             # climate_advisor.force_reclassify does, so a cool armed as the cool lockout engages switches to heat at
@@ -5638,7 +4986,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         reconciliation, since both need forecast data.
         """
         c = self._current_classification
-        self._run_first_cycle_recovery()
+        self.history_fits.first_cycle()
         self._check_climate_unit()
         self._check_unit_sources()
         if c is not None:
@@ -5672,87 +5020,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 await decide(self, self.automation_engine.check_natural_vent_conditions)
         await self._async_save_state()
 
-    def _run_first_cycle_recovery(self) -> None:
-        """First cycle after a restart: run the one-time chart_log backfills.
-
-        No in-flight thermal observation is recovered (Issue #1437): observations are never persisted,
-        so a run in progress at a restart is learned from only after it (see
-        ``_initialize_hvac_session_from_current_state``).
-
-        Split out of the cycle so it also runs when no forecast exists during a weather outage (Issue #1337);
-        none of it reads weather data.
-        """
-        # Startup safety: on first run, skip override detection — coalescing window handles it (Issue #321)
-        if self._first_run:
-            self._first_run = False
-            # Issue #1437: no in-flight observation is recovered here. A run in progress at a restart is
-            # learned from only after the restart (the Issue #96 late start opens a fresh observation), by
-            # design: the thermostat keeps running while HA is down and CA cannot see whether the run stopped
-            # and restarted, so a fit across that blind gap would be invalid.
-
-            # Chart_log endpoint estimator backfill (Issue #137): run once on first startup
-            # after the new code is deployed. The chart_log is loaded in __init__ so entries
-            # are already available. Flags survive restart so backfill runs exactly once.
-            # Issue #1545: not while a pause / the learning option blocks the fits (the flags stay unset: it runs at a
-            # later start); the rows written while excluded are skipped by ``_chart_entries_for_learning``.
-            self._run_first_start_chart_backfills()
-
-    def _run_first_start_chart_backfills(self) -> None:
-        """The one-shot chart_log backfills of the first poll after an upgrade (Issues #137, #587, #1505, #310, #312).
-
-        Issue #1545: not while a pause / the learning option blocks the fits. The one-shot flags stay unset, so each
-        backfill runs at a later start; rows written while excluded are skipped by ``_chart_entries_for_learning``."""
-        if self._learning_fits_blocked():
-            return
-        if not self._passive_k_backfilled:
-            self._run_passive_chart_log_fit(backfill=True)
-            self._passive_k_backfilled = True
-            _LOGGER.info("chart_log_endpoint: passive k_passive backfill complete")
-        if not self._vent_window_k_backfilled:
-            self._run_vent_window_chart_log_fit(backfill=True)
-            self._vent_window_k_backfilled = True
-            _LOGGER.info("chart_log_endpoint: vent_window k_vent_window backfill complete")
-        if not self._vent_fan_k_backfilled:
-            self._run_vent_fan_chart_log_fit(backfill=True)
-            self._vent_fan_k_backfilled = True
-            _LOGGER.info("chart_log_endpoint: vent_fan k_vent_fan backfill complete (Issue #587)")
-        if not self._passive_k_backfill_v2:
-            self._run_passive_chart_log_fit(backfill=True)
-            self._passive_k_backfill_v2 = True
-            _LOGGER.info("chart_log_endpoint v2: passive k_passive dual-estimator backfill complete")
-        if not self._vent_window_k_backfill_v2:
-            self._run_vent_window_chart_log_fit(backfill=True)
-            self._vent_window_k_backfill_v2 = True
-            _LOGGER.info("chart_log_endpoint v2: vent_window k_vent_window dual-estimator backfill complete")
-        if not self._vent_fan_k_backfill_v2:
-            self._run_vent_fan_chart_log_fit(backfill=True)
-            self._vent_fan_k_backfill_v2 = True
-            _LOGGER.info("chart_log_endpoint v2: vent_fan k_vent_fan dual-estimator backfill complete (Issue #587)")
-        if not self._vent_k_relearn_1505:
-            # Issue #1505: the stored windows-only and fan rates were learned with a paused session counted
-            # as "fan on", from daytime stretches and the hour after the fan stopped, then only nudged 5% a
-            # fit, so they never recover on their own. Drop those fits and re-learn both rates once from the
-            # last 90 days of the chart log.
-            dropped = self.learning.reset_vent_rates()
-            self._run_vent_window_chart_log_fit(backfill=True, days=90)
-            self._run_vent_fan_chart_log_fit(backfill=True, days=90)
-            self.learning.seed_vent_rates_from_fits()
-            self._vent_k_relearn_1505 = True
-            _cache = self.learning.get_thermal_model() or {}
-            _LOGGER.info(
-                "Vent rates re-learned (Issue #1505): dropped %d old fits; k_vent_window=%s k_vent_fan=%s",
-                dropped,
-                _cache.get("k_vent_window"),
-                _cache.get("k_vent_fan"),
-            )
-        if not self._solar_phase_backfill:
-            self._run_solar_phase_chart_log_fit(backfill=True)
-            self._solar_phase_backfill = True
-            self._last_solar_phase_fit_date = dt_util.now().date()
-            _LOGGER.info("chart_log solar_phase: phase offset backfill complete")
-        if not self._solar_phase_ac_backfill:
-            self._run_ac_duty_solar_phase_fit()
-            # Flag is set inside the method after completion
+        # Flag is set inside the method after completion
 
     async def _do_startup_coalesce(self) -> bool:
         """Proactively coalesce HVAC and nat-vent state 5 minutes after restart (Issue #321).
@@ -5822,10 +5090,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 c,
                 predicted_indoor=self.control_predicted_indoor(),
                 indoor_temp=indoor_temp,
-                nat_vent_cutoff=(getattr(self, "_nat_vent_plan", None) or {}).get("nat_vent_cutoff"),
-                nat_vent_cutoff_already_reached=bool(
-                    (getattr(self, "_nat_vent_plan", None) or {}).get("nat_vent_cutoff_already_reached", False)
-                ),
+                nat_vent_cutoff=self.window_advice.cutoff,
+                nat_vent_cutoff_already_reached=self.window_advice.cutoff_already_reached,
             )
             _LOGGER.debug("[coalesce-diag] after apply_classification() [coalesce path]")
             hvac_commanded = True
@@ -6162,7 +5428,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issues #1020/#1021: validate HA system unit and temperature sensor units (latched).
             self._check_unit_sources()
 
-            self._run_first_cycle_recovery()
+            self.history_fits.first_cycle()
 
             # Bug 1 (Issue #321): Startup coalescing — evaluate state at t+5min instead of detecting override at t+30s
             _LOGGER.debug(
@@ -6183,9 +5449,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
             # Periodic daily solar phase re-fit (Issue #310): run once per calendar day
             # using only the last 2 days of chart_log (backfill=False). Stamping
-            # _last_solar_phase_fit_date in the one-shot block above prevents a double-fit
+            # the date in the one-shot block above prevents a double-fit
             # on the same cycle when a fresh install runs both blocks back-to-back.
-            self._maybe_run_periodic_solar_phase_fit()
+            self.history_fits.daily_solar_fit()
 
             self._refresh_thermal_model_cache()
 
@@ -6228,7 +5494,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
             # Issue #1230 R6b: the primary engine's own prediction, computed now (before any decision this cycle).
             await self._refresh_control_prediction()
-            self._compute_and_cache_nat_vent_plan()
+            self.window_advice.compute_plan()
 
             # Populate first-write-wins prediction archive (PRED_ARCHIVE_HORIZON_HOURS lookahead).
             # setdefault ensures the earliest (most advance) prediction is kept per 30-min slot.
@@ -6266,10 +5532,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     predicted_indoor=self.control_predicted_indoor(),
                     indoor_temp=self._get_indoor_temp(),
                     tou_bank_owns_setpoint=self.tou.bank_owns_setpoint(),
-                    nat_vent_cutoff=(getattr(self, "_nat_vent_plan", None) or {}).get("nat_vent_cutoff"),
-                    nat_vent_cutoff_already_reached=bool(
-                        (getattr(self, "_nat_vent_plan", None) or {}).get("nat_vent_cutoff_already_reached", False)
-                    ),
+                    nat_vent_cutoff=self.window_advice.cutoff,
+                    nat_vent_cutoff_already_reached=self.window_advice.cutoff_already_reached,
                 )
                 _LOGGER.debug("[coalesce-diag] after apply_classification() [regular cycle path]")
 
@@ -6690,11 +5954,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         thermostat_fan_only_runtime_today = self.get_thermostat_fan_only_runtime_today()
 
         # --- Thermal observation pipeline sampling ---
-        self._sample_all_observations()
-        if hasattr(self, "_pending_observations") and self._pending_observations:
+        self.observations.sample()
+        if self.observations.pending_count:
             _LOGGER.info(
                 "Thermal pipeline: %d pending observations active",
-                len(self._pending_observations),
+                self.observations.pending_count,
             )
 
         # --- Temperatures for coordinator.data (sensor entities + AI context) ---
@@ -7153,15 +6417,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """The chart row's ``learn_excl`` mask (the reasons learning is excluded as the row is written), else None."""
         return row_field(self.learning_exclusion())
 
-    def _chart_entries_for_learning(self) -> list[dict]:
-        """The chart log as the v3 chart-log fits read it, rows marked ``learn_excl`` (or the legacy ``recal_false``)
-        blanked (``indoor`` / ``outdoor`` None) so every window extractor ends its window at them."""
-        entries = list(getattr(getattr(self, "_chart_log", None), "_entries", []))
-        return [
-            {**e, "indoor": None, "outdoor": None} if isinstance(e, dict) and reasons_from_row(e) else e
-            for e in entries
-        ]
-
     @property
     def thermal_learning_enabled(self) -> bool:
         """The Thermal learning switch (True = learning on; the after-heat tail may still hold it excluded)."""
@@ -7431,9 +6686,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         and swing candidates are discarded unrecorded, open v3 observations are abandoned, and the cycle recorder sees
         a ``gap``. An open cycle keeps its clean part before the change."""
         dropped = self.swing.drop_open()
-        pending = getattr(self, "_pending_observations", None)
-        if isinstance(pending, dict):
-            pending.clear()
+        self.observations.drop_all()
         self.cycles.gap(CUT_LEARNING_EXCLUDED)
         _LOGGER.info("Thermal learning windows closed (%s): coast_windows_dropped=%s", why, dropped or "none")
 
@@ -8469,7 +7722,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1483: the plan's outlook runs on past the real hourly forecast on the daily highs and lows
         hourly_until = max((d for d, _t in hourly), default=None)
         hourly = self._outlook_hourly(hourly, now)
-        plan = getattr(self, "_nat_vent_plan", None) or {}
+        plan = self.window_advice.plan or {}
         cutoff = plan.get("nat_vent_cutoff")
         opportunity: list[tuple[time, time]] = []
         for start, end in (
@@ -8615,7 +7868,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 _tou_av_band = (float(_period_band.floor), float(_period_band.ceiling))
             except Exception:  # noqa: BLE001 - the plan then quotes the plain widened setback
                 _LOGGER.debug("away high-cost period band unavailable", exc_info=True)
-        _nv_predicted = self._predict_nat_vent_start(now, c)  # Issue #1876 B-F7: (start, fan_starts_at)
+        _nv_predicted = self.window_advice.predict_nat_vent_start(now, c)  # Issue #1876 B-F7: (start, fan_starts_at)
         return TimelineSnapshot(
             now=now,
             zone=self._entry_id,
@@ -8674,7 +7927,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             nat_vent_predicted_start=_nv_predicted[0],
             nat_vent_predicted_fan_starts_at=_nv_predicted[1],  # Issue #1876: the start would begin idle
             # Issue #1876 A-F6 / #1879: the room the predicted start reads (the sleep sensor only inside the night)
-            sleep_room=self._bedtime_room()
+            sleep_room=self.window_advice.bedtime_room()
             if _nv_predicted[0] is not None and _in_sleep_window(_nv_predicted[0], self.config)
             else "house",
             plan_days=plan_days,
@@ -10117,12 +9370,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
           the same category (added after a live report showed a stale
           today_high for hours — the category-only check never caught this,
           since day_type had stayed "warm" the whole time).
-        - Issue #847: on a WARM/MILD day, the live self._nat_vent_plan's
+        - Issue #847: on a WARM/MILD day, the live self.window_advice.plan's
           nat_vent_cutoff has drifted >= BRIEFING_NAT_VENT_CUTOFF_DRIFT_THRESHOLD_MINUTES
           from what's baked into the briefing text, or nat_vent_cutoff_reason has
           flipped (e.g. comfort_floor -> outdoor_rise) — without this, a briefing
           generated early in the day can bake in a comfort_floor cutoff/reason that
-          the live self._nat_vent_plan (read every cycle by the "Next Automation"
+          the live self.window_advice.plan (read every cycle by the "Next Automation"
           card) has long since moved past, producing the exact briefing-vs-card
           contradiction this issue reported (8 AM "hold the heat in" vs. 11 AM
           "outdoor will stop helping" for the same underlying event).
@@ -10161,12 +9414,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # HOT/WARM/MILD days, the only day types whose briefing text
         # (_hot_day_plan()/_warm_day_plan()/_mild_day_plan(), extended to HOT by Issue
         # #876) actually renders these fields. Gating avoids regeneration thrash on
-        # other day types, where self._nat_vent_plan's cutoff (computed regardless of
+        # other day types, where self.window_advice.plan's cutoff (computed regardless of
         # day type) is never shown in text anyway.
         briefing_cutoff = getattr(self, "_briefing_nat_vent_cutoff", None)
         briefing_cutoff_reason = getattr(self, "_briefing_nat_vent_cutoff_reason", None)
         briefing_evening_open = getattr(self, "_briefing_evening_open_time", None)
-        live_plan = getattr(self, "_nat_vent_plan", None) or {}
+        live_plan = self.window_advice.plan or {}
         live_cutoff = live_plan.get("nat_vent_cutoff")
         live_cutoff_reason = live_plan.get("nat_vent_cutoff_reason")
         live_evening_open = live_plan.get("evening_open_time")
@@ -10273,7 +9526,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         thermal_model = {}
         if self.config.get("learning_enabled", True):
-            thermal_model = self.learning.get_thermal_model(learning_health=self.sensor_health.learning_health())
+            thermal_model = self.learning.get_thermal_model(learning_health=self.observations.learning_health())
         # Issue #1230 R6b: whether the PRIMARY engine has learned the house (blanked while it is learning).
         thermal_model = self.control_thermal_model(thermal_model) or {}
         adaptive_thermal_active = thermal_model.get("confidence", "none") != "none"
@@ -10300,7 +9553,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             temp_unit=self.config.get("temp_unit", "fahrenheit"),
             adaptive_thermal_active=adaptive_thermal_active,
             occupancy_mode=self._occupancy_mode,
-            nat_vent_plan=self._nat_vent_plan,
+            nat_vent_plan=self.window_advice.plan,
             runtime_config=saved_config(self.config),  # Issue #2004: the normal temperatures; the periods are listed
             # Issue #847/#430: live readings for the WARM/MILD-day comfort_floor
             # sanity check in _warm_day_plan()/_mild_day_plan().
@@ -10333,8 +9586,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1867: the zone's "Outdoor air not suitable" entity is on (no window plan; the Windows row says why)
             outdoor_air_blocked=self._outdoor_air_blocked(),
             # Issue #1876: the bedtime window advice, when it holds as the briefing is written
-            bedtime_close_windows_f=self._bedtime_close_windows_f(),
-            bedtime_room=self._bedtime_room(),
+            bedtime_close_windows_f=self.window_advice.bedtime_close_windows_f(),
+            bedtime_room=self.window_advice.bedtime_room(),
             # Issue #2055: names the awake schedule the bedtime comes from (nothing for the same times every day)
             sleep_source=self.awake.source()
             if self.awake is not None and self.config.get(CONF_AWAKE_SCHEDULE_ENTITY)
@@ -10465,12 +9718,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self._apply_outdoor_temp(forecast.current_outdoor_temp, record_history=False)
 
             # Daily incremental solar phase re-fit (Issue #310/#312)
-            self._maybe_run_periodic_solar_phase_fit()
+            self.history_fits.daily_solar_fit()
 
             # Inject thermal model into automation engine for adaptive scheduling
             if self.config.get("learning_enabled", True):
                 thermal_model = self.learning.get_thermal_model(
-                    learning_health=self.sensor_health.learning_health(),
+                    learning_health=self.observations.learning_health(),
                     # self._last_outdoor_temp: same reading forecast.current_outdoor_temp
                     # would give this cycle — set by _apply_outdoor_temp() above on a real
                     # fetch, or by the regular update cycle moments earlier when reusing.
@@ -10530,17 +9783,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 len(self._last_predicted_indoor),
             )
             await self._refresh_control_prediction()
-            self._compute_and_cache_nat_vent_plan()
+            self.window_advice.compute_plan()
             await decide(
                 self,
                 self.automation_engine.apply_classification,
                 classification,
                 predicted_indoor=self.control_predicted_indoor(),
                 indoor_temp=self._get_indoor_temp(),
-                nat_vent_cutoff=(getattr(self, "_nat_vent_plan", None) or {}).get("nat_vent_cutoff"),
-                nat_vent_cutoff_already_reached=bool(
-                    (getattr(self, "_nat_vent_plan", None) or {}).get("nat_vent_cutoff_already_reached", False)
-                ),
+                nat_vent_cutoff=self.window_advice.cutoff,
+                nat_vent_cutoff_already_reached=self.window_advice.cutoff_already_reached,
             )
 
             # Initialize today's learning record, preserving any counters already accumulated
@@ -10568,7 +9819,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # nat_vent_cutoff/reason/evening_open_time alongside day_type/today_high so
             # _maybe_regenerate_briefing_for_drift()'s drift triggers have a correct
             # starting point to compare against.
-            _plan_at_generation = getattr(self, "_nat_vent_plan", None) or {}
+            _plan_at_generation = self.window_advice.plan or {}
             self._briefing_nat_vent_cutoff = _plan_at_generation.get("nat_vent_cutoff")
             self._briefing_nat_vent_cutoff_reason = _plan_at_generation.get("nat_vent_cutoff_reason")
             self._briefing_evening_open_time = _plan_at_generation.get("evening_open_time")
@@ -11278,208 +10529,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             dt_util.now(),
             self.control_thermal_model(self._thermal_model if self.automation_engine else None),
         )
-
-    def _compute_and_cache_nat_vent_plan(self) -> None:
-        """Issue #817: single per-cycle computation of hot/warm/mild-day nat-vent
-        window and cutoff timing, cached on ``self._nat_vent_plan`` (extended to HOT
-        days by Issue #876).
-
-        Before this existed, briefing text, the TLDR table, and the "Next Automation"
-        status card each independently called what is now
-        ``nat_vent_plan.compute_nat_vent_plan()`` with their own locally-rebuilt
-        inputs — the exact shape of bug that let #528 silently reintroduce a duplicate
-        computation 2 days after #518 promised there'd never be one. Every consumer
-        now reads this one cached value instead.
-
-        Call this immediately after ``self._last_predicted_indoor`` is (re)built, in
-        both the main 30-min cycle and the daily-briefing pipeline — the same point in
-        the cycle ``_resolve_target_band_schedule()`` documents for the target-band
-        cache, for the same reason (downstream consumers must see this cycle's curve,
-        not a stale one).
-        """
-        c = self._current_classification
-        _control_curve = self.control_predicted_indoor()
-        if c is None or not _control_curve:
-            self._nat_vent_plan = None
-            return
-        _outdoor_curve = _build_future_forecast_outdoor(self._hourly_forecast_temps, c)
-        _stepper = self.control_house_stepper()  # Issue #1517: the primary's house model for the pre-cool lead
-        # Issue #1519: the plan pre-cool lead used to get no cooling rate (always the 120-min fallback); hand it
-        # the decisions' cooling rate and closed-house rate (the stepper above takes precedence on a v4 zone).
-        _rates = self.control_thermal_model(dict(self._thermal_model or {})) or {}
-        _k_cool = _rates.get("k_active_cool")
-        _k_passive = _rates.get("k_passive")
-        _conf = _rates.get("confidence_k_passive", _rates.get("confidence", "none"))
-        # Issue #1093: the plan's AC-handoff time measures against the ceiling the thermostat is armed
-        # with (Prefer savings widens it) -- the engine's single source, not comfort_cool + a margin here.
-        # Issue #2004: each hour is measured against the comfort temperatures in force in it (a comfort period's while
-        # it applies), as the live fan and the ceiling guard are.
-        _savings = bool(self.config.get("aggressive_savings", False))
-        _, _armed_ceiling = awake_comfort_edges(saved_config(self.config), aggressive_savings=_savings)
-
-        def _comfort_at(ts: datetime) -> ComfortEdges:
-            at = dt_util.as_local(ts)
-            return ComfortEdges(
-                heat=float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT, at=at)),
-                cool=float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL, at=at)),
-                ceiling=awake_comfort_edges(self.config, aggressive_savings=_savings, at=at)[1],
-            )
-
-        if c.day_type == DAY_TYPE_HOT:
-            # Issue #876: HOT's own open-time field is window_opportunity_morning_start
-            # (window_open_time is always None for HOT — see classifier.py) and the
-            # comfort-floor scan doesn't apply to a cooling-mode day — mirrors exactly
-            # what briefing.py's generate_briefing() computes standalone for HOT so this
-            # cached value can be reused there without disagreeing.
-            raw_plan = compute_nat_vent_plan(
-                predicted_indoor=self.control_predicted_indoor(),
-                predicted_outdoor=_outdoor_curve,
-                comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
-                ceiling=_armed_ceiling,
-                window_open_time=c.window_opportunity_morning_start,
-                house_stepper=_stepper,
-                k_active_cool=_k_cool,
-                k_passive=_k_passive,
-                confidence_k_passive=_conf,
-                comfort_at=_comfort_at,
-            )
-        else:
-            _comfort_heat_raw = float(self.config.get("comfort_heat", DEFAULT_COMFORT_HEAT))
-            _sleep_heat = float(self.config.get("sleep_heat", _comfort_heat_raw))
-            raw_plan = compute_nat_vent_plan(
-                predicted_indoor=self.control_predicted_indoor(),
-                predicted_outdoor=_outdoor_curve,
-                comfort_cool=float(self.config.get("comfort_cool", DEFAULT_COMFORT_COOL)),
-                ceiling=_armed_ceiling,
-                comfort_heat_raw=_comfort_heat_raw,
-                sleep_heat=_sleep_heat,
-                in_sleep_window_fn=lambda ts: _in_sleep_window(ts, self.config),
-                window_open_time=c.window_open_time,
-                house_stepper=_stepper,
-                k_active_cool=_k_cool,
-                k_passive=_k_passive,
-                confidence_k_passive=_conf,
-                comfort_at=_comfort_at,
-            )
-        self._nat_vent_plan = self._stabilize_nat_vent_cutoff_reason(raw_plan)
-
-    def _stabilize_nat_vent_cutoff_reason(self, raw_plan: dict) -> dict:
-        """Sustain-confirm ``nat_vent_cutoff``/``nat_vent_cutoff_reason`` flips before
-        accepting them (Issue #869).
-
-        Five-whys root cause: ``compute_nat_vent_plan()`` races two independent crossing
-        scans against each other — ``outdoor_crossing`` (outdoor temp rises above indoor)
-        vs. ``floor_crossing`` (indoor temp drops to the comfort floor) — and reports
-        whichever comes first as ``nat_vent_cutoff``/``nat_vent_cutoff_reason``. On a
-        knife-edge day where both crossings land within minutes of each other, this is a
-        genuine race: small sensor-reading shifts between recomputes flip which crossing
-        wins. And this coordinator recomputes far more often than the 30-min timer cycle
-        — indoor/outdoor temp sensor state-change events call
-        ``_compute_and_cache_nat_vent_plan()`` via ``async_request_refresh()`` too (see
-        the two call sites above, lines ~2605 and ~3788) — so the reported reason (and
-        the wording/time shown to the occupant, see
-        ``nat_vent_plan.describe_nat_vent_cutoff_reason()``) flaps unpredictably even
-        though the underlying physical conditions haven't meaningfully changed.
-
-        Only ``nat_vent_cutoff``/``nat_vent_cutoff_reason`` are held back while a new
-        reason is unconfirmed — every other key in ``raw_plan`` passes through fresh,
-        every cycle, unconditionally. This is deliberate, not an oversight:
-        ``comfort_floor_crossing_time`` (one of those other keys, shown on the status
-        cards and used by the nat-vent plan) must never lag behind the live computation.
-        Freezing the whole ``self._nat_vent_plan`` dict while a reason flip settles would
-        silently stall those inputs — only the display-facing cutoff/reason pair is
-        protected here.
-
-        DRY: reuses ``confirmed_transition.py``'s ``resolve_candidate_since()``/
-        ``is_confirmed()`` — the same shared sustain-confirmation primitive
-        ``nat_vent_exit.py``'s exit reasons and the comfort-family switch lockout
-        already use — rather than a new hand-rolled debounce tracker. That module's own
-        docstring documents an explicit project-owner mandate ("Two independent
-        consumers, ONE implementation (DRY)"); this is the third consumer.
-
-        Also note (not handled here, but downstream of this cache):
-        ``automation.py`` (~line 1303-1316) reads ``self._nat_vent_cutoff``
-        (propagated from ``self._nat_vent_plan["nat_vent_cutoff"]`` via
-        ``apply_classification()``) as a real control boundary — the door/window
-        pause-exemption window end time. Stabilizing the cached value here
-        automatically stabilizes that boundary too, since both flow through this one
-        cached dict.
-
-        Issue #940 fix: ``evening_open_time`` (Issue #876 rename of ``recovery_time``/
-        ``nat_vent_recovers``) is now held alongside ``nat_vent_cutoff``/
-        ``nat_vent_cutoff_reason`` below, not passed through raw. Previously it was
-        derived from *this cycle's raw* cutoff/reason while the held (not-yet-accepted)
-        cutoff stayed stale — the two could actually disagree in order (a held cutoff
-        later in the day than a fresh, unheld ``evening_open_time``), which
-        ``briefing.py``'s ``_warm_day_plan()``/``_mild_day_plan()`` rendered without any
-        pairing check, producing a "reopen" sentence that read as happening before its
-        own paired "close" sentence. This was previously accepted as cosmetic; it was
-        not — holding ``evening_open_time`` with the pair closes the reachable ordering
-        violation for every day type, not just display-layer defenses in briefing.py.
-
-        Acceptance latency is bounded by recompute cadence, not strictly by the sustain
-        duration: ``is_confirmed()`` is only evaluated when a recompute actually
-        happens, so on an install with sparse sensor events (only the 30-min timer
-        firing) a genuine reason change is accepted at the first recompute at-or-after
-        the sustain window elapses, which can be later than
-        ``NAT_VENT_CUTOFF_REASON_SUSTAIN_S`` itself.
-        """
-        previous_plan = self._nat_vent_plan
-        if previous_plan is None:
-            # Bootstrap: first-ever call, nothing to hold onto yet.
-            return raw_plan
-
-        raw_reason = raw_plan.get("nat_vent_cutoff_reason")
-        previous_reason = previous_plan.get("nat_vent_cutoff_reason")
-
-        if raw_reason == previous_reason:
-            # No transition — nothing to confirm. Clear any stale candidate state.
-            self._nat_vent_cutoff_reason_candidate = None
-            self._nat_vent_cutoff_reason_candidate_since = None
-            return raw_plan
-
-        if raw_reason is None or previous_reason is None:
-            # The nat-vent window appeared or disappeared entirely (one side has a
-            # cutoff, the other doesn't) — mirrors
-            # _maybe_regenerate_briefing_for_drift()'s own "one side has a cutoff and
-            # the other doesn't -> always regenerate" precedent. Not a knife-edge race
-            # between the two reasons, so no sustain-confirm needed.
-            self._nat_vent_cutoff_reason_candidate = None
-            self._nat_vent_cutoff_reason_candidate_since = None
-            return raw_plan
-
-        # Both sides are non-None and differ — the knife-edge race case. Sustain-confirm
-        # via the shared primitive before accepting the flip.
-        now = dt_util.now()
-        candidate_since = resolve_candidate_since(
-            candidate=raw_reason,
-            previous_candidate=self._nat_vent_cutoff_reason_candidate,
-            previous_since=self._nat_vent_cutoff_reason_candidate_since,
-            now=now,
-        )
-        self._nat_vent_cutoff_reason_candidate = raw_reason
-        self._nat_vent_cutoff_reason_candidate_since = candidate_since
-
-        if is_confirmed(
-            candidate=raw_reason,
-            candidate_since=candidate_since,
-            now=now,
-            sustain_seconds=NAT_VENT_CUTOFF_REASON_SUSTAIN_S,
-        ):
-            self._nat_vent_cutoff_reason_candidate = None
-            self._nat_vent_cutoff_reason_candidate_since = None
-            return raw_plan
-
-        # Not yet confirmed — hold the previously-confirmed cutoff/reason/evening_open_time
-        # as one coherent display pair (Issue #940), but let every other field through
-        # fresh (see rationale above — comfort_floor_crossing_time must never lag).
-        held_plan = dict(raw_plan)
-        held_plan["nat_vent_cutoff"] = previous_plan.get("nat_vent_cutoff")
-        held_plan["nat_vent_cutoff_reason"] = previous_reason
-        held_plan["evening_open_time"] = previous_plan.get("evening_open_time")
-        # Issue #1231: the flag describes the held cutoff, so it is held with it (the engine reads the pair).
-        held_plan["nat_vent_cutoff_already_reached"] = previous_plan.get("nat_vent_cutoff_already_reached", False)
-        return held_plan
 
     def _target_band_lower_upper_now(self) -> tuple[float | None, float | None]:
         """Return this cycle's cached target-band lower/upper for the current instant
@@ -12777,13 +11826,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # here since #1240 gates is_running on is_hvac_action_reported_idle, so it opens no observation
             # and no swing sample; the real hvac_action edge starts the observation.
             if session_mode in ("heat", "cool"):
-                await self._start_hvac_observation(session_mode)
+                await self.observations.start_hvac(session_mode)
         elif was_running and not is_running:
             # HVAC just turned off — flush runtime (whichever mode was active) and end
             # active phase
             self._flush_runtime_for_mode(self._hvac_session_mode)
             for _hvac_ot in (OBS_TYPE_HVAC_HEAT, OBS_TYPE_HVAC_COOL):
-                self._end_hvac_active_phase(_hvac_ot)
+                self.observations.end_hvac(_hvac_ot)
             self._hvac_on_since = None
             self._thermostat_fan_only_on_since = None
             self._hvac_session_mode = None
@@ -12798,12 +11847,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     new_action,
                 )
                 for _hvac_ot in (OBS_TYPE_HVAC_HEAT, OBS_TYPE_HVAC_COOL):
-                    self._abandon_observation(
+                    self.observations.abandon(
                         _hvac_ot, "heat_cool mode switch mid-session", reason_code=REJECT_HVAC_MODE_SWITCH
                     )
                 new_session_mode = "heat" if new_action == "heating" else "cool"
                 self._glide_hvac_session_mode(new_session_mode)
-                await self._start_hvac_observation(new_session_mode)
+                await self.observations.start_hvac(new_session_mode)
             elif (
                 old_state.state != new_state.state
                 and old_state.state in self._RUNTIME_TRACKING
@@ -13260,7 +12309,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
 
         # Bug 3 fix: Event-driven sampling for active HVAC observations.
-        # The 5-min polling tick (_sample_all_observations) can miss short HVAC cycles
+        # The 5-min polling tick (``observations.sample``) can miss short HVAC cycles
         # (<5 min) entirely, leaving active_samples with only the 1 initial sample.
         # With n=1 there are 0 consecutive pairs — OLS cannot run and k_active is never
         # fitted.  Adding a sample here on every thermostat state change (temperature
@@ -13269,55 +12318,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Guard: only sample if HVAC is still actively heating/cooling (same phase),
         # and at least 60 seconds have elapsed since the last sample to avoid flooding.
         if not recheck and is_hvac_compressor_active(new_action) and old_action == new_action:
-            _active_obs_type = OBS_TYPE_HVAC_HEAT if new_action == "heating" else OBS_TYPE_HVAC_COOL
-            self._ensure_pending_observations()
-            _active_obs = self._pending_observations.get(_active_obs_type)
-            _obs_phase_ok = _active_obs is not None and _active_obs.get("_phase") == "active"
-            if _active_obs is not None and _obs_phase_ok and _active_obs.get("status") == "monitoring":
-                _active_start_str = _active_obs.get("active_start")
-                try:
-                    _active_start_ts = dt_util.parse_datetime(_active_start_str) if _active_start_str else None
-                    _elapsed_active = (
-                        (dt_util.now() - _active_start_ts).total_seconds() / 60.0 if _active_start_ts else 0.0
-                    )
-                except Exception:
-                    _elapsed_active = 0.0
-                # Decimation gate: at least 60 s between event-driven samples
-                _last_evt_str = _active_obs.get("last_event_sample_time")
-                _elapsed_since_last = 61.0  # default: allow first sample
-                if _last_evt_str:
-                    try:
-                        _last_evt_ts = dt_util.parse_datetime(_last_evt_str)
-                        if _last_evt_ts:
-                            _elapsed_since_last = (dt_util.now() - _last_evt_ts).total_seconds()
-                    except Exception:
-                        pass
-                if _elapsed_since_last >= 60.0:
-                    _evt_sample = self._get_current_sample(_elapsed_active)
-                    _active_samples = _active_obs.get("active_samples", [])
-                    from custom_components.climate_advisor.const import (
-                        THERMAL_MAX_ACTIVE_SAMPLES as _THERMAL_MAX_ACTIVE,
-                    )
-
-                    if _evt_sample is None:
-                        # Issue #1035: no fake 0.0 sample; leave last_event_sample_time
-                        # untouched so the next thermostat event retries.
-                        _LOGGER.debug(
-                            "Event-driven HVAC sample skipped: type=%s reason=indoor_unavailable",
-                            _active_obs_type,
-                        )
-                    elif len(_active_samples) < _THERMAL_MAX_ACTIVE:
-                        _active_samples.append(_evt_sample)
-                        _active_obs["last_event_sample_time"] = dt_util.now().isoformat()
-                        _active_obs["peak_indoor_f"] = _run_extremum(
-                            _active_obs_type, _active_obs.get("peak_indoor_f"), _evt_sample.get("indoor_temp_f")
-                        )
-                        _LOGGER.debug(
-                            "Event-driven HVAC sample added: type=%s n_active=%d elapsed=%.1fmin",
-                            _active_obs_type,
-                            len(_active_samples),
-                            _elapsed_active,
-                        )
+            self.observations.sample_running(new_action)
 
         # Detect manual override: temperature changed but not by us
         # In heat_cool mode the thermostat exposes target_temp_high/target_temp_low, not temperature.
@@ -14582,10 +13583,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 classification,
                 predicted_indoor=self.control_predicted_indoor(),
                 indoor_temp=self._get_indoor_temp(),
-                nat_vent_cutoff=(getattr(self, "_nat_vent_plan", None) or {}).get("nat_vent_cutoff"),
-                nat_vent_cutoff_already_reached=bool(
-                    (getattr(self, "_nat_vent_plan", None) or {}).get("nat_vent_cutoff_already_reached", False)
-                ),
+                nat_vent_cutoff=self.window_advice.cutoff,
+                nat_vent_cutoff_already_reached=self.window_advice.cutoff_already_reached,
             )
             _LOGGER.info(
                 "Setpoint re-asserted after %s: reasserted day_type=%s hvac_mode=%s",
@@ -14948,46 +13947,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._start_runtime_timer(session_mode)
         if session_mode in ("heat", "cool"):
             self.cycles.start_midrun(session_mode, climate_state)
-            await self._start_hvac_observation(session_mode)
-
-    # ------------------------------------------------------------------
-    # Thermal observation pipeline (Issue #114)
-    # ------------------------------------------------------------------
-
-    def _get_current_sample(self, elapsed_minutes: float) -> dict | None:
-        """Build a sample dict from current sensor readings.
-
-        Issue #1035: returns ``None`` when the indoor or outdoor reading is unavailable,
-        instead of a fake 0.0 that thermal learning would fit as a real temperature.
-        Callers must skip (not append) on ``None``.
-
-        Issue #895: deliberately reads ``.primary_value``, never ``.value`` — the
-        thermal model fits the whole house's envelope and must never see the
-        sleep-window sensor swap, even when it's active for comfort/display purposes
-        elsewhere in the same cycle. See indoor_temp.py's module docstring.
-        """
-        indoor = self._learning_indoor_f()
-        # Issue #1337: with the weather service down this is the sensor or the kept forecast, never the 65°F
-        # placeholder, which learning would otherwise fit as a real outdoor temperature.
-        weather_attrs, weather_down = self._weather_attrs_and_down()
-        outdoor = self._get_outdoor_temp(weather_attrs, weather_down=weather_down)
-        if indoor is None or outdoor is None:
-            return None
-        return {
-            "timestamp": dt_util.now().isoformat(),
-            "indoor_temp_f": indoor,
-            "outdoor_temp_f": outdoor,
-            "elapsed_minutes": elapsed_minutes,
-        }
-
-    # ------------------------------------------------------------------
-    # Thermal observation pipeline v3 (multi-type obs)
-    # ------------------------------------------------------------------
-
-    def _ensure_pending_observations(self) -> None:
-        """Lazily initialize _pending_observations if missing (e.g. test stubs)."""
-        if not hasattr(self, "_pending_observations"):
-            self._pending_observations = {}
+            await self.observations.start_hvac(session_mode)
 
     def _read_thermostat_setpoint_f(self, state: Any, mode: str) -> float | None:
         """The thermostat's setpoint for ``mode`` ("heat"/"cool") in internal °F, or None.
@@ -15002,1792 +13962,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     # ------------------------------------------------------------------
     # Issue #1233 - coast overshoot (peak after heat-off / trough after cool-off)
     # ------------------------------------------------------------------
-
-    async def _start_hvac_observation(self, session_mode: str) -> None:
-        """Begin a new HVAC thermal observation (heat or cool)."""
-        self._ensure_pending_observations()
-        if self.learning_exclusion():  # Issue #1545: paused / learning off / recalibrating
-            return
-        if not hasattr(self, "learning"):
-            return
-        obs_type = OBS_TYPE_HVAC_HEAT if session_mode == "heat" else OBS_TYPE_HVAC_COOL
-
-        # Abandon any active non-HVAC observations — HVAC start contaminates them.
-        # Reads the vent-split pair from _VENT_SPLIT_TYPES rather than hardcoding it a
-        # third time (Issue #587).
-        for _contaminated in (
-            OBS_TYPE_PASSIVE_DECAY,
-            *(t for t, _ in _VENT_SPLIT_TYPES),
-            OBS_TYPE_SOLAR_GAIN,
-        ):
-            if _contaminated in self._pending_observations:
-                self._commit_observation_if_sufficient(_contaminated, "hvac_started")
-
-        if obs_type in self._pending_observations:
-            # Issue #1512: a finished run is committed at its off edge, so what is still pending here is a run
-            # that never saw an off edge; it is rejected with its own code.
-            self._abandon_observation(obs_type, "new HVAC session started", reason_code=REJECT_NEW_SESSION)
-
-        # Issue #1035: one sample read (Issue #895: .primary_value via _get_current_sample).
-        # A session that starts while the indoor sensor is unavailable has no valid
-        # start_indoor_f, so it is not started (and not learned) rather than seeded with 0.0.
-        first_sample = self._get_current_sample(0.0)
-        if first_sample is None:
-            _LOGGER.info(
-                "Thermal HVAC observation not started [zone=%s type=%s reason=%s n=0/? dt=0.00°F/? elapsed=0m]",
-                self._zone_log_id(),
-                obs_type,
-                REJECT_INDOOR_UNAVAILABLE,
-            )
-            self._append_rejection(
-                obs_type,
-                {
-                    "obs_type": obs_type,
-                    "reason_code": REJECT_INDOOR_UNAVAILABLE,
-                    "n_samples": 0,
-                    "n_required": None,
-                    "r_squared": None,
-                    "r_squared_required": THERMAL_MIN_R_SQUARED,
-                    "delta_t_f": 0.0,
-                    "delta_t_required": None,
-                    "elapsed_minutes": 0,
-                    "sf_range": 0.0,
-                    "indoor_direction": "flat",
-                    "signal_f": None,
-                    "minutes": 0.0,
-                    "k_passive_source": None,
-                    "timestamp": dt_util.now().isoformat(),
-                },
-            )
-            await self._executor_job(self.learning.save_state)
-            return
-        _LOGGER.info(
-            "_start_hvac_observation: zone=%s type=%s starting (prior obs=%s)",
-            self._zone_log_id(),
-            obs_type,
-            list(self._pending_observations.keys()),
-        )
-
-        now = dt_util.now()
-
-        indoor = first_sample["indoor_temp_f"]
-        import uuid as _uuid_mod
-
-        obs: dict = {
-            "obs_type": obs_type,
-            "obs_id": str(_uuid_mod.uuid4()),
-            "start_time": now.isoformat(),
-            "status": "monitoring",
-            # NOTE: HVAC obs intentionally omit 'samples' key.  Non-HVAC (passive, fan,
-            # vent, solar) use 'samples'.  HVAC obs use 'active_samples' (the run itself; the run is
-            # committed at the off edge, Issue #1512, so there is no post-run phase).  Adding a 'samples': [] here
-            # would shadow active_samples in every fallback read that uses
-            # obs.get('samples', obs.get('active_samples', [])), causing n=0 in
-            # rejection logs and discarding all HVAC obs on restart. (Bug 1 fix)
-            "flags_at_start": {},
-            "schema_version": 1,
-            # HVAC-specific fields (compatible with _commit_event_from_dict HVAC path)
-            "event_id": str(_uuid_mod.uuid4()),
-            "created_at": now.isoformat(),
-            "hvac_mode": session_mode,
-            "session_mode": session_mode,
-            "active_start": now.isoformat(),
-            "active_end": None,
-            "active_samples": [],
-            "start_indoor_f": indoor,
-            "end_indoor_f": None,
-            "peak_indoor_f": indoor,
-            "start_outdoor_f": None,
-            "session_minutes": None,
-            "_phase": "active",
-        }
-        obs["active_samples"].append(first_sample)
-        obs["start_outdoor_f"] = first_sample["outdoor_temp_f"]
-
-        # Capture setpoint for diagnostic storage (swing is sampled separately, at the real on-transition)
-        _climate_id = self.config.get("climate_entity", "")
-        _cs_sw = self.hass.states.get(_climate_id) if _climate_id else None
-        if _cs_sw is not None:
-            _sp_f = self._read_thermostat_setpoint_f(_cs_sw, session_mode)
-            if _sp_f is not None:
-                obs["setpoint_f"] = round(_sp_f, 1)
-
-        self._pending_observations[obs_type] = obs
-        await self._executor_job(self.learning.save_state)
-        _LOGGER.info(
-            "Thermal HVAC observation started: zone=%s obs_id=%s mode=%s indoor=%.1f°F",
-            self._zone_log_id(),
-            obs["obs_id"],
-            session_mode,
-            indoor,
-        )
-
-    def _sample_all_observations(self) -> None:
-        """Sample all active observations and check trigger conditions for new ones."""
-        self._ensure_pending_observations()
-        if self.learning_exclusion():  # Issue #1545: paused / learning off / recalibrating
-            return
-        if not hasattr(self, "learning"):
-            return
-
-        # Issue #895: .primary_value, not .value (see _get_current_sample()); Issue #1676: None while recalibrating.
-        indoor = self._learning_indoor_f()
-        outdoor = getattr(self, "_last_outdoor_temp", None)
-
-        # Issue #130 D16: Use last-known outdoor temp if current reading is unavailable.
-        # Outdoor temp changes slowly; a 30-min-stale reading is accurate to ±2°F —
-        # sufficient for trigger gating and OLS.  Better than skipping samples entirely.
-        if outdoor is None:
-            _last_known = getattr(self, "_last_known_outdoor_f", None)
-            _last_known_ts = getattr(self, "_last_known_outdoor_ts", None)
-            if (
-                _last_known is not None
-                and _last_known_ts is not None
-                and seconds_since(_last_known_ts, now=dt_util.now()) < 1800  # 30 min
-            ):
-                outdoor = _last_known
-        if outdoor is not None and outdoor != getattr(self, "_last_known_outdoor_f", None):
-            self._last_known_outdoor_f = outdoor
-            self._last_known_outdoor_ts = dt_util.now()
-
-        ae = self.automation_engine
-
-        now = dt_util.now()
-
-        # Live HVAC action of the thermostat, read once for section B's trigger evaluation. (Issue #1512: the
-        # post-run fan-pulse grace that also used this read is gone; a run is committed at its off edge, so there
-        # is no post-run window for a blower pulse to contaminate.)
-        _cs = self.hass.states.get(self.config["climate_entity"])
-        _hvac_action_str = _cs.attributes.get("hvac_action", "").lower() if _cs else ""
-
-        # A. Sample all active observations
-        for obs_type, obs in list(self._pending_observations.items()):
-            if obs.get("status") != "monitoring":
-                continue
-
-            if indoor is None:
-                continue
-
-            if obs_type in (OBS_TYPE_HVAC_HEAT, OBS_TYPE_HVAC_COOL):
-                active_start_str = obs.get("active_start")
-                try:
-                    # our own isoformat string: parse_datetime's None (unparseable) was never handled here
-                    active_start = cast(datetime, dt_util.parse_datetime(active_start_str)) if active_start_str else now
-                except Exception:
-                    active_start = now
-                elapsed = (now - active_start).total_seconds() / 60.0
-
-                sample = self._get_current_sample(elapsed)
-                if sample is None:
-                    continue
-                samples = obs["active_samples"]
-                if len(samples) < THERMAL_MAX_ACTIVE_SAMPLES:
-                    samples.append(sample)
-                # Issue #1512: the run extremum, mode-aware (max for heat, min for cool; was max for both).
-                obs["peak_indoor_f"] = _run_extremum(obs_type, obs.get("peak_indoor_f"), indoor)
-            else:
-                # passive/fan/vent/solar: append to samples list
-                elapsed = 0.0
-                start_str = obs.get("start_time")
-                if start_str:
-                    try:
-                        start_ts = dt_util.parse_datetime(start_str)
-                        if start_ts:
-                            elapsed = (now - start_ts).total_seconds() / 60.0
-                    except Exception:
-                        pass
-                sample = self._get_current_sample(elapsed)
-                if sample is None:
-                    continue
-                samples_list = obs.setdefault("samples", [])
-                if len(samples_list) >= THERMAL_MAX_OBS_SAMPLES:
-                    self._commit_observation_if_sufficient(obs_type, "max_samples_reached")
-                else:
-                    # H1: per-type decimation gate — slow phenomena at full poll rate yield noise
-                    _interval_map = {
-                        OBS_TYPE_PASSIVE_DECAY: THERMAL_PASSIVE_SAMPLE_INTERVAL_S,
-                        OBS_TYPE_VENT_WINDOW_DECAY: THERMAL_PASSIVE_SAMPLE_INTERVAL_S,
-                        OBS_TYPE_VENT_FAN_DECAY: THERMAL_PASSIVE_SAMPLE_INTERVAL_S,
-                        OBS_TYPE_VENT_MECH_DECAY: THERMAL_PASSIVE_SAMPLE_INTERVAL_S,  # Issue #1914
-                        OBS_TYPE_VENT_BYPASS_DECAY: THERMAL_PASSIVE_SAMPLE_INTERVAL_S,
-                        OBS_TYPE_SOLAR_GAIN: THERMAL_SOLAR_SAMPLE_INTERVAL_S,
-                    }
-                    _interval_s = _interval_map.get(obs_type, 0)
-                    _last_s = obs.get("last_sample_time")
-                    _elapsed_since_last = (
-                        (now - cast(datetime, dt_util.parse_datetime(_last_s))).total_seconds()
-                        if _last_s
-                        else _interval_s + 1
-                    )
-                    if _elapsed_since_last >= _interval_s:
-                        if obs_type in (OBS_TYPE_VENT_WINDOW_DECAY, OBS_TYPE_VENT_FAN_DECAY):
-                            _sf_offset = getattr(self, "_solar_phase_offset", THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT)
-                            sample["solar_factor"] = _solar_factor(now.hour, _sf_offset)
-                        samples_list.append(sample)
-                        obs["last_sample_time"] = now.isoformat()
-
-        # B. Check trigger conditions for new non-HVAC observations
-        _hvac_active = (
-            OBS_TYPE_HVAC_HEAT in self._pending_observations
-            and self._pending_observations[OBS_TYPE_HVAC_HEAT].get("_phase") == "active"
-        ) or (
-            OBS_TYPE_HVAC_COOL in self._pending_observations
-            and self._pending_observations[OBS_TYPE_HVAC_COOL].get("_phase") == "active"
-        )
-        # _cs/_hvac_action_str: live HVAC action from thermostat — already read above,
-        # before section A, and reused here (Issue #1009 dedup).
-        _is_heating_cooling = is_hvac_compressor_active(_hvac_action_str)
-        # Issue #1536: a heating/cooling mode with hvac_action missing or "fan" may be an UNREPORTED run (a thermostat
-        # that does not report, or the blower's overrun/coast): excluding that stretch from the sun and closed-house
-        # rates is not inferring a run (owner decision 2026-11-13), it only keeps unknown heat out of them. Heat and
-        # cool alike.
-        _hvac_unreported = (
-            _cs is not None
-            and str(_cs.state) in ("heat", "cool", "heat_cool", "auto")
-            and _hvac_action_str in ("", "fan")
-        )
-        _fan_active = ae._fan_active or ae._natural_vent_active
-        # Issue #1505: the vent split keys on the PHYSICAL fan (the same read the chart log's ``fan_running`` uses);
-        # a session armed with the fan paused between cycles is neither windows-only nor fan.
-        _fan_running = bool(self._fan_physically_running())
-        _vent_paused = _fan_active and not _fan_running
-        _sensor_open = self._any_sensor_open()
-        # Issue #1914: the mechanical ventilator's modes now, and whether the house is still settling after it ran
-        _mech = self._mech_vent_live_state(now)
-
-        if indoor is not None and outdoor is not None:
-            _delta = abs(indoor - outdoor)
-
-            _LOGGER.debug(
-                "Thermal trigger eval: zone=%s indoor=%.1f outdoor=%.1f delta=%.1f "
-                "fan=%s nat_vent=%s sensor_open=%s hvac_action=%s pending=%s",
-                self.config.get("climate_entity"),
-                indoor,
-                outdoor,
-                _delta,
-                ae._fan_active,
-                ae._natural_vent_active,
-                _sensor_open,
-                _hvac_action_str,
-                list(self._pending_observations.keys()),
-            )
-
-            if (
-                OBS_TYPE_PASSIVE_DECAY not in self._pending_observations
-                and not _is_heating_cooling
-                and not _hvac_unreported
-                and not _hvac_active
-                and not _fan_active
-                and not _sensor_open
-                and not _mech["any"]
-                and _delta >= THERMAL_PASSIVE_MIN_DELTA_F
-            ):
-                self._start_decay_observation(OBS_TYPE_PASSIVE_DECAY)
-
-            # Issue #1914: windows closed, HVAC idle, no fan, the ventilator running in one mode (and settled after
-            # the other): its own observation kind, never k_passive. One table for both modes.
-            for _mv_type, _mv_kind, _mv_mode, _mv_field in vent_input.MECH_VENT_TYPES:
-                if (
-                    _mv_type not in self._pending_observations
-                    and _mech["on"][_mv_kind]
-                    and not _mech["settling_other"][_mv_kind]
-                    and not _sensor_open
-                    and not _is_heating_cooling
-                    and not _hvac_unreported
-                    and not _hvac_active
-                    and not _fan_active
-                    and _delta >= THERMAL_VENTILATED_MIN_DELTA_F
-                ):
-                    self._start_decay_observation(_mv_type)
-
-            # Issue #587: fan_only_decay (fan on, windows closed) is retired outright —
-            # it is NOT folded into vent_fan_decay (which requires windows open AND fan
-            # on). ventilated_decay is split into vent_window_decay (fan off) and
-            # vent_fan_decay (fan on) via one shared table-driven loop rather than two
-            # near-identical `if` blocks — see _VENT_SPLIT_TYPES' module docstring for
-            # why (this codebase has a documented history of exactly that drift, in
-            # nat-vent's parallel-function precedent).
-            for _vt_type, _vt_fan_state in _VENT_SPLIT_TYPES:
-                if (
-                    _vt_type not in self._pending_observations
-                    and _sensor_open
-                    and not _vent_paused
-                    and _fan_running == _vt_fan_state
-                    and not _is_heating_cooling
-                    and _delta >= THERMAL_VENTILATED_MIN_DELTA_F
-                ):
-                    self._start_decay_observation(_vt_type)
-
-            _hour = now.hour
-            if (
-                OBS_TYPE_SOLAR_GAIN not in self._pending_observations
-                and not _is_heating_cooling
-                and not _hvac_unreported
-                and not _fan_active
-                and not _sensor_open
-                and not _mech["any"]
-                and THERMAL_SOLAR_DAYTIME_START_H <= _hour < THERMAL_SOLAR_DAYTIME_END_H
-            ):
-                self._start_decay_observation(OBS_TYPE_SOLAR_GAIN)
-
-        # C. Check commit/abandon conditions for each monitoring observation
-        for obs_type in list(self._pending_observations.keys()):
-            obs = self._pending_observations.get(obs_type)
-            if obs is None or obs.get("status") != "monitoring":
-                continue
-
-            if obs_type in (OBS_TYPE_HVAC_HEAT, OBS_TYPE_HVAC_COOL):
-                # An HVAC run is committed (or rejected with a code) at its off edge, Issue #1512
-                continue
-
-            samples_list = obs.get("samples", [])
-
-            if obs_type == OBS_TYPE_PASSIVE_DECAY:
-                # Issue #137: consecutive-pair OLS replaced by chart_log endpoint estimator.
-                # passive_decay observation tracks passive conditions (no HVAC/fan/sensors);
-                # when it ends, trigger the chart_log fit rather than running OLS.
-                if _is_heating_cooling or _hvac_active:
-                    self._run_passive_chart_log_fit(backfill=False)
-                    self._abandon_observation(obs_type, "hvac_started", reason_code=REJECT_STRETCH_ENDED)
-                elif _hvac_unreported:
-                    self._abandon_observation(
-                        obs_type, "heating/cooling mode with no run reported", reason_code=REJECT_HVAC_UNREPORTED
-                    )
-                elif _sensor_open:
-                    self._run_passive_chart_log_fit(backfill=False)
-                    self._abandon_observation(obs_type, "sensor_opened", reason_code=REJECT_STRETCH_ENDED)
-                elif _fan_active:
-                    self._run_passive_chart_log_fit(backfill=False)
-                    self._abandon_observation(obs_type, "fan_activated", reason_code=REJECT_STRETCH_ENDED)
-                elif _mech["running"]:  # Issue #1914
-                    self._run_passive_chart_log_fit(backfill=False)
-                    self._abandon_observation(obs_type, "ventilation_started", reason_code=REJECT_STRETCH_ENDED)
-                elif indoor is not None and outdoor is not None and abs(indoor - outdoor) < THERMAL_PASSIVE_MIN_DELTA_F:
-                    recent_temps = [s["indoor_temp_f"] for s in samples_list[-5:]] if len(samples_list) >= 5 else []
-                    if recent_temps and (max(recent_temps) - min(recent_temps)) < 0.1:
-                        self._run_passive_chart_log_fit(backfill=False)
-                        self._abandon_observation(obs_type, "equilibrium_reached", reason_code=REJECT_STRETCH_ENDED)
-                else:
-                    _max_samples = THERMAL_ROLLING_MAX_WINDOW_MINUTES // (THERMAL_PASSIVE_SAMPLE_INTERVAL_S // 60)
-                    if len(samples_list) >= _max_samples:
-                        # Hard time cap reached — trigger fit and end observation
-                        self._run_passive_chart_log_fit(backfill=False)
-                        self._abandon_observation(obs_type, "max_window_reached", reason_code=REJECT_STRETCH_ENDED)
-
-            elif obs_type in (OBS_TYPE_VENT_WINDOW_DECAY, OBS_TYPE_VENT_FAN_DECAY):
-                self._evaluate_vent_split_observation(
-                    obs_type,
-                    obs,
-                    samples_list,
-                    now,
-                    indoor,
-                    _fan_running,
-                    _vent_paused,
-                    _sensor_open,
-                    _is_heating_cooling,
-                    _hvac_active,
-                )
-
-            elif obs_type in (OBS_TYPE_VENT_MECH_DECAY, OBS_TYPE_VENT_BYPASS_DECAY):
-                self._evaluate_mech_vent_observation(
-                    obs_type,
-                    obs,
-                    now,
-                    _mech,
-                    _sensor_open,
-                    _is_heating_cooling or _hvac_active,
-                    _hvac_unreported,
-                    _fan_active,
-                )
-
-            elif obs_type == OBS_TYPE_SOLAR_GAIN:
-                # Two-threshold accumulation (Issue #126): signal = indoor ΔT sufficient
-                _sg_temps = [s["indoor_temp_f"] for s in samples_list if "indoor_temp_f" in s]
-                _sg_signal = (max(_sg_temps) - min(_sg_temps)) >= THERMAL_ROLLING_MIN_DELTA_T_F if _sg_temps else False
-                if self._evaluate_rolling_window(obs_type, obs, _sg_signal, skip_delta_guard=False):
-                    continue
-                if _is_heating_cooling or _hvac_active:
-                    self._abandon_observation(obs_type, "hvac_started")
-                elif _hvac_unreported:
-                    self._abandon_observation(
-                        obs_type, "heating/cooling mode with no run reported", reason_code=REJECT_HVAC_UNREPORTED
-                    )
-                elif _sensor_open:
-                    self._abandon_observation(obs_type, "sensor_opened")
-                elif _fan_active:
-                    self._abandon_observation(obs_type, "fan_activated", reason_code=REJECT_FAN_ACTIVATED)
-                elif _mech["running"]:  # Issue #1914: outdoor air through the ventilator is not the sun
-                    self._abandon_observation(obs_type, "ventilation_started")
-                elif not (THERMAL_SOLAR_DAYTIME_START_H <= now.hour < THERMAL_SOLAR_DAYTIME_END_H):
-                    self._abandon_observation(obs_type, "outside_daytime")
-                elif len(samples_list) >= 5:
-                    recent_indoor = [s["indoor_temp_f"] for s in samples_list[-5:]]
-                    # Only abandon if 3+ consecutive samples are each lower than the previous
-                    # (guards against brief cloud-pass dips triggering premature abandonment)
-                    _falling_streak = sum(
-                        1 for i in range(1, len(recent_indoor)) if recent_indoor[i] < recent_indoor[i - 1]
-                    )
-                    if _falling_streak >= 3:
-                        self._commit_observation_if_sufficient(obs_type, "temperature_falling")
-                    elif len(samples_list) >= THERMAL_SOLAR_MIN_SAMPLES and indoor is not None:
-                        _first_ts = dt_util.parse_datetime(samples_list[0]["timestamp"])
-                        elapsed_h = (now - _first_ts).total_seconds() / 3600.0 if _first_ts else 0.0
-                        if elapsed_h > 0:
-                            mean_rate = (
-                                samples_list[-1]["indoor_temp_f"] - samples_list[0]["indoor_temp_f"]
-                            ) / elapsed_h
-                            if mean_rate >= THERMAL_SOLAR_MIN_RATE_F_PER_HR:
-                                self._commit_observation_if_sufficient(obs_type, "insufficient_rate")
-
-    def _mech_vent_live_state(self, now: datetime) -> dict[str, Any]:
-        """The ventilator now, for the live learning triggers (Issue #1914).
-
-        ``on[kind]``: that mode is running; ``running``: either is; ``any``: running or still settling (within
-        ``ventilation.VENT_SETTLE_MINUTES`` after either mode last ran: not a closed-house stretch yet);
-        ``settling_other[kind]``: the OTHER mode ran within the settle time. The last-run times are in memory only
-        (after a restart the tail is not known; the chart_log fits apply it from the rows).
-        """
-        recovery, outdoor_air = self._ventilation_fractions(now)
-        on = {vent_input.KIND_RECOVERY: recovery > 0.0, vent_input.KIND_OUTDOOR_AIR: outdoor_air > 0.0}
-        last: dict[str, datetime] = getattr(self, "_mech_vent_last_on", None) or {}
-        for kind, running in on.items():
-            if running:
-                last[kind] = now
-        self._mech_vent_last_on = last
-        settle_s = vent_input.VENT_SETTLE_MINUTES * 60
-
-        def _settling(kind: str) -> bool:
-            t = last.get(kind)
-            return not on[kind] and t is not None and 0 <= seconds_since(t, now=now) < settle_s
-
-        other = {
-            vent_input.KIND_RECOVERY: vent_input.KIND_OUTDOOR_AIR,
-            vent_input.KIND_OUTDOOR_AIR: vent_input.KIND_RECOVERY,
-        }
-        running = any(on.values())
-        return {
-            "on": on,
-            "running": running,
-            "any": running or any(_settling(k) for k in on),
-            "settling_other": {k: _settling(other[k]) for k in on},
-        }
-
-    def _evaluate_mech_vent_observation(
-        self,
-        obs_type: str,
-        obs: dict,
-        now: datetime,
-        mech: dict[str, Any],
-        sensor_open: bool,
-        hvac_running: bool,
-        hvac_unreported: bool,
-        fan_active: bool,
-    ) -> None:
-        """End of a mechanical-ventilation stretch (Issue #1914), like the window split's (``_evaluate_vent_split_
-        observation``): the live observation only marks the stretch; when it ends the chart_log fit learns from it."""
-        kind = next(k for t, k, _m, _f in vent_input.MECH_VENT_TYPES if t == obs_type)
-        reason: str | None = None
-        if hvac_unreported:
-            self._abandon_observation(
-                obs_type, "heating/cooling mode with no run reported", reason_code=REJECT_HVAC_UNREPORTED
-            )
-            return
-        if not mech["on"][kind]:
-            reason = "ventilation_stopped"
-        elif mech["settling_other"][kind]:
-            reason = "ventilation_mode_changed"
-        elif sensor_open:
-            reason = "sensor_opened"
-        elif hvac_running:
-            reason = "hvac_started"
-        elif fan_active:
-            reason = "fan_activated"
-        elif self._obs_elapsed_minutes(obs, now) >= THERMAL_ROLLING_MAX_WINDOW_MINUTES:
-            # still going: a deliberate re-open (no fit yet, the window is still growing), not an outcome
-            self._abandon_observation(obs_type, "max_window_exceeded", record=False)
-            return
-        if reason is not None:
-            self._run_mech_vent_chart_log_fit(kind, backfill=False)
-            self._abandon_observation(obs_type, reason, reason_code=REJECT_STRETCH_ENDED)
-
-    @staticmethod
-    def _obs_elapsed_minutes(obs: dict, now: datetime) -> float:
-        """Minutes since an observation started (0 when its start is missing or unreadable)."""
-        try:
-            start = dt_util.parse_datetime(obs.get("start_time") or "")
-        except Exception:  # noqa: BLE001 - a bad stamp reads as "just started"
-            return 0.0
-        return (now - start).total_seconds() / 60.0 if start else 0.0
-
-    def _evaluate_vent_split_observation(
-        self,
-        obs_type: str,
-        obs: dict,
-        samples_list: list[dict],
-        now: datetime,
-        indoor: float | None,
-        _fan_running: bool,
-        _vent_paused: bool,
-        _sensor_open: bool,
-        _is_heating_cooling: bool,
-        _hvac_active: bool,
-    ) -> None:
-        """Shared end-of-stretch evaluation for both vent_window_decay and vent_fan_decay.
-
-        Single source of truth for the split (Issue #587) — do not reimplement this per-type.
-        Issue #1505: like passive_decay since Issue #137, the live observation only marks the
-        ventilated stretch; when the stretch ends (fan state flipped or paused, windows closed,
-        heating/cooling started, the rolling-window cap) the chart_log fit learns from it, with
-        the one regime rule (``_ventilation_row_states``: physical fan, settle times, solar
-        guard). The live samples are no longer fitted on their own: that second learner counted a
-        paused session as "fan on", fitted daytime stretches and the hour after the fan stopped,
-        and is what put Zone 1's windows-only rate at 0.150/h against a measured ~0.02.
-        """
-        my_fan_state = dict(_VENT_SPLIT_TYPES)[obs_type]
-        run_chart_log_fit = (
-            self._run_vent_window_chart_log_fit if not my_fan_state else self._run_vent_fan_chart_log_fit
-        )
-        reason: str | None = None
-        if _vent_paused:
-            reason = "fan_paused"
-        elif _fan_running != my_fan_state:
-            reason = "fan_activated" if not my_fan_state else "fan_stopped"
-        elif not _sensor_open:
-            reason = "sensors_closed"
-        elif _is_heating_cooling or _hvac_active:
-            reason = "hvac_started"
-        elif self._obs_elapsed_minutes(obs, now) >= THERMAL_ROLLING_MAX_WINDOW_MINUTES:
-            # The stretch is still going: no fit yet (its chart_log window is still growing, and a fit now plus one
-            # at the real end would record two overlapping windows). The next trigger re-opens the observation.
-            # Issue #1775: a deliberate re-open, not an outcome: nothing goes in the rejection log
-            self._abandon_observation(obs_type, "max_window_exceeded", record=False)
-            return
-        if reason is not None:
-            run_chart_log_fit(backfill=False)
-            # Issue #1775: the fit above already ran over the stretch, so its end is not a rejection
-            self._abandon_observation(obs_type, reason, reason_code=REJECT_STRETCH_ENDED)
-
-    # ------------------------------------------------------------------
-    # Chart-log dual-estimator helpers
-    # ------------------------------------------------------------------
-
-    @staticmethod
-    def _is_solar_hour(ts_str: str) -> bool:
-        """Return True if the timestamp falls in local hours 08:00–19:59 (solar guard)."""
-        try:
-            ts = datetime.fromisoformat(ts_str)
-            if ts.tzinfo is None:
-                ts = ts.replace(tzinfo=UTC)
-            local_hour = dt_util.as_local(ts).hour
-            return 8 <= local_hour <= 19
-        except ValueError, AttributeError:
-            return False
-
-    def _select_estimator(
-        self,
-        result_a: dict | None,
-        result_b: dict | None,
-    ) -> dict | None:
-        """Choose between endpoint (A) and block-OLS (B) estimates.
-
-        Decision table:
-          A=no, B=no               → None
-          A=yes, B=no              → A, grade=low
-          A=no,  B=yes, R²<0.20   → None (B unreliable, A absent)
-          A=no,  B=yes, R²≥0.20   → B, grade=low(R²<0.50) or medium(R²≥0.50)
-          A=yes, B=yes, R²<0.20   → A, grade=low
-          A=yes, B=yes, R²0.20-0.50, agree → B, grade=low
-          A=yes, B=yes, R²0.20-0.50, disagree → A, grade=low
-          A=yes, B=yes, R²≥0.50, agree → B, grade=medium
-          A=yes, B=yes, R²≥0.50, disagree → A, grade=low
-        """
-        a_valid = result_a is not None and result_a.get("k") is not None
-        b_valid = result_b is not None and result_b.get("k") is not None
-        if not a_valid and not b_valid:
-            return None
-
-        if result_a is not None and a_valid and not b_valid:
-            chosen = dict(result_a)
-            chosen["grade"] = "low"
-            return chosen
-
-        r2_b = result_b.get("r_squared") if result_b else None
-
-        if result_b is not None and not a_valid and b_valid:
-            if r2_b is None or r2_b < THERMAL_DUAL_OLS_OK:
-                return None
-            chosen = dict(result_b)
-            chosen["grade"] = "medium" if r2_b >= THERMAL_DUAL_OLS_GOOD else "low"
-            return chosen
-
-        # Both valid (a_valid and b_valid both hold here, so both results are dicts; mypy cannot follow the flags)
-        a_res = cast(dict, result_a)
-        b_res = cast(dict, result_b)
-        if r2_b is None or r2_b < THERMAL_DUAL_OLS_OK:
-            chosen = dict(a_res)
-            chosen["grade"] = "low"
-            _LOGGER.info(
-                "chart_log dual_estimator: k_A=%.4f k_B=%s R²_B=%s agree=%s → source=%s grade=%s",
-                a_res["k"],
-                f"{result_b['k']:.4f}" if result_b else "n/a",
-                f"{r2_b:.2f}" if r2_b is not None else "n/a",
-                "n/a",
-                chosen["source"],
-                chosen["grade"],
-            )
-            return chosen
-
-        denom_agree = (abs(a_res["k"]) + abs(b_res["k"])) / 2.0
-        agree = denom_agree > 0 and (abs(a_res["k"] - b_res["k"]) / denom_agree) <= THERMAL_DUAL_AGREE_REL
-
-        if r2_b >= THERMAL_DUAL_OLS_GOOD and agree:
-            chosen = dict(b_res)
-            chosen["grade"] = "medium"
-        elif r2_b >= THERMAL_DUAL_OLS_OK and agree:
-            chosen = dict(b_res)
-            chosen["grade"] = "low"
-        else:
-            chosen = dict(a_res)
-            chosen["grade"] = "low"
-
-        _LOGGER.info(
-            "chart_log dual_estimator: k_A=%.4f k_B=%s R²_B=%s agree=%s → source=%s grade=%s",
-            a_res["k"],
-            f"{result_b['k']:.4f}" if result_b else "n/a",
-            f"{r2_b:.2f}" if r2_b is not None else "n/a",
-            agree,
-            chosen["source"],
-            chosen["grade"],
-        )
-        return chosen
-
-    def _extract_passive_windows(
-        self, entries: list[dict], days: int, *, vent_kind: str | None = None
-    ) -> list[list[dict]]:
-        """Extract passive decay windows from chart_log entries.
-
-        ``vent_kind`` (Issue #1914): ``ventilation.KIND_RECOVERY`` / ``KIND_OUTDOOR_AIR`` extracts the same closed-house
-        regime with the mechanical ventilator running in that mode instead (and the house settled after the other
-        mode), for ``k_vent_mech`` / ``k_vent_bypass``. None = no ventilation (``k_passive``).
-
-        Regime: HVAC=off/idle, fan=off, windows=closed, no mechanical ventilation (Issue #1914), and the house settled
-        after the last fan run / window close / ventilator run (``_ventilation_row_states``, Issues #1505, #1914).
-        Solar guard: rejects any window whose start OR end timestamp falls in local hours 08–19.
-        """
-        cutoff = dt_util.now() - timedelta(days=days)
-        windows: list[list[dict]] = []
-        current: list[dict] = []
-
-        def _flush() -> None:
-            if len(current) < 2:
-                current.clear()
-                return
-            try:
-                ts0 = datetime.fromisoformat(current[0]["ts"])
-                ts1 = datetime.fromisoformat(current[-1]["ts"])
-                if ts0.tzinfo is None:
-                    ts0 = ts0.replace(tzinfo=UTC)
-                if ts1.tzinfo is None:
-                    ts1 = ts1.replace(tzinfo=UTC)
-                elapsed_min = (ts1 - ts0).total_seconds() / 60.0
-                # Solar guard: reject windows that start or end in daytime hours
-                if (
-                    elapsed_min >= THERMAL_CHART_LOG_PASSIVE_MIN_MINUTES
-                    and not self._is_solar_hour(current[0]["ts"])
-                    and not self._is_solar_hour(current[-1]["ts"])
-                ):
-                    windows.append(list(current))
-            except ValueError, KeyError:
-                pass
-            current.clear()
-
-        states = _ventilation_row_states(entries)
-        for entry, vstate in zip(entries, states, strict=True):
-            ts_str = entry.get("ts", "")
-            if not ts_str:
-                continue
-            try:
-                ts = datetime.fromisoformat(ts_str)
-                if ts.tzinfo is None:
-                    ts = ts.replace(tzinfo=UTC)
-            except ValueError:
-                continue
-            if ts < cutoff:
-                continue
-
-            indoor = entry.get("indoor")
-            outdoor = entry.get("outdoor")
-            hvac = entry.get("hvac", "")
-            windows_open = entry.get("windows_open")
-
-            if indoor is None or outdoor is None:
-                _flush()
-                continue
-
-            # Issue #1536: a "fan" row is not a closed-house row: on a thermostat that does not report its runs the
-            # furnace/AC may be heating under it (the #109 remap that turned such rows into "heating" is gone), and on
-            # one that does it is the blower's overrun / coast. (A row with no hvac_action at all cannot be told
-            # apart: chart rows do not record the mode.)
-            hvac_idle = hvac in ("idle", "off", "") or (
-                hvac != "fan" and "heat" not in (hvac or "") and "cool" not in (hvac or "")
-            )
-            fan_off = not vstate["running"] and not vstate["paused"]
-            win_closed = not windows_open
-            settled = not vstate["settling_fan"] and not vstate["settling_close"] and not vstate["settling_hvac"]
-            # Issue #1914: mechanical ventilation hours, and its settling tail, are not the closed house; a ventilated
-            # fit wants its own mode running and the house settled after the other one.
-            if vent_kind is None:
-                vent_ok = not (
-                    vstate["vent_recovery"]
-                    or vstate["vent_outdoor_air"]
-                    or vstate["settling_vent_recovery"]
-                    or vstate["settling_vent_outdoor_air"]
-                )
-            else:
-                other = (
-                    vent_input.KIND_OUTDOOR_AIR if vent_kind == vent_input.KIND_RECOVERY else vent_input.KIND_RECOVERY
-                )
-                vent_ok = bool(vstate[f"vent_{vent_kind}"]) and not (
-                    vstate[f"vent_{other}"] or vstate[f"settling_vent_{other}"]
-                )
-
-            if not hvac_idle or not fan_off or not win_closed or not settled or not vent_ok:
-                _flush()
-                continue
-
-            current.append({"ts": ts_str, "indoor": float(indoor), "outdoor": float(outdoor)})
-
-        _flush()
-        return windows
-
-    def _passive_endpoint_estimate(self, window: list[dict]) -> dict | None:
-        """Compute endpoint k_passive estimate for a passive decay window.
-
-        Returns {"k": float, "r_squared": None, "source": "endpoint", "grade": "low"} or None.
-        """
-        t_start = window[0]["indoor"]
-        t_end = window[-1]["indoor"]
-
-        try:
-            ts0 = datetime.fromisoformat(window[0]["ts"])
-            ts1 = datetime.fromisoformat(window[-1]["ts"])
-            if ts0.tzinfo is None:
-                ts0 = ts0.replace(tzinfo=UTC)
-            if ts1.tzinfo is None:
-                ts1 = ts1.replace(tzinfo=UTC)
-            dt_hours = (ts1 - ts0).total_seconds() / 3600.0
-        except ValueError, KeyError:
-            return None
-
-        if abs(t_end - t_start) < THERMAL_CHART_LOG_PASSIVE_MIN_DT_F:
-            return None
-        if dt_hours < THERMAL_CHART_LOG_PASSIVE_MIN_MINUTES / 60.0:
-            return None
-
-        # Issue #587 Defect A: root-finds k against the window's real per-sample
-        # outdoor trace (RK4 forward-integration) instead of assuming a constant
-        # window-average outdoor temperature — see compute_k_passive_endpoint().
-        k = compute_k_passive_endpoint(window, THERMAL_K_PASSIVE_MIN, THERMAL_K_PASSIVE_MAX)
-        if k is None:
-            return None
-
-        return {"k": k, "r_squared": None, "source": "endpoint", "grade": "low"}
-
-    def _run_passive_chart_log_fit(self, *, backfill: bool = False) -> None:
-        """Estimate k_passive from chart_log passive-only windows using dual-estimator.
-
-        Endpoint estimator (A) and block-OLS estimator (B) are both computed for each
-        window. _select_estimator() picks the best result. The chosen source and grade
-        are recorded in the observation.
-
-        Solar guard: windows starting or ending in local hours 08–19 are rejected.
-
-        If backfill=True, processes up to 30 days of history (called once at startup).
-        If backfill=False, processes only the most recent complete passive window.
-        """
-        chart_log = getattr(self, "_chart_log", None)
-        if chart_log is None:
-            return
-        entries = self._chart_entries_for_learning()  # Issue #1545: rows marked learn_excl end every window
-        if not entries:
-            return
-
-        days = 30 if backfill else 2
-        windows = self._extract_passive_windows(entries, days)
-        if not windows:
-            return
-
-        target_windows = windows if backfill else windows[-1:]
-        committed = 0
-        today_str = dt_util.now().strftime("%Y-%m-%d")
-
-        for window in target_windows:
-            result_a = self._passive_endpoint_estimate(window)
-            b_raw = compute_k_passive_blocks(window)
-            result_b = (
-                {"k": b_raw[0], "r_squared": b_raw[1], "source": "block_ols", "grade": "low"}
-                if b_raw is not None and b_raw[0] is not None
-                else None
-            )
-            chosen = self._select_estimator(result_a, result_b)
-            if chosen is None:
-                continue
-
-            k = chosen["k"]
-            try:
-                ts0 = datetime.fromisoformat(window[0]["ts"])
-                ts1 = datetime.fromisoformat(window[-1]["ts"])
-                if ts0.tzinfo is None:
-                    ts0 = ts0.replace(tzinfo=UTC)
-                if ts1.tzinfo is None:
-                    ts1 = ts1.replace(tzinfo=UTC)
-                dt_hours = (ts1 - ts0).total_seconds() / 3600.0
-            except ValueError, KeyError:
-                continue
-
-            t_start = window[0]["indoor"]
-            t_end = window[-1]["indoor"]
-            t_out_avg = sum(s["outdoor"] for s in window) / len(window)
-            denom = t_start - t_out_avg
-            # Diagnostic-only (approximate): the committed k itself comes from
-            # _passive_endpoint_estimate() above (compute_k_passive_endpoint, Issue #587
-            # Defect A), which uses the real per-sample outdoor trace rather than this
-            # window-average. `ratio` here is retained purely as a diagnostic field on
-            # the observation record, not as the actual k derivation.
-            ratio = (t_end - t_out_avg) / denom if abs(denom) >= 0.01 else None
-
-            obs = {
-                "hvac_mode": "passive",
-                "k_passive": k,
-                "window_start": window[0]["ts"],
-                "window_end": window[-1]["ts"],
-                "confidence_grade": chosen["grade"],
-                "date": today_str,
-                "source": chosen["source"],
-                "r_squared": chosen.get("r_squared"),
-                "elapsed_hours": round(dt_hours, 2),
-                "delta_t_f": round(t_end - t_start, 2),
-                "ratio": round(ratio, 4) if ratio is not None else None,
-            }
-            if not self.learning.record_thermal_observation(obs):
-                continue  # Issue #1476: this window is already recorded
-            committed += 1
-            _LOGGER.debug(
-                "chart_log passive: k=%.4f source=%s conf=%s dt=%.1fh dT=%.1fF",
-                k,
-                chosen["source"],
-                chosen["grade"],
-                dt_hours,
-                t_end - t_start,
-            )
-            if chosen["source"] == "endpoint":
-                # Shadow-log (Issue #587 Part 2.10 / Defect A observability): what the
-                # old constant-outdoor closed-form formula would have produced for the
-                # same window, alongside the new RK4/bisection k. Grep-able proof the new
-                # estimator ran and by how much it diverged — a check that greps for
-                # "new_k" and finds none is itself evidence the new code path never ran.
-                k_old = math.log(ratio) / dt_hours if ratio is not None and ratio > 0 else None
-                _LOGGER.info(
-                    "thermal endpoint estimator [Issue #587]: obs_type=passive new_k=%.4f "
-                    "old_formula_k=%s delta_pct=%s n=%d dt_hours=%.2f",
-                    k,
-                    f"{k_old:.4f}" if k_old is not None else "n/a",
-                    f"{100 * (k - k_old) / k_old:.1f}%" if k_old else "n/a",
-                    len(window),
-                    dt_hours,
-                )
-
-        if committed > 0:
-            _LOGGER.info(
-                "chart_log passive: committed %d observations%s",
-                committed,
-                " (backfill)" if backfill else "",
-            )
-
-    def _extract_ventilated_windows(self, entries: list[dict], days: int, *, fan_state: bool) -> list[list[dict]]:
-        """Extract ventilated decay windows from chart_log entries.
-
-        Regime: HVAC=off/idle, windows=open, T_out < T_in throughout, fan/WHF state ==
-        fan_state (Issue #587 — one parameterized function serving both vent_window_decay
-        (fan_state=False) and vent_fan_decay (fan_state=True) call sites, rather than two
-        near-duplicate bodies). Issue #1505: the fan state is the PHYSICAL one; a session paused
-        between fan cycles is neither, and a windows-only stretch starts only once the house has
-        settled after the fan stopped (``_ventilation_row_states``).
-        Solar guard: rejects any window whose start OR end timestamp falls in local hours 08–19.
-        """
-        cutoff = dt_util.now() - timedelta(days=days)
-        windows: list[list[dict]] = []
-        current: list[dict] = []
-
-        def _flush() -> None:
-            if len(current) < 2:
-                current.clear()
-                return
-            try:
-                ts0 = datetime.fromisoformat(current[0]["ts"])
-                ts1 = datetime.fromisoformat(current[-1]["ts"])
-                if ts0.tzinfo is None:
-                    ts0 = ts0.replace(tzinfo=UTC)
-                if ts1.tzinfo is None:
-                    ts1 = ts1.replace(tzinfo=UTC)
-                elapsed_min = (ts1 - ts0).total_seconds() / 60.0
-                # Solar guard: reject windows that start or end in daytime hours
-                if (
-                    elapsed_min >= THERMAL_CHART_LOG_VENT_MIN_MINUTES
-                    and all(s["outdoor"] < s["indoor"] for s in current)
-                    and not self._is_solar_hour(current[0]["ts"])
-                    and not self._is_solar_hour(current[-1]["ts"])
-                ):
-                    windows.append(list(current))
-            except ValueError, KeyError:
-                pass
-            current.clear()
-
-        states = _ventilation_row_states(entries)
-        for entry, vstate in zip(entries, states, strict=True):
-            ts_str = entry.get("ts", "")
-            if not ts_str:
-                continue
-            try:
-                ts = datetime.fromisoformat(ts_str)
-                if ts.tzinfo is None:
-                    ts = ts.replace(tzinfo=UTC)
-            except ValueError:
-                continue
-            if ts < cutoff:
-                continue
-
-            indoor = entry.get("indoor")
-            outdoor = entry.get("outdoor")
-            hvac = entry.get("hvac", "")
-            windows_open = entry.get("windows_open")
-            fan_on = vstate["running"]
-            unsettled = vstate["paused"] or (not fan_state and (vstate["settling_fan"] or vstate["settling_hvac"]))
-
-            if indoor is None or outdoor is None:
-                _flush()
-                continue
-
-            hvac_idle = hvac in ("idle", "off", "", "fan") or (
-                "heat" not in (hvac or "") and "cool" not in (hvac or "")
-            )
-            win_open = bool(windows_open)
-
-            if not hvac_idle or not win_open or fan_on != fan_state or unsettled:
-                _flush()
-                continue
-
-            current.append({"ts": ts_str, "indoor": float(indoor), "outdoor": float(outdoor)})
-
-        _flush()
-        return windows
-
-    def _vent_endpoint_estimate(self, window: list[dict]) -> dict | None:
-        """Compute endpoint k estimate for a ventilated decay window (vent_window or vent_fan).
-
-        Returns {"k": float, "r_squared": None, "source": "endpoint", "grade": "low"} or None.
-
-        Shared by both vent_window_decay and vent_fan_decay call sites (Issue #587) — the
-        endpoint math doesn't care why the window is a decay window. This is the one
-        function Defect A's RK4/bisection fix modifies exactly once, covering both
-        call sites.
-        """
-        t_start = window[0]["indoor"]
-        t_end = window[-1]["indoor"]
-
-        try:
-            ts0 = datetime.fromisoformat(window[0]["ts"])
-            ts1 = datetime.fromisoformat(window[-1]["ts"])
-            if ts0.tzinfo is None:
-                ts0 = ts0.replace(tzinfo=UTC)
-            if ts1.tzinfo is None:
-                ts1 = ts1.replace(tzinfo=UTC)
-            dt_hours = (ts1 - ts0).total_seconds() / 3600.0
-        except ValueError, KeyError:
-            return None
-
-        if abs(t_end - t_start) < THERMAL_CHART_LOG_PASSIVE_MIN_DT_F:
-            return None
-        if dt_hours < THERMAL_CHART_LOG_VENT_MIN_MINUTES / 60.0:
-            return None
-
-        # Issue #587 Defect A: root-finds k against the window's real per-sample
-        # outdoor trace (RK4 forward-integration) instead of assuming a constant
-        # window-average outdoor temperature — see compute_k_passive_endpoint().
-        k = compute_k_passive_endpoint(window, THERMAL_K_PASSIVE_MIN, THERMAL_K_PASSIVE_MAX)
-        if k is None:
-            return None
-
-        return {"k": k, "r_squared": None, "source": "endpoint", "grade": "low"}
-
-    def _run_vent_window_chart_log_fit(self, *, backfill: bool = False, days: int | None = None) -> None:
-        """Thin wrapper: vent_window_decay (fan off) chart_log dual-estimator fit."""
-        self._run_vent_chart_log_fit_impl(fan_state=False, hvac_mode_tag="vent_window", backfill=backfill, days=days)
-
-    def _run_vent_fan_chart_log_fit(self, *, backfill: bool = False, days: int | None = None) -> None:
-        """Thin wrapper: vent_fan_decay (fan/WHF on) chart_log dual-estimator fit."""
-        self._run_vent_chart_log_fit_impl(fan_state=True, hvac_mode_tag="vent_fan", backfill=backfill, days=days)
-
-    def _run_vent_chart_log_fit_impl(
-        self,
-        *,
-        fan_state: bool,
-        hvac_mode_tag: str,
-        backfill: bool,
-        days: int | None = None,
-        vent_kind: str | None = None,
-    ) -> None:
-        """Estimate k_vent_window/k_vent_fan from ventilated chart_log windows (dual-estimator).
-
-        Endpoint estimator (A) and block-OLS estimator (B) are both computed for each
-        window. _select_estimator() picks the best result.
-
-        Natural regime filter: only windows where T_out < T_in throughout are used
-        (overnight conditions), further filtered by fan_state.
-        Solar guard: windows starting or ending in local hours 08–19 are rejected.
-
-        If backfill=True, processes up to 30 days of history (once on startup).
-        If backfill=False, processes only the most recent ventilated window.
-
-        Shared body for both vent_window_decay (fan_state=False) and vent_fan_decay
-        (fan_state=True) — kept as two thin wrappers (_run_vent_window_chart_log_fit /
-        _run_vent_fan_chart_log_fit) around this impl, not one parameterized method with
-        branching log lines, so _LOGGER messages and the committed obs["hvac_mode"] stay
-        unambiguous per call site (Issue #587).
-
-        ``vent_kind`` (Issue #1914): the windows-closed mechanical-ventilation regime instead
-        (``_extract_passive_windows(vent_kind=...)``); ``fan_state`` is then unused.
-        """
-        chart_log = getattr(self, "_chart_log", None)
-        if chart_log is None:
-            return
-        entries = self._chart_entries_for_learning()  # Issue #1545: rows marked learn_excl end every window
-        if not entries:
-            return
-
-        if days is None:
-            days = 30 if backfill else 2
-        if vent_kind is not None:
-            windows = self._extract_passive_windows(entries, days, vent_kind=vent_kind)
-        else:
-            windows = self._extract_ventilated_windows(entries, days, fan_state=fan_state)
-        if not windows:
-            return
-
-        # Issue #1505: a night is now split wherever the fan pauses or the house is still settling, so the last
-        # two days can hold several windows; each is fitted once (``record_thermal_observation`` skips a window it
-        # already holds, Issue #1476).
-        target_windows = windows
-        committed = 0
-        today_str = dt_util.now().strftime("%Y-%m-%d")
-
-        for window in target_windows:
-            result_a = self._vent_endpoint_estimate(window)
-            b_raw = compute_k_passive_blocks(window)
-            result_b = (
-                {"k": b_raw[0], "r_squared": b_raw[1], "source": "block_ols", "grade": "low"}
-                if b_raw is not None and b_raw[0] is not None
-                else None
-            )
-            chosen = self._select_estimator(result_a, result_b)
-            if chosen is None:
-                continue
-
-            k = chosen["k"]
-            try:
-                ts0 = datetime.fromisoformat(window[0]["ts"])
-                ts1 = datetime.fromisoformat(window[-1]["ts"])
-                if ts0.tzinfo is None:
-                    ts0 = ts0.replace(tzinfo=UTC)
-                if ts1.tzinfo is None:
-                    ts1 = ts1.replace(tzinfo=UTC)
-                dt_hours = (ts1 - ts0).total_seconds() / 3600.0
-            except ValueError, KeyError:
-                continue
-
-            t_start = window[0]["indoor"]
-            t_end = window[-1]["indoor"]
-            t_out_avg = sum(s["outdoor"] for s in window) / len(window)
-            denom = t_start - t_out_avg
-            # Diagnostic-only (approximate): the committed k itself comes from
-            # _vent_endpoint_estimate() above (compute_k_passive_endpoint, Issue #587
-            # Defect A), which uses the real per-sample outdoor trace rather than this
-            # window-average. `ratio` here is retained purely as a diagnostic field on
-            # the observation record, not as the actual k derivation.
-            ratio = (t_end - t_out_avg) / denom if abs(denom) >= 0.01 else None
-
-            obs = {
-                "hvac_mode": hvac_mode_tag,
-                "k_passive": k,
-                "window_start": window[0]["ts"],
-                "window_end": window[-1]["ts"],
-                "confidence_grade": chosen["grade"],
-                "date": today_str,
-                "source": chosen["source"],
-                "r_squared": chosen.get("r_squared"),
-                "elapsed_hours": round(dt_hours, 2),
-                "delta_t_f": round(t_end - t_start, 2),
-                "ratio": round(ratio, 4) if ratio is not None else None,
-            }
-            if not self.learning.record_thermal_observation(obs):
-                continue  # Issue #1476: this window is already recorded
-            committed += 1
-            _LOGGER.debug(
-                "chart_log %s: k=%.4f source=%s conf=%s dt=%.1fh dT=%.1fF",
-                hvac_mode_tag,
-                k,
-                chosen["source"],
-                chosen["grade"],
-                dt_hours,
-                t_end - t_start,
-            )
-            if chosen["source"] == "endpoint":
-                # Shadow-log (Issue #587 Part 2.10 / Defect A observability): what the
-                # old constant-outdoor closed-form formula would have produced for the
-                # same window, alongside the new RK4/bisection k. Grep-able proof the new
-                # estimator ran and by how much it diverged — a check that greps for
-                # "new_k" and finds none is itself evidence the new code path never ran.
-                k_old = math.log(ratio) / dt_hours if ratio is not None and ratio > 0 else None
-                _LOGGER.info(
-                    "thermal endpoint estimator [Issue #587]: obs_type=%s new_k=%.4f "
-                    "old_formula_k=%s delta_pct=%s n=%d dt_hours=%.2f",
-                    hvac_mode_tag,
-                    k,
-                    f"{k_old:.4f}" if k_old is not None else "n/a",
-                    f"{100 * (k - k_old) / k_old:.1f}%" if k_old else "n/a",
-                    len(window),
-                    dt_hours,
-                )
-
-        if committed > 0:
-            _LOGGER.info(
-                "chart_log %s: committed %d observations%s",
-                hvac_mode_tag,
-                committed,
-                " (backfill)" if backfill else "",
-            )
-
-    def _run_mech_vent_chart_log_fit(self, vent_kind: str, *, backfill: bool = False, days: int | None = None) -> None:
-        """Issue #1914: ``k_vent_mech`` (heat recovery) / ``k_vent_bypass`` (outdoor air) chart_log dual-estimator fit:
-        windows closed, HVAC idle, no whole-house fan, the ventilator running in ``vent_kind``."""
-        tag = next(m for _t, k, m, _f in vent_input.MECH_VENT_TYPES if k == vent_kind)
-        self._run_vent_chart_log_fit_impl(
-            fan_state=False, hvac_mode_tag=tag, backfill=backfill, days=days, vent_kind=vent_kind
-        )
-
-    def _run_solar_phase_chart_log_fit(self, *, backfill: bool = False) -> None:
-        """Estimate solar_phase_offset_h from daytime passive chart_log windows.
-
-        Regime: HVAC=off, fan=off, windows_open=False, daytime local hours (8–20).
-        Calls _estimate_solar_phase_offset() for each qualifying window.
-        On success, updates EWMA via self.learning.update_solar_phase_offset().
-
-        If backfill=True, processes up to 30 days of history (called once at startup).
-        If backfill=False, processes only the most recent qualifying window.
-        """
-        chart_log = getattr(self, "_chart_log", None)
-        if chart_log is None:
-            _LOGGER.debug("Solar phase fit: chart_log not initialized — skipping")
-            return
-        entries = self._chart_entries_for_learning()  # Issue #1545: rows marked learn_excl end every window
-        if not entries:
-            _LOGGER.debug("Solar phase fit: chart_log empty — skipping")
-            return
-
-        days = 30 if backfill else 2
-        cutoff = dt_util.now() - timedelta(days=days)
-
-        # Structured entry log: total entries and date range for observability
-        try:
-            _ts_first = entries[0].get("ts", "?")
-            _ts_last = entries[-1].get("ts", "?")
-        except IndexError, AttributeError:
-            _ts_first = _ts_last = "?"
-        _LOGGER.info(
-            "Solar phase fit: %d chart_log entries available, scanning last %d day(s) (%s–%s)",
-            len(entries),
-            days,
-            _ts_first,
-            _ts_last,
-        )
-
-        windows: list[list[dict]] = []
-        current: list[dict] = []
-
-        def _flush_solar() -> None:
-            if len(current) < THERMAL_SOLAR_PHASE_MIN_ENTRIES:
-                current.clear()
-                return
-            # Only keep windows that are clearly daytime (start hour 8–20)
-            try:
-                ts0 = datetime.fromisoformat(current[0]["ts"])
-                if ts0.tzinfo is None:
-                    ts0 = ts0.replace(tzinfo=UTC)
-                local0 = dt_util.as_local(ts0)
-                if 8 <= local0.hour < 20:
-                    windows.append(list(current))
-            except ValueError, KeyError:
-                pass
-            current.clear()
-
-        states = _ventilation_row_states(entries)  # Issue #1505: one row rule with the decay extractors
-        for entry, vstate in zip(entries, states, strict=True):
-            ts_str = entry.get("ts", "")
-            if not ts_str:
-                continue
-            try:
-                ts = datetime.fromisoformat(ts_str)
-                if ts.tzinfo is None:
-                    ts = ts.replace(tzinfo=UTC)
-            except ValueError:
-                continue
-            if ts < cutoff:
-                continue
-
-            indoor = entry.get("indoor")
-            outdoor = entry.get("outdoor")
-            hvac = str(entry.get("hvac", "")).lower()
-            fan = str(entry.get("fan", "")).lower()
-            windows_open = entry.get("windows_open", False)
-
-            if indoor is None or outdoor is None:
-                _flush_solar()
-                continue
-
-            # Regime: HVAC off, fan off, windows closed
-            _hvac_off = hvac in ("off", "idle", "")
-            _fan_off = fan in ("off", "false", "") and not vstate["running"] and not vstate["paused"]
-            _settled = not vstate["settling_fan"] and not vstate["settling_close"] and not vstate["settling_hvac"]
-            if not (_hvac_off and _fan_off and not windows_open and _settled):
-                _flush_solar()
-                continue
-
-            # Daytime guard: entry must be in local hours 8–20
-            try:
-                local_ts = dt_util.as_local(ts)
-            except Exception:
-                _flush_solar()
-                continue
-            if not (8 <= local_ts.hour < 20):
-                _flush_solar()
-                continue
-
-            current.append(entry)
-
-        _flush_solar()
-
-        if not windows:
-            _current_offset = (
-                getattr(self, "learning", None)
-                and getattr(self.learning, "_state", None)
-                and (self.learning._state.thermal_model_cache or {}).get("solar_phase_offset_h")
-            )
-            _LOGGER.info(
-                "Solar phase fit: 0 qualifying passive-daytime windows — offset unchanged at %.2fh",
-                _current_offset if isinstance(_current_offset, (int, float)) else 0.0,
-            )
-            return
-
-        _LOGGER.info(
-            "Solar phase fit: %d passive-daytime windows found, evaluating%s",
-            len(windows),
-            " (backfill)" if backfill else "",
-        )
-
-        target_windows = windows if backfill else windows[-1:]
-        committed = 0
-        rejected = 0
-
-        for window in target_windows:
-            obs, reject_reason = _estimate_solar_phase_offset(window)
-            if obs is None:
-                _LOGGER.debug(
-                    "chart_log solar_phase: rejected window (%d entries): %s",
-                    len(window),
-                    reject_reason,
-                )
-                rejected += 1
-                continue
-            _old_offset = (
-                (self.learning._state.thermal_model_cache or {}).get("solar_phase_offset_h")
-                if hasattr(self, "learning") and hasattr(self.learning, "_state")
-                else None
-            )
-            if not self.learning.update_solar_phase_offset(
-                obs, THERMAL_SOLAR_PHASE_ALPHA, window_end=window[-1].get("ts")
-            ):
-                continue  # Issue #1524: this window was already counted by an earlier run
-            _new_offset = (
-                (self.learning._state.thermal_model_cache or {}).get("solar_phase_offset_h")
-                if hasattr(self, "learning") and hasattr(self.learning, "_state")
-                else None
-            )
-            committed += 1
-            _LOGGER.info(
-                "Solar phase EWMA: observed=%.2fh old=%.2f→new=%.2fh (window %d entries)",
-                obs,
-                _old_offset if isinstance(_old_offset, (int, float)) else 0.0,
-                _new_offset if isinstance(_new_offset, (int, float)) else obs,
-                len(window),
-            )
-            _LOGGER.debug(
-                "chart_log solar_phase: committed obs=%.2f (window %d entries)",
-                obs,
-                len(window),
-            )
-
-        _LOGGER.info(
-            "Solar phase fit: %d/%d windows committed%s (%d rejected)",
-            committed,
-            len(target_windows),
-            " (backfill)" if backfill else "",
-            rejected,
-        )
-
-    def _run_ac_duty_solar_phase_fit(self) -> None:
-        """Estimate solar phase offset from AC duty cycle pattern (Issue #312).
-
-        Secondary estimator: displaces the primary (passive window) offset only as its new days arrive (Issue
-        #1524, ``learning._resolve_solar_phase_offset``). Reads the chart_log, groups entries by local calendar date,
-        applies quality filter, estimates peak-load hour, and updates the EWMA via
-        learning.update_ac_duty_solar_phase_offset(), which counts each day once.
-
-        Sets self._solar_phase_ac_backfill = True on completion.
-        """
-        chart_log = getattr(self, "_chart_log", None)
-        if chart_log is None:
-            _LOGGER.debug("AC duty solar phase fit: chart_log not initialized — skipping")
-            return
-        entries = list(getattr(chart_log, "_entries", []))
-        if not entries:
-            _LOGGER.debug("AC duty solar phase fit: chart_log empty — skipping")
-            return
-
-        # Group entries by local calendar date
-        from collections import defaultdict
-
-        days: dict[str, list[dict]] = defaultdict(list)
-        for entry in entries:
-            h = _entry_hour(entry)
-            if h is None:
-                continue
-            try:
-                day_str = datetime.fromisoformat(entry["ts"]).strftime("%Y-%m-%d")
-            except KeyError, ValueError:
-                continue
-            days[day_str].append(entry)
-
-        # Only complete days count (Issue #1512 final verification): each day is counted once, so today's partial
-        # day counted at startup or at the morning re-fit would shut out the complete day for good. "Today" is taken
-        # in the zone of the newest row's stamp, the zone the day keys above are written in.
-        try:
-            _newest = datetime.fromisoformat(entries[-1]["ts"])
-            _now = dt_util.now()
-            today_key = (_now.astimezone(_newest.tzinfo) if _newest.tzinfo else _now).strftime("%Y-%m-%d")
-        except KeyError, ValueError, TypeError:
-            today_key = None
-
-        committed = 0
-        rejected = 0
-        for day_str, day_entries in sorted(days.items()):
-            if today_key is not None and day_str >= today_key:
-                continue  # today's day is not over yet
-            if any(reasons_from_row(e) for e in day_entries if isinstance(e, dict)):
-                rejected += 1  # Issue #1545: a day with rows marked learn_excl is not a clean day: never counted
-                _LOGGER.debug("AC duty solar phase: skip day=%s reason=learning_excluded", day_str)
-                continue
-            ok, reason = _is_ac_duty_solar_day(day_entries)
-            if not ok:
-                rejected += 1
-                _LOGGER.debug("AC duty solar phase: skip day=%s reason=%s", day_str, reason)
-                continue
-            offset = _estimate_ac_duty_solar_phase(day_entries)
-            if offset is None:
-                rejected += 1
-                continue
-            if not self.learning.update_ac_duty_solar_phase_offset(offset, day_str):
-                continue  # Issue #1524: this day was already counted by an earlier daily run
-            committed += 1
-
-        current: float | None = None
-        if hasattr(self, "learning") and hasattr(self.learning, "_state"):
-            current = (self.learning._state.thermal_model_cache or {}).get("solar_phase_offset_ac_h")
-        _LOGGER.info(
-            "AC duty solar phase fit: committed=%d rejected=%d current_offset=%s",
-            committed,
-            rejected,
-            f"{current:.2f}h" if current is not None else "none",
-        )
-        self._solar_phase_ac_backfill = True
-
-    def _maybe_run_periodic_solar_phase_fit(self) -> None:
-        """Run the incremental daily solar phase re-fit if due (Issue #310/#312).
-
-        Called once per day from _async_send_briefing after the primary backfill has
-        completed. Runs both the primary passive-window estimator (backfill=False) and
-        the secondary AC duty cycle estimator to pick up any new observations since the
-        last backfill.
-
-        No-ops until the initial backfill has been run at least once
-        (_solar_phase_backfill must be True).
-        """
-        if self._learning_fits_blocked():  # Issue #1545: paused / learning off: no solar-phase fit (it runs after)
-            return
-        if not self._solar_phase_backfill:
-            return
-        _today = dt_util.now().date()
-        if getattr(self, "_last_solar_phase_fit_date", None) == _today:
-            return
-        self._run_solar_phase_chart_log_fit(backfill=False)
-        self._run_ac_duty_solar_phase_fit()
-        self._last_solar_phase_fit_date = _today
-        _LOGGER.info("chart_log solar_phase: daily incremental re-fit complete (date=%s)", _today)
-
-    def _start_decay_observation(self, obs_type: str) -> None:
-        """Create a new monitoring observation for a passive/fan/vent/solar type."""
-        import uuid as _uuid_mod
-
-        now = dt_util.now()
-        obs: dict = {
-            "obs_type": obs_type,
-            "obs_id": str(_uuid_mod.uuid4()),
-            "start_time": now.isoformat(),
-            "status": "monitoring",
-            "samples": [],
-            "last_sample_time": None,
-            "flags_at_start": {
-                "sensor_open": self._any_sensor_open(),
-                "fan_active": self.automation_engine._fan_active,
-                "nat_vent_active": self.automation_engine._natural_vent_active,
-            },
-            "schema_version": 1,
-        }
-        self._pending_observations[obs_type] = obs
-        _LOGGER.debug("Thermal decay observation started: obs_id=%s type=%s", obs["obs_id"], obs_type)
-
-    def _end_hvac_active_phase(self, obs_type: str) -> None:
-        """Drop the pending HVAC observation at the equipment's off edge (Issue #1512).
-
-        The heating/cooling rate is no longer learned from this observation: the pooled cycle model fits it from the
-        recorded cycles (``CycleRecordingLive``). What stays here is the bookkeeping the pipeline relies on: the pending
-        active-phase observation is removed so the next run starts clean. A no-op if there is none.
-        """
-        self._ensure_pending_observations()
-        obs = self._pending_observations.get(obs_type)
-        if obs is None or obs.get("_phase") != "active":
-            return
-        self._pending_observations.pop(obs_type, None)
-
-    async def _commit_observation(self, obs_type: str, force_grade: str | None = None) -> None:
-        """Commit a pending observation to the learning engine."""
-        self._ensure_pending_observations()
-        obs = self._pending_observations.get(obs_type)
-        if obs is None:
-            return
-        if self._learning_fits_blocked():  # Issue #1545: paused or learning off: the observation is dropped, not fitted
-            self._pending_observations.pop(obs_type, None)
-            await self._executor_job(self.learning.save_state)
-            return
-
-        obs_result, reject_code, r_squared = await self._executor_job(
-            self.learning._commit_event_from_dict,
-            obs,
-            force_grade,
-            obs_type,
-        )
-
-        if obs_result is not None:
-            if self._today_record is not None and obs_type in (OBS_TYPE_HVAC_HEAT, OBS_TYPE_HVAC_COOL):
-                self._today_record.thermal_session_count += 1
-            self._pending_observations.pop(obs_type, None)
-            await self._executor_job(self.learning.save_state)
-        else:
-            # Learning engine rejected (OLS bad fit, wrong sign, bounds, etc.).
-            # Route through _abandon_observation so the rejection enters _rejection_log
-            # and the health surface stays accurate.
-            self._abandon_observation(
-                obs_type,
-                "ols_rejected",
-                reason_code=reject_code or REJECT_OLS_BAD_FIT,
-                r_squared=r_squared,
-                n_required=THERMAL_MIN_DECAY_SAMPLES,
-            )
-            await self._executor_job(self.learning.save_state)
-
-    def _abandon_observation(
-        self,
-        obs_type: str,
-        reason: str,
-        *,
-        reason_code: str | None = None,
-        r_squared: float | None = None,
-        n_required: int | None = None,
-        delta_t_required: float | None = None,
-        elapsed_minutes: int | None = None,
-        signal_f: float | None = None,
-        minutes: float | None = None,
-        k_passive_source: str | None = None,
-        record: bool = True,
-    ) -> None:
-        """Discard a pending observation and emit a structured rejection event.
-
-        ``record=False`` (Issue #1775) only drops the pending observation: a deliberate re-open of a stretch that is
-        still going leaves no rejection event, no log line and no save.
-        """
-        self._ensure_pending_observations()
-        obs = self._pending_observations.pop(obs_type, None)
-        if obs is None or not record:
-            return
-        if elapsed_minutes is None and obs is not None:
-            _start_str = obs.get("start_time")
-            if _start_str:
-                try:
-                    _start_ts = dt_util.parse_datetime(_start_str)
-                    if _start_ts:
-                        elapsed_minutes = int((dt_util.now() - _start_ts).total_seconds() / 60)
-                except Exception:
-                    pass
-        # Bug 1 fix: For HVAC obs, prefer active_samples over the generic 'samples' key.  Pre-fix HVAC obs
-        # dicts had 'samples': [] which shadows active_samples in the fallback chain, causing n=0
-        # to be logged even when active_samples has real data.
-        _obs_type_ab = obs.get("obs_type", obs_type)
-        _hvac_types_ab = {OBS_TYPE_HVAC_HEAT, OBS_TYPE_HVAC_COOL}
-        if _obs_type_ab in _hvac_types_ab:
-            samples = obs.get("active_samples", [])
-            # If still empty, fall back to generic 'samples' (legacy migration path)
-            if not samples:
-                samples = obs.get("samples", [])
-        else:
-            samples = obs.get("samples", obs.get("active_samples", []))
-        delta_f = 0.0
-        if len(samples) >= 2:
-            first = samples[0].get("indoor_temp_f", samples[0].get("indoor_f", 0))
-            last = samples[-1].get("indoor_temp_f", samples[-1].get("indoor_f", 0))
-            delta_f = round(abs(last - first), 2)
-        _sf_vals_ab = [s.get("solar_factor", 0.0) for s in samples if "solar_factor" in s]
-        _sf_range_ab = round(max(_sf_vals_ab) - min(_sf_vals_ab), 2) if len(_sf_vals_ab) >= 2 else 0.0
-        _temps_ab = [s.get("indoor_temp_f", 0.0) for s in samples if "indoor_temp_f" in s]
-        _dir_ab = (
-            "rising"
-            if len(_temps_ab) >= 2 and _temps_ab[-1] > _temps_ab[0] + 0.1
-            else "falling"
-            if len(_temps_ab) >= 2 and _temps_ab[-1] < _temps_ab[0] - 0.1
-            else "flat"
-        )
-        _LOGGER.info(
-            "Thermal obs abandoned [type=%s reason=%s n=%d/%s dt=%.2f°F/%s elapsed=%sm]",
-            obs_type,
-            reason_code or reason,
-            len(samples),
-            str(n_required) if n_required is not None else "?",
-            delta_f,
-            f"{delta_t_required:.2f}" if delta_t_required is not None else "?",
-            str(elapsed_minutes) if elapsed_minutes is not None else "?",
-        )
-        event = {
-            "obs_type": obs_type,
-            "reason_code": reason_code or REJECT_ABANDONED,
-            # Issue #1775: the free-text reason, additive (older stored events have none; readers fall back to the code)
-            "reason": reason,
-            "n_samples": len(samples),
-            "n_required": n_required,
-            "r_squared": r_squared,
-            "r_squared_required": THERMAL_MIN_R_SQUARED,
-            "delta_t_f": delta_f,
-            "delta_t_required": delta_t_required,
-            "elapsed_minutes": elapsed_minutes,
-            "sf_range": _sf_range_ab,
-            "indoor_direction": _dir_ab,
-            "timestamp": dt_util.now().isoformat(),
-        }
-        # Issue #1512: what the rejection saw. HVAC events always carry the three keys (None when unknown):
-        # sensor.py, learning_db.py and thermal_health.py read them.
-        if _obs_type_ab in _hvac_types_ab:
-            if signal_f is None and obs.get("start_indoor_f") is not None and samples:
-                _last_ind = samples[-1].get("indoor_temp_f")
-                if _last_ind is not None:
-                    signal_f = abs(_last_ind - obs["start_indoor_f"])
-            if minutes is None and elapsed_minutes is not None:
-                minutes = float(elapsed_minutes)
-            event["signal_f"] = round(signal_f, 3) if signal_f is not None else None
-            event["minutes"] = round(minutes, 1) if minutes is not None else None
-            event["k_passive_source"] = k_passive_source
-        self._append_rejection(obs_type, event)
-        # Issue #491: async_add_executor_job() already returns a scheduled awaitable —
-        # wrapping it in async_create_task() (which requires a coroutine, not a Future)
-        # raised "TypeError: a coroutine was expected, got <Future ...>" on every restart
-        # that hit this abandonment path, crashing the whole coordinator update.
-        self._executor_job(self.learning.save_state)
-
-    def _append_rejection(self, obs_type: str, event: dict) -> None:
-        """Record a structured rejection event, cap the bucket and sync it to LearningState (Issue #1035).
-
-        Recording only: the caller persists (``_abandon_observation`` is sync and fires the save
-        without awaiting; ``_start_hvac_observation`` is async and awaits it).
-        """
-        if not hasattr(self, "_rejection_log"):
-            self._rejection_log = {}
-        bucket = self._rejection_log.setdefault(obs_type, [])
-        bucket.append(event)
-        if len(bucket) > _REJECTION_LOG_CAP:
-            bucket.pop(0)
-        # Sync to LearningState so rejection_log is persisted by save_state()
-        self.learning._state.rejection_log = self._rejection_log
-
-    def _fan_mode_disabled(self) -> bool:
-        """True when the install has no fan configured (the ventilation-fan learning rows are hidden then)."""
-        cfg = getattr(self, "config", None)
-        return isinstance(cfg, dict) and cfg.get(CONF_FAN_MODE, DEFAULT_FAN_MODE) == FAN_MODE_DISABLED
-
-    def _commit_observation_if_sufficient(self, obs_type: str, abandon_reason: str) -> None:
-        """Commit if enough samples exist, else abandon."""
-        self._ensure_pending_observations()
-        obs = self._pending_observations.get(obs_type)
-        if obs is None:
-            return
-        samples = obs.get("samples", obs.get("active_samples", []))
-        min_samples = {
-            OBS_TYPE_PASSIVE_DECAY: THERMAL_PASSIVE_MIN_SAMPLES,
-            OBS_TYPE_VENT_WINDOW_DECAY: THERMAL_VENT_MIN_SAMPLES,
-            OBS_TYPE_VENT_FAN_DECAY: THERMAL_VENT_MIN_SAMPLES,
-            OBS_TYPE_VENT_MECH_DECAY: THERMAL_VENT_MIN_SAMPLES,  # Issue #1914
-            OBS_TYPE_VENT_BYPASS_DECAY: THERMAL_VENT_MIN_SAMPLES,
-            OBS_TYPE_SOLAR_GAIN: THERMAL_SOLAR_MIN_SAMPLES,
-        }.get(obs_type, 10)
-        if len(samples) >= min_samples:
-            # H2: total-ΔT guard for short windows — prevent noise-fitting on near-flat data
-            if len(samples) < 10:
-                temps = [s["indoor_temp_f"] for s in samples]
-                if temps and (max(temps) - min(temps)) < THERMAL_ROLLING_MIN_DELTA_T_F:
-                    _LOGGER.debug(
-                        "Abandoning %s: insufficient total delta in short window (%.3f°F < %.3f°F)",
-                        obs_type,
-                        max(temps) - min(temps),
-                        THERMAL_ROLLING_MIN_DELTA_T_F,
-                    )
-                    self._pending_observations.pop(obs_type, None)
-                    return
-            obs["status"] = "committing"  # prevent duplicate commit on next poll
-            self._spawn(self._commit_observation(obs_type, force_grade="low"))
-        else:
-            self._abandon_observation(obs_type, abandon_reason)
-
-    def _evaluate_rolling_window(
-        self,
-        obs_type: str,
-        obs: dict,
-        signal_sufficient: bool,
-        skip_delta_guard: bool = False,
-    ) -> bool:
-        """Evaluate whether a condition-bounded observation should commit, keep alive, or abandon.
-
-        Returns True if the observation was committed or abandoned (caller should ``continue``).
-        Returns False if the observation should keep collecting samples.
-
-        Two-threshold logic (Issue #126):
-        - Before THERMAL_ROLLING_MIN_WINDOW_MINUTES AND no signal: keep collecting.
-        - After THERMAL_ROLLING_MIN_WINDOW_MINUTES AND signal sufficient: commit now.
-        - After THERMAL_ROLLING_MAX_WINDOW_MINUTES: commit if enough samples, else abandon.
-        - Between min and max with insufficient signal: log and keep collecting.
-        """
-        now = dt_util.now()
-        start_str = obs.get("start_time")
-        elapsed = 0.0
-        if start_str:
-            try:
-                start_ts = dt_util.parse_datetime(start_str)
-                if start_ts:
-                    elapsed = (now - start_ts).total_seconds() / 60.0
-            except Exception:
-                pass
-
-        # Too early and no signal yet — keep accumulating
-        if elapsed < THERMAL_ROLLING_MIN_WINDOW_MINUTES and not signal_sufficient:
-            return False
-
-        # Ready to commit: min window elapsed AND signal is present
-        if elapsed >= THERMAL_ROLLING_MIN_WINDOW_MINUTES and signal_sufficient:
-            self._commit_rolling_window_obs(obs_type, obs, skip_delta_guard=skip_delta_guard)
-            return True
-
-        # Hard cap reached — commit if enough samples, else abandon
-        if elapsed >= THERMAL_ROLLING_MAX_WINDOW_MINUTES:
-            samples = obs.get("samples", [])
-            if len(samples) >= THERMAL_MIN_DECAY_SAMPLES + 1:
-                self._commit_rolling_window_obs(obs_type, obs, skip_delta_guard=True)
-            else:
-                self._abandon_observation(
-                    obs_type,
-                    "max_window_exceeded",
-                    reason_code="max_window_exceeded",
-                    elapsed_minutes=int(elapsed),
-                )
-            return True
-
-        # Between min and max window, signal not yet sufficient — log and keep alive
-        if elapsed >= THERMAL_ROLLING_MIN_WINDOW_MINUTES:
-            samples = obs.get("samples", [])
-            temps = [s["indoor_temp_f"] for s in samples if "indoor_temp_f" in s]
-            delta = round(max(temps) - min(temps), 2) if temps else 0.0
-            _LOGGER.info(
-                "Thermal rolling window: obs_type=%s keeping alive "
-                "(elapsed=%.0fmin delta=%.2f degF < %.2f degF needed, max=%dmin)",
-                obs_type,
-                elapsed,
-                delta,
-                THERMAL_ROLLING_MIN_DELTA_T_F,
-                THERMAL_ROLLING_MAX_WINDOW_MINUTES,
-            )
-            # Trim oldest samples to prevent unbounded growth (~96 max at 5-min cadence over 4h)
-            if len(samples) > 96:
-                obs["samples"] = samples[-96:]
-        return False
-
-    def _commit_rolling_window_obs(self, obs_type: str, obs: dict, *, skip_delta_guard: bool = False) -> None:
-        """Commit a rolling-window observation, bypassing the full min_samples threshold.
-
-        Rolling windows are short by design (THERMAL_ROLLING_MIN_WINDOW_MINUTES = 30 min,
-        THERMAL_PASSIVE_SAMPLE_INTERVAL_S = 300 s → ~6 samples). The normal min_samples
-        threshold (e.g. THERMAL_PASSIVE_MIN_SAMPLES = 30) is calibrated for long overnight
-        obs. For rolling windows we require ≥ THERMAL_MIN_DECAY_SAMPLES + 1 (= 5) samples
-        and a ΔT ≥ THERMAL_ROLLING_MIN_DELTA_T_F to ensure the OLS regression has signal.
-
-        ``skip_delta_guard`` should be set for vent/fan obs types where the signal
-        guarantee is the indoor-outdoor differential (already checked by caller) rather
-        than the indoor temperature trend.
-        """
-        self._ensure_pending_observations()
-        samples = obs.get("samples", [])
-        _start_ts = dt_util.parse_datetime(obs.get("start_time", "")) if obs.get("start_time") else None
-        _elapsed = round((dt_util.now() - _start_ts).total_seconds() / 60.0, 1) if _start_ts else None
-        _temps = [s["indoor_temp_f"] for s in samples if "indoor_temp_f" in s]
-        _outdoor = samples[-1].get("outdoor_temp_f") if samples else None
-        _LOGGER.info(
-            "Thermal rolling window: obs_type=%s n=%d elapsed=%.1fmin indoor=[%.1f..%.1f] (ΔT=%.2f°F) outdoor=%s",
-            obs_type,
-            len(samples),
-            _elapsed or 0,
-            min(_temps) if _temps else 0,
-            max(_temps) if _temps else 0,
-            (max(_temps) - min(_temps)) if _temps else 0,
-            f"{_outdoor:.1f}" if _outdoor is not None else "?",
-        )
-        if len(samples) < THERMAL_MIN_DECAY_SAMPLES + 1:
-            self._abandon_observation(obs_type, "window_elapsed_too_few_samples")
-            return
-        if not skip_delta_guard:
-            temps = [s["indoor_temp_f"] for s in samples]
-            if max(temps) - min(temps) < THERMAL_ROLLING_MIN_DELTA_T_F:
-                _LOGGER.info(
-                    "Abandoning rolling window %s: insufficient total ΔT (%.3f degF < %.3f degF)",
-                    obs_type,
-                    max(temps) - min(temps),
-                    THERMAL_ROLLING_MIN_DELTA_T_F,
-                )
-                self._pending_observations.pop(obs_type, None)
-                return
-        obs["status"] = "committing"
-        self._spawn(self._commit_observation(obs_type, force_grade="low"))
 
     def _away_exception_action(self) -> tuple[str, i18n.Msg] | None:
         """ "For you" while nobody is home and the house is not on its Away or Vacation temperatures, else None: every
@@ -16854,9 +14028,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1867: the same while the user's "Outdoor air not suitable" entity is on (worded first).
         _outdoor_air = self._outdoor_air_blocked()
         # Issue #1876: open windows would take the bedroom below the sleep floor before morning (bedtime advice).
-        _bed = self._bedtime_window_advice()
+        _bed = self.window_advice.bedtime_advice()
         _bed_wake_f = _bed.projected_wake_f if _bed is not None and _bed.close_before_bed else None
-        _bed_room = self._bedtime_room()
+        _bed_room = self.window_advice.bedtime_room()
 
         def _decide(code: str, msg: i18n.Msg | str, *, warn: bool = False, **ctx: Any) -> CodedText:
             # ``msg`` is a catalog message, or plain text another module still produces (the timeline card).
@@ -16978,13 +14152,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 projected_wake=f"{_bed_wake_f:.2f}",
             )
 
-        # Issue #817: prefer the ODE-adjusted cutoff (self._nat_vent_plan, the same
+        # Issue #817: prefer the ODE-adjusted cutoff (self.window_advice.plan, the same
         # value the briefing/TLDR table and the Next Automation card read) over the
         # static classifier close time — this card previously always used the static
         # hour, which could disagree with what "Today's Strategy" told the occupant.
         # Falls back to c.window_close_time when no plan is cached (e.g. before the
         # first cycle) or it has no cutoff for today.
-        _plan = getattr(self, "_nat_vent_plan", None)
+        _plan = self.window_advice.plan
         _effective_close_time = resolve_with_fallback(
             _plan.get("nat_vent_cutoff") if _plan else None, c.window_close_time
         )
@@ -17085,8 +14259,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if c.day_type == DAY_TYPE_HOT:
             # Issue #876: threshold formula and morning-close/evening-open times now
             # share the same nat_vent_plan-derived values the briefing renders
-            # (self._nat_vent_plan, the single per-cycle computation — see
-            # _compute_and_cache_nat_vent_plan()), routed through the same
+            # (self.window_advice.plan, the single per-cycle computation — see
+            # window_advice.compute_plan()), routed through the same
             # resolve_with_fallback() helper, instead of this card independently
             # recomputing `comfort_cool + ECONOMIZER_TEMP_DELTA` and hardcoding the
             # static ECONOMIZER_MORNING_END_HOUR/ECONOMIZER_EVENING_START_HOUR hours a
@@ -17099,7 +14273,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # open), just not yet observed live here. resolve_window_pair() drops the
             # open time rather than ever displaying one before the close it pairs with.
             threshold = comfort_cool + ECONOMIZER_TEMP_DELTA
-            _hot_plan = getattr(self, "_nat_vent_plan", None)
+            _hot_plan = self.window_advice.plan
             _close_dt = _hot_plan.get("nat_vent_cutoff") if _hot_plan else None
             _close_time, _evening_open_time = resolve_window_pair(
                 _close_dt,
@@ -17510,7 +14684,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         cooler air is not "helping" -- it would only start the heat (mirror: warmer air near the ceiling with
         the cool side held). A door/window pause holds the thermostat Off on Climate Advisor's behalf, so the
         mode the pause interrupted stands in for the live Off. Used by every branch of the Next User Action card,
-        so its advice cannot disagree with itself. The live windows gate (``_apply_outdoor_windows_gate``) keeps
+        so its advice cannot disagree with itself. The live windows gate (``window_advice.apply_outdoor_gate``) keeps
         the plain band rule: clearing ``windows_recommended`` also ends the planned-window period and drops the
         morning "Open windows at" plan, a control change that is the owner's call (Issue #1276).
         """
@@ -18692,20 +15866,20 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # without running __init__() — getattr() keeps those minimal stubs working
         # rather than requiring every one of them to know about this new attribute.
         # Only needed by the nat-vent-start-prediction block below now (Issue #817
-        # moved the WARM/MILD-day events block off this and onto self._nat_vent_plan).
+        # moved the WARM/MILD-day events block off this and onto self.window_advice.plan).
         _predicted_indoor = self.control_predicted_indoor()
 
         # WARM/MILD-day forecast-derived events (Issue #528) — the same nat_vent_plan
         # already computed for the briefing. Issue #817: this used to independently
         # re-derive its own copy via a second compute_nat_vent_plan() call with its own
         # locally-rebuilt inputs — now reads the coordinator's single per-cycle
-        # self._nat_vent_plan (_compute_and_cache_nat_vent_plan()) instead, so this card
+        # self.window_advice.plan (window_advice.compute_plan()) instead, so this card
         # can never disagree with the briefing or TLDR table about the same numbers.
         # Issue #849: nat_vent_cutoff and recovery_time candidates were removed — both
         # told the occupant to close/reopen windows, an action CA cannot execute (no
         # window actuator). ceiling_breach_time is the only automation-executed action
         # in this plan (the AC actually turns on) and is kept.
-        _warm_events = getattr(self, "_nat_vent_plan", None)
+        _warm_events = self.window_advice.plan
         if (
             _svc.cool
             and c.windows_recommended
@@ -18734,7 +15908,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # mechanism state is "deferred, not different"; the grace itself is on the Status
         # card. If the end time is unknowable the candidate is withheld. `is True`: tests stub
         # the engine as a bare MagicMock whose unset attributes are truthy.
-        _nat_vent_dt, _idle_on = self._predict_nat_vent_start(now, c)  # Issue #1876: _idle_on = fan_starts_at
+        # Issue #1876: _idle_on = fan_starts_at
+        _nat_vent_dt, _idle_on = self.window_advice.predict_nat_vent_start(now, c)
         if _nat_vent_dt:
             candidates.append(
                 (
@@ -18791,102 +15966,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         time_text = _clock_text(next_dt)
         _LOGGER.info("Next-automation: %s at %s", _label_text(next_desc), time_text)
         return (_label_text(next_desc), time_text)
-
-    def _predict_nat_vent_start(
-        self, now: datetime, c: DayClassification | None
-    ) -> tuple[datetime | None, float | None]:
-        """The engine's own prediction of when a nat-vent / whole-house-fan session would start (Issue #528).
-
-        Extracted unchanged from ``_compute_next_automation_action`` (Issue #1230 R3b): the operation timeline carries
-        this start as a ``NAT_VENT_START`` step so the Next Automation card reads it from the timeline, and the legacy
-        degraded path below calls the same helper. Uses the real activation gate (``_nat_vent_start_decision``) on the
-        forecast temperatures; withheld unless a sensor reads open (nat-vent cannot start with everything closed).
-        """
-        ae = self.automation_engine
-        _predicted_indoor = self.control_predicted_indoor()
-        _nv_after = now
-        _nv_grace_known = True
-        if ae._grace_active is True:
-            _nv_grace_end = dt_util.parse_datetime(ae._grace_end_time) if isinstance(ae._grace_end_time, str) else None
-            if isinstance(_nv_grace_end, datetime):
-                try:
-                    _nv_after = max(now, _nv_grace_end)
-                except TypeError:  # naive vs aware mismatch: cannot order them, so do not guess
-                    _nv_grace_known = False
-            else:
-                _nv_grace_known = False
-        # Issue #1205: the occupant's fan-off hold keeps its own deadline and outlives the grace that
-        # carried it (a thermostat override can replace that grace), and _activate_fan() refuses every
-        # CA start until then, so the scan cannot start before the hold ends either.
-        _nv_hold_until = getattr(ae, "_fan_off_hold_until", None)
-        if isinstance(_nv_hold_until, datetime):
-            try:
-                _nv_after = max(_nv_after, _nv_hold_until)
-            except TypeError:  # naive vs aware mismatch: cannot order them, so do not guess
-                _nv_grace_known = False
-        if (
-            self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED) != FAN_MODE_DISABLED
-            and not ae._natural_vent_active
-            and _nv_grace_known
-            # Issue #1299: a sensor must READ open (not dark). A pause held only by a dark sensor (last reading
-            # open, #1181) keeps HVAC off but never starts a fan (_no_live_open_sensor_for_start(), #1289), so
-            # ``is_paused_by_door`` alone no longer qualifies. A window still inside its delay does: it starts at
-            # the delay's end, before any forecast-grid time this scan can return.
-            and self._any_sensor_open()
-            and _predicted_indoor
-            # Issue #1691 (review B4): future hours have no humidity, so the prediction asks no humid-air guard; while
-            # the live guard blocks (the best forecast for the next hours), the card promises no fan start at all.
-            and getattr(decide_sync(self, ae.humid_air_verdict), "blocks", False) is not True
-            # Issue #1867: no fan start promised while the "Outdoor air not suitable" entity is on (the engine's read)
-            and getattr(ae, "outdoor_air_blocked", lambda: False)() is not True
-        ):
-            # Issue #1876 A-F6: in the sleep window the live start reads the sleep-window sensor (the bedroom when
-            # one is configured), so the predicted curve is read there too: shifted by the bedroom-vs-main difference.
-            _sleep_offset = 0.0
-            if self.config.get("sleep_indoor_temp_entity"):
-                _bed_now = ae.sleep_comfort_temp_f()
-                _main_now = self._get_indoor_temp_with_provenance().primary_value
-                if _bed_now is not None and _main_now is not None:
-                    _sleep_offset = float(_bed_now) - float(_main_now)
-
-            def _nat_vent_gate_comparator(ts: datetime, outdoor: float, indoor: float) -> bool:
-                if _sleep_offset and _in_sleep_window(ts, self.config):
-                    indoor = indoor + _sleep_offset
-                # Issue #1142 (step 7): the engine's own "may a fan session start?" question, asked as of ``ts`` on
-                # the forecast temperatures -- the same nat-vent FSM answer the engine acts on (full gate, soft start,
-                # a fan exists, forecast-peak / thermal-floor guards, lockout, override), so this card never promises
-                # a start the engine will veto and does not miss a soft start. The humid-air guard is the exception:
-                # it is not asked per future hour (no forecast humidity) but as the live verdict above (Issue #1691).
-                _t = decide_sync(
-                    self,
-                    ae._nat_vent_start_decision,
-                    NAT_VENT_START_PREDICTION,
-                    indoor=indoor,
-                    outdoor=outdoor,
-                    at=ts,
-                    facts_at=ts,
-                )
-                _starts = _t.to_state in (
-                    NatVentLifecycleState.ACTIVE_FULL_GATE,
-                    NatVentLifecycleState.ACTIVE_SOFT_START,
-                )
-                if _starts:
-                    # Issue #1876: the engine would start this session idle (sleep window, below the on-point)
-                    _idle_starts[ts] = _t.fan_should_be_active is False
-                return _starts
-
-            _idle_starts: dict[datetime, bool] = {}
-            _nat_vent_outdoor_curve = _build_future_forecast_outdoor(self._hourly_forecast_temps, c)
-            _nat_vent_dt = find_temperature_crossing(
-                _predicted_indoor, _nat_vent_outdoor_curve, _nat_vent_gate_comparator, after=_nv_after
-            )
-            _fan_starts_at = (
-                ae._nat_vent_band_now(_nat_vent_dt).on  # the band at that start (night or day, #1879)
-                if _nat_vent_dt is not None and _idle_starts.get(_nat_vent_dt)
-                else None
-            )
-            return _nat_vent_dt, _fan_starts_at
-        return None, None
 
     @property
     def current_classification(self) -> DayClassification | None:
@@ -19084,7 +16163,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             is_historical = (now - anchor_dt).total_seconds() > 3600
 
         thermal_model = (
-            self.learning.get_thermal_model(learning_health=self.sensor_health.learning_health(for_display=True))
+            self.learning.get_thermal_model(learning_health=self.observations.learning_health(for_display=True))
             if self.learning
             else {}
         )
@@ -19543,63 +16622,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "unit": unit,
         }
 
-    def _build_thermal_pipeline_summary(self) -> dict:
-        """Build a snapshot of the current thermal observation pipeline state."""
-        self._ensure_pending_observations()
-        now = dt_util.now()
-        pending = []
-        for obs_type, obs in self._pending_observations.items():
-            start_str = obs.get("start_time")
-            elapsed = None
-            if start_str:
-                try:
-                    start_ts = dt_util.parse_datetime(start_str)
-                    if start_ts:
-                        elapsed = round((now - start_ts).total_seconds() / 60.0, 1)
-                except Exception:
-                    pass
-            samples = obs.get("samples", obs.get("active_samples", []))
-            temps = [s["indoor_temp_f"] for s in samples if "indoor_temp_f" in s]
-            last_s = obs.get("last_sample_time")
-            last_age = None
-            if last_s:
-                try:
-                    last_ts = dt_util.parse_datetime(last_s)
-                    if last_ts:
-                        last_age = round((now - last_ts).total_seconds() / 60.0, 1)
-                except Exception:
-                    pass
-            outdoor = samples[-1].get("outdoor_temp_f") if samples else getattr(self, "_last_outdoor_temp", None)
-            pending.append(
-                {
-                    "obs_type": obs_type,
-                    "status": obs.get("status", "unknown"),
-                    "elapsed_minutes": elapsed,
-                    "sample_count": len(samples),
-                    "last_sample_age_minutes": last_age,
-                    "indoor_range_f": [round(min(temps), 1), round(max(temps), 1)] if temps else None,
-                    "indoor_delta_f": round(max(temps) - min(temps), 2) if temps else None,
-                    "outdoor_f": round(outdoor, 1) if outdoor is not None else None,
-                }
-            )
-        return {
-            "pending": pending,
-            "rejection_log_counts": {
-                ot: len(evts)
-                for ot, evts in getattr(self, "_rejection_log", {}).items()
-                if not (ot == OBS_TYPE_VENT_FAN_DECAY and self._fan_mode_disabled())  # Issue #1775
-            },
-            # Issue #1775: how many of those entries are normal stretch ends (not rejections)
-            "rejection_log_ended": {
-                ot: sum(1 for e in evts if learning_health.is_stretch_end(ot, e))
-                for ot, evts in getattr(self, "_rejection_log", {}).items()
-                if ot in learning_health.STRETCH_OBS_TYPES
-                and not (ot == OBS_TYPE_VENT_FAN_DECAY and self._fan_mode_disabled())
-            },
-            # each type's list keeps the newest _REJECTION_LOG_CAP rejections: a count at the cap means "at least"
-            "rejection_log_cap": _REJECTION_LOG_CAP,
-        }
-
     def compute_nat_vent_cycling_band(self) -> dict[str, float | None]:
         """Return the WHF fan's on/off cycling band (Issue #400/#402).
 
@@ -19918,7 +16940,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "sensor_unit_mismatches": dict(
                 (getattr(self, "_unit_check_info", None) or {}).get("sensor_unit_mismatches", {})
             ),
-            "thermal_pipeline": self._build_thermal_pipeline_summary(),
+            "thermal_pipeline": self.observations.pipeline_summary(),
             # Issue #1230 R1: prediction engine v4 (shadow) - model confidence, fit time, span, training MAE.
             "v4_model": self.v4.model_summary(),
             # Issue #1230 R6b: what runs the decisions this cycle (output only). "mode" is the engine id, or "defaults"
@@ -20385,171 +17407,6 @@ def _solar_factor(
         return 0.0
     span = (THERMAL_SOLAR_DAYTIME_END_H - THERMAL_SOLAR_DAYTIME_START_H) / 2.0
     return math.sin(math.pi * (effective_hour - THERMAL_SOLAR_DAYTIME_START_H) / (span * 2))
-
-
-def _estimate_solar_phase_offset(
-    window_entries: list[dict],
-) -> tuple[float | None, str | None]:
-    """Estimate solar phase offset from a daytime passive window.
-
-    Returns (phase_obs, None) on success, (None, reject_reason) on failure.
-    phase_obs = actual_indoor_peak_hour − 13, clamped to [OFFSET_MIN, OFFSET_MAX].
-
-    Quality gates:
-      - ≥ THERMAL_SOLAR_PHASE_MIN_ENTRIES entries
-      - window span ≥ THERMAL_SOLAR_PHASE_MIN_WINDOW_H hours
-      - indoor ΔT ≥ THERMAL_SOLAR_PHASE_MIN_DT_F°F
-      - peak is interior (not first or last entry)
-    """
-    if len(window_entries) < THERMAL_SOLAR_PHASE_MIN_ENTRIES:
-        return None, REJECT_TOO_FEW_SAMPLES
-
-    # Parse timestamps
-    try:
-        times = [datetime.fromisoformat(str(e["ts"])) for e in window_entries]
-    except KeyError, ValueError, TypeError:
-        return None, REJECT_TOO_FEW_SAMPLES
-
-    # Window span check
-    span_h = (times[-1] - times[0]).total_seconds() / 3600.0
-    if span_h < THERMAL_SOLAR_PHASE_MIN_WINDOW_H:
-        return None, REJECT_WINDOW_TOO_SHORT
-
-    # Extract indoor temps
-    try:
-        indoor_temps = [float(e["indoor"]) for e in window_entries]
-    except KeyError, ValueError, TypeError:
-        return None, REJECT_SMALL_DELTA
-
-    # Indoor ΔT check
-    temp_range = max(indoor_temps) - min(indoor_temps)
-    if temp_range < THERMAL_SOLAR_PHASE_MIN_DT_F:
-        return None, REJECT_SMALL_DELTA
-
-    # Peak must not be at the first entry — a first-entry peak means the window
-    # captured the tail of a prior peak, not the rise. A last-entry peak is
-    # acceptable: the window end may have truncated a still-rising temperature.
-    peak_idx = indoor_temps.index(max(indoor_temps))
-    if peak_idx == 0:
-        return None, REJECT_NO_INTERIOR_PEAK
-
-    # Peak local hour — prefer as_local(); fall back to raw UTC hour if the
-    # as_local result is not a real datetime (e.g. in test stubs).
-    peak_time = times[peak_idx]
-    peak_local = dt_util.as_local(peak_time)
-    peak_hour = peak_local.hour if isinstance(peak_local, datetime) else peak_time.hour
-
-    # phase_obs = peak_hour − 13, clamped to [MIN, MAX]
-    phase_obs = float(peak_hour - 13)
-    phase_obs_clamped = max(
-        float(THERMAL_SOLAR_PHASE_OFFSET_MIN),
-        min(float(THERMAL_SOLAR_PHASE_OFFSET_MAX), phase_obs),
-    )
-
-    return phase_obs_clamped, None
-
-
-def _entry_hour(entry: dict) -> int | None:
-    """Parse local hour from a chart_log entry ts field. Returns None on failure."""
-    try:
-        return datetime.fromisoformat(entry["ts"]).hour
-    except KeyError, ValueError, TypeError:
-        return None
-
-
-def _is_ac_duty_solar_day(day_entries: list[dict]) -> tuple[bool, str]:
-    """Quality filter for AC duty cycle solar phase estimation.
-
-    Returns (True, "") if the day qualifies, or (False, reject_reason) otherwise.
-    Pure function — no instance state.
-
-    Quality gates (in order):
-      1. At least one entry in 11:00-18:00 has setpoint_cool field.
-      1b. Setpoint must be in [SETPOINT_MIN_F, SETPOINT_MAX_F].
-      2. Setpoint spread across 11:00-18:00 < SETPOINT_STABILITY_F.
-      3. >= AC_MIN_COOL_ENTRIES cool entries in 11:00-16:00.
-      4. At least one 11:00-16:00 entry has indoor > median setpoint.
-    """
-    # Collect entries in the stability window (11:00-18:00)
-    stability_entries = [
-        e
-        for e in day_entries
-        if (hour := _entry_hour(e)) is not None
-        and THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_START_H <= hour < THERMAL_SOLAR_PHASE_AC_STABILITY_WINDOW_END_H
-    ]
-
-    # Gate 1: must have setpoint_cool field in at least one stability-window entry
-    setpoints = [e["setpoint_cool"] for e in stability_entries if e.get("setpoint_cool") is not None]
-    if not setpoints:
-        return False, REJECT_AC_NO_COOL_SETPOINTS
-
-    # Gate 1b: setpoint must be in a reasonable range
-    if min(setpoints) < THERMAL_SOLAR_PHASE_AC_SETPOINT_MIN_F or max(setpoints) > THERMAL_SOLAR_PHASE_AC_SETPOINT_MAX_F:
-        return False, REJECT_AC_SETPOINT_OUT_OF_RANGE
-
-    # Gate 2: setpoint must be stable across the stability window
-    if max(setpoints) - min(setpoints) > THERMAL_SOLAR_PHASE_AC_SETPOINT_STABILITY_F:
-        return False, REJECT_AC_SETPOINT_UNSTABLE
-
-    # Gate 3: >= AC_MIN_COOL_ENTRIES cool entries in peak window (11:00-16:00)
-    peak_cool_count = sum(
-        1
-        for e in day_entries
-        if e.get("hvac") == "cool"
-        and (hour := _entry_hour(e)) is not None
-        and THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_START_H <= hour < THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_END_H
-    )
-    if peak_cool_count < THERMAL_SOLAR_PHASE_AC_MIN_COOL_ENTRIES:
-        return False, REJECT_AC_INSUFFICIENT_MIDDAY_ACTIVITY
-
-    # Gate 4: at least one peak-window entry has indoor > median setpoint
-    median_setpoint = sorted(setpoints)[len(setpoints) // 2]
-    breach = any(
-        e.get("indoor", 0) > median_setpoint
-        for e in day_entries
-        if (hour := _entry_hour(e)) is not None
-        and THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_START_H <= hour < THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_END_H
-    )
-    if not breach:
-        return False, REJECT_AC_NO_SETPOINT_BREACH
-
-    return True, ""
-
-
-def _estimate_ac_duty_solar_phase(day_entries: list[dict]) -> float | None:
-    """Estimate solar phase offset from AC duty cycle peak hour.
-
-    Counts cool entries per hour in the 11:00-16:00 window, computes duty fraction,
-    finds the peak-duty hour, and returns (peak_hour - 13) clamped to
-    [THERMAL_SOLAR_PHASE_OFFSET_MIN, THERMAL_SOLAR_PHASE_OFFSET_MAX].
-
-    Returns None if no cool entries exist in the window.
-    Pure function — no instance state.
-    """
-    # Count cool and total entries per hour in 11:00-16:00 window
-    cool_counts: dict[int, int] = {}
-    total_counts: dict[int, int] = {}
-    for e in day_entries:
-        h = _entry_hour(e)
-        _start = THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_START_H
-        _end = THERMAL_SOLAR_PHASE_AC_PEAK_WINDOW_END_H
-        if h is None or not (_start <= h < _end):
-            continue
-        total_counts[h] = total_counts.get(h, 0) + 1
-        if e.get("hvac") == "cool":
-            cool_counts[h] = cool_counts.get(h, 0) + 1
-
-    if not cool_counts:
-        return None
-
-    # Duty fraction per hour
-    duty = {h: cool_counts[h] / total_counts[h] for h in cool_counts if total_counts.get(h, 0) > 0}
-    if not duty:
-        return None
-
-    peak_hour = max(duty, key=lambda h: duty[h])
-    offset = float(peak_hour - 13)
-    return max(float(THERMAL_SOLAR_PHASE_OFFSET_MIN), min(float(THERMAL_SOLAR_PHASE_OFFSET_MAX), offset))
 
 
 def _simulate_indoor_physics_v3(

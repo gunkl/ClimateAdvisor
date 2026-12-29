@@ -304,7 +304,7 @@ class TestSwingAcquisitionThreadsLearningHealth:
     def test_get_thermal_model_called_with_learning_health(self):
         _health = {"hvac_heat": {"attempts": 1, "committed": 1}}
         coord = _make_coordinator()
-        coord.sensor_health.learning_health.return_value = _health
+        coord.observations.learning_health.return_value = _health
         coord.learning.get_thermal_model.return_value = {
             "swing_heat_f_display": 1.0,
             "swing_cool_f_display": 1.0,

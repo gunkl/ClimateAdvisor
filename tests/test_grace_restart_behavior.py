@@ -159,12 +159,11 @@ def _make_thermostat_coord_stub(**ae_overrides):
     # __init__, so partial-instantiation stubs must set these explicitly.
     coord._thermostat_fan_only_on_since = None
     coord._hvac_session_mode = None
-    coord._pending_thermal_event = None
     coord._pre_heat_sample_buffer = []
     coord._flush_hvac_runtime = MagicMock()
-    coord._start_hvac_observation = AsyncMock()
-    coord._end_hvac_active_phase = AsyncMock()
-    coord._abandon_observation = AsyncMock()
+    coord.observations.start_hvac = AsyncMock()
+    coord.observations.end_hvac = AsyncMock()
+    coord.observations.abandon = AsyncMock()
     coord._get_indoor_temp = MagicMock(return_value=72.0)
     coord._get_outdoor_temp = MagicMock(return_value=65.0)
 
@@ -197,7 +196,7 @@ def _make_restore_coord_stub(ae_mock=None):
     coord.automation_engine = ae
 
     # State/learning stubs
-    coord._rejection_log = {}
+    coord.observations._rejection_log = {}
     coord._current_classification = None
     coord._outdoor_temp_history = []
     coord._indoor_temp_history = []
@@ -212,12 +211,12 @@ def _make_restore_coord_stub(ae_mock=None):
     coord._pred_archive = {}
     coord.claude_client = None
     coord._event_log = []
-    coord._passive_k_backfilled = False
+    coord.history_fits._passive_k_backfilled = False
     coord._vent_k_backfilled = False
-    coord._passive_k_backfill_v2 = False
+    coord.history_fits._passive_k_backfill_v2 = False
     coord._vent_k_backfill_v2 = False
-    coord._solar_phase_backfill = False
-    coord._last_solar_phase_fit_date = None  # Issue #310
+    coord.history_fits._solar_phase_backfill = False
+    coord.history_fits._last_solar_phase_fit_date = None  # Issue #310
 
     coord._async_save_state = AsyncMock()
     coord._set_occupancy_mode = MagicMock()

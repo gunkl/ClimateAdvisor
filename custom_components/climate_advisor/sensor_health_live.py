@@ -5,8 +5,8 @@ humidity from another one, the Activity log and the log say so once. A configure
 unavailable is also a notification, at most one a day while it lasts.
 
 Choosing the reading itself stays with the coordinator (``_get_indoor_temp_with_provenance``, ``_get_outdoor_temp``,
-``_read_dew_point``): it tells this part which source it used. The pure halves are ``entity_health`` (which entities are
-watched and what a missing one means) and ``learning_health`` (what thermal learning kept and skipped).
+``_read_dew_point``): it tells this part which source it used. The pure half is ``entity_health``: which entities are watched
+and what a missing one means.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any, Final, cast
 
 from homeassistant.util import dt as dt_util
 
-from . import i18n, learning_health
+from . import i18n
 from .automation import _in_sleep_window, sleep_sensor_counts
 from .const import COMPANION_CONSISTENCY_F
 from .entity_health import (
@@ -128,10 +128,6 @@ class SensorHealthHost(ZoneHost):
             ae is not None and (self._c._get_fan_physical_state() is True or ae._fan_active or ae._fan_override_active)
         )
 
-    def ventilation_fan_disabled(self) -> bool:
-        """No ventilation fan is set up."""
-        return self._c._fan_mode_disabled()
-
 
 class SensorHealthLive(ZonePart):
     """One zone's sensor failures, source changes and entity outages. Event loop only, except the plain reads."""
@@ -178,18 +174,6 @@ class SensorHealthLive(ZonePart):
     def companion_in_use(self) -> str | None:
         """The thermostat's finer sensor that supplies the room temperature now."""
         return self._companion_in_use
-
-    def learning_health(self, *, for_display: bool = False) -> dict[str, Any]:
-        """What thermal learning kept and skipped, per kind of observation (``learning_health.build``)."""
-        state = self.host.learning._state
-        return learning_health.build(
-            thermal_observations=getattr(state, "thermal_observations", []),
-            rejections=self.host.rejections,
-            model_cache=getattr(state, "thermal_model_cache", None),
-            config=getattr(self.host, "config", None),
-            fan_disabled=for_display and self.host.ventilation_fan_disabled(),
-            for_display=for_display,
-        )
 
     # ---- sensor failures ----
 

@@ -599,7 +599,7 @@ def generate_briefing_msg(
             shape) to avoid shadowing it.
         nat_vent_plan: Issue #817 — the coordinator's single per-cycle
             ``nat_vent_plan.compute_nat_vent_plan()`` result
-            (``self._nat_vent_plan``), when the caller already has one. When given, this
+            (``window_advice.plan``), when the caller already has one. When given, this
             is used directly instead of deriving a fresh one from
             ``predicted_indoor_future``/``predicted_outdoor_future`` — the same result the
             "Next Automation"/"Next User Action" status cards read this cycle, so the

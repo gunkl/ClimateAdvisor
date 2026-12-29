@@ -131,7 +131,7 @@ def _ca_commands(house) -> list:
 
 def _rejections(coord) -> list[dict]:
     """Every heating/cooling cycle the learning refused, with its reason code."""
-    log = coord._rejection_log
+    log = coord.observations._rejection_log
     return [
         e
         for k in ("hvac_heat", "hvac_cool")

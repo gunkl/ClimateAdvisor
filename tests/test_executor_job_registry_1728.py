@@ -329,6 +329,7 @@ REGISTRY: dict[str, dict[str, Any]] = {
     "coordinator.py:self.learning.load_state": io("learning state JSON read"),
     "cycle_recording_live.py:self.host.learning.save_state": io(_LEARN, cpu_ms=85, at="max learning state"),
     "coordinator.py:self.learning.save_state": io(_LEARN, cpu_ms=85, at="max learning state"),
+    "swing_live.py:self.host.learning.save_state": io(_LEARN, cpu_ms=85, at="max learning state"),
     "coordinator.py:self._state_persistence.load": io("small state JSON read"),
     "coordinator.py:self._state_persistence.save": io("small state JSON atomic write"),
     "coordinator.py:self._forecast_archive.load": io(

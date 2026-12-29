@@ -172,8 +172,8 @@ class Env:
         coord._thermal_learning = lx.ThermalLearningPause()
         coord._thermal_learning_reminded = False
         coord._thermostat_recal_active = lambda: recal  # type: ignore[method-assign]
-        coord._coast_candidates = {"heat": {"off_dt": T0}}
-        coord._swing_candidates = {"heat": {"ts": T0.isoformat()}}
+        coord.swing._coasts = {"heat": {"off_dt": T0}}
+        coord.swing._cycles = {"heat": {"ts": T0.isoformat()}}
         coord._pending_observations = {"hvac_heat": {"obs_id": "a"}}
         coord.cycles.gap = MagicMock()
         coord._spawn = MagicMock()
@@ -256,11 +256,7 @@ def test_switch_off_pauses_closes_windows_announces_and_saves():
     env.run(env.coord.async_set_thermal_learning(False))
     assert env.coord.thermal_learning_enabled is False
     assert env.kinds() == ["thermal_learning_paused"]
-    assert (
-        env.coord._coast_candidates == {}
-        and env.coord._swing_candidates == {}
-        and env.coord._pending_observations == {}
-    )
+    assert env.coord.swing._coasts == {} and env.coord.swing._cycles == {} and env.coord._pending_observations == {}
     # a distinct cut reason: the recorder must not claim the thermostat went unavailable
     env.coord.cycles.gap.assert_called_once_with("learning_excluded")
     env.coord._append_occupancy_chart_row.assert_called_once_with(None)  # a marked row at the moment of the pause
@@ -371,10 +367,10 @@ def _thermostat(action, setpoint=70.0):
 def _swing_env(**kw):
     env = Env(**kw)
     c = env.coord
-    c._swing_candidates = None
-    c._coast_candidates = None
-    c._swing_last_off_ts = None
-    c._last_setpoint_change_ts = None
+    c.swing._cycles = {}
+    c.swing._coasts = {}
+    c.swing._last_off_ts = {}
+    c.swing._last_setpoint_change_ts = None
     c._get_indoor_temp_with_provenance = lambda: SimpleNamespace(primary_value=68.0, companion_entity=None)  # type: ignore[method-assign]
     c._primary_indoor_entity = lambda: "sensor.x"  # type: ignore[method-assign]
     c._executor_job = AsyncMock()
@@ -384,34 +380,34 @@ def _swing_env(**kw):
 
 def test_swing_and_coast_windows_do_not_open_while_excluded_and_open_when_not():
     free = _swing_env()
-    free.run(free.coord._track_swing_edges(_thermostat("idle"), _thermostat("heating")))
-    assert "heat" in free.coord._swing_candidates  # control: the same edge opens a candidate when learning is on
+    free.run(free.coord.swing.async_note_edges(_thermostat("idle"), _thermostat("heating")))
+    assert "heat" in free.coord.swing._cycles  # control: the same edge opens a candidate when learning is on
     for env in (_swing_env(paused=True), _swing_env(learning=False)):
-        env.coord._swing_candidates = {"heat": {"stale": 1}}
-        env.coord._coast_candidates = {"heat": {"stale": 1}}
-        env.run(env.coord._track_swing_edges(_thermostat("idle"), _thermostat("heating")))
-        assert env.coord._swing_candidates == {} and env.coord._coast_candidates == {}
+        env.coord.swing._cycles = {"heat": {"stale": 1}}
+        env.coord.swing._coasts = {"heat": {"stale": 1}}
+        env.run(env.coord.swing.async_note_edges(_thermostat("idle"), _thermostat("heating")))
+        assert env.coord.swing._cycles == {} and env.coord.swing._coasts == {}
 
 
 def test_swing_cycle_closing_while_excluded_records_nothing():
     env = _swing_env(paused=True)
-    env.coord._swing_candidates = {"heat": {"ts": T0.isoformat(), "setpoint_f": 70.0}}
-    env.run(env.coord._close_swing_cycle("heat", _thermostat("idle"), T0))
-    assert env.coord._swing_candidates == {}
+    env.coord.swing._cycles = {"heat": {"ts": T0.isoformat(), "setpoint_f": 70.0}}
+    env.run(env.coord.swing._close_cycle("heat", _thermostat("idle"), T0))
+    assert env.coord.swing._cycles == {}
     env.coord.learning.record_swing_audit.assert_not_called()
     env.coord.learning.record_swing_sample.assert_not_called()
 
 
 def test_coast_feed_drops_open_windows_while_excluded():
     env = _swing_env(paused=True)
-    env.coord._coast_candidates = {"heat": {"x": 1}}
+    env.coord.swing._coasts = {"heat": {"x": 1}}
     with env.patches()[0]:
-        assert env.coord._coast_feed(T0) is False
-    assert env.coord._coast_candidates == {}
+        assert env.coord.swing.feed_coast(T0) is False
+    assert env.coord.swing._coasts == {}
     free = _swing_env()
-    free.coord._coast_candidates = {"heat": {"x": 1}}
-    with patch(f"{COORD}.coast_feed", return_value=[]) as feed, free.patches()[0]:
-        free.coord._coast_feed(T0)
+    free.coord.swing._coasts = {"heat": {"x": 1}}
+    with patch("custom_components.climate_advisor.swing_live.coast_feed", return_value=[]) as feed, free.patches()[0]:
+        free.coord.swing.feed_coast(T0)
     feed.assert_called_once()  # control: with learning on the windows are fed
 
 
@@ -918,24 +914,24 @@ def test_a_learning_cut_is_not_an_unavailable_gap():
 def test_the_swing_off_edge_is_stamped_even_while_learning_is_excluded():
     """#1676's short-restart guard needs the last real off time, also when the off edge fell inside the exclusion."""
     env = _swing_env(paused=True)
-    env.run(env.coord._track_swing_edges(_thermostat("heating"), _thermostat("idle")))
-    assert env.coord._swing_last_off_ts == {"heat": T0}
-    env.coord._swing_last_off_ts = None
-    env.run(env.coord._track_swing_edges(_thermostat("idle"), _thermostat("heating")))  # an on edge stamps nothing
-    assert not env.coord._swing_last_off_ts
+    env.run(env.coord.swing.async_note_edges(_thermostat("heating"), _thermostat("idle")))
+    assert env.coord.swing._last_off_ts == {"heat": T0}
+    env.coord.swing._last_off_ts = {}
+    env.run(env.coord.swing.async_note_edges(_thermostat("idle"), _thermostat("heating")))  # an on edge stamps nothing
+    assert not env.coord.swing._last_off_ts
     # control: with learning on the off edge is stamped as before
     free = _swing_env()
-    free.run(free.coord._track_swing_edges(_thermostat("heating"), _thermostat("idle")))
-    assert free.coord._swing_last_off_ts == {"heat": T0}
+    free.run(free.coord.swing.async_note_edges(_thermostat("heating"), _thermostat("idle")))
+    assert free.coord.swing._last_off_ts == {"heat": T0}
 
 
 def test_the_first_start_after_resume_knows_how_long_ago_the_last_stop_was():
     env = _swing_env(paused=True)
-    env.run(env.coord._track_swing_edges(_thermostat("heating"), _thermostat("idle")))
+    env.run(env.coord.swing.async_note_edges(_thermostat("heating"), _thermostat("idle")))
     env.coord._thermal_learning.turn_on(T0)
     env.now = _at(61)  # the after-heat tail is over
-    env.run(env.coord._track_swing_edges(_thermostat("idle"), _thermostat("heating")))
-    assert env.coord._swing_candidates["heat"]["seconds_since_previous_off"] == 61 * 60
+    env.run(env.coord.swing.async_note_edges(_thermostat("idle"), _thermostat("heating")))
+    assert env.coord.swing._cycles["heat"]["seconds_since_previous_off"] == 61 * 60
 
 
 # a gate test fails if the gate is removed: the periodic solar-phase fit and the first-start backfills

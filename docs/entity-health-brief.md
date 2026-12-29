@@ -79,7 +79,7 @@ A blank/unset config value for any key is never flagged, regardless of tier — 
 
 | Symbol | Caller | Purpose |
 |---|---|---|
-| `_run_entity_health_check()` | `_async_update_data_impl()`, called once per ~30-min cycle right alongside `_run_invariant_watchdog()` | Runs the sweep, processes transitions, returns the current issue list for `coordinator.data["entity_health_issues"]` |
+| `_run_entity_health_check()` | `_async_update_data_impl()`, called once per ~30-min cycle right alongside `watch.check_invariants()` | Runs the sweep, processes transitions, returns the current issue list for `coordinator.data["entity_health_issues"]` |
 | `_process_entity_health_transitions(issues)` | `_run_entity_health_check()` | Diffs against `self._entity_health_state`, decides what needs notifying this cycle |
 | `_notify_entity_health_issues(issues)` | `_process_entity_health_transitions()` (only when there's something to notify) | Logs every issue unconditionally, then sends one batched message via `_notify_in_background()` |
 

@@ -423,7 +423,7 @@ def _build_snapshot(hass: Any, coordinator: Any, report: Any) -> dict[str, Any]:
     # Issue #1128: per-promise hit counters (counts and timestamps only, no entity ids).
     # Issue #1490: the counts are the last 30 days (the coordinator prunes on every bump, load and status
     # build); the per-day buckets stay in the state file and are not repeated here.
-    promise_stats = getattr(coordinator, "_promise_stats", None)
+    promise_stats = getattr(getattr(coordinator, "watch", None), "stats", None)
     if isinstance(promise_stats, dict) and promise_stats:
         snapshot["promise_stats"] = {
             str(k): {

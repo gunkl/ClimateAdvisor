@@ -65,7 +65,6 @@ ANY_RESTART_KEYS = frozenset(
         *_BACKFILL_FLAGS,
         "last_solar_phase_fit_date",
         "event_log",
-        "promise_stats",
         "last_update_error",
         "last_update_error_time",
         "consecutive_failure_count",

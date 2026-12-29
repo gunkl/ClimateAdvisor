@@ -934,9 +934,9 @@ def test_comfort_kept_promise_excuses_the_fireplace_hold():
 
 def test_the_promise_reading_carries_the_fireplace_hold(fires):
     f = fires()
-    assert f.coord._promise_reading_now(_at(20)).fireplace_hold is False
+    assert f.coord.watch._reading_now(_at(20)).fireplace_hold is False
     f.set_signal(30, "on")
-    assert f.coord._promise_reading_now(_at(31)).fireplace_hold is True
+    assert f.coord.watch._reading_now(_at(31)).fireplace_hold is True
 
 
 def test_two_zones_sharing_one_signal_send_one_turn_off_and_one_notice():

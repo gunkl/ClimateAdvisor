@@ -1,4 +1,4 @@
-"""Tests for coordinator._detect_and_emit_incidents (simulation feedback loop).
+"""Tests for coordinator.watch.detect_incidents (simulation feedback loop).
 
 Covers:
 - comfort_violation incident detection and emit
@@ -39,15 +39,15 @@ if "homeassistant" not in sys.modules:
 
 
 def _make_coordinator_stub(config: dict | None = None):
-    """Build a minimal coordinator-like object for testing _detect_and_emit_incidents.
+    """Build a minimal coordinator-like object for testing detect_incidents.
 
-    Binds _emit_event, _emit_incident, and _detect_and_emit_incidents from the
-    real ClimateAdvisorCoordinator class.
+    Binds _emit_event from the real ClimateAdvisorCoordinator class and gives it the real watch part.
     """
     import importlib
 
     coord_mod = importlib.import_module("custom_components.climate_advisor.coordinator")
     ClimateAdvisorCoordinator = coord_mod.ClimateAdvisorCoordinator
+    from custom_components.climate_advisor.watch_live import WatchLive
 
     coord = MagicMock()
     coord.config = {
@@ -64,16 +64,15 @@ def _make_coordinator_stub(config: dict | None = None):
 
     # Bind real methods
     coord._emit_event = types.MethodType(ClimateAdvisorCoordinator._emit_event, coord)
-    coord._emit_incident = types.MethodType(ClimateAdvisorCoordinator._emit_incident, coord)
-    coord._detect_and_emit_incidents = types.MethodType(ClimateAdvisorCoordinator._detect_and_emit_incidents, coord)
-    # Issue #481: _detect_and_emit_incidents()/_emit_incident() now resolve the active
+    coord.watch = WatchLive(coord)
+    # Issue #481: detect_incidents()/_emit_incident() now resolve the active
     # comfort band via _resolve_active_comfort_band() (which routes through
     # select_comfort_band() when a real DayClassification is present). Since `coord` is a
     # bare MagicMock (not a real coordinator), binding the REAL _resolve_active_comfort_band
     # here would read coord.current_classification as an auto-generated MagicMock attribute
     # (truthy, not None) and feed it into select_comfort_band() — exercising the real,
     # wall-clock-dependent sleep-window branch these tests aren't about and were never
-    # written to control. These tests are specifically about _detect_and_emit_incidents()'s
+    # written to control. These tests are specifically about detect_incidents()'s
     # own threshold/dedup/tolerance logic, so stub this exact seam to return the static
     # comfort_heat/comfort_cool this test file's config dicts already set — preserving the
     # pre-#481 test semantics for the behavior under test here. select_comfort_band()'s own
@@ -83,21 +82,20 @@ def _make_coordinator_stub(config: dict | None = None):
         coord.config.get("comfort_heat"),
         coord.config.get("comfort_cool"),
     )
-    # Issue #918: _detect_and_emit_incidents() now reads indoor temp via
+    # Issue #918: detect_incidents() now reads indoor temp via
     # self._get_indoor_temp() (fresh) instead of self.data["indoor_temp"] (cached, up to
     # 30-min stale) — see coordinator.py for why. `coord` is a bare MagicMock, so stub this
     # seam the same way _resolve_active_comfort_band is stubbed above: these tests are about
-    # _detect_and_emit_incidents()'s own threshold/dedup/tolerance logic, not about the real
+    # detect_incidents()'s own threshold/dedup/tolerance logic, not about the real
     # sleep-window-aware sensor resolution (covered separately by
     # tests/test_incident_detection.py::TestSleepWakeBoundaryFreshness). Each test sets
     # coord._get_indoor_temp.return_value directly instead of coord.data["indoor_temp"].
     coord._get_indoor_temp = MagicMock(return_value=None)
-    # Issue #1049 (change 8): comfort incidents carry the thermostat context; bind the real builder.
+    # Issue #1049 (change 8): comfort incidents carry the thermostat context; the real part builds it.
     coord.hass = MagicMock()
     coord.hass.states.get.return_value = None
-    coord._thermostat_incident_context = types.MethodType(ClimateAdvisorCoordinator._thermostat_incident_context, coord)
     # Issue #411: shared nat-vent-tolerance comfort-deviation gate, consumed by both
-    # _detect_and_emit_incidents (above) and coordinator.py's comfort_violations_minutes
+    # detect_incidents (above) and coordinator.py's comfort_violations_minutes
     # accumulation (tested separately below via direct calls on this same bound method).
     coord._is_nat_vent_tolerated_deviation = types.MethodType(
         ClimateAdvisorCoordinator._is_nat_vent_tolerated_deviation, coord
@@ -113,8 +111,6 @@ def _make_coordinator_stub(config: dict | None = None):
         "_remote_loop_view",
         "_is_wake_step_recovery",
         "_thermostat_setpoint_f",
-        "_hysteresis_incident_context",
-        "_indoor_incident_context",  # Issue #1678
     ):
         setattr(coord, _name, types.MethodType(getattr(ClimateAdvisorCoordinator, _name), coord))
     return coord
@@ -138,11 +134,14 @@ class TestComfortViolationIncident:
         coord._get_indoor_temp.return_value = 76.5
         coord.data = {"outdoor_temp": 85.0, "hvac_mode": "off"}
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.watch_live.dt_util", mock_dt),
+        ):
             now = datetime.now(UTC)
             mock_dt.now.return_value = now
 
-            coord._detect_and_emit_incidents()
+            coord.watch.detect_incidents()
 
         incident_events = [
             e
@@ -153,19 +152,22 @@ class TestComfortViolationIncident:
         assert incident_events[0]["indoor_f"] == 76.5
 
     def test_incident_detected_comfort_violation_dedup(self) -> None:
-        """Calling _detect_and_emit_incidents twice within 30 min emits only 1 incident."""
+        """Calling detect_incidents twice within 30 min emits only 1 incident."""
         coord = _make_coordinator_stub({"comfort_cool": 75})
         coord._get_indoor_temp.return_value = 76.5
         coord.data = {"outdoor_temp": 85.0, "hvac_mode": "off"}
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.watch_live.dt_util", mock_dt),
+        ):
             now = datetime.now(UTC)
             mock_dt.now.return_value = now
 
-            coord._detect_and_emit_incidents()
+            coord.watch.detect_incidents()
             # Call again 5 minutes later (still within 30-min dedup window)
             mock_dt.now.return_value = now + timedelta(minutes=5)
-            coord._detect_and_emit_incidents()
+            coord.watch.detect_incidents()
 
         incident_events = [
             e
@@ -180,9 +182,12 @@ class TestComfortViolationIncident:
         coord._get_indoor_temp.return_value = 75.0
         coord.data = {"outdoor_temp": 80.0, "hvac_mode": "cool"}
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.watch_live.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = datetime.now(UTC)
-            coord._detect_and_emit_incidents()
+            coord.watch.detect_incidents()
 
         incident_events = [e for e in coord._event_log if e.get("type") == "incident_detected"]
         assert len(incident_events) == 0, "no incident expected within comfort range"
@@ -204,9 +209,12 @@ class TestComfortViolationIncident:
         coord._get_indoor_temp.return_value = 75.6
         coord.data = {"outdoor_temp": 72.0, "hvac_mode": "off"}
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.watch_live.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = datetime.now(UTC)
-            coord._detect_and_emit_incidents()
+            coord.watch.detect_incidents()
 
         incident_events = [e for e in coord._event_log if e.get("type") == "incident_detected"]
         assert incident_events == [], (
@@ -224,9 +232,12 @@ class TestComfortViolationIncident:
         coord._get_indoor_temp.return_value = 79.0
         coord.data = {"outdoor_temp": 85.0, "hvac_mode": "off"}
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.watch_live.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = datetime.now(UTC)
-            coord._detect_and_emit_incidents()
+            coord.watch.detect_incidents()
 
         incident_events = [
             e
@@ -246,9 +257,12 @@ class TestComfortViolationIncident:
         coord._get_indoor_temp.return_value = 69.4
         coord.data = {"outdoor_temp": 60.0, "hvac_mode": "off"}
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.watch_live.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = datetime.now(UTC)
-            coord._detect_and_emit_incidents()
+            coord.watch.detect_incidents()
 
         incident_events = [e for e in coord._event_log if e.get("type") == "incident_detected"]
         assert incident_events == [], (
@@ -263,9 +277,12 @@ class TestComfortViolationIncident:
         coord._get_indoor_temp.return_value = 65.0
         coord.data = {"outdoor_temp": 55.0, "hvac_mode": "off"}
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.watch_live.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = datetime.now(UTC)
-            coord._detect_and_emit_incidents()
+            coord.watch.detect_incidents()
 
         incident_events = [
             e
@@ -291,6 +308,7 @@ def _make_boundary_coordinator_stub(config: dict | None = None):
 
     coord_mod = importlib.import_module("custom_components.climate_advisor.coordinator")
     ClimateAdvisorCoordinator = coord_mod.ClimateAdvisorCoordinator
+    from custom_components.climate_advisor.watch_live import WatchLive
 
     coord = MagicMock()
     coord.hass = MagicMock()
@@ -315,8 +333,7 @@ def _make_boundary_coordinator_stub(config: dict | None = None):
     coord.automation_engine._manual_override_active = False
 
     coord._emit_event = types.MethodType(ClimateAdvisorCoordinator._emit_event, coord)
-    coord._emit_incident = types.MethodType(ClimateAdvisorCoordinator._emit_incident, coord)
-    coord._detect_and_emit_incidents = types.MethodType(ClimateAdvisorCoordinator._detect_and_emit_incidents, coord)
+    coord.watch = WatchLive(coord)
     coord._is_nat_vent_tolerated_deviation = types.MethodType(
         ClimateAdvisorCoordinator._is_nat_vent_tolerated_deviation, coord
     )
@@ -331,8 +348,6 @@ def _make_boundary_coordinator_stub(config: dict | None = None):
         "_remote_loop_view",
         "_is_wake_step_recovery",
         "_thermostat_setpoint_f",
-        "_hysteresis_incident_context",
-        "_indoor_incident_context",  # Issue #1678
     ):
         setattr(coord, _name, types.MethodType(getattr(ClimateAdvisorCoordinator, _name), coord))
     # Real methods under test for this class — the whole point is to exercise the
@@ -356,7 +371,7 @@ def _make_ha_state(state_value: str) -> SimpleNamespace:
 
 
 class TestSleepWakeBoundaryFreshness:
-    """Regression tests for Issue #918: _detect_and_emit_incidents() previously read
+    """Regression tests for Issue #918: detect_incidents() previously read
     indoor temp from self.data["indoor_temp"] (cached, up to 30 min stale — refreshed only
     once per the coordinator's 30-minute update_interval) while _resolve_active_comfort_band()
     resolved the sleep/wake-aware comfort band FRESH on every call. Right at the sleep_time/
@@ -387,9 +402,12 @@ class TestSleepWakeBoundaryFreshness:
         # sleep window) — must NOT be read by the fixed code.
         coord.data = {"indoor_temp": 65.0, "outdoor_temp": 60.0, "hvac_mode": "heat"}
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.watch_live.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = datetime(2026, 1, 1, 6, 41)  # 11 min after wake_time
-            coord._detect_and_emit_incidents()
+            coord.watch.detect_incidents()
 
         undertemp_events = [
             e
@@ -421,9 +439,12 @@ class TestSleepWakeBoundaryFreshness:
         # the daytime window) — must NOT be what the emitted incident reports.
         coord.data = {"indoor_temp": 72.0, "outdoor_temp": 58.0, "hvac_mode": "off"}
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.watch_live.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = datetime(2026, 1, 1, 20, 41)  # 11 min after sleep_time
-            coord._detect_and_emit_incidents()
+            coord.watch.detect_incidents()
 
         undertemp_events = [
             e
@@ -444,7 +465,7 @@ class TestSleepWakeBoundaryFreshness:
 
 class TestIsNatVentToleratedDeviation:
     """Direct unit tests of coordinator._is_nat_vent_tolerated_deviation(), the shared
-    gate helper used by BOTH _detect_and_emit_incidents() (tested above) AND the
+    gate helper used by BOTH detect_incidents() (tested above) AND the
     comfort_violations_minutes accumulation in _async_update_data() (coordinator.py
     ~L1667-1682). Testing the shared helper directly (rather than only through each
     consumer) confirms both consumers see identical tolerance semantics, per the
@@ -615,9 +636,12 @@ class TestRapidOverrideAfterAutomation:
         coord._event_log.append({"time": auto_ts, "type": "classification_applied"})
         coord._event_log.append({"time": override_ts, "type": "override_detected"})
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.watch_live.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = now
-            coord._detect_and_emit_incidents()
+            coord.watch.detect_incidents()
 
         rapid_events = [
             e
@@ -639,9 +663,12 @@ class TestRapidOverrideAfterAutomation:
         coord._event_log.append({"time": auto_ts, "type": "classification_applied"})
         coord._event_log.append({"time": override_ts, "type": "override_detected"})
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.watch_live.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = now
-            coord._detect_and_emit_incidents()
+            coord.watch.detect_incidents()
 
         rapid_events = [
             e
@@ -754,9 +781,12 @@ class TestComfortIncidentThermostatContext:
         self._engine(coord, result=HvacCommandResult.EXECUTED)
         coord.hass.states.get.return_value = SimpleNamespace(state="off", attributes={"hvac_action": "off"})
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.watch_live.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = datetime.now(UTC)
-            coord._detect_and_emit_incidents()
+            coord.watch.detect_incidents()
 
         inc = [e for e in coord._event_log if e.get("incident_class") == "comfort_undertemp"]
         assert len(inc) == 1
@@ -773,9 +803,12 @@ class TestComfortIncidentThermostatContext:
         self._engine(coord, mode="cool", setpoint=74.0, result=None)
         coord.hass.states.get.return_value = SimpleNamespace(state="heat", attributes={})
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.watch_live.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = datetime.now(UTC)
-            coord._detect_and_emit_incidents()
+            coord.watch.detect_incidents()
 
         inc = [e for e in coord._event_log if e.get("incident_class") == "comfort_violation"]
         assert len(inc) == 1
@@ -790,9 +823,12 @@ class TestComfortIncidentThermostatContext:
         coord.automation_engine.climate_entity = "climate.test"
         coord.automation_engine._last_commanded_hvac_mode = None
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.watch_live.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = datetime.now(UTC)
-            coord._detect_and_emit_incidents()
+            coord.watch.detect_incidents()
 
         inc = [e for e in coord._event_log if e.get("incident_class") == "comfort_undertemp"]
         assert inc and "last_commanded_mode" not in inc[0]

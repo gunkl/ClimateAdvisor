@@ -756,7 +756,7 @@ class FakeHassSession:
         return converted
 
     def _capture_next_action(self) -> dict[str, Any]:
-        """Issue #1276: the real ``_compute_next_action`` text for the run's final state.
+        """Issue #1276: the real ``status.next_action`` text for the run's final state.
 
         Delegates to ``scenario_model.capture_next_action``, shared with the real-HA adapter so the
         opt-in field means the same thing on both tiers.

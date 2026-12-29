@@ -55,7 +55,6 @@ if TYPE_CHECKING:
     from . import zone_capability as zc
     from .awake_schedule_live import AwakeScheduleLive
     from .coordinator import ClimateAdvisorCoordinator
-    from .window_advice_live import WindowAdviceLive
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -80,10 +79,6 @@ class BriefingHost(ZoneHost):
     def timeline(self) -> Any:
         """The plan of the coming hours, None without one. Read only."""
         return self._c.timeline.shown()
-
-    @property
-    def window_advice(self) -> WindowAdviceLive:
-        return self._c.window_advice
 
     @property
     def awake(self) -> AwakeScheduleLive | None:
@@ -627,7 +622,7 @@ class BriefingLive(ZonePart):
             # get_hvac_runtime_today() is already computed live from hvac_action transitions, see its docstring).
             overnight_heat_engaged=self.host.hvac_ran_today(),
             # Issue #948 (Root Cause 1, third site): same enabled/override/pause
-            # signal _compute_automation_status() already reads — when automation is
+            # signal status.automation_status() already reads — when automation is
             # disabled, manually overridden, or paused, _leaving_home_section()'s
             # away+cool/away+heat sentences must not claim the setback was actually
             # commanded.

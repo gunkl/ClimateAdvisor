@@ -140,7 +140,7 @@ def test_it_starts_and_every_surface_says_so_then_hands_over_at_the_wake_up():
     zone.to(WAKE - timedelta(minutes=30))
     assert zone.early.running is not None and _band(zone) == (68.0, 76.0)
     with zone.clock.installed():
-        assert zone.c._compute_automation_status().code == "early_start"
+        assert zone.c.status.automation_status().code == "early_start"
     for minute in (0, 1, 20):  # no step back to the sleep temperature
         zone.to(WAKE + timedelta(minutes=minute))
         zone.resolve()

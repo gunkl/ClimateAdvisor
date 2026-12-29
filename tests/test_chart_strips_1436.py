@@ -566,9 +566,9 @@ _READ_PATHS = (
     "get_debug_state",  # GET /automation_state, diagnostics
     "timeline.debug",
     "timeline.operations_lines",
-    "_compute_next_action",  # Next Action card (cycle, TOU-bank card refresh)
-    "_compute_next_automation_action",  # Next Automation card
-    "_push_tou_bank_card_status",
+    "status.next_action",  # Next Action card (cycle, TOU-bank card refresh)
+    "status.next_automation_action",  # Next Automation card
+    "status.refresh_plan_cards",
     "chart.row_context",  # every chart log row
     "chart._windows_planned",
     "timeline.shown",
@@ -590,15 +590,18 @@ def _call_graph():
 
     package = Path(_coord_mod().__file__).parent
     graph: dict[str, set[str]] = {}
-    # The coordinator's methods, and the timeline and chart parts' own as ``timeline.<name>`` / ``chart.<name>``. The
+    # The coordinator's methods, and the timeline, chart and status parts' own as ``timeline.<name>`` and so on. The
     # timeline part's calls back into the zone go through its host; none of those members plans (they are readings and
-    # the ventilation answer). What the chart part asks its host for is followed into the coordinator (``host.<name>``).
+    # the ventilation answer). What the chart and status parts ask their host for is followed into the
+    # coordinator (``host.<name>``).
     for file, owner, prefix in (
         ("coordinator.py", "ClimateAdvisorCoordinator", ""),
         ("timeline_live.py", "TimelineLive", "timeline."),
         ("chart_live.py", "ChartLive", "chart."),
         ("chart_live.py", "ChartHost", "host."),
         ("v4_live.py", "ForecastHost", "host."),
+        ("status_live.py", "StatusLive", "status."),
+        ("status_live.py", "StatusHost", "host."),
         ("zone_part.py", "ZoneHost", "host."),
     ):
         src = (package / file).read_text(encoding="utf-8")
@@ -610,7 +613,7 @@ def _call_graph():
                 calls = {prefix + attr for of, attr in reads if of == "self"}
                 calls |= {"timeline." + attr for of, attr in reads if of in ("self.timeline", "self._c.timeline")}
                 calls |= {"chart." + attr for of, attr in reads if of in ("self.chart", "self._c.chart")}
-                if prefix == "chart.":
+                if prefix in ("chart.", "status."):
                     calls |= {"timeline." + attr for of, attr in reads if of == "self.host.timeline"}
                     calls |= {"host." + attr for of, attr in reads if of == "self.host"}
                 if prefix == "host.":

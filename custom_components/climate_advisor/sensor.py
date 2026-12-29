@@ -655,7 +655,7 @@ class ClimateAdvisorContactStatusSensor(_ProseSensor):
         """Dynamic icon based on contact status."""
         # Issue #1341: decided from the sensors themselves, never from the (translated) summary text. Any open or
         # unreadable sensor shows the open door; no sensors, or all closed, shows the closed door.
-        details = self.coordinator._compute_contact_details()
+        details = self.coordinator.status.contact_details()
         if any(d["open"] or d["unreadable"] for d in details):
             return "mdi:door-open"
         return "mdi:door-closed"
@@ -663,7 +663,7 @@ class ClimateAdvisorContactStatusSensor(_ProseSensor):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Expose per-sensor details as attributes."""
-        details = self.coordinator._compute_contact_details()
+        details = self.coordinator.status.contact_details()
         open_count = sum(1 for d in details if d["open"])
         return {
             "sensor_count": len(details),

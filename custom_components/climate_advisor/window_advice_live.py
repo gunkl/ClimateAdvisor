@@ -307,7 +307,7 @@ class WindowAdviceLive(ZonePart):
     ) -> tuple[datetime | None, float | None]:
         """The engine's own prediction of when a nat-vent / whole-house-fan session would start (Issue #528).
 
-        Extracted unchanged from ``_compute_next_automation_action`` (Issue #1230 R3b): the operation timeline carries
+        Also read by ``StatusLive.next_automation_action`` (Issue #1230 R3b): the operation timeline carries
         this start as a ``NAT_VENT_START`` step so the Next Automation card reads it from the timeline, and the legacy
         degraded path below calls the same helper. Uses the real activation gate (``_nat_vent_start_decision``) on the
         forecast temperatures; withheld unless a sensor reads open (nat-vent cannot start with everything closed).

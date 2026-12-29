@@ -218,7 +218,7 @@ class TestCoordinator:
             _go(session, DAY, "19:30", {"type": "sensor_open", "entity": WINDOW})
             session.advance_to(_at(DAY, "20:10"))
             c = session.coordinator
-            card = c._compute_next_action(
+            card = c.status.next_action(
                 c._current_classification,
                 indoor_temp=69.0,
                 outdoor_temp=56.0,
@@ -268,7 +268,7 @@ class TestOnlyBeforeBedAndOnlyWhenRelevant:
             session.advance_to(_at(DAY, "23:00"))
             c = session.coordinator
             assert c.window_advice.bedtime_close_windows_f() is None
-            card = c._compute_next_action(
+            card = c.status.next_action(
                 c._current_classification,
                 indoor_temp=67.0,
                 outdoor_temp=50.0,
@@ -281,8 +281,7 @@ class TestOnlyBeforeBedAndOnlyWhenRelevant:
     def test_in_the_night_an_invitation_to_open_becomes_keep_closed_tonight(self, monkeypatch):
         from types import SimpleNamespace
 
-        from custom_components.climate_advisor import coordinator as coord_mod
-        from custom_components.climate_advisor import i18n
+        from custom_components.climate_advisor import i18n, status_live
         from custom_components.climate_advisor.timeline_surfaces import ADVISES_OPENING_KEYS
 
         with _session(DAY, indoor=67.0, low=48.0) as session:
@@ -290,10 +289,10 @@ class TestOnlyBeforeBedAndOnlyWhenRelevant:
             key = "timeline.card.open_unknown"
             assert key in ADVISES_OPENING_KEYS
             monkeypatch.setattr(
-                coord_mod, "window_card_text", lambda *_a, **_k: (i18n.Msg(key), SimpleNamespace(id="s"))
+                status_live, "window_card_text", lambda *_a, **_k: (i18n.Msg(key), SimpleNamespace(id="s"))
             )
             c = session.coordinator
-            card = c._compute_next_action(
+            card = c.status.next_action(
                 c._current_classification,
                 indoor_temp=67.0,
                 outdoor_temp=50.0,

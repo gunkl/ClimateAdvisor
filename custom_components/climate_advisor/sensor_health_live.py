@@ -671,7 +671,7 @@ class SensorHealthLive(ZonePart):
 
         Suppressed entirely during the startup-coalesce window
         (``host.settling``) so entities that simply haven't loaded yet
-        at boot never false-positive — the same window ``_compute_automation_status()``
+        at boot never false-positive — the same window ``StatusLive.automation_status()``
         already uses to suppress alarm-shaped states for the same race condition.
 
         Isolated in its own try/except: a bug in this detector must never be able to

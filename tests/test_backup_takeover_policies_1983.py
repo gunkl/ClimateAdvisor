@@ -180,7 +180,7 @@ def test_only_if_too_cold_holds_the_boiler_until_the_room_passes_the_margin_then
         assert engine.climate_entity == DAIKIN
         held = [m for m in _notices(hass, n) if "stays off unless" in m]
         assert len(held) == 1 and DAIKIN in held[0] and BOILER in held[0]
-        assert coord._compute_automation_status().code == "heat_source_held"
+        assert coord.status.automation_status().code == "heat_source_held"
         assert [e["phase"] for e in _hold_events(coord)] == ["held"]
         # the room cools, but not past the margin: still off
         _boiler_reads(hass, scheduler, threshold - 3.5)
@@ -199,7 +199,7 @@ def test_only_if_too_cold_holds_the_boiler_until_the_room_passes_the_margin_then
         _boiler_reads(hass, scheduler, threshold + 1.0)
         scheduler.advance_by(60)
         assert engine.climate_entity == BOILER and hass.states.get(BOILER).state == "heat"
-        assert coord._compute_automation_status().code != "heat_source_held"
+        assert coord.status.automation_status().code != "heat_source_held"
         # the Daikin is back: it takes the job back and the household is told
         k = len(hass.action_log)
         hass.states.async_set(DAIKIN, "off", {"current_temperature": 68.0, "hvac_modes": SPLIT_MODES})
@@ -301,7 +301,7 @@ def test_a_room_that_cannot_be_read_keeps_the_boiler_off_and_status_says_so():
         _drop_and_wait(hass, scheduler)
         asyncio.run(coord.sources.async_hold_check("test"))
         assert coord.sources.outage_view()["room_readable"] is False
-        assert coord._compute_automation_status().code == "heat_source_held_blind"
+        assert coord.status.automation_status().code == "heat_source_held_blind"
     assert hass.states.get(BOILER).state == "off"
 
 
@@ -357,12 +357,12 @@ def test_right_away_shows_when_the_boiler_takes_over():
         scheduler.advance_by(30)
         view = coord.sources.outage_view()
         assert view["state"] == "confirming" and view["policy"] == "immediate"
-        status = coord._compute_automation_status()
+        status = coord.status.automation_status()
         assert status.code == "heat_source_takeover_soon"
         at = coord.sources.takeover_at(scheduler.now())
         assert at is not None and at[1] == BOILER
         assert (at[0] - coord.sources._failover_since[DAIKIN]).total_seconds() == 120  # the wait's own deadline
-        action, _time = coord._compute_next_automation_action(
+        action, _time = coord.status.next_automation_action(
             SimpleNamespace(day_type="cold", hvac_mode="heat", pre_condition=False, windows_recommended=False)
         )
         assert action.code == "heat_source_takeover"

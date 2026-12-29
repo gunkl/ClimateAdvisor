@@ -195,18 +195,14 @@ def _coord(mode: str, schedule: dict, states: dict | None = None) -> ClimateAdvi
     c._thermal_model = None
     c.tou._sync_away = MagicMock()
     c.weather.outdoor_at = lambda when: c._last_outdoor_temp
-    for name in (
-        "_emit_event",
-        "_compute_automation_status",
-    ):
-        setattr(c, name, types.MethodType(getattr(ClimateAdvisorCoordinator, name), c))
+    c._emit_event = types.MethodType(ClimateAdvisorCoordinator._emit_event, c)
     return c
 
 
 def _resolve(c, now):
     with patch(_NOW, return_value=now):
         c.tou.resolve()
-        return c._compute_automation_status()
+        return c.status.automation_status()
 
 
 class TestCoordinatorChain:
@@ -284,7 +280,7 @@ def _listener_coord(states: dict) -> ClimateAdvisorCoordinator:
     c.hass.states.get.side_effect = lambda e: types.SimpleNamespace(state=states[e]) if e in states else None
     c.tou.async_apply_bank = AsyncMock()
     c._reapply_classification_after_tou_change = AsyncMock()
-    c._push_tou_bank_card_status = MagicMock()
+    c.status.refresh_plan_cards = MagicMock()
     c._suppress_during_startup_coalescing = MagicMock(return_value=False)
     c.automation_engine.tou_bank_gates_pass = MagicMock(return_value=True)
     return c

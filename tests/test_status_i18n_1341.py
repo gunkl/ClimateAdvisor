@@ -20,7 +20,7 @@ import pytest
 from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor import api as api_mod
-from custom_components.climate_advisor import i18n
+from custom_components.climate_advisor import i18n, status_live
 from custom_components.climate_advisor.automation import (
     BAND_CONTEXT_AWAY,
     BAND_CONTEXT_COMFORT,
@@ -45,6 +45,7 @@ from custom_components.climate_advisor.remote_offset import (
     remote_offset_text,
     remote_offset_view,
 )
+from custom_components.climate_advisor.status_live import StatusLive
 from custom_components.climate_advisor.status_text import (
     FAN_STATUS_CODES,
     CodedText,
@@ -254,7 +255,10 @@ def _contact_coordinator(open_ids: set[str], dark: set[str], held: set[str], sen
 
 class TestContactStatus:
     def test_codes_and_english(self) -> None:
-        compute = ClimateAdvisorCoordinator._compute_contact_status
+
+        def compute(coord):
+            return StatusLive(coord).contact_status()
+
         none = compute(_contact_coordinator(set(), set(), set(), []))
         assert (none, code_of(none)) == ("no sensors", "no_sensors")
         closed = compute(_contact_coordinator(set(), set(), set(), ["a", "b"]))
@@ -270,9 +274,7 @@ class TestContactStatus:
                 "status.contact.join": "{a}; {b}",
             }
         )
-        status = ClimateAdvisorCoordinator._compute_contact_status(
-            _contact_coordinator({"a"}, {"b"}, set(), ["a", "b"])
-        )
+        status = StatusLive(_contact_coordinator({"a"}, {"b"}, set(), ["a", "b"])).contact_status()
         assert render_text(status, "de") == "1 offen; 1 antworten nicht"
 
 
@@ -495,11 +497,11 @@ class TestRecordAction:
             _last_action_reason="Set HVAC to cool — x",
             _last_action_reason_msg=i18n.Msg("status.action_reason", action="Set HVAC to cool", reason="x"),
         )
-        assert coord._last_action_reason_text(engine) == "Set HVAC to cool — Grund: x"
-        assert coord._last_action_reason_wire(engine)["key"] == "status.action_reason"
+        assert coord.status.last_action_reason_text(engine) == "Set HVAC to cool — Grund: x"
+        assert coord.status.last_action_reason_wire(engine)["key"] == "status.action_reason"
         legacy = SimpleNamespace(_last_action_reason="restored text")
-        assert coord._last_action_reason_text(legacy) == "restored text"
-        assert coord._last_action_reason_wire(legacy) is None
+        assert coord.status.last_action_reason_text(legacy) == "restored text"
+        assert coord.status.last_action_reason_wire(legacy) is None
 
 
 # -- sensor roles, source reasons, away / vacation lines -------------------------------------------------------
@@ -518,7 +520,7 @@ class TestSmallSinks:
         assert rows["sensor.x"]["role_msg"] == {"key": "status.sensor_role.room_sensor", "params": {}}
 
     def test_away_and_vacation_pools_are_catalog_messages(self) -> None:
-        from custom_components.climate_advisor import coordinator as mod
+        from custom_components.climate_advisor import status_live as mod
 
         assert len(mod._AWAY_ACTION_MESSAGES) == 10 and len(mod._VACATION_ACTION_MESSAGES) == 10
         picked = mod._pick_daily_line(mod._AWAY_ACTION_MESSAGES, "away")
@@ -526,7 +528,7 @@ class TestSmallSinks:
         assert i18n.render_en(mod._AWAY_ACTION_MESSAGES[0]) == "You're away. The house is holding steady."
 
     def test_grace_trigger_labels_are_catalog_keys_with_the_old_words(self) -> None:
-        from custom_components.climate_advisor import coordinator as mod
+        from custom_components.climate_advisor import status_live as mod
 
         words = {k: i18n.render_en(i18n.Msg(v)) for k, v in mod._GRACE_TRIGGER_LABELS.items()}
         assert words["fan_off"] == "WHF turned off" and words["sensor_closed_resume"] == "door/window closed"
@@ -566,8 +568,8 @@ class TestSmallSinks:
             }
         )
         with patch("custom_components.climate_advisor.coordinator.dt_util.as_local", side_effect=lambda x: x):
-            text = ClimateAdvisorCoordinator._comfort_family_hold_label(ae, NOW, "fahrenheit")
-            msg = ClimateAdvisorCoordinator._comfort_family_hold_msg(ae, NOW, "fahrenheit")
+            text = status_live.comfort_hold_label(ae, NOW, "fahrenheit")
+            msg = status_live.comfort_hold_msg(ae, NOW, "fahrenheit")
         assert text == "holding cooling: 1.5°F past ceiling, tolerance 1.0°F, heating ran 20 min ago (until ~3:10 PM)"
         assert msg.to_wire()["params"]["until"]["$t"] == "time"
 

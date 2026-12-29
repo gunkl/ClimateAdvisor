@@ -91,8 +91,8 @@ def test_the_empty_house_gets_ready_and_goes_back_when_nobody_comes():
     assert zone.arrival.preparing and zone.events().count("arrival_preheat_started") == 1
     assert (zone.band().floor, zone.band().context) == (68.0, "arrival")
     with zone.clock.installed():
-        assert zone.c._compute_automation_status().code == "arrival"
-        said = zone.c._compute_next_action(zone.c._current_classification, ae=zone.c.automation_engine)
+        assert zone.c.status.automation_status().code == "arrival"
+        said = zone.c.status.next_action(zone.c._current_classification, ae=zone.c.automation_engine)
         assert said.code == "arrival" and "ready for an arrival" in said  # not "the house is coasting"
     assert zone.c._build_state_dict()["arrival_window"]["started_at"]
     assert ARRIVAL_KEY not in saved_config(zone.c.config)
@@ -423,7 +423,7 @@ def test_a_high_cost_period_set_to_off_keeps_the_safe_temperature_while_empty():
     assert zone.band().floor == 52.0
     with zone.clock.installed():
         zone.c.tou.resolve()
-        assert zone.c._compute_automation_status().code != "arrival"  # Status names the period
+        assert zone.c.status.automation_status().code != "arrival"  # Status names the period
 
 
 def test_a_manual_change_in_the_empty_house_is_left_alone_at_both_ends():

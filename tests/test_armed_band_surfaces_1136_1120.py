@@ -4,7 +4,7 @@ Occupant framing: at night the Next User Action card must judge the room against
 the thermostat is holding (not the daytime range), and after a skipped wake-up or bedtime the
 Activity Record must quote the range actually in force (not last period's).
 
-Real ``_compute_next_action`` and real ``AutomationEngine._append_mode_change``; expected values are
+Real ``StatusLive.next_action`` and real ``AutomationEngine._append_mode_change``; expected values are
 the configured literals, never recomputed by the test.
 """
 
@@ -68,8 +68,8 @@ def _next_action(hour: int, minute: int, indoor: float, outdoor: float = 60.0) -
     coord._occupancy_mode = "home"
     now = datetime.datetime(2026, 10, 28, hour, minute)
     with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
-        return coord_cls._compute_next_action(
-            coord, _cls(), indoor_temp=indoor, outdoor_temp=outdoor, windows_physically_open=False, ae=None
+        return coord.status.next_action(
+            _cls(), indoor_temp=indoor, outdoor_temp=outdoor, windows_physically_open=False, ae=None
         )
 
 
@@ -256,8 +256,8 @@ class TestNextActionReadsTheEnginesResolvedBand:
             engine._resolved_comfort_band = lambda _c: engine_band
         now = datetime.datetime(2026, 10, 28, 14, 0)
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
-            return coord_cls._compute_next_action(
-                coord, _cls(), indoor_temp=indoor, outdoor_temp=60.0, windows_physically_open=False, ae=engine
+            return coord.status.next_action(
+                _cls(), indoor_temp=indoor, outdoor_temp=60.0, windows_physically_open=False, ae=engine
             )
 
     def test_card_uses_the_engines_band(self):

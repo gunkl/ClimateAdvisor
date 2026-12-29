@@ -33,6 +33,7 @@ from custom_components.climate_advisor.hvac_action import (
     hvac_mode_word,
 )
 from custom_components.climate_advisor.invariant_watchdog import check_ac_whf_mutex
+from custom_components.climate_advisor.status_live import StatusLive
 from custom_components.climate_advisor.whf_safety_decision import (
     WHF_ACTIVE_HVAC_MODES,
     SensorReading,
@@ -204,7 +205,7 @@ def _control_issues(requested: str, live: str | None, *, failed: str | None = No
     coord.automation_engine = ae
     coord.comfort_stall._status = None
     coord.hass.states.get = lambda _e: SimpleNamespace(state=live)
-    return mod.ClimateAdvisorCoordinator._compute_hvac_control_issues(coord)
+    return StatusLive(coord).hvac_control_issues()
 
 
 _LIVE = ["off", "heat", "cool", "heat_cool", "auto", "dry", "fan_only", "unavailable", "unknown"]

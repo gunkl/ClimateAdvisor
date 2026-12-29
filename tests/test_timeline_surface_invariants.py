@@ -11,7 +11,7 @@ about it,
 and the answers must agree. Property-style: day type x fan mode x occupancy x time of day x readings x window effect are
 generated (hypothesis) and the same invariants are asserted for each.
 
-The coordinator's ``_compute_next_action`` / ``_compute_next_automation_action`` call exactly ``window_card_text`` /
+The status part's ``next_action`` / ``next_automation_action`` call exactly ``window_card_text`` /
 ``next_automation_candidates`` with the live readings (see ``tests/test_timeline_surfaces_coordinator.py`` for the real
 coordinator calls on the Tier A scenarios); asserting on those pure functions here is asserting on the surface rules.
 """

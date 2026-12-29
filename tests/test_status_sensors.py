@@ -1,8 +1,8 @@
 """Tests for status pane improvements (Issue #18b / #23).
 
 Tests for:
-- _compute_automation_status logic
-- _compute_next_automation_action logic
+- StatusLive.automation_status logic
+- StatusLive.next_automation_action logic
 - ClimateAdvisorNextActionSensor name rename
 """
 
@@ -73,7 +73,7 @@ def _make_automation_engine(
 ) -> MagicMock:
     """Create a mock AutomationEngine with given state flags.
 
-    Also defaults the newer gates _compute_automation_status() checks
+    Also defaults the newer gates StatusLive.automation_status() checks
     (override-confirm pending, stuck-grace detection, resumed-from-pause) to
     inactive so callers exercising the original 4-flag surface see the same
     "active"/"disabled"/"paused"/"grace period" outcomes as before.
@@ -88,14 +88,14 @@ def _make_automation_engine(
     ae._override_confirm_pending = False
     ae._grace_end_time = grace_end_time
     ae._grace_duration_seconds = grace_duration_seconds
-    # Issue #625: _last_action_reason must no longer influence _compute_automation_status()'s
+    # Issue #625: _last_action_reason must no longer influence StatusLive.automation_status()'s
     # grace text — set it to a value that would fail a test if it leaked through, so any
     # regression that starts reading it again is caught immediately.
     ae._last_action_reason = last_action_reason or "REGRESSION: _last_action_reason leaked onto Status"
     ae._resumed_from_pause = False
     ae._is_within_planned_window_period = MagicMock(return_value=False)
     # Issue #860: an unset MagicMock attribute is truthy (never None), which would make
-    # _compute_automation_status()'s `_fan_remote_timer_hours is not None` check always
+    # StatusLive.automation_status()'s `_fan_remote_timer_hours is not None` check always
     # True and silently suppress every grace-duration clause. Explicit default of None
     # preserves byte-for-byte existing behavior; callers testing the Issue #860 fix pass
     # a real float.
@@ -116,14 +116,13 @@ def _make_real_coordinator(
     Uses object.__new__() + types.MethodType() (the established coordinator
     partial-instantiation pattern — see test_daily_record_accuracy.py) rather than
     replicating the method bodies, so these tests exercise the real
-    ClimateAdvisorCoordinator._compute_automation_status/_compute_next_automation_action.
+    StatusLive.automation_status/next_automation_action.
 
     tou_active_cost_resolution/current_classification (Phase 3d): threaded through so
-    tests can exercise _compute_automation_status()'s new "TOU high-cost window active"
+    tests can exercise StatusLive.automation_status()'s new "TOU high-cost window active"
     branch, which reads self.tou._active_period and
     self._current_classification.hvac_mode.
     """
-    import types
 
     from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 
@@ -143,10 +142,6 @@ def _make_real_coordinator(
     coord.tou._phase = tou_phase_resolution
     coord.tou._active_period = tou_active_cost_resolution
     coord.config = {}
-    coord._compute_automation_status = types.MethodType(ClimateAdvisorCoordinator._compute_automation_status, coord)
-    coord._compute_next_automation_action = types.MethodType(
-        ClimateAdvisorCoordinator._compute_next_automation_action, coord
-    )
     return coord
 
 
@@ -159,10 +154,10 @@ def _compute_automation_status(
     current_classification=None,
     occupancy_mode: str = "home",
 ) -> str:
-    """Call the real ClimateAdvisorCoordinator._compute_automation_status().
+    """Call the real StatusLive.automation_status().
 
     now_dt: when given, patches dt_util.now/parse_datetime/as_local so
-    _format_grace_remaining() (called internally for the grace-active branch) resolves
+    StatusLive._grace_remaining() (called internally for the grace-active branch) resolves
     against a fixed, real datetime instead of the default MagicMock stubs.
     """
     from custom_components.climate_advisor import coordinator as _coord_mod
@@ -176,24 +171,22 @@ def _compute_automation_status(
         current_classification=current_classification,
     )
     if now_dt is None:
-        return coord._compute_automation_status()
+        return coord.status.automation_status()
     with (
         patch.object(_coord_mod.dt_util, "now", return_value=now_dt),
         patch.object(_coord_mod.dt_util, "as_local", side_effect=lambda x: x),
         patch.object(_coord_mod.dt_util, "parse_datetime", side_effect=lambda s: datetime.fromisoformat(s)),
     ):
-        return coord._compute_automation_status()
+        return coord.status.automation_status()
 
 
 def _format_grace_remaining(grace_end_time: str | None, grace_duration_seconds, now_dt: datetime) -> str:
-    """Call the real ClimateAdvisorCoordinator._format_grace_remaining() directly."""
-    import types
+    """Call the real StatusLive._grace_remaining() directly."""
 
     from custom_components.climate_advisor import coordinator as _coord_mod
     from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 
     coord = object.__new__(ClimateAdvisorCoordinator)
-    coord._format_grace_remaining = types.MethodType(ClimateAdvisorCoordinator._format_grace_remaining, coord)
     ae = MagicMock()
     ae._grace_end_time = grace_end_time
     ae._grace_duration_seconds = grace_duration_seconds
@@ -202,7 +195,7 @@ def _format_grace_remaining(grace_end_time: str | None, grace_duration_seconds, 
         patch.object(_coord_mod.dt_util, "as_local", side_effect=lambda x: x),
         patch.object(_coord_mod.dt_util, "parse_datetime", side_effect=lambda s: datetime.fromisoformat(s)),
     ):
-        return coord._format_grace_remaining(ae)
+        return coord.status._grace_remaining(ae)
 
 
 def _compute_next_automation_action(
@@ -214,7 +207,7 @@ def _compute_next_automation_action(
     pre_cool_trigger_dt=None,
     pre_cool_target=None,
 ) -> tuple[str, str]:
-    """Call the real ClimateAdvisorCoordinator._compute_next_automation_action().
+    """Call the real StatusLive.next_automation_action().
 
     now_time (a plain time-of-day) is combined with a fixed date and patched in
     as dt_util.now()/as_local() — the real method now works in full datetimes
@@ -223,7 +216,7 @@ def _compute_next_automation_action(
     tou_phase_resolution (Phase 3e test-harness prerequisite): threaded through the
     same way the Status-card wrapper (_compute_automation_status above) already does
     — this wrapper previously did not, which would have silently no-op'd any TOU
-    candidate test against _compute_next_automation_action().
+    candidate test against StatusLive.next_automation_action().
 
     pre_cool_trigger_dt/pre_cool_target: overrides for the tie-break test against the
     existing pre-cool-ceiling candidate (_make_real_coordinator always defaults these
@@ -246,16 +239,16 @@ def _compute_next_automation_action(
         patch.object(_coord_mod.dt_util, "now", return_value=now_dt),
         patch.object(_coord_mod.dt_util, "as_local", side_effect=lambda x: x),
     ):
-        return coord._compute_next_automation_action(c)
+        return coord.status.next_automation_action(c)
 
 
 # ---------------------------------------------------------------------------
-# Tests: _compute_automation_status
+# Tests: StatusLive.automation_status
 # ---------------------------------------------------------------------------
 
 
 class TestComputeAutomationStatus:
-    """Tests for _compute_automation_status logic."""
+    """Tests for StatusLive.automation_status logic."""
 
     def test_automation_status_active(self):
         """No pause, no grace → 'active'."""
@@ -298,7 +291,7 @@ class TestComputeAutomationStatus:
     def test_automation_status_paused_away_wording(self):
         """paused_by_door=True + occupancy=away -> reworded 'resumes after windows
         close' text (Issue #860 — the prior 'setback deferred: windows open' jargon
-        is gone). Calls the real _compute_automation_status(), unlike the mirrored
+        is gone). Calls the real StatusLive.automation_status(), unlike the mirrored
         literal in test_door_window.py's TestAutomationStatusPausedWithOccupancy."""
         ae = _make_automation_engine(is_paused_by_door=True)
         result = _compute_automation_status(True, ae, occupancy_mode=OCCUPANCY_AWAY)
@@ -511,7 +504,7 @@ class TestTouActiveWindowStatus:
 
 
 class TestGraceStatusNoLongerLeaksLastActionReason:
-    """_compute_automation_status()'s grace branch must never surface
+    """StatusLive.automation_status()'s grace branch must never surface
     _last_action_reason — that duplicated the Fan (WHF) card for fan-triggered grace
     periods and was blank/stale for manual thermostat overrides (Issue #625)."""
 
@@ -588,7 +581,7 @@ class TestGraceStatusNoLongerLeaksLastActionReason:
 
 
 class TestGraceStatusOmitsDurationWhenFanTimerActive:
-    """_compute_automation_status()'s grace branch omits its own duration/end-time
+    """StatusLive.automation_status()'s grace branch omits its own duration/end-time
     clause whenever the Fan (WHF)/(HVAC) card already owns that information via an
     active RF remote timer (Issue #860).
 
@@ -679,7 +672,7 @@ class TestGraceStatusOmitsDurationWhenFanTimerActive:
 
 
 class TestFormatGraceRemaining:
-    """Unit tests for _format_grace_remaining()'s duration+end-time formatting (Issue #625)."""
+    """Unit tests for StatusLive._grace_remaining()'s duration+end-time formatting (Issue #625)."""
 
     NOW = datetime(2026, 8, 11, 19, 39)  # 7:39 PM
 
@@ -718,12 +711,12 @@ class TestFormatGraceRemaining:
 
 
 # ---------------------------------------------------------------------------
-# Tests: _compute_next_automation_action
+# Tests: StatusLive.next_automation_action
 # ---------------------------------------------------------------------------
 
 
 class TestComputeNextAutomationAction:
-    """Tests for _compute_next_automation_action logic."""
+    """Tests for StatusLive.next_automation_action logic."""
 
     def test_no_classification_returns_waiting(self):
         """When classification is None → 'Waiting for classification...'"""
@@ -735,7 +728,7 @@ class TestComputeNextAutomationAction:
     def test_paused_by_door_still_shows_real_next_step(self):
         """When paused_by_door → still shows the real next scheduled step, not mechanism text (Issue #527).
 
-        The Status card is the only place "paused" belongs (_compute_automation_status()).
+        The Status card is the only place "paused" belongs (StatusLive.automation_status()).
         Next Automation answers "what's the plan," which holds regardless of the pause —
         it's simply deferred until the pause clears.
         """
@@ -780,7 +773,7 @@ class TestComputeNextAutomationAction:
         assert "cool setback" in action
         # The real method reads CONF_SLEEP_COOL directly (not a comfort_cool+delta
         # formula) — matches select_comfort_band(in_sleep_window=True), see
-        # coordinator.py's _compute_next_automation_action() comment.
+        # StatusLive.next_automation_action() comment.
         assert "72°F" in action
 
     def test_before_bedtime_heat_day_returns_heat_setback(self):
@@ -886,7 +879,7 @@ def _compute_next_automation_action_with_forecast(
     Issue #817: production now derives the WARM/MILD-day forecast events
     (window_advice.plan) once per cycle via compute_plan(),
     called right after self._last_predicted_indoor is (re)built — not on demand
-    inside _compute_next_automation_action() itself anymore. Calling the real
+    inside StatusLive.next_automation_action() itself anymore. Calling the real
     method here (rather than hand-building a nat_vent_plan dict) keeps this test
     exercising actual production code, per this project's no-mirror-tests rule.
     """
@@ -919,12 +912,12 @@ def _compute_next_automation_action_with_forecast(
         patch.object(_coord_mod.dt_util, "as_local", side_effect=lambda x: x),
     ):
         coord.window_advice.compute_plan()
-        return coord._compute_next_automation_action(c)
+        return coord.status.next_automation_action(c)
 
 
 class TestTouNextAutomationCandidate:
     """Phase 3e: an upcoming TOU precondition_start must appear as a
-    _compute_next_automation_action() candidate — previously entirely absent
+    StatusLive.next_automation_action() candidate — previously entirely absent
     (confirmed zero references via grep, per the plan's investigation)."""
 
     def _resolution(self, *, mode="cool", target=68.0, precondition_start=None, schedule_start=None):
@@ -1018,8 +1011,8 @@ class TestTouNextAutomationCandidate:
 
 
 class TestNextActionNeverShowsTou:
-    """Regression: 'Next User Action' (_compute_next_action(), a DIFFERENT function
-    from _compute_next_automation_action() tested above) must never surface TOU state
+    """Regression: 'Next User Action' (StatusLive.next_action(), a DIFFERENT function
+    from StatusLive.next_automation_action() tested above) must never surface TOU state
     — CLAUDE.md's Issue #527 boundary excludes automation-mechanism state from this
     card entirely. TOU pre-conditioning is mechanism state (an autonomous setpoint
     action), not something requiring occupant action, so it belongs on Status and
@@ -1027,15 +1020,12 @@ class TestNextActionNeverShowsTou:
     """
 
     def test_next_action_ignores_tou_phase_resolution_entirely(self):
-        import types
 
-        from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
         from custom_components.climate_advisor.scheduler import TOUPhase, TOUPhaseResolution
 
         c = _make_classification(hvac_mode="cool")
         ae = _make_automation_engine()
         coord = _make_real_coordinator(True, ae)
-        coord._compute_next_action = types.MethodType(ClimateAdvisorCoordinator._compute_next_action, coord)
         coord.tou._phase = TOUPhaseResolution(
             phase=TOUPhase.PRECONDITIONING,
             target=68.0,
@@ -1044,8 +1034,8 @@ class TestNextActionNeverShowsTou:
             schedule_start=datetime(2026, 7, 10, 16, 0),
             precondition_start=datetime(2026, 7, 10, 13, 0),
         )
-        result = coord._compute_next_action(c)
-        # _compute_next_action() has no TOU-reading code path at all — this asserts the
+        result = coord.status.next_action(c)
+        # StatusLive.next_action() has no TOU-reading code path at all — this asserts the
         # absence of any TOU-related wording, proving the boundary holds even when a
         # PRECONDITIONING resolution is present on the coordinator.
         assert "TOU" not in result
@@ -1053,7 +1043,7 @@ class TestNextActionNeverShowsTou:
 
 
 class TestHotDayNextActionWindowPairOrdering:
-    """Issue #878: _compute_next_action()'s HOT branch (coordinator.py ~8176) had the
+    """Issue #878: StatusLive.next_action()'s HOT branch had the
     identical unguarded-pairing shape as the briefing incident #878 fixed — close and
     open times were each resolved via an independent resolve_with_fallback() call,
     with nothing checking the pair against each other. Not yet observed live in THIS
@@ -1066,11 +1056,9 @@ class TestHotDayNextActionWindowPairOrdering:
     """
 
     def test_late_dynamic_close_does_not_fabricate_earlier_static_open_time(self):
-        import types
         from unittest.mock import patch
 
         from custom_components.climate_advisor import coordinator as _coord_mod
-        from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 
         c = _make_classification(
             day_type="hot",
@@ -1085,7 +1073,6 @@ class TestHotDayNextActionWindowPairOrdering:
         ae._economizer_active = False
         ae.economizer_session_active = False  # Issue #1705: the one read accessor
         coord = _make_real_coordinator(True, ae)
-        coord._compute_next_action = types.MethodType(ClimateAdvisorCoordinator._compute_next_action, coord)
         coord.config = {"comfort_cool": 75.0, "temp_unit": "fahrenheit"}
         # Same incident shape as the briefing fix: dynamic close resolves to 18:00,
         # no dynamic reopen crossing exists past it.
@@ -1100,7 +1087,7 @@ class TestHotDayNextActionWindowPairOrdering:
             patch.object(_coord_mod.dt_util, "now", return_value=now_dt),
             patch.object(_coord_mod.dt_util, "as_local", side_effect=lambda x: x),
         ):
-            result = coord._compute_next_action(c, ae=ae)
+            result = coord.status.next_action(c, ae=ae)
         assert "5:00 PM" not in result
         assert "from 5" not in result.lower()
         assert result == "Keep windows and blinds closed."
@@ -1113,11 +1100,9 @@ class TestHotDayNextActionWindowPairOrdering:
         fine to keep open until that time, when outdoor actually rose past indoor
         hours earlier (the real, unrecoverable morning crossing). Must show "Keep
         windows and blinds closed." instead of "Open windows... until HH:MM"."""
-        import types
         from unittest.mock import patch
 
         from custom_components.climate_advisor import coordinator as _coord_mod
-        from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 
         c = _make_classification(
             day_type="hot",
@@ -1132,7 +1117,6 @@ class TestHotDayNextActionWindowPairOrdering:
         ae._economizer_active = False
         ae.economizer_session_active = False  # Issue #1705: the one read accessor
         coord = _make_real_coordinator(True, ae)
-        coord._compute_next_action = types.MethodType(ClimateAdvisorCoordinator._compute_next_action, coord)
         coord.config = {"comfort_cool": 75.0, "temp_unit": "fahrenheit"}
         coord.window_advice._plan = {
             "nat_vent_cutoff": datetime(2026, 7, 10, 19, 0),
@@ -1146,7 +1130,7 @@ class TestHotDayNextActionWindowPairOrdering:
             patch.object(_coord_mod.dt_util, "now", return_value=now_dt),
             patch.object(_coord_mod.dt_util, "as_local", side_effect=lambda x: x),
         ):
-            result = coord._compute_next_action(c, ae=ae)
+            result = coord.status.next_action(c, ae=ae)
         assert "until" not in result.lower()
         assert "7:00 PM" not in result
         assert result == "Keep windows and blinds closed."
@@ -1156,11 +1140,9 @@ class TestHotDayNextActionWindowPairOrdering:
         threshold was the CLOSE-side comfort_cool+delta constant, reused verbatim
         even though it was never the value actually gating reopening. Must render
         mechanism wording ("cools back below indoor") instead."""
-        import types
         from unittest.mock import patch
 
         from custom_components.climate_advisor import coordinator as _coord_mod
-        from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 
         c = _make_classification(
             day_type="hot",
@@ -1175,7 +1157,6 @@ class TestHotDayNextActionWindowPairOrdering:
         ae._economizer_active = False
         ae.economizer_session_active = False  # Issue #1705: the one read accessor
         coord = _make_real_coordinator(True, ae)
-        coord._compute_next_action = types.MethodType(ClimateAdvisorCoordinator._compute_next_action, coord)
         coord.config = {"comfort_cool": 75.0, "temp_unit": "fahrenheit"}
         coord.window_advice._plan = {
             "nat_vent_cutoff": None,
@@ -1187,7 +1168,7 @@ class TestHotDayNextActionWindowPairOrdering:
             patch.object(_coord_mod.dt_util, "now", return_value=now_dt),
             patch.object(_coord_mod.dt_util, "as_local", side_effect=lambda x: x),
         ):
-            result = coord._compute_next_action(c, ae=ae)
+            result = coord.status.next_action(c, ae=ae)
         assert "78" not in result
         assert "cools back below indoor" in result
 
@@ -1540,7 +1521,7 @@ class TestWarmDayForecastEventCandidates:
             patch.object(_coord_mod.dt_util, "now", return_value=now_dt),
             patch.object(_coord_mod.dt_util, "as_local", side_effect=lambda x: x),
         ):
-            action, _t = coord._compute_next_automation_action(c)
+            action, _t = coord.status.next_automation_action(c)
         assert "Reopen windows" not in action
         assert "window" not in action.lower()
 

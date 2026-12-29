@@ -67,7 +67,7 @@ async def test_the_empty_house_is_ready_and_goes_back(make_house, units):
     assert round(house.thermostat.setpoint_f) == 61
     await house.advance(minutes=120)
     assert coord.arrival.preparing and round(house.thermostat.setpoint_f) == 68
-    assert coord._compute_automation_status().code == "arrival"
+    assert coord.status.automation_status().code == "arrival"
     await house.advance(minutes=55)
     assert round(house.thermostat.setpoint_f) == 68  # inside the 15 minutes after the window
     await house.advance(minutes=20)

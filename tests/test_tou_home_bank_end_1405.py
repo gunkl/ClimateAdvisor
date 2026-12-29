@@ -94,7 +94,7 @@ def _fire_coord(*, holds: bool, occupancy: str = OCCUPANCY_HOME, coalescing: boo
     coord.tou.resolve = MagicMock(side_effect=resolve)
     coord.control_predicted_indoor = MagicMock(return_value=[])
     coord._get_indoor_temp = MagicMock(return_value=68.5)
-    coord._push_tou_bank_card_status = MagicMock()
+    coord.status.refresh_plan_cards = MagicMock()
     return coord
 
 
@@ -105,7 +105,7 @@ class TestFire:
         coord.tou.resolve.assert_called_once()
         call = coord.automation_engine.apply_classification.await_args
         assert call.kwargs["tou_bank_owns_setpoint"] is False  # the bank is over: the band is written
-        coord._push_tou_bank_card_status.assert_called_once()
+        coord.status.refresh_plan_cards.assert_called_once()
 
     def test_a_deferred_or_replaced_bank_is_left_alone(self) -> None:
         coord = _fire_coord(holds=False)

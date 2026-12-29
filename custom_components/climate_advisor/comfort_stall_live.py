@@ -53,7 +53,7 @@ class ComfortStallHost(ZoneHost):
 
     def mode_not_obeyed(self) -> bool:
         """The thermostat does not follow the mode Climate Advisor asked for."""
-        return any(i["issue"] == "mode_not_obeyed" for i in self._c._compute_hvac_control_issues())
+        return any(i["issue"] == "mode_not_obeyed" for i in self._c.status.hvac_control_issues())
 
 
 class ComfortStallLive(ZonePart):

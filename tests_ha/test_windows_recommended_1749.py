@@ -86,7 +86,7 @@ def _assert_sensor_agrees(house: Any, *, label: str, seen: dict[str, Any]) -> No
 
     # --- the Next Action card ---------------------------------------------------------------------------------
     windows_open = c._any_sensor_open()
-    card = c._compute_next_action(
+    card = c.status.next_action(
         c._current_classification,
         indoor_temp=c._get_indoor_temp(),
         outdoor_temp=getattr(c, "_last_outdoor_temp", None),

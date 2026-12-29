@@ -258,11 +258,11 @@ def _make_update_data_coord(
 
     coord._indoor_temp_history = []
     coord._outdoor_temp_history = []
-    coord._compute_next_automation_action = MagicMock(return_value=("No action", ""))
-    coord._compute_next_action = MagicMock(return_value="No action")
-    coord._compute_automation_status = MagicMock(return_value="active")
+    coord.status.next_automation_action = MagicMock(return_value=("No action", ""))
+    coord.status.next_action = MagicMock(return_value="No action")
+    coord.status.automation_status = MagicMock(return_value="active")
     coord.fan.status = MagicMock(return_value="off")
-    coord._compute_contact_status = MagicMock(return_value="closed")
+    coord.status.contact_status = MagicMock(return_value="closed")
     coord._any_sensor_open = MagicMock(return_value=False)
     coord.briefing._full = ""
     coord.briefing._short = ""

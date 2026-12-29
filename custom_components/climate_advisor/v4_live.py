@@ -142,7 +142,7 @@ class ForecastHost(ZoneHost):
 
     def later_day_plans(self, now: datetime) -> list[dict[str, Any] | None]:
         """The plan of each day after tomorrow."""
-        return self._c._later_day_plans(now)
+        return self._c.timeline.later_days(now)
 
 
 class V4Host(ForecastHost):

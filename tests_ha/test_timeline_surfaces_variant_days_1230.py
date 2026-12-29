@@ -65,7 +65,7 @@ def _assert_surfaces_agree(house, *, day_label: str, seen: dict) -> None:
     windows_open = c._any_sensor_open()
 
     # --- Next Action: the timeline's window step, never a window the plan does not hold --------------------------
-    card = c._compute_next_action(
+    card = c.status.next_action(
         cls,
         indoor_temp=c._get_indoor_temp(),
         outdoor_temp=getattr(c, "_last_outdoor_temp", None),
@@ -91,7 +91,7 @@ def _assert_surfaces_agree(house, *, day_label: str, seen: dict) -> None:
     for s in tl.steps:
         if s.kind.value == "precool_start":  # Issue #1970: the sentence says the step's own local time, not UTC's
             assert f"{_clock(s.ts)}: " in s.text, (s.ts, s.text)
-    action, at = c._compute_next_automation_action(cls)
+    action, at = c.status.next_automation_action(cls)
     want_action, want_at, _used = next_automation(tl, now, c.config.get("temp_unit", "fahrenheit"))
     if action not in ("Startup coalescing", "Waiting for classification..."):
         assert (action, at) == (want_action, want_at), f"{day_label} {now:%H:%M}: next automation {action!r} @ {at}"

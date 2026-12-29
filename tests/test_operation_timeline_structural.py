@@ -159,6 +159,10 @@ def _method(name: str) -> ast.FunctionDef | ast.AsyncFunctionDef:
 # nothing.
 _NIGHT_PLAN_OWNER_CALLS = {("v4_live.py", ""), ("v4_live.py", "timeline"), ("v4_live.py", "_run_night_replay")}
 
+# Parts that ask the timeline for one thing each: the Status part reads the plan for the two cards that show its next
+# step; v4 reads only which classification each later day gets, never the plan (the plan reads v4's line).
+_ONE_READ = {("status_live.py", "plan"), ("v4_live.py", "later_day_plans")}
+
 
 def _part_method(name: str) -> ast.FunctionDef | ast.AsyncFunctionDef:
     part = next(
@@ -175,12 +179,26 @@ def test_no_other_module_mentions_the_timeline() -> None:
         if path.name in _READERS:
             continue
         for node, name, where in _references(_tree(path)):
-            if (path.name, where[-1] if where else "") in _NIGHT_PLAN_OWNER_CALLS:
+            if (path.name, where[-1] if where else "") in _NIGHT_PLAN_OWNER_CALLS | _ONE_READ:
                 continue
             offenders.append(f"{path.name}:{getattr(node, 'lineno', '?')} {name} in {'.'.join(where) or '<module>'}")
     assert offenders == [], "a module outside the timeline's readers references the operation timeline:\n" + "\n".join(
         offenders
     )
+
+
+def test_the_status_part_reads_the_plan_only_for_the_next_steps() -> None:
+    part = next(
+        n for n in ast.walk(_tree(_PKG / "status_live.py")) if isinstance(n, ast.ClassDef) and n.name == "StatusLive"
+    )
+    readers = {
+        fn.name
+        for fn in part.body
+        if isinstance(fn, ast.FunctionDef)
+        for n in ast.walk(fn)
+        if isinstance(n, ast.Attribute) and ast.unparse(n) == "self.host.plan"
+    }
+    assert readers == {"next_action", "next_automation_action"}
 
 
 def test_the_timeline_modules_import_only_pure_rule_modules() -> None:
@@ -212,8 +230,6 @@ def test_briefing_and_api_reach_the_timeline_only_through_the_surface_module_or_
 
 
 _SURFACE_READERS = {
-    "_compute_next_action",
-    "_compute_next_automation_action",
     "tomorrow_plan",
     "windows_recommendation",  # Issue #1749: the Windows recommended sensor
     "analysis_today_live",  # the Analysis tab's Today row

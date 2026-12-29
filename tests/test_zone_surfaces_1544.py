@@ -24,6 +24,7 @@ from custom_components.climate_advisor import operation_timeline as ot
 from custom_components.climate_advisor import zone_capability as zc
 from custom_components.climate_advisor.briefing import generate_briefing
 from custom_components.climate_advisor.classifier import DayClassification
+from custom_components.climate_advisor.status_live import StatusLive
 from tests.timeline_fixtures import make_snapshot
 from tools.sim_harness.build_engine import build_headless_engine
 
@@ -369,12 +370,12 @@ class TestCoordinatorSurfaces:
 
         coord = _coord(COOL_LOCKED)
         coord._pre_cool_status = CodedText("scheduled", None, text="Pre-cool scheduled")
-        assert coord._shown_pre_cool_status() is None
+        assert coord.status.pre_cool_status() is None
         coord._pre_cool_status = CodedText("active", None, text="pre-cool active")
-        assert coord._shown_pre_cool_status() is not None  # what already happened stays
+        assert coord.status.pre_cool_status() is not None  # what already happened stays
         coord = _coord(zc.FULL_SERVICE)
         coord._pre_cool_status = CodedText("scheduled", None, text="Pre-cool scheduled")
-        assert coord._shown_pre_cool_status() is not None
+        assert coord.status.pre_cool_status() is not None
 
     def test_unserved_edge_is_tolerated_for_incidents_and_score(self):
         coord = _coord(HEAT_ONLY)
@@ -425,8 +426,6 @@ class TestCoordinatorSurfaces:
         """No heater to enable in a cool-only zone: closing up keeps the warmth (mirror of "help the heater")."""
         from unittest.mock import patch
 
-        from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
-
         c = _c(day_type, 40.0 if day_type == "cold" else 66.0, 30.0 if day_type == "cold" else 50.0)
         texts = {}
         for name, service in (("cool_only", COOL_ONLY), ("both", zc.FULL_SERVICE)):
@@ -444,8 +443,8 @@ class TestCoordinatorSurfaces:
             with patch(
                 "custom_components.climate_advisor.coordinator.dt_util.now", return_value=datetime(2026, 1, 5, 9)
             ):
-                texts[name] = ClimateAdvisorCoordinator._compute_next_action(
-                    coord, c, indoor_temp=62.0, outdoor_temp=35.0, windows_physically_open=True, ae=None
+                texts[name] = StatusLive(coord).next_action(
+                    c, indoor_temp=62.0, outdoor_temp=35.0, windows_physically_open=True, ae=None
                 )
         assert "heater" not in str(texts["cool_only"]) and "warmth" in str(texts["cool_only"])
         assert "heater" in str(texts["both"])
@@ -695,7 +694,7 @@ class TestHeadlessCoordinator:
                 schedule_start=NOW + timedelta(hours=1),
             )
             coord.current_hold = lambda *_a, **_k: None  # the short fallback wording names the bank's family
-            text = str(coord._compute_automation_status())
+            text = str(coord.status.automation_status())
         assert "pre-cool" not in text.lower(), text
 
     def test_degraded_next_automation_names_no_cooling(self):
@@ -706,7 +705,7 @@ class TestHeadlessCoordinator:
             coord.timeline.shown = lambda **_kw: None
             coord._pre_cool_trigger_dt = NOW + timedelta(hours=3)
             coord._pre_cool_target = 66.0
-            action, _when = coord._compute_next_automation_action(c)
+            action, _when = coord.status.next_automation_action(c)
         assert "cool" not in str(action).lower(), action
 
 

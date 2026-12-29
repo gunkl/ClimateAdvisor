@@ -1286,7 +1286,7 @@ class FanLive(ZonePart):
         status while a toggle is still deferred by the Issue #641 cooldown — Status Card
         Ontology rule: extend the existing card's value string, don't add a new one.
         Returns "" once the cooldown has elapsed; never raises on a mocked/partial engine
-        (isinstance guard, matching _format_grace_remaining()'s existing defensive pattern
+        (isinstance guard, matching StatusLive._grace_remaining()'s existing defensive pattern
         for the same reason).
 
         Issue #649: reworded from the original "(rate-limited Xs ago)", which didn't say

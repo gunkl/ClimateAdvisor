@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.15] — 2026-12-29
+
+### Changed
+- **#2122: Status, For you and the next automation step have a place of their own in the code.** Nothing changes in how they work.
+
 ## [1.1.14] — 2026-12-29
 
 ### Changed

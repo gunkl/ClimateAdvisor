@@ -572,10 +572,10 @@ def test_the_activity_rows_say_off_then_restarted_and_why():
 def test_the_status_code_drives_for_you():
     coord, hass, scheduler = _one(away_strategy_main=RESTART)
     _occupancy(coord, scheduler, "vacation")
-    code, msg = coord._away_exception_action()
+    code, msg = coord.status._away_exception_action()
     assert code == "away_restart_off" and i18n.render_en(msg).startswith("Nothing needs you: off while nobody is home")
     _read(coord, hass, scheduler, 59.0, state="off")
-    assert coord._away_exception_action()[0] == "away_restart_on"
+    assert coord.status._away_exception_action()[0] == "away_restart_on"
 
 
 def test_the_assistant_context_explains_the_choice():

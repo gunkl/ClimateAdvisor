@@ -167,7 +167,7 @@ def test_the_coordinator_hands_the_plan_every_later_day_and_the_outlook_forecast
         snap = coord.timeline._snapshot(_mild_day())
     dates = [d["date"] for d in snap.plan_days]
     assert dates == [now.date() + timedelta(days=k) for k in range(7)]  # today, tomorrow, then today + 2..6
-    later = coord._later_day_plans(now)
+    later = coord.timeline.later_days(now)
     assert list(snap.plan_days[2:]) == later
     assert snap.hourly_until is not None and max(t for t, _v in snap.hourly) > snap.hourly_until + timedelta(hours=24)
     assert timeline_end(snap) > now + timedelta(hours=TIMELINE_HORIZON_HOURS)

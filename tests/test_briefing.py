@@ -755,7 +755,7 @@ class TestLeavingHomeSectionAutomationOverrideGuard:
     "I've dropped to X..." regardless of whether automation is actually enabled,
     running, and not manually overridden or paused. Unlike the Mild/Warm overnight-
     heat sites (which need get_hvac_runtime_today()), this claim needs whatever
-    automation-enabled/override/pause signal _compute_automation_status() already
+    automation-enabled/override/pause signal status.automation_status() already
     reads (automation_engine enabled flag / _manual_override_active / pause state)
     -- if automation is disabled, overridden, or paused, the setback was never
     actually commanded, and asserting it was is the same false "I did X" defect

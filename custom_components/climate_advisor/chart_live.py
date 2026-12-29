@@ -1321,7 +1321,7 @@ class ChartLive(ZonePart):
             # functions (decide_nat_vent_gate/decide_nat_vent_exit/decide_ode_ceiling_guard)
             # must be fed the same unit system the zone's raw comfort_heat/comfort_cool/
             # sleep_heat/etc. are stored in (matching the existing convention already used by
-            # _compute_next_automation_action()'s own decide_nat_vent_gate() call, which reads
+            # status.next_automation_action()'s own decide_nat_vent_gate() call, which reads
             # the v3 path / _build_future_forecast_outdoor() directly, never a
             # display-unit-converted copy) — converting first and comparing against raw config
             # thresholds would silently corrupt every decision for a non-Fahrenheit-display

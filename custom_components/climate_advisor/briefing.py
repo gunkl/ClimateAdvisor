@@ -685,7 +685,7 @@ def generate_briefing_msg(
             only on a real forecast low, that outside air won't do much).
         automation_overridden: Issue #948 (Root Cause 1, third site) — whether
             automation is disabled, manually overridden, or paused (the same
-            signal ``_compute_automation_status()`` reads). Gates
+            signal ``StatusLive.automation_status()`` reads). Gates
             ``_leaving_home_section()``'s away+cool/away+heat "I've applied
             setback..."/"I've dropped to X..." claims so they aren't asserted
             when the setback was never actually commanded. Default False for
@@ -1514,7 +1514,7 @@ def _warm_day_msg(
     Issue #847: the reason → phrase mapping now flows through the shared
     ``cutoff_reason_msg()`` helper (``nat_vent_plan.py``) instead of an inline branch, so this can never phrase
     ``nat_vent_cutoff_reason`` differently than the "Next Automation" status card (``coordinator.py``'s
-    ``_compute_next_automation_action()``), which calls the same helper. Also closes
+    ``StatusLive.next_automation_action()``), which calls the same helper. Also closes
     #430 (filed alongside #428/#535 and never fixed): before asserting a
     ``comfort_floor`` reason in text, a live outdoor-vs-indoor sanity check
     (``free_cooling_direction_ok()``, the same #428 guard) confirms the reason still
@@ -1846,7 +1846,7 @@ def _leaving_home_msg(
         temp_unit: Display unit — "fahrenheit" or "celsius".
         automation_overridden: Issue #948 (Root Cause 1, third site) — whether
             automation is disabled, manually overridden, or paused (the same
-            signal ``_compute_automation_status()`` already reads). The
+            signal ``StatusLive.automation_status()`` already reads). The
             away+cool/away+heat branches below used to unconditionally claim
             "I've applied setback temperatures..."/"I've dropped to X..." even
             though a disabled/overridden/paused automation never actually

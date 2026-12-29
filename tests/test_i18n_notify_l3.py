@@ -28,6 +28,7 @@ from custom_components.climate_advisor.entity_health import (
 )
 from custom_components.climate_advisor.invariant_watchdog import check_ac_whf_mutex
 from custom_components.climate_advisor.sensor_health_live import SensorHealthLive
+from custom_components.climate_advisor.status_live import StatusLive
 from custom_components.climate_advisor.whf_safety_decision import (
     WhfSafetyAction,
     WhfSafetyInputs,
@@ -495,7 +496,7 @@ class TestCoordinatorShells:
         state = MagicMock()
         state.state = "off"
         coord.hass.states.get = lambda _e: state
-        issues = mod.ClimateAdvisorCoordinator._compute_hvac_control_issues(coord)
+        issues = StatusLive(coord).hvac_control_issues()
         assert [i["issue"] for i in issues] == ["mode_not_obeyed"]
         assert issues[0]["detail"] == (
             "Thermostat is not following the requested mode: requested heat, reports 'off' for 12 min"

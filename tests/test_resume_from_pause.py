@@ -5,7 +5,7 @@ Covers:
 - resume_from_pause() restoring classified HVAC mode and starting grace
 - Grace period expiry re-checking sensors and re-pausing when still open
 - _resumed_from_pause flag lifecycle (set on resume, cleared on clear_manual_override)
-- _compute_automation_status() returning the correct status string variants
+- automation_status() returning the correct status string variants
 """
 
 from __future__ import annotations
@@ -927,7 +927,7 @@ class TestResumedFromPauseFlag:
 
 
 class TestStatusStringResumedFromPause:
-    """Verify _compute_automation_status() returns correct status strings.
+    """Verify automation_status() returns correct status strings.
 
     The method lives on the coordinator, so we replicate its logic inline
     rather than instantiating a full coordinator — the same approach used
@@ -943,7 +943,7 @@ class TestStatusStringResumedFromPause:
         last_resume_source: str | None = "manual",
         occupancy_mode: str = "home",
     ) -> str:
-        """Inline replication of ClimateAdvisorCoordinator._compute_automation_status()."""
+        """Inline replication of StatusLive.automation_status()."""
         if not automation_enabled:
             return "disabled"
         if is_paused_by_door:

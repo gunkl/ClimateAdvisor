@@ -88,7 +88,6 @@ from .automation import (
     fallback_edges_without_classification,
     hold_after_msg,
     hold_sentence_msg,
-    hvac_outcome_label,
     indoor_resolver_kwargs,
     linked_sentence_msg,
     pre_cool_sleep_window_config,
@@ -113,15 +112,13 @@ from .comfort_family_decision import (
     COMFORT_MIN_ARMING_MARGIN_F,
     ComfortFamilyInputs,
     ComfortFamilyOutcome,
-    _native_family,
     decide_comfort_family,
 )
 from .comfort_period_runtime import ComfortPeriodWatch
 from .comfort_periods import comfort_setting, early_edges, live_periods, saved_config
-from .comfort_stall_decision import StallReason, decide_comfort_stall, stall_margins
+from .comfort_stall_live import ComfortStallLive
 from .const import (
     _VENT_SPLIT_TYPES,
-    AC_WHF_OVERLAP_TOLERANCE_S,
     AI_SHARED_DATA_KEY,
     ATTR_AI_STATUS,
     ATTR_AUTOMATION_STATUS,
@@ -161,11 +158,6 @@ from .const import (
     BRIEFING_NAT_VENT_CUTOFF_DRIFT_THRESHOLD_MINUTES,
     BRIEFING_TODAY_HIGH_DRIFT_THRESHOLD_F,
     CHART_LOG_MAX_DAYS,
-    COMFORT_DEVIATION_FLOOR_F,
-    COMFORT_STALL_MARGIN_F,
-    COMFORT_STALL_REMINDER_SECONDS,
-    COMFORT_STALL_SUSTAIN_SECONDS,
-    COMFORT_SWING_TOLERANCE_MAX_F,
     COMPANION_CONSISTENCY_F,
     COMPANION_SENSOR_OFF,
     COMPANION_SENSOR_REFRESH_SECONDS,
@@ -449,14 +441,12 @@ from .humidity_sources import (
     resolve_humidity,
 )
 from .hvac_action import (
-    hvac_action_word,
     hvac_mode_word,
     is_hvac_action_active,
     is_hvac_compressor_active,
     is_session_running,
     thermostat_reports_running,
 )
-from .incident_payload import build_incident_payload
 from .indoor_temp import (
     CompanionSensors,
     IndoorTempReading,
@@ -465,15 +455,6 @@ from .indoor_temp import (
     main_sensor_remote,
     read_indoor_sensors_f,
     resolve_indoor_temp_with_provenance,
-)
-from .invariant_watchdog import (
-    LEVEL_ALERT,
-    PROMISES,
-    SCOPE_HOME,
-    PromiseConfig,
-    run_invariant_checks,
-    run_promise_checks,
-    run_promise_excused,
 )
 from .learning import (
     SHUTDOWN_KIND_HA_STOP,
@@ -526,21 +507,6 @@ from .override_confirm_split import ca_expected_mode
 from .peak_arrival import PeakArrival
 from .prediction_accuracy import RANGES as CHART_RANGE_DAYS
 from .prediction_accuracy import build_chart_v4, ca_swap_epochs, load_backtest
-from .promise_journal import (
-    PROMISE_STATS_WINDOW_DAYS,
-    PromiseJournal,
-    bump_promise_excused,
-    bump_promise_stats,
-    engine_comfort_target_f,
-    prune_promise_stats,
-    sanitize_promise_stats,
-)
-from .promise_journal import (
-    Command as _PromiseCommand,
-)
-from .promise_journal import (
-    Reading as _PromiseReading,
-)
 from .recal_notice import STATE_KEY as RECAL_NOTICE_STATE_KEY
 from .recal_notice import RecalNotice
 from .record_text import msg_text, split_msg_fields
@@ -583,19 +549,12 @@ from .state import StatePersistence
 from .status_text import CodedText, code_of, fan_status_text, msg_of, wire_of
 from .storage_paths import resolve_entry_scoped_path, split_shared_list_file
 from .swing import (
-    build_swing_audit_record,
-    coast_feed,
-    coast_thermostat_event,
-    evaluate_swing_cycle,
     measured_swing_f,
     pick_setpoint,
-    setpoint_or_mode_changed,
-    swing_tolerance,
-    thermostat_holds_direction,
-    whole_degree_resolution_f,
     within_band_step_recovery,
     within_thermostat_hysteresis,
 )
+from .swing_live import SwingLive
 from .temperature import (
     UNIT_SYMBOL,
     convert_delta,
@@ -624,7 +583,6 @@ from .thermostat_profile import (
     ThermostatProfile,
     ThermostatProfileStore,
     evidence_kind,
-    fan_command_starts_blower,
     live_fan_profile,
 )
 from .thermostat_recal import STARTED as RECAL_STARTED
@@ -654,13 +612,13 @@ from .ventilation_signal import (
     outdoor_air_ventilation_entity,
     ventilation_recommendation,
 )
+from .watch_live import WatchLive
 from .whf_safety_decision import (
     WHF_ACTIVE_HVAC_MODES,
     WHF_OWN_COMMAND_ECHO_S,
     WHF_SENSOR_UNKNOWN_GRACE_S,
     SensorReading,
     WhfSafetySnapshot,
-    house_is_sealed,
     sensor_reading,
 )
 from .whf_signal import WhfSignal, decide_whf_signal
@@ -1119,46 +1077,6 @@ _SENSOR_ROLE_KEYS: Final[dict[str, str]] = {
 }
 
 
-# Issue #1341: promise key -> the Debug tab's label (catalog key).
-_PROMISE_LABEL_KEYS: Final[dict[str, str]] = {
-    "settling_flip": "status.promise.settling_flip",
-    "ac_whf_mutex": "status.promise.ac_whf_mutex",
-    "observe_only_silence": "status.promise.observe_only_silence",
-    "override_respected": "status.promise.override_respected",
-    "no_blind_fan_start": "status.promise.no_blind_fan_start",
-    "blind_fan_continue": "status.promise.blind_fan_continue",
-    "mode_flip_rate": "status.promise.mode_flip_rate",
-    "comfort_kept": "status.promise.comfort_kept",
-    "whf_sealed": "status.promise.whf_sealed",
-    "heat_cool_settles": "status.promise.heat_cool_settles",
-}
-
-
-# The Analysis tab's list of misses (status payload ``promise_summary.misses``) is capped: the status is polled.
-PROMISE_SUMMARY_MAX_MISSES: Final[int] = 200
-
-
-def _promise_miss_rows(promise: str, entry: dict[str, Any]) -> list[dict[str, Any]]:
-    """Every miss of one promise's (pruned) stats entry, for the Analysis tab's list (display-safe: times, counts and
-    the ``notify.promise_*`` sentence only). A day with more misses than records is listed once, without a time."""
-    out: list[dict[str, Any]] = []
-    recorded: dict[str, int] = {}
-    for item in entry.get("misses") or []:
-        ts = item.get("ts") if isinstance(item, dict) else None
-        if not isinstance(ts, str):
-            continue
-        day = ts[:10]
-        with contextlib.suppress(ValueError, TypeError):
-            day = datetime.fromisoformat(ts).astimezone(dt_util.now().tzinfo).date().isoformat()
-        recorded[day] = recorded.get(day, 0) + 1
-        out.append({"promise": promise, "ts": ts, "date": day, "count": 1, "msg": item.get("msg")})
-    for day, count in (entry.get("days") or {}).items():
-        untimed = count - recorded.get(day, 0) if isinstance(count, int) else 0
-        if untimed > 0:
-            out.append({"promise": promise, "ts": None, "date": day, "count": untimed, "msg": None})
-    return out
-
-
 def _aware_tz(moment: datetime) -> tzinfo:
     """The tzinfo of a timezone-aware datetime (``dt_util.now()`` and ``astimezone()`` always give one).
 
@@ -1522,6 +1440,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         "fireplace",
         "cycles",
         "emitter",
+        "watch",
+        "comfort_stall",
+        "swing",
         "window_advice",
     )
     sources = PartSlot(HeatSourcesLive)  # Issues #1546 / #1983: two thermostats, and the backup takeover
@@ -1533,6 +1454,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     fireplace = PartSlot(FireplaceLive)  # Issue #1545
     cycles = PartSlot(CycleRecordingLive)  # Issues #1512 / #1516: heating and cooling runs, and the rates from them
     emitter = PartSlot(EmitterLive)  # Issues #1775 / #1956: radiators and underfloor heating
+    watch = PartSlot(WatchLive)  # Issues #749 / #1128: household promises, hard invariants and incidents
+    comfort_stall = PartSlot(ComfortStallLive)  # Issue #1048: off target for hours with nothing running
+    swing = PartSlot(SwingLive)  # Issues #1234 / #1233: the thermostat's swing and the overshoot after a run
     window_advice = PartSlot(WindowAdviceLive)  # Issues #817 / #1692 / #1876: when to open and close the windows
 
     # Issue #1545: a class-level default so a coordinator built without ``__init__`` (test stubs) reads "switch on,
@@ -1581,32 +1505,15 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             cfg.get(CONF_COOL_POWER_KW),
         )
 
-    # Issue #1048 change 9: comfort stall alert state. Class-level defaults (immutable or
-    # lazily created) so coordinators built via object.__new__ in tests still work. Not
-    # persisted -- a restart restarts the 3 h clock, matching confirmed_transition.py.
+    # Issue #1048 change 9: when the equipment last ran, for the comfort stall alert (``comfort_stall``). A class-level
+    # default so coordinators built via object.__new__ in tests still work. Not persisted.
     _equipment_last_active: dict[str, datetime] | None = None  # "heat"/"cool" -> last hvac_action seen
     # Issue #1443: the coordinator is the single owner of the facts the engine's decisions read (it passes them in at
     # each decision call, see engine_facts and engine_inputs.decide; no engine copy). Class-level defaults so
     # object.__new__ stubs work.
     _thermal_model: dict = {}  # learning.get_thermal_model()'s last answer; replaced, never mutated in place
-    # Issue #1234: swing sampling state (class-level defaults so object.__new__ test stubs work).
-    # Open heat/cool cycles awaiting their off-transition ("heat"/"cool" -> candidate dict); and when
-    # the thermostat's setpoint or HVAC mode last changed. Not persisted: setup stamps it instead (Issue #1256).
-    _swing_candidates: dict[str, dict] | None = None
-    _last_setpoint_change_ts: datetime | None = None
-    _swing_last_off_ts: dict[str, datetime] | None = None  # "heat"/"cool" -> last real off-edge (flap guard)
-    # Issue #1233: open coast windows ("heat"/"cool" -> {ts, off_indoor_f, extreme_f, setpoint_f, n_post, off_dt}):
-    # after an equipment stop we watch how far the room keeps going until the next on-edge, a setpoint/mode
-    # change or THERMAL_COAST_MAX_S. Not persisted (a restart drops the open window).
-    _coast_candidates: dict[str, dict] | None = None
-    _stall_direction: str | None = None
-    _stall_since: datetime | None = None
-    _stall_announced_direction: str | None = None
-    _stall_announced_at: datetime | None = None
-    _stall_last_push: datetime | None = None
     # Loop-computed once per cycle; read (never recomputed) by the executor-thread chart path.
     _occupancy_restore_held_cache: bool = False
-    _stall_status: dict[str, Any] | None = None  # the open hvac_control_issues entry, else None
     # Issue #1102: shut-down latch. Set once, first thing in async_shutdown(); a dead
     # instance (left reachable by a timer or listener after a reload) refuses to act.
     # Class-level default so coordinators built via object.__new__ in tests still work.
@@ -1878,12 +1785,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # the STATIC classification-time schedule.
         self._nat_vent_was_active: bool = False
 
-        # Issue #1128 (Step 3): household promises. The journal is in-memory only (a restart is a
-        # clean slate: no history -> no false alarm); promise_stats is persisted, capped, validated.
-        self._promise_journal: PromiseJournal = PromiseJournal()
-        self._promise_stats: dict[str, dict[str, Any]] = {}
-        self._promise_armed_logged: bool = False
-        self.automation_engine._command_observer = self._promise_observe_command
+        # Issue #1128 (Step 3): the household promises see every command the engine sends.
+        self.automation_engine._command_observer = self.watch.observe_command
 
         # Startup coalescing (Issue #321): suppress override detection for 5 min after restart
         self._startup_coalesce_active: bool = True
@@ -2692,7 +2595,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._occupancy_away_since = dt_util.now()
 
         # Issue #1256: startup counts as a setpoint change for swing sampling (before the listener exists).
-        self._stamp_setpoint_change_at_startup(dt_util.now())
+        self.swing.stamp_startup(dt_util.now())
         self.cycles.start_recording()  # Issue #1512: before the thermostat's listener exists
 
         # Listeners: thermostat state (for tracking manual overrides and runtime)
@@ -2788,7 +2691,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 # Issue #1233: a dedicated sensor ticks between thermostat events - those ticks are the
                 # post-off readings the coast window needs. Never raises (diagnostic only).
                 try:
-                    if self._coast_feed(dt_util.now()):
+                    if self.swing.feed_coast(dt_util.now()):
                         self._spawn(self._save_learning_state())
                 except Exception:  # noqa: BLE001
                     _LOGGER.warning("Coast tracking on indoor sensor change failed", exc_info=True)
@@ -3262,7 +3165,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1211 (O4): the planned window period can end with the clock; nothing else fires then.
         self._schedule_planned_window_exit_check()
         # Issue #1128: the household promises' heartbeat (a 45 minute rule cannot ride a 30 minute poll).
-        self._tick_household_promises()
+        self.watch.tick()
         # Issue #1033: health monitoring must never abort thermal sampling.
         try:
             self._refresh_indoor_sensor_health()
@@ -3586,12 +3489,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # restart is still the answer to "why did the dashboard freeze last night",
         # and that question doesn't respect the day boundary the rest of this
         # function gates on.
-        # Issue #1128: per-promise counters live across days (the "two quiet weeks" evidence).
-        # Issue #1490: only the last 30 days are kept; pre-#1490 lifetime totals are discarded here.
-        with _restored_part("promise counters"):
-            self._promise_stats = sanitize_promise_stats(
-                state.get("promise_stats"), {p.key for p in PROMISES}, dt_util.now()
-            )
         # Issue #1181: restored regardless of date, like the health fields below -- a sensor that has been
         # dark since yesterday still holds whatever it last read.
         with _restored_part("sensor readings"):
@@ -4055,8 +3952,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self._last_solar_phase_fit_date.isoformat() if self._last_solar_phase_fit_date else None
             ),
             "event_log": list(self._event_log),
-            # Issue #1128: capped (<= number of promises) and type-validated again on load.
-            "promise_stats": dict(getattr(self, "_promise_stats", None) or {}),
             # Coordinator health (Issue #480). getattr() defaults, not direct
             # attribute access: several existing tests build a coordinator via
             # object.__new__() (bypassing __init__, which is where these are
@@ -6342,7 +6237,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # that computed status blends in CA's own session/override bookkeeping, which is
         # exactly what stayed self-consistent while reality diverged during the 2026-08-22
         # incident (#739/#748) this module exists to catch.
-        _invariant_violations = self._run_invariant_watchdog(hvac_action=hvac_action)
+        _invariant_violations = self.watch.check_invariants(hvac_action=hvac_action)
         # Issue #1049 (change 7): the thermostat not following commands, surfaced on the Status card.
         # First let the engine close an episode that reality has overtaken (occupant took manual
         # control, or the thermostat is now in the requested mode), so Status never lingers.
@@ -6680,7 +6575,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ATTR_FAN_RUNNING: fan_running,
             ATTR_HVAC_ACTION: hvac_action,
             "invariant_violations": _invariant_rows(_invariant_violations),
-            "promise_summary": self._promise_summary(),  # Issue #1128 I8: Debug tab, null when none missed
+            "promise_summary": self.watch.summary(),  # Issue #1128 I8: Debug tab, null when none missed
             "hvac_control_issues": _hvac_control_issues,
             "entity_health_issues": _entity_health_rows(_entity_health_issues),
             "hvac_mode": hvac_mode,
@@ -6817,7 +6712,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         await self.sources.async_hold_check("update")
 
         # Detect and emit post-cycle incidents
-        self._detect_and_emit_incidents()
+        self.watch.detect_incidents()
 
         # Issue #524: fan_remote_speed/fan_remote_timer_hours/fan_remote_timer_ends previously
         # only existed inside get_debug_state() (debug endpoint + diagnostics download), never in
@@ -7402,13 +7297,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         completed with data from after it (Issue #1545; the #1676 recalibration does the same): open coast windows
         and swing candidates are discarded unrecorded, open v3 observations are abandoned, and the cycle recorder sees
         a ``gap``. An open cycle keeps its clean part before the change."""
-        coast = getattr(self, "_coast_candidates", None)
-        swing = getattr(self, "_swing_candidates", None)
-        dropped = sorted(coast) if isinstance(coast, dict) else []
-        if isinstance(coast, dict):
-            coast.clear()
-        if isinstance(swing, dict):
-            swing.clear()
+        dropped = self.swing.drop_open()
         pending = getattr(self, "_pending_observations", None)
         if isinstance(pending, dict):
             pending.clear()
@@ -7669,10 +7558,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         false reading. The cycle recorder treats it as the thermostat going unavailable (``gap``): an open cycle keeps
         its clean part before the jump. Samples taken while it lasts are skipped by ``_learning_indoor_f``.
         """
-        coast_candidates = getattr(self, "_coast_candidates", None)
-        dropped = sorted(coast_candidates or {}) if isinstance(coast_candidates, dict) else []
-        if dropped and isinstance(coast_candidates, dict):
-            coast_candidates.clear()
+        dropped = self.swing.drop_coasts()
         self.cycles.gap("unavailable")
         _LOGGER.info(
             "Thermal learning paused for the thermostat recalibration: coast_windows_dropped=%s", dropped or "none"
@@ -14200,7 +14086,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return
 
         # Issue #1215: a promise reading at the transition, so a sealed-house run (P9) ends where the window opened.
-        self._record_promise_reading()
+        self.watch.record_reading()
         self.cycles.flags()  # Issue #1512: windows are an exclusion flag on the open cycles
 
         # Issue #489: refresh immediately on every raw transition (open or closed) so
@@ -14608,7 +14494,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._observe_thermostat_recal(previous_action=_old.attributes.get("hvac_action") if _old else None)
         # Issue #1128: evidence first, before any early return below (sync, no I/O, never raises).
         if not recheck:
-            self._record_promise_reading()
+            self.watch.record_reading()
             self._linked_thermostat_changed(event)  # Issue #1986
         new_state = event.data.get("new_state")
         old_state = event.data.get("old_state")
@@ -14651,7 +14537,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
             # Issue #1234: sample the thermostat's own hysteresis at each REAL hvac_action edge. Before any
             # early return (like the equipment-activity stamp) so a short cycle is never missed; never raises.
-            await self._track_swing_edges(old_state, new_state)
+            await self.swing.async_note_edges(old_state, new_state)
 
             # Issue #1286: HVAC runtime/session edges are equipment facts, not occupant changes, so they are tracked
             # before the startup-coalescing return (which exists to suppress override detection only, #321). A
@@ -15554,7 +15440,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1128: this is the one command path that does not go through the engine's choke
         # point, so it reports to the promise journal itself (Issue #1129: no Context, by design --
         # it only runs in command-only mode where fan-entity echoes are never read as overrides).
-        self._promise_observe_command(domain, service, {"entity_id": fan_entity_id}, "fan")
+        self.watch.observe_command(domain, service, {"entity_id": fan_entity_id}, "fan")
         await self.hass.services.async_call(domain, service, {"entity_id": fan_entity_id})
         return True
 
@@ -15571,7 +15457,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1215: take a promise reading AT the transition (evidence first, before every early return), so the
         # whole-house-fan sealed-house promise (P9) sees when a run starts and when it ends, not only the last
         # periodic sample inside it (on 2026-11-01 it reported 87 s for a fan that ran 177 s).
-        self._record_promise_reading()
+        self.watch.record_reading()
         self.cycles.flags()  # Issue #1512: a fan run is an exclusion flag on the open cycles
         # Issue #361: command-only mode — entity state changes are command echoes, not physical signals.
         if not self._fan_state_feedback_enabled():
@@ -16508,130 +16394,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return fan_entity_on(self.hass.states.get(fan_entity_id))
         return None
 
-    def _run_invariant_watchdog(self, *, hvac_action: str | None) -> list:
-        """Check hard system invariants and alert on any violation (Issue #749).
-
-        Detect-and-alert only — never issues a corrective command. The automation
-        engine's own command-layer fixes (e.g. ``_deactivate_fan()``) are the sole
-        enforcement path for the invariants checked here; see invariant_watchdog.py's
-        module docstring for the full rationale. Reads ground truth directly
-        (``hvac_action`` from the caller, ``_get_fan_physical_state()`` here) rather than
-        any derived/session-blended status — see Issue #739/#748.
-        """
-        violations = [
-            v
-            for v in run_invariant_checks(
-                hvac_action=hvac_action,
-                whf_physically_on=self._get_fan_physical_state(),
-                fan_mode=self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED),
-            )
-            if v.name != "ac_whf_mutex" or self._ac_whf_overlap_confirmed()
-        ]
-        for violation in violations:
-            _LOGGER.critical("Hard invariant violated: %s — %s", violation.name, violation.detail)
-            # Issue #1128 (K4): one dedup slot PER invariant, so two interleaved violations cannot thrash.
-            if self.automation_engine is None or self.automation_engine._recent_duplicate(
-                f"invariant_violation:{violation.name}", (violation.name,), window_seconds=300
-            ):
-                continue
-            self._emit_event(
-                "invariant_violation",
-                {
-                    "invariant": violation.name,
-                    "detail": violation.detail,
-                    "detail_msg": violation.detail_msg.to_wire() if violation.detail_msg is not None else None,
-                },
-            )
-            self._notify_in_background(
-                i18n.Msg("notify.title.invariant_violated"),
-                i18n.Msg("notify.invariant_violated", detail=violation.detail_msg or violation.detail),
-                "invariant_violation",
-            )
-        return violations
-
-    def _ac_whf_overlap_confirmed(self) -> bool:
-        """True when the AC/fan overlap has lasted at least ``AC_WHF_OVERLAP_TOLERANCE_S`` (Issue #1144).
-
-        Asks the same P2 judge the household-promise layer uses (one authoritative definition of the
-        mutex), over the journal with a current reading recorded first. Fails toward alerting: if the
-        journal cannot answer, the instantaneous violation stands.
-        """
-        try:
-            self._record_promise_reading()
-            window = self._promise_journal.window(dt_util.now())
-            cfg = PromiseConfig.from_config(
-                self.config, p2_min_overlap_s=AC_WHF_OVERLAP_TOLERANCE_S, p2_excuse_observe_only=False
-            )
-            return any(h.promise == "ac_whf_mutex" for h in run_promise_checks(window, cfg, scope=SCOPE_HOME))
-        except Exception:
-            _LOGGER.debug(
-                "AC/WHF overlap confirmation unavailable; alerting on the instantaneous reading", exc_info=True
-            )
-            return True
-
-    # ── Household promises (Issue #1128, Step 3) ───────────────────────────────
-    # Pure checks live in invariant_watchdog.py; this block only feeds the journal and reports.
-    # Everything here is synchronous, in-memory and wrapped: a fault in the promise layer must never
-    # abort a thermostat listener, a command, or an update cycle (graceful degradation).
-
-    def _promise_reading_now(self, now: datetime) -> _PromiseReading:
-        """One ground-truth observation for the journal (all temperatures internal degF)."""
-        unit = self.config.get("temp_unit", "fahrenheit")
-        cs = self.hass.states.get(self._control_climate_entity())
-        mode = cs.state if cs is not None and cs.state not in ("unavailable", "unknown", "") else None
-        attrs = cs.attributes if cs is not None else {}
-        action = attrs.get("hvac_action") or None
-        classification = self._current_classification
-        contacts: bool | None = None
-        if getattr(self, "_resolved_sensors", None):
-            # Issue #1177: the enforcer's own reading (``_whf_sensor_readings``) and verdict
-            # (``house_is_sealed``), so the whf_sealed promise can never disagree with it -- including for a
-            # MISSING sensor, which gets the same 60 s from start-up instead of counting closed at once.
-            contacts = not house_is_sealed(self._whf_sensor_readings()[0])
-        service = _zone_service_of(self)
-        return _PromiseReading(
-            ts=now,
-            hvac_mode=mode,
-            hvac_action=str(action) if action else None,
-            indoor_f=self._get_indoor_temp(),
-            outdoor_f=getattr(self, "_last_outdoor_temp", None),
-            forecast_high_f=classification.today_high if classification is not None else None,
-            setpoint_f=read_state_temp_f(cs, "temperature", unit) if cs is not None else None,
-            setpoint_low_f=read_state_temp_f(cs, "target_temp_low", unit) if cs is not None else None,
-            setpoint_high_f=read_state_temp_f(cs, "target_temp_high", unit) if cs is not None else None,
-            comfort_target_f=self._promise_comfort_target(),
-            fan_on=self._get_fan_physical_state(),
-            contacts_open=contacts,
-            automation_enabled=bool(self._automation_enabled),
-            occupancy=self._promise_occupancy(),
-            # Issue #1544: P7 judges the DEFENDED view (a side the safety release runs now is judged).
-            serves_heat=service.defends("heat"),
-            serves_cool=service.defends("cool"),
-            fireplace_hold=self.fireplace.hold_in_force(),
-            tou_peak_adjusted=self._promise_tou_peak_adjusted(),
-            zone_hvac_action=self._promise_zone_hvac_action(),
-        )
-
-    def _promise_zone_hvac_action(self) -> str | None:
-        """Issue #1546: with a second thermostat, what the zone's equipment does, for the AC / whole-house-fan mutex
-        promise only (every other check reads the lead's mode, action and setpoint). None for one thermostat."""
-        if self.sources.router is None:
-            return None
-        return self.automation_engine.zone_hvac_action()
-
-    def _promise_tou_peak_adjusted(self) -> bool | None:
-        """Issue #1984: whether a "Lower" (or, part C, "Off") high-cost period, or a zone this one is linked with
-        (Issue #1986), changes the band in force now, for the comfort-kept promise (None: no engine or
-        classification)."""
-        if getattr(self, "automation_engine", None) is None or getattr(self, "_current_classification", None) is None:
-            return None
-        # Issue #1986: heating or cooling left to a linked zone is the occupant's choice too, held at the safe limits
-        linked = getattr(self.automation_engine, "_linked_hold", None)
-        if isinstance(linked, SafetyHold) and (linked.heat or linked.cool):
-            return True
-        mode = getattr(self._current_classification, "hvac_mode", None)
-        return mode in ("heat", "cool") and self.tou.peak_holds(mode)
-
     def _promise_occupancy(self) -> str | None:
         """The occupancy mode Climate Advisor acts on now, for the comfort-kept promise (Issues #1411/#1412).
 
@@ -16642,200 +16404,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if not isinstance(mode, str):
             mode = getattr(self, "_occupancy_mode", None)
         return mode if isinstance(mode, str) and mode else None
-
-    def _promise_comfort_target(self) -> float | None:
-        """The comfort target behind the setpoint while the remote loop holds an offset, for P7 (Issue #1678)."""
-        return engine_comfort_target_f(getattr(self, "automation_engine", None))
-
-    def _record_promise_reading(self) -> None:
-        try:
-            self._promise_journal.record_reading(self._promise_reading_now(dt_util.now()))
-        except Exception:
-            _LOGGER.debug("Household promise reading skipped", exc_info=True)
-
-    def _record_promise_event(self, now: datetime, event_type: str, data: dict) -> None:
-        try:
-            self._promise_journal.on_event(now, event_type, data)
-        except Exception:
-            _LOGGER.debug("Household promise event skipped: type=%s", event_type, exc_info=True)
-
-    def _promise_observe_command(self, domain: str, service: str, data: dict[str, Any], kind: str) -> None:
-        """Journal one command CA is about to send (engine choke point and the fan reconcile path)."""
-        try:
-            unit = self.config.get("temp_unit", "fahrenheit")
-            temp = data.get("temperature")
-            setpoint_f = to_fahrenheit(float(temp), unit) if isinstance(temp, (int, float)) else None
-            if domain == "climate":
-                target, mode = "thermostat", data.get("hvac_mode") or data.get("fan_mode")
-                # Issue #1556: a fan_mode command's effect comes from this thermostat's profile ("Low" is fan ON on a
-                # T6 Pro), so the promise checks see a fan start whatever the vendor calls it.
-                fan_on = (
-                    fan_command_starts_blower(data.get("fan_mode"), self._fan_profile())
-                    if service == "set_fan_mode"
-                    else None
-                )
-            else:
-                target, mode, fan_on = "fan", None, service == "turn_on" if service in ("turn_on", "turn_off") else None
-            self._promise_journal.record_command(
-                _PromiseCommand(
-                    ts=dt_util.now(),
-                    target=target,
-                    service=service,
-                    mode=str(mode) if mode is not None else None,
-                    setpoint_f=setpoint_f,
-                    fan_on=fan_on,
-                    origin="ca",
-                    automation_enabled=bool(self._automation_enabled),
-                    indoor_f=self._get_indoor_temp(),
-                    cause=getattr(self.automation_engine, "_mode_change_reason", None),
-                )
-            )
-        except Exception:
-            _LOGGER.debug("Household promise command skipped: kind=%s service=%s", kind, service, exc_info=True)
-
-    def _promise_summary(self) -> dict[str, Any] | None:
-        """Compact, display-safe digest of the household-promise counters (Issue #1128 I8).
-
-        Counts per promise and the last-hit time only -- no evidence, entity ids or settings.
-        Issue #1490: counts cover the last ``PROMISE_STATS_WINDOW_DAYS`` (30) days; the stats are pruned
-        here first. ``None`` when nothing missed in that window, so the Debug tab shows nothing.
-
-        ``misses`` lists every miss in the window for the Analysis tab, newest first: ``{promise, ts, msg}`` where
-        ``msg`` is the occupant sentence (a ``notify.promise_*`` message wire, or None). A miss counted before each
-        miss was recorded (an older version) is listed by day: ``{promise, date, count, ts: None, msg: None}``.
-        """
-        stats = getattr(self, "_promise_stats", None)
-        if not isinstance(stats, dict) or not stats:
-            return None
-        prune_promise_stats(stats, dt_util.now())
-        rows = []
-        misses: list[dict[str, Any]] = []
-        for spec in PROMISES:
-            entry = stats.get(spec.key)
-            if not isinstance(entry, dict):
-                continue
-            hits = entry.get("hits")
-            if not isinstance(hits, int) or isinstance(hits, bool) or hits <= 0:
-                continue
-            misses.extend(_promise_miss_rows(spec.key, entry))
-            last = entry.get("last_ts")
-            _label_key = _PROMISE_LABEL_KEYS.get(spec.key)
-            _label_msg = (
-                i18n.Msg(_label_key, n=spec.label)
-                if _label_key
-                else i18n.Msg("status.promise.other", n=spec.label, promise=spec.key.replace("_", " "))
-            )
-            rows.append(
-                {
-                    "promise": spec.key,
-                    "label": i18n.render(_label_msg, i18n.hass_language(getattr(self, "hass", None))),
-                    "label_msg": _label_msg.to_wire(),
-                    "hits": hits,
-                    "last_hit": last if isinstance(last, str) else None,
-                }
-            )
-        if not rows:
-            return None
-        misses.sort(key=lambda m: (m["date"], m["ts"] or ""), reverse=True)
-        return {
-            "promises": rows,
-            "total_hits": sum(r["hits"] for r in rows),
-            "window_days": PROMISE_STATS_WINDOW_DAYS,
-            # the newest PROMISE_SUMMARY_MAX_MISSES; an older one is counted in ``misses_not_listed``
-            "misses": misses[:PROMISE_SUMMARY_MAX_MISSES],
-            "misses_not_listed": sum(m["count"] for m in misses[PROMISE_SUMMARY_MAX_MISSES:]),
-        }
-
-    def _tick_household_promises(self) -> None:
-        """5-minute heartbeat: record a reading, then evaluate (never raises)."""
-        try:
-            self._record_promise_reading()
-            self._evaluate_household_promises()
-        except Exception:
-            _LOGGER.warning("Household promise evaluation failed; will retry next tick", exc_info=True)
-
-    def _evaluate_household_promises(self) -> list:
-        """Run the home-scope promise checks and report each NEW hit (Issue #1128).
-
-        Promise 2 (the AC/WHF mutex) keeps its existing alerting path in ``_run_invariant_watchdog``
-        and is skipped here. Promise 9 (whf_sealed, Issue #1144) ALERTS: a WARNING, an
-        ``invariant_violation`` event and one notification per episode. Every other promise is
-        LOG-ONLY today: a WARNING line and an ``invariant_violation`` event with ``severity="log"``
-        -- no notification, no Status line.
-        Promotion to alert is a one-line ``home_level`` change in ``invariant_watchdog.PROMISES``.
-        """
-        journal = self._promise_journal
-        if not self._promise_armed_logged:
-            self._promise_armed_logged = True
-            _LOGGER.info(
-                "Household promises armed: alert=%s log=%s",
-                ",".join(p.key for p in PROMISES if p.home_level == LEVEL_ALERT),
-                ",".join(p.key for p in PROMISES if p.home_level == "log"),
-            )
-        now = dt_util.now()
-        window = journal.window(now)
-        cfg = PromiseConfig.from_config(self.config, p2_min_overlap_s=AC_WHF_OVERLAP_TOLERANCE_S)
-        hits = run_promise_checks(window, cfg, scope=SCOPE_HOME)
-        # Issue #1260: time a promise did not count under a named exception, counted apart from hits.
-        excused_changed = False
-        try:  # bookkeeping only: a failure here must never stop the hits below (P9 alerts) from being reported
-            for ex in run_promise_excused(window, cfg, scope=SCOPE_HOME):
-                new_run, added = journal.excused_progress(ex.key, ex.intervals)
-                if new_run or added > 0:
-                    bump_promise_excused(
-                        self._promise_stats, ex.promise, ex.excused_by, ex.ts, added, new_run=new_run, now=now
-                    )
-                    if new_run:
-                        excused_changed = True  # persist when a run opens; its growth rides along with later saves
-                        _LOGGER.info(
-                            "Household promise excused: promise=%s excused_by=%s side=%s",
-                            ex.promise,
-                            ex.excused_by,
-                            dict(ex.evidence).get("side"),
-                        )
-        except Exception:
-            _LOGGER.warning("Household promise excused-time bookkeeping failed", exc_info=True)
-        reported = []
-        for hit in hits:
-            if hit.promise == "ac_whf_mutex":
-                continue  # existing alert path (state promise, 300 s dedup per invariant)
-            if not journal.is_new(hit.key):
-                _LOGGER.debug("Household promise already reported: promise=%s key=%s", hit.promise, hit.key)
-                continue
-            spec = next(p for p in PROMISES if p.key == hit.promise)
-            evidence = " ".join(f"{k}={v}" for k, v in hit.evidence)
-            _LOGGER.warning(
-                "Household promise missed (%s): promise=%s %s",
-                "alert" if spec.home_level == LEVEL_ALERT else "log only",
-                hit.promise,
-                evidence,
-            )
-            bump_promise_stats(
-                self._promise_stats, hit.promise, hit.ts, now, hit.msg.to_wire() if hit.msg is not None else None
-            )
-            self._emit_event(
-                "invariant_violation",
-                {
-                    "invariant": hit.promise,
-                    "detail": hit.detail,
-                    "detail_msg": hit.msg.to_wire() if hit.msg is not None else None,
-                    "promise": spec.label,
-                    "severity": spec.home_level,
-                    "episode_ts": hit.ts.isoformat(),
-                },
-            )
-            if spec.home_level == LEVEL_ALERT:
-                # Issue #1144: promise 9 (whf_sealed) alerts. Promise 2 has its own path above. The journal's
-                # is_new() dedup already limits this to one alert per episode.
-                self._notify_in_background(
-                    i18n.Msg("notify.title.whf_sealed_promise"),
-                    i18n.Msg("notify.whf_sealed_promise", detail=hit.msg or hit.detail),
-                    "invariant_violation",
-                )
-            reported.append(hit)
-        if reported or excused_changed:
-            self._spawn(self._async_save_state())
-        return reported
 
     def _notify_in_background(
         self, title: str | i18n.Msg, message: str | i18n.Msg, notification_type: str, *, email: bool = True
@@ -17301,256 +16869,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         setpoint: float | None = pick_setpoint(lambda attr: read_state_temp_f(state, attr, unit), mode)
         return setpoint
 
-    def _swing_reading_resolution_f(self) -> float:
-        """SOURCE-implied granularity of the primary indoor reading (a fallback only).
-
-        ``swing.summarize_swing_samples`` infers the real granularity from the readings themselves
-        (``infer_resolution_f``, in the configured unit) once there are enough distinct ones; this
-        value is used only before that: a configured sensor / input_number is taken as fine, the
-        climate_fallback ``current_temperature`` as one whole degree of the configured unit.
-        """
-        if self.config.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK) != TEMP_SOURCE_CLIMATE_FALLBACK:
-            return 0.0
-        if self._get_indoor_temp_with_provenance().companion_entity:  # Issue #1230 R1b: the finer sensor is in use
-            return 0.0
-        return whole_degree_resolution_f(self.config.get("temp_unit", "fahrenheit"))
-
-    def _stamp_setpoint_change_at_startup(self, now: datetime) -> None:
-        """Treat startup as a setpoint change for swing sampling (Issue #1256).
-
-        ``_last_setpoint_change_ts`` is in memory only, so after a restart a setpoint change made just
-        before it was unknown and the next on-edge inside ``THERMAL_SWING_SETPOINT_CHANGE_WINDOW_S`` was
-        learned as hysteresis when it was the command jump. Stamping at setup excludes that one edge:
-        at most one legitimate sample is lost per restart and a jump is never accepted. The same age
-        also keeps a stop inside the window from opening a coast window (``coast_stop_was_commanded``).
-        """
-        self._last_setpoint_change_ts = now
-
-    def _note_setpoint_change(self, old_state: Any, new_state: Any, now: datetime) -> bool:
-        """Stamp when the thermostat's setpoint or HVAC mode last changed (Issue #1234).
-
-        Both are commands (CA's or the occupant's) that can start equipment at once from wherever
-        the room is, so an on-transition shortly after is a jump, not the thermostat's hysteresis.
-        Returns True when this event carried such a change (Issue #1233: it also ends a coast window).
-        """
-        changed = setpoint_or_mode_changed(
-            old_state.state, old_state.attributes.get, new_state.state, new_state.attributes.get
-        )
-        if changed:
-            self._last_setpoint_change_ts = now
-        return changed
-
-    async def _track_swing_edges(self, old_state: Any, new_state: Any) -> None:
-        """Open/close swing-sample cycles on REAL ``hvac_action`` edges only (Issue #1234).
-
-        On a heating/cooling start: remember the setpoint and the finest indoor reading of the
-        thermostat's own temperature. On the matching stop: judge the cycle with the shared pure
-        ``swing.evaluate_swing_cycle`` and record the sample in the learning engine. Independent
-        of the k_active observation pipeline (a rejected k fit no longer drops the sample), and
-        a mode-fallback "phantom" session never has a real edge, so it never opens a cycle.
-
-        Issue #1233: the same edges drive the coast window (how far the room keeps going after the
-        equipment stops), which is recorded apart from the swing. Never raises: a bug here must not
-        break override detection.
-        """
-        try:
-            now = dt_util.now()
-            changed = self._note_setpoint_change(old_state, new_state, now)
-            old_action = str(old_state.attributes.get("hvac_action", "")).lower()
-            new_action = str(new_state.attributes.get("hvac_action", "")).lower()
-            dirs = {"heating": "heat", "cooling": "cool"}
-            old_dir = dirs.get(old_action) if is_hvac_compressor_active(old_action) else None
-            new_dir = dirs.get(new_action) if is_hvac_compressor_active(new_action) else None
-            if self.learning_exclusion(now):
-                # Issue #1545: paused / learning off / recalibrating: no swing or coast window opens, and one still open
-                # is dropped unrecorded (the setpoint-change stamp above is kept). The off edge is still stamped, so the
-                # short-restart guard (seconds_since_previous_off) works for the first start after learning resumes.
-                if old_dir is not None and old_dir != new_dir:
-                    if self._swing_last_off_ts is None:
-                        self._swing_last_off_ts = {}
-                    self._swing_last_off_ts[old_dir] = now
-                (self._coast_candidates or {}).clear()
-                (self._swing_candidates or {}).clear()
-                return
-            # Coast windows (Issue #1233): the start/end rules live in swing.coast_thermostat_event (shared with
-            # tools/swing_audit.py). Applied here, before any await, so an interleaved event sees them settled.
-            since_change = (
-                seconds_since(self._last_setpoint_change_ts, now=now)
-                if self._last_setpoint_change_ts is not None
-                else None
-            )
-            if self._coast_candidates is None:
-                self._coast_candidates = {}
-            coast_saved = self._coast_record(
-                coast_thermostat_event(
-                    self._coast_candidates,
-                    now=now,
-                    reading=self._learning_indoor_f(),
-                    changed=changed,
-                    old_dir=old_dir,
-                    new_dir=new_dir,
-                    seconds_since_setpoint_change=since_change,
-                    off_setpoint_f=self._read_thermostat_setpoint_f(new_state, old_dir) if old_dir else None,
-                )
-            )
-            if old_dir == new_dir:
-                if coast_saved:
-                    await self._executor_job(self.learning.save_state)
-                return
-            if self._swing_candidates is None:
-                self._swing_candidates = {}
-            if self._swing_last_off_ts is None:
-                self._swing_last_off_ts = {}
-            if old_dir is not None:
-                self._swing_last_off_ts[old_dir] = now
-                await self._close_swing_cycle(old_dir, new_state, now)
-            if new_dir is not None:
-                indoor = self._learning_indoor_f()
-                setpoint = self._read_thermostat_setpoint_f(new_state, new_dir)
-                since = (
-                    seconds_since(self._last_setpoint_change_ts, now=now)
-                    if self._last_setpoint_change_ts is not None
-                    else None
-                )
-                last_off = self._swing_last_off_ts.get(new_dir)
-                self._swing_candidates[new_dir] = {
-                    "ts": now.isoformat(),
-                    "setpoint_f": setpoint,
-                    "on_indoor_f": indoor,
-                    "seconds_since_setpoint_change": since,
-                    "seconds_since_previous_off": seconds_since(last_off, now=now) if last_off is not None else None,
-                    "resolution_f": self._swing_reading_resolution_f(),
-                    "indoor_entity": self._primary_indoor_entity(),
-                }
-            # Persist a closed coast window only now: an await before the swing state above is settled
-            # would let the next thermostat event run first and lose this edge (Issue #1233).
-            if coast_saved:
-                await self._executor_job(self.learning.save_state)
-        except Exception:  # noqa: BLE001 - diagnostic learning must never break the listener
-            _LOGGER.warning("Swing sampling edge handling failed", exc_info=True)
-
-    async def _close_swing_cycle(self, mode: str, new_state: Any, now: datetime) -> None:
-        """Judge the cycle that just ended; keep its inputs and verdict, and its sample if it earned one."""
-        cand = (self._swing_candidates or {}).pop(mode, None)
-        if cand is None or self.learning_exclusion(now):  # Issue #1545: excluded at the stop: nothing is recorded
-            return
-        off_indoor = self._learning_indoor_f()
-        unit = self.config.get("temp_unit", "fahrenheit")
-        verdict = evaluate_swing_cycle(
-            mode=mode,
-            ts=cand["ts"],
-            setpoint_f=cand["setpoint_f"],
-            on_indoor_f=cand["on_indoor_f"],
-            off_indoor_f=off_indoor,
-            off_setpoint_f=self._read_thermostat_setpoint_f(new_state, mode),
-            seconds_since_setpoint_change=cand["seconds_since_setpoint_change"],
-            resolution_f=cand["resolution_f"],
-            seconds_since_previous_off=cand.get("seconds_since_previous_off"),
-            reading_unit=unit,
-        )
-        # Issue #1233: every judged cycle is kept with its inputs, accepted or not.
-        record = build_swing_audit_record(
-            mode,
-            verdict,
-            ts=cand["ts"],
-            setpoint_f=cand["setpoint_f"],
-            setpoint_age_s=cand["seconds_since_setpoint_change"],
-            on_indoor_f=cand["on_indoor_f"],
-            off_indoor_f=off_indoor,
-            indoor_entity=cand.get("indoor_entity"),
-            resolution_f=cand["resolution_f"],
-            reading_unit=unit,
-            since_prev_off_s=cand.get("seconds_since_previous_off"),
-        )
-        before = (self.learning.get_thermal_model() or {}).get(f"swing_{mode}_f")
-        self.learning.record_swing_audit(mode, record)
-        if verdict.sample is not None:
-            self.learning.record_swing_sample(mode, verdict.sample)
-        await self._executor_job(self.learning.save_state)
-        if verdict.sample is None:
-            _LOGGER.debug(
-                "Swing sample rejected: zone=%s mode=%s reason=%s setpoint=%s setpoint_age_s=%s on=%s off=%s source=%s",
-                self._zone_log_id(),
-                mode,
-                verdict.reason,
-                record["setpoint_f"],
-                record["setpoint_age_s"],
-                record["on_indoor_f"],
-                record["off_indoor_f"],
-                record["indoor_entity"],
-            )
-            return
-        model = self.learning.get_thermal_model() or {}
-        # record_swing_sample() created the cache, but not necessarily still: the awaited save_state above lets
-        # learning.reset("thermal_model") (service, executor thread) set it to None. Read it again here and say so
-        # in the log instead of failing the handler (Issue #1645).
-        _cache_now = self.learning._state.thermal_model_cache
-        _sample_count: int | str = (
-            len(_cache_now.get(f"swing_{mode}_samples") or []) if _cache_now is not None else "unknown (model reset)"
-        )
-        _LOGGER.info(
-            "Swing sample accepted: zone=%s mode=%s value=%.2f setpoint=%.1f setpoint_age_s=%s on=%.2f off=%.2f"
-            " source=%s resolution=%.1f off_point=%s median %s->%s (n=%s)",
-            self._zone_log_id(),
-            mode,
-            verdict.sample["value_f"],
-            verdict.sample["setpoint_f"],
-            record["setpoint_age_s"],
-            verdict.sample["on_indoor_f"],
-            verdict.sample["off_indoor_f"],
-            record["indoor_entity"],
-            verdict.sample["resolution_f"],
-            verdict.sample["off_point_f"],
-            before,
-            model.get(f"swing_{mode}_f"),
-            _sample_count,
-        )
-
     # ------------------------------------------------------------------
     # Issue #1233 - coast overshoot (peak after heat-off / trough after cool-off)
     # ------------------------------------------------------------------
-
-    def _coast_feed(self, now: datetime) -> bool:
-        """A dedicated indoor sensor ticked: fold its reading into the open coast windows (``swing.coast_feed``).
-
-        Returns True when a window closed and changed the learning cache (caller persists).
-        """
-        if not self._coast_candidates:
-            return False
-        if self.learning_exclusion():  # Issue #1545: excluded: an open window is dropped, none is fed
-            self._coast_candidates.clear()
-            return False
-        return self._coast_record(coast_feed(self._coast_candidates, now, self._learning_indoor_f()))
-
-    def _coast_record(self, closed: list) -> bool:
-        """Log and record the coast windows the shared driver closed. True when a sample was recorded."""
-        recorded = False
-        for mode, ended_by, verdict in closed:
-            if verdict.sample is None:
-                _LOGGER.debug(
-                    "Coast sample skipped: zone=%s mode=%s reason=%s ended_by=%s",
-                    self._zone_log_id(),
-                    mode,
-                    verdict.reason,
-                    ended_by,
-                )
-                continue
-            self.learning.record_coast_sample(mode, verdict.sample)
-            recorded = True
-            _LOGGER.info(
-                "Coast sample recorded: zone=%s mode=%s coast=%.2f past_setpoint=%s off=%.2f %s=%.2f n_post=%d"
-                " ended_by=%s",
-                self._zone_log_id(),
-                mode,
-                verdict.sample["coast_f"],
-                verdict.sample["past_setpoint_f"],
-                verdict.sample["off_indoor_f"],
-                "peak" if mode == "heat" else "trough",
-                verdict.sample["extreme_f"],
-                verdict.sample["n_post"],
-                ended_by,
-            )
-        return recorded
 
     async def _start_hvac_observation(self, session_mode: str) -> None:
         """Begin a new HVAC thermal observation (heat or cool)."""
@@ -19960,7 +19281,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._event_log = _prune_event_log(self._event_log, _now)
         self._timeline_note_event(event_type)
         # Issue #1128: CA's declared lifecycle words feed promise 4 (and promise 7's exclusions).
-        self._record_promise_event(_now, event_type, data)
+        self.watch.record_event(_now, event_type, data)
 
         # #437 follow-up: detect a genuine nat-vent True->False exit transition (any of
         # the 5 real exit paths — comfort-floor, away-ceiling,
@@ -19996,51 +19317,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             band = decide_sync(self, self.automation_engine._resolved_comfort_band, classification)
             return band.floor, band.ceiling
         return fallback_edges_without_classification(dt_util.now(), self.config)
-
-    def _emit_incident(
-        self,
-        incident_class: str,
-        incident_id: str,
-        extra: dict | None = None,
-        *,
-        comfort_heat: float | None = None,
-        comfort_cool: float | None = None,
-    ) -> None:
-        """Emit an incident_detected event into the event log.
-
-        ``comfort_heat``/``comfort_cool`` default to the currently-active band (Issue #481,
-        via ``_resolve_active_comfort_band()``) rather than the static daytime config values,
-        so the persisted incident record reflects the band that was actually active — not
-        always the flat daytime numbers — for anyone reviewing incident history later. Callers
-        that already resolved the active band (e.g. ``_detect_and_emit_incidents()``) may pass
-        it explicitly to avoid re-resolving it.
-        """
-        # One incident, one record: _detect_and_emit_incidents() re-scans the last 35 minutes of the event log
-        # on every coordinator refresh, so an override/occupancy incident (id = the triggering event's time)
-        # was re-emitted on each refresh while it stayed in that window (Issue #1144: the safety enforcer's
-        # extra refreshes made the repeat adjacent in the log). Same class + id already logged -> skip.
-        if any(
-            e.get("type") == "incident_detected"
-            and e.get("incident_class") == incident_class
-            and e.get("incident_id") == incident_id
-            for e in self._event_log[-100:]
-        ):
-            return
-        if comfort_heat is None or comfort_cool is None:
-            _resolved_heat, _resolved_cool = self._resolve_active_comfort_band()
-            comfort_heat = _resolved_heat if comfort_heat is None else comfort_heat
-            comfort_cool = _resolved_cool if comfort_cool is None else comfort_cool
-        # Issue #1049: one shared payload builder (incident_payload.py) for this emitter and
-        # the engine's — no second _emit_incident.
-        payload = build_incident_payload(
-            incident_class,
-            incident_id,
-            comfort_heat=comfort_heat,
-            comfort_cool=comfort_cool,
-            occupancy_mode=(self.automation_engine._occupancy_mode if self.automation_engine else None),
-            extra=extra,
-        )
-        self._emit_event("incident_detected", payload)
 
     def _compute_hvac_control_issues(self) -> list[dict[str, Any]]:
         """Open "thermostat is not following commands" episodes for the Status card (Issue #1049, change 7).
@@ -20107,37 +19383,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 )
         # Issue #1048 change 9: the comfort stall entry. Hidden while a mode-not-obeyed
         # episode is open -- that entry already says why the equipment is not running.
-        stall = self._stall_status
+        stall = self.comfort_stall.status
         if isinstance(stall, dict) and stall and not any(i["issue"] == "mode_not_obeyed" for i in issues):
             issues.append(dict(stall))
         return issues
-
-    def _thermostat_incident_context(self) -> dict[str, Any]:
-        """What the thermostat is doing and what Climate Advisor last tried (Issue #1049, change 8).
-
-        Added to comfort incidents so "house too cold/hot" says whether the thermostat was
-        Off, in the wrong mode, or idle, and what CA last asked of it. Temperatures stay
-        internal Fahrenheit (renderers convert).
-        """
-        ae: AutomationEngine | None = self.automation_engine  # None on a partially built coordinator (tests)
-        ctx: dict[str, Any] = {}
-        if ae is None:
-            return ctx
-        state = self.hass.states.get(ae.climate_entity)
-        if state is not None:
-            ctx["thermostat_mode"] = getattr(state, "state", None)
-            attrs = getattr(state, "attributes", None)
-            if isinstance(attrs, dict):
-                ctx["thermostat_action"] = attrs.get("hvac_action")
-        mode = getattr(ae, "_last_commanded_hvac_mode", None)
-        if isinstance(mode, str):
-            ctx["last_commanded_mode"] = mode
-            setpoint = getattr(ae, "_pending_setpoint_single", None)
-            if isinstance(setpoint, (int, float)) and not isinstance(setpoint, bool):
-                ctx["last_commanded_setpoint_f"] = float(setpoint)
-            rec = getattr(ae, "_hvac_write_record", None)
-            ctx["last_command_result"] = hvac_outcome_label(getattr(rec, "result", None))
-        return ctx
 
     def _note_equipment_activity(self, *actions: Any, now: datetime | None = None) -> None:
         """Stamp "heating/cooling equipment was active" for the direction(s) in ``actions``.
@@ -20173,198 +19422,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             zone = ae.zone_hvac_action() if self.sources.router is not None else actions[0]
             if isinstance(zone, str) and zone:
                 ae.note_heating_state(zone.lower() == "heating", now or dt_util.now())
-
-    def _update_comfort_stall(
-        self, indoor: float | None, comfort_heat: float | None, comfort_cool: float | None, now: datetime
-    ) -> None:
-        """Track and announce "off-target for hours with no equipment running" (Issue #1048 change 9).
-
-        Occupant outcome: a house left cold (or hot) by a thermostat that never starts the
-        equipment now raises a push alert (not email) after 3 h, repeating every 12 h, instead
-        of going unnoticed for days. Decision lives in ``decide_comfort_stall`` (pure); this
-        shell owns the clock state, the Activity Log events, the push and the Status entry
-        (``hvac_control_issues``). Suppressed -- but the clock keeps running -- while a
-        mode-not-obeyed episode is open, because that entry already explains the idle equipment.
-        """
-        ae: AutomationEngine | None = self.automation_engine  # None on a partially built coordinator (tests)
-        if ae is None:
-            return
-        state = self.hass.states.get(ae.climate_entity)
-        state_str = getattr(state, "state", None)
-        raw_attrs = getattr(state, "attributes", None)
-        attrs: dict[str, Any] = raw_attrs if isinstance(raw_attrs, dict) else {}
-        action = attrs.get("hvac_action")
-        action = action if isinstance(action, str) and action else None
-        modes = attrs.get("hvac_modes")
-        if self.sources.router is not None:
-            # Issue #1546: what either source runs, and what either can do (a heat-only boiler plus a split can cool)
-            action = ae.zone_hvac_action() or action
-            modes = list(ae._source_capabilities().modes) or modes
-            if state is None or is_unavailable_state(state_str):
-                _avail = next((st for st in self.sources.states() if not is_unavailable_state(st.state)), None)
-                state, state_str = (_avail, _avail.state) if _avail is not None else (state, state_str)
-        self._note_equipment_activity(action, now=now)
-
-        # The same tolerances as _is_tolerated_comfort_deviation (nat-vent OR the control tolerances: swing, the remote
-        # loop, the wake step), kept apart only so the exclusion names the right reason in the log (#1258, #1678).
-        # (the three ``is not None`` checks are spelled out, not held in a flag, so the types narrow)
-        nat_vent_tolerated = (
-            indoor is not None
-            and comfort_heat is not None
-            and comfort_cool is not None
-            and self._is_nat_vent_tolerated_deviation(indoor, comfort_heat, comfort_cool)
-        )
-        swing_tolerated = (
-            indoor is not None
-            and comfort_heat is not None
-            and comfort_cool is not None
-            and not nat_vent_tolerated
-            and self._is_expected_control_deviation(indoor, comfort_heat, comfort_cool)
-        )
-        # Only a direction CA itself would act on counts: against the day's grain the margin
-        # includes the day-type comfort-family deadband (see stall_margins).
-        _day_type = getattr(self._current_classification, "day_type", None) if self._current_classification else None
-        _heat_margin, _cool_margin = stall_margins(
-            _native_family(_day_type),
-            ae._comfort_deadband_for_day_type(_day_type),
-            COMFORT_STALL_MARGIN_F,
-        )
-        decision = decide_comfort_stall(
-            indoor=indoor,
-            comfort_heat=comfort_heat,
-            comfort_cool=comfort_cool,
-            now=now,
-            heat_margin_f=_heat_margin,
-            cool_margin_f=_cool_margin,
-            sustain_seconds=COMFORT_STALL_SUSTAIN_SECONDS,
-            previous_direction=self._stall_direction,
-            previous_since=self._stall_since,
-            last_active=dict(self._equipment_last_active or {}),
-            thermostat_available=state is not None and not is_unavailable_state(state_str),
-            has_hvac_action=action is not None,
-            hvac_modes=modes if isinstance(modes, (list, tuple)) else None,
-            manual_control=bool(ae._manual_change_protected()),
-            sensor_open=self._any_sensor_open() or bool(getattr(ae, "_paused_by_door", False)),
-            startup_coalescing=bool(self._startup_coalesce_active),
-            nat_vent_tolerated=nat_vent_tolerated,
-            thermostat_swing_tolerated=swing_tolerated,
-            # Issue #1544: a direction the zone does not defend now (no equipment, a lockout or the season, not
-            # released by the safety rule) is outside what the zone can do: no "house is cold, nothing running" alert.
-            defended=_zone_service_of(self).defends,
-        )
-        self._stall_direction = decision.direction
-        self._stall_since = decision.since
-
-        if decision.reason is StallReason.EXCLUDED:
-            # Quiet: hide the Status entry; keep any announcement so recovery is still reported.
-            self._stall_status = None
-            _LOGGER.debug("Comfort stall check skipped: excluded_by=%s", decision.excluded_by)
-            return
-
-        announced = self._stall_announced_direction
-        if announced is not None:
-            # An announced episode closes ONLY on a real recovery: back in the band (or the
-            # house crossed to the opposite side), or heating/cooling equipment actually ran in
-            # the announced direction after the alert. A PENDING tick that merely follows an
-            # exclusion (thermostat unavailable, window opened...) is NOT a recovery -- the
-            # 3 h pending clock restarts but the episode, its reminder cadence and its
-            # "already announced" state carry on (no false recovery row, no second alert).
-            recovered_by: str | None = None
-            if decision.reason is StallReason.IN_BAND or (
-                decision.direction is not None and decision.direction != announced
-            ):
-                recovered_by = "in_band"
-            else:
-                _ran = (self._equipment_last_active or {}).get(announced)
-                if (
-                    _ran is not None
-                    and self._stall_announced_at is not None
-                    and seconds_since(self._stall_announced_at, now=_ran) > 0  # as instants (Issue #1244)
-                ):
-                    recovered_by = "equipment_ran"
-            if recovered_by is not None:
-                minutes = (
-                    round(seconds_since(self._stall_announced_at, now=now) / 60) if self._stall_announced_at else None
-                )
-                _LOGGER.info(
-                    "Comfort stall recovered: direction=%s reason=%s minutes=%s", announced, recovered_by, minutes
-                )
-                self._emit_event(
-                    "hvac_output_stall_recovered",
-                    {"direction": announced, "reason": recovered_by, "minutes_down": minutes},
-                )
-                self._stall_announced_direction = None
-                self._stall_announced_at = None
-                self._stall_last_push = None
-                announced = None
-                # hvac_control_issues was computed earlier in this cycle: refresh once (on the
-                # transition only, so no loop) so Status drops the entry now, not 30 min later.
-                self.hass.async_create_task(self.async_request_refresh())
-        if decision.reason is not StallReason.STALLED:
-            self._stall_status = None
-            return
-
-        # Confirmed stall.
-        direction = decision.direction or "heat"
-        if indoor is None or comfort_heat is None or comfort_cool is None:
-            return  # unreachable: the decision excludes missing inputs
-        unit = self.config.get("temp_unit", "fahrenheit")
-        edge = comfort_heat if direction == "heat" else comfort_cool
-        elapsed_s = seconds_since(decision.effective_since or now, now=now)
-        hours = max(1, round(elapsed_s / 3600))
-        gap = i18n.TempDelta(abs(indoor - edge), unit, 1)
-        mode_txt = state_str if isinstance(state_str, str) else "unknown"
-        diag = i18n.Msg("notify.stall_diag", mode=hvac_mode_word(mode_txt), action=hvac_action_word(action))
-        self._stall_status = None
-        if any(i["issue"] == "mode_not_obeyed" for i in self._compute_hvac_control_issues()):
-            _LOGGER.info(
-                "Comfort stall alert held: direction=%s hours=%d -- a mode-not-obeyed episode is open", direction, hours
-            )
-            return
-        _stall_msg = i18n.Msg("notify.control_output_stall", gap=gap, direction=direction, hours=hours, diag=diag)
-        self._stall_status = {
-            "issue": "output_stall",
-            "detail": i18n.render_en(_stall_msg),
-            "detail_msg": _stall_msg.to_wire(),
-        }
-        message = i18n.Msg(
-            "notify.stall_message", gap=gap, direction=direction, edge=i18n.Temp(edge, unit), hours=hours, diag=diag
-        )
-        if announced != direction:
-            _LOGGER.warning(
-                "Comfort stall detected: direction=%s indoor=%.1fF edge=%.1fF hours=%d thermostat_mode=%s action=%s",
-                direction,
-                indoor,
-                edge,
-                hours,
-                mode_txt,
-                action,
-            )
-            self._emit_event(
-                "hvac_output_stall",
-                {
-                    "direction": direction,
-                    "indoor_f": indoor,
-                    "edge_f": edge,
-                    "hours": hours,
-                    "thermostat_mode": mode_txt,
-                    "thermostat_action": action,
-                },
-            )
-            self._stall_announced_direction = direction
-            self._stall_announced_at = now
-            self._stall_last_push = now
-            self._notify_in_background(
-                i18n.Msg("notify.title.stall_off_target"), message, "hvac_output_stall", email=False
-            )
-            # Same lag as the recovery path: refresh once on the open transition only.
-            self.hass.async_create_task(self.async_request_refresh())
-        elif reminder_due(self._stall_last_push, now, COMFORT_STALL_REMINDER_SECONDS):
-            _LOGGER.info("Comfort stall reminder: direction=%s hours=%d", direction, hours)
-            self._stall_last_push = now
-            self._notify_in_background(
-                i18n.Msg("notify.title.stall_still_off_target"), message, "hvac_output_stall", email=False
-            )
 
     def _comfort_score_band_now(self) -> tuple[float, float]:
         """The (low, high) range the Comfort Score judges indoor against right now (Issue #1107).
@@ -20606,226 +19663,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         return self._is_nat_vent_tolerated_deviation(
             indoor, comfort_heat, comfort_cool
         ) or self._is_expected_control_deviation(indoor, comfort_heat, comfort_cool)
-
-    def _hysteresis_incident_context(self, direction: str) -> dict[str, Any]:
-        """Why a comfort incident fired despite the swing tolerance: the tolerance used for ``direction``.
-
-        ``direction`` is ``"heat"`` (under-temperature) or ``"cool"`` (over-temperature). Recorded in the
-        incident payload (Issue #1258): ``swing_tolerance_f`` (degF delta, floored at 0.5, capped at 2.5), its source
-        (``learned`` / ``default``, with `` (capped)`` when the cap bit) and whether the thermostat mode let it
-        apply at all. Issue #1678: ``tolerance_f`` / ``tolerance_kind`` name the tolerance that judged the reading:
-        ``remote_loop`` (the loop's measured swing + one sensor step, capped at 2.5), ``thermostat_swing`` or
-        ``fixed`` (0.5 F, the thermostat mode does not hold this side).
-        """
-        swing_heat, swing_cool = self._learned_swings()
-        tol, source = swing_tolerance(swing_heat if direction == "heat" else swing_cool)
-        applied = thermostat_holds_direction(direction, self._thermostat_hvac_mode())
-        view = self._remote_loop_view()
-        if view is not None and view.mode == direction and applied:
-            kind = "remote_loop"
-            used = min(view.swing_f + view.sensor_step_f, COMFORT_SWING_TOLERANCE_MAX_F)
-        elif applied:
-            kind, used = "thermostat_swing", tol
-        else:
-            kind, used = "fixed", COMFORT_DEVIATION_FLOOR_F
-        return {
-            "swing_tolerance_f": round(tol, 3),
-            "swing_tolerance_source": source,
-            "swing_tolerance_applied": applied,
-            "tolerance_f": round(used, 3),
-            "tolerance_kind": kind,
-        }
-
-    def _indoor_incident_context(self) -> dict[str, Any]:
-        """Which sensor the comfort incident judged, and the comfort target behind the setpoint (Issue #1678).
-
-        ``indoor_source_name`` (the sensor's friendly name, as the Activity table's source-change rows already show
-        it), ``indoor_source_role`` (``sleep_sensor`` / ``finer_sensor`` / ``thermostat`` / ``dedicated_sensor``) and,
-        while the remote-sensor loop holds an offset, ``comfort_target_f`` (the target; ``last_commanded_setpoint_f``
-        is the raised value the thermostat was told). ``indoor_primary_f`` (Issue #1826) is the primary source's
-        reading (the thermostat, its finer companion sensor or the dedicated sensor; never the bedroom sensor), so a
-        report can show what the primary source itself said.
-        """
-        ctx: dict[str, Any] = {}
-        try:
-            reading = self._get_indoor_temp_with_provenance()
-            primary = getattr(reading, "primary_value", None)
-            if isinstance(primary, (int, float)) and not isinstance(primary, bool):
-                ctx["indoor_primary_f"] = round(float(primary), 2)  # Issue #1826: the thermostat's own reading
-            entity = getattr(reading, "source_entity", None)
-            if isinstance(entity, str) and entity:
-                role = self._indoor_source_role(entity, reading)
-                name = self._indoor_friendly_name(entity)
-                if isinstance(role, str):
-                    ctx["indoor_source_role"] = role
-                if isinstance(name, str):
-                    ctx["indoor_source_name"] = name
-        except Exception:  # noqa: BLE001 - payload context must never block the incident
-            pass
-        getter = getattr(getattr(self, "automation_engine", None), "remote_comfort_target_f", None)
-        target = getter() if callable(getter) else None
-        if isinstance(target, (int, float)) and not isinstance(target, bool):
-            ctx["comfort_target_f"] = float(target)
-        return ctx
-
-    def _detect_and_emit_incidents(self) -> None:
-        """Scan recent event_log and state for noteworthy production incidents.
-
-        Emits incident_detected events for patterns that should trigger
-        auto-scenario generation in the simulation feedback loop.
-        """
-        now = dt_util.now()
-        recent_events = [
-            e for e in self._event_log[-20:] if e.get("time", "") >= (now - timedelta(minutes=35)).isoformat()
-        ]
-        event_types = [e.get("type") for e in recent_events]
-
-        if "occupancy_change" in event_types or any(
-            t in event_types for t in ["occupancy_away", "occupancy_home", "occupancy_vacation"]
-        ):
-            occ_event = next(
-                (
-                    e
-                    for e in recent_events
-                    if e.get("type") in ["occupancy_change", "occupancy_away", "occupancy_home", "occupancy_vacation"]
-                ),
-                None,
-            )
-            if occ_event:
-                self._emit_incident(
-                    "occupancy_transition",
-                    occ_event.get("time", now.isoformat()),
-                    extra={
-                        "occupancy_mode": self.automation_engine._occupancy_mode if self.automation_engine else None,
-                        "manual_override_active": (
-                            self.automation_engine._manual_override_active if self.automation_engine else None
-                        ),
-                    },
-                )
-
-        override_events = [e for e in recent_events if e.get("type") == "override_detected"]
-        automation_event_types = {
-            "classification_applied",
-            "classification_suppressed_paused",
-            "warm_day_setback_applied",
-            "warm_day_state_confirmed",
-            "ceiling_guard_fired",
-            "nat_vent_ceiling_escalation",
-            "nat_vent_ac_assist_armed",
-        }
-        for ov_event in override_events:
-            ov_time_str = ov_event.get("time", "")
-            if not ov_time_str:
-                continue
-            try:
-                ov_time = datetime.fromisoformat(ov_time_str)
-            except ValueError, TypeError:
-                continue
-            preceding = [
-                e for e in recent_events if e.get("type") in automation_event_types and e.get("time", "") < ov_time_str
-            ]
-            if preceding:
-                last_auto = preceding[-1]
-                try:
-                    last_auto_time = datetime.fromisoformat(last_auto.get("time", ""))
-                    gap_seconds = (ov_time - last_auto_time).total_seconds()
-                    if gap_seconds < 60:
-                        self._emit_incident(
-                            "rapid_override_after_automation",
-                            ov_time_str,
-                            extra={
-                                "automation_event_type": last_auto.get("type"),
-                                "gap_seconds": round(gap_seconds),
-                            },
-                        )
-                except ValueError, TypeError:
-                    pass
-
-        current_data = self.data or {}
-        # Issue #918: read indoor temp fresh via _get_indoor_temp() rather than the
-        # 30-minute-stale self.data["indoor_temp"] cache. self.data["indoor_temp"] is only
-        # refreshed once per coordinator update_interval (30 min), via
-        # _get_indoor_temp_with_provenance(), which resolves _in_sleep_window() AT WRITE
-        # TIME. _resolve_active_comfort_band() below resolves _in_sleep_window() FRESH on
-        # every call (Issue #481) — pairing a stale sleep/wake-aware indoor reading against
-        # an already-fresh comfort band produced false comfort_undertemp/comfort_violation
-        # incidents right at the sleep_time/wake_time boundary. _get_indoor_temp() is the
-        # same fresh, sleep-window-aware resolver every other comfort-facing call site in
-        # this file already uses — do not revert this back to a self.data read.
-        indoor = self._get_indoor_temp()
-        # Issue #481: resolve the currently-active band (sleep/away/vacation-aware) once,
-        # instead of reading the static daytime comfort_heat/comfort_cool config directly —
-        # used for both the violation-detection comparison below and the incident payload
-        # stamped by _emit_incident() so a reviewer sees the band that was actually active.
-        comfort_heat, comfort_cool = self._resolve_active_comfort_band()
-        # Issue #1048 change 9: isolated -- a bug in the stall tracker must never abort the
-        # incident scan (or the update cycle) that is detecting a different problem.
-        try:
-            self._update_comfort_stall(indoor, comfort_heat, comfort_cool, now)
-        except Exception:
-            _LOGGER.warning("Comfort stall tracking failed", exc_info=True)
-        if (
-            indoor
-            and comfort_cool
-            and indoor > comfort_cool + COMFORT_DEVIATION_FLOOR_F
-            and not self._is_tolerated_comfort_deviation(indoor, comfort_heat or 0.0, comfort_cool)
-        ):
-            recent_violations = [
-                e
-                for e in self._event_log[-50:]
-                if e.get("type") == "incident_detected"
-                and e.get("incident_class") == "comfort_violation"
-                and e.get("time", "") >= (now - timedelta(minutes=30)).isoformat()
-            ]
-            if not recent_violations:
-                self._emit_incident(
-                    "comfort_violation",
-                    now.isoformat(),
-                    extra={
-                        "indoor_f": indoor,
-                        "outdoor_f": current_data.get("outdoor_temp"),
-                        "hvac_mode": current_data.get("hvac_mode"),
-                        "nat_vent_active": (
-                            self.automation_engine._natural_vent_active if self.automation_engine else None
-                        ),
-                        **self._thermostat_incident_context(),
-                        **self._hysteresis_incident_context("cool"),
-                        **self._indoor_incident_context(),
-                    },
-                    comfort_heat=comfort_heat,
-                    comfort_cool=comfort_cool,
-                )
-        elif (
-            indoor
-            and comfort_heat
-            and indoor < comfort_heat - COMFORT_DEVIATION_FLOOR_F
-            and not self._is_tolerated_comfort_deviation(indoor, comfort_heat, comfort_cool or 999.0)
-        ):
-            recent_violations = [
-                e
-                for e in self._event_log[-50:]
-                if e.get("type") == "incident_detected"
-                and e.get("incident_class") == "comfort_undertemp"
-                and e.get("time", "") >= (now - timedelta(minutes=30)).isoformat()
-            ]
-            if not recent_violations:
-                self._emit_incident(
-                    "comfort_undertemp",
-                    now.isoformat(),
-                    extra={
-                        "indoor_f": indoor,
-                        "outdoor_f": current_data.get("outdoor_temp"),
-                        "hvac_mode": current_data.get("hvac_mode"),
-                        "nat_vent_active": (
-                            self.automation_engine._natural_vent_active if self.automation_engine else None
-                        ),
-                        **self._thermostat_incident_context(),
-                        **self._hysteresis_incident_context("heat"),
-                        **self._indoor_incident_context(),
-                    },
-                    comfort_heat=comfort_heat,
-                    comfort_cool=comfort_cool,
-                )
 
     def _compute_automation_status(self) -> CodedText:
         """Compute the current automation status (English text + stable ``code`` + translatable ``msg``).
@@ -22900,7 +21737,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "thermal_learning": self.thermal_learning_status(),  # Issue #1545 (diagnostics download, Debug tab)
             "heat_source_learning": self.source_learning.status(),  # Issue #1546 (part 2); None: one thermostat
             "source_outage": self.sources.outage_debug(),  # Issue #1983; None: one thermostat
-            "promise_summary": self._promise_summary(),
+            "promise_summary": self.watch.summary(),
             "occupancy_mode": self._occupancy_mode,
             "paused_by_door": ae.is_paused_by_door,
             "pause_suppressed_classification": (

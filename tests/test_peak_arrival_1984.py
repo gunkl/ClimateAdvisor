@@ -137,7 +137,7 @@ class TestCoordinator:
         c = self._arrived()
         with patch(_NOW, return_value=IN_WINDOW):
             assert c.tou.peak_at() == TOU_PEAK_NONE
-            assert c.tou.off_edge("heat") is None and c._promise_tou_peak_adjusted() is False
+            assert c.tou.off_edge("heat") is None and c.watch.peak_adjusted() is False
             assert c.tou.relaxed_peak().during == "off"
             assert all(p.start > IN_WINDOW for p in c.tou.peak_windows(IN_WINDOW, DAY))
 

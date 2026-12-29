@@ -448,7 +448,7 @@ def test_violation_minutes_and_stall_alert_tolerance_use_the_rounded_swing():
 
 
 def test_incident_payload_records_the_rounded_tolerance():
-    ctx = _detector_coord()._hysteresis_incident_context("heat")
+    ctx = _detector_coord().watch._hysteresis_context("heat")
     assert ctx["swing_tolerance_f"] == 1.5 and ctx["swing_tolerance_source"] == "learned"
 
 

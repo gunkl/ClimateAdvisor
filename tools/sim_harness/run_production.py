@@ -1265,7 +1265,7 @@ def _dispatch_event(
         # (DataUpdateCoordinator.async_request_refresh() -> _async_update_data()) at a
         # specific simulated time. Requires use_coordinator=True — there is no
         # engine-only equivalent since _async_update_data() (and the incident detection
-        # it runs at its tail, _detect_and_emit_incidents()) is coordinator-owned.
+        # it runs at its tail, watch.detect_incidents()) is coordinator-owned.
         # Production calls the equivalent (async_refresh()) every 30 minutes via
         # update_interval; the harness's _MockDataUpdateCoordinator only auto-runs
         # _async_update_data() once, at async_config_entry_first_refresh() during setup

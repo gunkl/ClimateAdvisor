@@ -36,10 +36,12 @@ if TYPE_CHECKING:
     from .forecast_archive import ForecastArchive
     from .heat_sources_live import HeatSourcesLive
     from .humidity_facts import HumidAirVerdict
+    from .indoor_temp import IndoorTempReading
     from .learning import LearningEngine
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
     from .source_learning_live import SourceLearningLive
+    from .zone_capability import ZoneService
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -111,6 +113,14 @@ class ZoneHost:
         self._c._flush_hvac_runtime()
         record = self._c._today_record
         return record.hvac_runtime_minutes if record else 0.0
+
+    def friendly_name(self, entity_id: str | None) -> str:
+        """What Home Assistant calls an entity, for logs and Activity; its id when it has no name."""
+        return self._c._indoor_friendly_name(entity_id)
+
+    def indoor_reading(self) -> IndoorTempReading:
+        """The room temperature with the sensor it comes from and why."""
+        return self._c._get_indoor_temp_with_provenance()
 
     def main_sensor_f(self) -> float | None:
         """The main sensor's own reading, never the bedroom sensor's."""
@@ -191,6 +201,12 @@ class ZoneHost:
     def check_planned_window_end(self) -> None:
         """The planned window time may have ended: a window left open then pauses the thermostat."""
         self._c._schedule_planned_window_exit_check()
+
+    def zone_service(self) -> ZoneService:
+        """Which of heating and cooling the zone can run and defends now."""
+        from .coordinator import _zone_service_of
+
+        return _zone_service_of(self._c)
 
     # ---- the zone's thermostats (docs/zone-parts-spec.md) ----
 

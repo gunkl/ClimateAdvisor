@@ -162,7 +162,7 @@ def _fresh_record(n: Night) -> None:
 def _scan(n: Night) -> list[dict]:
     n.co._event_log[:] = [e for e in n.co._event_log if e.get("type") != "incident_detected"]
     with n.sch.installed():
-        n.co._detect_and_emit_incidents()
+        n.co.watch.detect_incidents()
     return [
         e
         for e in n.co._event_log

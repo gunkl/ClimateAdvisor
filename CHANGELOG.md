@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.5] — 2026-12-28
+
+### Changed
+- **#1943: Home Assistant's assistant answers more questions about leaving the house.** Say "It switches to away too soon" or "Don't turn the heat down for short errands" and it explains **Delay After Leaving**. Ask "What does Restarts below mean on the chart?" and it explains those lines.
+
 ## [1.1.4] — 2026-12-28
 
 ### Changed

@@ -471,6 +471,37 @@ def test_release_137_refresh_questions_find_their_guide_first(question, guide_id
     assert _finds(question, guide_id), ah.resolve_query(question, TEXTS)
 
 
+# v1.0.140 refresh: the delay after leaving and the chart's restart lines (Issue #1985). Never copy these into a guide's
+# questions.
+RELEASE_140_REFRESH_ASKED = (
+    ("Wait longer before it switches to away when we go out", "occupancy"),
+    ("It switches to away too soon", "occupancy"),
+    ("Don't turn the heat down for short errands", "occupancy"),
+    ("How soon after leaving does the thermostat turn off?", "occupancy"),
+    ("What does Restarts below mean on the chart?", "occupancy"),
+)
+
+
+@pytest.mark.parametrize(("question", "guide_id"), RELEASE_140_REFRESH_ASKED)
+def test_release_140_refresh_questions_find_their_guide_first(question, guide_id):
+    seen = {q.casefold().rstrip("?") for g in ah.FEATURE_GUIDES.values() for q in g.questions}
+    assert question.casefold().rstrip("?") not in seen, "keep this question unseen: reword the guide's question"
+    assert _finds(question, guide_id), ah.resolve_query(question, TEXTS)
+
+
+def test_the_away_guide_explains_the_wait_and_names_the_restart_lines():
+    guide = ah.FEATURE_GUIDES["occupancy"]
+    (wait,) = [step.note for step in guide.steps if step.settings == ("away_delay_minutes",)]
+    assert "short errand changes nothing" in wait
+    assert "next time everyone leaves" in wait
+    notes = " ".join(step.note for step in guide.steps)
+    chart = json.loads(
+        (ROOT / "custom_components/climate_advisor/frontend/i18n/dashboard/en.json").read_text(encoding="utf-8")
+    )
+    for line in ("restart_low", "restart_high"):
+        assert chart[f"dashboard.chart.ds.{line}"] in notes
+
+
 def test_the_wake_up_time_guide_says_an_awake_schedule_sets_it():
     """'Why can't I change the wake-up time?' finds the wake-up time guide; it must say why it cannot be set."""
     notes = " ".join(step.note for step in ah.FEATURE_GUIDES["schedule"].steps)

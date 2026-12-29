@@ -138,8 +138,7 @@ def test_coordinator_inputs_read_the_tracker_and_the_config() -> None:
             "indoor_temp_entity": "sensor.hall",
             "temp_unit": "celsius",
         },
-        _chart_log=log,
-        _read_chart_hvac_action=lambda: "",
+        chart=SimpleNamespace(log=log, history=log, hvac_action=lambda: ""),
     )
     out = ClimateAdvisorCoordinator.room_balance_inputs(fake)  # type: ignore[arg-type]
     assert out["main_entity"] == "sensor.hall" and out["unit"] == "celsius"

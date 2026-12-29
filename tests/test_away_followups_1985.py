@@ -60,7 +60,7 @@ def test_everyone_leaving_starts_a_wait_of_that_long(minutes):
 
 def _context(coord, scheduler) -> dict:
     with scheduler.installed():
-        return coord._read_chart_context()
+        return coord.chart.row_context()
 
 
 def test_a_row_says_where_a_thermostat_that_is_off_restarts():
@@ -74,14 +74,14 @@ def test_a_row_says_where_a_thermostat_that_is_off_restarts():
 def test_completely_off_has_no_restart_temperatures():
     coord, _hass, scheduler = _one(away_strategy_main=FULL, **LIMITS)
     _occupancy(coord, scheduler, "vacation")
-    assert coord._chart_restart_limits() == (None, None)
+    assert coord.chart.restart_limits() == (None, None)
     assert "hold_lower" not in _context(coord, scheduler)
 
 
 def test_a_zone_another_thermostat_keeps_has_its_band():
     coord, _hass, scheduler = _two(away_strategy_second=RESTART, **LIMITS)
     _occupancy(coord, scheduler, "vacation")
-    assert coord._chart_restart_limits() == (None, None)
+    assert coord.chart.restart_limits() == (None, None)
 
 
 @pytest.mark.parametrize(
@@ -93,7 +93,7 @@ def test_only_the_side_it_can_start(modes, want):
     _room(hass, scheduler, DAIKIN, 72.0, modes, state=modes[1])
     _occupancy(coord, scheduler, "vacation")
     with scheduler.installed():
-        assert coord._chart_restart_limits() == want
+        assert coord.chart.restart_limits() == want
 
 
 @pytest.mark.parametrize(("room", "family"), [(55.0, "heat"), (90.0, "cool")])
@@ -106,9 +106,9 @@ def test_once_it_restarts_the_band_is_back(room, family):
     with scheduler.installed():
         coord.automation_engine.step_away_restart()
         assert coord.automation_engine._away_restart.families == frozenset({family})
-        assert coord._chart_restart_limits() == (None, None)
-        assert "band_off" not in coord._read_chart_context()
-        assert coord._chart_display_band(dt_util.now(), None, _hours(coord))
+        assert coord.chart.restart_limits() == (None, None)
+        assert "band_off" not in coord.chart.row_context()
+        assert coord.chart.display_band(dt_util.now(), None, _hours(coord))
 
 
 def test_an_hour_of_off_rows_keeps_its_restart_temperatures():

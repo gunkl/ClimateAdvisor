@@ -95,34 +95,34 @@ class TestCoordinator:
         states = {OUT: SimpleNamespace(state=value), MAIN: SimpleNamespace(attributes={"hvac_action": action})}
         c.hass = SimpleNamespace(states=SimpleNamespace(get=states.get))
         c.sources.chart_entity = lambda: MAIN
-        c._chart_log = SimpleNamespace(last_entry=lambda: {"heat_out": 0.4})
+        c.chart.log = SimpleNamespace(last_entry=lambda: {"heat_out": 0.4})
         rows: list[tuple] = []
 
-        async def _row(_self, new_action, *, event):
+        async def _row(new_action, *, event):
             rows.append((new_action, event))
 
-        monkeypatch.setattr(mod, "_append_thermostat_chart_row", _row)
+        monkeypatch.setattr(c.chart, "add_thermostat_row", _row)
         c._spawn = asyncio.run
         return c, rows
 
     def test_tick_writes_on_change_only(self, monkeypatch):
         c, rows = self._coord(monkeypatch, "42")
-        c._tick_heating_output()
+        c.chart.tick_heating_output()
         assert rows == []
         c, rows = self._coord(monkeypatch, "70")
-        c._tick_heating_output()
+        c.chart.tick_heating_output()
         assert rows == [("heating", "heating_output_change")]
 
     def test_nothing_without_the_setting_or_while_idle_and_never_raises(self, monkeypatch):
         c, rows = self._coord(monkeypatch, "70", cfg={"climate_entity": MAIN})
-        assert c._read_chart_heating_output() == {}
-        c._tick_heating_output()
+        assert c.chart.heating_output_column() == {}
+        c.chart.tick_heating_output()
         c, rows2 = self._coord(monkeypatch, "70", action="idle")
-        c._tick_heating_output()
+        c.chart.tick_heating_output()
         assert rows == rows2 == []
         c, rows = self._coord(monkeypatch, "70")
-        c._chart_log = None
-        c._tick_heating_output()
+        c.chart.log = None
+        c.chart.tick_heating_output()
         assert rows == []
 
 

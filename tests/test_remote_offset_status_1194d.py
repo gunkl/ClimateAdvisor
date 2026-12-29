@@ -19,6 +19,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from custom_components.climate_advisor.chart_live import ChartLive
 from custom_components.climate_advisor.remote_offset import (
     ClampLimit,
     RemoteLoopState,
@@ -577,9 +578,9 @@ class TestChart:
         assert "comfort_target" not in rows[-1]
 
     def test_extractors_split_target_from_command(self):
-        from custom_components.climate_advisor.coordinator import (
-            _extract_historical_commanded_setpoint,
-            _extract_historical_effective_target,
+        from custom_components.climate_advisor.chart_data import (
+            extract_historical_commanded_setpoint,
+            extract_historical_effective_target,
         )
 
         rows = [
@@ -587,8 +588,8 @@ class TestChart:
             {"ts": "t2", "setpoint": 70.0, "comfort_target": 66.0},
             {"ts": "t3", "setpoint": 66.0},
         ]
-        assert [r["target"] for r in _extract_historical_effective_target(rows)] == [66.0, 66.0, 66.0]
-        assert [r["target"] for r in _extract_historical_commanded_setpoint(rows)] == [None, 70.0, None]
+        assert [r["target"] for r in extract_historical_effective_target(rows)] == [66.0, 66.0, 66.0]
+        assert [r["target"] for r in extract_historical_commanded_setpoint(rows)] == [None, 70.0, None]
 
     @pytest.mark.parametrize(("unit", "target", "commanded"), [("fahrenheit", 66.0, 70.0), ("celsius", 18.9, 21.1)])
     def test_chart_payload_has_both_series_in_display_unit(self, unit, target, commanded):
@@ -606,7 +607,7 @@ class TestChart:
         rows[1]["setpoint"] = 70.0
         rows[1]["comfort_target"] = 66.0
         rows[2]["setpoint"] = 66.0
-        coord._chart_log.get_entries.return_value = rows
+        coord.chart.log.get_entries.return_value = rows
         result = _run_chart(coord, "24h")
         eff = [p["target"] for p in result["effective_target_history"]]
         cmd = [p["target"] for p in result["commanded_setpoint_history"]]
@@ -620,7 +621,7 @@ class TestChart:
         from pathlib import Path
 
         src = (
-            Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "coordinator.py"
+            Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "chart_live.py"
         ).read_text(encoding="utf-8")
         calls = [
             n
@@ -629,23 +630,21 @@ class TestChart:
             and isinstance(n.func, ast.Attribute)
             and n.func.attr == "append"
             and isinstance(n.func.value, ast.Attribute)
-            and n.func.value.attr == "_chart_log"
+            and n.func.value.attr == "history"
         ]
         assert len(calls) == 5  # Issue #1425: the occupancy row
         for call in calls:
             assert "comfort_target" in {k.arg for k in call.keywords}, f"chart_log.append at line {call.lineno}"
 
     def test_read_chart_comfort_target_only_during_an_offset(self):
-        from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 
         env = Env(bedroom_f=58.0)
         env.write(66.0)
         shim = SimpleNamespace(automation_engine=env.engine)
-        raw = ClimateAdvisorCoordinator._read_chart_comfort_target
 
         def read(c):
             with env.sched.installed():
-                return raw(c)
+                return ChartLive(c).comfort_target()
 
         assert read(shim) is None  # offset 0
         env.check()  # +2
@@ -848,7 +847,7 @@ class TestChartBuckets:
         log = self._log(tmp_path)
         buckets = getattr(log, bucket)(_bucket_rows(_NOW - timedelta(days=2)))
         coord = _make_full_chart_coord(daily_forecast_full=_daily_6day_forecast(), temp_unit=unit)
-        coord._chart_log.get_entries.return_value = buckets
+        coord.chart.log.get_entries.return_value = buckets
         result = _run_chart(coord, range_str)
         [eff] = [p["target"] for p in result["effective_target_history"]]
         [cmd] = [p["target"] for p in result["commanded_setpoint_history"]]

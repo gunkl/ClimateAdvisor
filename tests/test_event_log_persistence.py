@@ -141,8 +141,8 @@ def _make_restore_coordinator():
     # ── _state_persistence ────────────────────────────────────────────────
     coord._state_persistence = MagicMock()
 
-    # ── _chart_log (Issue #543: async_restore_state() now loads it) ────────
-    coord._chart_log = MagicMock()
+    # ── chart.log (Issue #543: async_restore_state() now loads it) ────────
+    coord.chart.log = MagicMock()
 
     # ── runtime state ─────────────────────────────────────────────────────
     coord._event_log = []
@@ -187,7 +187,7 @@ def _run_restore(coord, *, state_data: dict):
     """Drive async_restore_state() with controlled executor responses.
 
     The async_add_executor_job calls inside async_restore_state are:
-      1. self._chart_log.load           → return value unused
+      1. self.chart.log.load           → return value unused
       2. self.learning.load_state       → returns None
       3. self._state_persistence.load   → returns state_data
 

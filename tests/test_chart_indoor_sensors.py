@@ -192,29 +192,29 @@ class TestCoordinatorSnapshot:
         frozen_now(NOW)
         coord = _coord(self.STATES)
         with patch("custom_components.climate_advisor.coordinator._in_sleep_window", return_value=False):
-            day = coord._read_chart_indoor_sensors()
+            day = coord.chart.indoor_sensors()
             day_comfort = coord._get_indoor_temp_with_provenance().value
         with patch("custom_components.climate_advisor.coordinator._in_sleep_window", return_value=True):
-            night = coord._read_chart_indoor_sensors()
+            night = coord.chart.indoor_sensors()
             night_comfort = coord._get_indoor_temp_with_provenance().value
         assert day == night == {CLIMATE: 71.5, SENSOR: 70.18, SLEEP: 66.2}
         assert (day_comfort, night_comfort) == (71.5, 66.2)  # the comfort value DID swap; the snapshot did not
 
     def test_source_in_use_does_not_change_the_snapshot(self, frozen_now):
         frozen_now(NOW)
-        a = _coord(self.STATES, indoor_temp_source="climate_fallback")._read_chart_indoor_sensors()
-        b = _coord(self.STATES, indoor_temp_source="sensor")._read_chart_indoor_sensors()
+        a = _coord(self.STATES, indoor_temp_source="climate_fallback").chart.indoor_sensors()
+        b = _coord(self.STATES, indoor_temp_source="sensor").chart.indoor_sensors()
         assert a == b
 
     def test_wrapper_never_raises(self):
         coord = object.__new__(ClimateAdvisorCoordinator)  # no hass/config at all
-        assert coord._read_chart_indoor_sensors() == {}
+        assert coord.chart.indoor_sensors() == {}
 
     def test_every_append_call_site_writes_indoor_sensors(self):
-        """Structural: a new self._chart_log.append(...) call that forgets the field fails here."""
-        import custom_components.climate_advisor.coordinator as coord_mod
+        """Structural: a new self.history.append(...) call that forgets the field fails here."""
+        import custom_components.climate_advisor.chart_live as chart_mod
 
-        tree = ast.parse(Path(inspect.getsourcefile(coord_mod)).read_text(encoding="utf-8"))
+        tree = ast.parse(Path(inspect.getsourcefile(chart_mod)).read_text(encoding="utf-8"))
         calls = [
             n
             for n in ast.walk(tree)
@@ -222,13 +222,13 @@ class TestCoordinatorSnapshot:
             and isinstance(n.func, ast.Attribute)
             and n.func.attr == "append"
             and isinstance(n.func.value, ast.Attribute)
-            and n.func.value.attr == "_chart_log"
+            and n.func.value.attr == "history"
         ]
         assert len(calls) >= 4
         for call in calls:
             kw = {k.arg: k.value for k in call.keywords}
-            assert "indoor_sensors" in kw, f"chart_log.append at coordinator.py:{call.lineno} lacks indoor_sensors"
-            assert ast.unparse(kw["indoor_sensors"]) == "self._read_chart_indoor_sensors()"
+            assert "indoor_sensors" in kw, f"chart_log.append at chart_live.py:{call.lineno} lacks indoor_sensors"
+            assert ast.unparse(kw["indoor_sensors"]) == "self.indoor_sensors()"
 
 
 # ---------------------------------------------------------------------------
@@ -493,8 +493,8 @@ class TestCoordinatorCompanions:
         with patch(
             "custom_components.climate_advisor.coordinator.discover_companion_temp_sensors", return_value=(COMPANION,)
         ) as disc:
-            first = coord._read_chart_indoor_sensors()
-            second = coord._read_chart_indoor_sensors()
+            first = coord.chart.indoor_sensors()
+            second = coord.chart.indoor_sensors()
         assert first == second == {CLIMATE: 69, SENSOR: 70.18, SLEEP: 66.2, COMPANION: 68.54}
         assert disc.call_count == 1  # cached: not a registry scan per row
 
@@ -519,6 +519,6 @@ class TestCoordinatorCompanions:
         assert disc.call_count == 2
 
     def test_state_log_still_strips_field_with_companions(self):
-        from custom_components.climate_advisor.coordinator import _CHART_LOG_STATE_LOG_STRIPPED_KEYS
+        from custom_components.climate_advisor.chart_data import CHART_LOG_STATE_LOG_STRIPPED_KEYS
 
-        assert "indoor_sensors" in _CHART_LOG_STATE_LOG_STRIPPED_KEYS
+        assert "indoor_sensors" in CHART_LOG_STATE_LOG_STRIPPED_KEYS

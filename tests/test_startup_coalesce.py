@@ -167,7 +167,7 @@ def _make_thermostat_coord_stub(**overrides):
     coord._last_predicted_indoor = None
     coord._resolved_sensors = []
     coord._is_sensor_open = MagicMock(return_value=False)
-    coord._chart_log = MagicMock()
+    coord.chart.log = MagicMock()
 
     # Startup coalescing state — set defaults, overrides applied below
     coord._startup_coalesce_active = False

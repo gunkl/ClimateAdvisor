@@ -25,7 +25,7 @@ import pytest
 from custom_components.climate_advisor import chart_log as chart_log_mod
 from custom_components.climate_advisor import room_steering_live as live
 from custom_components.climate_advisor.automation import AutomationEngine
-from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+from custom_components.climate_advisor.chart_live import ChartLive
 from tests.test_forecast_chart_integration import (
     _NOW,
     _daily_6day_forecast,
@@ -89,7 +89,7 @@ def test_no_steering_room_is_none_and_observe_only_is_zero() -> None:
     ],
 )
 def test_the_coordinator_reads_the_engine_tolerantly(engine: Any, expected: float | None) -> None:
-    assert ClimateAdvisorCoordinator._read_chart_steer_f(SimpleNamespace(automation_engine=engine)) == expected
+    assert ChartLive(SimpleNamespace(automation_engine=engine)).steer_f() == expected
 
 
 def test_a_failed_read_never_breaks_a_chart_row() -> None:
@@ -97,13 +97,13 @@ def test_a_failed_read_never_breaks_a_chart_row() -> None:
         raise RuntimeError("engine gone")
 
     stub = SimpleNamespace(automation_engine=SimpleNamespace(room_steering_offset_in_force_f=_boom))
-    assert ClimateAdvisorCoordinator._read_chart_steer_f(stub) is None
+    assert ChartLive(stub).steer_f() is None
 
 
 def test_every_chart_row_writer_passes_the_rooms_offset() -> None:
-    """Each ``self._chart_log.append(...)`` in the coordinator records ``steer_f`` (else a row type would read as
+    """Each ``self.history.append(...)`` in the chart part records ``steer_f`` (else a row type would read as
     unknown and leave a gap in the line)."""
-    tree = ast.parse((ROOT / "custom_components" / "climate_advisor" / "coordinator.py").read_text(encoding="utf-8"))
+    tree = ast.parse((ROOT / "custom_components" / "climate_advisor" / "chart_live.py").read_text(encoding="utf-8"))
     calls = [
         node
         for node in ast.walk(tree)
@@ -111,9 +111,9 @@ def test_every_chart_row_writer_passes_the_rooms_offset() -> None:
         and isinstance(node.func, ast.Attribute)
         and node.func.attr == "append"
         and isinstance(node.func.value, ast.Attribute)
-        and node.func.value.attr == "_chart_log"
+        and node.func.value.attr == "history"
     ]
-    assert len(calls) >= 5, "the coordinator's chart row writers were not found"
+    assert len(calls) >= 5, "the chart row writers were not found"
     for call in calls:
         assert any(kw.arg == "steer_f" for kw in call.keywords), f"line {call.lineno} does not record steer_f"
 
@@ -147,10 +147,10 @@ def test_the_chart_payload_never_carries_it(temp_unit: str) -> None:
         for h in (3, 2, 1)
     ]
     coord = _make_full_chart_coord(daily_forecast_full=_daily_6day_forecast(), temp_unit=temp_unit)
-    coord._chart_log.get_entries.return_value = rows
+    coord.chart.log.get_entries.return_value = rows
     now_p, as_local_p = _patched_dt_util(_get_coordinator_module(), now=_NOW)
     with now_p, as_local_p:
-        result = coord.get_chart_data("24h")
+        result = coord.chart.get_chart_data("24h")
     assert result["state_log"] and all("steer_f" not in e for e in result["state_log"])
 
 

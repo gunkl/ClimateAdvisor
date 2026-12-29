@@ -383,7 +383,7 @@ class TestChartForecastReadsTheSameSealedDecision:
         ae._whf_house_sealed_with_known_sensors = MagicMock(return_value=sealed)
         now_p, as_local_p = _patched_dt_util(coord_mod)
         with now_p, as_local_p:
-            coord.get_chart_data("24h")
+            coord.chart.get_chart_data("24h")
         assert ae._ceiling_threshold.call_args.kwargs == {"house_sealed": sealed}
 
 

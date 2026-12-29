@@ -4,12 +4,12 @@ target" chart line.
 Investigation B (see the plan) found the pre-existing predicted_setpoint/
 historical_setpoint fields were dead payload (never rendered) that were also blind to
 TOU banking and had no nat-vent concept at all. This adds a corrected pair of series —
-_extract_historical_effective_target() (past) and _compute_effective_target_forward()
+extract_historical_effective_target() (past) and compute_effective_target_forward()
 (future) — that fix both gaps, built entirely from data Phase 2 and the pre-existing
 predicted_activity proxy already produce (no new resolution logic).
 
 Follows the same lightweight direct-unit-test pattern test_chart_setpoint.py uses for
-the sibling _derive_predicted_setpoint()/_extract_historical_setpoint() functions,
+the sibling derive_predicted_setpoint()/extract_historical_setpoint() functions,
 rather than standing up a full coordinator.
 """
 
@@ -18,6 +18,8 @@ from __future__ import annotations
 import importlib
 import sys
 from datetime import UTC, datetime, timedelta
+
+from custom_components.climate_advisor import chart_data
 
 if "homeassistant" not in sys.modules:
     from conftest import _install_ha_stubs
@@ -30,13 +32,13 @@ def _get_coordinator_module():
 
 
 # ===========================================================================
-# 3a — _extract_historical_effective_target()
+# 3a — extract_historical_effective_target()
 # ===========================================================================
 
 
 class TestExtractHistoricalEffectiveTarget:
     def _fn(self):
-        return _get_coordinator_module()._extract_historical_effective_target
+        return chart_data.extract_historical_effective_target
 
     def test_real_setpoint_wins_when_present(self) -> None:
         """A compressor-commanded setpoint (chart_log's real 'setpoint' field) is always
@@ -96,13 +98,13 @@ class TestExtractHistoricalEffectiveTarget:
 
 
 # ===========================================================================
-# 3b — _compute_effective_target_forward()
+# 3b — compute_effective_target_forward()
 # ===========================================================================
 
 
 class TestComputeEffectiveTargetForward:
     def _fn(self):
-        return _get_coordinator_module()._compute_effective_target_forward
+        return chart_data.compute_effective_target_forward
 
     def _band(self, ts: str, lower: float = 68.0, upper: float = 76.0) -> list[dict]:
         return [{"ts": ts, "lower": lower, "upper": upper}]
@@ -123,7 +125,7 @@ class TestComputeEffectiveTargetForward:
 
     def test_comfort_band_only_matches_active_edge_heat(self) -> None:
         """No TOU window, no predicted nat-vent activity, hvac_mode=heat -> lower bound,
-        matching what _derive_predicted_setpoint() has always done for this regime."""
+        matching what derive_predicted_setpoint() has always done for this regime."""
         fn = self._fn()
         ts = "2026-05-17T14:00:00+00:00"
         result = fn(self._band(ts, lower=68.0, upper=76.0), [], self._mode(ts, "heat"), 1.0, self._config())
@@ -150,7 +152,7 @@ class TestComputeEffectiveTargetForward:
         assert result == [{"ts": ts, "target": None}]
 
     def test_tou_banking_target_wins_inside_window(self) -> None:
-        """The exact gap _derive_predicted_setpoint() had (Investigation B): a TOU
+        """The exact gap derive_predicted_setpoint() had (Investigation B): a TOU
         precondition window must show the banked target, not the plain band edge."""
         fn = self._fn()
         ts = "2026-05-17T14:00:00+00:00"
@@ -213,7 +215,7 @@ class TestComputeEffectiveTargetForward:
         assert result == [{"ts": ts, "target": 65.0}]
 
     def test_nat_vent_target_applies_on_hot_day_cool_mode_too(self) -> None:
-        """Issue #878-followup (Fix E): before this fix, _walk_forward_regime() never
+        """Issue #878-followup (Fix E): before this fix, walk_forward_regime() never
         set fan_active=True on a 'cool'-mode (Hot) day, so this tier could never fire
         for hvac_mode='cool' -- the chart's effective-target line always fell through
         to the flat comfort_cool band edge during a Hot day's nat-vent window, even

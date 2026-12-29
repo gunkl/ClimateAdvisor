@@ -149,8 +149,8 @@ async def _nightly_fit(house, monkeypatch) -> None:
 
     coord = house.coordinator
     primary = coord.config["climate_entity"]
-    coord._chart_log._entries.extend(radiator_chart_rows(dt_util.now(), primary))
-    monkeypatch.setattr(coord, "_read_chart_indoor_sensors", lambda: {primary: 68.0})
+    coord.chart.log._entries.extend(radiator_chart_rows(dt_util.now(), primary))
+    monkeypatch.setattr(coord.chart, "indoor_sensors", lambda: {primary: 68.0})
     monkeypatch.setattr(coord.v4, "_run_night_replay", _no_replay)
     monkeypatch.setattr(process_offload, "default_mode", "thread")
     assert coord.v4.start_fit("nightly") is True
@@ -341,7 +341,7 @@ async def test_observe_only_predicted_indoor_follows_the_thermostat(radiator_hou
         "climate", "set_temperature", {"entity_id": CLIMATE_ENTITY, "temperature": 17.0}, blocking=True
     )
     await house.advance(minutes=20)
-    line = [p["temp"] for p in house.coordinator.get_chart_data("24h")["predicted_indoor"]]
+    line = [p["temp"] for p in house.coordinator.chart.get_chart_data("24h")["predicted_indoor"]]
     assert line
     if automation:
         assert max(line) > 20.0, max(line)  # the plan's comfort band
@@ -412,8 +412,8 @@ def _seed_history(house, monkeypatch, *, tau_e_min: float = 60.0) -> None:
 
     coord = house.coordinator
     primary = coord.config["climate_entity"]
-    coord._chart_log._entries.extend(radiator_chart_rows(dt_util.now(), primary, tau_e_min=tau_e_min))
-    monkeypatch.setattr(coord, "_read_chart_indoor_sensors", lambda: {primary: 68.0})
+    coord.chart.log._entries.extend(radiator_chart_rows(dt_util.now(), primary, tau_e_min=tau_e_min))
+    monkeypatch.setattr(coord.chart, "indoor_sensors", lambda: {primary: 68.0})
     monkeypatch.setattr(coord.v4, "_run_night_replay", _no_replay)
     monkeypatch.setattr(process_offload, "default_mode", "thread")
 
@@ -519,7 +519,7 @@ async def test_the_emitter_model_as_primary_drives_the_plan_and_the_chart_once_i
     assert payload["primary"] == "emitter" and payload["fallback"] is True
     assert payload["control"]["source"] == "defaults" and "Radiator / underfloor model" in payload["control"]["text"]
     assert coord.control_thermal_model({"k_active_heat": 2.0})["k_active_heat"] is None  # the blank defaults
-    chart = house.coordinator.get_chart_data("24h")
+    chart = house.coordinator.chart.get_chart_data("24h")
     assert chart["schedule_estimate"], "the chart shows the schedule estimate while the model learns"
     assert not chart["emitter"].get("future", {}).get("_ca"), "no emitter line before it has learned"
 
@@ -537,7 +537,7 @@ async def test_the_emitter_model_as_primary_drives_the_plan_and_the_chart_once_i
     assert coord.emitter.control_future is not None and coord._control_path
     rates = coord.control_thermal_model({"k_active_heat": 2.0})
     assert rates["k_active_heat"] not in (None, 2.0) and rates["k_active_heat"] > 0
-    chart = coord.get_chart_data("24h")
+    chart = coord.chart.get_chart_data("24h")
     assert chart["prediction_engines"]["primary"] == "emitter" and chart["schedule_estimate"] == []
     assert chart["emitter"]["ready"] is True and chart["emitter"]["future"]["_ca"], chart["emitter"]
     assert chart["v4"]["reason"] == "not_running"
@@ -562,7 +562,7 @@ async def test_switching_the_heating_system_to_forced_air_falls_back_and_switchi
     assert coord.primary_engine_id() == "v4" and coord.engine_running("v4") and not coord.engine_running("emitter")
     assert coord.emitter.model_summary() is None and _emitter_files(house), "the shadow stops; its files stay"
     await house.advance(hours=1)  # a cycle runs without crashing
-    chart = coord.get_chart_data("24h")
+    chart = coord.chart.get_chart_data("24h")
     assert chart["prediction_engines"]["primary"] == "v4"
     assert [e["id"] for e in chart["prediction_engines"]["engines"]] == ["v3", "v4"]
     assert chart["emitter"]["reason"] == "not_running"

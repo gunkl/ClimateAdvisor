@@ -129,6 +129,7 @@ def _restore_stub(persisted_state, **attrs):
     coord.hass = MagicMock()
     coord._executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
     coord.async_load_investigation_reports = AsyncMock()
+    coord.chart.async_load = AsyncMock()  # the chart log file
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
     coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
@@ -565,14 +566,14 @@ class TestDisplaySurfacesNeverRaise:
     def test_read_chart_hold_bad_values(self):
         coord = _coord()
         coord._target_band_lower_upper_now = MagicMock(return_value=(70.0, 76.0))
-        coord._chart_hold_lower_upper_now = MagicMock(return_value=("x", "y"))
-        assert coord._read_chart_hold() == {}
+        coord.chart._hold_now = MagicMock(return_value=("x", "y"))
+        assert coord.chart._row_hold() == {}
 
     def test_chart_away_pending_band_failure_keeps_schedule(self):
         band = [{"ts": _NOW.isoformat(), "lower": 60.0, "upper": 80.0}]
         coord = _coord(_occupancy_mode="away", _occupancy_away_timer_cancel=MagicMock())
         coord._build_target_band_for = MagicMock(side_effect=_BOOM)
-        assert coord._chart_away_pending_band(_NOW, None, None, band) is band
+        assert coord.chart._away_pending_band(_NOW, None, None, band) is band
 
     def test_chart_widened_band_bad_ts_keeps_band(self):
         res = SimpleNamespace(expansion_f=3.0, schedule_start=_NOW, window_end=_NOW + timedelta(hours=4))
@@ -582,17 +583,17 @@ class TestDisplaySurfacesNeverRaise:
             _occupancy_mode="away",
         )
         coord.tou._phase = res
-        assert coord._chart_widened_band(band, _NOW) is band
+        assert coord.chart._widened_band(band, _NOW) is band
 
     def test_chart_bank_band_guards(self):
         band = [{"ts": _NOW.isoformat(), "lower": 70.0, "upper": 76.0}]
         coord = _coord()
         coord.tou.bank_window = MagicMock(return_value=(None, None, 72.0, "cool"))
-        assert coord._chart_bank_band(_NOW, None, None, band) is band
+        assert coord.chart._bank_band(_NOW, None, None, band) is band
         coord.tou.bank_window = MagicMock(return_value=(_NOW, _NOW + timedelta(hours=1), 72.0, "cool"))
         coord._build_target_band_for = MagicMock(return_value=[{"ts": "bad", "lower": 70.0, "upper": 76.0}])
         coord.current_hold = MagicMock(return_value=None)
-        assert coord._chart_bank_band(_NOW, None, None, [{"ts": "bad", "lower": 70.0}]) == [
+        assert coord.chart._bank_band(_NOW, None, None, [{"ts": "bad", "lower": 70.0}]) == [
             {"ts": "bad", "lower": 70.0}
         ]
 
@@ -602,7 +603,7 @@ class TestDisplaySurfacesNeverRaise:
         coord._build_target_band_for = MagicMock(return_value=[])
         coord.current_hold = MagicMock(return_value=None)
         band = [{"ts": _NOW.isoformat(), "lower": 70.0, "upper": 76.0}]
-        assert coord._chart_bank_band(_NOW, None, None, band) == band
+        assert coord.chart._bank_band(_NOW, None, None, band) == band
 
 
 class TestTouNaiveAwareGuards:
@@ -877,10 +878,11 @@ class TestRecordOnlyPaths:
         assert "v3 archive: could not record" in caplog.text
 
     def test_occupancy_chart_row_without_chart_log(self):
-        coord = _coord(_chart_log=None)
-        coord._read_chart_indoor_sensors = MagicMock()
-        coord._append_occupancy_chart_row("occupancy_away")
-        coord._read_chart_indoor_sensors.assert_not_called()
+        coord = _coord()
+        coord.chart.log = None
+        coord.chart.indoor_sensors = MagicMock()
+        coord.chart.add_occupancy_row("occupancy_away")
+        coord.chart.indoor_sensors.assert_not_called()
 
     def test_self_heal_keeps_ownership_when_thermostat_unreadable(self):
         coord = _coord()

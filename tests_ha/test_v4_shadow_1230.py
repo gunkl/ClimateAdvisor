@@ -160,7 +160,7 @@ async def test_chart_data_carries_the_status_chart_v2_keys_and_the_engine_block(
     entry = await _setup_zone(hass, tmp_path)
     coordinator = entry.runtime_data
     climate = coordinator.config["climate_entity"]
-    coordinator._chart_log.append(
+    coordinator.chart.log.append(
         hvac="idle",
         fan=False,
         indoor=70.0,
@@ -219,7 +219,7 @@ async def test_a_ca_only_model_is_visible_on_the_chart_and_the_accuracy_page(
     coordinator = entry.runtime_data
     now = dt_util.now()
     for k in range(16, 0, -1):
-        coordinator._chart_log.append(
+        coordinator.chart.log.append(
             hvac="idle",
             fan=False,
             indoor=68.0 + 0.1 * (k % 4),

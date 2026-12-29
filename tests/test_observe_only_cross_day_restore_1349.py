@@ -37,6 +37,7 @@ def _coord(persisted_state: dict):
     coord.hass.is_running = False
     coord._executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
     coord.async_load_investigation_reports = AsyncMock()  # Issue #1415: restore awaits the per-zone loader
+    coord.chart.async_load = AsyncMock()  # the chart log file
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
     coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files

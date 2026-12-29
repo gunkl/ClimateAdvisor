@@ -208,7 +208,7 @@ PR and say why the occupant is better off.
 
 Three checks stop background work from freezing Home Assistant (the #1722 problem). They test and report only. Production does not change.
 
-**Classify a new executor job.** `tests/test_executor_job_registry_1728.py` fails the unit tier when a callable handed to `_executor_job`, `async_add_executor_job` or `_process_job` has no entry in its `REGISTRY`, or when an entry is stale. The failure message names the missing id. Add an entry keyed `"<file>:<callable>"` (for example `"coordinator.py:self._chart_log.save"`), built with one of the helpers `io(...)`, `short_cpu(...)`, `worker(...)`, `forwarder(...)`, `over_budget(...)` or `worker_fallback(...)`:
+**Classify a new executor job.** `tests/test_executor_job_registry_1728.py` fails the unit tier when a callable handed to `_executor_job`, `async_add_executor_job` or `_process_job` has no entry in its `REGISTRY`, or when an entry is stale. The failure message names the missing id. Add an entry keyed `"<file>:<callable>"` (for example `"chart_live.py:self.history.save"`), built with one of the helpers `io(...)`, `short_cpu(...)`, `worker(...)`, `forwarder(...)`, `over_budget(...)` or `worker_fallback(...)`:
 
 - `io`: file, network or client work. Say why in `reason`.
 - `short_cpu`: pure Python CPU. Give `ms`, the measured worst case on x86 (thread CPU, GC off), and `at`, the input size you measured on. It must be under 0.5 s. If it can run longer, make it a worker job instead: see [process-offload-brief.md](process-offload-brief.md#adding-a-job).

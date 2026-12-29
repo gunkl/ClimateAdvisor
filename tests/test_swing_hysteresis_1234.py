@@ -602,10 +602,10 @@ def test_chart_log_hvac_action_row_carries_the_primary_reading_not_the_sleep_swa
     _settled(rig, 69.0)
     rig.coord._get_indoor_temp_with_provenance = lambda: IndoorTempReading(65.5, "sensor.bedroom", 67.6)
     rig.coord._get_indoor_temp = type(rig.coord)._get_indoor_temp.__get__(rig.coord)  # the real comfort read
-    rig.coord._chart_log.append.reset_mock()
+    rig.coord.chart.log.append.reset_mock()
     rig.fire(_T0, action="heating")
     rows = [
-        c.kwargs for c in rig.coord._chart_log.append.call_args_list if c.kwargs.get("event") == "hvac_action_change"
+        c.kwargs for c in rig.coord.chart.log.append.call_args_list if c.kwargs.get("event") == "hvac_action_change"
     ]
     assert len(rows) == 1
     assert rows[0]["indoor"] == 65.5 and rows[0]["indoor_primary"] == 67.6

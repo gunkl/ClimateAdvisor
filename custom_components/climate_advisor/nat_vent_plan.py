@@ -79,7 +79,7 @@ def nat_vent_ceiling_breach_reached(outdoor_temp: float, comfort_cool: float) ->
     (74), the Mild-day bug's peak (72) does not clear any of its three day types'
     equivalent thresholds (73/74/77). This function is public (not this module's
     usual leading-underscore convention) because ``coordinator.py``'s
-    ``_walk_forward_regime()`` must apply the identical definition for its own
+    ``walk_forward_regime()`` must apply the identical definition for its own
     ``ceiling_breached_today`` reactivation guard — the same paired-fix requirement
     Issue #948's Root Cause 2 established for the reopen-time computation itself.
     """

@@ -58,16 +58,16 @@ async def test_clamped_offset_night_status_and_chart(make_house, fan) -> None:
 
     # The chart: a row logged while the offset is in force carries the comfort target beside the commanded setpoint.
     coordinator = house.coordinator
-    assert coordinator._read_chart_comfort_target() == _PLAIN_F
-    coordinator._chart_log.append(
+    assert coordinator.chart.comfort_target() == _PLAIN_F
+    coordinator.chart.log.append(
         hvac="heating",
         fan=False,
         indoor=58.0,
         outdoor=30.0,
-        setpoint=coordinator._read_chart_setpoint(),
-        comfort_target=coordinator._read_chart_comfort_target(),
+        setpoint=coordinator.chart.setpoint(),
+        comfort_target=coordinator.chart.comfort_target(),
     )
-    chart = coordinator.get_chart_data("24h")
+    chart = coordinator.chart.get_chart_data("24h")
     targets = [p["target"] for p in chart["effective_target_history"] if p["target"] is not None]
     commanded = [p["target"] for p in chart["commanded_setpoint_history"] if p["target"] is not None]
     assert targets[-1] == pytest.approx(_PLAIN_F, abs=0.06), "the Target line must stay at the bedroom's target"

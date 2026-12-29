@@ -515,7 +515,7 @@ async def test_room_readings_are_recorded_in_the_chart_log(make_house) -> None:
     await _set_room(house, OFFICE, 70.5)
     await _set_room(house, BEDROOM, "unavailable")
     await house.advance(minutes=31)
-    row = house.coordinator._chart_log.last_entry()
+    row = house.coordinator.chart.log.last_entry()
     assert row["room_temps"] == {OFFICE_ID: 70.5, BEDROOM_ID: None}
     # Never mixed into the thermal model's sensor map.
     assert OFFICE not in row["indoor_sensors"]
@@ -524,7 +524,7 @@ async def test_room_readings_are_recorded_in_the_chart_log(make_house) -> None:
 async def test_a_zone_with_no_rooms_writes_no_room_key_to_the_chart_log(make_house) -> None:
     house = await _house(make_house, rooms=[])
     await house.advance(minutes=31)
-    assert "room_temps" not in house.coordinator._chart_log.last_entry()
+    assert "room_temps" not in house.coordinator.chart.log.last_entry()
 
 
 async def test_the_catalog_files_are_the_ones_the_code_names() -> None:

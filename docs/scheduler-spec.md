@@ -18,7 +18,7 @@
 | Why does the "coast" phase after pre-conditioning need no dedicated code? | `_apply_comfort_band()` issues a single-setpoint *threshold* command; a real thermostat only acts once indoor crosses it. Confirmed by a prerequisite test before any implementation began — not assumed. | [Coast Phase — Confirmed, Not Assumed](#coast-phase--confirmed-not-assumed) |
 | How is the pre-conditioning lead time computed? | `thermal_lead_time.compute_lead_minutes_from_rate()` — one formula shared by 4 call sites (this feature, adaptive pre-heat, ODE ceiling guard, warm-day briefing), each with its own bounds/fallback. | [Lead-Time Computation](#lead-time-computation) |
 | Where does the chart's Target Band show pre-conditioning, and how does it stay in sync with what's actually commanded? | `_compute_target_band_schedule()`'s `tou_precondition_window` parameter — an additive override applied after the normal band, same shape as the existing `pre_cool_target` mechanism. Both call sites (chart builder, ODE curve builder) always receive the same resolved window. | [Chart Coverage](#chart-coverage) |
-| Does the chart show the actual system target (not just the comfort band range), and does it know about TOU/nat-vent? | Yes — one bold "Target" line, historical half from `chart_log`'s `setpoint`/`nat_vent_target` fields (on rows where the remote-sensor outer loop holds an offset, `comfort_target` takes precedence so the line stays at the room's target and the commanded value is the separate `commanded_setpoint_history` series, Issue #1194 d), forward half from `_compute_effective_target_forward()`'s 3-tier TOU→nat-vent→band-edge derivation. Supersedes the old dead `predicted_setpoint`/`historical_setpoint` fields and the thin `defense_lines` overlay. | [Unified Target Line](#unified-target-line-issue-786-follow-up-phase-3) |
+| Does the chart show the actual system target (not just the comfort band range), and does it know about TOU/nat-vent? | Yes — one bold "Target" line, historical half from `chart_log`'s `setpoint`/`nat_vent_target` fields (on rows where the remote-sensor outer loop holds an offset, `comfort_target` takes precedence so the line stays at the room's target and the commanded value is the separate `commanded_setpoint_history` series, Issue #1194 d), forward half from `chart_data.compute_effective_target_forward()`'s 3-tier TOU→nat-vent→band-edge derivation. Supersedes the old dead `predicted_setpoint`/`historical_setpoint` fields and the thin `defense_lines` overlay. | [Unified Target Line](#unified-target-line-issue-786-follow-up-phase-3) |
 | Does TOU pre-conditioning work while Away/Vacation? | Yes (Issue #899) — but NOT by banking to the comfort-band edge like Home/Guest. Instead it predicts passive drift over the window (`k_passive * (indoor - outdoor)`, capped), splits the capped amount in half: half becomes precool/preheat depth, half becomes a temporary widening of the away/vacation setback edge for the window's duration. | [Away/Vacation Extension](#awayvacation-extension-issue-899) |
 
 ## Scope
@@ -302,7 +302,7 @@ if tou_precondition_window is not None:
 
 `tou.bank_window()` builds this tuple from the cached `tou.phase` (`(precondition_start, schedule_start, target, mode)`), returning `None` when no upcoming `high` schedule was resolved. Both call sites that build the chart Target Band and the ODE prediction curve (`get_chart_data()`'s own `_compute_target_band_schedule()` call, and `_build_predicted_indoor_future()`'s internal one when it isn't handed a pre-computed `band_schedule`) always receive the same tuple, so they can never disagree — the mandatory Chart Coverage rule (`CLAUDE.md`).
 
-**The band the chart draws (Issue #1404).** The `lower = target` / `upper = target` override above is the band SCHEDULE (prediction, chart_log, comfort score, v4 plan) and is unchanged. What the chart draws (`get_chart_data()`'s `target_band`, `predicted_setpoint`, `defense_lines`) is `coordinator._chart_display_band()`: each bank hour is the hold the thermostat is told (`automation.tou_bank_band`: pre-cool ceiling = target, pre-heat floor = target), the band Status, the briefing and `ca_target_heat/cool` quote. An Away cool bank to 77 °F in a 60–80 °F band was drawn 77–80 (heat defense line at 77) and is now 60–77.
+**The band the chart draws (Issue #1404).** The `lower = target` / `upper = target` override above is the band SCHEDULE (prediction, chart_log, comfort score, v4 plan) and is unchanged. What the chart draws (`get_chart_data()`'s `target_band`, `predicted_setpoint`, `defense_lines`) is `coordinator.chart.display_band()`: each bank hour is the hold the thermostat is told (`automation.tou_bank_band`: pre-cool ceiling = target, pre-heat floor = target), the band Status, the briefing and `ca_target_heat/cool` quote. An Away cool bank to 77 °F in a 60–80 °F band was drawn 77–80 (heat defense line at 77) and is now 60–77.
 
 **Resolution timing**: `tou.resolve()` (pure, no HVAC writes) runs *before* the ODE-prediction executor call in `_async_update_data_impl()` (and again before the equivalent call in the briefing-generation path), so both consumers see the current cycle's fresh resolution rather than the previous cycle's stale one. Acting on a `PRECONDITIONING` result (`tou.async_apply_bank()`, which calls `automation_engine.apply_tou_precondition()`) happens later in the same cycle, after `apply_classification()` — so the pre-conditioning setpoint is the final word for the thermostat that cycle, not the day's normal comfort-band edge.
 
@@ -324,7 +324,7 @@ thermostat is being driven toward. It has a historical (past) half and a forward
 half, both built entirely from data already resolved elsewhere in this cycle — no new
 resolution logic anywhere in this chain.
 
-### Historical half — `coordinator._extract_historical_effective_target()`
+### Historical half — `chart_data.extract_historical_effective_target()`
 
 Per persisted `chart_log` cycle, in priority order:
 
@@ -338,11 +338,11 @@ Per persisted `chart_log` cycle, in priority order:
 
 All 4 `chart_log.append()` call sites (the 30-min poll plus the 3 event-driven sites —
 `classification_change`/`override`/`hvac_action_change`) now populate both `setpoint` and
-`nat_vent_target` every cycle (`coordinator._read_chart_setpoint()` /
+`nat_vent_target` every cycle (`coordinator.chart.setpoint()` /
 `coordinator._nat_vent_target_now()`), closing the gap where the 3 event-driven sites
 previously always wrote `setpoint=None`.
 
-### Forward half — `coordinator._compute_effective_target_forward()`
+### Forward half — `chart_data.compute_effective_target_forward()`
 
 Per future forecast-hour timestamp, in priority order:
 
@@ -362,7 +362,7 @@ Per future forecast-hour timestamp, in priority order:
    (Issue #802), not one static mode for the whole forecast, so a day the forecast
    classifies differently from today, or an hour a ceiling-guard escalation (see below)
    overrides mid-day, picks the correct edge instead of a stale whole-forecast value.
-   Same derivation `_derive_predicted_setpoint()` used before this fix; now only the
+   Same derivation `chart_data.derive_predicted_setpoint()` used before this fix; now only the
    fallback tier instead of the whole answer.
 
 **`predicted_activity` is a genuine forward walk of the real production decision
@@ -371,7 +371,7 @@ functions, not an approximation (Issue #802).** The original implementation comp
 outdoor < band_upper + delta and indoor > band_upper`) recomputed independently every
 hour with no session memory — self-defeating against nat-vent's own predicted cooling
 effect (the moment indoor cooled to `band_upper`, the intended outcome of running
-nat-vent, the heuristic read that as a reason to stop). `_walk_forward_regime()`
+nat-vent, the heuristic read that as a reason to stop). `chart_data.walk_forward_regime()`
 replaces it by forward-walking the SAME pure, differentially-validated functions the
 live engine uses, fed per-hour predicted indoor/outdoor data instead of live sensor
 readings:
@@ -409,7 +409,7 @@ functions plus the day-mode lookup. All temperature inputs are raw (internal Fah
 matching how these functions are used elsewhere (e.g.
 `status.next_automation_action()`'s own nat-vent-start prediction, Issue #528) — Issue
 #802 also fixed a latent double-conversion bug in this exact code path, where the display-
-unit-converted `_conv_band` was fed into `_compute_effective_target_forward()` and then
+unit-converted `_conv_band` was fed into `chart_data.compute_effective_target_forward()` and then
 the whole result was converted a second time.
 
 ### `nat_vent_target` DRY consolidation
@@ -435,7 +435,7 @@ the old thin `defense_lines`-based "Heat Setpoint"/"Cool Setpoint" overlay — a
 always-both-band-edges rendering of the same shaded Target Band with no independent
 information — which the code's own prior comment already flagged as superseded
 ("kept for backward-compat (no longer drives display)"). The backend `defense_lines` field
-and `_compute_defense_lines()` function are unchanged (other tests pin their contract); only
+and `chart_data.compute_defense_lines()` function are unchanged (other tests pin their contract); only
 the frontend's use of them for rendering was removed. The `overlay-setpoint` checkbox
 (relabeled "Target") now toggles the new line instead.
 
@@ -449,7 +449,7 @@ nulls out (the original Phase 3c implementation) was a real bug: when the two re
 bracketing a dropped stretch happened to be numerically equal (e.g. the same flat daytime
 value before and after an overnight off-mode gap), the connector rendered as a misleadingly
 flat line implying a target that was never actually computed or enforced. Verified by
-reproducing `_compute_target_band_schedule()` + `_compute_effective_target_forward()` locally
+reproducing `_compute_target_band_schedule()` + `chart_data.compute_effective_target_forward()` locally
 against real production config values — the underlying per-hour derivation already varies
 correctly whenever a tier applies (confirmed: nat-vent tier steps from the daytime midpoint to
 `sleep_heat + hysteresis` exactly at the sleep-window boundary); the bug was purely in how the

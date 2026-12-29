@@ -415,7 +415,7 @@ def test_ai_context_states_the_definition_and_the_reject_counts(tmp_path):
 
 
 def test_chart_payload_helpers_convert_to_the_display_unit():
-    from custom_components.climate_advisor.coordinator import _coast_for_display, _swing_debug_for_display
+    from custom_components.climate_advisor.chart_data import coast_for_display, swing_debug_for_display
 
     record = {
         "ts": "2026-11-01T14:00:00+00:00",
@@ -434,20 +434,20 @@ def test_chart_payload_helpers_convert_to_the_display_unit():
         "since_prev_off_s": None,
     }
     summary = {"definition": "d", "heat": {"recent": [record], "reject_counts": {"non_positive": 2}}, "cool": {}}
-    shown = _swing_debug_for_display(summary, "celsius")["heat"]["recent"][0]
+    shown = swing_debug_for_display(summary, "celsius")["heat"]["recent"][0]
     assert shown["value"] == pytest.approx(1.0)  # a 1.8 F delta is 1.0 C (no +32 offset)
     assert shown["setpoint"] == pytest.approx(20.0)  # an absolute temperature
     assert shown["on_indoor"] == pytest.approx(19.0)
     assert not any(k.endswith("_f") for k in shown)  # no stray degF keys in the display payload
-    assert _swing_debug_for_display(summary, "celsius")["heat"]["reject_counts"] == {"non_positive": 2}
-    coast = _coast_for_display(
+    assert swing_debug_for_display(summary, "celsius")["heat"]["reject_counts"] == {"non_positive": 2}
+    coast = coast_for_display(
         {"coast_heat_f": 1.8, "coast_heat_past_setpoint_f": -0.9, "observation_count_coast_heat": 4}, "heat", "celsius"
     )
     assert coast == {"value": 1.0, "past_setpoint": -0.5, "count": 4}
 
 
 def test_chart_thermal_model_payload_carries_swing_debug():
-    src = (Path(__file__).parent.parent / "custom_components/climate_advisor/coordinator.py").read_text()
+    src = (Path(__file__).parent.parent / "custom_components/climate_advisor/chart_data.py").read_text()
     assert '"swing_debug"' in src and '"coast_heat"' in src and '"coast_cool"' in src
 
 

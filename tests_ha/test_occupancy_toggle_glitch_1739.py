@@ -48,7 +48,7 @@ def _spy_notifications(engine) -> list[str]:
 def _occupancy_rows(house, since: int) -> list[dict]:
     return [
         r
-        for r in house.coordinator._chart_log.raw_entries()[since:]
+        for r in house.coordinator.chart.log.raw_entries()[since:]
         if r.get("event") in ("occupancy_change", "occupancy_setback")
     ]
 
@@ -88,7 +88,7 @@ async def test_glitching_vacation_toggle_sends_no_welcome_and_changes_nothing(ma
     engine = co.automation_engine
     sent = _spy_notifications(engine)
     setpoint = house.thermostat.setpoint_f
-    rows_mark = len(co._chart_log.raw_entries())
+    rows_mark = len(co.chart.log.raw_entries())
     restores_before = len(_restore_events(house))
     away_minutes = co._today_record.occupancy_away_minutes if co._today_record else None
     away_since = co._occupancy_away_since

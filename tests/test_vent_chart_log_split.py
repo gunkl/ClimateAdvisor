@@ -93,7 +93,7 @@ def _make_coord_with_chart_log(entries: list[dict]):
     coord = object.__new__(ClimateAdvisorCoordinator)
     chart_log = MagicMock()
     chart_log._entries = entries
-    coord._chart_log = chart_log
+    coord.chart.log = chart_log
     coord.learning = MagicMock()
     coord.learning.record_thermal_observation = MagicMock()
 

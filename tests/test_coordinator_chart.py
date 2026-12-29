@@ -123,7 +123,7 @@ class TestIndoorTempRangeCheck:
 class TestChartHvacActionConsistency:
     """Regression tests for Issue #128: hvac_action vs hvac_mode in chart log.
 
-    All append points must use _read_chart_hvac_action() which returns the
+    All append points must use chart.hvac_action() which returns the
     thermostat's current hvac_action, not the mode string. Mode strings like
     "heat" and "cool" produce invisible segments in the chart (no color mapping).
     """
@@ -158,32 +158,31 @@ class TestChartHvacActionConsistency:
             coord.automation_engine = MagicMock()
             coord.fan.status = MagicMock(return_value=ca_fan_status)
 
-        coord._read_chart_hvac_action = types.MethodType(ClimateAdvisorCoordinator._read_chart_hvac_action, coord)
         return coord
 
     def test_heating_action_returned_directly(self):
         """Thermostat reports hvac_action='heating' → helper returns 'heating', not 'heat'."""
         coord = self._make_coord_with_thermostat(hvac_action="heating", hvac_mode="heat")
-        result = coord._read_chart_hvac_action()
+        result = coord.chart.hvac_action()
         assert result == "heating", f"Expected 'heating', got {result!r}"
 
     def test_override_receives_hvac_action_not_mode(self):
         """During a manual override while heater is running, helper returns action, not mode."""
         coord = self._make_coord_with_thermostat(hvac_action="heating", hvac_mode="heat")
-        # Simulate what the override append now uses: _read_chart_hvac_action()
-        result = coord._read_chart_hvac_action()
+        # Simulate what the override append now uses: chart.hvac_action()
+        result = coord.chart.hvac_action()
         assert result == "heating", f"Override append would log {result!r} — should be 'heating' not 'heat'"
 
     def test_nat_vent_active_logs_fan_action(self):
         """During nat vent (hvac_mode=off, hvac_action=fan), helper returns 'fan', not 'off'."""
         coord = self._make_coord_with_thermostat(hvac_action="fan", hvac_mode="off", fan_mode="on")
-        result = coord._read_chart_hvac_action()
+        result = coord.chart.hvac_action()
         assert result == "fan", f"Expected 'fan' during nat vent, got {result!r}"
 
     def test_transition_idle_not_remapped(self):
         """When heater stops (hvac_action=idle), helper returns 'idle' — no mode fallback."""
         coord = self._make_coord_with_thermostat(hvac_action="idle", hvac_mode="heat")
-        result = coord._read_chart_hvac_action()
+        result = coord.chart.hvac_action()
         assert result == "idle", f"Expected 'idle' when heater stops, got {result!r}"
 
     def test_fan_auto_is_not_remapped_to_heating(self):
@@ -191,13 +190,13 @@ class TestChartHvacActionConsistency:
         cooling, so the #109 fan->heating remap is gone; the old expectation ('heating') is now wrong by that decision:
         a fan can run on a hot day with the heat mode selected."""
         coord = self._make_coord_with_thermostat(hvac_action="fan", hvac_mode="heat", fan_mode="auto")
-        result = coord._read_chart_hvac_action()
+        result = coord.chart.hvac_action()
         assert result == "fan", f"Expected 'fan' (reported as is), got {result!r}"
 
     def test_fan_on_no_remap(self):
         """fan_mode=on + hvac_action=fan → stays 'fan' (not remapped: #109 regression fix)."""
         coord = self._make_coord_with_thermostat(hvac_action="fan", hvac_mode="heat", fan_mode="on")
-        result = coord._read_chart_hvac_action()
+        result = coord.chart.hvac_action()
         assert result == "fan", f"Expected 'fan' for fan_mode=on (continuous circulation), got {result!r}"
 
     def test_ca_owned_ventilation_not_remapped_to_cooling(self):
@@ -207,7 +206,7 @@ class TestChartHvacActionConsistency:
         coord = self._make_coord_with_thermostat(
             hvac_action="fan", hvac_mode="cool", fan_mode="auto", ca_fan_status="active"
         )
-        result = coord._read_chart_hvac_action()
+        result = coord.chart.hvac_action()
         assert result == "fan", f"Expected 'fan' when CA's own ventilation explains it, got {result!r}"
 
     def test_ca_owned_ventilation_not_remapped_to_heating(self):
@@ -215,7 +214,7 @@ class TestChartHvacActionConsistency:
         coord = self._make_coord_with_thermostat(
             hvac_action="fan", hvac_mode="heat", fan_mode="auto", ca_fan_status="active"
         )
-        result = coord._read_chart_hvac_action()
+        result = coord.chart.hvac_action()
         assert result == "fan", f"Expected 'fan' when CA's own ventilation explains it, got {result!r}"
 
     def test_ca_owned_ventilation_guard_respects_untracked_and_override_statuses(self):
@@ -225,7 +224,7 @@ class TestChartHvacActionConsistency:
             coord = self._make_coord_with_thermostat(
                 hvac_action="fan", hvac_mode="cool", fan_mode="auto", ca_fan_status=status
             )
-            result = coord._read_chart_hvac_action()
+            result = coord.chart.hvac_action()
             assert result == "fan", f"status={status!r}: expected 'fan', got {result!r}"
 
     def test_a_blower_lag_is_not_remapped_either(self):
@@ -234,7 +233,7 @@ class TestChartHvacActionConsistency:
         coord = self._make_coord_with_thermostat(
             hvac_action="fan", hvac_mode="cool", fan_mode="auto", ca_fan_status="inactive"
         )
-        result = coord._read_chart_hvac_action()
+        result = coord.chart.hvac_action()
         assert result == "fan", f"Expected 'fan' (reported as is), got {result!r}"
 
 
@@ -721,18 +720,18 @@ class TestFanPhysicallyRunning:
 
 
 class TestConvLogEntryBackcompat:
-    """get_chart_data / _conv_log_entry: historical entries lacking fan_running /
+    """get_chart_data / state_log_row: historical entries lacking fan_running /
     nat_vent_active must come back with both fields present and False.
 
     Tests the ``e.setdefault("fan_running", False)`` / ``e.setdefault("nat_vent_active", False)``
-    back-compat in _conv_log_entry().  Because _conv_log_entry is a nested function
+    back-compat in state_log_row().  Because state_log_row is a nested function
     inside get_chart_data(), we test its contract by replicating the exact setdefault
     logic directly — the same pattern used by TestChartLogSpikeSuppression for the
     inline guard in _async_update_data().
     """
 
-    def _apply_conv_log_entry_backcompat(self, entry: dict) -> dict:
-        """Replicate the back-compat logic from coordinator.py _conv_log_entry().
+    def _applystate_log_row_backcompat(self, entry: dict) -> dict:
+        """Replicate the back-compat logic from coordinator.py state_log_row().
 
         Production code (coordinator.py ~5346):
             e.setdefault("fan_running", False)
@@ -746,7 +745,7 @@ class TestConvLogEntryBackcompat:
     def test_historical_entry_missing_both_keys_gets_defaults(self):
         """Old entry written before Issue #331 has no fan_running/nat_vent_active.
 
-        After _conv_log_entry, both must be present and False.
+        After state_log_row, both must be present and False.
         """
         old_entry = {
             "ts": "2026-01-01T12:00:00+00:00",
@@ -755,7 +754,7 @@ class TestConvLogEntryBackcompat:
             "indoor": 70.0,
             "outdoor": 50.0,
         }
-        result = self._apply_conv_log_entry_backcompat(old_entry)
+        result = self._applystate_log_row_backcompat(old_entry)
         assert "fan_running" in result, "fan_running must be present after back-compat transform"
         assert "nat_vent_active" in result, "nat_vent_active must be present after back-compat transform"
         assert result["fan_running"] is False, f"Expected False, got {result['fan_running']!r}"
@@ -772,7 +771,7 @@ class TestConvLogEntryBackcompat:
             "fan_running": True,
             "nat_vent_active": False,
         }
-        result = self._apply_conv_log_entry_backcompat(entry)
+        result = self._applystate_log_row_backcompat(entry)
         assert result["fan_running"] is True, "setdefault must not overwrite existing True value"
 
     def test_entry_with_nat_vent_active_true_is_preserved(self):
@@ -786,7 +785,7 @@ class TestConvLogEntryBackcompat:
             "fan_running": False,
             "nat_vent_active": True,
         }
-        result = self._apply_conv_log_entry_backcompat(entry)
+        result = self._applystate_log_row_backcompat(entry)
         assert result["nat_vent_active"] is True, "setdefault must not overwrite existing True value"
 
     def test_entry_missing_only_fan_running(self):
@@ -799,13 +798,13 @@ class TestConvLogEntryBackcompat:
             "outdoor": 50.0,
             "nat_vent_active": True,
         }
-        result = self._apply_conv_log_entry_backcompat(entry)
+        result = self._applystate_log_row_backcompat(entry)
         assert result["fan_running"] is False
         assert result["nat_vent_active"] is True  # unchanged
 
     def test_empty_entry_gets_both_defaults(self):
         """Pathological empty entry — both fields default to False without raising."""
-        result = self._apply_conv_log_entry_backcompat({})
+        result = self._applystate_log_row_backcompat({})
         assert result["fan_running"] is False
         assert result["nat_vent_active"] is False
 

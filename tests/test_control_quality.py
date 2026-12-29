@@ -517,7 +517,7 @@ def _snapshot_coordinator(chart_log, changes):
         config={"climate_entity": "climate.t", "temp_unit": "fahrenheit"},
         automation_engine=engine,
         _event_log=[],
-        _chart_log=chart_log,
+        chart=SimpleNamespace(log=chart_log),
         _indoor_temp_history=[(_live_iso(20), 71.0)],
     )
 

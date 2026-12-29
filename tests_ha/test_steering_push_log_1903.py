@@ -32,7 +32,7 @@ async def _steering(house, hass_client, hass_admin_user) -> dict[str, Any]:
 
 
 def _rows(house) -> list[dict[str, Any]]:
-    return house.coordinator._chart_log.raw_entries()
+    return house.coordinator.chart.log.raw_entries()
 
 
 async def test_the_bedroom_sensors_night_raise_is_not_the_rooms_push(make_house, hass_client, hass_admin_user) -> None:
@@ -64,7 +64,7 @@ async def test_the_rooms_steps_are_recorded_and_an_old_row_is_a_gap(make_house, 
     house, _engine, plain = await _winter_house(make_house, DOWNSTAIRS)
     # A row from before the field (an older version wrote it): an offset held, no steer_f.
     old_ts = (datetime.fromisoformat(_rows(house)[0]["ts"]) - timedelta(hours=6)).isoformat()
-    house.coordinator._chart_log.append(
+    house.coordinator.chart.log.append(
         hvac="heating", fan=False, indoor=70.0, outdoor=30.0, setpoint=plain + 3.0, comfort_target=plain, ts=old_ts
     )
     await house.advance(minutes=12)

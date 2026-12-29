@@ -23,6 +23,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from custom_components.climate_advisor import chart_data
+
 if "homeassistant" not in sys.modules:
     from conftest import _install_ha_stubs
 
@@ -132,16 +134,16 @@ class TestChartColumns:
         coord.hass = SimpleNamespace(states=SimpleNamespace(get=_getter(states)))
         coord._occupancy_mode = None
         coord.automation_engine = None
-        coord._read_chart_hold = lambda: {}
-        coord._read_chart_windows_planned = lambda: {}
-        coord._read_chart_humidity = lambda **_kw: {}
+        coord.chart._row_hold = lambda: {}
+        coord.chart._windows_planned = lambda: {}
+        coord.chart.humidity = lambda **_kw: {}
         coord._get_indoor_temp_with_provenance = lambda: IndoorTempReading(70.0, None, 70.0)
         return coord
 
     def test_row_context_carries_the_columns_only_when_configured(self):
-        ctx = self._coord(_cfg(bypass=True), {VENT: "on"})._read_chart_context()
+        ctx = self._coord(_cfg(bypass=True), {VENT: "on"}).chart.row_context()
         assert ctx["vent_on"] == 1.0 and ctx["vent_bypass"] == 0.0
-        ctx = self._coord({}, {VENT: "on"})._read_chart_context()
+        ctx = self._coord({}, {VENT: "on"}).chart.row_context()
         assert "vent_on" not in ctx and "vent_bypass" not in ctx
 
     def test_chart_log_writes_them_only_when_given(self, tmp_path: Path):
@@ -152,8 +154,8 @@ class TestChartColumns:
         assert "vent_on" not in log._entries[1] and "vent_bypass" not in log._entries[1]
 
     def test_stripped_from_the_chart_payload(self):
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        assert {"vent_on", "vent_bypass"} <= set(mod._CHART_LOG_STATE_LOG_STRIPPED_KEYS)
+        importlib.import_module("custom_components.climate_advisor.coordinator")
+        assert {"vent_on", "vent_bypass"} <= set(chart_data.CHART_LOG_STATE_LOG_STRIPPED_KEYS)
 
 
 # ---------------------------------------------------------------------------
@@ -188,7 +190,7 @@ def _night(k: float, *, vent_rows: tuple[int, int] = (0, 0), bypass=False, start
 
 def _fit_coord(entries):
     coord = object.__new__(_coord_cls())
-    coord._chart_log = SimpleNamespace(_entries=entries)
+    coord.chart.log = SimpleNamespace(_entries=entries)
     coord.learning = MagicMock()
     coord.learning.record_thermal_observation = MagicMock(return_value=True)
     return coord
@@ -327,7 +329,7 @@ def _live_coord(states: dict[str, str], cfg: dict | None = None, *, indoor=72.0,
     coord.learning = MagicMock()
     coord.observations._pending = {}
     coord._last_outdoor_temp = outdoor
-    coord._chart_log = None
+    coord.chart.log = None
     coord._get_indoor_temp_with_provenance = MagicMock(return_value=IndoorTempReading(indoor, "climate.test", indoor))
     coord._get_indoor_temp = MagicMock(return_value=indoor)
     coord._any_sensor_open = MagicMock(return_value=False)

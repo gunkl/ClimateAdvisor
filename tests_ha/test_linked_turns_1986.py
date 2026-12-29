@@ -84,7 +84,7 @@ async def test_only_the_device_that_still_needs_it_is_tested(make_house) -> None
             {"ts": (now - timedelta(hours=30 - k / 4)).isoformat(), "hvac": "heating", "near_f": 66.0, "near_u": 0.0}
             for k in range(45)
         ]
-        log = room.runtime_data._chart_log
+        log = room.runtime_data.chart.log
         log._entries[:0] = rows
         runner = main.runtime_data.linked_group
         runner._to_learn.clear()

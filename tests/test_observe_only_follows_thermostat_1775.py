@@ -10,13 +10,13 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
-import types
 from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 from custom_components.climate_advisor import coordinator as coord_mod
 from custom_components.climate_advisor import v4_shadow
 from custom_components.climate_advisor.ai_skills_context import EVENT_RENDERERS
+from custom_components.climate_advisor.chart_live import ChartLive
 from custom_components.climate_advisor.coordinator import _build_predicted_indoor_future
 from custom_components.climate_advisor.v4_live import V4Live
 from tests.test_heat_cool_override import (
@@ -98,14 +98,14 @@ class TestV4ObserveOnlyHold:
 
     def test_coordinator_uses_the_thermostat_when_automation_is_off(self):
         coord = _coord(enabled=False)
-        coord._read_chart_setpoint = types.MethodType(_get_coordinator_class()._read_chart_setpoint, coord)
+        coord.chart = ChartLive(coord)
         hold = V4Live(coord).override_hold()
         assert hold is not None and hold.heat_sp_f == 68.0 and hold.cool_sp_f is None
         assert hold.holds(_T0 + timedelta(days=6, hours=23))
 
     def test_automation_on_keeps_the_override_rule(self):
         coord = _coord(enabled=True)
-        coord._read_chart_setpoint = types.MethodType(_get_coordinator_class()._read_chart_setpoint, coord)
+        coord.chart = ChartLive(coord)
         # no occupant override in force -> no hold: the forecast follows the plan, exactly as before
         assert V4Live(coord).override_hold() is None
         assert _get_coordinator_class()._observe_only_thermostat(coord) is None
@@ -217,7 +217,7 @@ class TestObserveOnlySetpointChange:
 class TestDisplayInputsWiring:
     def _coord(self, *, enabled, mode, classification=None):
         coord = _coord(enabled=enabled, mode=mode)
-        coord._read_chart_setpoint = types.MethodType(_get_coordinator_class()._read_chart_setpoint, coord)
+        coord.chart = ChartLive(coord)
         coord._current_classification = classification
         coord._occupancy_mode = "home"
         return coord

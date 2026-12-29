@@ -213,7 +213,7 @@ def _coordinator(engine):
         config={"climate_entity": "climate.t", "temp_unit": "fahrenheit"},
         automation_engine=engine,
         _event_log=[],
-        _chart_log=log,
+        chart=SimpleNamespace(log=log),
         _indoor_temp_history=[],
     )
 
@@ -263,6 +263,6 @@ class TestSnapshotIntegration:
 
     def test_text_line_shows_none_when_no_engine_data(self):
         coord = _coordinator(None)
-        coord._chart_log.get_entries.return_value = []
+        coord.chart.log.get_entries.return_value = []
         text = render_diagnostic_snapshot_text(build_diagnostic_snapshot(_hass(), coord))
         assert "settling_guard (24h / 7d): holds=None / None" in text

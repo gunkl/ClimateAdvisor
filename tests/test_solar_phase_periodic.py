@@ -226,7 +226,7 @@ def _make_restore_coord_stub():
     coord._state_persistence = MagicMock()
 
     # Issue #543: async_restore_state() now also loads chart_log via the executor.
-    coord._chart_log = MagicMock()
+    coord.chart.log = MagicMock()
 
     coord.async_restore_state = types.MethodType(ClimateAdvisorCoordinator.async_restore_state, coord)
     return coord

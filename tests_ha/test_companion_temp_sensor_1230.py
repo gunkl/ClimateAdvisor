@@ -69,18 +69,18 @@ async def test_device_temperature_sensor_is_logged_in_a_chart_row(hass: HomeAssi
         hass.states.async_set(entity_id, value, {"unit_of_measurement": "°F", "device_class": "temperature"})
     coordinator._companion_temp_sensors_cache = None  # entities appeared after setup; re-resolve
 
-    sensors = coordinator._read_chart_indoor_sensors()
+    sensors = coordinator.chart.indoor_sensors()
     assert sensors[climate_id] == 70  # the climate entity's whole-degree attribute is still there
     assert sensors[TEMP] == 68.54  # native resolution, not 69
     assert HUMIDITY not in sensors and DISABLED_TEMP not in sensors and OTHER_DEVICE_TEMP not in sensors
 
-    coordinator._chart_log.append(hvac="heating", fan=False, indoor=70.0, outdoor=50.0, indoor_sensors=sensors)
-    row = coordinator._chart_log.get_entries("24h")[-1]
+    coordinator.chart.log.append(hvac="heating", fan=False, indoor=70.0, outdoor=50.0, indoor_sensors=sensors)
+    row = coordinator.chart.log.get_entries("24h")[-1]
     assert row["indoor_sensors"][TEMP] == 68.54
 
     # Unavailable companion -> null, others unaffected.
     hass.states.async_set(TEMP, "unavailable")
-    assert coordinator._read_chart_indoor_sensors()[TEMP] is None
+    assert coordinator.chart.indoor_sensors()[TEMP] is None
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()

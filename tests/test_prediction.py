@@ -255,7 +255,7 @@ def _make_chart_coordinator(temp_unit: str = "fahrenheit", thermal_model_return:
 
     chart_log = MagicMock()
     chart_log.get_entries.return_value = []
-    coord._chart_log = chart_log
+    coord.chart.log = chart_log
 
     coord._thermal_factors = None
     coord._get_indoor_temp = MagicMock(return_value=None)
@@ -336,7 +336,7 @@ class TestBandScheduleComputedOnce:
             ),
             patch.object(coord_mod.dt_util, "now", return_value=datetime(2026, 5, 13, 12, 0, 0, tzinfo=UTC)),
         ):
-            result = coord.get_chart_data()
+            result = coord.chart.get_chart_data()
 
         assert result["predicted_indoor"], "fixture must actually reach the ODE prediction path"
         assert wrapped.call_count == 1, (
@@ -361,7 +361,7 @@ class TestGetChartDataThermalModel:
             "custom_components.climate_advisor.coordinator.dt_util",
             _mock_dt_util_fixed(12, 0),
         ):
-            chart = coord.get_chart_data()
+            chart = coord.chart.get_chart_data()
 
         assert "thermal_model" in chart
         tm = chart["thermal_model"]
@@ -385,7 +385,7 @@ class TestGetChartDataThermalModel:
             "custom_components.climate_advisor.coordinator.dt_util",
             _mock_dt_util_fixed(12, 0),
         ):
-            chart = coord.get_chart_data()
+            chart = coord.chart.get_chart_data()
 
         tm = chart["thermal_model"]
         assert tm["heating_rate"] == pytest.approx(2.0 * 5 / 9)
@@ -407,7 +407,7 @@ class TestGetChartDataThermalModel:
             "custom_components.climate_advisor.coordinator.dt_util",
             _mock_dt_util_fixed(12, 0),
         ):
-            chart = coord.get_chart_data()
+            chart = coord.chart.get_chart_data()
 
         tm = chart["thermal_model"]
         assert tm["heating_rate"] == pytest.approx(3.5)
@@ -430,7 +430,7 @@ class TestGetChartDataThermalModel:
             "custom_components.climate_advisor.coordinator.dt_util",
             _mock_dt_util_fixed(12, 0),
         ):
-            chart = coord.get_chart_data()  # must not raise
+            chart = coord.chart.get_chart_data()  # must not raise
 
         tm = chart["thermal_model"]
         assert tm["heating_rate"] is None
@@ -1004,7 +1004,7 @@ class TestGetChartDataShape:
             "custom_components.climate_advisor.coordinator.dt_util",
             _make_dt_util_mock(now),
         ):
-            chart = coord.get_chart_data()
+            chart = coord.chart.get_chart_data()
 
         assert "target_band" in chart, "get_chart_data() must include 'target_band' key"
         band = chart["target_band"]
@@ -1029,7 +1029,7 @@ class TestGetChartDataShape:
             "custom_components.climate_advisor.coordinator.dt_util",
             _make_dt_util_mock(now),
         ):
-            chart = coord.get_chart_data()
+            chart = coord.chart.get_chart_data()
 
         assert "comfort_heat" not in chart, "Legacy comfort_heat scalar must not appear in chart data"
         assert "comfort_cool" not in chart, "Legacy comfort_cool scalar must not appear in chart data"

@@ -340,7 +340,7 @@ def activity_hours(activity: list[Mapping[str, Any]] | None, now: datetime, key:
 
 
 def chart_activity(coord: Any, now: datetime, outdoor_f: float | None = None) -> list[Mapping[str, Any]]:
-    """The chart payload's ``predicted_activity`` from the REAL ``coordinator.get_chart_data()``.
+    """The chart payload's ``predicted_activity`` from the REAL ``coordinator.chart.get_chart_data()``.
 
     Harness input shim (read-only, restored after): a run with no weather forecast has no hourly timestamps, and then
     the chart builds no future at all. As in ``surfaces.read_chart_band``, a flat hourly forecast at the current outdoor
@@ -356,7 +356,7 @@ def chart_activity(coord: Any, now: datetime, outdoor_f: float | None = None) ->
             {"datetime": (hour0 + timedelta(hours=h)).isoformat(), "temperature": out} for h in range(-24, 49)
         ]
     try:
-        data = coord.get_chart_data("24h")
+        data = coord.chart.get_chart_data("24h")
     finally:
         if shim:
             coord.weather.hourly = had

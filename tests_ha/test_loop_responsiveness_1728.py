@@ -257,9 +257,9 @@ async def _v4_house(make_house, monkeypatch):
     house = await make_house(**{**_HOUSE, "ca_config": {"primary_engine": "v4"}})
     coord = house.coordinator
     primary = coord.config["climate_entity"]
-    coord._chart_log._entries.extend(_chart_rows(dt_util.now(), primary))
+    coord.chart.log._entries.extend(_chart_rows(dt_util.now(), primary))
     monkeypatch.setattr(
-        coord, "_read_chart_indoor_sensors", lambda: dict.fromkeys((primary, *_SENSORS), 68.0)
+        coord.chart, "indoor_sensors", lambda: dict.fromkeys((primary, *_SENSORS), 68.0)
     )  # the node set the fit models (the sim house has one sensor)
     return house
 

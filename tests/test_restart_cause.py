@@ -34,6 +34,7 @@ if "homeassistant" not in sys.modules:
 from homeassistant.util import dt as dt_util  # noqa: E402
 
 from custom_components.climate_advisor.automation import _refuse_if_shut_down  # noqa: E402
+from custom_components.climate_advisor.chart_live import ChartLive
 from custom_components.climate_advisor.const import VERSION  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.learning import LearningEngine, LearningState  # noqa: E402
@@ -131,8 +132,9 @@ def _make_coord_stub():
     # Issue #1434/#1438: the STOP write task saves what async_shutdown saves; both share these helpers.
     coord._flush_runtime_for_mode = MagicMock()
     coord._hvac_session_mode = None
-    coord._chart_log = MagicMock()
-    for name in ("_persist_on_ha_stop", "_persist_runtime_and_state", "_persist_chart_log"):
+    coord.chart = ChartLive(coord)
+    coord.chart.log = MagicMock()
+    for name in ("_persist_on_ha_stop", "_persist_runtime_and_state"):
         setattr(coord, name, types.MethodType(getattr(ClimateAdvisorCoordinator, name), coord))
 
     return coord

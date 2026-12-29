@@ -14,14 +14,13 @@ this hour, the "weather service says" line). Against 1.0.29 the payload has none
 from __future__ import annotations
 
 import asyncio
-import types
 from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 
 import pytest
 
 from custom_components.climate_advisor.api import ClimateAdvisorStatusView, live_readings_view
-from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+from custom_components.climate_advisor.chart_live import ChartLive
 from custom_components.climate_advisor.engine_inputs import TouAvWindow
 from custom_components.climate_advisor.v4_live import V4Live
 from tests.test_api import _make_classification, _make_view_request
@@ -63,7 +62,8 @@ def _coordinator(states: dict, unit: str = "fahrenheit", forecast: list | None =
     coord.v4 = V4Live(coord)
     coord.weather.hourly = forecast or []
     coord._companion_temp_sensors = lambda: ()
-    coord._read_chart_indoor_sensors = types.MethodType(ClimateAdvisorCoordinator._read_chart_indoor_sensors, coord)
+    coord.chart = ChartLive(coord)
+    coord.chart.log = MagicMock()
     ae = MagicMock()
     ae._active_tou_av_window.return_value = TouAvWindow()
     ae._manual_override_active = False
@@ -117,7 +117,7 @@ class TestStatusPayload:
         states[CLIMATE] = _state("heat", {"current_temperature": 71.2})
         states[BED] = _state("66.3")
         assert _status(coord)["indoor_sensors_now"] == {CLIMATE: 71.2, BED: 66.3}
-        coord._chart_log.append_with_trim.assert_not_called()
+        coord.chart.log.append_with_trim.assert_not_called()
 
     def test_display_unit_like_the_chart(self, now):
         states = {CLIMATE: _state("heat", {"current_temperature": 21.5}), BED: _state("19.0")}
@@ -147,7 +147,7 @@ class TestStatusPayload:
 class TestNeverRaises:
     def test_failed_sensor_read_leaves_empty_readings(self, now):
         coord = MagicMock()
-        coord._read_chart_indoor_sensors.side_effect = RuntimeError("boom")
+        coord.chart.indoor_sensors.side_effect = RuntimeError("boom")
         coord.weather.hourly = []
         out = live_readings_view(coord, "fahrenheit")
         assert out == {
@@ -165,7 +165,7 @@ class TestNeverRaises:
 
     def test_failed_forecast_read_is_null(self, now):
         coord = MagicMock()
-        coord._read_chart_indoor_sensors.return_value = {CLIMATE: 70.0}
+        coord.chart.indoor_sensors.return_value = {CLIMATE: 70.0}
         coord.v4.sensors_meta.return_value = [{"id": CLIMATE}]
         coord.weather.hourly = [object()]  # not a forecast entry: the parser raises
         out = live_readings_view(coord, "fahrenheit")

@@ -475,7 +475,7 @@ def live_readings_view(coordinator: Any, unit: str) -> dict[str, Any]:
     changes), an hourly mean on the week and month ranges, or the end of a past window, so the cards read these instead:
 
     - ``indoor_sensors_now``: ``{entity_id: temp | None}``, every indoor sensor a chart row records, read under the
-      chart rows' own parse / plausibility / stale rules (``_read_chart_indoor_sensors``);
+      chart rows' own parse / plausibility / stale rules (``ChartLive.indoor_sensors``);
     - ``indoor_sensors_meta``: those sensors named like the chart names them (``V4Live.sensors_meta``: name, role,
       role_code, role_msg, primary), so the cards are the same before and after the chart data arrives;
     - ``indoor_sensors_now_at``: when they were read (now, ISO);
@@ -490,7 +490,7 @@ def live_readings_view(coordinator: Any, unit: str) -> dict[str, Any]:
         "weather_service_now": None,
     }
     try:
-        readings = coordinator._read_chart_indoor_sensors()
+        readings = coordinator.chart.indoor_sensors()
         if isinstance(readings, dict):
             out["indoor_sensors_now"] = {sid: display_temp(v, unit) for sid, v in readings.items()}
             out["indoor_sensors_meta"] = list(coordinator.v4.sensors_meta(list(readings)))
@@ -1024,7 +1024,7 @@ class ClimateAdvisorChartDataView(HomeAssistantView):
 
             # get_chart_data runs ODE prediction inline — offload to executor to avoid blocking event loop.
             chart_data = await hass.async_add_executor_job(
-                functools.partial(coordinator.get_chart_data, range_str=range_str, before_ts=before_ts)
+                functools.partial(coordinator.chart.get_chart_data, range_str=range_str, before_ts=before_ts)
             )
             return self.json(chart_data)
 

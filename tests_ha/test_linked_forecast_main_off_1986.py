@@ -38,7 +38,7 @@ async def test_the_room_forecast_leaves_out_heating_the_main_zone_will_not_give(
             {"ts": (now - timedelta(minutes=10 * i)).isoformat(), "near_f": 70.0, "near_u": 0.6}
             for i in range(300, 0, -1)
         ]
-        coordinator._chart_log.raw_entries = lambda: rows
+        coordinator.chart.log.raw_entries = lambda: rows
         home = coordinator._neighbour_forecast(dt_util.now())
         assert home is not None and max(home.usual) == pytest.approx(0.6)
 
@@ -53,7 +53,7 @@ async def test_the_room_forecast_leaves_out_heating_the_main_zone_will_not_give(
         if strategy == "full_off_away_vacation":
             assert "heat" not in near.can
     finally:
-        del coordinator._chart_log.raw_entries
+        del coordinator.chart.log.raw_entries
         for entry in (room, sim):
             await hass.config_entries.async_remove(entry.entry_id)
         await hass.async_block_till_done()

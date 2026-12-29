@@ -12,7 +12,7 @@ coordinator session; this module never re-derives a band.
 
 * armed reference ........ ``coordinator.current_hold().band`` (what the thermostat gets: the schedule band
   ``engine._resolved_comfort_band(classification)``, or a time-of-use bank's band while the bank owns it, #1404)
-* chart band ............. ``coordinator._chart_display_band(...)`` (what the chart draws) +
+* chart band ............. ``coordinator.chart.display_band(...)`` (what the chart draws) +
   ``_target_band_lower_upper_now()``
 * Status API ............. the real ``ClimateAdvisorStatusView.get()`` (``ca_target_heat/cool``)
 * briefing ............... the real ``coordinator.briefing.build_text()`` HVAC Mode row
@@ -320,7 +320,8 @@ def read_chart_band(session: Any) -> Shown | None:
         return None
     # Issue #1404: the band the chart DRAWS (the display band: a time-of-use bank hour shows the target the
     # thermostat is told), the same function get_chart_data() draws from.
-    builder = getattr(coord, "_chart_display_band", None) or coord._build_target_band_for  # pre-#1404 trees
+    chart = getattr(coord, "chart", None)  # trees before the chart part: the coordinator has it
+    builder = chart.display_band if chart else getattr(coord, "_chart_display_band", coord._build_target_band_for)
     # Issue #1443: the coordinator owns the thermal model (pre-#1443 trees: the engine's copy).
     model = coord._thermal_model if hasattr(engine, "inputs") else engine._thermal_model
     sched = builder(now, model, hourly_forecast_override=hourly)

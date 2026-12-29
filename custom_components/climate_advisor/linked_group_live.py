@@ -188,7 +188,7 @@ class LinkedGroupRunner:
         long enough, by the room's records. Read once an hour."""
         known = self._to_learn.get(zone)
         if known is None or seconds_since(known[0], now=now) >= _LEARNED_EVERY_S:
-            known = now, linked_zones.still_to_learn(coordinator._chart_log.raw_entries(), now)
+            known = now, linked_zones.still_to_learn(coordinator.chart.history.raw_entries(), now)
             self._to_learn[zone] = known
         both = self.families(coordinator) & self.families(self._main)
         return known[1][0] & both, known[1][1] & both
@@ -260,7 +260,7 @@ class LinkedGroupRunner:
             ceiling,
             can,
             slow=coordinator.config.get(CONF_HEATING_SYSTEM) in _SLOW_HEATING,
-            running=_ACTIONS.get(str(coordinator._read_chart_hvac_action())),
+            running=_ACTIONS.get(str(coordinator.chart.hvac_action())),
             safe_low_f=limits.low_f,
             safe_high_f=limits.high_f,
             equipment=self.families(coordinator) - engine.full_off_families(),

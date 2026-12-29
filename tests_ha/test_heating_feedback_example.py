@@ -226,7 +226,7 @@ async def test_climate_advisor_counts_the_runs_and_controls_the_real_thermostat(
     assert await hours_after("0", 10) == 0
     heated = await hours_after("50", 30)
     assert heated == pytest.approx(0.5, abs=0.02)
-    rows = house.coordinator._chart_log.raw_entries()
+    rows = house.coordinator.chart.log.raw_entries()
     assert [r["heat_out"] for r in rows if "heat_out" in r][-1] == 0.5
     assert await hours_after("unavailable", 30) == pytest.approx(heated, abs=0.02)  # not counted
     assert house.coordinator._thermostat_has_reported_runs()

@@ -194,7 +194,7 @@ class TestChartEndToEnd:
 
         now_p, as_local_p = _patched_dt_util(coord_mod, _CHART_NOW)
         with now_p, as_local_p:
-            result = coord.get_chart_data("7d")
+            result = coord.chart.get_chart_data("7d")
 
         fo = sorted(result["forecast_outdoor"], key=lambda e: e["ts"])
         temps = [e["temp"] for e in fo]

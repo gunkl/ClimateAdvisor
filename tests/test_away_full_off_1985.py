@@ -17,8 +17,9 @@ from custom_components.climate_advisor import i18n
 from custom_components.climate_advisor import safety_hold as sh
 from custom_components.climate_advisor import source_router as sr
 from custom_components.climate_advisor import zone_capability as zc
+from custom_components.climate_advisor.chart_data import extract_historical_target_band
 from custom_components.climate_advisor.chart_log import _bucket_hold
-from custom_components.climate_advisor.coordinator import _extract_historical_target_band, dt_util
+from custom_components.climate_advisor.coordinator import dt_util
 from custom_components.climate_advisor.setpoint_combinations import WARN_AWAY_FULL_OFF, away_full_off_warnings
 from tests.test_away_off_1985 import (
     BOILER,
@@ -230,13 +231,13 @@ def _hours(coord) -> list[dict]:
 def test_the_chart_has_no_band_while_everything_is_off(unit):
     coord, hass, scheduler = _one(away_strategy_main=FULL, temp_unit=unit)
     with scheduler.installed():
-        assert coord._chart_display_band(dt_util.now(), None, _hours(coord))
-        assert "band_off" not in coord._read_chart_context()
+        assert coord.chart.display_band(dt_util.now(), None, _hours(coord))
+        assert "band_off" not in coord.chart.row_context()
     _occupancy(coord, scheduler, "vacation")
     with scheduler.installed():
         now = dt_util.now()
-        assert coord._chart_display_band(now, None, _hours(coord)) == []
-        assert coord._read_chart_context()["band_off"] is True
+        assert coord.chart.display_band(now, None, _hours(coord)) == []
+        assert coord.chart.row_context()["band_off"] is True
         assert coord._build_target_band_for(now, None, _hours(coord))  # what the forecast and the score read stays
 
 
@@ -244,14 +245,14 @@ def test_the_chart_keeps_the_band_of_the_thermostat_that_still_works():
     coord, hass, scheduler = _two(away_strategy_second=FULL)
     _occupancy(coord, scheduler, "vacation")
     with scheduler.installed():
-        assert coord._chart_display_band(dt_util.now(), None, _hours(coord))
-        assert "band_off" not in coord._read_chart_context()
+        assert coord.chart.display_band(dt_util.now(), None, _hours(coord))
+        assert "band_off" not in coord.chart.row_context()
 
 
 def test_past_hours_without_a_band_stay_without_one():
     on = {"ts": "2026-01-10T10:00:00+00:00", "lower": 60.0, "upper": 80.0}
     off = {**on, "ts": "2026-01-10T11:00:00+00:00", "band_off": True}
-    assert _extract_historical_target_band([on, off])[1] == {"ts": off["ts"], "lower": None, "upper": None}
+    assert extract_historical_target_band([on, off])[1] == {"ts": off["ts"], "lower": None, "upper": None}
     assert _bucket_hold([off, off]) == {"band_off": True}
     assert _bucket_hold([on, off]) == {}
 
@@ -525,7 +526,7 @@ def test_a_linked_room_zone_sees_no_heating_from_a_completely_off_main_zone():
     room, room_hass, room_clock = _one()
     room._linked_main = lambda: main
     before = (len(main_hass.action_log), len(room_hass.action_log))
-    columns = room._read_chart_neighbour()
+    columns = room.chart.neighbour_columns()
     assert columns[lz.ROW_DUTY] == 0.0 and columns[lz.ROW_TEMP] is not None
     with room_clock.installed():
         room._neighbour_forecast(room_clock.now())

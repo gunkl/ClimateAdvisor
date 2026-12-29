@@ -203,6 +203,6 @@ class TestWiring:
     def test_update_cycle_calls_both_unit_checks(self):
         import inspect
 
-        src = inspect.getsource(_cls()._async_update_data_impl)
+        src = inspect.getsource(_cls()._async_run_forecast_cycle)
         assert "self._check_climate_unit()" in src
         assert "self._check_unit_sources()" in src

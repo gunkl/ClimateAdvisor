@@ -30,6 +30,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from tests.helpers.thermostat_steps import bind_thermostat_listener
+
 # ── HA module stubs ──────────────────────────────────────────────────────────
 if "homeassistant" not in sys.modules:
     from conftest import _install_ha_stubs
@@ -141,7 +143,7 @@ def _make_coord(*, temp_unit: str, resolved_indoor: float = 72.0) -> MagicMock:
     coord.chart.log = MagicMock()
     coord._startup_coalesce_active = False
 
-    coord._async_thermostat_changed = types.MethodType(ClimateAdvisorCoordinator._async_thermostat_changed, coord)
+    bind_thermostat_listener(coord, ClimateAdvisorCoordinator)
     coord._async_run_temp_reactive_checks = types.MethodType(
         ClimateAdvisorCoordinator._async_run_temp_reactive_checks, coord
     )

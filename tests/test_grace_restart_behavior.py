@@ -41,6 +41,7 @@ def _frozen_now_value():
 
 from custom_components.climate_advisor.classifier import DayClassification  # noqa: E402
 from custom_components.climate_advisor.learning import DailyRecord  # noqa: E402
+from tests.helpers.thermostat_steps import bind_thermostat_listener  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -167,7 +168,7 @@ def _make_thermostat_coord_stub(**ae_overrides):
     coord._get_indoor_temp = MagicMock(return_value=72.0)
     coord._get_outdoor_temp = MagicMock(return_value=65.0)
 
-    coord._async_thermostat_changed = types.MethodType(ClimateAdvisorCoordinator._async_thermostat_changed, coord)
+    bind_thermostat_listener(coord, ClimateAdvisorCoordinator)
 
     return coord
 

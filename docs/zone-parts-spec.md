@@ -19,7 +19,8 @@ Issue #2113. How a feature plugs into a zone without growing `coordinator.py`.
 ## Who owns what
 
 - **The coordinator runs the zone:** startup, the 30-minute planning cycle, shutdown, Home Assistant's updates, and
-  recognising a person's change.
+  recognising a person's change. The cycle (`_async_update_data_impl`) and a change at the thermostat
+  (`_async_thermostat_changed`) are short sequences of named steps; add to the step it belongs to, not to the sequence.
 - **A part owns one feature:** its rules, its state, its timers and listeners, its Activity events and what it says on
   Status. Pure decisions stay in a module without Home Assistant (`early_start.py`), the part is the live side
   (`early_start_live.py`).

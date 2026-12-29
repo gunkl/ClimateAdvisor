@@ -52,6 +52,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
 from custom_components.climate_advisor.indoor_temp import IndoorTempReading  # noqa: E402
 from custom_components.climate_advisor.learning import LearningEngine, _grade_passive_confidence  # noqa: E402
 from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402
+from tests.helpers.thermostat_steps import THERMOSTAT_STEPS  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Shared helpers
@@ -2338,7 +2339,7 @@ class TestHvacObservationLogging:
 
         coord.observations._current_sample = _get_current_sample
 
-        for method_name in ("_async_thermostat_changed",):
+        for method_name in ("_async_thermostat_changed", *THERMOSTAT_STEPS):
             method = getattr(ClimateAdvisorCoordinator, method_name)
             setattr(coord, method_name, types.MethodType(method, coord))
 

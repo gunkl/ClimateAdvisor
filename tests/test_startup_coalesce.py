@@ -36,6 +36,7 @@ def _frozen_now_value():
 from custom_components.climate_advisor.classifier import DayClassification  # noqa: E402
 from custom_components.climate_advisor.learning import DailyRecord  # noqa: E402
 from tests.helpers.fan_parts import attach_fan_parts  # noqa: E402
+from tests.helpers.thermostat_steps import bind_thermostat_listener  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -177,7 +178,7 @@ def _make_thermostat_coord_stub(**overrides):
     for k, v in overrides.items():
         setattr(coord, k, v)
 
-    coord._async_thermostat_changed = types.MethodType(ClimateAdvisorCoordinator._async_thermostat_changed, coord)
+    bind_thermostat_listener(coord, ClimateAdvisorCoordinator)
     return coord
 
 

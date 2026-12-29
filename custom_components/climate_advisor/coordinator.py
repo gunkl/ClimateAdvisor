@@ -538,6 +538,33 @@ class _RecheckEvent:
     recheck_attempt: int = 0
 
 
+@dataclass(frozen=True)
+class _ThermostatNow:
+    """What the thermostat showed in this planning cycle, read once and reused by the later steps."""
+
+    run_entity: str | None  # the source that runs (Issue #1546); mode and target come from the one in use
+    run_state: Any
+    hvac_action: str
+    hvac_mode: str
+    target_temp: Any  # as the thermostat reports it, like the low and high below
+    target_temp_f: float | None
+    target_temp_low: Any
+    target_temp_high: Any
+
+
+@dataclass(frozen=True)
+class _ThermostatChange:
+    """One change at the thermostat, and what is known about it before it is judged."""
+
+    event: Any
+    old_state: Any
+    new_state: Any
+    last_cmd_mode: str | None
+    last_cmd_time: datetime | None
+    is_expected_confirmation: bool  # it reports what Climate Advisor itself commanded
+    is_availability_recovery: bool  # the thermostat only came back from unavailable
+
+
 def _state_value(state: Any, key: str) -> Any:
     """``state.state`` for ``"state"``, else that attribute (dropped-change re-check keys, Issue #1603)."""
     return state.state if key == "state" else state.attributes.get(key)
@@ -4201,15 +4228,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 return result
 
     async def _async_update_data_impl(self) -> dict[str, Any]:
-        """Fetch forecast and update classification (runs every 30 min)."""
-        # Re-resolve group membership in case it changed
+        """Fetch forecast and update classification (runs every 30 min).
+
+        Only the sequence: each step does one thing for the house and says what. The order matters, because a step reads
+        what the ones before it settled.
+        """
         _LOGGER.debug("[coalesce-diag] _async_update_data: enter")
-        new_resolved = self._resolve_monitored_sensors()
-        if set(new_resolved) != set(self._resolved_sensors):
-            _LOGGER.info("Door/window sensor membership changed; updating listeners")
-            self._unsubscribe_door_window_listeners()
-            self._resolved_sensors = new_resolved
-            self._subscribe_door_window_listeners()
+        self._follow_monitored_sensors()
 
         _LOGGER.debug("[coalesce-diag] _async_update_data: before _get_forecast()")
         forecast = await self.weather.async_snapshot()
@@ -4224,228 +4249,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if _outage_retry_only:
             _LOGGER.debug("Weather retry: the weather service is still down; nothing else runs on this refresh")
         elif forecast:
-            prev_type = self._current_classification.day_type if self._current_classification else None
-            self._current_classification = classify_day(
-                forecast, previous_day_type=prev_type, **self._classify_kwargs()
-            )
-            if forecast.from_kept_forecast is not True:
-                self._classification_fetched_at = dt_util.now()
-            # record_history=True here; the 5-min tick (Issue #511) always passes False
-            # so _outdoor_temp_history keeps its existing 30-min cadence.
-            # Issue #1337: during an outage only a real sensor reading is recorded; a value read off the kept forecast
-            # is not an observation and must not feed the observed high/low or the weather-bias learning.
-            self._apply_outdoor_temp(
-                forecast.current_outdoor_temp,
-                record_history=forecast.from_kept_forecast is not True or self._outage_outdoor_reading()[1] == "sensor",
-            )
-            # Issue #602: ensure today's DailyRecord exists on this already-resilient,
-            # every-30-min classification path — not only the once-daily briefing_time
-            # trigger, which has no retry and previously left setpoint-override detection
-            # (and every other _today_record-gated bookkeeping counter) silently dark for
-            # the rest of the day whenever weather was unavailable at that one moment.
-            # Issue #1211 (O5): AFTER the outdoor update, because that is where the live gate runs. The record's
-            # "windows recommended today" flag (the compliance denominator) must read the same gated flag the
-            # credit in the door-open handler uses, not the raw forecast answer: a day the gate vetoes all day
-            # is not a windows day.
-            self._ensure_today_record(self._current_classification)
-
-            # Chart log: emit classification_change event when day type changes
-            if prev_type is not None and prev_type != self._current_classification.day_type:
-                self.chart.add_day_type_row(forecast.current_indoor_temp, forecast.current_outdoor_temp)
-
-            # Issue #968/#1018: validate the thermostat's reported unit (latched, once checkable).
-            self._check_climate_unit()
-            # Issues #1020/#1021: validate HA system unit and temperature sensor units (latched).
-            self._check_unit_sources()
-
-            self.history_fits.first_cycle()
-
-            # Bug 1 (Issue #321): Startup coalescing — evaluate state at t+5min instead of detecting override at t+30s
-            _LOGGER.debug(
-                "[coalesce-diag] coalesce condition check: startup_timer_fired=%s"
-                " startup_coalesce_active=%s current_classification=%s",
-                self._startup_timer_fired,
-                self._startup_coalesce_active,
-                self._current_classification is not None,
-            )
-            # Issue #591: track whether _do_startup_coalesce() already ran apply_classification()
-            # this cycle, so the unconditional regular-cycle call below can skip it — closing the
-            # most direct duplicate-call path (coalesce path + regular-cycle path, same invocation).
-            _coalesce_already_classified = False
-            if self._startup_timer_fired and self._startup_coalesce_active and self._current_classification:
-                _LOGGER.debug("[coalesce-diag] before _do_startup_coalesce()")
-                _coalesce_already_classified = await self._do_startup_coalesce()
-                _LOGGER.debug("[coalesce-diag] after _do_startup_coalesce()")
-
-            # Periodic daily solar phase re-fit (Issue #310): run once per calendar day
-            # using only the last 2 days of chart_log (backfill=False). Stamping
-            # the date in the one-shot block above prevents a double-fit
-            # on the same cycle when a fresh install runs both blocks back-to-back.
-            self.history_fits.daily_solar_fit()
-
-            self._refresh_thermal_model_cache()
-
-            # Issue #786: resolve TOU schedule state before the ODE prediction executor
-            # call below, which computes its own internal band (see
-            # tou.resolve()'s docstring on why the ordering matters).
-            self.tou.resolve()
-            # Issue #514: resolve and cache this cycle's target-band schedule (same
-            # timing reason as above) so the executor call below reuses the canonical
-            # band instead of falling through to its own divergent internal recompute.
-            self._resolve_target_band_schedule()
-
-            # Compute and cache ODE prediction for ceiling guard + chart reuse.
-            # Offloaded to executor — ODE integration + OLS math blocks the event loop otherwise.
-            # Issue #1230 R6 (X5): v3's modelled curve (and its archive below) exist only while v3 is the primary or
-            # the shadow; with v4 primary and no v3 comparison nothing reads it and nothing may act on it.
-            if self._v3_curve_wanted():
-                self._last_predicted_indoor = await self._executor_job(
-                    functools.partial(
-                        _build_predicted_indoor_future,
-                        self.weather.hourly,
-                        self.config,
-                        dt_util.now(),
-                        current_indoor_temp=self._get_indoor_temp(),
-                        thermal_model=self._thermal_model if self.automation_engine else {},
-                        occupancy_mode=self._occupancy_mode,
-                        classification=self._current_classification,
-                        band_schedule=self._target_band_schedule,
-                        tou_precondition_window=self.tou.bank_window(),
-                        zone_service=_zone_service_of(self),
-                        ventilation=self._ventilation_forecast(),  # Issue #1914
-                    )
-                )
-            else:
-                self._last_predicted_indoor = []
-            _LOGGER.debug(
-                "Caching predicted indoor curve: %d points, [0]=%s",
-                len(self._last_predicted_indoor),
-                f"{self._last_predicted_indoor[0]['temp']:.1f}°F" if self._last_predicted_indoor else "none",
-            )
-            # Issue #1230 R6b: the primary engine's own prediction, computed now (before any decision this cycle).
-            await self._refresh_control_prediction()
-            self.window_advice.compute_plan()
-
-            # Populate first-write-wins prediction archive (PRED_ARCHIVE_HORIZON_HOURS lookahead).
-            # setdefault ensures the earliest (most advance) prediction is kept per 30-min slot.
-            _archive_cutoff = instant_after(PRED_ARCHIVE_HORIZON_HOURS * 3600)
-            for _ae in self._last_predicted_indoor:
-                try:
-                    _ae_dt = datetime.fromisoformat(_ae["ts"])
-                except ValueError, KeyError:
-                    continue
-                if _ae_dt > _archive_cutoff:
-                    break
-                self._pred_archive.setdefault(self._pred_archive_key(_ae_dt), _ae["temp"])
-            await self._record_v3_archive(dt_util.now())
-
-            self._check_stuck_grace()
-
-            self._check_orphaned_grace()
-
-            if _coalesce_already_classified:
-                _LOGGER.debug(
-                    "[coalesce-diag] skipping apply_classification() [regular cycle path] —"
-                    " _do_startup_coalesce() already applied classification this cycle (Issue #591)"
-                )
-            elif not self._should_run_regular_cycle_apply_classification():
-                _LOGGER.debug(
-                    "[coalesce-diag] skipping apply_classification() [regular cycle path] —"
-                    " startup coalescing active, deferring to _do_startup_coalesce() (Issue #978)"
-                )
-            else:
-                _LOGGER.debug("[coalesce-diag] before apply_classification() [regular cycle path]")
-                await decide(
-                    self,
-                    self.automation_engine.apply_classification,
-                    self._current_classification,
-                    predicted_indoor=self.control_predicted_indoor(),
-                    indoor_temp=self._get_indoor_temp(),
-                    tou_bank_owns_setpoint=self.tou.bank_owns_setpoint(),
-                    nat_vent_cutoff=self.window_advice.cutoff,
-                    nat_vent_cutoff_already_reached=self.window_advice.cutoff_already_reached,
-                )
-                _LOGGER.debug("[coalesce-diag] after apply_classification() [regular cycle path]")
-
-            # Issue #786: TOU scheduler — resolve cost-period schedule state and, if a
-            # pre-conditioning window is active, drive the banking setpoint. Runs after
-            # apply_classification() regardless of which branch above ran it, so
-            # self._current_classification is always fresh.
-            await self.tou.async_apply_bank()
-
-            # Reset startup retry state on success (Issue #1337: a real fetch, not the kept forecast)
-            if forecast.from_kept_forecast is not True and self._startup_retries_remaining < 5:
-                _LOGGER.info(
-                    "Weather entity now available; classified as %s day",
-                    self._current_classification.day_type,
-                )
-                self._startup_retries_remaining = 5
-                self._startup_retry_delay = 30
-                self._weather_retry_pending = False
-
-            # Outdoor temp history + automation-engine mirror now handled by
-            # _apply_outdoor_temp() above (Issue #511 consolidation).
-            self._track_indoor_comfort(forecast.current_indoor_temp)
-
-            # Check economizer opportunity (window cooling on hot days)
-            if self._should_run_regular_cycle_window_cooling_check():
-                # The gate above requires a record (``bool(self._today_record)``).
-                windows_open = self._economizer_windows_open()
-                await decide(
-                    self,
-                    self.automation_engine.check_window_cooling_opportunity,
-                    forecast.current_outdoor_temp,
-                    forecast.current_indoor_temp,
-                    windows_open,
-                    current_hour=dt_util.now().hour,
-                )
-
-            # Re-evaluate natural vent conditions while any sensor is open
-            if self._should_run_regular_cycle_nat_vent_check():
-                _LOGGER.debug("[coalesce-diag] before check_natural_vent_conditions()")
-                await decide(self, self.automation_engine.check_natural_vent_conditions)
-                _LOGGER.debug("[coalesce-diag] after check_natural_vent_conditions()")
-
-            # Save state after classification update
-            _LOGGER.debug("[coalesce-diag] before _async_save_state()")
-            await self._async_save_state()
-            _LOGGER.debug("[coalesce-diag] after _async_save_state() — _async_update_data exiting normally")
+            await self._async_run_forecast_cycle(forecast)
         elif not forecast:
             # Issue #1337: no forecast data at all (nothing kept covers today, or no real outdoor reading). Everything
             # that does not need a forecast still runs, on the saved day type and the live readings.
             await self._run_weather_independent_cycle()
         if not forecast or forecast.from_kept_forecast is True:
-            # Weather entity not ready yet (common after HA restart), or down and covered by the kept forecast.
-            # Retry with gentle backoff: 30s → 60s → 120s → 240s → 480s
-            # Total wait ≈ 15 min before falling back to normal 30-min poll.
-            if getattr(self, "_weather_retry_pending", False) is True:
-                # Issue #1329: an unrelated refresh (a door/window event, a fan change ...) while a retry is already
-                # scheduled. It must not consume a retry or stack another timer: the backoff stays as designed.
-                _LOGGER.debug("Weather entity not ready; a retry is already scheduled")
-            elif self._startup_retries_remaining > 0:
-                delay = self._startup_retry_delay
-                self._startup_retries_remaining -= 1
-                self._startup_retry_delay = min(delay * 2, 480)
-                _LOGGER.warning(
-                    "Weather entity not ready; retry %d remaining in %ds",
-                    self._startup_retries_remaining + 1,
-                    delay,
-                )
-
-                self._weather_retry_pending = True
-
-                @callback
-                def _schedule_retry(_now: Any) -> None:
-                    self._weather_retry_pending = False
-                    self._weather_retry_refresh = True  # Issue #1337: this refresh is the retry (see above)
-                    self.hass.async_create_task(self.async_request_refresh())
-
-                # Issue #1102 (F2): keep the handle so unload cancels it (at most 5 retries).
-                self._unsub_listeners.append(_call_later(self, delay, self._zone_scoped_sync(_schedule_retry)))
-            else:
-                _LOGGER.warning(
-                    "Weather entity still unavailable after startup retries; will try again at next scheduled update"
-                )
+            self._schedule_weather_retry()
 
         # Build the data dict that sensors will read
         c = self._current_classification
@@ -4453,6 +4263,356 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         suggestion_msgs = self.learning.get_last_suggestion_msgs()  # Issue #1341: parallel to ``suggestions``
         compliance = self.learning.get_compliance_summary()
 
+        thermostat = self._take_in_thermostat()
+        await self._async_start_session_if_running(thermostat)
+
+        # Issue #510 0.4: compute once, reuse below (including at the untracked-fan check
+        # further down) — avoids repeated duplicate fan.status() calls (and duplicate
+        # WARNING logs) for the same instant within a single update cycle. Independent of
+        # hvac_mode/hvac_action, so safe to compute unconditionally here.
+        fan_status = self.fan.status()
+
+        invariant_violations, hvac_control_issues, entity_health_issues = await self._async_find_problems(
+            thermostat.hvac_action
+        )
+        self._report_running_while_off(thermostat, fan_status)
+
+        self.fan.self_heal_ownership()
+        await self.fan.async_reconcile_untracked(fan_status)
+        await self.fan.async_assert_command_only()
+
+        hvac_runtime_today = self.get_hvac_runtime_today()
+        thermostat_fan_only_runtime_today = self.get_thermostat_fan_only_runtime_today()
+
+        self._sample_thermal_observations()
+        indoor_temp, sleep_sensor_active, outdoor_temp = self._read_temperatures(forecast)
+
+        # Schedule overnight pre-cool if a warming trend is active (idempotent — runs once per day)
+        self._maybe_schedule_pre_cool()
+
+        # Issue #1230 R3b: the operation timeline is generated ONCE per cycle, here, before any surface is computed:
+        # Next Action, Next Automation, the briefing and the REST endpoint all read this one result.
+        self.timeline.run("cycle")
+
+        # Issue #1436 audit: the drift-regenerated briefing reads the plan, so it runs after the planning step above
+        # (it used to run earlier in the cycle, where its read rebuilt the plan mid-cycle).
+        if forecast and not _outage_retry_only and c is not None and self.briefing.regenerate_if_stale():
+            await self._async_save_state()
+
+        result = self._build_cycle_data(
+            c,
+            thermostat,
+            fan_status=fan_status,
+            suggestions=suggestions,
+            suggestion_msgs=suggestion_msgs,
+            compliance=compliance,
+            invariant_violations=invariant_violations,
+            hvac_control_issues=hvac_control_issues,
+            entity_health_issues=entity_health_issues,
+            hvac_runtime_today=hvac_runtime_today,
+            thermostat_fan_only_runtime_today=thermostat_fan_only_runtime_today,
+            indoor_temp=indoor_temp,
+            sleep_sensor_active=sleep_sensor_active,
+            outdoor_temp=outdoor_temp,
+        )
+
+        # Append chart log entry (every coordinator tick — 30-min cadence)
+        # Issue #1329: the thermostat and a dedicated outdoor sensor do not depend on the weather service, so a
+        # weather outage must not blank them in the chart log (the live readings used for the dashboard above).
+        await self.chart.add_poll_row(
+            forecast.current_indoor_temp if forecast else indoor_temp,
+            forecast.current_outdoor_temp if forecast else outdoor_temp,
+        )
+
+        # Issue #1598: the cycle no longer recomputes ``_thermal_factors`` here. Nothing has read them since #132
+        # removed their last consumer, and the recompute scanned the whole chart log on the event loop every cycle.
+
+        self._expire_old_predictions()
+        await self._async_run_shadow_models()
+
+        # Issue #1983: a held backup thermostat may have to start (never raises; no-op without holds)
+        await self.sources.async_hold_check("update")
+
+        # Detect and emit post-cycle incidents
+        self.watch.detect_incidents()
+
+        # Issue #524: fan_remote_speed/fan_remote_timer_hours/fan_remote_timer_ends previously
+        # only existed inside get_debug_state() (debug endpoint + diagnostics download), never in
+        # this method's result -- which is what becomes coordinator.data and what api.py's main
+        # status view actually reads. The dashboard's WHF card was unconditionally dark as a
+        # result. See fan_remote.status_fields()'s docstring.
+        result.update(self.fan_remote.status_fields())
+
+        return result
+
+    def _follow_monitored_sensors(self) -> None:
+        """Listen to the door/window sensors the zone has now."""
+        # Re-resolve group membership in case it changed
+        new_resolved = self._resolve_monitored_sensors()
+        if set(new_resolved) != set(self._resolved_sensors):
+            _LOGGER.info("Door/window sensor membership changed; updating listeners")
+            self._unsubscribe_door_window_listeners()
+            self._resolved_sensors = new_resolved
+            self._subscribe_door_window_listeners()
+
+    async def _async_run_forecast_cycle(self, forecast: ForecastSnapshot) -> None:
+        """Plan the day from the forecast and carry the plan out: classify, finish the startup, predict, then act."""
+        prev_type = self._classify_today(forecast)
+        # Chart log: emit classification_change event when day type changes
+        if prev_type is not None and prev_type != cast(DayClassification, self._current_classification).day_type:
+            self.chart.add_day_type_row(forecast.current_indoor_temp, forecast.current_outdoor_temp)
+
+        # Issue #968/#1018: validate the thermostat's reported unit (latched, once checkable).
+        self._check_climate_unit()
+        # Issues #1020/#1021: validate HA system unit and temperature sensor units (latched).
+        self._check_unit_sources()
+
+        self.history_fits.first_cycle()
+
+        already_classified = await self._async_finish_startup_if_due()
+
+        # Periodic daily solar phase re-fit (Issue #310): run once per calendar day
+        # using only the last 2 days of chart_log (backfill=False). Stamping
+        # the date in the one-shot block above prevents a double-fit
+        # on the same cycle when a fresh install runs both blocks back-to-back.
+        self.history_fits.daily_solar_fit()
+
+        self._refresh_thermal_model_cache()
+
+        # Issue #786: resolve TOU schedule state before the ODE prediction executor
+        # call below, which computes its own internal band (see
+        # tou.resolve()'s docstring on why the ordering matters).
+        self.tou.resolve()
+        # Issue #514: resolve and cache this cycle's target-band schedule (same
+        # timing reason as above) so the executor call below reuses the canonical
+        # band instead of falling through to its own divergent internal recompute.
+        self._resolve_target_band_schedule()
+
+        await self._async_predict_with_v3()
+        # Issue #1230 R6b: the primary engine's own prediction, computed now (before any decision this cycle).
+        await self._refresh_control_prediction()
+        self.window_advice.compute_plan()
+
+        await self._async_archive_predictions()
+
+        self._check_stuck_grace()
+
+        self._check_orphaned_grace()
+
+        await self._async_apply_day_plan(already_classified=already_classified)
+
+        # Issue #786: TOU scheduler — resolve cost-period schedule state and, if a
+        # pre-conditioning window is active, drive the banking setpoint. Runs after
+        # apply_classification() regardless of which branch above ran it, so
+        # self._current_classification is always fresh.
+        await self.tou.async_apply_bank()
+
+        self._note_weather_is_back(forecast)
+
+        # Outdoor temp history + automation-engine mirror now handled by
+        # _apply_outdoor_temp() above (Issue #511 consolidation).
+        self._track_indoor_comfort(forecast.current_indoor_temp)
+
+        await self._async_use_open_windows(forecast)
+
+        # Save state after classification update
+        _LOGGER.debug("[coalesce-diag] before _async_save_state()")
+        await self._async_save_state()
+        _LOGGER.debug("[coalesce-diag] after _async_save_state() — _async_update_data exiting normally")
+
+    def _classify_today(self, forecast: ForecastSnapshot) -> str | None:
+        """Settle what kind of day it is, with the outdoor reading and today's record that go with it.
+
+        Returns the kind of day it was until now.
+        """
+        prev_type = self._current_classification.day_type if self._current_classification else None
+        self._current_classification = classify_day(forecast, previous_day_type=prev_type, **self._classify_kwargs())
+        if forecast.from_kept_forecast is not True:
+            self._classification_fetched_at = dt_util.now()
+        # record_history=True here; the 5-min tick (Issue #511) always passes False
+        # so _outdoor_temp_history keeps its existing 30-min cadence.
+        # Issue #1337: during an outage only a real sensor reading is recorded; a value read off the kept forecast
+        # is not an observation and must not feed the observed high/low or the weather-bias learning.
+        self._apply_outdoor_temp(
+            forecast.current_outdoor_temp,
+            record_history=forecast.from_kept_forecast is not True or self._outage_outdoor_reading()[1] == "sensor",
+        )
+        # Issue #602: ensure today's DailyRecord exists on this already-resilient,
+        # every-30-min classification path — not only the once-daily briefing_time
+        # trigger, which has no retry and previously left setpoint-override detection
+        # (and every other _today_record-gated bookkeeping counter) silently dark for
+        # the rest of the day whenever weather was unavailable at that one moment.
+        # Issue #1211 (O5): AFTER the outdoor update, because that is where the live gate runs. The record's
+        # "windows recommended today" flag (the compliance denominator) must read the same gated flag the
+        # credit in the door-open handler uses, not the raw forecast answer: a day the gate vetoes all day
+        # is not a windows day.
+        self._ensure_today_record(self._current_classification)
+        return prev_type
+
+    async def _async_finish_startup_if_due(self) -> bool:
+        """Settle the state found after a restart, once its waiting time is over.
+
+        Returns whether that already applied today's classification.
+        """
+        # Bug 1 (Issue #321): Startup coalescing — evaluate state at t+5min instead of detecting override at t+30s
+        _LOGGER.debug(
+            "[coalesce-diag] coalesce condition check: startup_timer_fired=%s"
+            " startup_coalesce_active=%s current_classification=%s",
+            self._startup_timer_fired,
+            self._startup_coalesce_active,
+            self._current_classification is not None,
+        )
+        # Issue #591: track whether _do_startup_coalesce() already ran apply_classification()
+        # this cycle, so the unconditional regular-cycle call below can skip it — closing the
+        # most direct duplicate-call path (coalesce path + regular-cycle path, same invocation).
+        already_classified = False
+        if self._startup_timer_fired and self._startup_coalesce_active and self._current_classification:
+            _LOGGER.debug("[coalesce-diag] before _do_startup_coalesce()")
+            already_classified = await self._do_startup_coalesce()
+            _LOGGER.debug("[coalesce-diag] after _do_startup_coalesce()")
+        return already_classified
+
+    async def _async_predict_with_v3(self) -> None:
+        """The indoor temperature ahead by the v3 model, for the ceiling guard and the chart."""
+        # Compute and cache ODE prediction for ceiling guard + chart reuse.
+        # Offloaded to executor — ODE integration + OLS math blocks the event loop otherwise.
+        # Issue #1230 R6 (X5): v3's modelled curve (and its archive below) exist only while v3 is the primary or
+        # the shadow; with v4 primary and no v3 comparison nothing reads it and nothing may act on it.
+        if self._v3_curve_wanted():
+            self._last_predicted_indoor = await self._executor_job(
+                functools.partial(
+                    _build_predicted_indoor_future,
+                    self.weather.hourly,
+                    self.config,
+                    dt_util.now(),
+                    current_indoor_temp=self._get_indoor_temp(),
+                    thermal_model=self._thermal_model if self.automation_engine else {},
+                    occupancy_mode=self._occupancy_mode,
+                    classification=self._current_classification,
+                    band_schedule=self._target_band_schedule,
+                    tou_precondition_window=self.tou.bank_window(),
+                    zone_service=_zone_service_of(self),
+                    ventilation=self._ventilation_forecast(),  # Issue #1914
+                )
+            )
+        else:
+            self._last_predicted_indoor = []
+        _LOGGER.debug(
+            "Caching predicted indoor curve: %d points, [0]=%s",
+            len(self._last_predicted_indoor),
+            f"{self._last_predicted_indoor[0]['temp']:.1f}°F" if self._last_predicted_indoor else "none",
+        )
+
+    async def _async_archive_predictions(self) -> None:
+        """Keep what was predicted, to compare with what the house does."""
+        # Populate first-write-wins prediction archive (PRED_ARCHIVE_HORIZON_HOURS lookahead).
+        # setdefault ensures the earliest (most advance) prediction is kept per 30-min slot.
+        _archive_cutoff = instant_after(PRED_ARCHIVE_HORIZON_HOURS * 3600)
+        for _ae in self._last_predicted_indoor:
+            try:
+                _ae_dt = datetime.fromisoformat(_ae["ts"])
+            except ValueError, KeyError:
+                continue
+            if _ae_dt > _archive_cutoff:
+                break
+            self._pred_archive.setdefault(self._pred_archive_key(_ae_dt), _ae["temp"])
+        await self._record_v3_archive(dt_util.now())
+
+    async def _async_apply_day_plan(self, *, already_classified: bool) -> None:
+        """Bring the house in line with today's classification, unless the startup did or still will."""
+        if already_classified:
+            _LOGGER.debug(
+                "[coalesce-diag] skipping apply_classification() [regular cycle path] —"
+                " _do_startup_coalesce() already applied classification this cycle (Issue #591)"
+            )
+        elif not self._should_run_regular_cycle_apply_classification():
+            _LOGGER.debug(
+                "[coalesce-diag] skipping apply_classification() [regular cycle path] —"
+                " startup coalescing active, deferring to _do_startup_coalesce() (Issue #978)"
+            )
+        else:
+            _LOGGER.debug("[coalesce-diag] before apply_classification() [regular cycle path]")
+            await decide(
+                self,
+                self.automation_engine.apply_classification,
+                self._current_classification,
+                predicted_indoor=self.control_predicted_indoor(),
+                indoor_temp=self._get_indoor_temp(),
+                tou_bank_owns_setpoint=self.tou.bank_owns_setpoint(),
+                nat_vent_cutoff=self.window_advice.cutoff,
+                nat_vent_cutoff_already_reached=self.window_advice.cutoff_already_reached,
+            )
+            _LOGGER.debug("[coalesce-diag] after apply_classification() [regular cycle path]")
+
+    def _note_weather_is_back(self, forecast: ForecastSnapshot) -> None:
+        """The weather service answered again: the next outage gets its full set of retries."""
+        # Reset startup retry state on success (Issue #1337: a real fetch, not the kept forecast)
+        if forecast.from_kept_forecast is not True and self._startup_retries_remaining < 5:
+            _LOGGER.info(
+                "Weather entity now available; classified as %s day",
+                cast(DayClassification, self._current_classification).day_type,  # classified above
+            )
+            self._startup_retries_remaining = 5
+            self._startup_retry_delay = 30
+            self._weather_retry_pending = False
+
+    async def _async_use_open_windows(self, forecast: ForecastSnapshot) -> None:
+        """Let open windows do the cooling when the outdoor air allows it, or stop that."""
+        # Check economizer opportunity (window cooling on hot days)
+        if self._should_run_regular_cycle_window_cooling_check():
+            # The gate above requires a record (``bool(self._today_record)``).
+            windows_open = self._economizer_windows_open()
+            await decide(
+                self,
+                self.automation_engine.check_window_cooling_opportunity,
+                forecast.current_outdoor_temp,
+                forecast.current_indoor_temp,
+                windows_open,
+                current_hour=dt_util.now().hour,
+            )
+
+        # Re-evaluate natural vent conditions while any sensor is open
+        if self._should_run_regular_cycle_nat_vent_check():
+            _LOGGER.debug("[coalesce-diag] before check_natural_vent_conditions()")
+            await decide(self, self.automation_engine.check_natural_vent_conditions)
+            _LOGGER.debug("[coalesce-diag] after check_natural_vent_conditions()")
+
+    def _schedule_weather_retry(self) -> None:
+        """Try the weather service again soon, a few times, before waiting for the next planned update."""
+        # Weather entity not ready yet (common after HA restart), or down and covered by the kept forecast.
+        # Retry with gentle backoff: 30s → 60s → 120s → 240s → 480s
+        # Total wait ≈ 15 min before falling back to normal 30-min poll.
+        if getattr(self, "_weather_retry_pending", False) is True:
+            # Issue #1329: an unrelated refresh (a door/window event, a fan change ...) while a retry is already
+            # scheduled. It must not consume a retry or stack another timer: the backoff stays as designed.
+            _LOGGER.debug("Weather entity not ready; a retry is already scheduled")
+        elif self._startup_retries_remaining > 0:
+            delay = self._startup_retry_delay
+            self._startup_retries_remaining -= 1
+            self._startup_retry_delay = min(delay * 2, 480)
+            _LOGGER.warning(
+                "Weather entity not ready; retry %d remaining in %ds",
+                self._startup_retries_remaining + 1,
+                delay,
+            )
+
+            self._weather_retry_pending = True
+
+            @callback
+            def _schedule_retry(_now: Any) -> None:
+                self._weather_retry_pending = False
+                self._weather_retry_refresh = True  # Issue #1337: this refresh is the retry (see above)
+                self.hass.async_create_task(self.async_request_refresh())
+
+            # Issue #1102 (F2): keep the handle so unload cancels it (at most 5 retries).
+            self._unsub_listeners.append(_call_later(self, delay, self._zone_scoped_sync(_schedule_retry)))
+        else:
+            _LOGGER.warning(
+                "Weather entity still unavailable after startup retries; will try again at next scheduled update"
+            )
+
+    def _take_in_thermostat(self) -> _ThermostatNow:
+        """Read mode, action and target, and note which equipment runs."""
         # HVAC action (compressor/fan actual operation state) and today's runtime
         # Issue #1546: mode and target from the source in use; equipment (hvac_action: activity stamps, the late-start
         # session, the invariant watchdog) from whichever source runs, so a second source is never invisible.
@@ -4464,6 +4624,35 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         else:
             hvac_action = _cs_run.attributes.get("hvac_action", "") if _cs_run else ""
         hvac_mode = _cs.state if _cs else ""
+        self._note_equipment_running(hvac_mode, hvac_action)
+
+        # Issue #466: setpoint fields, so consumers that don't need live sub-cycle
+        # freshness (ai_skills_activity.py/ai_skills_context.py) can read from
+        # coordinator.data instead of independently re-fetching hass.states.get().
+        # api.py's own status endpoint deliberately keeps its own live read — it
+        # powers the ca_target_heat/cool divergence check (#402/#462), which exists
+        # to compare CA's computed target against the REAL thermostat right now, not
+        # against a snapshot that can be up to ~30 min old.
+        _target_temp = _cs.attributes.get("temperature") if _cs else None
+        # Issue #1048: the effective-target computation works in internal degF, so it needs the
+        # setpoint converted from the thermostat's unit. data["target_temp*"] below stay raw
+        # (thermostat-native) — their only consumer (ai_skills_context) prints them as such.
+        _target_temp_f = read_state_temp_f(_cs, "temperature", self.config.get("temp_unit", "fahrenheit"))
+        _target_temp_low = _cs.attributes.get("target_temp_low") if _cs else None
+        _target_temp_high = _cs.attributes.get("target_temp_high") if _cs else None
+        return _ThermostatNow(
+            run_entity=_run_entity,
+            run_state=_cs_run,
+            hvac_action=hvac_action,
+            hvac_mode=hvac_mode,
+            target_temp=_target_temp,
+            target_temp_f=_target_temp_f,
+            target_temp_low=_target_temp_low,
+            target_temp_high=_target_temp_high,
+        )
+
+    def _note_equipment_running(self, hvac_mode: str, hvac_action: str) -> None:
+        """Mention a heat_cool thermostat, and stamp when heating, cooling and the fan were last seen running."""
         # Issue #968: CA never commands heat_cool (no write call site does), so this is
         # visibility only, not an error — CA's comfort-band/classification logic doesn't
         # actively drive a dual-setpoint band, and this is useful diagnostic context when
@@ -4494,51 +4683,35 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     _act = str(_src.attributes.get("hvac_action", "") or "")
                     if _act and _act.lower() != str(hvac_action).lower():
                         self.automation_engine.note_cycle_activity(_act, dt_util.now())
-        # Issue #466: setpoint fields, so consumers that don't need live sub-cycle
-        # freshness (ai_skills_activity.py/ai_skills_context.py) can read from
-        # coordinator.data instead of independently re-fetching hass.states.get().
-        # api.py's own status endpoint deliberately keeps its own live read — it
-        # powers the ca_target_heat/cool divergence check (#402/#462), which exists
-        # to compare CA's computed target against the REAL thermostat right now, not
-        # against a snapshot that can be up to ~30 min old.
-        _target_temp = _cs.attributes.get("temperature") if _cs else None
-        # Issue #1048: the effective-target computation works in internal degF, so it needs the
-        # setpoint converted from the thermostat's unit. data["target_temp*"] below stay raw
-        # (thermostat-native) — their only consumer (ai_skills_context) prints them as such.
-        _target_temp_f = read_state_temp_f(_cs, "temperature", self.config.get("temp_unit", "fahrenheit"))
-        _target_temp_low = _cs.attributes.get("target_temp_low") if _cs else None
-        _target_temp_high = _cs.attributes.get("target_temp_high") if _cs else None
 
+    async def _async_start_session_if_running(self, thermostat: _ThermostatNow) -> None:
+        """Count a heating or cooling run that was already going when Home Assistant started."""
         # Issue #96 Root Cause D: Late-start thermal session for HVAC running at HA startup.
         # _hvac_on_since is only set via state transitions in _async_thermostat_changed.
         # If HA restarts mid-HVAC-session, no transition fires and thermal obs are skipped.
         if (
-            _cs_run is not None
-            and is_hvac_compressor_active(hvac_action)
+            thermostat.run_state is not None
+            and is_hvac_compressor_active(thermostat.hvac_action)
             and self._hvac_on_since is None
             and not self._startup_hvac_initialized
         ):
             self._startup_hvac_initialized = True
-            await self._initialize_hvac_session_from_current_state(_cs_run, entity=_run_entity)
+            await self._initialize_hvac_session_from_current_state(thermostat.run_state, entity=thermostat.run_entity)
 
-        # Issue #510 0.4: compute once, reuse below (including at the untracked-fan check
-        # further down) — avoids repeated duplicate fan.status() calls (and duplicate
-        # WARNING logs) for the same instant within a single update cycle. Independent of
-        # hvac_mode/hvac_action, so safe to compute unconditionally here.
-        _fan_status_uc = self.fan.status()
-
+    async def _async_find_problems(self, hvac_action: str) -> tuple[list[Any], list[dict[str, Any]], list[Any]]:
+        """What Status has to warn about: broken house rules, a thermostat that ignores commands, dead entities."""
         # Issue #749: hard-invariant watchdog. Deliberately reads ground truth directly
-        # (hvac_action above, fan.physical_state() below) rather than _fan_status_uc —
+        # (hvac_action above, fan.physical_state() below) rather than fan.status() —
         # that computed status blends in CA's own session/override bookkeeping, which is
         # exactly what stayed self-consistent while reality diverged during the 2026-08-22
         # incident (#739/#748) this module exists to catch.
-        _invariant_violations = self.watch.check_invariants(hvac_action=hvac_action)
+        invariant_violations = self.watch.check_invariants(hvac_action=hvac_action)
         # Issue #1049 (change 7): the thermostat not following commands, surfaced on the Status card.
         # First let the engine close an episode that reality has overtaken (occupant took manual
         # control, or the thermostat is now in the requested mode), so Status never lingers.
         if self.automation_engine is not None:
             self.automation_engine.reconcile_mode_episode()
-        _hvac_control_issues = self.status.hvac_control_issues()
+        hvac_control_issues = self.status.hvac_control_issues()
 
         # Issue #805: generic entity-availability sweep. Detects a removed/unavailable
         # configured entity (thermostat, weather source, sensors, fan, toggles, notify
@@ -4549,18 +4722,23 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # record), so the sweep's rule-aware text and the pause-holding read use the same record.
         if self._sync_sensor_last_readings():
             await self._async_save_state()
-        _entity_health_issues = self.sensor_health.check_entities()
+        entity_health_issues = self.sensor_health.check_entities()
+        return invariant_violations, hvac_control_issues, entity_health_issues
 
+    def _report_running_while_off(self, thermostat: _ThermostatNow, fan_status: str) -> None:
+        """Record equipment that runs while the thermostat says Off, unless Climate Advisor's own fan explains it."""
         # Emit a structured warning event when the HVAC entity reports an active action
         # (heating/cooling/fan) while hvac_mode is "off".  This surfaces the contradiction
         # in the investigator event log so it is not invisible outside the AI narrative.
         # Suppress when Climate Advisor itself activated fan-only mode (natural ventilation).
         # Issue #1546: the zone action comes from whichever source runs, so it is judged against that source's mode
         # (the most active source), not the lead's: a source run by hand while the lead is off is no contradiction.
-        _contradiction_mode = hvac_mode
+        _contradiction_mode = thermostat.hvac_mode
         if self.sources.router is not None:
-            _contradiction_mode = str(getattr(self.automation_engine.zone_guard_state(), "state", hvac_mode) or "")
-        if _contradiction_mode == "off" and is_hvac_action_active(hvac_action):
+            _contradiction_mode = str(
+                getattr(self.automation_engine.zone_guard_state(), "state", thermostat.hvac_mode) or ""
+            )
+        if _contradiction_mode == "off" and is_hvac_action_active(thermostat.hvac_action):
             # Suppress when CA's own fan activity explains the reading (Issue #458 —
             # is_ca_fan_running() is the single source of truth for this, consolidating
             # what was a separate ad hoc flag check here). _natural_vent_active is kept
@@ -4575,8 +4753,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # here, even though ai_skills_activity.py's independent check already treated
             # "running (manual override)" as expected — the two sites had silently
             # disagreed on this case.
-            _ca_fan_running = self.automation_engine._natural_vent_active or is_ca_fan_running(_fan_status_uc)
-            _is_expected_fan = str(hvac_action).lower() == "fan" and (
+            _ca_fan_running = self.automation_engine._natural_vent_active or is_ca_fan_running(fan_status)
+            _is_expected_fan = str(thermostat.hvac_action).lower() == "fan" and (
                 _ca_fan_running or bool(getattr(self, "_overrun_fan_linked", False))  # #1512: Off mid-run, overrun
             )
             # Issue #591: migrated onto the shared AutomationEngine._recent_duplicate() helper,
@@ -4585,23 +4763,17 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # _is_expected_fan is True so the expected-fan case never records a signature —
             # otherwise a real contradiction right after an expected-fan window ends could be
             # wrongly suppressed as "already recorded."
-            _contradiction_sig = (_contradiction_mode, str(hvac_action).lower())
+            _contradiction_sig = (_contradiction_mode, str(thermostat.hvac_action).lower())
             if not _is_expected_fan and not self.automation_engine._recent_duplicate(
                 "state_contradiction_warning", _contradiction_sig, window_seconds=1800
             ):
                 self._emit_event(
                     "state_contradiction_warning",
-                    {"hvac_mode": _contradiction_mode, "hvac_action": hvac_action},
+                    {"hvac_mode": _contradiction_mode, "hvac_action": thermostat.hvac_action},
                 )
 
-        self.fan.self_heal_ownership()
-        await self.fan.async_reconcile_untracked(_fan_status_uc)
-        await self.fan.async_assert_command_only()
-
-        hvac_runtime_today = self.get_hvac_runtime_today()
-        thermostat_fan_only_runtime_today = self.get_thermostat_fan_only_runtime_today()
-
-        # --- Thermal observation pipeline sampling ---
+    def _sample_thermal_observations(self) -> None:
+        """Learn from the readings of now."""
         self.observations.sample()
         if self.observations.pending_count:
             _LOGGER.info(
@@ -4609,14 +4781,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self.observations.pending_count,
             )
 
+    def _read_temperatures(self, forecast: ForecastSnapshot | None) -> tuple[float | None, bool, float | None]:
+        """Indoor, whether that is the sleep sensor's reading, and outdoor (sensor entities and AI context)."""
         # --- Temperatures for coordinator.data (sensor entities + AI context) ---
         # Issue #895: single resolver call yields both the comfort-facing value and
         # whether the sleep sensor is currently in use — never re-derive the latter
         # separately (see indoor_temp.py's IndoorTempReading docstring).
         _indoor_reading = self._get_indoor_temp_with_provenance()
         self.sensor_health.refresh()  # Issue #1033
-        _indoor_temp = _indoor_reading.value
-        _sleep_indoor_sensor_active = (
+        indoor_temp = _indoor_reading.value
+        sleep_sensor_active = (
             _indoor_reading.source_entity is not None
             and _indoor_reading.source_entity == self.config.get("sleep_indoor_temp_entity")
             and _indoor_reading.recal_entity is None  # Issue #1676: the recalibration fallback is not the sleep window
@@ -4624,34 +4798,42 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1329: with the weather service down there is no forecast, but a dedicated outdoor sensor still has
         # a live reading. Show it rather than "unknown". Issue #1337: a weather-service install shows the kept
         # forecast's value for now, the same interpolation it uses when the service is up; unknown once that runs out.
-        _outdoor_temp = forecast.current_outdoor_temp if forecast else self._outage_outdoor_temp()
+        outdoor_temp = forecast.current_outdoor_temp if forecast else self._outage_outdoor_temp()
+        return indoor_temp, sleep_sensor_active, outdoor_temp
 
-        # Schedule overnight pre-cool if a warming trend is active (idempotent — runs once per day)
-        self._maybe_schedule_pre_cool()
-
-        # Issue #1230 R3b: the operation timeline is generated ONCE per cycle, here, before any surface is computed:
-        # Next Action, Next Automation, the briefing and the REST endpoint all read this one result.
-        self.timeline.run("cycle")
-
-        # Issue #1436 audit: the drift-regenerated briefing reads the plan, so it runs after the planning step above
-        # (it used to run earlier in the cycle, where its read rebuilt the plan mid-cycle).
-        if forecast and not _outage_retry_only and c is not None and self.briefing.regenerate_if_stale():
-            await self._async_save_state()
-
+    def _build_cycle_data(
+        self,
+        c: DayClassification | None,
+        thermostat: _ThermostatNow,
+        *,
+        fan_status: str,
+        suggestions: list[str],
+        suggestion_msgs: list[i18n.Msg],
+        compliance: dict[str, Any],
+        invariant_violations: list[Any],
+        hvac_control_issues: list[dict[str, Any]],
+        entity_health_issues: list[Any],
+        hvac_runtime_today: float,
+        thermostat_fan_only_runtime_today: float,
+        indoor_temp: float | None,
+        sleep_sensor_active: bool,
+        outdoor_temp: float | None,
+    ) -> dict[str, Any]:
+        """What the sensors, the dashboard and the assistant read (``coordinator.data``)."""
         next_auto = self.status.next_automation_action(c)
         fan_running = self.automation_engine._fan_active
 
         # Issue #998: always-populated "what is the house aiming for right now"
         # value — see _compute_effective_target_now()'s docstring for the 3-tier
         # priority (HVAC setpoint -> fan cycling target -> passive comfort-band
-        # edge). _fan_status_uc is already computed above for the HVAC-off/
+        # edge). fan_status is already computed above for the HVAC-off/
         # hvac_action contradiction check — reused here rather than recomputed.
         # The "source" tier ("hvac"/"whf"/"passive") is discarded here — it is
         # not exposed as a sensor (Issue #1001) and has no other consumer.
         _effective_target_temp, _ = self._compute_effective_target_now(
-            hvac_mode=hvac_mode,
-            target_temp=_target_temp_f,
-            fan_status=_fan_status_uc,
+            hvac_mode=thermostat.hvac_mode,
+            target_temp=thermostat.target_temp_f,
+            fan_status=fan_status,
         )
 
         result = {
@@ -4661,8 +4843,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             **self.briefing.sensor_data(),
             ATTR_NEXT_ACTION: self.status.next_action(
                 c,
-                indoor_temp=_indoor_temp,
-                outdoor_temp=_outdoor_temp,
+                indoor_temp=indoor_temp,
+                outdoor_temp=outdoor_temp,
                 windows_physically_open=self._any_sensor_open(),
                 ae=self.automation_engine,
             ),
@@ -4682,26 +4864,26 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             ATTR_FAN_OVERRIDE_SINCE: self.automation_engine._fan_override_time,
             "blower_balance": self._blower_balance_attribute(),  # Issue #1587 step 4: the Fan Status attribute
             ATTR_FAN_RUNNING: fan_running,
-            ATTR_HVAC_ACTION: hvac_action,
-            "invariant_violations": _invariant_rows(_invariant_violations),
+            ATTR_HVAC_ACTION: thermostat.hvac_action,
+            "invariant_violations": _invariant_rows(invariant_violations),
             "promise_summary": self.watch.summary(),  # Issue #1128 I8: Debug tab, null when none missed
-            "hvac_control_issues": _hvac_control_issues,
-            "entity_health_issues": _entity_health_rows(_entity_health_issues),
-            "hvac_mode": hvac_mode,
-            "target_temp": _target_temp,
-            "target_temp_low": _target_temp_low,
-            "target_temp_high": _target_temp_high,
+            "hvac_control_issues": hvac_control_issues,
+            "entity_health_issues": _entity_health_rows(entity_health_issues),
+            "hvac_mode": thermostat.hvac_mode,
+            "target_temp": thermostat.target_temp,
+            "target_temp_low": thermostat.target_temp_low,
+            "target_temp_high": thermostat.target_temp_high,
             ATTR_HVAC_RUNTIME_TODAY: hvac_runtime_today,
             ATTR_THERMOSTAT_FAN_ONLY_RUNTIME_TODAY: thermostat_fan_only_runtime_today,
             ATTR_CONTACT_STATUS: self.status.contact_status(),
             ATTR_AI_STATUS: self.claude_client.get_status()["status"] if self.claude_client else "disabled",
-            ATTR_INDOOR_TEMP: _indoor_temp,
+            ATTR_INDOOR_TEMP: indoor_temp,
             ATTR_EFFECTIVE_TARGET_TEMP: _effective_target_temp,
             "coast_adjusted": el.coast_adjusted_attr(el.coast_view_of(self)),  # Issue #1956: None unless acting
-            "sleep_indoor_sensor_active": _sleep_indoor_sensor_active,
+            "sleep_indoor_sensor_active": sleep_sensor_active,
             "thermostat_recalibration": self.recalibration.status(),
             "thermal_learning": self.thermal_learning_status(),  # Issue #1545
-            ATTR_OUTDOOR_TEMP: _outdoor_temp,
+            ATTR_OUTDOOR_TEMP: outdoor_temp,
             ATTR_FORECAST_HIGH: c.today_high if c else None,
             ATTR_FORECAST_LOW: c.today_low if c else None,
             ATTR_FORECAST_HIGH_TOMORROW: c.tomorrow_high if c else None,
@@ -4711,22 +4893,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "zone_lockout_status": self.status.zone_lockout(),
             **self.fan.command_fields(),  # Issue #361: WHF command-only mode status fields
         }
+        return result
 
-        # Append chart log entry (every coordinator tick — 30-min cadence)
-        # Issue #1329: the thermostat and a dedicated outdoor sensor do not depend on the weather service, so a
-        # weather outage must not blank them in the chart log (the live readings used for the dashboard above).
-        await self.chart.add_poll_row(
-            forecast.current_indoor_temp if forecast else _indoor_temp,
-            forecast.current_outdoor_temp if forecast else _outdoor_temp,
-        )
-
-        # Issue #1598: the cycle no longer recomputes ``_thermal_factors`` here. Nothing has read them since #132
-        # removed their last consumer, and the recompute scanned the whole chart log on the event loop every cycle.
-
+    def _expire_old_predictions(self) -> None:
+        """Forget archived predictions after a week."""
         # Purge archive entries older than 7 days (bounded at ≤336 entries at 30-min resolution).
         _archive_expire_cutoff = int((dt_util.now() - timedelta(days=7)).timestamp())
         self._pred_archive = {k: v for k, v in self._pred_archive.items() if k >= _archive_expire_cutoff}
 
+    async def _async_run_shadow_models(self) -> None:
+        """Let the models predict and learn beside the cycle; none of them can break it."""
         # Issue #1230 R1: v4 predicts and archives its values. Runs after the cycle's decisions and the chart row (it
         # reads that row, so it sees exactly what the fit trains on); errors are swallowed inside. Since R6b the primary
         # engine's path feeds the decisions through the control feed, not through this call (Issue #1398).
@@ -4737,20 +4913,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1546 (part 2): the second source's first fit / retry and the store's throttled save (never raises).
         if isinstance(self.source_learning, SourceLearningLive):
             await self.source_learning.async_cycle()
-        # Issue #1983: a held backup thermostat may have to start (never raises; no-op without holds)
-        await self.sources.async_hold_check("update")
-
-        # Detect and emit post-cycle incidents
-        self.watch.detect_incidents()
-
-        # Issue #524: fan_remote_speed/fan_remote_timer_hours/fan_remote_timer_ends previously
-        # only existed inside get_debug_state() (debug endpoint + diagnostics download), never in
-        # this method's result -- which is what becomes coordinator.data and what api.py's main
-        # status view actually reads. The dashboard's WHF card was unconditionally dark as a
-        # result. See fan_remote.status_fields()'s docstring.
-        result.update(self.fan_remote.status_fields())
-
-        return result
 
     def _weather_attrs_and_down(self) -> tuple[dict, bool]:
         """The weather entity's attributes, and whether it is missing or unavailable (Issue #1337)."""
@@ -8204,8 +8366,57 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     async def _async_thermostat_changed(self, event: Event, *, recheck: bool = False) -> None:
         """Track thermostat changes for learning (detect manual overrides).
 
+        Only the sequence: take the reading in, then ask of the mode, the setpoint and the fan whether an occupant
+        changed it. The order matters, because one event counts as one change.
+
         ``recheck``: the dropped-change re-check (Issue #1603) -- detection only, the real event's bookkeeping ran.
         """
+        self._take_in_thermostat_event(event, recheck=recheck)
+        new_state = event.data.get("new_state")
+        old_state = event.data.get("old_state")
+        if not new_state or not old_state:
+            return
+        self._log_change_provenance(event, old_state, new_state)
+        if not recheck:  # Issue #1603: equipment facts of the real event, not repeated by the re-check
+            await self._async_track_equipment(event, old_state, new_state)
+
+        # Bug 1 (Issue #321): Suppress override detection during startup coalescing window
+        if self._suppress_during_startup_coalescing(f"thermostat override detection for {new_state.state}"):
+            return
+
+        await self._async_follow_temperature(old_state, new_state)
+
+        change = self._recognise_own_command(event, old_state, new_state)
+        mode_override = await self._async_judge_mode_change(change)
+
+        new_action = new_state.attributes.get("hvac_action", "").lower()
+        old_action = old_state.attributes.get("hvac_action", "").lower()
+        await self._async_follow_blower(old_state, new_state, old_action, new_action)
+        self._clear_fan_flag_after_off(old_state, new_state, recheck=recheck)
+        await self._async_chart_thermostat_change(old_state, new_state, old_action, new_action, recheck=recheck)
+
+        # Bug 3 fix: Event-driven sampling for active HVAC observations.
+        # The 5-min polling tick (``observations.sample``) can miss short HVAC cycles
+        # (<5 min) entirely, leaving active_samples with only the 1 initial sample.
+        # With n=1 there are 0 consecutive pairs — OLS cannot run and k_active is never
+        # fitted.  Adding a sample here on every thermostat state change (temperature
+        # update, attribute change) during an active HVAC session ensures short cycles
+        # accumulate enough samples for OLS.
+        # Guard: only sample if HVAC is still actively heating/cooling (same phase),
+        # and at least 60 seconds have elapsed since the last sample to avoid flooding.
+        if not recheck and is_hvac_compressor_active(new_action) and old_action == new_action:
+            self.observations.sample_running(new_action)
+
+        fan_turned_off = self._thermostat_fan_turned_off(old_state, new_state)
+        setpoint_override = await self._async_judge_setpoint_change(
+            change, fan_turned_off=fan_turned_off, mode_override=mode_override
+        )
+        self._judge_fan_mode_change(
+            change, fan_turned_off=fan_turned_off, mode_override=mode_override, setpoint_override=setpoint_override
+        )
+
+    def _take_in_thermostat_event(self, event: Event, *, recheck: bool) -> None:
+        """Hand the reading to the recalibration watch, the household promises and the linked zones."""
         # Issue #1676: the recalibration watch sees the new reading before any learning, decision or evidence reads it.
         if not recheck:
             _old = event.data.get("old_state")
@@ -8214,11 +8425,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if not recheck:
             self.watch.record_reading()
             self._linked_thermostat_changed(event)  # Issue #1986
-        new_state = event.data.get("new_state")
-        old_state = event.data.get("old_state")
-        if not new_state or not old_state:
-            return
 
+    def _log_change_provenance(self, event: Event, old_state: Any, new_state: Any) -> None:
+        """Log where a change of mode, setpoint or fan mode came from. Nothing decides on it."""
         # Issue #1109: provenance evidence for a disputed thermostat change, DIAGNOSTIC ONLY (D6):
         # nothing below reads it. Logged only when something CA can command changed (mode,
         # setpoint, fan mode), not on every temperature tick. A match is conclusive that the change
@@ -8245,29 +8454,26 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 _ctx_matches_ca,
             )
 
+    async def _async_track_equipment(self, event: Event, old_state: Any, new_state: Any) -> None:
+        """Note every start and stop of the equipment: the stall alert, the thermostat's swing and the runtime."""
         # Issue #1048 change 9: remember when heating/cooling equipment was last seen active
         # (per direction) for the comfort stall alert. Before any early return so a short
         # cycle between two 30-min coordinator updates is never missed.
-        if not recheck:  # Issue #1603: equipment facts of the real event, not repeated by the re-check
-            self._note_equipment_activity(
-                new_state.attributes.get("hvac_action"), old_state.attributes.get("hvac_action")
-            )
+        self._note_equipment_activity(new_state.attributes.get("hvac_action"), old_state.attributes.get("hvac_action"))
 
-            # Issue #1234: sample the thermostat's own hysteresis at each REAL hvac_action edge. Before any
-            # early return (like the equipment-activity stamp) so a short cycle is never missed; never raises.
-            await self.swing.async_note_edges(old_state, new_state)
+        # Issue #1234: sample the thermostat's own hysteresis at each REAL hvac_action edge. Before any
+        # early return (like the equipment-activity stamp) so a short cycle is never missed; never raises.
+        await self.swing.async_note_edges(old_state, new_state)
 
-            # Issue #1286: HVAC runtime/session edges are equipment facts, not occupant changes, so they are tracked
-            # before the startup-coalescing return (which exists to suppress override detection only, #321). A
-            # restart mid-run used to miss a stop inside the ~300 s window and kept counting runtime (and sampling
-            # the heat/cool observation) for idle equipment; a start inside it was not counted until coalescing
-            # ended.
-            await self._track_hvac_runtime_edges(old_state, new_state, entity=event.data.get("entity_id"))
+        # Issue #1286: HVAC runtime/session edges are equipment facts, not occupant changes, so they are tracked
+        # before the startup-coalescing return (which exists to suppress override detection only, #321). A
+        # restart mid-run used to miss a stop inside the ~300 s window and kept counting runtime (and sampling
+        # the heat/cool observation) for idle equipment; a start inside it was not counted until coalescing
+        # ended.
+        await self._track_hvac_runtime_edges(old_state, new_state, entity=event.data.get("entity_id"))
 
-        # Bug 1 (Issue #321): Suppress override detection during startup coalescing window
-        if self._suppress_during_startup_coalescing(f"thermostat override detection for {new_state.state}"):
-            return
-
+    async def _async_follow_temperature(self, old_state: Any, new_state: Any) -> None:
+        """Let the fan, the natural ventilation and the comfort check react to a new indoor temperature."""
         # Issue #1033: climate_fallback zones have no indoor listener — feed the health funnel here.
         if self.config.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK) == TEMP_SOURCE_CLIMATE_FALLBACK:
             self.sensor_health.refresh()
@@ -8292,6 +8498,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if _new_temp_attr is not None and _new_temp_attr != _old_temp_attr:
             await self._async_run_temp_reactive_checks()
 
+    def _recognise_own_command(self, event: Event, old_state: Any, new_state: Any) -> _ThermostatChange:
+        """Whether the thermostat only confirms Climate Advisor's own command, or only came back from unavailable."""
         # Expected-state confirmation suppression: if thermostat is confirming an automation
         # command (same mode, within 2 minutes), this is not a user override.
         # Covers cloud-thermostat lag where _hvac_command_pending is already cleared by the time
@@ -8318,26 +8526,132 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # stale attributes) is a reconnect, never an occupant action. Computed once; gates all
         # four override-detection sites below. No early return — other bookkeeping must run.
         _is_availability_recovery = is_availability_recovery(old_state)
+        return _ThermostatChange(
+            event=event,
+            old_state=old_state,
+            new_state=new_state,
+            last_cmd_mode=_last_cmd_mode,
+            last_cmd_time=_last_cmd_time,
+            is_expected_confirmation=_is_expected_confirmation,
+            is_availability_recovery=_is_availability_recovery,
+        )
 
-        _mode_override_detected = False  # set by any of the mode-change override registrations below
+    async def _async_judge_mode_change(self, change: _ThermostatChange) -> bool:
+        """Whether an occupant chose another mode. If so the change is registered as an override."""
+        old_state, new_state = change.old_state, change.new_state
+        mode_override = False  # set by any of the mode-change override registrations below
+        supersede_candidate, normal_mode_candidate = self._mode_override_candidates(change)
+
+        # Detect manual HVAC override during a door/window pause.
+        # Note: we intentionally do NOT require old_state == "off" here.
+        # The async _set_hvac_mode("off") service call may not have
+        # propagated to HA's state machine yet when the user quickly
+        # turns HVAC back on, so old_state could still be the pre-pause
+        # mode (e.g. "cool"). The paused_by_door flag is authoritative.
+        # We DO require old_state != new_state to skip attribute-only events
+        # (e.g. hvac_action idle→cooling) where the HVAC mode didn't change.
+        if (
+            self.automation_engine.is_paused_by_door
+            and old_state.state != new_state.state
+            and new_state.state not in ("off", "unavailable", "unknown")
+            and not change.is_availability_recovery
+        ):
+            _any_command_pending = (
+                self.automation_engine._hvac_command_pending
+                or self.automation_engine._fan_command_pending
+                or self.automation_engine._temp_command_pending
+            )
+            if change.is_expected_confirmation:
+                _LOGGER.debug(
+                    "Skipping pause-override: thermostat confirmed automation command (mode=%s, commanded %.1fs ago)",
+                    change.last_cmd_mode,
+                    # Every _record_commanded_mode caller stamps _last_commanded_hvac_time in the same synchronous
+                    # step, and neither field is persisted, so the time is set whenever a command was recorded.
+                    seconds_since(cast(datetime, change.last_cmd_time), now=dt_util.now()),
+                )
+            elif not _any_command_pending and not self._is_recent_hvac_command(threshold_seconds=3.0):
+                _LOGGER.info(
+                    "Manual HVAC override detected during door/window pause: %s -> %s",
+                    old_state.state,
+                    new_state.state,
+                )
+                await decide(
+                    self,
+                    self.automation_engine.handle_manual_override_during_pause,
+                    old_mode=old_state.state,
+                    new_mode=new_state.state,
+                    classification_mode=(
+                        self._current_classification.hvac_mode if self._current_classification else None
+                    ),
+                )
+                mode_override = True
+                self._cancel_all_debounce_timers()
+            else:
+                _LOGGER.debug(
+                    "Skipping pause-override detection: HVAC mode change was automation-initiated "
+                    "(hvac_pending=%s, fan_pending=%s, temp_pending=%s, recent_command=%s)",
+                    self.automation_engine._hvac_command_pending,
+                    self.automation_engine._fan_command_pending,
+                    self.automation_engine._temp_command_pending,
+                    self._is_recent_hvac_command(threshold_seconds=3.0),
+                )
+                self._note_dropped_change(change.event, old_state, new_state, ("state",))  # Issue #1613: re-check
+        elif supersede_candidate and not self._ca_command_in_flight():
+            # Fix D (Issue #282): mode change to a DIFFERENT mode while grace is active.
+            # The existing elif below guards with `not _manual_override_active`, so this
+            # branch fires first and handles the re-override case.
+            self._supersede_thermostat_override(old_state.state, new_state.state)
+            mode_override = True
+        elif supersede_candidate:
+            # Issue #1603: the same change, but a CA command is in flight (pending flags or the 3 s window). Dropping
+            # it left "manual override: off" over a house the occupant had switched to cool/heat until grace expiry,
+            # which then acted on the abandoned Off. Re-check it once the guard clears.
+            self._note_dropped_change(change.event, old_state, new_state, ("state",))
+        elif normal_mode_candidate and self._ca_command_in_flight():
+            # Issue #1612: the plain mode override below, but a CA command is in flight: re-check once it clears
+            # (dropped, CA's next write of its plan undid the occupant's mode with no override or grace).
+            self._note_dropped_change(change.event, old_state, new_state, ("state",))
+        elif normal_mode_candidate:
+            # Mode changed outside of door/window pause to something
+            # different from what CA is actively controlling — manual override
+            _LOGGER.info(
+                "Manual HVAC override detected: %s -> %s (classification wants %s)",
+                old_state.state,
+                new_state.state,
+                cast(DayClassification, self._current_classification).hvac_mode,  # normal_mode_candidate needs one
+            )
+            self.chart.add_override_row()
+            decide_sync(
+                self,
+                self.automation_engine.handle_manual_override,
+                old_mode=old_state.state,
+                new_mode=new_state.state,
+                classification_mode=(self._current_classification.hvac_mode if self._current_classification else None),
+            )
+            mode_override = True
+        return mode_override
+
+    def _mode_override_candidates(self, change: _ThermostatChange) -> tuple[bool, bool]:
+        """A mode change that could replace the active override, and one that could start a new one."""
+        old_state, new_state = change.old_state, change.new_state
         # Fix D (Issue #282) candidate: a real mode change, to a DIFFERENT mode than the active override's, that is not
         # CA's own command confirming/echoing. Whether a CA command is in flight decides now vs re-check (#1603).
-        _supersede_candidate = (
+        supersede_candidate = (
             old_state.state != new_state.state
             and not is_unavailable_state(new_state.state)
-            and not _is_availability_recovery
+            and not change.is_availability_recovery
             and self.automation_engine._manual_override_active
             and new_state.state != self.automation_engine._manual_override_mode
-            and not _is_expected_confirmation
+            and not change.is_expected_confirmation
         )
 
         # The plain mode-override candidate (no override active); the in-flight guard is applied at the branch.
-        _normal_mode_candidate = bool(
+        normal_mode_candidate = bool(
             old_state.state != new_state.state
             and not is_unavailable_state(new_state.state)
-            and not _is_availability_recovery
+            and not change.is_availability_recovery
             and not self.automation_engine._manual_override_active
-            and not _is_expected_confirmation
+            and not change.is_expected_confirmation
             and self._current_classification
             # Issue #618 investigation note: an earlier version of this fix flipped this
             # comparison to check classification.hvac_mode first. Reverted — the full test
@@ -8362,98 +8676,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self._current_classification.hvac_mode if self._current_classification else None,
             )
         )
+        return supersede_candidate, normal_mode_candidate
 
-        # Detect manual HVAC override during a door/window pause.
-        # Note: we intentionally do NOT require old_state == "off" here.
-        # The async _set_hvac_mode("off") service call may not have
-        # propagated to HA's state machine yet when the user quickly
-        # turns HVAC back on, so old_state could still be the pre-pause
-        # mode (e.g. "cool"). The paused_by_door flag is authoritative.
-        # We DO require old_state != new_state to skip attribute-only events
-        # (e.g. hvac_action idle→cooling) where the HVAC mode didn't change.
-        if (
-            self.automation_engine.is_paused_by_door
-            and old_state.state != new_state.state
-            and new_state.state not in ("off", "unavailable", "unknown")
-            and not _is_availability_recovery
-        ):
-            _any_command_pending = (
-                self.automation_engine._hvac_command_pending
-                or self.automation_engine._fan_command_pending
-                or self.automation_engine._temp_command_pending
-            )
-            if _is_expected_confirmation:
-                _LOGGER.debug(
-                    "Skipping pause-override: thermostat confirmed automation command (mode=%s, commanded %.1fs ago)",
-                    _last_cmd_mode,
-                    # Every _record_commanded_mode caller stamps _last_commanded_hvac_time in the same synchronous
-                    # step, and neither field is persisted, so the time is set whenever a command was recorded.
-                    seconds_since(cast(datetime, _last_cmd_time), now=dt_util.now()),
-                )
-            elif not _any_command_pending and not self._is_recent_hvac_command(threshold_seconds=3.0):
-                _LOGGER.info(
-                    "Manual HVAC override detected during door/window pause: %s -> %s",
-                    old_state.state,
-                    new_state.state,
-                )
-                await decide(
-                    self,
-                    self.automation_engine.handle_manual_override_during_pause,
-                    old_mode=old_state.state,
-                    new_mode=new_state.state,
-                    classification_mode=(
-                        self._current_classification.hvac_mode if self._current_classification else None
-                    ),
-                )
-                _mode_override_detected = True
-                self._cancel_all_debounce_timers()
-            else:
-                _LOGGER.debug(
-                    "Skipping pause-override detection: HVAC mode change was automation-initiated "
-                    "(hvac_pending=%s, fan_pending=%s, temp_pending=%s, recent_command=%s)",
-                    self.automation_engine._hvac_command_pending,
-                    self.automation_engine._fan_command_pending,
-                    self.automation_engine._temp_command_pending,
-                    self._is_recent_hvac_command(threshold_seconds=3.0),
-                )
-                self._note_dropped_change(event, old_state, new_state, ("state",))  # Issue #1613: re-check
-        elif _supersede_candidate and not self._ca_command_in_flight():
-            # Fix D (Issue #282): mode change to a DIFFERENT mode while grace is active.
-            # The existing elif below guards with `not _manual_override_active`, so this
-            # branch fires first and handles the re-override case.
-            self._supersede_thermostat_override(old_state.state, new_state.state)
-            _mode_override_detected = True
-        elif _supersede_candidate:
-            # Issue #1603: the same change, but a CA command is in flight (pending flags or the 3 s window). Dropping
-            # it left "manual override: off" over a house the occupant had switched to cool/heat until grace expiry,
-            # which then acted on the abandoned Off. Re-check it once the guard clears.
-            self._note_dropped_change(event, old_state, new_state, ("state",))
-        elif _normal_mode_candidate and self._ca_command_in_flight():
-            # Issue #1612: the plain mode override below, but a CA command is in flight: re-check once it clears
-            # (dropped, CA's next write of its plan undid the occupant's mode with no override or grace).
-            self._note_dropped_change(event, old_state, new_state, ("state",))
-        elif _normal_mode_candidate:
-            # Mode changed outside of door/window pause to something
-            # different from what CA is actively controlling — manual override
-            _LOGGER.info(
-                "Manual HVAC override detected: %s -> %s (classification wants %s)",
-                old_state.state,
-                new_state.state,
-                cast(DayClassification, self._current_classification).hvac_mode,  # _normal_mode_candidate needs one
-            )
-            self.chart.add_override_row()
-            decide_sync(
-                self,
-                self.automation_engine.handle_manual_override,
-                old_mode=old_state.state,
-                new_mode=new_state.state,
-                classification_mode=(self._current_classification.hvac_mode if self._current_classification else None),
-            )
-            _mode_override_detected = True
-
-        new_action = new_state.attributes.get("hvac_action", "").lower()
-        old_action = old_state.attributes.get("hvac_action", "").lower()
-
+    async def _async_follow_blower(self, old_state: Any, new_state: Any, old_action: str, new_action: str) -> None:
+        """A thermostat fan that starts or stops by itself: note it, and give a fan without an owner one."""
         # Issue #347: Post-startup reconcile for thermostat-autonomous fan-on.
         # When hvac_action transitions to "fan" (e.g. thermostat fan-circulation between
         # AC cycles) outside the startup coalesce window, and CA does not own the fan,
@@ -8465,32 +8691,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _new_fan_mode_347 = new_state.attributes.get("fan_mode", "")
         _ae_347 = self.automation_engine
         _fan_ctl_347 = fan_control_enabled(self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED))
-        if old_action != "fan" and new_action == "fan":
-            _ae_347.note_observed_fan_origin(
-                "post_heat_tail"
-                if old_action in ("heating", "cooling") or self._blower_overrun_recent()
-                else "thermostat_schedule"
-                if old_action in ("idle", "off", "")
-                else "unknown"
-            )
-        elif old_action == "fan" and new_action != "fan":
-            _ae_347._note_observed_fan_stopped()
-        if not _fan_ctl_347:
-            # No fan configured: the thermostat's blower is not CA's to adopt or reconcile — log the edge only.
-            if old_action != "fan" and new_action == "fan":
-                _LOGGER.info("HVAC fan started outside CA control (fan_mode=disabled)")
-                _ae_347._note_observed_fan_started()
-            elif old_action == "fan" and new_action != "fan":
-                _LOGGER.info("HVAC fan stopped outside CA control (fan_mode=disabled)")
-        elif (
-            old_action == "fan"
-            and new_action != "fan"
-            and not _ae_347._fan_active
-            and not _ae_347._natural_vent_active
-            and not _ae_347._fan_override_active
-            and not self.fan.is_recent_command(threshold_seconds=30.0)
-        ):
-            _LOGGER.info("HVAC fan stopped outside CA control (thermostat schedule)")
+        self._note_blower_edge(_ae_347, old_action, new_action, fan_controlled=_fan_ctl_347)
         if (
             _fan_ctl_347
             and old_action != "fan"
@@ -8539,6 +8740,39 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     thermostat_blower_phase=_recent_hvac_session_ended_618,
                 )
 
+    def _note_blower_edge(
+        self, engine: AutomationEngine, old_action: str, new_action: str, *, fan_controlled: bool
+    ) -> None:
+        """Note why the thermostat's fan started, or that it stopped."""
+        if old_action != "fan" and new_action == "fan":
+            engine.note_observed_fan_origin(
+                "post_heat_tail"
+                if old_action in ("heating", "cooling") or self._blower_overrun_recent()
+                else "thermostat_schedule"
+                if old_action in ("idle", "off", "")
+                else "unknown"
+            )
+        elif old_action == "fan" and new_action != "fan":
+            engine._note_observed_fan_stopped()
+        if not fan_controlled:
+            # No fan configured: the thermostat's blower is not CA's to adopt or reconcile — log the edge only.
+            if old_action != "fan" and new_action == "fan":
+                _LOGGER.info("HVAC fan started outside CA control (fan_mode=disabled)")
+                engine._note_observed_fan_started()
+            elif old_action == "fan" and new_action != "fan":
+                _LOGGER.info("HVAC fan stopped outside CA control (fan_mode=disabled)")
+        elif (
+            old_action == "fan"
+            and new_action != "fan"
+            and not engine._fan_active
+            and not engine._natural_vent_active
+            and not engine._fan_override_active
+            and not self.fan.is_recent_command(threshold_seconds=30.0)
+        ):
+            _LOGGER.info("HVAC fan stopped outside CA control (thermostat schedule)")
+
+    def _clear_fan_flag_after_off(self, old_state: Any, new_state: Any, *, recheck: bool) -> None:
+        """The thermostat was switched off, so its fan no longer runs for Climate Advisor."""
         # If thermostat is now fully off, clear any stale HVAC-based fan active flag (#89).
         # Only applies to HVAC/Both fan modes — whole-house fans run independently.
         # Natural ventilation and the economizer intentionally run the blower with hvac_mode=off — do not clear.
@@ -8563,6 +8797,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 _LOGGER.warning("Thermostat set to off while HVAC fan was marked active — clearing stale fan state")
                 ae.clear_stale_hvac_fan_flag()
 
+    async def _async_chart_thermostat_change(
+        self, old_state: Any, new_state: Any, old_action: str, new_action: str, *, recheck: bool
+    ) -> None:
+        """Draw the start or end of a run, or Climate Advisor's own small setpoint step, on the chart."""
         # Chart_log: event-driven write when hvac_action transitions in/out of heating/cooling.
         # 30-minute polling can miss short cycles entirely — this captures the start and end
         # edge of every real heating/cooling event regardless of when the next poll fires.
@@ -8582,67 +8820,122 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # echo. Never with the option off, so every other install's chart log is unchanged (review W3A-B B1).
             await self.chart.add_thermostat_row(new_action, event="setpoint_change")
 
-        # Bug 3 fix: Event-driven sampling for active HVAC observations.
-        # The 5-min polling tick (``observations.sample``) can miss short HVAC cycles
-        # (<5 min) entirely, leaving active_samples with only the 1 initial sample.
-        # With n=1 there are 0 consecutive pairs — OLS cannot run and k_active is never
-        # fitted.  Adding a sample here on every thermostat state change (temperature
-        # update, attribute change) during an active HVAC session ensures short cycles
-        # accumulate enough samples for OLS.
-        # Guard: only sample if HVAC is still actively heating/cooling (same phase),
-        # and at least 60 seconds have elapsed since the last sample to avoid flooding.
-        if not recheck and is_hvac_compressor_active(new_action) and old_action == new_action:
-            self.observations.sample_running(new_action)
-
-        # Detect manual override: temperature changed but not by us
-        # In heat_cool mode the thermostat exposes target_temp_high/target_temp_low, not temperature.
-        # _setpoint_override_detected gates Block 3 (fan_mode): a single thermostat event that
-        # includes BOTH a setpoint change AND a fan_mode change must only fire the setpoint path.
-
+    def _thermostat_fan_turned_off(self, old_state: Any, new_state: Any) -> bool:
+        """Whether the thermostat's fan was switched off in this event."""
         # Issue #359 Fix A: compute fan-cancel flag BEFORE Block 2 so it can guard setpoint
         # override detection.  When an ecobee user turns the fan off, the thermostat simultaneously
         # restores its comfort-program setpoint — Block 2 would otherwise misread that as a manual
         # setpoint override and start a grace period that blocks CA's intended setpoint.
         _b2_old_fan_mode = old_state.attributes.get("fan_mode")
         _b2_new_fan_mode = new_state.attributes.get("fan_mode")
-        _fan_cancel_in_this_event = (
+        return (
             _b2_old_fan_mode is not None
             and _b2_new_fan_mode is not None
             and is_thermostat_fan_physically_active(_b2_old_fan_mode, "", profile=self._fan_profile())
             and not is_thermostat_fan_physically_active(_b2_new_fan_mode, "", profile=self._fan_profile())
         )
 
-        _setpoint_override_detected = False
+    async def _async_judge_setpoint_change(
+        self, change: _ThermostatChange, *, fan_turned_off: bool, mode_override: bool
+    ) -> bool:
+        """Whether an occupant chose another temperature. If so the change is counted and registered as an override."""
+        old_state, new_state = change.old_state, change.new_state
+        # Detect manual override: temperature changed but not by us
+        # In heat_cool mode the thermostat exposes target_temp_high/target_temp_low, not temperature.
+        # setpoint_override gates Block 3 (fan_mode): a single thermostat event that
+        # includes BOTH a setpoint change AND a fan_mode change must only fire the setpoint path.
+        setpoint_override = False
+        setpoint_attrs, old_temp, new_temp, setpoint_changed = self._changed_setpoint(old_state, new_state)
+        setpoint_candidate = self._is_occupant_setpoint(
+            change, setpoint_attrs, setpoint_changed=setpoint_changed, fan_turned_off=fan_turned_off
+        )
+        ignored_for_whf, ignored_while_off = self._setpoint_change_ignored(
+            new_state, old_temp, new_temp, setpoint_candidate=setpoint_candidate
+        )
+        # Issue #1775: observe-only (automation off) -- Climate Advisor wrote no plan, so a setpoint step (the
+        # thermostat's own schedule, an app, the occupant) is not a deviation from anything and is not an override:
+        # no confirmation, no grace, no manual_overrides count. One Activity row records it instead.
+        _setpoint_observed_only = (
+            setpoint_candidate
+            and not ignored_for_whf
+            and not ignored_while_off
+            and getattr(self, "_automation_enabled", True) is False
+        )
+        if _setpoint_observed_only:
+            setpoint_override = True  # one root cause per event: the fan_mode block below stays suppressed
+            self._record_observed_setpoint(change, setpoint_attrs, old_temp, new_temp, mode_override=mode_override)
+        elif setpoint_candidate and not ignored_for_whf and not ignored_while_off:
+            # Mark setpoint detection as fired so Block 3 (fan_mode) is suppressed for this event.
+            # A single event that changes both setpoint and fan_mode has one root cause; two
+            # simultaneous grace periods from one event would confuse the automation engine.
+            setpoint_override = True
+            old_setpoint_f, new_setpoint_f, numeric = self._count_setpoint_override(
+                change, setpoint_attrs, old_temp, new_temp
+            )
+            _LOGGER.debug("Possible manual override detected: %s -> %s", old_temp, new_temp)
+            await self._async_save_state()
+            self._register_setpoint_override(
+                change,
+                old_temp,
+                new_temp,
+                old_setpoint_f=old_setpoint_f,
+                new_setpoint_f=new_setpoint_f,
+                numeric=numeric,
+                mode_override=mode_override,
+            )
+        elif fan_turned_off and setpoint_changed:
+            # Issue #359 Fix A: fan-off echo branch — the thermostat restored its comfort-program
+            # setpoint as a side-effect of the fan being turned off (ecobee behavior).  Do NOT start
+            # a grace period.  Instead, schedule a re-assertion so CA's intended setpoint wins after
+            # the thermostat settles.
+            _LOGGER.info(
+                "Setpoint override suppressed: fan-off echo detected, scheduling re-assertion (thermostat=%s)",
+                new_temp,
+            )
+            self.hass.async_create_task(self._async_reassert_setpoint_after_fan_off())
+        return setpoint_override
+
+    def _changed_setpoint(self, old_state: Any, new_state: Any) -> tuple[list[str], Any, Any, bool]:
+        """Which setpoint the event is about: its attributes, the old and new value, and whether it changed."""
         if new_state.state == "heat_cool":
             # Issue #1048: heat_cool exposes a low and a high setpoint. Record whichever one(s)
             # actually changed (the larger move when both did); the old code always read the high
             # setpoint, so a low-only change was logged as magnitude 0.
-            _sp_attrs = [
+            setpoint_attrs = [
                 _a
                 for _a in ("target_temp_high", "target_temp_low")
                 if new_state.attributes.get(_a) != old_state.attributes.get(_a)
             ]
-            _setpoint_changed = bool(_sp_attrs)
-            _sp_attr = _sp_attrs[0] if _sp_attrs else "target_temp_high"
+            setpoint_changed = bool(setpoint_attrs)
+            _sp_attr = setpoint_attrs[0] if setpoint_attrs else "target_temp_high"
             new_temp, old_temp = new_state.attributes.get(_sp_attr), old_state.attributes.get(_sp_attr)
         else:
             _sp_attr = "temperature"
-            _sp_attrs = [_sp_attr]
+            setpoint_attrs = [_sp_attr]
             new_temp = new_state.attributes.get("temperature")
             old_temp = old_state.attributes.get("temperature")
-            _setpoint_changed = new_temp != old_temp
+            setpoint_changed = new_temp != old_temp
+        return setpoint_attrs, old_temp, new_temp, setpoint_changed
 
+    def _is_occupant_setpoint(
+        self, change: _ThermostatChange, setpoint_attrs: list[str], *, setpoint_changed: bool, fan_turned_off: bool
+    ) -> bool:
+        """Whether a setpoint change can be an occupant's, and not an echo of Climate Advisor's own command.
+
+        One that only a command under way hides is judged again later.
+        """
+        old_state, new_state = change.old_state, change.new_state
         # Issue #1232: a cloud thermostat can report Climate Advisor's own setpoint write 30-120 s after it was sent,
         # past the 30 s recency guards below. Recognise it by Context, else by value (after rounding to the
         # thermostat's step) against the engine's bounded memory of what CA wrote, inside the 180 s echo window.
         # ``is True`` keeps MagicMock-stubbed engines inert. Computed only for a real setpoint change; a recognised
         # echo is consumed from the memory here, whichever other guard would also have suppressed it.
         _own_setpoint_echo = False
-        if _setpoint_changed and not _is_availability_recovery:
-            _ev_context = getattr(event, "context", None)
+        if setpoint_changed and not change.is_availability_recovery:
+            _ev_context = getattr(change.event, "context", None)
             _own_setpoint_echo = (
                 self.automation_engine.recognise_own_setpoint_echo(
-                    {_a: new_state.attributes.get(_a) for _a in _sp_attrs},
+                    {_a: new_state.attributes.get(_a) for _a in setpoint_attrs},
                     step=new_state.attributes.get("target_temp_step"),
                     event_context_id=getattr(_ev_context, "id", None),
                     event_context_parent_id=getattr(_ev_context, "parent_id", None),
@@ -8654,26 +8947,26 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # thermostat answers 18.0 C, then 17.9 C a minute later) is holding CA's setpoint, not the occupant. No time
         # window; the reference is dropped below once a change is counted as the occupant's.
         _holds_own_setpoint = False
-        if _setpoint_changed and not _is_availability_recovery and not _own_setpoint_echo:
-            _ev_context = getattr(event, "context", None)
+        if setpoint_changed and not change.is_availability_recovery and not _own_setpoint_echo:
+            _ev_context = getattr(change.event, "context", None)
             _holds_own_setpoint = (
                 self.automation_engine.holds_own_setpoint(
-                    {_a: new_state.attributes.get(_a) for _a in _sp_attrs},
+                    {_a: new_state.attributes.get(_a) for _a in setpoint_attrs},
                     event_context_user_id=getattr(_ev_context, "user_id", None),
                 )
                 is True
             )
 
         _setpoint_judgeable = bool(
-            _setpoint_changed
+            setpoint_changed
             # Issue #1049: a reconnecting thermostat has no prior setpoint — that is a reading
             # appearing, not an occupant changing it. (Only the recovery case: a missing prior
             # setpoint in any other transition keeps its original override semantics.)
-            and not _is_availability_recovery
+            and not change.is_availability_recovery
             and self._today_record
             and not _own_setpoint_echo  # Issue #1232: CA's own write echoing back late (value/Context match)
             and not _holds_own_setpoint  # Issue #1397: within 0.5 F of CA's own setpoint
-            and not _fan_cancel_in_this_event  # Issue #359 Fix A: fan-off echo suppresses grace
+            and not fan_turned_off  # Issue #359 Fix A: fan-off echo suppresses grace
         )
         _setpoint_guarded = _setpoint_judgeable and bool(  # guards only for a candidate (short-circuit as before)
             self.automation_engine._temp_command_pending
@@ -8682,19 +8975,25 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             or self._is_recent_temp_command(threshold_seconds=30.0)
             or self.fan.command_in_flight()
         )
-        _setpoint_candidate = _setpoint_judgeable and not _setpoint_guarded
+        setpoint_candidate = _setpoint_judgeable and not _setpoint_guarded
         # Issue #1613: dropped only by CA's own setpoint/mode command guards -> re-check once they clear. Not inside a
         # CA fan-command window: a thermostat may restore its program setpoint after a fan command (ecobee, the
         # post-fan verify), which cannot be told from the occupant.
         if _setpoint_judgeable and _setpoint_guarded and not self.fan.command_in_flight():
-            self._note_dropped_change(event, old_state, new_state, _sp_attrs)
+            self._note_dropped_change(change.event, old_state, new_state, setpoint_attrs)
+        return setpoint_candidate
+
+    def _setpoint_change_ignored(
+        self, new_state: Any, old_temp: Any, new_temp: Any, *, setpoint_candidate: bool
+    ) -> tuple[bool, bool]:
+        """Whether it means nothing because the whole-house fan holds the HVAC off, or because the thermostat is Off."""
         # Owner decision (2026-10-31, Issue #1133): while the whole-house fan has suppressed HVAC, the
         # thermostat reads Off only because of the fan and a window is open. A temperature-only change then
         # does not stop the fan, does not resume heat/cool (that would heat an open window) and is not a manual
         # override at all -- only a mode change or turning the fan off ends the session. ``is True`` keeps
         # MagicMock-stubbed engines inert.
-        _setpoint_ignored_for_whf = _setpoint_candidate and self.automation_engine._whf_owns_hvac() is True
-        if _setpoint_ignored_for_whf:
+        ignored_for_whf = setpoint_candidate and self.automation_engine._whf_owns_hvac() is True
+        if ignored_for_whf:
             _LOGGER.info(
                 "Setpoint change ignored: whole-house fan owns HVAC, not a manual override "
                 "old_temp=%s new_temp=%s hvac_mode=%s (only a mode change or the fan turning off ends the session)",
@@ -8705,225 +9004,227 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Owner ruling (2026-11-04, Issue #1325): a thermostat that is Off takes no setpoint, so a setpoint-only change
         # while its live mode is Off is not a change at all -- no override, no confirmation, no grace. (An occupant's
         # own change TO Off is a mode change and is handled by the mode block, not here.)
-        _setpoint_ignored_while_off = _setpoint_candidate and new_state.state == "off"
-        if _setpoint_ignored_while_off:
+        ignored_while_off = setpoint_candidate and new_state.state == "off"
+        if ignored_while_off:
             _LOGGER.debug(
                 "Setpoint change ignored: thermostat is Off, a setpoint change while Off is not an override "
                 "old_temp=%s new_temp=%s",
                 old_temp,
                 new_temp,
             )
-        # Issue #1775: observe-only (automation off) -- Climate Advisor wrote no plan, so a setpoint step (the
-        # thermostat's own schedule, an app, the occupant) is not a deviation from anything and is not an override:
-        # no confirmation, no grace, no manual_overrides count. One Activity row records it instead.
-        _setpoint_observed_only = (
-            _setpoint_candidate
-            and not _setpoint_ignored_for_whf
-            and not _setpoint_ignored_while_off
-            and getattr(self, "_automation_enabled", True) is False
-        )
-        if _setpoint_observed_only:
-            _setpoint_override_detected = True  # one root cause per event: the fan_mode block below stays suppressed
-            _obs_unit = self.config.get("temp_unit", "fahrenheit")
-            _obs_pairs = [
-                (read_attribute_temp_f(old_state, _a, _obs_unit)[0], read_attribute_temp_f(new_state, _a, _obs_unit)[0])
-                for _a in _sp_attrs
-            ]
-            _obs_changed: list[tuple[float | None, float]] = [(o, n) for o, n in _obs_pairs if n is not None]
-            if _obs_changed:
-                _obs_old, _obs_new = max(_obs_changed, key=lambda _p: abs(_p[1] - _p[0]) if _p[0] is not None else 0.0)
-                # As in the counted-override branch: this value is now the thermostat's/occupant's, not CA's last write
-                # (a later return to CA's old value must be seen as a change again; no stale reference after re-enable).
-                self.automation_engine.forget_held_own_setpoint()
-                _LOGGER.info(
-                    "Thermostat setpoint changed while automation is off: %s -> %s (mode=%s) -- recorded, "
-                    "not an override (Issue #1775)",
-                    old_temp,
-                    new_temp,
-                    new_state.state,
-                )
-                if not _mode_override_detected:  # a mode change in the same event already registered its own record
-                    self._emit_event(
-                        "thermostat_setpoint_changed",
-                        {
-                            "mode": new_state.state,
-                            "old_setpoint_f": round(_obs_old, 2) if _obs_old is not None else None,
-                            "new_setpoint_f": round(_obs_new, 2),
-                        },
-                    )
-        elif _setpoint_candidate and not _setpoint_ignored_for_whf and not _setpoint_ignored_while_off:
-            # Mark setpoint detection as fired so Block 3 (fan_mode) is suppressed for this event.
-            # A single event that changes both setpoint and fan_mode has one root cause; two
-            # simultaneous grace periods from one event would confuse the automation engine.
-            _setpoint_override_detected = True
-            # Issue #1048: override records are stored in internal °F (read through the unit-aware
-            # helper), so every consumer converts once at its display boundary.
-            _ov_unit = self.config.get("temp_unit", "fahrenheit")
-            old_val = new_val = None
-            old_setpoint_f = new_setpoint_f = None
-            _setpoint_numeric = True
-            try:
-                _pairs: list[tuple[float, float]] = []
-                for _a in _sp_attrs:
-                    _o = read_attribute_temp_f(old_state, _a, _ov_unit)[0]
-                    _n = read_attribute_temp_f(new_state, _a, _ov_unit)[0]
-                    if _o is not None and _n is not None:
-                        _pairs.append((round(_o, 2), round(_n, 2)))
-                if not _pairs:
-                    raise ValueError("setpoint not numeric")
-                old_val, new_val = max(_pairs, key=lambda _p: abs(_p[1] - _p[0]))
-                old_setpoint_f, new_setpoint_f = old_val, new_val
-                magnitude = round(new_val - old_val, 2)
-                # Issue #583: increment the counter only after the append below is guaranteed
-                # to succeed, so manual_overrides and len(override_details) can never diverge.
-                _record = cast(DailyRecord, self._today_record)  # _setpoint_judgeable (above) requires a record
-                _record.manual_overrides += 1
-                _record.override_details.append(
-                    {
-                        "time": dt_util.now().strftime("%H:%M"),
-                        "old_temp": old_val,
-                        "new_temp": new_val,
-                        "direction": "up" if magnitude > 0 else "down",
-                        "magnitude": abs(magnitude),
-                    }
-                )
-                # Issue #1397: counted as the occupant's, so CA no longer holds this setpoint (dialling back to CA's
-                # value is the occupant again, until CA writes it).
-                self.automation_engine.forget_held_own_setpoint()
-            except ValueError, TypeError:
-                # A missing PRIOR setpoint with a readable new one (Sensi reports temperature=null while Off)
-                # is a real occupant change and keeps its original override semantics (Issue #1049, pinned by
-                # test_missing_prior_setpoint_without_unavailable_...). Only an UNREADABLE NEW value -- the
-                # setpoint vanishing, e.g. an HVAC-off transition reporting None (#583) -- registers nothing.
-                _setpoint_numeric = any(
-                    read_attribute_temp_f(new_state, _a, _ov_unit)[0] is not None for _a in _sp_attrs
-                )
-                if _setpoint_numeric and _is_expected_confirmation:
-                    # Issue #1133 L6: the prior setpoint is missing (a thermostat that reports temperature=null
-                    # while Off) and CA itself commanded this mode within the last 120 s -- this is CA's own
-                    # restore echoing back late (past the 30 s recency guards), not the occupant. Scoped to the
-                    # missing-prior case: with a real prior value a quick occupant tweak right after a CA write
-                    # must still count.
-                    _setpoint_numeric = False
-                    _LOGGER.info(
-                        "Setpoint change skipped: echo of Climate Advisor's own command (prior setpoint missing) "
-                        "new_temp=%s hvac_mode=%s",
-                        new_temp,
-                        new_state.state,
-                    )
-                # Issue #583: diagnostic evidence for the still-open Phase (b) investigation
-                # (leading hypothesis: a WHF-triggered HVAC-off transition producing a None
-                # temperature reading outside the ~30s command-recency window). Do NOT count
-                # this as an override — old_temp/new_temp isn't a real setpoint pair.
-                try:
-                    _cmd_age = (
-                        f"{seconds_since(_last_cmd_time, now=dt_util.now()):.0f}s ago"
-                        if _last_cmd_time is not None
-                        else "None"
-                    )
-                except TypeError, AttributeError:
-                    _cmd_age = "None"
-                _LOGGER.debug(
-                    "Setpoint override swallowed (non-numeric temp): old_temp=%s new_temp=%s "
-                    "hvac_mode=%s last_hvac_command=%s",
-                    old_temp,
-                    new_temp,
-                    new_state.state,
-                    _cmd_age,
-                )
-            _LOGGER.debug("Possible manual override detected: %s -> %s", old_temp, new_temp)
-            await self._async_save_state()
-            # Setpoint-only override: mode matches what CA is actively controlling.
-            # Use _last_commanded_hvac_mode so heat_cool mode is handled (classification.hvac_mode
-            # is always "cool"/"heat"/"off" — never "heat_cool" — so the old check missed heat_cool).
-            ae = self.automation_engine
-            _ca_active_mode = ca_expected_mode(
-                ae._last_commanded_hvac_mode,
-                self._current_classification.hvac_mode if self._current_classification else None,
-            )
-            if not _setpoint_numeric:
-                # Not a real setpoint pair: nothing was counted above, so nothing may be registered as an
-                # override either (it used to log and then fall through to handle_manual_override). Only this
-                # block is skipped -- the rest of the handler (fan_mode detection, runtime tracking) still has
-                # to run for the same event, so this is a guarded skip, not a function return.
-                _LOGGER.info("Setpoint change skipped: non-numeric reading, no override registered")
-            elif _mode_override_detected:
-                pass  # the mode block already registered this event's change: one event, one override
-            elif ae._manual_override_active and new_state.state == ae._manual_override_mode:
-                # Issue #1712: a new setpoint in the held override's own mode is the occupant's newest action. It
-                # used to be dropped here, so the FIRST hold's expiry put the plan back over it. Supersede the held
-                # override exactly like a second mode change (Fix D, #201/#1216): its grace keeps running until the
-                # new change is confirmed and gets its own full hold.
-                self._supersede_thermostat_override(
-                    old_state.state,
-                    new_state.state,
-                    source="setpoint",
-                    old_setpoint_f=old_setpoint_f,
-                    new_setpoint_f=new_setpoint_f,
-                )
-            elif (
-                ae._override_confirm_pending
-                and not ae._manual_override_active
-                and (ae._override_confirm_source == "setpoint" or new_state.state != ae._override_confirm_mode)
-            ):
-                # Issue #1712 (pending side): a setpoint change inside the confirmation window is the newest change;
-                # record it and restart the window from it as a setpoint change. That covers a second setpoint, and a
-                # pending mode change the occupant has since switched back from (it would self-resolve and take the
-                # new setpoint with it). A pending MODE change still showing confirms against the live thermostat,
-                # setpoint included, so it is left to run.
-                _LOGGER.info(
-                    "Setpoint changed again while pending confirmation: %s -> %s (mode=%s) — restarting (Issue #1712)",
-                    old_temp,
-                    new_temp,
-                    new_state.state,
-                )
-                decide_sync(
-                    self,
-                    ae.handle_manual_override,
-                    source="setpoint",
-                    old_mode=old_state.state,
-                    new_mode=new_state.state,
-                    classification_mode=(
-                        self._current_classification.hvac_mode if self._current_classification else None
-                    ),
-                    old_setpoint_f=old_setpoint_f,
-                    new_setpoint_f=new_setpoint_f,
-                )
-            elif (
-                not ae._manual_override_active
-                and not ae._override_confirm_pending
-                and self._current_classification is not None
-                and new_state.state == _ca_active_mode
-            ):
-                _LOGGER.info(
-                    "Setpoint-only manual override detected: %s -> %s (mode=%s matches CA active mode)",
-                    old_temp,
-                    new_temp,
-                    new_state.state,
-                )
-                decide_sync(
-                    self,
-                    ae.handle_manual_override,
-                    source="setpoint",
-                    old_mode=old_state.state,
-                    new_mode=new_state.state,
-                    classification_mode=(
-                        self._current_classification.hvac_mode if self._current_classification else None
-                    ),
-                    old_setpoint_f=old_setpoint_f,
-                    new_setpoint_f=new_setpoint_f,
-                )
-        elif _fan_cancel_in_this_event and _setpoint_changed:
-            # Issue #359 Fix A: fan-off echo branch — the thermostat restored its comfort-program
-            # setpoint as a side-effect of the fan being turned off (ecobee behavior).  Do NOT start
-            # a grace period.  Instead, schedule a re-assertion so CA's intended setpoint wins after
-            # the thermostat settles.
-            _LOGGER.info(
-                "Setpoint override suppressed: fan-off echo detected, scheduling re-assertion (thermostat=%s)",
-                new_temp,
-            )
-            self.hass.async_create_task(self._async_reassert_setpoint_after_fan_off())
+        return ignored_for_whf, ignored_while_off
 
+    def _record_observed_setpoint(
+        self, change: _ThermostatChange, setpoint_attrs: list[str], old_temp: Any, new_temp: Any, *, mode_override: bool
+    ) -> None:
+        """Automation is off: record the new setpoint in Activity, without treating it as an override."""
+        old_state, new_state = change.old_state, change.new_state
+        _obs_unit = self.config.get("temp_unit", "fahrenheit")
+        _obs_pairs = [
+            (read_attribute_temp_f(old_state, _a, _obs_unit)[0], read_attribute_temp_f(new_state, _a, _obs_unit)[0])
+            for _a in setpoint_attrs
+        ]
+        _obs_changed: list[tuple[float | None, float]] = [(o, n) for o, n in _obs_pairs if n is not None]
+        if _obs_changed:
+            _obs_old, _obs_new = max(_obs_changed, key=lambda _p: abs(_p[1] - _p[0]) if _p[0] is not None else 0.0)
+            # As in the counted-override branch: this value is now the thermostat's/occupant's, not CA's last write
+            # (a later return to CA's old value must be seen as a change again; no stale reference after re-enable).
+            self.automation_engine.forget_held_own_setpoint()
+            _LOGGER.info(
+                "Thermostat setpoint changed while automation is off: %s -> %s (mode=%s) -- recorded, "
+                "not an override (Issue #1775)",
+                old_temp,
+                new_temp,
+                new_state.state,
+            )
+            if not mode_override:  # a mode change in the same event already registered its own record
+                self._emit_event(
+                    "thermostat_setpoint_changed",
+                    {
+                        "mode": new_state.state,
+                        "old_setpoint_f": round(_obs_old, 2) if _obs_old is not None else None,
+                        "new_setpoint_f": round(_obs_new, 2),
+                    },
+                )
+
+    def _count_setpoint_override(
+        self, change: _ThermostatChange, setpoint_attrs: list[str], old_temp: Any, new_temp: Any
+    ) -> tuple[float | None, float | None, bool]:
+        """Add the change to today's record.
+
+        Returns the old and new setpoint in °F, and whether it was a real pair of numbers.
+        """
+        old_state, new_state = change.old_state, change.new_state
+        # Issue #1048: override records are stored in internal °F (read through the unit-aware
+        # helper), so every consumer converts once at its display boundary.
+        _ov_unit = self.config.get("temp_unit", "fahrenheit")
+        old_val = new_val = None
+        old_setpoint_f = new_setpoint_f = None
+        numeric = True
+        try:
+            _pairs: list[tuple[float, float]] = []
+            for _a in setpoint_attrs:
+                _o = read_attribute_temp_f(old_state, _a, _ov_unit)[0]
+                _n = read_attribute_temp_f(new_state, _a, _ov_unit)[0]
+                if _o is not None and _n is not None:
+                    _pairs.append((round(_o, 2), round(_n, 2)))
+            if not _pairs:
+                raise ValueError("setpoint not numeric")
+            old_val, new_val = max(_pairs, key=lambda _p: abs(_p[1] - _p[0]))
+            old_setpoint_f, new_setpoint_f = old_val, new_val
+            magnitude = round(new_val - old_val, 2)
+            # Issue #583: increment the counter only after the append below is guaranteed
+            # to succeed, so manual_overrides and len(override_details) can never diverge.
+            _record = cast(DailyRecord, self._today_record)  # _setpoint_judgeable (above) requires a record
+            _record.manual_overrides += 1
+            _record.override_details.append(
+                {
+                    "time": dt_util.now().strftime("%H:%M"),
+                    "old_temp": old_val,
+                    "new_temp": new_val,
+                    "direction": "up" if magnitude > 0 else "down",
+                    "magnitude": abs(magnitude),
+                }
+            )
+            # Issue #1397: counted as the occupant's, so CA no longer holds this setpoint (dialling back to CA's
+            # value is the occupant again, until CA writes it).
+            self.automation_engine.forget_held_own_setpoint()
+        except ValueError, TypeError:
+            # A missing PRIOR setpoint with a readable new one (Sensi reports temperature=null while Off)
+            # is a real occupant change and keeps its original override semantics (Issue #1049, pinned by
+            # test_missing_prior_setpoint_without_unavailable_...). Only an UNREADABLE NEW value -- the
+            # setpoint vanishing, e.g. an HVAC-off transition reporting None (#583) -- registers nothing.
+            numeric = any(read_attribute_temp_f(new_state, _a, _ov_unit)[0] is not None for _a in setpoint_attrs)
+            if numeric and change.is_expected_confirmation:
+                # Issue #1133 L6: the prior setpoint is missing (a thermostat that reports temperature=null
+                # while Off) and CA itself commanded this mode within the last 120 s -- this is CA's own
+                # restore echoing back late (past the 30 s recency guards), not the occupant. Scoped to the
+                # missing-prior case: with a real prior value a quick occupant tweak right after a CA write
+                # must still count.
+                numeric = False
+                _LOGGER.info(
+                    "Setpoint change skipped: echo of Climate Advisor's own command (prior setpoint missing) "
+                    "new_temp=%s hvac_mode=%s",
+                    new_temp,
+                    new_state.state,
+                )
+            # Issue #583: diagnostic evidence for the still-open Phase (b) investigation
+            # (leading hypothesis: a WHF-triggered HVAC-off transition producing a None
+            # temperature reading outside the ~30s command-recency window). Do NOT count
+            # this as an override — old_temp/new_temp isn't a real setpoint pair.
+            try:
+                _cmd_age = (
+                    f"{seconds_since(change.last_cmd_time, now=dt_util.now()):.0f}s ago"
+                    if change.last_cmd_time is not None
+                    else "None"
+                )
+            except TypeError, AttributeError:
+                _cmd_age = "None"
+            _LOGGER.debug(
+                "Setpoint override swallowed (non-numeric temp): old_temp=%s new_temp=%s "
+                "hvac_mode=%s last_hvac_command=%s",
+                old_temp,
+                new_temp,
+                new_state.state,
+                _cmd_age,
+            )
+        return old_setpoint_f, new_setpoint_f, numeric
+
+    def _register_setpoint_override(
+        self,
+        change: _ThermostatChange,
+        old_temp: Any,
+        new_temp: Any,
+        *,
+        old_setpoint_f: float | None,
+        new_setpoint_f: float | None,
+        numeric: bool,
+        mode_override: bool,
+    ) -> None:
+        """Hand the new setpoint to the engine: a new override, or the newest version of the one it holds."""
+        old_state, new_state = change.old_state, change.new_state
+        # Setpoint-only override: mode matches what CA is actively controlling.
+        # Use _last_commanded_hvac_mode so heat_cool mode is handled (classification.hvac_mode
+        # is always "cool"/"heat"/"off" — never "heat_cool" — so the old check missed heat_cool).
+        ae = self.automation_engine
+        _ca_active_mode = ca_expected_mode(
+            ae._last_commanded_hvac_mode,
+            self._current_classification.hvac_mode if self._current_classification else None,
+        )
+        if not numeric:
+            # Not a real setpoint pair: nothing was counted above, so nothing may be registered as an
+            # override either (it used to log and then fall through to handle_manual_override). Only this
+            # block is skipped -- the rest of the handler (fan_mode detection, runtime tracking) still has
+            # to run for the same event, so this is a guarded skip, not a function return.
+            _LOGGER.info("Setpoint change skipped: non-numeric reading, no override registered")
+        elif mode_override:
+            pass  # the mode block already registered this event's change: one event, one override
+        elif ae._manual_override_active and new_state.state == ae._manual_override_mode:
+            # Issue #1712: a new setpoint in the held override's own mode is the occupant's newest action. It
+            # used to be dropped here, so the FIRST hold's expiry put the plan back over it. Supersede the held
+            # override exactly like a second mode change (Fix D, #201/#1216): its grace keeps running until the
+            # new change is confirmed and gets its own full hold.
+            self._supersede_thermostat_override(
+                old_state.state,
+                new_state.state,
+                source="setpoint",
+                old_setpoint_f=old_setpoint_f,
+                new_setpoint_f=new_setpoint_f,
+            )
+        elif (
+            ae._override_confirm_pending
+            and not ae._manual_override_active
+            and (ae._override_confirm_source == "setpoint" or new_state.state != ae._override_confirm_mode)
+        ):
+            # Issue #1712 (pending side): a setpoint change inside the confirmation window is the newest change;
+            # record it and restart the window from it as a setpoint change. That covers a second setpoint, and a
+            # pending mode change the occupant has since switched back from (it would self-resolve and take the
+            # new setpoint with it). A pending MODE change still showing confirms against the live thermostat,
+            # setpoint included, so it is left to run.
+            _LOGGER.info(
+                "Setpoint changed again while pending confirmation: %s -> %s (mode=%s) — restarting (Issue #1712)",
+                old_temp,
+                new_temp,
+                new_state.state,
+            )
+            decide_sync(
+                self,
+                ae.handle_manual_override,
+                source="setpoint",
+                old_mode=old_state.state,
+                new_mode=new_state.state,
+                classification_mode=(self._current_classification.hvac_mode if self._current_classification else None),
+                old_setpoint_f=old_setpoint_f,
+                new_setpoint_f=new_setpoint_f,
+            )
+        elif (
+            not ae._manual_override_active
+            and not ae._override_confirm_pending
+            and self._current_classification is not None
+            and new_state.state == _ca_active_mode
+        ):
+            _LOGGER.info(
+                "Setpoint-only manual override detected: %s -> %s (mode=%s matches CA active mode)",
+                old_temp,
+                new_temp,
+                new_state.state,
+            )
+            decide_sync(
+                self,
+                ae.handle_manual_override,
+                source="setpoint",
+                old_mode=old_state.state,
+                new_mode=new_state.state,
+                classification_mode=(self._current_classification.hvac_mode if self._current_classification else None),
+                old_setpoint_f=old_setpoint_f,
+                new_setpoint_f=new_setpoint_f,
+            )
+
+    def _judge_fan_mode_change(
+        self, change: _ThermostatChange, *, fan_turned_off: bool, mode_override: bool, setpoint_override: bool
+    ) -> None:
+        """Whether an occupant switched the thermostat's fan. If so it starts a fan override, or ends one."""
+        old_state, new_state = change.old_state, change.new_state
         # Detect manual fan_mode attribute changes on thermostat (Issue #37)
         new_fan_mode = new_state.attributes.get("fan_mode")
         old_fan_mode = old_state.attributes.get("fan_mode")
@@ -8957,71 +9258,75 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             and new_fan_mode != old_fan_mode
             # Issue #774: an active fan override must not block re-detection of the fan
             # turning OFF — that's the override's own defining condition ending, and is
-            # exactly what `_fan_cancel_in_this_event` (computed above) identifies. Only an
+            # exactly what `fan_turned_off` (computed above) identifies. Only an
             # ON-direction re-detection while already overridden is the redundant case this
             # guard exists to skip.
-            and (not self.automation_engine._fan_override_active or _fan_cancel_in_this_event)
+            and (not self.automation_engine._fan_override_active or fan_turned_off)
             # a mode change in the same event that confirms CA's own command: its fan_mode may come with it
-            and not (_is_expected_confirmation and old_state.state != new_state.state)
-            and not _setpoint_override_detected
+            and not (change.is_expected_confirmation and old_state.state != new_state.state)
+            and not setpoint_override
             # Issue #1133: one thermostat event, one root cause -- a mode-change override wins over a fan-ON press
             # in the same event, but the fan-OFF/cancel direction still has to end a thermostat-fan override.
-            and not (_mode_override_detected and not _fan_cancel_in_this_event)
+            and not (mode_override and not fan_turned_off)
         )
-        # CA's own mode/setpoint command windows. ``_is_expected_confirmation`` is, for a fan-mode-only event (the
+        # CA's own mode/setpoint command windows. ``change.is_expected_confirmation`` is, for a fan-mode-only event (the
         # mode unchanged), only the 120 s "thermostat in the mode CA last commanded" window: a time guard too.
         _fan_mode_hvac_guarded = _fan_mode_judgeable and bool(
             self.automation_engine._hvac_command_pending
             or self._is_recent_hvac_command(threshold_seconds=30.0)
-            or _is_expected_confirmation
+            or change.is_expected_confirmation
         )
         if _fan_mode_judgeable and _fan_mode_hvac_guarded and not self.fan.command_in_flight():
             # Issue #1613: dropped only by CA's own mode/setpoint command guard -> re-check once it clears. Inside a
             # CA fan-command window it may be that command's own echo: never re-checked.
-            self._note_dropped_change(event, old_state, new_state, ("fan_mode",))
+            self._note_dropped_change(change.event, old_state, new_state, ("fan_mode",))
         if _fan_mode_judgeable and not _fan_mode_hvac_guarded and not self.fan.command_in_flight():
-            _fan_ct = self.automation_engine._fan_command_time
-            try:
-                _fan_cmd_age = (
-                    f"{seconds_since(_fan_ct, now=dt_util.now()):.0f}s ago" if _fan_ct is not None else "None"
-                )
-            except TypeError, AttributeError:
-                _fan_cmd_age = "None"
-            try:
-                _hvac_cmd_age = (
-                    f"{seconds_since(_last_cmd_time, now=dt_util.now()):.0f}s ago"
-                    if _last_cmd_time is not None
-                    else "None"
-                )
-            except TypeError, AttributeError:
-                _hvac_cmd_age = "None"
-            _LOGGER.info(
-                "Manual HVAC fan_mode change detected: %s -> %s (fan_cmd=%s, hvac_cmd=%s, expected_confirmation=%s)",
-                old_fan_mode,
-                new_fan_mode,
-                _fan_cmd_age,
-                _hvac_cmd_age,
-                _is_expected_confirmation,
+            self._register_fan_mode_change(change, old_fan_mode, new_fan_mode, fan_turned_off=fan_turned_off)
+
+    def _register_fan_mode_change(
+        self, change: _ThermostatChange, old_fan_mode: Any, new_fan_mode: Any, *, fan_turned_off: bool
+    ) -> None:
+        """Hand the occupant's fan choice to the engine."""
+        _fan_ct = self.automation_engine._fan_command_time
+        try:
+            _fan_cmd_age = f"{seconds_since(_fan_ct, now=dt_util.now()):.0f}s ago" if _fan_ct is not None else "None"
+        except TypeError, AttributeError:
+            _fan_cmd_age = "None"
+        try:
+            _hvac_cmd_age = (
+                f"{seconds_since(change.last_cmd_time, now=dt_util.now()):.0f}s ago"
+                if change.last_cmd_time is not None
+                else "None"
             )
-            # Issue #359 Fix B: direction-aware dispatch — fan-off routes to on_fan_turned_off()
-            # (clears fan state, gates nat-vent re-activation) instead of handle_fan_manual_override()
-            # (which sets the "user turned fan ON" override flag).
-            if _fan_cancel_in_this_event:
-                decide_sync(
-                    self,
-                    self.automation_engine.on_fan_turned_off,
-                    fan_before=str(old_fan_mode),
-                    fan_after=str(new_fan_mode),
-                    hvac_fan=True,
-                )
-            else:
-                decide_sync(
-                    self,
-                    self.automation_engine.handle_fan_manual_override,
-                    fan_before=str(old_fan_mode),
-                    fan_after=str(new_fan_mode),
-                    hvac_fan=True,
-                )
+        except TypeError, AttributeError:
+            _hvac_cmd_age = "None"
+        _LOGGER.info(
+            "Manual HVAC fan_mode change detected: %s -> %s (fan_cmd=%s, hvac_cmd=%s, expected_confirmation=%s)",
+            old_fan_mode,
+            new_fan_mode,
+            _fan_cmd_age,
+            _hvac_cmd_age,
+            change.is_expected_confirmation,
+        )
+        # Issue #359 Fix B: direction-aware dispatch — fan-off routes to on_fan_turned_off()
+        # (clears fan state, gates nat-vent re-activation) instead of handle_fan_manual_override()
+        # (which sets the "user turned fan ON" override flag).
+        if fan_turned_off:
+            decide_sync(
+                self,
+                self.automation_engine.on_fan_turned_off,
+                fan_before=str(old_fan_mode),
+                fan_after=str(new_fan_mode),
+                hvac_fan=True,
+            )
+        else:
+            decide_sync(
+                self,
+                self.automation_engine.handle_fan_manual_override,
+                fan_before=str(old_fan_mode),
+                fan_after=str(new_fan_mode),
+                hvac_fan=True,
+            )
 
     async def _async_reassert_setpoint_after_fan_off(self, reason: str = "fan-off echo") -> None:
         """Re-assert CA's intended setpoint after an ecobee fan-off echo (Issue #359 Fix A).

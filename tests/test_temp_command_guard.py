@@ -31,6 +31,8 @@ if "homeassistant" not in sys.modules:
 
 import pytest  # noqa: E402
 
+from tests.helpers.thermostat_steps import bind_thermostat_listener  # noqa: E402
+
 
 def _frozen_now_value():
     return datetime(2026, 6, 7, 12, 0, 0)
@@ -157,7 +159,7 @@ def _make_coord(*, temp_command_time: datetime | None = None):
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
 
     # Bind real methods under test
-    coord._async_thermostat_changed = types.MethodType(ClimateAdvisorCoordinator._async_thermostat_changed, coord)
+    bind_thermostat_listener(coord, ClimateAdvisorCoordinator)
     coord._is_recent_temp_command = types.MethodType(ClimateAdvisorCoordinator._is_recent_temp_command, coord)
 
     return coord

@@ -16,7 +16,6 @@ from __future__ import annotations
 import asyncio
 import importlib
 import sys
-import types
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -38,6 +37,7 @@ def _frozen_now_value():
 from custom_components.climate_advisor.automation import AutomationEngine  # noqa: E402
 from custom_components.climate_advisor.classifier import DayClassification  # noqa: E402
 from custom_components.climate_advisor.override_grace_fsm import OverrideGraceFsmEventKind  # noqa: E402
+from tests.helpers.thermostat_steps import bind_thermostat_listener  # noqa: E402
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -212,7 +212,7 @@ def _make_thermostat_coordinator_stub(
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
 
     # Bind the real method under test
-    coord._async_thermostat_changed = types.MethodType(ClimateAdvisorCoordinator._async_thermostat_changed, coord)
+    bind_thermostat_listener(coord, ClimateAdvisorCoordinator)
 
     return coord
 

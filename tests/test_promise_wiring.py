@@ -28,6 +28,7 @@ if "homeassistant" not in sys.modules:
 
 from custom_components.climate_advisor.const import FAN_MODE_WHOLE_HOUSE  # noqa: E402
 from custom_components.climate_advisor.promise_journal import PromiseJournal  # noqa: E402
+from tests.helpers.thermostat_steps import THERMOSTAT_STEPS  # noqa: E402
 
 NOW = datetime(2026, 7, 15, 14, 0, tzinfo=UTC)
 COORD_MOD = "custom_components.climate_advisor.coordinator"
@@ -501,7 +502,7 @@ class TestRealEntryPointsFeedThePromises:
         # real 5-minute tick callback is reachable without loading a private copy of the module.
         c = _make_coord(hvac_action="heating")
         cls = _coordinator_class()
-        for name in ("_async_thermal_sample_tick", "_async_thermostat_changed", "_emit_event"):
+        for name in ("_async_thermal_sample_tick", "_async_thermostat_changed", *THERMOSTAT_STEPS, "_emit_event"):
             setattr(c, name, types.MethodType(getattr(cls, name), c))
         return c
 

@@ -36,6 +36,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     FAN_MODE_HVAC,
     FAN_MODE_WHOLE_HOUSE,
 )
+from tests.helpers.thermostat_steps import bind_thermostat_listener  # noqa: E402
 
 _NOW = datetime(2026, 6, 11, 14, 0, 0)
 
@@ -182,7 +183,7 @@ def _make_coord(*, fan_command_time=None):
     coord.chart.log = MagicMock()
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
 
-    coord._async_thermostat_changed = types.MethodType(ClimateAdvisorCoordinator._async_thermostat_changed, coord)
+    bind_thermostat_listener(coord, ClimateAdvisorCoordinator)
     coord._is_recent_hvac_command = types.MethodType(ClimateAdvisorCoordinator._is_recent_hvac_command, coord)
     coord._is_recent_temp_command = types.MethodType(ClimateAdvisorCoordinator._is_recent_temp_command, coord)
     # Issue #423: archetype-aware fan-running derivation, bound for real so tests can mock

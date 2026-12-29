@@ -119,5 +119,6 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | Comfort stall alert (off target for hours, nothing running) | `comfort_stall` |
 | Thermostat swing and overshoot after a run | `swing` |
 | Window advice: the natural ventilation plan, the outdoor-air gate, the close-the-windows notices | `window_advice` |
+| Daily briefing: when it is written, sent and written again, and what it was written from | `briefing` |
 | Awake schedule, blower balancing, comfort periods, linked zones, room steering | own modules; switch to `ZonePart` when next worked on |
 | Status text, forecast, chart, occupancy, fan remote | in the coordinator |

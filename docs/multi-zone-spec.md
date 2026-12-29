@@ -1356,7 +1356,7 @@ fallback test already proved once for the happy-path branch.
 
 ##### 10e — every zone independently sent its own daily briefing notification (Issue #817 Part 3/4)
 
-**What:** `_async_send_briefing()` unconditionally sends push+email whenever
+**What:** `BriefingLive.send()` unconditionally sends push+email whenever
 `push_briefing`/`email_briefing` are true, with zero awareness of sibling
 zones. Correctly, from a zone-isolation lens, each zone computes its own
 correct daily plan — but from a notification-count lens, N correctly-computed
@@ -1387,12 +1387,12 @@ they didn't ask for.
   (`__init__.py`) and `config_flow.py`'s first-run default for a brand-new
   zone — one implementation of "pick the stably-first zone," not two that
   could silently diverge.
-- `coordinator.py`: `_async_send_briefing()` gains `send_notifications` and
+- `coordinator.py` (now `briefing_live.py`, `BriefingLive`): `send()` gains `send_notifications` and
   `respect_notification_mute` parameters. Only the scheduled `briefing_time`
-  trigger (via the new `_async_send_briefing_scheduled()` wrapper, registered
+  trigger (via the new `_send_scheduled()` wrapper, registered
   with `async_track_time_change` in place of the bare method) passes
   `respect_notification_mute=True` — both dashboard buttons call
-  `_async_send_briefing()` directly and never set it, so a manual send always
+  `send()` (through `resend()`) and never set it, so a manual send always
   means what it says regardless of a zone's mute state. Regenerate passes
   `send_notifications=False`; the debug tab's Send Briefing button leaves it
   at the default `True`.
@@ -1410,7 +1410,7 @@ they didn't ask for.
 ##### 10f — remaining zone-attribution gaps closed: coordinator callbacks and api.py (Issue #911)
 
 **What:** #812's 10c fix wrapped only 7 call sites in `log_capture.zone_scope()`
-— the main update cycle, `_async_send_briefing()`, and 5 dashboard service
+— the main update cycle, `BriefingLive.send()`, and 5 dashboard service
 handlers in `__init__.py`. It never audited every HA-registered
 scheduled/event callback in `coordinator.py` (`async_track_time_change`,
 `async_track_time_interval`, `async_call_later`, `async_track_state_change_event`,
@@ -1464,8 +1464,8 @@ didn't.
   cancel-override views) is wrapped directly, the same shape as
   `_persist_shutdown_diagnostics` above.
 
-**Verified, not wrapped:** `_async_send_briefing_scheduled` needs no wrap —
-it delegates directly into the already-wrapped `_async_send_briefing()`.
+**Verified, not wrapped:** `BriefingLive._send_scheduled` needs no wrap —
+it delegates directly into the already-wrapped `BriefingLive.send()`.
 `_schedule_retry` (inside `_async_update_data_impl()`, itself inside
 `_async_update_data()`'s own `zone_scope()` block) was verified rather than
 assumed correct: `tests/test_log_capture.py::test_call_later_captures_context_at_schedule_time_not_fire_time`

@@ -25,6 +25,7 @@ if "homeassistant" not in sys.modules:
 
 from custom_components.climate_advisor import briefing, i18n  # noqa: E402
 from custom_components.climate_advisor import coordinator as coord_mod  # noqa: E402
+from custom_components.climate_advisor.briefing_live import BriefingLive
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.history_fits import ventilation_row_states  # noqa: E402
 from custom_components.climate_advisor.learning import DailyRecord, LearningState  # noqa: E402
@@ -121,6 +122,7 @@ def _restore_stub(persisted_state, **attrs):
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
     coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
+    coord.briefing = BriefingLive(coord)
     coord.config = {"climate_entity": "climate.thermostat"}
     coord.learning = MagicMock()
     coord.learning._state = LearningState()

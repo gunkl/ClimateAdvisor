@@ -28,6 +28,7 @@ if "homeassistant" not in sys.modules:
 
     _install_ha_stubs()
 
+from custom_components.climate_advisor.briefing_live import BriefingLive  # noqa: E402
 from custom_components.climate_advisor.const import VERSION  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.history_fits_live import HistoryFitsLive  # noqa: E402
@@ -142,6 +143,7 @@ def _coord(persisted_state: dict, *, claude_client=None, config=None):
     coord._outdoor_temp_history = []
     coord._indoor_temp_history = []
     coord._today_record = None
+    coord.briefing = BriefingLive(coord)
     coord.briefing._sent_today = False
     coord.briefing._full = ""
     coord._occupancy_mode = "home"

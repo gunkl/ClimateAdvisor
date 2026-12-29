@@ -52,7 +52,7 @@ classification has fired.
 
 ## Input Schema
 
-`ClimateAdvisorCoordinator._build_briefing_text()` (`coordinator.py`) assembles every argument
+`BriefingLive.build_text()` (`briefing_live.py`) assembles every argument
 `generate_briefing()` (`briefing.py`) takes and returns `(briefing_full, briefing_short)` —
 the second call passes `verbosity="tldr_only"`. Nothing else calls `generate_briefing()`
 directly. Key inputs, all read from `coordinator.config` / `coordinator.data` at call time
@@ -60,7 +60,7 @@ directly. Key inputs, all read from `coordinator.config` / `coordinator.data` at
 
 Since Issue #1341 the text is built as catalog messages: `generate_briefing_msg()` returns one `Msg`
 (`briefing.full.<day type>`, or `briefing.tldr`) and `generate_briefing()` renders it (English by default) as a
-`BriefingText`, a `str` that also carries the message so the coordinator can persist it and show it in
+`BriefingText`, a `str` that also carries the message so the briefing part can persist it and show it in
 `hass.config.language`. The section functions are `_tldr_msg`, `_hot/_warm/_mild/_cool/_cold_day_msg`,
 `_leaving_home_msg`, `_fresh_air_msg`, `_grace_period_msg`, `_tonight_msg`; the old names (`_warm_day_plan`, ...) are
 list-of-lines English views of them. See [i18n-spec.md](i18n-spec.md#briefing).
@@ -178,7 +178,7 @@ quotes its own side on warm and mild days too. Body, TLDR and the pre-cool sente
 day says plainly "At bedtime I'll set back to X." (owner decision, option A). Never `setback_heat` (the away setpoint).
 A value sized from the learned rates, and the "conservative setback" sentence that announced it, were removed in Issue
 #2058: the thermostat never held it. A saved briefing that names the old sentence is shown with the plain one
-(`coordinator._BRIEFING_KEYS_REPLACED`).
+(`briefing._KEYS_REPLACED`).
 
 **Dated close times.** The close the briefing prints and the close the engine's window period uses come from
 one helper, `nat_vent_plan.effective_window_close(cutoff, already_reached, static_close, now)`: already
@@ -190,21 +190,21 @@ regenerate-on-change.
 
 ## Timeline-read windows and "Today's Steps" (Issue #1230 R3b)
 
-`generate_briefing(timeline=...)` (the coordinator passes `_surface_timeline()`): the window close/open times in the TLDR "Windows" row and the conversational body are the operation timeline's window steps for today (`timeline_surfaces.timeline_windows`), not a re-derivation; on a warm/mild day with no window period the briefing gives no window advice; a period whose open step is held by the live direction veto reads `Windows: Closed for now - outdoor air would cool the house below its floor` (or `... isn't cooler than indoor yet`) instead of `Close by T`; while a period's open is still ahead the warm/mild Windows row gives both times (`Open 10:00 AM - close by 5:00 PM`, owner redesign 2026-11-06, superseding the #876 close-only row for the timeline-read case), and only `Close by T` once the open is behind; a "Today's Steps" section lists the timeline's step sentences up to midnight (the daily briefing send itself excluded). Without a timeline (direct calls, tests, a degraded coordinator) every fact is gathered as before. See [Operation Timeline Spec](operation-timeline-spec.md#authoritative-surfaces-r3b).
+`generate_briefing(timeline=...)` (the briefing part passes the coordinator's `_surface_timeline()`): the window close/open times in the TLDR "Windows" row and the conversational body are the operation timeline's window steps for today (`timeline_surfaces.timeline_windows`), not a re-derivation; on a warm/mild day with no window period the briefing gives no window advice; a period whose open step is held by the live direction veto reads `Windows: Closed for now - outdoor air would cool the house below its floor` (or `... isn't cooler than indoor yet`) instead of `Close by T`; while a period's open is still ahead the warm/mild Windows row gives both times (`Open 10:00 AM - close by 5:00 PM`, owner redesign 2026-11-06, superseding the #876 close-only row for the timeline-read case), and only `Close by T` once the open is behind; a "Today's Steps" section lists the timeline's step sentences up to midnight (the daily briefing send itself excluded). Without a timeline (direct calls, tests, a degraded coordinator) every fact is gathered as before. See [Operation Timeline Spec](operation-timeline-spec.md#authoritative-surfaces-r3b).
 
 ## Humidity (Issues #1692, #1696)
 
-`generate_briefing(humidity=BriefingHumidity(...))` (the coordinator passes `_briefing_humidity()`): the decision dew
+`generate_briefing(humidity=BriefingHumidity(...))` (the briefing part passes `_humidity()`): the decision dew
 points indoors and outdoors with the relative humidity of the same reading, the humid-air guard's reason while it
 blocks, and today's decisions it changed (fan / nat-vent starts held, `nat_vent_humid_skip` from #1691;
 close-the-windows notices). Rendered as the `briefing.humidity` section after the fresh-air section (omitted when no
 dew point is known and nothing changed). While the guard blocks as the briefing is written, the day's plan is not a
 window plan: the body and the Windows row are built from a copy of the classification with the window flags off and
 the row reads `Windows: Closed for now — humid outside (dew point X); I'll update the plan if it dries out` (also for a running period the live veto holds as
-`humid`). The shown text regenerates when the guard engages or releases (`_briefing_humid_blocking`, one of the
-`_maybe_regenerate_briefing_for_drift` triggers, saved in `briefing_state`; missing = not blocking). The morning push is
+`humid`). The shown text regenerates when the guard engages or releases (`BriefingLive._humid_blocking`, one of the
+`BriefingLive.regenerate_if_stale` triggers, saved in `briefing_state`; missing = not blocking). The morning push is
 not re-sent, so the humid row says "for now; I'll update the plan if it dries out". A briefing stored before 0.9.76 is
-restored with `has_humidity` = no (`coordinator._BRIEFING_FULL_SLOTS_ADDED`), so it still renders after the upgrade. See
+restored with `has_humidity` = no (`briefing._FULL_SLOTS_ADDED`), so it still renders after the upgrade. See
 [Computation Reference](08-COMPUTATION-REFERENCE.md#humid-air-window-advice-issue-1692).
 
 ## Coherence Validation (Issue #518)
@@ -292,7 +292,7 @@ the sensor-level cap should rarely/never actually trigger in practice.
 
 ## Stale/Missing Data Handling
 
-`_async_send_briefing()` (`coordinator.py`) returns early without generating a briefing if
+`BriefingLive.send()` (`briefing_live.py`) returns early without generating a briefing if
 `await self._get_forecast()` returns falsy — no partial/stale briefing is ever sent when the
 day's forecast is unavailable. Within `generate_briefing()` itself, every optional input
 degrades gracefully rather than raising: missing `predicted_indoor_future`/`predicted_outdoor_future`

@@ -183,6 +183,11 @@ class ZoneHost:
         """Everybody just left and the away temperatures are not in force yet."""
         return self._c._occupancy_away_timer_cancel is not None
 
+    @property
+    def away_delay_ends(self) -> datetime | None:
+        """When the delay after leaving is over; None while it does not run."""
+        return getattr(self._c, "_occupancy_away_ends", None)
+
     def controlled_thermostat(self) -> str:
         """The thermostat Climate Advisor drives now."""
         return self._c._control_climate_entity()

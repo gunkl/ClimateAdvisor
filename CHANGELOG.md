@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.19] — 2026-12-29
+
+### Fixed
+- **#2119: After everyone leaves, you can see when the house will change.** During the **Delay After Leaving**, Next Automation said "No more actions today". Now it says when the wait ends and what starts then: the Away temperatures, or Off. Home Assistant's assistant says the same when you ask why the heating is still on, so its AI provider now also gets the time the wait ends.
+
 ## [1.1.18] — 2026-12-29
 
 ### Added

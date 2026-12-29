@@ -1054,6 +1054,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._occupancy_away_since: datetime | None = None
         self._unsub_occupancy_listeners: list[Any] = []
         self._occupancy_away_timer_cancel: Any | None = None
+        self._occupancy_away_ends: datetime | None = None  # Issue #2119: when that timer fires; set and cleared with it
         # Issue #1739: last real (on/off) effective value per toggle entity, so an unavailable/unknown toggle keeps
         # it; the 60 s confirmation timer for a toggle change that would move the mode (and the entity that armed it).
         self._occupancy_toggle_last_known: dict[str, bool] = {}
@@ -3065,6 +3066,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if self._occupancy_away_timer_cancel:
             self._occupancy_away_timer_cancel()
             self._occupancy_away_timer_cancel = None
+            self._occupancy_away_ends = None
             _LOGGER.debug("Occupancy away timer cancelled")
         _engine = getattr(self, "automation_engine", None)
         if _engine is not None:
@@ -3209,12 +3211,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         present_modes = {OCCUPANCY_HOME, OCCUPANCY_GUEST}
         was_present = old_mode in present_modes
         is_present = new_mode in present_modes
+        delay_minutes = away_delay_minutes(self.config)
+        setback_at = now + timedelta(minutes=delay_minutes)
 
         if was_present and not is_present:
             # Leaving home
             self._occupancy_away_since = now
             # Issue #1984: until the away timer sets the house back, an arrival's usual temperatures stay
-            self.tou.left(now + timedelta(minutes=away_delay_minutes(self.config)))
+            self.tou.left(setback_at)
         elif not was_present and is_present:
             # Cancel pending away setback timer
             self._cancel_occupancy_away_timer()
@@ -3257,7 +3261,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self._cancel_occupancy_away_timer()
                 await self._run_occupancy_handler(OCCUPANCY_VACATION)
             elif new_mode == OCCUPANCY_AWAY:
-                delay_minutes = away_delay_minutes(self.config)
                 delay_seconds = delay_minutes * 60
                 _LOGGER.info(
                     "Starting %d-minute occupancy away timer before applying setback",
@@ -3273,6 +3276,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 @callback
                 def _occupancy_away_timer_expired(_now: Any) -> None:
                     self._occupancy_away_timer_cancel = None
+                    self._occupancy_away_ends = None
                     self.automation_engine.set_away_setback_pending(False)  # Issue #1433: the setback is due now
                     _LOGGER.info("Occupancy away timer expired — applying setback")
                     self.hass.async_create_task(_apply_away_setback())
@@ -3282,6 +3286,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     delay_seconds,
                     self._zone_scoped_sync(_occupancy_away_timer_expired),
                 )
+                self._occupancy_away_ends = setback_at
                 # Issue #1433: until the timer expires no other path (the 30-minute cycle, bedtime, pre-cool, a
                 # time-of-use start) sends the setback; the thermostat stays on the home band the chart draws (#1425).
                 self.automation_engine.set_away_setback_pending(True)

@@ -6267,7 +6267,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 )
 
         self.fan.self_heal_ownership()
-        self.fan.note_untracked(_fan_status_uc)
         await self.fan.async_reconcile_untracked(_fan_status_uc)
         await self.fan.async_assert_command_only()
 

@@ -770,13 +770,12 @@ class FanLive(ZonePart):
             self._lead_in_cancel = None
             _LOGGER.debug("lead-in fan re-check not scheduled", exc_info=True)
 
-    def note_untracked(self, status: str) -> None:
-        """Each planning cycle, with its ``status()``: the Activity events of a fan nobody accounts for."""
+    def _note_untracked(self, status: str, _is_untracked: bool) -> None:
+        """The Activity events of a fan nobody accounts for."""
         # Issue #331 follow-up: surface an UNTRACKED fan (the thermostat running its own
         # blower/fan that CA did not command) in the event log so it is not invisible.
         # Deduped entry/exit: emit once when the fan enters the untracked-running state and
         # once when it clears — never per cooling-cycle. Classify the inferred source.
-        _is_untracked = status == "running (untracked)"
         _untracked_logged = self._untracked_noted
         if _is_untracked and not _untracked_logged:
             _cs2 = self.host.hass.states.get(self.host.controlled_thermostat())
@@ -837,8 +836,10 @@ class FanLive(ZonePart):
             self._untracked_noted = False
 
     async def async_reconcile_untracked(self, status: str) -> None:
-        """Each planning cycle, with its ``status()``: give a fan nobody accounts for an owner, or stop it."""
+        """Each planning cycle, with its ``status()``: name a fan nobody accounts for in Activity, then give it an
+        owner or stop it."""
         is_untracked = status == "running (untracked)"
+        self._note_untracked(status, is_untracked)
         # Issue #359 Fix D: periodic backstop — reconcile an untracked fan at each 30-min cycle.
         # The one-shot trigger in _async_thermostat_changed is guarded by
         # not _fan_override_active, but that flag may already be True from Block 3 in the same

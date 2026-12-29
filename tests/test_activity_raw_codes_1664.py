@@ -367,7 +367,7 @@ class TestFanRunningUntrackedSource:
         assert i18n.render(msg, "de").endswith("-- thermostat blower during cool cycle")
 
     def test_the_coordinator_stores_the_code_with_the_english_record(self):
-        src = (_PKG / "coordinator.py").read_text(encoding="utf-8")
+        src = (_PKG / "fan_live.py").read_text(encoding="utf-8")
         i = src.index('"fan_running_untracked",')
         payload = src[i : i + 400]
         assert '"source": _source,' in payload and '"source_code": _source_code,' in payload

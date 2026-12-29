@@ -942,3 +942,4 @@
 {"issue": 2122, "version_fixed": "1.1.12", "title": "Move the daily briefing out of the coordinator", "scope_covered": "daily briefing moved to a zone part"}
 {"issue": 2122, "version_fixed": "1.1.13", "title": "Move the fan out of the coordinator", "scope_covered": "fan, fan remote and whole-house fan safety check moved to zone parts"}
 {"issue": 2122, "version_fixed": "1.1.14", "title": "Move the chart out of the coordinator", "scope_covered": "Status chart moved to a zone part"}
+{"issue": 2122, "version_fixed": "1.1.15", "title": "Status and the next steps have their own place in the code", "scope_covered": "refactor: status zone part"}

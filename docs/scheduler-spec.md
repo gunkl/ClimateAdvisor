@@ -121,7 +121,7 @@ active = (today in schedule.days and start_h <= h < 24)
       or (yesterday in schedule.days and 0 <= h < end_h)
 ```
 
-All hour comparisons use local wall-clock `now.hour + now.minute/60.0` — civil time, matching `_compute_target_band_schedule()`'s own convention, not the UTC-delta elapsed-duration convention `_interpolate_hourly_outdoor_temp()` uses for a different class of problem (schedule boundaries are civil-time definitions, not elapsed durations).
+All hour comparisons use local wall-clock `now.hour + now.minute/60.0` — civil time, matching `_compute_target_band_schedule()`'s own convention, not the UTC-delta elapsed-duration convention `forecast_source.interpolate_outdoor()` uses for a different class of problem (schedule boundaries are civil-time definitions, not elapsed durations).
 
 `_parse_hhmm()` accepts both `"HH:MM"` and `"HH:MM:SS"` (HA's `TimeSelector` returns the latter) — any seconds component is ignored.
 

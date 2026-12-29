@@ -944,3 +944,4 @@
 {"issue": 2122, "version_fixed": "1.1.14", "title": "Move the chart out of the coordinator", "scope_covered": "Status chart moved to a zone part"}
 {"issue": 2122, "version_fixed": "1.1.15", "title": "Status and the next steps have their own place in the code", "scope_covered": "refactor: status zone part"}
 {"issue": 2122, "version_fixed": "1.1.16", "title": "The planning cycle and the thermostat listener read as named steps", "scope_covered": "refactor: coordinator long methods"}
+{"issue": 2122, "version_fixed": "1.1.17", "title": "Docs name the moved coordinator functions by their new places", "scope_covered": "docs: names after the coordinator split"}

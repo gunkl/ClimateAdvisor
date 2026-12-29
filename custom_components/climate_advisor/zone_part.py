@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, overload
 
 from . import prediction_engines
 from .automation import _latched, _refuse_if_shut_down, active_thresholds_for
-from .const import THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT
+from .const import ENGINE_EMITTER, THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT
 from .engine_inputs import decide, decide_sync
 
 if TYPE_CHECKING:
@@ -47,6 +47,7 @@ if TYPE_CHECKING:
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
     from .source_learning_live import SourceLearningLive
+    from .sunlight_forecast_live import SunlightForecastLive
     from .time_of_use_live import TimeOfUseLive
     from .weather_live import WeatherLive
     from .whf_safety_live import WhfSafetyLive
@@ -291,6 +292,15 @@ class ZoneHost:
     @property
     def recalibration(self) -> RecalibrationLive:
         return self._c.recalibration
+
+    @property
+    def sun(self) -> SunlightForecastLive:
+        return self._c.sun
+
+    def forecast_model(self) -> Mapping[str, Any] | None:
+        """The learned house model the indoor forecast uses now; None before the first usable fit."""
+        emitter = self._c.primary_engine_id() == ENGINE_EMITTER
+        return self._c.emitter.model if emitter else self._c.v4.model
 
     @property
     def fan(self) -> FanLive:

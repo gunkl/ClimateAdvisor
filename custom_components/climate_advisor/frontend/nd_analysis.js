@@ -325,6 +325,13 @@
         row(T('model.sun', { gain: nf(rateDisp(ks.value), 1) + eu, peak: peak }), T('model.raw_sun', { gain: nf(rateDisp(ks.value), 3) + eu }), calib(ks.confidence));
         sum.push(T('model.sum_sun', { gain: nf(rateDisp(ks.value), 1) + eu }));
       }
+      // Issue #2134: today's sun, and which sun the forecast has learned to use (E.sun, SunlightForecastLive.view)
+      if (E.sun) {
+        var su = E.sun, wall = function (s) { return CAI18N.fmt.wallTime(String(s).slice(11, 16)); }, day = !!(su.sunrise && su.sunset);
+        row(T('model.sun_day', { day: day ? 'yes' : 'no', rise: day ? wall(su.sunrise) : '', set: day ? wall(su.sunset) : '', sky: su.expected_share == null ? 'no' : 'yes',
+          share: su.expected_share == null ? '' : CAI18N.fmt.number(Math.min(1, su.expected_share), { style: 'percent', maximumFractionDigits: 0 }) }),
+          su.uses ? T('model.raw_sun_day', { uses: su.uses, closer: su.closer_pct == null ? 'no' : 'yes', pct: su.closer_pct == null ? '' : CAI18N.fmt.number(su.closer_pct / 100, { style: 'percent', maximumFractionDigits: 1 }) }) : '', '');
+      }
       // Issue #1505: the window and fan line uses the rates the decisions and the timeline read (``decisions``: v4's own
       // on a v4 zone, v3's learner otherwise), all three from that one source so the ratios compare like with like.
       var dp = dr.k_passive || (kp ? { value: kp.value, source: 'v3' } : null);

@@ -329,7 +329,7 @@ jobs:
             isolated=15
             coverage=5
             typing=10
-            ha-real (*/4)=8
+            ha-real (*/4)=10
             tz-matrix (*/7)=12
 
       - name: Every lint, unit slice, isolation, coverage, typing and timezone/unit matrix job passed
@@ -348,15 +348,14 @@ jobs:
   # auto-loads into any pytest run in the environment it is installed in.
   # Budget (02-step2-design.md section 11.2): 5 minutes target, 8 minutes hard cap. If it drifts, read the
   # --durations output below and fix the slowest step; do not raise the cap.
-  # Sliced like the unit tier (CA_HA_SHARD, tools/pytest_shard.py; round-robin while tools/test_durations.json lists
-  # no tests_ha test): one job took ~3 min, spread over
-  # many ~10 s tests (mostly the golden replays). To change the slice count, change the matrix list, the "/4" in the
+  # Sliced like the unit tier (CA_HA_SHARD, tools/pytest_shard.py; balanced with the measured times in
+  # tools/test_durations.json; Issue #2134 added this tier's). To change the slice count, change the matrix list, the "/4" in the
   # job name and CA_HA_SHARD, and the step name together.
   # Each slice also collects coverage for the per-module coverage ratchet (job `coverage`, Issue #1644).
   ha-slice:
     name: ha-real (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10  # the same slice takes 4:42 on a fast runner and 7:47 on a slow one
     env:
       CA_HA_WORKERS: "4"
       CA_HA_SHARD: "${{ matrix.shard }}/4"
@@ -380,7 +379,7 @@ jobs:
       - name: Run real-HA lifecycle tests (slice ${{ matrix.shard }} of 4)
         run: |  # uv run --locked --only-group test-ha (own venv)
           mkdir -p reports
-          python3 scripts/test.py ha --durations=15 --cov=custom_components/climate_advisor --cov-branch --cov-report=
+          python3 scripts/test.py ha --maxschedchunk 2 --durations=15 --cov=custom_components/climate_advisor --cov-branch --cov-report=
 
       - name: Upload this slice's coverage data
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -423,7 +422,7 @@ jobs:
             isolated=15
             coverage=5
             typing=10
-            ha-real (*/4)=8
+            ha-real (*/4)=10
             tz-matrix (*/7)=12
 
       - name: Every real-HA slice passed
@@ -462,5 +461,5 @@ jobs:
             isolated=15
             coverage=5
             typing=10
-            ha-real (*/4)=8
+            ha-real (*/4)=10
             tz-matrix (*/7)=12

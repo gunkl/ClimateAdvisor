@@ -202,7 +202,7 @@ def test_resample_single_point_path_holds_its_value_and_naive_grid_takes_the_pat
 
 def test_control_stepper_steps_with_the_primary_house_model(monkeypatch: pytest.MonkeyPatch) -> None:
     house = {k: float(i) for i, k in enumerate(predictor_v4.HOUSE_KEYS)}  # q_h = 7, q_c = 8
-    monkeypatch.setattr(predictor_v4, "from_dict", lambda d: SimpleNamespace(house=house))
+    monkeypatch.setattr(predictor_v4, "from_dict", lambda d: SimpleNamespace(house=house, fit={}))
     calls = []
 
     def fake_free_step(h, t, mass, **kw):

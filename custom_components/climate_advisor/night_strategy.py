@@ -394,11 +394,6 @@ def _interp(points: Sequence[tuple[float, float]], t: float) -> float:
     return v0 if t1 == t0 else v0 + (v1 - v0) * (t - t0) / (t1 - t0)
 
 
-def _local_hour(ts: datetime, tz: tzinfo) -> float:
-    loc = ts.astimezone(tz)
-    return loc.hour + loc.minute / 60.0 + loc.second / 3600.0
-
-
 def _grid(start: datetime, end: datetime) -> list[datetime]:
     """Step-END timestamps from start to end in absolute time (DST-safe), at least one step."""
     n = max(1, math.ceil((end.timestamp() - start.timestamp()) / (STEP_MINUTES * 60) - 1e-9))
@@ -544,7 +539,7 @@ def _simulate(
             out=[o],
             win=[win],
             fan=[fan],
-            hours=[_local_hour(ts, inp.tz)],
+            hours=p4._sun_hours([ts], inp.tz, model.fit),
             thermostat=th,
             heat_sp=hsp,
             cool_sp=csp,

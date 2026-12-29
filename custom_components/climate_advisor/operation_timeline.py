@@ -34,7 +34,7 @@ from datetime import date, datetime, time, timedelta
 from enum import StrEnum
 from typing import Any, Protocol, cast
 
-from . import i18n
+from . import i18n, real_sun
 from .awake_schedule import SleepPlan
 from .const import (
     DEFAULT_NATURAL_VENT_DELTA,
@@ -1730,7 +1730,7 @@ class _Simulator:
                     out,
                     seg,
                     ts.timestamp() + SIM_STEP_MINUTES * 30,
-                    local.hour + local.minute / 60.0,
+                    real_sun.with_sun(local.hour + local.minute / 60.0, local),
                     (r.k_solar or 0.0) * solar_factor(ts.hour, r.phase_h),
                     hold_floor,
                     hold_ceiling,

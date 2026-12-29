@@ -36,7 +36,8 @@
 With `dt = 0.25 h`, inputs of the step *ending* at each grid point (explicit Euler, state before the update on the right-hand side):
 
 ```
-sun(hour) = sin((e - 8) / 10 * pi)   for e = hour - phase in [8, 18), else 0      (local clock hour)
+sun(hour) = the fixed curve: sin((e - 8) / 10 * pi)   for e = hour - phase in [8, 18), else 0   (local clock hour),
+            or the real sun, or the real sun times the expected share of a clear sky (see 'The sun')
 leak      = a_o + a_w * windows + a_f * fan + a_v * vent + a_b * bypass
 dH        = leak * (out - H) + c_hm * (M - H) + s * sun + q_h * u_heat - q_c * u_cool
             + c_n * (N - H) + q_n * u_n                     # only with a main zone (Issue #1986)
@@ -75,6 +76,24 @@ dB_j      = b_h * (H - B_j) + (b_o + b_w * windows) * (out - B_j) + s_b * sun
 | `b_w` | 1/h | 0.10 | 0 | 1 | extra node <- outdoor, windows open |
 | `s_b` | F/h | 0.1 | 0 | 3 | extra node sun gain |
 | `q_b` | F/h | 4.0 | -5 | 40 | share of the HVAC gain reaching the extra node |
+
+### The sun (Issue #2134)
+
+What the occupant experiences: the forecast used one sun all year, 08:00 to 18:00 and as strong in December as in June. `real_sun.py` gives the models three:
+
+| `fit["sun"]` | Sun term at `hour - phase` | Needs |
+|---|---|---|
+| absent | the fixed curve above | nothing |
+| `real` | clear-sky sunlight from the sun's height (`clear_sky`, 1.0 = a high summer sun) | the location in Home Assistant |
+| `forecast` | `real` times that hour's share of a clear sky; an hour without a value uses `fit["sun_share"]`, the home's usual share | a source (`sunlight_forecast_entity`) and 200 sunny 15-minute steps with a value (about a week) |
+
+- **The nightly choice (`fit_best`).** Every fit runs once per available sun on the same samples. The sun in use stays unless another has a cost at least 2 % lower (`SWITCH_GAIN`), so a home does not flip between two that are as good. `fit["sun_costs"]` keeps each cost. With fewer than 40 sunny steps in the window (a polar winter) there is nothing to compare: one fit, with the sun in use.
+- **A stored model is stepped only with the sun it was learned with (`for_model`).** A model from before this change has no `sun` key and keeps the fixed curve until its next fit.
+- **The hour carries the sunlight.** Callers pass the local clock hour; with a location it is a `SunHour`, a float with the sunlight of the 5 hours before it, so `phase` is a lag. A plain float gives the fixed curve.
+- **Worker jobs** get the location and the recorded `sunlight` values with their payload (`encode_home`). Values count as a live source only while the newest is less than 48 h older than the newest row. The location is never logged or stored with the model.
+- **Same rule in the radiator model** (`predictor_emitter.py`). v3's learning keeps its own fixed `solar_factor`.
+- **Evidence.** Replays of one home (92 days scored): 12 h error -1.9 %, 24 h -3.0 %, 1 h and 4 h unchanged within noise. Whole simulated days in five climates, two houses each: 12 h error 0 to 12 % lower, running time within 2 %, minutes outside the comfort range within 2 a day.
+
 
 Parameters with no data behind them are **frozen** at their start (or warm-start) value and listed in `fit["frozen"]`: `a_w`/`b_w` when no window-open step is in the anchors, `a_f` when the fan never ran, `a_v` / `a_b` when the ventilator never recovered heat / never brought outdoor air in, `q_h` when heating was never seen, `q_c` when cooling was never seen (then tied to `q_h * 6.13/5.55`, production's learned cool/heat ratio; if only cooling was seen, `q_h = q_c / (6.13/5.55)`), `q_b` when neither mode was seen. "Seen" = at least 8 anchor steps (2 h) with that duty. The ratio tie applies only to a mode the previous model never learned: a learned mode, and a learned window / fan / node rate, is held at the previous model's value instead and listed in `fit["carried_params"]`, not in `fit["frozen"]` ([Season carry](#season-carry-issue-1525)). `fit["frozen"]` therefore means "no data behind the value", which is what `control_rates` and the night strategy read it as.
 

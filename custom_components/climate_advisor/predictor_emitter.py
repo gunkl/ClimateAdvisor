@@ -53,6 +53,7 @@ from dataclasses import dataclass
 from datetime import datetime, tzinfo
 from typing import Any
 
+from . import real_sun
 from .predictor_v4 import (
     _ACTIVE_COOL,
     _ACTIVE_HEAT,
@@ -92,6 +93,7 @@ from .predictor_v4 import (
     _Problem,
     _run_duty,
     _solve,
+    _sun_hours,
     _ThermostatStats,
     in_sleep_window,
     learn_forecast_correction,
@@ -294,15 +296,12 @@ def _roll_replay(
     h, m, e = h0, m0, e0
     hs: list[float] = []
     put = hs.append
-    sin = math.sin
     dt = _DT_H
     alpha = emitter_alpha(tau_e)
     gain = (1.0 - alpha) * q_h
     beta = beta_mean(tau_e)
     one_beta = 1.0 - beta
-    for o, w, f, hr, u_h, u_c in zip(out, win, fan, hours, uh, uc, strict=True):
-        ang = hr - ph
-        sol = sin((ang - 8.0) * 0.3141592653589793) if 8.0 <= ang < 18.0 else 0.0
+    for o, w, f, sol, u_h, u_c in zip(out, win, fan, real_sun.sun_terms(hours, ph), uh, uc, strict=True):
         e_mean = beta * e + one_beta * q_h * u_h
         e = alpha * e + gain * u_h
         dh = (a_o + a_w * w + a_f * f) * (o - h) + c_hm * (m - h) + s_h * sol + e_mean - q_c * u_c
@@ -335,7 +334,7 @@ def _roll(
     m = m0
     e = e0
     hs = [0.0] * n
-    sin = math.sin
+    sun = real_sun.sun_terms(hours, ph)
     dt = _DT_H
     alpha = emitter_alpha(tau_e)
     gain = 1.0 - alpha
@@ -364,10 +363,8 @@ def _roll(
         uh_l = list(heat_u) if heat_u is not None else [0.0] * n
         uc_l = list(cool_u) if cool_u is not None else [0.0] * n
     for k in range(n):
-        ang = hours[k] - ph
-        sol = sin((ang - 8.0) * 0.3141592653589793) if 8.0 <= ang < 18.0 else 0.0
         leak = a_o + a_w * win[k] + a_f * fan[k]
-        base = leak * (out[k] - h) + c_hm * (m - h) + s_h * sol
+        base = leak * (out[k] - h) + c_hm * (m - h) + s_h * sun[k]
         u_h = uh_l[k]
         u_c = uc_l[k]
         if emulate:
@@ -478,9 +475,7 @@ def step_heat(
     (fractional) at the END of the step, as ``rollout``'s ``hours``. Heating only: cooling acts on the air at once and
     a consumer adds it as ``v4`` does."""
     a_o, a_w, a_f, c_hm, c_mh, s_h, ph, q_h, _q_c = house
-    ang = hour - ph
-    sol = math.sin((ang - 8.0) * 0.3141592653589793) if 8.0 <= ang < 18.0 else 0.0
-    base = (a_o + a_w * win + a_f * fan) * (out - h) + c_hm * (m - h) + s_h * sol
+    base = (a_o + a_w * win + a_f * fan) * (out - h) + c_hm * (m - h) + s_h * real_sun.sun_term(hour, ph)
     alpha = emitter_alpha(tau_e)
     beta = beta_mean(tau_e)
     target = q_h * u
@@ -509,7 +504,9 @@ def coast(
     peak = h
     steps = 0
     for k in range(1, COAST_MAX_STEPS + 1):
-        nh, m, e = step_heat(house, tau_e, peak, m, e, 0.0, out=out, win=win, fan=fan, hour=(hour + 0.25 * k) % 24.0)
+        nh, m, e = step_heat(
+            house, tau_e, peak, m, e, 0.0, out=out, win=win, fan=fan, hour=real_sun.later(hour, 0.25 * k)
+        )
         if nh <= peak + 1e-9:
             break
         peak = nh
@@ -858,6 +855,7 @@ def fit(
     max_anchors: int = 160,
     tau_bounds: tuple[float, float] = TAU_E_BOUNDS,
     tau_starts: tuple[float, float] = TAU_E_STARTS,
+    previous_fit: Any = None,
 ) -> EmitterModel:
     """Fit the emitter model by bounded Levenberg-Marquardt on multi-step rollout residuals.
 
@@ -867,6 +865,41 @@ def fit(
     ``fit["cost_tau0"]`` shows what the emitter state buys (see :func:`emitter_diagnostics`). Deterministic. Never
     raises on thin or degenerate data: it returns a model with ``confidence == "none"``.
     """
+
+    def fit_with(sun: Mapping[str, str], start: EmitterModel | None) -> EmitterModel:
+        return _fit_with_sun(
+            samples,
+            primary=primary,
+            tz=tz,
+            now=now,
+            horizon_h=horizon_h,
+            max_iterations=max_iterations,
+            max_anchors=max_anchors,
+            tau_bounds=tau_bounds,
+            tau_starts=tau_starts,
+            sun=sun,
+            start=start,
+        )
+
+    best: EmitterModel = real_sun.fit_best(fit_with, previous_fit, (s.ts for s in samples))
+    return best
+
+
+def _fit_with_sun(
+    samples: Sequence[V4Sample],
+    *,
+    primary: str,
+    tz: tzinfo,
+    now: datetime,
+    horizon_h: int,
+    max_iterations: int,
+    max_anchors: int,
+    tau_bounds: tuple[float, float],
+    tau_starts: tuple[float, float],
+    sun: Mapping[str, str],
+    start: EmitterModel | None = None,
+) -> EmitterModel:
+    """:func:`fit` with one sun (Issue #2134; ``sun`` starts the ``fit`` record)."""
     fitted_at = now.isoformat()
     thermostat, tstats = learn_thermostat_detail(samples, primary=primary)
     forecast = learn_forecast_correction(samples, tz=tz)
@@ -892,13 +925,16 @@ def fit(
         "thermostat_calibration": {},
         "tau_bounds": list(tau_bounds),
         "tau_starts": list(tau_starts),
+        **sun,
     }
     base = _default_model(primary, fitted_at, thermostat, forecast, info, openness, tau_bounds, tau_starts)
     if len(samples) < 16:
         return _with_reason(base, "too few samples")
     horizon_steps = max(4, int(horizon_h * 60 / V4_STEP_MINUTES))
     try:
-        prob = _Problem(samples, primary=primary, extra=[], tz=tz, horizon_steps=horizon_steps, max_anchors=max_anchors)
+        prob = _Problem(
+            samples, primary=primary, extra=[], tz=tz, horizon_steps=horizon_steps, max_anchors=max_anchors, fit=sun
+        )
         info["n_anchors"] = len(prob.anchors)
         if len(prob.anchors) < GATE_MIN_ANCHORS:
             return _with_reason(
@@ -918,6 +954,7 @@ def fit(
             primary=primary,
             tau_bounds=tau_bounds,
             tau_starts=tau_starts,
+            warm=start,
             max_iterations=max_iterations,
         )
     except (ArithmeticError, ValueError, TypeError, IndexError, OverflowError) as exc:  # pragma: no cover
@@ -940,6 +977,7 @@ def _fit_problem(
     tau_bounds: tuple[float, float],
     tau_starts: tuple[float, float],
     max_iterations: int,
+    warm: EmitterModel | None = None,
 ) -> EmitterModel:
     heat_seen = prob.heat_steps >= GATE_MIN_MODE_STEPS
     cool_seen = prob.cool_steps >= GATE_MIN_MODE_STEPS
@@ -954,13 +992,16 @@ def _fit_problem(
     tie_cool = not cool_seen
     tie_heat = not heat_seen and cool_seen
 
+    cold = HOUSE_START if warm is None else warm.house
+    cold = {k: cold[k] for k in HOUSE_KEYS}
     best: _LmResult | None = None
     restarts = 0
-    for tau0 in tau_starts:
+    # Issue #2134: the same history under another sun starts where the first sun's fit ended, once
+    for tau0 in tau_starts if warm is None else (warm.house["tau_e"],):
         # the first start is cold; the second keeps the house the first found and only moves tau_e to the other basin
         # (a cold second search would double the cost for the same answer)
         start = {
-            **({k: HOUSE_START[k] for k in HOUSE_KEYS} if best is None else best.values),
+            **(cold if best is None else best.values),
             "tau_e": min(tau_bounds[1], max(tau_bounds[0], tau0)),
         }
         cand = _lm(
@@ -1142,7 +1183,7 @@ def predict(
         else (model.house["q_h"] if heating_now else 0.0)
     )
     house = [model.house[k] for k in HOUSE_KEYS]
-    hours = [_local_hour(i.ts, tz) for i in inputs]
+    hours = _sun_hours((i.ts for i in inputs), tz, model.fit)
     lead_h = [(i.ts.timestamp() - now.timestamp()) / 3600.0 for i in inputs]
     out = _corrected_outdoor(
         model.forecast,

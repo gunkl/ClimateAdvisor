@@ -1956,6 +1956,8 @@ class ClimateAdvisorEnginesView(HomeAssistantView):
             # The rates the decisions read now and where each comes from (the rows above are v3's learned values)
             if hasattr(coordinator, "decision_rates_summary"):
                 status["decisions"] = coordinator.decision_rates_summary()
+            if hasattr(coordinator, "sun"):  # Issue #2134
+                status["sun"] = coordinator.sun.view()
             return self.json(status)
 
 

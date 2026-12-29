@@ -69,8 +69,10 @@ _SOURCE_LEARNING_MODULES = {"source_learning.py", "source_learning_store.py", "s
 _ZONE_HOST_V4 = {
     "fit_node_inputs",  # Issue #1546 (part 2): the second source's model is fitted like v4's (v4's inputs, fit lock)
     "fit_lock",
+    "forecast_model",  # Issue #2134: "Your house" names the sun the forecast's model learned with (display only)
 }
 _ZONE_HOST_SELECTION = {
+    "forecast_model",  # Issue #2134: as above; read by SunlightForecastLive.view() alone
     # Issue #1546 (part 2): the second source's rates on the primary's house model (control_state), so the decision
     # rates, the house stepper and the chart step one house.
     "primary_house",

@@ -137,6 +137,7 @@ from .const import (
     CONF_SENSOR_POLARITY_INVERTED,
     CONF_SHADOW_ENGINE,
     CONF_SLEEP_INDOOR_HUMIDITY_ENTITY,
+    CONF_SUNLIGHT_FORECAST_ENTITY,
     CONF_SWITCH_BACK_DELAY,
     CONF_TEMP_UNIT,
     CONF_THERMOSTAT_COMPANION_SENSOR,
@@ -2104,6 +2105,7 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         "sleep_indoor_temp_entity",
                         # Issue #1414: clearing a humidity selector returns that source to auto-detection.
                         CONF_OUTDOOR_HUMIDITY_ENTITY,
+                        CONF_SUNLIGHT_FORECAST_ENTITY,
                         CONF_INDOOR_HUMIDITY_ENTITY,
                         CONF_SLEEP_INDOOR_HUMIDITY_ENTITY,
                     ),
@@ -2135,6 +2137,10 @@ class ClimateAdvisorOptionsFlow(config_entries.OptionsFlow):
                         CONF_OUTDOOR_HUMIDITY_ENTITY,
                         description={"suggested_value": current.get(CONF_OUTDOOR_HUMIDITY_ENTITY)},
                     ): selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor", device_class="humidity")),
+                    vol.Optional(
+                        CONF_SUNLIGHT_FORECAST_ENTITY,
+                        description={"suggested_value": current.get(CONF_SUNLIGHT_FORECAST_ENTITY)},
+                    ): selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
                     vol.Required(
                         "indoor_temp_source",
                         default=current.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK),

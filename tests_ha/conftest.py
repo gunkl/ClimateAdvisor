@@ -163,6 +163,17 @@ def auto_enable_custom_integrations(enable_custom_integrations):
 
 
 @pytest.fixture(autouse=True)
+def _no_sun_from_the_last_test():
+    """The home's location and sunlight are held per process (``real_sun``): each test starts without them."""
+    from custom_components.climate_advisor import real_sun
+
+    yield
+    for owner in list(real_sun._by_owner):
+        real_sun.drop_sunlight(owner)
+    real_sun.set_home(None, None)
+
+
+@pytest.fixture(autouse=True)
 def _worker_jobs_in_thread(monkeypatch):
     """Run Climate Advisor's worker jobs (v4 fit, night replay, cycle refit; Issue #1722) in an executor thread.
 

@@ -37,6 +37,8 @@ from typing import Any
 
 from homeassistant.util import dt as dt_util
 
+from . import real_sun
+
 # Issue #1517: safety factor used INSTEAD of the caller's multiplier when the leak term is used. The leak model
 # already covers what the fixed 1.3 was guarding against, so a smaller margin suffices.
 _LOGGER = logging.getLogger(__name__)
@@ -100,6 +102,11 @@ _STEPPER_START_PASSES = 3
 _STEPPER_FIRST_GUESS_MIN = 120.0
 
 
+def _step_hour(local: datetime) -> float:
+    """The home's clock hour of a step's end, with the real sun when the location is known (Issue #2134)."""
+    return real_sun.with_sun(local.hour + local.minute / 60.0, local)
+
+
 def stepper_lead_minutes(
     stepper: Any,
     *,
@@ -158,7 +165,7 @@ def stepper_lead_minutes(
             if out is None:
                 return None
             local = dt_util.as_local(ts)  # the sun term follows the home's clock, not the forecast's UTC
-            hour = local.hour + local.minute / 60.0
+            hour = _step_hour(local)
             free, mass = stepper.step(t, mass, out, 0.0, 0.0, hour)
             nxt = free + signed
             if (nxt <= target_temp) if cooling else (nxt >= target_temp):
@@ -188,7 +195,7 @@ def emitter_hold_state(
         return None
     local = dt_util.as_local(start_ts + timedelta(minutes=STEPPER_STEP_MINUTES))
     t = float(start_temp)
-    free = stepper.step(t, t, float(here), 0.0, 0.0, local.hour + local.minute / 60.0)[0]
+    free = stepper.step(t, t, float(here), 0.0, 0.0, _step_hour(local))[0]
     need = (t - free) / (STEPPER_STEP_MINUTES / 60.0)
     floor = float(stepper.e_start or 0.0)
     return float(max(floor, min(float(stepper.heat_gain), need)))
@@ -219,7 +226,7 @@ def emitter_reach_minutes(
         out = float(here) if here is not None else out
         assert out is not None  # narrowing: the first step reads the outdoor that emitter_hold_state already read
         local = dt_util.as_local(ts)
-        t1, mass, e = stepper.step_heat(t, mass, e, 1.0, out, 0.0, 0.0, local.hour + local.minute / 60.0)
+        t1, mass, e = stepper.step_heat(t, mass, e, 1.0, out, 0.0, 0.0, _step_hour(local))
         if t1 >= target_temp:
             frac = (target_temp - t) / (t1 - t) if t1 != t else 1.0
             return (i + max(0.0, min(1.0, frac))) * STEPPER_STEP_MINUTES
@@ -261,7 +268,7 @@ def emitter_run_and_coast_minutes(
         out = float(here) if here is not None else out
         assert out is not None  # narrowing: the first step reads the outdoor that emitter_hold_state already read
         local = dt_util.as_local(ts)  # the sun term follows the home's clock, not the forecast's UTC
-        hour = local.hour + local.minute / 60.0
+        hour = _step_hour(local)
         t1, m1, e1 = step_heat(t, mass, e, 1.0, out, 0.0, 0.0, hour)
         if coast(t1, m1, e1, out, 0.0, 0.0, hour)[1] >= target_temp:
             # bisect the duty of this step so the peak after the stop lands on the target (the peak rises with duty)
@@ -350,7 +357,7 @@ def emitter_stop_early_minutes(
         if out is None:
             return 0.0
         local = dt_util.as_local(now)
-        hour = local.hour + local.minute / 60.0
+        hour = _step_hour(local)
         free, _m, _e = step_heat(indoor, indoor, 0.0, 0.0, float(out), 0.0, 0.0, hour)
         hold_e = max(0.0, (indoor - free) * 60.0 / STEPPER_STEP_MINUTES)  # F/h the emitter gives to hold the room
         # one on-phase of the hold: from the bottom of the swing up to the floor with the heating on
@@ -372,7 +379,7 @@ def emitter_stop_early_minutes(
             here = outdoor_at(ts)
             out = float(here) if here is not None else out
             local = dt_util.as_local(ts)
-            t, mass, e = step_heat(t, mass, e, 0.0, float(out), 0.0, 0.0, local.hour + local.minute / 60.0)
+            t, mass, e = step_heat(t, mass, e, 0.0, float(out), 0.0, 0.0, _step_hour(local))
             if t < comfort_floor - tolerance_f:
                 return k * float(STEPPER_STEP_MINUTES)
         return early
@@ -397,7 +404,7 @@ def emitter_room_at_drop(
         if step_heat is None or out is None or minutes_to_drop < 0:
             return None
         local = dt_util.as_local(now)
-        free, _m, _e = step_heat(indoor, indoor, 0.0, 0.0, float(out), 0.0, 0.0, local.hour + local.minute / 60.0)
+        free, _m, _e = step_heat(indoor, indoor, 0.0, 0.0, float(out), 0.0, 0.0, _step_hour(local))
         t, mass, e = indoor, indoor, max(0.0, (indoor - free) * 60.0 / STEPPER_STEP_MINUTES)
         ts = now
         for _ in range(int(math.ceil(minutes_to_drop / STEPPER_STEP_MINUTES))):
@@ -405,7 +412,7 @@ def emitter_room_at_drop(
             here = outdoor_at(ts)
             out = float(here) if here is not None else out
             local = dt_util.as_local(ts)
-            t, mass, e = step_heat(t, mass, e, 0.0, float(out), 0.0, 0.0, local.hour + local.minute / 60.0)
+            t, mass, e = step_heat(t, mass, e, 0.0, float(out), 0.0, 0.0, _step_hour(local))
         return float(t)
     except Exception:  # noqa: BLE001 - no prediction: the stop is recorded without one
         return None

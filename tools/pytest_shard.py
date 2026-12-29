@@ -13,7 +13,7 @@ logs were read; the median of the listed times when the file has no ``default``;
 2. Every other test, in collection order, goes to the least-loaded slice.
 
 Ties between slices go to the lowest slice. With no measured test collected (no file, an empty or unreadable file,
-or a tier the file does not cover, like ``tests_ha`` today) every test weighs the same, step 2 alone runs, and it deals
+or a tier the file does not cover) every test weighs the same, step 2 alone runs, and it deals
 test i to slice i % N: exactly the round-robin split this module made before the file existed. Collection order and
 the file are the same in every process, so the N slices partition the tier exactly and every xdist worker of one
 slice selects the same tests. A stale file only balances less well; it can never drop or duplicate a test.
@@ -96,15 +96,23 @@ def slice_order(nodeids: Sequence[str], durations: Mapping[str, float]) -> list[
     return [*measured, *(i for i, n in enumerate(nodeids) if n not in durations)]
 
 
+def _names(config: pytest.Config, items: Sequence[pytest.Item]) -> list[str]:
+    """The tests as the CI logs and the durations file name them: from the repository root. ``tests_ha`` runs with
+    ``--rootdir=tests_ha``, so its node ids start inside that folder."""
+    root, repo = config.rootpath.resolve(), DURATIONS_FILE.parent.parent
+    prefix = f"{root.relative_to(repo).as_posix()}/" if root != repo and root.is_relative_to(repo) else ""
+    return [prefix + item.nodeid for item in items]
+
+
 def apply_shard(config: pytest.Config, items: list[pytest.Item], durations_file: Path = DURATIONS_FILE) -> None:
     """Keep only this slice's items, slowest measured first (call before any other reordering)."""
     if (spec := _shard(config)) is None:
         return
     shard, total = spec
     durations, default = load_durations(durations_file)
-    plan = plan_slices([item.nodeid for item in items], total, durations, default)
+    plan = plan_slices(_names(config, items), total, durations, default)
     keep = [item for item, s in zip(items, plan, strict=True) if s == shard - 1]
     drop = [item for item, s in zip(items, plan, strict=True) if s != shard - 1]
     if drop:
         config.hook.pytest_deselected(items=drop)
-    items[:] = [keep[i] for i in slice_order([item.nodeid for item in keep], durations)]
+    items[:] = [keep[i] for i in slice_order(_names(config, keep), durations)]

@@ -143,7 +143,7 @@ def test_failed_save_still_releases_everything():
     Occupant view: without the try/finally the old instance would stay armed and could
     keep driving the fan after the reload, exactly the #1102 failure.
     """
-    from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+    from homeassistant.const import EVENT_CORE_CONFIG_UPDATE, EVENT_HOMEASSISTANT_STARTED
 
     coord, _entry, fake_hass, scheduler = _build(
         home_toggle_entity="input_boolean.home",
@@ -163,8 +163,9 @@ def test_failed_save_still_releases_everything():
     leftover = [getattr(e.callback, "__qualname__", repr(e.callback)) for e in scheduler.live_callbacks()]
     assert leftover == [], f"timers still live after a failed save: {leftover}"
     assert all(not v for v in fake_hass._state_listeners.values())
-    # Only the entry-owned STARTED hook remains; HA releases it via the entry's on_unload.
-    assert {k for k, v in fake_hass.bus._listeners.items() if v} <= {EVENT_HOMEASSISTANT_STARTED}
+    # Only the entry-owned hooks remain (started, the home's location); HA releases them via the entry's on_unload.
+    owned = {EVENT_HOMEASSISTANT_STARTED, EVENT_CORE_CONFIG_UPDATE}
+    assert {k for k, v in fake_hass.bus._listeners.items() if v} <= owned
     assert coord.automation_engine._shut_down is True
 
 

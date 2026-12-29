@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Any, cast
 from homeassistant.util import dt as dt_util
 
 from . import emitter_limiter as el
-from . import emitter_runs, emitter_scores, emitter_shadow, log_capture, prediction_engines, v4_shadow
+from . import emitter_runs, emitter_scores, emitter_shadow, log_capture, prediction_engines, real_sun, v4_shadow
 from .automation import band_resolver_for
 from .const import (
     CONF_HEATING_SYSTEM,
@@ -220,6 +220,7 @@ class EmitterLive(ZonePart):
                             primary_aliases=node["aliases"],
                             sleep_window=node["sleep_window"],
                             train_days=V4_FIT_TRAIN_DAYS,
+                            previous_fit=(store.model or {}).get("fit"),
                         ),
                         WORKER_TIMEOUT_EMITTER_FIT_S,
                     )
@@ -450,7 +451,7 @@ class EmitterLive(ZonePart):
                 elapsed_min=elapsed_min,
                 on_min=on_min,
                 outdoor_f=float(outdoor),
-                hour=local.hour + local.minute / 60.0,
+                hour=real_sun.with_sun(local.hour + local.minute / 60.0, local),
             )
             if coast is None:
                 return None
@@ -775,7 +776,7 @@ class EmitterLive(ZonePart):
                     t_off=ts,
                     level=level,
                     outdoor_f=outdoor if isinstance(outdoor, int | float) else None,
-                    hour=local.hour + local.minute / 60.0,
+                    hour=real_sun.with_sun(local.hour + local.minute / 60.0, local),
                 )
                 if level is not None
                 else None

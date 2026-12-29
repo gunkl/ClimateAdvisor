@@ -65,6 +65,7 @@ EXPECTED_KEYS = {
     "indoor_humidity_entity",  # Issue #1414
     "sleep_indoor_humidity_entity",
     "outdoor_humidity_entity",
+    "sunlight_forecast_entity",  # Issue #2134
     "thermostat_companion_sensor",  # Issue #1230 R1b
     "thermostat_recalibration_guard",  # Issue #1676
     "main_sensor_location",  # Issue #1838

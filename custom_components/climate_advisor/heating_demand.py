@@ -26,7 +26,8 @@ from dataclasses import dataclass
 from datetime import tzinfo
 from typing import Any
 
-from .predictor_v4 import CA_NODE, HOUSE_BOUNDS, V4Sample, _heat_u, _sun
+from . import real_sun
+from .predictor_v4 import CA_NODE, HOUSE_BOUNDS, V4Sample, _heat_u
 
 HEATING_DEMAND_KEY = "heating_demand"
 #: The additive key of a stored model dict that holds :func:`energy_check`'s result for that fit.
@@ -100,7 +101,7 @@ class HeatingDemand:
 
 def steady_share(house: Mapping[str, float], target: float, outdoor: float, hour: float) -> float:
     """The share of full output that holds ``target`` (not clamped: below 0 when the sun alone is more than enough)."""
-    loss = house["a_o"] * (target - outdoor) - house["s"] * _sun(hour, house["phase"])
+    loss = house["a_o"] * (target - outdoor) - house["s"] * real_sun.sun_term(hour, house["phase"])
     return loss / house["q_h"]
 
 
@@ -131,7 +132,9 @@ def _room(s: V4Sample, primary: str) -> float | None:
     return room if room is not None else s.readings.get(CA_NODE)
 
 
-def _day_error(house: Mapping[str, float], day: Sequence[V4Sample], primary: str, tz: tzinfo) -> float | None:
+def _day_error(
+    house: Mapping[str, float], day: Sequence[V4Sample], primary: str, tz: tzinfo, fit: Any = None
+) -> float | None:
     """Predicted minus actual average output of one day, in points; None when the day cannot be compared."""
     rows: list[tuple[float, float, float, float]] = []  # room, outdoor, hour, output
     open_rows = 0
@@ -142,7 +145,8 @@ def _day_error(house: Mapping[str, float], day: Sequence[V4Sample], primary: str
         if room is None or s.outdoor_f is None or (s.heat_duty is None and s.hvac_action is None):
             continue
         local = s.ts.astimezone(tz)
-        rows.append((float(room), float(s.outdoor_f), local.hour + local.minute / 60.0, _heat_u(s)))
+        hour = real_sun.for_model(real_sun.with_sun(local.hour + local.minute / 60.0, local), fit)
+        rows.append((float(room), float(s.outdoor_f), hour, _heat_u(s)))
     if len(rows) < _SAMPLES_PER_DAY * (1.0 - MAX_DAY_GAP_SHARE) or open_rows > _SAMPLES_PER_DAY * MAX_DAY_OPEN_SHARE:
         return None
     actual = sum(r[3] for r in rows) / len(rows)
@@ -172,7 +176,7 @@ def flat_out_share(samples: Sequence[V4Sample], primary: str) -> float:
 
 
 def energy_check(
-    samples: Iterable[V4Sample], house: Mapping[str, float], *, primary: str, tz: tzinfo
+    samples: Iterable[V4Sample], house: Mapping[str, float], *, primary: str, tz: tzinfo, fit: Any = None
 ) -> dict[str, Any]:
     """``{"days", "error_pts", "flat_out_share"}``: the whole-day comparison over the last ``MAX_CHECK_DAYS`` comparable
     heating days, and :func:`flat_out_share` over the last ``MAX_CHECK_DAYS`` days.
@@ -187,7 +191,7 @@ def energy_check(
     errors: list[float] = []
     if output_measured(house):
         for _date, day in sorted(by_day.items(), reverse=True):
-            err = _day_error(house, day, primary, tz)
+            err = _day_error(house, day, primary, tz, fit)
             if err is not None:
                 errors.append(err)
                 if len(errors) == MAX_CHECK_DAYS:

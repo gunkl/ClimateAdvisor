@@ -339,6 +339,7 @@ class ChartStateLog:
         feelslike: float | None = None,
         outdoor_humidity: float | None = None,
         outdoor_feelslike: float | None = None,
+        sunlight: float | None = None,
         recal_false: list[str] | None = None,
         learn_excl: list[str] | None = None,
     ) -> None:
@@ -395,6 +396,7 @@ class ChartStateLog:
             (the coordinator gives them only for a zone with a ventilation entity set); absent on older rows, which
             readers treat as unknown. Read by the thermal learning and the forecast's usual pattern from the raw rows;
             ``get_chart_data()`` strips them from ``state_log``. An older release reading a newer file ignores them.
+        sunlight: Issue #2134, W/m2 the zone's sunlight source gives for this hour; absent without a source.
         heat_out: how hard the main thermostat's heating worked on this row, 0..1 (Issue #1987, ``heating_output``).
             ``None`` = the setting is used but the entity could not be read, written as null; not given = no column.
             Read only by the nightly fits; ``get_chart_data()`` strips it from ``state_log``.
@@ -500,6 +502,7 @@ class ChartStateLog:
             ("feelslike", feelslike),
             ("outdoor_humidity", outdoor_humidity),
             ("outdoor_feelslike", outdoor_feelslike),
+            ("sunlight", sunlight),  # Issue #2134
         ):
             if val is not None:
                 entry[key] = val

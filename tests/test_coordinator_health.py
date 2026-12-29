@@ -71,6 +71,7 @@ def _make_coord_stub():
     # real coordinator instance, so this needs its own explicit stub.
     coord._executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
     coord.async_load_investigation_reports = AsyncMock()  # Issue #1415: restore awaits the per-zone loader
+    coord.chart.async_load = AsyncMock()  # the chart log file
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
     coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
@@ -98,6 +99,7 @@ def _make_restore_coord_stub(persisted_state: dict):
     # real coordinator instance, so this needs its own explicit stub.
     coord._executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
     coord.async_load_investigation_reports = AsyncMock()  # Issue #1415: restore awaits the per-zone loader
+    coord.chart.async_load = AsyncMock()  # the chart log file
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
     coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files

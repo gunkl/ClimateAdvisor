@@ -4600,7 +4600,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     async def _async_run_forecast_cycle(self, forecast: ForecastSnapshot) -> None:
         """Plan the day from the forecast and carry the plan out: classify, finish the startup, predict, then act."""
-        self._classify_today(forecast)
+        prev_type = self._classify_today(forecast)
+        # Chart log: emit classification_change event when day type changes
+        if prev_type is not None and prev_type != cast(DayClassification, self._current_classification).day_type:
+            self.chart.add_day_type_row(forecast.current_indoor_temp, forecast.current_outdoor_temp)
 
         # Issue #968/#1018: validate the thermostat's reported unit (latched, once checkable).
         self._check_climate_unit()
@@ -4660,8 +4663,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         await self._async_save_state()
         _LOGGER.debug("[coalesce-diag] after _async_save_state() — _async_update_data exiting normally")
 
-    def _classify_today(self, forecast: ForecastSnapshot) -> None:
-        """Settle what kind of day it is, with the outdoor reading and today's record that go with it."""
+    def _classify_today(self, forecast: ForecastSnapshot) -> str | None:
+        """Settle what kind of day it is, with the outdoor reading and today's record that go with it.
+
+        Returns the kind of day it was until now.
+        """
         prev_type = self._current_classification.day_type if self._current_classification else None
         self._current_classification = classify_day(forecast, previous_day_type=prev_type, **self._classify_kwargs())
         if forecast.from_kept_forecast is not True:
@@ -4684,10 +4690,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # credit in the door-open handler uses, not the raw forecast answer: a day the gate vetoes all day
         # is not a windows day.
         self._ensure_today_record(self._current_classification)
-
-        # Chart log: emit classification_change event when day type changes
-        if prev_type is not None and prev_type != self._current_classification.day_type:
-            self.chart.add_day_type_row(forecast.current_indoor_temp, forecast.current_outdoor_temp)
+        return prev_type
 
     async def _async_finish_startup_if_due(self) -> bool:
         """Settle the state found after a restart, once its waiting time is over.
@@ -5076,7 +5079,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             fan_status=fan_status,
         )
 
-        return {
+        result = {
             ATTR_DAY_TYPE: c.day_type if c else "unknown",
             ATTR_TREND: c.trend_direction if c else "unknown",
             ATTR_TREND_MAGNITUDE: c.trend_magnitude if c else 0,
@@ -5133,6 +5136,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "zone_lockout_status": self._zone_lockout_status(),
             **self.fan.command_fields(),  # Issue #361: WHF command-only mode status fields
         }
+        return result
 
     def _expire_old_predictions(self) -> None:
         """Forget archived predictions after a week."""

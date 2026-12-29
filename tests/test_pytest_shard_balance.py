@@ -246,5 +246,5 @@ def test_both_tiers_deal_the_slow_tests_two_at_a_time():
     """A slice runs its slow tests first; in xdist's default blocks one worker gets them all (90-130 s of tail)."""
     text = (DURATIONS_FILE.parent.parent / ".github/workflows/validate.yml").read_text(encoding="utf-8")
     for tier in ("unit", "ha"):
-        (command,) = [line for line in text.splitlines() if f"python3 scripts/test.py {tier} " in line]
-        assert "--maxschedchunk 2" in command, tier
+        sliced = [line for line in text.splitlines() if f"scripts/test.py {tier} " in line and "--cov=" in line]
+        assert sliced and all("--maxschedchunk 2" in line for line in sliced), tier

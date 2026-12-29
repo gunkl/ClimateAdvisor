@@ -84,7 +84,7 @@ class FakeEvent:
     via ``_FakeServices.async_call(..., context=...)`` (i.e. production issued
     the service call and passed its own ``Context``), that same context is
     threaded through to the resulting ``FakeEvent`` so
-    ``_async_fan_entity_changed()``'s context-based provenance check can be
+    ``fan.async_entity_changed()``'s context-based provenance check can be
     exercised faithfully. Externally-injected state changes (a scenario calling
     ``states.async_set()`` directly to model a real user/manual action) have no
     such context, so ``context`` defaults to ``None`` — correctly modeling "no

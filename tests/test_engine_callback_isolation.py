@@ -159,8 +159,8 @@ class TestCoordinatorRefactorIsBehaviorPreserving:
         # scenario event_log instead of coordinator._emit_event — so this one
         # attribute doesn't stay identical to coordinator._emit_event here. Every
         # other callback is untouched by that harness step and must still match.
-        assert ae._post_grace_fan_check_callback == coordinator._on_post_grace_fan_check
-        assert ae._get_fan_physical_state_callback == coordinator._get_fan_physical_state
-        assert ae._is_recent_fan_command_callback == coordinator._is_recent_fan_command
-        assert ae._reclassify_callback == coordinator._on_whf_release_reclassify
+        assert ae._post_grace_fan_check_callback == coordinator.fan.on_grace_ended
+        assert ae._get_fan_physical_state_callback == coordinator.fan.physical_state
+        assert ae._is_recent_fan_command_callback == coordinator.fan.is_recent_command
+        assert ae._reclassify_callback == coordinator.fan.on_release_reclassify
         assert ae._sensor_debounce_pending_callback() == bool(coordinator._door_open_timers)

@@ -141,7 +141,7 @@ Entries with unparseable `ts` fields are treated differently in the two prune co
 | `ts` | `str` (ISO-8601) | Always | Timestamp; defaults to `dt_util.now().isoformat()` |
 | `hvac` | `str` | Always | The thermostat's `hvac_action` (what it reports it is doing: `"heating"`, `"cooling"`, `"fan"`, `"idle"`, `"off"`), not the HVAC mode. Rows written before 0.9.32 may show `cooling` / `heating` while only the blower ran: the fan-only relabel that produced that was removed by Issue #1512. |
 | `fan` | `bool` | Always | Whether the fan is active (legacy field — still emitted for back-compat with historical entries; see `fan_running` below) |
-| `fan_running` | `bool` | Always (Issue #331+) | Fan is **physically running** — `_compute_fan_status()` ∈ `{"active", "running (manual override)", "running (untracked)"}`. Absent on entries written before Issue #331; frontend falls back to legacy `fan` field when absent. |
+| `fan_running` | `bool` | Always (Issue #331+) | Fan is **physically running** — `fan.status()` ∈ `{"active", "running (manual override)", "running (untracked)"}`. Absent on entries written before Issue #331; frontend falls back to legacy `fan` field when absent. |
 | `nat_vent_active` | `bool` | Always (Issue #331+) | Nat-vent session is **armed** — `automation_engine._natural_vent_active` is `True`. True even when the fan is paused between cycles (session alive, compressor not running). Absent on pre-#331 entries; frontend treats absent as `False`. |
 | `indoor` | `float \| null` | Always | Indoor temperature in internal °F (regardless of display unit); `null` if unavailable. A weather-service outage does not blank it: the 30-min poll uses the live indoor reading when there is no forecast (Issue #1329) |
 | `outdoor` | `float \| null` | Always | Outdoor temperature in internal °F; `null` if unavailable. During a weather-service outage a dedicated outdoor sensor (`outdoor_temp_source` sensor / input_number) still supplies it (`_live_dedicated_outdoor_temp()`, a successful read only, never a placeholder); a weather-service install has none and records `null` (Issue #1329). No 30-min poll is written during start-up coalescing while the thermostat has not reported yet (`chart._poll_waits_for_startup()`), so a half-loaded start-up moment is never charted as a reading |
@@ -318,7 +318,7 @@ the HVAC bar to compressor-only states.
 
 | Field | Source | Semantics |
 |---|---|---|
-| `fan_running` | `_compute_fan_status() in {"active", "running (manual override)", "running (untracked)"}` | Fan is **physically running**. False when nat-vent is armed but the fan is paused between cycles (#327 thermostatic control). |
+| `fan_running` | `fan.status() in {"active", "running (manual override)", "running (untracked)"}` | Fan is **physically running**. False when nat-vent is armed but the fan is paused between cycles (#327 thermostatic control). |
 | `nat_vent_active` | `automation_engine._natural_vent_active` | Nat-vent session is **armed**. True even when the fan is cycling off (session alive). |
 
 The legacy `fan` field is still written at every tick to preserve backward compatibility

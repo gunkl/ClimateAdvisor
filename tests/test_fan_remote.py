@@ -10,7 +10,7 @@ Covers:
   make one of these tests fail loudly instead of silently regressing (the #400/#402/#417/#456
   "sibling threshold drift" failure mode this plan was explicitly designed to avoid).
 - Last-wins duration refresh, grace-expiry resumption, restart clean-slate
-- Coordinator dispatch: _async_fan_remote_changed() parses the event and drives the SAME
+- Coordinator dispatch: fan_remote.async_remote_changed() parses the event and drives the SAME
   handle_fan_manual_override() the physical-detection path already uses (no new method)
 
 Coordinator infrastructure note: ClimateAdvisorCoordinator cannot be instantiated without a
@@ -22,9 +22,7 @@ module deletion.
 from __future__ import annotations
 
 import asyncio
-import importlib
 import sys
-import types
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -52,6 +50,7 @@ from custom_components.climate_advisor.fan_status import (  # noqa: E402
     parse_remote_speed_event,
     parse_remote_timer_event,
 )
+from tests.helpers.fan_parts import attach_fan_parts  # noqa: E402
 
 _PATCH_CALL_LATER = "custom_components.climate_advisor.automation.async_call_later"
 _PATCH_CALLBACK = "custom_components.climate_advisor.automation.callback"
@@ -144,12 +143,12 @@ def _make_coordinator_stub(
     fan_on_at_flush: bool = False,
     real_age: bool = False,
 ) -> MagicMock:
-    """Minimal coordinator stub sufficient for _async_fan_remote_changed (mirrors test_fan_cancel.py).
+    """Minimal coordinator stub sufficient for fan_remote.async_remote_changed (mirrors test_fan_cancel.py).
 
     Issue #519: binds the REAL burst-combining methods (not auto-mocked) so dispatch tests
     exercise the actual combine/classify logic, not a mock stand-in — per this project's
     "never mirror the logic under test" doctrine. `physical_on` seeds
-    `_get_fan_physical_state()`, which the burst-open snapshot reads to classify a bare
+    `fan.physical_state()`, which the burst-open snapshot reads to classify a bare
     speed press as override vs. comfort-only.
     """
     config = config or {CONF_FAN_REMOTE_ENTITY: "event.quietcool_remote"}
@@ -157,54 +156,36 @@ def _make_coordinator_stub(
     hass.async_create_task = MagicMock(side_effect=_consume_coroutine)
 
     coord = MagicMock()
+    attach_fan_parts(coord)
     coord.hass = hass
     coord.config = config
     coord.automation_engine = _make_mock_engine()
     coord.async_request_refresh = AsyncMock()
-    # Issue #491: _async_fan_remote_changed now calls the real
+    # Issue #491: fan_remote.async_remote_changed now calls the real
     # _suppress_during_startup_coalescing() guard; coord being a bare MagicMock would
     # otherwise return a truthy MagicMock and silently suppress every dispatch test
     # below. These tests exercise post-coalescing (normal) dispatch behavior.
     coord._suppress_during_startup_coalescing = MagicMock(return_value=False)
-    coord._last_fan_remote_event_ts = None
-    coord._fan_remote_burst = None
-    coord._fan_remote_burst_cancel = None
-    coord._get_fan_physical_state = MagicMock(return_value=physical_on)
+    coord.fan_remote._last_event_ts = None
+    coord.fan_remote._burst = None
+    coord.fan_remote._burst_cancel = None
+    coord.fan.physical_state = MagicMock(return_value=physical_on)
     if fan_on_at_flush:
         # Issue #1198: a genuine press turns the fan on. The first read (burst open) sees the pre-press
         # state; every later read (the flush-time ground-truth gate) sees the fan running.
         _reads = iter([physical_on])
-        coord._get_fan_physical_state = MagicMock(side_effect=lambda: next(_reads, True))
+        coord.fan.physical_state = MagicMock(side_effect=lambda: next(_reads, True))
 
-    mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-    coord._async_fan_remote_changed = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_remote_changed, coord)
-    coord._arm_fan_remote_burst = types.MethodType(mod.ClimateAdvisorCoordinator._arm_fan_remote_burst, coord)
-    coord._cancel_fan_remote_burst = types.MethodType(mod.ClimateAdvisorCoordinator._cancel_fan_remote_burst, coord)
-    coord._flush_fan_remote_burst = types.MethodType(mod.ClimateAdvisorCoordinator._flush_fan_remote_burst, coord)
-    # Issue #567: bind the REAL echo guard (not a MagicMock auto-attr, which would be
+    # Issue #567: attach_fan_parts gives the REAL echo guard (not a MagicMock auto-attr, which would be
     # truthy and silently swallow every dispatch in this file) so it reads
     # automation_engine._fan_command_time exactly as production does.
-    coord._is_recent_fan_command = types.MethodType(mod.ClimateAdvisorCoordinator._is_recent_fan_command, coord)
-    # Issue #1198: the stale-timestamp helper and the fan-confirmation gate's real methods.
     coord._spawn = MagicMock(side_effect=_consume_coroutine)
-    coord._fan_remote_confirm_cancel = None
-    coord._fan_remote_confirm_burst = None
+    coord.fan_remote._pending_cancel = None
+    coord.fan_remote._pending_press = None
     # The firmware-timestamp age check depends on the wall clock; most tests here use fixed timestamps from
     # July 2026 and must not depend on it. Tests that exercise the check opt in with real_age=True.
-    coord._fan_remote_event_age_seconds = MagicMock(return_value=None)
-    if real_age:
-        coord._fan_remote_event_age_seconds = types.MethodType(
-            mod.ClimateAdvisorCoordinator._fan_remote_event_age_seconds, coord
-        )
-    for _name in (
-        "_take_pending_fan_remote_confirm",
-        "_apply_fan_remote_override",
-        "_defer_fan_remote_override",
-        "_confirm_fan_remote_override",
-    ):
-        _fn = getattr(mod.ClimateAdvisorCoordinator, _name, None)
-        if _fn is not None:
-            setattr(coord, _name, types.MethodType(_fn, coord))
+    if not real_age:
+        coord.fan_remote._event_age_seconds = MagicMock(return_value=None)
     return coord
 
 
@@ -212,8 +193,8 @@ async def _dispatch_and_flush(coord: MagicMock, event: MagicMock) -> None:
     """Issue #519: run dispatch then force the burst window to elapse immediately, instead
     of waiting out the real async_call_later timer — mirrors the pattern used in
     test_restart_coalescing_fan_guard.py."""
-    await coord._async_fan_remote_changed(event)
-    await coord._flush_fan_remote_burst()
+    await coord.fan_remote.async_remote_changed(event)
+    await coord.fan_remote._async_flush_burst()
 
 
 # ---------------------------------------------------------------------------
@@ -520,12 +501,12 @@ class TestRestartCleanSlate:
 
 
 # ---------------------------------------------------------------------------
-# 7. Coordinator dispatch: _async_fan_remote_changed
+# 7. Coordinator dispatch: fan_remote.async_remote_changed
 # ---------------------------------------------------------------------------
 
 
 class TestCoordinatorFanRemoteDispatch:
-    """_async_fan_remote_changed parses the event and drives the SAME
+    """fan_remote.async_remote_changed parses the event and drives the SAME
     handle_fan_manual_override() the physical-detection path already uses."""
 
     def test_timer_8h_event_drives_shared_override_with_28800s(self):
@@ -605,7 +586,7 @@ class TestCoordinatorFanRemoteDispatch:
 
 
 class TestFanRemoteBurstClassification:
-    """The full decision table from _flush_fan_remote_burst() (Issue #519):
+    """The full decision table from fan_remote._async_flush_burst() (Issue #519):
     1. Timer selected (with or without speed) -> always override.
     2. Bare speed press, fan was OFF/unknown before this press -> override.
     3. Bare speed press, fan was ALREADY running before this press -> comfort-only.
@@ -635,10 +616,10 @@ class TestFanRemoteBurstClassification:
         speed_state = _make_fake_state("2026-07-12T20:00:00.100+00:00", {"event_type": "high"})
         timer_state = _make_fake_state("2026-07-12T20:00:00.300+00:00", {"event_type": "timer_4h"})
 
-        asyncio.run(coord._async_fan_remote_changed(_make_fake_event(speed_state)))
-        asyncio.run(coord._async_fan_remote_changed(_make_fake_event(timer_state)))
+        asyncio.run(coord.fan_remote.async_remote_changed(_make_fake_event(speed_state)))
+        asyncio.run(coord.fan_remote.async_remote_changed(_make_fake_event(timer_state)))
         ae.handle_fan_manual_override.assert_not_called()  # still combining — window not elapsed
-        asyncio.run(coord._flush_fan_remote_burst())
+        asyncio.run(coord.fan_remote._async_flush_burst())
 
         ae.handle_fan_manual_override.assert_called_once_with(
             fan_before="?",
@@ -696,12 +677,12 @@ class TestFanRemoteBurstClassification:
         coord = _make_coordinator_stub(physical_on=False)  # off when the burst opens
         ae = coord.automation_engine
         new_state = _make_fake_state("2026-07-12T20:00:00+00:00", {"event_type": "high"})
-        asyncio.run(coord._async_fan_remote_changed(_make_fake_event(new_state)))
+        asyncio.run(coord.fan_remote.async_remote_changed(_make_fake_event(new_state)))
 
         # Fan has now turned on, mid-burst, before the window elapses.
-        coord._get_fan_physical_state = MagicMock(return_value=True)
+        coord.fan.physical_state = MagicMock(return_value=True)
 
-        asyncio.run(coord._flush_fan_remote_burst())
+        asyncio.run(coord.fan_remote._async_flush_burst())
 
         ae.handle_fan_manual_override.assert_called_once_with(
             fan_before="?",
@@ -728,11 +709,11 @@ class TestFanRemoteBurstWindow:
         first = _make_fake_state("2026-07-12T20:00:00.100+00:00", {"event_type": "high"})
         second = _make_fake_state("2026-07-12T20:00:00.300+00:00", {"event_type": "timer_2h"})
 
-        asyncio.run(coord._async_fan_remote_changed(_make_fake_event(first)))
-        asyncio.run(coord._async_fan_remote_changed(_make_fake_event(second)))
+        asyncio.run(coord.fan_remote.async_remote_changed(_make_fake_event(first)))
+        asyncio.run(coord.fan_remote.async_remote_changed(_make_fake_event(second)))
         ae.handle_fan_manual_override.assert_not_called()
 
-        asyncio.run(coord._flush_fan_remote_burst())
+        asyncio.run(coord.fan_remote._async_flush_burst())
         ae.handle_fan_manual_override.assert_called_once()
 
     def test_off_mid_burst_cancels_without_flushing(self):
@@ -741,13 +722,13 @@ class TestFanRemoteBurstWindow:
         speed_state = _make_fake_state("2026-07-12T20:00:00.100+00:00", {"event_type": "high"})
         off_state = _make_fake_state("2026-07-12T20:00:00.300+00:00", {"event_type": "off"})
 
-        asyncio.run(coord._async_fan_remote_changed(_make_fake_event(speed_state)))
-        assert coord._fan_remote_burst is not None
-        asyncio.run(coord._async_fan_remote_changed(_make_fake_event(off_state)))
-        assert coord._fan_remote_burst is None
+        asyncio.run(coord.fan_remote.async_remote_changed(_make_fake_event(speed_state)))
+        assert coord.fan_remote._burst is not None
+        asyncio.run(coord.fan_remote.async_remote_changed(_make_fake_event(off_state)))
+        assert coord.fan_remote._burst is None
 
         # Nothing left to flush — a late-firing timer callback must be a no-op.
-        asyncio.run(coord._flush_fan_remote_burst())
+        asyncio.run(coord.fan_remote._async_flush_burst())
         ae.handle_fan_manual_override.assert_not_called()
         ae.handle_fan_speed_observed.assert_not_called()
 
@@ -847,7 +828,7 @@ class TestFeatureOffRegression:
 
 
 class TestFanRemoteSpeedSensorDiscovery:
-    """coordinator._resolve_fan_remote_speed_sensor()/_read_fan_remote_speed() (Issue #519).
+    """coordinator.fan_remote._speed_sensor()/fan_remote.speed() (Issue #519).
 
     Auto-discovery via HA's entity/device registry, keyed off the already-configured
     fan_remote_entity — no new user-facing config. This is the first feature in this
@@ -855,20 +836,15 @@ class TestFanRemoteSpeedSensorDiscovery:
     """
 
     def _make_coord(self, *, remote_entity: str | None = "event.quietcool_remote") -> MagicMock:
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        coord = MagicMock()
+        coord = attach_fan_parts(MagicMock())
         coord.config = {CONF_FAN_REMOTE_ENTITY: remote_entity} if remote_entity else {}
         coord.hass = MagicMock()
-        coord._fan_remote_speed_sensor_eid = None
-        coord._resolve_fan_remote_speed_sensor = types.MethodType(
-            mod.ClimateAdvisorCoordinator._resolve_fan_remote_speed_sensor, coord
-        )
-        coord._read_fan_remote_speed = types.MethodType(mod.ClimateAdvisorCoordinator._read_fan_remote_speed, coord)
+        coord.fan_remote._speed_sensor_id = None
         return coord
 
     def test_no_remote_entity_configured_returns_none(self):
         coord = self._make_coord(remote_entity=None)
-        assert coord._resolve_fan_remote_speed_sensor() is None
+        assert coord.fan_remote._speed_sensor() is None
 
     def test_remote_entity_not_in_registry_returns_none(self):
         coord = self._make_coord()
@@ -877,7 +853,7 @@ class TestFanRemoteSpeedSensorDiscovery:
         er_mod.async_get = MagicMock(return_value=mock_registry)
         mock_registry.async_get = MagicMock(return_value=None)
 
-        assert coord._resolve_fan_remote_speed_sensor() is None
+        assert coord.fan_remote._speed_sensor() is None
 
     def test_sibling_sensor_discovered_and_cached(self):
         coord = self._make_coord()
@@ -892,12 +868,12 @@ class TestFanRemoteSpeedSensorDiscovery:
         sibling.entity_id = "sensor.basement_quietcool_speed"
         er_mod.async_entries_for_device = MagicMock(return_value=[sibling])
 
-        result = coord._resolve_fan_remote_speed_sensor()
+        result = coord.fan_remote._speed_sensor()
         assert result == "sensor.basement_quietcool_speed"
 
         # Cached: a second call must NOT re-scan the registry.
         er_mod.async_entries_for_device.reset_mock()
-        assert coord._resolve_fan_remote_speed_sensor() == "sensor.basement_quietcool_speed"
+        assert coord.fan_remote._speed_sensor() == "sensor.basement_quietcool_speed"
         er_mod.async_entries_for_device.assert_not_called()
 
     def test_non_matching_sibling_ignored(self):
@@ -913,7 +889,7 @@ class TestFanRemoteSpeedSensorDiscovery:
         unrelated.entity_id = "sensor.basement_quietcool_uptime"
         er_mod.async_entries_for_device = MagicMock(return_value=[unrelated])
 
-        assert coord._resolve_fan_remote_speed_sensor() is None
+        assert coord.fan_remote._speed_sensor() is None
 
     def test_miss_is_not_cached_self_corrects_on_later_call(self):
         """A miss (e.g. registry not yet populated at startup) must NOT be cached
@@ -927,40 +903,40 @@ class TestFanRemoteSpeedSensorDiscovery:
         mock_registry.async_get = MagicMock(return_value=remote_entry)
         er_mod.async_entries_for_device = MagicMock(return_value=[])
 
-        assert coord._resolve_fan_remote_speed_sensor() is None
+        assert coord.fan_remote._speed_sensor() is None
 
         sibling = MagicMock()
         sibling.domain = "sensor"
         sibling.entity_id = "sensor.basement_quietcool_speed"
         er_mod.async_entries_for_device = MagicMock(return_value=[sibling])
-        assert coord._resolve_fan_remote_speed_sensor() == "sensor.basement_quietcool_speed"
+        assert coord.fan_remote._speed_sensor() == "sensor.basement_quietcool_speed"
 
     def test_read_returns_none_when_sensor_unknown_or_unavailable(self):
         coord = self._make_coord()
-        coord._fan_remote_speed_sensor_eid = "sensor.basement_quietcool_speed"
+        coord.fan_remote._speed_sensor_id = "sensor.basement_quietcool_speed"
         for bad_state in ("unknown", "unavailable"):
             state = MagicMock()
             state.state = bad_state
             coord.hass.states.get = MagicMock(return_value=state)
-            assert coord._read_fan_remote_speed() is None
+            assert coord.fan_remote.speed() is None
 
     def test_read_returns_none_when_sensor_missing_entirely(self):
         coord = self._make_coord()
-        coord._fan_remote_speed_sensor_eid = "sensor.basement_quietcool_speed"
+        coord.fan_remote._speed_sensor_id = "sensor.basement_quietcool_speed"
         coord.hass.states.get = MagicMock(return_value=None)
-        assert coord._read_fan_remote_speed() is None
+        assert coord.fan_remote.speed() is None
 
     def test_read_returns_live_value_when_known(self):
         coord = self._make_coord()
-        coord._fan_remote_speed_sensor_eid = "sensor.basement_quietcool_speed"
+        coord.fan_remote._speed_sensor_id = "sensor.basement_quietcool_speed"
         state = MagicMock()
         state.state = "high"
         coord.hass.states.get = MagicMock(return_value=state)
-        assert coord._read_fan_remote_speed() == "high"
+        assert coord.fan_remote.speed() == "high"
 
 
 class TestFanRemoteStatusFieldsWiring:
-    """coordinator._compute_fan_remote_status_fields() (Issue #524).
+    """coordinator.fan_remote.status_fields() (Issue #524).
 
     Before this fix, fan_remote_speed/fan_remote_timer_hours/fan_remote_timer_ends existed
     ONLY inside get_debug_state() (debug endpoint + diagnostics download) and never reached
@@ -975,30 +951,26 @@ class TestFanRemoteStatusFieldsWiring:
     """
 
     def _make_coord(self) -> MagicMock:
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-        coord = MagicMock()
-        coord._compute_fan_remote_status_fields = types.MethodType(
-            mod.ClimateAdvisorCoordinator._compute_fan_remote_status_fields, coord
-        )
-        coord._read_fan_remote_speed = MagicMock(return_value=None)
+        coord = attach_fan_parts(MagicMock())
+        coord.fan_remote.speed = MagicMock(return_value=None)
         return coord
 
     def test_live_read_wins_over_engine_fallback(self):
         coord = self._make_coord()
-        coord._read_fan_remote_speed = MagicMock(return_value="high")
+        coord.fan_remote.speed = MagicMock(return_value="high")
         coord.automation_engine._fan_remote_speed = "low"
         coord.automation_engine._fan_remote_timer_hours = None
 
-        result = coord._compute_fan_remote_status_fields()
+        result = coord.fan_remote.status_fields()
         assert result["fan_remote_speed"] == "high"
 
     def test_falls_back_to_engine_value_when_live_read_unavailable(self):
         coord = self._make_coord()
-        coord._read_fan_remote_speed = MagicMock(return_value=None)
+        coord.fan_remote.speed = MagicMock(return_value=None)
         coord.automation_engine._fan_remote_speed = "low"
         coord.automation_engine._fan_remote_timer_hours = None
 
-        result = coord._compute_fan_remote_status_fields()
+        result = coord.fan_remote.status_fields()
         assert result["fan_remote_speed"] == "low"
 
     def test_timer_fields_present_when_timer_active(self):
@@ -1007,7 +979,7 @@ class TestFanRemoteStatusFieldsWiring:
         coord.automation_engine._fan_remote_timer_hours = 4.0
         coord.automation_engine._grace_end_time = "2026-07-26T12:00:00"
 
-        result = coord._compute_fan_remote_status_fields()
+        result = coord.fan_remote.status_fields()
         assert result["fan_remote_timer_hours"] == 4.0
         assert result["fan_remote_timer_ends"] == "2026-07-26T12:00:00"
 
@@ -1019,22 +991,22 @@ class TestFanRemoteStatusFieldsWiring:
         coord.automation_engine._fan_remote_timer_hours = None
         coord.automation_engine._grace_end_time = "2026-07-26T12:00:00"
 
-        result = coord._compute_fan_remote_status_fields()
+        result = coord.fan_remote.status_fields()
         assert result["fan_remote_timer_hours"] is None
         assert result["fan_remote_timer_ends"] is None
 
 
 # ---------------------------------------------------------------------------
-# 11. Issue #567: CA-command echo guard on _async_fan_remote_changed
+# 11. Issue #567: CA-command echo guard on fan_remote.async_remote_changed
 # ---------------------------------------------------------------------------
 
 
 class TestFanRemoteEchoGuard:
     """The QuietCool device transmits AND receives on the same RF channel, so a CA-issued
     fan command can be heard back by this same receive-side entity and misread as a fresh
-    manual press. Mirrors the existing _is_recent_fan_command() echo guard already used by
-    _async_fan_entity_changed() (Fix #239) -- see the sibling-site list at
-    _is_recent_fan_command()'s definition in coordinator.py.
+    manual press. Mirrors the existing fan.is_recent_command() echo guard already used by
+    fan.async_entity_changed() (Fix #239) -- see the sibling-site list at
+    fan.is_recent_command()'s definition in coordinator.py.
     """
 
     def test_event_within_30s_of_ca_command_is_ignored(self):
@@ -1110,7 +1082,7 @@ class TestFanRemoteEchoGuardIsTypeAware:
         ae = coord.automation_engine
         ae._fan_command_time = _FIXED_NOW - timedelta(seconds=seconds_ago)
         ae.last_whf_command_direction = MagicMock(return_value=direction)
-        coord._cancel_fan_remote_burst = MagicMock()
+        coord.fan_remote.cancel_burst = MagicMock()
         return coord, ae
 
     @staticmethod
@@ -1135,7 +1107,7 @@ class TestFanRemoteEchoGuardIsTypeAware:
         coord, ae = self._coord("off", seconds_ago=3)
         self._press(coord, "off")
         ae.handle_fan_manual_override.assert_not_called()
-        coord._cancel_fan_remote_burst.assert_not_called()  # dropped before the off handling
+        coord.fan_remote.cancel_burst.assert_not_called()  # dropped before the off handling
 
     def test_a_low_right_after_ca_turn_on_is_the_genuine_echo_and_is_dropped(self):
         """15:04:16.5: the device re-announced the speed CA's turn_on started it at."""
@@ -1147,12 +1119,12 @@ class TestFanRemoteEchoGuardIsTypeAware:
     def test_an_off_press_after_ca_turn_on_is_the_occupant_stopping_it(self):
         coord, ae = self._coord("on", seconds_ago=4, physical_on=True, fan_on_at_flush=False)
         self._press(coord, "off")
-        coord._cancel_fan_remote_burst.assert_called_once()
+        coord.fan_remote.cancel_burst.assert_called_once()
 
     def test_an_off_press_during_a_forced_start_cycle_is_never_an_echo(self):
         coord, ae = self._coord("cycle", seconds_ago=3, physical_on=False, fan_on_at_flush=False)
         self._press(coord, "off")
-        coord._cancel_fan_remote_burst.assert_called_once()
+        coord.fan_remote.cancel_burst.assert_called_once()
         ae.note_occupant_fan_action.assert_called_once()
 
     def test_every_processed_remote_event_is_noted_as_an_occupant_action(self):
@@ -1174,14 +1146,14 @@ class TestFanRemoteEchoGuardIsTypeAware:
 
 
 # ---------------------------------------------------------------------------
-# 8. _read_live_remote_timer_provenance() (Issue #677)
+# 8. fan_remote.running_timer() (Issue #677)
 # ---------------------------------------------------------------------------
 
 _PATCH_COORDINATOR_PARSE_DATETIME = "custom_components.climate_advisor.coordinator.dt_util.parse_datetime"
 
 
 def _make_provenance_coord(config: dict | None = None, *, remote_state: MagicMock | None = None) -> MagicMock:
-    """Minimal coordinator stub for _read_live_remote_timer_provenance() (Issue #677).
+    """Minimal coordinator stub for fan_remote.running_timer() (Issue #677).
 
     Mirrors _make_coordinator_stub()'s minimal-stub + importlib pattern (avoids stale
     __globals__ from test_occupancy.py's module deletion) but only needs hass.states.get
@@ -1192,14 +1164,10 @@ def _make_provenance_coord(config: dict | None = None, *, remote_state: MagicMoc
     hass.states = MagicMock()
     hass.states.get = MagicMock(return_value=remote_state)
 
-    coord = MagicMock()
+    coord = attach_fan_parts(MagicMock())
     coord.hass = hass
     coord.config = config
 
-    mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-    coord._read_live_remote_timer_provenance = types.MethodType(
-        mod.ClimateAdvisorCoordinator._read_live_remote_timer_provenance, coord
-    )
     return coord
 
 
@@ -1214,7 +1182,7 @@ def _patched_dt():
 
 
 class TestReadLiveRemoteTimerProvenance:
-    """coordinator._read_live_remote_timer_provenance() (Issue #677).
+    """coordinator.fan_remote.running_timer() (Issue #677).
 
     Live read (not persisted state) of the RF remote entity's re-announced timer token at
     restart -- the entity re-announces its last retained event_type as the ESPHome device
@@ -1233,7 +1201,7 @@ class TestReadLiveRemoteTimerProvenance:
 
         p1, p2 = _patched_dt()
         with p1, p2:
-            result = coord._read_live_remote_timer_provenance()
+            result = coord.fan_remote.running_timer()
 
         assert result is not None
         remaining_seconds, token_hours = result
@@ -1249,13 +1217,13 @@ class TestReadLiveRemoteTimerProvenance:
 
         p1, p2 = _patched_dt()
         with p1, p2:
-            result = coord._read_live_remote_timer_provenance()
+            result = coord.fan_remote.running_timer()
 
         assert result is None
 
     def test_no_fan_remote_entity_configured_returns_none(self):
         coord = _make_provenance_coord(config={})
-        result = coord._read_live_remote_timer_provenance()
+        result = coord.fan_remote.running_timer()
         assert result is None
         coord.hass.states.get.assert_not_called()
 
@@ -1265,7 +1233,7 @@ class TestReadLiveRemoteTimerProvenance:
 
         p1, p2 = _patched_dt()
         with p1, p2:
-            result = coord._read_live_remote_timer_provenance()
+            result = coord.fan_remote.running_timer()
 
         assert result is None
 
@@ -1275,7 +1243,7 @@ class TestReadLiveRemoteTimerProvenance:
 
         p1, p2 = _patched_dt()
         with p1, p2:
-            result = coord._read_live_remote_timer_provenance()
+            result = coord.fan_remote.running_timer()
 
         assert result is None
 
@@ -1287,7 +1255,7 @@ class TestReadLiveRemoteTimerProvenance:
 
         p1, p2 = _patched_dt()
         with p1, p2:
-            result = coord._read_live_remote_timer_provenance()
+            result = coord.fan_remote.running_timer()
 
         assert result is None
 
@@ -1295,7 +1263,7 @@ class TestReadLiveRemoteTimerProvenance:
         state = _make_fake_state("unavailable", {"event_type": "timer_8h"})
         coord = _make_provenance_coord(remote_state=state)
 
-        result = coord._read_live_remote_timer_provenance()
+        result = coord.fan_remote.running_timer()
 
         assert result is None
 
@@ -1303,13 +1271,13 @@ class TestReadLiveRemoteTimerProvenance:
         state = _make_fake_state("unknown", {"event_type": "timer_8h"})
         coord = _make_provenance_coord(remote_state=state)
 
-        result = coord._read_live_remote_timer_provenance()
+        result = coord.fan_remote.running_timer()
 
         assert result is None
 
     def test_entity_missing_returns_none(self):
         coord = _make_provenance_coord(remote_state=None)
-        result = coord._read_live_remote_timer_provenance()
+        result = coord.fan_remote.running_timer()
         assert result is None
 
     def test_unparseable_timestamp_returns_none(self):
@@ -1318,7 +1286,7 @@ class TestReadLiveRemoteTimerProvenance:
 
         p1, p2 = _patched_dt()
         with p1, p2:
-            result = coord._read_live_remote_timer_provenance()
+            result = coord.fan_remote.running_timer()
 
         assert result is None
 
@@ -1332,7 +1300,7 @@ class TestReadLiveRemoteTimerProvenance:
 
         p1, p2 = _patched_dt()
         with p1, p2:
-            result = coord._read_live_remote_timer_provenance()
+            result = coord.fan_remote.running_timer()
 
         assert result is None
 
@@ -1456,8 +1424,8 @@ class TestRemoteReannounceAfterReconnect1198:
             asyncio.run(_dispatch_and_flush(coord, _make_fake_event(seen)))  # dropped: coalescing
             restored = _make_fake_state(_FRESH_TS, {"event_type": "low"})
             asyncio.run(_dispatch_and_flush(coord, _make_fake_event(restored, _unavailable_old_state())))
-        assert coord._last_fan_remote_event_ts == _FRESH_TS
-        assert coord._fan_remote_burst is None
+        assert coord.fan_remote._last_event_ts == _FRESH_TS
+        assert coord.fan_remote._burst is None
         ae.handle_fan_manual_override.assert_not_called()
 
     def test_every_event_type_records_its_timestamp(self):
@@ -1468,24 +1436,24 @@ class TestRemoteReannounceAfterReconnect1198:
             now_patch, parse_patch = _dt_patches()
             with now_patch, parse_patch:
                 asyncio.run(
-                    coord._async_fan_remote_changed(
+                    coord.fan_remote.async_remote_changed(
                         _make_fake_event(_make_fake_state(_FRESH_TS, {"event_type": event_type}))
                     )
                 )
-            assert coord._last_fan_remote_event_ts == _FRESH_TS, event_type
+            assert coord.fan_remote._last_event_ts == _FRESH_TS, event_type
 
     def test_restored_same_timestamp_after_reconnect_logs_and_is_ignored(self, caplog):
         """Layer 1: the reconnect re-announcement is logged at INFO, outcome first."""
         coord = _make_coordinator_stub(real_age=True)
-        coord._last_fan_remote_event_ts = _FRESH_TS
+        coord.fan_remote._last_event_ts = _FRESH_TS
         now_patch, parse_patch = _dt_patches()
         with now_patch, parse_patch, caplog.at_level("INFO"):
             asyncio.run(
-                coord._async_fan_remote_changed(
+                coord.fan_remote.async_remote_changed(
                     _make_fake_event(_make_fake_state(_FRESH_TS, {"event_type": "low"}), _unavailable_old_state())
                 )
             )
-        assert coord._fan_remote_burst is None
+        assert coord.fan_remote._burst is None
         assert any(
             r.levelname == "INFO"
             and r.getMessage().startswith("Fan remote event ignored: re-announced after reconnect")
@@ -1505,7 +1473,7 @@ class TestRemoteReannounceAfterReconnect1198:
                     _make_fake_event(_make_fake_state(_STALE_TS, {"event_type": "low"}), _unavailable_old_state()),
                 )
             )
-        assert coord._fan_remote_burst is None
+        assert coord.fan_remote._burst is None
         ae.handle_fan_manual_override.assert_not_called()
         assert any(
             r.levelname == "INFO" and r.getMessage().startswith("Fan remote event ignored: stale event time")
@@ -1518,15 +1486,17 @@ class TestRemoteReannounceAfterReconnect1198:
         now_patch, parse_patch = _dt_patches()
         with now_patch, parse_patch:
             asyncio.run(
-                coord._async_fan_remote_changed(_make_fake_event(_make_fake_state(_FRESH_TS, {"event_type": "low"})))
+                coord.fan_remote.async_remote_changed(
+                    _make_fake_event(_make_fake_state(_FRESH_TS, {"event_type": "low"}))
+                )
             )
-            assert coord._fan_remote_burst is not None
+            assert coord.fan_remote._burst is not None
             asyncio.run(
-                coord._async_fan_remote_changed(
+                coord.fan_remote.async_remote_changed(
                     _make_fake_event(_make_fake_state(_STALE_TS, {"event_type": "off"}), _unavailable_old_state())
                 )
             )
-        assert coord._fan_remote_burst is not None, "a stale off must not cancel a real press"
+        assert coord.fan_remote._burst is not None, "a stale off must not cancel a real press"
 
     def test_fresh_press_just_inside_the_age_bound_is_processed(self):
         """Layer 2 positive control: a press a few seconds old (transport latency) still counts."""
@@ -1552,7 +1522,7 @@ class TestRemoteReannounceAfterReconnect1198:
                 _dispatch_and_flush(coord, _make_fake_event(_make_fake_state(_FRESH_TS, {"event_type": "timer_2h"})))
             )
             ae.handle_fan_manual_override.assert_not_called()  # deferred, not applied at flush
-            asyncio.run(coord._confirm_fan_remote_override(coord._fan_remote_confirm_burst))
+            asyncio.run(coord.fan_remote._async_confirm_press(coord.fan_remote._pending_press))
         ae.handle_fan_manual_override.assert_not_called()
         assert any(
             r.levelname == "WARNING" and r.getMessage().startswith("Fan remote press not confirmed by the fan")
@@ -1570,12 +1540,12 @@ class TestRemoteReannounceAfterReconnect1198:
                 _dispatch_and_flush(coord, _make_fake_event(_make_fake_state(_FRESH_TS, {"event_type": "timer_2h"})))
             )
             ae.handle_fan_manual_override.assert_not_called()
-            coord._get_fan_physical_state = MagicMock(return_value=True)  # the fan came on
-            asyncio.run(coord._confirm_fan_remote_override(coord._fan_remote_confirm_burst))
+            coord.fan.physical_state = MagicMock(return_value=True)  # the fan came on
+            asyncio.run(coord.fan_remote._async_confirm_press(coord.fan_remote._pending_press))
         ae.handle_fan_manual_override.assert_called_once()
 
     def test_command_only_install_keeps_current_behaviour(self):
-        """Layer 3: no state feedback (`_get_fan_physical_state()` is None) cannot be checked, so the
+        """Layer 3: no state feedback (`fan.physical_state()` is None) cannot be checked, so the
         press is applied at flush exactly as before."""
         coord = _make_coordinator_stub(real_age=True, physical_on=None)
         ae = coord.automation_engine
@@ -1595,23 +1565,21 @@ class TestRemoteReannounceAfterReconnect1198:
                 _dispatch_and_flush(coord, _make_fake_event(_make_fake_state(_FRESH_TS, {"event_type": "timer_2h"})))
             )
             cancelled = MagicMock()
-            coord._fan_remote_confirm_cancel = cancelled
+            coord.fan_remote._pending_cancel = cancelled
             asyncio.run(
-                coord._async_fan_remote_changed(
+                coord.fan_remote.async_remote_changed(
                     _make_fake_event(_make_fake_state("2026-07-12T19:59:59.500", {"event_type": "off"}))
                 )
             )
         cancelled.assert_called_once()
-        assert coord._fan_remote_confirm_burst is None
+        assert coord.fan_remote._pending_press is None
 
 
 def _bind_fan_listener(coord: MagicMock) -> None:
     """Bind the REAL fan-entity listener onto the remote stub (Issue #1198 event-driven confirmation)."""
-    mod = importlib.import_module("custom_components.climate_advisor.coordinator")
-    coord._fan_state_feedback_enabled = MagicMock(return_value=True)
+    coord.fan.state_feedback = MagicMock(return_value=True)
     coord.automation_engine.fan_command_context_matches = MagicMock(return_value=False)
     coord.automation_engine._fan_command_pending = False
-    coord._async_fan_entity_changed = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
 
 
 def _fan_event(old: str, new: str) -> MagicMock:
@@ -1637,10 +1605,10 @@ class TestEventDrivenFanConfirmation1198:
             asyncio.run(
                 _dispatch_and_flush(coord, _make_fake_event(_make_fake_state(_FRESH_TS, {"event_type": "timer_2h"})))
             )
-            coord._fan_remote_confirm_cancel = cancel
+            coord.fan_remote._pending_cancel = cancel
             ae.handle_fan_manual_override.assert_not_called()
-            coord._get_fan_physical_state = MagicMock(return_value=True)  # the detector reports on, 14 s later
-            asyncio.run(coord._async_fan_entity_changed(_fan_event("off", "on")))
+            coord.fan.physical_state = MagicMock(return_value=True)  # the detector reports on, 14 s later
+            asyncio.run(coord.fan.async_entity_changed(_fan_event("off", "on")))
         ae.handle_fan_manual_override.assert_called_once_with(
             fan_before="?",
             fan_after="on",
@@ -1650,9 +1618,9 @@ class TestEventDrivenFanConfirmation1198:
             is_remote_event=True,
         )
         cancel.assert_called_once()
-        assert coord._fan_remote_confirm_burst is None
+        assert coord.fan_remote._pending_press is None
         # the give-up deadline firing afterwards finds nothing pending and records nothing more
-        asyncio.run(coord._confirm_fan_remote_override(None))
+        asyncio.run(coord.fan_remote._async_confirm_press(None))
         assert ae.handle_fan_manual_override.call_count == 1
 
     def test_command_entity_echo_before_the_detector_reports_records_nothing(self):
@@ -1664,14 +1632,14 @@ class TestEventDrivenFanConfirmation1198:
             asyncio.run(
                 _dispatch_and_flush(coord, _make_fake_event(_make_fake_state(_FRESH_TS, {"event_type": "timer_2h"})))
             )
-            asyncio.run(coord._async_fan_entity_changed(_fan_event("off", "on")))  # echo; detector still off
+            asyncio.run(coord.fan.async_entity_changed(_fan_event("off", "on")))  # echo; detector still off
         ae.handle_fan_manual_override.assert_not_called()
-        assert coord._fan_remote_confirm_burst is not None, "still awaiting the detector"
+        assert coord.fan_remote._pending_press is not None, "still awaiting the detector"
 
     def test_without_a_pending_press_the_listener_behaves_as_before(self):
         coord = _make_coordinator_stub(real_age=True, physical_on=True)
         _bind_fan_listener(coord)
-        asyncio.run(coord._async_fan_entity_changed(_fan_event("off", "on")))
+        asyncio.run(coord.fan.async_entity_changed(_fan_event("off", "on")))
         coord.automation_engine.handle_fan_manual_override.assert_called_once()
 
 
@@ -1682,9 +1650,11 @@ class TestEchoBeforeFlushDualEntity1198:
 
     def _open_burst_and_echo(self, coord):
         asyncio.run(
-            coord._async_fan_remote_changed(_make_fake_event(_make_fake_state(_FRESH_TS, {"event_type": "timer_2h"})))
+            coord.fan_remote.async_remote_changed(
+                _make_fake_event(_make_fake_state(_FRESH_TS, {"event_type": "timer_2h"}))
+            )
         )
-        asyncio.run(coord._async_fan_entity_changed(_fan_event("off", "on")))  # echo; detector still off
+        asyncio.run(coord.fan.async_entity_changed(_fan_event("off", "on")))  # echo; detector still off
 
     def test_echo_before_flush_then_detector_on_gives_exactly_one_override_with_the_token(self):
         coord = _make_coordinator_stub(real_age=True, physical_on=False)
@@ -1694,10 +1664,10 @@ class TestEchoBeforeFlushDualEntity1198:
         with now_patch, parse_patch:
             self._open_burst_and_echo(coord)
             ae.handle_fan_manual_override.assert_not_called()  # the echo recorded nothing
-            asyncio.run(coord._flush_fan_remote_burst())
+            asyncio.run(coord.fan_remote._async_flush_burst())
             ae.handle_fan_manual_override.assert_not_called()  # deferred, detector off
-            coord._get_fan_physical_state = MagicMock(return_value=True)  # detector reports, 13 s later
-            asyncio.run(coord._async_fan_entity_changed(_fan_event("off", "on")))
+            coord.fan.physical_state = MagicMock(return_value=True)  # detector reports, 13 s later
+            asyncio.run(coord.fan.async_entity_changed(_fan_event("off", "on")))
         ae.handle_fan_manual_override.assert_called_once_with(
             fan_before="?",
             fan_after="on",
@@ -1714,8 +1684,8 @@ class TestEchoBeforeFlushDualEntity1198:
         now_patch, parse_patch = _dt_patches()
         with now_patch, parse_patch, caplog.at_level("INFO"):
             self._open_burst_and_echo(coord)
-            asyncio.run(coord._flush_fan_remote_burst())
-            asyncio.run(coord._confirm_fan_remote_override(coord._fan_remote_confirm_burst))
+            asyncio.run(coord.fan_remote._async_flush_burst())
+            asyncio.run(coord.fan_remote._async_confirm_press(coord.fan_remote._pending_press))
         ae.handle_fan_manual_override.assert_not_called()
         warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
         assert any("no override, grace or HVAC suppression recorded" in m for m in warnings), warnings
@@ -1729,7 +1699,7 @@ class TestEchoBeforeFlushDualEntity1198:
             asyncio.run(
                 _dispatch_and_flush(coord, _make_fake_event(_make_fake_state(_FRESH_TS, {"event_type": "timer_2h"})))
             )
-            asyncio.run(coord._confirm_fan_remote_override(coord._fan_remote_confirm_burst))
+            asyncio.run(coord.fan_remote._async_confirm_press(coord.fan_remote._pending_press))
         warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
         assert warnings and all("no override, grace or HVAC suppression recorded" not in m for m in warnings), warnings
         assert any("already active from another source" in m for m in warnings)

@@ -1628,7 +1628,7 @@ would be an artificial relationship invented for this fix alone. The codebase
 already has the right precedent for this exact problem shape:
 `fan_status.py::resolve_untracked_fan_status()`, a stateless helper extracted
 specifically to stop the same kind of cross-file duplication between
-`_compute_fan_status()`/`_compute_whf_status()`/`_compute_hvac_fan_status()`.
+`fan.status()`/`fan.whf_status()`/`fan.hvac_status()`.
 Follow that pattern exactly for the indoor-temp-read fix (PR10, below).
 
 ## Future: Zone Influence (deferred, not in scope for implementation)

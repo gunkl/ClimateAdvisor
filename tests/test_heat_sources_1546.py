@@ -1678,10 +1678,10 @@ def test_the_observe_only_notice_reads_the_split_cooling_by_hand(monkeypatch):
 def test_the_overlap_clock_runs_with_the_split_cooling_beside_the_whole_house_fan():
     coord, hass, scheduler, _ = _coordinator(selection="main", main="off")
     coord.config["fan_mode"] = "whole_house_fan"
-    coord._get_fan_physical_state = lambda: True
+    coord.fan.physical_state = lambda: True
     hass.states.async_set(SECOND, "cool", {"hvac_modes": SPLIT_MODES, "hvac_action": "cooling"})
     with scheduler.installed():
-        assert coord._whf_rule2_overlap_for_s() is not None
+        assert coord.whf_safety._overlap_for_s() is not None
 
 
 def test_the_promise_reading_takes_the_zone_action_for_p2_and_the_leads_mode_for_the_rest():

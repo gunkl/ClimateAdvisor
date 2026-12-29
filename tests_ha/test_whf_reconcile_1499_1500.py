@@ -110,7 +110,7 @@ async def test_command_only_blower_is_not_read_as_the_whole_house_fan(
     rows = [n for n, _ in events if n in _FALSE_FAN_ROWS]
     assert not rows, f"an Activity row for a whole-house fan run that never happened: {rows}"
     assert len(house.notifications) == notes_before, "a 'fan running with the house closed up' alert went out"
-    assert str(house.coordinator._compute_whf_status()).startswith("inactive"), "the fan card says the fan runs"
+    assert str(house.coordinator.fan.whf_status()).startswith("inactive"), "the fan card says the fan runs"
 
 
 async def _unowned_fan_found_running(house, *, automation_on: bool) -> tuple[list, int]:

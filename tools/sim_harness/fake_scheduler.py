@@ -431,9 +431,13 @@ class FakeScheduler:
                 ),
                 side_effect=_fake_async_track_time_change,
             ),
-            patch(
-                "custom_components.climate_advisor.coordinator.async_track_time_interval",
-                side_effect=_fake_async_track_time_interval,
+            _patch_each(
+                (
+                    "custom_components.climate_advisor.coordinator.async_track_time_interval",
+                    # Issue #1144: the whole-house fan's 15-second safety check
+                    "custom_components.climate_advisor.whf_safety_live.async_track_time_interval",
+                ),
+                _fake_async_track_time_interval,
             ),
             patch(
                 "custom_components.climate_advisor.coordinator.async_track_point_in_time",
@@ -445,7 +449,7 @@ class FakeScheduler:
             ),
             # Issue #2004: the comfort periods' own listener. Issue #891: the sensors that list high-cost periods.
             # Issue #1546: both thermostats of a zone that has two.
-            # Issue #1545: the fireplace signal and its room sensor.
+            # Issue #1545: the fireplace signal and its room sensor. Issues #37 / #486: the fan and its wall remote.
             _patch_each(
                 (
                     "custom_components.climate_advisor.comfort_period_runtime.async_track_state_change_event",
@@ -455,6 +459,8 @@ class FakeScheduler:
                     "custom_components.climate_advisor.cycle_recording_live.async_track_state_change_event",
                     "custom_components.climate_advisor.heat_sources_live.async_track_state_change_event",
                     "custom_components.climate_advisor.fireplace_live.async_track_state_change_event",
+                    "custom_components.climate_advisor.fan_live.async_track_state_change_event",
+                    "custom_components.climate_advisor.fan_remote_live.async_track_state_change_event",
                 ),
                 _fake_async_track_state_change_event,
             ),
@@ -472,6 +478,9 @@ class FakeScheduler:
                 (
                     "custom_components.climate_advisor.coordinator.callback",
                     "custom_components.climate_advisor.cycle_recording_live.callback",
+                    "custom_components.climate_advisor.fan_live.callback",
+                    "custom_components.climate_advisor.fan_remote_live.callback",
+                    "custom_components.climate_advisor.whf_safety_live.callback",
                 ),
                 lambda fn: fn,
             ),

@@ -20,7 +20,7 @@ reality in agreement.
   ``await self._activate_fan(...)`` (a real yield point) under
   ``_decision_lock``, then apply the pre-await decision. A manual override
   arriving during that await (via the NOT lock-protected
-  ``handle_fan_manual_override()``/``_async_fan_entity_changed()``) is
+  ``handle_fan_manual_override()``/``fan.async_entity_changed()``) is
   recorded correctly by override/grace, but the resumed decision then
   silently overwrote it. Fixed via
   ``_apply_nat_vent_fsm_state_after_activation()``, which checks

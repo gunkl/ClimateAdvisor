@@ -31,7 +31,6 @@ if "homeassistant" not in sys.modules:
 
     _install_ha_stubs()
 
-import types as _types  # noqa: E402  (used by fan_physically_running tests)
 from datetime import UTC
 
 from custom_components.climate_advisor.const import (  # noqa: E402
@@ -133,7 +132,7 @@ class TestChartHvacActionConsistency:
         """Build a coordinator stub with a thermostat returning given attributes.
 
         `ca_fan_status`, when given (Issue #982), sets up `automation_engine` and stubs
-        `_compute_fan_status()` to return it — models CA's own fan-only ventilation session
+        `fan.status()` to return it — models CA's own fan-only ventilation session
         already explaining a `hvac_action=fan` reading. Omitted (default None) leaves
         `automation_engine` unset, exactly as the pre-#982 fixture did, so existing tests are
         unaffected.
@@ -157,7 +156,7 @@ class TestChartHvacActionConsistency:
 
         if ca_fan_status is not None:
             coord.automation_engine = MagicMock()
-            coord._compute_fan_status = MagicMock(return_value=ca_fan_status)
+            coord.fan.status = MagicMock(return_value=ca_fan_status)
 
         return coord
 
@@ -640,7 +639,7 @@ class TestSingleChokePointBandConsolidation:
 
 
 class TestFanPhysicallyRunning:
-    """Truth-table tests for _fan_physically_running().
+    """Truth-table tests for fan.physically_running().
 
     Locks the armed-vs-running distinction the Vent bar depends on:
     - Physically spinning: "active", "running (manual override)", "running (untracked)"
@@ -649,33 +648,31 @@ class TestFanPhysicallyRunning:
     """
 
     def _make_coord_with_fan_status(self, fan_status: str):
-        """Build a minimal coordinator stub with _compute_fan_status stubbed."""
+        """Build a minimal coordinator stub with fan.status stubbed."""
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
-        # Stub _compute_fan_status to return the given value
-        coord._compute_fan_status = lambda: fan_status
-        # Bind _fan_physically_running as a real method
-        coord._fan_physically_running = _types.MethodType(ClimateAdvisorCoordinator._fan_physically_running, coord)
+        # Stub fan.status to return the given value
+        coord.fan.status = lambda: fan_status
         return coord
 
     # --- returns True for spinning states ---
 
     def test_active_returns_true(self):
-        """fan_status='active' → _fan_physically_running() is True."""
+        """fan_status='active' → fan.physically_running() is True."""
         coord = self._make_coord_with_fan_status("active")
-        assert coord._fan_physically_running() is True, "'active' must return True — CA commanded the fan on"
+        assert coord.fan.physically_running() is True, "'active' must return True — CA commanded the fan on"
 
     def test_running_manual_override_returns_true(self):
         """fan_status='running (manual override)' → True."""
         coord = self._make_coord_with_fan_status("running (manual override)")
-        assert coord._fan_physically_running() is True, (
+        assert coord.fan.physically_running() is True, (
             "'running (manual override)' must return True — fan is physically spinning"
         )
 
     def test_running_untracked_returns_true(self):
         """fan_status='running (untracked)' → True (Issue #91 state)."""
         coord = self._make_coord_with_fan_status("running (untracked)")
-        assert coord._fan_physically_running() is True, (
+        assert coord.fan.physically_running() is True, (
             "'running (untracked)' must return True — thermostat reports fan on, CA's flag is False"
         )
 
@@ -690,7 +687,7 @@ class TestFanPhysicallyRunning:
         ``fan`` bool bug would be reproduced.
         """
         coord = self._make_coord_with_fan_status("nat-vent (session active, fan idle)")
-        assert coord._fan_physically_running() is False, (
+        assert coord.fan.physically_running() is False, (
             "'nat-vent (session active, fan idle)' must return False — "
             "session armed but blower is not on; confusing this with spinning is the bug #331 fixes"
         )
@@ -698,21 +695,21 @@ class TestFanPhysicallyRunning:
     def test_inactive_returns_false(self):
         """fan_status='inactive' → False."""
         coord = self._make_coord_with_fan_status("inactive")
-        assert coord._fan_physically_running() is False, "'inactive' must return False"
+        assert coord.fan.physically_running() is False, "'inactive' must return False"
 
     def test_disabled_returns_false(self):
         """fan_status='disabled' → False (fan control feature is off)."""
         coord = self._make_coord_with_fan_status("disabled")
-        assert coord._fan_physically_running() is False, "'disabled' must return False"
+        assert coord.fan.physically_running() is False, "'disabled' must return False"
 
     def test_off_manual_override_returns_false(self):
         """fan_status='off (manual override)' → False.
 
         Override flag is set but fan is physically off (user turned it off before
-        grace period expired).  _fan_physically_running() must return False.
+        grace period expired).  fan.physically_running() must return False.
         """
         coord = self._make_coord_with_fan_status("off (manual override)")
-        assert coord._fan_physically_running() is False, (
+        assert coord.fan.physically_running() is False, (
             "'off (manual override)' must return False — override active but fan is not spinning"
         )
 

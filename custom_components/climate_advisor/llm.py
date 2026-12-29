@@ -760,7 +760,7 @@ def _feature_states(
         out["outdoor_air_blocked_by"] = [
             _entity_text(texts, reason_path, _WINDOW_REASON_OF_BLOCK.get(str(b), str(b))) for b in blocks
         ]
-    held = _read(coordinator, "nat_vent_fan_held")
+    held = _read(getattr(coordinator, "fan", None), "nat_vent_held_by")
     if isinstance(held, str) and held:
         out["fan_held"] = i18n.render_en(i18n.Msg(f"dashboard.status.fan_held_{held}", name="The whole-house fan"))
     if (whf := _whf_recommended(coordinator, texts)) is not None:

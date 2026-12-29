@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import importlib
-import types
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -26,7 +25,7 @@ def _coord(*, coalescing=True, fan_active=False, nat_vent=False, last_cmd=None):
     ae._natural_vent_active = nat_vent
     ae._fan_toggle_command_time = last_cmd
     coord.automation_engine = ae
-    coord._occupant = types.MethodType(mod.ClimateAdvisorCoordinator._occupant_fan_on_at_from_ground_truth, coord)
+    coord._occupant = coord.whf_safety._occupant_fan_on_at
     return coord
 
 
@@ -71,13 +70,13 @@ def test_leaving_observe_only_asks_the_enforcer_to_check_at_once():
     coord.automation_engine = MagicMock()
     coord._async_save_state = MagicMock()
     coord._spawn = MagicMock(side_effect=lambda coro: coro.close() if asyncio.iscoroutine(coro) else None)
-    coord._request_whf_safety_check = MagicMock()
+    coord.whf_safety.request_check = MagicMock()
 
     coord.set_automation_enabled(True)
-    coord._request_whf_safety_check.assert_called_once_with("automation_enabled")
-    coord._request_whf_safety_check.reset_mock()
+    coord.whf_safety.request_check.assert_called_once_with("automation_enabled")
+    coord.whf_safety.request_check.reset_mock()
     coord.set_automation_enabled(False)
-    coord._request_whf_safety_check.assert_not_called()
+    coord.whf_safety.request_check.assert_not_called()
 
 
 def test_leaving_observe_only_reconciles_the_door_window_pause():
@@ -90,7 +89,7 @@ def test_leaving_observe_only_reconciles_the_door_window_pause():
     coord.async_request_refresh = AsyncMock()
     spawned: list = []
     coord._spawn = MagicMock(side_effect=spawned.append)
-    coord._request_whf_safety_check = MagicMock()
+    coord.whf_safety.request_check = MagicMock()
 
     def _run_spawned() -> None:
         for coro in spawned:
@@ -121,7 +120,7 @@ def test_switched_off_again_before_the_reconcile_finished_reapplies_nothing():
     coord._async_save_state = MagicMock()
     spawned: list = []
     coord._spawn = MagicMock(side_effect=spawned.append)
-    coord._request_whf_safety_check = MagicMock()
+    coord.whf_safety.request_check = MagicMock()
 
     coord.set_automation_enabled(True)
     coord.set_automation_enabled(False)
@@ -138,7 +137,7 @@ def _hvac_coord(*, coalescing=True, mode="cool", changed=None, started=None, cmd
     mod = importlib.import_module("custom_components.climate_advisor.coordinator")
     coord = object.__new__(mod.ClimateAdvisorCoordinator)
     coord._startup_coalesce_active = coalescing
-    coord._whf_safety_started_at = started
+    coord.whf_safety._started_at = started
     coord.config = {"climate_entity": "climate.t"}
     state = MagicMock()
     state.state = mode
@@ -149,8 +148,7 @@ def _hvac_coord(*, coalescing=True, mode="cool", changed=None, started=None, cmd
     ae._last_commanded_hvac_time = cmd_times[0] if cmd_times else None
     ae._hvac_command_time = cmd_times[1] if len(cmd_times) > 1 else None
     coord.automation_engine = ae
-    coord._stamp = types.MethodType(mod.ClimateAdvisorCoordinator._occupant_hvac_on_at_from_ground_truth, coord)
-    coord._transition_after_startup = types.MethodType(mod.ClimateAdvisorCoordinator._transition_after_startup, coord)
+    coord._stamp = coord.whf_safety._occupant_hvac_on_at
     return coord
 
 
@@ -265,21 +263,21 @@ class TestSafetyTickBody:
         mod = importlib.import_module("custom_components.climate_advisor.coordinator")
         coord = object.__new__(mod.ClimateAdvisorCoordinator)
         coord.config = {"fan_mode": fan_mode}
-        coord._get_fan_physical_state = lambda: fan_on
-        coord._request_whf_safety_check = MagicMock()
-        coord._body = types.MethodType(mod.ClimateAdvisorCoordinator._whf_safety_tick_body, coord)
+        coord.fan.physical_state = lambda: fan_on
+        coord.whf_safety.request_check = MagicMock()
+        coord._body = coord.whf_safety._tick
         return coord
 
     def test_a_physically_running_whole_house_fan_asks_for_a_check(self):
         coord = self._coord(fan_mode="whole_house_fan", fan_on=True)
         coord._body()
-        coord._request_whf_safety_check.assert_called_once_with("tick")
+        coord.whf_safety.request_check.assert_called_once_with("tick")
 
     def test_no_check_when_the_fan_is_off_unknown_or_not_a_whole_house_install(self):
         for mode, on in (("whole_house_fan", False), ("whole_house_fan", None), ("hvac_fan", True), ("disabled", True)):
             coord = self._coord(fan_mode=mode, fan_on=on)
             coord._body()
-            coord._request_whf_safety_check.assert_not_called()
+            coord.whf_safety.request_check.assert_not_called()
 
 
 def _both_mode_scenario(*, window_open, events):
@@ -401,23 +399,22 @@ def test_issue_1169_a_whf_running_on_a_sealed_house_is_stopped_even_with_a_blowe
 def test_a_fan_that_reconnects_already_on_is_not_an_occupant_action():
     """The whole-house-fan entity wakes unavailable -> on: HA stamps a fresh last_changed, but nobody pressed it."""
     coord = _coord()
-    coord._whf_reconnect_changed_at = NOW - timedelta(seconds=20)  # the listener recorded the wake-up at the on-time
+    coord.whf_safety._reconnected_at = NOW - timedelta(seconds=20)  # the listener recorded the wake-up at the on-time
     assert _stamp(coord) is None
 
 
 def test_an_occupant_turn_on_after_the_reconnect_still_counts():
     coord = _coord()
-    coord._whf_reconnect_changed_at = NOW - timedelta(minutes=30)  # the wake-up was long before this on-time
+    coord.whf_safety._reconnected_at = NOW - timedelta(minutes=30)  # the wake-up was long before this on-time
     assert _stamp(coord) == NOW - timedelta(seconds=20)
 
 
 def test_the_fan_listener_records_an_availability_recovery():
-    """Real ``_async_fan_entity_changed``: unavailable/unknown -> on records the wake-up; off -> on does not."""
+    """Real ``fan.async_entity_changed``: unavailable/unknown -> on records the wake-up; off -> on does not."""
     import asyncio
 
     from tests.test_fan_cancel import _make_coordinator_stub, _make_fake_event, _make_fake_state
 
-    mod = importlib.import_module("custom_components.climate_advisor.coordinator")
     for old, new, expect_recorded in (
         ("unavailable", "on", True),
         ("unknown", "on", True),
@@ -426,11 +423,11 @@ def test_the_fan_listener_records_an_availability_recovery():
         ("unknown", "off", False),
     ):
         coord = _make_coordinator_stub()
-        coord._whf_reconnect_changed_at = None
-        coord._is_recent_fan_command = MagicMock(return_value=False)
-        coord._get_fan_physical_state = MagicMock(return_value=True)
+        coord.whf_safety._reconnected_at = None
+        coord.fan.is_recent_command = MagicMock(return_value=False)
+        coord.fan.physical_state = MagicMock(return_value=True)
         new_state = _make_fake_state(new)
         new_state.last_changed = NOW
-        method = types.MethodType(mod.ClimateAdvisorCoordinator._async_fan_entity_changed, coord)
+        method = coord.fan.async_entity_changed
         asyncio.run(method(_make_fake_event(_make_fake_state(old), new_state)))
-        assert (coord._whf_reconnect_changed_at == NOW) is expect_recorded, (old, new)
+        assert (coord.whf_safety._reconnected_at == NOW) is expect_recorded, (old, new)

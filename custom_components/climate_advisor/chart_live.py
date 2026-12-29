@@ -166,18 +166,6 @@ class ChartHost(ForecastHost):
 
     # ---- the fan ----
 
-    def fan_status(self) -> str:
-        status: str = self._c._compute_fan_status()
-        return status
-
-    def fan_on(self, status: str | None = None) -> bool:
-        """Whether a fan session or run is under way, the pauses of a ventilation session included."""
-        return self._c._fan_is_running(status)
-
-    def fan_turning(self, status: str | None = None) -> bool:
-        """Whether the fan really turns now."""
-        return self._c._fan_physically_running(status)
-
     def nat_vent_target_now(self) -> float | None:
         """The temperature the ventilation session cools to, None without one."""
         return self._c._nat_vent_target_now()
@@ -318,14 +306,14 @@ class ChartLive(ZonePart):
             return
         try:
             self.host.resolve_target_band()
-            _fan_status = self.host.fan_status() if self.host.engine else "disabled"
+            _fan_status = self.host.fan.status() if self.host.engine else "disabled"
             _lower, _upper = self.host.target_band_now()
             _LOGGER.debug("chart_log append: event=%s occupancy=%s", event, self.host.occupancy_mode)
             _indoor_occ = self.host.indoor_temp()
             _outdoor_occ = self.host.learning_outdoor_f()
             self.history.append(
                 hvac=self.hvac_action(_fan_status),
-                fan=self.host.fan_on(_fan_status),
+                fan=self.host.fan.is_running(_fan_status),
                 indoor=_indoor_occ,
                 outdoor=_outdoor_occ,
                 windows_open=self.host.any_sensor_open(),
@@ -335,7 +323,7 @@ class ChartLive(ZonePart):
                 setpoint=self.setpoint(),
                 comfort_target=self.comfort_target(),
                 event=event,
-                fan_running=self.host.fan_turning(_fan_status),
+                fan_running=self.host.fan.physically_running(_fan_status),
                 nat_vent_active=bool(self.host.engine._natural_vent_active if self.host.engine else False),
                 lower=_lower,
                 upper=_upper,
@@ -359,7 +347,7 @@ class ChartLive(ZonePart):
                 "chart_log append: event=%s hvac=%r fan=%s",
                 event,
                 new_action,
-                self.host.fan_on(),
+                self.host.fan.is_running(),
             )
             _band_lower_hac, _band_upper_hac = self.host.target_band_now()
             # Issue #1234: the always-primary reading (never the sleep-window swap) that live swing
@@ -368,7 +356,7 @@ class ChartLive(ZonePart):
             _indoor_hac = self.host.indoor_temp()
             self.history.append(
                 hvac=new_action,
-                fan=self.host.fan_on(),
+                fan=self.host.fan.is_running(),
                 indoor=_indoor_hac,
                 indoor_primary=_primary_hac if isinstance(_primary_hac, int | float) else None,
                 outdoor=None,
@@ -379,7 +367,7 @@ class ChartLive(ZonePart):
                 setpoint=self.setpoint(),
                 comfort_target=self.comfort_target(),
                 event=event,
-                fan_running=self.host.fan_turning(),
+                fan_running=self.host.fan.physically_running(),
                 nat_vent_active=bool(self.host.engine._natural_vent_active if self.host.engine else False),
                 lower=_band_lower_hac,
                 upper=_band_upper_hac,
@@ -412,14 +400,14 @@ class ChartLive(ZonePart):
             _pred_indoor_val, _pred_indoor_source = self.host.predicted_indoor_for(_now_dt)
             # Issue #982: compute once, reuse below — same "compute once" pattern as the
             # classification_change site (Issue #510 0.4), avoids 3 separate
-            # _compute_fan_status() calls (and duplicate WARNING logs) for the same instant.
-            _fan_status_poll = self.host.fan_status() if self.host.engine else "disabled"
+            # fan.status() calls (and duplicate WARNING logs) for the same instant.
+            _fan_status_poll = self.host.fan.status() if self.host.engine else "disabled"
             _chart_hvac_poll = self.hvac_action(_fan_status_poll)
             _setpoint_f = self.setpoint()
             _LOGGER.debug(
                 "chart_log append: event=30min_poll hvac=%r fan=%s",
                 _chart_hvac_poll,
-                self.host.fan_on(_fan_status_poll),
+                self.host.fan.is_running(_fan_status_poll),
             )
             if self._poll_waits_for_startup(indoor_temp):
                 # Issue #1329: right after a restart the thermostat may not have reported yet (no indoor reading, no
@@ -430,7 +418,7 @@ class ChartLive(ZonePart):
                 _band_lower_poll, _band_upper_poll = self.host.target_band_now()
                 self.history.append(
                     hvac=_chart_hvac_poll,
-                    fan=self.host.fan_on(_fan_status_poll),
+                    fan=self.host.fan.is_running(_fan_status_poll),
                     indoor=indoor_temp,
                     outdoor=outdoor_temp,
                     windows_open=self.host.any_sensor_open(),
@@ -441,7 +429,7 @@ class ChartLive(ZonePart):
                     pred_indoor=_pred_indoor_val,
                     setpoint=_setpoint_f,
                     comfort_target=self.comfort_target(),
-                    fan_running=self.host.fan_turning(_fan_status_poll),
+                    fan_running=self.host.fan.physically_running(_fan_status_poll),
                     nat_vent_active=bool(self.host.engine._natural_vent_active if self.host.engine else False),
                     lower=_band_lower_poll,
                     upper=_band_upper_poll,
@@ -469,18 +457,18 @@ class ChartLive(ZonePart):
         """A row when the day becomes another type (``classification_change``). Never raises."""
         with contextlib.suppress(Exception):
             # Issue #510 0.4: compute once, reuse below — avoids duplicate
-            # _compute_fan_status() calls (and duplicate WARNING logs) for the same instant.
-            _fan_status_cc = self.host.fan_status() if self.host.engine else "disabled"
+            # fan.status() calls (and duplicate WARNING logs) for the same instant.
+            _fan_status_cc = self.host.fan.status() if self.host.engine else "disabled"
             _chart_hvac_cc = self.hvac_action(_fan_status_cc)
             _LOGGER.debug(
                 "chart_log append: event=classification_change hvac=%r fan=%s",
                 _chart_hvac_cc,
-                self.host.fan_on(_fan_status_cc) if self.host.engine else False,
+                self.host.fan.is_running(_fan_status_cc) if self.host.engine else False,
             )
             _band_lower_cc, _band_upper_cc = self.host.target_band_now()
             self.history.append(
                 hvac=_chart_hvac_cc,
-                fan=self.host.fan_on(_fan_status_cc) if self.host.engine else False,
+                fan=self.host.fan.is_running(_fan_status_cc) if self.host.engine else False,
                 indoor=indoor,
                 outdoor=outdoor,
                 windows_open=self.host.any_sensor_open(),
@@ -488,7 +476,7 @@ class ChartLive(ZonePart):
                 setpoint=self.setpoint(),
                 comfort_target=self.comfort_target(),
                 event="classification_change",
-                fan_running=self.host.fan_turning(_fan_status_cc) if self.host.engine else False,
+                fan_running=self.host.fan.physically_running(_fan_status_cc) if self.host.engine else False,
                 nat_vent_active=bool(self.host.engine._natural_vent_active if self.host.engine else False),
                 lower=_band_lower_cc,
                 upper=_band_upper_cc,
@@ -511,12 +499,12 @@ class ChartLive(ZonePart):
             _LOGGER.debug(
                 "chart_log append: event=override hvac=%r fan=%s",
                 _chart_hvac_ov,
-                self.host.fan_on(),
+                self.host.fan.is_running(),
             )
             _band_lower_ov, _band_upper_ov = self.host.target_band_now()
             self.history.append(
                 hvac=_chart_hvac_ov,
-                fan=self.host.fan_on(),
+                fan=self.host.fan.is_running(),
                 indoor=_indoor,
                 outdoor=_outdoor_val,
                 windows_open=self.host.any_sensor_open(),
@@ -526,7 +514,7 @@ class ChartLive(ZonePart):
                 setpoint=self.setpoint(),
                 comfort_target=self.comfort_target(),
                 event="override",
-                fan_running=self.host.fan_turning(),
+                fan_running=self.host.fan.physically_running(),
                 nat_vent_active=bool(self.host.engine._natural_vent_active if self.host.engine else False),
                 lower=_band_lower_ov,
                 upper=_band_upper_ov,

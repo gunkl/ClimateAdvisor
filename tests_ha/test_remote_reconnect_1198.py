@@ -132,7 +132,7 @@ async def test_layer2_old_timestamp_never_seen_before_is_rejected(make_house, ca
         ca_config={"fan_remote_entity": REMOTE, "fan_min_runtime_per_hour": 0},
         **_COLD,
     )
-    assert house.coordinator._last_fan_remote_event_ts is None, "precondition: nothing seeded"
+    assert house.coordinator.fan_remote._last_event_ts is None, "precondition: nothing seeded"
     caplog.clear()
     with caplog.at_level("INFO"):
         await _reconnect(house, _STALE_TS)

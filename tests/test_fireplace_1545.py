@@ -460,7 +460,7 @@ def test_the_blower_spreads_the_fires_heat_with_hysteresis(fires):
     f.room(40, 71.2)  # 3.2 F: on
     assert f.fan_modes() == ["on"] and f.coord.fireplace._session.blower_on
     assert f.engine._fireplace_circulating is True
-    assert f.coord._compute_hvac_fan_status() == "running (fireplace)"
+    assert f.coord.fan.hvac_status() == "running (fireplace)"
     assert f.events("fireplace_circulation_started")[0]["gap_f"] == pytest.approx(3.2)
     f.room(45, 68.8)  # 0.8 F but inside the 10-minute dwell
     assert f.fan_modes() == ["on"]

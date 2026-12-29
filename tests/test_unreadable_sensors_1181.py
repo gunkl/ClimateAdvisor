@@ -321,7 +321,7 @@ def _health_coordinator(states: dict[str, str | None], *, sensors: list[str], la
     hass.async_create_task = MagicMock(side_effect=lambda coro: coro.close())
     coord.hass = hass
     coord.automation_engine = MagicMock(_fan_active=False, _fan_override_active=False)
-    coord._get_fan_physical_state = lambda: False
+    coord.fan.physical_state = lambda: False
     sent: list[tuple[str, str, str]] = []
     coord._notify_in_background = lambda title, message, kind: sent.append(
         (i18n.render_en(title), i18n.render_en(message), kind)
@@ -445,7 +445,7 @@ class TestThermostatDarkWhileTheFanRuns:
 
     def _coordinator(self, *, fan_running: bool):
         coord, sent = _health_coordinator({"weather.home": "sunny", "fan.whf": "on"}, sensors=[])
-        coord._get_fan_physical_state = lambda: fan_running
+        coord.fan.physical_state = lambda: fan_running
         return coord, sent
 
     def test_says_the_fan_and_heating_cooling_cannot_be_checked(self):
@@ -457,7 +457,7 @@ class TestThermostatDarkWhileTheFanRuns:
 
     def test_believed_running_counts_even_when_the_fan_state_is_unreadable(self):
         coord, sent = self._coordinator(fan_running=False)
-        coord._get_fan_physical_state = lambda: None
+        coord.fan.physical_state = lambda: None
         coord.automation_engine._fan_override_active = True
         coord.sensor_health.check_entities()
         assert "never on together" in sent[0][1]
@@ -484,7 +484,7 @@ def _reading_coordinator(states: dict[str, tuple[str, datetime | None] | None], 
     coord = object.__new__(cls)
     coord.config = {CONF_FAN_MODE: FAN_MODE_WHOLE_HOUSE, CONF_FAN_ENTITY: "fan.whf", "climate_entity": "climate.t"}
     coord._resolved_sensors = list(states)
-    coord._whf_safety_started_at = _NOW - timedelta(seconds=started_s_ago) if started_s_ago is not None else None
+    coord.whf_safety._started_at = _NOW - timedelta(seconds=started_s_ago) if started_s_ago is not None else None
 
     def _get(entity_id):
         if entity_id == "fan.whf":
@@ -506,20 +506,20 @@ def _reading_coordinator(states: dict[str, tuple[str, datetime | None] | None], 
 
     coord.hass = MagicMock()
     coord.hass.states.get = _get
-    coord._get_fan_physical_state = lambda: True
+    coord.fan.physical_state = lambda: True
     coord._get_indoor_temp = lambda: 72.0
     coord._current_classification = None
     coord._last_outdoor_temp = 80.0
     coord._automation_enabled = True
-    coord._occupant_fan_on_at_from_ground_truth = lambda *a, **k: None
-    coord._occupant_hvac_on_at_from_ground_truth = lambda *a, **k: None
+    coord.whf_safety._occupant_fan_on_at = lambda *a, **k: None
+    coord.whf_safety._occupant_hvac_on_at = lambda *a, **k: None
     return coord
 
 
 def _both_judges(coord) -> tuple[bool, bool | None]:
     """(enforcer says sealed, P9 reading says contacts_open)."""
     with patch.object(coordinator_module.dt_util, "utcnow", return_value=_NOW):
-        sealed = house_is_sealed(coord._build_whf_safety_snapshot().sensors)
+        sealed = house_is_sealed(coord.whf_safety.snapshot().sensors)
         contacts_open = coord.watch._reading_now(_NOW).contacts_open
     return sealed, contacts_open
 
@@ -576,7 +576,7 @@ def _precool_engine(coord) -> AutomationEngine:
     from tests.test_savings_ceiling_guard_1093 import _make_engine
 
     engine = _make_engine(savings=True, fan_mode=FAN_MODE_WHOLE_HOUSE, sensors=list(coord._resolved_sensors))
-    engine._whf_safety_snapshot_callback = coord._build_whf_safety_snapshot
+    engine._whf_safety_snapshot_callback = coord.whf_safety.snapshot
     engine._sensor_check_callback = coord._any_sensor_open
     return engine
 

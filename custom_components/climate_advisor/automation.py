@@ -3816,7 +3816,7 @@ class AutomationEngine:
         # fan-entity service call (see _command_whf_control_entity). When the resulting
         # state-changed Event's own event.context.id (or parent_id) matches this value,
         # that is an authoritative "this transition was CA-issued" signal — used by
-        # coordinator._async_fan_entity_changed() as an additional provenance check
+        # coordinator.fan.async_entity_changed() as an additional provenance check
         # alongside the existing _fan_command_pending/timing-heuristic guards. Real HA
         # context propagation through third-party fan/switch integrations (especially
         # one-way RF transmitter entities) is not guaranteed reliable, so this is treated
@@ -3826,7 +3826,7 @@ class AutomationEngine:
         self._recent_fan_command_context_ids: list[tuple[str, datetime]] = []
         # Issue #1109: the same recency set for CA's thermostat (climate.*) commands. Kept apart
         # from the fan set on purpose: the fan set GATES a decision (fan override suppression in
-        # coordinator._async_fan_entity_changed); the climate set is diagnostic only (D6).
+        # coordinator.fan.async_entity_changed); the climate set is diagnostic only (D6).
         self._recent_climate_command_context_ids: list[tuple[str, datetime]] = []
         # Issue #1232: bounded memory of CA's own setpoint writes (entity, attribute, value, time, Context id), so a
         # cloud thermostat echoing a write 30-120 s late is recognised by value/Context and not read as the occupant.
@@ -4799,7 +4799,7 @@ class AutomationEngine:
         meanwhile with the heat or AC running is still unpaused here. Without this the heat ran into the open window
         until the next 30-minute cycle. The reconcile is the existing debounce-aware one: it respects the
         occupant's own change (manual override / pending confirmation), nat-vent and WHF ownership, and the planned
-        window period. The whole-house-fan rules are re-checked separately (``_request_whf_safety_check``).
+        window period. The whole-house-fan rules are re-checked separately (``whf_safety.request_check``).
         """
         if self.dry_run:
             return  # switched off again before this ran
@@ -5313,7 +5313,7 @@ class AutomationEngine:
         time and restarts the grace period so the timer is always fresh).
 
         This is also the single entry point for QuietCool RF remote timer selections
-        (Issue #486, coordinator._async_fan_remote_changed) — a remote timer press is a
+        (Issue #486, coordinator.fan_remote.async_remote_changed) — a remote timer press is a
         manual fan override just like any other, it just supplies its own grace
         duration instead of using the configured default. Deliberately NOT a separate
         method: the two callers must share the same override/grace bookkeeping so a
@@ -5480,7 +5480,7 @@ class AutomationEngine:
         """Record a remote-reported speed CHANGE that does not constitute a manual override
         (Issue #519).
 
-        The coordinator's burst-classification logic (coordinator._flush_fan_remote_burst())
+        The coordinator's burst-classification logic (coordinator.fan_remote._async_flush_burst())
         routes a bare speed press here — instead of through handle_fan_manual_override() —
         specifically when the fan was ALREADY running before this interaction and no timer
         was also selected: the user adjusted speed only, which is a comfort preference, not
@@ -14117,10 +14117,10 @@ class AutomationEngine:
                                     ground-truth signal (Issue #423). Despite the name, this is
                                     NOT always the thermostat's own fan_mode/hvac_action —
                                     callers resolve it via
-                                    coordinator._derive_thermostat_fan_running_for_reconcile(),
+                                    coordinator.fan.running_for_reconcile(),
                                     which uses the thermostat's attributes for FAN_MODE_HVAC but
                                     the real configured WHF entity's physical state
-                                    (_get_fan_physical_state()) for FAN_MODE_WHOLE_HOUSE, since
+                                    (fan.physical_state()) for FAN_MODE_WHOLE_HOUSE, since
                                     those are physically separate devices. A prior version of
                                     every caller here always used the thermostat's attributes
                                     regardless of archetype, which could "adopt" a whole-house
@@ -20023,7 +20023,7 @@ class AutomationEngine:
         same shape: compute a ``to_state`` decision, then ``await
         self._activate_fan(...)`` — a real event-loop yield point — under
         ``_decision_lock``/``_decision_pass``, then apply that pre-await decision.
-        ``handle_fan_manual_override()``/``coordinator._async_fan_entity_changed()``
+        ``handle_fan_manual_override()``/``coordinator.fan.async_entity_changed()``
         are NOT lock-protected and can run to completion during that await window,
         setting ``_fan_override_active``/starting grace. When that happens,
         ``_activate_fan()``'s own override guard rejects the real fan command and
@@ -23121,7 +23121,7 @@ class AutomationEngine:
         callback ``_reconcile_fan_physical_drift()`` already uses
         (``_get_fan_physical_state_callback`` — returns True/False when feedback is available,
         None in command-only mode). The post-grace fan reconcile
-        (``_on_post_grace_fan_check`` -> ``reconcile_fan_on_startup``) owns the "still running"
+        (``fan.on_grace_ended`` -> ``reconcile_fan_on_startup``) owns the "still running"
         case; releasing here too would race it.
 
         Guard (Issue #530): also no-op if ``_natural_vent_active`` is still True. Physical
@@ -23626,7 +23626,7 @@ class AutomationEngine:
 
         HA attaches the originating service call's ``Context`` to the resulting
         state-changed ``Event``. Recording our own context here lets
-        ``coordinator._async_fan_entity_changed()`` check ``event.context`` against
+        ``coordinator.fan.async_entity_changed()`` check ``event.context`` against
         recently-issued CA command contexts as an additional CA-attribution signal,
         alongside the existing ``_fan_command_pending``/timing-heuristic guards.
 
@@ -24019,7 +24019,7 @@ class AutomationEngine:
     def fan_command_context_matches(self, event_context_id: str | None, event_context_parent_id: str | None) -> bool:
         """Return True if either id matches a CA fan command issued in the last 30s (Issue #561).
 
-        Checked by ``coordinator._async_fan_entity_changed()`` in place of the old
+        Checked by ``coordinator.fan.async_entity_changed()`` in place of the old
         single-id equality check. Fan kind only: a thermostat command's context never counts.
         """
         return self.command_context_matches("fan", event_context_id, event_context_parent_id)
@@ -24967,24 +24967,24 @@ class AutomationEngine:
 
         Closes the gap that let the reported incident persist for 3.5+ hours: nothing
         previously compared `_fan_active`'s belief against the real configured fan entity's
-        physical state and corrected it — `_compute_fan_status()`/`_compute_whf_status()`
+        physical state and corrected it — `fan.status()`/`fan.whf_status()`
         already do this comparison, but only to render "active (unconfirmed)" in the UI.
 
         Applies to FAN_MODE_WHOLE_HOUSE/FAN_MODE_BOTH with fan_state_feedback enabled (ground
         truth from `_get_fan_physical_state_callback`) and, as of Issue #988, FAN_MODE_HVAC
         (ground truth from the thermostat's own `fan_mode`/`hvac_action` attributes — the same
-        live read `_compute_hvac_fan_status()`'s stale-flag warning already uses, just now also
+        live read `fan.hvac_status()`'s stale-flag warning already uses, just now also
         driving a real correction instead of only a log line). `FAN_MODE_BOTH` deliberately
         keeps its existing WHF-only ground truth unchanged here — it has two independent
         physical fan mechanisms sharing one `_fan_active` flag, a pre-existing, separately
-        tracked limitation (see `_derive_thermostat_fan_running_for_reconcile()`'s docstring);
+        tracked limitation (see `fan.running_for_reconcile()`'s docstring);
         resolving that is out of scope for this fix. Command-only mode for WHF
         (`_get_fan_physical_state_callback()` returns None) still has no ground truth to
         compare against and remains a no-op.
 
         Guards against two false-positive sources:
         - Recent CA command echo/lag: skip if a fan command was issued in the last 30s
-          (`_is_recent_fan_command_callback`, the same guard `_async_fan_entity_changed()`
+          (`_is_recent_fan_command_callback`, the same guard `fan.async_entity_changed()`
           already uses for this exact purpose).
         - Single-tick transient: requires the drift to persist across 2 consecutive backstop
           ticks (5 min apart) before correcting, so a momentary sensor flap doesn't trigger a
@@ -25020,8 +25020,8 @@ class AutomationEngine:
         _applicable_archetype = fan_mode in (FAN_MODE_WHOLE_HOUSE, FAN_MODE_HVAC, FAN_MODE_BOTH)
         if self._fan_active and _applicable_archetype and not recent_fan_command:
             if fan_mode == FAN_MODE_HVAC:
-                # Same live read _compute_hvac_fan_status()'s _thermostat_fan_on() closure and
-                # _derive_thermostat_fan_running_for_reconcile() already use — reuse, not a
+                # Same live read fan.hvac_status()'s _thermostat_fan_on() closure and
+                # fan.running_for_reconcile() already use — reuse, not a
                 # fourth copy of this attribute read.
                 _drift_entity = self.hvac_fan_session_thermostat()  # Issue #1546: the blower the session runs
                 _cs_drift = self.hass.states.get(_drift_entity)
@@ -25181,7 +25181,7 @@ class AutomationEngine:
                 #
                 # Issue #482: this off-command must set the same _fan_command_pending/
                 # _fan_command_time bookkeeping every other command site sets, so
-                # _async_fan_entity_changed() (coordinator.py) can suppress the resulting
+                # fan.async_entity_changed() (coordinator.py) can suppress the resulting
                 # state-change event as CA-initiated instead of misclassifying it as manual
                 # (which would start a spurious grace period). The bookkeeping is stamped
                 # HERE, synchronously, before the task is scheduled — not inside the task body

@@ -29,6 +29,7 @@ import pytest
 
 from custom_components.climate_advisor.automation import FanCommandResult
 from custom_components.climate_advisor.const import FAN_MIN_TOGGLE_INTERVAL_S, FAN_MODE_WHOLE_HOUSE
+from custom_components.climate_advisor.fan_live import FanLive  # noqa: E402
 from tests.test_fan_control import _make_coordinator_for_fan_status
 from tests.test_stale_fan_marker_1205 import _AUTOMATION, _MODES, _Clock, _Home
 
@@ -96,7 +97,7 @@ def _run_fan_then_defer_stop(home: _Home) -> None:
 def _suffix(home: _Home) -> str:
     """The real card suffix the coordinator appends for this engine's record."""
     with patch.object(_cmod.dt_util, "now", side_effect=lambda: home.clock.now):
-        return _cmod.ClimateAdvisorCoordinator._whf_rate_limit_suffix(None, home.engine)
+        return FanLive._rate_limit_note(None, home.engine)
 
 
 # ---------------------------------------------------------------------------
@@ -297,15 +298,15 @@ def test_whf_card_has_no_pending_suffix_after_an_abandoned_activation(clock, aba
 
 
 def test_whf_compute_status_has_no_pending_suffix_after_an_abandoned_stop(clock):
-    """Same, through the real ``_compute_whf_status`` of a coordinator wrapped around the real engine."""
+    """Same, through the real ``fan.whf_status`` of a coordinator wrapped around the real engine."""
     home = _Home(FAN_MODE_WHOLE_HOUSE, clock)
     _run_fan_then_defer_stop(home)
     coord = _make_coordinator_for_fan_status(fan_mode=FAN_MODE_WHOLE_HOUSE, physical_state=None)
     coord.automation_engine = home.engine
     with patch.object(_cmod.dt_util, "now", side_effect=lambda: home.clock.now):
-        assert "off pending" in coord._compute_whf_status(), "precondition: the card shows the pending stop"
+        assert "off pending" in coord.fan.whf_status(), "precondition: the card shows the pending stop"
         home.occupant_turns_fan_off()  # the stop is abandoned
-        status = coord._compute_whf_status()
+        status = coord.fan.whf_status()
 
     assert "pending" not in status, f"stale pending suffix on the WHF status card: {status!r}"
 

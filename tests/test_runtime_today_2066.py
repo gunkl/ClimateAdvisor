@@ -49,8 +49,7 @@ def _zone(fan_mode=FAN_MODE_DISABLED, *, reported=True):
     )
     zone._control_climate_entity = lambda: "climate.house"
     zone.reported = None  # the fan's own state; None: it gives no feedback
-    zone._fan_physically_running = lambda: zone.whf
-    zone._get_fan_physical_state = lambda: zone.reported
+    zone.fan = SimpleNamespace(physically_running=lambda: zone.whf, physical_state=lambda: zone.reported)
     zone._thermostat_has_reported_runs = lambda: reported
     zone._fan_profile = lambda: None
     hass = SimpleNamespace(states=SimpleNamespace(get=lambda _e: zone.thermostat))

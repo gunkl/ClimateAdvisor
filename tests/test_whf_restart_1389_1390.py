@@ -74,9 +74,10 @@ def _coordinator(*, ha_starting: bool, readable_s_ago: float | None):
     coord = object.__new__(coordinator_module.ClimateAdvisorCoordinator)
     coord.config = {CONF_FAN_MODE: FAN_MODE_WHOLE_HOUSE, CONF_FAN_ENTITY: "fan.whf", "climate_entity": "climate.t"}
     coord._resolved_sensors = [GROUP]
-    coord._whf_safety_started_at = _NOW - timedelta(seconds=60)
-    coord._whf_ha_starting = ha_starting
-    coord._whf_sensors_readable_at = _NOW - timedelta(seconds=readable_s_ago) if readable_s_ago is not None else None
+    coord.whf_safety._started_at = _NOW - timedelta(seconds=60)
+    coord.whf_safety._ha_starting = ha_starting
+    readable_at = _NOW - timedelta(seconds=readable_s_ago) if readable_s_ago is not None else None
+    coord.whf_safety._sensors_readable_at = readable_at
     group = MagicMock()
     group.state, group.last_changed = "unavailable", _NOW - timedelta(seconds=67)
     coord.hass = MagicMock()
@@ -97,7 +98,7 @@ def _coordinator(*, ha_starting: bool, readable_s_ago: float | None):
 def test_the_coordinator_reading_follows_home_assistants_start(ha_starting, readable_s_ago, sealed):
     coord = _coordinator(ha_starting=ha_starting, readable_s_ago=readable_s_ago)
     with patch.object(coordinator_module.dt_util, "utcnow", return_value=_NOW):
-        readings, stale = coord._whf_sensor_readings()
+        readings, stale = coord.whf_safety.sensor_readings()
     assert house_is_sealed(readings) is sealed
     # The "door/window sensor unavailable" notice follows the same reading (no e-mail while HA is starting).
     assert (stale == [GROUP]) is sealed
@@ -105,12 +106,12 @@ def test_the_coordinator_reading_follows_home_assistants_start(ha_starting, read
 
 def test_home_assistant_starting_arms_the_recheck_for_a_still_dark_sensor():
     coord = _coordinator(ha_starting=True, readable_s_ago=None)
-    coord._arm_whf_unknown_sensor_check = MagicMock()
+    coord.whf_safety.arm_unreadable_sensor_check = MagicMock()
     with patch.object(coordinator_module.dt_util, "utcnow", return_value=_NOW):
-        coord._on_whf_ha_started()
-    assert coord._whf_ha_starting is False
-    assert coord._whf_sensors_readable_at == _NOW
-    coord._arm_whf_unknown_sensor_check.assert_called_once()
+        coord.whf_safety._on_ha_started()
+    assert coord.whf_safety._ha_starting is False
+    assert coord.whf_safety._sensors_readable_at == _NOW
+    coord.whf_safety.arm_unreadable_sensor_check.assert_called_once()
 
 
 # ---------------------------------------------------------------------------
@@ -128,7 +129,7 @@ def _whf_coordinator():
         "comfort_cool": 75,
     }
     co, fh, sch, ev = build_headless_coordinator(config=cfg, climate_state="off", skip_startup_coalesce=True)
-    co._read_live_remote_timer_provenance = lambda: None
+    co.fan_remote.running_timer = lambda: None
     co._resolved_sensors = [GROUP]
     fh.states.set(GROUP, FakeState(state="on", attributes={}))
     fh.states.set("fan.whf", FakeState(state="on", attributes={}))

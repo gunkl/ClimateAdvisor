@@ -29,7 +29,7 @@ ALLOWED_SITES: dict[tuple[str, str], str] = {
         "THE choke point: shut-down latch, observe-only gate, fresh Context recorded per command kind, "
         "and the single place the command journal hook is added (Step 3 / I8)."
     ),
-    ("coordinator.py", "_async_command_fan_entity"): (
+    ("fan_live.py", "_async_command_entity"): (
         "Second command path, deliberately allow-listed (Step 3 finding M3, verdict on Issue #1129). It honors "
         "the shut-down latch and the automation-enabled gate itself (Issue #589), reports to the promise journal "
         "itself, and sends NO Context. That is safe only because every caller sits behind the command-only "
@@ -53,7 +53,7 @@ ALLOWED_SITES: dict[tuple[str, str], str] = {
 # What each allowed site is expected to contain (keeps the allow-list from silently growing).
 EXPECTED_CALLS_PER_SITE = {
     ("automation.py", "_call_service_with_context"): 2,  # blocking and non-blocking branch
-    ("coordinator.py", "_async_command_fan_entity"): 1,
+    ("fan_live.py", "_async_command_entity"): 1,
     ("fireplace_live.py", "_turn_off"): 1,  # off only (HA-BOUNDARY-EXCEPTIONS §6)
     ("week_schedule.py", "async_read_week"): 1,  # read only (HA-BOUNDARY-EXCEPTIONS §7)
 }

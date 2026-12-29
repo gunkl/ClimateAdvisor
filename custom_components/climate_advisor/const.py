@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.1.12"
+VERSION = "1.1.13"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -546,7 +546,7 @@ REMOTE_EVENT_MAX_AGE_SECONDS: float = 30.0
 
 # Issue #1198: give-up deadline for a remote press whose fan (with state feedback) still reads
 # off at the burst flush. The press is applied the moment the fan reports on (event-driven, see
-# coordinator._async_fan_entity_changed); only if it never does within this window is it dropped.
+# coordinator.fan.async_entity_changed); only if it never does within this window is it dropped.
 # The configured fan_state_entity is a power detector that lags the RF press: measured on the
 # owner's house on 2026-10-25, 10-31 and 11-01 as 14.8 s, 13.1 s, 13.5 s and 8.4 s (max 14.8 s),
 # so 45 s is roughly three times the worst case seen.

@@ -756,7 +756,7 @@ def _manual_fan_on_with_no_timer(home: _Home) -> None:
 
 
 def _post_grace_reconcile_runs_like_the_coordinator(home: _Home) -> None:
-    """The coordinator's post-grace fan check (``_async_post_grace_fan_reconcile``): the fan is still running."""
+    """The coordinator's post-grace fan check (``fan._async_reconcile_after_grace``): the fan is still running."""
     engine = home.engine
 
     def _callback() -> None:

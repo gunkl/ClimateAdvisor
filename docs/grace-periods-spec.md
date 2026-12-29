@@ -94,7 +94,7 @@ treat them as a navigation aid, not a contract; if a line doesn't match, search 
 
 ### Fan-Off Grace (Issue #359)
 
-**Trigger:** User physically turns the fan off (fan_mode attribute → auto, or fan entity → off) while `_fan_active = True` or `_fan_override_active = True`. Detected by `_async_thermostat_changed()` / `_async_fan_entity_changed()`; dispatches to `on_fan_turned_off()`.
+**Trigger:** User physically turns the fan off (fan_mode attribute → auto, or fan entity → off) while `_fan_active = True` or `_fan_override_active = True`. Detected by `_async_thermostat_changed()` / `fan.async_entity_changed()`; dispatches to `on_fan_turned_off()`.
 
 **Duration:** `DEFAULT_FAN_OFF_GRACE_SECONDS` (implementation-defined; tracked in `automation.py`).
 
@@ -197,7 +197,7 @@ asked for had ended (both fan modes).
 - **Status surfaces:** while the fan-off grace runs the Status card shows it (trigger label "WHF turned off"). Once a
   thermostat override replaces the grace, `_grace_status_detail()` appends " — fan held off until H:MM" (hold in the
   future, running trigger not `fan_off`) and, for the occupant's fan run, " — your fan run continues until H:MM"
-  (`_separate_fan_request_detail()`). The Next Automation nat-vent candidate scans from no earlier than
+  (`fan.occupant_requests_text()`). The Next Automation nat-vent candidate scans from no earlier than
   `ae._fan_off_hold_until`, so it never names a start inside the hold. The household-promise journal keeps the
   fan-off / fan-run episode open to its own deadline (`grace_cancelled` payload `continues`, a thermostat grace's
   `grace_expired` does not close a fan episode inside its deadline), so P4 keeps watching. Over the real event stream: `grace_cancelled` and `override_cleared` carry `continues` when the engine keeps the occupant's fan run (or the hold) past a thermostat override's end, and the journal then skips closing the fan episodes; a fan-side cancel or the run's own `fan_override_cleared` closes them.
@@ -237,7 +237,7 @@ Grace periods apply regardless of `fan_state_feedback` setting. When `fan_state_
   ON while grace is active, even without state feedback)
 - A fan-on grace period still prevents CA interference while the user controls the fan
 - The post-grace reconciliation callback fires normally; in command-only mode it resets
-  `_last_commanded_fan_state` to `None` and lets the next `_async_update_data()` cycle
+  `fan._last_commanded` to `None` and lets the next `_async_update_data()` cycle
   assert the desired state
 
 `fan_state_feedback=False` does NOT bypass grace logic — it only changes HOW CA determines
@@ -252,7 +252,7 @@ the fan's current state (command tracking vs. physical state read).
 2. User manually changes fan state — `handle_fan_manual_override()` calls `_start_grace_period("manual")` directly.
 3. User presses "Resume" on the dashboard — `resume_from_pause()` clears the pause and calls `_start_grace_period("manual")`. **Observe-only (Issue #1306, owner decision 2026-11-03 "clear pause, no grace"):** when `dry_run` is set and the restore came back `DRY_RUN` (or was not attempted), the pause is still cleared (the occupant said they no longer want it) but no grace starts, `_resumed_from_pause` is left as it was (the Status card does not say "resumed — door/window override"), no `grace_started` Activity row is written, the INFO log reads `[DRY RUN] Dashboard resume: door/window pause cleared, restore to ... not sent and no manual grace started`, and the API answers "Pause cleared. Automation is off (observe-only): no thermostat command was sent." Re-enabling automation then re-applies the plan (#1296), or re-pauses within ~30 s for a window still open (#1293 reconcile, Rule 3). With automation on nothing changes.
 4. A manual thermostat override is confirmed after the `CONF_OVERRIDE_CONFIRM_PERIOD` window — `_confirm_override()` calls `_start_grace_period("manual")`.
-5. **(Issue #486)** User selects a timer duration on the QuietCool RF wall remote — `coordinator._async_fan_remote_changed()` calls the SAME `handle_fan_manual_override()` as trigger #2, but with an optional `duration_override` (seconds) that makes the grace period last exactly as long as the remote's selected timer instead of the configured default. See [fan-remote-spec.md](fan-remote-spec.md) for the full firmware event contract and mapping.
+5. **(Issue #486)** User selects a timer duration on the QuietCool RF wall remote — `coordinator.fan_remote.async_remote_changed()` calls the SAME `handle_fan_manual_override()` as trigger #2, but with an optional `duration_override` (seconds) that makes the grace period last exactly as long as the remote's selected timer instead of the configured default. See [fan-remote-spec.md](fan-remote-spec.md) for the full firmware event contract and mapping.
 
 **Duration:** Configurable via `CONF_MANUAL_GRACE_PERIOD` (`manual_grace_seconds`). Default: `DEFAULT_MANUAL_GRACE_SECONDS = 1800` seconds (30 minutes). A configured value of 0 disables manual grace entirely (timer is not started, `_grace_active` remains `False`). **Exception:** an RF remote timer (trigger #5 above) overrides this with its own duration via `_start_grace_period(duration_override=...)`.
 
@@ -831,7 +831,7 @@ They differ in effect: the settle window (a selected timer ending on schedule) r
 briefly reporting `unavailable` at an arbitrary moment with no preceding grace at all — e.g.
 a transient network/API dropout between Home Assistant and the fan's own Wi-Fi module,
 confirmed live (Issue #787) via `aioesphomeapi.reconnect_logic`'s `EncryptionHelloAPIError`.
-`coordinator.py::_async_fan_entity_changed()` had no special case for `unavailable`: it
+`fan_live.py::fan.async_entity_changed()` had no special case for `unavailable`: it
 computed `is_on = new_state.state in {"on"}`, so `on->unavailable` dispatched as a manual
 cancel (`on_fan_turned_off()`, starting a fresh `"fan_off"`-triggered "unprotected" grace) and
 the recovery `unavailable->on` dispatched as a fresh manual override
@@ -839,7 +839,7 @@ the recovery `unavailable->on` dispatched as a fresh manual override
 grace periods from one non-event, and the fan was never actually off.
 
 **Fix:** when either side of a `fan_entity` state transition is `unavailable`,
-`_async_fan_entity_changed()` now cross-checks `_get_fan_physical_state()` (the same
+`fan.async_entity_changed()` now cross-checks `fan.physical_state()` (the same
 ground-truth `fan_state_entity` reader built for Issue #363's status-sensor fallback) before
 deciding what to dispatch. If ground truth is available and shows no real corresponding
 change, the transition is treated purely as a connectivity blip — no override, no cancel, no
@@ -856,12 +856,12 @@ entity involved. This fix resolves an *unanticipated* connectivity blip on the f
 entity itself, using a *different* signal (a separate ground-truth sensor) that may not even
 be configured on every install.
 
-**Location:** `coordinator.py` — `_async_fan_entity_changed()` (the `unavailable` branch),
-`_get_fan_physical_state()` (the ground-truth reader, pre-existing).
+**Location:** `fan_live.py` — `fan.async_entity_changed()` (the `unavailable` branch),
+`fan.physical_state()` (the ground-truth reader, pre-existing).
 
 **Safety-rule stamp (Issue #1178):** the WHF safety enforcer's ground-truth "when did the occupant turn the fan on"
-stamp (`_occupant_fan_on_at_from_ground_truth()`) must not count a fan entity that woke from unavailable/unknown
-already on. `_async_fan_entity_changed()` records that wake-up time (`_whf_reconnect_changed_at`, using the same
+stamp (`whf_safety._occupant_fan_on_at()`) must not count a fan entity that woke from unavailable/unknown
+already on. `fan.async_entity_changed()` records that wake-up time (`whf_safety._reconnected_at`, using the same
 `is_availability_recovery()` predicate the thermostat listener applies for Issue #1049) before any early return, and
 the stamp ignores an on-time within `WHF_OWN_COMMAND_ECHO_S` of it.
 
@@ -1209,7 +1209,7 @@ Echoes of CA's own writes, the 0.5 F hold tolerance, the in-flight guards (#1613
 
 Mechanism (one path for every detector, `coordinator._note_dropped_change()` / `_async_recheck_dropped_change()`): each detector separates what makes a change a candidate (a real change, not a reconnect, not CA's own echo: `_is_expected_confirmation` with the #1246 own-mode memory, `recognise_own_setpoint_echo`/`holds_own_setpoint` for setpoints, the #359 fan-off echo) from the in-flight guards (`_ca_command_in_flight()`: the three pending flags or the 3 s window; for setpoints and fan mode the 30 s windows). A candidate dropped only by the guards is remembered (the dropped keys: `"state"` for the mode, the setpoint attributes, `fan_mode`; drops merge, the first pre-drop value is kept) and `DROPPED_CHANGE_RECHECK_S` (4 s) later the SAME handler runs again (`_async_thermostat_changed(..., recheck=True)`) on a synthetic event: the live state with only the dropped keys that still show their dropped value set back to their pre-drop values. So the pause branch, Fix D (`_supersede_thermostat_override()`), the plain mode-override branch, the setpoint and the fan-mode detectors decide exactly as for a live event, with no copy of their bodies; a still-held guard drops it again and re-arms (at most `DROPPED_CHANGE_RECHECK_MAX_ATTEMPTS`, 35, about 140 s, then a WARNING). A key no longer showing its dropped value is left out: a later change, including the echo of a later CA write (consumed by the echo memory), was judged by the listener itself. The re-check repeats none of the real event's bookkeeping (promise reading, equipment/runtime/swing edges, stale-fan clear, observation samples). A newer drop replaces a pending re-check; shutdown cancels it.
 
-Never re-checked, because CA cannot tell its own command's side effect from the occupant: a mode change to `fan_only` (CA never writes that mode, the #1566 thermostat profile models fan-mode names and blower roles only, and the own-write memory only holds what CA wrote, so a thermostat that answers CA's blower command by switching to fan-only is indistinguishable from a person), and a setpoint or fan-mode change inside a CA fan-command window (`_ca_fan_command_in_flight()`: `_fan_command_pending` or a fan command under 30 s ago; a thermostat may restore its program setpoint after a fan command, the reason for the post-fan verify, and a fan-mode change there may be CA's own blower echo). Those keep the old behaviour. Accepted: a blower press inside the 120 s confirmation window is detected up to about 2 minutes late instead of never. Tests: real-HA `tests_ha/test_dropped_mode_change_1603.py` (Off override: hot/warm × `hvac_fan`/`whole_house_fan` × cool/heat; Heat still protected an hour later; own echo; a later CA echo before the re-check; the re-check waits out a second window) and `tests_ha/test_dropped_changes_1612_1613.py` (no override, pause, setpoint, blower press; CA's own mode and setpoint echoes; the fan_only and setpoint-revert side effects of CA's fan command, with and without an Off override).
+Never re-checked, because CA cannot tell its own command's side effect from the occupant: a mode change to `fan_only` (CA never writes that mode, the #1566 thermostat profile models fan-mode names and blower roles only, and the own-write memory only holds what CA wrote, so a thermostat that answers CA's blower command by switching to fan-only is indistinguishable from a person), and a setpoint or fan-mode change inside a CA fan-command window (`fan.command_in_flight()`: `_fan_command_pending` or a fan command under 30 s ago; a thermostat may restore its program setpoint after a fan command, the reason for the post-fan verify, and a fan-mode change there may be CA's own blower echo). Those keep the old behaviour. Accepted: a blower press inside the 120 s confirmation window is detected up to about 2 minutes late instead of never. Tests: real-HA `tests_ha/test_dropped_mode_change_1603.py` (Off override: hot/warm × `hvac_fan`/`whole_house_fan` × cool/heat; Heat still protected an hour later; own echo; a later CA echo before the re-check; the re-check waits out a second window) and `tests_ha/test_dropped_changes_1612_1613.py` (no override, pause, setpoint, blower press; CA's own mode and setpoint echoes; the fan_only and setpoint-revert side effects of CA's fan command, with and without an Off override).
 
 **This branch is distinct from the normal detection path.** The normal path in `_async_thermostat_changed()` checks `not _manual_override_active` before calling `handle_manual_override()`. This second-override branch explicitly checks `_manual_override_active = True AND new_mode ≠ _manual_override_mode`, which bypasses the normal gate.
 

@@ -35,6 +35,7 @@ def _frozen_now_value():
 
 from custom_components.climate_advisor.classifier import DayClassification  # noqa: E402
 from custom_components.climate_advisor.learning import DailyRecord  # noqa: E402
+from tests.helpers.fan_parts import attach_fan_parts  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -595,7 +596,7 @@ class TestRegularCycleCoalesceGating:
     _should_run_regular_cycle_window_cooling_check() gate the regular-cycle
     check_natural_vent_conditions()/check_window_cooling_opportunity() calls behind
     the startup-coalescing window — the same idiom #627 already established for
-    _should_run_untracked_fan_backstop().
+    fan.should_run_backstop().
 
     Before this fix, the regular _async_update_data() cycle's nat-vent check had no
     _startup_coalesce_active gate at all. Live incident 2026-08-17: an HA-restart-
@@ -610,6 +611,7 @@ class TestRegularCycleCoalesceGating:
     def _make_coord(self, *, startup_coalesce_active: bool, any_sensor_open: bool, today_record):
         mod = importlib.import_module("custom_components.climate_advisor.coordinator")
         coord = MagicMock()
+        attach_fan_parts(coord)
         coord._should_run_regular_cycle_nat_vent_check = types.MethodType(
             mod.ClimateAdvisorCoordinator._should_run_regular_cycle_nat_vent_check, coord
         )

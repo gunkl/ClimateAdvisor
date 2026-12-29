@@ -154,7 +154,7 @@ class TestBlowerIsNeverARun:
         """Mirror of #618: idle -> fan within the overrun window is the post-run blower, so the fan reconcile never
         force-writes HVAC off because of it (it used to be judged only on heating/cooling -> fan)."""
         coord = _make_thermostat_coord()
-        coord._derive_thermostat_fan_running_for_reconcile = MagicMock(return_value=True)
+        coord.fan.running_for_reconcile = MagicMock(return_value=True)
         coord._get_indoor_temp = MagicMock(return_value=67.0)
         _fire(coord, _t(0), ("heat", "idle"), ("heat", "heating"))
         _fire(coord, _t(8), ("heat", "heating"), ("heat", "idle"))
@@ -771,7 +771,7 @@ class TestFirstLeadInAfterInstall:
 class TestOverrunLinkIsShort:
     def test_ecobee_one_second_gap_is_linked(self):
         coord = _make_thermostat_coord()
-        coord._derive_thermostat_fan_running_for_reconcile = MagicMock(return_value=True)
+        coord.fan.running_for_reconcile = MagicMock(return_value=True)
         _fire(coord, _t(0), ("heat", "idle"), ("heat", "heating"))
         _fire(coord, _t(8), ("heat", "heating"), ("heat", "idle"))
         _fire(coord, _t(8 + 1 / 60), ("heat", "idle"), ("heat", "fan"))
@@ -782,7 +782,7 @@ class TestOverrunLinkIsShort:
     def test_a_fan_seven_minutes_after_the_stop_is_not_the_overrun(self):
         """A schedule fan 7 min after a stop is not the run's overrun (was linked with a 600 s window)."""
         coord = _make_thermostat_coord()
-        coord._derive_thermostat_fan_running_for_reconcile = MagicMock(return_value=True)
+        coord.fan.running_for_reconcile = MagicMock(return_value=True)
         with patch("custom_components.climate_advisor.coordinator.async_call_later"):
             _fire(coord, _t(0), ("heat", "idle"), ("heat", "heating"))
             _fire(coord, _t(8), ("heat", "heating"), ("heat", "idle"))
@@ -796,7 +796,7 @@ class TestLeadInBlowerIsNeverAdopted:
 
     def _lead_in(self, mode, *, run_follows: bool):
         coord = _make_thermostat_coord()
-        coord._derive_thermostat_fan_running_for_reconcile = MagicMock(return_value=True)
+        coord.fan.running_for_reconcile = MagicMock(return_value=True)
         act = _ACTION[mode]
         later = []
         with patch(

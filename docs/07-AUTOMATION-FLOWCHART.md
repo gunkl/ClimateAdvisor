@@ -696,11 +696,11 @@ Fan control: watching indoor=<entity> outdoor=<entity> thermostat=<entity> for t
 
 ### 14c. Fan-ON Eligibility Check (Issue #359)
 
-When the user turns the fan on manually, `_async_thermostat_changed()` / `_async_fan_entity_changed()` evaluates nat-vent eligibility before deciding whether to adopt the session or record a manual override.
+When the user turns the fan on manually, `_async_thermostat_changed()` / `fan.async_entity_changed()` evaluates nat-vent eligibility before deciding whether to adopt the session or record a manual override.
 
 ```mermaid
 flowchart TD
-    A[User turns fan on\nfan_mode -> on OR fan entity -> on] --> B{_fan_command_pending\nOR _is_recent_fan_command?}
+    A[User turns fan on\nfan_mode -> on OR fan entity -> on] --> B{_fan_command_pending\nOR fan.is_recent_command?}
     B -->|Yes| Z[CA-commanded echo\nIgnore — no override]
     B -->|No| C{Nat-vent eligible?\noutdoor < indoor\nAND gate passes\nAND sensors open}
     C -->|Yes| D[Adopt as nat-vent\n_fan_active = True\n_natural_vent_active = True\n_fan_override_active stays False\nEmit: fan_activated]

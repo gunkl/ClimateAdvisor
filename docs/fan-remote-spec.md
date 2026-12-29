@@ -18,11 +18,11 @@
 | What clears an RF-timer-driven override? | The same two paths that clear any manual fan override: (1) the fan physically turns off (detected via `fan_entity`/`fan_state_entity`, routed to `on_fan_turned_off()`), or (2) the grace timer naturally expires (`_on_grace_expired()`). There is no separate "remote timer expired" detection — CA relies on the fan's own physical state. | [§ Clearing](#clearing) |
 | What is out of scope for this feature? | Any code path that actually calls a speed-setting HA service (`fan.set_percentage` or similar) — this feature is detect-and-respect only, not detect-and-set. See [§ Scope](#scope) for the full boundary, including what changed from the original (pre-#519) scope. | [§ Scope](#scope) |
 | Does an RF timer press also suppress HVAC? | Yes, as of Issue #495 — for `FAN_MODE_WHOLE_HOUSE`/`BOTH`, `handle_fan_manual_override()` schedules `_suppress_hvac_for_whf()`, the same helper `_activate_fan()` uses. Previously ONLY CA-initiated activation suppressed HVAC; a manual/remote fan-on left the AC armed for the life of the override. As of Issue #519, an override-classified speed press schedules the same suppression; a comfort-only speed observation does not. | [§ HVAC Suppression on Manual/Remote Fan-On](#hvac-suppression-on-manualremote-fan-on-issue-495) |
-| Can a stale/repeated remote event trigger a false override? | It used to. The `event.*` entity flaps to `unavailable` at arbitrary times (not just restart) and re-announces its STALE last `event_type` with the SAME state (the entity's `state` field IS the event timestamp). Issue #495 added a dedup guard (`_last_fan_remote_event_ts`) that ignores a re-announced identical timestamp — confirmed live: without it, a phantom 2h override fired with zero user action when the entity restored a 6-hour-stale `timer_2h`. | [§ Stale-Event Dedup](#stale-event-dedup-issue-495) |
+| Can a stale/repeated remote event trigger a false override? | It used to. The `event.*` entity flaps to `unavailable` at arbitrary times (not just restart) and re-announces its STALE last `event_type` with the SAME state (the entity's `state` field IS the event timestamp). Issue #495 added a dedup guard (`fan_remote._last_event_ts`) that ignores a re-announced identical timestamp — confirmed live: without it, a phantom 2h override fired with zero user action when the entity restored a 6-hour-stale `timer_2h`. | [§ Stale-Event Dedup](#stale-event-dedup-issue-495) |
 | Can a device reconnect still cause a false override? | Not since Issue #1198. The #495 guard only knew timestamps it had acted on, so a reconnect re-announcing an hours-old press (after a restart that never recorded one) became a 3 h override with the heat held off while the fan never ran. Now every event's timestamp is remembered (seeded at start), timestamps older than 30 s are rejected, and an override needs the fan (when it has state feedback) to actually report on (applied the moment it does, given up after 45 s). | [§ Reconnect re-announcement hardening](#reconnect-re-announcement-hardening-issue-1198) |
 | Does the dashboard's remote-timer display stay accurate? | As of Issue #495, yes. Previously `handle_fan_manual_override()` unconditionally overwrote `_fan_remote_timer_hours` on every call — including plain non-remote re-stamps (e.g. the WHF fan entity re-reporting "on") — which nulled an active remote timer within seconds of a genuine press. Fixed by only overwriting when the caller is the remote itself (`is_remote_event=True`) or supplies a genuine value. `_fan_remote_speed` (Issue #519) uses the identical guarded-overwrite idiom. | [§ Timer Value Durability](#timer-value-durability-issue-495) |
 | How does CA find the ambient speed sensor without new config? | Auto-discovery via HA's entity/device registry, keyed off the already-configured `fan_remote_entity` — resolves its `device_id`, then scans sibling entities for a `sensor.*` matching an object-id hint. No new user-facing config field; a discovery miss (older firmware, or registry not yet populated at startup) degrades to "speed unknown," which IS the auto-detect + fallback mechanism. | [§ Ambient Speed Sensor Discovery](#ambient-speed-sensor-discovery-issue-519) |
-| Can CA's OWN fan command be misread as a remote press? | It used to. The QuietCool device transmits AND receives on the same RF channel, so a CA-issued command can be heard back by this same receive-side entity within ~1-2 seconds. Issue #567 added an echo guard (`_is_recent_fan_command()`, the same 30s-window primitive `_async_fan_entity_changed()` already used) at the top of `_async_fan_remote_changed()` — event-context matching isn't available here since CA never calls a service on this receive-only entity. | [§ CA's Own Command Echo Suppression](#cas-own-command-echo-suppression-issue-567) |
+| Can CA's OWN fan command be misread as a remote press? | It used to. The QuietCool device transmits AND receives on the same RF channel, so a CA-issued command can be heard back by this same receive-side entity within ~1-2 seconds. Issue #567 added an echo guard (`fan.is_recent_command()`, the same 30s-window primitive `fan.async_entity_changed()` already used) at the top of `fan_remote.async_remote_changed()` — event-context matching isn't available here since CA never calls a service on this receive-only entity. | [§ CA's Own Command Echo Suppression](#cas-own-command-echo-suppression-issue-567) |
 
 ---
 
@@ -31,14 +31,14 @@
 **Files:**
 - `custom_components/climate_advisor/fan_status.py` — `parse_remote_timer_event()`, the single source of truth for the event-token → hours mapping; `parse_remote_speed_event()` (Issue #519), the sibling for the speed-token family
 - `custom_components/climate_advisor/const.py` — `CONF_FAN_REMOTE_ENTITY`, `REMOTE_TIMER_EVENT_HOURS`; `REMOTE_SPEED_TOKENS`, `REMOTE_BURST_WINDOW_SECONDS`, `REMOTE_SPEED_SENSOR_OBJECT_ID_HINTS` (Issue #519); `REMOTE_EVENT_MAX_AGE_SECONDS`, `REMOTE_CONFIRM_SECONDS` (Issue #1198)
-- `custom_components/climate_advisor/coordinator.py` — subscription (`async_setup`) + `_async_fan_remote_changed()` dispatch handler; `_last_fan_remote_event_ts` (Issue #495 stale-event dedup); `_PendingFanRemoteBurst`, `_arm_fan_remote_burst()`/`_cancel_fan_remote_burst()`/`_flush_fan_remote_burst()` (Issue #519 burst combining + classification); `_fan_remote_event_age_seconds()`, `_defer_fan_remote_override()`/`_confirm_fan_remote_override()`/`_apply_fan_remote_override()` (Issue #1198 stale-timestamp rejection + fan-confirmation gate); `_resolve_fan_remote_speed_sensor()`/`_read_fan_remote_speed()` (Issue #519 ambient sensor discovery); `_is_recent_fan_command()` echo guard at ingestion (Issue #567)
+- `custom_components/climate_advisor/fan_remote_live.py` — subscription (`async_start`) + `fan_remote.async_remote_changed()` dispatch handler; `fan_remote._last_event_ts` (Issue #495 stale-event dedup); `PendingPress`, `fan_remote._arm_burst()`/`fan_remote.cancel_burst()`/`fan_remote._async_flush_burst()` (Issue #519 burst combining + classification); `fan_remote._event_age_seconds()`, `fan_remote._defer_press()`/`fan_remote._async_confirm_press()`/`fan_remote.apply_press()` (Issue #1198 stale-timestamp rejection + fan-confirmation gate); `fan_remote._speed_sensor()`/`fan_remote.speed()` (Issue #519 ambient sensor discovery); `fan.is_recent_command()` echo guard at ingestion (Issue #567)
 - `custom_components/climate_advisor/ai_skills_context.py` — `_render_fan_cancel()` branches on the `fan_cancel` event's `trigger` field so CA's own drift-reconciliation self-correction (`physical_drift_correction`) doesn't render as "user turned off" (Issue #567)
 - `custom_components/climate_advisor/automation.py` — `handle_fan_manual_override(duration_override=..., is_remote_event=..., remote_speed=...)`, `_start_grace_period(duration_override=...)`, the suppression WARNING at `_deactivate_fan()` and `fan_thermostat_check()`, `_suppress_hvac_for_whf()`/`_release_whf_and_reclassify()` (Issue #495 HVAC suppression + reclassify-on-exit); `handle_fan_speed_observed()` (Issue #519 comfort-only path)
 - `custom_components/climate_advisor/api.py` + `custom_components/climate_advisor/frontend/index.html` — `fan_remote_speed` status field + dashboard display (Issue #519)
 - `gunkl/quietcool-house-fan` `component.yaml` (separate repo) — the new `text_sensor.quietcool_speed` ambient entity (Issue #519)
 
 **Out of scope for this spec** (see [grace-periods-spec.md](grace-periods-spec.md) for the general grace-period mechanics this feature reuses):
-- Any code path that actually calls a speed-SETTING HA service (`fan.set_percentage` or similar) — Issue #519 is detect-and-respect only. `handle_fan_speed_observed()`, `_resolve_fan_remote_speed_sensor()`, and `_fan_remote_speed` are the seam a future CA-initiated speed-comfort feature would build on; `fan:`'s `on_speed_set` in the firmware already transmits the needed RF commands, so no firmware work would be needed for that future feature either.
+- Any code path that actually calls a speed-SETTING HA service (`fan.set_percentage` or similar) — Issue #519 is detect-and-respect only. `handle_fan_speed_observed()`, `fan_remote._speed_sensor()`, and `_fan_remote_speed` are the seam a future CA-initiated speed-comfort feature would build on; `fan:`'s `on_speed_set` in the firmware already transmits the needed RF commands, so no firmware work would be needed for that future feature either.
 - Explicit `on`/`off` event tokens for on/off DETECTION purposes — CA still relies on physical fan-entity state changes for that (see [§ Firmware Event Contract](#firmware-event-contract) for why); `on`/`off` remain relevant only as burst-combining context (see [§ Burst Combining](#burst-combining-issue-519)).
 - Any change to the general manual-override/grace state machine — this feature only adds an optional duration override / speed value to the existing mechanism.
 
@@ -95,7 +95,7 @@ entity**.
 edge-triggered, a bare power-on that doesn't also change the timer field may not emit any
 token CA needs to react to, and a power-off might arrive out of order relative to the
 physical fan entity's own state change. CA already has a robust, tested physical-state
-detection path (`fan_entity`/`fan_state_entity` + `_async_fan_entity_changed()`) for on/off —
+detection path (`fan_entity`/`fan_state_entity` + `fan.async_entity_changed()`) for on/off —
 duplicating that logic against a second, less deterministic signal would be exactly the kind
 of "sibling threshold drift" this codebase has been burned by before
 (#400/#402/#417/#456/#458). This reasoning is unaffected by Issue #519 — `on`/`off` still do
@@ -112,7 +112,7 @@ so it doesn't arm a grace period or suppress HVAC on top of whatever was already
 you select a speed while the fan was off, that IS taking manual control, exactly like pressing
 a timer — CA backs off the same way it always has for a manual fan-on.
 
-**Decision table** (implemented in `coordinator._flush_fan_remote_burst()`):
+**Decision table** (implemented in `coordinator.fan_remote._async_flush_burst()`):
 
 1. **Timer selected** (with or without speed) → always an **override**. An explicit timer
    press is always manual intent — unchanged from pre-#519 behavior.
@@ -127,7 +127,7 @@ a timer — CA backs off the same way it always has for a manual fan-on.
      suppression.
 
 **Correctness detail — why "was running" must be snapshotted at burst-OPEN time, not
-flush time:** an earlier draft of this design planned to re-read `_get_fan_physical_state()`
+flush time:** an earlier draft of this design planned to re-read `fan.physical_state()`
 at flush time, after any `on`-transition in the burst had already happened. Since the fan is
 typically already on by the time the burst flushes (that's often the whole point of the
 interaction), a flush-time read would answer "yes, already running" for nearly every case —
@@ -156,7 +156,7 @@ transmits the two fields as **separate packets moments apart**, not simultaneous
 apply two independent decisions for what the user experienced as one action — two grace
 periods, two HVAC-suppression schedules.
 
-`coordinator.py` accumulates speed/timer events into a `_PendingFanRemoteBurst` and flushes
+`fan_remote_live.py` accumulates speed/timer events into a `PendingPress` and flushes
 exactly once, `REMOTE_BURST_WINDOW_SECONDS` (default 1.5s) after the last related event:
 
 - Each new speed/timer event within the window re-arms the timer (extends, doesn't
@@ -189,7 +189,7 @@ Firmware exposes a second entity, `text_sensor.quietcool_speed` (domain `sensor`
 came pre-set to a speed, never pressed this session" cases the press-event stream alone can't
 cover, and as the seam a future CA-initiated speed-setting feature would read from.
 
-**No new user-facing config.** `coordinator._resolve_fan_remote_speed_sensor()` auto-discovers
+**No new user-facing config.** `coordinator.fan_remote._speed_sensor()` auto-discovers
 the sibling entity via HA's entity/device registry:
 
 1. Resolve `fan_remote_entity` (already configured) → `device_id` via
@@ -202,7 +202,7 @@ the sibling entity via HA's entity/device registry:
    populate asynchronously at startup, so a too-early miss must self-correct on a later call
    rather than permanently disabling the feature for the rest of the session.
 
-`_read_fan_remote_speed()` is then a live, stateless value read each call — mirrors the
+`fan_remote.speed()` is then a live, stateless value read each call — mirrors the
 existing `_get_thermostat_capabilities()` precedent (a fresh capability/value read every call,
 degrading to `None` on anything missing), NOT an accumulated "have we ever seen a speed event"
 persisted boolean. This live-read-degrades-to-`None` behavior IS the auto-detect + fallback
@@ -234,7 +234,7 @@ separate absolute predicate (`_user_fan_timer_holds()`) and a new engine method.
 was implemented. Instead:
 
 1. **A remote timer press is a manual fan override that supplies its own grace duration.**
-   `coordinator._async_fan_remote_changed()` parses the event and calls the SAME
+   `coordinator.fan_remote.async_remote_changed()` parses the event and calls the SAME
    `automation.handle_fan_manual_override()` the physical-fan-on detection path already
    calls — passing an optional `duration_override` (seconds) and `remote_timer_hours`
    (for observability only).
@@ -252,7 +252,7 @@ was implemented. Instead:
 
 ```
 Remote press (event.quietcool_remote fires, event_type=timer_8h)
-  → coordinator._async_fan_remote_changed()
+  → coordinator.fan_remote.async_remote_changed()
       → fan_status.parse_remote_timer_event("timer_8h") -> (True, 8.0)
       → automation_engine.handle_fan_manual_override(duration_override=28800, remote_timer_hours=8.0)
           → _fan_override_active = True
@@ -344,7 +344,7 @@ active RF timer does **not** survive an HA restart:
 - `restore_state()` explicitly resets `_fan_remote_timer_hours = None` and
   `_fan_remote_speed = None` in the same clean-slate block that resets
   `_fan_override_active`/`_fan_override_time`/`_grace_active`. The burst-buffer state
-  (`_fan_remote_burst`, Issue #519) is plain coordinator instance state, not persisted at all
+  (`fan_remote._burst`, Issue #519) is plain coordinator instance state, not persisted at all
   — it's cleared implicitly by process restart, with no explicit reset needed.
 - After a restart, `reconcile_fan_on_startup()` (unchanged) decides the fan's disposition
   from physical state, the same as it always has.
@@ -360,7 +360,7 @@ same as before.
 #491).** The above covers CA's *own* override/grace state resetting cleanly — but the
 QuietCool remote's underlying `event.*` entity can independently re-announce its last
 retained `event_type` (e.g. a stale `timer_2h`) while HA is still settling right after
-restart, as the ESPHome device reconnects. `_async_fan_remote_changed()` cannot tell that
+restart, as the ESPHome device reconnects. `fan_remote.async_remote_changed()` cannot tell that
 apart from a fresh button press by inspecting the event alone, so it now calls
 `_suppress_during_startup_coalescing()` before processing any timer token — the same
 5-minute window `_async_thermostat_changed()` already used (Issue #321), now shared. A
@@ -386,16 +386,16 @@ live: a `nat_vent_cycling_on` command at `T` was followed 1.742 seconds later by
 token on `event.quietcool_remote`, which the (unguarded) burst classifier treated as a fresh
 press and armed a 3-hour manual override with zero actual user involvement (Issue #567).
 
-**Fix:** `_async_fan_remote_changed()` now checks `_is_recent_fan_command(threshold_seconds=30.0)`
+**Fix:** `fan_remote.async_remote_changed()` now checks `fan.is_recent_command(threshold_seconds=30.0)`
 at ingestion, before any burst is opened — the same shared primitive
-`_async_fan_entity_changed()` already used for the physical fan-entity path since Fix #239. See
-`_is_recent_fan_command()`'s docstring in `coordinator.py` for the full list of guarded call
+`fan.async_entity_changed()` already used for the physical fan-entity path since Fix #239. See
+`fan.is_recent_command()`'s docstring in `fan_live.py` for the full list of guarded call
 sites; this project has shipped the "a new fan-state listener forgot this guard" defect twice
 (#417, #567), so any new listener should consult that list before assuming its own event source
 is exempt.
 
 **Why not `event.context` matching** (the *primary*, stronger signal
-`_async_fan_entity_changed()` uses)? Structurally unavailable here: `event.quietcool_remote` is
+`fan.async_entity_changed()` uses)? Structurally unavailable here: `event.quietcool_remote` is
 receive-only — CA never calls an HA service on it, so HA never attaches a CA-issued `Context` to
 its state-changed events. The time-window heuristic is the correct mechanism for this entity, not
 a fallback shortcut.
@@ -432,8 +432,8 @@ period with **zero user action** — CA's own fan control was spuriously suppres
 hours, and because the grace re-stamps on every flap, a sufficiently flaky entity could
 keep an override alive indefinitely.
 
-**Fix:** the coordinator tracks `_last_fan_remote_event_ts` — the `state` (timestamp) of
-the last event actually acted on. `_async_fan_remote_changed()` compares the incoming
+**Fix:** the coordinator tracks `fan_remote._last_event_ts` — the `state` (timestamp) of
+the last event actually acted on. `fan_remote.async_remote_changed()` compares the incoming
 `new_state.state` against it before doing anything else; an identical value is ignored
 (DEBUG-logged) as a re-announce, not a fresh press. This generalizes the Issue #491
 restart-only guard to every `unavailable`→restore flap, using the entity's own timestamp
@@ -445,12 +445,12 @@ restart is already covered by `_suppress_during_startup_coalescing()`.
 **Occupant effect (2026-11-01 01:01):** with the whole-house fan off all night, an ESPHome reconnect
 made the remote entity go `unavailable` for ~337 ms and come back with its hours-old last press.
 Climate Advisor recorded a 3 h manual fan override and held the heat off; the fan never ran.
-The #495 guard above did not catch it because `_last_fan_remote_event_ts` was memory-only,
+The #495 guard above did not catch it because `fan_remote._last_event_ts` was memory-only,
 `None` at start, and set only when a speed/timer event was *acted on* (the restart blip had been
 swallowed by startup coalescing, so nothing had ever been recorded). Original design gap, not a
 regression. Three independent layers now cover it:
 
-1. **Remember every timestamp.** `_last_fan_remote_event_ts` is seeded from the entity's current
+1. **Remember every timestamp.** `fan_remote._last_event_ts` is seeded from the entity's current
    state when the listener is registered and updated on EVERY event the listener sees —
    including ones dropped by startup coalescing or the echo guard, `off`, bare `on` and unknown
    tokens. An identical timestamp is then always a duplicate. When the previous state was
@@ -464,12 +464,12 @@ regression. Three independent layers now cover it:
    separates a real press from this check. An unparseable timestamp is not judged (processed as
    before).
 3. **Ground-truth gate at flush.** When a burst classifies as an override and the configured fan
-   *with state feedback* still reads off (`_get_fan_physical_state() is False`), the press is not
+   *with state feedback* still reads off (`fan.physical_state() is False`), the press is not
    recorded immediately. The flush runs only 1.5 s after the last packet, and a real fan's state
    entity (a power detector) lags the RF press by 8-15 s (measured on the owner's house: 14.8,
    13.1, 13.5 and 8.4 s), so the press is held and confirmation is **event-driven**:
-   `_async_fan_entity_changed()` applies the pending press the moment the fan's ground truth reads
-   on (same `_apply_fan_remote_override()` path, keeping the remote's timer token, so HVAC
+   `fan.async_entity_changed()` applies the pending press the moment the fan's ground truth reads
+   on (same `fan_remote.apply_press()` path, keeping the remote's timer token, so HVAC
    suppression follows the fan's real start). While the state entity still reads off, the command
    entity's echo of the same press records nothing, so there is never a second, token-less
    override. This also covers the echo arriving BEFORE the burst flushes (the transmitter echoes
@@ -477,11 +477,11 @@ regression. Three independent layers now cover it:
    is pending, a command-entity "on" whose state entity reads off is deferred to the remote press
    (INFO "Fan entity on deferred to the remote press"). The give-up WARNING states what is actually
    active: it claims "no override recorded" only when no fan override/grace is active. `REMOTE_CONFIRM_SECONDS` (45 s) is only the give-up deadline, handled by
-   `_confirm_fan_remote_override()`: still off then means no override, no grace, no HVAC
+   `fan_remote._async_confirm_press()`: still off then means no override, no grace, no HVAC
    suppression, WARNING "Fan remote press not confirmed by the fan". A newer press replaces a
    pending one; an `off` press or shutdown cancels it (the timer is zone-scoped and cancelled in
-   `_cancel_fan_remote_burst()`, per the teardown contract). Command-only installs (no state
-   feedback, `_get_fan_physical_state()` is `None`) cannot be checked and keep the previous
+   `fan_remote.cancel_burst()`, per the teardown contract). Command-only installs (no state
+   feedback, `fan.physical_state()` is `None`) cannot be checked and keep the previous
    behaviour. The comfort-only speed path needs no gate (the fan was already running).
 
 **Symmetry:** a real press during startup coalescing is still dropped (unchanged — the fan entity
@@ -518,7 +518,7 @@ value is only overwritten when the call is a genuine remote event (`is_remote_ev
 correctly clears the value), when a genuine non-`None` value is supplied, or when there was
 no prior active override (the very first press, where `None` is the correct initial value).
 A plain non-remote re-stamp of an already-active override now preserves whatever remote
-timer was already recorded. `_async_fan_remote_changed()` passes `is_remote_event=True` on
+timer was already recorded. `fan_remote.async_remote_changed()` passes `is_remote_event=True` on
 every dispatch; the pre-existing physical-fan-on and thermostat `fan_mode` callers do not.
 
 ---
@@ -530,7 +530,7 @@ via the same two paths as any other manual fan override:
 
 1. **Physical fan-off** — when the QuietCool's own hardware timer completes (or the user
    powers off at the remote/thermostat), the physical fan entity transitions to off. If
-   `fan_entity`/`fan_state_entity` is configured, `_async_fan_entity_changed()` detects
+   `fan_entity`/`fan_state_entity` is configured, `fan.async_entity_changed()` detects
    this and routes to `on_fan_turned_off()`, which clears the override.
    **Dependency:** without a configured fan entity for physical-state detection, this path
    does not fire — the override only clears via grace expiry (below).
@@ -567,9 +567,9 @@ Activity Record wording of that off. See
 - [`parse_remote_speed_event`](../custom_components/climate_advisor/fan_status.py) — speed-token recognition (pure, Issue #519)
 - [`REMOTE_TIMER_EVENT_HOURS`](../custom_components/climate_advisor/const.py) — the single-source mapping table
 - [`REMOTE_SPEED_TOKENS`](../custom_components/climate_advisor/const.py), [`REMOTE_BURST_WINDOW_SECONDS`](../custom_components/climate_advisor/const.py), [`REMOTE_SPEED_SENSOR_OBJECT_ID_HINTS`](../custom_components/climate_advisor/const.py) — Issue #519
-- [`_async_fan_remote_changed`](../custom_components/climate_advisor/coordinator.py) — event dispatch; `_last_fan_remote_event_ts` dedup guard (Issue #495); routes speed/timer into the burst accumulator (Issue #519)
-- [`_arm_fan_remote_burst`/`_cancel_fan_remote_burst`/`_flush_fan_remote_burst`](../custom_components/climate_advisor/coordinator.py) — burst combining + override-vs-comfort classification (Issue #519)
-- [`_resolve_fan_remote_speed_sensor`/`_read_fan_remote_speed`](../custom_components/climate_advisor/coordinator.py) — ambient sensor discovery via entity/device registry (Issue #519)
+- [`fan_remote.async_remote_changed`](../custom_components/climate_advisor/fan_remote_live.py) — event dispatch; `fan_remote._last_event_ts` dedup guard (Issue #495); routes speed/timer into the burst accumulator (Issue #519)
+- [`fan_remote._arm_burst`/`fan_remote.cancel_burst`/`fan_remote._async_flush_burst`](../custom_components/climate_advisor/fan_remote_live.py) — burst combining + override-vs-comfort classification (Issue #519)
+- [`fan_remote._speed_sensor`/`fan_remote.speed`](../custom_components/climate_advisor/fan_remote_live.py) — ambient sensor discovery via entity/device registry (Issue #519)
 - [`handle_fan_manual_override`](../custom_components/climate_advisor/automation.py) — shared entry point (RF + physical paths); `is_remote_event` (Issue #495); `remote_speed` (Issue #519)
 - [`handle_fan_speed_observed`](../custom_components/climate_advisor/automation.py) — comfort-only speed observation, does NOT arm override/grace/HVAC-suppression (Issue #519)
 - [`_suppress_hvac_for_whf`](../custom_components/climate_advisor/automation.py) — shared HVAC-off helper, CA-initiated AND manual/remote (Issue #495)

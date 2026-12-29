@@ -9,7 +9,7 @@ empty house -- and when whatever owned the thermostat lets go they get the right
 Every gate is driven the way it happens in a home, not by poking ``_remote_offset_gate()``:
   * the occupant dials the thermostat      -> ``coordinator._async_thermostat_changed`` (override / pending),
   * a window opens                         -> ``coordinator._async_door_window_changed`` + its debounce timer,
-  * the whole-house fan is pressed         -> ``coordinator._async_fan_entity_changed``,
+  * the whole-house fan is pressed         -> ``coordinator.fan.async_entity_changed``,
   * nat-vent starts by itself              -> the engine's door/window handler,
   * everyone leaves                        -> ``engine.handle_occupancy_away``.
 Each runs in BOTH fan configurations (``whole_house_fan``, ``hvac_fan``), heat and (where the gate is
@@ -195,7 +195,7 @@ class Night:
         self.fh.states.set(FAN, newstate)
         event = FakeEvent(event_type="state_changed", data={"entity_id": FAN, "old_state": old, "new_state": newstate})
         with self.sch.installed():
-            run_coro(self.co._async_fan_entity_changed(event))
+            run_coro(self.co.fan.async_entity_changed(event))
 
     # -- reading -----------------------------------------------------------------------------------------------
     @property

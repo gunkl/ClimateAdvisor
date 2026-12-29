@@ -137,7 +137,7 @@ def _make_thermostat_coord(*, hvac_on_since=None):
     coord._today_record = DailyRecord(date="2026-04-08", day_type="warm", trend_direction="stable")
     coord._async_save_state = AsyncMock()
     coord._is_recent_hvac_command = MagicMock(return_value=False)
-    coord._is_recent_fan_command = MagicMock(return_value=False)
+    coord.fan.is_recent_command = MagicMock(return_value=False)
     coord._emit_event = MagicMock()
     coord._hvac_on_since = hvac_on_since
     # Issue #912: new instance attrs read via getattr() by _runtime_today_for_mode()/
@@ -240,7 +240,7 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
     coord._resolve_monitored_sensors = MagicMock(return_value=[])
     coord._unsubscribe_door_window_listeners = MagicMock()
     coord._subscribe_door_window_listeners = MagicMock()
-    coord._fan_remote_speed_sensor_eid = None  # Issue #524: read by _compute_fan_remote_status_fields()
+    coord.fan_remote._speed_sensor_id = None  # Issue #524: read by fan_remote.status_fields()
 
     # Forecast — return None so the `if forecast:` block is skipped entirely,
     # which lets the method fall straight through to the data dict section.
@@ -309,9 +309,9 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
     coord._compute_automation_status = MagicMock(return_value="active")
     # Must track ca_fan_active (Issue #458): the state-contradiction suppression
     # check now derives "is CA's fan explaining this reading" from
-    # is_ca_fan_running(self._compute_fan_status()) rather than the ae._fan_active
+    # is_ca_fan_running(coordinator.fan.status()) rather than the ae._fan_active
     # flag directly, so this stub has to agree with the flag set on `ae` below.
-    coord._compute_fan_status = MagicMock(return_value="active" if ca_fan_active else "inactive")
+    coord.fan.status = MagicMock(return_value="active" if ca_fan_active else "inactive")
     coord._compute_contact_status = MagicMock(return_value="closed")
     coord._any_sensor_open = MagicMock(return_value=False)
     coord.briefing._full = ""
@@ -335,7 +335,7 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
     coord._pre_cool_trigger_cancel = None
     coord._pre_cool_status = None
     coord._event_log = []
-    coord._last_commanded_fan_state = None
+    coord.fan._last_commanded = None
     coord.data = None  # Required by watch.detect_incidents (called from _async_update_data)
     coord._async_update_data = types.MethodType(ClimateAdvisorCoordinator._async_update_data, coord)
     return coord
@@ -711,61 +711,55 @@ class TestChartLogOverrideEvent:
 
 
 class TestChartLogFanIsRunning:
-    """Verify _fan_is_running() and that chart_log writes use it, not ae._fan_active.
+    """Verify fan.is_running() and that chart_log writes use it, not ae._fan_active.
 
     Issue #113: fan=bool(ae._fan_active) missed 'running (untracked)' state, causing
     the fan indicator to be absent in the chart even when the fan was visibly running.
     """
 
     def _make_coord_with_fan_status(self, fan_status: str):
-        """Return a thermostat coord with _compute_fan_status mocked to fan_status."""
+        """Return a thermostat coord with fan.status mocked to fan_status."""
         coord = _make_thermostat_coord()
-        coord._compute_fan_status = MagicMock(return_value=fan_status)
+        coord.fan.status = MagicMock(return_value=fan_status)
         return coord
 
     def test_fan_is_running_true_for_active(self):
-        """_fan_is_running() returns True when fan_status='active'."""
-        ClimateAdvisorCoordinator = _get_coordinator_class()
+        """fan.is_running() returns True when fan_status='active'."""
+        _get_coordinator_class()
         coord = self._make_coord_with_fan_status("active")
-        coord._fan_is_running = types.MethodType(ClimateAdvisorCoordinator._fan_is_running, coord)
-        assert coord._fan_is_running() is True
+        assert coord.fan.is_running() is True
 
     def test_fan_is_running_true_for_untracked(self):
-        """_fan_is_running() returns True when fan_status='running (untracked)'."""
-        ClimateAdvisorCoordinator = _get_coordinator_class()
+        """fan.is_running() returns True when fan_status='running (untracked)'."""
+        _get_coordinator_class()
         coord = self._make_coord_with_fan_status("running (untracked)")
-        coord._fan_is_running = types.MethodType(ClimateAdvisorCoordinator._fan_is_running, coord)
-        assert coord._fan_is_running() is True
+        assert coord.fan.is_running() is True
 
     def test_fan_is_running_true_for_manual_override(self):
-        """_fan_is_running() returns True when fan_status='running (manual override)'."""
-        ClimateAdvisorCoordinator = _get_coordinator_class()
+        """fan.is_running() returns True when fan_status='running (manual override)'."""
+        _get_coordinator_class()
         coord = self._make_coord_with_fan_status("running (manual override)")
-        coord._fan_is_running = types.MethodType(ClimateAdvisorCoordinator._fan_is_running, coord)
-        assert coord._fan_is_running() is True
+        assert coord.fan.is_running() is True
 
     def test_fan_is_running_false_for_inactive(self):
-        """_fan_is_running() returns False when fan_status='inactive'."""
-        ClimateAdvisorCoordinator = _get_coordinator_class()
+        """fan.is_running() returns False when fan_status='inactive'."""
+        _get_coordinator_class()
         coord = self._make_coord_with_fan_status("inactive")
-        coord._fan_is_running = types.MethodType(ClimateAdvisorCoordinator._fan_is_running, coord)
-        assert coord._fan_is_running() is False
+        assert coord.fan.is_running() is False
 
     def test_fan_is_running_false_for_disabled(self):
-        """_fan_is_running() returns False when fan_status='disabled'."""
-        ClimateAdvisorCoordinator = _get_coordinator_class()
+        """fan.is_running() returns False when fan_status='disabled'."""
+        _get_coordinator_class()
         coord = self._make_coord_with_fan_status("disabled")
-        coord._fan_is_running = types.MethodType(ClimateAdvisorCoordinator._fan_is_running, coord)
-        assert coord._fan_is_running() is False
+        assert coord.fan.is_running() is False
 
     def test_chart_log_hvac_action_change_uses_fan_is_running(self):
         """hvac_action_change chart_log write passes fan=True when fan is untracked."""
-        ClimateAdvisorCoordinator = _get_coordinator_class()
+        _get_coordinator_class()
         coord = _make_thermostat_coord()
         # Simulate fan in "running (untracked)" state — ae._fan_active is False
         coord.automation_engine._fan_active = False
-        coord._compute_fan_status = MagicMock(return_value="running (untracked)")
-        coord._fan_is_running = types.MethodType(ClimateAdvisorCoordinator._fan_is_running, coord)
+        coord.fan.status = MagicMock(return_value="running (untracked)")
 
         # Trigger hvac_action_change: idle → heating crosses the chart_active_actions boundary
         old = _make_state("heat", hvac_action="idle")
@@ -783,11 +777,10 @@ class TestChartLogFanIsRunning:
 
     def test_chart_log_hvac_action_change_fan_false_when_inactive(self):
         """hvac_action_change chart_log write passes fan=False when fan is inactive."""
-        ClimateAdvisorCoordinator = _get_coordinator_class()
+        _get_coordinator_class()
         coord = _make_thermostat_coord()
         coord.automation_engine._fan_active = False
-        coord._compute_fan_status = MagicMock(return_value="inactive")
-        coord._fan_is_running = types.MethodType(ClimateAdvisorCoordinator._fan_is_running, coord)
+        coord.fan.status = MagicMock(return_value="inactive")
 
         old = _make_state("heat", hvac_action="idle")
         new = _make_state("heat", hvac_action="heating")
@@ -805,11 +798,11 @@ class TestUntrackedFanEvent:
 
     def test_untracked_fan_entry_dedup_and_exit(self):
         coord = _make_update_data_coord(hvac_mode="cool", hvac_action="fan", ca_fan_active=False)
-        coord._untracked_fan_active = False
+        coord.fan._untracked_noted = False
         # Drive the untracked state via the fan-status computation (mocked on this stub).
         # The entry/exit dedup logic under test is independent of how status is computed —
-        # _compute_fan_status itself is covered by TestFanPhysicallyRunning in test_coordinator_chart.
-        coord._compute_fan_status = MagicMock(return_value="running (untracked)")
+        # fan.status itself is covered by TestFanPhysicallyRunning in test_coordinator_chart.
+        coord.fan.status = MagicMock(return_value="running (untracked)")
 
         fixed_now = datetime(2026, 4, 8, 21, 0, 0)
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=fixed_now):
@@ -817,7 +810,7 @@ class TestUntrackedFanEvent:
             asyncio.run(coord._async_update_data())
             types = [c.args[0] for c in coord._emit_event.call_args_list]
             assert "fan_running_untracked" in types
-            assert coord._untracked_fan_active is True
+            assert coord.fan._untracked_noted is True
 
             # Dedup: still untracked next cycle → no re-emit
             coord._emit_event.reset_mock()
@@ -825,12 +818,12 @@ class TestUntrackedFanEvent:
             assert "fan_running_untracked" not in [c.args[0] for c in coord._emit_event.call_args_list]
 
             # Exit: fan stops → fan_untracked_cleared, flag reset
-            coord._compute_fan_status = MagicMock(return_value="inactive")
+            coord.fan.status = MagicMock(return_value="inactive")
             coord._emit_event.reset_mock()
             asyncio.run(coord._async_update_data())
             types3 = [c.args[0] for c in coord._emit_event.call_args_list]
             assert "fan_untracked_cleared" in types3
-            assert coord._untracked_fan_active is False
+            assert coord.fan._untracked_noted is False
 
     def test_untracked_fan_reclassified_to_override_does_not_emit_cleared(self):
         """Issue #774: fan status flipping from 'running (untracked)' to 'running (manual
@@ -840,28 +833,28 @@ class TestUntrackedFanEvent:
         pre-fix code emitted a false "Fan stopped (untracked fan ended)" event for exactly
         this transition."""
         coord = _make_update_data_coord(hvac_mode="cool", hvac_action="fan", ca_fan_active=False)
-        coord._untracked_fan_active = False
-        coord._compute_fan_status = MagicMock(return_value="running (untracked)")
+        coord.fan._untracked_noted = False
+        coord.fan.status = MagicMock(return_value="running (untracked)")
 
         fixed_now = datetime(2026, 4, 8, 21, 0, 0)
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=fixed_now):
             # Entry: untracked fan
             asyncio.run(coord._async_update_data())
-            assert coord._untracked_fan_active is True
+            assert coord.fan._untracked_noted is True
 
             # Reclassified to override — same physical fan, different owning status.
-            coord._compute_fan_status = MagicMock(return_value="running (manual override)")
+            coord.fan.status = MagicMock(return_value="running (manual override)")
             coord._emit_event.reset_mock()
             asyncio.run(coord._async_update_data())
             types = [c.args[0] for c in coord._emit_event.call_args_list]
             assert "fan_untracked_cleared" not in types
-            assert coord._untracked_fan_active is False
+            assert coord.fan._untracked_noted is False
 
 
 class TestFanModeOverrideActiveStillDispatches:
     """Issue #774: the thermostat fan_mode-attribute listener (Type 1 / HVAC-fan config)
     must still route a genuine fan-off to on_fan_turned_off() even while a fan override is
-    already active — mirrors the equivalent fix in _async_fan_entity_changed() (Type 2
+    already active — mirrors the equivalent fix in fan.async_entity_changed() (Type 2
     physical dual-entity listener). Before this fix, `not ae._fan_override_active` was an
     unconditional entry guard on the whole fan_mode-change block, so an active override
     silently blocked the direction-aware dispatch (Issue #359 Fix B) from ever running for

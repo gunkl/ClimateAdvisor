@@ -448,7 +448,7 @@ def test_rate_limit_texts_show_the_local_clock_time(monkeypatch, fan_mode, start
 
     assert engine._deferred_fan_mode_change_marker() == f"deferred (5-min floor, applies {expected})"
     coordinator = object.__new__(ClimateAdvisorCoordinator)
-    suffix = ClimateAdvisorCoordinator._whf_rate_limit_suffix(coordinator, engine)
+    suffix = coordinator.fan._rate_limit_note(engine)
     # Issue #1341: the card text uses the one clock formatter (12-hour in English, no seconds)
     from custom_components.climate_advisor import i18n
 

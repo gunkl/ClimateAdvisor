@@ -58,7 +58,7 @@ def ventilation_row_states(entries: list[dict]) -> list[dict[str, bool]]:
     settling after the fan stopped or the windows closed (Issue #1505).
 
     The one rule both chart_log decay extractors read, so the passive, windows-only and fan fits agree on what each
-    row was. ``fan_running`` is the physical state (``_fan_physically_running``); rows written before it existed
+    row was. ``fan_running`` is the physical state (``fan.physically_running``); rows written before it existed
     (Issue #331) fall back to the legacy ``fan`` flag. The legacy ``fan`` flag, and ``nat_vent_active``, stay True while
     a session is paused between fan cycles: such a row is neither windows-only nor fan. Settle times:
     ``THERMAL_VENT_POST_FAN_SETTLE_MINUTES`` after the fan stops, ``THERMAL_POST_WINDOW_CLOSE_SETTLE_MINUTES`` after

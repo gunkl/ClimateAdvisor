@@ -94,7 +94,7 @@ def _orphan_setup():
     co, fh, sch, ev = build_headless_coordinator(
         config={"fan_mode": "disabled", "comfort_heat": 70, "comfort_cool": 78}, skip_startup_coalesce=True
     )
-    co._read_live_remote_timer_provenance = lambda: None
+    co.fan_remote.running_timer = lambda: None
     co._resolved_sensors = []
     ce = co.config["climate_entity"]
     fh.states.set(ce, _thermo("on", "fan"))

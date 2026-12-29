@@ -1261,13 +1261,13 @@ def check_assertion(
 
     # --- fan_ca_command_not_misclassified (Issue #482) ---
     # A CA-issued WHF fan command (e.g. nat-vent adoption turning the fan on) must
-    # NOT be misclassified by the coordinator's real _async_fan_entity_changed()
+    # NOT be misclassified by the coordinator's real fan.async_entity_changed()
     # listener as a manual override/cancel. Verify the GUARANTEE: no
     # fan_manual_override/fan_cancel event exists in the SAME scheduler-cycle
     # minute as the assertion time (mirrors ceiling_guard_dormant's same-cycle
     # scoping — a fan_cancel event from a much earlier/later, unrelated
     # transition must not falsely fail this). Only meaningful with
-    # use_coordinator=True — the bare engine has no _async_fan_entity_changed
+    # use_coordinator=True — the bare engine has no fan.async_entity_changed
     # listener to misclassify anything.
     if expect == "fan_ca_command_not_misclassified":
         at_str = assertion["at"]
@@ -1382,7 +1382,7 @@ def check_assertion(
     # timer token the fan_remote_entity is still live-re-announcing (ESPHome reconnect
     # behavior, docs/fan-remote-spec.md § Restart Behavior) must be re-armed as a manual
     # override with the SAME remote_timer_hours the physical remote originally selected —
-    # proving coordinator._read_live_remote_timer_provenance()'s live read at startup
+    # proving coordinator.fan_remote.running_timer()'s live read at startup
     # coalesce actually drove a fresh handle_fan_manual_override() call (Issue #677), not
     # merely computed a value that was silently discarded. Scans event_log for a SECOND
     # fan_manual_override event (remote_timer_hours matching, if given) at/after "since"

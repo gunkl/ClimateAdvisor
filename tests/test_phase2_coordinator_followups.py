@@ -1,7 +1,7 @@
 """Issue #1050 (#1048 changes 18 + 21, coordinator side).
 
 * Chart band keeps the HELD (setback) band while an arrival-home comfort restore is deferred.
-* ``_get_fan_physical_state`` returns None (unknown), never False, for an unavailable command entity.
+* ``fan.physical_state`` returns None (unknown), never False, for an unavailable command entity.
 * Renderers for ``occupancy_restore_deferred`` and the fan read-back ``fan_cancel``.
 """
 
@@ -130,9 +130,8 @@ def _fan_coord(states: dict, *, state_entity=None, feedback=True):
         c.config["fan_state_entity"] = state_entity
     c.hass = MagicMock()
     c.hass.states.get = lambda eid: states.get(eid)
-    c._fan_state_feedback_enabled = lambda: feedback
-    c._fan_state_entity_unavailable_warned = False
-    c._get_fan_physical_state = types.MethodType(cls._get_fan_physical_state, c)
+    c.fan.state_feedback = lambda: feedback
+    c.fan._state_entity_warned = False
     return c
 
 
@@ -142,33 +141,33 @@ def _st(value, **attrs):
 
 class TestFanPhysicalStateUnknown:
     def test_unavailable_command_entity_is_unknown_not_off(self):
-        assert _fan_coord({"switch.whf": _st("unavailable")})._get_fan_physical_state() is None
+        assert _fan_coord({"switch.whf": _st("unavailable")}).fan.physical_state() is None
 
     def test_missing_command_entity_is_unknown_not_off(self):
-        assert _fan_coord({})._get_fan_physical_state() is None
+        assert _fan_coord({}).fan.physical_state() is None
 
     def test_assumed_state_command_entity_is_unknown(self):
-        assert _fan_coord({"switch.whf": _st("on", assumed_state=True)})._get_fan_physical_state() is None
+        assert _fan_coord({"switch.whf": _st("on", assumed_state=True)}).fan.physical_state() is None
 
     def test_no_fan_entity_configured_is_unknown(self):
         c = _fan_coord({})
         c.config = {}
-        assert c._get_fan_physical_state() is None
+        assert c.fan.physical_state() is None
 
     def test_real_states_still_read(self):
-        assert _fan_coord({"switch.whf": _st("on")})._get_fan_physical_state() is True
-        assert _fan_coord({"switch.whf": _st("off")})._get_fan_physical_state() is False
+        assert _fan_coord({"switch.whf": _st("on")}).fan.physical_state() is True
+        assert _fan_coord({"switch.whf": _st("off")}).fan.physical_state() is False
 
     def test_state_entity_wins_and_unavailable_falls_through(self):
         states = {"switch.state": _st("on"), "switch.whf": _st("off")}
-        assert _fan_coord(states, state_entity="switch.state")._get_fan_physical_state() is True
+        assert _fan_coord(states, state_entity="switch.state").fan.physical_state() is True
         states["switch.state"] = _st("unavailable")
-        assert _fan_coord(states, state_entity="switch.state")._get_fan_physical_state() is False
+        assert _fan_coord(states, state_entity="switch.state").fan.physical_state() is False
         states["switch.whf"] = _st("unavailable")
-        assert _fan_coord(states, state_entity="switch.state")._get_fan_physical_state() is None
+        assert _fan_coord(states, state_entity="switch.state").fan.physical_state() is None
 
     def test_feedback_disabled_is_unknown(self):
-        assert _fan_coord({"switch.whf": _st("on")}, feedback=False)._get_fan_physical_state() is None
+        assert _fan_coord({"switch.whf": _st("on")}, feedback=False).fan.physical_state() is None
 
 
 class TestRenderers:

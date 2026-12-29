@@ -21,7 +21,7 @@ coordinator session; this module never re-derives a band.
 * nat-vent target ........ ``coordinator._nat_vent_target_now()`` (must sit inside the armed band)
 * thermostat hold ........ the live thermostat setpoint vs the active-family armed edge
 * cards / fans ........... ``_compute_automation_status`` / ``_compute_next_automation_action`` /
-  ``_compute_fan_status`` / ``_compute_whf_status`` / ``_compute_hvac_fan_status`` must answer, and the
+  ``fan.status`` / ``fan.whf_status`` / ``fan.hvac_status`` must answer, and the
   fan cards must agree with the physical fan
 * chart strips (#1436) ... the chart's future activity strips (the real ``timeline.payload()["strips"]``) and the real
   ``get_chart_data()["predicted_activity"]`` must follow the PLAN's window periods, sessions, runs and holds
@@ -594,9 +594,9 @@ def read_fan_cards(session: Any) -> list[str] | None:
         return None
     problems: list[str] = []
     try:
-        whf = coord._compute_whf_status()
-        fan = coord._compute_fan_status()
-        coord._compute_hvac_fan_status()
+        whf = coord.fan.whf_status()
+        fan = coord.fan.status()
+        coord.fan.hvac_status()
     except Exception as exc:  # noqa: BLE001
         return [f"fan status raised {type(exc).__name__}: {exc}"]
     if whf is not None:

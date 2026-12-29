@@ -115,7 +115,7 @@ def test_v4_fit_runs_as_a_worker_job_with_its_payload_built_in_the_executor(
     ex = Executor(coord)
     built = ex.guard(monkeypatch, v4_shadow, "fit_job_payload")
     with scheduler.installed():
-        assert coord._v4_start_fit("nightly") is True
+        assert coord.v4.start_fit("nightly") is True
         scheduler.advance_by(0)
     assert built == [True], "the payload (row windowing, snapshot prefetch) must be built inside the executor"
     assert spy.jobs[0] == "v4_fit"
@@ -125,14 +125,14 @@ def test_v4_fit_runs_as_a_worker_job_with_its_payload_built_in_the_executor(
     assert payload["primary"] == coord.config["climate_entity"] and payload["chart_entries"]
     json.dumps(payload)  # data only: it goes down a pipe
     # and the stored model is the worker's result, unpacked as before
-    assert coord._v4_store.v4_model["fitted_at"] == "2026-11-27T03:15:00+00:00"
-    assert coord._v4_last_fit["ok"] is True and coord._v4_last_fit["seconds"] == 1.5
+    assert coord.v4.store.v4_model["fitted_at"] == "2026-11-27T03:15:00+00:00"
+    assert coord.v4._last_fit["ok"] is True and coord.v4._last_fit["seconds"] == 1.5
 
 
 def test_v4_display_fit_runs_as_a_worker_job(fake: FakePredictor, monkeypatch: pytest.MonkeyPatch) -> None:
     coord, _hass, scheduler = _build()
     stored = _fake_model_dict(coord)
-    coord._v4_store.v4_model = stored
+    coord.v4.store.v4_model = stored
     widened = dict(stored, sensors=[*stored["sensors"], "sensor.bedroom"])
     spy = _spy(monkeypatch, v4_display_fit=[widened, 0.4, "display line"])
     ex = Executor(coord)
@@ -140,26 +140,26 @@ def test_v4_display_fit_runs_as_a_worker_job(fake: FakePredictor, monkeypatch: p
     now = scheduler.now()
     with scheduler.installed():
         run_coro(
-            coord._v4_run_display_fit(now, coord.config["climate_entity"], ["sensor.bedroom"], (), ["22:30", "06:30"])
+            coord.v4._run_display_fit(now, coord.config["climate_entity"], ["sensor.bedroom"], (), ["22:30", "06:30"])
         )
     assert built == [True]
     assert spy.jobs == ["v4_display_fit"] and spy.calls[0]["timeout_s"] == WORKER_TIMEOUT_V4_DISPLAY_FIT_S
     assert spy.calls[0]["payload"]["sleep_window"] == ["22:30", "06:30"]
-    assert coord._v4_store.v4_model == widened  # the worker's list unpacked to (model, seconds, line)
+    assert coord.v4.store.v4_model == widened  # the worker's list unpacked to (model, seconds, line)
 
 
 def test_v4_night_replay_runs_as_a_worker_job(fake: FakePredictor, monkeypatch: pytest.MonkeyPatch) -> None:
     coord, _hass, scheduler = _build()
-    coord._v4_store.v4_model = _fake_model_dict(coord)
+    coord.v4.store.v4_model = _fake_model_dict(coord)
     _seed_cycle_inputs(coord, scheduler)
     spy = _spy(monkeypatch, v4_night_replay=_record())
     ex = Executor(coord)
     built = ex.guard(monkeypatch, night_replay, "nightly_job_payload")
     with scheduler.installed():
-        run_coro(coord._v4_run_night_replay("nightly"))
+        run_coro(coord.v4._run_night_replay("nightly"))
     assert built == [True]
     assert spy.jobs == ["v4_night_replay"] and spy.calls[0]["timeout_s"] == WORKER_TIMEOUT_V4_NIGHT_REPLAY_S
-    assert coord._v4_store.night_validation == _record()
+    assert coord.v4.store.night_validation == _record()
 
 
 def test_the_sleep_rule_travels_as_data_only_with_a_sleep_sensor(
@@ -168,9 +168,9 @@ def test_the_sleep_rule_travels_as_data_only_with_a_sleep_sensor(
     coord, _hass, scheduler = _build()
     coord.config.update({"sleep_time": "22:30", "wake_time": "06:30"})
     coord.config.pop("sleep_indoor_temp_entity", None)
-    assert coord._v4_node_inputs()["sleep_window"] is None  # no sleep sensor: no predicate, as before
+    assert coord.v4.node_inputs()["sleep_window"] is None  # no sleep sensor: no predicate, as before
     coord.config["sleep_indoor_temp_entity"] = "sensor.bedroom"
-    assert coord._v4_node_inputs()["sleep_window"] == ["22:30", "06:30"]
+    assert coord.v4.node_inputs()["sleep_window"] == ["22:30", "06:30"]
 
 
 def test_cycle_refit_runs_as_a_worker_job_and_weights_are_applied_after(
@@ -217,15 +217,15 @@ def test_failed_v4_fit_worker_keeps_the_previous_model_and_records_the_failure(
     coord, _hass, scheduler = _build()
     _seed_cycle_inputs(coord, scheduler)
     previous = _fake_model_dict(coord, fitted_at="2026-11-14T03:15:00+00:00")
-    coord._v4_store.v4_model = dict(previous)
+    coord.v4.store.v4_model = dict(previous)
     _spy(monkeypatch, v4_fit=ProcessJobError("Worker job v4_fit timed out after 900 s"))
     with scheduler.installed():
-        assert coord._v4_start_fit("nightly")
+        assert coord.v4.start_fit("nightly")
         scheduler.advance_by(0)
-    assert coord._v4_store.v4_model == previous
-    assert coord._v4_last_fit["ok"] is False and coord._v4_last_fit["reason"] == "nightly"
-    assert coord._v4_store.last_fit_error == "fit failed; see the log"
-    assert coord._v4_fit_running is False  # the next night can try again
+    assert coord.v4.store.v4_model == previous
+    assert coord.v4._last_fit["ok"] is False and coord.v4._last_fit["reason"] == "nightly"
+    assert coord.v4.store.last_fit_error == "fit failed; see the log"
+    assert coord.v4.fit_running is False  # the next night can try again
     assert any("keeping the previous model" in r.getMessage() for r in caplog.records)
 
 
@@ -236,9 +236,9 @@ def test_failed_v4_fit_worker_does_not_hold_the_domain_fit_lock(
     _seed_cycle_inputs(coord, scheduler)
     _spy(monkeypatch, v4_fit=ProcessJobError("killed"))
     with scheduler.installed():
-        assert coord._v4_start_fit("nightly")
+        assert coord.v4.start_fit("nightly")
         scheduler.advance_by(0)
-    assert coord._v4_fit_lock().locked() is False
+    assert coord.v4.fit_lock().locked() is False
 
 
 def test_failed_display_fit_worker_keeps_the_stored_model(
@@ -246,13 +246,13 @@ def test_failed_display_fit_worker_keeps_the_stored_model(
 ) -> None:
     coord, _hass, scheduler = _build()
     stored = _fake_model_dict(coord)
-    coord._v4_store.v4_model = stored
-    coord._v4_store.last_fit = {"ok": True, "reason": "nightly"}
+    coord.v4.store.v4_model = stored
+    coord.v4.store.last_fit = {"ok": True, "reason": "nightly"}
     _spy(monkeypatch, v4_display_fit=ProcessJobError("exited with code 1"))
     with scheduler.installed():
-        run_coro(coord._v4_run_display_fit(scheduler.now(), coord.config["climate_entity"], [], (), None))
-    assert coord._v4_store.v4_model is stored
-    assert coord._v4_store.last_fit == {"ok": True, "reason": "nightly"}  # a display failure is not a fit failure
+        run_coro(coord.v4._run_display_fit(scheduler.now(), coord.config["climate_entity"], [], (), None))
+    assert coord.v4.store.v4_model is stored
+    assert coord.v4.store.last_fit == {"ok": True, "reason": "nightly"}  # a display failure is not a fit failure
     assert any("v4 display-node fit failed; keeping the stored model" in r.getMessage() for r in caplog.records)
 
 
@@ -260,13 +260,13 @@ def test_failed_night_replay_worker_keeps_the_previous_record_and_logs_once(
     fake: FakePredictor, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     coord, _hass, scheduler = _build()
-    coord._v4_store.v4_model = _fake_model_dict(coord)
-    coord._v4_store.night_validation = _record(generated="old")
+    coord.v4.store.v4_model = _fake_model_dict(coord)
+    coord.v4.store.night_validation = _record(generated="old")
     _spy(monkeypatch, v4_night_replay=ProcessJobError("timed out"))
     with scheduler.installed(), caplog.at_level(logging.DEBUG):
-        run_coro(coord._v4_run_night_replay("nightly"))
-        run_coro(coord._v4_run_night_replay("nightly"))
-    assert coord._v4_store.night_validation["generated"] == "old"
+        run_coro(coord.v4._run_night_replay("nightly"))
+        run_coro(coord.v4._run_night_replay("nightly"))
+    assert coord.v4.store.night_validation["generated"] == "old"
     warnings = [r for r in caplog.records if r.levelno == logging.WARNING and "night strategy replay" in r.message]
     assert len(warnings) == 1  # the second failure is DEBUG, as before
 
@@ -308,7 +308,7 @@ def test_unload_cancels_a_running_night_replay_and_its_worker(
     fake: FakePredictor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     coord, _hass, scheduler = _build()
-    coord._v4_store.v4_model = _fake_model_dict(coord)
+    coord.v4.store.v4_model = _fake_model_dict(coord)
     _seed_cycle_inputs(coord, scheduler)
     state: dict[str, Any] = {"cancelled": False}
 
@@ -325,14 +325,14 @@ def test_unload_cancels_a_running_night_replay_and_its_worker(
     async def scenario() -> None:
         state["started"] = asyncio.Event()
         coord._spawn = lambda coro, background=False: asyncio.ensure_future(coro)  # the harness hass keeps no handle
-        assert coord._v4_start_night_replay("night_replay") is True
-        task = coord._v4_night_replay_task_handle
-        assert task is not None and coord._v4_night_replay_running is True
+        assert coord.v4._start_night_replay("night_replay") is True
+        task = coord.v4._night_replay_handle
+        assert task is not None and coord.v4._night_replay_running is True
         await asyncio.wait_for(state["started"].wait(), 5)
-        coord._v4_cancel_fit()  # what async_shutdown calls
+        coord.v4.cancel_fit()  # what async_shutdown calls
         await asyncio.wait_for(asyncio.gather(task, return_exceptions=True), 5)
         assert task.cancelled()
-        assert coord._v4_night_replay_task_handle is None and coord._v4_night_replay_running is False
+        assert coord.v4._night_replay_handle is None and coord.v4._night_replay_running is False
 
     with scheduler.installed():
         run_coro(scenario())
@@ -343,16 +343,16 @@ def test_the_replay_handle_is_cleared_when_the_replay_finishes(
     fake: FakePredictor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     coord, _hass, scheduler = _build()
-    coord._v4_store.v4_model = _fake_model_dict(coord)
+    coord.v4.store.v4_model = _fake_model_dict(coord)
     _seed_cycle_inputs(coord, scheduler)
     _spy(monkeypatch, v4_night_replay=_record())
 
     async def scenario() -> None:
         coord._spawn = lambda coro, background=False: asyncio.ensure_future(coro)
-        assert coord._v4_start_night_replay("night_replay") is True
-        task = coord._v4_night_replay_task_handle
+        assert coord.v4._start_night_replay("night_replay") is True
+        task = coord.v4._night_replay_handle
         await asyncio.wait_for(task, 5)
-        assert coord._v4_night_replay_task_handle is None
+        assert coord.v4._night_replay_handle is None
 
     with scheduler.installed():
         run_coro(scenario())
@@ -410,10 +410,10 @@ def test_real_process_mode_fit_stores_the_same_model_as_thread_mode(monkeypatch:
         _history(coord, days=6)
         monkeypatch.setattr(process_offload, "default_mode", mode)
         with scheduler.installed():
-            assert coord._v4_start_fit("first")
+            assert coord.v4.start_fit("first")
             scheduler.advance_by(0)
-        assert coord._v4_last_fit["ok"] is True, coord._v4_last_fit
-        return coord._v4_store.v4_model, coord._v4_last_fit
+        assert coord.v4._last_fit["ok"] is True, coord.v4._last_fit
+        return coord.v4.store.v4_model, coord.v4._last_fit
 
     spawned_by_job: dict[str, int] = {}
     real_job = process_offload.async_run_job

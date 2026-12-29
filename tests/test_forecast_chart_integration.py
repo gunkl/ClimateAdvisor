@@ -167,7 +167,7 @@ def _make_full_chart_coord(*, daily_forecast_full: list[dict] | None, temp_unit:
 
     coord._indoor_temp_history = []
     coord._outdoor_temp_history = []
-    coord._rejection_log = {}
+    coord.observations._rejection_log = {}
 
     chart_log = MagicMock()
     chart_log.get_entries = MagicMock(return_value=[])

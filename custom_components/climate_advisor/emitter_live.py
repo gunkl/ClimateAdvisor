@@ -45,84 +45,24 @@ from .emitter_archive import EmitterArchive, EmitterModelStore
 from .prediction_accuracy import build_chart_v4
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_delta
 from .time_utils import restored_attempt_age, seconds_since
-from .zone_part import ZoneHost, ZonePart
+from .v4_live import ForecastHost, V4Live
+from .zone_part import ZonePart
 
 if TYPE_CHECKING:
-    from .chart_log import ChartStateLog
     from .coordinator import ClimateAdvisorCoordinator
-    from .v4_archive import V4Archive
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class EmitterHost(ZoneHost):
-    """What only this part asks of its zone: the Standard model's (v4's) inputs, plan and fit order.
+class EmitterHost(ForecastHost):
+    """What only this part asks of its zone: the Standard model (v4), and the stop it has in force.
 
     The radiator / underfloor model predicts from exactly what v4 predicts from, so the two are scored on the same plan.
-    These reads live here, not on ``ZoneHost``, so that no other part reaches v4 by accident.
     """
 
-    # ---- which model runs ----
-
-    def engine_running(self, engine_id: str) -> bool:
-        """Whether this prediction engine is the primary or the comparison one."""
-        return self._c.engine_running(engine_id)
-
-    def primary_engine_id(self) -> str:
-        return self._c.primary_engine_id()
-
-    # ---- the fit ----
-
     @property
-    def standard_model_busy(self) -> bool:
-        """This zone's v4 fit or night replay runs: the emitter fit waits for its end."""
-        return bool(self._c._v4_fit_running or getattr(self._c, "_v4_night_replay_running", False))
-
-    @property
-    def chart_log(self) -> ChartStateLog:
-        return self._c._chart_log
-
-    @property
-    def standard_archive(self) -> V4Archive:
-        """What v4 forecast 1/4/12/24 h ahead."""
-        return self._c._v4_archive
-
-    # ---- the forecast ----
-
-    def live_row(self, now: datetime) -> dict[str, Any]:
-        """The fields of a chart row from the live readings, without writing one."""
-        return self._c._v4_live_row(now)
-
-    def prediction_inputs(self, now: datetime, row: Mapping[str, Any], *, week: bool = False) -> dict[str, Any]:
-        """Every input of v4's prediction for ``row``: readings, forecast, plan and windows."""
-        return self._c._v4_cycle_kwargs(now, row, {}, self._c._v4_store, week=week)
-
-    def override_hold(self) -> Any:
-        """The occupant's change the thermostat holds now, for a forecast."""
-        return self._c._v4_override_hold()
-
-    def observed_inputs(self, inputs: Sequence[Any], hold: Any) -> list[Any]:
-        """The plan steps as the thermostat will really follow them while automation is off."""
-        return self._c._v4_observe_inputs(inputs, hold)
-
-    def sleep_node(self, model: Mapping[str, Any]) -> tuple[str | None, str | None, str | None]:
-        """The bedroom sensor, bedtime and wake-up when the sensor is part of ``model``."""
-        return self._c._v4_sleep_node(model)
-
-    def live_sleep_loop(self, now: datetime, *, gated_steps: int) -> Any:
-        return self._c._v4_live_sleep_loop(now, gated_steps=gated_steps)
-
-    def hourly_until(self, now: datetime) -> str | None:
-        """Where the real hourly weather forecast ends."""
-        return self._c._v4_hourly_until(now)
-
-    def chart_ca_swaps(
-        self, raw_log: Sequence[dict[str, Any]], start: float, end: float, *, now: datetime, historical: bool
-    ) -> Any:
-        """When the chart's main line changed its sensor."""
-        return self._c._chart_ca_swaps(raw_log, start, end, now=now, historical=historical)
-
-    # ---- the house ----
+    def v4(self) -> V4Live:
+        return self._c.v4
 
     def coast_view(self) -> dict[str, Any] | None:
         """The setpoint adjustment that a stop ahead of the target or of bedtime has in force, None without one."""
@@ -147,7 +87,7 @@ class EmitterLive(ZonePart):
         self._last_archive_save: float | None = None
         self._cycle_failed_logged = False
         # The model's 24 h (or a week, while it is shown) for the Status chart and the plan, and the forecast made
-        # this cycle before the decisions: v4's ``_v4_last_future`` / ``_v4_control_future`` for this model.
+        # this cycle before the decisions: ``V4Live.last_future`` / ``V4Live.control_future`` for this model.
         self.last_future: dict[str, Any] | None = None
         self.control_future: dict[str, Any] | None = None
         self.run_recorder: CycleRecorder | None = None  # the run observer's own (Issue #1956)
@@ -219,7 +159,7 @@ class EmitterLive(ZonePart):
         if self.fit_running:
             _LOGGER.debug("emitter fit (%s): skipped, a fit is already running", reason)
             return False
-        if self.host.standard_model_busy:
+        if self.host.v4.busy:
             # Never ahead of this zone's v4 work (it would take the shared FIFO lock first and delay v4 and the other
             # zones' fits): remembered, and started by the tail of the v4 fit / replay (``run_pending_fit``).
             self._fit_pending = reason
@@ -379,9 +319,9 @@ class EmitterLive(ZonePart):
         # the same plan. 24 h is the longest look-ahead the archive keeps; while the model is the primary or the
         # comparison engine the display line runs as far as v4's does (a week, Issue #1483).
         shown = self.host.engine_running(ENGINE_EMITTER)
-        cycle = self.host.prediction_inputs(now, row, week=shown)
+        cycle = self.host.v4.prediction_inputs(now, row, {}, week=shown)
         inputs = cycle["inputs"]
-        hold = self.host.override_hold()
+        hold = self.host.v4.override_hold()
         if self.host.classification is not None:
             inputs = v4_shadow.with_armed_band(
                 inputs,
@@ -395,13 +335,13 @@ class EmitterLive(ZonePart):
                 occupancy_mode=self.host.occupancy_mode,
                 hold=hold,
             )
-        inputs = self.host.observed_inputs(inputs, hold)
+        inputs = self.host.v4.observed_inputs(inputs, hold)
         # Issue #1553 / #1775 (phase 3): v4 emulates the bedroom-sensor loop only when the sleep sensor is a node of its
-        # model (``_v4_sleep_node``); the radiator / underfloor model has the one ``_ca`` node and no such node, so the
-        # same rule leaves it with the plain forecast. The hook stays so a model with a bedroom node can use it.
+        # model (``V4Live.sleep_node``); the radiator / underfloor model has the one ``_ca`` node and no such node, so
+        # the same rule leaves it with the plain forecast. The hook stays so a model with a bedroom node can use it.
         sleep_time, wake_time = self._sleep_window(model_dict)
         held = sum(1 for i in inputs if hold is not None and hold.holds(i.ts))
-        sleep_loop = self.host.live_sleep_loop(now, gated_steps=held) if sleep_time else None
+        sleep_loop = self.host.v4.live_sleep_loop(now, gated_steps=held) if sleep_time else None
         mass, emitter, steps = self._filter_state(now, store)
         run_kwargs: dict[str, Any] = {
             "model_dict": model_dict,
@@ -428,7 +368,7 @@ class EmitterLive(ZonePart):
         # Issue #1546 (part 2): the filter states and the archive stay the main model's own; the planning source's
         # forecast (the chart, the "Next 24 hours" plan) is a second run from the same start, shown only.
         two = self.host.sources.router is not None
-        shown_loop = self.host.live_sleep_loop(now, gated_steps=held) if sleep_time and two else None  # a fresh one
+        shown_loop = self.host.v4.live_sleep_loop(now, gated_steps=held) if sleep_time and two else None  # a fresh one
         shown = await self.host.source_learning.async_display_run(
             model_dict, predictions, emitter_shadow.run_cycle, {**run_kwargs, "sleep_loop": shown_loop}
         )
@@ -438,7 +378,7 @@ class EmitterLive(ZonePart):
         store.dirty = True
         # What the Status chart and the "Next 24 hours" plan read while the model is the primary or comparison engine.
         self.last_future = (
-            {"at": now.isoformat(), "predictions": shown, "hourly_until": self.host.hourly_until(now)}
+            {"at": now.isoformat(), "predictions": shown, "hourly_until": self.host.v4.hourly_until(now)}
             if predictions and inputs
             else None
         )
@@ -465,9 +405,9 @@ class EmitterLive(ZonePart):
         """``(mass_f, emitter_f, steps)`` to start from: the stored filter states and the 15-minute steps to
         advance them to ``now``, or ``(None, None, 1)`` to re-seed from the reading after a long gap (as v4's mass).
 
-        Deliberately not shared with v4's inline mass-gap block in ``_v4_cycle_kwargs``: that one subtracts the two
-        datetimes raw (wall-clock across a DST change), this one uses ``seconds_since`` (the exact elapsed time), so
-        folding them together would change one engine's stepping around a clock change."""
+        Deliberately not shared with v4's inline mass-gap block in ``V4Live.prediction_inputs``: that one subtracts
+        the two datetimes raw (wall-clock across a DST change), this one uses ``seconds_since`` (the exact elapsed
+        time), so folding them together would change one engine's stepping around a clock change."""
         at = dt_util.parse_datetime(store.state_at) if store.state_at else None
         step_s = v4_shadow.step_minutes() * 60
         gap = seconds_since(at, now=now) if at is not None else None
@@ -522,14 +462,14 @@ class EmitterLive(ZonePart):
 
     def _sleep_window(self, model_dict: Mapping[str, Any]) -> tuple[str | None, str | None]:
         """``(sleep_time, wake_time)`` when the sleep sensor is a node of the model, else ``(None, None)``: v4's
-        own rule (``_v4_sleep_node``). The radiator / underfloor model has only the ``_ca`` node, so today this is
+        own rule (``V4Live.sleep_node``). The radiator / underfloor model has only the ``_ca`` node, so today this is
         always ``(None, None)`` and its forecast carries no bedroom-loop emulation."""
-        _node, sleep_time, wake_time = self.host.sleep_node(model_dict)
+        _node, sleep_time, wake_time = self.host.v4.sleep_node(model_dict)
         return sleep_time, wake_time
 
     async def control_cycle(self) -> None:
         """Before the decisions: predict 24 h with the radiator / underfloor model from the live readings, as
-        ``_v4_control_cycle`` does for v4 (Issue #1775, phase 3). Same baseline (the house's own drift, no thermostat
+        ``V4Live.control_cycle`` does for v4 (Issue #1775, phase 3). Same baseline (the house's own drift, no thermostat
         acting), same inputs, same freshness rule; writes no filter state, archive or chart extras (the post-chart cycle
         owns those). A failure leaves ``control_future`` unset: the decisions use the schedule estimate."""
         self.control_future = None
@@ -540,7 +480,7 @@ class EmitterLive(ZonePart):
         started = _perf_counter()
         try:
             now = dt_util.now()
-            cycle = self.host.prediction_inputs(now, self.host.live_row(now))
+            cycle = self.host.v4.prediction_inputs(now, self.host.v4.live_row(now), {})
             mass, emitter, steps = self._filter_state(now, store)
             predictions, _mass, _emitter = await self.host.executor_job(
                 functools.partial(
@@ -584,7 +524,7 @@ class EmitterLive(ZonePart):
     async def _refresh_scores(self, now: datetime) -> None:
         """Recompute the running scores in the executor and keep them in the model file. Never raises."""
         try:
-            v4_archive = self.host.standard_archive  # empty when v4 does not run: its numbers are then simply absent
+            v4_archive = self.host.v4.archive  # empty when v4 does not run: its numbers are then simply absent
             assert self.archive is not None  # narrowing
             scores = await self.host.executor_job(
                 functools.partial(

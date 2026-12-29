@@ -152,7 +152,7 @@ def test_todays_excluded_runs_are_counted_per_reason(rig, monkeypatch):
     monkeypatch.setattr(live.dt_util, "parse_datetime", lambda s: None if not s else type(_T0).fromisoformat(s))
     monkeypatch.setattr(live.dt_util, "as_local", lambda t: t)
     today, before = _T0.isoformat(), (_T0 - timedelta(days=1)).isoformat()
-    rig.c._rejection_log = {
+    rig.c.observations._rejection_log = {
         OBS_TYPE_HVAC_HEAT: [
             {"reason_code": "cycle_too_short", "timestamp": today},
             {"reason_code": "cycle_too_short", "timestamp": today},

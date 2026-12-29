@@ -123,13 +123,13 @@ class TestSessionCrossingRolloverKeepsItsRuntime:
         running, _, _ = _RUNNING["heat"]
         coord = _coord()
         _fire(coord, _t(8, 23), ("heat", "idle"), running)
-        coord._start_hvac_observation.assert_called_once_with("heat")
+        coord.observations.start_hvac.assert_called_once_with("heat")
         _rollover(coord, running)
         _new_day_record(coord)
-        coord._end_hvac_active_phase.reset_mock()
+        coord.observations.end_hvac.reset_mock()
         _fire(coord, _t(9, 1), running, ("heat", "idle"))
-        assert coord._end_hvac_active_phase.called
-        coord._start_hvac_observation.assert_called_once()  # no second observation was opened
+        assert coord.observations.end_hvac.called
+        coord.observations.start_hvac.assert_called_once()  # no second observation was opened
 
 
 class TestStaleSessionStillResetDaily:

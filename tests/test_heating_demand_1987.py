@@ -174,7 +174,7 @@ def test_a_device_that_follows_it_keeps_the_room_at_target(tau_h):
 # ── the zone's answer ──────────────────────────────────────────────────────────────────────────────────────────────
 
 
-def _coordinator(**kw):
+def _coordinator(modes_unknown=False, **kw):
     model = {
         "confidence": "low",
         "house": dict(HOUSE),
@@ -184,12 +184,11 @@ def _coordinator(**kw):
         emitter=SimpleNamespace(store=SimpleNamespace(model=None)),
         config={"comfort_heat": 70.0, "comfort_cool": 76.0, "sleep_heat": 70.0, "sleep_cool": 76.0},
         current_classification=None,  # active_thresholds_for() then reads the configured edges
-        _v4_store=SimpleNamespace(v4_model=model),
+        v4=SimpleNamespace(store=SimpleNamespace(v4_model=model), thermostat_modes_unknown=lambda: modes_unknown),
         _last_outdoor_temp=30.0,
         _get_indoor_temp=lambda: 70.0,
         _any_sensor_settled_open=lambda: False,
         fireplace=SimpleNamespace(burning=False),
-        _v4_thermostat_modes_unknown=lambda: False,
         zone_service=lambda: zc.FULL_SERVICE,
     )
     for k, v in kw.items():
@@ -211,7 +210,7 @@ def test_radiators_read_their_own_model_whatever_plans_the_zone():
     c = _coordinator()
     c.config["heating_system"] = "radiators"
     assert _now(c).reason == hd.REASON_NO_MODEL
-    c.emitter.store.model = {**c._v4_store.v4_model, "house": {**HOUSE, "q_h": 8.0}}
+    c.emitter.store.model = {**c.v4.store.v4_model, "house": {**HOUSE, "q_h": 8.0}}
     assert _now(c).percent == 25
 
 
@@ -225,7 +224,7 @@ def test_the_standard_model_switched_off_says_so():
 
 def test_an_unlearned_fit_is_empty_with_the_reason():
     c = _coordinator()
-    c._v4_store.v4_model[hd.CHECK_KEY]["error_pts"] = 9.0
+    c.v4.store.v4_model[hd.CHECK_KEY]["error_pts"] = 9.0
     assert _now(c) == hd.HeatingDemand(None, hd.REASON_ERROR, 9.0)
 
 
@@ -254,7 +253,7 @@ def test_only_a_zone_that_can_heat_gets_the_sensor():
     assert live.zone_can_heat(_coordinator()) is True
     assert live.zone_can_heat(_coordinator(zone_service=lambda: season)) is True
     assert live.zone_can_heat(_coordinator(zone_service=lambda: cool_only)) is False
-    silent = _coordinator(zone_service=lambda: cool_only, _v4_thermostat_modes_unknown=lambda: True)
+    silent = _coordinator(zone_service=lambda: cool_only, modes_unknown=True)
     assert live.zone_can_heat(silent) is True  # an unavailable thermostat at startup
 
 

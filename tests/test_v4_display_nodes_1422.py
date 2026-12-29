@@ -377,8 +377,8 @@ class TestCoordinatorTrigger:
         fake = install(monkeypatch)
         coord, _hass, scheduler = _build()
         stored = _fake_model_dict(coord)
-        coord._v4_store.v4_model = stored
-        coord._v4_store.night_validation = {"n_nights_replayed": 0}  # no night replay in the way
+        coord.v4.store.v4_model = stored
+        coord.v4.store.night_validation = {"n_nights_replayed": 0}  # no night replay in the way
         _seed_cycle_inputs(coord, scheduler)
         checks: list[Any] = []
         fits: list[dict] = []
@@ -397,13 +397,13 @@ class TestCoordinatorTrigger:
         monkeypatch.setattr(v4_shadow, "run_display_fit", display_fit)
         _cycle(coord, scheduler, drain=True)
         assert len(checks) == 1 and len(fits) == 1 and fits[0]["train_days"] == 30
-        new = coord._v4_store.v4_model
+        new = coord.v4.store.v4_model
         assert new["display_nodes"] == {BED: dict(p4.NODE_START)}
         assert {k: v for k, v in new.items() if k != "display_nodes"} == stored  # control keys untouched
         assert fake.fit_calls == []  # no full refit
         _cycle(coord, scheduler, drain=True)  # immediately again: the check waits 6 h
         assert len(checks) == 1
-        coord._v4_last_display_check -= 7 * 3600
+        coord.v4._last_display_check -= 7 * 3600
         _cycle(coord, scheduler, drain=True)
         assert len(checks) == 2 and len(fits) == 1  # nothing new pending: no fit
         assert fake.fit_calls == []
@@ -415,8 +415,8 @@ class TestCoordinatorTrigger:
         install(monkeypatch)
         coord, _hass, scheduler = _build()
         stored = _fake_model_dict(coord)
-        coord._v4_store.v4_model = stored
-        coord._v4_store.night_validation = {"n_nights_replayed": 0}
+        coord.v4.store.v4_model = stored
+        coord.v4.store.night_validation = {"n_nights_replayed": 0}
         _seed_cycle_inputs(coord, scheduler)
         monkeypatch.setattr(v4_shadow, "display_pending", lambda *a, **k: [BED])
 
@@ -425,9 +425,9 @@ class TestCoordinatorTrigger:
 
         monkeypatch.setattr(v4_shadow, "run_display_fit", boom)
         _cycle(coord, scheduler, drain=True)
-        assert coord._v4_store.v4_model is stored
-        assert coord._v4_store.last_fit_error is None
-        assert coord._v4_fit_running is False
+        assert coord.v4.store.v4_model is stored
+        assert coord.v4.store.last_fit_error is None
+        assert coord.v4.fit_running is False
 
 
 # ------------------------------------------------------------------------------- the backtest mirror

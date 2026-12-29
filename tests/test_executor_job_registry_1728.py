@@ -329,6 +329,7 @@ REGISTRY: dict[str, dict[str, Any]] = {
     "coordinator.py:self.learning.load_state": io("learning state JSON read"),
     "cycle_recording_live.py:self.host.learning.save_state": io(_LEARN, cpu_ms=85, at="max learning state"),
     "coordinator.py:self.learning.save_state": io(_LEARN, cpu_ms=85, at="max learning state"),
+    "observations_live.py:self.host.learning.save_state": io(_LEARN, cpu_ms=85, at="max learning state"),
     "swing_live.py:self.host.learning.save_state": io(_LEARN, cpu_ms=85, at="max learning state"),
     "coordinator.py:self._state_persistence.load": io("small state JSON read"),
     "coordinator.py:self._state_persistence.save": io("small state JSON atomic write"),
@@ -338,13 +339,13 @@ REGISTRY: dict[str, dict[str, Any]] = {
     "coordinator.py:self._forecast_archive.save": io(
         "forecast archive atomic JSON write", cpu_ms=30, at="8,760 hourly snapshots (365 days)"
     ),
-    "coordinator.py:self._v4_store.load": io("v4 model store JSON read (one model dict)"),
-    "coordinator.py:self._v4_store.save": io("v4 model store atomic JSON write (one model dict, 0.5 ms)"),
+    "v4_live.py:self.store.load": io("v4 model store JSON read (one model dict)"),
+    "v4_live.py:self._files.save": io("v4 model store atomic JSON write (one model dict, 0.5 ms)"),
     "coordinator.py:self._v3_archive.load": io("v3 archive JSON read", cpu_ms=75, at="1 sensor x 4 leads x 400 days"),
     "coordinator.py:self._v3_archive.save": io(
         "v3 archive atomic JSON write", cpu_ms=105, at="1 sensor x 4 leads x 400 days"
     ),
-    "coordinator.py:self._v4_archive.save": io(
+    "v4_live.py:archive.save": io(
         "v4 archive atomic JSON write (rebuilds the dict of every slot first, then one orjson call per slot; hourly at "
         "most). NEAR BUDGET (70%): a Pi holds the GIL ~1.8 s. Tracked for moving to a worker. 5 sensors: 480-520 ms "
         "(623 before Issue #1730), at the budget",
@@ -378,7 +379,7 @@ REGISTRY: dict[str, dict[str, Any]] = {
     "coordinator.py:self._load_investigation_reports": io("investigation report history JSON read"),
     "coordinator.py:self._save_investigation_reports": io("investigation report history atomic JSON write"),
     # ---- coordinator.py: the findings -------------------------------------------------------------------------------
-    "coordinator.py:self._v4_archive.load": io(
+    "v4_live.py:self.archive.load": io(
         "v4 archive JSON read at startup: one orjson call per slot, then a columnar build (no put_if_absent per "
         "value). Left the over_budget ratchet in Issue #1730 (626 ms before)",
         cpu_ms=175,
@@ -390,12 +391,12 @@ REGISTRY: dict[str, dict[str, Any]] = {
         "168 h hourly forecast, physics ODE with a band schedule",
         "v3 ODE curve, linear in forecast hours (3 call sites)",
     ),
-    "coordinator.py:v4_shadow.run_cycle": short_cpu(
+    "v4_live.py:v4_shadow.run_cycle": short_cpu(
         2.6,
         "672 grid steps (168 h forecast), 1 sensor, display and baseline paths; whole shadow cycle 11.5 ms",
         "v4 predict; linear in sensors x steps (5 sensors would be about 15 ms)",
     ),
-    "coordinator.py:v4_shadow.chart_extras": short_cpu(
+    "v4_live.py:v4_shadow.chart_extras": short_cpu(
         4.3, "672 grid steps, 1 sensor", "the two display-only extra lines of the Status chart"
     ),
     "cycle_recording_live.py:CycleRecordingLive._judge._job": short_cpu(
@@ -416,27 +417,27 @@ REGISTRY: dict[str, dict[str, Any]] = {
         "builds the public dict of every stored cycle of one mode for the cycle_refit worker; 36 ms at 72 samples",
         calls=("cycle_model.refit_job_payload", "store.cycles"),
     ),
-    "coordinator.py:self.learning._commit_event_from_dict": short_cpu(
+    "observations_live.py:self.host.learning._commit_event_from_dict": short_cpu(
         0.9, "200 samples (THERMAL_MAX_OBS_SAMPLES), 2-parameter OLS", "one thermal observation's OLS"
     ),
-    "coordinator.py:v4_shadow.fit_job_payload": short_cpu(
+    "v4_live.py:v4_shadow.fit_job_payload": short_cpu(
         3,
         f"train_days=30 (production), {_MAX_LOG}, 8,760 hourly forecast snapshots (was 114 ms)",
         "finds the chart rows by bisection (ChartStateLog.rows_between) and ships the forecast snapshots in their "
         "compact stored form; the v4_fit worker decodes them (forecast_archive.decode_snapshot; 0.1 s for the fit's "
         "744). NOTE train_days=None reads every row: production never passes it",
     ),
-    "coordinator.py:v4_shadow.display_fit_job_payload": short_cpu(
+    "v4_live.py:v4_shadow.display_fit_job_payload": short_cpu(
         3, f"train_days=30, {_MAX_LOG} (was 30 ms)", "finds the chart rows by bisection for the v4_display_fit worker"
     ),
-    "coordinator.py:night_replay.nightly_job_payload": short_cpu(
+    "v4_live.py:night_replay.nightly_job_payload": short_cpu(
         9,
         f"105-day horizon (30 + 60 x 1.1 + 9), {_MAX_LOG}, 8,760 hourly snapshots (was 364 ms)",
         "finds the rows by bisection and ships the 2,544 snapshots of the horizon compact; the v4_night_replay worker "
         "decodes them (about 0.3 s there, off the GIL of Home Assistant). The payload is 3.2 MB, was 8.7 MB",
     ),
-    "coordinator.py:process_job:v4_fit": worker("the v4 fit (21-24 s on x86)"),
-    "coordinator.py:process_job:v4_display_fit": worker("the v4 display-only fit"),
+    "v4_live.py:process_job:v4_fit": worker("the v4 fit (21-24 s on x86)"),
+    "v4_live.py:process_job:v4_display_fit": worker("the v4 display-only fit"),
     "emitter_live.py:emitter_shadow.fit_job_payload": short_cpu(
         10,
         f"train_days=30 (production), {_MAX_LOG}, no forecast snapshots (the chart window scan, no bisection)",
@@ -489,7 +490,7 @@ REGISTRY: dict[str, dict[str, Any]] = {
     "emitter_live.py:archive.save": io(
         "emitter archive atomic JSON write", cpu_ms=55, at="1 line x 4 leads x 400 days"
     ),
-    "coordinator.py:process_job:v4_night_replay": worker("the recorded-night replay (34 s on x86)"),
+    "v4_live.py:process_job:v4_night_replay": worker("the recorded-night replay (34 s on x86)"),
     "emitter_live.py:process_job:emitter_fit": worker("the emitter fit (about 1 s on x86 for 26 days)"),
     "cycle_recording_live.py:process_job:cycle_refit": worker("the pooled cycle-model refit (1.2-1.5 s on x86)"),
     # ---- process_offload.py: the callables async_run_job hands to its ``executor_job`` parameter ---------------------
@@ -545,7 +546,7 @@ _EXPECTED_NEAR_BUDGET = frozenset(
         "cycle_recording_live.py:CycleRecordingLive._judge._job",
         "cycle_recording_live.py:self.store.load",
         "cycle_recording_live.py:self.store.save",
-        "coordinator.py:self._v4_archive.save",
+        "v4_live.py:archive.save",
         "cycle_recording_live.py:store.save",
     }
 )
@@ -739,14 +740,14 @@ def test_over_budget_is_a_pinned_ratchet() -> None:
 
 def test_the_over_budget_set_is_empty_and_a_new_entry_is_refused() -> None:
     assert frozenset() == _ALLOWED_OVER_BUDGET
-    parked = {**REGISTRY, "coordinator.py:self._v4_archive.save": over_budget(900, "x", "parked")}
+    parked = {**REGISTRY, "v4_live.py:archive.save": over_budget(900, "x", "parked")}
     ids = {i for i, e in parked.items() if e["cls"] == "over_budget"}
     assert ids != _ALLOWED_OVER_BUDGET  # test_over_budget_is_a_pinned_ratchet would fail on it
 
 
 def test_an_over_budget_entry_that_is_under_budget_fails() -> None:
     found = scan_package()
-    victim = "coordinator.py:self._v4_archive.load"
+    victim = "v4_live.py:self.archive.load"
     assert budget_problems(found, REGISTRY) == []
     fixed = {**REGISTRY, victim: over_budget(120, "x", "cheaper now")}
     assert any("reclassify" in p for p in budget_problems(found, fixed))
@@ -775,7 +776,7 @@ def test_near_budget_entries_are_listed_and_marked_both_ways() -> None:
     assert near == _EXPECTED_NEAR_BUDGET, sorted(near)
     assert all("tracked for moving to a worker" in REGISTRY[i]["reason"].lower() for i in near)
     assert budget_problems(scan_package(), REGISTRY) == []
-    unmarked = {**REGISTRY, "coordinator.py:night_replay.nightly_job_payload": short_cpu(364, "x", "r")}  # 73%
+    unmarked = {**REGISTRY, "v4_live.py:night_replay.nightly_job_payload": short_cpu(364, "x", "r")}  # 73%
     assert any("near_budget must be True" in p for p in budget_problems(scan_package(), unmarked))
     overmarked = {**REGISTRY, "fix_history.py:search_records": short_cpu(9, "x", "r", near_budget=True)}
     assert any("near_budget must be False" in p for p in budget_problems(scan_package(), overmarked))
@@ -783,5 +784,5 @@ def test_near_budget_entries_are_listed_and_marked_both_ways() -> None:
     assert any("near_budget must be True" in p for p in budget_problems(scan_package(), io_unmarked))
     io_overmarked = {**REGISTRY, "coordinator.py:self._v3_archive.save": io("r", cpu_ms=70, at="x", near_budget=True)}
     assert any("near_budget must be False" in p for p in budget_problems(scan_package(), io_overmarked))
-    uncosted = {**REGISTRY, "coordinator.py:self._v4_store.load": io("r", near_budget=True)}
+    uncosted = {**REGISTRY, "v4_live.py:self.store.load": io("r", near_budget=True)}
     assert any("costed short_cpu or io" in p for p in budget_problems(scan_package(), uncosted))

@@ -95,14 +95,16 @@ def test_v4_adapter_reads_the_model_store_the_archive_and_the_ca_alias() -> None
     v4 = pe.ENGINES["v4"]
     archive = SimpleNamespace(series=lambda sensor, lead, start, end: {1800: 66.0})
     src = SimpleNamespace(
-        _v4_store=SimpleNamespace(v4_model={"confidence": "none", "primary": "climate.hall"}),
-        _v4_archive=archive,
-        _v4_last_future={"predictions": {"climate.hall": [(NOW, 67.0)]}},
+        v4=SimpleNamespace(
+            store=SimpleNamespace(v4_model={"confidence": "none", "primary": "climate.hall"}),
+            archive=archive,
+            last_future={"predictions": {"climate.hall": [(NOW, 67.0)]}},
+        )
     )
     assert v4.confidence(v4.state_of(src)) == "none" and not pe.usable(v4, src)  # a stored "none" is still learning
     assert v4.future_path(src)["_ca"] == [(NOW, 67.0)]  # the CA line follows the model's primary sensor
     assert v4.past(src, "climate.hall", "4h", 0, 3600) == {1800: 66.0}
-    src._v4_store.v4_model["confidence"] = "medium"
+    src.v4.store.v4_model["confidence"] = "medium"
     assert pe.usable(v4, src)
 
 
@@ -181,7 +183,7 @@ def test_a_registered_v5_is_picked_up_by_settings_dashboard_and_archive(v5) -> N
     cfg = {"primary_engine": "v5", "shadow_engine": "v4"}
     assert pe.running_ids(cfg) == ["v5", "v4"] and pe.is_running({"primary_engine": "v5"}, "v4") is False
     # dashboard: the engine block lists it, flags it primary, and reports its state
-    src = SimpleNamespace(_v5_state={"confidence": "high"}, _v4_fit_running=False)
+    src = SimpleNamespace(_v5_state={"confidence": "high"}, v4=SimpleNamespace(fit_running=False))
     block = pe.engine_state(src, {"primary_engine": "v5", "shadow_engine": "v3"})
     ids = [e["id"] for e in block["engines"]]
     assert ids == ["v3", "v4", "v5"] and block["primary"] == "v5" and block["shadow"] == "v3"
@@ -204,16 +206,15 @@ def test_a_registered_v5_is_picked_up_by_settings_dashboard_and_archive(v5) -> N
 # ---------------------------------------------------------------------------------------------- display state
 def test_engine_state_primary_learning_then_ready_and_text() -> None:
     src = SimpleNamespace(
-        _v4_store=SimpleNamespace(v4_model=None),
-        _v4_fit_running=False,
+        v4=SimpleNamespace(store=SimpleNamespace(v4_model=None), fit_running=False),
         _thermal_model={"confidence": "medium"},  # Issue #1443: the coordinator owns the model
     )
     s = pe.engine_state(src, {})
     assert s["fallback"] and s["primary_state"] == "learning"
     assert s["text"] == "Prediction: learning — showing the schedule estimate"
-    src._v4_fit_running = True
+    src.v4.fit_running = True
     assert pe.engine_state(src, {})["text"] == "Learning: Standard model (v4) is fitting from your history"
-    src._v4_store.v4_model = {"confidence": "low"}
+    src.v4.store.v4_model = {"confidence": "low"}
     s = pe.engine_state(src, {})
     assert not s["fallback"] and s["text"] == "" and s["primary_state"] == "ready"
     # v3 as primary with a mature model is ready; with no thermal model it is learning (its own ramp fallback)
@@ -221,5 +222,5 @@ def test_engine_state_primary_learning_then_ready_and_text() -> None:
     src._thermal_model = {}
     assert pe.engine_state(src, {"primary_engine": "v3"})["fallback"] is True
     # the other engine is never substituted: v3 being mature does not make a learning v4 "ready"
-    src._v4_store.v4_model = None
+    src.v4.store.v4_model = None
     assert pe.engine_state(src, {"primary_engine": "v4"})["fallback"] is True

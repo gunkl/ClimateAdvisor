@@ -66,7 +66,7 @@ async def test_empty_until_learned_then_follows_the_house(make_house) -> None:
         assert st.attributes["learning"] is True and st.attributes["reason"] == "house_not_learned", st
         assert st.attributes["unit_of_measurement"] == "%" and st.attributes["state_class"] == "measurement", st
 
-        house.coordinator._v4_store.v4_model = dict(_MODEL)
+        house.coordinator.v4.store.v4_model = dict(_MODEL)
         await house.advance(minutes=6)  # the 5-minute tick re-reads it
         st = house.sensor(_KEY)
         assert float(st.state) == pytest.approx(_expected(house), abs=1), st

@@ -38,12 +38,13 @@ def _coord(persisted_state: dict):
     coord._executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
     coord.async_load_investigation_reports = AsyncMock()  # Issue #1415: restore awaits the per-zone loader
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
+    coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
     coord.config = {"climate_entity": "climate.thermostat"}
     coord.learning = MagicMock()
     coord.learning._state = LearningState()
     coord.claude_client = None
-    coord._rejection_log = {}
+    coord.observations._rejection_log = {}
     coord._state_persistence = MagicMock()
     coord._state_persistence.load = MagicMock(return_value=persisted_state)
     coord._event_log = []

@@ -15,14 +15,14 @@ Allowed to mention v4 (anything named ``v4``/``predictor_v4``):
   its ``JOBS`` allowlist, never import or read v4 (``test_the_worker_runner_names_v4_only_in_its_job_allowlist``);
 * ``const.py`` (``V4_*`` constants), ``api.py`` (the read-only endpoint, the Debug ``engines`` field and the Status
   cards' sensor names, ``live_readings_view``, Issue #1870);
-* ``coordinator.py``, only in ``_v4*``/``v4_*`` methods and in fixed wiring points that never feed v4 back: the
-  constructor, ``async_setup`` (nightly timer), ``async_restore_state`` (archive load), ``async_shutdown`` and the
-  HA-stop write task ``_persist_on_ha_stop`` (archive flush, Issue #1423),
-  the per-cycle call and the Debug payload.
+* the zone part ``v4_live.py``, which runs the model (its files, nightly fit, forecasts and summaries);
+* ``coordinator.py``, only in fixed wiring points that never feed v4 back: the part's place on the class, the
+  constructor, ``async_restore_state`` (archive load), the unload's last write (``_flush_prediction_files``) and the
+  HA-stop write task ``_persist_on_ha_stop`` (Issue #1423), the per-cycle call and the Debug payload.
 
 Issue #1230 R6b: the PRIMARY engine now drives the prediction-dependent decisions, through the coordinator's control
 feed (``control_thermal_model``, ``control_predicted_indoor``, ``_refresh_control_prediction``, and the
-``_v4_control_cycle`` orchestration). The guards that remain: no decision MODULE names v4, the registry or the
+``V4Live.control_cycle`` orchestration). The guards that remain: no decision MODULE names v4, the registry or the
 settings; every ``predicted_indoor=`` handed to a decision is ``control_predicted_indoor()``; the shadow engine is never
 read by a decision path (``test_every_predicted_indoor_handed_to_control_comes_from_the_registry_primary_path``,
 ``test_the_shadow_is_never_read_by_a_decision_path``).
@@ -86,11 +86,10 @@ def _in_zone_host(path: Path, where: list[str], names: set[str]) -> bool:
 
 _COORDINATOR_WIRING = {
     "__init__",
-    "async_setup",
     "async_restore_state",
-    "async_shutdown",
     # Issue #1423/#1438: the EVENT_HOMEASSISTANT_STOP write task flushes the v4 archive like async_shutdown does.
     "_persist_on_ha_stop",
+    "_flush_prediction_files",  # the same write for both: v3's archive, then each model's files
     "_async_update_data_impl",
     "get_debug_state",
     # Issue #1230 R2: the Status chart DISPLAYS v4 (when v4 has data or the occupant selected it). Display only:
@@ -125,10 +124,10 @@ _EMITTER_PART_METHODS = {
     "_shadow_cycle_impl",
     "_refresh_scores",
     # Issue #1775 phase 3: the radiator / underfloor model as a selectable engine. The same inputs v4's cycles read
-    # (``_v4_cycle_kwargs`` / ``_v4_live_row``), its own filter state, its pre-decision cycle (the control feed calls it
-    # through ``_control_cyclers`` exactly like v4's) and its chart block (display only).
+    # (``V4Live.prediction_inputs`` / ``V4Live.live_row``), its own filter state, its pre-decision cycle (the control
+    # feed calls it through ``_control_cyclers`` exactly like v4's) and its chart block (display only).
     "_filter_state",
-    "_sleep_window",  # v4's own rule for adding the bedroom loop (``_v4_sleep_node``)
+    "_sleep_window",  # v4's own rule for adding the bedroom loop (``V4Live.sleep_node``)
     "control_cycle",
     "chart_series",
 }
@@ -217,6 +216,7 @@ def test_no_module_outside_the_shadow_wiring_mentions_v4() -> None:
             | _HEATING_DEMAND_MODULES
             | _RUNNER_MODULES
             | _SOURCE_LEARNING_MODULES
+            | {"v4_live.py"}  # the part that runs the model; what it may touch is checked below
             | {"coordinator.py", "emitter_live.py"}  # each checked method by method below
         ):
             continue
@@ -295,7 +295,7 @@ def test_learning_py_knows_nothing_about_v4() -> None:
 
 
 def test_api_py_only_exposes_v4_read_only() -> None:
-    # Issue #1870: live_readings_view names the Status cards' sensors with v4_indoor_sensors_meta, the call the Status
+    # Issue #1870: live_readings_view names the Status cards' sensors with V4Live.sensors_meta, the call the Status
     # chart's payload already makes (display only: name, role and the sensor v4 calls primary; nothing decides on it).
     allowed_funcs = {"ClimateAdvisorPredictionAccuracyView", "ClimateAdvisorEnginesView", "live_readings_view"}
     stray = [
@@ -323,9 +323,11 @@ def test_coordinator_mentions_v4_only_in_the_shadow_methods_and_fixed_wiring_poi
     for node, name, where in _coordinator_refs():
         if not where:
             continue  # module-level import / constant
+        if where == ["ClimateAdvisorCoordinator"]:
+            continue  # the part's slot and its place in ``ZONE_PARTS``
         func = where[-1] if len(where) == 1 else where[1]  # where[0] is the class
         method = where[1] if where[0] == "ClimateAdvisorCoordinator" and len(where) > 1 else where[0]
-        if method.startswith(("_v4", "v4_")) or method in _COORDINATOR_WIRING:
+        if method in _COORDINATOR_WIRING:
             continue
         stray.append(f"line {getattr(node, 'lineno', '?')} {name} in {'.'.join(where)} ({func})")
     assert stray == [], "coordinator code outside the v4 wiring references v4:\n" + "\n".join(stray)
@@ -340,12 +342,8 @@ def test_the_emitter_part_mentions_v4_only_in_its_host_and_the_shadow_methods() 
     assert stray == [], "radiator / underfloor code outside the shadow methods references v4:\n" + "\n".join(stray)
 
 
-def _method(name: str) -> ast.AST:
-    cls = next(
-        n
-        for n in ast.walk(_tree(_PKG / "coordinator.py"))
-        if isinstance(n, ast.ClassDef) and n.name == "ClimateAdvisorCoordinator"
-    )
+def _method(name: str, *, module: str = "coordinator.py", owner: str = "ClimateAdvisorCoordinator") -> ast.AST:
+    cls = next(n for n in ast.walk(_tree(_PKG / module)) if isinstance(n, ast.ClassDef) and n.name == owner)
     return next(n for n in cls.body if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef) and n.name == name)
 
 
@@ -358,11 +356,11 @@ def test_the_cycle_hook_is_a_discarded_await_and_the_debug_field_is_output_only(
         and isinstance(s, ast.stmt)
         and not isinstance(s, ast.AsyncFunctionDef | ast.FunctionDef)
     ]
-    # exactly one statement mentions v4 in the cycle, and it is `await self._v4_shadow_cycle()` as a bare expression
+    # exactly one statement mentions v4 in the cycle, and it is `await self.v4.shadow_cycle()` as a bare expression
     simple = [h for h in hooks if isinstance(h, ast.Expr)]
     assert len(simple) == 1 and isinstance(simple[0].value, ast.Await), ast.dump(simple[0]) if simple else hooks
     call = simple[0].value.value
-    assert isinstance(call, ast.Call) and call.func.attr == "_v4_shadow_cycle" and not call.args  # type: ignore[attr-defined]
+    assert isinstance(call, ast.Call) and ast.unparse(call.func) == "self.v4.shadow_cycle" and not call.args
     # nothing else in the cycle (no `if`, assignment or return) carries a v4 value
     compound = [h for h in hooks if isinstance(h, ast.If | ast.Assign | ast.Return | ast.With | ast.Try | ast.For)]
     # compound statements legitimately contain the hook only if they also contain other code; the hook itself is at
@@ -370,8 +368,8 @@ def test_the_cycle_hook_is_a_discarded_await_and_the_debug_field_is_output_only(
     assert all(_only_contains_the_hook(c, simple[0]) for c in compound)
 
     debug = _method("get_debug_state")
-    uses = [n for n in ast.walk(debug) if isinstance(n, ast.Attribute) and _is_v4(n.attr)]
-    assert [u.attr for u in uses] == ["v4_model_summary"]
+    uses = [n for n in ast.walk(debug) if isinstance(n, ast.Attribute) and _is_v4(ast.unparse(n.value))]
+    assert [ast.unparse(u) for u in uses] == ["self.v4.model_summary"]
 
 
 def _only_contains_the_hook(container: ast.AST, hook: ast.AST) -> bool:
@@ -383,39 +381,45 @@ def _only_contains_the_hook(container: ast.AST, hook: ast.AST) -> bool:
 @pytest.mark.parametrize(
     "name",
     [
-        "_v4_shadow_cycle_impl",
-        "_v4_run_fit",
-        "_v4_start_fit",
-        "_v4_flush_on_shutdown",
-        "v4_model_summary",
-        "v4_accuracy_inputs",
+        "_shadow_cycle_impl",
+        "_run_fit",
+        "start_fit",
+        "flush",
+        "model_summary",
+        "accuracy_inputs",
     ],
 )
 def test_shadow_methods_write_only_v4_state_and_never_touch_the_engine(name: str) -> None:
-    """A shadow method writes only ``self._v4_*`` and the learning state's ``v4_*`` fields; it never decides."""
-    method = _method(name)
+    """A shadow method writes only the part's own state and its model store's fields; it never decides."""
+    method = _method(name, module="v4_live.py", owner="V4Live")
     for node in ast.walk(method):
         if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store):
-            base = node.value
-            if isinstance(base, ast.Name) and base.id == "self":
-                assert node.attr.startswith("_v4"), f"{name} writes self.{node.attr}"
-            elif isinstance(base, ast.Name) and base.id == "state":  # state = self._v4_store: v4 data only
-                pass
+            # self: the part. state / self._files: its model store. Never the zone (``self.host``) or the engine.
+            assert ast.unparse(node.value) in {"self", "state", "self._files"}, f"{name} writes {ast.unparse(node)}"
         if isinstance(node, ast.Attribute):
-            assert node.attr not in {"automation_engine", "_emit_event", "_emit_incident", "services", "async_call"}, (
-                f"{name} reaches {node.attr}"
-            )
+            assert node.attr not in {
+                "automation_engine",
+                "engine",
+                "decide",
+                "emit_event",
+                "_emit_event",
+                "_emit_incident",
+                "services",
+                "async_call",
+            }, f"{name} reaches {node.attr}"
 
 
 def test_get_chart_data_only_displays_v4() -> None:
     """Issue #1230 R2: the Status chart may show v4; get_chart_data touches it in two calls and one payload key.
 
-    The result of ``v4_chart_series`` may only flow into the returned dict (never into a band, target, activity or any
+    The result of ``v4.chart_series`` may only flow into the returned dict (never into a band, target, activity or any
     other series), so a v4 value can be drawn but can never steer what the chart says Climate Advisor will do.
     """
     method = _method("get_chart_data")
     names = {name for _node, name, where in _coordinator_refs() if "get_chart_data" in where}
-    assert names <= {"v4_chart_series", "v4_indoor_sensors_meta", "_v4_block", "v4"}, names
+    assert names <= {"_v4_block", "v4"}, names
+    calls = {n.attr for n in ast.walk(method) if isinstance(n, ast.Attribute) and ast.unparse(n.value) == "self.v4"}
+    assert calls == {"chart_series", "sensors_meta"}, calls
     block_uses = [n for n in ast.walk(method) if isinstance(n, ast.Name) and n.id == "_v4_block"]
     stores = [n for n in block_uses if isinstance(n.ctx, ast.Store)]
     loads = [n for n in block_uses if isinstance(n.ctx, ast.Load)]
@@ -485,9 +489,20 @@ _SELECTION_PART_METHODS = {
     # rates v3 reads (on a v4 zone v4's own rates drive the decisions and the fit is only shown), read the way
     # decision_rates_summary reads it instead of an identity probe of control_thermal_model.
     ("cycle_recording_live.py", "_primary_is_v3"),
-    # What the coordinator's own ``engine_running`` / ``primary_engine_id`` (above) answer, for the two display reads.
-    ("emitter_live.py", "engine_running"),
-    ("emitter_live.py", "primary_engine_id"),
+    # What the coordinator's own ``engine_running`` / ``primary_engine_id`` / ``shadow_engine_id`` /
+    # ``prediction_engines_payload`` (above) answer, for the two forecast parts (``ForecastHost`` / ``V4Host``).
+    ("v4_live.py", "engine_running"),
+    ("v4_live.py", "primary_engine_id"),
+    ("v4_live.py", "shadow_engine_id"),
+    ("v4_live.py", "prediction_engines_payload"),
+    # Orchestration of v4 itself: is it the primary or the comparison? Then fit, replay, predict and archive it.
+    ("v4_live.py", "start_fit"),
+    ("v4_live.py", "_start_night_replay"),
+    ("v4_live.py", "shadow_cycle"),
+    # Display only: the chart block, the accuracy page's input and the Debug summary.
+    ("v4_live.py", "chart_series"),
+    ("v4_live.py", "accuracy_inputs"),
+    ("v4_live.py", "model_summary"),
     (
         "emitter_live.py",
         "active",
@@ -579,7 +594,7 @@ def test_the_coordinator_reads_the_engine_setting_only_in_display_and_v4_orchest
         if not where:
             continue  # module-level import
         method = where[1] if where[0] == "ClimateAdvisorCoordinator" and len(where) > 1 else where[0]
-        if method not in _SELECTION_COORDINATOR_METHODS and not method.startswith(("_v4", "v4_")):
+        if method not in _SELECTION_COORDINATOR_METHODS:
             stray.append(f"line {line} {name} in {'.'.join(where)}")
     assert stray == [], "coordinator code outside the display methods reads the selection:\n" + "\n".join(stray)
 
@@ -649,7 +664,10 @@ def test_the_shadow_is_never_read_by_a_decision_path() -> None:
                 "effective_engines",
                 "prediction_engines_payload",
                 "get_chart_data",
-            } or method.startswith(("_v4", "v4_")), f"line {line}: shadow name {name} in {method}"
+            }, f"line {line}: shadow name {name} in {method}"
+    for line, name, where in _selection_refs(_tree(_PKG / "v4_live.py")):
+        if name in _SHADOW_NAMES:
+            assert where[-1] in {"shadow_engine_id", "accuracy_inputs"}, f"v4_live.py:{line} {name} in {where}"
     registry = ast.parse((_PKG / "prediction_engines.py").read_text(encoding="utf-8"))
     for fn in (n for n in ast.walk(registry) if isinstance(n, ast.FunctionDef)):
         if fn.name in {

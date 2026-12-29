@@ -45,6 +45,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
 
 # Issue #1982: the chart-log windows are built on the household's clock; run in every zone of the timezone matrix.
 pytestmark = pytest.mark.tz_sensitive
+from custom_components.climate_advisor import history_fits  # noqa: E402
 from custom_components.climate_advisor.learning import LearningEngine  # noqa: E402
 
 # New constants — do not exist until Phase 2 implementation. Sentinel _MISSING
@@ -90,9 +91,7 @@ except ImportError:
 _solar_factor = _coord_mod._solar_factor
 _simulate_indoor_physics_v3 = _coord_mod._simulate_indoor_physics_v3
 
-# _estimate_solar_phase_offset does not exist yet — import defensively so the
-# module import does not blow up with AttributeError before individual tests run.
-_estimate_solar_phase_offset = getattr(_coord_mod, "_estimate_solar_phase_offset", None)
+_estimate_solar_phase_offset = history_fits.estimate_solar_phase_offset
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -264,15 +263,13 @@ class TestSolarFactor:
 class TestEstimateSolarPhaseOffset:
     """_estimate_solar_phase_offset(window_entries) → (offset_h | None, reject_reason | None).
 
-    Tests quality gates and peak detection. _estimate_solar_phase_offset is a new
-    free function in coordinator.py that does not exist yet — tests will fail with
-    AttributeError until Phase 2 implementation.
+    Tests quality gates and peak detection.
     """
 
     def _call(self, entries):
         """Invoke _estimate_solar_phase_offset or skip with AttributeError message."""
         assert _estimate_solar_phase_offset is not None, (
-            "_estimate_solar_phase_offset not found in coordinator module — "
+            "_estimate_solar_phase_offset not found in history_fits — "
             "implementation not yet in place (expected for TDD Phase 1)"
         )
         return _estimate_solar_phase_offset(entries)

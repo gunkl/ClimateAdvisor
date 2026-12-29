@@ -34,9 +34,11 @@ from custom_components.climate_advisor.chart_log import ChartStateLog  # noqa: E
 from custom_components.climate_advisor.const import CYCLE_FLAG_EXCLUDED  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.cycle_recorder import CycleRecorder  # noqa: E402
+from custom_components.climate_advisor.history_fits_live import HistoryFitsLive  # noqa: E402
 from custom_components.climate_advisor.predictor_v4 import _row_learn_excluded, samples_from_chart_log  # noqa: E402
 
 COORD = "custom_components.climate_advisor.coordinator"
+FITS = "custom_components.climate_advisor.history_fits_live"
 T0 = _dt.datetime(2026, 12, 6, 12, 0, tzinfo=_dt.UTC)
 
 
@@ -174,7 +176,7 @@ class Env:
         coord._thermostat_recal_active = lambda: recal  # type: ignore[method-assign]
         coord.swing._coasts = {"heat": {"off_dt": T0}}
         coord.swing._cycles = {"heat": {"ts": T0.isoformat()}}
-        coord._pending_observations = {"hvac_heat": {"obs_id": "a"}}
+        coord.observations._pending = {"hvac_heat": {"obs_id": "a"}}
         coord.cycles.gap = MagicMock()
         coord._spawn = MagicMock()
         coord._async_save_state = MagicMock(return_value="save-coro")
@@ -256,7 +258,7 @@ def test_switch_off_pauses_closes_windows_announces_and_saves():
     env.run(env.coord.async_set_thermal_learning(False))
     assert env.coord.thermal_learning_enabled is False
     assert env.kinds() == ["thermal_learning_paused"]
-    assert env.coord.swing._coasts == {} and env.coord.swing._cycles == {} and env.coord._pending_observations == {}
+    assert env.coord.swing._coasts == {} and env.coord.swing._cycles == {} and env.coord.observations._pending == {}
     # a distinct cut reason: the recorder must not claim the thermostat went unavailable
     env.coord.cycles.gap.assert_called_once_with("learning_excluded")
     env.coord._append_occupancy_chart_row.assert_called_once_with(None)  # a marked row at the moment of the pause
@@ -332,9 +334,9 @@ def test_per_zone_isolation():
 def test_hvac_observation_does_not_start_while_excluded():
     for env in (Env(paused=True), Env(learning=False), Env(recal=True)):
         env.coord.learning = MagicMock()
-        env.coord._pending_observations = {}
-        env.run(env.coord._start_hvac_observation("heat"))
-        assert env.coord._pending_observations == {}
+        env.coord.observations._pending = {}
+        env.run(env.coord.observations.start_hvac("heat"))
+        assert env.coord.observations._pending == {}
         assert env.coord.learning.mock_calls == []
 
 
@@ -344,17 +346,17 @@ def test_observation_sampling_stops_while_excluded():
     env.coord.automation_engine = MagicMock()
     env.coord._last_outdoor_temp = 40.0
     with env.patches()[0]:
-        env.coord._sample_all_observations()
+        env.coord.observations.sample()
     env.coord.hass.states.get.assert_not_called()  # it returned before reading anything
 
 
 def test_commit_drops_the_observation_instead_of_fitting_it_while_blocked():
     env = Env(paused=True)
-    env.coord._pending_observations = {"hvac_heat": {"obs_id": "a"}}
+    env.coord.observations._pending = {"hvac_heat": {"obs_id": "a"}}
     env.coord.learning = MagicMock()
     env.coord._executor_job = AsyncMock()
-    env.run(env.coord._commit_observation("hvac_heat"))
-    assert env.coord._pending_observations == {}
+    env.run(env.coord.observations._commit("hvac_heat"))
+    assert env.coord.observations._pending == {}
     env.coord.learning._commit_event_from_dict.assert_not_called()
 
 
@@ -450,13 +452,13 @@ def test_cycle_startup_refit_is_skipped_while_paused():
 def _v4_env(**kw):
     env = Env(**kw)
     c = env.coord
-    c._v4_fit_running = False
-    c._v4_night_replay_running = False
-    c._v4_last_fit_attempt = None
+    c.v4.fit_running = False
+    c.v4._night_replay_running = False
+    c.v4._last_fit_attempt = None
     c.engine_running = lambda engine: True  # type: ignore[method-assign]
-    c._v4_stamp_attempt = MagicMock()
-    c._v4_run_fit = MagicMock(return_value=SimpleNamespace(close=MagicMock()))
-    c._v4_night_replay_task = MagicMock(return_value=SimpleNamespace(close=MagicMock()))
+    c.v4._stamp_attempt = MagicMock()
+    c.v4._run_fit = MagicMock(return_value=SimpleNamespace(close=MagicMock()))
+    c.v4._night_replay_task = MagicMock(return_value=SimpleNamespace(close=MagicMock()))
     c._spawn = MagicMock(return_value="task")
     c.emitter.active = lambda: True  # type: ignore[method-assign]
     c.emitter.store = MagicMock()
@@ -477,22 +479,22 @@ def test_no_v4_refit_of_any_kind_while_paused_or_learning_is_off(kw):
             "retry",
             "v4_display",
         ):  # the nightly timer, first fit, retry and display fit
-            assert c._v4_start_fit(reason) is False
-        assert c._v4_start_night_replay("night_replay") is False
+            assert c.v4.start_fit(reason) is False
+        assert c.v4._start_night_replay("night_replay") is False
         assert c.emitter.start_fit("nightly") is False
     c._spawn.assert_not_called()
-    assert c._v4_last_fit_attempt is None  # nothing stamped: the first fit after the pause is prompt
-    c._v4_stamp_attempt.assert_not_called()
+    assert c.v4._last_fit_attempt is None  # nothing stamped: the first fit after the pause is prompt
+    c.v4._stamp_attempt.assert_not_called()
 
 
 def test_the_same_v4_and_emitter_fits_run_when_learning_is_on():
     env = _v4_env()
     c = env.coord
     with patch(f"{COORD}.v4_shadow.predictor_available", return_value=True), env.patches()[0]:
-        assert c._v4_start_fit("nightly") is True
-        c._v4_fit_running = False
-        assert c._v4_start_night_replay("night_replay") is True
-        c._v4_night_replay_running = False
+        assert c.v4.start_fit("nightly") is True
+        c.v4.fit_running = False
+        assert c.v4._start_night_replay("night_replay") is True
+        c.v4._night_replay_running = False
         assert c.emitter.start_fit("nightly") is True
 
 
@@ -501,7 +503,7 @@ def test_the_nightly_timer_skips_both_fits_while_paused():
     c = env.coord
     c.emitter.start_fit = MagicMock(wraps=c.emitter.start_fit)
     with patch(f"{COORD}.v4_shadow.predictor_available", return_value=True), env.patches()[0]:
-        env.run(c._v4_nightly_fit())
+        env.run(c.v4._nightly_fit())
     c._spawn.assert_not_called()
 
 
@@ -671,16 +673,16 @@ def test_v3_chart_log_fits_end_their_windows_at_marked_rows():
         rows.append(row)
     rows[15]["learn_excl"] = ["paused"]  # one marked row in the middle
     c._chart_log = SimpleNamespace(_entries=rows)
-    seen = c._chart_entries_for_learning()
+    seen = c.history_fits._learning_rows()
     assert seen[15]["indoor"] is None and seen[15]["outdoor"] is None and rows[15]["indoor"] is not None  # a copy
     assert all(seen[i] is rows[i] for i in range(len(rows)) if i != 15)
     with (
         patch(f"{COORD}.dt_util.now", return_value=_at(0)),
-        patch.object(ClimateAdvisorCoordinator, "_is_solar_hour", staticmethod(lambda ts: False)),
-        patch(f"{COORD}.THERMAL_CHART_LOG_PASSIVE_MIN_MINUTES", 60),
+        patch.object(HistoryFitsLive, "_is_solar_hour", staticmethod(lambda ts: False)),
+        patch(f"{FITS}.THERMAL_CHART_LOG_PASSIVE_MIN_MINUTES", 60),
     ):
-        windows = c._extract_passive_windows(seen, 5)
-        unmarked = c._extract_passive_windows(rows[:15] + rows[16:], 5)
+        windows = c.history_fits._extract_passive_windows(seen, 5)
+        unmarked = c.history_fits._extract_passive_windows(rows[:15] + rows[16:], 5)
     stamps = {w["ts"] for win in windows for w in win}
     assert rows[15]["ts"] not in stamps
     assert all(not (win[0]["ts"] < rows[15]["ts"] < win[-1]["ts"]) for win in windows)  # no window spans the mark
@@ -701,9 +703,9 @@ def test_ac_duty_solar_phase_counts_no_day_with_a_marked_row():
     )
     c.learning = MagicMock()
     c.learning._state.thermal_model_cache = {}
-    c._solar_phase_ac_backfill = False
-    with env.patches()[0], patch(f"{COORD}._is_ac_duty_solar_day", return_value=(True, "")) as ok:
-        c._run_ac_duty_solar_phase_fit()
+    c.history_fits._solar_phase_ac_backfill = False
+    with env.patches()[0], patch(f"{FITS}.is_ac_duty_solar_day", return_value=(True, "")) as ok:
+        c.history_fits.fit_solar_phase_ac()
     ok.assert_not_called()  # the only past day is marked: skipped before the quality filter
     c.learning.update_ac_duty_solar_phase_offset.assert_not_called()
 
@@ -940,10 +942,10 @@ def test_the_first_start_after_resume_knows_how_long_ago_the_last_stop_was():
 def _solar_env(**kw):
     env = Env(**kw)
     c = env.coord
-    c._solar_phase_backfill = True
-    c._last_solar_phase_fit_date = None
-    c._run_solar_phase_chart_log_fit = MagicMock()  # type: ignore[method-assign]
-    c._run_ac_duty_solar_phase_fit = MagicMock()  # type: ignore[method-assign]
+    c.history_fits._solar_phase_backfill = True
+    c.history_fits._last_solar_phase_fit_date = None
+    c.history_fits.fit_solar_phase = MagicMock()  # type: ignore[method-assign]
+    c.history_fits.fit_solar_phase_ac = MagicMock()  # type: ignore[method-assign]
     return env
 
 
@@ -951,19 +953,19 @@ def _solar_env(**kw):
 def test_the_daily_solar_phase_fit_waits_while_blocked(kw):
     env = _solar_env(**kw)
     with env.patches()[0]:
-        env.coord._maybe_run_periodic_solar_phase_fit()
-    env.coord._run_solar_phase_chart_log_fit.assert_not_called()
-    env.coord._run_ac_duty_solar_phase_fit.assert_not_called()
-    assert env.coord._last_solar_phase_fit_date is None  # not stamped: it runs when learning resumes
+        env.coord.history_fits.daily_solar_fit()
+    env.coord.history_fits.fit_solar_phase.assert_not_called()
+    env.coord.history_fits.fit_solar_phase_ac.assert_not_called()
+    assert env.coord.history_fits._last_solar_phase_fit_date is None  # not stamped: it runs when learning resumes
 
 
 def test_the_daily_solar_phase_fit_runs_when_learning_is_on_and_while_only_recalibrating():
     for kw in ({}, dict(recal=True)):
         env = _solar_env(**kw)
         with env.patches()[0]:
-            env.coord._maybe_run_periodic_solar_phase_fit()
-        env.coord._run_solar_phase_chart_log_fit.assert_called_once_with(backfill=False)
-        env.coord._run_ac_duty_solar_phase_fit.assert_called_once()
+            env.coord.history_fits.daily_solar_fit()
+        env.coord.history_fits.fit_solar_phase.assert_called_once_with(backfill=False)
+        env.coord.history_fits.fit_solar_phase_ac.assert_called_once()
 
 
 _BACKFILL_FLAGS = (
@@ -983,15 +985,15 @@ def _backfill_env(**kw):
     env = Env(**kw)
     c = env.coord
     for f in _BACKFILL_FLAGS:
-        setattr(c, f, False)
+        setattr(c.history_fits, f, False)
     for name in (
-        "_run_passive_chart_log_fit",
-        "_run_vent_window_chart_log_fit",
-        "_run_vent_fan_chart_log_fit",
-        "_run_solar_phase_chart_log_fit",
-        "_run_ac_duty_solar_phase_fit",
+        "fit_passive",
+        "fit_windows",
+        "fit_fan",
+        "fit_solar_phase",
+        "fit_solar_phase_ac",
     ):
-        setattr(c, name, MagicMock())
+        setattr(c.history_fits, name, MagicMock())
     c.learning = MagicMock()
     c.learning.get_thermal_model.return_value = {}
     c.learning.reset_vent_rates.return_value = 0
@@ -1002,23 +1004,27 @@ def _backfill_env(**kw):
 def test_the_first_start_backfills_wait_while_blocked_and_their_flags_stay_unset(kw):
     env = _backfill_env(**kw)
     with env.patches()[0]:
-        env.coord._run_first_start_chart_backfills()
+        env.coord.history_fits.run_backfills()
     c = env.coord
-    for name in ("_run_passive_chart_log_fit", "_run_vent_window_chart_log_fit", "_run_vent_fan_chart_log_fit"):
-        getattr(c, name).assert_not_called()
-    c._run_solar_phase_chart_log_fit.assert_not_called()
-    c._run_ac_duty_solar_phase_fit.assert_not_called()
-    assert not any(getattr(c, f) for f in _BACKFILL_FLAGS)
+    for name in ("fit_passive", "fit_windows", "fit_fan"):
+        getattr(c.history_fits, name).assert_not_called()
+    c.history_fits.fit_solar_phase.assert_not_called()
+    c.history_fits.fit_solar_phase_ac.assert_not_called()
+    assert not any(getattr(c.history_fits, f) for f in _BACKFILL_FLAGS)
 
 
 def test_the_first_start_backfills_run_when_learning_is_on():
     env = _backfill_env()
     with env.patches()[0]:
-        env.coord._run_first_start_chart_backfills()
+        env.coord.history_fits.run_backfills()
     c = env.coord
-    assert c._run_passive_chart_log_fit.called and c._run_vent_window_chart_log_fit.called
-    assert c._run_vent_fan_chart_log_fit.called and c._run_solar_phase_chart_log_fit.called
-    assert c._passive_k_backfilled and c._vent_k_relearn_1505 and c._solar_phase_backfill
+    assert c.history_fits.fit_passive.called and c.history_fits.fit_windows.called
+    assert c.history_fits.fit_fan.called and c.history_fits.fit_solar_phase.called
+    assert (
+        c.history_fits._passive_k_backfilled
+        and c.history_fits._vent_k_relearn_1505
+        and c.history_fits._solar_phase_backfill
+    )
 
 
 def test_the_stale_repairs_notice_is_removed_whenever_the_switch_is_on():

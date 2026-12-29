@@ -30,6 +30,7 @@ if "homeassistant" not in sys.modules:
 
 from custom_components.climate_advisor.const import VERSION  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
+from custom_components.climate_advisor.history_fits_live import HistoryFitsLive  # noqa: E402
 from custom_components.climate_advisor.learning import LearningState  # noqa: E402
 
 _NOW = datetime(2026, 11, 6, 0, 35, 0, tzinfo=UTC)
@@ -91,6 +92,7 @@ SAME_DAY_KEYS = frozenset(
         "occupancy_away_since",
     }
 )
+_PART_KEYS = frozenset(HistoryFitsLive(MagicMock()).save())
 _META_KEYS = frozenset({"date", "last_saved", "temp_unit", "version"})
 
 
@@ -102,9 +104,14 @@ def _iso(delta: timedelta) -> str:
     return (_NOW - delta).isoformat()
 
 
+class _Zone(MagicMock):
+    ZONE_PARTS = ("history_fits",)  # the real part is restored on the stand-in
+
+
 def _coord(persisted_state: dict, *, claude_client=None, config=None):
     """Coordinator stub with the real async_restore_state() / _classify_restart_and_mark() / _emit_event() bound."""
-    coord = MagicMock()
+    coord = _Zone()
+    coord.history_fits = HistoryFitsLive(coord)
     coord.hass = MagicMock()
     coord.hass.is_running = False
     coord._executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
@@ -115,8 +122,9 @@ def _coord(persisted_state: dict, *, claude_client=None, config=None):
     coord._ai_client_config = None  # a MagicMock attribute would otherwise build a real API client
     coord.async_load_investigation_reports = AsyncMock()  # Issue #1415: the async wrapper owns the zone list
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
+    coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
-    coord._rejection_log = {}
+    coord.observations._rejection_log = {}
     coord._state_persistence = MagicMock()
     coord._state_persistence.load = MagicMock(return_value=persisted_state)
     coord._event_log = []
@@ -139,8 +147,8 @@ def _coord(persisted_state: dict, *, claude_client=None, config=None):
     coord._occupancy_mode = "home"
     coord._occupancy_away_since = None
     for flag in _BACKFILL_FLAGS:
-        setattr(coord, f"_{flag}", False)
-    coord._last_solar_phase_fit_date = None
+        setattr(coord.history_fits, f"_{flag}", False)
+    coord.history_fits._last_solar_phase_fit_date = None
     coord._pred_archive = {}
     coord._daily_forecast_full = []
     coord._hourly_forecast_temps = []
@@ -195,15 +203,15 @@ class TestBackfillFlags1355:
         state = _base(saved_date, last_solar_phase_fit_date="2026-11-04", **dict.fromkeys(_BACKFILL_FLAGS, True))
         coord = _restore(state)
         for flag in _BACKFILL_FLAGS:
-            assert getattr(coord, f"_{flag}") is True, flag
-        assert coord._last_solar_phase_fit_date.isoformat() == "2026-11-04"
+            assert getattr(coord.history_fits, f"_{flag}") is True, flag
+        assert coord.history_fits._last_solar_phase_fit_date.isoformat() == "2026-11-04"
 
     def test_missing_flags_default_to_false(self):
         """Occupant impact: an old state file without the flags still lets the backfill run once."""
         coord = _restore(_base(_YESTERDAY))
         for flag in _BACKFILL_FLAGS:
-            assert getattr(coord, f"_{flag}") is False, flag
-        assert coord._last_solar_phase_fit_date is None
+            assert getattr(coord.history_fits, f"_{flag}") is False, flag
+        assert coord.history_fits._last_solar_phase_fit_date is None
 
 
 class TestKeptForecastAndPredArchive1359:
@@ -462,7 +470,7 @@ class TestEveryStateKeyIsClassified:
         """Occupant impact: a new persisted setting cannot silently be left below the date gate (it would vanish
         after an overnight outage, which is how #1349 and #1354-#1360 happened). Add the key to ANY_RESTART_KEYS
         (restored above the gate in async_restore_state) or SAME_DAY_KEYS (below it) in this file."""
-        written = _returned_state_keys()
+        written = _returned_state_keys() | _PART_KEYS
         classified = ANY_RESTART_KEYS | SAME_DAY_KEYS | _META_KEYS
         assert written - classified == set(), "unclassified state key(s): decide any-restart vs same-day"
         assert ANY_RESTART_KEYS.isdisjoint(SAME_DAY_KEYS)
@@ -476,7 +484,7 @@ class TestEveryStateKeyIsClassified:
         gate = src.index("if state_date != today_str:")
         before, after = src[:gate], src[gate:]
         spelled = _returned_state_key_sources()
-        for key in ANY_RESTART_KEYS:
+        for key in ANY_RESTART_KEYS - _PART_KEYS:  # a part's keys: ``load_parts`` below
             assert spelled.get(key, f'"{key}"') in before, f"{key} is not read above the date gate"
         # What the zone's parts keep: all of them at once, and the fireplace at its own place.
         assert "load_parts(self, state" in before and "self.fireplace.restore_session(state)" in before

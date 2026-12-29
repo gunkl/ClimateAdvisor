@@ -145,11 +145,10 @@ def _make_thermostat_coord(*, hvac_on_since=None):
     # __init__, so partial-instantiation stubs must set these explicitly.
     coord._thermostat_fan_only_on_since = None
     coord._hvac_session_mode = None
-    coord._pending_thermal_event = None
     coord._flush_hvac_runtime = MagicMock()
-    coord._start_hvac_observation = AsyncMock()
-    coord._end_hvac_active_phase = MagicMock()
-    coord._abandon_observation = AsyncMock()
+    coord.observations.start_hvac = AsyncMock()
+    coord.observations.end_hvac = MagicMock()
+    coord.observations.abandon = AsyncMock()
     coord._get_indoor_temp = MagicMock(return_value=72.0)
     coord._get_outdoor_temp = MagicMock(return_value=65.0)
     coord._last_outdoor_temp = 65.0
@@ -255,7 +254,7 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
     coord._startup_retry_delay = 30
     coord._briefing_sent_today = False
     coord._briefing_day_type = None
-    coord._first_run = False
+    coord.history_fits._first_run = False
     coord._occupancy_mode = "home"
     coord._last_violation_check = None
     coord._startup_coalesce_active = False  # Issue #627: gates the untracked-fan backstop
@@ -329,9 +328,8 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
 
     coord._startup_retries_remaining = 0
     coord._startup_hvac_initialized = False
-    coord._pending_thermal_event = None
-    coord._pending_observations = {}
-    coord._sample_all_observations = MagicMock()
+    coord.observations._pending = {}
+    coord.observations.sample = MagicMock()
 
     coord._pre_cool_trigger_scheduled = False
     coord._pre_cool_trigger_cancel = None
@@ -365,7 +363,7 @@ class TestThermalSessionDetectionReal:
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
         assert coord._hvac_on_since is None, "a fan in heat mode is not a run"
-        coord._start_hvac_observation.assert_not_called()
+        coord.observations.start_hvac.assert_not_called()
 
     def test_no_heat_session_from_the_mode_when_hvac_action_is_fan(self):
         """hvac_action='fan' in heat mode: no heat session (was: resolved from new_state.state='heat').
@@ -380,7 +378,7 @@ class TestThermalSessionDetectionReal:
             mock_dt.now.return_value = datetime(2026, 4, 8, 10, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
-        coord._start_hvac_observation.assert_not_called()
+        coord.observations.start_hvac.assert_not_called()
 
     def test_no_cool_session_from_the_mode_when_hvac_action_is_fan(self):
         """hvac_action='fan' on a cool-mode turn-on: no cool session (was: session mode 'cool').
@@ -395,10 +393,10 @@ class TestThermalSessionDetectionReal:
             mock_dt.now.return_value = datetime(2026, 4, 8, 10, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
-        coord._start_hvac_observation.assert_not_called()
+        coord.observations.start_hvac.assert_not_called()
 
     def test_turn_off_detected_when_heating_turns_to_fan_with_mode_off(self):
-        """old=heat/fan, new=off/fan: turn-off fires and _end_hvac_active_phase is called.
+        """old=heat/fan, new=off/fan: turn-off fires and observations.end_hvac is called.
 
         Issue #912: the turn-off path now calls `_flush_runtime_for_mode(self._hvac_session_mode)`
         directly rather than the (now-unused-here) `_flush_hvac_runtime()` wrapper, so this
@@ -422,7 +420,7 @@ class TestThermalSessionDetectionReal:
         assert coord._today_record.hvac_runtime_minutes == pytest.approx(60.0)
         assert coord._today_record.thermostat_fan_only_runtime_minutes == 0.0
         assert coord._hvac_session_mode is None
-        assert coord._end_hvac_active_phase.call_count == 2
+        assert coord.observations.end_hvac.call_count == 2
 
     def test_normal_heating_action_still_works(self):
         """Standard old=off/'' → new=heat/'heating' path still sets mode correctly."""
@@ -435,12 +433,12 @@ class TestThermalSessionDetectionReal:
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
         assert coord._hvac_on_since is not None
-        coord._start_hvac_observation.assert_called_once_with("heat")
+        coord.observations.start_hvac.assert_called_once_with("heat")
 
     def test_fan_only_mode_never_starts_thermal_observation(self):
         """fan_only mode + fan action → tracked under its own runtime timer, and
         Issue #912 fixes fan_only from being mislabeled as an OBS_TYPE_HVAC_COOL
-        thermal observation — _start_hvac_observation must NOT be called."""
+        thermal observation — observations.start_hvac must NOT be called."""
         coord = _make_thermostat_coord()
         old = _make_state("off", hvac_action="")
         new = _make_state("fan_only", hvac_action="fan")
@@ -449,7 +447,7 @@ class TestThermalSessionDetectionReal:
             mock_dt.now.return_value = datetime(2026, 4, 8, 10, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
-        coord._start_hvac_observation.assert_not_called()
+        coord.observations.start_hvac.assert_not_called()
         assert coord._hvac_session_mode == "fan_only"
         assert coord._thermostat_fan_only_on_since == datetime(2026, 4, 8, 10, 0, 0)
         assert coord._hvac_on_since is None
@@ -490,7 +488,7 @@ class TestIssue986CAFanNotMisreadAsHvacSession:
             mock_dt.now.return_value = datetime(2026, 4, 8, 10, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
-        coord._start_hvac_observation.assert_not_called()
+        coord.observations.start_hvac.assert_not_called()
         assert coord._hvac_session_mode is None
         assert coord._hvac_on_since is None
 
@@ -505,7 +503,7 @@ class TestIssue986CAFanNotMisreadAsHvacSession:
             mock_dt.now.return_value = datetime(2026, 4, 8, 10, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
-        coord._start_hvac_observation.assert_not_called()
+        coord.observations.start_hvac.assert_not_called()
         assert coord._hvac_session_mode is None
         assert coord._hvac_on_since is None
 
@@ -521,7 +519,7 @@ class TestIssue986CAFanNotMisreadAsHvacSession:
             mock_dt.now.return_value = datetime(2026, 4, 8, 10, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
-        coord._start_hvac_observation.assert_called_once_with("cool")
+        coord.observations.start_hvac.assert_called_once_with("cool")
 
     def test_ca_fan_active_does_not_affect_real_compressor_confirmed_transition(self):
         """Regression guard: a genuine hvac_action='cooling' transition must start a
@@ -536,7 +534,7 @@ class TestIssue986CAFanNotMisreadAsHvacSession:
             mock_dt.now.return_value = datetime(2026, 4, 8, 10, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
-        coord._start_hvac_observation.assert_called_once_with("cool")
+        coord.observations.start_hvac.assert_called_once_with("cool")
 
 
 # ---------------------------------------------------------------------------
@@ -1022,9 +1020,9 @@ class TestIssue912FanOnlyRuntimeTracking:
 
         assert coord._today_record.hvac_runtime_minutes == pytest.approx(20.0)
         assert coord._hvac_session_mode == "fan_only"
-        # _start_hvac_observation must have fired exactly once — for the original
+        # observations.start_hvac must have fired exactly once — for the original
         # turn-on into heat — and never again for the glide into fan_only.
-        coord._start_hvac_observation.assert_called_once_with("heat")
+        coord.observations.start_hvac.assert_called_once_with("heat")
 
 
 # ---------------------------------------------------------------------------
@@ -1034,7 +1032,7 @@ class TestIssue912FanOnlyRuntimeTracking:
 
 def _make_glide_continuity_coord():
     """Minimal real-instance coordinator for exercising _glide_hvac_session_mode()
-    and the REAL _end_hvac_active_phase() (not mocked), to verify the in-progress
+    and the REAL observations.end_hvac() (not mocked), to verify the in-progress
     thermal observation is transitioned cleanly rather than left dangling or
     silently dropped."""
     ClimateAdvisorCoordinator = _get_coordinator_class()
@@ -1049,12 +1047,12 @@ def _make_glide_continuity_coord():
     coord._hvac_on_since = None
     coord._thermostat_fan_only_on_since = None
     coord._hvac_session_mode = None
-    coord._pending_observations = {}
+    coord.observations._pending = {}
     coord._get_indoor_temp_with_provenance = MagicMock(
         return_value=MagicMock(primary_value=72.0, reason=None, sleep_reason=None)
     )
     coord._get_outdoor_temp = MagicMock(return_value=60.0)
-    coord._start_hvac_observation = AsyncMock()
+    coord.observations.start_hvac = AsyncMock()
     coord.learning = MagicMock()
     coord._executor_job = MagicMock()
 
@@ -1072,7 +1070,7 @@ class TestObservationContinuityAcrossGlide:
         coord = _make_glide_continuity_coord()
         coord._hvac_session_mode = "heat"
         coord._hvac_on_since = datetime(2026, 4, 8, 6, 0, 0)
-        coord._pending_observations[OBS_TYPE_HVAC_HEAT] = {
+        coord.observations._pending[OBS_TYPE_HVAC_HEAT] = {
             "_phase": "active",
             "active_start": datetime(2026, 4, 8, 6, 0, 0).isoformat(),
             "active_samples": [],
@@ -1087,13 +1085,13 @@ class TestObservationContinuityAcrossGlide:
 
         # Old: record_hvac_run got the heat run; the per-run commit is retired (the cycle recorder closes the cycle
         # on the real thermostat edge) so the glide only removes the pending observation.
-        assert OBS_TYPE_HVAC_HEAT not in coord._pending_observations
+        assert OBS_TYPE_HVAC_HEAT not in coord.observations._pending
         assert coord._hvac_session_mode == "fan_only"
-        coord._start_hvac_observation.assert_not_called()
+        coord.observations.start_hvac.assert_not_called()
 
     def test_glide_back_into_heat_does_not_start_new_observation(self):
         """Gliding back into heat/cool after a fan_only interlude must NOT itself
-        call _start_hvac_observation() — only a genuine turn-on edge (the
+        call observations.start_hvac() — only a genuine turn-on edge (the
         not-was_running/is_running branch in _async_thermostat_changed) does
         that; otherwise gliding would double-count or falsely resume."""
         coord = _make_glide_continuity_coord()
@@ -1104,7 +1102,7 @@ class TestObservationContinuityAcrossGlide:
             mock_dt.now.return_value = datetime(2026, 4, 8, 6, 45, 0)
             coord._glide_hvac_session_mode("heat")
 
-        coord._start_hvac_observation.assert_not_called()
+        coord.observations.start_hvac.assert_not_called()
         assert coord._hvac_session_mode == "heat"
         assert coord._hvac_on_since == datetime(2026, 4, 8, 6, 45, 0)
 
@@ -1124,7 +1122,7 @@ class TestRestartReconciliationFanOnly:
         coord._hvac_on_since = None
         coord._thermostat_fan_only_on_since = None
         coord._hvac_session_mode = None
-        coord._start_hvac_observation = AsyncMock()
+        coord.observations.start_hvac = AsyncMock()
 
         climate_state = _make_state("fan_only", hvac_action="fan")
 
@@ -1135,7 +1133,7 @@ class TestRestartReconciliationFanOnly:
         assert coord._hvac_session_mode == "fan_only"
         assert coord._thermostat_fan_only_on_since == datetime(2026, 4, 8, 7, 0, 0)
         assert coord._hvac_on_since is None
-        coord._start_hvac_observation.assert_not_called()
+        coord.observations.start_hvac.assert_not_called()
 
     def test_restart_mid_heat_session_still_sets_hvac_on_since(self):
         """Regression guard: restart mid-heat must still arm _hvac_on_since and
@@ -1145,7 +1143,7 @@ class TestRestartReconciliationFanOnly:
         coord._hvac_on_since = None
         coord._thermostat_fan_only_on_since = None
         coord._hvac_session_mode = None
-        coord._start_hvac_observation = AsyncMock()
+        coord.observations.start_hvac = AsyncMock()
 
         climate_state = _make_state("heat", hvac_action="heating")
 
@@ -1156,7 +1154,7 @@ class TestRestartReconciliationFanOnly:
         assert coord._hvac_session_mode == "heat"
         assert coord._hvac_on_since == datetime(2026, 4, 8, 7, 0, 0)
         assert coord._thermostat_fan_only_on_since is None
-        coord._start_hvac_observation.assert_called_once_with("heat")
+        coord.observations.start_hvac.assert_called_once_with("heat")
 
 
 @pytest.fixture(autouse=True)

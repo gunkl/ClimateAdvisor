@@ -3,6 +3,16 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.8] — 2026-12-29
+
+### Changed
+- **#2122: learning how the house warms and cools has a place of their own in the code.** Nothing changes in how they work.
+
+## [1.1.7] — 2026-12-29
+
+### Changed
+- **#2122: the Standard forecasting model has a place of their own in the code.** Nothing changes in how they work.
+
 ## [1.1.6] — 2026-12-29
 
 ### Changed

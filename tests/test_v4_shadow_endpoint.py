@@ -312,7 +312,7 @@ def _coordinator(tmp_path: Path):
     c = MagicMock()
     c.zone_label = "Zone A"
     c._entry_id = "zoneA"
-    c.v4_accuracy_inputs.return_value = {
+    c.v4.accuracy_inputs.return_value = {
         "zone": "zoneA",
         "unit": "fahrenheit",
         "config_dir": tmp_path,
@@ -384,12 +384,12 @@ def test_view_with_several_zones_and_no_zone_refuses_instead_of_guessing(
     resp = asyncio.run(view.get(req))
     assert resp.status == 400
     assert _payload(resp)["zone_selection_required"] is True
-    assert ran == [] and not a.v4_accuracy_inputs.called and not b.v4_accuracy_inputs.called
+    assert ran == [] and not a.v4.accuracy_inputs.called and not b.v4.accuracy_inputs.called
     # With the zone named, the same install answers for that zone.
     req, _ = _request(a, {"zone": "zoneB"})
     set_loaded_zones(req.app["hass"], {"zoneA": a, "zoneB": b})
     resp = asyncio.run(view.get(req))
-    assert resp.status == 200 and b.v4_accuracy_inputs.called and not a.v4_accuracy_inputs.called
+    assert resp.status == 200 and b.v4.accuracy_inputs.called and not a.v4.accuracy_inputs.called
 
 
 def test_view_single_zone_needs_no_zone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

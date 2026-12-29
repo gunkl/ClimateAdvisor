@@ -72,12 +72,12 @@ def test_real_fit_then_cycle_archives_and_is_cheap(real) -> None:
     coord, fake_hass, scheduler = _build()
     _history(coord)
     with scheduler.installed():
-        assert coord._v4_start_fit("first")
+        assert coord.v4.start_fit("first")
         scheduler.advance_by(0)
-    model = coord._v4_store.v4_model
-    assert model is not None, coord._v4_last_fit
+    model = coord.v4.store.v4_model
+    assert model is not None, coord.v4._last_fit
     assert real.from_dict(model) is not None  # the persisted dict round-trips through the engine
-    assert coord._v4_last_fit["ok"] is True
+    assert coord.v4._last_fit["ok"] is True
 
     # one cycle at "now": a chart row, the hourly forecast and the band
     now = scheduler.now()
@@ -91,10 +91,10 @@ def test_real_fit_then_cycle_archives_and_is_cheap(real) -> None:
     _cycle(coord, scheduler)
     wall_ms = (time.perf_counter() - t0) * 1000
     if model["confidence"] != "none":
-        assert coord._v4_last_cycle["predicted"] is True and coord._v4_archive.data
-        assert coord._v4_last_cycle["inputs"] == _steps_to_forecast_end(now)  # to the forecast end (Issue #1483)
+        assert coord.v4._last_cycle["predicted"] is True and coord.v4.archive.data
+        assert coord.v4._last_cycle["inputs"] == _steps_to_forecast_end(now)  # to the forecast end (Issue #1483)
     assert wall_ms < 500, f"shadow cycle took {wall_ms:.0f} ms"
-    print(f"v4 shadow cycle: {coord._v4_last_cycle} wall={wall_ms:.1f}ms confidence={model['confidence']}")  # noqa: T201
+    print(f"v4 shadow cycle: {coord.v4._last_cycle} wall={wall_ms:.1f}ms confidence={model['confidence']}")  # noqa: T201
 
 
 def test_input_grid_is_stepped_in_utc_across_dst(real) -> None:

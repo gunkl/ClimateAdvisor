@@ -528,25 +528,25 @@ class TestForecastModelsAllDaySteering:
     def test_the_coordinator_wires_the_main_node_into_the_display_cycle(self):
         import ast  # noqa: PLC0415
 
-        src = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "coordinator.py"
+        src = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "v4_live.py"
         tree = ast.parse(src.read_text())
-        cls = next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "ClimateAdvisorCoordinator")
+        cls = next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "V4Live")
         meth = {n.name: n for n in cls.body if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)}
         # every v4 cycle's keywords carry the main node (run_cycle receives them as **cycle) ...
         splats = [
             ast.unparse(v)
-            for d in ast.walk(meth["_v4_cycle_kwargs"])
+            for d in ast.walk(meth["prediction_inputs"])
             if isinstance(d, ast.Dict)
             for k, v in zip(d.keys, d.values, strict=True)
             if k is None
         ]
-        assert "self._v4_main_node(model_dict)" in splats
+        assert "self._main_node(model_dict)" in splats
         # ... and the display cycle builds the emulated loop for a main node, not only for a sleep node
-        impl = ast.unparse(meth["_v4_shadow_cycle_impl"])
-        assert "cycle.get('ca_main_node')" in impl and "_v4_live_sleep_loop" in impl
+        impl = ast.unparse(meth["_shadow_cycle_impl"])
+        assert "cycle.get('ca_main_node')" in impl and "live_sleep_loop" in impl
         steered = next(
             n
-            for n in ast.walk(meth["_v4_shadow_cycle_impl"])
+            for n in ast.walk(meth["_shadow_cycle_impl"])
             if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "sleep_loop" for t in n.targets)
         )
         assert "steered" in ast.unparse(steered.value), "the loop is built when the sleep OR the main node steers"
@@ -554,12 +554,12 @@ class TestForecastModelsAllDaySteering:
     def test_the_coordinator_names_the_main_node_only_when_it_steers(self):
         from types import SimpleNamespace  # noqa: PLC0415
 
-        from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: PLC0415
+        from custom_components.climate_advisor.v4_live import V4Live  # noqa: PLC0415
 
         md = {"primary": "climate.t", "sensors": ["climate.t", ROOM, BEDROOM]}
 
         def names(cfg):
-            return ClimateAdvisorCoordinator._v4_main_node(SimpleNamespace(config=cfg), md)
+            return V4Live(SimpleNamespace(config=cfg))._main_node(md)
 
         assert names({"indoor_temp_source": "sensor", "indoor_temp_entity": ROOM}) == {}
         assert names(REMOTE_CFG) == {"ca_main_node": ROOM, "ca_main_rest_window": None}

@@ -30,7 +30,7 @@ def _coord(unit: str, comfort_heat: float = 71.6, comfort_cool: float = 75.2, sw
         "swing_heat_f_display": swing_f,
         "swing_cool_f_display": swing_f,
     }
-    coord._build_learning_health = MagicMock(return_value={})
+    coord.observations.learning_health = MagicMock(return_value={})
     return coord
 
 
@@ -156,7 +156,7 @@ def _sensor_coordinator(unit: str, data: dict | None = None):
     coord.config = {"temp_unit": unit, "comfort_heat": 71.6, "comfort_cool": 75.2}
     coord.today_record = None
     coord.learning.get_thermal_model.return_value = {}
-    coord._build_learning_health.return_value = {}
+    coord.observations.learning_health.return_value = {}
     return coord
 
 

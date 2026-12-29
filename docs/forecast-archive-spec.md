@@ -19,7 +19,7 @@
 The persisted hourly-forecast snapshot archive added by Issue #1230 R0 and its coordinator wiring.
 
 - **File:** `custom_components/climate_advisor/forecast_archive.py` (class `ForecastArchive`); constants in `const.py` (`FORECAST_ARCHIVE_FILE`, `FORECAST_ARCHIVE_HORIZON_HOURS = 72`, `FORECAST_ARCHIVE_MAX_DAYS = 365`)
-- **Coordinator wiring:** construction (`coordinator.py` `__init__`), `async_restore_state` load, `_refresh_hourly_forecast()` → `_record_forecast_archive()`; readers `_v4_run_fit` / the night replay pass `snapshots_fn=self._forecast_archive.get_snapshots` and, since Issue #1730, `raw_snapshots_fn=self._forecast_archive.get_snapshots_raw`
+- **Coordinator wiring:** construction (`coordinator.py` `__init__`), `async_restore_state` load, `_refresh_hourly_forecast()` → `_record_forecast_archive()`; readers `V4Live._run_fit` / the night replay pass `snapshots_fn=self._forecast_archive.get_snapshots` and, since Issue #1730, `raw_snapshots_fn=self._forecast_archive.get_snapshots_raw`
 - **Entry points:** `ForecastArchive.record()`, `.get_snapshots()`, `.get_snapshots_raw()`, `forecast_archive.decode_snapshot()`, `.load()`, `.save()`
 
 **Out of scope:**

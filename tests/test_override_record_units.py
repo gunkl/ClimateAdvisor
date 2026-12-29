@@ -86,6 +86,7 @@ from pathlib import Path  # noqa: E402
 
 from custom_components.climate_advisor.ai_skills_context import build_override_details_context  # noqa: E402
 from custom_components.climate_advisor.learning import LearningEngine, LearningState  # noqa: E402
+from custom_components.climate_advisor.observations_live import ObservationsLive  # noqa: E402
 
 
 def _ai_coord(unit: str, details: list[dict]):
@@ -161,7 +162,7 @@ class TestThermalObservationSetpointSource:
 
         cls = _get_coordinator_class()
         # Issue #1234: the setpoint read moved into the one shared helper (also used by the swing sampler).
-        assert "self._read_thermostat_setpoint_f(_cs_sw" in inspect.getsource(cls._start_hvac_observation)
+        assert "self.host.thermostat_setpoint(_cs_sw" in inspect.getsource(ObservationsLive.start_hvac)
         src = inspect.getsource(cls._read_thermostat_setpoint_f)
         assert 'get("target_temperature")' not in src
         # Issue #1233: the attribute preference moved into the shared swing.pick_setpoint (also used by

@@ -628,7 +628,7 @@ class TestThermalTickRecoveryHook:
         coord.automation_engine = MagicMock()
         coord._refresh_outdoor_temp = MagicMock()
         coord._refresh_indoor_sensor_health = MagicMock()
-        coord._sample_all_observations = MagicMock()
+        coord.observations.sample = MagicMock()
         coord._get_indoor_temp = MagicMock(return_value=indoor)
         return coord, tick
 
@@ -636,7 +636,7 @@ class TestThermalTickRecoveryHook:
         coord, tick = self._coord(68.0)
         types.MethodType(tick, coord)(datetime(2026, 10, 9, 3, 0))
         coord.automation_engine.note_indoor_available.assert_called_once_with(68.0)
-        coord._sample_all_observations.assert_called_once()
+        coord.observations.sample.assert_called_once()
 
     def test_none_reading_on_tick_does_not_report_recovery(self):
         coord, tick = self._coord(None)
@@ -647,7 +647,7 @@ class TestThermalTickRecoveryHook:
         coord, tick = self._coord(68.0)
         coord.automation_engine.note_indoor_available.side_effect = RuntimeError("boom")
         types.MethodType(tick, coord)(datetime(2026, 10, 9, 3, 0))
-        coord._sample_all_observations.assert_called_once()
+        coord.observations.sample.assert_called_once()
 
 
 class TestFanCardSuffix:

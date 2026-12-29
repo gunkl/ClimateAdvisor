@@ -34,7 +34,7 @@ def _running_coord(mode: str = "heat"):
     if mode == "fan_only":
         coord._hvac_on_since = None
     coord._shut_down = False
-    coord._v4_cancel_fit = MagicMock()
+    coord.v4.cancel_fit = MagicMock()
     return coord
 
 
@@ -58,7 +58,7 @@ def test_stop_flushes_the_run_once_and_a_later_unload_adds_only_the_time_since(m
     assert getattr(coord._today_record, field) == pytest.approx(30.0)
     coord._async_save_state.assert_awaited()  # the state file holds today's record with the run's minutes
     coord._chart_log.save.assert_called()
-    coord._v4_flush_on_shutdown.assert_awaited()
+    coord._flush_prediction_files.assert_awaited()
 
     _at(30, coord.async_shutdown)  # a reload at the same instant: nothing more to add
     assert getattr(coord._today_record, field) == pytest.approx(30.0)
@@ -83,7 +83,7 @@ def test_one_failing_save_does_not_stop_the_others():
     coord._chart_log.save = MagicMock(side_effect=OSError("disk full"))
     _at(30, coord._persist_on_ha_stop)
     assert coord._today_record.hvac_runtime_minutes == pytest.approx(30.0)
-    coord._v4_flush_on_shutdown.assert_awaited()
+    coord._flush_prediction_files.assert_awaited()
     assert coord.learning._state.last_shutdown_kind == "ha_stop"
 
 
@@ -92,7 +92,7 @@ def test_stop_kills_running_v4_and_cycle_workers_before_saving():
     at the start of the HA-stop write, so no worker outlives the stop and the saves never wait on one."""
     coord = _running_coord()
     order: list[str] = []
-    coord._v4_cancel_fit = MagicMock(side_effect=lambda: order.append("v4"))
+    coord.v4.cancel_fit = MagicMock(side_effect=lambda: order.append("v4"))
     coord.cycles.cancel_refit = MagicMock(side_effect=lambda: order.append("cycle"))
     coord._chart_log.save = MagicMock(side_effect=lambda *a, **k: order.append("save"))
     _at(30, coord._persist_on_ha_stop)

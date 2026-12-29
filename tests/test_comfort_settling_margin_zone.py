@@ -23,6 +23,7 @@ from custom_components.climate_advisor.comfort_family_decision import (
     ComfortFamilyOutcome,
     decide_comfort_family,
 )
+from custom_components.climate_advisor.status_live import comfort_hold_label
 from tests.test_comfort_settling_guard import (
     _AUTOMATION,
     _T0,
@@ -30,7 +31,6 @@ from tests.test_comfort_settling_guard import (
     _apply,
     _classification,
     _Clock,
-    _coordinator_class,
     _make_engine,
     _mode,
     _mode_writes,
@@ -284,7 +284,7 @@ class TestDebugLabel:
     def _label(self, hold, unit="fahrenheit"):
         engine = _make_engine(indoor=67.0, mode="cool")
         engine._last_comfort_hold = hold
-        return _coordinator_class()._comfort_family_hold_label(engine, _T0, unit)
+        return comfort_hold_label(engine, _T0, unit)
 
     def test_until_is_the_absolute_stored_time_and_stable_between_evaluations(self):
         engine, clock = _scene(day="hot", mode="cool", indoor=67.0, ran="cool", ran_min=40.0)
@@ -294,7 +294,7 @@ class TestDebugLabel:
         assert engine._last_comfort_hold["until_ts"] == until1, "ran timestamp + window does not drift"
         # ran 40 min before t0 + window 120 = t0 + 80 min
         assert until1 == (_T0 + timedelta(minutes=80)).isoformat()
-        text = _coordinator_class()._comfort_family_hold_label(engine, clock.now, "fahrenheit")
+        text = comfort_hold_label(engine, clock.now, "fahrenheit")
         # Issue #1341: the one 12-hour formatter, i18n.format_time; 3:20 PM in a UTC home.
         assert f"(until ~{_wall_clock(_T0 + timedelta(minutes=80))})" in text
 
@@ -559,7 +559,7 @@ class TestReactiveTickRecordsHolds:
         assert len(_events(engine, "comfort_switch_held")) == 1
         assert engine._last_comfort_hold is not None and engine._last_comfort_hold["candidate_family"] == family
         assert len(engine.comfort_holds) == 1 and engine.comfort_holds[0]["end_ts"] is None
-        label = _coordinator_class()._comfort_family_hold_label(engine, clock.now, "fahrenheit")
+        label = comfort_hold_label(engine, clock.now, "fahrenheit")
         assert label and label.startswith(f"holding {family}")
         # recovery above/below the edge closes the episode as 'recovered' on a reactive tick
         clock.advance(seconds=30)

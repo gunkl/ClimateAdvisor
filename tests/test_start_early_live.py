@@ -104,7 +104,7 @@ def test_a_period_is_planned_then_started_and_says_so():
     assert zone.early.running is not None
     assert [name for name, _p, _t in zone.log].count("early_start") == 1
     with zone.clock.installed():
-        status = zone.c._compute_automation_status()
+        status = zone.c.status.automation_status()
     assert status.code == "early_start"
     assert zone.c._build_state_dict()["early_start"] == zone.early.to_state() != []
     assert EARLY_KEY not in saved_config(zone.c.config)

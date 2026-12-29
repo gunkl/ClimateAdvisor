@@ -304,15 +304,15 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
 
     coord._indoor_temp_history = []
     coord._outdoor_temp_history = []
-    coord._compute_next_automation_action = MagicMock(return_value=("No action", ""))
-    coord._compute_next_action = MagicMock(return_value="No action")
-    coord._compute_automation_status = MagicMock(return_value="active")
+    coord.status.next_automation_action = MagicMock(return_value=("No action", ""))
+    coord.status.next_action = MagicMock(return_value="No action")
+    coord.status.automation_status = MagicMock(return_value="active")
     # Must track ca_fan_active (Issue #458): the state-contradiction suppression
     # check now derives "is CA's fan explaining this reading" from
     # is_ca_fan_running(coordinator.fan.status()) rather than the ae._fan_active
     # flag directly, so this stub has to agree with the flag set on `ae` below.
     coord.fan.status = MagicMock(return_value="active" if ca_fan_active else "inactive")
-    coord._compute_contact_status = MagicMock(return_value="closed")
+    coord.status.contact_status = MagicMock(return_value="closed")
     coord._any_sensor_open = MagicMock(return_value=False)
     coord.briefing._full = ""
     coord.briefing._short = ""

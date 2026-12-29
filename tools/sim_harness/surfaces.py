@@ -16,11 +16,11 @@ coordinator session; this module never re-derives a band.
   ``_target_band_lower_upper_now()``
 * Status API ............. the real ``ClimateAdvisorStatusView.get()`` (``ca_target_heat/cool``)
 * briefing ............... the real ``coordinator.briefing.build_text()`` HVAC Mode row
-* Next Action ............ the real ``coordinator._compute_next_action()``, boundary-probed
+* Next Action ............ the real ``coordinator.status.next_action()``, boundary-probed
 * ODE ceiling guard ...... ``engine._ceiling_threshold(comfort_cool)``
 * nat-vent target ........ ``coordinator._nat_vent_target_now()`` (must sit inside the armed band)
 * thermostat hold ........ the live thermostat setpoint vs the active-family armed edge
-* cards / fans ........... ``_compute_automation_status`` / ``_compute_next_automation_action`` /
+* cards / fans ........... ``status.automation_status`` / ``status.next_automation_action`` /
   ``fan.status`` / ``fan.whf_status`` / ``fan.hvac_status`` must answer, and the
   fan cards must agree with the physical fan
 * chart strips (#1436) ... the chart's future activity strips (the real ``timeline.payload()["strips"]``) and the real
@@ -405,7 +405,7 @@ def read_briefing(session: Any) -> Shown | None:
 
 
 def read_next_action_edges(session: Any, armed: Armed) -> tuple[Shown | None, list[float]]:
-    """Boundary-probe the real ``_compute_next_action``: where does its guidance flip with indoor temp?
+    """Boundary-probe the real ``status.next_action``: where does its guidance flip with indoor temp?
 
     It exposes no band, so sweep indoor around each armed edge and find where the (digit-normalised)
     message changes.  Returns the implied edges (None when the message never depends on indoor on that
@@ -420,7 +420,7 @@ def read_next_action_edges(session: Any, armed: Armed) -> tuple[Shown | None, li
     texts: list[tuple[float, str]] = []
     for i in range(n + 1):
         x = lo_x + i * NEXT_ACTION_STEP_F
-        texts.append((x, str(coord._compute_next_action(c, indoor_temp=x, outdoor_temp=None, ae=engine))))
+        texts.append((x, str(coord.status.next_action(c, indoor_temp=x, outdoor_temp=None, ae=engine))))
     flips = sweep_flip_points(texts)
     mid = (armed.floor + armed.ceiling) / 2.0
     upper = [f for f in flips if f > mid]
@@ -543,9 +543,9 @@ def read_cards(session: Any) -> list[str]:
     problems: list[str] = []
     c = coord._current_classification
     calls = {
-        "automation_status": lambda: coord._compute_automation_status(),
-        "next_automation_action": lambda: coord._compute_next_automation_action(c),
-        "next_action": lambda: coord._compute_next_action(
+        "automation_status": lambda: coord.status.automation_status(),
+        "next_automation_action": lambda: coord.status.next_automation_action(c),
+        "next_action": lambda: coord.status.next_action(
             c, indoor_temp=coord._get_indoor_temp(), outdoor_temp=None, ae=session.engine
         ),
     }

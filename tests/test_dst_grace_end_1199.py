@@ -158,7 +158,7 @@ def test_ends_log_and_status_text_show_the_true_local_end(monkeypatch, caplog, f
     assert f"ends={ends}" in started[-1], started[-1]
 
     coordinator = object.__new__(ClimateAdvisorCoordinator)
-    text = ClimateAdvisorCoordinator._format_grace_remaining(coordinator, home.engine)
+    text = coordinator.status._grace_remaining(home.engine)
     hour, minute = (int(x) for x in ends.split(":"))
     expected = f"{hour % 12 or 12}:{minute:02d} {'AM' if hour < 12 else 'PM'}"
     assert text == f" — 1h (ends {expected})", text
@@ -314,7 +314,7 @@ def test_startup_coalesce_label_is_local_for_a_utc_expiry(monkeypatch, start, _e
     coordinator = object.__new__(ClimateAdvisorCoordinator)
     coordinator._startup_coalesce_active = True
     coordinator._startup_coalesce_expiry = expiry.isoformat()
-    _label, time_str = ClimateAdvisorCoordinator._compute_next_automation_action(coordinator, None)
+    _label, time_str = coordinator.status.next_automation_action(None)
     assert time_str == expiry.astimezone(_LA).strftime("%I:%M %p").lstrip("0")
 
 
@@ -339,7 +339,8 @@ def test_rf_timer_boundary_settle_window_is_a_utc_instant(monkeypatch, fan_mode,
 
 @pytest.mark.parametrize(("start", "_ends"), _CASES)
 def test_pre_cool_reschedule_candidate_and_comfort_hold_until_are_true_instants(monkeypatch, start, _ends):
-    from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator, _decide_pre_cool_reschedule
+    from custom_components.climate_advisor.coordinator import _decide_pre_cool_reschedule
+    from custom_components.climate_advisor.status_live import comfort_hold_label
 
     _make_clock(monkeypatch, start)
     now = sys.modules["homeassistant.util.dt"].now()
@@ -361,7 +362,7 @@ def test_pre_cool_reschedule_candidate_and_comfort_hold_until_are_true_instants(
             "window_min": 90,
         }
 
-    label = ClimateAdvisorCoordinator._comfort_family_hold_label(_Ae, now)
+    label = comfort_hold_label(_Ae, now)
     from custom_components.climate_advisor import i18n
 
     assert f"(until ~{i18n.format_time(expect.astimezone(_LA), 'en')})" in label, label

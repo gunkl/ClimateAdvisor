@@ -3,7 +3,7 @@
 
 Before this module existed, "when should windows close" was computed independently
 in briefing.py (called from generate_briefing() for the TLDR table and conversational
-body) and in coordinator.py (_compute_next_automation_action(), for the "Next
+body) and in status_live.py (next_automation_action(), for the "Next
 Automation" status card). Nothing stopped a third caller from doing the same thing a
 fourth way — which is exactly how #528 silently reintroduced a duplicate 2 days after
 #518 promised there'd never be one. compute_nat_vent_plan() is now the only place this
@@ -275,7 +275,7 @@ def describe_nat_vent_cutoff_reason(reason: str | None) -> str:
     """Single source of truth for how ``nat_vent_cutoff_reason`` reads as text (Issue #847).
 
     Before this existed, ``briefing.py``'s ``_warm_day_plan()`` and ``coordinator.py``'s
-    ``_compute_next_automation_action()`` each independently decided how to phrase the
+    ``StatusLive.next_automation_action()`` each independently decided how to phrase the
     same ``nat_vent_cutoff_reason`` value from the shared ``nat_vent_plan`` dict —
     ``_warm_day_plan()`` said "hold the heat in" for ``comfort_floor`` (reworded in
     Issue #869 — see below), while the Next

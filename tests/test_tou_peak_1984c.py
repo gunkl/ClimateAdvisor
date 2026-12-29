@@ -409,7 +409,7 @@ def test_the_edge_timer_runs_the_bank_end_it_cancels(occ, due, ran):
     c.tou.resolve = MagicMock(side_effect=_resolve_cancels)
     c.tou._fire_away_start = AsyncMock()
     c.tou.async_check_period = AsyncMock(return_value=False)
-    c._push_tou_bank_card_status = MagicMock()
+    c.status.refresh_plan_cards = MagicMock()
     with patch(_NOW, return_value=IN_WINDOW):
         asyncio.run(c.tou._fire_edge())
     assert c.tou._fire_away_start.await_count == (1 if ran else 0)
@@ -423,7 +423,7 @@ def test_the_edge_timer_leaves_a_bank_end_still_ahead_alone():
     c.tou.resolve = MagicMock()
     c.tou._fire_away_start = AsyncMock()
     c.tou.async_check_period = AsyncMock(return_value=False)
-    c._push_tou_bank_card_status = MagicMock()
+    c.status.refresh_plan_cards = MagicMock()
     with patch(_NOW, return_value=IN_WINDOW):
         asyncio.run(c.tou._fire_edge())
     c.tou._fire_away_start.assert_not_awaited()

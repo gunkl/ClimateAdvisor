@@ -185,7 +185,7 @@ class TestStatusShowsRestoredGraceEnd:
         coordinator, _fake_hass, scheduler, _event_log = _build()
         _restart(coordinator, scheduler, _persisted(scheduler, remaining_s=7200))
         with scheduler.installed():
-            text = coordinator._format_grace_remaining(coordinator.automation_engine)
+            text = coordinator.status._grace_remaining(coordinator.automation_engine)
         # "— 2h (ends H:MM AM/PM)": end time is present and the duration is the remaining time.
         assert "ends" in text
         assert "2h" in text

@@ -26,6 +26,7 @@ if "homeassistant" not in sys.modules:
 from custom_components.climate_advisor import (  # noqa: E402
     briefing,
     i18n,
+    status_live,  # noqa: E402
     v4_live,
     whf_safety_live,
 )
@@ -79,7 +80,7 @@ class TestModuleHelpers:
         assert run_extremum("hvac_cool", 71.0, None) == 71.0
 
     def test_label_text_plain_string_becomes_timeline_step(self):
-        out = coord_mod._label_text("Open windows at 7 PM")
+        out = status_live._label_text("Open windows at 7 PM")
         assert out.code == "timeline_step"
         assert str(out) == "Open windows at 7 PM"
 
@@ -286,13 +287,13 @@ class TestTouAwayVacationCycleSummary:
     def test_fire_window_start_vacation_and_no_engine(self):
         coord = _build_tou_coordinator("vacation")
         coord.automation_engine.handle_occupancy_vacation = AsyncMock()
-        coord._push_tou_bank_card_status = MagicMock()
+        coord.status.refresh_plan_cards = MagicMock()
         with patch(f"{_MOD}.dt_util.now", return_value=datetime(2026, 1, 5, 16, 0)):
             asyncio.run(coord.tou._fire_away_start("vacation"))
         coord.automation_engine.handle_occupancy_vacation.assert_awaited_once()
         coord.automation_engine = None
         asyncio.run(coord.tou._fire_away_start("away"))  # no engine: returns quietly
-        assert coord._push_tou_bank_card_status.call_count == 1
+        assert coord.status.refresh_plan_cards.call_count == 1
 
     def test_window_in_progress_naive_vs_aware_is_false(self):
         coord = _coord()
@@ -640,16 +641,16 @@ class TestTouNaiveAwareGuards:
 class TestCardPushes:
     def test_tou_bank_card_refresh_failure_does_not_notify(self):
         coord = _coord(data={"x": 1}, _current_classification=None)
-        coord._compute_automation_status = MagicMock(side_effect=_BOOM)
+        coord.status.automation_status = MagicMock(side_effect=_BOOM)
         coord.async_update_listeners = MagicMock()
-        coord._push_tou_bank_card_status()
+        coord.status.refresh_plan_cards()
         coord.async_update_listeners.assert_not_called()
 
     def test_override_card_push_without_data_is_noop(self):
         coord = _coord(data=None)
-        coord._compute_automation_status = MagicMock()
-        coord._push_override_card_status()
-        coord._compute_automation_status.assert_not_called()
+        coord.status.automation_status = MagicMock()
+        coord.status.refresh_after_override()
+        coord.status.automation_status.assert_not_called()
 
     def test_planned_window_exit_failure_is_logged(self, caplog):
         coord = _coord()
@@ -915,9 +916,9 @@ def test_status_names_an_override_whose_grace_ended_without_being_cleared():
     ae._grace_active = False
     with scheduler.installed():
         ae._grace_end_time = (scheduler.now() - timedelta(minutes=5)).isoformat()
-        assert coord._compute_automation_status().code == "override_stuck"
+        assert coord.status.automation_status().code == "override_stuck"
         ae._grace_end_time = (scheduler.now() + timedelta(minutes=5)).isoformat()  # not over yet: not stuck
-        assert coord._compute_automation_status().code != "override_stuck"
+        assert coord.status.automation_status().code != "override_stuck"
 
 
 def test_status_after_a_door_resume_leaves_the_timing_to_the_fan_card_while_a_remote_timer_runs():
@@ -929,8 +930,8 @@ def test_status_after_a_door_resume_leaves_the_timing_to_the_fan_card_while_a_re
     with scheduler.installed():
         ae._grace_end_time = (scheduler.now() + timedelta(minutes=90)).isoformat()
         ae._grace_duration_seconds = 5400
-        own = coord._compute_automation_status()
+        own = coord.status.automation_status()
         ae._fan_remote_timer_hours = 2.0
-        status = coord._compute_automation_status()
+        status = coord.status.automation_status()
     assert own.code == status.code == "resumed_door_window"
     assert str(own).startswith(str(status)) and len(str(own)) > len(str(status))  # the Fan card shows the timing

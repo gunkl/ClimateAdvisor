@@ -456,7 +456,7 @@ def _make_status_coord(healthy: bool, last_error=None, stale_since=None):
     ae._natural_vent_active = False
     ae.is_paused_by_door = False
     coord.automation_engine = ae
-    coord._compute_contact_details.return_value = []
+    coord.status.contact_details.return_value = []
     coord.compute_nat_vent_cycling_band.return_value = {
         "nat_vent_target": None,
         "nat_vent_on_threshold": None,

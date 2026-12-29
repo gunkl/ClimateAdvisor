@@ -20,7 +20,7 @@ if "homeassistant" not in sys.modules:
 from homeassistant.util import dt as dt_util  # noqa: E402
 
 from custom_components.climate_advisor import coordinator as _coord_mod  # noqa: E402
-from custom_components.climate_advisor.forecast_source import unexpired_hourly_forecast  # noqa: E402
+from custom_components.climate_advisor.forecast_source import daily_entry_date, unexpired_hourly_forecast  # noqa: E402
 
 # Issue #1982: hourly forecast moments are placed on the household's calendar (Home Assistant's zone) and the chart
 # points come back in that zone; daily entries stay UTC-midnight day labels (Issue #190). The tests build their hours
@@ -53,9 +53,9 @@ def _daily(d: date, high: float | None, low: float | None) -> dict:
 
 class TestDailyEntryDate:
     def test_reads_raw_date_or_none(self):
-        assert _coord_mod._daily_entry_date({"datetime": "2026-01-03T00:00:00+00:00"}) == date(2026, 1, 3)
-        assert _coord_mod._daily_entry_date({"datetime": "nope"}) is None
-        assert _coord_mod._daily_entry_date("not a dict") is None
+        assert daily_entry_date({"datetime": "2026-01-03T00:00:00+00:00"}) == date(2026, 1, 3)
+        assert daily_entry_date({"datetime": "nope"}) is None
+        assert daily_entry_date("not a dict") is None
 
 
 class TestUnexpiredHourlyForecast:

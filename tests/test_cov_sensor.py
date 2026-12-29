@@ -151,7 +151,7 @@ class TestDetailAttributes:
             {"entity_id": "binary_sensor.door", "open": True, "unreadable": False},
             {"entity_id": "binary_sensor.window", "open": False, "unreadable": False},
         ]
-        coord._compute_contact_details.return_value = details
+        coord.status.contact_details.return_value = details
         coord.automation_engine.is_paused_by_door = True
         coord.automation_engine.natural_vent_active = False
 

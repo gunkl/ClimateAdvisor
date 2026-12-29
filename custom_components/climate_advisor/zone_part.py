@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from homeassistant.core import Event, HomeAssistant
 
     from . import i18n
+    from .arrival_window_live import ArrivalWindowLive
     from .automation import AutomationEngine, CurrentHold
     from .away_off_live import AwayOffLive
     from .classifier import DayClassification
@@ -46,8 +47,10 @@ if TYPE_CHECKING:
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
     from .source_learning_live import SourceLearningLive
+    from .time_of_use_live import TimeOfUseLive
     from .weather_live import WeatherLive
     from .whf_safety_live import WhfSafetyLive
+    from .window_advice_live import WindowAdviceLive
     from .zone_capability import ZoneService
 
 _LOGGER = logging.getLogger(__name__)
@@ -183,9 +186,9 @@ class ZoneHost:
         """The thermostat Climate Advisor drives now."""
         return self._c._control_climate_entity()
 
-    def current_hold(self) -> CurrentHold | None:
+    def current_hold(self, now: datetime | None = None) -> CurrentHold | None:
         """What the house is held to now. For display only."""
-        return self._c.current_hold()
+        return self._c.current_hold(now)
 
     def thresholds(self) -> dict[str, Any]:
         """The Heat and Cool Threshold in force."""
@@ -264,6 +267,14 @@ class ZoneHost:
     @property
     def early(self) -> EarlyStartLive | None:
         return self._c.early
+
+    @property
+    def arrival(self) -> ArrivalWindowLive:
+        return self._c.arrival
+
+    @property
+    def window_advice(self) -> WindowAdviceLive:
+        return self._c.window_advice
 
     @property
     def fireplace(self) -> FireplaceLive:
@@ -421,6 +432,10 @@ class ZoneHost:
 
     # ---- high-cost periods ----
 
+    @property
+    def tou(self) -> TimeOfUseLive:
+        return self._c.tou
+
     def peak_at(self, at: datetime | None = None) -> TouPeak:
         return self._c.tou.peak_at(at)
 
@@ -492,7 +507,7 @@ class ZoneHost:
 
     def refresh_cards(self) -> None:
         """Status and the next steps follow now. Nothing is written to the thermostat."""
-        self._c._push_tou_bank_card_status()
+        self._c.status.refresh_plan_cards()
 
     def update_entities(self) -> None:
         """The zone's entities show their values again; nothing is planned."""

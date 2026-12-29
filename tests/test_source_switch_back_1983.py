@@ -223,11 +223,11 @@ def test_next_automation_says_when_it_switches_back():
         at, name = coord.sources.takeover_at(now)
         assert name == coord.automation_engine._source_name(DAIKIN)
         assert (at - coord.sources.switch_back._since).total_seconds() == 600
-        action, _time = coord._compute_next_automation_action(
+        action, _time = coord.status.next_automation_action(
             SimpleNamespace(day_type="cold", hvac_mode="heat", pre_condition=False, windows_recommended=False)
         )
         assert action.code == "heat_source_takeover"
-        assert not coord._compute_automation_status().code.startswith("heat_source")  # heating as usual
+        assert not coord.status.automation_status().code.startswith("heat_source")  # heating as usual
         view = coord.sources.outage_view()
         assert (view["source"], view["other"], view["state"]) == (DAIKIN, BOILER, "switching_back")
         assert view["switches_back_at"] == at.isoformat()

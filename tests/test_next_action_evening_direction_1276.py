@@ -3,7 +3,7 @@
 Occupant framing: on a mild evening the house is at 68F (the floor), the heat is on, outdoor is 60.6F. The
 Next User Action card told the occupant to open windows, which lets cold air into a house the thermostat is
 trying to warm (and once the window is open past its delay, rule 3 pauses the heat). These tests drive the REAL
-``_compute_next_action`` and ``window_advice.apply_outdoor_gate`` with the reported state: ONE direction rule
+``StatusLive.next_action`` and ``window_advice.apply_outdoor_gate`` with the reported state: ONE direction rule
 (``_outdoor_direction_ok``: the band rule plus the thermostat's swing at an edge it holds) for every branch.
 """
 
@@ -86,11 +86,11 @@ def _card(
     paused: bool = False,
     pre_pause: str | None = None,
 ) -> str:
-    coord_cls, coord = _coord(fan_mode, mode=mode, paused=paused, pre_pause=pre_pause)
+    _, coord = _coord(fan_mode, mode=mode, paused=paused, pre_pause=pre_pause)
     now = datetime.datetime(2026, 11, 2, 18, 17)
     with patch(f"{_COORD_MOD}.dt_util.now", return_value=now):
-        return coord_cls._compute_next_action(
-            coord, _cls(), indoor_temp=indoor, outdoor_temp=outdoor, windows_physically_open=windows_open, ae=None
+        return coord.status.next_action(
+            _cls(), indoor_temp=indoor, outdoor_temp=outdoor, windows_physically_open=windows_open, ae=None
         )
 
 

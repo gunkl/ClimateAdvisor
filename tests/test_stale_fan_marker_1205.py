@@ -1890,7 +1890,7 @@ def test_f7_status_names_the_fan_requests_that_outlive_the_running_grace(clock, 
     assert engine._last_grace_trigger == "override_confirmed"
     coord = object.__new__(ClimateAdvisorCoordinator)
 
-    detail = coord._grace_status_detail(engine)
+    detail = coord.status._grace_detail(engine)
 
     local = hold_end.astimezone().strftime("%I:%M %p").lstrip("0")
     assert "thermostat override" in detail
@@ -1907,7 +1907,7 @@ def test_f7_status_names_the_fan_run_that_outlives_the_thermostat_grace(clock, s
     assert engine._last_grace_trigger == "override_confirmed"
     coord = object.__new__(ClimateAdvisorCoordinator)
 
-    detail = coord._grace_status_detail(engine)
+    detail = coord.status._grace_detail(engine)
 
     assert "your fan run continues until" in detail and "fan held off" not in detail
 
@@ -2042,9 +2042,9 @@ def test_a_hold_with_no_grace_running_is_cancellable_and_the_status_names_it(clo
     coord._startup_coalesce_active = False
     coord._occupancy_mode = "home"
     coord.automation_engine = engine
-    coord._compute_automation_status_core = lambda: "active"
+    coord.status._automation_status_core = lambda: "active"
 
-    assert "fan held off until" in coord._compute_automation_status()
+    assert "fan held off until" in coord.status.automation_status()
 
     assert _cancel(home, reason) is True
     assert engine._fan_off_hold_until is None

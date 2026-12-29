@@ -653,7 +653,7 @@ async def test_never_keeps_the_split_off_after_the_wait_and_right_away_hands_ove
     assert _mode(house, _SPLIT) == "off" and _commands(house, _SPLIT, mark) == []
     held = [n for n in house.notifications if "stays off unless" in n.data.get("message", "")]
     assert len(held) == 1
-    assert coordinator._compute_automation_status().code in ("heat_source_held", "heat_source_held_blind")
+    assert coordinator.status.automation_status().code in ("heat_source_held", "heat_source_held_blind")
     tools, _ = await _ours(house.hass, "homeassistant")
     (zone,) = (await _call(house.hass, tools[DESCRIBE], zone=house.ca_entry.title)).data["zones"]
     assert zone["heat_source"]["backup_takeover"] == "Never, just notify"

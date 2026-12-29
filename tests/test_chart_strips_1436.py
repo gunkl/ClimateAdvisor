@@ -565,9 +565,9 @@ _READ_PATHS = (
     "get_debug_state",  # GET /automation_state, diagnostics
     "timeline.debug",
     "timeline.operations_lines",
-    "_compute_next_action",  # Next Action card (cycle, TOU-bank card refresh)
-    "_compute_next_automation_action",  # Next Automation card
-    "_push_tou_bank_card_status",
+    "status.next_action",  # Next Action card (cycle, TOU-bank card refresh)
+    "status.next_automation_action",  # Next Automation card
+    "status.refresh_plan_cards",
     "_read_chart_context",  # every chart log row
     "_read_chart_windows_planned",
     "timeline.shown",
@@ -590,7 +590,8 @@ def _call_graph():
     package = Path(_coord_mod().__file__).parent
     graph: dict[str, set[str]] = {}
     # The coordinator's methods, and the timeline part's own as ``timeline.<name>``. The part's calls back into the
-    # zone go through its host; none of those members plans (they are readings and the ventilation answer).
+    # zone go through its host; none of those members plans (they are readings and the ventilation answer). The status
+    # part's are ``status.<name>``, with what its host members read (``host.<name>``).
     for file, owner, prefix in (
         ("coordinator.py", "ClimateAdvisorCoordinator", ""),
         ("timeline_live.py", "TimelineLive", "timeline."),
@@ -602,6 +603,23 @@ def _call_graph():
                 named = [n for n in ast.walk(fn) if isinstance(n, ast.Attribute)]
                 graph[prefix + fn.name] = {prefix + n.attr for n in named if ast.unparse(n.value) == "self"} | {
                     "timeline." + n.attr for n in named if ast.unparse(n.value) == "self.timeline"
+                }
+    for file, owner, prefix in (
+        ("zone_part.py", "ZoneHost", "host."),
+        ("status_live.py", "StatusHost", "host."),
+        ("status_live.py", "StatusLive", "status."),
+    ):
+        cls = next(
+            n
+            for n in ast.parse((package / file).read_text(encoding="utf-8")).body
+            if isinstance(n, ast.ClassDef) and n.name == owner
+        )
+        reaches = {"self": prefix, "self.host": "host.", "self._c": "", "self._c.timeline": "timeline."}
+        for fn in cls.body:
+            if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                named = [n for n in ast.walk(fn) if isinstance(n, ast.Attribute)]
+                graph[prefix + fn.name] = {
+                    reaches[ast.unparse(n.value)] + n.attr for n in named if ast.unparse(n.value) in reaches
                 }
     return graph
 

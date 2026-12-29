@@ -197,7 +197,7 @@ class TestComputeNatVentCyclingBand:
 
 
 class TestComputeAutomationStatusNatVentTarget:
-    """Issue #415: _compute_automation_status()'s nat-vent branch must never embed a
+    """Issue #415: automation_status()'s nat-vent branch must never embed a
 
     numeric target. It is cached for up to update_interval (30 min) while api.py
     recomputes compute_nat_vent_cycling_band() live on every dashboard poll for the
@@ -228,7 +228,7 @@ class TestComputeAutomationStatusNatVentTarget:
 
         # 14:00 — outside the 22:00-07:00 sleep window
         with patch(_PATCH_DT_NOW, return_value=datetime(2026, 7, 2, 14, 0, 0)):
-            status = coord._compute_automation_status()
+            status = coord.status.automation_status()
 
         assert status == "nat-vent"
 
@@ -243,7 +243,7 @@ class TestComputeAutomationStatusNatVentTarget:
 
         # 02:00 — inside the overnight sleep window
         with patch(_PATCH_DT_NOW, return_value=datetime(2026, 7, 2, 2, 0, 0)):
-            status = coord._compute_automation_status()
+            status = coord.status.automation_status()
 
         assert status == "nat-vent"
         assert "71" not in status
@@ -261,7 +261,7 @@ class TestComputeAutomationStatusNatVentTarget:
 
         # Cache automation_status as of 21:59 (still daytime).
         with patch(_PATCH_DT_NOW, return_value=datetime(2026, 7, 2, 21, 59, 0)):
-            cached_status = coord._compute_automation_status()
+            cached_status = coord.status.automation_status()
 
         # api.py queries the live band 2 minutes later, now inside the sleep window.
         with patch(_PATCH_DT_NOW, return_value=datetime(2026, 7, 2, 22, 1, 0)):
@@ -280,7 +280,7 @@ class TestComputeAutomationStatusNatVentTarget:
         coord = _make_nat_vent_coord_stub(config=self._config())
 
         with patch(_PATCH_DT_NOW, return_value=datetime(2026, 7, 2, 14, 0, 0)):
-            status = coord._compute_automation_status()
+            status = coord.status.automation_status()
 
         assert "windows open" not in status
 

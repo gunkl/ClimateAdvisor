@@ -64,7 +64,7 @@ async def test_the_house_is_warm_at_the_plain_wake_up_time(make_house, units):
     assert (plan[1].hour, plan[1].minute) == (6, 30) and plan[2] == "heat"
     assert _setpoint(house) == 64
     await _until(house, 5, 55)
-    assert _setpoint(house) == 68 and coord._compute_automation_status().code == "early_start"
+    assert _setpoint(house) == 68 and coord.status.automation_status().code == "early_start"
     began = coord.early.running.start_at
 
     await house.restart()  # in the middle of the warm-up

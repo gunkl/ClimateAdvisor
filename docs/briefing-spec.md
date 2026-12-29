@@ -122,7 +122,7 @@ Two signals currently back these claims:
   warmed... now HVAC is off" sentence and `_warm_day_plan()`'s "HVAC is off this
   morning." sentence — both threaded into `generate_briefing()` as
   `overnight_heat_engaged`.
-- The automation-enabled/override/pause signal `_compute_automation_status()`
+- The automation-enabled/override/pause signal `status.automation_status()`
   already reads (disabled, `_manual_override_active`, or `is_paused_by_door`) gates
   `_leaving_home_section()`'s away+cool/away+heat "I've applied setback..."/"I've
   dropped to X..." sentences, passed in as `automation_overridden`. When true, a

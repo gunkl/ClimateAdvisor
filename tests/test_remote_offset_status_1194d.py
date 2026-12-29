@@ -470,7 +470,7 @@ def _status_for(env, *, thermostat_setpoint, unit="fahrenheit"):
         "nat_vent_on_threshold": None,
         "nat_vent_off_threshold": None,
     }
-    coord._compute_contact_details.return_value = []
+    coord.status.contact_details.return_value = []
     coord.automation_engine = env.engine
     with env.sched.installed():
         return _simulate_status_get(coord, state)

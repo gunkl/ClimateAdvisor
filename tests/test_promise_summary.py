@@ -101,7 +101,7 @@ class TestPromiseSummaryThroughTheRealApi:
         ae._pre_condition_achieved = False
         ae.is_paused_by_door = False
         coord.automation_engine = ae
-        coord._compute_contact_details.return_value = []
+        coord.status.contact_details.return_value = []
         return _simulate_status_get(coord, None)
 
     def test_status_api_carries_the_coordinator_data_summary(self):

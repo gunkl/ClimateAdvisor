@@ -1,8 +1,8 @@
 """Tests for the contact sensor status feature (Issue #46).
 
 Tests for:
-- _compute_contact_status logic
-- _compute_contact_details logic
+- StatusLive.contact_status logic
+- StatusLive.contact_details logic
 - ATTR_CONTACT_STATUS constant
 - ClimateAdvisorContactStatusSensor class existence in sensor.py
 - API response includes contact fields
@@ -46,7 +46,7 @@ def _make_real_coordinator(resolved_sensors: list[str], hass_states_get, polarit
     Uses object.__new__() + types.MethodType() (the established pattern for
     partially instantiating the coordinator in tests — see test_daily_record_accuracy.py)
     rather than replicating the method bodies, so these tests exercise the real
-    ClimateAdvisorCoordinator._is_sensor_open/_compute_contact_status/_compute_contact_details.
+    ClimateAdvisorCoordinator._is_sensor_open and the status part's contact_status/contact_details.
     """
     import types
 
@@ -58,30 +58,28 @@ def _make_real_coordinator(resolved_sensors: list[str], hass_states_get, polarit
     coord.hass = MagicMock()
     coord.hass.states.get = hass_states_get
     coord._is_sensor_open = types.MethodType(ClimateAdvisorCoordinator._is_sensor_open, coord)
-    coord._compute_contact_status = types.MethodType(ClimateAdvisorCoordinator._compute_contact_status, coord)
-    coord._compute_contact_details = types.MethodType(ClimateAdvisorCoordinator._compute_contact_details, coord)
     return coord
 
 
 def _compute_contact_status(resolved_sensors: list[str], hass_states_get) -> str:
-    """Call the real ClimateAdvisorCoordinator._compute_contact_status()."""
+    """Call the real StatusLive.contact_status()."""
     coord = _make_real_coordinator(resolved_sensors, hass_states_get)
-    return coord._compute_contact_status()
+    return coord.status.contact_status()
 
 
 def _compute_contact_details(resolved_sensors: list[str], hass_states_get) -> list[dict]:
-    """Call the real ClimateAdvisorCoordinator._compute_contact_details()."""
+    """Call the real StatusLive.contact_details()."""
     coord = _make_real_coordinator(resolved_sensors, hass_states_get)
-    return coord._compute_contact_details()
+    return coord.status.contact_details()
 
 
 # ---------------------------------------------------------------------------
-# Tests: _compute_contact_status
+# Tests: StatusLive.contact_status
 # ---------------------------------------------------------------------------
 
 
 class TestComputeContactStatus:
-    """Tests for _compute_contact_status logic."""
+    """Tests for StatusLive.contact_status logic."""
 
     def test_no_sensors_configured_returns_no_sensors(self):
         """Empty resolved sensors list → 'no sensors'."""
@@ -167,12 +165,12 @@ class TestComputeContactStatus:
 
 
 # ---------------------------------------------------------------------------
-# Tests: _compute_contact_details
+# Tests: StatusLive.contact_details
 # ---------------------------------------------------------------------------
 
 
 class TestComputeContactDetails:
-    """Tests for _compute_contact_details logic."""
+    """Tests for StatusLive.contact_details logic."""
 
     def test_empty_sensors_returns_empty_list(self):
         """No sensors configured → empty list."""
@@ -335,7 +333,7 @@ class TestContactStatusSensorSource:
     def test_icon_logic_all_closed_uses_door_closed(self):
         """Icon logic reads the sensors, never the (translated) summary text (Issue #1341)."""
         assert 'value != "all closed"' not in self.source
-        assert "_compute_contact_details()" in self.source
+        assert "status.contact_details()" in self.source
         assert "mdi:door-closed" in self.source
 
     def test_sensor_extends_base_sensor(self):

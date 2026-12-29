@@ -15,7 +15,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.climate_advisor.timeline_live import TimelineHost
+from custom_components.climate_advisor.timeline_live import TimelineHost, TimelineLive
 from tests.test_operation_timeline_wiring import _build
 from tests.timeline_fixtures import classification
 
@@ -90,7 +90,7 @@ def test_tomorrows_window_times_reach_the_plan(zone, monkeypatch: pytest.MonkeyP
         "expected_low": 58.0,
     }
     monkeypatch.setattr(TimelineHost, "tomorrow_plan", lambda _self: tomorrow)
-    monkeypatch.setattr(TimelineHost, "later_day_plans", lambda _self, _now: [None])
+    monkeypatch.setattr(TimelineLive, "later_days", lambda _self, _now: [None])
     snap = coord.timeline._snapshot(coord._current_classification)
     day = snap.plan_days[1]
     assert len(snap.plan_days) == 2 and day["date"] == (scheduler.now() + timedelta(days=1)).date()

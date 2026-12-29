@@ -24,6 +24,7 @@ from custom_components.climate_advisor import automation as automation_module
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 from custom_components.climate_advisor.diagnostic_snapshot import REDACTED, recent_hvac_events, redact_sensitive
 from custom_components.climate_advisor.diagnostic_snapshot import _build_last_command as build_last_command
+from custom_components.climate_advisor.status_live import StatusLive
 from custom_components.climate_advisor.watch_live import WatchLive
 from tests.test_heat_cool_override import (
     _NOW_BASE,
@@ -38,16 +39,16 @@ from tools.sim_harness.outcomes import check_assertion
 
 def _status_coord(engine):
     coord = MagicMock()
+    coord.status = StatusLive(coord)
     coord.automation_engine = engine
     coord.hass.states.get.side_effect = lambda eid: engine.hass.states.get(eid)
-    coord._compute_hvac_control_issues = types.MethodType(ClimateAdvisorCoordinator._compute_hvac_control_issues, coord)
     return coord
 
 
 def _issues(coord, now=NOW):
-    with patch("custom_components.climate_advisor.coordinator.dt_util") as dt:
+    with patch("custom_components.climate_advisor.status_live.dt_util") as dt:
         dt.now.return_value = now
-        return coord._compute_hvac_control_issues()
+        return coord.status.hvac_control_issues()
 
 
 def _open_episode(engine, timers):

@@ -46,8 +46,8 @@ which plans around it. A part that fails to restore, update or stop is logged an
 A feature that already stored several keys overrides `load` and `save` instead of `restore` and `to_state`. New features
 use one key.
 
-Status sentences keep their own explicit order in `_compute_automation_status_core`, because the first match wins. The
-part supplies the values, the coordinator decides the rank.
+Status sentences keep their own explicit order in `StatusLive._automation_status_core`, because the first match wins. The
+feature's part supplies the code and values, the `status` part decides the rank.
 
 ## The host
 
@@ -122,10 +122,11 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | Thermostat swing and overshoot after a run | `swing` |
 | Window advice: the natural ventilation plan, the outdoor-air gate, the close-the-windows notices | `window_advice` |
 | Weather forecast (daily and hourly, the kept one during an outage, its archive) | `weather` |
-| Day timeline and its night plan | `timeline` |
+| Day timeline, its night plan, and the plan of the later days | `timeline` |
 | Daily briefing: when it is written, sent and written again, and what it was written from | `briefing` |
 | Fan: its own changes and the occupant's, ownership, reconciliation, Status | `fan` |
 | Fan's wall remote, with its timer and speed | `fan_remote` |
 | Whole-house fan's safety check | `whf_safety` |
 | Awake schedule, blower balancing, comfort periods, linked zones, room steering | own modules; switch to `ZonePart` when next worked on |
-| Status text, current outdoor reading, chart, occupancy | in the coordinator |
+| What the zone says: Status, "For you" (next action), the next automation step, their reasons, the thermostat's control issues, door and window text | `status` |
+| Current outdoor reading, chart, occupancy, `current_hold` | in the coordinator |

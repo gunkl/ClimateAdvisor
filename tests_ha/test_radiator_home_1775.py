@@ -391,7 +391,7 @@ async def test_the_slow_first_hour_of_a_call_for_heat_raises_no_alarm(radiator_h
     assert not [
         k for k in kinds if (k[0] == "incident_detected" and k[1] != "comfort_undertemp") or "override" in str(k[0])
     ], kinds
-    assert coord._compute_hvac_control_issues() == []
+    assert coord.status.hvac_control_issues() == []
     assert not coord.recalibration.watch.active and coord.recalibration.watch.count == 0
     assert coord.comfort_stall._last_push is None
     assert not ir.async_get(house.hass).issues, list(ir.async_get(house.hass).issues)

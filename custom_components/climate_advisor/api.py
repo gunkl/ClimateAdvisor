@@ -874,7 +874,7 @@ class ClimateAdvisorStatusView(HomeAssistantView):
                 **_text_fields("whf_status", data.get(ATTR_WHF_STATUS), None, code=True),
                 **_text_fields("hvac_fan_status", data.get(ATTR_HVAC_FAN_STATUS), None, code=True),
                 **_text_fields("contact_status", data.get(ATTR_CONTACT_STATUS, "no sensors"), _lang, code=True),
-                "contact_sensors": coordinator._compute_contact_details(),
+                "contact_sensors": coordinator.status.contact_details(),
                 "manual_override_active": ae._manual_change_protected(),
                 "fan_override_active": ae._fan_override_active,
                 # Issue #1095: lets the dashboard offer "End Grace Period" for a grace that has no

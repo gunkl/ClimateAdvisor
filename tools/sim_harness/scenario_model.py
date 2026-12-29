@@ -413,7 +413,7 @@ def capture_next_action(coordinator: Any, engine: Any, scenario: dict) -> dict[s
     updates = [e for e in sorted_events(scenario) if e.get("type") == "temp_update" and "outdoor_f" in e]
     run_planning_step(coordinator)
     windows_open = coordinator._any_sensor_open()
-    text = coordinator._compute_next_action(
+    text = coordinator.status.next_action(
         coordinator._current_classification,
         indoor_temp=coordinator._get_indoor_temp(),
         outdoor_temp=float(updates[-1]["outdoor_f"]) if updates else None,
@@ -427,7 +427,7 @@ def capture_next_action(coordinator: Any, engine: Any, scenario: dict) -> dict[s
     out: dict[str, Any] = {"text": text, "advises_opening_windows": advises_opening(text)}
     tl = coordinator.timeline.shown() if hasattr(coordinator, "timeline") else None
     out["source"] = "timeline" if tl is not None else "legacy"
-    action, at = coordinator._compute_next_automation_action(coordinator._current_classification)
+    action, at = coordinator.status.next_automation_action(coordinator._current_classification)
     out["next_automation"] = {"action": action, "time": at}
     if tl is not None:
         from homeassistant.util import dt as _dt  # noqa: PLC0415
@@ -533,7 +533,7 @@ def _capture_hold(coordinator: Any, engine: Any) -> dict[str, Any]:
     tl = coordinator.timeline.payload() if hasattr(coordinator, "timeline") else None
     plan_now = ((tl or {}).get("current_hold") or {}).get("text")
     return {
-        "status": coordinator._compute_automation_status(),
+        "status": coordinator.status.automation_status(),
         "thresholds": [th.get("heat"), th.get("cool")],
         "threshold_context": th.get("context"),
         "briefing_hvac_row": hvac_row,

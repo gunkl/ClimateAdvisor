@@ -10,7 +10,7 @@ Proofing" #2/#3), this file is that enforcement mechanism:
 
 1. TestBriefingAutomationSymmetry — originally fed one shared nat_vent_plan-shaped
    dict to both _warm_day_plan()/_mild_day_plan() (briefing.py) and
-   _compute_next_automation_action() (coordinator.py) and required the two outputs
+   next_automation_action() (status_live.py) and required the two outputs
    to agree in REASON FRAMING (comfort_floor vs outdoor_rise). Issue #849 removed
    the Next Automation card as a consumer of this phrase entirely (occupant-action
    ontology violation — the card told the occupant to close/reopen windows, which
@@ -127,7 +127,7 @@ def _shared_nat_vent_plan(reason: str, cutoff: datetime) -> dict:
 class TestBriefingAutomationSymmetry:
     """Issue #847 originally required TWO consumers of nat_vent_cutoff_reason —
     the briefing text (_warm_day_plan()/_mild_day_plan(), briefing.py) and the
-    "Next Automation" status card (_compute_next_automation_action(),
+    "Next Automation" status card (StatusLive.next_automation_action(),
     coordinator.py) — to agree in REASON FRAMING (comfort_floor vs
     outdoor_rise), because both consumers used to say something about the
     cutoff and had drifted into contradicting each other (the reported

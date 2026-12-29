@@ -57,7 +57,7 @@ async def test_the_room_is_ready_at_the_set_time(make_house, hass, units, early)
         await house.advance(minutes=minute - round((dt_util.now() - now).total_seconds() / 60))
         setpoints[minute] = round(house.thermostat.setpoint_f)
         if minute == 40 and early:
-            assert coord.early.running is not None and coord._compute_automation_status().code == "early_start"
+            assert coord.early.running is not None and coord.status.automation_status().code == "early_start"
             assert coord._build_state_dict()["early_start"]
     assert setpoints == ({25: 68, 40: 72, 74: 72, 80: 72} if early else {25: 68, 40: 68, 74: 68, 80: 72})
     assert not coord.automation_engine._manual_override_active

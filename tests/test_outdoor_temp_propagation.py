@@ -57,7 +57,6 @@ def _make_coordinator(outdoor_temp_source: str = TEMP_SOURCE_WEATHER_SERVICE, **
     coord._outdoor_temp_history = []
     coord.data = None
     coord.async_update_listeners = MagicMock()
-    coord._apply_outdoor_windows_gate = types.MethodType(ClimateAdvisorCoordinator._apply_outdoor_windows_gate, coord)
     coord._apply_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._apply_outdoor_temp, coord)
     coord._get_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_outdoor_temp, coord)
     coord._get_weather_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_weather_outdoor_temp, coord)

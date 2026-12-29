@@ -617,10 +617,21 @@ def test_every_predicted_indoor_handed_to_control_comes_from_the_registry_primar
             seen += 1
             # ``_remaining_predicted_indoor`` is ``_walk_forward_regime``'s own slice of the curve it was handed (the
             # chart's walk; get_chart_data gives it the control path when the primary is not v3).
-            if src not in ("self.control_predicted_indoor()", "_remaining_predicted_indoor"):
+            # A zone part asks its host, which hands on that same curve (checked below).
+            if src not in (
+                "self.control_predicted_indoor()",
+                "self.host.predicted_indoor()",
+                "_remaining_predicted_indoor",
+            ):
                 bad.append(f"line {node.lineno}: predicted_indoor={src}")
     assert seen >= 6, "the control call sites disappeared"
     assert bad == [], "a decision gets a curve that did not come through the control feed:\n" + "\n".join(bad)
+    host = next(
+        n
+        for n in ast.walk(_tree(_PKG / "zone_part.py"))
+        if isinstance(n, ast.FunctionDef) and n.name == "predicted_indoor"
+    )
+    assert ast.unparse(host.body[-1]) == "return self._c.control_predicted_indoor()"
 
 
 def test_the_shadow_is_never_read_by_a_decision_path() -> None:

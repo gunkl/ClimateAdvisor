@@ -142,9 +142,6 @@ class WatchHost(ZoneHost):
         """The occupancy mode Climate Advisor acts on now."""
         return self._c._promise_occupancy()
 
-    def thermostat_mode(self) -> str | None:
-        return self._c._thermostat_hvac_mode()
-
     # ---- what was said and planned ----
 
     @property

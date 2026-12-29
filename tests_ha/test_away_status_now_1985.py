@@ -50,7 +50,7 @@ async def test_status_follows_every_home_away_change(make_house, strategy):
         for minute in range(20):  # past the confirmation (1 minute) and the away timer (15 minutes)
             await house.advance(minutes=1)
             shown = str(coord.data[ATTR_AUTOMATION_STATUS])
-            assert shown == str(coord._compute_automation_status()), (mode, minute)
+            assert shown == str(coord.status.automation_status()), (mode, minute)
             assert coord.data[ATTR_OCCUPANCY_MODE] == coord._occupancy_mode, (mode, minute)
         assert coord._occupancy_mode == mode
         off = strategy != "setback" and mode in ("away", "vacation")

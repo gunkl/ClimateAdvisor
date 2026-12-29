@@ -1,5 +1,5 @@
 """Structural enforcement of CLAUDE.md's Status Card Ontology (Issue #527) for the
-Next Automation card, `_compute_next_automation_action()` in `coordinator.py`.
+Next Automation card, `next_automation_action()` in `status_live.py`.
 
 ## Why this test exists
 
@@ -12,7 +12,7 @@ a genuine present-tense-vs-future-tense ambiguity, landed *before* #527 hardened
 no-duplication rule and never reconciled against it afterward. The decision (see
 `docs/plans` / the #847-followup plan) was Option B: keep #534's wording exactly as
 it is, and formally amend the ontology rule with a narrow, registered exception
-(`coordinator._ONTOLOGY_TIME_EXCEPTIONS`) plus an in-line
+(`status_live._ONTOLOGY_TIME_EXCEPTIONS`) plus an in-line
 `# ontology-exception: <slug>` comment — instead of leaving the gap as silent prose
 drift, which is exactly how it went unnoticed for this long (CLAUDE.md prose alone
 already failed to catch it once).
@@ -31,7 +31,7 @@ coordinator module itself, since it drags in the full Home Assistant stub
 environment for no benefit here; a source-level check doesn't need a live class.
 
 **Scope decision — only `candidates.append(...)` arguments, not the whole function
-body.** `_compute_next_automation_action()` has a handful of early-return guard
+body.** `next_automation_action()` has a handful of early-return guard
 clauses ahead of the real candidate list (`"Startup coalescing"` when a coalesce
 window is active, `"Waiting for classification..."` when there's no classification
 yet, `"No more actions today"` when the candidate list ends up empty). These are
@@ -39,7 +39,7 @@ absence-of-schedule states, not schedule candidates being compared against each
 other — they are exactly the "14 action-string candidates" the #847-followup plan
 counted when it said "the other 13 do not" embed a time. Scoping the scan to
 `candidates.append()` arguments only mirrors that plan's own accounting and stays
-inside this test's write boundary (registry + one comment in `coordinator.py`; no
+inside this test's write boundary (registry + one comment in `status_live.py`; no
 other production change). Tradeoff: a banned word landing in one of those guard-
 clause returns instead of a real candidate would not be caught by this test. That is
 a known, deliberate gap — not a silent one — and is out of scope for this fix (no
@@ -56,7 +56,7 @@ over each candidate string alone would miss this entirely. Instead,
 `_find_time_source()` walks a candidate's description expression, and for every
 `Name` node encountered resolves it (repeatedly, up to a small hop limit) against a
 map of simple `<Name> = <expr>` assignments collected directly within
-`_compute_next_automation_action()`'s own top-level statements (explicitly not
+`next_automation_action()`'s own top-level statements (explicitly not
 descending into its three nested helper functions — `_parse_time`, `_to_dt`,
 `_nat_vent_gate_comparator` — none of which build candidate description text). A
 match is either (a) a `.strftime(...)` call whose format string contains `%I`,
@@ -107,7 +107,7 @@ actuator) changing that premise.
 
 **Symmetric check.** Every slug in `_ONTOLOGY_TIME_EXCEPTIONS` must have at least one
 matching `# ontology-exception: <slug>` comment somewhere inside
-`_compute_next_automation_action()`'s source — the same both-directions discipline
+`next_automation_action()`'s source — the same both-directions discipline
 `test_nat_vent_plan_single_source.py`'s `_ALLOWED_CALL_SITES` uses, so this new
 registry can't go stale (a renamed/removed candidate leaving a dead registry entry)
 without the test noticing.
@@ -120,9 +120,9 @@ import json
 import re
 from pathlib import Path
 
-_COORDINATOR_PY = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "coordinator.py"
+_STATUS_PY = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "status_live.py"
 
-_TARGET_FN = "_compute_next_automation_action"
+_TARGET_FN = "next_automation_action"
 _REGISTRY_NAME = "_ONTOLOGY_TIME_EXCEPTIONS"
 
 _TIME_FORMAT_CODES = ("%I", "%H", "%p")
@@ -147,14 +147,14 @@ _COMMENT_SEARCH_WINDOW = 5  # lines to look upward from a time-source node for t
 
 
 def _read_source() -> tuple[str, list[str], ast.Module]:
-    text = _COORDINATOR_PY.read_text(encoding="utf-8")
-    return text, text.splitlines(), ast.parse(text, filename=str(_COORDINATOR_PY))
+    text = _STATUS_PY.read_text(encoding="utf-8")
+    return text, text.splitlines(), ast.parse(text, filename=str(_STATUS_PY))
 
 
 def _find_registry(tree: ast.Module) -> set[str]:
     """Parse `_ONTOLOGY_TIME_EXCEPTIONS`'s literal value straight from the AST.
 
-    Deliberately not importing coordinator.py — it requires the full Home
+    Deliberately not importing status_live.py — it requires the full Home
     Assistant stub environment to import cleanly, which this source-level
     structural check has no need for (same reasoning as
     test_nat_vent_plan_single_source.py and test_executor_offload.py).
@@ -179,7 +179,7 @@ def _find_registry(tree: ast.Module) -> set[str]:
             assert isinstance(value, set), f"{_REGISTRY_NAME} must be a set literal, found {type(value)}"
             return value
     raise AssertionError(
-        f"{_REGISTRY_NAME} not found at module level in coordinator.py — "
+        f"{_REGISTRY_NAME} not found at module level in status_live.py — "
         "it should never be removed while any ontology-exception comment references it."
     )
 

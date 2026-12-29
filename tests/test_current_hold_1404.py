@@ -283,7 +283,7 @@ class TestCurrentHold:
         orig = cm.dt_util.now
         cm.dt_util.now = lambda time_zone=None: NOW
         try:
-            status = coord._compute_automation_status_core()
+            status = coord.status._automation_status_core()
         finally:
             cm.dt_util.now = orig
         assert status == (
@@ -307,9 +307,9 @@ DISPLAY_CALLERS = {
     "current_hold",
     "current_hold_payload",
     "bank_hold",
-    "_compute_automation_status_core",
-    "_compute_next_action",
-    "_compute_next_automation_action",
+    "_automation_status_core",
+    "next_action",
+    "next_automation_action",
     "build_text",  # the daily briefing
     "send",  # remembers which high-cost bank the briefing text quotes
     "regenerate_if_stale",  # text only: regenerates the shown briefing, never a setpoint
@@ -462,7 +462,7 @@ def test_next_automation_bank_end_card_carries_the_after_clause_as_a_message() -
     from custom_components.climate_advisor import i18n
 
     coord = _coordinator()
-    coord.timeline.shown = lambda: types.SimpleNamespace(steps=())
+    coord.timeline.shown = lambda **_k: types.SimpleNamespace(steps=())
     coord._automation_enabled = True
     coord._startup_coalesce_active = False
     coord._startup_coalesce_expiry = None
@@ -470,7 +470,7 @@ def test_next_automation_bank_end_card_carries_the_after_clause_as_a_message() -
     orig = cm.dt_util.now
     cm.dt_util.now = lambda time_zone=None: NOW
     try:
-        label, _when = coord._compute_next_automation_action(coord._current_classification)
+        label, _when = coord.status.next_automation_action(coord._current_classification)
     finally:
         cm.dt_util.now = orig
     msg = i18n.msg_of(label)

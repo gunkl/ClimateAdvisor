@@ -18,7 +18,7 @@ pytestmark = pytest.mark.house
 
 def _card(house) -> tuple[str, str]:
     c = house.coordinator
-    return c._compute_next_automation_action(c._current_classification)
+    return c.status.next_automation_action(c._current_classification)
 
 
 async def _paused_for_the_window(make_house):

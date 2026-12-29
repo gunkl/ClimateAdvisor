@@ -445,13 +445,13 @@ class TestProseSensors:
         from custom_components.climate_advisor.sensor import ClimateAdvisorContactStatusSensor
 
         s = _sensor(ClimateAdvisorContactStatusSensor, {ATTR_CONTACT_STATUS: "whatever text"})
-        s.coordinator._compute_contact_details.return_value = []
+        s.coordinator.status.contact_details.return_value = []
         assert s.icon == "mdi:door-closed"
-        s.coordinator._compute_contact_details.return_value = [{"open": False, "unreadable": False}]
+        s.coordinator.status.contact_details.return_value = [{"open": False, "unreadable": False}]
         assert s.icon == "mdi:door-closed"
-        s.coordinator._compute_contact_details.return_value = [{"open": True, "unreadable": False}]
+        s.coordinator.status.contact_details.return_value = [{"open": True, "unreadable": False}]
         assert s.icon == "mdi:door-open"
-        s.coordinator._compute_contact_details.return_value = [{"open": False, "unreadable": True}]
+        s.coordinator.status.contact_details.return_value = [{"open": False, "unreadable": True}]
         assert s.icon == "mdi:door-open"
 
 

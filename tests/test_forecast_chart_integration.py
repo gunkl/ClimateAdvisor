@@ -428,7 +428,7 @@ class TestRegressionGuardAutomationPathsUnaffected:
         assert result_a == result_b
 
     def test_nat_vent_gate_forecast_input_unaffected_by_daily_forecast_full(self):
-        """coordinator.py ~line 9494 (inside _compute_next_automation_action(), the
+        """status_live.py (inside next_automation_action(), the
         "Next Automation" nat-vent-start-prediction candidate): the forecast curve fed
         to decide_nat_vent_gate() via find_temperature_crossing() is built as
         `_build_future_forecast_outdoor(self.weather.hourly, c)` — confirmed via

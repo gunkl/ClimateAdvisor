@@ -312,7 +312,7 @@ def walk_forward_regime(
     ``config`` values, ``ceiling_threshold``) must be in the SAME (raw, internal Fahrenheit)
     unit system — matching how ``decide_nat_vent_gate()``/``decide_nat_vent_exit()``/
     ``decide_ode_ceiling_guard()`` are already used elsewhere in this file (e.g.
-    ``_compute_next_automation_action()``'s own nat-vent-start prediction, Issue #528).
+    ``status.next_automation_action()``'s own nat-vent-start prediction, Issue #528).
 
     Per calendar day (from ``day_modes``, itself derived once via
     ``_compute_day_hvac_modes()``):

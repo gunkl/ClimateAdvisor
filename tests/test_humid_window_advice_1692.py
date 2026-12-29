@@ -132,7 +132,7 @@ def _pushes(session: FakeHassSession) -> list[dict]:
 
 def _card(session: FakeHassSession, *, open_: bool) -> Any:
     c = session.coordinator
-    return c._compute_next_action(
+    return c.status.next_action(
         c._current_classification,
         indoor_temp=c._get_indoor_temp(),
         outdoor_temp=c._last_outdoor_temp,

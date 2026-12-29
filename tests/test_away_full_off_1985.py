@@ -140,7 +140,7 @@ def test_the_choice_applies_at_once_while_away():
 def _published(coord) -> None:
     """What Status, "For you" and the assistant read, as a cycle left it before the change."""
     coord.data = {
-        "automation_status": coord._compute_automation_status(),
+        "automation_status": coord.status.automation_status(),
         "next_human_action": "old",
         "occupancy_mode": coord._occupancy_mode,
     }
@@ -190,14 +190,14 @@ def test_status_follows_who_is_home_at_once(monkeypatch, unit, strategy):
             asyncio.run(_toggle(coord, mode))
         assert asked == []  # the day is not planned again
         assert coord.data["occupancy_mode"] == mode
-        assert str(coord.data["automation_status"]) == str(coord._compute_automation_status())
+        assert str(coord.data["automation_status"]) == str(coord.status.automation_status())
         assert coord.data["next_human_action"] != "old"
         assert len(_to(hass, DAIKIN, start)) <= 2, mode  # the change's own commands only
         if mode == "away":  # the setback comes with the away timer
             assert coord.data["automation_status"].code != "away_full_off"
             with scheduler.installed():
                 scheduler.advance_by(16 * 60)
-            assert str(coord.data["automation_status"]) == str(coord._compute_automation_status())
+            assert str(coord.data["automation_status"]) == str(coord.status.automation_status())
         if strategy == FULL and mode in ("away", "vacation"):
             assert coord.data["automation_status"].code == "away_full_off"
 
@@ -206,7 +206,7 @@ def test_status_follows_who_is_home_at_once(monkeypatch, unit, strategy):
 def test_for_you_does_not_claim_the_house_is_steady(mode):
     coord, hass, scheduler = _one(away_strategy_main=FULL)
     _occupancy(coord, scheduler, mode)
-    said = coord._compute_next_action(coord._current_classification, ae=coord.automation_engine)
+    said = coord.status.next_action(coord._current_classification, ae=coord.automation_engine)
     assert said.code == "away_full_off"
     assert "completely off while nobody is home" in said and "no protection" in said
 
@@ -217,7 +217,7 @@ def test_for_you_names_the_thermostat_that_stopped_responding():
     with scheduler.installed():
         hass.states.async_set(DAIKIN, "unavailable", {})
         scheduler.advance_by(1)
-    said = coord._compute_next_action(coord._current_classification, ae=coord.automation_engine)
+    said = coord.status.next_action(coord._current_classification, ae=coord.automation_engine)
     assert said.code == "away_full_off_outage"
     assert not said.startswith("Nothing needs you")
 

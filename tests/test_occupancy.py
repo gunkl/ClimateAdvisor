@@ -499,33 +499,33 @@ class TestOccupancyStatePersistence:
 
 
 class TestAutomationStatusWithOccupancy:
-    """Test _compute_automation_status reflects occupancy mode."""
+    """Test automation_status reflects occupancy mode."""
 
     def test_status_active_when_home(self):
         """Status is 'active' when mode is home."""
         coord = _make_coordinator()
         coord._occupancy_mode = OCCUPANCY_HOME
-        assert coord._compute_automation_status() == "active"
+        assert coord.status.automation_status() == "active"
 
     def test_status_shows_vacation(self):
         """Status includes '(vacation)' when on vacation."""
         coord = _make_coordinator()
         coord._occupancy_mode = OCCUPANCY_VACATION
-        status = coord._compute_automation_status()
+        status = coord.status.automation_status()
         assert "vacation" in status
 
     def test_status_shows_away(self):
         """Status includes '(away)' when away."""
         coord = _make_coordinator()
         coord._occupancy_mode = OCCUPANCY_AWAY
-        status = coord._compute_automation_status()
+        status = coord.status.automation_status()
         assert "away" in status
 
     def test_status_shows_guest(self):
         """Status includes '(guest)' when guest mode active."""
         coord = _make_coordinator()
         coord._occupancy_mode = OCCUPANCY_GUEST
-        status = coord._compute_automation_status()
+        status = coord.status.automation_status()
         assert "guest" in status
 
 
@@ -535,7 +535,7 @@ class TestAutomationStatusWithOccupancy:
 
 
 class TestStartupCoalesceStatus:
-    """_compute_automation_status() must distinguish "still within the normal
+    """automation_status() must distinguish "still within the normal
     5-minute startup window" from "the 5-minute timer fired but coalescing is
     blocked on weather data" — the coalesce check in _async_update_data() lives
     inside `if forecast:`, so it never runs at all while classification is
@@ -550,7 +550,7 @@ class TestStartupCoalesceStatus:
         coord._startup_coalesce_active = True
         coord._startup_timer_fired = False
         coord._current_classification = None
-        assert coord._compute_automation_status() == "starting — initializing"
+        assert coord.status.automation_status() == "starting — initializing"
 
     def test_timer_fired_but_no_classification_blames_weather(self):
         """Timer fired, coalesce check never ran because classification never
@@ -560,7 +560,7 @@ class TestStartupCoalesceStatus:
         coord._startup_coalesce_active = True
         coord._startup_timer_fired = True
         coord._current_classification = None
-        assert coord._compute_automation_status() == "starting — waiting for weather data"
+        assert coord.status.automation_status() == "starting — waiting for weather data"
 
     def test_timer_fired_with_classification_still_generic(self):
         """Timer fired and classification exists (weather is fine) — coalescing
@@ -570,7 +570,7 @@ class TestStartupCoalesceStatus:
         coord._startup_coalesce_active = True
         coord._startup_timer_fired = True
         coord._current_classification = MagicMock()
-        assert coord._compute_automation_status() == "starting — initializing"
+        assert coord.status.automation_status() == "starting — initializing"
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -579,7 +579,7 @@ class TestStartupCoalesceStatus:
 
 
 class TestNextActionWithOccupancy:
-    """Test _compute_next_action reflects occupancy mode."""
+    """Test next_action reflects occupancy mode."""
 
     def test_vacation_shows_vacation_message(self):
         """When on vacation, next action is one of the curated vacation-flavor lines (Issue #527).
@@ -589,22 +589,22 @@ class TestNextActionWithOccupancy:
         """
         import importlib
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
+        mod = importlib.import_module("custom_components.climate_advisor.status_live")
         coord = _make_coordinator()
         coord._occupancy_mode = OCCUPANCY_VACATION
         c = _make_classification()
-        action = coord._compute_next_action(c)
+        action = coord.status.next_action(c)
         assert action.msg in mod._VACATION_ACTION_MESSAGES  # Issue #1341: catalog messages (action is their English)
 
     def test_away_shows_away_message(self):
         """When away, next action is one of the curated away-flavor lines (Issue #527)."""
         import importlib
 
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
+        mod = importlib.import_module("custom_components.climate_advisor.status_live")
         coord = _make_coordinator()
         coord._occupancy_mode = OCCUPANCY_AWAY
         c = _make_classification()
-        action = coord._compute_next_action(c)
+        action = coord.status.next_action(c)
         assert action.msg in mod._AWAY_ACTION_MESSAGES  # Issue #1341: catalog messages (action is their English)
 
     def test_home_shows_normal_action(self):
@@ -612,7 +612,7 @@ class TestNextActionWithOccupancy:
         coord = _make_coordinator()
         coord._occupancy_mode = OCCUPANCY_HOME
         c = _make_classification(day_type="hot", hvac_mode="cool")
-        action = coord._compute_next_action(c)
+        action = coord.status.next_action(c)
         assert "vacation" not in action.lower()
         assert "away" not in action.lower()
 

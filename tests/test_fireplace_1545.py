@@ -377,7 +377,7 @@ def test_fire_holds_heating_at_the_away_temperature_and_the_band_returns_when_it
     assert hold is not None and hold.fireplace and hold.band.floor == 62.0 and hold.bank is None
     payload = f.coord.current_hold_payload()
     assert payload["kind"] == "fireplace" and payload["heat"] == 62.0 and "fireplace" in payload["text"]
-    status = f.coord._compute_automation_status()
+    status = f.coord.status.automation_status()
     assert status.code == "fireplace_hold" and "62" in str(status)
     assert f.events("fireplace_on")
     f.set_signal(90, "off")
@@ -1175,10 +1175,10 @@ def test_status_says_the_fire_burns_in_an_empty_house_when_the_fireplace_stays_o
     f.feed(1, type="external_entity_state_change", entity="input_boolean.home", state="on")
     f.go(10)
     f.set_signal(30, "on")
-    assert f.coord._compute_automation_status().code == "fireplace_hold"
+    assert f.coord.status.automation_status().code == "fireplace_hold"
     _leave(f, 40)
     assert f.coord.fireplace._session.active
-    assert f.coord._compute_automation_status().code == "fireplace_away"
+    assert f.coord.status.automation_status().code == "fireplace_away"
 
 
 # ------------------------------------------------------------------------------- security review (wave 3) M1 and M2

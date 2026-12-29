@@ -132,7 +132,7 @@ async def test_turning_on_stops_climate_advisors_fan_and_the_advice_says_why(mak
         body = await _status(house)
         assert body["outdoor_air_block"]["fan"] is True
         assert body["outdoor_air_block"]["text"].startswith("Fan not started, no open-window advice")
-        card = house.coordinator._compute_next_action(
+        card = house.coordinator.status.next_action(
             house.coordinator._current_classification,
             indoor_temp=house.coordinator._get_indoor_temp(),
             outdoor_temp=house.coordinator._last_outdoor_temp,

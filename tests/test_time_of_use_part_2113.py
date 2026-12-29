@@ -41,7 +41,7 @@ def zone():
     c.async_request_refresh = AsyncMock()
     c._suppress_during_startup_coalescing = MagicMock(return_value=False)
     c._reapply_classification_after_tou_change = AsyncMock()
-    c._push_tou_bank_card_status = MagicMock()
+    c.status.refresh_plan_cards = MagicMock()
     c._zone_scoped = c._zone_scoped_sync = lambda fn: fn
     c._spawn = MagicMock(side_effect=lambda coro, background=False: coro.close())
     c.tou._schedules = c.tou._stored_schedules([LOWER])
@@ -175,7 +175,7 @@ def test_a_lost_edge_is_caught_by_the_five_minute_check(zone, monkeypatch, caplo
     monkeypatch.setattr(zone.tou, "async_check_period", AsyncMock(return_value=True))
     monkeypatch.setattr(zone.tou, "_note_floor_reached", MagicMock())
     asyncio.run(zone.tou.async_check())
-    zone._push_tou_bank_card_status.assert_called_once()
+    zone.status.refresh_plan_cards.assert_called_once()
     zone.tou.async_check_period.side_effect = RuntimeError("broken")
     with caplog.at_level(logging.DEBUG, logger=PART):
         asyncio.run(zone.tou.async_check())

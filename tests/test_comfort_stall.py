@@ -8,7 +8,7 @@ band for 3 h with no heating/cooling equipment run in the needed direction, repe
 
 Covers the pure decision (``decide_comfort_stall``) as a table, then the real coordinator
 shell (``comfort_stall.check`` / ``_note_equipment_activity`` /
-``_compute_hvac_control_issues``) bound onto a partial coordinator -- no re-implemented logic.
+``StatusLive.hvac_control_issues``) bound onto a partial coordinator -- no re-implemented logic.
 """
 
 from __future__ import annotations
@@ -208,7 +208,6 @@ class _Rig:
         coord.hass.states.get = lambda _eid: self.thermostat
         for name in (
             "_note_equipment_activity",
-            "_compute_hvac_control_issues",
             "_is_nat_vent_tolerated_deviation",
             "_learned_swings",
             "_thermostat_hvac_mode",
@@ -223,6 +222,8 @@ class _Rig:
             setattr(coord, name, types.MethodType(getattr(cls, name), coord))
         self._patch = patch("custom_components.climate_advisor.coordinator.dt_util")
         self.dt = self._patch.start()
+        self._status_patch = patch("custom_components.climate_advisor.status_live.dt_util", self.dt)
+        self._status_patch.start()
         self.now = T0
 
     async def _count_refresh(self):
@@ -244,6 +245,7 @@ class _Rig:
         return [t for t, _ in self.events]
 
     def close(self):
+        self._status_patch.stop()
         self._patch.stop()
 
 
@@ -287,7 +289,7 @@ class TestStallShell:
         r = _rig()
         try:
             _run_half_hours(r, 3, 62.0)
-            issues = r.coord._compute_hvac_control_issues()
+            issues = r.coord.status.hvac_control_issues()
             stall = [i for i in issues if i["issue"] == "output_stall"]
             assert len(stall) == 1
             assert "below the comfort band" in stall[0]["detail"] and "no heating running" in stall[0]["detail"]
@@ -324,7 +326,7 @@ class TestStallShell:
             _run_half_hours(r, 3, 62.6)
             msg = r.notifications[0][1]
             assert "3.0°C below" in msg and "(20°C)" in msg and "°F" not in msg
-            detail = [i for i in r.coord._compute_hvac_control_issues() if i["issue"] == "output_stall"][0]["detail"]
+            detail = [i for i in r.coord.status.hvac_control_issues() if i["issue"] == "output_stall"][0]["detail"]
             assert "°C" in detail and "°F" not in detail
         finally:
             r.close()
@@ -451,7 +453,7 @@ class TestStallShell:
             r.ae._hvac_write_record = SimpleNamespace(episode_reason="heat", mismatch_since=T0)
             _run_half_hours(r, 6, 62.0)
             assert r.events == [] and r.notifications == []
-            assert [i["issue"] for i in r.coord._compute_hvac_control_issues()] == ["mode_not_obeyed"]
+            assert [i["issue"] for i in r.coord.status.hvac_control_issues()] == ["mode_not_obeyed"]
             # Episode closes: the already-elapsed 6 h means the alert fires on the very next tick.
             r.ae._hvac_write_record = None
             r.tick(6 * 60 + 30, 62.0)

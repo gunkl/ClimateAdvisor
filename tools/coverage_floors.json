@@ -176,6 +176,7 @@
     "source_router.py": 99.5,
     "source_switch_back.py": 99.0,
     "state.py": 100.0,
+    "status_live.py": 95.0,
     "status_text.py": 100.0,
     "storage_paths.py": 100.0,
     "store_json.py": 98.4,

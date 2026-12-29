@@ -416,9 +416,9 @@ class TestOccupantIsToldAboutADarkSensor:
         window_issue = next(i for i in issues if i.entity_id == WINDOW)
         assert "heating and cooling stay paused" in window_issue.detail  # the text the dashboard line carries
 
-        assert coord._compute_contact_status() != "all closed"
-        assert "not responding" in coord._compute_contact_status()
-        details = {d["entity_id"]: d for d in coord._compute_contact_details()}
+        assert coord.status.contact_status() != "all closed"
+        assert "not responding" in coord.status.contact_status()
+        details = {d["entity_id"]: d for d in coord.status.contact_details()}
         assert details[WINDOW]["unreadable"] is True
         assert details[WINDOW]["last_reading"] == "open"
         assert details[WINDOW]["treated_as"] == "open"
@@ -427,8 +427,8 @@ class TestOccupantIsToldAboutADarkSensor:
 
     def test_contact_status_is_all_closed_only_when_every_sensor_reads(self):
         coord, _ = _health_coordinator({**_BASE_STATES, WINDOW: "off", DOOR: "off"}, sensors=[WINDOW, DOOR])
-        assert coord._compute_contact_status() == "all closed"
-        assert all(d["unreadable"] is False for d in coord._compute_contact_details())
+        assert coord.status.contact_status() == "all closed"
+        assert all(d["unreadable"] is False for d in coord.status.contact_details())
 
     def test_the_dashboard_files_render_the_new_fields(self):
         frontend = REPO_ROOT / "custom_components/climate_advisor/frontend"

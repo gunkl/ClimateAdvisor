@@ -146,7 +146,7 @@ async def test_startup_window_ends_five_real_minutes_after_the_start(make_house,
     assert expiry.utcoffset() == timedelta(0)
     assert abs((expiry - (dt_util.utcnow() + timedelta(seconds=300))).total_seconds()) < 10
     assert coordinator._startup_coalesce_active
-    _label, shown = coordinator._compute_next_automation_action(coordinator._current_classification)
+    _label, shown = coordinator.status.next_automation_action(coordinator._current_classification)
     assert shown == dt_util.as_local(expiry).strftime("%I:%M %p").lstrip("0")
     await house.close()
 

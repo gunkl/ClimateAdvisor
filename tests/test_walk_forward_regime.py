@@ -5,7 +5,7 @@ inequality heuristic in compute_predicted_activity()).
 
 All temperature values here are raw (internal Fahrenheit) — matching how
 decide_nat_vent_gate()/decide_nat_vent_exit()/decide_ode_ceiling_guard() are used
-elsewhere in production (see _compute_next_automation_action()'s own nat-vent-start
+elsewhere in production (see StatusLive.next_automation_action()'s own nat-vent-start
 prediction, Issue #528), and how this plan's own investigation found the pre-existing
 compute_effective_target_forward()/compute_predicted_activity() call site was
 incorrectly mixing display-unit-converted band values with raw config thresholds.

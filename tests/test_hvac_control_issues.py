@@ -8,9 +8,7 @@ stayed cold. The coordinator now lists open mode-alignment / command-failure epi
 from __future__ import annotations
 
 import asyncio
-import importlib
 import sys
-import types
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -21,6 +19,7 @@ if "homeassistant" not in sys.modules:
     _install_ha_stubs()
 
 from custom_components.climate_advisor import automation as _am  # noqa: E402
+from custom_components.climate_advisor.status_live import StatusLive  # noqa: E402
 from tests.test_hvac_mode_alignment import (  # noqa: E402
     NOW,
     _engine,
@@ -35,20 +34,17 @@ _PKG = Path(__file__).parent.parent / "custom_components" / "climate_advisor"
 
 def _coord(engine, *, live=None):
     """Coordinator stub bound to a REAL AutomationEngine (no hand-set episode state)."""
-    mod = importlib.import_module("custom_components.climate_advisor.coordinator")
     coord = MagicMock()
+    coord.status = StatusLive(coord)
     coord.automation_engine = engine
     coord.hass.states.get.side_effect = lambda _eid: engine.hass.states.get(_eid)
-    coord._compute_hvac_control_issues = types.MethodType(
-        mod.ClimateAdvisorCoordinator._compute_hvac_control_issues, coord
-    )
     return coord
 
 
 def _issues(coord, now):
-    with patch("custom_components.climate_advisor.coordinator.dt_util") as dt:
+    with patch("custom_components.climate_advisor.status_live.dt_util") as dt:
         dt.now.return_value = now
-        return coord._compute_hvac_control_issues()
+        return coord.status.hvac_control_issues()
 
 
 def _open_mode_episode(engine, timers) -> datetime:
@@ -126,12 +122,9 @@ class TestComputeHvacControlIssues:
 
     def test_unconfigured_mock_engine_yields_nothing(self):
         """A bare MagicMock engine (unset attributes are truthy) must not fabricate issues."""
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
         coord = MagicMock()
+        coord.status = StatusLive(coord)
         coord.automation_engine = MagicMock()
-        coord._compute_hvac_control_issues = types.MethodType(
-            mod.ClimateAdvisorCoordinator._compute_hvac_control_issues, coord
-        )
         assert _issues(coord, datetime.now(UTC)) == []
 
     def test_detail_is_not_an_instruction(self):
@@ -210,9 +203,9 @@ class TestCommandFailingBannerHold:
 
 class TestStatusPathWiring:
     def test_not_a_string_in_automation_status(self):
-        src = (_PKG / "coordinator.py").read_text(encoding="utf-8")
-        body = src.split("def _compute_automation_status", 1)[1].split("\n    def ", 1)[0]
-        assert "hvac_control_issues" not in body and "_compute_hvac_control_issues" not in body
+        src = (_PKG / "status_live.py").read_text(encoding="utf-8")
+        body = src.split("def automation_status", 1)[1].split("\n    def ", 1)[0]
+        assert "hvac_control_issues" not in body
 
     def test_coordinator_data_exposes_key(self):
         src = (_PKG / "coordinator.py").read_text(encoding="utf-8")

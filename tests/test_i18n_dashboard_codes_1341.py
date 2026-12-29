@@ -16,7 +16,7 @@ if "homeassistant" not in sys.modules:
 
     install_ha_stubs()
 
-from custom_components.climate_advisor import coordinator, status_text, v4_live  # noqa: E402
+from custom_components.climate_advisor import coordinator, status_live, status_text, v4_live  # noqa: E402
 
 FE = Path(coordinator.__file__).parent / "frontend"
 STATUS_JS = (FE / "nd_status.js").read_text(encoding="utf-8")
@@ -42,7 +42,7 @@ def test_fan_sentence_codes_are_the_backends_and_each_has_a_sentence():
 
 
 def test_automation_codes_are_the_backends():
-    keys = coordinator._AUTO_STATUS_KEYS
+    keys = status_live._AUTO_STATUS_KEYS
     for code in ("disabled", "nat_vent", "nat_vent_soft_start"):
         assert code in keys, code
     assert {"active", "active_away", "active_vacation", "active_guest"} <= set(keys)

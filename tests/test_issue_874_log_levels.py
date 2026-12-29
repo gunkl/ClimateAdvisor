@@ -24,6 +24,7 @@ from custom_components.climate_advisor.const import CLIMATE_FEATURE_TARGET_TEMP_
 
 AUTOMATION_LOGGER = "custom_components.climate_advisor.automation"
 COORDINATOR_LOGGER = "custom_components.climate_advisor.coordinator"
+STATUS_LOGGER = "custom_components.climate_advisor.status_live"
 WEATHER_LOGGER = "custom_components.climate_advisor.weather_live"
 
 
@@ -97,8 +98,7 @@ def _make_classification(**overrides) -> DayClassification:
 
 
 def _make_coordinator_for_next_action():
-    """Minimal coordinator stub bound to the real _compute_next_action()."""
-    import types
+    """Minimal coordinator stub for the real StatusLive.next_action()."""
 
     from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 
@@ -106,7 +106,6 @@ def _make_coordinator_for_next_action():
     coord.config = {"temp_unit": "fahrenheit", "comfort_cool": 75, "comfort_heat": 70}
     coord._occupancy_mode = "home"
     coord.window_advice._plan = None
-    coord._compute_next_action = types.MethodType(ClimateAdvisorCoordinator._compute_next_action, coord)
     return coord
 
 
@@ -233,8 +232,8 @@ class TestFix2DecideNextActionInfo:
             day_type="warm",
             windows_recommended=False,
         )
-        with caplog.at_level(logging.INFO, logger=COORDINATOR_LOGGER):
-            result = coord._compute_next_action(
+        with caplog.at_level(logging.INFO, logger=STATUS_LOGGER):
+            result = coord.status.next_action(
                 c,
                 indoor_temp=80.0,
                 outdoor_temp=85.0,
@@ -249,8 +248,8 @@ class TestFix2DecideNextActionInfo:
         """'Outdoor isn't cooler than indoor yet — windows/fan won't help' used to warn=True."""
         coord = _make_coordinator_for_next_action()
         c = _make_classification(day_type="warm", windows_recommended=False)
-        with caplog.at_level(logging.INFO, logger=COORDINATOR_LOGGER):
-            result = coord._compute_next_action(
+        with caplog.at_level(logging.INFO, logger=STATUS_LOGGER):
+            result = coord.status.next_action(
                 c,
                 indoor_temp=80.0,
                 outdoor_temp=85.0,

@@ -145,7 +145,7 @@ def test_option_off_mid_fire_heating_follows_the_comfort_range_and_the_rest_of_t
     hold = f.coord.current_hold()
     assert hold is not None and not hold.fireplace
     assert f.coord.current_hold_payload() is None
-    assert f.coord._compute_automation_status().code != "fireplace_hold"
+    assert f.coord.status.automation_status().code != "fireplace_hold"
     st = f.coord.fireplace.status()
     assert st["on"] and not st["hold"] and st["held"] is None and st["heat_hold_option"] is False and st["home"]
     line = _fireplace_line(f.coord)
@@ -168,7 +168,7 @@ def test_option_on_mid_fire_holds_heating_at_away_and_says_so(fires):
     f.set_signal(30, "on")
     assert f.setpoints(30) == [AWAY_HEAT]
     assert f.coord.current_hold().fireplace and f.coord.current_hold_payload()["kind"] == "fireplace"
-    assert f.coord._compute_automation_status().code == "fireplace_hold"
+    assert f.coord.status.automation_status().code == "fireplace_hold"
     st = f.coord.fireplace.status()
     assert st["hold"] and st["held"] == AWAY_HEAT and st["heat_hold_option"] is True
     assert "heating held at the Away range" in _fireplace_line(f.coord)

@@ -7,7 +7,7 @@ hvac_mode="off" day) but nothing anywhere told the occupant that. This test repr
 the exact scenario end-to-end — a real schedules config, a real classification with
 hvac_mode="off", covering `now` — through the actual production methods
 (tou.resolve(), tou._note_active_period(),
-_compute_automation_status()), not a synthetic unit case that doesn't match what
+StatusLive.automation_status()), not a synthetic unit case that doesn't match what
 actually happened.
 """
 
@@ -55,7 +55,7 @@ def _make_classification(**overrides) -> DayClassification:
 def _build_coordinator(hvac_mode: str) -> ClimateAdvisorCoordinator:
     """Build a coordinator with just enough real state/bound methods to exercise the
     real tou.resolve() -> tou._note_active_period() ->
-    _emit_event() chain, plus _compute_automation_status()."""
+    _emit_event() chain, plus status.automation_status()."""
     coord = object.__new__(ClimateAdvisorCoordinator)
     coord.config = {
         "schedules": [
@@ -92,11 +92,7 @@ def _build_coordinator(hvac_mode: str) -> ClimateAdvisorCoordinator:
     coord.automation_engine = ae
     coord._any_sensor_open = MagicMock(return_value=False)
 
-    for name in (
-        "_emit_event",
-        "_compute_automation_status",
-    ):
-        setattr(coord, name, types.MethodType(getattr(ClimateAdvisorCoordinator, name), coord))
+    coord._emit_event = types.MethodType(ClimateAdvisorCoordinator._emit_event, coord)
     return coord
 
 
@@ -115,7 +111,7 @@ class TestLiveInstanceReproduction:
             return_value=now,
         ):
             coord.tou.resolve()
-            status = coord._compute_automation_status()
+            status = coord.status.automation_status()
 
         # Status card: non-empty, and specifically distinguishes "evaluated and found
         # inapplicable" from silence.
@@ -141,7 +137,7 @@ class TestLiveInstanceReproduction:
             return_value=now,
         ):
             coord.tou.resolve()
-            status = coord._compute_automation_status()
+            status = coord.status.automation_status()
 
         assert "TOU high-cost period active" in status
         assert "no pre-conditioning needed today" not in status

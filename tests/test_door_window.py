@@ -1890,7 +1890,7 @@ class TestOccupancyVacationWhilePaused:
 
 
 class TestAutomationStatusPausedWithOccupancy:
-    """_compute_automation_status() returns occupancy-aware strings when paused."""
+    """automation_status() returns occupancy-aware strings when paused."""
 
     def _compute_automation_status(
         self,
@@ -1906,7 +1906,7 @@ class TestAutomationStatusPausedWithOccupancy:
         resumed_from_pause: bool = False,
         last_resume_source: str | None = None,
     ) -> str:
-        """Inline replication of ClimateAdvisorCoordinator._compute_automation_status()
+        """Inline replication of StatusLive.automation_status()
         including the Issue #339 occupancy-aware paused strings.
         """
         if not automation_enabled:

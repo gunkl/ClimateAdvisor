@@ -15,7 +15,7 @@ from __future__ import annotations
 import dataclasses
 import logging
 from dataclasses import replace
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from time import perf_counter as _perf_counter
 from time import thread_time as _thread_time
 from typing import TYPE_CHECKING, Any
@@ -25,6 +25,7 @@ from homeassistant.util import dt as dt_util
 from . import i18n, prediction_engines, self_measure, v4_shadow
 from . import ventilation as vent_input  # Issue #1914
 from .automation import _in_sleep_window, band_resolver_for, sleep_sensor_counts
+from .classifier import DayClassification, ForecastSnapshot, classify_day
 from .comfort_periods import comfort_setting
 from .const import (
     CONF_FAN_MODE,
@@ -36,7 +37,9 @@ from .const import (
     NAT_VENT_HYSTERESIS_F,
     OCCUPANCY_AWAY,
     OCCUPANCY_VACATION,
+    PLAN_DAYS_AHEAD,
 )
+from .forecast_source import daily_entry_date, first_non_none
 from .operation_timeline import (
     TIMELINE_OUTLOOK_MAX_HOURS,
     TIMELINE_TRIGGER_EVENTS,
@@ -47,21 +50,17 @@ from .operation_timeline import detail_dict as timeline_detail_dict
 from .operation_timeline import to_dict as timeline_to_dict
 from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, schedule_time, sleep_plan
 from .swing import measured_swing_f
-from .temperature import display_temp
+from .temperature import display_temp, to_fahrenheit
 from .time_utils import seconds_since
 from .timeline_surfaces import CardLive, apply_direction_veto, operations_lines, strip_spans, timeline_api_payload
 from .v4_live import ForecastHost
 from .zone_part import ZonePart
 
 if TYPE_CHECKING:
-    from .arrival_window_live import ArrivalWindowLive
     from .automation import ComfortBand
-    from .classifier import DayClassification
     from .coordinator import ClimateAdvisorCoordinator
     from .early_start_live import EarlyStartLive
-    from .time_of_use_live import TimeOfUseLive
     from .v4_live import V4Live
-    from .window_advice_live import WindowAdviceLive
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -81,20 +80,8 @@ class TimelineHost(ForecastHost):
         return self._c.early
 
     @property
-    def tou(self) -> TimeOfUseLive:
-        return self._c.tou
-
-    @property
-    def arrival(self) -> ArrivalWindowLive:
-        return self._c.arrival
-
-    @property
     def v4(self) -> V4Live:
         return self._c.v4
-
-    @property
-    def window_advice(self) -> WindowAdviceLive:
-        return self._c.window_advice
 
     # ---- the plan ----
 
@@ -107,6 +94,10 @@ class TimelineHost(ForecastHost):
     def pre_cool_target(self) -> float | None:
         """What tonight's overnight pre-cool cools to."""
         return self._c._pre_cool_target
+
+    def classify_kwargs(self, *, seed_hysteresis: bool) -> dict[str, Any]:
+        """The zone's settings that a day is classified with."""
+        return self._c._classify_kwargs(seed_hysteresis=seed_hysteresis)
 
     def tomorrow_plan(self) -> dict[str, Any] | None:
         """Tomorrow's day type, mode and window period."""
@@ -398,7 +389,7 @@ class TimelineLive(ZonePart):
                 }
             )
         # Issue #1483: each later day's own plan, for the outlook (a day with no plan is left out: windows closed)
-        plan_days.extend(p for p in self.host.later_day_plans(now) if p is not None)
+        plan_days.extend(p for p in self.later_days(now) if p is not None)
         # The away/vacation TOU window (Issue #899) the engine widens the held band for.
         _tou_av: tuple[Any, Any, Any] = (None, None, None)
         if (
@@ -516,6 +507,70 @@ class TimelineLive(ZonePart):
             # Issue #1692: the live latch only; Issue #1867: or the user's "Outdoor air not suitable" entity
             humid_air_blocks=self.host.humid_blocks(now) is not None or self.host.outdoor_air_blocked(),
         )
+
+    def later_days(self, now: datetime) -> list[dict[str, Any] | None]:
+        """The plan of each day after tomorrow, in order, up to today + ``PLAN_DAYS_AHEAD`` (Issue #1483).
+
+        Occupant view: a warm spell on Thursday shows Thursday's own window period, in v4's week-long line and in the
+        plan's outlook, not a week of closed windows. Each day is classified from its own daily forecast high and low
+        exactly the way tomorrow's is (``_tomorrow_classification_plan``: that day's high/low in the "today" position,
+        trend stable, no hysteresis seed). A day the daily forecast does not cover, or that has no high or no low, is
+        ``None`` (no plan: windows closed). Each plan has the keys of a timeline ``plan_days`` entry. No decision reads
+        it: v4's display line and the plan's outlook only.
+        """
+        out: list[dict[str, Any] | None] = []
+        try:
+            unit = self.host.config.get("temp_unit", "fahrenheit")
+            by_date: dict[date, dict] = {}
+            for given in self.host.weather.daily or []:
+                d = daily_entry_date(given)
+                if d is not None:
+                    by_date.setdefault(d, given)
+            today = now.date()
+            prev_low: float | None = None
+            prev = by_date.get(today + timedelta(days=1))
+            if prev is not None:
+                raw = first_non_none(prev.get("templow"), prev.get("tempLow"))
+                prev_low = to_fahrenheit(raw, unit) if raw is not None else None
+            for k in range(2, PLAN_DAYS_AHEAD + 1):
+                day = today + timedelta(days=k)
+                entry = by_date.get(day)
+                hi_raw = first_non_none(entry.get("temperature"), entry.get("tempHigh")) if entry else None
+                lo_raw = first_non_none(entry.get("templow"), entry.get("tempLow")) if entry else None
+                if hi_raw is None or lo_raw is None:
+                    out.append(None)
+                    prev_low = None
+                    continue
+                hi, lo = to_fahrenheit(hi_raw, unit), to_fahrenheit(lo_raw, unit)
+                day_class = classify_day(
+                    ForecastSnapshot(
+                        today_high=hi,
+                        today_low=lo,
+                        tomorrow_high=hi,
+                        tomorrow_low=lo,
+                        current_outdoor_temp=prev_low if prev_low is not None else lo,
+                    ),
+                    **self.host.classify_kwargs(seed_hysteresis=False),
+                )
+                out.append(
+                    {
+                        "date": day,
+                        "day_type": day_class.day_type,
+                        "hvac_mode": day_class.hvac_mode,
+                        "trend_direction": day_class.trend_direction,
+                        "windows_recommended": bool(day_class.windows_recommended),
+                        "window_open_time": day_class.window_open_time,
+                        "window_close_time": day_class.window_close_time,
+                        "pre_condition": bool(day_class.pre_condition),
+                        "expected_high": hi,
+                        "expected_low": lo,
+                    }
+                )
+                prev_low = lo
+        except Exception:  # noqa: BLE001 - optional context: the later days have no plan (windows closed)
+            _LOGGER.debug("later-day plans failed", exc_info=True)
+            return []
+        return out
 
     def _sleep_gap_f(self, primary_f: float | None, sleep_entity: str | None) -> float | None:
         """The thermostat's room minus the sleep sensor now, internal F (Issue #1553); None when either is missing.

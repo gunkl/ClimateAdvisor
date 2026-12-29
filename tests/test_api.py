@@ -563,7 +563,7 @@ def _status_get_with_climate_state(
     ae._pre_condition_achieved = False
     ae.is_paused_by_door = False
     coord.automation_engine = ae
-    coord._compute_contact_details.return_value = []
+    coord.status.contact_details.return_value = []
     return _simulate_status_get(coord, climate_state)
 
 
@@ -749,7 +749,7 @@ class TestCATargetAndNatVentCelsiusConversion:
         ae._pre_condition_achieved = False
         ae.is_paused_by_door = False
         coord.automation_engine = ae
-        coord._compute_contact_details.return_value = []
+        coord.status.contact_details.return_value = []
         return coord, state
 
     def test_ca_target_heat_cool_converted_to_celsius(self):
@@ -881,7 +881,7 @@ class TestStatusFanRemoteSpeed:
         ae._pre_condition_achieved = False
         ae.is_paused_by_door = False
         coord.automation_engine = ae
-        coord._compute_contact_details.return_value = []
+        coord.status.contact_details.return_value = []
 
         response = _simulate_status_get(coord, state)
         assert response["fan_remote_speed"] == "high"
@@ -923,7 +923,7 @@ class TestStatusViewCelsiusUnit:
         ae._fan_override_active = False
         ae.is_paused_by_door = False
         coord.automation_engine = ae
-        coord._compute_contact_details.return_value = []
+        coord.status.contact_details.return_value = []
         coord.yesterday_record = None
         coord.tomorrow_plan = None
         return coord

@@ -1,7 +1,7 @@
 """Tests for coordinator helper methods (Issue #18 / Phase 1).
 
 Tests for:
-- _compute_next_action logic: HOT day morning/evening window opportunities
+- StatusLive.next_action logic: HOT day morning/evening window opportunities
   and default closed-windows fallback.
 - Briefing notification split: push gets TLDR, email gets full (Issue #34).
 """
@@ -111,7 +111,7 @@ def _make_ae_stub(**overrides):
     """Automation-engine-like stub with every live-state flag explicitly False.
 
     Unset MagicMock attributes are truthy by default — leaving any of these
-    unset would make _compute_next_action's guard branches fire unconditionally.
+    unset would make next_action's guard branches fire unconditionally.
     """
     ae = MagicMock()
     ae._natural_vent_active = False
@@ -120,7 +120,7 @@ def _make_ae_stub(**overrides):
     ae._manual_override_active = False
     ae._grace_active = False
     ae.is_paused_by_door = False
-    # Issue #495: _compute_next_action() added an _override_confirm_pending branch (with a
+    # Issue #495: next_action() added an _override_confirm_pending branch (with a
     # _fan_override_active read inside it) — both must default False here for the same
     # reason as the flags above.
     ae._override_confirm_pending = False
@@ -142,7 +142,7 @@ def _compute_next_action(
     ae=None,
     occupancy_mode: str = OCCUPANCY_HOME,
 ) -> str:
-    """Call the real ClimateAdvisorCoordinator._compute_next_action (Issue #428).
+    """Call the real StatusLive.next_action (Issue #428).
 
     Previously this test file hand-copied the function's logic — a replica that
     could silently diverge from production and is exactly how the missing
@@ -155,8 +155,7 @@ def _compute_next_action(
     coord._occupancy_mode = occupancy_mode
     fixed_dt = datetime.datetime(2026, 6, 1, now_time.hour, now_time.minute, now_time.second)
     with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=fixed_dt):
-        return ClimateAdvisorCoordinator._compute_next_action(
-            coord,
+        return coord.status.next_action(
             c,
             indoor_temp=indoor_temp,
             outdoor_temp=outdoor_temp,
@@ -166,12 +165,12 @@ def _compute_next_action(
 
 
 # ---------------------------------------------------------------------------
-# Tests: _compute_next_action
+# Tests: StatusLive.next_action
 # ---------------------------------------------------------------------------
 
 
 class TestComputeNextAction:
-    """Tests for _compute_next_action logic in coordinator.py."""
+    """Tests for StatusLive.next_action."""
 
     def test_next_action_no_classification_returns_waiting(self):
         """When classification is None → 'Waiting for forecast data...'."""
@@ -186,7 +185,7 @@ class TestComputeNextAction:
         the invariant under test is that occupancy mode short-circuits to the curated
         pool and never leaks the 78/80 temps into the message.
         """
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
+        mod = importlib.import_module("custom_components.climate_advisor.status_live")
         c = _make_classification(day_type=DAY_TYPE_MILD)
         result = _compute_next_action(
             c, {}, time(8, 0), indoor_temp=78.0, outdoor_temp=80.0, occupancy_mode=OCCUPANCY_VACATION
@@ -197,7 +196,7 @@ class TestComputeNextAction:
 
     def test_next_action_away_occupancy_short_circuits(self):
         """AWAY occupancy → rotating flavor message, bypassing all thermal/window logic (Issue #527)."""
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
+        mod = importlib.import_module("custom_components.climate_advisor.status_live")
         c = _make_classification(day_type=DAY_TYPE_MILD)
         result = _compute_next_action(
             c, {}, time(8, 0), indoor_temp=78.0, outdoor_temp=80.0, occupancy_mode=OCCUPANCY_AWAY
@@ -208,7 +207,7 @@ class TestComputeNextAction:
 
     def test_next_action_away_vacation_rotate_daily_stable_within_day(self):
         """Date-seeded rotation: same line across repeated calls same day, pool membership guaranteed."""
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
+        mod = importlib.import_module("custom_components.climate_advisor.status_live")
         c = _make_classification(day_type=DAY_TYPE_MILD)
         first = _compute_next_action(c, {}, time(8, 0), occupancy_mode=OCCUPANCY_AWAY)
         second = _compute_next_action(c, {}, time(20, 0), occupancy_mode=OCCUPANCY_AWAY)
@@ -383,7 +382,7 @@ class TestComputeNextAction:
         coord.window_advice._plan = {"nat_vent_cutoff": datetime.datetime(2026, 6, 1, 9, 15)}
         fixed_dt = datetime.datetime(2026, 6, 1, 7, 0, 0)
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=fixed_dt):
-            result = ClimateAdvisorCoordinator._compute_next_action(coord, c)
+            result = coord.status.next_action(c)
         assert "Close windows by 9:15 AM" in result
 
     def test_next_action_falls_back_to_static_close_time_without_plan(self):
@@ -455,7 +454,7 @@ class TestComputeNextAction:
         import logging
 
         c = _make_classification(day_type=DAY_TYPE_MILD, windows_recommended=False)
-        with caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.coordinator"):
+        with caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.status_live"):
             _compute_next_action(c, {"comfort_cool": 75}, time(14, 0), indoor_temp=75.5, outdoor_temp=80.0)
         assert any(r.levelno == logging.INFO and "Next-action" in r.message for r in caplog.records)
         assert not any(r.levelno == logging.WARNING for r in caplog.records)
@@ -601,7 +600,7 @@ class TestComputeNextAction:
     def test_next_action_paused_by_door_does_not_preempt_schedule(self):
         """Paused by an open door → still shows real comfort guidance, not mechanism state (Issue #527).
 
-        The Status card is the only place "paused" belongs (_compute_automation_status()).
+        The Status card is the only place "paused" belongs (StatusLive.automation_status()).
         """
         c = _make_classification(
             day_type=DAY_TYPE_WARM,

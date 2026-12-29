@@ -280,12 +280,12 @@ class TestStartupCoalesceActive:
 
 
 # ---------------------------------------------------------------------------
-# TestStartupCoalesceCompute: _compute_next_automation_action during window
+# TestStartupCoalesceCompute: next_automation_action during window
 # ---------------------------------------------------------------------------
 
 
 class TestStartupCoalesceCompute:
-    """_compute_next_automation_action surfaces coalescing state."""
+    """next_automation_action surfaces coalescing state."""
 
     @pytest.mark.tz_sensitive
     def test_next_automation_shows_coalescing_during_window(self):
@@ -307,10 +307,6 @@ class TestStartupCoalesceCompute:
         ae._fan_override_active = False
         coord.automation_engine = ae
 
-        coord._compute_next_automation_action = types.MethodType(
-            ClimateAdvisorCoordinator._compute_next_automation_action, coord
-        )
-
         # parse_datetime / as_local are bare MagicMocks in the stub env; give them real
         # behavior so the branch produces a string (as_local is identity -> tz-stable).
         with (
@@ -323,7 +319,7 @@ class TestStartupCoalesceCompute:
                 side_effect=lambda x: x,
             ),
         ):
-            result = coord._compute_next_automation_action(None)
+            result = coord.status.next_automation_action(None)
         action, expiry = result
         assert action == "Startup coalescing"
         # Contract: a short local-time label, never the raw ISO timestamp. The previous
@@ -332,7 +328,7 @@ class TestStartupCoalesceCompute:
         assert "T" not in expiry and re.match(r"^\d{1,2}:\d{2} (AM|PM)$", expiry), expiry
 
     def test_next_automation_normal_after_coalesce(self):
-        """After coalescing ends, _compute_next_automation_action returns normal result."""
+        """After coalescing ends, next_automation_action returns normal result."""
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
         coord.hass = MagicMock()
@@ -357,11 +353,7 @@ class TestStartupCoalesceCompute:
         coord._resolved_sensors = []
         coord._is_sensor_open = MagicMock(return_value=False)
 
-        coord._compute_next_automation_action = types.MethodType(
-            ClimateAdvisorCoordinator._compute_next_automation_action, coord
-        )
-
-        result = coord._compute_next_automation_action(None)
+        result = coord.status.next_automation_action(None)
         action, _ = result
         # Should NOT be the coalescing label
         assert action != "Startup coalescing"
@@ -405,10 +397,6 @@ class TestStartupCoalesceCompute:
         coord._pre_cool_trigger_dt = None
         coord._pre_cool_target = None
 
-        coord._compute_next_automation_action = types.MethodType(
-            ClimateAdvisorCoordinator._compute_next_automation_action, coord
-        )
-
         c = DayClassification(
             day_type="mild",
             trend_direction="stable",
@@ -428,7 +416,7 @@ class TestStartupCoalesceCompute:
                 side_effect=lambda x: x,
             ),
         ):
-            action, time_str = coord._compute_next_automation_action(c)
+            action, time_str = coord.status.next_automation_action(c)
         assert action == "Bedtime check"
         assert "T" not in time_str and re.match(r"^\d{1,2}:\d{2} (AM|PM)$", time_str), time_str
 

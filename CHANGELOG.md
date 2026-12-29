@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.21] — 2026-12-29
+
+### Internal
+- **#2137: Two tests of the chart history failed on a computer outside UTC.** They set the time for only part of the code. Now all the code they run reads one clock. Nothing changes for you.
+
 ## [1.1.20] — 2026-12-29
 
 ### Changed

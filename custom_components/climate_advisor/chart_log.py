@@ -326,6 +326,7 @@ class ChartStateLog:
         vent_on: float | None = None,
         vent_bypass: float | None = None,
         heat_out: float | None | EllipsisType = ...,
+        heat_w: float | None | EllipsisType = ...,
         near_f: float | None = None,
         near_u: float | None = None,
         occupancy: str | None = None,
@@ -400,6 +401,7 @@ class ChartStateLog:
         heat_out: how hard the main thermostat's heating worked on this row, 0..1 (Issue #1987, ``heating_output``).
             ``None`` = the setting is used but the entity could not be read, written as null; not given = no column.
             Read only by the nightly fits; ``get_chart_data()`` strips it from ``state_log``.
+        heat_w: the same from a power sensor, in watts (Issue #2149, ``heater_power``); a row has one of the two.
         near_f / near_u: a linked room zone's main zone on this row (Issue #1986, ``linked_zones``): its temperature
             (degrees F, null when it could not be read) and its heating share, cooling negative. Written only when
             ``near_u`` is given (linked room zones). Read by the nightly fits and the forecast from the raw rows;
@@ -479,6 +481,8 @@ class ChartStateLog:
             entry["vent_bypass"] = vent_bypass
         if heat_out is not ...:
             entry["heat_out"] = heat_out
+        if heat_w is not ...:
+            entry["heat_w"] = heat_w
         if near_u is not None:
             entry["near_f"] = near_f
             entry["near_u"] = near_u

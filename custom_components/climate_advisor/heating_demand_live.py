@@ -15,9 +15,9 @@ from typing import Any
 
 from homeassistant.util import dt as dt_util
 
+from . import heater_power, real_sun, v4_shadow
 from . import heating_demand as hd
 from . import prediction_engines as pe
-from . import real_sun
 from . import zone_capability as zc
 from .automation import active_thresholds_for
 
@@ -41,10 +41,12 @@ def _model(coordinator: Any) -> tuple[Mapping[str, Any] | None, str | None]:
     if not emitter and not pe.is_running(config, pe.ENGINE_V4):
         return None, hd.REASON_MODEL_OFF
     engine = pe.ENGINES[pe.ENGINE_EMITTER if emitter else pe.ENGINE_V4]
-    state = engine.state_of(coordinator)
-    if not isinstance(state, Mapping) or not pe.usable(engine, coordinator):
+    stored = getattr(engine, "stored_state_of", engine.state_of)(coordinator)
+    if not isinstance(stored, Mapping) or not pe.usable(engine, coordinator):
         return None, hd.REASON_NO_MODEL
-    return state, None
+    # Issue #2149: the demand stays a share of the heater's highest setting, whichever one it runs at now
+    top = heater_power.reference_w(stored, heater_power.TOP_KEY)
+    return heater_power.rebased(stored, top, v4_shadow.heat_gain_bounds()), None
 
 
 def _answer(coordinator: Any, now: datetime, last: int | None) -> hd.HeatingDemand:

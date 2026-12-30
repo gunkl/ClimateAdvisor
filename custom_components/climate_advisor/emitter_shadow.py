@@ -28,7 +28,7 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any
 
-from . import predictor_emitter, real_sun, v4_shadow
+from . import heater_power, predictor_emitter, real_sun, v4_shadow
 from .const import (
     DEFAULT_HEATING_SYSTEM,
     HEATING_SYSTEM_UNDERFLOOR,
@@ -149,6 +149,7 @@ def run_fit(
     entries = list(chart_entries)
     if train_days:
         entries = v4_shadow.rows_in_window(entries, now, train_days)
+    watts = heater_power.levels(heater_power.timed_rows(entries))  # Issue #2149
     samples = samples_from_chart_log(
         entries,
         tz=tz,
@@ -156,6 +157,7 @@ def run_fit(
         primary=None,
         primary_aliases=tuple(primary_aliases),
         in_sleep=in_sleep,
+        heat_ref_w=watts.ref_w if watts is not None else None,
     )
     model = predictor_emitter.fit(
         samples,
@@ -167,7 +169,7 @@ def run_fit(
         tau_starts=tau_starts(heating_system),
         previous_fit=previous_fit,
     )
-    out = predictor_emitter.to_dict(model)
+    out = heater_power.with_levels(predictor_emitter.to_dict(model), watts)
     v4_shadow.add_heating_demand_check(out, samples, tz)
     diag = predictor_emitter.emitter_diagnostics(model)
     line = (

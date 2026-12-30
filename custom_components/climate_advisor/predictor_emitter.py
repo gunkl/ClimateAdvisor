@@ -85,6 +85,7 @@ from .predictor_v4 import (
     _contiguous,
     _corrected_outdoor,
     _finite,
+    _heat_on,
     _heat_u,
     _local_hour,
     _mae,
@@ -787,7 +788,7 @@ def post_stop_rise_minutes(samples: Sequence[V4Sample], *, primary: str) -> tupl
     rises: list[float] = []
     n = len(samples)
     for j in range(1, n):
-        if not (_heat_u(samples[j - 1]) > 0.0 and _heat_u(samples[j]) <= 0.0):
+        if not (_heat_on(samples[j - 1]) > 0.0 and _heat_on(samples[j]) <= 0.0):
             continue
         if not _contiguous(samples[j - 1].ts, samples[j].ts):
             continue
@@ -801,7 +802,7 @@ def post_stop_rise_minutes(samples: Sequence[V4Sample], *, primary: str) -> tupl
             if j - 1 + m >= n or not _contiguous(samples[j - 2 + m].ts, samples[j - 1 + m].ts):
                 ok = m > 2
                 break
-            if _heat_u(samples[j - 1 + m]) > 0.0:  # the next run started: the rise is cut short
+            if _heat_on(samples[j - 1 + m]) > 0.0:  # the next run started: the rise is cut short
                 ok = m > 2
                 break
             r = samples[j - 1 + m].readings.get(primary)

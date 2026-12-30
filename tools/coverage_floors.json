@@ -89,6 +89,7 @@
     "forecast_source.py": 100.0,
     "guide_examples.py": 100.0,
     "heat_sources_live.py": 95.0,
+    "heater_power.py": 95.0,
     "heating_demand.py": 100.0,
     "heating_demand_live.py": 100.0,
     "heating_output.py": 100.0,

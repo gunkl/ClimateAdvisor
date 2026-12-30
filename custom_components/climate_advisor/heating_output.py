@@ -7,14 +7,20 @@ fits (the standard model and the radiator / underfloor model) count that share i
 
 Chart row column ``heat_out``: a 0..1 share, or ``null`` when the entity could not be read (that time is left out of
 the fits, never counted as full power). No setting, not heating, or the extra thermostat's row: no column, so rows and
-fits are unchanged. ``predictor_v4.samples_from_chart_log`` is the one reader. Pure: no Home Assistant import, no I/O.
+fits are unchanged. ``predictor_v4.samples_from_chart_log`` is the one reader.
+
+Issue #2149 (alpha): the entity may also be a power sensor (recognised by its unit), for an electric heater with more
+than one setting. The row then carries ``heat_w``, the watts themselves, instead; ``heater_power`` makes sense of them.
+No I/O.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from . import heater_power
 from .const import CONF_HEATING_OUTPUT_ENTITY
 from .ventilation import level_scale
 
@@ -29,27 +35,53 @@ def output_entity(config: Mapping[str, Any] | None) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
+def _watts(state: Any) -> tuple[bool, float | None]:
+    """``(the entity reads a power, its watts or None while it cannot be read)``."""
+    unit = (getattr(state, "attributes", None) or {}).get("unit_of_measurement")
+    if not isinstance(unit, str) or unit == "%":
+        return False, None
+    from homeassistant.util.unit_conversion import PowerConverter  # noqa: PLC0415 - only for an entity with a unit
+
+    if unit not in PowerConverter.VALID_UNITS:
+        return False, None
+    try:
+        value = float(state.state)
+    except TypeError, ValueError:
+        return True, None
+    if not math.isfinite(value):
+        return True, None
+    return True, round(max(0.0, PowerConverter.convert(value, unit, "W")), 1)
+
+
 def row_column(
     get_state: Callable[[str], Any], config: Mapping[str, Any] | None, *, action: str, source: str | None
 ) -> dict[str, float | None]:
-    """``{"heat_out": share or None}`` for a chart row, or ``{}`` when the row carries no column.
+    """``{"heat_out": share or None}`` for a chart row (``{"heat_w": watts or None}`` with a power sensor), or ``{}``
+    when the row carries no column.
 
     ``action`` / ``source`` are the row's own: the heating action it records and the thermostat it describes. The
     output belongs to the main thermostat, so a row of the extra one never carries it."""
     entity = output_entity(config)
     if entity is None or config is None or action != HEATING or source != config.get("climate_entity"):
         return {}
-    share = level_scale(get_state(entity))
+    state = get_state(entity)
+    is_power, watts = _watts(state)
+    if is_power:
+        return {heater_power.WATTS_COLUMN: watts}
+    share = level_scale(state)
     return {"heat_out": None if share is None else round(share, 3)}
 
 
 def needs_row(last_row: Mapping[str, Any] | None, column: Mapping[str, float | None]) -> bool:
     """True when the output now differs enough from what the last chart row says (or became readable / unreadable)."""
-    if "heat_out" not in column:
+    if not column:
         return False
-    if last_row is None or "heat_out" not in last_row:
+    ((name, now),) = column.items()
+    if last_row is None or name not in last_row:
         return True
-    now, before = column["heat_out"], last_row["heat_out"]
+    before = last_row[name]
     if now is None or not isinstance(before, int | float):
         return (now is None) != (not isinstance(before, int | float))
-    return abs(now - before) >= ROW_MIN_CHANGE - 1e-9
+    # watts have no "full": the change counts against the larger of the two
+    full = max(now, before) if name == heater_power.WATTS_COLUMN else 1.0
+    return now != before and abs(now - before) >= ROW_MIN_CHANGE * full - 1e-9

@@ -264,15 +264,6 @@ def _make_chart_coordinator(temp_unit: str = "fahrenheit", thermal_model_return:
     return coord
 
 
-def _mock_dt_util_fixed(hour: int = 12, minute: int = 0):
-    """Return a dt_util mock whose now() returns a fixed time."""
-    mock = MagicMock()
-    mock.now.return_value.hour = hour
-    mock.now.return_value.minute = minute
-    mock.as_local = lambda dt: dt
-    return mock
-
-
 class TestBandScheduleComputedOnce:
     """Issue #470: get_chart_data() must compute the target-band schedule exactly
     once per call, not twice (previously: once internally inside
@@ -348,6 +339,10 @@ class TestBandScheduleComputedOnce:
 class TestGetChartDataThermalModel:
     """Tests verifying that get_chart_data() includes a correct thermal_model dict."""
 
+    @pytest.fixture(autouse=True)
+    def _at_noon(self, frozen_now):
+        frozen_now(datetime(2026, 4, 10, 12, 0, 0, tzinfo=UTC))
+
     def test_chart_data_includes_thermal_model_key(self):
         """When model has no rates, thermal_model key includes confidence='none' and None rates."""
         model_return = {
@@ -357,11 +352,7 @@ class TestGetChartDataThermalModel:
         }
         coord = _make_chart_coordinator(temp_unit="fahrenheit", thermal_model_return=model_return)
 
-        with patch(
-            "custom_components.climate_advisor.coordinator.dt_util",
-            _mock_dt_util_fixed(12, 0),
-        ):
-            chart = coord.chart.get_chart_data()
+        chart = coord.chart.get_chart_data()
 
         assert "thermal_model" in chart
         tm = chart["thermal_model"]
@@ -381,11 +372,7 @@ class TestGetChartDataThermalModel:
         }
         coord = _make_chart_coordinator(temp_unit="celsius", thermal_model_return=model_return)
 
-        with patch(
-            "custom_components.climate_advisor.coordinator.dt_util",
-            _mock_dt_util_fixed(12, 0),
-        ):
-            chart = coord.chart.get_chart_data()
+        chart = coord.chart.get_chart_data()
 
         tm = chart["thermal_model"]
         assert tm["heating_rate"] == pytest.approx(2.0 * 5 / 9)
@@ -403,11 +390,7 @@ class TestGetChartDataThermalModel:
         }
         coord = _make_chart_coordinator(temp_unit="fahrenheit", thermal_model_return=model_return)
 
-        with patch(
-            "custom_components.climate_advisor.coordinator.dt_util",
-            _mock_dt_util_fixed(12, 0),
-        ):
-            chart = coord.chart.get_chart_data()
+        chart = coord.chart.get_chart_data()
 
         tm = chart["thermal_model"]
         assert tm["heating_rate"] == pytest.approx(3.5)
@@ -426,11 +409,7 @@ class TestGetChartDataThermalModel:
         }
         coord = _make_chart_coordinator(temp_unit="fahrenheit", thermal_model_return=model_return)
 
-        with patch(
-            "custom_components.climate_advisor.coordinator.dt_util",
-            _mock_dt_util_fixed(12, 0),
-        ):
-            chart = coord.chart.get_chart_data()  # must not raise
+        chart = coord.chart.get_chart_data()  # must not raise
 
         tm = chart["thermal_model"]
         assert tm["heating_rate"] is None
@@ -991,20 +970,16 @@ class TestGetChartDataShape:
     key or entry shape will be caught here before it reaches the frontend.
     """
 
-    def test_target_band_present_with_correct_shape(self):
+    def test_target_band_present_with_correct_shape(self, frozen_now):
         """target_band must be present, length == forecast hours, each entry has ts/lower/upper."""
-        now = datetime(2026, 4, 10, 12, 0, 0, tzinfo=UTC)
+        now = frozen_now(datetime(2026, 4, 10, 12, 0, 0, tzinfo=UTC))
         # 24 future hourly entries: one per hour starting 1h from now
         entries = [_pred_entry(now + timedelta(hours=i), 70.0) for i in range(1, 25)]
 
         coord = _make_chart_coordinator()
         coord.weather.hourly = entries
 
-        with patch(
-            "custom_components.climate_advisor.coordinator.dt_util",
-            _make_dt_util_mock(now),
-        ):
-            chart = coord.chart.get_chart_data()
+        chart = coord.chart.get_chart_data()
 
         assert "target_band" in chart, "get_chart_data() must include 'target_band' key"
         band = chart["target_band"]
@@ -1018,18 +993,14 @@ class TestGetChartDataShape:
                     f"Band entry {i}: lower ({entry['lower']}) > upper ({entry['upper']})"
                 )
 
-    def test_legacy_comfort_scalars_removed(self):
+    def test_legacy_comfort_scalars_removed(self, frozen_now):
         """comfort_heat and comfort_cool must not appear as top-level chart keys (Phase 1 removal)."""
-        now = datetime(2026, 4, 10, 12, 0, 0, tzinfo=UTC)
+        now = frozen_now(datetime(2026, 4, 10, 12, 0, 0, tzinfo=UTC))
         entries = [_pred_entry(now + timedelta(hours=i), 70.0) for i in range(1, 5)]
         coord = _make_chart_coordinator()
         coord.weather.hourly = entries
 
-        with patch(
-            "custom_components.climate_advisor.coordinator.dt_util",
-            _make_dt_util_mock(now),
-        ):
-            chart = coord.chart.get_chart_data()
+        chart = coord.chart.get_chart_data()
 
         assert "comfort_heat" not in chart, "Legacy comfort_heat scalar must not appear in chart data"
         assert "comfort_cool" not in chart, "Legacy comfort_cool scalar must not appear in chart data"

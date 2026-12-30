@@ -315,7 +315,7 @@ class TestBriefingStalenessOnCutoffDrift:
         coord.learning.generate_suggestions.return_value = []
         coord.learning.get_thermal_model.return_value = {}
 
-        coord._get_indoor_temp = MagicMock(return_value=None)
+        coord.readings.indoor_temp = MagicMock(return_value=None)
         coord._occupancy_mode = "home"
         coord._last_predicted_indoor = []
         coord._current_classification = None

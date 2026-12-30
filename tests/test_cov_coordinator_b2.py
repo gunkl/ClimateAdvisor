@@ -319,7 +319,7 @@ class TestCycleWiring:
     def test_recorder_failures_never_escape(self, caplog):
         coord = _cycle_coord()
         coord.cycles._flag_state = MagicMock(side_effect=RuntimeError("flags"))
-        coord._primary_indoor_entity = MagicMock(side_effect=RuntimeError("entity"))
+        coord.readings.primary_indoor_entity = MagicMock(side_effect=RuntimeError("entity"))
         coord.cycles.recorder.gap.side_effect = RuntimeError("gap")
         coord.cycles._outdoor = MagicMock(side_effect=RuntimeError("outdoor"))
         with caplog.at_level(logging.DEBUG, logger=_PART_LOG):

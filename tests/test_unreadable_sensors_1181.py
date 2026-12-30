@@ -507,7 +507,7 @@ def _reading_coordinator(states: dict[str, tuple[str, datetime | None] | None], 
     coord.hass = MagicMock()
     coord.hass.states.get = _get
     coord.fan.physical_state = lambda: True
-    coord._get_indoor_temp = lambda: 72.0
+    coord.readings.indoor_temp = lambda: 72.0
     coord._current_classification = None
     coord._last_outdoor_temp = 80.0
     coord._automation_enabled = True

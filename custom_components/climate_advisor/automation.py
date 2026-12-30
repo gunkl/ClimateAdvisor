@@ -2219,7 +2219,7 @@ def indoor_resolver_kwargs(
     """The ONE set of arguments the indoor-temperature resolver is called with (Issues #1194, #1826).
 
     Shared by the engine (``AutomationEngine._indoor_resolver_kwargs``) and the coordinator
-    (``_get_indoor_temp_with_provenance``) so the two can never read different sensors: whether the bedroom sensor
+    (``readings.indoor_reading``) so the two can never read different sensors: whether the bedroom sensor
     counts (``sleep_sensor_counts``: not on away/vacation nights; ``in_sleep_window`` is the caller's clock verdict),
     the companion sensor's Off setting (#1230) and the recalibration guard's off setting (#1676) are decided here and
     nowhere else.
@@ -24096,7 +24096,8 @@ class AutomationEngine:
         """True when Climate Advisor cannot read the indoor temperature, so it must not START a fan (Issue #1370, P5).
 
         The one definition behind ``_activate_fan()``'s start refusal. The promise stamps each command with the
-        coordinator's ``_get_indoor_temp()``; both resolve through ``resolve_indoor_temp_f()``, so they cannot disagree.
+        coordinator's ``readings.indoor_temp()``; both resolve through ``resolve_indoor_temp_f()``, so they cannot
+        disagree.
         """
         return self._get_indoor_temp_f() is None
 
@@ -26053,7 +26054,7 @@ class AutomationEngine:
 
         Delegates to the shared ``indoor_temp.resolve_indoor_temp_f()`` helper
         (Issue #796, Step 10) so this cannot drift out of sync with the
-        coordinator's identically-shaped ``_get_indoor_temp()`` again — that
+        coordinator's identically-shaped ``readings.indoor_temp()`` again — that
         drift previously meant this method's readings were never checked
         against the plausible-indoor-range guard the coordinator already had,
         and a non-numeric ``current_temperature`` on the climate_fallback path

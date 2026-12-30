@@ -52,7 +52,7 @@ def _coordinator(states: dict, unit: str = "fahrenheit", forecast: list | None =
     coord.hass.config.language = "en"
     coord.hass.states.get = lambda eid: states.get(eid)
     coord.data = {}
-    coord._get_indoor_temp.return_value = 70.0
+    coord.readings.indoor_temp.return_value = 70.0
     coord._last_outdoor_temp = 50.0
     coord.automation_enabled = True
     coord._occupancy_mode = "home"
@@ -61,7 +61,7 @@ def _coordinator(states: dict, unit: str = "fahrenheit", forecast: list | None =
     coord.sensor_health.companion_in_use = None
     coord.v4 = V4Live(coord)
     coord.weather.hourly = forecast or []
-    coord._companion_temp_sensors = lambda: ()
+    coord.readings.companion_temp_sensors = lambda: ()
     coord.chart = ChartLive(coord)
     coord.chart.log = MagicMock()
     ae = MagicMock()

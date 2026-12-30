@@ -597,11 +597,11 @@ class TestWiring:
         coord._last_predicted_indoor = None
         coord._async_run_temp_reactive_checks = types.MethodType(cls._async_run_temp_reactive_checks, coord)
 
-        coord._get_indoor_temp = MagicMock(return_value=None)
+        coord.readings.indoor_temp = MagicMock(return_value=None)
         asyncio.run(coord._async_run_temp_reactive_checks())
         ae.note_indoor_available.assert_not_called()
 
-        coord._get_indoor_temp = MagicMock(return_value=69.5)
+        coord.readings.indoor_temp = MagicMock(return_value=69.5)
         asyncio.run(coord._async_run_temp_reactive_checks())
         ae.note_indoor_available.assert_called_once_with(69.5)
 
@@ -626,10 +626,10 @@ class TestThermalTickRecoveryHook:
         cls, tick = self._real_tick()
         coord = object.__new__(cls)
         coord.automation_engine = MagicMock()
-        coord._refresh_outdoor_temp = MagicMock()
+        coord.readings.refresh_outdoor_temp = MagicMock()
         coord.sensor_health.refresh = MagicMock()
         coord.observations.sample = MagicMock()
-        coord._get_indoor_temp = MagicMock(return_value=indoor)
+        coord.readings.indoor_temp = MagicMock(return_value=indoor)
         return coord, tick
 
     def test_healthy_reading_on_tick_reports_recovery(self):

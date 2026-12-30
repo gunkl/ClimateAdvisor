@@ -61,7 +61,7 @@ async def _trip_and_settle(house) -> dict:
     await house.advance(seconds=10)
     during = {
         "active": coord.recalibration.watch.active,
-        "indoor": coord._get_indoor_temp(),
+        "indoor": coord.readings.indoor_temp(),
         "learning": coord._learning_indoor_f(),
         "status": coord.recalibration.status(),
         "chart_false": coord.recalibration.false_entities(),
@@ -72,7 +72,7 @@ async def _trip_and_settle(house) -> dict:
     house.set_indoor(68.0)
     await house.advance(minutes=8)
     during["after_active"] = coord.recalibration.watch.active
-    during["after_indoor"] = coord._get_indoor_temp()
+    during["after_indoor"] = coord.readings.indoor_temp()
     return during
 
 

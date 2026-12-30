@@ -140,7 +140,7 @@ def _make_coord_stub():
     coord._pre_cool_trigger_dt = _NOW + timedelta(hours=2, minutes=30)
     coord._pre_cool_trigger_cancel = None
     coord._pre_cool_status = None
-    coord._get_indoor_temp = MagicMock(return_value=74.0)
+    coord.readings.indoor_temp = MagicMock(return_value=74.0)
     coord._last_outdoor_temp = 65.0
     coord._nat_vent_was_active = False
 

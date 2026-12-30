@@ -242,9 +242,9 @@ def _coord(features: int | None, *, twice_daily=None, daily=None, hourly=None, u
     coord.weather.daily = kept or []
     coord._outdoor_temp_history = []
     coord.weather._unit_checked = True
-    coord._get_outdoor_temp = MagicMock(return_value=50.0)
-    coord._get_indoor_temp = MagicMock(return_value=70.0)
-    coord._outage_outdoor_temp = MagicMock(return_value=50.0)
+    coord.readings.outdoor_temp = MagicMock(return_value=50.0)
+    coord.readings.indoor_temp = MagicMock(return_value=70.0)
+    coord.readings.outage_outdoor_temp = MagicMock(return_value=50.0)
     coord.learning = MagicMock()
     return coord, calls
 

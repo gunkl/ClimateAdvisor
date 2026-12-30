@@ -65,7 +65,7 @@ def _answer(coordinator: Any, now: datetime, last: int | None) -> hd.HeatingDema
     if coordinator.fireplace.burning:
         return hd.HeatingDemand(last, hd.REASON_HELD_FIRE, error)
     target = active_thresholds_for(coordinator, now)["heat"]
-    indoor, outdoor = coordinator._get_indoor_temp(), coordinator._last_outdoor_temp
+    indoor, outdoor = coordinator.readings.indoor_temp(), coordinator._last_outdoor_temp
     if target is None or indoor is None or outdoor is None:
         return hd.HeatingDemand(None, hd.REASON_NO_READING, error)
     percent = hd.demand_percent(

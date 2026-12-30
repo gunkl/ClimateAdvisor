@@ -30,7 +30,7 @@ The automation logic table and all threshold constants in this document are expr
 | Why are the windows kept closed and the fan off while my air-quality or pollen sensor says so (Issue #1867)? | The optional per-zone `outdoor_air_block_entity` (binary_sensor, input_boolean or switch). Only the state `on` blocks (`AutomationEngine.outdoor_air_blocked`); unset, off, unavailable, unknown or a missing entity is today's behaviour. While on: guard 0 of `decide_nat_vent_start_veto` (`outdoor_air`), the economizer, the cycling-on and the whole-house-fan min-runtime starts are refused; the windows gate clears `windows_recommended`; the Next Action card says keep / close the windows for the outdoor air; Climate Advisor's own nat-vent, economizer or whole-house-fan cycle is stopped (`stop_fan_for_outdoor_air`), an occupant's fan never. | [Outdoor air not suitable](08-COMPUTATION-REFERENCE.md#outdoor-air-not-suitable-issue-1867) |
 | Where does a Status tab sensor card's temperature come from (Issue #1870)? | The status API's `indoor_sensors_now` (`api.live_readings_view`: each sensor read now by `chart.indoor_sensors`, the chart rows' own parse / plausibility / stale rules, in the display unit), refreshed on every status poll (once a minute); the card's tooltip is the read time (`indoor_sensors_now_at`). Which sensors are shown comes from `indoor_sensors_meta` (`V4Live.sensors_meta`, as the chart names them), so it does not depend on the chart. Each thermostat has a card; the zone's other indoor sensors are a short line on it, shown only when the reading differs from the thermostat's at one decimal; the bedroom sensor is a line on the Room steering card, or on the thermostat card when the zone has no Room steering card. Only a sensor with no reading now shows the chart's last point (`actual_indoor_sensors`), with its logged time. "The weather service says" is `weather_service_now`, the forecast for this hour (a chart row's `pred_outdoor`), read now. | [REST API: status](rest-api.md#get-endpoints) |
 | With `hvac_fan_restrict_mode` Heat only, why did the blower run (or not) right after cooling (Issue #1693)? | The "cooled within the last 2 h" clause holds only while the house is humid: indoor dew point at or above `HVAC_FAN_RESTRICT_DP_F` (55 °F), released at `HVAC_FAN_RESTRICT_DP_RELEASE_F` (54 °F), latch `hvac_fan_restrict_humid` in `humidity_facts.LATCH_SPECS` (5-minute tick, read from `EngineFacts`). Unknown indoor dew point = the 2 h rule as before. "Currently in cool mode", `both` (default), the whole-house fan and the Cool only ("heated within 2 h") restriction ignore humidity. INFO `Feature suppressed: HVAC fan not activated — ... humid indoors (indoor_dew_point_f=X)` or `HVAC fan restriction lifted: ... dry indoors`. | [hvac_fan_restrict_mode](08-COMPUTATION-REFERENCE.md#hvac_fan_restrict_mode--heatcoolboth-restriction-issue-835) |
-| Can the outdoor sensor's reconnect value (0 % / 32 °F) reach an outdoor temperature decision (Issue #1689)? | No: `_read_outdoor_sensor` rejects it (`paired_glitch`: 0 % same-device humidity with exactly 32.0 °F, or a first reading of exactly 32.0 °F within 30 s after `unavailable` / `unknown`) as `implausible`; the weather service answers until the sensor's next reading or the 5-minute refresh. Any other first reading is used at once. | [Dew-point facts](08-COMPUTATION-REFERENCE.md#dew-point-facts-issue-1690) |
+| Can the outdoor sensor's reconnect value (0 % / 32 °F) reach an outdoor temperature decision (Issue #1689)? | No: `readings.read_outdoor_sensor` rejects it (`paired_glitch`: 0 % same-device humidity with exactly 32.0 °F, or a first reading of exactly 32.0 °F within 30 s after `unavailable` / `unknown`) as `implausible`; the weather service answers until the sensor's next reading or the 5-minute refresh. Any other first reading is used at once. | [Dew-point facts](08-COMPUTATION-REFERENCE.md#dew-point-facts-issue-1690) |
 | What temperature thresholds map to each day type? | HOT ≥ 85°F, WARM ≥ 75°F, MILD ≥ 60°F, COOL ≥ 45°F, COLD < 45°F; all thresholds are °F constants in `const.py`. | [§1. Day Classification](08-COMPUTATION-REFERENCE.md#1-day-classification) |
 | How is the setback modifier computed and what values can it take? | `avg_delta = ((tomorrow_high − today_high) + (tomorrow_low − today_low)) / 2`; modifier ranges from −3.0 (strong warming) to +3.0 (significant cold front); stable trend → 0. | [§3. Setback Modifier](08-COMPUTATION-REFERENCE.md#3-setback-modifier) |
 | What temperature is held at bedtime, and does anything learned change it? | Sleep Heating (`sleep_heat`, default 64°F) / Sleep Cooling (`sleep_cool`, default 72°F), kept within the safe temperatures. Nothing learned changes it; thermostat, chart and briefing read the same value (Issue #2058). | [§5a. Bedtime Temperature](08-COMPUTATION-REFERENCE.md#5a-bedtime-temperature) |
@@ -312,7 +312,7 @@ The "thermal model" and "predicted indoor curve" every decision in §3, §5b, §
 
 **High-cost periods, comfort periods and Off while away (Issues #1983, #1984, #1985, #2004).** The briefing's HVAC Mode row, written while someone is home and awake, quotes `CurrentHold.band` when a Lower / Off period or a comfort period moves the band; outside one it is the normal awake temperature. The chart's Away / Vacation hours (`chart_setback.setback_band`) and the plan's away high-cost steps (`TimelineSnapshot.tou_av_band`) follow `select_comfort_band()`'s order: widen the setback for the period, hold an edge that is Off at the safe temperature, then bound the band by the safe temperatures. A plan step is left out when the period changes nothing.
 
-**Away/Vacation split on the thermostat's step, frozen per window (Issue #1410, decision C23).** Occupant view: an empty house pre-cooling for a high-cost period was told cool 77.3875 °F, then 82.6125 °F at the period start, and the value crept every cycle as the indoor reading changed (the thermostat rounded each its own way, and each change was another distinct write). `scheduler.resolve_tou_away_vacation_phase()` now snaps the bank target (setback edge -/+ half the capped drift) and the widened edge (edge +/- half) to the thermostat's own step in its unit (`scheduler.quantize_split_delta()`; step = `own_write_echo.resolve_step(target_temp_step, temp_unit)`, read from the climate entity by `coordinator._thermostat_target_temp_step()`; 1 °F or 0.5 °C when the thermostat advertises none; nearest, half-up), and `expansion_f` is the distance from the edge to the snapped widened edge, so edge + expansion is on a step. The lead time is computed from the snapped depth. The split is frozen when its window opens: the first resolution with `precondition_start <= now < window_end` is kept on `tou._away_frozen` (`tou._freeze_split`, INFO log "Away/vacation TOU split frozen for window") and passed back as `frozen`; while its `split_key` (schedule id, window start and end, mode, occupancy, setback edge, step, unit) matches and the period has not ended, the resolver reuses its target, `expansion_f` and `precondition_start` (`frozen=True`) instead of re-deriving them from the live indoor reading. The freeze is dropped at the period end, on an occupancy change (Home/Guest clears it; Away <-> Vacation changes the key), and when the schedule, the setback edge or the step changes. No TOU state is persisted, so after a restart the first cycle re-derives the split once (from the reading then) and freezes that. Example (setback cool 80 °F, k_passive -0.1, outdoor 90 °F, a 4.75 h period, no step advertised): indoor 79 °F gives cool 77 for the whole bank and cool 83 for the whole period, while 0.9.5 sent 77.3875, 77.15, then 82.6125 down to 82.1375 as the house cooled and then drifted. The 0.6 °F hold check (`tou._holds_bank`) is unchanged. The cycle summary's `capped_delta_f` reports the told split (depth + widening). Home/Guest banks (`resolve_tou_phase()`, target = the configured comfort edge) are not snapped or frozen. Reversible: drop the `quantize_split_delta()` call and the `frozen` argument. Pinned by `tests/test_tou_av_split_1410.py`, `tests_ha/test_tou_av_split_frozen_1410.py` and the pending golden `tou_away_cool_bank_frozen_for_window_1410`.
+**Away/Vacation split on the thermostat's step, frozen per window (Issue #1410, decision C23).** Occupant view: an empty house pre-cooling for a high-cost period was told cool 77.3875 °F, then 82.6125 °F at the period start, and the value crept every cycle as the indoor reading changed (the thermostat rounded each its own way, and each change was another distinct write). `scheduler.resolve_tou_away_vacation_phase()` now snaps the bank target (setback edge -/+ half the capped drift) and the widened edge (edge +/- half) to the thermostat's own step in its unit (`scheduler.quantize_split_delta()`; step = `own_write_echo.resolve_step(target_temp_step, temp_unit)`, read from the climate entity by `coordinator.readings.thermostat_step()`; 1 °F or 0.5 °C when the thermostat advertises none; nearest, half-up), and `expansion_f` is the distance from the edge to the snapped widened edge, so edge + expansion is on a step. The lead time is computed from the snapped depth. The split is frozen when its window opens: the first resolution with `precondition_start <= now < window_end` is kept on `tou._away_frozen` (`tou._freeze_split`, INFO log "Away/vacation TOU split frozen for window") and passed back as `frozen`; while its `split_key` (schedule id, window start and end, mode, occupancy, setback edge, step, unit) matches and the period has not ended, the resolver reuses its target, `expansion_f` and `precondition_start` (`frozen=True`) instead of re-deriving them from the live indoor reading. The freeze is dropped at the period end, on an occupancy change (Home/Guest clears it; Away <-> Vacation changes the key), and when the schedule, the setback edge or the step changes. No TOU state is persisted, so after a restart the first cycle re-derives the split once (from the reading then) and freezes that. Example (setback cool 80 °F, k_passive -0.1, outdoor 90 °F, a 4.75 h period, no step advertised): indoor 79 °F gives cool 77 for the whole bank and cool 83 for the whole period, while 0.9.5 sent 77.3875, 77.15, then 82.6125 down to 82.1375 as the house cooled and then drifted. The 0.6 °F hold check (`tou._holds_bank`) is unchanged. The cycle summary's `capped_delta_f` reports the told split (depth + widening). Home/Guest banks (`resolve_tou_phase()`, target = the configured comfort edge) are not snapped or frozen. Reversible: drop the `quantize_split_delta()` call and the `frozen` argument. Pinned by `tests/test_tou_av_split_1410.py`, `tests_ha/test_tou_av_split_frozen_1410.py` and the pending golden `tou_away_cool_bank_frozen_for_window_1410`.
 
 ### 5c. Predicted Temperature Graph — Physics Path
 
@@ -1377,7 +1377,7 @@ Five-whys root cause: `window_advice.plan` — meant to be a stable, single-per-
 (#817) — was actually being recomputed dozens of times between 6:00–8:21 AM, confirmed against
 live logs (`tools/ha_logs.py`). The 30-min `update_interval` is not the only rebuild trigger:
 `coordinator.py`'s indoor/outdoor temperature state-change listeners (predates #817, traces to
-Fix #327) call `async_request_refresh()` on every sensor update (Issue #1032 correction: they never did — the outdoor listener refreshes the cached outdoor value through `_refresh_outdoor_temp()` → `_apply_outdoor_temp()`, the indoor listener only runs `fan_thermostat_check()`), and those sensors report far
+Fix #327) call `async_request_refresh()` on every sensor update (Issue #1032 correction: they never did — the outdoor listener refreshes the cached outdoor value through `readings.refresh_outdoor_temp()` → `_apply_outdoor_temp()`, the indoor listener only runs `fan_thermostat_check()`), and those sensors report far
 more often than every 30 minutes. `compute_nat_vent_plan()` races two independent crossing scans
 (`nat_vent_plan.py`) — `outdoor_crossing` (outdoor rises above indoor) vs. `floor_crossing`
 (indoor drops to the comfort floor) — and on a knife-edge day these two crossings land within
@@ -2626,7 +2626,7 @@ If no exit condition fires, the fan continues running. The check is cheap and id
 |---|---|---|
 | Indoor temperature change via thermostat | Existing `_async_thermostat_changed` dispatch → `fan_thermostat_check(trigger="indoor")` | coordinator.py (existing seam, extended) |
 | Indoor temperature change via dedicated sensor | New state listener on `indoor_temp_entity` → `fan_thermostat_check(trigger="indoor")` | coordinator.py (new listener added by Issue #327) |
-| Outdoor temperature change | State listener on `outdoor_temp_entity` → **always** `_refresh_outdoor_temp(min_delta_f=0.1)` (Issue #1032: updates Status, the engine copy, the windows gate and entity listeners within seconds — previously only while the fan / nat-vent was active, and it bypassed `_apply_outdoor_temp`), then `fan_thermostat_check(trigger="outdoor")` only while the fan / nat-vent is active. The 5-min tick also re-reads a dedicated sensor (it is the only check that can notice a frozen one). | coordinator.py (listener added by Issue #327; refresh made unconditional by Issue #1032) |
+| Outdoor temperature change | State listener on `outdoor_temp_entity` → **always** `readings.refresh_outdoor_temp(min_delta_f=0.1)` (Issue #1032: updates Status, the engine copy, the windows gate and entity listeners within seconds — previously only while the fan / nat-vent was active, and it bypassed `_apply_outdoor_temp`), then `fan_thermostat_check(trigger="outdoor")` only while the fan / nat-vent is active. The 5-min tick also re-reads a dedicated sensor (it is the only check that can notice a frozen one). | coordinator.py (listener added by Issue #327; refresh made unconditional by Issue #1032) |
 | Backstop timer | Self-rescheduling timer started in `_activate_fan()`, cancelled in `_deactivate_fan()` and `cleanup()`; reuses the `_fan_min_cycle_cancel` pattern | automation.py |
 
 The backstop timer catches sensors that update slowly or infrequently. The trigger name is passed through to observability logging.
@@ -4288,7 +4288,7 @@ constants:
 | `_MIN_PLAUSIBLE_INDOOR_F` | 40.0 °F | Below this the reading is treated as a sensor glitch |
 | `_MAX_PLAUSIBLE_INDOOR_F` | 110.0 °F | Above this the reading is treated as a sensor glitch |
 
-Values outside this range cause `_get_indoor_temp()` to return `None` rather
+Values outside this range cause `readings.indoor_temp()` to return `None` rather
 than propagating the bad reading into the chart log. Since Issue #1033 the per-call
 log line is `DEBUG`; the outage is announced once per episode instead (see "Indoor
 sensor failure reasons and announcements" below). The most common trigger is a thermostat that briefly echoes
@@ -4298,7 +4298,7 @@ would otherwise appear as a permanent spike on the actual indoor line.
 
 The range check applies to both the `TEMP_SOURCE_SENSOR` /
 `TEMP_SOURCE_INPUT_NUMBER` branch and the `TEMP_SOURCE_CLIMATE_FALLBACK`
-branch of `_get_indoor_temp()`.
+branch of `readings.indoor_temp()`.
 
 ### Bug C — sleep-window bedroom sensor override (Issue #895)
 
@@ -4308,7 +4308,7 @@ second, bedroom-area sensor. While the sleep schedule window is active
 `resolve_indoor_temp_with_provenance()` tries that sensor first for the
 *comfort-facing* reading — the value every comfort/display/control consumer
 (chart, compliance tracking, automation setpoint decisions) receives via
-`_get_indoor_temp()`/`_get_indoor_temp_f()`. Outside the window, or when the
+`readings.indoor_temp()`/`_get_indoor_temp_f()`. Outside the window, or when the
 field is unset, behavior is unchanged from Bug B above.
 
 **Not while nobody is home (Issue #1826).** The sleep window is a clock rule, but the bedroom sensor stands in for the
@@ -4317,7 +4317,7 @@ AND occupancy `home`/`guest`. On `away`/`vacation` (the setback band, which `sel
 sleep) the room's reading is the primary indoor sensor's (thermostat, finer or dedicated sensor), so the setback is judged against the thermostat and the Status card,
 chart, briefing and `sleep_indoor_sensor_active` all show it (one reading, no second "judging" reading). The one
 builder of the resolver's arguments is `automation.indoor_resolver_kwargs()`, used by the engine
-(`_indoor_resolver_kwargs`) and the coordinator (`_get_indoor_temp_with_provenance`); the same predicate gates the
+(`_indoor_resolver_kwargs`) and the coordinator (`readings.indoor_reading`); the same predicate gates the
 bedroom-sensor listener and its health episode, the plan's `_sleep_loop_edges` ignores away/vacation segments, and the
 AI cross-validation judges the same reading against the same active band through the coordinator's own tolerance gate.
 The thermostat-recalibration fallback (#1676) is unchanged: a thermostat reading falsely high is still a reason to read
@@ -4372,7 +4372,7 @@ is *always* the unswapped primary-source reading, computed in the same call.
 window is active with a sleep sensor configured (`None` otherwise, and `None` when the
 sleep value was used). The last two fields are trailing and defaulted, so 3-argument
 constructions still work.
-`_get_indoor_temp_with_provenance()` (coordinator.py) is the one place status
+`readings.indoor_reading()` (readings_live.py) is the one place status
 (`sleep_indoor_sensor_active`, surfaced on the Status card per this project's
 Status Card Ontology rules) and thermal-learning sampling (see §22.x below)
 read from — neither re-derives "was the sleep sensor used" independently.
@@ -4503,7 +4503,7 @@ overcool ([below](#humid-overcool-issue-1694)); unknown always means today's beh
     `HUMIDITY_INDOOR_FRESHNESS_MINUTES` (= `REMOTE_OFFSET_FRESHNESS_MINUTES`, 120 min); outdoor
     `OUTDOOR_SENSOR_STALE_HOURS` (6 h), so outdoor temperature and humidity go stale together. Fails open without
     timestamps, as everywhere. The one exemption rule, `temperature.stale_check_applies` (an `input_number` helper,
-    by domain or by its configured source), is shared with the indoor resolver and `_read_outdoor_sensor`.
+    by domain or by its configured source), is shared with the indoor resolver and `readings.read_outdoor_sensor`.
   - **Recalibration (#1676).** While the thermostat recalibrates after a heating shutdown, a dew point paired with the
     thermostat or a sensor on its device is `recalibrating` (unknown). When the bedroom sensor took over the room
     reading, the dew point follows it.
@@ -4563,7 +4563,7 @@ overcool ([below](#humid-overcool-issue-1694)); unknown always means today's beh
 The outdoor dew point is unknown only when the outdoor humidity source AND (since Issue #1709) the weather entity
 are both unusable: a humidity-only outdoor sensor reads the weather's dew point instead.
 
-**Outdoor temperature reconnect glitch (Issue #1689).** `coordinator._read_outdoor_sensor` (the single reader of the
+**Outdoor temperature reconnect glitch (Issue #1689).** `coordinator.readings.read_outdoor_sensor` (the single reader of the
 dedicated outdoor sensor) applies `paired_glitch` to every reading: the humidity on the outdoor sensor's own device
 (cache-only lookup) at exactly 0 % with exactly 32.0 °F, or a first reading of exactly 32.0 °F within 30 s after the
 sensor came back from `unavailable` / `unknown` (the listener notes it), is `implausible`. The weather service then
@@ -4697,7 +4697,7 @@ Tests: `tests/test_outdoor_air_block_1867.py`, `tests_ha/test_outdoor_air_block_
 humid-air guard changed today, so a closed-up muggy day is explained rather than silent.
 
 - `coordinator.humidity_display()` (display only, the 1414 pin lists it): per signal the decision dew point
-  (`_dew_point_fact`, the smoothed fact `engine_facts` carries) with the relative humidity of the same reading, and the
+  (`readings.dew_point_fact`, the smoothed fact `engine_facts` carries) with the relative humidity of the same reading, and the
   verdict. `humid_decisions_today()` counts today's `nat_vent_humid_skip` (fan / nat-vent starts held; emitted by the
   #1691 fan-start guard, so the briefing line appears once that lane ships) and `humid_windows_close_notice` events since local midnight (#1691 emits one `nat_vent_humid_skip` per humid spell, so
   the briefing says "humid spells"). The guard view also says whether the day's planned window period was withdrawn
@@ -4860,14 +4860,14 @@ unavailable used to be trusted forever; it is now treated as unavailable (user d
 **Single announcement funnel.** The resolver is stateless and read-only. It never logs
 above DEBUG and never emits. Exactly one event-loop method,
 `SensorHealthLive.refresh()`, announces, because:
-(a) `get_chart_data` reaches `_get_indoor_temp()` from an **executor thread**
+(a) `get_chart_data` reaches `readings.indoor_temp()` from an **executor thread**
 (`api.py` → `coordinator.py`), where emitting an event would be thread-unsafe; and
-(b) `_emit_event()` itself calls `_get_indoor_temp()` to enrich the payload with
+(b) `_emit_event()` itself calls `readings.indoor_temp()` to enrich the payload with
 `indoor_f`, so emitting from inside the read path would recurse. The funnel is fed from
 the 30-min update, the 5-min thermal tick, the indoor-entity listener, the sleep-entity
 listener (after its sleep-window check) and `_async_thermostat_changed` (so
 `climate_fallback` zones, which have no indoor listener, see recovery within seconds).
-Never call it from the resolver, `_get_indoor_temp()`, the engine or `get_chart_data`.
+Never call it from the resolver, `readings.indoor_temp()`, the engine or `get_chart_data`.
 
 The funnel feeds `reason` (role `primary`) and, only while `_in_sleep_window`,
 `sleep_reason` (role `sleep`) to the pure `temperature.next_fallback_episode(reason,

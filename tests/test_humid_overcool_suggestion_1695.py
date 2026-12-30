@@ -18,9 +18,14 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from custom_components.climate_advisor import i18n
-from custom_components.climate_advisor.const import CONF_HUMID_OVERCOOL_ENABLED
+from custom_components.climate_advisor.const import CONF_HUMID_OVERCOOL_ENABLED, HUMIDITY_MEDIAN_WINDOW_MINUTES
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
-from custom_components.climate_advisor.humidity_facts import OVERCOOL_HUMID_LATCH, SIGNAL_INDOOR, DewPoint
+from custom_components.climate_advisor.humidity_facts import (
+    OVERCOOL_HUMID_LATCH,
+    SIGNAL_INDOOR,
+    DewPoint,
+    DewPointHistory,
+)
 from custom_components.climate_advisor.learning import (
     HUMID_OVERCOOL_SUGGEST_MINUTES,
     SUGGESTION_KEYS,
@@ -166,7 +171,8 @@ class TestSuggestion:
 
 # ── the minutes: reported cooling only, split by the verdict humid overcool engages on ─────────────────────────────
 def _indoor_dp(value: float | None):
-    """A ``_read_dew_point`` stub: the indoor signal reads ``value`` (None = unknown), the outdoor one is unknown."""
+    """A ``readings.dew_point_now`` stub: the indoor signal reads ``value`` (None = unknown), the outdoor one is
+    unknown."""
 
     def reading(signal, _now):
         if signal != SIGNAL_INDOOR or value is None:
@@ -183,8 +189,8 @@ def _flush_coord(latch_on: bool, dp: float | None = None) -> ClimateAdvisorCoord
     coord.config = {}
     coord._today_record = DailyRecord(date="2026-07-12", day_type="hot", trend_direction="stable")
     coord._humid_latch_state = {OVERCOOL_HUMID_LATCH: latch_on}
-    coord._dew_point_history = None
-    coord._read_dew_point = _indoor_dp((62.0 if latch_on else 55.0) if dp is None else dp)
+    coord.readings.dew_point_history = DewPointHistory(timedelta(minutes=HUMIDITY_MEDIAN_WINDOW_MINUTES))
+    coord.readings.dew_point_now = _indoor_dp((62.0 if latch_on else 55.0) if dp is None else dp)
     return coord
 
 
@@ -206,7 +212,7 @@ class TestMinutes:
     def test_cool_flush_splits_by_the_overcool_verdict(self, latch_on, dp, humid):
         coord = _flush_coord(latch_on, None if dp == "unknown" else dp)
         if dp == "unknown":
-            coord._read_dew_point = _indoor_dp(None)
+            coord.readings.dew_point_now = _indoor_dp(None)
         start = datetime(2026, 7, 12, 14, 0)
         coord._hvac_on_since = start
         with patch("custom_components.climate_advisor.coordinator.dt_util") as dt:
@@ -232,8 +238,8 @@ class TestMinutes:
         """A humid day with the thermostat in cool mode but reporting fan or idle is not a cooling run."""
         coord = _make_thermostat_coord()
         coord._humid_latch_state = {OVERCOOL_HUMID_LATCH: True}
-        coord._dew_point_history = None
-        coord._read_dew_point = _indoor_dp(62.0)
+        coord.readings.dew_point_history = DewPointHistory(timedelta(minutes=HUMIDITY_MEDIAN_WINDOW_MINUTES))
+        coord.readings.dew_point_now = _indoor_dp(62.0)
         coord.cycles.thermostat_event = MagicMock()
         with patch("custom_components.climate_advisor.coordinator.dt_util") as dt:
             dt.now.return_value = datetime(2026, 7, 12, 14, 0)
@@ -258,10 +264,10 @@ class TestMinutes:
         coord = _flush_coord(False)
         coord.hass = MagicMock()
         coord.automation_engine = MagicMock()
-        coord._reconnect_watch_for = MagicMock()
-        coord._humidity_role_inputs = MagicMock(return_value=(None, [], None))
+        coord.readings.reconnect = MagicMock()
+        coord.readings.humidity_role_inputs = MagicMock(return_value=(None, [], None))
         dp = {"value": 55.0}
-        coord._read_dew_point = lambda signal, now: _indoor_dp(dp["value"])(signal, now)
+        coord.readings.dew_point_now = lambda signal, now: _indoor_dp(dp["value"])(signal, now)
         start = datetime(2026, 7, 12, 14, 0)
         coord._hvac_session_mode = "cool"
         coord._hvac_on_since = start
@@ -285,10 +291,10 @@ class TestMinutes:
         coord = _flush_coord(True)
         coord.hass = MagicMock()
         coord.automation_engine = MagicMock()
-        coord._dew_point_history = None
-        coord._reconnect_watch_for = MagicMock()
-        coord._humidity_role_inputs = MagicMock(return_value=(None, [], None))
-        coord._read_dew_point = lambda _s, _n: DewPoint(63.0, rh=65.0, temp_f=76.0, humidity_source="sensor.rh")
+        coord.readings.dew_point_history = DewPointHistory(timedelta(minutes=HUMIDITY_MEDIAN_WINDOW_MINUTES))
+        coord.readings.reconnect = MagicMock()
+        coord.readings.humidity_role_inputs = MagicMock(return_value=(None, [], None))
+        coord.readings.dew_point_now = lambda _s, _n: DewPoint(63.0, rh=65.0, temp_f=76.0, humidity_source="sensor.rh")
         coord._hvac_session_mode = "fan_only"  # a humid fan-only afternoon
         coord._hvac_on_since = None
         coord._thermostat_fan_only_on_since = datetime(2026, 7, 12, 14, 0)

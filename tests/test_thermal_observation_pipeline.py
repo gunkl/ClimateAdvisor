@@ -159,7 +159,7 @@ def _make_hvac_coord(
     coord._last_outdoor_temp = outdoor_temp
     coord.observations._rejection_log = {}
 
-    coord._get_indoor_temp = MagicMock(return_value=indoor_temp)
+    coord.readings.indoor_temp = MagicMock(return_value=indoor_temp)
     coord._any_sensor_open = MagicMock(return_value=False)
     coord._async_save_state = AsyncMock()
 
@@ -425,8 +425,8 @@ class TestThermostatChangeDuringActiveHvacAddsSample:
         coord._current_classification.windows_recommended = False
         coord._today_record = None
 
-        coord._get_indoor_temp = MagicMock(return_value=72.0)
-        coord._get_outdoor_temp = MagicMock(return_value=55.0)
+        coord.readings.indoor_temp = MagicMock(return_value=72.0)
+        coord.readings.outdoor_temp = MagicMock(return_value=55.0)
         coord._any_sensor_open = MagicMock(return_value=False)
         coord.fan.is_running = MagicMock(return_value=False)
         coord.chart.hvac_action = MagicMock(return_value=hvac_action)

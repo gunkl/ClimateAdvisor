@@ -47,6 +47,7 @@ def zone() -> SimpleNamespace:
         _humid_blocks=lambda _now=None: None,
         _thermostat_hvac_mode=lambda: "cool",
         sources=SimpleNamespace(router=None),
+        readings=SimpleNamespace(),
         _emit_event=MagicMock(),
         _notify_in_background=MagicMock(),
         engine_facts=lambda now: None,
@@ -94,7 +95,7 @@ def test_no_fan_start_is_promised_while_the_end_of_a_pause_is_unknown(zone, scan
 def test_at_night_the_start_is_judged_by_the_bedroom(zone, scan, monkeypatch):
     zone.config["sleep_indoor_temp_entity"] = "sensor.bedroom"
     zone.automation_engine.sleep_comfort_temp_f = lambda: 73.0
-    zone._get_indoor_temp_with_provenance = lambda: SimpleNamespace(primary_value=76.0)
+    zone.readings.indoor_reading = lambda: SimpleNamespace(primary_value=76.0)
     zone.part.predict_nat_vent_start(NOW, None)
     judged: list[float] = []
 

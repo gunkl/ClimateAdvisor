@@ -150,7 +150,7 @@ def _make_full_chart_coord(*, daily_forecast_full: list[dict] | None, temp_unit:
     coord._pre_cool_trigger_dt = None
     coord._pre_cool_target = None
     coord._last_predicted_indoor = []
-    coord._get_indoor_temp = MagicMock(return_value=70.0)
+    coord.readings.indoor_temp = MagicMock(return_value=70.0)
     coord._thermal_factors = None
 
     ae = MagicMock()

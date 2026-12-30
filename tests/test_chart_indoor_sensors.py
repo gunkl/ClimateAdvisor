@@ -191,12 +191,12 @@ class TestCoordinatorSnapshot:
     def test_sleep_window_does_not_change_the_snapshot(self, frozen_now):
         frozen_now(NOW)
         coord = _coord(self.STATES)
-        with patch("custom_components.climate_advisor.coordinator._in_sleep_window", return_value=False):
+        with patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=False):
             day = coord.chart.indoor_sensors()
-            day_comfort = coord._get_indoor_temp_with_provenance().value
-        with patch("custom_components.climate_advisor.coordinator._in_sleep_window", return_value=True):
+            day_comfort = coord.readings.indoor_reading().value
+        with patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=True):
             night = coord.chart.indoor_sensors()
-            night_comfort = coord._get_indoor_temp_with_provenance().value
+            night_comfort = coord.readings.indoor_reading().value
         assert day == night == {CLIMATE: 71.5, SENSOR: 70.18, SLEEP: 66.2}
         assert (day_comfort, night_comfort) == (71.5, 66.2)  # the comfort value DID swap; the snapshot did not
 
@@ -489,9 +489,9 @@ class TestCoordinatorCompanions:
                 COMPANION: _state("68.54"),
             }
         )
-        coord._companion_temp_sensors_cache = None
+        coord.readings._companion_temp_sensors_cache = None
         with patch(
-            "custom_components.climate_advisor.coordinator.discover_companion_temp_sensors", return_value=(COMPANION,)
+            "custom_components.climate_advisor.readings_live.discover_companion_temp_sensors", return_value=(COMPANION,)
         ) as disc:
             first = coord.chart.indoor_sensors()
             second = coord.chart.indoor_sensors()
@@ -502,20 +502,20 @@ class TestCoordinatorCompanions:
         from custom_components.climate_advisor.const import COMPANION_SENSOR_REFRESH_SECONDS
 
         coord = _coord({})
-        coord._companion_temp_sensors_cache = None
+        coord.readings._companion_temp_sensors_cache = None
         with (
             patch(
-                "custom_components.climate_advisor.coordinator.discover_companion_temp_sensors",
+                "custom_components.climate_advisor.readings_live.discover_companion_temp_sensors",
                 side_effect=[(COMPANION,), ()],
             ) as disc,
-            patch("custom_components.climate_advisor.coordinator._monotonic") as mono,
+            patch("custom_components.climate_advisor.readings_live._monotonic") as mono,
         ):
             mono.return_value = 1000.0
-            assert coord._companion_temp_sensors() == (COMPANION,)
+            assert coord.readings.companion_temp_sensors() == (COMPANION,)
             mono.return_value = 1000.0 + COMPANION_SENSOR_REFRESH_SECONDS - 1
-            assert coord._companion_temp_sensors() == (COMPANION,)
+            assert coord.readings.companion_temp_sensors() == (COMPANION,)
             mono.return_value = 1000.0 + COMPANION_SENSOR_REFRESH_SECONDS + 1
-            assert coord._companion_temp_sensors() == ()
+            assert coord.readings.companion_temp_sensors() == ()
         assert disc.call_count == 2
 
     def test_state_log_still_strips_field_with_companions(self):

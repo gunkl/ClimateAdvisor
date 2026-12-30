@@ -79,7 +79,7 @@ def _build_coordinator(hvac_mode: str) -> ClimateAdvisorCoordinator:
     coord._automation_enabled = True
     coord._startup_coalesce_active = False
     coord._occupancy_mode = "home"
-    coord._get_indoor_temp = MagicMock(return_value=70.0)
+    coord.readings.indoor_temp = MagicMock(return_value=70.0)
     coord._last_outdoor_temp = 65.0
     ae = MagicMock()
     ae.is_paused_by_door = False

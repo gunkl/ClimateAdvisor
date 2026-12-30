@@ -228,7 +228,7 @@ def test_a_failing_read_of_the_remote_resumes_no_timer(house):
 
 def test_a_fan_without_feedback_that_is_already_in_the_wanted_state_gets_no_command(house):
     h = house(**{CONF_FAN_STATE_FEEDBACK: False})
-    h.c._get_indoor_temp = lambda: 72.0
+    h.c.readings.indoor_temp = lambda: 72.0
     h.run(h.c.fan.async_assert_command_only())
     h.run(h.c.fan.async_assert_command_only())
     assert [c.args[1] for c in h.c.hass.services.async_call.await_args_list] == ["turn_off"]

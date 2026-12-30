@@ -217,7 +217,6 @@ class _Rig:
             "_is_loop_tolerated_deviation",
             "_remote_loop_view",
             "_is_wake_step_recovery",
-            "_thermostat_setpoint_f",
         ):
             setattr(coord, name, types.MethodType(getattr(cls, name), coord))
         self._patch = patch("custom_components.climate_advisor.coordinator.dt_util")

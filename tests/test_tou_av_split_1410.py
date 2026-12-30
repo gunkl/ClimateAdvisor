@@ -139,7 +139,7 @@ def _coord(occupancy: str = OCCUPANCY_AWAY, step: object = None) -> ClimateAdvis
 
 
 def _cycle(coord, now: datetime, indoor: float):
-    coord._get_indoor_temp = MagicMock(return_value=indoor)
+    coord.readings.indoor_temp = MagicMock(return_value=indoor)
     with (
         patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now),
         patch("custom_components.climate_advisor.coordinator.async_call_later", return_value=MagicMock()),

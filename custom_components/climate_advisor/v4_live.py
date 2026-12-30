@@ -102,7 +102,7 @@ class ForecastHost(ZoneHost):
         return self._c._observe_only_thermostat()
 
     def setpoint_of(self, entity: str | None) -> float | None:
-        return self._c._setpoint_of(entity)
+        return self._c.readings.setpoint_of(entity)
 
     def target_band_now(self) -> tuple[float | None, float | None]:
         return self._c._target_band_lower_upper_now()

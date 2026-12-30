@@ -104,8 +104,8 @@ automation decisions) read a second, bedroom-area sensor instead of the primary 
 
 **Every observation-sampling function in this spec's Scope table above deliberately
 excludes itself from that swap and always reads the primary sensor**, via
-`self._get_indoor_temp_with_provenance().primary_value` rather than
-`self._get_indoor_temp()`/`.value`. This is not an oversight or a gap to close — the
+`self.readings.indoor_reading().primary_value` rather than
+`self.readings.indoor_temp()`/`.value`. This is not an oversight or a gap to close — the
 thermal model characterizes the *whole house's* envelope (`k_passive`, `k_active_heat/cool`,
 `k_vent`, `k_solar`), one physical structure with one set of decay/gain physics. The
 bedroom sensor is a comfort proxy for a single zone at night, not a valid stand-in for
@@ -119,13 +119,13 @@ Enforced structurally, not by convention: `tests/test_thermal_observations.py`'s
 `tests/test_executor_offload.py`'s `_BLOCKING_METHODS` pattern) that fails CI if any
 function in its `_THERMAL_INDOOR_TEMP_CALL_SITES` registry — currently
 `_current_sample`, `start_hvac` (via `_current_sample` since #1035), `sample`,
-`end_hvac` — ever reads the swap-aware `.value`/`_get_indoor_temp()`
+`end_hvac` — ever reads the swap-aware `.value`/`readings.indoor_temp()`
 instead of `.primary_value`. Add a new function to that registry (and this note) if a
 future observation type gains its own indoor-temp read site outside the four listed
 here.
 
 `_current_sample(elapsed_minutes)` returns `dict | None` (Issue #1035). It reads
-`.primary_value` for indoor and `_get_outdoor_temp()` for outdoor and returns `None` when
+`.primary_value` for indoor and `readings.outdoor_temp()` for outdoor and returns `None` when
 either is unreadable; the former `0.0` sentinel (which thermal learning would have fit
 as a real temperature) is gone. Every caller must skip, never append, on `None`:
 

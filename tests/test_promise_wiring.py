@@ -60,7 +60,7 @@ def _make_coord(*, automation_enabled=True, unit="fahrenheit", hvac_action="idle
     c.watch._armed_logged = False
     c._current_classification = SimpleNamespace(today_high=80.0)
     c._automation_enabled = automation_enabled
-    c._get_indoor_temp = lambda: 70.0
+    c.readings.indoor_temp = lambda: 70.0
     c.fan.physical_state = lambda: fan_on
     c._last_outdoor_temp = 80.0
     c._emit_event = MagicMock()
@@ -284,7 +284,7 @@ class TestCommandObserver:
 
     def test_blind_indoor_is_stamped_none_so_promise_5_can_see_it(self):
         c = _make_coord()
-        c._get_indoor_temp = lambda: None
+        c.readings.indoor_temp = lambda: None
         with _now_patch():
             c.watch.observe_command("fan", "turn_on", {"entity_id": "fan.x"}, "fan")
             reported = c.watch._evaluate()
@@ -298,7 +298,7 @@ class TestCommandObserver:
 
     def test_observer_fault_is_swallowed(self):
         c = _make_coord()
-        c._get_indoor_temp = MagicMock(side_effect=RuntimeError("boom"))
+        c.readings.indoor_temp = MagicMock(side_effect=RuntimeError("boom"))
         with _now_patch():
             c.watch.observe_command("fan", "turn_on", {}, "fan")  # must not raise
 
@@ -508,7 +508,7 @@ class TestRealEntryPointsFeedThePromises:
 
     def test_the_real_five_minute_tick_records_and_evaluates(self):
         c = self._entry_coord()
-        c._refresh_outdoor_temp = MagicMock()
+        c.readings.refresh_outdoor_temp = MagicMock()
         c.sensor_health.refresh = MagicMock()
         c.observations.sample = MagicMock()
         with _now_patch():

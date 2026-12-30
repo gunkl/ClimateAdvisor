@@ -265,14 +265,12 @@ def _make_update_data_coord(
     coord._any_sensor_open = MagicMock(return_value=False)
     coord.briefing._full = ""
     coord.briefing._short = ""
-    coord._get_indoor_temp = MagicMock(return_value=indoor_temp)
-    # Issue #895: _async_update_data() reads _get_indoor_temp_with_provenance()
-    # directly (for the sleep-sensor status field), not just _get_indoor_temp().
+    coord.readings.indoor_temp = MagicMock(return_value=indoor_temp)
+    # Issue #895: _async_update_data() reads readings.indoor_reading()
+    # directly (for the sleep-sensor status field), not just readings.indoor_temp().
     from custom_components.climate_advisor.indoor_temp import IndoorTempReading
 
-    coord._get_indoor_temp_with_provenance = MagicMock(
-        return_value=IndoorTempReading(indoor_temp, "climate.test", indoor_temp)
-    )
+    coord.readings.indoor_reading = MagicMock(return_value=IndoorTempReading(indoor_temp, "climate.test", indoor_temp))
 
     coord.chart.log = MagicMock()
     coord._last_violation_check = None
@@ -357,7 +355,7 @@ def _make_chart_data_coord(
     coord.chart.log = chart_log
 
     coord._thermal_factors = None
-    coord._get_indoor_temp = MagicMock(return_value=None)
+    coord.readings.indoor_temp = MagicMock(return_value=None)
     coord._occupancy_mode = "home"
 
     return coord
@@ -411,9 +409,9 @@ class TestCoordinatorDataTempKeys:
         assert result["forecast_low_tomorrow"] == 57.0
 
     def test_indoor_temp_key_present_when_none(self):
-        """When _get_indoor_temp returns None, key must still appear (value=None is OK)."""
+        """When readings.indoor_temp returns None, key must still appear (value=None is OK)."""
         coord = _make_update_data_coord(indoor_temp=72.0)
-        coord._get_indoor_temp = MagicMock(return_value=None)
+        coord.readings.indoor_temp = MagicMock(return_value=None)
         result = asyncio.run(coord._async_update_data())
         assert "indoor_temp" in result, "'indoor_temp' key must be present even when temp is None; keys={list(result)}"
 

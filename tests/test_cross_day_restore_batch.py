@@ -33,6 +33,7 @@ from custom_components.climate_advisor.const import VERSION  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.history_fits_live import HistoryFitsLive  # noqa: E402
 from custom_components.climate_advisor.learning import LearningState  # noqa: E402
+from custom_components.climate_advisor.readings_live import ReadingsLive
 from custom_components.climate_advisor.weather_live import WeatherLive  # noqa: E402
 
 _NOW = datetime(2026, 11, 6, 0, 35, 0, tzinfo=UTC)
@@ -92,7 +93,7 @@ SAME_DAY_KEYS = frozenset(
         "occupancy_away_since",
     }
 )
-_PART_KEYS = frozenset(HistoryFitsLive(MagicMock()).save())
+_PART_KEYS = frozenset({**HistoryFitsLive(MagicMock()).save(), **ReadingsLive(MagicMock()).save()})
 _META_KEYS = frozenset({"date", "last_saved", "temp_unit", "version"})
 
 
@@ -130,7 +131,7 @@ def _coord(persisted_state: dict, *, ai_client=None, config=None):
     coord._state_persistence.load = MagicMock(return_value=persisted_state)
     coord._event_log = []
     coord._nat_vent_was_active = False
-    coord._get_indoor_temp = MagicMock(return_value=70.0)
+    coord.readings.indoor_temp = MagicMock(return_value=70.0)
     coord.last_update_error = None
     coord.last_update_error_time = None
     coord.consecutive_failure_count = 0

@@ -103,17 +103,17 @@ class TestConsumersUseTheKeptForecast:
     def test_weather_service_outdoor_comes_from_the_kept_forecast(self):
         coord = _coord([], kept=_hourly(_NOW - timedelta(hours=1), 3, base=50.0))
         with patch.object(_mod().dt_util, "now", return_value=_NOW + timedelta(minutes=30)):
-            assert coord._outage_outdoor_temp() == 51.5
+            assert coord.readings.outage_outdoor_temp() == 51.5
 
     def test_weather_service_outdoor_is_unknown_once_the_kept_forecast_is_gone(self):
         coord = _coord([], kept=[])
         with patch.object(_mod().dt_util, "now", return_value=_NOW):
-            assert coord._outage_outdoor_temp() is None
+            assert coord.readings.outage_outdoor_temp() is None
 
     def test_a_dedicated_sensor_install_still_reads_its_sensor(self):
         coord = _coord([], kept=_hourly(_NOW, 3), source="sensor")
-        coord._live_dedicated_outdoor_temp = MagicMock(return_value=44.0)
-        assert coord._outage_outdoor_temp() == 44.0
+        coord.readings.live_dedicated_outdoor_temp = MagicMock(return_value=44.0)
+        assert coord.readings.outage_outdoor_temp() == 44.0
 
 
 def _daily(start: datetime, days: int, high: float = 70.0, low: float = 50.0) -> list[dict]:
@@ -156,25 +156,25 @@ class TestNoPlaceholderDuringOutage:
     def test_weather_service_install_with_nothing_kept_is_unknown_not_65(self):
         coord = _outage_coord()
         with patch.object(_mod().dt_util, "now", return_value=_NOW):
-            assert coord._get_outdoor_temp({}, weather_down=True) is None
+            assert coord.readings.outdoor_temp({}, weather_down=True) is None
 
     def test_weather_service_install_reads_the_kept_forecast(self):
         coord = _outage_coord(hourly=_hourly(_NOW - timedelta(hours=1), 3, base=80.0))
         with patch.object(_mod().dt_util, "now", return_value=_NOW):
-            assert coord._get_outdoor_temp({}, weather_down=True) == 81.0
+            assert coord.readings.outdoor_temp({}, weather_down=True) == 81.0
 
     def test_a_failed_sensor_falls_back_to_the_kept_forecast_and_says_so(self):
         coord = _outage_coord(source="sensor", hourly=_hourly(_NOW - timedelta(hours=1), 3, base=80.0))
-        coord._read_outdoor_sensor = MagicMock(return_value=(None, "unavailable"))
+        coord.readings.read_outdoor_sensor = MagicMock(return_value=(None, "unavailable"))
         coord.sensor_health.note_outdoor_sensor = MagicMock()
         with patch.object(_mod().dt_util, "now", return_value=_NOW):
-            assert coord._get_outdoor_temp({}, weather_down=True) == 81.0
+            assert coord.readings.outdoor_temp({}, weather_down=True) == 81.0
         coord.sensor_health.note_outdoor_sensor.assert_called_with("unavailable", "sensor.out", "kept_forecast", 81.0)
 
     def test_the_live_service_path_is_unchanged(self):
         coord = _outage_coord()
-        coord._get_weather_outdoor_temp = MagicMock(return_value=(65.0, "weather_attribute"))
-        assert coord._get_outdoor_temp({"temperature": 65}) == 65.0
+        coord.readings._get_weather_outdoor_temp = MagicMock(return_value=(65.0, "weather_attribute"))
+        assert coord.readings.outdoor_temp({"temperature": 65}) == 65.0
 
     def test_the_5_minute_refresh_keeps_the_last_value_when_nothing_real_exists(self):
         coord = _outage_coord()
@@ -182,7 +182,7 @@ class TestNoPlaceholderDuringOutage:
         coord.hass.states.get.return_value = MagicMock(state="unavailable", attributes={})
         coord._apply_outdoor_temp = MagicMock()
         with patch.object(_mod().dt_util, "now", return_value=_NOW):
-            coord._refresh_outdoor_temp()
+            coord.readings.refresh_outdoor_temp()
         coord._apply_outdoor_temp.assert_not_called()
 
 
@@ -194,8 +194,6 @@ class TestWeatherIndependentCycle:
         coord._startup_timer_fired = True
         coord._startup_coalesce_active = True
         for name in (
-            "_check_climate_unit",
-            "_check_unit_sources",
             "_ensure_today_record",
             "_refresh_thermal_model_cache",
             "_resolve_target_band_schedule",
@@ -204,13 +202,15 @@ class TestWeatherIndependentCycle:
             "_track_indoor_comfort",
         ):
             setattr(coord, name, MagicMock())
+        coord.readings.check_climate_unit = MagicMock()
+        coord.readings.check_unit_sources = MagicMock()
         coord.history_fits.first_cycle = MagicMock()
         coord._do_startup_coalesce = AsyncMock()
         coord.tou.resolve = MagicMock()
         coord.tou.async_apply_bank = AsyncMock()
         coord._async_save_state = AsyncMock()
-        coord._get_indoor_temp = MagicMock(return_value=66.0)
-        coord._outage_outdoor_temp = MagicMock(return_value=outdoor)
+        coord.readings.indoor_temp = MagicMock(return_value=66.0)
+        coord.readings.outage_outdoor_temp = MagicMock(return_value=outdoor)
         coord._should_run_regular_cycle_window_cooling_check = MagicMock(return_value=False)
         coord._should_run_regular_cycle_nat_vent_check = MagicMock(return_value=True)
         coord.automation_engine = MagicMock()

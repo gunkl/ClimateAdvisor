@@ -7,8 +7,8 @@ with the thermostat while it reads falsely high after a heating shutdown. Unknow
 #1689: after an outage the outdoor sensor can report 0 % / 32.0 F for a few seconds; that must never become the
 outside temperature a decision reads.
 
-Drives the real coordinator methods (``_read_dew_point``, ``_dew_point_fact``, ``_sample_humidity_facts``,
-``engine_facts``, ``_read_outdoor_sensor``, ``_get_outdoor_temp``), the real resolver over the faked registry of
+Drives the real readings (``dew_point_now``, ``dew_point_fact``, ``read_outdoor_sensor``, ``outdoor_temp``) and the real
+coordinator methods (``_sample_humidity_facts``, ``engine_facts``), the real resolver over the faked registry of
 ``tests/test_chart_humidity_1414.py`` (its house and helpers are reused), the real ``StaticEngineInputs`` and the
 FakeHass harness. Every test pairs a rejected case with an accepted one, so deleting the feature fails it.
 """
@@ -58,7 +58,6 @@ from tests.test_chart_humidity_1414 import (  # noqa: E402
     OUT_TEMP,
     REGISTRY,
     _coord,
-    _coord_mod,
     _fake_er,
     _house,
     _state,
@@ -94,13 +93,13 @@ def _house_pct(**over):
 
 def _warm(coord, *, sleep=False):
     """One 5-minute sample: warms the device lookups the pure readers use (the event loop's job)."""
-    with patch.object(_coord_mod(), "_in_sleep_window", return_value=sleep):
+    with patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=sleep):
         coord._sample_humidity_facts(NOW)
 
 
 def _read(coord, signal, *, sleep=False, now=NOW):
-    with patch.object(_coord_mod(), "_in_sleep_window", return_value=sleep):
-        return coord._read_dew_point(signal, now)
+    with patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=sleep):
+        return coord.readings.dew_point_now(signal, now)
 
 
 # ── the one dew-point function, the glitch rule, the latch ──────────────────────────────────────────────────────────
@@ -275,7 +274,7 @@ class TestIndoorReader:
             coord = _coord(_house_pct(**{OUT_TEMP: _state(raw, DEG_F)}), temp_unit=unit)
             _warm(coord)
             read = _read(coord, SIGNAL_OUTDOOR)
-            assert read.temp_f == coord._read_outdoor_sensor()[0]
+            assert read.temp_f == coord.readings.read_outdoor_sensor()[0]
             assert read.dp_f == pytest.approx(dew_point_f(read.temp_f, 58.25))
 
 
@@ -306,13 +305,13 @@ class TestFactsAndMedian:
         frozen_now(NOW)
         coord = _coord(_house_pct())
         _warm(coord)
-        history = coord._dew_point_history
+        history = coord.readings.dew_point_history
         history.clear(SIGNAL_INDOOR)
         history.add(SIGNAL_INDOOR, NOW - _dt.timedelta(minutes=30), 99.0, HALL_RH)  # outside the window
         history.add(SIGNAL_INDOOR, NOW - _dt.timedelta(minutes=10), 50.0, HALL_RH)
         history.add(SIGNAL_INDOOR, NOW - _dt.timedelta(minutes=5), 51.0, HALL_RH)
         current = dew_point_f(76.0, 52.4)
-        with patch.object(_coord_mod(), "_in_sleep_window", return_value=False):
+        with patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=False):
             facts = coord.engine_facts(NOW)
         assert facts.indoor_dew_point_f == pytest.approx(51.0)  # median of 50, 51, current (~57)
         assert current > 51.0
@@ -333,12 +332,12 @@ class TestFactsAndMedian:
         coord = _coord(no_indoor, indoor_temp_source="climate_fallback")
         coord.config.pop("sleep_indoor_temp_entity")
         _warm(coord)
-        with patch.object(_coord_mod(), "_in_sleep_window", return_value=False):
+        with patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=False):
             facts = coord.engine_facts(NOW)
         assert facts.indoor_dew_point_f is None and facts.outdoor_dew_point_f is not None
         coord2 = _coord(_house_pct(**{OUT_RH: None}))
         _warm(coord2)
-        with patch.object(_coord_mod(), "_in_sleep_window", return_value=False):
+        with patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=False):
             facts2 = coord2.engine_facts(NOW)
         assert facts2.indoor_dew_point_f is not None and facts2.outdoor_dew_point_f is None
 
@@ -364,21 +363,21 @@ class TestOutdoorReconnectGlitch1689:
         coord = _coord(_house_pct(**{OUT_TEMP: _state("32.0", DEG_F), OUT_RH: _state("0.0", PCT)}))
         coord._startup_coalesce_active = True  # just started: the source notes stay silent
         _warm(coord)
-        assert coord._read_outdoor_sensor() == (None, "implausible")
+        assert coord.readings.read_outdoor_sensor() == (None, "implausible")
         # the weather service answers instead (its live attribute: no hourly forecast in this house)
-        assert coord._get_outdoor_temp({"temperature": 50.0}, weather_down=False) == pytest.approx(50.0)
+        assert coord.readings.outdoor_temp({"temperature": 50.0}, weather_down=False) == pytest.approx(50.0)
         coord.hass.states.get = _house_pct(**{OUT_TEMP: _state("52.9", DEG_F), OUT_RH: _state("96.7", PCT)}).get
-        assert coord._read_outdoor_sensor() == (52.9, None)
+        assert coord.readings.read_outdoor_sensor() == (52.9, None)
 
     def test_first_reading_after_unavailable_waits_for_the_next(self, registry, frozen_now):
         frozen_now(NOW)
         back = _state("32.0", DEG_F)
         back.last_changed = NOW - _dt.timedelta(seconds=3)
         coord = _coord(_house_pct(**{OUT_TEMP: back, OUT_RH: None}))  # humidity not back yet
-        coord._reconnect_watch_for().note(OUT_TEMP, SimpleNamespace(state="unavailable"), back)
-        assert coord._read_outdoor_sensor() == (None, "implausible")
+        coord.readings.reconnect.note(OUT_TEMP, SimpleNamespace(state="unavailable"), back)
+        assert coord.readings.read_outdoor_sensor() == (None, "implausible")
         frozen_now(NOW + _dt.timedelta(seconds=40))  # a real 32 F that stays is used once it has settled
-        assert coord._read_outdoor_sensor() == (32.0, None)
+        assert coord.readings.read_outdoor_sensor() == (32.0, None)
 
     def test_a_real_first_reading_with_humidity_still_at_0_percent_is_used(self, registry, frozen_now):
         """Review A2: a real temperature is not rejected because its humidity still reads the 0 % default."""
@@ -387,8 +386,8 @@ class TestOutdoorReconnectGlitch1689:
         back.last_changed = NOW - _dt.timedelta(seconds=3)
         coord = _coord(_house_pct(**{OUT_TEMP: back, OUT_RH: _state("0.0", PCT)}))
         _warm(coord)
-        coord._reconnect_watch_for().note(OUT_TEMP, SimpleNamespace(state="unavailable"), back)
-        assert coord._read_outdoor_sensor() == (52.9, None)
+        coord.readings.reconnect.note(OUT_TEMP, SimpleNamespace(state="unavailable"), back)
+        assert coord.readings.read_outdoor_sensor() == (52.9, None)
         assert _read(coord, SIGNAL_OUTDOOR).reason == "glitch"  # the humidity side drops only that reading
 
     def test_a_real_first_reading_after_unavailable_is_used_at_once(self, registry, frozen_now):
@@ -396,8 +395,8 @@ class TestOutdoorReconnectGlitch1689:
         back = _state("52.9", DEG_F)
         back.last_changed = NOW - _dt.timedelta(seconds=3)
         coord = _coord(_house_pct(**{OUT_TEMP: back, OUT_RH: None}))
-        coord._reconnect_watch_for().note(OUT_TEMP, SimpleNamespace(state="unavailable"), back)
-        assert coord._read_outdoor_sensor() == (52.9, None)
+        coord.readings.reconnect.note(OUT_TEMP, SimpleNamespace(state="unavailable"), back)
+        assert coord.readings.read_outdoor_sensor() == (52.9, None)
 
 
 # ── the harness: humidity on temp_update ────────────────────────────────────────────────────────────────────────────
@@ -617,9 +616,9 @@ class TestReviewFollowUps:
         real = dew_point_f(76.0, 52.4)
         coord.hass.states.get = _house_pct(**{HALL_RH: _state("0.0", PCT)}).get
         assert _read(coord, SIGNAL_INDOOR).reason == "glitch"
-        with patch.object(_coord_mod(), "_in_sleep_window", return_value=False):
+        with patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=False):
             coord._sample_humidity_facts(NOW)  # the sample tick keeps the window on a glitch
-            fact = coord._dew_point_fact(SIGNAL_INDOOR, NOW)
+            fact = coord.readings.dew_point_fact(SIGNAL_INDOOR, NOW)
         assert fact.dp_f == pytest.approx(real) and fact.humidity_source == HALL_RH
 
     def test_a_new_source_restarts_the_window_and_the_fact_names_it(self, registry, frozen_now):
@@ -634,8 +633,10 @@ class TestReviewFollowUps:
         frozen_now(NOW)
         coord = _coord(_house_pct())
         _warm(coord)
-        coord._dew_point_history.add(SIGNAL_INDOOR, NOW - _dt.timedelta(minutes=5), 10.0, BED_RH)  # another room
-        with patch.object(_coord_mod(), "_in_sleep_window", return_value=False):
+        coord.readings.dew_point_history.add(
+            SIGNAL_INDOOR, NOW - _dt.timedelta(minutes=5), 10.0, BED_RH
+        )  # another room
+        with patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=False):
             facts = coord.engine_facts(NOW)
         assert facts.indoor_dew_point_f == pytest.approx(dew_point_f(76.0, 52.4))  # the bedroom sample is not used
         assert facts.indoor_dew_point_source == HALL_RH and facts.outdoor_dew_point_source == OUT_RH

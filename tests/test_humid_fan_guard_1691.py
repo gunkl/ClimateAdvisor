@@ -30,9 +30,14 @@ from custom_components.climate_advisor.const import (
     CONF_HUMID_AIR_GUARD_ENABLED,
     FAN_MODE_HVAC,
     FAN_MODE_WHOLE_HOUSE,
+    HUMIDITY_MEDIAN_WINDOW_MINUTES,
 )
 from custom_components.climate_advisor.engine_inputs import StaticEngineInputs
-from custom_components.climate_advisor.humidity_facts import HUMID_AIR_REASON_CEILING, HUMID_AIR_REASON_WETTER
+from custom_components.climate_advisor.humidity_facts import (
+    HUMID_AIR_REASON_CEILING,
+    HUMID_AIR_REASON_WETTER,
+    DewPointHistory,
+)
 from custom_components.climate_advisor.nat_vent_gate import (
     FORECAST_PEAK_ABOVE_THRESHOLD,
     HUMID_AIR,
@@ -413,7 +418,8 @@ class TestReviewFixes:
             coord._sample_humidity_facts(scheduler.now())
             assert engine._humid_skip_reported is True  # ceiling latch on: still the same spell
             fake_hass.states.async_report_humidity(OUTDOOR_HUMIDITY_ENTITY, _rh(70.0, 50.0))
-            coord._dew_point_history = None  # a fresh window: the dry reading alone
+            # a fresh window: the dry reading alone
+            coord.readings.dew_point_history = DewPointHistory(timedelta(minutes=HUMIDITY_MEDIAN_WINDOW_MINUTES))
             coord._sample_humidity_facts(scheduler.now())
             assert engine._humid_skip_reported is False  # no latch on: the spell is over
 

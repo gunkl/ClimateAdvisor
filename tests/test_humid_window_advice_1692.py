@@ -134,7 +134,7 @@ def _card(session: FakeHassSession, *, open_: bool) -> Any:
     c = session.coordinator
     return c.status.next_action(
         c._current_classification,
-        indoor_temp=c._get_indoor_temp(),
+        indoor_temp=c.readings.indoor_temp(),
         outdoor_temp=c._last_outdoor_temp,
         windows_physically_open=open_,
         ae=c.automation_engine,
@@ -541,7 +541,7 @@ def _gate_stub(indoor_dp: float | None, outdoor_dp: float | None, **config: Any)
     c.windows_recommended = True
     coord._current_classification = c
     coord._last_outdoor_temp = 70.0
-    coord._get_indoor_temp = MagicMock(return_value=76.0)
+    coord.readings.indoor_temp = MagicMock(return_value=76.0)
     coord._schedule_planned_window_exit_check = MagicMock()
     coord.config = {"comfort_cool": 75.0, "comfort_heat": 68.0, **config}
     coord.engine_facts = lambda now: EngineFacts(

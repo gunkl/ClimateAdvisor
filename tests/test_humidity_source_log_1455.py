@@ -147,7 +147,7 @@ class Env:
         ae._manual_override_active = False
         ae._grace_active = False
         coord.automation_engine = ae
-        coord._companion_sensors_cache = {}
+        coord.readings._companion_sensors_cache = {}
         coord._startup_coalesce_active = False
         self.coord = coord
         self.emit = MagicMock()
@@ -156,7 +156,7 @@ class Env:
         caplog.clear()
         cls = _get_coordinator_class()
         with (
-            patch.object(_coord_mod(), "_in_sleep_window", return_value=sleep),
+            patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=sleep),
             patch.object(cls, "_emit_event", self.emit),
         ):
             out = self.coord.chart.humidity(indoor_f=76.0, outdoor_f=92.0)

@@ -520,7 +520,7 @@ class RoomDemandTracker:
     def _main_temp_f(self) -> float | None:
         """The zone's main indoor reading in F for the offset, read without the indoor resolver's side effects.
 
-        The resolver (``_get_indoor_temp_with_provenance``) keeps companion and recalibration state, so it must not run
+        The resolver (``readings.indoor_reading``) keeps companion and recalibration state, so it must not run
         on every room event. This reads the same entity it would call primary: the configured indoor sensor (or
         ``input_number``) when that is the source, else the thermostat's ``current_temperature``. The sensor is read
         exactly like the resolver reads it (the zone's unit, ``read_sensor_state_f``), the same reading the Rooms
@@ -561,7 +561,7 @@ class RoomDemandTracker:
             roles[main_indoor_entity(config)] = "main indoor sensor"
         if config.get("outdoor_temp_source") in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER):
             roles[str(config.get("outdoor_temp_entity"))] = "outdoor sensor"
-        for companion in coordinator._companion_temp_sensors():
+        for companion in coordinator.readings.companion_temp_sensors():
             roles[companion] = "thermostat companion sensor"
         for room_id, room in self._rooms.items():
             role = roles.get(self._sensor_of(room))

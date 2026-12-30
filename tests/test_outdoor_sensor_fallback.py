@@ -1,6 +1,6 @@
 """Dedicated outdoor sensor: failure handling, fallback events, and live refresh (Issue #1032).
 
-Exercises the real ``ClimateAdvisorCoordinator._get_outdoor_temp`` / ``_read_outdoor_sensor`` /
+Exercises the real ``ReadingsLive.outdoor_temp`` / ``read_outdoor_sensor`` /
 ``sensor_health.note_outdoor_sensor`` via the object.__new__() + types.MethodType() pattern, and the real
 outdoor-sensor state listener (registered by the real ``async_setup``) through the sim harness —
 never a re-implementation of the logic under test.
@@ -11,7 +11,6 @@ from __future__ import annotations
 import importlib
 import math
 import sys
-import types
 from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
@@ -53,15 +52,9 @@ def _make_coordinator(source: str = TEMP_SOURCE_SENSOR, **config_overrides):
     }
     coord.hass = MagicMock()
     coord.weather.hourly = []  # force the weather nowcast attribute path
-    coord._hourly_interp_unavailable_streak = 0
+    coord.readings._hourly_interp_unavailable_streak = 0
     coord._emit_event = MagicMock()
     coord._startup_coalesce_active = False
-    for name in (
-        "_get_outdoor_temp",
-        "_get_weather_outdoor_temp",
-        "_read_outdoor_sensor",
-    ):
-        setattr(coord, name, types.MethodType(getattr(cls, name), coord))
     return coord
 
 
@@ -127,7 +120,7 @@ class TestOutdoorSensorFallbackReasons:
     def test_good_sensor_value_is_used_and_not_in_fallback(self):
         coord = _make_coordinator()
         _wire(coord, _state("72.3"))
-        assert coord._get_outdoor_temp({}) == pytest.approx(72.3)
+        assert coord.readings.outdoor_temp({}) == pytest.approx(72.3)
         assert coord.sensor_health._outdoor.reason is None
         coord._emit_event.assert_not_called()
 
@@ -146,7 +139,7 @@ class TestOutdoorSensorFallbackReasons:
     def test_bad_sensor_falls_back_to_weather_and_says_why(self, raw, reason):
         coord = _make_coordinator()
         _wire(coord, _state(raw), weather_temp=61.0)
-        value = coord._get_outdoor_temp({"temperature": 61.0})
+        value = coord.readings.outdoor_temp({"temperature": 61.0})
         assert value == pytest.approx(61.0)
         assert math.isfinite(value)
         assert coord.sensor_health._outdoor.reason == reason
@@ -159,24 +152,24 @@ class TestOutdoorSensorFallbackReasons:
     def test_missing_entity(self):
         coord = _make_coordinator()
         _wire(coord, None)
-        coord._get_outdoor_temp({"temperature": 58.0})
+        coord.readings.outdoor_temp({"temperature": 58.0})
         assert coord.sensor_health._outdoor.reason == "entity_missing"
 
     def test_source_needs_entity_but_none_configured(self):
         coord = _make_coordinator(outdoor_temp_entity=None)
         _wire(coord, _state("72.3"))
-        coord._get_outdoor_temp({"temperature": 58.0})
+        coord.readings.outdoor_temp({"temperature": 58.0})
         assert coord.sensor_health._outdoor.reason == "not_configured"
 
     def test_celsius_sensor_is_converted_before_the_plausibility_check(self):
         coord = _make_coordinator(temp_unit="celsius")
         _wire(coord, _state("20"))  # 20 °C = 68 °F, plausible
-        assert coord._get_outdoor_temp({}) == pytest.approx(68.0)
+        assert coord.readings.outdoor_temp({}) == pytest.approx(68.0)
 
     def test_weather_service_source_never_touches_the_state_machine(self):
         coord = _make_coordinator(source=TEMP_SOURCE_WEATHER_SERVICE)
         _wire(coord, _state("nan"))
-        assert coord._get_outdoor_temp({"temperature": 63.0}) == pytest.approx(63.0)
+        assert coord.readings.outdoor_temp({"temperature": 63.0}) == pytest.approx(63.0)
         assert coord.sensor_health._outdoor.reason is None
         coord._emit_event.assert_not_called()
 
@@ -189,7 +182,7 @@ class TestOutdoorSensorStale:
         coord = _make_coordinator()
         _wire(coord, _state("72.3", last_reported=_NOW - self._stale_age()))
         with patch("custom_components.climate_advisor.coordinator.dt_util.utcnow", return_value=_NOW):
-            value = coord._get_outdoor_temp({"temperature": 60.0})
+            value = coord.readings.outdoor_temp({"temperature": 60.0})
         assert value == pytest.approx(60.0)
         assert coord.sensor_health._outdoor.reason == "stale"
 
@@ -197,32 +190,32 @@ class TestOutdoorSensorStale:
         coord = _make_coordinator()
         _wire(coord, _state("72.3", last_reported=_NOW - timedelta(minutes=10)))
         with patch("custom_components.climate_advisor.coordinator.dt_util.utcnow", return_value=_NOW):
-            assert coord._get_outdoor_temp({}) == pytest.approx(72.3)
+            assert coord.readings.outdoor_temp({}) == pytest.approx(72.3)
 
     def test_last_updated_is_used_when_last_reported_absent(self):
         coord = _make_coordinator()
         _wire(coord, _state("72.3", last_reported=None, last_updated=_NOW - self._stale_age()))
         with patch("custom_components.climate_advisor.coordinator.dt_util.utcnow", return_value=_NOW):
-            coord._get_outdoor_temp({"temperature": 60.0})
+            coord.readings.outdoor_temp({"temperature": 60.0})
         assert coord.sensor_health._outdoor.reason == "stale"
 
     def test_input_number_helper_is_never_stale(self):
         coord = _make_coordinator(source=TEMP_SOURCE_INPUT_NUMBER)
         _wire(coord, _state("72.3", last_reported=_NOW - timedelta(days=30)))
         with patch("custom_components.climate_advisor.coordinator.dt_util.utcnow", return_value=_NOW):
-            assert coord._get_outdoor_temp({}) == pytest.approx(72.3)
+            assert coord.readings.outdoor_temp({}) == pytest.approx(72.3)
         assert coord.sensor_health._outdoor.reason is None
 
     def test_fails_open_when_no_timestamp_is_available(self):
         coord = _make_coordinator()
         _wire(coord, _state("72.3"))  # last_reported / last_updated are None (stubs, old HA)
-        assert coord._get_outdoor_temp({}) == pytest.approx(72.3)
+        assert coord.readings.outdoor_temp({}) == pytest.approx(72.3)
 
     def test_fails_open_when_the_clock_is_not_a_datetime(self):
         coord = _make_coordinator()
         _wire(coord, _state("72.3", last_reported=_NOW - self._stale_age()))
         with patch("custom_components.climate_advisor.coordinator.dt_util.utcnow", return_value=MagicMock()):
-            assert coord._get_outdoor_temp({}) == pytest.approx(72.3)
+            assert coord.readings.outdoor_temp({}) == pytest.approx(72.3)
 
 
 class TestFallbackTransitions:
@@ -230,29 +223,29 @@ class TestFallbackTransitions:
         coord = _make_coordinator()
         _wire(coord, _state("unavailable"))
         for _ in range(5):
-            coord._get_outdoor_temp({"temperature": 60.0})
+            coord.readings.outdoor_temp({"temperature": 60.0})
         assert len(_events(coord, "outdoor_sensor_fallback")) == 1
         assert _events(coord, "outdoor_sensor_recovered") == []
 
     def test_reason_change_is_announced_again(self):
         coord = _make_coordinator()
         _wire(coord, _state("unavailable"))
-        coord._get_outdoor_temp({"temperature": 60.0})
+        coord.readings.outdoor_temp({"temperature": 60.0})
         _wire(coord, _state("nan"))
-        coord._get_outdoor_temp({"temperature": 60.0})
+        coord.readings.outdoor_temp({"temperature": 60.0})
         assert [e["reason"] for e in _events(coord, "outdoor_sensor_fallback")] == ["unavailable", "non_finite"]
 
     def test_recovery_is_announced_once_with_context(self):
         coord = _make_coordinator()
         _wire(coord, _state("unavailable"))
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=_NOW):
-            coord._get_outdoor_temp({"temperature": 60.0})
+            coord.readings.outdoor_temp({"temperature": 60.0})
         _wire(coord, _state("72.3"))
         with patch(
             "custom_components.climate_advisor.coordinator.dt_util.now", return_value=_NOW + timedelta(minutes=42)
         ):
-            coord._get_outdoor_temp({})
-            coord._get_outdoor_temp({})
+            coord.readings.outdoor_temp({})
+            coord.readings.outdoor_temp({})
         (recovered,) = _events(coord, "outdoor_sensor_recovered")
         assert recovered["previous_reason"] == "unavailable"
         assert recovered["minutes_in_fallback"] == 42
@@ -263,7 +256,7 @@ class TestFallbackTransitions:
         coord = _make_coordinator()
         for raw in ("unavailable", "72.3", "unavailable"):
             _wire(coord, _state(raw))
-            coord._get_outdoor_temp({"temperature": 60.0})
+            coord.readings.outdoor_temp({"temperature": 60.0})
         assert len(_events(coord, "outdoor_sensor_fallback")) == 2
         assert len(_events(coord, "outdoor_sensor_recovered")) == 1
 
@@ -272,7 +265,7 @@ class TestFallbackTransitions:
         coord = _make_coordinator()
         coord._startup_coalesce_active = True
         _wire(coord, None)
-        coord._get_outdoor_temp({"temperature": 60.0})
+        coord.readings.outdoor_temp({"temperature": 60.0})
         assert coord.sensor_health._outdoor.reason == "entity_missing"  # still tracked for the Settings text
         coord._emit_event.assert_not_called()
 
@@ -280,21 +273,21 @@ class TestFallbackTransitions:
         coord = _make_coordinator()
         coord._startup_coalesce_active = True
         _wire(coord, None)
-        coord._get_outdoor_temp({"temperature": 60.0})
+        coord.readings.outdoor_temp({"temperature": 60.0})
         _wire(coord, _state("72.3"))
-        coord._get_outdoor_temp({})
+        coord.readings.outdoor_temp({})
         coord._startup_coalesce_active = False
-        coord._get_outdoor_temp({})
+        coord.readings.outdoor_temp({})
         coord._emit_event.assert_not_called()
 
     def test_failure_that_outlasts_startup_coalesce_is_announced_once_afterwards(self):
         coord = _make_coordinator()
         coord._startup_coalesce_active = True
         _wire(coord, _state("unavailable"))
-        coord._get_outdoor_temp({"temperature": 60.0})
+        coord.readings.outdoor_temp({"temperature": 60.0})
         coord._startup_coalesce_active = False
-        coord._get_outdoor_temp({"temperature": 60.0})
-        coord._get_outdoor_temp({"temperature": 60.0})
+        coord.readings.outdoor_temp({"temperature": 60.0})
+        coord.readings.outdoor_temp({"temperature": 60.0})
         assert len(_events(coord, "outdoor_sensor_fallback")) == 1
 
 

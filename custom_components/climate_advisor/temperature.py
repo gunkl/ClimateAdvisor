@@ -256,7 +256,7 @@ def read_sensor_state_f(state: Any, unit: str) -> tuple[float | None, str | None
     """Read a temperature sensor/input_number entity's *state* as internal Fahrenheit (Issue #1032).
 
     Sibling of ``read_state_temp_f`` (which reads an *attribute*). Single place that parses a
-    dedicated-sensor reading so ``_get_outdoor_temp`` and the live outdoor-sensor listener
+    dedicated-sensor reading so ``ReadingsLive.outdoor_temp`` and the live outdoor-sensor listener
     cannot drift apart again. Returns ``(value_f, None)`` on success, else ``(None, reason)``
     with ``reason`` one of ``"entity_missing"``, ``"unavailable"``, ``"non_numeric"``,
     ``"non_finite"`` — callers own the fallback and the logging.

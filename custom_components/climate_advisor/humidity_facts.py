@@ -191,7 +191,7 @@ def _own_unit(state: Any, attr: str, configured: str) -> str:
 
 def _read_temp(hass: Any, entity_id: str, unit: str) -> tuple[float | None, str | None, Any]:
     """``(value_f, reason, state)`` of an entity's temperature, read exactly as the temperature readers read it
-    (``indoor_temp`` and ``coordinator._read_outdoor_sensor``: the configured unit, the shared parsers), so a sensor
+    (``indoor_temp`` and ``readings_live.read_outdoor_sensor``: the configured unit, the shared parsers), so a sensor
     never gives the dew point a different temperature from the one the decisions act on."""
     state = hass.states.get(entity_id)
     if entity_id.startswith("climate."):

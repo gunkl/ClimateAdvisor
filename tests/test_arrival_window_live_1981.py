@@ -201,7 +201,7 @@ def test_a_new_estimate_of_the_same_trip_moves_the_window_without_a_pause(indoor
     zone.to(NEARLY)
     assert zone.arrival.preparing and writes.runs == ["away"]
     began = zone.arrival.window.started_at
-    zone.c._get_indoor_temp = lambda: indoor
+    zone.c.readings.indoor_temp = lambda: indoor
     zone.set(2 * H + timedelta(minutes=move), 3 * H + timedelta(minutes=move))
     assert zone.arrival.preparing and zone.arrival.window.started_at == began
     assert zone.arrival.window.earliest == START + 2 * H + timedelta(minutes=move)
@@ -592,7 +592,7 @@ def test_the_expected_time_holds_steady_while_an_unlearned_home_warms_as_expecte
     zone.c._thermal_model = {}
     late = []
     for room, passed in ((60.0, 0), (62.0, 30), (64.0, 60)):
-        zone.c._get_indoor_temp = lambda room=room: room
+        zone.c.readings.indoor_temp = lambda room=room: room
         late.append(zone.arrival._late("heat", 68.0, START, START, START + timedelta(minutes=passed), True))
     assert late == [START + timedelta(minutes=m) for m in (120, 120, 120)]
 

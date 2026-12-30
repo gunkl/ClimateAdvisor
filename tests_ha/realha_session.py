@@ -876,7 +876,7 @@ class RealHASession:
                 action = str(st.attributes.get("hvac_action", "")).lower() if st else ""
                 if action not in ("heating", "cooling"):
                     await engine.reconcile_fan_on_startup(
-                        indoor=coordinator._get_indoor_temp(),
+                        indoor=coordinator.readings.indoor_temp(),
                         outdoor=coordinator._last_outdoor_temp,
                         thermostat_fan_running=coordinator.fan.running_for_reconcile(
                             fan_mode_attr=fan_mode, hvac_action_attr=action

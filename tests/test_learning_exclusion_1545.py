@@ -239,7 +239,7 @@ def test_resolver_never_raises_and_reads_a_bare_coordinator_as_learning_on():
 def test_learning_inputs_read_nothing_while_excluded():
     env = Env(paused=True)
     reading = SimpleNamespace(primary_value=68.0, companion_entity=None)
-    env.coord._get_indoor_temp_with_provenance = lambda: reading  # type: ignore[method-assign]
+    env.coord.readings.indoor_reading = lambda: reading  # type: ignore[method-assign]
     with patch(f"{COORD}.dt_util.now", return_value=T0):
         assert env.coord._learning_indoor_f() is None
         assert env.coord.cycles.indoor_f() == 68.0  # the recorder still sees the real reading, flagged excluded
@@ -248,7 +248,7 @@ def test_learning_inputs_read_nothing_while_excluded():
     with patch(f"{COORD}.dt_util.now", return_value=_at(61)):
         assert env.coord._learning_indoor_f() == 68.0
     recal = Env(recal=True)
-    recal.coord._get_indoor_temp_with_provenance = lambda: reading  # type: ignore[method-assign]
+    recal.coord.readings.indoor_reading = lambda: reading  # type: ignore[method-assign]
     with patch(f"{COORD}.dt_util.now", return_value=T0):
         assert recal.coord._learning_indoor_f() is None and recal.coord.cycles.indoor_f() is None
 
@@ -374,8 +374,8 @@ def _swing_env(**kw):
     c.swing._coasts = {}
     c.swing._last_off_ts = {}
     c.swing._last_setpoint_change_ts = None
-    c._get_indoor_temp_with_provenance = lambda: SimpleNamespace(primary_value=68.0, companion_entity=None)  # type: ignore[method-assign]
-    c._primary_indoor_entity = lambda: "sensor.x"  # type: ignore[method-assign]
+    c.readings.indoor_reading = lambda: SimpleNamespace(primary_value=68.0, companion_entity=None)  # type: ignore[method-assign]
+    c.readings.primary_indoor_entity = lambda: "sensor.x"  # type: ignore[method-assign]
     c._executor_job = AsyncMock()
     c.learning = MagicMock()
     return env
@@ -871,13 +871,13 @@ def test_the_pause_writes_a_marked_chart_row_at_once(tmp_path):
     real = c.chart.log.append
     c.chart.log.append = lambda **kw: (appended.append(kw), real(**kw))[1]  # type: ignore[method-assign]
     c._resolve_target_band_schedule = MagicMock()  # type: ignore[method-assign]
-    c._weather_attrs_and_down = lambda: ({}, False)  # type: ignore[method-assign]
+    c.readings.weather_attrs_and_down = lambda: ({}, False)  # type: ignore[method-assign]
     c.fan.status = lambda: "disabled"  # type: ignore[method-assign]
     c.automation_engine = None
     c._target_band_lower_upper_now = lambda: (68.0, 74.0)  # type: ignore[method-assign]
     c._occupancy_mode = "home"
-    c._get_indoor_temp = lambda: 70.0  # type: ignore[method-assign]
-    c._get_outdoor_temp = lambda *a, **k: 40.0  # type: ignore[method-assign]
+    c.readings.indoor_temp = lambda: 70.0  # type: ignore[method-assign]
+    c.readings.outdoor_temp = lambda *a, **k: 40.0  # type: ignore[method-assign]
     c._any_sensor_open = lambda: False  # type: ignore[method-assign]
     c._current_classification = None
     c.chart.hvac_action = lambda fs: "idle"  # type: ignore[method-assign]

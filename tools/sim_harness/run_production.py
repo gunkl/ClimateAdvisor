@@ -924,7 +924,7 @@ def _dispatch_event(
         classification = _build_classification_from_event(event, config)
         # Issue #295: pass the current injected indoor temp so apply_classification
         # can evaluate the pre-cool achievement gate — mirrors coordinator behaviour
-        # where _get_indoor_temp() is always passed on each cycle.
+        # where readings.indoor_temp() is always passed on each cycle.
         _cls_indoor_f = None
         _climate_st = fake_hass.states.get(climate_entity)
         if _climate_st is not None:
@@ -1098,7 +1098,7 @@ def _dispatch_event(
                 if _tick_hvac_action not in ("heating", "cooling"):
                     run_coro(
                         coordinator.automation_engine.reconcile_fan_on_startup(
-                            indoor=coordinator._get_indoor_temp(),
+                            indoor=coordinator.readings.indoor_temp(),
                             outdoor=coordinator._last_outdoor_temp,
                             thermostat_fan_running=coordinator.fan.running_for_reconcile(
                                 fan_mode_attr=_tick_fan_mode,

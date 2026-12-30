@@ -88,7 +88,7 @@ class TestPromiseSummaryThroughTheRealApi:
         coord = MagicMock()
         coord.config = {"comfort_heat": 68.0, "comfort_cool": 74.0}
         coord.data = data
-        coord._get_indoor_temp.return_value = 70.0
+        coord.readings.indoor_temp.return_value = 70.0
         coord._last_outdoor_temp = None
         coord.automation_enabled = True
         coord._occupancy_mode = "home"

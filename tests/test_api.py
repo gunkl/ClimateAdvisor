@@ -547,7 +547,7 @@ def _status_get_with_climate_state(
     coord = MagicMock()
     coord.config = config
     coord.data = {}
-    coord._get_indoor_temp.return_value = indoor_temp
+    coord.readings.indoor_temp.return_value = indoor_temp
     coord._last_outdoor_temp = outdoor_temp
     coord.automation_enabled = True
     coord._occupancy_mode = occupancy_mode
@@ -731,7 +731,7 @@ class TestCATargetAndNatVentCelsiusConversion:
             "wake_time": "07:00",
         }
         coord.data = {}
-        coord._get_indoor_temp.return_value = 70.0
+        coord.readings.indoor_temp.return_value = 70.0
         coord._last_outdoor_temp = None
         coord.automation_enabled = True
         coord._occupancy_mode = "home"
@@ -869,7 +869,7 @@ class TestStatusFanRemoteSpeed:
         coord = MagicMock()
         coord.config = {"comfort_heat": 68.0, "comfort_cool": 74.0}
         coord.data = {"fan_remote_speed": "high"}
-        coord._get_indoor_temp.return_value = 70.0
+        coord.readings.indoor_temp.return_value = 70.0
         coord._last_outdoor_temp = None
         coord.automation_enabled = True
         coord._occupancy_mode = "home"
@@ -907,7 +907,7 @@ class TestStatusViewCelsiusUnit:
             "automation_status": "active",
             "compliance_score": 1.0,
         }
-        coord._get_indoor_temp.return_value = indoor_temp
+        coord.readings.indoor_temp.return_value = indoor_temp
         coord._last_outdoor_temp = outdoor_temp
         coord.automation_enabled = True
         coord._occupancy_mode = "home"

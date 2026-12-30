@@ -647,8 +647,8 @@ class _Rig:
         )
         c._any_sensor_open = lambda: False
         c.cycles.indoor_f = lambda: self.indoor
-        c._primary_indoor_entity = lambda: "sensor.hall"
-        c._read_thermostat_setpoint_f = lambda state, mode: state.attributes.get("temperature")
+        c.readings.primary_indoor_entity = lambda: "sensor.hall"
+        c.readings.setpoint_in_state = lambda state, mode: state.attributes.get("temperature")
         c.learning_exclusion = lambda _now: set()
         c.cycles.enabled = lambda: True
         self.dt = MagicMock()

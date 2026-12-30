@@ -71,7 +71,7 @@ def _build_coordinator(occupancy_mode: str) -> ClimateAdvisorCoordinator:
     coord.tou._active_period = None
     coord.tou._active_noted = False
     coord._occupancy_mode = occupancy_mode
-    coord._get_indoor_temp = MagicMock(return_value=76.0)
+    coord.readings.indoor_temp = MagicMock(return_value=76.0)
     coord._last_outdoor_temp = 95.0
     coord._hvac_on_since = None
     # Issue #912: new instance attrs read via getattr()/direct access by

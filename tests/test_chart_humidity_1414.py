@@ -7,7 +7,7 @@ line. None of it changes what the thermostat is told: chart display only.
 
 Drives the real resolver (``humidity_sources.resolve_humidity``) over the real companion discovery
 (``indoor_temp.discover_companion_sensors``, registry faked), the real coordinator methods (``chart.humidity``,
-``chart.row_context``, ``_get_indoor_temp_with_provenance``, ``get_chart_data``) and the real ``ChartStateLog``.
+``chart.row_context``, ``readings.indoor_reading``, ``get_chart_data``) and the real ``ChartStateLog``.
 """
 
 from __future__ import annotations
@@ -254,12 +254,12 @@ def _coord(states: dict, **cfg):
     ae._manual_override_active = False
     ae._grace_active = False
     coord.automation_engine = ae
-    coord._companion_sensors_cache = {}
+    coord.readings._companion_sensors_cache = {}
     return coord
 
 
 def _humidity(coord, *, sleep: bool, indoor=76.0, outdoor=92.0):
-    with patch.object(_coord_mod(), "_in_sleep_window", return_value=sleep):
+    with patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=sleep):
         return coord.chart.humidity(indoor_f=indoor, outdoor_f=outdoor)
 
 
@@ -268,11 +268,10 @@ class TestDayNightPairing:
         """The docstring's promise this feature relies on: in the sleep window the comfort reading is the bedroom."""
         frozen_now(NOW)
         coord = _coord(_house())
-        mod = _coord_mod()
-        with patch.object(mod, "_in_sleep_window", return_value=True):
-            assert coord._get_indoor_temp_with_provenance().source_entity == BED_TEMP
-        with patch.object(mod, "_in_sleep_window", return_value=False):
-            assert coord._get_indoor_temp_with_provenance().source_entity == CLIMATE
+        with patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=True):
+            assert coord.readings.indoor_reading().source_entity == BED_TEMP
+        with patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=False):
+            assert coord.readings.indoor_reading().source_entity == CLIMATE
 
     def test_day_row_reads_the_day_room(self, registry, frozen_now):
         frozen_now(NOW)
@@ -343,7 +342,7 @@ class TestFeelsLikeOnRows:
         coord = _coord(_house(**{HALL_RH: _state("70.0")}))
         coord.chart._row_hold = lambda: {}
         coord.chart._windows_planned = lambda: {}
-        with patch.object(_coord_mod(), "_in_sleep_window", return_value=False):
+        with patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=False):
             ctx = coord.chart.row_context(indoor=90.0, outdoor=92.0)
         assert ctx["humidity"] == 70.0 and ctx["band_sensor"] == CLIMATE
         assert ctx["feelslike"] == pytest.approx(105.922, abs=1e-3)
@@ -358,18 +357,20 @@ class TestFeelsLikeOnRows:
         from custom_components.climate_advisor.const import COMPANION_SENSOR_REFRESH_SECONDS
 
         coord = _coord(_house())
-        mod = _coord_mod()
         with (
-            patch.object(mod, "discover_companion_sensors", side_effect=lambda *a, **k: (HALL_RH,)) as disc,
-            patch.object(mod, "_monotonic") as mono,
+            patch(
+                "custom_components.climate_advisor.readings_live.discover_companion_sensors",
+                side_effect=lambda *a, **k: (HALL_RH,),
+            ) as disc,
+            patch("custom_components.climate_advisor.readings_live._monotonic") as mono,
         ):
             mono.return_value = 1000.0
-            coord._companion_sensors(CLIMATE, "humidity")
-            coord._companion_sensors(CLIMATE, "humidity")
-            coord._companion_sensors(BED_TEMP, "humidity")
+            coord.readings.companion_sensors(CLIMATE, "humidity")
+            coord.readings.companion_sensors(CLIMATE, "humidity")
+            coord.readings.companion_sensors(BED_TEMP, "humidity")
             assert disc.call_count == 2
             mono.return_value = 1000.0 + COMPANION_SENSOR_REFRESH_SECONDS + 1
-            coord._companion_sensors(CLIMATE, "humidity")
+            coord.readings.companion_sensors(CLIMATE, "humidity")
             assert disc.call_count == 3
 
 
@@ -593,11 +594,13 @@ _ALLOWED_MODULES = {
 # assistant_helper.py (Issue #1943): the assistant's setup guides and entity checks name the humidity SETTINGS as text
 # keys only; it never reads a humidity value.
 # sensor_health_live.py (Issue #2122): the note on which source a chart humidity line reads, moved from the coordinator.
+# readings_live.py: the decision dew point and the outdoor reconnect check, moved from the coordinator (pinned below).
 _HUMIDITY_ALLOWED_MODULES = _ALLOWED_MODULES | {
     "humidity_facts.py",
     "engine_inputs.py",
     "assistant_helper.py",
     "sensor_health_live.py",
+    "readings_live.py",
 }
 
 
@@ -648,6 +651,11 @@ def test_in_the_zone_only_the_chart_paths_touch_it():
     tree = ast.parse(src)
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "ClimateAdvisorCoordinator")
     fns = [fn for fn in cls.body if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef)]
+    readings_src = (PKG / "readings_live.py").read_text(encoding="utf-8")
+    readings_cls = next(
+        n for n in ast.parse(readings_src).body if isinstance(n, ast.ClassDef) and n.name == "ReadingsLive"
+    )
+    fns += [fn for fn in readings_cls.body if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef)]
     chart_src = (PKG / "chart_live.py").read_text(encoding="utf-8")
     chart_cls = next(n for n in ast.parse(chart_src).body if isinstance(n, ast.ClassDef) and n.name == "ChartLive")
     chart_fns = [fn for fn in chart_cls.body if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef)]
@@ -658,20 +666,20 @@ def test_in_the_zone_only_the_chart_paths_touch_it():
     # Feels-like: the chart paths only, exactly as before Issue #1690 (no decision function names it).
     assert users(_FEELS_LIKE_NAMES | _FEELS_LIKE_STRINGS) == set()
     assert users(_FEELS_LIKE_NAMES | _FEELS_LIKE_STRINGS, chart_fns) == {"humidity", "_humidity_ahead"}
-    # Humidity: the chart paths (Issue #1459: ``_humidity_role_inputs`` is the one config read of the resolver's inputs,
+    # Humidity: the chart paths (Issue #1459: ``humidity_role_inputs`` is the one config read of the resolver's inputs,
     # shared by the chart rows and the capabilities block; ``capabilities`` only feeds the chart key) plus, since
-    # Issue #1690, the decision dew point: its pure reader (``_read_dew_point``, through ``humidity_facts``), the
-    # smoothed fact (``_dew_point_fact``) that ``engine_facts`` carries, the 5-minute sample that keeps the median and
+    # Issue #1690, the decision dew point: its pure reader (``dew_point_now``, through ``humidity_facts``), the
+    # smoothed fact (``dew_point_fact``) that ``engine_facts`` carries, the 5-minute sample that keeps the median and
     # the latches (``_sample_humidity_facts``) and the #1689 outdoor reconnect check (``_outdoor_reading_glitched``,
     # which reads the same device's humidity only to spot the 0 % / 32 F glitch). Issue #1696 adds
     # ``humidity_display``: the briefing / AI context / Status show the SAME smoothed fact the decisions read (with
     # the relative humidity of that reading), so a display can never disagree with a decision; it decides nothing.
     # Adding a function here is a deliberate decision: say why in this comment.
-    humidity_names = _HUMIDITY_NAMES | _HUMIDITY_STRINGS | {"read_humidity_state", "read_dew_point", "_read_dew_point"}
-    assert users(humidity_names | {"_humidity_role_inputs", "_dew_point_fact"}) == {
-        "_humidity_role_inputs",
-        "_read_dew_point",
-        "_dew_point_fact",
+    humidity_names = _HUMIDITY_NAMES | _HUMIDITY_STRINGS | {"read_humidity_state", "read_dew_point", "dew_point_now"}
+    assert users(humidity_names | {"humidity_role_inputs", "dew_point_fact"}) == {
+        "humidity_role_inputs",
+        "dew_point_now",
+        "dew_point_fact",
         "_sample_humidity_facts",
         "_outdoor_reading_glitched",
         "engine_facts",
@@ -680,8 +688,8 @@ def test_in_the_zone_only_the_chart_paths_touch_it():
     assert users(humidity_names | {"humidity_role_inputs"}, chart_fns) == {"humidity", "capabilities"}
     # The decision facts carry a dew point, never a raw RH: engine_facts names only the smoothed dew-point fact.
     engine_facts = next(fn for fn in fns if fn.name == "engine_facts")
-    assert "_dew_point_fact" in _names_and_strings(engine_facts)
-    assert not _names_and_strings(engine_facts) & (humidity_names | _FEELS_LIKE_NAMES | {"_humidity_role_inputs"})
+    assert "dew_point_fact" in _names_and_strings(engine_facts)
+    assert not _names_and_strings(engine_facts) & (humidity_names | _FEELS_LIKE_NAMES | {"humidity_role_inputs"})
     # and ChartLive.row_context's output only ever goes into a chart_log row
     readers = set()
     for fn in chart_fns:

@@ -282,7 +282,7 @@ def _fire(coord, now):
     coord.automation_engine = MagicMock()
     coord.automation_engine.natural_vent_active = False
     coord.automation_engine.handle_pre_cool = AsyncMock(return_value="applied: 76.0")
-    coord._get_indoor_temp = MagicMock(return_value=77.0)
+    coord.readings.indoor_temp = MagicMock(return_value=77.0)
     coord.async_refresh = AsyncMock()
     with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
         asyncio.run(coord._async_pre_cool_trigger(now))

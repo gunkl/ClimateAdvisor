@@ -83,14 +83,14 @@ def _make_coordinator_stub(config: dict | None = None):
         coord.config.get("comfort_cool"),
     )
     # Issue #918: detect_incidents() now reads indoor temp via
-    # self._get_indoor_temp() (fresh) instead of self.data["indoor_temp"] (cached, up to
+    # self.readings.indoor_temp() (fresh) instead of self.data["indoor_temp"] (cached, up to
     # 30-min stale) — see coordinator.py for why. `coord` is a bare MagicMock, so stub this
     # seam the same way _resolve_active_comfort_band is stubbed above: these tests are about
     # detect_incidents()'s own threshold/dedup/tolerance logic, not about the real
     # sleep-window-aware sensor resolution (covered separately by
     # tests/test_incident_detection.py::TestSleepWakeBoundaryFreshness). Each test sets
-    # coord._get_indoor_temp.return_value directly instead of coord.data["indoor_temp"].
-    coord._get_indoor_temp = MagicMock(return_value=None)
+    # coord.readings.indoor_temp.return_value directly instead of coord.data["indoor_temp"].
+    coord.readings.indoor_temp = MagicMock(return_value=None)
     # Issue #1049 (change 8): comfort incidents carry the thermostat context; the real part builds it.
     coord.hass = MagicMock()
     coord.hass.states.get.return_value = None
@@ -110,7 +110,6 @@ def _make_coordinator_stub(config: dict | None = None):
         "_is_loop_tolerated_deviation",
         "_remote_loop_view",
         "_is_wake_step_recovery",
-        "_thermostat_setpoint_f",
     ):
         setattr(coord, _name, types.MethodType(getattr(ClimateAdvisorCoordinator, _name), coord))
     return coord
@@ -131,7 +130,7 @@ class TestComfortViolationIncident:
     def test_incident_detected_comfort_violation(self) -> None:
         """Indoor temp above comfort_cool + 0.5 → comfort_violation incident emitted."""
         coord = _make_coordinator_stub({"comfort_cool": 75})
-        coord._get_indoor_temp.return_value = 76.5
+        coord.readings.indoor_temp.return_value = 76.5
         coord.data = {"outdoor_temp": 85.0, "hvac_mode": "off"}
 
         with (
@@ -154,7 +153,7 @@ class TestComfortViolationIncident:
     def test_incident_detected_comfort_violation_dedup(self) -> None:
         """Calling detect_incidents twice within 30 min emits only 1 incident."""
         coord = _make_coordinator_stub({"comfort_cool": 75})
-        coord._get_indoor_temp.return_value = 76.5
+        coord.readings.indoor_temp.return_value = 76.5
         coord.data = {"outdoor_temp": 85.0, "hvac_mode": "off"}
 
         with (
@@ -179,7 +178,7 @@ class TestComfortViolationIncident:
     def test_no_incident_when_indoor_within_comfort(self) -> None:
         """Indoor temp at comfort_cool — no incident emitted."""
         coord = _make_coordinator_stub({"comfort_cool": 75})
-        coord._get_indoor_temp.return_value = 75.0
+        coord.readings.indoor_temp.return_value = 75.0
         coord.data = {"outdoor_temp": 80.0, "hvac_mode": "cool"}
 
         with (
@@ -206,7 +205,7 @@ class TestComfortViolationIncident:
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
         coord.automation_engine._natural_vent_active = True
         # Within CONF_NAT_VENT_HYSTERESIS_F (default 1.0F) of the ceiling: 75.5 <= 75+1.0
-        coord._get_indoor_temp.return_value = 75.6
+        coord.readings.indoor_temp.return_value = 75.6
         coord.data = {"outdoor_temp": 72.0, "hvac_mode": "off"}
 
         with (
@@ -229,7 +228,7 @@ class TestComfortViolationIncident:
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
         coord.automation_engine._natural_vent_active = True
         # Far beyond hysteresis tolerance (default 1.0F): 79 >> 75+1.0
-        coord._get_indoor_temp.return_value = 79.0
+        coord.readings.indoor_temp.return_value = 79.0
         coord.data = {"outdoor_temp": 85.0, "hvac_mode": "off"}
 
         with (
@@ -254,7 +253,7 @@ class TestComfortViolationIncident:
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
         coord.automation_engine._natural_vent_active = True
         # Within hysteresis (1.0F) below comfort_heat: 69.5 >= 70-1.0
-        coord._get_indoor_temp.return_value = 69.4
+        coord.readings.indoor_temp.return_value = 69.4
         coord.data = {"outdoor_temp": 60.0, "hvac_mode": "off"}
 
         with (
@@ -274,7 +273,7 @@ class TestComfortViolationIncident:
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
         coord.automation_engine._natural_vent_active = True
         # Far below hysteresis tolerance: 65 << 70-1.0
-        coord._get_indoor_temp.return_value = 65.0
+        coord.readings.indoor_temp.return_value = 65.0
         coord.data = {"outdoor_temp": 55.0, "hvac_mode": "off"}
 
         with (
@@ -299,15 +298,16 @@ class TestComfortViolationIncident:
 
 def _make_boundary_coordinator_stub(config: dict | None = None):
     """Build a coordinator stub with the REAL indoor-temp resolver bound (unlike
-    _make_coordinator_stub() above, which stubs _get_indoor_temp to avoid exercising the
+    _make_coordinator_stub() above, which stubs readings.indoor_temp to avoid exercising the
     real sleep-window path). This stub exists specifically to exercise that real path —
-    it binds _get_indoor_temp/_get_indoor_temp_with_provenance so _in_sleep_window() and
+    it binds readings.indoor_temp/readings.indoor_reading so _in_sleep_window() and
     the sleep_indoor_temp_entity swap actually run against mocked hass.states.
     """
     import importlib
 
     coord_mod = importlib.import_module("custom_components.climate_advisor.coordinator")
     ClimateAdvisorCoordinator = coord_mod.ClimateAdvisorCoordinator
+    from custom_components.climate_advisor.readings_live import ReadingsLive
     from custom_components.climate_advisor.watch_live import WatchLive
 
     coord = MagicMock()
@@ -347,15 +347,11 @@ def _make_boundary_coordinator_stub(config: dict | None = None):
         "_is_loop_tolerated_deviation",
         "_remote_loop_view",
         "_is_wake_step_recovery",
-        "_thermostat_setpoint_f",
     ):
         setattr(coord, _name, types.MethodType(getattr(ClimateAdvisorCoordinator, _name), coord))
     # Real methods under test for this class — the whole point is to exercise the
     # sleep-window-aware resolution, not stub around it.
-    coord._get_indoor_temp_with_provenance = types.MethodType(
-        ClimateAdvisorCoordinator._get_indoor_temp_with_provenance, coord
-    )
-    coord._get_indoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_indoor_temp, coord)
+    coord.readings = ReadingsLive(coord)
     # The comfort band itself is not what this class is testing (Issue #481 already
     # covers sleep-aware band resolution) — hold it static so only the indoor-reading
     # side varies between assertions.
@@ -385,7 +381,7 @@ class TestSleepWakeBoundaryFreshness:
     def test_wake_boundary_uses_fresh_indoor_not_stale_cached_sleep_value(self) -> None:
         """11 minutes after wake_time, self.data["indoor_temp"] still holds the stale
         bedroom-sensor value cached at the last 30-min refresh (while still asleep).
-        _get_indoor_temp() must read the live primary sensor instead, which is already
+        readings.indoor_temp() must read the live primary sensor instead, which is already
         back above the daytime floor — no false incident should fire.
         """
         coord = _make_boundary_coordinator_stub()
@@ -405,6 +401,7 @@ class TestSleepWakeBoundaryFreshness:
         with (
             patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.watch_live.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.readings_live.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = datetime(2026, 1, 1, 6, 41)  # 11 min after wake_time
             coord.watch.detect_incidents()
@@ -422,7 +419,7 @@ class TestSleepWakeBoundaryFreshness:
     def test_sleep_boundary_uses_fresh_indoor_not_stale_cached_daytime_value(self) -> None:
         """Inverse case: 11 minutes after sleep_time, self.data["indoor_temp"] still holds
         the stale, warm daytime-sensor value cached at the last 30-min refresh. The bedroom
-        sensor already reads below the comfort floor — _get_indoor_temp() must pick that up
+        sensor already reads below the comfort floor — readings.indoor_temp() must pick that up
         immediately, not lag up to 30 minutes behind the sleep-window switch.
         """
         coord = _make_boundary_coordinator_stub()
@@ -442,6 +439,7 @@ class TestSleepWakeBoundaryFreshness:
         with (
             patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.watch_live.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.readings_live.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = datetime(2026, 1, 1, 20, 41)  # 11 min after sleep_time
             coord.watch.detect_incidents()
@@ -776,7 +774,7 @@ class TestComfortIncidentThermostatContext:
         from custom_components.climate_advisor.automation import HvacCommandResult
 
         coord = _make_coordinator_stub({"comfort_heat": 70})
-        coord._get_indoor_temp.return_value = 66.0
+        coord.readings.indoor_temp.return_value = 66.0
         coord.data = {"outdoor_temp": 40.0, "hvac_mode": "off"}
         self._engine(coord, result=HvacCommandResult.EXECUTED)
         coord.hass.states.get.return_value = SimpleNamespace(state="off", attributes={"hvac_action": "off"})
@@ -798,7 +796,7 @@ class TestComfortIncidentThermostatContext:
 
     def test_overtemp_incident_carries_thermostat_context(self) -> None:
         coord = _make_coordinator_stub({"comfort_cool": 75})
-        coord._get_indoor_temp.return_value = 78.0
+        coord.readings.indoor_temp.return_value = 78.0
         coord.data = {"outdoor_temp": 90.0, "hvac_mode": "off"}
         self._engine(coord, mode="cool", setpoint=74.0, result=None)
         coord.hass.states.get.return_value = SimpleNamespace(state="heat", attributes={})
@@ -818,7 +816,7 @@ class TestComfortIncidentThermostatContext:
 
     def test_no_command_ever_sent_omits_last_command(self) -> None:
         coord = _make_coordinator_stub({"comfort_heat": 70})
-        coord._get_indoor_temp.return_value = 66.0
+        coord.readings.indoor_temp.return_value = 66.0
         coord.hass.states.get.return_value = SimpleNamespace(state="off", attributes={})
         coord.automation_engine.climate_entity = "climate.test"
         coord.automation_engine._last_commanded_hvac_mode = None

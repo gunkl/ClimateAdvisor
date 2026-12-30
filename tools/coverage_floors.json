@@ -144,6 +144,7 @@
     "predictor_v4.py": 97.8,
     "process_offload.py": 98.7,
     "promise_journal.py": 97.4,
+    "readings_live.py": 95.0,
     "real_sun.py": 95.0,
     "reauth.py": 100.0,
     "recal_notice.py": 100.0,

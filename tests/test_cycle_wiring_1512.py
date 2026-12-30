@@ -38,6 +38,7 @@ from custom_components.climate_advisor.learning import (  # noqa: E402
     LearningEngine,
     aged_rates,
 )
+from custom_components.climate_advisor.readings_live import ReadingsLive
 from custom_components.climate_advisor.thermal_confidence import (  # noqa: E402
     grade_hvac_confidence,
     hvac_evidence_count,
@@ -451,10 +452,10 @@ class _Rig:
         c.automation_engine = SimpleNamespace(_fan_active=False, _fan_override_active=False, _natural_vent_active=False)
         c._any_sensor_open = lambda: self.windows
         self.windows = False
-        c._get_indoor_temp_with_provenance = lambda: SimpleNamespace(primary_value=self.indoor)
+        c.readings.indoor_reading = lambda: SimpleNamespace(primary_value=self.indoor)
         self.primary = "sensor.hall"
-        c._primary_indoor_entity = lambda: self.primary
-        c._read_thermostat_setpoint_f = lambda state, mode: state.attributes.get("temperature")
+        c.readings.primary_indoor_entity = lambda: self.primary
+        c.readings.setpoint_in_state = lambda state, mode: state.attributes.get("temperature")
         c._zone_log_id = lambda: "z1"
         c._spawn = lambda coro: self.tasks.append(coro)
 
@@ -731,8 +732,8 @@ class TestCompanionSensor:
 
     def _rig(self, tmp_path, source, companions=("sensor.companion",)):
         r = _Rig(tmp_path, config={"indoor_temp_source": source, "climate_entity": "climate.t"})
-        r.c._companion_temp_sensors = lambda: companions
-        r.c._companion_for_resolver = lambda: object()
+        r.c.readings.companion_temp_sensors = lambda: companions
+        r.c.readings.companion_in_use = lambda: object()
         r.c._zone_scoped_sync = lambda fn: fn
         r.c.hass = MagicMock()
         return r
@@ -1025,7 +1026,7 @@ class TestHeatCoolSetpointGuard:
         """Occupant on an auto (heat_cool) thermostat: nudging the cooling target while the furnace runs (or the
         heating target while the AC runs) no longer cuts that run out of the learning; changing the target of the
         running mode still does (Issue #1512 finding 3 handling)."""
-        rig.c._read_thermostat_setpoint_f = types.MethodType(Coord._read_thermostat_setpoint_f, rig.c)
+        rig.c.readings.setpoint_in_state = types.MethodType(ReadingsLive.setpoint_in_state, rig.c.readings)
         rig.at(0)
         rig.thermostat(_hc("idle"), _hc(action), False, True)
         assert rig.c.cycles.recorder.is_running(mode)

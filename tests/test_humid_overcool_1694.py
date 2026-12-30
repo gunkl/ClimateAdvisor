@@ -598,7 +598,7 @@ def test_cycle_recorder_keeps_a_run_whole_across_an_overcool_step():
     coord._any_sensor_open = lambda: False
     coord._learning_indoor_f = lambda: 77.0
     coord.cycles.indoor_f = lambda: 77.0  # Issue #1545: the cycle recorder's own reading
-    coord._primary_indoor_entity = lambda: ENTITY
+    coord.readings.primary_indoor_entity = lambda: ENTITY
     coord.cycles._collect = lambda closed: None
     coord.automation_engine._fan_active = False
     coord.automation_engine._fan_override_active = False

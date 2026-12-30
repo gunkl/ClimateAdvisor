@@ -55,7 +55,7 @@ def test_a_zone_without_its_files_records_nothing_and_still_starts_and_stops(tmp
 def test_a_thermostat_whose_setpoint_cannot_be_read_costs_one_event_not_the_recorder(rig, monkeypatch):
     cycles = rig.c.cycles
     with monkeypatch.context() as m:
-        m.setattr(rig.c, "_read_thermostat_setpoint_f", _broken)
+        m.setattr(rig.c.readings, "setpoint_in_state", _broken)
         cycles.thermostat_event(_state(action="idle"), _state(), False, True)
         cycles.start_midrun("heat", _state())
         assert cycles.recorder.open_modes == []

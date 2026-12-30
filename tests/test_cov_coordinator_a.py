@@ -561,7 +561,7 @@ class TestDisplaySurfacesNeverRaise:
     def test_thermostat_target_temp_step_unreadable(self):
         coord = _coord()
         coord.hass.states.get = MagicMock(side_effect=_BOOM)
-        assert coord._thermostat_target_temp_step() is None
+        assert coord.readings.thermostat_step() is None
 
     def test_read_chart_hold_bad_values(self):
         coord = _coord()
@@ -701,7 +701,7 @@ class TestForecastSnapshotBias:
     def _coord(self, bias, history=()):
         coord = _coord(_outdoor_temp_history=list(history))
         coord.config.update({"temp_unit": "fahrenheit", "learning_enabled": True})
-        coord._get_indoor_temp = MagicMock(return_value=72.0)
+        coord.readings.indoor_temp = MagicMock(return_value=72.0)
         coord.learning = MagicMock()
         coord.learning.get_weather_bias.return_value = bias
         return coord
@@ -801,7 +801,7 @@ class TestLiveDirectionVeto:
 
     def test_failure_returns_plan_as_latched(self):
         coord = _coord(_current_classification=object(), _last_outdoor_temp=70.0, _occupancy_mode="home")
-        coord._get_indoor_temp = MagicMock(return_value=72.0)
+        coord.readings.indoor_temp = MagicMock(return_value=72.0)
         coord.automation_engine = None
         tl = object()
         with patch(f"{_MOD}.resolve_active_band", side_effect=_BOOM) as rab:

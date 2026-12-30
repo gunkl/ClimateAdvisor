@@ -131,4 +131,5 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | The Status chart: what the dashboard draws, and the rows of its history | `chart` |
 | Awake schedule, blower balancing, comfort periods, linked zones, room steering | own modules; switch to `ZonePart` when next worked on |
 | What the zone says: Status, "For you" (next action), the next automation step, their reasons, the thermostat's control issues, door and window text | `status` |
-| Current outdoor reading, occupancy, `current_hold` | in the coordinator |
+| Sensor readings: the room, the outdoors, the dew point, the thermostat's setpoint and step, the unit checks | `readings` |
+| The last outdoor reading and its history, occupancy, `current_hold` | in the coordinator |

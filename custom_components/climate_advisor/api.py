@@ -699,7 +699,7 @@ class ClimateAdvisorStatusView(HomeAssistantView):
                 target_temp_low = climate_state.attributes.get("target_temp_low")
                 target_temp_high = climate_state.attributes.get("target_temp_high")
 
-            indoor_temp = coordinator._get_indoor_temp()
+            indoor_temp = coordinator.readings.indoor_temp()
             outdoor_temp = coordinator._last_outdoor_temp
             unit = coordinator.config.get("temp_unit", "fahrenheit")
             indoor_temp_display = display_temp(indoor_temp, unit)

@@ -151,8 +151,8 @@ def _make_thermostat_coord(*, hvac_on_since=None):
     coord.observations.start_hvac = AsyncMock()
     coord.observations.end_hvac = MagicMock()
     coord.observations.abandon = AsyncMock()
-    coord._get_indoor_temp = MagicMock(return_value=72.0)
-    coord._get_outdoor_temp = MagicMock(return_value=65.0)
+    coord.readings.indoor_temp = MagicMock(return_value=72.0)
+    coord.readings.outdoor_temp = MagicMock(return_value=65.0)
     coord._last_outdoor_temp = 65.0
     coord._any_sensor_open = MagicMock(return_value=False)
     coord._cancel_all_debounce_timers = MagicMock()
@@ -317,7 +317,7 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
     coord._any_sensor_open = MagicMock(return_value=False)
     coord.briefing._full = ""
     coord.briefing._short = ""
-    coord._get_indoor_temp = MagicMock(return_value=72.0)
+    coord.readings.indoor_temp = MagicMock(return_value=72.0)
 
     coord.chart.log = MagicMock()
 
@@ -673,7 +673,7 @@ class TestChartLogEventDriven:
 
 
 class TestChartLogOverrideEvent:
-    """Verify the override chart_log entry uses _get_outdoor_temp(), not the
+    """Verify the override chart_log entry uses readings.outdoor_temp(), not the
     climate entity's current_temperature attribute (which is indoor temp).
 
     Root cause: coordinator.py used _cs_attrs.attributes.get("current_temperature")
@@ -691,7 +691,7 @@ class TestChartLogOverrideEvent:
     def test_override_event_writes_chart_log_with_outdoor_temp(self):
         """Override event appends to chart_log with event='override' and correct outdoor value."""
         coord = _make_thermostat_coord()
-        # _get_outdoor_temp is mocked to return 65.0 in _make_thermostat_coord
+        # readings.outdoor_temp is mocked to return 65.0 in _make_thermostat_coord
         self._trigger_override(coord)
 
         override_calls = [c for c in coord.chart.log.append.call_args_list if c.kwargs.get("event") == "override"]
@@ -699,15 +699,15 @@ class TestChartLogOverrideEvent:
         assert override_calls[0].kwargs.get("outdoor") == 65.0
 
     def test_override_event_outdoor_from_weather_not_climate_entity(self):
-        """Override event uses _get_outdoor_temp(), not climate entity current_temperature."""
+        """Override event uses readings.outdoor_temp(), not climate entity current_temperature."""
         coord = _make_thermostat_coord()
-        coord._get_outdoor_temp = MagicMock(return_value=45.0)
+        coord.readings.outdoor_temp = MagicMock(return_value=45.0)
         self._trigger_override(coord)
 
         override_calls = [c for c in coord.chart.log.append.call_args_list if c.kwargs.get("event") == "override"]
         assert len(override_calls) == 1
         assert override_calls[0].kwargs.get("outdoor") == 45.0, (
-            "outdoor should come from _get_outdoor_temp (weather source), not the climate entity"
+            "outdoor should come from readings.outdoor_temp (weather source), not the climate entity"
         )
 
 
@@ -1042,10 +1042,10 @@ def _make_glide_continuity_coord():
     coord._thermostat_fan_only_on_since = None
     coord._hvac_session_mode = None
     coord.observations._pending = {}
-    coord._get_indoor_temp_with_provenance = MagicMock(
+    coord.readings.indoor_reading = MagicMock(
         return_value=MagicMock(primary_value=72.0, reason=None, sleep_reason=None)
     )
-    coord._get_outdoor_temp = MagicMock(return_value=60.0)
+    coord.readings.outdoor_temp = MagicMock(return_value=60.0)
     coord.observations.start_hvac = AsyncMock()
     coord.learning = MagicMock()
     coord._executor_job = MagicMock()

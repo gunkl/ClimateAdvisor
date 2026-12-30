@@ -424,7 +424,7 @@ def _make_status_coord(healthy: bool, last_error=None, stale_since=None):
     coord = MagicMock()
     coord.config = {"climate_entity": "climate.thermostat", "temp_unit": "fahrenheit"}
     coord.data = {}
-    coord._get_indoor_temp.return_value = 70.0
+    coord.readings.indoor_temp.return_value = 70.0
     coord._last_outdoor_temp = 65.0
     coord.automation_enabled = True
     coord._occupancy_mode = "home"

@@ -53,6 +53,7 @@ COMP = "sensor.thermostat_current_temperature"
 SLEEP = "sensor.primary_bedroom_temperature_temperature"
 DEDICATED = "sensor.dedicated_indoor"
 COORD = "custom_components.climate_advisor.coordinator"
+READINGS = "custom_components.climate_advisor.readings_live"
 PART = "custom_components.climate_advisor.recalibration_live"
 
 
@@ -288,7 +289,7 @@ class Env:
             "temp_unit": "fahrenheit",
             "thermostat_recalibration_guard": guard,
         }
-        coord._companion = CompanionSensors(())
+        coord.readings.companion = CompanionSensors(())
         coord.recalibration.watch = ThermostatRecal()
         coord._startup_coalesce_active = False
         coord.swing._coasts = {"heat": {"off_dt": T0}}
@@ -304,7 +305,7 @@ class Env:
 
     def tick(self):
         with (
-            patch(f"{COORD}._in_sleep_window", return_value=False),
+            patch(f"{READINGS}._in_sleep_window", return_value=False),
             patch("custom_components.climate_advisor.sensor_health_live._in_sleep_window", return_value=False),
             patch(f"{COORD}.dt_util.now", side_effect=lambda: self.now),
             patch("custom_components.climate_advisor.indoor_temp.dt_util.utcnow", side_effect=lambda: self.now),
@@ -355,7 +356,7 @@ def test_enter_and_leave_with_the_bedroom_sensor(caplog):
     switch = env.events("indoor_source_changed")
     assert [e["to_entity"] for e in switch] == [SLEEP]
     assert switch[0]["reason_key"] == "status.indoor_source.reason_recal_started"
-    assert coord._get_indoor_temp() == 70.5
+    assert coord.readings.indoor_temp() == 70.5
     # learning: no reading, coast windows dropped, cycle recorder gap; chart rows flag the thermostat
     assert coord._learning_indoor_f() is None
     assert coord.swing._coasts == {}
@@ -369,7 +370,7 @@ def test_enter_and_leave_with_the_bedroom_sensor(caplog):
     switch = env.events("indoor_source_changed")
     assert [e["to_entity"] for e in switch] == [SLEEP, CLIMATE]
     assert switch[1]["reason_key"] == "status.indoor_source.reason_recal_settled"
-    assert coord._get_indoor_temp() == 68.0 and coord._learning_indoor_f() == 68.0
+    assert coord.readings.indoor_temp() == 68.0 and coord._learning_indoor_f() == 68.0
     assert coord.recalibration.false_entities() is None and coord.recalibration.status() is None
     assert len(_warnings(caplog, "Thermostat recalibration")) == 1  # the settle line is INFO
 
@@ -380,7 +381,7 @@ def test_enter_and_leave_with_no_other_sensor_warns_only(caplog):
     assert len(_warnings(caplog, "no other temperature sensor configured")) == 1
     assert env.ir.async_create_issue.call_args.kwargs["translation_key"] == "thermostat_recalibration_no_alternate"
     assert env.events("indoor_source_changed") == []  # nothing to switch to
-    assert env.coord._get_indoor_temp() == 75.0  # still the thermostat's reading ...
+    assert env.coord.readings.indoor_temp() == 75.0  # still the thermostat's reading ...
     assert env.coord._learning_indoor_f() is None  # ... but never learned from
     assert env.coord.recalibration.status() == {"since": _at(1).isoformat(), "entity": None, "name": None}
     env.settle()
@@ -393,7 +394,7 @@ def test_dedicated_sensor_is_the_alternate_when_there_is_no_sleep_sensor():
     env = Env(sleep=None, dedicated="69.2")
     env.trip()
     assert env.events("thermostat_recalibration_started")[0]["alternate_entity"] == DEDICATED
-    assert env.coord._get_indoor_temp() == 69.2
+    assert env.coord.readings.indoor_temp() == 69.2
 
 
 def test_timed_out_episode_logs_a_warning(caplog):
@@ -404,7 +405,7 @@ def test_timed_out_episode_logs_a_warning(caplog):
     ended = env.events("thermostat_recalibration_ended")
     assert ended and ended[0]["how"] == "timed_out"
     assert len(_warnings(caplog, "Thermostat recalibration ended")) == 1
-    assert env.coord._get_indoor_temp() == 73.0
+    assert env.coord.readings.indoor_temp() == 73.0
 
 
 @pytest.mark.parametrize(("guard", "source"), [(False, "climate_fallback"), (True, "sensor")])
@@ -437,7 +438,7 @@ def test_sleep_window_taking_over_the_fallback_sensor_is_not_a_settle():
     coord = env.coord
     assert coord.sensor_health._announced_recal is True
     with (
-        patch(f"{COORD}._in_sleep_window", return_value=True),
+        patch(f"{READINGS}._in_sleep_window", return_value=True),
         patch("custom_components.climate_advisor.sensor_health_live._in_sleep_window", return_value=True),
         patch(f"{COORD}.dt_util.now", side_effect=lambda: env.now),
         patch.object(ClimateAdvisorCoordinator, "_emit_event", env.emit),

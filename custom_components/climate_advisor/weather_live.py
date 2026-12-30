@@ -51,11 +51,11 @@ class WeatherHost(ZoneHost):
 
     def outdoor_now(self, weather_attrs: Mapping[str, Any]) -> float | None:
         """The outdoor temperature now from the configured source; always a number while the weather service is up."""
-        return self._c._get_outdoor_temp(cast(dict, weather_attrs))
+        return self._c.readings.outdoor_temp(cast(dict, weather_attrs))
 
     def outage_outdoor_temp(self) -> float | None:
         """The outdoor temperature while the weather service is down, None when there is no real reading."""
-        return self._c._outage_outdoor_temp()
+        return self._c.readings.outage_outdoor_temp()
 
     @property
     def outdoor_history(self) -> list[tuple[str, float]]:
@@ -227,7 +227,7 @@ class WeatherLive(ZonePart):
                         _configured_unit,
                     )
 
-        # ``weather_down`` is False here, the one case where _get_outdoor_temp() is always a float (its docstring).
+        # ``weather_down`` is False here, the one case where readings.outdoor_temp() is always a float (its docstring).
         current_outdoor = cast(float, self.host.outdoor_now(attrs))
         forecast = await self._fetch_daily()
         if forecast:
@@ -246,7 +246,8 @@ class WeatherLive(ZonePart):
         """A snapshot from the kept daily forecast and live readings while the weather service is down (#1337).
 
         None when no kept entry is for today (classifying from stand-in highs would be invented data) or when no
-        real outdoor reading exists (``_outage_outdoor_temp()``: a dedicated sensor, else the kept hourly forecast).
+        real outdoor reading exists (``readings.outage_outdoor_temp()``: a dedicated sensor, else the kept hourly
+        forecast).
         """
         today = dt_util.now().date()
         # Issue #1860: past days are dropped (the daily mirror of forecast_source.unexpired_hourly_forecast()).

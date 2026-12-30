@@ -41,6 +41,7 @@ from custom_components.climate_advisor.const import (
     OCCUPANCY_VACATION,
     WARM_WINDOW_CLOSE_HOUR,
 )
+from custom_components.climate_advisor.readings_live import ReadingsLive
 from custom_components.climate_advisor.weather_live import WeatherLive
 
 # ---------------------------------------------------------------------------
@@ -766,7 +767,7 @@ class TestBriefingNotificationSplit:
         _bind_refresh_hourly_forecast(coord)
 
         # Stubs for Phase 2 ceiling guard (not under test here)
-        coord._get_indoor_temp = MagicMock(return_value=None)
+        coord.readings.indoor_temp = MagicMock(return_value=None)
         coord._occupancy_mode = "home"
         coord.window_advice.apply_outdoor_gate = MagicMock()
         coord._last_predicted_indoor = []
@@ -1229,18 +1230,13 @@ class TestBriefingNotificationGating:
 class TestTemperatureNormalization:
     """Tests for inbound temperature conversion in coordinator helper methods.
 
-    _get_outdoor_temp() and _get_indoor_temp() must convert sensor/entity
+    readings.outdoor_temp() and readings.indoor_temp() must convert sensor/entity
     values from the user's configured unit into internal Fahrenheit before
     returning them.
     """
 
     def _make_coord_stub(self, config_overrides: dict | None = None):
         """Build a minimal coordinator-like object for testing temperature helpers."""
-        import types
-
-        from custom_components.climate_advisor.coordinator import (
-            ClimateAdvisorCoordinator,
-        )
 
         coord = MagicMock()
         coord.hass = MagicMock()
@@ -1257,22 +1253,8 @@ class TestTemperatureNormalization:
             config.update(config_overrides)
         coord.config = config
 
-        # Bind the real methods under test to our mock coordinator
-        coord._get_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_outdoor_temp, coord)
-        # Issue #1032: _get_outdoor_temp now delegates to these helpers (sensor read, fallback state, weather tail);
-        # Issue #1689: the sensor read checks the reconnect glitch through the last three.
-        for _helper in (
-            "_read_outdoor_sensor",
-            "_get_weather_outdoor_temp",
-            "_outdoor_reading_glitched",
-            "_cached_companions",
-            "_reconnect_watch_for",
-        ):
-            setattr(coord, _helper, types.MethodType(getattr(ClimateAdvisorCoordinator, _helper), coord))
-        coord._get_indoor_temp_with_provenance = types.MethodType(
-            ClimateAdvisorCoordinator._get_indoor_temp_with_provenance, coord
-        )
-        coord._get_indoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_indoor_temp, coord)
+        # The real part on our mock coordinator
+        coord.readings = ReadingsLive(coord)
         return coord
 
     def _make_state(self, state_value: str, attributes: dict | None = None) -> MagicMock:
@@ -1283,25 +1265,25 @@ class TestTemperatureNormalization:
         return mock
 
     # ------------------------------------------------------------------
-    # _get_outdoor_temp — sensor source
+    # readings.outdoor_temp — sensor source
     # ------------------------------------------------------------------
 
     def test_celsius_outdoor_temp_normalized(self):
-        """Sensor returns 25°C; with celsius config, _get_outdoor_temp returns ~77°F."""
+        """Sensor returns 25°C; with celsius config, readings.outdoor_temp returns ~77°F."""
         coord = self._make_coord_stub({"temp_unit": "celsius"})
         coord.hass.states.get.return_value = self._make_state("25")
 
-        result = coord._get_outdoor_temp({})
+        result = coord.readings.outdoor_temp({})
 
         # 25°C × 9/5 + 32 = 77.0°F
         assert abs(result - 77.0) < 0.01
 
     def test_fahrenheit_outdoor_temp_passthrough(self):
-        """Sensor returns 77°F; with fahrenheit config, _get_outdoor_temp returns 77.0."""
+        """Sensor returns 77°F; with fahrenheit config, readings.outdoor_temp returns 77.0."""
         coord = self._make_coord_stub({"temp_unit": "fahrenheit"})
         coord.hass.states.get.return_value = self._make_state("77")
 
-        result = coord._get_outdoor_temp({})
+        result = coord.readings.outdoor_temp({})
 
         assert result == 77.0
 
@@ -1315,7 +1297,7 @@ class TestTemperatureNormalization:
         )
 
         # weather_attrs carries 20°C → expect 68°F internally
-        result = coord._get_outdoor_temp({"temperature": 20})
+        result = coord.readings.outdoor_temp({"temperature": 20})
 
         assert abs(result - 68.0) < 0.01
 
@@ -1328,12 +1310,12 @@ class TestTemperatureNormalization:
             }
         )
 
-        result = coord._get_outdoor_temp({"temperature": 68})
+        result = coord.readings.outdoor_temp({"temperature": 68})
 
         assert result == 68.0
 
     # ------------------------------------------------------------------
-    # _get_indoor_temp — climate_fallback source
+    # readings.indoor_temp — climate_fallback source
     # ------------------------------------------------------------------
 
     def test_celsius_indoor_temp_normalized(self):
@@ -1342,7 +1324,7 @@ class TestTemperatureNormalization:
         climate_state = self._make_state("heat", {"current_temperature": 22})
         coord.hass.states.get.return_value = climate_state
 
-        result = coord._get_indoor_temp()
+        result = coord.readings.indoor_temp()
 
         # 22°C × 9/5 + 32 = 71.6°F
         assert result is not None
@@ -1354,31 +1336,31 @@ class TestTemperatureNormalization:
         climate_state = self._make_state("heat", {"current_temperature": 77})
         coord.hass.states.get.return_value = climate_state
 
-        result = coord._get_indoor_temp()
+        result = coord.readings.indoor_temp()
 
         assert result == 77.0
 
     def test_indoor_temp_none_when_no_climate_state(self):
-        """When climate entity state is unavailable, _get_indoor_temp returns None."""
+        """When climate entity state is unavailable, readings.indoor_temp returns None."""
         coord = self._make_coord_stub({"temp_unit": "celsius"})
         coord.hass.states.get.return_value = None
 
-        result = coord._get_indoor_temp()
+        result = coord.readings.indoor_temp()
 
         assert result is None
 
     def test_indoor_temp_none_when_current_temperature_missing(self):
-        """When current_temperature attribute is absent, _get_indoor_temp returns None."""
+        """When current_temperature attribute is absent, readings.indoor_temp returns None."""
         coord = self._make_coord_stub({"temp_unit": "fahrenheit"})
         climate_state = self._make_state("heat", {})  # no current_temperature key
         coord.hass.states.get.return_value = climate_state
 
-        result = coord._get_indoor_temp()
+        result = coord.readings.indoor_temp()
 
         assert result is None
 
     # ------------------------------------------------------------------
-    # _get_indoor_temp — explicit sensor source
+    # readings.indoor_temp — explicit sensor source
     # ------------------------------------------------------------------
 
     def test_celsius_indoor_sensor_source_normalized(self):
@@ -1392,7 +1374,7 @@ class TestTemperatureNormalization:
         )
         coord.hass.states.get.return_value = self._make_state("20")
 
-        result = coord._get_indoor_temp()
+        result = coord.readings.indoor_temp()
 
         assert result is not None
         assert abs(result - 68.0) < 0.01
@@ -1408,7 +1390,7 @@ class TestTemperatureNormalization:
         )
         coord.hass.states.get.return_value = self._make_state("72")
 
-        result = coord._get_indoor_temp()
+        result = coord.readings.indoor_temp()
 
         assert result == 72.0
 
@@ -1496,7 +1478,7 @@ class TestBriefingRegeneration:
         _bind_refresh_hourly_forecast(coord)
 
         # Stubs for Phase 2 ceiling guard (not under test here)
-        coord._get_indoor_temp = MagicMock(return_value=None)
+        coord.readings.indoor_temp = MagicMock(return_value=None)
         coord._occupancy_mode = "home"
         coord.window_advice.apply_outdoor_gate = MagicMock()
         coord._last_predicted_indoor = []

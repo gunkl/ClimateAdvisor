@@ -201,8 +201,8 @@ def _make_thermostat_coordinator_stub(*, temp_command_pending: bool = False):
     coord.observations.start_hvac = AsyncMock()
     coord.observations.end_hvac = AsyncMock()
     coord.observations.abandon = AsyncMock()
-    coord._get_indoor_temp = MagicMock(return_value=72.0)
-    coord._get_outdoor_temp = MagicMock(return_value=65.0)
+    coord.readings.indoor_temp = MagicMock(return_value=72.0)
+    coord.readings.outdoor_temp = MagicMock(return_value=65.0)
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
 
     # Bind the real method under test (use same class instance for correct __globals__)
@@ -531,7 +531,7 @@ class TestDailyRecordBriefingPreservation:
         coord.window_advice.apply_outdoor_gate = MagicMock()
         coord.briefing.build_text = MagicMock(return_value=("briefing text", "short"))
         coord.observations.learning_health = MagicMock(return_value={})
-        coord._get_indoor_temp = MagicMock(return_value=72.0)
+        coord.readings.indoor_temp = MagicMock(return_value=72.0)
         coord._async_save_state = AsyncMock()
 
         cls = _make_classification()
@@ -605,7 +605,7 @@ class TestDailyRecordBriefingPreservation:
         coord.window_advice.apply_outdoor_gate = MagicMock()
         coord.briefing.build_text = MagicMock(return_value=("briefing text", "short"))
         coord.observations.learning_health = MagicMock(return_value={})
-        coord._get_indoor_temp = MagicMock(return_value=72.0)
+        coord.readings.indoor_temp = MagicMock(return_value=72.0)
         coord._async_save_state = AsyncMock()
 
         cls = _make_classification()

@@ -238,7 +238,7 @@ async def test_a_three_minute_opening_cuts_the_cycle_at_the_opening(radiator_hou
 
 # ---- (c) the companion sensor (#1775 proof, latch, hold-off) ----
 def _provenance(house):
-    return house.coordinator._get_indoor_temp_with_provenance()
+    return house.coordinator.readings.indoor_reading()
 
 
 async def _warm_up_readings(house, minutes: int = 150) -> None:
@@ -249,17 +249,17 @@ async def test_a_finer_companion_beside_a_half_degree_thermostat_is_proven(radia
     """A 0.1 C companion beside a 0.5 C thermostat is not used on day one and is used once it has proven finer."""
     house = await radiator_house(precision="half", companion=True, initial_indoor_f=64.9)
     coord = house.coordinator
-    assert coord._companion.entities == (COMPANION_ENTITY,)
+    assert coord.readings.companion.entities == (COMPANION_ENTITY,)
     assert _provenance(house).companion_entity is None and _provenance(house).companion_reason == "not_proven"
     await _warm_up_readings(house)
-    assert COMPANION_ENTITY in coord._companion.proven
+    assert COMPANION_ENTITY in coord.readings.companion.proven
     reading = _provenance(house)
     assert reading.companion_entity == COMPANION_ENTITY and reading.companion_reason is None
     # CA reads the companion's tenths, not the thermostat's half degrees
     attr_c = float(_state(house).attributes["current_temperature"])
     companion_c = float(house.hass.states.get(COMPANION_ENTITY).state)
     assert round(attr_c * 2) == attr_c * 2 and abs(attr_c - companion_c) <= 0.5
-    assert house.coordinator._get_indoor_temp() == pytest.approx(companion_c * 9 / 5 + 32, abs=0.05)
+    assert house.coordinator.readings.indoor_temp() == pytest.approx(companion_c * 9 / 5 + 32, abs=0.05)
 
 
 async def test_the_proven_companion_survives_a_reload(radiator_house) -> None:
@@ -267,7 +267,7 @@ async def test_the_proven_companion_survives_a_reload(radiator_house) -> None:
     back to the thermostat's coarse reading until the proof is rebuilt."""
     house = await radiator_house(precision="half", companion=True, initial_indoor_f=64.9)
     await _warm_up_readings(house)
-    assert COMPANION_ENTITY in house.coordinator._companion.proven
+    assert COMPANION_ENTITY in house.coordinator.readings.companion.proven
     # reload while the thermostat shows a half degree (x.5): the whole-degree shortcut cannot re-prove the companion
     for _ in range(120):
         if float(_state(house).attributes["current_temperature"]) % 1 == 0.5:
@@ -277,8 +277,8 @@ async def test_the_proven_companion_survives_a_reload(radiator_house) -> None:
     await house.reload_zone()
     coord = house.coordinator
     # a new instance: the evidence is not rebuilt (it takes 5 distinct thermostat values), so only the latch explains it
-    assert len(coord._companion.attr_values) < COMPANION_PROOF_MIN_ATTR_VALUES
-    assert COMPANION_ENTITY in coord._companion.proven
+    assert len(coord.readings.companion.attr_values) < COMPANION_PROOF_MIN_ATTR_VALUES
+    assert COMPANION_ENTITY in coord.readings.companion.proven
     assert _provenance(house).companion_entity == COMPANION_ENTITY
 
 
@@ -289,7 +289,7 @@ async def test_a_two_minute_companion_dropout_is_held(radiator_house) -> None:
     await _warm_up_readings(house)
     sensor = house.hass.data["ca_dev_thermostat_sim"][house.sim_entry.entry_id]["companion_entity"]
     assert _provenance(house).companion_entity == COMPANION_ENTITY
-    last = house.coordinator._get_indoor_temp()
+    last = house.coordinator.readings.indoor_temp()
 
     sensor._attr_available = False
     sensor.async_write_ha_state()

@@ -264,7 +264,7 @@ class TestPreCoolStatusText:
         coord.automation_engine = SimpleNamespace(
             natural_vent_active=False, handle_pre_cool=AsyncMock(return_value=result)
         )
-        coord._get_indoor_temp = MagicMock(return_value=76.0)
+        coord.readings.indoor_temp = MagicMock(return_value=76.0)
         coord.async_refresh = AsyncMock()
         coord._pre_cool_trigger_dt = object()
         asyncio.run(ClimateAdvisorCoordinator._async_pre_cool_trigger(coord, NOW))

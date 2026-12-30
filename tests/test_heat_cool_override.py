@@ -173,8 +173,8 @@ def _make_coordinator_stub(
     # observations.end_hvac and observations.abandon are sync calls (not awaited)
     coord.observations.end_hvac = MagicMock()
     coord.observations.abandon = MagicMock()
-    coord._get_indoor_temp = MagicMock(return_value=76.0)
-    coord._get_outdoor_temp = MagicMock(return_value=96.0)
+    coord.readings.indoor_temp = MagicMock(return_value=76.0)
+    coord.readings.outdoor_temp = MagicMock(return_value=96.0)
     coord.chart.log = MagicMock()
     # Suppress chart helpers — wrapped in contextlib.suppress in coordinator anyway
     coord.chart.hvac_action = MagicMock(return_value="cool")

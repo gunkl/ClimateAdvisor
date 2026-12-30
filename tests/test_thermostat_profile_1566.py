@@ -439,7 +439,7 @@ class TestCoordinatorTick:
         c = _coord({"fan_modes": T6, "fan_mode": "Auto low"})
         c.watch._journal = MagicMock()
         c._automation_enabled = True
-        c._get_indoor_temp = lambda: None
+        c.readings.indoor_temp = lambda: None
         c.config["temp_unit"] = "fahrenheit"
         c.watch.observe_command("climate", "set_fan_mode", {"fan_mode": "Low"}, "x")
         c.watch.observe_command("climate", "set_fan_mode", {"fan_mode": "Auto low"}, "x")

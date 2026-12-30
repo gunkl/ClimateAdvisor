@@ -3,7 +3,7 @@
 
 Before this fix, the only per-tick listener for indoor temperature was on the
 climate entity (``_async_thermostat_changed``). When ``sleep_indoor_temp_entity`` is
-configured, ``_get_indoor_temp()`` swaps to that sensor during the sleep window, but
+configured, ``readings.indoor_temp()`` swaps to that sensor during the sleep window, but
 nothing woke the reactive checks when *that* sensor changed — they only fired on the
 climate entity's own tick cadence, which is a different physical sensor with its own,
 independent update pattern. ``_on_sleep_indoor_temp_changed()``
@@ -53,7 +53,7 @@ def _make_coord(*, sleep_time: str = "22:30", wake_time: str = "06:30") -> Magic
     ae.remote_offset_check = AsyncMock()  # Issue #1194 (a): the sleep listener also drives the outer loop
     coord.automation_engine = ae
 
-    coord._get_indoor_temp = MagicMock(return_value=66.0)
+    coord.readings.indoor_temp = MagicMock(return_value=66.0)
     coord.sensor_health.refresh = MagicMock()  # Issue #1033 funnel, covered in test_indoor_sensor_fallback.py
     coord._last_outdoor_temp = 65.0
     coord._last_predicted_indoor = None
@@ -86,7 +86,7 @@ class TestSleepIndoorTempListener:
     def test_no_op_outside_sleep_window(self):
         """A bedroom-sensor tick during the day must not trigger a re-check —
         the primary (hallway) listener already covers the awake/daytime case,
-        and _get_indoor_temp() wouldn't be reading the bedroom sensor anyway."""
+        and readings.indoor_temp() wouldn't be reading the bedroom sensor anyway."""
         coord = _make_coord()
         _during_day = datetime(2026, 9, 22, 14, 0)  # 2:00 PM — well outside the sleep window
 
@@ -106,7 +106,7 @@ class TestSleepIndoorTempListener:
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=_during_sleep):
             asyncio.run(coord._on_sleep_indoor_temp_changed(MagicMock()))
 
-        assert coord._get_indoor_temp.call_count == 1
+        assert coord.readings.indoor_temp.call_count == 1
         assert coord.automation_engine.nat_vent_temperature_check.call_args[0][0] == 66.0
         assert coord.automation_engine.fan_thermostat_check.call_args[1]["indoor"] == 66.0
         assert coord.automation_engine.comfort_family_temperature_check.call_args[0][0] == 66.0

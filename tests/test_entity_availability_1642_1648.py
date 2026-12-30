@@ -41,9 +41,9 @@ def _entities(platform, *, config=None, data=None):
     coord.config = {"climate_entity": "climate.t", "weather_entity": "weather.home", **(config or {})}
     coord.data = {"indoor_temp": 70.0, "outdoor_temp": 50.0, "forecast_high": 60.0, "forecast_low": 40.0} | (data or {})
     coord.last_update_success = True
-    coord._get_indoor_temp.return_value = 70.0
-    coord._weather_attrs_and_down.return_value = ({}, False)
-    coord._live_dedicated_outdoor_temp.return_value = None
+    coord.readings.indoor_temp.return_value = 70.0
+    coord.readings.weather_attrs_and_down.return_value = ({}, False)
+    coord.readings.live_dedicated_outdoor_temp.return_value = None
     hass = MagicMock()
     entry = MagicMock()
     entry.entry_id = "zone1"
@@ -81,9 +81,9 @@ def test_the_automation_switch_stays_usable_through_a_failed_update():
 
 def test_thermostat_gone_with_no_other_indoor_reading_makes_only_indoor_temperature_unavailable():
     coord, sensors = _entities(sensor_platform)
-    coord._get_indoor_temp.return_value = None  # thermostat missing, no dedicated sensor answering
+    coord.readings.indoor_temp.return_value = None  # thermostat missing, no dedicated sensor answering
     assert set(sensors) - _available(sensors) == {"indoor_temp"}
-    coord._get_indoor_temp.return_value = 69.5  # back
+    coord.readings.indoor_temp.return_value = 69.5  # back
     assert sensors["indoor_temp"].available is True
 
 
@@ -94,9 +94,9 @@ def test_indoor_reading_missing_from_the_cycle_is_unavailable_not_unknown():
 
 def test_weather_service_down_makes_outdoor_and_forecast_unavailable_and_keeps_the_plan():
     coord, sensors = _entities(sensor_platform)
-    coord._weather_attrs_and_down.return_value = ({}, True)
+    coord.readings.weather_attrs_and_down.return_value = ({}, True)
     assert set(sensors) - _available(sensors) == {"outdoor_temp", "forecast_high", "forecast_low"}
-    coord._weather_attrs_and_down.return_value = ({}, False)  # the mirror: service back
+    coord.readings.weather_attrs_and_down.return_value = ({}, False)  # the mirror: service back
     assert _available(sensors) == set(sensors)
 
 
@@ -104,11 +104,11 @@ def test_weather_down_with_a_live_dedicated_outdoor_sensor_keeps_outdoor_tempera
     coord, sensors = _entities(
         sensor_platform, config={"outdoor_temp_source": "sensor", "outdoor_temp_entity": "sensor.out"}
     )
-    coord._weather_attrs_and_down.return_value = ({}, True)
-    coord._live_dedicated_outdoor_temp.return_value = 48.0
+    coord.readings.weather_attrs_and_down.return_value = ({}, True)
+    coord.readings.live_dedicated_outdoor_temp.return_value = 48.0
     assert sensors["outdoor_temp"].available is True
     assert sensors["forecast_high"].available is False
-    coord._live_dedicated_outdoor_temp.return_value = None  # the sensor fails too
+    coord.readings.live_dedicated_outdoor_temp.return_value = None  # the sensor fails too
     assert sensors["outdoor_temp"].available is False
 
 
@@ -131,7 +131,7 @@ def test_source_entities_followed_per_sensor():
 
 def test_a_failing_source_check_shows_the_value_rather_than_breaking_the_state_write():
     coord, sensors = _entities(sensor_platform)
-    coord._get_indoor_temp.side_effect = RuntimeError("boom")
+    coord.readings.indoor_temp.side_effect = RuntimeError("boom")
     assert sensors["indoor_temp"].available is True
 
 
@@ -147,13 +147,13 @@ def test_availability_listener_writes_only_when_availability_flips():
     shown.state = "70.0"
     s._async_source_changed(None)  # still available: no write
     assert s.async_write_ha_state.call_count == 0
-    coord._get_indoor_temp.return_value = None
+    coord.readings.indoor_temp.return_value = None
     s._async_source_changed(None)  # lost: write
     assert s.async_write_ha_state.call_count == 1
     shown.state = "unavailable"
     s._async_source_changed(None)  # still lost: no write
     assert s.async_write_ha_state.call_count == 1
-    coord._get_indoor_temp.return_value = 70.0
+    coord.readings.indoor_temp.return_value = 70.0
     s._async_source_changed(None)  # recovered: write
     assert s.async_write_ha_state.call_count == 2
 

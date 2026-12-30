@@ -253,7 +253,7 @@ def _tracker(monkeypatch, states: dict, *, band=BAND, rooms=(ROOM,), unit="fahre
         },
         automation_enabled=True,
         chart=SimpleNamespace(hvac_action=lambda: hvac),
-        _companion_temp_sensors=lambda: ("sensor.companion",),
+        readings=SimpleNamespace(companion_temp_sensors=lambda: ("sensor.companion",)),
     )
     hass = SimpleNamespace(states=_States(states))
     tracker = RoomDemandTracker(hass, coordinator, list(rooms), lambda: band)
@@ -446,7 +446,7 @@ class TestTracker:
     def test_the_offset_never_runs_the_indoor_resolver(self, monkeypatch):
         tracker = _tracker(monkeypatch, {ROOM["sensor"]: _state(72.0)}, main_f=70.0)
         boom = MagicMock(side_effect=AssertionError("the full resolver has side effects: not on a room event"))
-        tracker.coordinator._get_indoor_temp_with_provenance = boom
+        tracker.coordinator.readings.indoor_reading = boom
         tracker.async_start()
         tracker.refresh(ROOM["id"])
         assert tracker.reading(ROOM["id"]).offset_f == pytest.approx(2.0)

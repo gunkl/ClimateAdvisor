@@ -957,7 +957,7 @@ class TestCoordinatorWiring:
         ae.comfort_family_temperature_check = AsyncMock()
         ae.remote_offset_check = AsyncMock()
         coord.automation_engine = ae
-        coord._get_indoor_temp = MagicMock(return_value=64.0)
+        coord.readings.indoor_temp = MagicMock(return_value=64.0)
         coord.sensor_health.refresh = MagicMock()
         coord._startup_coalesce_active = False  # steady state (#1194 b: the loop is silent while coalescing)
         coord._last_outdoor_temp = 50.0

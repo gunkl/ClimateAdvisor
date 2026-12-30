@@ -641,12 +641,12 @@ class TestReadsDegrade:
             assert co._is_wake_step_recovery(64.0, 66.0, 72.0) is False
             monkeypatch.setattr(ae, "wake_band_step", lambda: ("not", "a", "band"))
             assert co._is_wake_step_recovery(64.0, 66.0, 72.0) is False
-            monkeypatch.setattr(co, "_get_indoor_temp_with_provenance", boom)
+            monkeypatch.setattr(co.readings, "indoor_reading", boom)
             assert "indoor_source_name" not in co.watch._indoor_context()
             monkeypatch.setattr(co.hass.states, "get", lambda _e: None)
-            assert co._thermostat_setpoint_f() is None
+            assert co.readings.live_setpoint() is None
             monkeypatch.setattr(co, "automation_engine", None)
             assert co._remote_loop_view() is None
             assert co._is_wake_step_recovery(64.0, 66.0, 72.0) is False
-            assert co._thermostat_setpoint_f() is None
+            assert co.readings.live_setpoint() is None
             assert co.watch._indoor_context() == {}

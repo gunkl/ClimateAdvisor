@@ -77,7 +77,6 @@ from .automation import (
     fallback_edges_without_classification,
     hold_after_msg,
     hold_sentence_msg,
-    indoor_resolver_kwargs,
     pre_cool_sleep_window_config,
     pre_cool_waking_date,
     resolve_active_band,
@@ -139,8 +138,6 @@ from .const import (
     ATTR_TREND_MAGNITUDE,
     ATTR_WHF_STATUS,
     BLOWER_OVERRUN_LINK_S,
-    COMPANION_SENSOR_OFF,
-    COMPANION_SENSOR_REFRESH_SECONDS,
     CONF_AI_ENABLED,
     CONF_AWAY_DELAY_MINUTES,
     CONF_AWAY_STRATEGY_MAIN,
@@ -154,17 +151,13 @@ from .const import (
     CONF_HEAT_POWER_KW,
     CONF_HOME_TOGGLE,
     CONF_HOME_TOGGLE_INVERT,
-    CONF_INDOOR_HUMIDITY_ENTITY,
     CONF_LINKED_HOUSE_HEATING,
     CONF_MANUAL_GRACE_PERIOD,
     CONF_NAT_VENT_HYSTERESIS_F,
     CONF_OUTDOOR_AIR_BLOCK_ENTITY,
-    CONF_OUTDOOR_HUMIDITY_ENTITY,
     CONF_SENSOR_DEBOUNCE,
     CONF_SENSOR_POLARITY_INVERTED,
     CONF_SLEEP_HEAT,
-    CONF_SLEEP_INDOOR_HUMIDITY_ENTITY,
-    CONF_THERMOSTAT_COMPANION_SENSOR,
     CONF_THRESHOLD_COOL,
     CONF_THRESHOLD_HOT,
     CONF_THRESHOLD_MILD,
@@ -181,7 +174,6 @@ from .const import (
     DEFAULT_SENSOR_DEBOUNCE_SECONDS,
     DEFAULT_SETBACK_COOL,
     DEFAULT_SETBACK_HEAT,
-    DEFAULT_THERMOSTAT_COMPANION_SENSOR,
     DEFAULT_THRESHOLD_COOL,
     DEFAULT_THRESHOLD_HOT,
     DEFAULT_THRESHOLD_MILD,
@@ -197,13 +189,9 @@ from .const import (
     FAN_MODE_DISABLED,
     FAN_MODE_HVAC,
     FAN_MODE_WHOLE_HOUSE,
-    HUMIDITY_INDOOR_FRESHNESS_MINUTES,
-    HUMIDITY_MEDIAN_WINDOW_MINUTES,
     INVESTIGATION_REPORT_HISTORY_CAP,
     INVESTIGATION_REPORTS_FILE,
     ISSUE_THERMAL_LEARNING_PAUSED,
-    MAX_PLAUSIBLE_OUTDOOR_F,
-    MIN_PLAUSIBLE_OUTDOOR_F,
     NAT_VENT_HYSTERESIS_F,
     OBS_TYPE_HVAC_COOL,
     OBS_TYPE_HVAC_HEAT,
@@ -213,7 +201,6 @@ from .const import (
     OCCUPANCY_TOGGLE_CONFIRM_SECONDS,
     OCCUPANCY_TOGGLE_KEYS,
     OCCUPANCY_VACATION,
-    OUTDOOR_SENSOR_STALE_HOURS,
     PRED_ARCHIVE_HORIZON_HOURS,
     REJECT_CYCLE_SIGNAL_BELOW_RESOLUTION,
     REJECT_CYCLE_TOO_SHORT,
@@ -267,7 +254,6 @@ from .fan_status import (
     is_ca_fan_running,
 )
 from .fireplace_live import FireplaceLive
-from .forecast_source import interpolate_outdoor as _interpolate_hourly_outdoor_temp
 from .forecast_source import parse_hourly as _parse_forecast_entries
 from .heat_sources_live import HeatSourcesLive
 from .history_fits_live import HistoryFitsLive
@@ -276,25 +262,18 @@ from .humidity_facts import (
     HUMID_AIR_WETTER_LATCH,
     SIGNAL_INDOOR,
     SIGNAL_OUTDOOR,
-    DewPoint,
-    DewPointHistory,
     HumidAirVerdict,
-    ReconnectWatch,
     decision_dew_point,
     fmt_dp_log,
     humid_air_ceiling_from_config,
     humid_overcool_enabled,
     overcool_humid_from_facts,
-    paired_glitch,
-    read_dew_point,
     step_humid_latches,
 )
 from .humidity_sources import (
     ROLE_INDOOR_DAY,
     ROLE_INDOOR_SLEEP,
     ROLE_OUTDOOR,
-    indoor_role_for,
-    read_humidity_state,
 )
 from .hvac_action import (
     is_hvac_action_active,
@@ -303,12 +282,7 @@ from .hvac_action import (
     thermostat_reports_running,
 )
 from .indoor_temp import (
-    CompanionSensors,
-    IndoorTempReading,
-    discover_companion_sensors,
-    discover_companion_temp_sensors,
     main_sensor_remote,
-    resolve_indoor_temp_with_provenance,
 )
 from .learning import (
     SHUTDOWN_KIND_HA_STOP,
@@ -340,6 +314,7 @@ from .operation_timeline import (
 )
 from .override_confirm_split import ca_expected_mode
 from .peak_arrival import PeakArrival
+from .readings_live import ReadingsLive
 from .recalibration_live import RecalibrationLive
 from .record_text import split_msg_fields
 from .remote_offset import RemoteLoopComfortView, loop_tolerates_deviation
@@ -382,7 +357,6 @@ from .status_text import CodedText, code_of, msg_of, wire_of
 from .storage_paths import resolve_entry_scoped_path, split_shared_list_file
 from .sunlight_forecast_live import SunlightForecastLive
 from .swing import (
-    pick_setpoint,
     within_band_step_recovery,
     within_thermostat_hysteresis,
 )
@@ -390,16 +364,10 @@ from .swing_live import SwingLive
 from .temperature import (
     display_delta,
     display_temp,
-    ha_system_unit,
-    is_sensor_stale,
     outdoor_direction_ok_for_thermostat,
     read_attribute_temp_f,
-    read_sensor_state_f,
     read_state_temp_f,
-    stale_check_applies,
     to_fahrenheit,
-    unit_key_from_attr,
-    unit_mismatch,
 )
 from .temperature_settings import changes as temperature_setting_changes
 from .temperature_settings import setting_f as temperature_setting_f
@@ -443,14 +411,6 @@ _STRUCTURAL_CYCLE_REASONS = frozenset({REJECT_CYCLE_TOO_SHORT, REJECT_CYCLE_SIGN
 # Issue #1415: the one-time split of the old shared investigation-reports file runs in executor threads; two zones
 # starting at once must not split it twice (each would copy, one would remove it under the other).
 _INVESTIGATION_MIGRATION_LOCK = threading.Lock()
-
-# Issue #1020: (role label, entity config key, source config key or None). A role with a
-# source key is only checked when that source reads the entity's state (sensor/input_number).
-_SENSOR_UNIT_ROLES: Final = (
-    ("outdoor_temp", "outdoor_temp_entity", "outdoor_temp_source"),
-    ("indoor_temp", "indoor_temp_entity", "indoor_temp_source"),
-    ("sleep_indoor_temp", "sleep_indoor_temp_entity", None),
-)
 
 
 def _instance_tag(coordinator: Any) -> str:
@@ -643,6 +603,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     # window, which plans around it. Both plan around the high-cost periods, which the cycle resolves before any part is
     # updated (``tou.resolve``).
     ZONE_PARTS: ClassVar[tuple[str, ...]] = (
+        "readings",
         "sources",
         "source_learning",
         "away_off",
@@ -671,6 +632,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         "status",
         "chart",
     )
+    readings = PartSlot(ReadingsLive)  # Issues #895 / #1032 / #1690: what the sensors and the thermostat read now
     sources = PartSlot(HeatSourcesLive)  # Issues #1546 / #1983: two thermostats, and the backup takeover
     source_learning = PartSlot(SourceLearningLive)  # Issue #1546 (part 2): each source learned on its own
     away_off = PartSlot(AwayOffLive)  # Issue #1985: a thermostat that is off while nobody is home
@@ -922,10 +884,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("AI subsystem disabled — enabled: %s", config.get(CONF_AI_ENABLED, False))
 
         # Startup safety — first update checks HVAC state before applying classification
-        self._climate_unit_checked: bool = False
-        self._ha_unit_checked: bool = False  # Issue #1021
-        self._sensor_unit_checked: set[str] = set()  # Issue #1020
-        self._unit_check_info: dict[str, Any] = {}  # Issues #1020/#1021
 
         # State
         self._current_classification: DayClassification | None = None
@@ -984,9 +942,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._indoor_temp_history: list[tuple[str, float]] = []
         self._thermal_model: dict = {}
         self._last_predicted_indoor: list[dict] = []
-        # Issue #874: retry-style escalation for hourly-forecast-interpolation failures.
-        # Streak resets on success; not persisted, so it naturally resets on coordinator restart.
-        self._hourly_interp_unavailable_streak: int = 0
         self._pred_archive: dict[int, float] = {}
 
         # Observe-only mode: when disabled, automation still runs but skips actions
@@ -1020,25 +975,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._startup_hvac_initialized: bool = False  # Issue #96: prevents repeated late-start init
         self._dropped_change_recheck_cancel: Callable[[], None] | None = None  # Issue #1603: dropped change re-check
         self._dropped_change: dict[str, Any] | None = None  # Issue #1603: what the re-check will judge again
-        # Issue #1230 R1: temperature sensors on the climate entity's own device (chart_log ``indoor_sensors``), cached
-        # with the monotonic time they were resolved; see ``_companion_temp_sensors``.
-        self._companion_temp_sensors_cache: tuple[tuple[str, ...], float] | None = None
-        # Issue #1414: the same cache pattern for any (entity, device class, exclude non-room) lookup (chart humidity).
-        self._companion_sensors_cache: dict[tuple[str, str, bool], tuple[tuple[str, ...], float]] = {}
-        # Issue #1230 R1b: the same candidates + 'finer' latch feed the resolver for control; shared with the engine.
-        self._companion = CompanionSensors()
-        self.automation_engine.indoor_companion = self._companion
+        # Issue #1230 R1b: the thermostat's finer sensors and their 'finer' latch, shared with the engine.
+        self.automation_engine.indoor_companion = self.readings.companion
         # Issue #1676: the thermostat's recalibration after a heating shutdown, shared with the engine the same way.
         self.automation_engine.indoor_recal = self.recalibration.watch
         # Issue #1826: the welcome-home text names the zone when two or more zones exist.
         self.automation_engine.welcome_zone_name = self._welcome_zone_name
-        # Issue #1690 / #1689: the decision dew point's state (all event-loop writes; the readers are pure): the
-        # reconnect memory shared with the outdoor temperature path, the 15-minute samples, and the humid latches.
-        self._reconnect_watch = ReconnectWatch()
-        self._dew_point_history = DewPointHistory(timedelta(minutes=HUMIDITY_MEDIAN_WINDOW_MINUTES))
+        # Issue #1690: the humid latches (all event-loop writes; the readers are pure).
         self._humid_latch_state: dict[str, bool] = {}
         with contextlib.suppress(Exception):
-            self._companion_temp_sensors()  # resolve the candidates now so the first reading already knows them
+            self.readings.companion_temp_sensors()  # resolve the candidates now so the first reading already knows them
         self._last_violation_check: datetime | None = None
         # Solar phase offset (Issue #147)
         self._solar_phase_offset: float = THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT
@@ -1676,7 +1622,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                         decide(
                             self,
                             ae.fan_thermostat_check,
-                            indoor=self._get_indoor_temp(),
+                            indoor=self.readings.indoor_temp(),
                             outdoor=self._last_outdoor_temp,
                             trigger="indoor",
                         )
@@ -1689,7 +1635,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
 
         # Sleep-window indoor sensor (Issue #964): when sleep_indoor_temp_entity is
-        # configured, _get_indoor_temp() swaps to it during the sleep window — but
+        # configured, readings.indoor_temp() swaps to it during the sleep window — but
         # without a listener of its own, nothing wakes the per-tick reactive checks
         # when THAT sensor changes; they'd only fire on the hallway/climate-entity's
         # own tick cadence (via _async_thermostat_changed below), which can plateau
@@ -1724,7 +1670,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Outdoor temp: register a listener on the configured outdoor sensor entity (Issue #327).
         # The thermostat listener does NOT carry outdoor temp, so outdoor sensor changes are invisible
         # until the 30-min cycle without this listener. Issue #1032: the listener now ALWAYS refreshes
-        # the shared outdoor value (Status, engine copy, windows gate) via _refresh_outdoor_temp();
+        # the shared outdoor value (Status, engine copy, windows gate) via readings.refresh_outdoor_temp();
         # only the fan thermostatic re-check stays gated on an active fan / nat-vent session.
         _outdoor_temp_source = self.config.get("outdoor_temp_source", TEMP_SOURCE_WEATHER_SERVICE)
         _outdoor_temp_entity = (
@@ -1739,17 +1685,17 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 # Issue #1689: remember a reading that arrived right after the sensor was unavailable (before the
                 # refresh reads it), so the reconnect value is not taken as the outside temperature.
                 with contextlib.suppress(Exception):
-                    self._reconnect_watch_for().note(
+                    self.readings.reconnect.note(
                         _outdoor_temp_entity, event.data.get("old_state"), event.data.get("new_state")
                     )
-                self._refresh_outdoor_temp(min_delta_f=0.1)
+                self.readings.refresh_outdoor_temp(min_delta_f=0.1)
                 ae = self.automation_engine
                 if ae._fan_active or ae._natural_vent_active:
                     self.hass.async_create_task(
                         decide(
                             self,
                             ae.fan_thermostat_check,
-                            indoor=self._get_indoor_temp(),
+                            indoor=self.readings.indoor_temp(),
                             outdoor=self._last_outdoor_temp,
                             trigger="outdoor",
                         )
@@ -1891,7 +1837,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     @callback
     def _async_thermal_sample_tick(self, now: datetime) -> None:
         """Sample active thermal observations on the 5-min tick."""
-        self._refresh_outdoor_temp()
+        self.readings.refresh_outdoor_temp()
         # Issue #1230 R3a: an engine event marked the timeline stale (override, grace, pause): re-evaluate now.
         self.timeline.tick()
         self._push_windows_recommendation()  # Issue #1749: a live reading moved since the cycle (writes only on change)
@@ -1909,7 +1855,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # and the climate-attribute / sleep-sensor listeners don't fire for a dedicated sensor).
         # Separate from the #1033 funnel above, which must never call into the engine.
         try:
-            _indoor_now = self._get_indoor_temp()
+            _indoor_now = self.readings.indoor_temp()
             if _indoor_now is not None:
                 self.automation_engine.note_indoor_available(_indoor_now)
         except Exception:
@@ -1960,37 +1906,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _log("Thermostat profile tick failed; thermal sampling continues", exc_info=True)
             self._thermostat_profile_tick_failed = True
         self.observations.sample()
-
-    def _refresh_outdoor_temp(self, min_delta_f: float = 0.0) -> None:
-        """Refresh the shared outdoor value between 30-min cycles (Issues #511, #1032).
-
-        Called by the 5-min tick (all sources) and by the dedicated-sensor state listener
-        (``min_delta_f=0.1`` so a chatty sensor does not fan out entity updates for sub-0.1°F
-        changes). Weather-service installs refresh the interpolated estimate (#511). Sensor /
-        input_number installs re-read the sensor — this is also the only periodic check that can
-        notice a stale/frozen sensor, since a frozen sensor emits no state changes (#1032). Before
-        #1032 sensor installs were skipped here on the false premise that their listener already
-        kept them live; that listener only acted while the fan / nat-vent was active.
-        """
-        source = self.config.get("outdoor_temp_source", TEMP_SOURCE_WEATHER_SERVICE)
-        weather_entity = self.config.get("weather_entity")
-        weather_state = self.hass.states.get(weather_entity) if weather_entity else None
-        # Issue #1337: with the weather service down, a weather fallback would be the 65°F placeholder (an unavailable
-        # entity has no temperature). The sensor or the kept forecast is used instead, else the last value stays.
-        weather_down = weather_state is None or is_unavailable_state(weather_state.state)
-        if source in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER):
-            weather_attrs = weather_state.attributes if weather_state else {}
-        elif weather_state:
-            weather_attrs = weather_state.attributes
-        else:
-            weather_attrs = {}
-        value = self._get_outdoor_temp(weather_attrs, weather_down=weather_down)
-        if value is None:
-            return
-        previous = getattr(self, "_last_outdoor_temp", None)
-        if min_delta_f > 0 and previous is not None and abs(value - previous) < min_delta_f:
-            return
-        self._apply_outdoor_temp(value, record_history=False)
 
     @property
     def zone_label(self) -> str | None:
@@ -2174,8 +2089,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 if not isinstance(getattr(self, "_thermostat_profiles", None), ThermostatProfileStore):
                     self._thermostat_profiles = ThermostatProfileStore()
                 self._thermostat_profiles.load(state["thermostat_profiles"])
-        with _restored_part("companion fan"):
-            self._restore_companion_proven(state.get("companion_proven"))  # Issue #1775
         with _restored_part("room comfort"):
             self._restore_room_comfort(state.get("room_comfort"))  # Issue #1587: carries its own day; today's only
         with _restored_part("record of yesterday"):
@@ -2561,7 +2474,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 if isinstance(getattr(self, "_thermostat_profiles", None), ThermostatProfileStore)
                 else None
             ),
-            "companion_proven": self._companion_proven_to_dict(),  # Issue #1775
             # Issue #1587: today's comfort minutes per room. Additive; older versions ignore it.
             "room_comfort": self._room_comfort_to_state(),
             # Issue #890: additive; older versions ignore it, a state file without it reads as "nothing waiting".
@@ -2585,33 +2497,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # dark survives a restart. Kept across the date boundary (restored before the same-day check).
             "sensor_last_real_reading": dict(self._sensor_last_readings()),
         }
-
-    def _companion_proven_to_dict(self) -> dict[str, str]:
-        """The proven finer companions as ``{companion entity: thermostat entity it was proven against}`` (#1775).
-
-        A companion the device discovery no longer lists (removed or disabled) is dropped, also when the discovery
-        found nothing at all, but only once a discovery has really run (``companion.discovered``: not an empty answer
-        while HA is still starting), so a start-up race cannot erase the latch.
-        """
-        companion = getattr(self, "_companion", None)
-        climate = (getattr(self, "config", None) or {}).get("climate_entity")  # getattr: bare-object test coordinators
-        if companion is None or not isinstance(climate, str):
-            return {}
-        known = set(companion.entities)
-        proven = list(companion.proven)  # a copy: this runs in the executor thread's save path too
-        return {e: climate for e in sorted(proven) if not companion.discovered or e in known}
-
-    def _restore_companion_proven(self, raw: Any) -> None:
-        """Restore the proven set from the state file before the first resolution (#1775); a missing key is empty."""
-        companion = getattr(self, "_companion", None)
-        climate = (getattr(self, "config", None) or {}).get("climate_entity")
-        if companion is None or not isinstance(raw, dict):
-            return
-        # No candidate filter here: discovery may not be ready yet; a removed companion is pruned on the next save.
-        restored = {e for e, against in raw.items() if isinstance(e, str) and against == climate}
-        if restored:
-            companion.proven |= restored
-            _LOGGER.info("Restored %d proven finer companion sensor(s) from the state file", len(restored))
 
     def _room_comfort_to_state(self) -> dict[str, Any]:
         """Today's comfort minutes per room for the state file (Issue #1587).
@@ -3049,7 +2934,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self.automation_engine.apply_classification,
             self._current_classification,
             predicted_indoor=self.control_predicted_indoor(),
-            indoor_temp=self._get_indoor_temp(),
+            indoor_temp=self.readings.indoor_temp(),
             tou_bank_owns_setpoint=self.tou.bank_owns_setpoint(),
             nat_vent_cutoff=self.window_advice.cutoff,
             nat_vent_cutoff_already_reached=self.window_advice.cutoff_already_reached,
@@ -3652,7 +3537,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         out: dict[str, Any] = {}
         for signal in (SIGNAL_INDOOR, SIGNAL_OUTDOOR):
             try:
-                dp = self._dew_point_fact(signal, at)
+                dp = self.readings.dew_point_fact(signal, at)
             except Exception:  # noqa: BLE001 - a display never fails on a humidity read
                 dp = None
             known = dp is not None and dp.known
@@ -3748,7 +3633,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         guards that path already has); then a full refresh, the same call ``climate_advisor.force_reclassify`` makes.
         """
         engine = getattr(self, "automation_engine", None)
-        indoor = self._get_indoor_temp()
+        indoor = self.readings.indoor_temp()
         if engine is not None and indoor is not None:
             await decide(
                 self,
@@ -3930,8 +3815,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """
         c = self._current_classification
         self.history_fits.first_cycle()
-        self._check_climate_unit()
-        self._check_unit_sources()
+        self.readings.check_climate_unit()
+        self.readings.check_unit_sources()
         if c is not None:
             self._ensure_today_record(c)
         # getattr: several tests build the coordinator via object.__new__ (bypassing __init__).
@@ -3944,9 +3829,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             await self.tou.async_apply_bank()
         self._check_stuck_grace()
         self._check_orphaned_grace()
-        indoor = self._get_indoor_temp()
+        indoor = self.readings.indoor_temp()
         self._track_indoor_comfort(indoor)
-        outdoor = self._outage_outdoor_temp()
+        outdoor = self.readings.outage_outdoor_temp()
         if c is not None and outdoor is not None:
             if self._should_run_regular_cycle_window_cooling_check():
                 # The gate above requires a record (``bool(self._today_record)``).
@@ -3973,7 +3858,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         ``apply_classification()`` call that otherwise always follows immediately after.
         """
         open_sensors = [s for s in self._resolved_sensors if self._is_sensor_open(s)]
-        indoor = self._get_indoor_temp()
+        indoor = self.readings.indoor_temp()
         outdoor = self._last_outdoor_temp
         c = self._current_classification
 
@@ -4025,7 +3910,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 current_mode,
                 c.hvac_mode,
             )
-            indoor_temp = self._get_indoor_temp()
+            indoor_temp = self.readings.indoor_temp()
             _LOGGER.debug("[coalesce-diag] before apply_classification() [coalesce path]")
             await decide(
                 self,
@@ -4293,7 +4178,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         thermostat_fan_only_runtime_today = self.get_thermostat_fan_only_runtime_today()
 
         self._sample_thermal_observations()
-        indoor_temp, sleep_sensor_active, outdoor_temp = self._read_temperatures(forecast)
+        indoor_temp, sleep_sensor_active, outdoor_temp = self.readings.read_temperatures(forecast)
 
         # Schedule overnight pre-cool if a warming trend is active (idempotent — runs once per day)
         self._maybe_schedule_pre_cool()
@@ -4371,9 +4256,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self.chart.add_day_type_row(forecast.current_indoor_temp, forecast.current_outdoor_temp)
 
         # Issue #968/#1018: validate the thermostat's reported unit (latched, once checkable).
-        self._check_climate_unit()
+        self.readings.check_climate_unit()
         # Issues #1020/#1021: validate HA system unit and temperature sensor units (latched).
-        self._check_unit_sources()
+        self.readings.check_unit_sources()
 
         self.history_fits.first_cycle()
 
@@ -4443,7 +4328,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # is not an observation and must not feed the observed high/low or the weather-bias learning.
         self._apply_outdoor_temp(
             forecast.current_outdoor_temp,
-            record_history=forecast.from_kept_forecast is not True or self._outage_outdoor_reading()[1] == "sensor",
+            record_history=forecast.from_kept_forecast is not True
+            or self.readings.outage_outdoor_reading()[1] == "sensor",
         )
         # Issue #602: ensure today's DailyRecord exists on this already-resilient,
         # every-30-min classification path — not only the once-daily briefing_time
@@ -4493,7 +4379,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     self.weather.hourly,
                     self.config,
                     dt_util.now(),
-                    current_indoor_temp=self._get_indoor_temp(),
+                    current_indoor_temp=self.readings.indoor_temp(),
                     thermal_model=self._thermal_model if self.automation_engine else {},
                     occupancy_mode=self._occupancy_mode,
                     classification=self._current_classification,
@@ -4545,7 +4431,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self.automation_engine.apply_classification,
                 self._current_classification,
                 predicted_indoor=self.control_predicted_indoor(),
-                indoor_temp=self._get_indoor_temp(),
+                indoor_temp=self.readings.indoor_temp(),
                 tou_bank_owns_setpoint=self.tou.bank_owns_setpoint(),
                 nat_vent_cutoff=self.window_advice.cutoff,
                 nat_vent_cutoff_already_reached=self.window_advice.cutoff_already_reached,
@@ -4789,26 +4675,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self.observations.pending_count,
             )
 
-    def _read_temperatures(self, forecast: ForecastSnapshot | None) -> tuple[float | None, bool, float | None]:
-        """Indoor, whether that is the sleep sensor's reading, and outdoor (sensor entities and AI context)."""
-        # --- Temperatures for coordinator.data (sensor entities + AI context) ---
-        # Issue #895: single resolver call yields both the comfort-facing value and
-        # whether the sleep sensor is currently in use — never re-derive the latter
-        # separately (see indoor_temp.py's IndoorTempReading docstring).
-        _indoor_reading = self._get_indoor_temp_with_provenance()
-        self.sensor_health.refresh()  # Issue #1033
-        indoor_temp = _indoor_reading.value
-        sleep_sensor_active = (
-            _indoor_reading.source_entity is not None
-            and _indoor_reading.source_entity == self.config.get("sleep_indoor_temp_entity")
-            and _indoor_reading.recal_entity is None  # Issue #1676: the recalibration fallback is not the sleep window
-        )
-        # Issue #1329: with the weather service down there is no forecast, but a dedicated outdoor sensor still has
-        # a live reading. Show it rather than "unknown". Issue #1337: a weather-service install shows the kept
-        # forecast's value for now, the same interpolation it uses when the service is up; unknown once that runs out.
-        outdoor_temp = forecast.current_outdoor_temp if forecast else self._outage_outdoor_temp()
-        return indoor_temp, sleep_sensor_active, outdoor_temp
-
     def _build_cycle_data(
         self,
         c: DayClassification | None,
@@ -4922,181 +4788,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if isinstance(self.source_learning, SourceLearningLive):
             await self.source_learning.async_cycle()
 
-    def _weather_attrs_and_down(self) -> tuple[dict, bool]:
-        """The weather entity's attributes, and whether it is missing or unavailable (Issue #1337)."""
-        weather_entity = self.config.get("weather_entity")
-        state = self.hass.states.get(weather_entity) if weather_entity else None
-        if state is None:
-            return {}, True
-        return state.attributes, is_unavailable_state(state.state)
-
-    def _outage_outdoor_temp(self) -> float | None:
-        """Outdoor °F while the weather service is down, or None (Issues #1329, #1337)."""
-        return self._outage_outdoor_reading()[0]
-
-    def _outage_outdoor_reading(self) -> tuple[float | None, str | None]:
-        """Outdoor °F while the weather service is down and where it came from (Issues #1329, #1337).
-
-        A dedicated sensor / input_number's live reading first (``"sensor"``). Otherwise, as when the service is up,
-        the value interpolated from the hourly forecast, here the kept one (``"kept_forecast"``). ``(None, None)``
-        once neither exists. Never ``_get_weather_outdoor_temp()``'s 65°F placeholder.
-        """
-        if self.config.get("outdoor_temp_source") in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER):
-            sensor_value = self._live_dedicated_outdoor_temp()
-            if sensor_value is not None:
-                return sensor_value, "sensor"
-        value, _method = _interpolate_hourly_outdoor_temp(self.weather.hourly, dt_util.now())
-        return (value, "kept_forecast") if value is not None else (None, None)
-
-    def _live_dedicated_outdoor_temp(self) -> float | None:
-        """The configured dedicated outdoor sensor's live reading in °F, or None (Issue #1329).
-
-        Only for the sensor / input_number sources, and only a successful read: this never falls back to the
-        weather service (it is the weather-outage path) and never to ``_get_weather_outdoor_temp()``'s placeholder.
-        """
-        if self.config.get("outdoor_temp_source") not in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER):
-            return None
-        value, reason = self._read_outdoor_sensor()
-        return value if reason is None else None
-
-    def _read_outdoor_sensor(self) -> tuple[float | None, str | None]:
-        """Read the configured dedicated outdoor sensor as °F (Issue #1032).
-
-        Returns ``(value_f, None)`` or ``(None, reason)`` with ``reason`` one of
-        ``not_configured``, ``entity_missing``, ``unavailable``, ``non_numeric``,
-        ``non_finite``, ``implausible``, ``stale``. Pure read — the caller owns the fallback.
-        """
-        source = self.config.get("outdoor_temp_source", TEMP_SOURCE_WEATHER_SERVICE)
-        entity_id = self.config.get("outdoor_temp_entity")
-        if not entity_id:
-            return None, "not_configured"
-        unit = self.config.get("temp_unit", "fahrenheit")
-        state = self.hass.states.get(entity_id)
-        value_f, reason = read_sensor_state_f(state, unit)
-        if reason is not None:
-            return None, reason
-        # read_sensor_state_f returns a value exactly when it returns no reason.
-        value_f = cast(float, value_f)
-        if not MIN_PLAUSIBLE_OUTDOOR_F <= value_f <= MAX_PLAUSIBLE_OUTDOOR_F:
-            return None, "implausible"
-        if self._outdoor_reading_glitched(entity_id, state, value_f):
-            return None, "implausible"  # Issue #1689: the sensor's reconnect value (0 % / 32 F, or first after down)
-        # Stale check: `sensor` only (an input_number helper legitimately stays unchanged for days).
-        # last_reported updates on every report even when the value is unchanged; older HA lacks it.
-        # Fails open (treated as fresh) when no real datetime is available (stubs, old HA).
-        if stale_check_applies(entity_id, source) and is_sensor_stale(
-            state, OUTDOOR_SENSOR_STALE_HOURS, dt_util.utcnow()
-        ):
-            return None, "stale"
-        return value_f, None
-
-    def _reconnect_watch_for(self) -> ReconnectWatch:
-        """This zone's reconnect memory (created on first use for coordinators built without ``__init__``)."""
-        watch = self.__dict__.get("_reconnect_watch")
-        if not isinstance(watch, ReconnectWatch):
-            watch = ReconnectWatch()
-            self._reconnect_watch = watch
-        return watch
-
-    def _outdoor_reading_glitched(self, entity_id: str, state: Any, value_f: float) -> bool:
-        """True for the outdoor sensor's reconnect glitch (Issue #1689; the shared ``paired_glitch`` rule).
-
-        Occupant view: after an outage the outdoor sensor can report 0 % / 32.0 F for a few seconds; Climate Advisor
-        keeps using the weather service for that moment instead of deciding on a false freezing night. The humidity
-        paired with the reading is the humidity sensor on the SAME device (cache-only lookup, so this stays a pure
-        read); without one only the "first reading after unavailable" rule applies. Never raises.
-        """
-        try:
-            rh = None
-            for cand in self._cached_companions(entity_id, "humidity", False):
-                rh = read_humidity_state(self.hass, cand)
-                if rh is not None:
-                    break
-            first_after = self._reconnect_watch_for().first_after_unavailable(entity_id, state, dt_util.utcnow())
-            return paired_glitch(value_f, rh, first_after_unavailable=first_after)
-        except Exception:  # noqa: BLE001 - a glitch check never blocks a real reading
-            return False
-
-    def _get_outdoor_temp(self, weather_attrs: dict, *, weather_down: bool = False) -> float | None:
-        """Read outdoor temperature based on configured source type.
-
-        Issue #1337: ``weather_down`` (the weather entity missing or unavailable) never falls back to the weather
-        service, whose only answer would be the 65°F placeholder: a failed or absent sensor uses the kept forecast
-        (``_outage_outdoor_temp()``), and the result is None once that is gone too. Always a float otherwise.
-        """
-        source = self.config.get("outdoor_temp_source", TEMP_SOURCE_WEATHER_SERVICE)
-
-        if source not in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER):
-            if weather_down:
-                return self._outage_outdoor_temp()
-            return self._get_weather_outdoor_temp(weather_attrs)[0]
-
-        sensor_value, reason = self._read_outdoor_sensor()
-        entity_id = self.config.get("outdoor_temp_entity")
-        if reason is None:
-            self.sensor_health.note_outdoor_sensor(None, entity_id, None, sensor_value)
-            return sensor_value
-        if weather_down:
-            kept_value = self._outage_outdoor_temp()
-            self.sensor_health.note_outdoor_sensor(
-                reason, entity_id, "kept_forecast" if kept_value is not None else None, kept_value
-            )
-            return kept_value
-        value_f, weather_source = self._get_weather_outdoor_temp(weather_attrs)
-        self.sensor_health.note_outdoor_sensor(reason, entity_id, weather_source, value_f)
-        return value_f
-
-    def _get_weather_outdoor_temp(self, weather_attrs: dict) -> tuple[float, str]:
-        """Weather-service outdoor temperature and which weather path produced it.
-
-        Returns ``(value_f, source_label)`` with ``source_label`` one of
-        ``weather_interpolation`` / ``weather_attribute`` (Issue #1032: the label is recorded in
-        the sensor-fallback event so the Activity Log says what was actually used).
-        """
-        unit = self.config.get("temp_unit", "fahrenheit")
-
-        # weather_service source or fallback: interpolate between the two nearest
-        # hourly-forecast points instead of trusting the weather integration's live
-        # "temperature" attribute directly — that attribute is itself often just a
-        # coarse point-sample of the same hourly model (e.g. Met.no refreshes ~hourly),
-        # so it can lag or lead true current conditions by up to ~an hour during a
-        # temperature ramp (Issue #511).
-        interpolated, method = _interpolate_hourly_outdoor_temp(self.weather.hourly, dt_util.now())
-        if interpolated is not None:
-            # Hourly forecast entries are already normalised to internal °F at the
-            # source by WeatherLive._fetch_hourly() (Issue #1015) — no conversion here
-            # (converting again would double-convert on Celsius installs).
-            interpolated_f = interpolated
-            if method == "edge-nearest":
-                _LOGGER.debug(
-                    "Outdoor temp: edge-clamped interpolation (%.1f°F) — now is outside the hourly forecast range",
-                    interpolated_f,
-                )
-            self._hourly_interp_unavailable_streak = 0
-            return interpolated_f, "weather_interpolation"
-
-        # Issue #874: retry-style escalation, two independent pieces working together:
-        # 1. This branch (interpolation unusable this cycle — could be transient, e.g. a
-        #    brief hourly-forecast gap) escalates INFO -> WARNING only once the failure
-        #    persists past a short streak, instead of warning on every single occurrence.
-        # 2. The DEBUG call site in WeatherLive._fetch_hourly() (a stronger, more
-        #    definitive signal — the underlying service call itself failed/unsupported)
-        #    fires a one-time ERROR the first time it's confirmed, then stays DEBUG-only.
-        # Defensive default: several existing tests build the coordinator as a bare
-        # MagicMock() or via object.__new__() (bypassing __init__), where an unset
-        # attribute is either missing entirely or auto-vivifies as a truthy MagicMock
-        # (never the real getattr default) — isinstance guards against both.
-        _streak = getattr(self, "_hourly_interp_unavailable_streak", 0)
-        if not isinstance(_streak, int):
-            _streak = 0
-        self._hourly_interp_unavailable_streak = _streak + 1
-        _hourly_interp_log = _LOGGER.info if self._hourly_interp_unavailable_streak <= 3 else _LOGGER.warning
-        _hourly_interp_log(
-            "Hourly forecast interpolation unavailable for outdoor temp — "
-            "falling back to weather nowcast attribute (integration may not support hourly forecasts)"
-        )
-        return to_fahrenheit(float(weather_attrs.get("temperature", 65)), unit), "weather_attribute"
-
     def _learning_indoor_f(self) -> float | None:
         """The always-primary reading thermal learning samples (Issue #895), or None while the thermostat recalibrates.
 
@@ -5105,7 +4796,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """
         if self.learning_exclusion():
             return None
-        return self._get_indoor_temp_with_provenance().primary_value
+        return self.readings.indoor_reading().primary_value
 
     # ------------------------------------------------------------------
     # Issue #1545: the one thermal-learning exclusion resolver
@@ -5428,176 +5119,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             title = None
         return title if isinstance(title, str) and title else self._zone_log_id()
 
-    def _get_indoor_temp(self) -> float | None:
-        """Read indoor temperature based on configured source type.
-
-        Thin wrapper over ``_get_indoor_temp_with_provenance()`` — unaffected callers
-        keep working unchanged.
-        """
-        return self._get_indoor_temp_with_provenance().value
-
     async def _save_learning_state(self) -> None:
         """Persist the learning state off the event loop (for sync callbacks that cannot await)."""
         await self._executor_job(self.learning.save_state)
-
-    def _primary_indoor_entity(self) -> str | None:
-        """Entity id behind the always-primary indoor reading (sensor/input_number, else the climate entity)."""
-        source = self.config.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK)
-        if source in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER):
-            return self.config.get("indoor_temp_entity")
-        # Issue #1230 R1b: the thermostat's finer companion sensor when it is the primary reading right now.
-        return self._get_indoor_temp_with_provenance().companion_entity or self.config.get("climate_entity")
-
-    def _companion_temp_sensors(self) -> tuple[str, ...]:
-        """Temperature sensors on this zone's climate-entity device, cached (Issue #1230 R1 chart_log, R1b control).
-
-        The entity registry is in memory, so a lookup is cheap, but rows are written from event handlers and a
-        thermostat can fire many state changes a minute, so the answer is cached for
-        ``COMPANION_SENSOR_REFRESH_SECONDS`` (monotonic). Setup and reload build a fresh coordinator, so they always
-        resolve anew; the refresh picks up an entity the occupant enables, disables or renames without a reload and
-        without owning a registry-event listener that would need teardown. Event loop only (registry access).
-        """
-        now = _monotonic()
-        cached = getattr(self, "_companion_temp_sensors_cache", None)  # getattr: bare-object test coordinators
-        if cached is not None and now - cached[1] < COMPANION_SENSOR_REFRESH_SECONDS:
-            cached_found: tuple[str, ...] = cached[0]
-            return cached_found
-        found = discover_companion_temp_sensors(self.hass, self.config.get("climate_entity"))
-        self._companion_temp_sensors_cache = (found, now)
-        companion = getattr(self, "_companion", None)
-        if companion is not None:
-            companion.entities = found
-            # An empty answer while HA is still starting may only mean the registry is not ready (Issue #1775).
-            companion.discovered = bool(found) or bool(getattr(self.hass, "is_running", True))
-        return found
-
-    def _companion_sensors(self, entity_id: str, device_class: str, exclude_non_room: bool = True) -> tuple[str, ...]:
-        """Sensors of ``device_class`` on ``entity_id``'s device, cached per key (Issue #1414; the R1 cache pattern).
-
-        Same refresh rule as ``_companion_temp_sensors``: re-read the in-memory entity registry at most every
-        ``COMPANION_SENSOR_REFRESH_SECONDS`` (monotonic) per (entity, device class, exclusion). Event loop only.
-        """
-        key = (entity_id, device_class, bool(exclude_non_room))
-        cache = getattr(self, "_companion_sensors_cache", None)  # getattr: bare-object test coordinators
-        if not isinstance(cache, dict):
-            cache = {}
-            self._companion_sensors_cache = cache
-        now = _monotonic()
-        cached = cache.get(key)
-        if cached is not None and now - cached[1] < COMPANION_SENSOR_REFRESH_SECONDS:
-            cached_found: tuple[str, ...] = cached[0]
-            return cached_found
-        found = discover_companion_sensors(self.hass, entity_id, device_class, exclude_non_room=exclude_non_room)
-        cache[key] = (found, now)
-        return found
-
-    def _humidity_role_inputs(
-        self, role: str, source_entity: str | None = None
-    ) -> tuple[str | None, tuple[str | None, ...], str | None]:
-        """``(chosen, source_entities, fallback_entity)`` the Issue #1414 resolver uses for ``role`` in this zone.
-
-        One definition for the chart rows (``ChartLive.humidity``) and the chart's capabilities block (Issue #1459).
-        ``source_entity`` is the row's comfort reading (``IndoorTempReading.source_entity``), searched for the day room
-        between the climate entity and the dedicated indoor sensor; None leaves it out. Pure config read.
-        """
-        cfg = self.config
-        if role == ROLE_INDOOR_SLEEP:
-            return cfg.get(CONF_SLEEP_INDOOR_HUMIDITY_ENTITY), (cfg.get("sleep_indoor_temp_entity"),), None
-        if role == ROLE_OUTDOOR:
-            outdoor_sensor = (
-                cfg.get("outdoor_temp_entity")
-                if cfg.get("outdoor_temp_source", TEMP_SOURCE_WEATHER_SERVICE) != TEMP_SOURCE_WEATHER_SERVICE
-                else None
-            )
-            return cfg.get(CONF_OUTDOOR_HUMIDITY_ENTITY), (outdoor_sensor,), cfg.get("weather_entity")
-        climate = cfg.get("climate_entity")
-        dedicated = (
-            cfg.get("indoor_temp_entity")
-            if cfg.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK)
-            in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER)
-            else None
-        )
-        return cfg.get(CONF_INDOOR_HUMIDITY_ENTITY), (climate, source_entity, dedicated), climate
-
-    # ------------------------------------------------------------------
-    # Issue #1690 (#1507 H0): the decision dew point. Same resolver and inputs as the chart rows above
-    # (``_humidity_role_inputs``), so the chart line and the decisions always read the same sensor; the chart keeps
-    # the raw value, decisions get ``humidity_facts``' filtered dew point through ``engine_facts``.
-    # ------------------------------------------------------------------
-
-    def _cached_companions(self, entity_id: str, device_class: str, exclude_non_room: bool = True) -> tuple[str, ...]:
-        """Cache-only device lookup (Issue #1690): never reads the entity registry, so it is safe on any thread.
-
-        Warmed on the event loop by ``_companion_sensors`` (chart rows, the 5-minute dew-point sample); a lookup not
-        warmed yet finds nothing, which makes the dew point unknown (today's behaviour) until the next sample.
-        """
-        cache = getattr(self, "_companion_sensors_cache", None)
-        hit = cache.get((entity_id, device_class, bool(exclude_non_room))) if isinstance(cache, dict) else None
-        return tuple(hit[0]) if hit else ()
-
-    def _read_dew_point(self, signal: str, now: datetime) -> DewPoint:
-        """This zone's current dew point for ``signal`` (indoor / outdoor) from one reading. Pure read; never raises.
-
-        Occupant view: the moisture of the room Climate Advisor is reading (the bedroom in the sleep window, falling
-        back to the day room: dew point is house-wide), and of the air outside (outdoor sensor, else the weather
-        service). While the thermostat recalibrates after a heating shutdown (Issue #1676) its own temperature is
-        false, so a dew point paired with it is unknown. Indoor readings go stale after
-        ``HUMIDITY_INDOOR_FRESHNESS_MINUTES``, outdoor ones after ``OUTDOOR_SENSOR_STALE_HOURS``.
-        """
-        try:
-            cfg = self.config
-            unit = cfg.get("temp_unit", "fahrenheit")
-            watch = self._reconnect_watch_for()
-            false_entities = tuple(self.recalibration.false_entities() or ())
-            # The occupant's configured source per entity, for the one stale exemption (input_number helpers).
-            configured_sources = {
-                str(cfg.get(entity_key)): str(cfg.get(source_key))
-                for entity_key, source_key in (
-                    ("indoor_temp_entity", "indoor_temp_source"),
-                    ("outdoor_temp_entity", "outdoor_temp_source"),
-                )
-                if cfg.get(entity_key) and cfg.get(source_key)
-            }
-
-            def _read(role: str, source_entity: str | None, stale_hours: float) -> DewPoint:
-                chosen, sources, fallback = self._humidity_role_inputs(role, source_entity)
-                exclude = role != ROLE_OUTDOOR
-                return read_dew_point(
-                    self.hass,
-                    role,
-                    chosen=chosen,
-                    source_entities=sources,
-                    fallback_entity=fallback,
-                    discover=lambda eid, excl: self._cached_companions(eid, "humidity", excl),
-                    discover_temp=lambda eid: self._cached_companions(eid, "temperature", exclude),
-                    unit=unit,
-                    stale_hours=stale_hours,
-                    now=now,
-                    false_entities=false_entities,
-                    reconnect=watch,
-                    configured_sources=configured_sources,
-                )
-
-            if signal == SIGNAL_OUTDOOR:
-                return _read(ROLE_OUTDOOR, None, OUTDOOR_SENSOR_STALE_HOURS)
-            indoor_hours = HUMIDITY_INDOOR_FRESHNESS_MINUTES / 60.0
-            source = getattr(self._get_indoor_temp_with_provenance(), "source_entity", None)
-            role = indoor_role_for(source, cfg.get("sleep_indoor_temp_entity"))
-            reading = _read(role, source, indoor_hours)
-            if role == ROLE_INDOOR_SLEEP and not reading.known:
-                reading = _read(ROLE_INDOOR_DAY, None, indoor_hours)
-            return reading
-        except Exception:  # noqa: BLE001 - a decision input never raises; unknown = today's behaviour
-            _LOGGER.debug("dew point: could not read %s", signal, exc_info=True)
-            return DewPoint(None, reason="not_configured")
-
-    def _dew_point_fact(self, signal: str, now: datetime) -> DewPoint:
-        """The decision dew point for ``signal``: the 15-minute median of the same source with the current reading,
-        and the humidity source it came from (Issue #1690). Pure read."""
-        history = self.__dict__.get("_dew_point_history")
-        return decision_dew_point(
-            self._read_dew_point(signal, now), history if isinstance(history, DewPointHistory) else None, signal, now
-        )
 
     def _sample_humidity_facts(self, now: datetime) -> None:
         """The 5-minute dew-point sample (Issue #1690): event loop only, the one writer of the dew-point state.
@@ -5609,21 +5133,18 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         restrict latch, Issue #1693 -- plus the H1 ceiling from the options, Issue #1691). Logs at DEBUG only:
         nothing is decided here.
         """
-        watch = self._reconnect_watch_for()
-        history = self.__dict__.get("_dew_point_history")
-        if not isinstance(history, DewPointHistory):
-            history = DewPointHistory(timedelta(minutes=HUMIDITY_MEDIAN_WINDOW_MINUTES))
-            self._dew_point_history = history
+        watch = self.readings.reconnect
+        history = self.readings.dew_point_history
         for role in (ROLE_INDOOR_DAY, ROLE_INDOOR_SLEEP, ROLE_OUTDOOR):
-            chosen, sources, fallback = self._humidity_role_inputs(role)
+            chosen, sources, fallback = self.readings.humidity_role_inputs(role)
             exclude = role != ROLE_OUTDOOR
             watched: list[str] = [e for e in (chosen, fallback) if isinstance(e, str) and e]
             for eid in sources:
                 if isinstance(eid, str) and eid:
                     watched.append(eid)
-                    watched.extend(self._companion_sensors(eid, "humidity", exclude))
+                    watched.extend(self.readings.companion_sensors(eid, "humidity", exclude))
             if isinstance(chosen, str) and chosen:
-                watched.extend(self._companion_sensors(chosen, "temperature", exclude))
+                watched.extend(self.readings.companion_sensors(chosen, "temperature", exclude))
             for eid in dict.fromkeys(watched):
                 watch.observe(eid, self.hass.states.get(eid))
         if getattr(self, "_hvac_session_mode", None) == "cool":
@@ -5633,7 +5154,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._flush_runtime_for_mode("cool")
         dew_points: dict[str, float | None] = {}
         for signal in (SIGNAL_INDOOR, SIGNAL_OUTDOOR):
-            reading = self._read_dew_point(signal, now)
+            reading = self.readings.dew_point_now(signal, now)
             if reading.known and reading.dp_f is not None:
                 history.add(signal, now, reading.dp_f, reading.humidity_source)
             elif reading.reason != "glitch":
@@ -5661,15 +5182,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             note = getattr(engine, "note_humid_spell_over", None)
             if callable(note):
                 note()
-
-    def _companion_for_resolver(self) -> CompanionSensors | None:
-        """The companion holder for the indoor resolver, or None when the occupant set it Off (Issue #1230 R1b)."""
-        if (
-            self.config.get(CONF_THERMOSTAT_COMPANION_SENSOR, DEFAULT_THERMOSTAT_COMPANION_SENSOR)
-            == COMPANION_SENSOR_OFF
-        ):
-            return None
-        return getattr(self, "_companion", None)
 
     # ---- Issue #1914: mechanical ventilation (ERV / HRV) as an input; Climate Advisor never commands it ----
 
@@ -5862,7 +5374,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 return None
             return linked_zones.forecast(
                 now=now,
-                reading_f=main._get_indoor_temp_with_provenance().primary_value,
+                reading_f=main.readings.indoor_reading().primary_value,
                 path=main.control_predicted_indoor(),
                 rows=self.chart.history.raw_entries(),
                 band=main._target_band_schedule,
@@ -5875,32 +5387,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     def _zone_log_id(self) -> str:
         """Zone identifier for log lines: the config entry id, else the climate entity (Issue #1233)."""
         return self.zone_label or self.config.get("climate_entity") or "unknown"
-
-    def _get_indoor_temp_with_provenance(self) -> IndoorTempReading:
-        """Comfort-facing indoor temp + provenance + always-primary value (Issue #895).
-
-        Delegates to the shared ``indoor_temp.resolve_indoor_temp_with_provenance()``
-        helper (Issue #796, Step 10; extended Issue #895) so the coordinator and
-        ``AutomationEngine`` cannot drift out of sync on source resolution or the
-        plausibility guard again. Reads ``self.config``/``self.hass`` fresh on every
-        call — no caching. This is the single call every provenance-needing consumer
-        uses (status field, thermal-learning's always-primary sampling) — never
-        re-derive "was the sleep sensor used" separately from this result.
-        """
-        # Issue #1826: ONE builder of the resolver's arguments, shared with the engine, so the two cannot disagree on
-        # whether the bedroom sensor counts (it does not on away/vacation nights).
-        return resolve_indoor_temp_with_provenance(
-            **indoor_resolver_kwargs(
-                hass=self.hass,
-                config=self.config,
-                climate_entity=self.config["climate_entity"],
-                unit=self.config.get("temp_unit", "fahrenheit"),
-                in_sleep_window=_in_sleep_window(dt_util.now(), self.config),
-                occupancy_mode=self._promise_occupancy(),
-                companion=getattr(self, "_companion", None),
-                recal=self.recalibration.for_resolver(),
-            )
-        )
 
     def performance_debug(self) -> dict[str, Any]:
         """Issue #1730: the self-measurement for the Debug card. English labels; ``{}`` when unavailable."""
@@ -5923,7 +5409,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         climate = self.hass.states.get(entity)
         if climate is None:
             return None
-        return str(climate.state), self._setpoint_of(entity)  # mode and setpoint of one thermostat (the lead)
+        return str(climate.state), self.readings.setpoint_of(entity)  # mode and setpoint of one thermostat (the lead)
 
     def _card_live(self) -> CardLive | None:
         """The live readings the Next Action card applies on top of the plan (None when they cannot be read).
@@ -5932,7 +5418,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         c = self._current_classification
         if c is None:
             return None
-        indoor = self._get_indoor_temp()
+        indoor = self.readings.indoor_temp()
         outdoor = self._last_outdoor_temp
         ae = self.automation_engine
         armed = decide_sync(self, ae._resolved_comfort_band, c) if ae is not None else None
@@ -6187,7 +5673,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     def engine_facts(self, now: datetime) -> EngineFacts:
         """The frozen snapshot of this coordinator's facts for a decision at ``now`` (Issue #1443)."""
         latches = self.__dict__.get("_humid_latch_state")
-        dew_point = getattr(self, "_dew_point_fact", None)  # getattr: test stubs that borrow only this builder
+        # getattr: test stubs that borrow only this builder
+        dew_point = getattr(getattr(self, "readings", None), "dew_point_fact", None)
         indoor = dew_point(SIGNAL_INDOOR, now) if callable(dew_point) else None
         outdoor = dew_point(SIGNAL_OUTDOOR, now) if callable(dew_point) else None
         return build_engine_facts(
@@ -6343,7 +5830,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self.weather.hourly,
                 self.config,
                 dt_util.now(),
-                current_indoor_temp=self._get_indoor_temp(),
+                current_indoor_temp=self.readings.indoor_temp(),
                 thermal_model={},
                 occupancy_mode=self._occupancy_mode,
                 classification=self._current_classification,
@@ -6378,7 +5865,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 pts = prediction_engines.control_path(self, self.config, now)
                 grid = self._control_grid()
                 if pts and grid:
-                    reading = self._get_indoor_temp()
+                    reading = self.readings.indoor_temp()
                     anchor = (now, float(reading)) if reading is not None else None
                     path = prediction_engines.resample_path(pts, grid, anchor)
                 elif not grid:
@@ -6512,92 +5999,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - diagnostics only
             return ""
 
-    def _check_climate_unit(self) -> None:
-        """Error once if the thermostat's reported unit differs from the configured unit.
-
-        Compares an exposed ``temperature_unit`` attribute with the configured unit
-        (Issues #968/#1018). CA writes setpoints via from_fahrenheit(config temp_unit)
-        and HA converts climate temperatures to its own system unit, so a mismatch is a
-        prompt to investigate, not proof the readings are wrong (the attribute may be
-        the device's native unit). Error-only, no auto-conversion. HA core climate entities normally do not
-        expose ``temperature_unit`` — an absent attribute is the normal case and is
-        silent. Latched only once the entity exists and is available, so a
-        not-yet-ready entity at startup is re-checked on later cycles.
-        """
-        if getattr(self, "_climate_unit_checked", False):
-            return
-        climate_id = self.config.get("climate_entity", "")
-        state = self.hass.states.get(climate_id) if climate_id else None
-        if state is None or is_unavailable_state(state.state):
-            return
-        self._climate_unit_checked = True
-        raw = state.attributes.get("temperature_unit")
-        if raw is None:
-            return
-        configured = self.config.get("temp_unit", "fahrenheit")
-        if unit_key_from_attr(raw) != configured:
-            _LOGGER.error(
-                "Climate entity %s reports temperature_unit=%s but Climate Advisor is "
-                "configured for %s — setpoints written by CA will be wrong until "
-                "this is resolved",
-                climate_id,
-                raw,
-                configured,
-            )
-
-    def _check_unit_sources(self) -> None:
-        """Warn once per source when a unit disagrees with the configured ``temp_unit``.
-
-        Issue #1021: Home Assistant's system unit (``hass.config.units.temperature_unit``)
-        vs the configured unit. Issue #1020: the ``unit_of_measurement`` of the configured
-        outdoor/indoor/sleep-indoor sensor entities. Log-only (plus debug-state fields),
-        no auto-conversion, no I/O. A source is latched only once it can actually be
-        checked, so a not-yet-ready entity is re-checked on later cycles. Entity ids are
-        never logged — only the role label.
-        """
-        info = self.__dict__.setdefault("_unit_check_info", {})
-        configured = self.config.get("temp_unit", "fahrenheit")
-
-        if not getattr(self, "_ha_unit_checked", False):
-            ha_unit = ha_system_unit(self.hass)
-            if ha_unit is not None:
-                self._ha_unit_checked = True
-                info["ha_system_unit"] = ha_unit
-                info["ha_unit_mismatch"] = ha_unit != configured
-                if ha_unit != configured:
-                    _LOGGER.warning(
-                        "Temperature unit mismatch with Home Assistant: ha_unit=%s configured_unit=%s — "
-                        "thermostat readings and setpoints will be misread until corrected",
-                        ha_unit,
-                        configured,
-                    )
-
-        checked = self.__dict__.setdefault("_sensor_unit_checked", set())
-        for role, entity_key, source_key in _SENSOR_UNIT_ROLES:
-            if role in checked:
-                continue
-            if source_key is not None:
-                default_source = TEMP_SOURCE_WEATHER_SERVICE if role == "outdoor_temp" else TEMP_SOURCE_CLIMATE_FALLBACK
-                if self.config.get(source_key, default_source) not in (TEMP_SOURCE_SENSOR, TEMP_SOURCE_INPUT_NUMBER):
-                    continue
-            entity_id = self.config.get(entity_key)
-            if not entity_id:
-                continue
-            state = self.hass.states.get(entity_id)
-            if state is None or is_unavailable_state(state.state):
-                continue
-            checked.add(role)
-            sensor_unit = unit_mismatch(state.attributes.get("unit_of_measurement"), configured)
-            if sensor_unit is not None:
-                info.setdefault("sensor_unit_mismatches", {})[role] = sensor_unit
-                _LOGGER.warning(
-                    "Temperature sensor unit mismatch: role=%s sensor_unit=%s configured_unit=%s — "
-                    "readings from this sensor will be misread until corrected",
-                    role,
-                    sensor_unit,
-                    configured,
-                )
-
     def _ensure_today_record(self, classification: DayClassification) -> None:
         """Create or roll over today's ``DailyRecord`` if needed (Issue #602).
 
@@ -6729,7 +6130,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     self.weather.hourly,
                     self.config,
                     dt_util.now(),
-                    current_indoor_temp=self._get_indoor_temp(),
+                    current_indoor_temp=self.readings.indoor_temp(),
                     thermal_model=thermal_model,
                     occupancy_mode=self._occupancy_mode,
                     band_schedule=self._target_band_schedule,
@@ -6752,7 +6153,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self.automation_engine.apply_classification,
             classification,
             predicted_indoor=self.control_predicted_indoor(),
-            indoor_temp=self._get_indoor_temp(),
+            indoor_temp=self.readings.indoor_temp(),
             nat_vent_cutoff=self.window_advice.cutoff,
             nat_vent_cutoff_already_reached=self.window_advice.cutoff_already_reached,
         )
@@ -6771,7 +6172,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     async def _async_morning_wakeup(self, now: datetime) -> None:
         """Handle morning wake-up."""
         self._release_held_schedule_times(CONF_WAKE_TIME)  # Issue #890: a bedtime held since today's bedtime
-        _indoor_temp = self._get_indoor_temp()
+        _indoor_temp = self.readings.indoor_temp()
         await decide(self, self.automation_engine.handle_morning_wakeup, indoor_temp=_indoor_temp)
 
     async def _async_bedtime(self, now: datetime) -> None:
@@ -6783,15 +6184,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """Whether someone came home during a high-cost period (Issue #1984; created on first use)."""
         arrivals = self.__dict__.setdefault("_peak_arrival", PeakArrival())
         return arrivals if isinstance(arrivals, PeakArrival) else PeakArrival()
-
-    def _thermostat_target_temp_step(self) -> Any:
-        """The thermostat's advertised ``target_temp_step`` (raw; None when it advertises none or is unreadable)."""
-        try:
-            cs = self.hass.states.get(self._control_climate_entity())
-        except Exception:  # noqa: BLE001 - an unreadable state means "unknown step" (whole degree)
-            return None
-        attrs = getattr(cs, "attributes", None)
-        return attrs.get("target_temp_step") if isinstance(attrs, dict) else None
 
     def current_hold(self, now: datetime | None = None) -> CurrentHold | None:
         """What the house is held to right now: the ONE display resolver every surface reads (Issue #1404).
@@ -7370,7 +6762,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             await self.async_refresh()
             return
         nat_vent_just_closed = not self.automation_engine.natural_vent_active
-        indoor_temp = self._get_indoor_temp()
+        indoor_temp = self.readings.indoor_temp()
         result = await decide(
             self,
             self.automation_engine.handle_pre_cool,
@@ -8167,7 +7559,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     async def _async_run_temp_reactive_checks(self) -> None:
         """Single choke point for indoor-temp-reactive checks (Issue #964).
 
-        Resolves indoor once via self._get_indoor_temp() — the sleep-aware resolver
+        Resolves indoor once via self.readings.indoor_temp() — the sleep-aware resolver
         that swaps to sleep_indoor_temp_entity during the sleep window — and reuses
         that one value for all three per-tick reactive checks (nat-vent cycling, the
         thermostatic fan backstop, and the comfort-family FSM), replacing three
@@ -8181,7 +7573,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         run against whichever source is currently authoritative, so this is shared
         rather than duplicated per listener.
         """
-        indoor = self._get_indoor_temp()
+        indoor = self.readings.indoor_temp()
         # Issue #1983: a held backup thermostat may have to start (the room passed its limit); no-op without holds
         await self.sources.async_hold_check("temperature")
         if indoor is None:
@@ -8218,7 +7610,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         awaits directly (no ``@callback`` needed; that's only required for a
         synchronous listener). Gated on ``sleep_sensor_counts()`` (the sleep window AND somebody home,
         Issue #1826) so a bedroom-sensor tick outside it — when it isn't the authoritative source and
-        ``_get_indoor_temp()`` would resolve to the primary/hallway sensor anyway —
+        ``readings.indoor_temp()`` would resolve to the primary/hallway sensor anyway —
         doesn't trigger a pointless re-check; the hallway listener
         (``_async_thermostat_changed``) already covers that case.
         """
@@ -8491,7 +7883,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # backstop, and comfort-family FSM. All three used to independently decide
         # whether to fire off the same "did current_temperature change" dirty-check,
         # but only fan_thermostat_check() resolved the actual value through the
-        # sleep-aware _get_indoor_temp() (which swaps to sleep_indoor_temp_entity
+        # sleep-aware readings.indoor_temp() (which swaps to sleep_indoor_temp_entity
         # during the sleep window) — nat_vent_temperature_check() and
         # comfort_family_temperature_check() each read the raw climate-entity
         # attribute directly, so on any install with a sleep sensor configured they
@@ -9358,7 +8750,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self.automation_engine.apply_classification,
                 classification,
                 predicted_indoor=self.control_predicted_indoor(),
-                indoor_temp=self._get_indoor_temp(),
+                indoor_temp=self.readings.indoor_temp(),
                 nat_vent_cutoff=self.window_advice.cutoff,
                 nat_vent_cutoff_already_reached=self.window_advice.cutoff_already_reached,
             )
@@ -9509,16 +8901,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self.cycles.start_midrun(session_mode, climate_state)
             await self.observations.start_hvac(session_mode)
 
-    def _read_thermostat_setpoint_f(self, state: Any, mode: str) -> float | None:
-        """The thermostat's setpoint for ``mode`` ("heat"/"cool") in internal °F, or None.
-
-        Single-setpoint ``temperature`` first, else the heat_cool low/high pair (Issue #1048:
-        climate entities expose ``temperature``, not ``target_temperature``).
-        """
-        unit = self.config.get("temp_unit", "fahrenheit")
-        setpoint: float | None = pick_setpoint(lambda attr: read_state_temp_f(state, attr, unit), mode)
-        return setpoint
-
     # ------------------------------------------------------------------
     # Issue #1233 - coast overshoot (peak after heat-off / trough after cool-off)
     # ------------------------------------------------------------------
@@ -9540,7 +8922,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 entry.setdefault("outdoor_f", entry[_src])
                 break
         if getattr(self, "config", None):
-            entry.setdefault("indoor_f", self._get_indoor_temp())
+            entry.setdefault("indoor_f", self.readings.indoor_temp())
             entry.setdefault("outdoor_f", getattr(self, "_last_outdoor_temp", None))
         if event_type == "incident_detected" and entry.get("incident_class") == "grace_churn":
             entry["last_fan_event"] = next(
@@ -9794,17 +9176,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             indoor, comfort_heat, comfort_cool, self._thermostat_hvac_mode(), self._remote_loop_view()
         )
 
-    def _thermostat_setpoint_f(self) -> float | None:
-        """The thermostat's single live setpoint (internal degF), or None when unreadable."""
-        ae = getattr(self, "automation_engine", None)
-        if ae is None:
-            return None
-        state = self.hass.states.get(ae.climate_entity)
-        if state is None:
-            return None
-        value = read_state_temp_f(state, "temperature", self.config.get("temp_unit", "fahrenheit"))
-        return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
-
     def _is_wake_step_recovery(self, indoor: float, comfort_heat: float, comfort_cool: float) -> bool:
         """True while the room is only recovering from the band's step at wake time (Issue #1678).
 
@@ -9833,7 +9204,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             seconds_since_step=since,
             max_s=WAKE_STEP_GRACE_S,
             thermostat_mode=self._thermostat_hvac_mode(),
-            setpoint_f=self._thermostat_setpoint_f(),
+            setpoint_f=self.readings.live_setpoint(),
             swing_heat_f=swing_heat,
             swing_cool_f=swing_cool,
         )
@@ -9892,17 +9263,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if self._last_predicted_indoor:
             return self._last_predicted_indoor[0].get("temp"), "ode-warmup"
         return None, "none"
-
-    def _setpoint_of(self, climate_id: str | None) -> float | None:
-        """``climate_id``'s live single setpoint in F while it is in heat or cool, else None."""
-        unit = self.config.get("temp_unit", "fahrenheit")
-        cs = self.hass.states.get(climate_id) if climate_id else None
-        if cs is None or cs.state not in ("heat", "cool"):
-            return None
-        raw_sp = cs.attributes.get("temperature")
-        if raw_sp is None:
-            return None
-        return to_fahrenheit(float(raw_sp), unit)
 
     @property
     def current_classification(self) -> DayClassification | None:
@@ -10208,11 +9568,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "provider_unit": (self.weather.unit_info or {}).get("provider_unit"),
             "configured_unit": (self.weather.unit_info or {}).get("configured_unit"),
             # Issues #1020/#1021: HA system unit and temperature-sensor unit checks
-            "ha_system_unit": (getattr(self, "_unit_check_info", None) or {}).get("ha_system_unit"),
-            "ha_unit_mismatch": (getattr(self, "_unit_check_info", None) or {}).get("ha_unit_mismatch"),
-            "sensor_unit_mismatches": dict(
-                (getattr(self, "_unit_check_info", None) or {}).get("sensor_unit_mismatches", {})
-            ),
+            "ha_system_unit": self.readings.unit_check_info.get("ha_system_unit"),
+            "ha_unit_mismatch": self.readings.unit_check_info.get("ha_unit_mismatch"),
+            "sensor_unit_mismatches": dict(self.readings.unit_check_info.get("sensor_unit_mismatches", {})),
             "thermal_pipeline": self.observations.pipeline_summary(),
             # Issue #1230 R1: prediction engine v4 (shadow) - model confidence, fit time, span, training MAE.
             "v4_model": self.v4.model_summary(),
@@ -11190,7 +10548,7 @@ def _is_own_setpoint_echo(self: Any, new_state: Any) -> bool:
     if not callable(check):
         return False
     try:
-        return check(self._read_thermostat_setpoint_f(new_state, str(getattr(new_state, "state", "")))) is True
+        return check(self.readings.setpoint_in_state(new_state, str(getattr(new_state, "state", "")))) is True
     except Exception:  # noqa: BLE001 - a chart row must never break the listener
         return False
 

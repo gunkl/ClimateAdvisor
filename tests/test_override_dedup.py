@@ -206,8 +206,8 @@ def _make_thermostat_coordinator_stub(
     coord.observations.start_hvac = AsyncMock()
     coord.observations.end_hvac = AsyncMock()
     coord.observations.abandon = AsyncMock()
-    coord._get_indoor_temp = MagicMock(return_value=72.0)
-    coord._get_outdoor_temp = MagicMock(return_value=65.0)
+    coord.readings.indoor_temp = MagicMock(return_value=72.0)
+    coord.readings.outdoor_temp = MagicMock(return_value=65.0)
     coord.chart.log = MagicMock()
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
 

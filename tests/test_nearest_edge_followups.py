@@ -665,7 +665,7 @@ class TestStickyTouPreconditionWindow:
         engine._current_classification = c
         coord.automation_engine = engine
         coord._current_classification = c
-        coord._get_indoor_temp = MagicMock(return_value=indoor)
+        coord.readings.indoor_temp = MagicMock(return_value=indoor)
         return coord, engine, c, _Clock(_T0)
 
     def _sync(self, coord, clock, res):
@@ -694,7 +694,7 @@ class TestStickyTouPreconditionWindow:
         for phase, reading in steps:
             clock.advance(minutes=5)
             res = _resolution(phase, **res_kw)
-            coord._get_indoor_temp = MagicMock(return_value=reading)
+            coord.readings.indoor_temp = MagicMock(return_value=reading)
             self._sync(coord, clock, res)
             self._engine_cycle(engine, clock, c, res, reading, away)
 

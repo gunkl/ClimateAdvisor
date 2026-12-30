@@ -199,7 +199,7 @@ class TestHeadlessCoordinator:
 
         coord, fake_hass, scheduler = self._zone(weather_dp_f=68.0)
         coord._startup_coalesce_active = False
-        cache = coord.__dict__.setdefault("_companion_sensors_cache", {})
+        cache = coord.readings._companion_sensors_cache
         with scheduler.installed(), caplog.at_level(logging.INFO):
             fake_hass.states.async_report_humidity(RH_ONLY, 60.0)
             coord._sample_humidity_facts(scheduler.now())

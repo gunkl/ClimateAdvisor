@@ -415,7 +415,7 @@ def capture_next_action(coordinator: Any, engine: Any, scenario: dict) -> dict[s
     windows_open = coordinator._any_sensor_open()
     text = coordinator.status.next_action(
         coordinator._current_classification,
-        indoor_temp=coordinator._get_indoor_temp(),
+        indoor_temp=coordinator.readings.indoor_temp(),
         outdoor_temp=float(updates[-1]["outdoor_f"]) if updates else None,
         windows_physically_open=windows_open,
         ae=engine,

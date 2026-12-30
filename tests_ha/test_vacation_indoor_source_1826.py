@@ -62,7 +62,7 @@ async def test_the_vacation_band_is_judged_against_the_thermostat_not_the_bedroo
     house = await _vacation_night(make_house)
     co = house.coordinator
     assert co._resolve_active_comfort_band() == (60.0, 82.0)
-    assert co._get_indoor_temp() == pytest.approx(59.0)  # not the bedroom's 57.4
+    assert co.readings.indoor_temp() == pytest.approx(59.0)  # not the bedroom's 57.4
     co._event_log[:] = [e for e in co._event_log if e.get("type") != "incident_detected"]
     co.watch.detect_incidents()
     assert _comfort_incidents(co) == []
@@ -88,7 +88,7 @@ async def test_coming_home_brings_the_bedroom_sensor_back_and_records_who_moved_
     house.hass.states.async_set(_VAC, "off")
     await house.advance(seconds=OCCUPANCY_TOGGLE_CONFIRM_SECONDS * 2)
     assert co._occupancy_mode == "home"
-    assert co._get_indoor_temp() == pytest.approx(57.4)  # asleep and home: the bedroom again
+    assert co.readings.indoor_temp() == pytest.approx(57.4)  # asleep and home: the bedroom again
     (row,) = [r for r in _rows(co, "occupancy_mode_changed") if r["new_occupancy"] == "home"]
     assert (row["old_occupancy"], row["trigger_entity"]) == ("vacation", _VAC)
     assert row["toggle_states"] == {_VAC: "off"}

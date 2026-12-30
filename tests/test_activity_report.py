@@ -315,10 +315,10 @@ class TestHvacPeakCapture:
         }
         coord.observations._pending[OBS_TYPE_HVAC_HEAT] = obs
 
-        coord._get_indoor_temp = MagicMock(return_value=indoor_temp)
+        coord.readings.indoor_temp = MagicMock(return_value=indoor_temp)
         # Issue #895: observations.end_hvac() reads .primary_value off
-        # _get_indoor_temp_with_provenance(), not .value via _get_indoor_temp().
-        coord._get_indoor_temp_with_provenance = MagicMock(
+        # readings.indoor_reading(), not .value via readings.indoor_temp().
+        coord.readings.indoor_reading = MagicMock(
             return_value=IndoorTempReading(indoor_temp, "climate.test", indoor_temp)
         )
 

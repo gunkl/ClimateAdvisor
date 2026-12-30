@@ -511,7 +511,7 @@ def _card(session, *, open_: bool) -> Any:
     c = session.coordinator
     return c.status.next_action(
         c._current_classification,
-        indoor_temp=c._get_indoor_temp(),
+        indoor_temp=c.readings.indoor_temp(),
         outdoor_temp=c._last_outdoor_temp,
         windows_physically_open=open_,
         ae=c.automation_engine,

@@ -153,13 +153,11 @@ def _make_obs_coord(
     coord._last_outdoor_temp = outdoor_temp
     coord.chart.log = None  # no chart_log wired — _run_vent_*_chart_log_fit no-ops cleanly
 
-    coord._get_indoor_temp = MagicMock(return_value=indoor_temp)
+    coord.readings.indoor_temp = MagicMock(return_value=indoor_temp)
     # Issue #895: see the analogous comment in test_thermal_observations.py's
     # _make_obs_coord() — the real observation-pipeline methods bound below read
-    # .primary_value off _get_indoor_temp_with_provenance(), not .value.
-    coord._get_indoor_temp_with_provenance = MagicMock(
-        return_value=IndoorTempReading(indoor_temp, "climate.test", indoor_temp)
-    )
+    # .primary_value off readings.indoor_reading(), not .value.
+    coord.readings.indoor_reading = MagicMock(return_value=IndoorTempReading(indoor_temp, "climate.test", indoor_temp))
     coord._any_sensor_open = MagicMock(return_value=any_sensor_open)
     coord.fan.physically_running = MagicMock(return_value=fan_active if fan_running is None else fan_running)
     coord._async_save_state = AsyncMock()

@@ -155,7 +155,7 @@ class TestBlowerIsNeverARun:
         force-writes HVAC off because of it (it used to be judged only on heating/cooling -> fan)."""
         coord = _make_thermostat_coord()
         coord.fan.running_for_reconcile = MagicMock(return_value=True)
-        coord._get_indoor_temp = MagicMock(return_value=67.0)
+        coord.readings.indoor_temp = MagicMock(return_value=67.0)
         _fire(coord, _t(0), ("heat", "idle"), ("heat", "heating"))
         _fire(coord, _t(8), ("heat", "heating"), ("heat", "idle"))
         _fire(coord, _t(8 + 1 / 60), ("heat", "idle"), ("heat", "fan"))

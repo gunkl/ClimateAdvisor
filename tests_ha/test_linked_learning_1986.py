@@ -40,7 +40,7 @@ async def test_a_linked_room_zone_records_its_main_zone(make_house) -> None:
         rows = await tick()
         assert len(rows) == 1
         assert rows[0]["near_u"] == 0.0
-        assert abs(rows[0]["near_f"] - main._get_indoor_temp_with_provenance().primary_value) < 0.01
+        assert abs(rows[0]["near_f"] - main.readings.indoor_reading().primary_value) < 0.01
         assert await tick() == []  # nothing moved
 
         state = hass.states.get(main_climate)

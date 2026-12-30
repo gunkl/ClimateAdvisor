@@ -1,7 +1,7 @@
 """Coordinator-level tests for outdoor-temp propagation (Issue #511).
 
 Exercises the real ClimateAdvisorCoordinator._apply_outdoor_temp(),
-_refresh_outdoor_temp(), _get_outdoor_temp(), and
+readings.refresh_outdoor_temp(), readings.outdoor_temp(), and
 _async_end_of_day() via the established object.__new__() + types.MethodType()
 partial-instantiation pattern (see test_contact_status.py, test_daily_record_accuracy.py)
 rather than replicating their logic — per project doctrine, mirroring the logic
@@ -59,11 +59,7 @@ def _make_coordinator(outdoor_temp_source: str = TEMP_SOURCE_WEATHER_SERVICE, **
     coord.data = None
     coord.async_update_listeners = MagicMock()
     coord._apply_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._apply_outdoor_temp, coord)
-    coord._get_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_outdoor_temp, coord)
-    coord._get_weather_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_weather_outdoor_temp, coord)
-    coord._read_outdoor_sensor = types.MethodType(ClimateAdvisorCoordinator._read_outdoor_sensor, coord)
     coord.sensor_health = SensorHealthLive(coord)
-    coord._refresh_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._refresh_outdoor_temp, coord)
     coord._emit_event = MagicMock()
     coord._startup_coalesce_active = False
     coord._async_thermal_sample_tick = types.MethodType(ClimateAdvisorCoordinator._async_thermal_sample_tick, coord)
@@ -141,7 +137,7 @@ class TestRefreshWeatherServiceOutdoorTemp:
         weather_state.attributes = {"temperature": 71.0}
         coord.hass.states.get = MagicMock(return_value=weather_state)
         coord.weather.hourly = []  # forces fallback to the live attribute
-        coord._refresh_outdoor_temp()
+        coord.readings.refresh_outdoor_temp()
         assert coord._last_outdoor_temp == 71.0
         coord.automation_engine.update_outdoor_temp.assert_called_once_with(71.0)
 
@@ -150,21 +146,21 @@ class TestRefreshWeatherServiceOutdoorTemp:
         """Issue #1032: sensor installs used to be skipped here, leaving Status/engine stale up to 30 min."""
         coord = _make_coordinator(outdoor_temp_source=source)
         _install_states(coord, sensor_state="72.5", weather_temp=60.0)
-        coord._refresh_outdoor_temp()
+        coord.readings.refresh_outdoor_temp()
         assert coord._last_outdoor_temp == 72.5
         coord.automation_engine.update_outdoor_temp.assert_called_once_with(72.5)
 
     def test_sensor_source_without_weather_entity_state_still_refreshes(self):
         coord = _make_coordinator(outdoor_temp_source=TEMP_SOURCE_SENSOR)
         _install_states(coord, sensor_state="68.0", weather_temp=None)
-        coord._refresh_outdoor_temp()
+        coord.readings.refresh_outdoor_temp()
         assert coord._last_outdoor_temp == 68.0
 
     def test_min_delta_suppresses_sub_threshold_changes(self):
         coord = _make_coordinator(outdoor_temp_source=TEMP_SOURCE_SENSOR)
         coord._last_outdoor_temp = 72.0
         _install_states(coord, sensor_state="72.05", weather_temp=60.0)
-        coord._refresh_outdoor_temp(min_delta_f=0.1)
+        coord.readings.refresh_outdoor_temp(min_delta_f=0.1)
         coord.automation_engine.update_outdoor_temp.assert_not_called()
         assert coord._last_outdoor_temp == 72.0
 
@@ -172,13 +168,13 @@ class TestRefreshWeatherServiceOutdoorTemp:
         coord = _make_coordinator(outdoor_temp_source=TEMP_SOURCE_SENSOR)
         coord._last_outdoor_temp = 72.0
         _install_states(coord, sensor_state="72.4", weather_temp=60.0)
-        coord._refresh_outdoor_temp(min_delta_f=0.1)
+        coord.readings.refresh_outdoor_temp(min_delta_f=0.1)
         assert coord._last_outdoor_temp == 72.4
 
     def test_missing_weather_entity_state_is_a_silent_no_op(self):
         coord = _make_coordinator(outdoor_temp_source=TEMP_SOURCE_WEATHER_SERVICE)
         coord.hass.states.get = MagicMock(return_value=None)
-        coord._refresh_outdoor_temp()
+        coord.readings.refresh_outdoor_temp()
         assert coord._last_outdoor_temp is None
         coord.automation_engine.update_outdoor_temp.assert_not_called()
 
@@ -196,11 +192,11 @@ class TestRefreshWeatherServiceOutdoorTemp:
                 _fc_entry("2026-05-11T13:00:00+00:00", 70.0),
                 _fc_entry("2026-05-11T14:00:00+00:00", 74.0),
             ]
-            coord._refresh_outdoor_temp()
+            coord.readings.refresh_outdoor_temp()
             first = coord._last_outdoor_temp
 
             mock_now.return_value = datetime(2026, 5, 11, 13, 40, 0, tzinfo=UTC)
-            coord._refresh_outdoor_temp()
+            coord.readings.refresh_outdoor_temp()
             second = coord._last_outdoor_temp
 
         assert first != second
@@ -262,7 +258,7 @@ class TestChartMachineryNonRegressionGuardrail:
             patch.object(mod, "_build_predicted_indoor_future") as mock_ode,
             patch.object(mod, "_compute_target_band_schedule") as mock_band,
         ):
-            coord._refresh_outdoor_temp()
+            coord.readings.refresh_outdoor_temp()
             mock_ode.assert_not_called()
             mock_band.assert_not_called()
 

@@ -94,6 +94,10 @@ class ZoneHost:
     def occupancy_mode(self) -> str:
         return self._c._occupancy_mode
 
+    def known_occupancy(self) -> str | None:
+        """The occupancy mode Climate Advisor acts on now, None while it is not known."""
+        return self._c._promise_occupancy()
+
     @property
     def classification(self) -> DayClassification | None:
         return self._c._current_classification
@@ -115,14 +119,14 @@ class ZoneHost:
     @property
     def thermostat_device_sensors(self) -> tuple[str, ...]:
         """The temperature sensors on the thermostat's own device, as last looked up."""
-        return tuple(getattr(getattr(self._c, "_companion", None), "entities", ()))
+        return self._c.readings.companion.entities
 
     def indoor_temp(self) -> float | None:
-        return self._c._get_indoor_temp()
+        return self._c.readings.indoor_temp()
 
     def thermostat_step(self) -> Any:
         """The thermostat's temperature step (its own unit), None when it tells none."""
-        return self._c._thermostat_target_temp_step()
+        return self._c.readings.thermostat_step()
 
     def hvac_minutes_today(self) -> float:
         """How long heating or cooling ran today, the run under way included."""
@@ -136,11 +140,11 @@ class ZoneHost:
 
     def indoor_reading(self) -> IndoorTempReading:
         """The room temperature with the sensor it comes from and why."""
-        return self._c._get_indoor_temp_with_provenance()
+        return self._c.readings.indoor_reading()
 
     def main_sensor_f(self) -> float | None:
         """The main sensor's own reading, never the bedroom sensor's."""
-        return self._c._get_indoor_temp_with_provenance().primary_value
+        return self._c.readings.indoor_reading().primary_value
 
     @property
     def weather(self) -> WeatherLive:
@@ -156,15 +160,16 @@ class ZoneHost:
 
     def primary_indoor_entity(self) -> str | None:
         """The entity behind the zone's main room reading (never the bedroom sensor)."""
-        return self._c._primary_indoor_entity()
+        return self._c.readings.primary_indoor_entity()
 
     def companion_temp_sensors(self) -> tuple[str, ...]:
         """The thermostat's own finer sensors that may stand in for its reading; none with that option off."""
-        return () if self._c._companion_for_resolver() is None else self._c._companion_temp_sensors()
+        readings = self._c.readings
+        return () if readings.companion_in_use() is None else readings.companion_temp_sensors()
 
     def thermostat_setpoint(self, state: Any, mode: str) -> float | None:
         """The setpoint for ``mode`` in a thermostat state, in F."""
-        return self._c._read_thermostat_setpoint_f(state, mode)
+        return self._c.readings.setpoint_in_state(state, mode)
 
     def any_sensor_open(self) -> bool:
         """Whether a monitored door or window is open now."""
@@ -391,8 +396,8 @@ class ZoneHost:
     def learning_outdoor_f(self) -> float | None:
         """The outdoor temperature to learn from: with the weather service down the sensor or the kept forecast, never
         a placeholder (Issue #1337)."""
-        weather_attrs, weather_down = self._c._weather_attrs_and_down()
-        return self._c._get_outdoor_temp(weather_attrs, weather_down=weather_down)
+        weather_attrs, weather_down = self._c.readings.weather_attrs_and_down()
+        return self._c.readings.outdoor_temp(weather_attrs, weather_down=weather_down)
 
     def fan_running(self) -> bool:
         """Whether the fan really runs, not whether a session holds it."""

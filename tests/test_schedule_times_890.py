@@ -443,7 +443,7 @@ def test_the_bedtime_and_wake_up_handlers_release_what_they_hold():
     coord = _coordinator(now=_at(8))
     coord.apply_schedule_time(CONF_WAKE_TIME, time(11, 0))
     coord._release_held_schedule_times = MagicMock()
-    coord._get_indoor_temp = MagicMock(return_value=70.0)
+    coord.readings.indoor_temp = MagicMock(return_value=70.0)
     with patch(f"{_COORD}.decide", new=AsyncMock()):
         asyncio.run(coord._async_bedtime(_at(22, 30)))
         asyncio.run(coord._async_morning_wakeup(_at(6, 30)))

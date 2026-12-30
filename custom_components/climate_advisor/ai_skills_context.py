@@ -5628,7 +5628,7 @@ async def build_state_cross_validation_context(hass: Any, coordinator: Any, **kw
     ``COMFORT_DEVIATION_FLOOR_F`` (0.5 F) tolerance, so a cold room with the thermostat Off is flagged.
 
     Issue #1826: the SAME rule means the same inputs. The reading is the room's as Climate Advisor resolves it
-    (``coordinator._get_indoor_temp()``: the bedroom sensor at night with someone home, the thermostat on an away or
+    (``coordinator.readings.indoor_temp()``: the bedroom sensor at night with someone home, the thermostat on an away or
     vacation night), the band is the one in force now (``_resolve_active_comfort_band()``: setback, sleep or comfort)
     and the verdict is the coordinator's own gate (``_is_tolerated_comfort_deviation``), so it cannot drift from the
     incident scan. A coordinator without those readers (headless, tests) keeps the thermostat attribute and the options'
@@ -5682,7 +5682,7 @@ async def build_state_cross_validation_context(hass: Any, coordinator: Any, **kw
         # Issue #1826: judge what the incident scan judges -- the room's reading as Climate Advisor resolves it (not
         # always the thermostat's attribute) against the band in force now (setback, sleep or comfort), not the static
         # daytime edges. A coordinator without those readers (headless, tests) keeps the thermostat and the options.
-        _judged_f = _call_real_number(coordinator, "_get_indoor_temp")
+        _judged_f = _call_real_number(getattr(coordinator, "readings", None), "indoor_temp")
         if _judged_f is not None:
             current_temp_f = _judged_f
         _active_band = _call_real_band(coordinator, "_resolve_active_comfort_band")

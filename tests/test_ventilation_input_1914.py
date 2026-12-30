@@ -137,7 +137,7 @@ class TestChartColumns:
         coord.chart._row_hold = lambda: {}
         coord.chart._windows_planned = lambda: {}
         coord.chart.humidity = lambda **_kw: {}
-        coord._get_indoor_temp_with_provenance = lambda: IndoorTempReading(70.0, None, 70.0)
+        coord.readings.indoor_reading = lambda: IndoorTempReading(70.0, None, 70.0)
         return coord
 
     def test_row_context_carries_the_columns_only_when_configured(self):
@@ -330,8 +330,8 @@ def _live_coord(states: dict[str, str], cfg: dict | None = None, *, indoor=72.0,
     coord.observations._pending = {}
     coord._last_outdoor_temp = outdoor
     coord.chart.log = None
-    coord._get_indoor_temp_with_provenance = MagicMock(return_value=IndoorTempReading(indoor, "climate.test", indoor))
-    coord._get_indoor_temp = MagicMock(return_value=indoor)
+    coord.readings.indoor_reading = MagicMock(return_value=IndoorTempReading(indoor, "climate.test", indoor))
+    coord.readings.indoor_temp = MagicMock(return_value=indoor)
     coord._any_sensor_open = MagicMock(return_value=False)
     coord.fan.physically_running = MagicMock(return_value=False)
     coord._async_save_state = AsyncMock()

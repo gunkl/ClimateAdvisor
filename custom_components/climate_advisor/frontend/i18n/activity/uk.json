@@ -610,6 +610,8 @@
   "activity.blower_trial_ended": "Тест вентилятора завершено",
   "activity.blower_balance_started": "Вентилятор працює сам, щоб вирівняти кімнати",
   "activity.blower_balance_ended": "Вирівнювання вентилятором завершено",
+  "activity.blower_run_released": "Вентилятор змінили поза Climate Advisor: Climate Advisor його не чіпає",
+  "activity.blower_off_unconfirmed": "Вентилятор термостата досі показано ввімкненим, хоча Climate Advisor його вимкнув: перевірте його налаштування",
   "activity.heat_source_hold_held": "{other} лишається вимкненим, поки {source} не відповідає",
   "activity.heat_source_hold_released": "{other} перебрав роботу від {source}, який не відповідає{why, select, low { (кімната {room}, нижче {limit})} high { (кімната {room}, вище {limit})} other {}}",
   "activity.heat_source_hold_back": "{source} знову відповідає і повернувся до своєї роботи",

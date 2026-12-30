@@ -610,6 +610,8 @@
   "activity.blower_trial_ended": "Ventilatortest beëindigd",
   "activity.blower_balance_started": "Ventilator draait alleen om de kamers gelijk te trekken",
   "activity.blower_balance_ended": "Gelijktrekken met de ventilator beëindigd",
+  "activity.blower_run_released": "De ventilator is buiten Climate Advisor om veranderd: Climate Advisor laat hem met rust",
+  "activity.blower_off_unconfirmed": "De ventilator van de thermostaat staat nog op aan nadat Climate Advisor hem uitzette: controleer de ventilatorinstelling",
   "activity.heat_source_hold_held": "{other} blijft uit zolang {source} niet reageert",
   "activity.heat_source_hold_released": "{other} heeft het overgenomen van {source}, die niet reageert{why, select, low { (kamer {room}, onder {limit})} high { (kamer {room}, boven {limit})} other {}}",
   "activity.heat_source_hold_back": "{source} reageert weer en heeft zijn taak terug",

@@ -3,6 +3,12 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.22] — 2026-12-30
+
+### Fixed
+- **#2145: The thermostat's blower no longer stays on after a short run Climate Advisor started.** Climate Advisor runs the blower to even out the rooms, as a short test, or to spread a fireplace's warmth. If the thermostat was slow to report the fan, Climate Advisor thought you had changed it and never turned it off. Now it sets the fan back to Auto unless you took it over, checks that this worked, and tries again up to 3 times. If you turn the fan on within a few minutes of such a run ending, it may be set back to Auto once.
+- **#2145: The Rooms page says when the blower tests run, to match your settings.** It always said "while you are away", even with tests at home turned on. It also names the settings that change it.
+
 ## [1.1.21] — 2026-12-29
 
 ### Internal

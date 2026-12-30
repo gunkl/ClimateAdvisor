@@ -204,7 +204,7 @@ def test_a_balancing_run_starts_evens_the_rooms_and_stops(co, clock, caplog):
     assert co.events[-1] == ("blower_balance_ended", {"context": CTX, "why": "the rooms evened out"})
     assert co.automation_engine.flags == [True, False]
     assert co.automation_engine.runs == [(run.started, clock.now[0])], "its minutes count toward Fan Minimum Runtime"
-    assert live.store.off_pending is None
+    assert live.store.off_pending == TSTAT, "owed until the off has settled"
     assert live.would_help().on is False
     assert "Blower balancing run ended: the rooms evened out" in caplog.text
     # the run is measured as a balancing run against the quiet half hour before it
@@ -280,7 +280,7 @@ def test_the_person_changing_the_blower_releases_the_run(co, clock, caplog):
     caplog.set_level("INFO", logger=bbl.__name__)
     live = _home_live(co)
     _step(live, co)
-    clock.advance(1)
+    clock.advance(5)
     co.hass.states.data[TSTAT].attributes["fan_mode"] = "auto"
     _step(live, co, "thermostat")
     assert live.balancing is None
@@ -299,7 +299,9 @@ def test_a_refused_off_is_owed_like_a_tests(co, clock):
     _step(live, co)
     assert live.balancing is None and live.store.off_pending == TSTAT
     co.automation_engine.accept = True
-    co.fire = False
+    _step(live, co)
+    assert co.automation_engine.commands[-1] == (TSTAT, False) and live.store.off_pending == TSTAT
+    clock.advance(5)
     _step(live, co)
     assert live.store.off_pending is None
 

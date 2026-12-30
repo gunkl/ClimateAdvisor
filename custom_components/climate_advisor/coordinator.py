@@ -31,7 +31,6 @@ from homeassistant.const import EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import (
     async_call_later,
     async_track_point_in_time,
@@ -201,7 +200,6 @@ from .const import (
     HUMIDITY_MEDIAN_WINDOW_MINUTES,
     INVESTIGATION_REPORT_HISTORY_CAP,
     INVESTIGATION_REPORTS_FILE,
-    ISSUE_THERMAL_LEARNING_PAUSED,
     MAX_PLAUSIBLE_OUTDOOR_F,
     MIN_PLAUSIBLE_OUTDOOR_F,
     NAT_VENT_HYSTERESIS_F,
@@ -244,7 +242,6 @@ from .const import (
     is_availability_recovery,
     is_unavailable_state,
 )
-from .cycle_recorder import CUT_LEARNING_EXCLUDED
 from .cycle_recording_live import CycleRecordingLive
 from .early_start_live import EarlyStartLive
 from .emitter_live import EmitterLive
@@ -317,16 +314,8 @@ from .learning import (
     LearningEngine,
     estimate_daily_cost,
 )
-from .learning_exclusion import (
-    PAUSE_REMINDER_AFTER_S,
-    PAUSE_TAIL_S,
-    REASON_RECAL,
-    THERMAL_TAIL_ANNOUNCE_WINDOW_S,
-    ThermalLearningPause,
-    blocks_fits,
-)
 from .learning_exclusion import STATE_KEY as THERMAL_LEARNING_STATE_KEY
-from .learning_exclusion import resolve as resolve_learning_exclusion
+from .learning_pause_live import LearningPauseLive
 from .linked_group import normalize_house, normalize_order
 from .linked_group_live import LinkedGroupRunner
 from .linked_zones import LINKED_CHOICE_KEYS
@@ -654,6 +643,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         "v4",
         "emitter",
         "recalibration",
+        "learning_pause",
         "sensor_health",
         "history_fits",
         "observations",
@@ -682,6 +672,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     v4 = PartSlot(V4Live)  # Issue #1230: the Standard model: its files, nightly fit and forecasts
     emitter = PartSlot(EmitterLive)  # Issues #1775 / #1956: radiators and underfloor heating
     recalibration = PartSlot(RecalibrationLive)  # Issue #1676: the thermostat reads falsely high after a shutdown
+    learning_pause = PartSlot(LearningPauseLive)  # Issue #1545: may Climate Advisor learn now, and the switch for it
     sensor_health = PartSlot(SensorHealthLive)  # Issues #805 / #1033: failures, source changes, missing entities
     history_fits = PartSlot(HistoryFitsLive)  # Issues #137 / #147 / #587: learning from the chart's history
     observations = PartSlot(ObservationsLive)  # Issues #114 / #121 / #587: learning from what happens now
@@ -698,10 +689,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     whf_safety = PartSlot(WhfSafetyLive)  # Issue #1144: the whole-house fan never in a sealed house or beside the AC
     status = PartSlot(StatusLive)  # Issues #321 / #527: Status, "For you" and the next step, in words
     chart = PartSlot(ChartLive)  # the Status chart: its history rows and what the dashboard draws
-
-    # Issue #1545: a class-level default so a coordinator built without ``__init__`` (test stubs) reads "switch on,
-    # nothing paused". ``__init__`` always assigns the instance's own pause state; nothing mutates this one.
-    _thermal_learning: ThermalLearningPause = ThermalLearningPause()
 
     # Issue #912: session_mode -> (on_since attr name, DailyRecord field name).
     # Centralizes the "which mode -> which timer/field" decision so it is made once,
@@ -991,9 +978,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Observe-only mode: when disabled, automation still runs but skips actions
         self._automation_enabled: bool = True
-        # Issue #1545: the "Thermal learning" switch (default on) and its after-heat tail; persisted like the flag above
-        self._thermal_learning = ThermalLearningPause()
-        self._thermal_learning_reminded = False  # the 7-day Repairs reminder is raised (in memory; re-derived at start)
 
         # HVAC runtime tracking
         self._hvac_on_since: datetime | None = None
@@ -1918,7 +1902,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self.chart.tick_neighbour()  # Issue #1986 (never raises)
         self.cycles.tick()  # Issue #1512: coast windows that elapsed, outdoor, flags
         self.source_learning.observe(dt_util.now())  # Issue #1546 (part 2): which source runs (never raises)
-        self._tick_thermal_learning(dt_util.now())  # Issue #1545: end of the after-heat tail, the 7-day reminder
+        self.learning_pause.tick(dt_util.now())  # Issue #1545: end of the after-heat tail, the 7-day reminder
         self.recalibration.tick(dt_util.now())  # Issue #1880: delete the recalibration notice after a quiet week
         try:  # Issue #1880: the install-wide "Ambiguous zone selection" notice, deleted after a quiet week
             from .zone_registry import (
@@ -2234,15 +2218,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1545: the Thermal learning switch and its after-heat tail are the occupant's own setting, restored
         # regardless of date like the flag above (an overnight outage must not turn learning back on early).
         with _restored_part("thermal learning pause"):
-            self._thermal_learning = ThermalLearningPause.from_state(state.get(THERMAL_LEARNING_STATE_KEY))
-        if self._thermal_learning.enabled:
-            self._clear_thermal_learning_reminder()  # a notice left by an earlier run is stale
-        else:
-            _LOGGER.info(
-                "Thermal learning pause restored (switch off since %s) from state saved %s",
-                self._thermal_learning.off_since,
-                state.get("last_saved"),
-            )
+            self.learning_pause.restore_switch(state.get(THERMAL_LEARNING_STATE_KEY))
+        self.learning_pause.announce_restored(state.get("last_saved"))
 
         # Issue #1545: the fireplace session (the lockout, its learning tail, the blower and the notices) is restored
         # regardless of date (a fire burning across midnight, or an outage, must not drop the lockout or re-notify);
@@ -2547,7 +2524,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "today_record": record_dict,
             "briefing_state": self.briefing.to_state(),
             "automation_enabled": self._automation_enabled,
-            THERMAL_LEARNING_STATE_KEY: self._thermal_learning.to_state(),  # Issue #1545 (additive key)
+            THERMAL_LEARNING_STATE_KEY: self.learning_pause.to_state(),  # Issue #1545 (additive key)
             BLOWER_BALANCE_STATE_KEY: self._blower_balance_state_for_save(),  # Issue #1587 step 4 (additive key)
             "occupancy_mode": self._occupancy_mode,
             "occupancy_away_since": (self._occupancy_away_since.isoformat() if self._occupancy_away_since else None),
@@ -4890,7 +4867,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "coast_adjusted": el.coast_adjusted_attr(el.coast_view_of(self)),  # Issue #1956: None unless acting
             "sleep_indoor_sensor_active": sleep_sensor_active,
             "thermostat_recalibration": self.recalibration.status(),
-            "thermal_learning": self.thermal_learning_status(),  # Issue #1545
+            "thermal_learning": self.learning_pause.status(),  # Issue #1545
             ATTR_OUTDOOR_TEMP: outdoor_temp,
             ATTR_FORECAST_HIGH: c.today_high if c else None,
             ATTR_FORECAST_LOW: c.today_low if c else None,
@@ -5097,164 +5074,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         )
         return to_fahrenheit(float(weather_attrs.get("temperature", 65)), unit), "weather_attribute"
 
-    def _learning_indoor_f(self) -> float | None:
-        """The always-primary reading thermal learning samples (Issue #895), or None while the thermostat recalibrates.
-
-        Issue #1676: every learning input (v3 observations, swing and coast, the cycle recorder) reads through here, so
-        the false reading is treated like a missing one: the sample is skipped, never fitted.
-        """
-        if self.learning_exclusion():
-            return None
-        return self._get_indoor_temp_with_provenance().primary_value
-
-    # ------------------------------------------------------------------
-    # Issue #1545: the one thermal-learning exclusion resolver
-    # ------------------------------------------------------------------
-
-    def learning_exclusion(self, now: datetime | None = None) -> frozenset[str]:
-        """The reasons thermal learning is excluded now (empty = it may learn): ``paused`` (the Thermal learning switch
-        is off, or was turned back on less than ``PAUSE_TAIL_S`` ago), ``learning_off`` (the Enable Learning option is
-        off) and ``recal`` (the thermostat recalibrates, Issue #1676). EVERY learning path asks here: the v3
-        observations, swing and coast samples, the cycle recorder, the chart rows' ``learn_excl`` mask, and (through
-        ``_learning_fits_blocked``) every model refit. Never raises."""
-        try:
-            return resolve_learning_exclusion(
-                getattr(self, "_thermal_learning", None),
-                now or dt_util.now(),
-                learning_enabled=bool(self.config.get("learning_enabled", True)),
-                recal_active=self.recalibration.active,
-                second_source_running=self.source_learning.second_running(),
-                fireplace=self.fireplace.masks_learning(now or dt_util.now()),
-            )
-        except Exception:  # noqa: BLE001 - a resolver failure must never break a listener; learning reads as allowed
-            _LOGGER.debug("learning exclusion resolver failed", exc_info=True)
-            return frozenset()
-
-    def _learning_fits_blocked(self) -> bool:
-        """True while a reason stops the model REFITS (``paused`` or ``learning_off``; not the short ``recal``)."""
-        return blocks_fits(self.learning_exclusion())
-
-    @property
-    def thermal_learning_enabled(self) -> bool:
-        """The Thermal learning switch (True = learning on; the after-heat tail may still hold it excluded)."""
-        return bool(self._thermal_learning.enabled)
-
-    def thermal_learning_status(self, now: datetime | None = None) -> dict[str, Any]:
-        """The Status / diagnostics / AI view of the learning state (one source: the resolver)."""
-        now = now or dt_util.now()
-        pause = self._thermal_learning
-        reasons = sorted(self.learning_exclusion(now))
-        return {
-            "switch_on": bool(pause.enabled),
-            "excluded": bool(reasons),
-            "reasons": reasons,
-            "paused_since": pause.off_since.isoformat() if pause.off_since else None,
-            "tail_until": pause.tail_until.isoformat() if pause.in_tail(now) and pause.tail_until else None,
-        }
-
-    async def async_set_thermal_learning(self, enabled: bool) -> None:
-        """The Thermal learning switch (switch entity and dashboard). Off: learning stops at once (open learning windows
-        are dropped, the pause start is announced); on: learning resumes after the ``PAUSE_TAIL_S`` after-heat tail.
-        Saved at once. Never raises."""
-        now = dt_util.now()
-        changed = self._thermal_learning.turn_on(now) if enabled else self._thermal_learning.turn_off(now)
-        if not changed:
-            return
-        _LOGGER.info(
-            "Thermal learning %s (zone=%s)%s",
-            "switched on" if enabled else "paused",
-            self._zone_log_id(),
-            f"; the after-heat tail holds it excluded until {self._thermal_learning.tail_until}" if enabled else "",
-        )
-        if enabled:
-            self._clear_thermal_learning_reminder()
-            self._emit_event(
-                "thermal_learning_resumed",
-                {
-                    "zone": self._indoor_zone_title(),
-                    "tail_s": PAUSE_TAIL_S,
-                    "tail_until": self._thermal_learning.tail_until.isoformat()
-                    if self._thermal_learning.tail_until
-                    else None,
-                },
-            )
-        else:
-            self._learning_close_windows("thermal learning paused")
-            # a marked row at the moment of the pause (no event label), so a pause starting between two 30-minute polls
-            # does not leave the steps up to the next poll looking like clean learning data
-            self.chart.add_occupancy_row(None)
-            self._emit_event(
-                "thermal_learning_paused",
-                {"zone": self._indoor_zone_title(), "since": now.isoformat()},
-            )
-        self._spawn(self._async_save_state())
-
-    def _tick_thermal_learning(self, now: datetime) -> None:
-        """5-minute tick: announce the end of the after-heat tail once, raise the 7-day Repairs reminder while the
-        switch has been off longer than ``PAUSE_REMINDER_AFTER_S`` (cleared when it is switched on). Never raises."""
-        try:
-            pause = self._thermal_learning
-            if pause.tail_ended(now):
-                tail_end = pause.tail_until
-                pause.clear_tail()
-                _LOGGER.info("Thermal learning pause ended: zone=%s (after-heat tail over)", self._zone_log_id())
-                # Announced only when it is news: not when the tail ran out while Home Assistant was down (the Activity
-                # row would carry the wrong time), and not while another reason (learning turned off) still excludes.
-                late = tail_end is not None and seconds_since(tail_end, now=now) > THERMAL_TAIL_ANNOUNCE_WINDOW_S
-                if not late and not (self.learning_exclusion(now) - {REASON_RECAL}):
-                    self._emit_event(
-                        "thermal_learning_pause_ended",
-                        {"zone": self._indoor_zone_title()},
-                    )
-                self._spawn(self._async_save_state())
-                self.async_update_listeners()  # the switch's attributes (excluded / tail_until) changed
-            if pause.off_longer_than(now, PAUSE_REMINDER_AFTER_S):
-                self._raise_thermal_learning_reminder(pause.off_since or now)
-            elif pause.enabled:
-                self._clear_thermal_learning_reminder()  # idempotent: also removes a stale notice from an earlier run
-            elif self._thermal_learning_reminded:
-                self._clear_thermal_learning_reminder()
-        except Exception:  # noqa: BLE001 - a notice must never break the tick
-            _LOGGER.debug("thermal learning tick failed", exc_info=True)
-
-    def _thermal_learning_issue_id(self) -> str:
-        return f"{ISSUE_THERMAL_LEARNING_PAUSED}_{getattr(self, '_entry_id', None) or 'default'}"
-
-    def _raise_thermal_learning_reminder(self, since: datetime) -> None:
-        """The zone's Repairs reminder that Thermal learning has been off for over a week (Issue #1545). One issue per
-        zone, ignorable (never fixable: the switch is the fix), persistent; created once per pause."""
-        if self._thermal_learning_reminded:
-            return
-        self._thermal_learning_reminded = True
-        try:
-            local = dt_util.as_local(since)
-            ir.async_create_issue(
-                self.hass,
-                DOMAIN,
-                self._thermal_learning_issue_id(),
-                is_fixable=False,
-                is_persistent=True,
-                severity=ir.IssueSeverity.WARNING,
-                translation_key=ISSUE_THERMAL_LEARNING_PAUSED,
-                translation_placeholders={
-                    "zone": self._indoor_zone_title(),
-                    "date": i18n.render(
-                        i18n.Msg("common.date_time", date=i18n.Date(local), time=i18n.Time(local)),
-                        i18n.hass_language(self.hass),
-                    ),
-                },
-            )
-        except Exception:  # noqa: BLE001 - a notice must never break the tick
-            _LOGGER.debug("Thermal learning Repairs reminder failed", exc_info=True)
-
-    def _clear_thermal_learning_reminder(self) -> None:
-        """Remove the Repairs reminder (the switch is on again, or the zone is going away). Never raises."""
-        self._thermal_learning_reminded = False
-        try:
-            ir.async_delete_issue(self.hass, DOMAIN, self._thermal_learning_issue_id())
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("Thermal learning Repairs reminder removal failed", exc_info=True)
-
     def _blower_balance_live(self) -> BlowerBalanceLive:
         """The zone's blower balancing learning (Issue #1587 step 4), built on first use (bare test coordinators)."""
         live = getattr(self, "_blower_balance", None)
@@ -5396,16 +5215,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             await self.sources.async_reroute("when away changed")
         self.chart.add_occupancy_row(None)  # the chart's band starts or ends here
         self.status.refresh_after_occupancy()
-
-    def _learning_close_windows(self, why: str) -> None:
-        """Drop the learning windows open when learning becomes excluded, so nothing learned before the change is
-        completed with data from after it (Issue #1545; the #1676 recalibration does the same): open coast windows
-        and swing candidates are discarded unrecorded, open v3 observations are abandoned, and the cycle recorder sees
-        a ``gap``. An open cycle keeps its clean part before the change."""
-        dropped = self.swing.drop_open()
-        self.observations.drop_all()
-        self.cycles.gap(CUT_LEARNING_EXCLUDED)
-        _LOGGER.info("Thermal learning windows closed (%s): coast_windows_dropped=%s", why, dropped or "none")
 
     def _indoor_friendly_name(self, entity_id: str | None) -> str:
         """HA ``friendly_name`` of an entity for log/Activity text, falling back to its id."""
@@ -10108,7 +9917,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         return {
             "automation_enabled": self._automation_enabled,
-            "thermal_learning": self.thermal_learning_status(),  # Issue #1545 (diagnostics download, Debug tab)
+            "thermal_learning": self.learning_pause.status(),  # Issue #1545 (diagnostics download, Debug tab)
             "heat_source_learning": self.source_learning.status(),  # Issue #1546 (part 2); None: one thermostat
             "source_outage": self.sources.outage_debug(),  # Issue #1983; None: one thermostat
             "promise_summary": self.watch.summary(),

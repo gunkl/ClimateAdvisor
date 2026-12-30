@@ -39,6 +39,7 @@ from custom_components.climate_advisor.history_fits_live import HistoryFitsLive 
 from custom_components.climate_advisor.predictor_v4 import _row_learn_excluded, samples_from_chart_log  # noqa: E402
 
 COORD = "custom_components.climate_advisor.coordinator"
+PAUSE = "custom_components.climate_advisor.learning_pause_live"
 FITS = "custom_components.climate_advisor.history_fits_live"
 T0 = _dt.datetime(2026, 12, 6, 12, 0, tzinfo=_dt.UTC)
 
@@ -172,8 +173,8 @@ class Env:
         coord.hass = MagicMock()
         coord.config = {"learning_enabled": learning, "temp_unit": "fahrenheit", "climate_entity": "climate.t"}
         coord._entry_id = "01ABC"
-        coord._thermal_learning = lx.ThermalLearningPause()
-        coord._thermal_learning_reminded = False
+        coord.learning_pause._pause = lx.ThermalLearningPause()
+        coord.learning_pause._reminded = False
         coord.recalibration.watch.active = recal
         coord.swing._coasts = {"heat": {"off_dt": T0}}
         coord.swing._cycles = {"heat": {"ts": T0.isoformat()}}
@@ -191,12 +192,12 @@ class Env:
         self.ir = MagicMock()
         self.coord = coord
         if paused:
-            coord._thermal_learning.turn_off(now)
+            coord.learning_pause._pause.turn_off(now)
 
     def patches(self):
         return (
             patch(f"{COORD}.dt_util.now", side_effect=lambda: self.now),
-            patch(f"{COORD}.ir", self.ir),
+            patch(f"{PAUSE}.ir", self.ir),
         )
 
     def run(self, coro):
@@ -209,11 +210,11 @@ class Env:
 
 def test_resolver_on_the_coordinator_asks_one_place():
     with patch(f"{COORD}.dt_util.now", return_value=T0):
-        assert Env().coord.learning_exclusion() == frozenset()
-        assert Env(paused=True).coord.learning_exclusion() == {"paused"}
-        assert Env(learning=False).coord.learning_exclusion() == {"learning_off"}
-        assert Env(recal=True).coord.learning_exclusion() == {"recal"}
-        assert Env(paused=True, learning=False, recal=True).coord.learning_exclusion() == {
+        assert Env().coord.learning_pause.exclusion() == frozenset()
+        assert Env(paused=True).coord.learning_pause.exclusion() == {"paused"}
+        assert Env(learning=False).coord.learning_pause.exclusion() == {"learning_off"}
+        assert Env(recal=True).coord.learning_pause.exclusion() == {"recal"}
+        assert Env(paused=True, learning=False, recal=True).coord.learning_pause.exclusion() == {
             "paused",
             "learning_off",
             "recal",
@@ -221,19 +222,19 @@ def test_resolver_on_the_coordinator_asks_one_place():
         assert Env().coord.chart.learn_excl() is None
         assert Env(paused=True, recal=True).coord.chart.learn_excl() == ["paused", "recal"]
         # only paused and learning_off stop the refits; a recalibration only withholds its own readings
-        assert Env(recal=True).coord._learning_fits_blocked() is False
-        assert Env(paused=True).coord._learning_fits_blocked() is True
-        assert Env(learning=False).coord._learning_fits_blocked() is True
+        assert Env(recal=True).coord.learning_pause.fits_blocked() is False
+        assert Env(paused=True).coord.learning_pause.fits_blocked() is True
+        assert Env(learning=False).coord.learning_pause.fits_blocked() is True
 
 
 def test_resolver_never_raises_and_reads_a_bare_coordinator_as_learning_on():
     coord = object.__new__(ClimateAdvisorCoordinator)
     coord.config = {}
     with patch(f"{COORD}.dt_util.now", return_value=T0):
-        assert coord.learning_exclusion() == frozenset()  # no pause object, no recal state
+        assert coord.learning_pause.exclusion() == frozenset()  # no pause object, no recal state
     coord.config = None  # broken config: the failure is swallowed
     with patch(f"{COORD}.dt_util.now", return_value=T0):
-        assert coord.learning_exclusion() == frozenset()
+        assert coord.learning_pause.exclusion() == frozenset()
 
 
 def test_learning_inputs_read_nothing_while_excluded():
@@ -241,32 +242,32 @@ def test_learning_inputs_read_nothing_while_excluded():
     reading = SimpleNamespace(primary_value=68.0, companion_entity=None)
     env.coord._get_indoor_temp_with_provenance = lambda: reading  # type: ignore[method-assign]
     with patch(f"{COORD}.dt_util.now", return_value=T0):
-        assert env.coord._learning_indoor_f() is None
+        assert env.coord.learning_pause.indoor_f() is None
         assert env.coord.cycles.indoor_f() == 68.0  # the recorder still sees the real reading, flagged excluded
-        env.coord._thermal_learning.turn_on(T0)
-        assert env.coord._learning_indoor_f() is None  # the tail
+        env.coord.learning_pause._pause.turn_on(T0)
+        assert env.coord.learning_pause.indoor_f() is None  # the tail
     with patch(f"{COORD}.dt_util.now", return_value=_at(61)):
-        assert env.coord._learning_indoor_f() == 68.0
+        assert env.coord.learning_pause.indoor_f() == 68.0
     recal = Env(recal=True)
     recal.coord._get_indoor_temp_with_provenance = lambda: reading  # type: ignore[method-assign]
     with patch(f"{COORD}.dt_util.now", return_value=T0):
-        assert recal.coord._learning_indoor_f() is None and recal.coord.cycles.indoor_f() is None
+        assert recal.coord.learning_pause.indoor_f() is None and recal.coord.cycles.indoor_f() is None
 
 
 def test_switch_off_pauses_closes_windows_announces_and_saves():
     env = Env()
     env.coord.chart.add_occupancy_row = MagicMock()  # type: ignore[method-assign]
-    env.run(env.coord.async_set_thermal_learning(False))
-    assert env.coord.thermal_learning_enabled is False
+    env.run(env.coord.learning_pause.async_set(False))
+    assert env.coord.learning_pause.enabled is False
     assert env.kinds() == ["thermal_learning_paused"]
     assert env.coord.swing._coasts == {} and env.coord.swing._cycles == {} and env.coord.observations._pending == {}
     # a distinct cut reason: the recorder must not claim the thermostat went unavailable
     env.coord.cycles.gap.assert_called_once_with("learning_excluded")
     env.coord.chart.add_occupancy_row.assert_called_once_with(None)  # a marked row at the moment of the pause
     env.coord._spawn.assert_called_once_with("save-coro")
-    env.run(env.coord.async_set_thermal_learning(False))  # a repeat does nothing
+    env.run(env.coord.learning_pause.async_set(False))  # a repeat does nothing
     assert env.kinds() == ["thermal_learning_paused"]
-    status = env.coord.thermal_learning_status(T0)
+    status = env.coord.learning_pause.status(T0)
     assert status == {
         "switch_on": False,
         "excluded": True,
@@ -278,55 +279,55 @@ def test_switch_off_pauses_closes_windows_announces_and_saves():
 
 def test_switch_on_starts_the_tail_and_the_tick_announces_its_end_once():
     env = Env(paused=True)
-    env.run(env.coord.async_set_thermal_learning(True))
+    env.run(env.coord.learning_pause.async_set(True))
     assert env.kinds() == ["thermal_learning_resumed"]
     assert env.emitted[0][1]["tail_s"] == lx.PAUSE_TAIL_S
-    status = env.coord.thermal_learning_status(T0)
+    status = env.coord.learning_pause.status(T0)
     assert status["switch_on"] is True and status["excluded"] is True and status["reasons"] == ["paused"]
     assert status["tail_until"] == _at(60).isoformat()
-    env.coord._tick_thermal_learning(_at(30))
+    env.coord.learning_pause.tick(_at(30))
     assert env.kinds() == ["thermal_learning_resumed"]
-    env.coord._tick_thermal_learning(_at(61))
-    env.coord._tick_thermal_learning(_at(66))
+    env.coord.learning_pause.tick(_at(61))
+    env.coord.learning_pause.tick(_at(66))
     assert env.kinds() == ["thermal_learning_resumed", "thermal_learning_pause_ended"]
-    assert env.coord._thermal_learning.tail_until is None
+    assert env.coord.learning_pause._pause.tail_until is None
     env.coord.async_update_listeners.assert_called()
-    assert env.coord.thermal_learning_status(_at(70))["excluded"] is False
+    assert env.coord.learning_pause.status(_at(70))["excluded"] is False
 
 
 def test_seven_day_reminder_is_raised_once_and_cleared_when_the_switch_is_turned_on():
     env = Env(paused=True)
-    env.run(env.coord.async_set_thermal_learning(True)) if False else None
-    with patch(f"{COORD}.ir", env.ir), patch(f"{COORD}.dt_util.as_local", side_effect=lambda d: d):
-        env.coord._tick_thermal_learning(_at(60 * 24 * 7 - 1))
+    env.run(env.coord.learning_pause.async_set(True)) if False else None
+    with patch(f"{PAUSE}.ir", env.ir), patch(f"{COORD}.dt_util.as_local", side_effect=lambda d: d):
+        env.coord.learning_pause.tick(_at(60 * 24 * 7 - 1))
         env.ir.async_create_issue.assert_not_called()  # not yet a week
-        env.coord._tick_thermal_learning(_at(60 * 24 * 7 + 5))
-        env.coord._tick_thermal_learning(_at(60 * 24 * 7 + 10))
+        env.coord.learning_pause.tick(_at(60 * 24 * 7 + 5))
+        env.coord.learning_pause.tick(_at(60 * 24 * 7 + 10))
         assert env.ir.async_create_issue.call_count == 1  # once
         args, kwargs = env.ir.async_create_issue.call_args
         assert args[2] == "thermal_learning_paused_01ABC"
         assert kwargs["translation_key"] == "thermal_learning_paused" and kwargs["is_fixable"] is False
         assert kwargs["is_persistent"] is True and kwargs["translation_placeholders"]["zone"] == "Zone 1"
         assert kwargs["translation_placeholders"]["date"]
-        env.run(env.coord.async_set_thermal_learning(True))
+        env.run(env.coord.learning_pause.async_set(True))
     env.ir.async_delete_issue.assert_called_with(env.coord.hass, "climate_advisor", "thermal_learning_paused_01ABC")
-    assert env.coord._thermal_learning_reminded is False
+    assert env.coord.learning_pause._reminded is False
 
 
 def test_reminder_failures_never_raise():
     env = Env(paused=True)
     env.ir.async_create_issue.side_effect = RuntimeError("registry down")
     env.ir.async_delete_issue.side_effect = RuntimeError("registry down")
-    with patch(f"{COORD}.ir", env.ir):
-        env.coord._tick_thermal_learning(_at(60 * 24 * 8))
-        env.coord._clear_thermal_learning_reminder()
+    with patch(f"{PAUSE}.ir", env.ir):
+        env.coord.learning_pause.tick(_at(60 * 24 * 8))
+        env.coord.learning_pause._clear_reminder()
 
 
 def test_per_zone_isolation():
     a, b = Env(paused=True), Env()
     with patch(f"{COORD}.dt_util.now", return_value=T0):
-        assert a.coord.learning_exclusion() == {"paused"} and b.coord.learning_exclusion() == frozenset()
-        assert a.coord._learning_fits_blocked() and not b.coord._learning_fits_blocked()
+        assert a.coord.learning_pause.exclusion() == {"paused"} and b.coord.learning_pause.exclusion() == frozenset()
+        assert a.coord.learning_pause.fits_blocked() and not b.coord.learning_pause.fits_blocked()
 
 
 # --------------------------------------------------------------------------------------------- learning paths gated
@@ -766,9 +767,9 @@ def test_switch_entity_follows_the_coordinator_and_exposes_the_reasons():
     from custom_components.climate_advisor import switch as switch_platform
 
     coord = MagicMock()
-    coord.thermal_learning_enabled = True
-    coord.async_set_thermal_learning = AsyncMock()
-    coord.thermal_learning_status.return_value = {
+    coord.learning_pause.enabled = True
+    coord.learning_pause.async_set = AsyncMock()
+    coord.learning_pause.status.return_value = {
         "excluded": True,
         "reasons": ["paused"],
         "paused_since": None,
@@ -789,11 +790,11 @@ def test_switch_entity_follows_the_coordinator_and_exposes_the_reasons():
         "tail_until": "x",
     }
     asyncio.run(sw.async_turn_off())
-    coord.async_set_thermal_learning.assert_awaited_with(False)
+    coord.learning_pause.async_set.assert_awaited_with(False)
     asyncio.run(sw.async_turn_on())
-    coord.async_set_thermal_learning.assert_awaited_with(True)
+    coord.learning_pause.async_set.assert_awaited_with(True)
     assert sw.async_write_ha_state.call_count == 2
-    coord.thermal_learning_enabled = False
+    coord.learning_pause.enabled = False
     assert sw.is_on is False
 
 
@@ -821,17 +822,21 @@ def test_ai_context_line_reports_the_resolver_state():
     from custom_components.climate_advisor.ai_skills_context import _thermal_learning_line
 
     coord = SimpleNamespace(
-        thermal_learning_status=lambda: {
-            "excluded": True,
-            "reasons": ["learning_off", "paused"],
-            "paused_since": "2026-12-01T10:00:00+00:00",
-            "tail_until": None,
-        }
+        learning_pause=SimpleNamespace(
+            status=lambda: {
+                "excluded": True,
+                "reasons": ["learning_off", "paused"],
+                "paused_since": "2026-12-01T10:00:00+00:00",
+                "tail_until": None,
+            }
+        )
     )
     line = _thermal_learning_line(coord)
     assert "excluded" in line and "learning_off, paused" in line and "switch off since 2026-12-01" in line
     clear = SimpleNamespace(
-        thermal_learning_status=lambda: {"excluded": False, "reasons": [], "paused_since": None, "tail_until": "t"}
+        learning_pause=SimpleNamespace(
+            status=lambda: {"excluded": False, "reasons": [], "paused_since": None, "tail_until": "t"}
+        )
     )
     assert "learning (reasons: none)" in _thermal_learning_line(
         clear
@@ -889,12 +894,12 @@ def test_the_pause_writes_a_marked_chart_row_at_once(tmp_path):
     c.chart.indoor_sensors = lambda: None  # type: ignore[method-assign]
     c.chart.room_temps = lambda: None  # type: ignore[method-assign]
     c.chart.row_context = lambda **kw: {}  # type: ignore[method-assign]
-    env.run(c.async_set_thermal_learning(False))
+    env.run(c.learning_pause.async_set(False))
     assert appended and appended[-1]["learn_excl"] == ["paused"]  # written right after the switch went off
     assert appended[-1]["event"] is None
     # control: turning it back on writes no row (the tail keeps the next ones marked on their own)
     appended.clear()
-    env.run(c.async_set_thermal_learning(True))
+    env.run(c.learning_pause.async_set(True))
     assert appended == []
 
 
@@ -933,7 +938,7 @@ def test_the_swing_off_edge_is_stamped_even_while_learning_is_excluded():
 def test_the_first_start_after_resume_knows_how_long_ago_the_last_stop_was():
     env = _swing_env(paused=True)
     env.run(env.coord.swing.async_note_edges(_thermostat("heating"), _thermostat("idle")))
-    env.coord._thermal_learning.turn_on(T0)
+    env.coord.learning_pause._pause.turn_on(T0)
     env.now = _at(61)  # the after-heat tail is over
     env.run(env.coord.swing.async_note_edges(_thermostat("idle"), _thermostat("heating")))
     assert env.coord.swing._cycles["heat"]["seconds_since_previous_off"] == 61 * 60
@@ -1033,48 +1038,45 @@ def test_the_first_start_backfills_run_when_learning_is_on():
 def test_the_stale_repairs_notice_is_removed_whenever_the_switch_is_on():
     """A notice left by an earlier run (nothing in memory says it was raised) is deleted on the next tick."""
     env = Env()
-    assert env.coord._thermal_learning_reminded is False
-    with patch(f"{COORD}.ir", env.ir):
-        env.coord._tick_thermal_learning(_at(5))
+    assert env.coord.learning_pause._reminded is False
+    with patch(f"{PAUSE}.ir", env.ir):
+        env.coord.learning_pause.tick(_at(5))
     env.ir.async_delete_issue.assert_called_with(env.coord.hass, "climate_advisor", "thermal_learning_paused_01ABC")
     # control: a switch that is off (and not yet a week) deletes nothing
     off = Env(paused=True)
-    with patch(f"{COORD}.ir", off.ir):
-        off.coord._tick_thermal_learning(_at(5))
+    with patch(f"{PAUSE}.ir", off.ir):
+        off.coord.learning_pause.tick(_at(5))
     off.ir.async_delete_issue.assert_not_called()
 
 
 def test_the_end_of_the_tail_is_not_announced_when_it_ran_out_while_home_assistant_was_down():
     env = Env(paused=True)
-    env.run(env.coord.async_set_thermal_learning(True))
+    env.run(env.coord.learning_pause.async_set(True))
     env.emitted.clear()
-    env.coord._tick_thermal_learning(_at(60 + 300))  # the first tick after a restart, 5 h after the tail ended
-    env.coord._thermal_learning.tail_until = _at(60)
-    env.coord._tick_thermal_learning(_at(60 + 300))
+    env.coord.learning_pause.tick(_at(60 + 300))  # the first tick after a restart, 5 h after the tail ended
+    env.coord.learning_pause._pause.tail_until = _at(60)
+    env.coord.learning_pause.tick(_at(60 + 300))
     assert env.kinds() == []  # nothing: the Activity row would carry the wrong time
-    assert env.coord._thermal_learning.tail_until is None  # but the tail is closed and saved
+    assert env.coord.learning_pause._pause.tail_until is None  # but the tail is closed and saved
     on_time = Env(paused=True)
-    on_time.run(on_time.coord.async_set_thermal_learning(True))
+    on_time.run(on_time.coord.learning_pause.async_set(True))
     on_time.emitted.clear()
-    on_time.coord._tick_thermal_learning(_at(63))
+    on_time.coord.learning_pause.tick(_at(63))
     assert on_time.kinds() == ["thermal_learning_pause_ended"]
 
 
 def test_the_end_of_the_tail_does_not_claim_a_resume_while_learning_is_still_off():
     env = Env(paused=True, learning=False)
-    env.run(env.coord.async_set_thermal_learning(True))
+    env.run(env.coord.learning_pause.async_set(True))
     env.emitted.clear()
-    env.coord._tick_thermal_learning(_at(61))
+    env.coord.learning_pause.tick(_at(61))
     assert env.kinds() == []  # the Enable Learning option still excludes: "resumed" would be false
-    assert env.coord.learning_exclusion(_at(61)) == {"learning_off"}
+    assert env.coord.learning_pause.exclusion(_at(61)) == {"learning_off"}
 
 
 class _FakeStatusCoord:
     def __init__(self, status):
-        self._status = status
-
-    def thermal_learning_status(self):
-        return self._status
+        self.learning_pause = SimpleNamespace(status=lambda: status)
 
 
 def test_status_payload_helper_reads_the_live_coordinator_and_never_raises():
@@ -1084,7 +1086,7 @@ def test_status_payload_helper_reads_the_live_coordinator_and_never_raises():
     assert _thermal_learning_payload(_FakeStatusCoord(live)) == live
     assert _thermal_learning_payload(object()) is None
     boom = MagicMock()
-    boom.thermal_learning_status.side_effect = RuntimeError("x")
+    boom.learning_pause.status.side_effect = RuntimeError("x")
     assert _thermal_learning_payload(boom) is None
     assert _thermal_learning_payload(_FakeStatusCoord("not a dict")) is None
 
@@ -1097,7 +1099,7 @@ def test_the_status_endpoint_carries_the_live_thermal_learning_state():
     coord = zones["zone_0"]["coordinator"]
     body = _get_status(fake_hass)
     assert body["thermal_learning"]["switch_on"] is True and body["thermal_learning"]["reasons"] == []
-    coord._thermal_learning.turn_off(dt_util_now())
+    coord.learning_pause._pause.turn_off(dt_util_now())
     body = _get_status(fake_hass)
     assert body["thermal_learning"]["switch_on"] is False
     assert body["thermal_learning"]["excluded"] is True and body["thermal_learning"]["reasons"] == ["paused"]

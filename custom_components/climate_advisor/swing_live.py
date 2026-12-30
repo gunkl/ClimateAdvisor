@@ -40,7 +40,7 @@ class SwingHost(ZoneHost):
 
     def learning_indoor_f(self) -> float | None:
         """The room reading learning may use, None while learning is excluded."""
-        return self._c._learning_indoor_f()
+        return self._c.learning_pause.indoor_f()
 
 
 class SwingLive(ZonePart):

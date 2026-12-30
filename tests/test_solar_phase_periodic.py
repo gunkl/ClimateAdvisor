@@ -44,7 +44,7 @@ def _make_coord_stub():
     stub.fit_solar_phase_ac = MagicMock()
     stub._solar_phase_backfill = True
     stub._last_solar_phase_fit_date = None
-    stub.host._c._learning_fits_blocked.return_value = False  # Issue #1545: learning is not paused
+    stub.host._c.learning_pause.fits_blocked.return_value = False  # Issue #1545: learning is not paused
     return stub
 
 

@@ -2919,7 +2919,8 @@ _THERMAL_INDOOR_TEMP_CALL_SITES: set[tuple[str, str]] = {
     ("observations_live.py", "start_hvac"),
     ("observations_live.py", "sample"),
     ("observations_live.py", "end_hvac"),
-    ("coordinator.py", "_learning_indoor_f"),  # the one read behind the part's ``host.learning_indoor_f()``
+    ("learning_pause_live.py", "indoor_f"),  # the one read behind the parts' ``host.learning_indoor_f()``
+    ("zone_part.py", "main_sensor_f"),  # ... and what it reads
 }
 
 
@@ -2937,7 +2938,7 @@ def _find_thermal_indoor_temp_violations(fn_node: _ast.AST) -> list[_ast.AST]:
     """Return AST nodes where fn_node reads the sleep-window-swapped indoor value.
 
     Two violation shapes:
-      1. `self._get_indoor_temp()` — the swap-aware convenience wrapper.
+      1. `self._get_indoor_temp()`, or a part's `self.host.indoor_temp()` — the swap-aware convenience wrapper.
       2. `self._get_indoor_temp_with_provenance(...).value` — the swap-aware field
          accessed directly instead of `.primary_value`.
     """
@@ -2946,7 +2947,7 @@ def _find_thermal_indoor_temp_violations(fn_node: _ast.AST) -> list[_ast.AST]:
     class _Visitor(_ast.NodeVisitor):
         def visit_Call(self, node: _ast.Call) -> None:  # noqa: N802
             func = node.func
-            if isinstance(func, _ast.Attribute) and func.attr == "_get_indoor_temp":
+            if isinstance(func, _ast.Attribute) and func.attr in ("_get_indoor_temp", "indoor_temp"):
                 violations.append(node)
             self.generic_visit(node)
 

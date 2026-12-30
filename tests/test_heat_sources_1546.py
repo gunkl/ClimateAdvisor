@@ -605,17 +605,17 @@ def test_short_unavailable_blip_does_not_fail_over():
 
 def test_learning_is_masked_while_the_second_source_heats():
     coord, hass, scheduler, _ = _coordinator(sec="heat", sec_attrs={"hvac_action": "heating"})
-    assert "second_source" in coord.learning_exclusion()
+    assert "second_source" in coord.learning_pause.exclusion()
     with scheduler.installed():
         hass.states.async_set(SECOND, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "idle"})
-    assert "second_source" not in coord.learning_exclusion()
+    assert "second_source" not in coord.learning_pause.exclusion()
 
 
 def test_auto_reporting_second_source_is_credited_by_the_mode_it_was_left_in_whatever_the_selection():
     # The thermostat shows a mode but no heating / idle report (Netatmo "auto", #1756)
     coord, hass, scheduler, _ = _coordinator(selection="second", sec="auto", sec_attrs={"hvac_action": "auto"})
     assert coord.source_learning.second_running() is True
-    assert "second_source" in coord.learning_exclusion()
+    assert "second_source" in coord.learning_pause.exclusion()
     coord.config["heat_source"] = "main"  # what runs counts, not the selector (a failover, cooling, a hand change)
     assert coord.source_learning.second_running() is True
     router = coord.automation_engine.source_router
@@ -643,7 +643,7 @@ def test_a_boiler_switched_on_by_hand_while_second_is_selected_teaches_the_boile
         hass.states.async_set(MAIN, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "heating"})
         scheduler.advance_by(1)
     assert coord.source_learning.second_running() is False
-    assert "second_source" not in coord.learning_exclusion()
+    assert "second_source" not in coord.learning_pause.exclusion()
     assert coord.source_learning.store.runs.running("main") == "heat"
     assert coord.sources.chart_entity() == MAIN  # the chart row records the boiler's run and setpoint
 
@@ -657,7 +657,7 @@ def test_main_switched_on_by_hand_with_main_selected_and_the_job_off_learns_from
         scheduler.advance_by(1)
     assert router.initialized and router.active == ()
     assert coord.source_learning.second_running() is False, "main's own run is masked out of its own learning"
-    assert "second_source" not in coord.learning_exclusion()
+    assert "second_source" not in coord.learning_pause.exclusion()
 
 
 def test_second_source_off_or_unavailable_is_never_running():
@@ -1339,10 +1339,14 @@ def test_the_ai_configuration_names_the_second_thermostats_setting():
         "second_climate_entity": SECOND,
         "second_main_sensor_location": "remote",
     }
-    coord = SimpleNamespace(config=cfg, thermal_learning_status=lambda: {"excluded": False, "reasons": []})
+    coord = SimpleNamespace(
+        config=cfg, learning_pause=SimpleNamespace(status=lambda: {"excluded": False, "reasons": []})
+    )
     text = asyncio.run(build_config_context(None, coord))
     assert "second_main_sensor_location: remote (remote:" in text
-    coord = SimpleNamespace(config={}, thermal_learning_status=lambda: {"excluded": False, "reasons": []})
+    coord = SimpleNamespace(
+        config={}, learning_pause=SimpleNamespace(status=lambda: {"excluded": False, "reasons": []})
+    )
     assert "second_main_sensor_location" not in asyncio.run(build_config_context(None, coord))
 
 

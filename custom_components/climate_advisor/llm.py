@@ -1240,7 +1240,7 @@ def _learning(coordinator: Any, data: Mapping[str, Any]) -> dict[str, Any]:
     """Learning: the Thermal learning switch, whether it learns now (and why not), what it can never learn from this
     thermostat, and the pending suggestions."""
     out: dict[str, Any] = {}
-    status = _read(coordinator, "thermal_learning_status")
+    status = _read(getattr(coordinator, "learning_pause", None), "status")
     if isinstance(status, dict):
         out["thermal_learning_switch"] = "on" if status.get("switch_on") else "off"
         reasons = [str(r) for r in status.get("reasons") or []]

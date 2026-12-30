@@ -438,7 +438,9 @@ class TestSettingsSurface:
 
         from custom_components.climate_advisor.ai_skills_context import build_config_context  # noqa: PLC0415
 
-        coord = SimpleNamespace(config=cfg, thermal_learning_status=lambda: {"excluded": False, "reasons": []})
+        coord = SimpleNamespace(
+            config=cfg, learning_pause=SimpleNamespace(status=lambda: {"excluded": False, "reasons": []})
+        )
         text = asyncio.run(build_config_context(None, coord))
         assert "=== CONFIGURATION ===" in text and want in text, text
 

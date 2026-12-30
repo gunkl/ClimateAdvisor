@@ -603,8 +603,8 @@ def _coast_adjusted_payload(coordinator: Any, unit: str) -> dict | None:
 
 
 def _thermal_learning_payload(coordinator: Any) -> dict | None:
-    """``coordinator.thermal_learning_status()`` (Issue #1545), read live, or None when unavailable (a dict only)."""
-    return _live_status_payload(coordinator, "thermal_learning_status")
+    """``coordinator.learning_pause.status()`` (Issue #1545), read live, or None when unavailable (a dict only)."""
+    return _live_status_payload(getattr(coordinator, "learning_pause", None), "status")
 
 
 def _fireplace_payload(coordinator: Any) -> dict | None:

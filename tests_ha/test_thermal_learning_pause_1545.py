@@ -57,7 +57,7 @@ async def _turn(house, on: bool) -> None:
 async def test_switch_exists_and_is_on_by_default(make_house):
     house = await _house(make_house)
     assert house.state(_switch_entity_id(house)).state == "on"
-    assert house.coordinator.learning_exclusion() == frozenset()
+    assert house.coordinator.learning_pause.exclusion() == frozenset()
 
 
 async def test_turning_it_off_marks_rows_and_blocks_fits_then_a_one_hour_tail(make_house):
@@ -65,10 +65,10 @@ async def test_turning_it_off_marks_rows_and_blocks_fits_then_a_one_hour_tail(ma
     co = house.coordinator
     await _turn(house, False)
     assert house.state(_switch_entity_id(house)).state == "off"
-    assert co.learning_exclusion() == {"paused"}
-    assert co._learning_fits_blocked() is True
+    assert co.learning_pause.exclusion() == {"paused"}
+    assert co.learning_pause.fits_blocked() is True
     assert co.v4.start_fit("nightly") is False  # the nightly refit is skipped
-    assert co._learning_indoor_f() is None  # no observation is fed
+    assert co.learning_pause.indoor_f() is None  # no observation is fed
 
     co.chart.add_occupancy_row("occupancy_change")  # a real chart_log write site
     assert co.chart.log.raw_entries()[-1].get("learn_excl") == ["paused"]
@@ -77,11 +77,11 @@ async def test_turning_it_off_marks_rows_and_blocks_fits_then_a_one_hour_tail(ma
 
     await _turn(house, True)
     assert house.state(_switch_entity_id(house)).state == "on"
-    assert co.learning_exclusion() == {"paused"}  # the after-heat tail
+    assert co.learning_pause.exclusion() == {"paused"}  # the after-heat tail
     await house.advance(seconds=PAUSE_TAIL_S - 600)
-    assert co.learning_exclusion() == {"paused"}
+    assert co.learning_pause.exclusion() == {"paused"}
     await house.advance(seconds=900)
-    assert co.learning_exclusion() == frozenset()
+    assert co.learning_pause.exclusion() == frozenset()
     co.chart.add_occupancy_row("occupancy_change")
     assert "learn_excl" not in co.chart.log.raw_entries()[-1]
 
@@ -94,9 +94,9 @@ async def test_the_pause_survives_a_restart_and_keeps_the_switch_off(make_house)
     await house.coordinator._async_save_state()
     await house.restart(down_for_seconds=120)
     co = house.coordinator
-    assert co.thermal_learning_enabled is False
+    assert co.learning_pause.enabled is False
     assert house.state(_switch_entity_id(house)).state == "off"
-    assert co.learning_exclusion() == {"paused"}
+    assert co.learning_pause.exclusion() == {"paused"}
     assert co.v4.start_fit("nightly") is False
 
 
@@ -106,9 +106,9 @@ async def test_the_tail_survives_a_restart(make_house):
     await _turn(house, True)
     await house.coordinator._async_save_state()
     await house.restart(down_for_seconds=300)
-    assert house.coordinator.learning_exclusion() == {"paused"}
+    assert house.coordinator.learning_pause.exclusion() == {"paused"}
     await house.advance(seconds=PAUSE_TAIL_S)
-    assert house.coordinator.learning_exclusion() == frozenset()
+    assert house.coordinator.learning_pause.exclusion() == frozenset()
 
 
 async def test_the_switch_on_one_zone_does_not_pause_another_instance_state(make_house):
@@ -116,7 +116,7 @@ async def test_the_switch_on_one_zone_does_not_pause_another_instance_state(make
     house = await _house(make_house)
     house.coordinator.chart.add_occupancy_row("occupancy_change")
     assert "learn_excl" not in house.coordinator.chart.log.raw_entries()[-1]
-    assert house.coordinator._learning_indoor_f() is not None
+    assert house.coordinator.learning_pause.indoor_f() is not None
 
 
 async def _status(house) -> dict:

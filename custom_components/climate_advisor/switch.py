@@ -121,12 +121,12 @@ class ClimateAdvisorThermalLearningSwitch(ClimateAdvisorEntity, SwitchEntity):
     @property
     def is_on(self) -> bool:
         """Return True when thermal learning is on (not paused by this switch)."""
-        return bool(cast(ClimateAdvisorCoordinator, self.coordinator).thermal_learning_enabled)
+        return bool(cast(ClimateAdvisorCoordinator, self.coordinator).learning_pause.enabled)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Why learning is or is not excluded now (the resolver's reasons), since when, and any after-heat tail."""
-        status = cast(ClimateAdvisorCoordinator, self.coordinator).thermal_learning_status()
+        status = cast(ClimateAdvisorCoordinator, self.coordinator).learning_pause.status()
         return {
             "excluded": status["excluded"],
             "reasons": status["reasons"],
@@ -136,10 +136,10 @@ class ClimateAdvisorThermalLearningSwitch(ClimateAdvisorEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Resume thermal learning (after the one-hour after-heat tail)."""
-        await cast(ClimateAdvisorCoordinator, self.coordinator).async_set_thermal_learning(True)
+        await cast(ClimateAdvisorCoordinator, self.coordinator).learning_pause.async_set(True)
         self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Pause thermal learning."""
-        await cast(ClimateAdvisorCoordinator, self.coordinator).async_set_thermal_learning(False)
+        await cast(ClimateAdvisorCoordinator, self.coordinator).learning_pause.async_set(False)
         self.async_write_ha_state()

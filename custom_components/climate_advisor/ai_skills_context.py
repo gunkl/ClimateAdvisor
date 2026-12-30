@@ -1533,7 +1533,7 @@ def _thermal_learning_line(coordinator: Any) -> str:
     other heat source's heat still lingers), ``learning_off`` (the Enable Learning option is off) and ``recal`` (the
     thermostat is recalibrating). While excluded the thermal models keep their learned values and keep predicting."""
     try:
-        status = coordinator.thermal_learning_status()
+        status = coordinator.learning_pause.status()
         reasons = ", ".join(status.get("reasons") or []) or "none"
         parts = [f"  thermal_learning: {'excluded' if status.get('excluded') else 'learning'} (reasons: {reasons})"]
         if status.get("paused_since"):

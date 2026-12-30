@@ -180,7 +180,9 @@ async def test_every_other_feature_only_when_configured_and_within_budget(make_h
         ventilation_recommendation=lambda: VentilationRecommendation(
             False, "humid_outside", now + timedelta(hours=2), now + timedelta(hours=4), None, None
         ),
-        thermal_learning_status=lambda: {"switch_on": False, "excluded": True, "reasons": ["paused", "recal"]},
+        learning_pause=SimpleNamespace(
+            status=lambda: {"switch_on": False, "excluded": True, "reasons": ["paused", "recal"]}
+        ),
         current_hold_payload=lambda: {"text": "Kamin an", "text_msg": hold.to_wire()},
         timeline=SimpleNamespace(operations_lines=lambda lang=None: [f"  • step in {lang}"] * 20),
         briefing=SimpleNamespace(short_en=lambda: "A cold day."),
@@ -289,7 +291,7 @@ async def test_partial_views_and_failures_leave_only_their_field_out(make_house,
             }
         ),
         ventilation_recommendation=lambda: VentilationRecommendation(False, "learning", None, None, None, None),
-        thermal_learning_status=lambda: None,
+        learning_pause=SimpleNamespace(status=lambda: None),
         timeline=SimpleNamespace(operations_lines=lambda lang=None: ["  • ", ""]),
         current_hold_payload=lambda: {"text": "Held.", "text_msg": {"key": ""}},
         briefing=SimpleNamespace(short_en=lambda: "  "),

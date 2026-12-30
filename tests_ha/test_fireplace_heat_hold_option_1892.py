@@ -80,7 +80,7 @@ async def test_option_off_heats_normally_mid_fire_and_switching_it_re_plans_at_o
     ae = co.automation_engine
     assert ae._fireplace_lock and ae._fan_start_runtime_refusal() == "fireplace on"  # the rest of the fire stays
     assert not ae._zone_capability().cool.available  # cooling waits
-    assert "fireplace" in co.learning_exclusion()
+    assert "fireplace" in co.learning_pause.exclusion()
 
     # a first save of the section as it is (stores the section's defaults), so the next saves change one key only
     fields = {"fireplace_entity": SIGNAL}

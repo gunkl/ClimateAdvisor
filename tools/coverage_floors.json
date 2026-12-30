@@ -105,6 +105,7 @@
     "invariant_watchdog.py": 97.3,
     "learning.py": 99.0,
     "learning_exclusion.py": 100.0,
+    "learning_pause_live.py": 95.0,
     "lifecycle_dispatcher.py": 100.0,
     "lifecycle_events.py": 100.0,
     "linked_group.py": 95.0,

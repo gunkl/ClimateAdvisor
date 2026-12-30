@@ -531,9 +531,16 @@ coordinator: listeners, the 5-minute tick, the tests), `AutomationEngine.command
 - **A test ends early** when heating or cooling starts, a fire is lit, someone comes home (without the home setting),
   observe-only turns on, the forced-air thermostat changes, learning is turned off, or the Humid-Air Guard, Outdoor Air
   Not Suitable, HVAC Fan Restriction or a fan override starts blocking. Climate Advisor sends the blower back to its idle
-  value only while it still reads the test's value: a blower the person (or their automation) changed during the test is
-  theirs and is left alone (released). A blower-off that could not be sent is owed (`off_pending`), survives a restart and
-  is sent at the next step, unless the blower no longer reads on.
+  value, unless the person (or their automation) changed it during the test: then it is theirs and is left alone
+  (released).
+- **Whose blower, and when the off is done** (`blower_handoff.py`, shared by tests, balancing runs and the fireplace's
+  circulation). A cloud thermostat shows a fan change minutes late, so a reading other than on is the person's only after
+  the fan has read on, and 4 minutes or more after the start. The blower-off is always sent, and is owed (`off_pending`,
+  survives a restart) until it has settled: a reading that is not on, 4 minutes after the off (10 when the run was never
+  seen on). While the fan still reads on, the off is sent again about every 5 minutes, 3 times; then Climate Advisor
+  gives up, with a WARNING and an Activity row (`blower_balance_ended`, `why` `off_unconfirmed`). A fan that went off
+  after a resend and is on again is the person's. No test or run starts while an off is owed. Known trade-off: a fan the
+  person turns on within a few minutes of a run's end may be turned off once.
 - **Fan Minimum Runtime.** While a test runs, its cycle waits (retry in 5 minutes); test minutes of the last hour count:
   enough of them skip the hour's run (checked again in an hour), fewer shorten it (never under 5 minutes). Its own
   behaviour is otherwise unchanged. The test's blower is Climate Advisor's own: the untracked-fan backstop, the
@@ -551,6 +558,7 @@ coordinator: listeners, the 5-minute tick, the tests), `AutomationEngine.command
 
 Tests: `tests/test_blower_learning_1587.py` (the rules), `tests/test_blower_balance_live_1587.py` (the live learning with
 a stand-in coordinator), `tests/test_blower_trial_engine_1587.py` (the command, ownership, Fan Minimum Runtime),
+`tests/test_blower_left_on.py` (late readings, lost blower-offs, restarts, the fireplace),
 `tests/rooms_panel_1353.mjs` (the panel section), `tests_ha/test_blower_learning_1587.py` (real Home Assistant: a test
 after everyone leaves, measured and shown; released to the person; observe-only, outdoor air, learning off; home tests;
 the owed blower-off after a restart).
@@ -580,8 +588,8 @@ Code: `blower_learning.py` (`balance_refusal`, `would_help`, `balance_stop_f`, t
 - **A run stops** when the spread falls under the stop spread (1 °F, or half the start spread if that is smaller), after
   30 minutes, or early on the same events that stop a test (heating or cooling starts, a fire is lit, a fan rule starts
   blocking, a fan override) and also when everyone leaves, Blower Balancing Runs is turned off, or the zone is unloaded.
-  The blower goes back to its idle value only while it still reads the run's value; one the person changed is theirs
-  (released, never adopted or stopped). An owed blower-off uses the same `off_pending` flag as a test.
+  The blower goes back to its idle value by the same rules as after a test (step 4, "Whose blower, and when the off is
+  done"): one the person changed is theirs (released, never adopted or stopped).
 - **Learning.** A balancing run is a blower-only run like any other, so it is measured and stored with `src` `balance`.
   Its minutes count toward Fan Minimum Runtime. The 30-minute gap is kept in memory only, so a restart may allow a run
   straight away.

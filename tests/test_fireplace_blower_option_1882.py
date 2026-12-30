@@ -173,7 +173,7 @@ def test_switching_it_off_mid_fire_stops_climate_advisors_blower(fires):
     f.go(46)
     assert f.fan_modes() == ["on", "auto"]
     session = f.coord.fireplace._session
-    assert not session.blower_on and not session.blower_off_pending and not f.engine._fireplace_circulating
+    assert not session.blower_on and session.blower_off_pending and not f.engine._fireplace_circulating
     assert f.events("fireplace_circulation_stopped")
     assert session.active and f.engine.fireplace_hold_active()  # still a fire
     f.room(80, 76.0)

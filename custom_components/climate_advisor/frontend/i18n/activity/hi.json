@@ -610,6 +610,8 @@
   "activity.blower_trial_ended": "ब्लोअर परीक्षण समाप्त",
   "activity.blower_balance_started": "कमरों का तापमान बराबर करने के लिए ब्लोअर अकेले चालू",
   "activity.blower_balance_ended": "ब्लोअर से संतुलन समाप्त",
+  "activity.blower_run_released": "ब्लोअर को Climate Advisor के बाहर से बदला गया: Climate Advisor उसे नहीं छूता",
+  "activity.blower_off_unconfirmed": "Climate Advisor के ब्लोअर बंद करने के बाद भी थर्मोस्टेट का पंखा चालू दिख रहा है: उसकी पंखा सेटिंग जाँचें",
   "activity.heat_source_hold_held": "जब तक {source} जवाब नहीं देता, {other} बंद रहता है",
   "activity.heat_source_hold_released": "{other} ने {source} से काम संभाला, जो जवाब नहीं दे रहा{why, select, low { (कमरा {room}, {limit} से नीचे)} high { (कमरा {room}, {limit} से ऊपर)} other {}}",
   "activity.heat_source_hold_back": "{source} फिर से जवाब दे रहा है और उसे अपना काम वापस मिल गया",

@@ -610,6 +610,8 @@
   "activity.blower_trial_ended": "Test della ventola terminato",
   "activity.blower_balance_started": "Ventola da sola per uniformare le stanze",
   "activity.blower_balance_ended": "Uniformazione con la ventola terminata",
+  "activity.blower_run_released": "La ventola è stata cambiata al di fuori di Climate Advisor: Climate Advisor non la tocca",
+  "activity.blower_off_unconfirmed": "La ventola del termostato risulta ancora accesa dopo che Climate Advisor l'ha spenta: controlla la sua impostazione",
   "activity.heat_source_hold_held": "{other} resta spento finché {source} non risponde",
   "activity.heat_source_hold_released": "{other} è subentrato a {source}, che non risponde{why, select, low { (stanza a {room}, sotto {limit})} high { (stanza a {room}, sopra {limit})} other {}}",
   "activity.heat_source_hold_back": "{source} risponde di nuovo e riprende il suo compito",

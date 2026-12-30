@@ -169,7 +169,7 @@ async def test_the_person_changing_the_blower_during_a_test_keeps_it(make_house)
     await _minutes(house, 13)
     assert _ca_fan_modes(house) == ["on"], "precondition: a test runs"
     await house.occupant_sets_fan_mode("auto")
-    await _minutes(house, 2)
+    await _minutes(house, 6)  # an earlier reading could be the one from before the test
     assert _live(house).trial is None
     since = len(house.calls)
     await house.occupant_sets_fan_mode("on")  # the person's own blower now
@@ -221,4 +221,5 @@ async def test_an_owed_blower_off_is_sent_after_a_restart(make_house) -> None:
     _read_rooms(house)
     await _minutes(house, 2)
     assert house.thermostat.fan_mode == "auto", "the test's blower is turned back off after a restart"
+    await _minutes(house, 10)
     assert _live(house).store.off_pending is None

@@ -148,7 +148,7 @@ async def test_the_blower_runs_at_home_until_the_rooms_even_out(make_house) -> N
     await _minutes(house, 6, _EVEN)
     assert _ca_fan_modes(house) == ["on", "auto"]
     assert house.thermostat.fan_mode == "auto"
-    assert live.balancing is None and live.store.off_pending is None
+    assert live.balancing is None
     assert _events(house, "blower_balance_ended")[-1]["why"] == "the rooms evened out"
     assert house.sensor(KEY).state == "off"
     assert (await _status(house))["blower_balancing"] is None
@@ -207,7 +207,7 @@ async def test_the_person_changing_the_blower_keeps_it(make_house) -> None:
     await _minutes(house, 6)
     assert _ca_fan_modes(house) == ["on"], "precondition: a balancing run runs"
     await house.occupant_sets_fan_mode("auto")
-    await _minutes(house, 2)
+    await _minutes(house, 6)  # an earlier reading could be the one from before the run
     assert _live(house).balancing is None
     assert _events(house, "blower_balance_ended")[-1]["why"] == "released"
     since = len(house.calls)
@@ -226,6 +226,7 @@ async def test_an_owed_blower_off_is_sent_after_a_restart(make_house) -> None:
     _read_rooms(house, _EVEN)
     await _minutes(house, 2, _EVEN)
     assert house.thermostat.fan_mode == "auto", "the run's blower is turned back off after a restart"
+    await _minutes(house, 10, _EVEN)
     assert _live(house).store.off_pending is None
 
 

@@ -109,6 +109,15 @@ if _JITTER_MS > 0:
     asyncio.BaseEventLoop.run_in_executor = _jittered_run_in_executor
 
 
+def pytest_configure(config):
+    """Issue #2147: the xdist workers share one config folder, and Home Assistant copies its example blueprints into it
+    when the folder is missing. Two workers doing that at once failed a test, so the folders exist before any test."""
+    from pytest_homeassistant_custom_component.common import get_test_config_dir
+
+    for domain in ("automation", "script", "template"):
+        Path(get_test_config_dir("blueprints", domain)).mkdir(parents=True, exist_ok=True)
+
+
 def pytest_report_header(config):
     """Issue #1970: name the zone / unit combination of this run (a failure in the matrix says which one it was)."""
     from tools.tz_unit_matrix import apply_host_time_zone, describe

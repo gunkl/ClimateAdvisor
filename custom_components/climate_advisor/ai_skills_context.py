@@ -3263,7 +3263,9 @@ def _render_fireplace_circulation_started(p: dict, unit: str) -> tuple[Cell, Cel
 @_msg_renderer
 def _render_fireplace_circulation_stopped(p: dict, unit: str) -> tuple[Cell, Cell]:
     """Issue #1545: the fireplace circulation ended."""
-    return _m("fireplace_circulation_stopped"), _join([])
+    return _m(
+        "blower_off_unconfirmed" if p.get("why") == "off_unconfirmed" else "fireplace_circulation_stopped"
+    ), _join([])
 
 
 @_msg_renderer
@@ -3281,7 +3283,7 @@ def _render_blower_trial_started(p: dict, unit: str) -> tuple[Cell, Cell]:
 @_msg_renderer
 def _render_blower_trial_ended(p: dict, unit: str) -> tuple[Cell, Cell]:
     """Issue #1587 step 4: a blower balancing test ended."""
-    return _m("blower_trial_ended"), _join([])
+    return _m("blower_run_released" if p.get("why") == "released" else "blower_trial_ended"), _join([])
 
 
 @_msg_renderer
@@ -3295,7 +3297,9 @@ def _render_blower_balance_started(p: dict, unit: str) -> tuple[Cell, Cell]:
 def _render_blower_balance_ended(p: dict, unit: str) -> tuple[Cell, Cell]:
     """Issue #1587 step 5: the blower balancing run ended (the rooms evened out, 30 minutes passed, or something
     stopped it)."""
-    return _m("blower_balance_ended"), _join([])
+    if p.get("why") == "released":
+        return _m("blower_run_released"), _join([])
+    return _m("blower_off_unconfirmed" if p.get("why") == "off_unconfirmed" else "blower_balance_ended"), _join([])
 
 
 @_msg_renderer

@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from homeassistant.util import dt as dt_util
 
-from . import heating_output, linked_zones, prediction_engines
+from . import heater_power, heating_output, linked_zones, prediction_engines
 from . import ventilation as vent_input  # Issue #1914
 from .automation import ComfortBand, _fan_device_label, tou_bank_band
 from .chart_data import (
@@ -93,6 +93,8 @@ if TYPE_CHECKING:
     from .v4_live import V4Live
 
 _LOGGER = logging.getLogger(__name__)
+
+_HEATER_LEVEL_MAX_AGE_S = 60.0  # between two chart rows only the time a level has held can change
 
 
 def _overcool_target(engine: Any) -> float | None:
@@ -264,6 +266,7 @@ class ChartLive(ZonePart):
     def __init__(self, coordinator: ClimateAdvisorCoordinator) -> None:
         super().__init__(coordinator)
         self.host = ChartHost(coordinator)
+        self._heater_level: tuple[Any, float, float, float | None] | None = None  # (last row, ref_w, at, watts)
         self.log: ChartStateLog | None = None  # None until ``open_file``: a zone built without its files has no past
 
     # ---- the file ----
@@ -784,7 +787,8 @@ class ChartLive(ZonePart):
         return {"vent_on": round(recovery, 3), "vent_bypass": round(outdoor_air, 3)}
 
     def heating_output_column(self) -> dict[str, float | None]:
-        """``heat_out`` for a chart row (Issue #1987): only with Heating Output set and the main thermostat heating."""
+        """``heat_out`` (or ``heat_w``) for a chart row (Issues #1987, #2149): only with Heating Output set and the main
+        thermostat heating."""
         if heating_output.output_entity(getattr(self.host, "config", None)) is None:
             return {}
         return heating_output.row_column(
@@ -793,6 +797,32 @@ class ChartLive(ZonePart):
             action=self.hvac_action(),
             source=self.host.sources.chart_entity(),
         )
+
+    def heater_watts(self, ref_w: float) -> float | None:
+        """The power the electric heater runs at now, or ran at last (Issue #2149), from the chart rows, so it is known
+        again after a restart. ``ref_w``: the watts the asking model was learned at. None without Heating Output."""
+        if heating_output.output_entity(getattr(self.host, "config", None)) is None or self.log is None:
+            return None
+        now = dt_util.now().timestamp()
+        last = self.log.last_entry()
+        known = self._heater_level
+        if (
+            known is not None
+            and known[0] is last
+            and known[1] == ref_w
+            and 0 <= now - known[2] < _HEATER_LEVEL_MAX_AGE_S
+        ):
+            return known[3]
+        watts = None
+        for days in (2, 30, 400):  # the last run is nearly always recent; after a summer it is months back
+            rows = self.log.rows_between(now - days * 86400.0, now + 1.0)
+            watts = heater_power.current_level(
+                heater_power.timed_rows(self.log.raw_entries() if rows is None else rows), now, ref_w
+            )
+            if watts is not None or rows is None:
+                break
+        self._heater_level = (last, ref_w, now, watts)
+        return watts
 
     def neighbour_columns(self) -> dict[str, float | None]:
         """``near_f`` / ``near_u`` for a linked room zone's chart row (Issue #1986); nothing for any other zone."""

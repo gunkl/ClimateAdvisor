@@ -34,7 +34,7 @@ The wizard asks for these, in order. Each setting is explained in the Configure 
 | **Thermostat** `climate_entity` | The thermostat this zone controls. Each thermostat can belong to only one zone. | None (required) | A `climate` entity |
 | **Temperature Unit** `temp_unit` | The unit for every temperature you see and type in Climate Advisor. Changing it needs a reload; Climate Advisor prompts you. Your settings are kept and shown in the new unit. | Fahrenheit | Fahrenheit (°F), Celsius (°C) |
 | **Heating system** `heating_system` | What heats your home (asked on the first setup screen, and shown under Equipment in the dashboard Settings panel and under Core in the integration's Configure dialog; the same setting): forced air, radiators, underfloor heating, or a single room heater ([one heater without ducts](#one-heater-without-ducts-issue-2009)). For all but forced air, Climate Advisor learns a model of your system in the background and shows how it compares in the Debug tab, and the Radiator / underfloor model becomes available as the prediction engine (see Prediction engine below). Nothing switches to it automatically: the zone keeps using the Standard model (v4) until you choose it. | Forced air | Forced air, Radiators, Underfloor, Single room heater |
-| **Heating Output, alpha** `heating_output_entity` | Early test feature (Issue #1987), for a boiler or heat pump that adjusts its power: a number from 0 to 100 that says how hard the heating works. See [Heating output](#heating-output-alpha-issue-1987). | Blank: heating counts as full power | A `number`, `input_number` or `sensor` |
+| **Heating Output, alpha** `heating_output_entity` | Early test feature (Issue #1987), for a boiler or heat pump that adjusts its power: a number from 0 to 100 that says how hard the heating works. Or the power sensor of an electric heater's smart plug (Issue #2149). See [Heating output](#heating-output-alpha-issue-1987). | Blank: heating counts as full power | A `number`, `input_number` or `sensor` |
 | **Notification Service** `notify_service` | Where push notifications go, for example `notify.mobile_app_yourphone`. | `notify.notify` | A notify service, written `notify.<name>` |
 | **Extra thermostat** `second_climate_entity` | A second thermostat that heats or cools the same space, for example a heat-pump split next to a boiler with radiators (Issue #1546). Climate Advisor then adds a **Heat source** selector to the zone. Clearing it removes the selector. Adding or removing it asks for a reload. A thermostat can belong to only one zone, as either thermostat. | None | A `climate` entity, other than the Thermostat |
 | **Extra heating system** `second_heating_system` | What the extra thermostat heats with. Shown once an extra thermostat is saved. The Heating system above stays the main thermostat's. | Forced air | Forced air, Radiators, Underfloor, Single room heater |
@@ -63,11 +63,12 @@ Choose **Single room heater** as the Heating system when one heater without duct
 A modulating boiler or an inverter heat pump can run for hours at a third of its power. The thermostat only says
 "heating", so Climate Advisor counts that as full power and learns a heater that is far too weak. If your equipment
 reports how hard it works (often called modulation level, compressor load or relative power), choose that entity as
-**Heating Output**. It must read 0 to 100, where 100 is the most the equipment can give; if yours reports watts or a
-frequency, make a template sensor that turns it into a percentage ([example](#thermostat-that-does-not-report-heating)).
-Leave the setting blank for heating that is simply on or off.
+**Heating Output**. It must read 0 to 100, where 100 is the most the equipment can give; if yours reports a frequency,
+make a template sensor that turns it into a percentage ([example](#thermostat-that-does-not-report-heating)).
+Leave the setting blank for heating that is simply on or off. For an electric heater with more than one setting, choose
+its power sensor: see [the next section](#electric-heater-with-a-power-sensor-alpha-issue-2149).
 
-What changes:
+What changes with a value from 0 to 100:
 
 - The Standard model (v4) and the Radiator / underfloor model count heating time by the real output in their nightly
   learning. In simulated modulating homes this cut the error in the heating the house is thought to need from about 40
@@ -88,6 +89,34 @@ Why it is an early test feature:
   its usual output, not its full power.
 - A forced-air home held at one temperature day and night gives little to learn from: the output and the room hardly
   move. The learned house can then be well off. A night setback helps a lot.
+
+### Electric heater with a power sensor, alpha (Issue #2149)
+
+A room heater on a smart plug often has a medium and a high setting. The thermostat only says "heating" for both. If the
+plug measures power, choose its power sensor (in W or kW) as **Heating Output**. Climate Advisor recognises it by its unit.
+
+- You enter no wattage. Climate Advisor finds the heater's usual power in its own recorded heating, whatever the heater's
+  size, and again every night. A changed setting or another heater needs nothing from you.
+- Heating is learned per watt, so days on medium and days on high teach the same house.
+- Forecasts, pre-heating and the heating rates use the setting the heater runs at now, or ran at last. A new setting
+  counts within about 15 minutes; a short spike does not count. The planned overnight strategy follows at its
+  next refresh.
+- While the sensor cannot be read, heating time is left out of the learning, never counted as full power. While the
+  thermostat heats but the heater draws next to nothing (its own thermostat cut out), that time counts as no heat.
+- Heating recorded before you chose the sensor has no watts and is left out, so allow about a week of heating. Until then
+  the rates learned before stay in use.
+- The [Heating demand](#heating-demand-issue-1987) sensor is a share of the highest setting you really use.
+- The older v3 rates are not scaled. They describe the heater as it usually ran.
+- It applies to the main thermostat. An extra thermostat's heating counts as the usual power. Costs do not use the sensor.
+
+Good for heaters that turn all their electricity into heat: an electric radiator, a panel, fan, oil-filled or infrared
+heater, electric floor heating. **Not for** a heat pump or air conditioner, whose heat per watt changes with the weather,
+and not for a gas, oil or pellet heater, whose fan or pump uses about the same power however hard it burns. For those use a
+value from 0 to 100 as above, or leave the setting blank.
+
+The sensor must measure only this heater. A heater that always runs at one setting gains little from it, except when you
+replace it. In simulated homes with a heater turned from medium to high that day, the forecast one hour ahead was wrong by
+0.1 °F instead of 1.6 °F (0.07 °C instead of 0.9 °C).
 
 ### Thermostat that does not report heating
 

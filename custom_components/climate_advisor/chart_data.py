@@ -86,6 +86,7 @@ CHART_LOG_STATE_LOG_STRIPPED_KEYS: Final[tuple[str, ...]] = (
     "vent_on",
     "vent_bypass",
     "heat_out",  # Issue #1987: read by the nightly fits from the raw rows only
+    "heat_w",  # Issue #2149: likewise, and by the heater's power now
     "near_f",  # Issue #1986: a linked room zone's main zone, read by the fits and the forecast from the raw rows only
     "near_u",
     "sunlight",  # Issue #2134: read by the nightly fits from the raw rows only

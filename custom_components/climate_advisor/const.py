@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.1.23"
+VERSION = "1.1.24"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -376,7 +376,8 @@ EMITTER_HEATING_SYSTEMS = (HEATING_SYSTEM_RADIATORS, HEATING_SYSTEM_UNDERFLOOR, 
 # The heating with a valve per room: the Rooms advice says "valve" (a register otherwise; neither for a room heater).
 VALVE_HEATING_SYSTEMS = (HEATING_SYSTEM_RADIATORS, HEATING_SYSTEM_UNDERFLOOR)
 # Issue #1987 (alpha): an optional entity giving the main thermostat's real heating output, 0-100, for a boiler or heat
-# pump that modulates. Read only; the nightly fits count heating time by it (``heating_output.py``).
+# pump that modulates. Read only; the nightly fits count heating time by it (``heating_output.py``). Issue #2149: or a
+# power sensor, for an electric heater; the learned heating then also follows the power in use (``heater_power.py``).
 CONF_HEATING_OUTPUT_ENTITY = "heating_output_entity"
 # Issue #1956: Radiant overshoot control (alpha), per zone, off by default. On a radiators / underfloor zone it lets
 # the stored heat finish a run (the overshoot limiter) and starts the bedtime setback a share of the coast early on
@@ -1333,12 +1334,14 @@ CONFIG_METADATA: dict[str, dict[str, Any]] = {
     "heating_output_entity": {
         "label": "Heating Output, alpha",
         "description": (
-            "Optional, early test feature. A number or sensor from 0 to 100 that says how hard the heating works, for "
-            "a boiler or heat pump that adjusts its power (for example its modulation level). Climate Advisor then "
-            "learns the house from the real output instead of counting every heating minute as full power. While it "
-            "cannot be read, heating time is left out of the learning. It applies to the main thermostat and changes "
-            "no control; forecasts still picture the heating as fully on or off. Leave it empty for heating that is "
-            "simply on or off."
+            "Optional, early test feature. A number or sensor from 0 to 100 that says how hard the heating works, "
+            "for a boiler or heat pump that adjusts its power (for example its modulation level), or the power "
+            "sensor (W or kW) of an electric heater's smart plug. Climate Advisor then learns the house from the "
+            "real output instead of counting every heating minute as full power. With a power sensor it finds the "
+            "heater's usual power by itself and plans with the setting in use; with 0 to 100, forecasts still "
+            "picture the heating as fully on or off. Do not choose the power use of a heat pump or gas heating: it "
+            "does not follow the heat they give. While the entity cannot be read, heating time is left out of the "
+            "learning. It applies to the main thermostat. Leave it empty for heating that is simply on or off."
         ),
         "category": "core",
     },

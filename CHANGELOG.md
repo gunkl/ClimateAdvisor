@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.24] — 2026-12-30
+
+### Added
+- **#2149: Climate Advisor can learn an electric heater from its power sensor (early test).** For a heater on a smart plug with, say, a medium and a high setting, choose the plug's power sensor as **Heating Output**. Climate Advisor then finds the heater's usual power itself, learns your home from the real output, and plans with the setting in use. Turn the heater up, or replace it, and the forecast and pre-heating follow without a new setting. It is not for heat pumps or gas heating. Nothing changes if you do not choose a power sensor.
+
 ## [1.1.23] — 2026-12-30
 
 ### Fixed

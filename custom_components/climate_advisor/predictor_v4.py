@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Any, cast
 
-from . import real_sun
+from . import heater_power, real_sun
 from .awake_schedule import plan_from_token
 
 V4_SCHEMA_VERSION = 1
@@ -165,6 +165,8 @@ CARRY_MIN_KEEP = 0.05
 CARRY_RELEASE_STEP = 0.02
 CARRY_REASON = "carried from last season"
 _MODE_GAIN = {"heat": "q_h", "cool": "q_c"}
+#: The gains that follow the heater's power, with their limits (``heater_power.rebased``, Issue #2149).
+HEAT_GAIN_BOUNDS = {"q_h": HOUSE_BOUNDS["q_h"], "q_b": NODE_BOUNDS["q_b"]}
 # Parameters that stay at the previous model's learned value while the window has no data for them (#1525): the
 # window and fan leaks and, per extra node, the window leak and the HVAC share. They are never blended: once the
 # window has data for them, the window alone fits them (R1b: older rows are not evidence for the fan rate).
@@ -230,6 +232,9 @@ class V4Sample:
     bypass: float = 0.0
     #: Issue #1986: a linked zone's neighbour at this step (temperature, heating less cooling duty); None: no neighbour
     near: Near | None = None
+    #: Issue #2149: only with a heater whose power is measured: the share of the step it ran (0..1). ``heat_duty`` is
+    #: then the heat it gave, as a share of the model's own wattage, and may be above 1. None: ``heat_duty`` is both.
+    heat_on: float | None = None
 
 
 @dataclass(frozen=True)
@@ -462,9 +467,17 @@ def _share(x: Any) -> float:
 
 
 def _heat_u(s: V4Sample) -> float:
+    """The heat of the step, as a share of what the model's ``q_h`` stands for."""
+    if s.heat_on is not None:
+        return max(0.0, s.heat_duty or 0.0)
     if s.heat_duty is not None:
         return min(1.0, max(0.0, s.heat_duty))
     return 1.0 if _is_heating(s) else 0.0
+
+
+def _heat_on(s: V4Sample) -> float:
+    """The share of the step the thermostat heated: its starts, stops and run lengths, whatever the heater's power."""
+    return _heat_u(s) if s.heat_on is None else s.heat_on
 
 
 def _cool_u(s: V4Sample) -> float:
@@ -865,7 +878,7 @@ def learn_thermostat_detail(samples: Sequence[V4Sample], *, primary: str) -> tup
     prev_h = False
     prev_c = False
     for k, s in enumerate(samples):
-        act_h = _heat_u(s) > 0.0
+        act_h = _heat_on(s) > 0.0
         act_c = _cool_u(s) > 0.0
         cont = k > 0 and _contiguous(samples[k - 1].ts, s.ts)
         if not cont:
@@ -874,7 +887,7 @@ def learn_thermostat_detail(samples: Sequence[V4Sample], *, primary: str) -> tup
         r_now = reads[k]
         r_prev = reads[k - 1] if k > 0 else None
         if act_h:
-            run_h += _heat_u(s) * V4_STEP_MINUTES
+            run_h += _heat_on(s) * V4_STEP_MINUTES
         elif prev_h and run_h > 0:
             h_runs.append(run_h)
             run_h = 0.0
@@ -952,8 +965,8 @@ def learn_thermostat_detail(samples: Sequence[V4Sample], *, primary: str) -> tup
 def run_state_at(samples: Sequence[V4Sample], i: int) -> tuple[int, float] | None:
     """(+1 / -1, minutes already run) when heating / cooling is active at sample ``i``, else ``None``."""
     s = samples[i]
-    if _heat_u(s) > 0.0:
-        u_of, sign = _heat_u, 1
+    if _heat_on(s) > 0.0:
+        u_of, sign = _heat_on, 1
     elif _cool_u(s) > 0.0:
         u_of, sign = _cool_u, -1
     else:
@@ -1553,7 +1566,7 @@ def _runs_after_detail(
     samples: Sequence[V4Sample], *, heat: bool, after_epoch: float | None
 ) -> tuple[int, float | None]:
     """``(runs that began after after_epoch, epoch of the newest such start or None)``."""
-    u_of = _heat_u if heat else _cool_u
+    u_of = _heat_on if heat else _cool_u
     n = 0
     last: float | None = None
     prev = False
@@ -3221,6 +3234,7 @@ def samples_from_chart_log(
     primary: str | None = None,
     primary_aliases: Sequence[str] = (),
     in_sleep: Callable[[datetime], bool] | None = None,
+    heat_ref_w: float | None = None,
 ) -> list[V4Sample]:
     """Resample raw chart_log rows to the 15-minute grid (aligned to the hour, any timezone).
 
@@ -3248,6 +3262,10 @@ def samples_from_chart_log(
     share, each row's value holding until the next row. A step with heating at an output nobody could read (``null``, or
     any heating before the first row that carries the column: the device modulates, so those rows never meant full
     power) is not emitted. Without the column anywhere, nothing changes.
+
+    Issue #2149 (alpha): or ``heat_w``, the heater's watts. They count as a share of ``heat_ref_w``, the watts the model
+    belongs to (None: the rows' own usual power, ``heater_power.levels``), above 1 at a higher setting; ``heat_on`` then
+    keeps the plain running time. The column of the newest heating decides which of the two is read.
     """
     rows: list[tuple[float, Mapping[str, Any]]] = []
     for e in entries:
@@ -3272,7 +3290,12 @@ def samples_from_chart_log(
     hvac_tl: list[tuple[float, str]] = []  # (epoch, hvac) of every row
     # Issue #1987: the output of every hvac_tl entry (None = unreadable), only when some row carries the column
     out_from = next((ep for ep, e in rows if "heat_out" in e), None)
-    out_tl: list[float | None] | None = None if out_from is None else []
+    # Issue #2149: the same from the heater's watts
+    if heat_ref_w is None:
+        found = heater_power.levels(rows)
+        heat_ref_w = found.ref_w if found is not None else None
+    watt_shares = heater_power.shares(rows, heat_ref_w) if heat_ref_w is not None else None
+    out_tl: list[float | None] | None = None if out_from is None and watt_shares is None else []
     # Issue #1986: a linked room zone's main zone, (epoch, temperature or None, share), one entry per row carrying it
     near_tl: list[tuple[float, float | None, float]] = []
     last_active: tuple[float, str] | None = None
@@ -3290,7 +3313,9 @@ def samples_from_chart_log(
             hv = e.get("hvac")
             if isinstance(hv, str):
                 hvac_tl.append((ep, hv.lower()))
-                if out_tl is not None and out_from is not None:
+                if out_tl is not None and watt_shares is not None:
+                    out_tl.append(watt_shares[ri])
+                elif out_tl is not None and out_from is not None:
                     out_tl.append(_row_heat_output(e, known=ep >= out_from))
                 if hv.lower() in (_ACTIVE_HEAT, _ACTIVE_COOL):
                     last_active = (ep, hv.lower())
@@ -3388,6 +3413,7 @@ def samples_from_chart_log(
             g += _STEP_S
             continue
         heat_d, cool_d = duty
+        heat_on = _duty(hvac_tl, g) if watt_shares is not None else None
         forecast = _archive_forecast(arch_issued, arch_hours, g, tz)
         if forecast is None:
             forecast = fresh("pred_outdoor")
@@ -3408,6 +3434,7 @@ def samples_from_chart_log(
                 vent=fresh("vent") or 0.0,
                 bypass=fresh("bypass") or 0.0,
                 near=_near_over_step(near_tl, g) if near_tl else None,
+                heat_on=heat_on[0] if heat_on is not None else None,
             )
         )
         g += _STEP_S
@@ -3825,6 +3852,7 @@ def choose_control_model(
     sample_filter: Callable[[list[V4Sample]], list[V4Sample]] | None = None,
     carry_from: V4Model | None = None,
     served_modes: Collection[str] | None = None,
+    heat_ref_w: float | None = None,
 ) -> ControlFit:
     """Fit the model the decisions will read: A (stitched ``_ca``) or B (per room), Issue #1432.
 
@@ -3854,6 +3882,7 @@ def choose_control_model(
                 primary=None if prim == CA_NODE else prim,
                 primary_aliases=tuple(aliases),
                 in_sleep=in_sleep,
+                heat_ref_w=heat_ref_w,
             )
         )
 
@@ -3942,7 +3971,7 @@ def _row_heat_output(row: Mapping[str, Any], *, known: bool) -> float | None:
     """The heating output (0..1) a row stands for (Issue #1987); None = unknown. A row without the column is full power
     once the column is ``known`` (the extra thermostat's rows never carry it), unknown before."""
     if "heat_out" not in row:
-        return 1.0 if known else None
+        return 1.0 if known and heater_power.WATTS_COLUMN not in row else None
     value = _num(row["heat_out"])
     return None if value is None else _share(value)
 

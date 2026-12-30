@@ -29,7 +29,7 @@ from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from datetime import time as dtime
 from typing import Any, NamedTuple
 
-from . import i18n, real_sun
+from . import heater_power, i18n, real_sun
 from .awake_schedule import SleepPlan
 from .const import V4_PREDICT_HORIZON_HOURS, V4_UNUSABLE_WARN_REFITS
 from .linked_zones import NeighbourForecast
@@ -61,6 +61,12 @@ def predictor_available() -> bool:
     except Exception:  # noqa: BLE001 - a broken engine must disable the shadow, never setup
         return False
     return True
+
+
+def heat_gain_bounds() -> Mapping[str, tuple[float, float]]:
+    """The model's gains that follow the heater's power, with their limits (``heater_power.rebased``)."""
+    bounds: Mapping[str, tuple[float, float]] = _predictor().HEAT_GAIN_BOUNDS
+    return bounds
 
 
 def step_minutes() -> int:
@@ -366,8 +372,16 @@ def add_heating_demand_check(model_dict: dict[str, Any], samples: Sequence[Any],
     from . import heating_demand  # noqa: PLC0415 - imports predictor_v4, which this module loads lazily
 
     try:
+        house = model_dict["house"]
+        ref, top = (heater_power.reference_w(model_dict, k) for k in (heater_power.REF_KEY, heater_power.TOP_KEY))
+        if ref is not None and top is not None and top != ref:
+            # Issue #2149: the demand is a share of the heater's highest setting, not of its usual one
+            samples = [
+                s if s.heat_duty is None else dataclasses.replace(s, heat_duty=s.heat_duty * ref / top) for s in samples
+            ]
+            house = heater_power.rebased(model_dict, top, heat_gain_bounds())["house"]
         model_dict[heating_demand.CHECK_KEY] = heating_demand.energy_check(
-            samples, model_dict["house"], primary=str(model_dict["primary"]), tz=tz, fit=model_dict.get("fit")
+            samples, house, primary=str(model_dict["primary"]), tz=tz, fit=model_dict.get("fit")
         )
     except Exception:  # noqa: BLE001
         _LOGGER.warning("heating demand check failed; the Heating demand sensor stays empty", exc_info=True)
@@ -426,6 +440,10 @@ def run_fit(
     if train_days:
         entries = rows_in_window(entries, now, train_days)
     entity_primary = primary
+    # Issue #2149: a heater whose power is measured is learned at its usual watts, from where the last fit left off
+    watts = heater_power.fit_levels(heater_power.timed_rows(entries), previous_model)
+    if watts is not None:
+        previous_model = heater_power.rebased(previous_model, watts.ref_w, heat_gain_bounds())
     warm = p.from_dict(dict(previous_model)) if previous_model else None
     if warm is not None and climate_entity:
         resolve = getattr(p, "carry_source", None)
@@ -449,6 +467,7 @@ def run_fit(
             in_sleep=in_sleep,
             archive_snapshots=snapshots,
             warm_start=warm,
+            **({"heat_ref_w": watts.ref_w} if watts is not None else {}),
             **_served_kw(choose, served_modes),
         )
         model, samples, primary, ordered = chosen.model, chosen.samples, chosen.primary, chosen.nodes
@@ -490,7 +509,7 @@ def run_fit(
             **_served_kw(p.fit, served_modes),
         )
     line = p.summary_line(model) if hasattr(p, "summary_line") else ""
-    out = p.to_dict(model)
+    out = heater_power.with_levels(p.to_dict(model), watts)
     if climate_entity and isinstance(out.get("fit"), dict):
         out["fit"]["climate_entity"] = climate_entity  # Issue #1525: which HVAC this model learned
     add_heating_demand_check(out, samples, tz)
@@ -1076,6 +1095,7 @@ def run_display_fit(
         primary=None if model.primary == getattr(p, "CA_NODE", "_ca") else model.primary,
         primary_aliases=tuple(primary_aliases),
         in_sleep=in_sleep,
+        **({"heat_ref_w": ref} if (ref := heater_power.reference_w(model_dict)) is not None else {}),
     )
     refit = p.with_display_nodes(model, samples, display_sensors=display, tz=tz, warm=model.display_nodes)
     out = dict(model_dict)

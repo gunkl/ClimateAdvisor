@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.23] — 2026-12-30
+
+### Fixed
+- **#2144: "Promises missed" no longer blames Climate Advisor for a switch between heat and cool that you made.** If you pressed Cool within 45 seconds after Climate Advisor re-sent the Heat it was already on, or the other way round, the report could say the AC or the heat started too soon. How your heating and cooling run is unchanged.
+
 ## [1.1.22] — 2026-12-30
 
 ### Fixed

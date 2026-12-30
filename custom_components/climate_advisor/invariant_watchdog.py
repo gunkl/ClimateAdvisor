@@ -46,7 +46,7 @@ from __future__ import annotations
 
 import logging
 from bisect import bisect_left, bisect_right
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
@@ -511,13 +511,28 @@ def _any_in_span(sorted_ts: list[datetime], ts: datetime, span: timedelta, *, in
     return (ts - newest) <= span if inclusive else (ts - newest) < span
 
 
+def _rewrote_the_other_family(c: Command, rs: Sequence[Reading], i: int) -> bool:
+    """True when CA's command cannot be what changed the mode at ``rs[i]`` (Issue #2144).
+
+    CA wrote heat (or cool) to a thermostat that already read heat (cool), and the change is to the opposite family:
+    a rewrite of the mode it was in has no mode echo, so the occupant pressed it, however soon after. Any other command
+    near the change still explains it: one that changed the mode may bounce on a cloud thermostat.
+    """
+    wrote = (c.mode or "").lower()
+    now_reads = (rs[i].hvac_mode or "").lower()
+    if wrote not in _P10_FAMILIES or now_reads not in _P10_FAMILIES or wrote == now_reads:
+        return False
+    before = next((r for r in reversed(rs[:i]) if r.ts <= c.ts and r.hvac_mode is not None), None)
+    return before is not None and (before.hvac_mode or "").lower() == wrote
+
+
 def _compute_occupant_actions(inp: PromiseInput) -> list[OccupantAction]:
-    ca_by_target: dict[str, list[datetime]] = {}
+    ca_by_target: dict[str, list[Command]] = {}
     for c in inp.commands:
         if c.origin == "ca":
-            ca_by_target.setdefault(c.target, []).append(c.ts)
-    for stamps in ca_by_target.values():
-        stamps.sort()
+            ca_by_target.setdefault(c.target, []).append(c)
+    for cmds in ca_by_target.values():
+        cmds.sort(key=lambda c: c.ts)
     echo = timedelta(seconds=NUMBERS.OCCUPANT_ECHO_S)
     after = timedelta(seconds=NUMBERS.OCCUPANT_AFTER_S)
     out: list[OccupantAction] = []
@@ -536,9 +551,12 @@ def _compute_occupant_actions(inp: PromiseInput) -> list[OccupantAction]:
         if prev.fan_on is not None and cur.fan_on is not None and prev.fan_on != cur.fan_on:
             changes.append(("fan", "fan"))
         for target, what in changes:
-            stamps = ca_by_target.get(target, [])
-            i0 = bisect_left(stamps, cur.ts - echo)
-            if i0 < len(stamps) and stamps[i0] <= cur.ts + after:
+            cmds = ca_by_target.get(target, [])
+            i0 = bisect_left(cmds, cur.ts - echo, key=lambda c: c.ts)
+            near = [c for c in cmds[i0:] if c.ts <= cur.ts + after]
+            if what == "mode":
+                near = [c for c in near if not _rewrote_the_other_family(c, rs, i)]
+            if near:
                 continue
             out.append(OccupantAction(cur.ts, target, what, cur.fan_on if what == "fan" else None))
     return out

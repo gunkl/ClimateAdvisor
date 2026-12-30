@@ -52,6 +52,7 @@ from homeassistant.helpers.update_coordinator import UpdateFailed  # noqa: E402
 
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.learning import LearningState  # noqa: E402
+from custom_components.climate_advisor.thermostat_profile_live import ThermostatProfileLive  # noqa: E402
 from tools.sim_harness.ha_stubs import set_loaded_zones
 
 _FIXED_NOW = datetime(2026, 7, 11, 6, 35, 0, tzinfo=UTC)
@@ -113,6 +114,7 @@ def _make_restore_coord_stub(persisted_state: dict):
     coord.ai_client = None
 
     coord.observations._rejection_log = {}
+    coord.thermostat = ThermostatProfileLive(coord)
     coord._state_persistence = MagicMock()
     coord._state_persistence.load = MagicMock(return_value=persisted_state)
     coord._event_log = []
@@ -246,7 +248,7 @@ class TestBuildStateDictIncludesHealthFields:
 
         # Minimal attributes _build_state_dict() reads besides the health fields.
         coord._current_classification = None
-        coord._today_record = None
+        coord.day_record.record = None
         coord._outdoor_temp_history = []
         coord._indoor_temp_history = []
         coord.automation_engine = MagicMock()

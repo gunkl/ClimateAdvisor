@@ -27,7 +27,7 @@ def _make_coordinator(data=None, config=None, learning=None, automation_engine=N
     coord.config = config or {"climate_entity": "climate.thermostat", "comfort_heat": 68.0, "comfort_cool": 74.0}
     coord.learning = learning
     coord.automation_engine = automation_engine
-    coord._today_record = today_record
+    coord.day_record.record = today_record
     coord._event_log = []
     coord.observations.learning_health = MagicMock(return_value={})
     return coord

@@ -155,8 +155,8 @@ def _vacation_night(direction: str = "heat", bedroom_f: float = 57.4, thermostat
 
 
 def _fresh_record(n: Night) -> None:
-    n.co._today_record = DailyRecord(date="2026-11-02", day_type="cold", trend_direction="stable")
-    n.co._last_violation_check = None
+    n.co.day_record.record = DailyRecord(date="2026-11-02", day_type="cold", trend_direction="stable")
+    n.co.comfort_score._last_check = None
 
 
 def _scan(n: Night) -> list[dict]:
@@ -213,15 +213,15 @@ class TestVacationNight:
 
     @staticmethod
     def _violation_minutes(n: Night) -> float:
-        """Minutes ``_track_indoor_comfort`` books for one 15-minute cycle read through the real resolver."""
+        """Minutes ``comfort_score.track`` books for one 15-minute cycle read through the real resolver."""
         _fresh_record(n)
         with n.sch.installed():
             # The band the Comfort Score judges is the chart's cached one (not resolved in this rig); hold it at the
             # vacation band the occupant has, so only the indoor side varies.
-            n.co._comfort_score_band_now = lambda: (60.0, 82.0)
-            n.co._last_violation_check = dt_util.now() - timedelta(minutes=15)
-            n.co._track_indoor_comfort(n.co.readings.indoor_temp())
-        return float(n.co._today_record.comfort_violations_minutes)
+            n.co.comfort_score._band_now = lambda: (60.0, 82.0)
+            n.co.comfort_score._last_check = dt_util.now() - timedelta(minutes=15)
+            n.co.comfort_score.track(n.co.readings.indoor_temp())
+        return float(n.co.day_record.record.comfort_violations_minutes)
 
     def test_no_violation_minutes_while_the_thermostat_is_inside_its_swing(self) -> None:
         assert self._violation_minutes(_vacation_night()) == 0.0
@@ -413,10 +413,10 @@ class TestReviewFollowUps:
 
     def test_the_cross_validation_text_follows_the_gate_and_the_active_band(self) -> None:
         low = _vacation_night(thermostat_f=57.0)
-        low.co._is_tolerated_comfort_deviation = MagicMock(return_value=False)
+        low.co.comfort_score.tolerates = MagicMock(return_value=False)
         with low.sch.installed():
             text = asyncio.run(build_state_cross_validation_context(low.fh, low.co))
         assert "active band floor" in text and "not tolerated by the comfort tolerance gate" in text
-        low.co._is_tolerated_comfort_deviation = MagicMock(side_effect=RuntimeError("x"))
+        low.co.comfort_score.tolerates = MagicMock(side_effect=RuntimeError("x"))
         with low.sch.installed():
             assert "STATE CROSS-VALIDATION" in asyncio.run(build_state_cross_validation_context(low.fh, low.co))

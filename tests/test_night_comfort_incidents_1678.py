@@ -12,7 +12,7 @@ The real alarms stay (each has a negative test here): a loop at its cap, a gated
 stale bedroom sensor, the thermostat Off, a furnace that never starts, one that runs too long without recovering, and
 a wake recovery that has not happened after 30 minutes or a thermostat CA never set to the new floor. The cool-mode
 mirror (``comfort_violation`` above the sleep ceiling) is tested the same way. ``comfort_violations_minutes`` and the
-stall alert share the gate (``_is_tolerated_comfort_deviation`` / ``_is_expected_control_deviation``) and are checked
+stall alert share the gate (``comfort_score.tolerates`` / ``control_tolerates``) and are checked
 through it. P7 (``comfort_kept``) judges the comfort target, not the loop-raised setpoint, and reports the real depth.
 
 The quantised-night tests run the REAL coordinator + engine (the #1194 ``Night`` rig: real sleep-sensor listener,
@@ -87,7 +87,7 @@ def _scan(n: Night) -> list[str]:
 def _tolerated(n: Night, indoor: float) -> bool:
     """The shared gate (incidents, comfort_violations_minutes, stall alert) on the sleep band."""
     with n.sch.installed():
-        return n.co._is_tolerated_comfort_deviation(indoor, 66.0, 72.0)
+        return n.co.comfort_score.tolerates(indoor, 66.0, 72.0)
 
 
 def _drift_to_the_raise(n: Night, direction: str) -> float:
@@ -119,7 +119,7 @@ class TestQuantisedNight:
         assert trigger == pytest.approx(64.4 if direction == "heat" else 73.6, abs=0.03)
         assert gap > 1.5 + 1e-9
         with n.sch.installed():
-            assert not n.co._is_within_thermostat_hysteresis(trigger, 66.0, 72.0), "the old rule alone would fire"
+            assert not n.co.comfort_score._swing_tolerates(trigger, 66.0, 72.0), "the old rule alone would fire"
         assert n.sp == n.target + n.d["sign"] * 2.0, "precondition: the loop raised one step"
         n.wait(5)  # inside the startup wait, the equipment has not reported yet
         assert _scan(n) == []
@@ -296,7 +296,7 @@ def _wake_night() -> CtxNight:
 
 def _day_tolerated(n: CtxNight, indoor: float) -> bool:
     with n.sch.installed():
-        return n.co._is_tolerated_comfort_deviation(indoor, 68.0, 75.0)
+        return n.co.comfort_score.tolerates(indoor, 68.0, 75.0)
 
 
 class TestWakeGrace:
@@ -492,16 +492,16 @@ def _minutes_after(n: Night, indoor: float) -> float:
     """Comfort Score minutes the real tracker adds for ``indoor`` over 30 minutes of the sleep band."""
     from custom_components.climate_advisor.learning import DailyRecord  # noqa: PLC0415
 
-    if n.co._today_record is None:  # the rig's record can be rolled over by the night's date change
-        n.co._today_record = DailyRecord(date="2026-11-03", day_type="cold", trend_direction="stable")
-    n.co._last_violation_check = None  # count a full 30-minute slice
+    if n.co.day_record.record is None:  # the rig's record can be rolled over by the night's date change
+        n.co.day_record.record = DailyRecord(date="2026-11-03", day_type="cold", trend_direction="stable")
+    n.co.comfort_score._last_check = None  # count a full 30-minute slice
     # The rig has no hourly forecast, so the chart band (what the score judges) is unresolved and would fall back to
     # the day range; pin the sleep band the engine holds tonight, as production resolves it.
-    n.co._comfort_score_band_now = lambda: (66.0, 72.0)
-    before = n.co._today_record.comfort_violations_minutes
+    n.co.comfort_score._band_now = lambda: (66.0, 72.0)
+    before = n.co.day_record.record.comfort_violations_minutes
     with n.sch.installed():
-        n.co._track_indoor_comfort(indoor)
-    return n.co._today_record.comfort_violations_minutes - before
+        n.co.comfort_score.track(indoor)
+    return n.co.day_record.record.comfort_violations_minutes - before
 
 
 def _stall_inputs(n: Night, indoor: float, monkeypatch) -> dict:
@@ -637,16 +637,16 @@ class TestReadsDegrade:
         with n.sch.installed():
             monkeypatch.setattr(ae, "remote_loop_comfort_view", boom)
             monkeypatch.setattr(ae, "wake_band_step", boom)
-            assert co._remote_loop_view() is None
-            assert co._is_wake_step_recovery(64.0, 66.0, 72.0) is False
+            assert co.comfort_score.remote_loop_view() is None
+            assert co.comfort_score._recovers_from_wake_step(64.0, 66.0, 72.0) is False
             monkeypatch.setattr(ae, "wake_band_step", lambda: ("not", "a", "band"))
-            assert co._is_wake_step_recovery(64.0, 66.0, 72.0) is False
+            assert co.comfort_score._recovers_from_wake_step(64.0, 66.0, 72.0) is False
             monkeypatch.setattr(co.readings, "indoor_reading", boom)
             assert "indoor_source_name" not in co.watch._indoor_context()
             monkeypatch.setattr(co.hass.states, "get", lambda _e: None)
             assert co.readings.live_setpoint() is None
             monkeypatch.setattr(co, "automation_engine", None)
-            assert co._remote_loop_view() is None
-            assert co._is_wake_step_recovery(64.0, 66.0, 72.0) is False
+            assert co.comfort_score.remote_loop_view() is None
+            assert co.comfort_score._recovers_from_wake_step(64.0, 66.0, 72.0) is False
             assert co.readings.live_setpoint() is None
             assert co.watch._indoor_context() == {}

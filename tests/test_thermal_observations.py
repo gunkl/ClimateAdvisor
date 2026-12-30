@@ -2316,14 +2316,14 @@ class TestHvacObservationLogging:
 
         coord.observations._pending = {}
         coord._last_outdoor_temp = 55.0
-        coord._hvac_on_since = None
+        coord.day_record._hvac_on_since = None
 
         coord.readings.indoor_temp = MagicMock(return_value=72.0)
         # Issue #895: see the analogous comment in _make_obs_coord() above.
         coord.readings.indoor_reading = MagicMock(return_value=IndoorTempReading(72.0, "climate.test", 72.0))
         coord._any_sensor_open = MagicMock(return_value=False)
         coord._async_save_state = AsyncMock()
-        coord._flush_hvac_runtime = MagicMock()
+        coord.day_record.flush_hvac_runtime = MagicMock()
         coord._is_recent_hvac_command = MagicMock(return_value=False)
         coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
 
@@ -2351,7 +2351,7 @@ class TestHvacObservationLogging:
         coord = self._make_coord_with_thermostat_handler()
         event = self._make_thermostat_event(old_action="idle", new_action="heating")
 
-        with patch("custom_components.climate_advisor.coordinator._LOGGER") as mock_log:
+        with patch("custom_components.climate_advisor.day_record_live._LOGGER") as mock_log:
             asyncio.run(coord._async_thermostat_changed(event))
 
         # Collect all info calls and their rendered messages
@@ -2917,7 +2917,8 @@ _THERMAL_INDOOR_TEMP_CALL_SITES: set[tuple[str, str]] = {
     ("observations_live.py", "start_hvac"),
     ("observations_live.py", "sample"),
     ("observations_live.py", "end_hvac"),
-    ("coordinator.py", "_learning_indoor_f"),  # the one read behind the part's ``host.learning_indoor_f()``
+    ("learning_pause_live.py", "indoor_f"),  # the one read behind the parts' ``host.learning_indoor_f()``
+    ("zone_part.py", "main_sensor_f"),  # ... and what it reads
 }
 
 
@@ -2935,7 +2936,7 @@ def _find_thermal_indoor_temp_violations(fn_node: _ast.AST) -> list[_ast.AST]:
     """Return AST nodes where fn_node reads the sleep-window-swapped indoor value.
 
     Two violation shapes:
-      1. `self.readings.indoor_temp()` — the swap-aware convenience wrapper.
+      1. `self.readings.indoor_temp()`, or a part's `self.host.indoor_temp()` — the swap-aware convenience wrapper.
       2. `self.readings.indoor_reading(...).value` — the swap-aware field
          accessed directly instead of `.primary_value`.
     """
@@ -2944,7 +2945,7 @@ def _find_thermal_indoor_temp_violations(fn_node: _ast.AST) -> list[_ast.AST]:
     class _Visitor(_ast.NodeVisitor):
         def visit_Call(self, node: _ast.Call) -> None:  # noqa: N802
             func = node.func
-            if isinstance(func, _ast.Attribute) and func.attr == "indoor_temp":
+            if isinstance(func, _ast.Attribute) and func.attr in ("indoor_temp", "indoor_temp"):
                 violations.append(node)
             self.generic_visit(node)
 

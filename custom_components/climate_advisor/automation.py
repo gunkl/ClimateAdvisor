@@ -4365,8 +4365,8 @@ class AutomationEngine:
     def note_heating_state(self, heating: bool, stamp: datetime) -> None:
         """The thermostat reports heating (``hvac_action``) or not at ``stamp`` (Issue #1872): open or close a run.
 
-        Fed by the coordinator's one equipment hook (``_note_equipment_activity``: every thermostat event, both sources
-        of a two-source zone, and the cycle's read). Only ``hvac_action`` counts, never the mode."""
+        Fed by the coordinator's one equipment hook (``day_record.note_equipment_activity``: every thermostat
+        event, both sources of a two-source zone, and the cycle's read). Only ``hvac_action`` counts, never the mode."""
         runs = self.__dict__.setdefault("_heating_runs", [])
         running = bool(runs) and runs[-1][1] is None
         iso = stamp.isoformat()
@@ -21076,7 +21076,7 @@ class AutomationEngine:
 
         Source: the engine's persisted ``_last_hvac_heating_active`` / ``_last_hvac_cooling_active``
         ISO stamps, fed at event grain by the coordinator's thermostat listener
-        (``_note_equipment_activity``) and at cycle grain by ``_async_update_data``; they survive
+        (``day_record.note_equipment_activity``) and at cycle grain by ``_async_update_data``; they survive
         a restart through ``get_serializable_state()``/``restore_state()``. Used by the ODE
         ceiling guard's recency gate and available to the settling guard.
         """

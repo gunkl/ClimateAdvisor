@@ -37,7 +37,7 @@ class TestCoordinatorOverrideRecordUnits:
         coord = _make_coordinator_stub()
         coord.config["temp_unit"] = "celsius"
         _run(coord, _make_event(old_hvac_mode="cool", new_hvac_mode="cool", old_temp=21.0, new_temp=22.0))
-        detail = coord._today_record.override_details[0]
+        detail = coord.day_record.record.override_details[0]
         assert detail["old_temp"] == 69.8
         assert detail["new_temp"] == 71.6
         assert detail["magnitude"] == 1.8
@@ -54,7 +54,7 @@ class TestCoordinatorOverrideRecordUnits:
     def test_fahrenheit_setpoint_override_unchanged(self):
         coord = _make_coordinator_stub()
         _run(coord, _make_event(old_hvac_mode="cool", new_hvac_mode="cool", old_temp=74.0, new_temp=72.0))
-        detail = coord._today_record.override_details[0]
+        detail = coord.day_record.record.override_details[0]
         assert (detail["old_temp"], detail["new_temp"], detail["magnitude"]) == (74.0, 72.0, 2.0)
         assert detail["direction"] == "down"
         kwargs = coord.automation_engine.handle_manual_override.call_args.kwargs
@@ -72,7 +72,7 @@ class TestCoordinatorOverrideRecordUnits:
                 new_target_high=25.0,
             ),
         )
-        detail = coord._today_record.override_details[0]
+        detail = coord.day_record.record.override_details[0]
         assert detail["old_temp"] == 75.2
         assert detail["new_temp"] == 77.0
 
@@ -93,7 +93,7 @@ from custom_components.climate_advisor.readings_live import ReadingsLive  # noqa
 def _ai_coord(unit: str, details: list[dict]):
     coord = MagicMock()
     coord.config = {"temp_unit": unit}
-    coord._today_record = MagicMock(manual_overrides=len(details), override_details=details)
+    coord.day_record.record = MagicMock(manual_overrides=len(details), override_details=details)
     coord.automation_engine = None
     return coord
 

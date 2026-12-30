@@ -441,10 +441,10 @@ def test_incident_scan_uses_the_rounded_swing():
 
 def test_violation_minutes_and_stall_alert_tolerance_use_the_rounded_swing():
     coord = _detector_coord()
-    assert coord._is_tolerated_comfort_deviation(66.53, 68.0, 74.0) is True  # violation minutes + #1050 stall alert
-    assert coord._is_within_thermostat_hysteresis(66.53, 68.0, 74.0) is True
+    assert coord.comfort_score.tolerates(66.53, 68.0, 74.0) is True  # violation minutes + #1050 stall alert
+    assert coord.comfort_score._swing_tolerates(66.53, 68.0, 74.0) is True
     cool = _detector_coord("cool")
-    assert cool._is_tolerated_comfort_deviation(75.47, 68.0, 74.0) is True  # cool mirror: measured 1.26 < 1.47
+    assert cool.comfort_score.tolerates(75.47, 68.0, 74.0) is True  # cool mirror: measured 1.26 < 1.47
 
 
 def test_incident_payload_records_the_rounded_tolerance():

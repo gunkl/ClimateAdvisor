@@ -31,6 +31,7 @@ if "homeassistant" not in sys.modules:
 from custom_components.climate_advisor.briefing_live import BriefingLive  # noqa: E402
 from custom_components.climate_advisor.const import VERSION  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
+from custom_components.climate_advisor.day_record_live import DayRecordLive  # noqa: E402
 from custom_components.climate_advisor.history_fits_live import HistoryFitsLive  # noqa: E402
 from custom_components.climate_advisor.learning import LearningState  # noqa: E402
 from custom_components.climate_advisor.readings_live import ReadingsLive
@@ -143,7 +144,7 @@ def _coord(persisted_state: dict, *, ai_client=None, config=None):
     coord._current_classification = None
     coord._outdoor_temp_history = []
     coord._indoor_temp_history = []
-    coord._today_record = None
+    coord.day_record = DayRecordLive(coord)
     coord.briefing = BriefingLive(coord)
     coord.briefing._sent_today = False
     coord.briefing._full = ""
@@ -408,7 +409,7 @@ class TestSameDayOnlyFieldsStayGated:
         assert coord._current_classification is None
         assert coord._outdoor_temp_history == []
         assert coord._indoor_temp_history == []
-        assert coord._today_record is None
+        assert coord.day_record.record is None
         assert coord.briefing._sent_today is False
         assert coord.briefing._full == ""
         assert coord._occupancy_mode == "home"
@@ -419,7 +420,7 @@ class TestSameDayOnlyFieldsStayGated:
         """Occupant impact: yesterday's finished day still reaches the learning history instead of being lost."""
         coord = _restore(self._full_state(_YESTERDAY))
         coord.learning.record_day.assert_called_once()
-        assert coord._today_record is None
+        assert coord.day_record.record is None
 
     def test_info_line_says_history_restored_and_plan_starts_fresh(self, caplog):
         """Occupant impact: the log says plainly what came back and what starts over."""
@@ -435,7 +436,7 @@ class TestSameDayOnlyFieldsStayGated:
         assert coord._current_classification.day_type == "warm"
         assert len(coord._outdoor_temp_history) == 1
         assert len(coord._indoor_temp_history) == 1
-        assert coord._today_record is not None
+        assert coord.day_record.record is not None
         assert coord.briefing._sent_today is True
         assert coord.briefing._full == "Good morning"
         assert coord._occupancy_mode == "vacation"

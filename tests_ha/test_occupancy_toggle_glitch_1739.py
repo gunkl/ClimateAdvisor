@@ -90,7 +90,7 @@ async def test_glitching_vacation_toggle_sends_no_welcome_and_changes_nothing(ma
     setpoint = house.thermostat.setpoint_f
     rows_mark = len(co.chart.log.raw_entries())
     restores_before = len(_restore_events(house))
-    away_minutes = co._today_record.occupancy_away_minutes if co._today_record else None
+    away_minutes = co.day_record.record.occupancy_away_minutes if co.day_record.record else None
     away_since = co._occupancy_away_since
     calls_mark = len(house.calls)
 
@@ -105,7 +105,7 @@ async def test_glitching_vacation_toggle_sends_no_welcome_and_changes_nothing(ma
     assert len(_restore_events(house)) == restores_before, "a comfort restore for a glitch"
     assert co._occupancy_away_since == away_since, "the away clock was reset"
     if away_minutes is not None:
-        assert co._today_record.occupancy_away_minutes == pytest.approx(away_minutes), "away minutes miscounted"
+        assert co.day_record.record.occupancy_away_minutes == pytest.approx(away_minutes), "away minutes miscounted"
     writes = [c for c in house.calls[calls_mark:] if c.origin.startswith("ca:") and c.domain == "climate"]
     assert writes == [], f"a thermostat write (setback re-send or comfort restore) for a glitch: {writes}"
 

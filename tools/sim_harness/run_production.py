@@ -645,7 +645,7 @@ class FakeHassSession:
 
     def _note_bare_engine_heating(self) -> None:
         """Issue #1872 (review A2/B#8): a bare engine has no coordinator listener, so hand it the fake thermostat's
-        reported hvac_action at the event's time, the way the coordinator's ``_note_equipment_activity`` does live.
+        reported hvac_action at the event's time, as the coordinator's ``day_record.note_equipment_activity`` does.
         Input plumbing for the heating-run record (recent-heating start guard), not the outcome layer."""
         if self.coordinator is not None:
             return
@@ -955,11 +955,11 @@ def _dispatch_event(
             coordinator._current_classification = classification
             # Issue #602: mirrors the real production hook (coordinator.py's regular
             # classification cycle) that ensures today's DailyRecord exists — without
-            # this, self._today_record stays None for the whole scenario (it's
+            # this, day_record.record stays None for the whole scenario (it's
             # otherwise only created by the once-daily briefing send's trigger,
             # which this harness never fires unless a scenario explicitly seeds
             # weather), silently blocking setpoint-only override detection.
-            coordinator._ensure_today_record(classification)
+            coordinator.day_record.ensure(classification)
         # Issue #786/#1393: mirrors real production's per-cycle sequence (coordinator.py's
         # _async_update_data_impl(): tou.resolve() EARLY, then apply_classification(), then
         # tou.async_apply_bank()). Purely additive for every scenario without a "schedules" config key

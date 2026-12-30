@@ -60,11 +60,11 @@ class OutdoorAirHost(ZoneHost):
 
     def cooling(self) -> bool:
         """A cooling run is being counted."""
-        return getattr(self._c, "_hvac_session_mode", None) == "cool"
+        return self._c.day_record.session_mode == "cool"
 
     def count_cooling_minutes(self) -> None:
         """Add the cooling minutes since the last count to the day's record now."""
-        self._c._flush_runtime_for_mode("cool")
+        self._c.day_record.flush_runtime("cool")
 
 
 class OutdoorAirLive(ZonePart):

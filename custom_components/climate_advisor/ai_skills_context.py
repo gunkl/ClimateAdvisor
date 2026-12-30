@@ -722,7 +722,7 @@ async def build_current_state_context(hass: Any, coordinator: Any, **kwargs: Any
         trend = data.get(ATTR_TREND, "unknown")
         hvac_action = data.get(ATTR_HVAC_ACTION, "unknown")
         # Compute fresh runtime — coordinator.data may be up to 30 min stale (Issue #464)
-        hvac_runtime_today = coordinator.get_hvac_runtime_today()
+        hvac_runtime_today = coordinator.day_record.hvac_runtime_today()
         automation_status = data.get(ATTR_AUTOMATION_STATUS, "unknown")
         last_action_time = data.get(ATTR_LAST_ACTION_TIME, "unknown")
         last_action_reason = data.get(ATTR_LAST_ACTION_REASON, "unknown")
@@ -1533,7 +1533,7 @@ def _thermal_learning_line(coordinator: Any) -> str:
     other heat source's heat still lingers), ``learning_off`` (the Enable Learning option is off) and ``recal`` (the
     thermostat is recalibrating). While excluded the thermal models keep their learned values and keep predicting."""
     try:
-        status = coordinator.thermal_learning_status()
+        status = coordinator.learning_pause.status()
         reasons = ", ".join(status.get("reasons") or []) or "none"
         parts = [f"  thermal_learning: {'excluded' if status.get('excluded') else 'learning'} (reasons: {reasons})"]
         if status.get("paused_since"):
@@ -5630,7 +5630,7 @@ async def build_state_cross_validation_context(hass: Any, coordinator: Any, **kw
     Issue #1826: the SAME rule means the same inputs. The reading is the room's as Climate Advisor resolves it
     (``coordinator.readings.indoor_temp()``: the bedroom sensor at night with someone home, the thermostat on an away or
     vacation night), the band is the one in force now (``_resolve_active_comfort_band()``: setback, sleep or comfort)
-    and the verdict is the coordinator's own gate (``_is_tolerated_comfort_deviation``), so it cannot drift from the
+    and the verdict is the coordinator's own gate (``comfort_score.tolerates``), so it cannot drift from the
     incident scan. A coordinator without those readers (headless, tests) keeps the thermostat attribute and the options'
     comfort edges.
     """
@@ -5722,7 +5722,7 @@ async def build_state_cross_validation_context(hass: Any, coordinator: Any, **kw
             )
             # Issue #1826: the coordinator's own gate (swing, remote loop, wake step, nat-vent, unserved edge) when it
             # has one, so this verdict cannot drift from the incident scan's.
-            _gate = getattr(coordinator, "_is_tolerated_comfort_deviation", None)
+            _gate = getattr(getattr(coordinator, "comfort_score", None), "tolerates", None)
             try:
                 _tolerated = _gate(ct, ch, cc) if callable(_gate) else None
             except Exception:  # noqa: BLE001 - a cross-check must fall back, never fail
@@ -5770,7 +5770,7 @@ async def build_override_details_context(hass: Any, coordinator: Any, **kwargs: 
     """
     lines: list[str] = ["=== MANUAL OVERRIDES TODAY ==="]
     try:
-        today_record = getattr(coordinator, "_today_record", None)
+        today_record = getattr(getattr(coordinator, "day_record", None), "record", None)
         override_count = 0
         override_details: list[dict] = []
         if today_record is not None:

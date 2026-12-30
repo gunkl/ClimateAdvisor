@@ -127,7 +127,7 @@ class WatchHost(ZoneHost):
 
     def fan_profile(self) -> Any:
         """What the fan modes of the thermostat in use do."""
-        return self._c._fan_profile()
+        return self._c.thermostat.fan_profile()
 
     def contacts_open(self) -> bool | None:
         """Whether a monitored door or window counts as open; None without sensors."""
@@ -166,15 +166,15 @@ class WatchHost(ZoneHost):
 
     def tolerates_deviation(self, indoor: float, comfort_heat: float, comfort_cool: float) -> bool:
         """Whether a reading outside the comfort range is expected behaviour, not a comfort failure."""
-        return self._c._is_tolerated_comfort_deviation(indoor, comfort_heat, comfort_cool)
+        return self._c.comfort_score.tolerates(indoor, comfort_heat, comfort_cool)
 
     def learned_swings(self) -> tuple[float | None, float | None]:
         """The thermostat's learned swing for heating and cooling, in F."""
-        return self._c._learned_swings()
+        return self._c.swing.learned()
 
     def remote_loop_view(self) -> RemoteLoopComfortView | None:
         """What the loop that steers by a remote sensor does now."""
-        return self._c._remote_loop_view()
+        return self._c.comfort_score.remote_loop_view()
 
     def indoor_source_role(self, entity: str, reading: Any) -> str | None:
         """What the sensor behind the room reading is (bedroom sensor, thermostat, ...)."""

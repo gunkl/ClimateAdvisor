@@ -90,7 +90,7 @@ def _raises(house, since: int) -> list[float]:
 
 
 def _overrides(house) -> int:
-    return house.coordinator._today_record.manual_overrides
+    return house.coordinator.day_record.record.manual_overrides
 
 
 # ---------------------------------------------------------------------------------------------------------------

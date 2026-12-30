@@ -447,7 +447,7 @@ class _Rig:
         c.cycles.store = CycleStore(tmp_path / "cycles.json")
         c.hass = SimpleNamespace(data={})  # the domain-wide refit worker lock lives in hass.data (Issue #1722)
         c.observations._rejection_log = {}
-        c._today_record = SimpleNamespace(thermal_session_count=0)
+        c.day_record.record = SimpleNamespace(thermal_session_count=0)
         c._last_outdoor_temp = 40.0
         c.automation_engine = SimpleNamespace(_fan_active=False, _fan_override_active=False, _natural_vent_active=False)
         c._any_sensor_open = lambda: self.windows
@@ -533,7 +533,7 @@ class TestRecorderFeed:
         assert fit["q"] == pytest.approx(6.0, abs=2.5)
         assert fit["applied"] is True and c["k_active_heat"] == pytest.approx(fit["q"], abs=1e-3)
         assert c["k_passive"] == -0.05
-        assert rig.c._today_record.thermal_session_count == 1  # an eligible cycle counts as a session
+        assert rig.c.day_record.record.thermal_session_count == 1  # an eligible cycle counts as a session
         assert rig.c.observations._rejection_log == {}
 
     def test_cool_cycle_mirror(self, rig):
@@ -608,7 +608,7 @@ class TestRecorderFeed:
         assert (first["cut"], first["t_off"]) == ("setpoint_change", None)
         assert cont["t_on"] == first["samples"][-1][0] and cont["cut"] is None and cont["t_off"] is not None
         assert rig.c.observations._rejection_log.get(OBS_TYPE_HVAC_HEAT, []) == []
-        assert rig.c._today_record.thermal_session_count == 2  # both judged eligible at once
+        assert rig.c.day_record.record.thermal_session_count == 2  # both judged eligible at once
         rig.at(30 + 46 + 31)  # the throttled refit of the second one runs on the next due tick
         rig.c.cycles.tick()
         rig.drain()
@@ -673,7 +673,7 @@ class TestRecorderFeed:
         assert codes == ["cycle_excluded_window_fan"]
         (cyc,) = rig.c.cycles.store.cycles("heat")
         assert any(s[2] & CYCLE_FLAG_WINDOWS for s in cyc["samples"])
-        assert rig.c._today_record.thermal_session_count == 0
+        assert rig.c.day_record.record.thermal_session_count == 0
 
     def test_short_whole_degree_run_is_rejected_with_its_values(self, rig):
         """A 2 minute pulse on a whole-degree sensor cannot move 3 steps: a rejection with the model's code."""
@@ -843,7 +843,7 @@ class TestThrottleAndSave:
         _heat_cycle(rig, start_min=100.0, run_min=10.0)
         n_after = len(calls)
         assert len(rig.c.cycles.store.cycles("heat")) == 3
-        assert rig.c._today_record.thermal_session_count == 3  # judged at once regardless of the throttle
+        assert rig.c.day_record.record.thermal_session_count == 3  # judged at once regardless of the throttle
         assert n_after <= 3 and len(saves) <= n_after
         # a waiting cycle is refitted by the 5-minute tick once due, and HA stop saves what is still dirty
         rig.at(400)

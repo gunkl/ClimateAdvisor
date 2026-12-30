@@ -120,7 +120,7 @@ class Night:
         c = _classification(self.d["mode"])
         self.co._current_classification = c
         self.ae._current_classification = c
-        self.co._today_record = DailyRecord(date="2024-01-15", day_type=c.day_type, trend_direction="stable")
+        self.co.day_record.record = DailyRecord(date="2024-01-15", day_type=c.day_type, trend_direction="stable")
         self.co._last_outdoor_temp = outdoor_f
         self.fh.states.set(
             "weather.test_forecast",
@@ -284,7 +284,7 @@ class TestOccupantChange:
         mark = len(n.sp_writes())
         value = self._dial(n)
         assert n.ae._override_confirm_pending, "precondition: the real listener saw the occupant (pending)"
-        assert n.co._today_record.manual_overrides == 1, "the occupant's change was not counted"
+        assert n.co.day_record.record.manual_overrides == 1, "the occupant's change was not counted"
         n.wait(130)  # past the 120 s confirmation window
         assert n.ae._manual_override_active, "precondition: the change was confirmed"
         # The bedroom swings to BOTH sides of the hysteresis band: neither a raise nor a step-down may be written.

@@ -649,7 +649,7 @@ class _Rig:
         c.cycles.indoor_f = lambda: self.indoor
         c.readings.primary_indoor_entity = lambda: "sensor.hall"
         c.readings.setpoint_in_state = lambda state, mode: state.attributes.get("temperature")
-        c.learning_exclusion = lambda _now: set()
+        c.learning_pause.exclusion = lambda _now: set()
         c.cycles.enabled = lambda: True
         self.dt = MagicMock()
         self.dt.now.side_effect = lambda: self.clock

@@ -147,13 +147,13 @@ def _make_update_data_coord(
 
     from custom_components.climate_advisor.learning import DailyRecord
 
-    coord._today_record = DailyRecord(date="2026-04-09", day_type="warm", trend_direction="stable")
-    coord._hvac_on_since = None
+    coord.day_record.record = DailyRecord(date="2026-04-09", day_type="warm", trend_direction="stable")
+    coord.day_record._hvac_on_since = None
     # Issue #912: new instance attrs read via getattr()/direct access by
-    # _flush_runtime_for_mode()/_glide_hvac_session_mode() — object.__new__() skips
+    # day_record.flush_runtime()/_glide_session_mode() — object.__new__() skips
     # __init__, so partial-instantiation stubs must set these explicitly.
-    coord._thermostat_fan_only_on_since = None
-    coord._hvac_session_mode = None
+    coord.day_record._thermostat_fan_only_on_since = None
+    coord.day_record._session_mode = None
 
     ae = MagicMock()
     ae._fan_active = False
@@ -227,7 +227,7 @@ def _make_update_data_coord(
     coord.briefing._day_type = None
     coord.history_fits._first_run = False
     coord._occupancy_mode = "home"
-    coord._last_violation_check = None
+    coord.comfort_score._last_check = None
 
     coord._update_forecast = MagicMock()
     coord._current_forecast = None
@@ -273,7 +273,7 @@ def _make_update_data_coord(
     coord.readings.indoor_reading = MagicMock(return_value=IndoorTempReading(indoor_temp, "climate.test", indoor_temp))
 
     coord.chart.log = MagicMock()
-    coord._last_violation_check = None
+    coord.comfort_score._last_check = None
     coord._check_comfort_violations = MagicMock()
     coord._last_predicted_indoor = []
     coord._pred_archive = {}

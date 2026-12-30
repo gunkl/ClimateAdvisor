@@ -122,7 +122,7 @@ class TestSetpointOverride:
         coord = _make_coordinator_stub()
         _run(coord, _make_event(old_hvac_mode="unavailable", new_hvac_mode="cool", new_temp=72.0))
         assert coord.automation_engine.handle_manual_override.call_count == 0
-        assert coord._today_record.manual_overrides == 0
+        assert coord.day_record.record.manual_overrides == 0
 
     def test_missing_prior_setpoint_without_unavailable_keeps_its_original_override_semantics(self):
         """Only an availability recovery is exempt (the broader ``old_temp is not None`` guard was removed)."""
@@ -134,4 +134,4 @@ class TestSetpointOverride:
         coord = _make_coordinator_stub()
         _run(coord, _make_event(old_hvac_mode="cool", new_hvac_mode="cool", old_temp=74.0, new_temp=72.0))
         assert coord.automation_engine.handle_manual_override.call_count == 1
-        assert coord._today_record.manual_overrides == 1
+        assert coord.day_record.record.manual_overrides == 1

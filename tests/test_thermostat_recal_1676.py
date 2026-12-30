@@ -358,7 +358,7 @@ def test_enter_and_leave_with_the_bedroom_sensor(caplog):
     assert switch[0]["reason_key"] == "status.indoor_source.reason_recal_started"
     assert coord.readings.indoor_temp() == 70.5
     # learning: no reading, coast windows dropped, cycle recorder gap; chart rows flag the thermostat
-    assert coord._learning_indoor_f() is None
+    assert coord.learning_pause.indoor_f() is None
     assert coord.swing._coasts == {}
     coord.cycles.gap.assert_called_once_with("unavailable")
     assert coord.recalibration.false_entities() == [CLIMATE]
@@ -370,7 +370,7 @@ def test_enter_and_leave_with_the_bedroom_sensor(caplog):
     switch = env.events("indoor_source_changed")
     assert [e["to_entity"] for e in switch] == [SLEEP, CLIMATE]
     assert switch[1]["reason_key"] == "status.indoor_source.reason_recal_settled"
-    assert coord.readings.indoor_temp() == 68.0 and coord._learning_indoor_f() == 68.0
+    assert coord.readings.indoor_temp() == 68.0 and coord.learning_pause.indoor_f() == 68.0
     assert coord.recalibration.false_entities() is None and coord.recalibration.status() is None
     assert len(_warnings(caplog, "Thermostat recalibration")) == 1  # the settle line is INFO
 
@@ -382,12 +382,12 @@ def test_enter_and_leave_with_no_other_sensor_warns_only(caplog):
     assert env.ir.async_create_issue.call_args.kwargs["translation_key"] == "thermostat_recalibration_no_alternate"
     assert env.events("indoor_source_changed") == []  # nothing to switch to
     assert env.coord.readings.indoor_temp() == 75.0  # still the thermostat's reading ...
-    assert env.coord._learning_indoor_f() is None  # ... but never learned from
+    assert env.coord.learning_pause.indoor_f() is None  # ... but never learned from
     assert env.coord.recalibration.status() == {"since": _at(1).isoformat(), "entity": None, "name": None}
     env.settle()
     assert [e["how"] for e in env.events("thermostat_recalibration_ended")] == ["settled"]
     assert env.events("indoor_source_changed") == []
-    assert env.coord._learning_indoor_f() == 68.0
+    assert env.coord.learning_pause.indoor_f() == 68.0
 
 
 def test_dedicated_sensor_is_the_alternate_when_there_is_no_sleep_sensor():
@@ -415,7 +415,7 @@ def test_guard_off_or_dedicated_source_does_nothing(caplog, guard, source):
     assert env.events("thermostat_recalibration_started") == []
     assert _warnings(caplog, "Thermostat recalibration") == []
     env.ir.async_create_issue.assert_not_called()
-    assert env.coord._learning_indoor_f() is not None
+    assert env.coord.learning_pause.indoor_f() is not None
 
 
 def test_previous_action_from_the_listener_counts_as_heating():

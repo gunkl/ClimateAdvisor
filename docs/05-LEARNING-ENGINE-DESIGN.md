@@ -101,8 +101,8 @@ suggest an option that may already be on), and the last 14 daily records, vacati
 `OVERCOOL_HUMID_LATCH` stepped with the decision dew point: on at `OVERCOOL_TRIGGER_DP_F` 60 °F, released at <= 58 °F
 or when the dew point is unknown; the verdict overcool itself engages on). Counted only from reported cooling: the
 coordinator's cool session exists only while `hvac_action` is cooling (owner rule), so a fan-only or idle humid day
-counts nothing. `_flush_runtime_for_mode("cool")` adds each flushed slice to it when that verdict
-(`coordinator._overcool_humid_now`) is humid at the flush, and the 5-minute dew-point tick (`outdoor_air.sample_humidity`)
+counts nothing. `day_record.flush_runtime("cool")` adds each flushed slice to it when that verdict
+(`coordinator.day_record._overcool_humid_now`) is humid at the flush, and the 5-minute dew-point tick (`outdoor_air.sample_humidity`)
 flushes a running cool session BEFORE its sample enters the 15-minute window and the latch steps, so each slice is
 credited under the verdict it ran with (resolution 5 min). The latch is stepped whether or not the option is on. The
 option itself is read live through `humidity_facts.humid_overcool_enabled`.
@@ -773,7 +773,7 @@ The legacy `heating_rate_f_per_hour` and `cooling_rate_f_per_hour` fields are ke
 |---|---|---|
 | `thermal_model_cache` | `dict \| None` | EWMA-accumulated model parameters for all six observation types |
 
-**No startup recovery of in-flight observations (Issue #1437):** A heating or cooling run in progress during an HA restart or zone reload teaches the thermal model only from the part after the restart, by design (Issue #1437). In-flight observations (`coordinator.observations._pending`) live in memory only and are never persisted; after the restart the Issue #96 late start (`_initialize_hvac_session_from_current_state`) opens a fresh observation from startup. The pre-restart part is never fitted because the thermostat keeps running while HA is down and Climate Advisor cannot see whether the run stopped and restarted in the gap, so a curve fitted across it would be invalid: a shorter clean observation beats a longer contaminated one. Non-HVAC decay observations restart on the next poll if their conditions still hold. The retired `LearningState.pending_observations` field (written only before Issue #133) and the v2 `pending_thermal_event` field are dropped silently on load if an old learning file still holds them, and are not written again.
+**No startup recovery of in-flight observations (Issue #1437):** A heating or cooling run in progress during an HA restart or zone reload teaches the thermal model only from the part after the restart, by design (Issue #1437). In-flight observations (`coordinator.observations._pending`) live in memory only and are never persisted; after the restart the Issue #96 late start (`day_record._async_start_late_session`) opens a fresh observation from startup. The pre-restart part is never fitted because the thermostat keeps running while HA is down and Climate Advisor cannot see whether the run stopped and restarted in the gap, so a curve fitted across it would be invalid: a shorter clean observation beats a longer contaminated one. Non-HVAC decay observations restart on the next poll if their conditions still hold. The retired `LearningState.pending_observations` field (written only before Issue #133) and the v2 `pending_thermal_event` field are dropped silently on load if an old learning file still holds them, and are not written again.
 
 ### Sanity Bounds (from `const.py`)
 
@@ -885,8 +885,8 @@ range in effect at that moment** — the same time-varying target band the chart
 (awake: `comfort_heat`–`comfort_cool`, widened by aggressive savings when on; sleep: `sleep_heat`–`sleep_cool`
 with the wake/sleep ramps; away/vacation: the setback range). Issue #1107: before 0.8.1 it was always
 the static `comfort_heat`–`comfort_cool` range, so CA's own planned setbacks counted as discomfort.
-Issue #1258: a minute is also not counted while indoor is no more than the thermostat's own learned swing past the band edge and the thermostat is in the matching mode (`coordinator._is_tolerated_comfort_deviation()`; 1.5 °F default, 0.5 °F floor, 2.5 °F cap; Off or the opposite mode count as before).
-The band is read via `coordinator._comfort_score_band_now()` → `_target_band_lower_upper_now()`
+Issue #1258: a minute is also not counted while indoor is no more than the thermostat's own learned swing past the band edge and the thermostat is in the matching mode (`coordinator.comfort_score.tolerates()`; 1.5 °F default, 0.5 °F floor, 2.5 °F cap; Off or the opposite mode count as before).
+The band is read via `coordinator.comfort_score._band_now()` → `_target_band_lower_upper_now()`
 (the per-cycle cached band, Issue #514). **During a time-of-use bank (Issue #1407, decision C22, reversible)** a
 minute counts only when indoor is outside BOTH the hold (what the thermostat is told, `tou_bank_band()`: pre-cool
 [min(floor, target), target], pre-heat [target, max(ceiling, target)]) and the schedule band (home, sleep, Away or

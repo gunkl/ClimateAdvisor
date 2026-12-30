@@ -218,7 +218,7 @@ class RecalibrationLive(ZonePart):
 
         The coast windows (post-run overshoot, ``swing.coast_*``) are dropped unrecorded: their extreme would be the
         false reading. The cycle recorder treats it as the thermostat going unavailable (``gap``): an open cycle keeps
-        its clean part before the jump. Samples taken while it lasts are skipped by ``_learning_indoor_f``.
+        its clean part before the jump. Samples taken while it lasts are skipped by ``learning_pause.indoor_f``.
         """
         dropped = self.host.drop_coast_windows()
         self.host.cycles.gap("unavailable")

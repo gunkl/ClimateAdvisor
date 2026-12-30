@@ -389,7 +389,7 @@ def _build_snapshot(hass: Any, coordinator: Any, report: Any) -> dict[str, Any]:
 
     # Issue #1566: what Climate Advisor learned this thermostat's fan modes do, the values it sends for fan on/off, and
     # why fan control is held back (if it is). Mode names and minutes only: no entity names or device ids.
-    profile_fn = getattr(coordinator, "thermostat_profile_diagnostics", None)
+    profile_fn = getattr(getattr(coordinator, "thermostat", None), "diagnostics", None)
     if callable(profile_fn):
         try:
             profile = profile_fn()

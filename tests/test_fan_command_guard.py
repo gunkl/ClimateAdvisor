@@ -161,17 +161,17 @@ def _make_coord(*, fan_command_time=None):
 
     from custom_components.climate_advisor.learning import DailyRecord
 
-    coord._today_record = DailyRecord(date="2026-06-11", day_type="mild", trend_direction="stable")
+    coord.day_record.record = DailyRecord(date="2026-06-11", day_type="mild", trend_direction="stable")
     coord._async_save_state = AsyncMock()
     coord._emit_event = MagicMock()
-    coord._hvac_on_since = None
+    coord.day_record._hvac_on_since = None
     # Issue #912: new instance attrs read via getattr()/direct access by
-    # _flush_runtime_for_mode()/_glide_hvac_session_mode() — object.__new__() skips
+    # day_record.flush_runtime()/_glide_session_mode() — object.__new__() skips
     # __init__, so partial-instantiation stubs must set these explicitly.
-    coord._hvac_session_mode = None
-    coord._thermostat_fan_only_on_since = None
+    coord.day_record._session_mode = None
+    coord.day_record._thermostat_fan_only_on_since = None
     coord._pre_heat_sample_buffer = []
-    coord._flush_hvac_runtime = MagicMock()
+    coord.day_record.flush_hvac_runtime = MagicMock()
     coord.observations.start_hvac = AsyncMock()
     coord.observations.end_hvac = MagicMock()
     coord.observations.abandon = AsyncMock()

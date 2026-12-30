@@ -46,7 +46,7 @@ def _sim(house):
 
 
 def _overrides(house) -> int:
-    return house.coordinator._today_record.manual_overrides
+    return house.coordinator.day_record.record.manual_overrides
 
 
 async def _ca_writes_and_ecobee_answers_late(house, setpoint_f: float) -> None:

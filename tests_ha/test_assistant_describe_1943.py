@@ -180,7 +180,9 @@ async def test_every_other_feature_only_when_configured_and_within_budget(make_h
         ventilation_recommendation=lambda: VentilationRecommendation(
             False, "humid_outside", now + timedelta(hours=2), now + timedelta(hours=4), None, None
         ),
-        thermal_learning_status=lambda: {"switch_on": False, "excluded": True, "reasons": ["paused", "recal"]},
+        learning_pause=SimpleNamespace(
+            status=lambda: {"switch_on": False, "excluded": True, "reasons": ["paused", "recal"]}
+        ),
         current_hold_payload=lambda: {"text": "Kamin an", "text_msg": hold.to_wire()},
         timeline=SimpleNamespace(operations_lines=lambda lang=None: [f"  • step in {lang}"] * 20),
         briefing=SimpleNamespace(short_en=lambda: "A cold day."),
@@ -258,7 +260,7 @@ async def test_the_hours_that_ran_today_are_the_sensors_hours(make_house) -> Non
     runtime = coordinator.runtime_today
     assert runtime is not None
     for reported in (False, True):
-        coordinator._thermostat_has_reported_runs = lambda reported=reported: reported
+        coordinator.thermostat.reports_runs = lambda reported=reported: reported
         ran = llm._describe(house.hass, entry, {})["ran_today"]
         for key, name in ((KEY_HEATING, "heating_hours"), (KEY_COOLING, "cooling_hours")):
             hours = runtime.hours(key)
@@ -289,7 +291,7 @@ async def test_partial_views_and_failures_leave_only_their_field_out(make_house,
             }
         ),
         ventilation_recommendation=lambda: VentilationRecommendation(False, "learning", None, None, None, None),
-        thermal_learning_status=lambda: None,
+        learning_pause=SimpleNamespace(status=lambda: None),
         timeline=SimpleNamespace(operations_lines=lambda lang=None: ["  • ", ""]),
         current_hold_payload=lambda: {"text": "Held.", "text_msg": {"key": ""}},
         briefing=SimpleNamespace(short_en=lambda: "  "),
@@ -476,7 +478,7 @@ async def test_a_thermostat_that_never_reports_heating_is_named_where_learning_i
     house = await _with_llm(await _house(make_house))
     co = house.coordinator
     assert "cannot_learn" not in (await _describe(house))["learning"]
-    co._hvac_report_watch = {
+    co.thermostat._report_watch = {
         "entity": house.ca_entry.data["climate_entity"],
         "unreported_s": THERMOSTAT_NO_ACTION_NOTICE_S,
         "ever_reported": False,
@@ -485,5 +487,5 @@ async def test_a_thermostat_that_never_reports_heating_is_named_where_learning_i
     assert learning["learning_now"] is True and "not_learning_because" not in learning
     assert learning["cannot_learn"].startswith("how fast the home heats or cools, because the thermostat never reports")
     assert "loses heat can still be learned" in learning["cannot_learn"]
-    co._hvac_report_watch["ever_reported"] = True  # it reported a run after all
+    co.thermostat._report_watch["ever_reported"] = True  # it reported a run after all
     assert "cannot_learn" not in (await _describe(house))["learning"]

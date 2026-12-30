@@ -1016,7 +1016,7 @@ class TestLearningViewCelsiusUnit:
             "comfort_heat": comfort_heat,
             "comfort_cool": comfort_cool,
         }
-        coord.today_record = None
+        coord.day_record.record = None
         coord.yesterday_record = None
         coord.tomorrow_plan = None
         coord.learning = MagicMock()

@@ -143,7 +143,7 @@ def _make_v3_coord(
 
     today_record = MagicMock()
     today_record.thermal_session_count = 0
-    coord._today_record = today_record
+    coord.day_record.record = today_record
 
     coord.readings.indoor_temp = MagicMock(return_value=indoor_temp)
     coord._async_save_state = AsyncMock()
@@ -212,7 +212,7 @@ class TestSessionCountTracking:
             with patch_zone_clock(_make_dt_mock()):
                 asyncio.run(coord.observations.start_hvac(mode))
                 coord.observations.end_hvac(obs_type)
-            assert coord._today_record.thermal_session_count == 0
+            assert coord.day_record.record.thermal_session_count == 0
             assert coord.observations._rejection_log == {}
             assert obs_type not in coord.observations._pending
 

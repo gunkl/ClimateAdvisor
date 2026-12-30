@@ -40,6 +40,7 @@ from custom_components.climate_advisor.const import (
     REJECT_STRETCH_ENDED,
 )
 from custom_components.climate_advisor.cycle_recording_live import CycleRecordingLive
+from custom_components.climate_advisor.day_record_live import DayRecordLive
 from custom_components.climate_advisor.observations_live import ObservationsLive  # noqa: E402
 from tests.test_thermal_rejection import _get_coordinator_class, _make_coordinator_stub_for_rejection
 
@@ -217,19 +218,21 @@ def _end_of_day_coord(log, day="2026-04-05", runtime=45.0):
 
     cls = _get_coordinator_class()
     coord = MagicMock()
-    coord._today_record = DailyRecord(
+    coord.config = {}
+    coord.day_record = DayRecordLive(coord)
+    coord.day_record.record = DailyRecord(
         date=day, day_type="cold", trend_direction="stable", hvac_runtime_minutes=runtime, thermal_session_count=0
     )
-    coord._hvac_session_mode = None
-    coord._hvac_on_since = None
-    coord._thermostat_fan_only_on_since = None
-    coord._last_violation_check = None
+    coord.day_record._session_mode = None
+    coord.day_record._hvac_on_since = None
+    coord.day_record._thermostat_fan_only_on_since = None
+    coord.comfort_score._last_check = None
     coord._outdoor_temp_history = []
     coord._indoor_temp_history = []
     coord.weather.hourly = []
     coord.observations = ObservationsLive(coord)
     coord.observations._rejection_log = log
-    coord._structural_watchdog_warned = False
+    coord.day_record._structural_warned = False
     coord._emit_event = MagicMock()
     coord._executor_job = AsyncMock()
     coord.weather.async_refresh_hourly = AsyncMock()
@@ -289,7 +292,7 @@ class TestEndOfDayWarning:
         from custom_components.climate_advisor.learning import DailyRecord
 
         caplog.clear()
-        coord._today_record = DailyRecord(
+        coord.day_record.record = DailyRecord(
             date="2026-04-05",
             day_type="cold",
             trend_direction="stable",

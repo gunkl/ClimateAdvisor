@@ -75,12 +75,12 @@ class FanHost(ZoneHost):
 
     def fan_profile(self) -> FanProfile:
         """What each fan mode of the thermostat does."""
-        return self._c._fan_profile()
+        return self._c.thermostat.fan_profile()
 
     @property
     def last_compressor_start(self) -> float | None:
         """When heating or cooling last started (epoch seconds), None before the first start."""
-        return getattr(self._c, "_last_compressor_start_ts", None)
+        return self._c.day_record.last_compressor_start_ts
 
     def blower_balance_running(self) -> bool:
         """A blower balancing test or run has the blower on."""

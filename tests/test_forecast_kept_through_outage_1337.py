@@ -194,16 +194,16 @@ class TestWeatherIndependentCycle:
         coord._startup_timer_fired = True
         coord._startup_coalesce_active = True
         for name in (
-            "_ensure_today_record",
             "_refresh_thermal_model_cache",
             "_resolve_target_band_schedule",
             "_check_stuck_grace",
             "_check_orphaned_grace",
-            "_track_indoor_comfort",
         ):
             setattr(coord, name, MagicMock())
         coord.readings.check_climate_unit = MagicMock()
         coord.readings.check_unit_sources = MagicMock()
+        coord.day_record.ensure = MagicMock()
+        coord.comfort_score.track = MagicMock()
         coord.history_fits.first_cycle = MagicMock()
         coord._do_startup_coalesce = AsyncMock()
         coord.tou.resolve = MagicMock()
@@ -221,8 +221,8 @@ class TestWeatherIndependentCycle:
         coord = self._coord()
         asyncio.run(coord._run_weather_independent_cycle())
         coord._do_startup_coalesce.assert_awaited_once()  # ends the post-restart window
-        coord._ensure_today_record.assert_called_once_with(coord._current_classification)
-        coord._track_indoor_comfort.assert_called_once_with(66.0)
+        coord.day_record.ensure.assert_called_once_with(coord._current_classification)
+        coord.comfort_score.track.assert_called_once_with(66.0)
         coord._check_stuck_grace.assert_called_once()
         coord._check_orphaned_grace.assert_called_once()
         coord.tou.async_apply_bank.assert_awaited_once()
@@ -240,4 +240,4 @@ class TestWeatherIndependentCycle:
         coord = self._coord(classification=False)
         asyncio.run(coord._run_weather_independent_cycle())
         coord._do_startup_coalesce.assert_awaited_once()
-        coord._ensure_today_record.assert_not_called()
+        coord.day_record.ensure.assert_not_called()

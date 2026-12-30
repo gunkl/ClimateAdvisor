@@ -385,7 +385,7 @@ def _thermostat_never_reports(coordinator: Any) -> bool:
     then cannot act and its Status line says so). Stub-safe."""
     if not humid_overcool_enabled(getattr(coordinator, "config", None)):
         return False  # only the overcool line reads it
-    getter = getattr(coordinator, "thermostat_action_notice", None)
+    getter = getattr(getattr(coordinator, "thermostat", None), "no_report_notice", None)
     if not callable(getter):
         return False
     try:
@@ -603,8 +603,8 @@ def _coast_adjusted_payload(coordinator: Any, unit: str) -> dict | None:
 
 
 def _thermal_learning_payload(coordinator: Any) -> dict | None:
-    """``coordinator.thermal_learning_status()`` (Issue #1545), read live, or None when unavailable (a dict only)."""
-    return _live_status_payload(coordinator, "thermal_learning_status")
+    """``coordinator.learning_pause.status()`` (Issue #1545), read live, or None when unavailable (a dict only)."""
+    return _live_status_payload(getattr(coordinator, "learning_pause", None), "status")
 
 
 def _fireplace_payload(coordinator: Any) -> dict | None:
@@ -1077,8 +1077,8 @@ class ClimateAdvisorLearningView(HomeAssistantView):
 
         with log_capture.zone_scope(coordinator.zone_label):
             today_record = None
-            if coordinator.today_record:
-                today_record = asdict(coordinator.today_record)
+            if coordinator.day_record.record:
+                today_record = asdict(coordinator.day_record.record)
 
             # Issue #1341: ``text`` renders in the backend language; ``text_msg`` is the wire form the
             # dashboard re-renders in the viewer's language.

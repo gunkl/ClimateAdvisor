@@ -117,6 +117,10 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | Sensor failures, source changes, missing entities | `sensor_health` |
 | Learning from the chart's history (passive, ventilated, solar, AC duty) | `history_fits` |
 | Learning from the readings of now (heating, cooling, drift, airing, ventilator, sun) | `observations` |
+| The Thermal learning switch, and why learning is excluded now | `learning_pause` |
+| What the thermostat was seen to do: whether it reports heating and cooling, and what its fan settings mean | `thermostat` |
+| Comfort Score: the minutes that count, and what is no failure | `comfort_score` |
+| The day's record, the runs under way and their minutes | `day_record` |
 | Standard model (v4): files, nightly fit, forecasts | `v4` |
 | Household promises, hard-invariant watchdog, incidents | `watch` |
 | Comfort stall alert (off target for hours, nothing running) | `comfort_stall` |

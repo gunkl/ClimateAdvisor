@@ -127,7 +127,7 @@ class HistoryFitsLive(ZonePart):
 
         No in-flight thermal observation is recovered (Issue #1437): observations are never persisted,
         so a run in progress at a restart is learned from only after it (see
-        ``_initialize_hvac_session_from_current_state``).
+        ``DayRecordLive._async_start_late_session``).
 
         Split out of the cycle so it also runs when no forecast exists during a weather outage (Issue #1337);
         none of it reads weather data.

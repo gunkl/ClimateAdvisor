@@ -154,7 +154,7 @@ def _sensor_coordinator(unit: str, data: dict | None = None):
     coord = MagicMock()
     coord.data = data or {}
     coord.config = {"temp_unit": unit, "comfort_heat": 71.6, "comfort_cool": 75.2}
-    coord.today_record = None
+    coord.day_record.record = None
     coord.learning.get_thermal_model.return_value = {}
     coord.observations.learning_health.return_value = {}
     return coord

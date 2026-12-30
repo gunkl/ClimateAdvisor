@@ -13,7 +13,6 @@ already behaved correctly are regression guards. The pure rule is tested directl
 
 from __future__ import annotations
 
-import types
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -32,27 +31,10 @@ from tools.sim_harness._loop import run_coro
 from tools.sim_harness.build_coordinator import build_headless_coordinator
 from tools.sim_harness.fake_hass import FakeState
 
-_HYSTERESIS_BINDINGS = (
-    "_learned_swings",
-    "_thermostat_hvac_mode",
-    "_is_within_thermostat_hysteresis",
-    "_is_tolerated_comfort_deviation",
-    "_is_expected_control_deviation",  # Issue #1678
-    "_is_loop_tolerated_deviation",
-    "_remote_loop_view",
-    "_is_wake_step_recovery",
-)
-
 
 def _coord(*, mode: str, swing_heat=1.4, swing_cool=1.4, nat_vent=False, heat=68.0, cool=74.0):
     """The incident-test coordinator stub with the thermostat in *mode* and the learned swings set."""
-    from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
-
     coord = _make_coordinator_stub({"comfort_heat": heat, "comfort_cool": cool})
-    for name in _HYSTERESIS_BINDINGS:  # before the fix these do not exist (strict xfail proves the right reason)
-        fn = getattr(ClimateAdvisorCoordinator, name, None)
-        if fn is not None:
-            setattr(coord, name, types.MethodType(fn, coord))
     coord.automation_engine.climate_entity = "climate.test"
     coord.automation_engine._natural_vent_active = nat_vent
     coord.hass.states.get.return_value = SimpleNamespace(state=mode, attributes={"hvac_action": "idle"})
@@ -199,7 +181,7 @@ def _minutes(indoor: float, mode: str, swings: dict | None = None) -> float:
     coord.weather._fetch_hourly = AsyncMock(
         return_value=[{"datetime": (_DAY + timedelta(hours=k)).isoformat(), "temperature": 50.0} for k in range(-2, 30)]
     )
-    coord._last_violation_check = None
+    coord.comfort_score._last_check = None
     coord._thermostat_hvac_mode = lambda: mode  # CA re-commands the mode during a refresh; pin what the gate sees
     real_model = coord.learning.get_thermal_model
     if swings is not None:
@@ -208,11 +190,11 @@ def _minutes(indoor: float, mode: str, swings: dict | None = None) -> float:
             return {**real_model(*a, **k), **swings}
 
         coord.learning.get_thermal_model = _model
-    before = coord._today_record.comfort_violations_minutes if coord._today_record else 0.0
+    before = coord.day_record.record.comfort_violations_minutes if coord.day_record.record else 0.0
     with scheduler.installed():
         run_coro(coord._async_update_data())
         scheduler.advance_by(0)
-    return coord._today_record.comfort_violations_minutes - before
+    return coord.day_record.record.comfort_violations_minutes - before
 
 
 class TestComfortMinutesMirror:

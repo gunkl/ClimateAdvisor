@@ -321,10 +321,12 @@
       out += '<p class="car-note" role="status" id="rooms-blower-would-help">' + esc(T('blower.would_help')) + '</p>';
     }
     out += '<p class="car-note">' + esc(T('blower.intro')) + '</p>';
-    if (b.home_tests === true) out += '<p class="car-note" id="rooms-blower-home-tests">' + esc(T('blower.home_tests')) + '</p>';
+    // one sentence, by the Blower Tests While Home switch
+    out += '<p class="car-note" id="rooms-blower-learns">' + esc(T(b.home_tests === true ? 'blower.learns_home' : 'blower.learns_away')) + '</p>';
     // Issue #1587 step 5: Climate Advisor's balancing runs (on by default; off: it only learns)
     if (b.runs === false) out += '<p class="car-note" id="rooms-blower-runs">' + esc(T('blower.runs_off')) + '</p>';
     else if (b.runs === true) out += '<p class="car-note" id="rooms-blower-runs">' + esc(T('blower.runs_on')) + '</p>';
+    out += '<p class="car-note" id="rooms-blower-change">' + esc(T('blower.change')) + '</p>';
     if (!seen.length) return out + '<p class="car-note">' + esc(T('blower.none')) + '</p></div></details>';
     var helps = seen.filter(function (k) { return verdicts[k].verdict === 'helps'; }).length;
     return out + '<p class="car-note" id="rooms-blower-learned">' + esc(T('blower.learned', { helps: helps, n: seen.length })) + '</p><ul class="car-list">' + seen.map(function (k) {

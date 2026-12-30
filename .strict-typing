@@ -21,6 +21,7 @@ custom_components.climate_advisor.away_off_live
 custom_components.climate_advisor.bedtime_window_advice
 custom_components.climate_advisor.binary_sensor
 custom_components.climate_advisor.blower_balance_live
+custom_components.climate_advisor.blower_handoff
 custom_components.climate_advisor.blower_learning
 custom_components.climate_advisor.briefing
 custom_components.climate_advisor.briefing_live

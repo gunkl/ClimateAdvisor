@@ -34,6 +34,7 @@ from homeassistant.util import dt as dt_util
 
 from . import room_targets
 from .automation import _in_sleep_window
+from .blower_handoff import BlowerHandoff, OffStep
 from .blower_learning import (
     AFTER_RUN_WINDOW_S,
     BALANCE_MAX_S,
@@ -84,13 +85,13 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 _HVAC_RUNNING = frozenset({"heating", "cooling", "preheating", "defrosting"})
-# The person changing the blower during a test: a fan_mode other than the test's, this long after the test's command
-# (its own echo arrives sooner).
-_TRIAL_ECHO_S = 30.0
-
 
 KIND_TRIAL = "trial"
 KIND_BALANCE = "balance"
+_KIND_NAMES = {KIND_TRIAL: "Blower test", KIND_BALANCE: "Blower balancing run"}
+# The ``why`` values of those events that Activity words differently (every other one is an ordinary end).
+WHY_RELEASED = "released"  # the person changed the blower
+WHY_OFF_UNCONFIRMED = "off_unconfirmed"  # the thermostat never confirmed the blower-off
 
 
 @dataclass
@@ -121,6 +122,7 @@ class BlowerBalanceLive:
         self.store = BlowerBalanceStore()
         self.observer = RunObserver()
         self.run: _BlowerRun | None = None
+        self._handoff = BlowerHandoff()  # whose blower it is, and the blower-off still owed
         self._end_cancel: Callable[[], None] | None = None
         self._hvac_was_running: bool | None = None
         self._last_refusal: str | None = None
@@ -215,6 +217,15 @@ class BlowerBalanceLive:
             self._co.automation_engine._fan_profile_for(entity),
         )
 
+    def _reads_on(self, entity: str, on_value: str | None) -> bool | None:
+        """Whether the thermostat's fan mode reads the run's value; None while it cannot be read (a thermostat dropping
+        out is not the person changing the blower)."""
+        state = self._co.hass.states.get(entity)
+        fan_mode = state.attributes.get("fan_mode") if state is not None else None
+        if state is None or state.state in ("unavailable", "unknown") or not fan_mode:
+            return None
+        return str(fan_mode) == on_value
+
     def _occupancy(self) -> str:
         mode = getattr(self._co, "_occupancy_mode", None)
         if mode == OCCUPANCY_VACATION:
@@ -299,6 +310,8 @@ class BlowerBalanceLive:
         ae = self._co.automation_engine
         if getattr(self._co, "_startup_coalesce_active", False):
             return "starting up"
+        if self.store.off_pending:
+            return "the last run's blower-off is not confirmed yet"
         if ae._fan_active or ae._natural_vent_active or ae.economizer_session_active:
             return "Climate Advisor's fan is running"
         if ae._fan_override_active:
@@ -331,6 +344,7 @@ class BlowerBalanceLive:
 
     def restore(self, raw: object) -> None:
         self.store = BlowerBalanceStore.from_state(raw)
+        self._handoff = BlowerHandoff.restored()
         if self.store.off_pending:
             _LOGGER.info("Blower test: a blower-off is still owed to %s (sent first)", self.store.off_pending)
 
@@ -385,7 +399,7 @@ class BlowerBalanceLive:
         now = dt_util.utcnow()  # UTC: every elapsed time below is real time across a DST change
         changed = False
         if self.store.off_pending:
-            changed = await self._retry_off() or changed
+            changed = await self._settle_off(now) or changed
         blower = self.blower_thermostat()
         if blower is None or not self.applies():
             if self.run is not None:
@@ -521,6 +535,8 @@ class BlowerBalanceLive:
             return False
         home = occupancy == OCC_HOME
         self.run = _BlowerRun(entity=blower, on_value=on_value, started=now, home=home, context=context)
+        self._handoff = BlowerHandoff(started=now)
+        self._handoff.taken_over(self._reads_on(blower, on_value), now)  # a thermostat that reports at once
         self.store.trials_today += 1
         if home:
             self.store.home_trials_today += 1
@@ -601,6 +617,8 @@ class BlowerBalanceLive:
         self.run = _BlowerRun(
             entity=blower, on_value=on_value, started=now, home=True, context=context, kind=KIND_BALANCE
         )
+        self._handoff = BlowerHandoff(started=now)
+        self._handoff.taken_over(self._reads_on(blower, on_value), now)  # a thermostat that reports at once
         self.store.off_pending = blower  # until the run's blower-off is sent (survives a restart)
         self._co.automation_engine.set_blower_trial_state(running=True)
         _LOGGER.info(
@@ -634,19 +652,8 @@ class BlowerBalanceLive:
         if run is None:
             return False
         balance = run.kind == KIND_BALANCE
-        state = self._co.hass.states.get(run.entity)
-        fan_mode = str(state.attributes.get("fan_mode") or "") if state is not None else ""
-        settled = seconds_since(run.started, now=now) >= _TRIAL_ECHO_S
-        if state is not None and settled and fan_mode != run.on_value:
-            # the person (or their automation) changed the blower: theirs now, never stopped by Climate Advisor
-            _LOGGER.info(
-                "%s released: the blower was changed outside Climate Advisor (fan_mode=%s)",
-                "Blower balancing run" if balance else "Blower test",
-                fan_mode,
-            )
-            self._finish(now, sent_off=True)
-            if balance:
-                self._co._emit_event("blower_balance_ended", {"context": run.context, "why": "released"})
+        if self._handoff.taken_over(self._reads_on(run.entity, run.on_value), now):
+            self._release(now, run)
             return True
         settings = self.settings()
         why: str | None = None
@@ -687,63 +694,85 @@ class BlowerBalanceLive:
             return "the occupant's fan override"
         return None
 
+    def _emit_ended(self, run: _BlowerRun, why: str) -> None:
+        if run.kind == KIND_BALANCE:
+            self._co._emit_event("blower_balance_ended", {"context": run.context, "why": why})
+        else:
+            self._co._emit_event("blower_trial_ended", {"context": run.context, "why": why})
+
+    def _release(self, now: datetime, run: _BlowerRun) -> None:
+        """The person (or their automation) changed the blower: theirs now, never stopped by Climate Advisor."""
+        state = self._co.hass.states.get(run.entity)
+        _LOGGER.info(
+            "%s released: the blower was changed outside Climate Advisor (fan_mode=%s)",
+            _KIND_NAMES[run.kind],
+            state.attributes.get("fan_mode") if state is not None else None,
+        )
+        self._finish(now, owed=False)
+        self._emit_ended(run, WHY_RELEASED)
+
     async def _end_run(self, now: datetime, why: str) -> bool:
-        """Stop the run's blower (only while it still reads the run's value) and record its minutes."""
+        """Stop the run's blower and record its minutes. The blower-off is always sent (a reading that is not on may be
+        an old one), unless the person took the blower, and stays owed until the thermostat confirms it."""
         run = self.run
         if run is None:
             return False
-        balance = run.kind == KIND_BALANCE
         self.cancel_timers()
-        state = self._co.hass.states.get(run.entity)
-        fan_mode = str(state.attributes.get("fan_mode") or "") if state is not None else ""
-        sent = True
-        if fan_mode == run.on_value:
-            sent = bool(await decide(self._co, self._co.automation_engine.command_blower_trial, run.entity, False))
+        if self._handoff.taken_over(self._reads_on(run.entity, run.on_value), now):
+            self._release(now, run)
+            return True
+        sent = bool(await decide(self._co, self._co.automation_engine.command_blower_trial, run.entity, False))
+        if sent:
+            self._handoff.off_sent(now)
         _LOGGER.info(
             "%s ended: %s (context=%s, %.0f min)%s",
-            "Blower balancing run" if balance else "Blower test",
+            _KIND_NAMES[run.kind],
             why,
             run.context,
             seconds_since(run.started, now=now) / 60.0,
             "" if sent else " -- the blower-off could not be sent yet and is retried",
         )
-        self._finish(now, sent_off=sent)
-        if balance:
-            self._co._emit_event("blower_balance_ended", {"context": run.context, "why": why})
-        else:
-            self._co._emit_event("blower_trial_ended", {"context": run.context, "why": why})
+        self._finish(now, owed=True)
+        self._emit_ended(run, why)
         return True
 
-    def _finish(self, now: datetime, *, sent_off: bool) -> None:
+    def _finish(self, now: datetime, *, owed: bool) -> None:
         run = self.run
         if run is None:
             return
         self.run = None
         self.cancel_timers()
-        self.store.off_pending = None if sent_off else run.entity
+        self.store.off_pending = run.entity if owed else None
         if run.kind == KIND_BALANCE:
             self._last_balance_end = now
         engine = self._co.automation_engine
         engine.set_blower_trial_state(running=False)
         engine.note_blower_trial_run(run.started, now)  # test and balancing minutes count toward Fan Minimum Runtime
 
-    async def _retry_off(self) -> bool:
-        """Send the blower-off a test still owes (after a restart, or a refused off). True when it cleared."""
+    async def _settle_off(self, now: datetime) -> bool:
+        """The owed blower-off, until the thermostat confirms it (``BlowerHandoff``). True when anything changed."""
         entity = self.store.off_pending
         if entity is None or self.run is not None:
             return False
-        state = self._co.hass.states.get(entity)
-        if state is None or state.state in ("unavailable", "unknown"):
-            return False  # the thermostat is not loaded yet: retried at the next step
-        on_value, _off = self._fan_values(entity)
-        if str(state.attributes.get("fan_mode") or "") != on_value:
-            self.store.off_pending = None
-            _LOGGER.info("Blower test: the owed blower-off is no longer needed (the blower is not on)")
-            return True
-        if not await decide(self._co, self._co.automation_engine.command_blower_trial, entity, False):
+        step = self._handoff.off_step(self._reads_on(entity, self._fan_values(entity)[0]), now)
+        if step is OffStep.WAIT:
             return False
+        if step is OffStep.SEND:
+            if not await decide(self._co, self._co.automation_engine.command_blower_trial, entity, False):
+                return False
+            self._handoff.off_sent(now)
+            _LOGGER.info("Blower balancing: the owed blower-off is sent (time %d)", self._handoff.sends)
+            return True
         self.store.off_pending = None
-        _LOGGER.info("Blower test: the owed blower-off is sent")
+        if step is OffStep.DONE:
+            _LOGGER.info("Blower balancing: the blower-off has settled")
+            return True
+        _LOGGER.warning(
+            "Blower balancing: %s still reads its fan on after %d blower-offs; left as it is",
+            entity,
+            self._handoff.sends,
+        )
+        self._co._emit_event("blower_balance_ended", {"context": None, "why": WHY_OFF_UNCONFIRMED})
         return True
 
     # ------------------------------------------------------------------ what the surfaces show

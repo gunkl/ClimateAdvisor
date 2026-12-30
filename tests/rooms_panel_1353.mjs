@@ -257,11 +257,14 @@ await check('blower hint: shown under the closed section while unfinished, gone 
   let html = render({ home_tests: false, home_tests_hint: 3 });
   assert.match(html, /<\/details><p class="car-note" id="rooms-blower-hint">/, 'outside the closed section');
   assert.match(plain(html), /Turn on “Blower Tests While Home” in Settings to learn faster: up to 3 short tests a day/);
-  assert.doesNotMatch(plain(html), /Short tests also run while you are home/);
+  assert.match(plain(html), /short tests while you are away\./);
+  assert.doesNotMatch(plain(html), /while you are home or away/);
+  assert.match(plain(html), /You can change this in Settings: “Blower Tests While Home” and “Blower Balancing Runs”/);
   html = render({ home_tests: true, home_tests_hint: null });
   assert.doesNotMatch(html, /rooms-blower-hint/);
-  assert.match(plain(html), /Short tests also run while you are home\./);
-  assert.doesNotMatch(render({}), /rooms-blower-hint|rooms-blower-home-tests/, 'an older payload');
+  assert.match(plain(html), /short tests while you are home or away\./);
+  assert.doesNotMatch(plain(html), /short tests while you are away/, 'one sentence, never both');
+  assert.doesNotMatch(render({}), /rooms-blower-hint|home or away/, 'an older payload');
   assert.doesNotMatch(b.rooms.html(blowerPayload({ learning: false })), /rooms-blower-hint/);
 });
 

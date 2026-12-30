@@ -218,6 +218,31 @@ class TestP1SettlingFlip:
         rs = tuple(dataclasses.replace(r, hvac_action=None) for r in inp.readings)
         assert hits_for("settling_flip", make_input(rs, inp.commands)) == []
 
+    @pytest.mark.parametrize(("was", "pressed"), [("heat", "cool"), ("cool", "heat")])
+    def test_a_press_just_after_a_rewrite_of_the_other_mode_is_the_occupants(self, was, pressed):
+        """Issue #2144 (nightly day 70007000126): CA re-sent the heat it already held, the occupant pressed Cool 10 s
+        later, and the AC start was reported as CA's flip. And the mirror."""
+        ran, starts = ("heating", "cooling") if was == "heat" else ("cooling", "heating")
+        edge, room = (74.0, 74.5) if pressed == "cool" else (68.0, 67.5)
+        sp = {"heat": 68.0, "cool": 74.0}
+        mild = {"forecast_high_f": 68.0}  # neither side is the day's natural one, so both are judged
+
+        def _day(sent: str):
+            return make_input(
+                [
+                    rd(0, hvac_mode=was, hvac_action=ran, indoor_f=71.0, setpoint_f=sp[was], **mild),
+                    rd(20, hvac_mode=was, hvac_action="idle", indoor_f=71.0, setpoint_f=sp[was], **mild),
+                    rd(35.2, hvac_mode=pressed, hvac_action="idle", indoor_f=71.0, setpoint_f=edge, **mild),
+                    rd(70, hvac_mode=pressed, hvac_action=starts, indoor_f=room, setpoint_f=edge, **mild),
+                ],
+                [cmd(35, mode=sent, setpoint_f=sp[sent])],
+            )
+
+        rewrite = _day(was)
+        assert [(o.target, o.what) for o in occupant_actions(rewrite)][:1] == [("thermostat", "mode")]
+        assert hits_for("settling_flip", rewrite) == []
+        assert len(hits_for("settling_flip", _day(pressed))) == 1, "CA's own command into that mode is still judged"
+
     def test_twin_cooling_older_than_the_recency_window(self):
         rs = [
             rd(0, hvac_action="cooling", indoor_f=75.0),

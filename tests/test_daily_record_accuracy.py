@@ -36,6 +36,7 @@ def _frozen_now_value():
 
 
 from custom_components.climate_advisor.classifier import DayClassification  # noqa: E402
+from custom_components.climate_advisor.day_record_live import DayRecordLive  # noqa: E402
 from custom_components.climate_advisor.learning import DailyRecord  # noqa: E402
 from tests.helpers.thermostat_steps import bind_thermostat_listener  # noqa: E402
 
@@ -127,7 +128,7 @@ def _make_coordinator_stub(*, sensor_open: bool = True, classification=None):
 
     coord._current_classification = classification
     windows_rec = bool(classification and classification.windows_recommended)
-    coord._today_record = _make_today_record(windows_recommended=windows_rec)
+    coord.day_record.record = _make_today_record(windows_recommended=windows_rec)
     coord._resolved_sensors = [_SENSOR_ID]
     coord._door_open_timers = {}
     coord._door_open_timer_expiry = {}
@@ -187,7 +188,7 @@ def _make_thermostat_coordinator_stub(*, temp_command_pending: bool = False):
     coord.automation_engine = ae
 
     coord._current_classification = _make_classification()
-    coord._today_record = _make_today_record()
+    coord.day_record.record = _make_today_record()
     coord._async_save_state = AsyncMock()
 
     # Helpers used inside _async_thermostat_changed
@@ -195,9 +196,9 @@ def _make_thermostat_coordinator_stub(*, temp_command_pending: bool = False):
     coord._is_recent_temp_command = MagicMock(return_value=False)
     coord.fan.is_recent_command = MagicMock(return_value=False)
     coord._emit_event = MagicMock()
-    coord._hvac_on_since = None
+    coord.day_record._hvac_on_since = None
     coord._pre_heat_sample_buffer = []
-    coord._flush_hvac_runtime = MagicMock()
+    coord.day_record.flush_hvac_runtime = MagicMock()
     coord.observations.start_hvac = AsyncMock()
     coord.observations.end_hvac = AsyncMock()
     coord.observations.abandon = AsyncMock()
@@ -281,47 +282,47 @@ class TestWindowsOpenedTracking:
         """Sensor opens when windows_recommended=True — windows_opened becomes True."""
         classification = _make_classification(windows_recommended=True)
         coord = _make_coordinator_stub(sensor_open=True, classification=classification)
-        coord._today_record.windows_opened = False
+        coord.day_record.record.windows_opened = False
 
         _run_door_window_open(coord)
 
-        assert coord._today_record.windows_opened is True
-        assert coord._today_record.window_open_actual_time is not None
+        assert coord.day_record.record.windows_opened is True
+        assert coord.day_record.record.window_open_actual_time is not None
 
     def test_windows_opened_not_set_when_not_recommended(self):
         """Sensor opens but windows_recommended=False — windows_opened stays False."""
         classification = _make_classification(windows_recommended=False)
         coord = _make_coordinator_stub(sensor_open=True, classification=classification)
-        coord._today_record.windows_recommended = False
-        coord._today_record.windows_opened = False
+        coord.day_record.record.windows_recommended = False
+        coord.day_record.record.windows_opened = False
 
         _run_door_window_open(coord)
 
-        assert coord._today_record.windows_opened is False
+        assert coord.day_record.record.windows_opened is False
 
     def test_windows_opened_only_set_once(self):
         """Two sensor opens on same day — windows_opened set once, first time wins."""
         classification = _make_classification(windows_recommended=True)
         coord = _make_coordinator_stub(sensor_open=True, classification=classification)
-        coord._today_record.windows_opened = False
+        coord.day_record.record.windows_opened = False
 
         _run_door_window_open(coord)
 
-        first_time = coord._today_record.window_open_actual_time
-        assert coord._today_record.windows_opened is True
+        first_time = coord.day_record.record.window_open_actual_time
+        assert coord.day_record.record.windows_opened is True
         assert first_time is not None
 
         # Second open should not overwrite window_open_actual_time
         _run_door_window_open(coord)
 
-        assert coord._today_record.windows_opened is True
-        assert coord._today_record.window_open_actual_time == first_time
+        assert coord.day_record.record.windows_opened is True
+        assert coord.day_record.record.window_open_actual_time == first_time
 
     def test_windows_opened_no_record(self):
         """Sensor opens but _today_record is None — no AttributeError raised."""
         classification = _make_classification(windows_recommended=True)
         coord = _make_coordinator_stub(sensor_open=True, classification=classification)
-        coord._today_record = None  # simulate record not yet initialised
+        coord.day_record.record = None  # simulate record not yet initialised
 
         # Should complete without raising
         _run_door_window_open(coord)
@@ -331,12 +332,12 @@ class TestWindowsOpenedTracking:
         coord = _make_coordinator_stub(sensor_open=True, classification=None)
         coord._current_classification = None
         coord._classification_fetched_at = None
-        coord._today_record.windows_opened = False
+        coord.day_record.record.windows_opened = False
 
         # Should complete without raising and NOT set windows_opened
         _run_door_window_open(coord)
 
-        assert coord._today_record.windows_opened is False
+        assert coord.day_record.record.windows_opened is False
 
 
 # ---------------------------------------------------------------------------
@@ -354,7 +355,7 @@ class TestManualOverridesTracking:
         → manual_overrides incremented by 1.
         """
         coord = _make_thermostat_coordinator_stub(temp_command_pending=False)
-        coord._today_record.manual_overrides = 0
+        coord.day_record.record.manual_overrides = 0
 
         old_state = _make_state("cool", {"temperature": 72.0})
         new_state = _make_state("cool", {"temperature": 74.0})
@@ -362,14 +363,14 @@ class TestManualOverridesTracking:
 
         asyncio.run(coord._async_thermostat_changed(event))
 
-        assert coord._today_record.manual_overrides == 1
+        assert coord.day_record.record.manual_overrides == 1
 
     def test_manual_override_not_counted_when_automation_changes_temp(self):
         """Same temperature change but _temp_command_pending=True
         → manual_overrides NOT incremented.
         """
         coord = _make_thermostat_coordinator_stub(temp_command_pending=True)
-        coord._today_record.manual_overrides = 0
+        coord.day_record.record.manual_overrides = 0
 
         old_state = _make_state("cool", {"temperature": 72.0})
         new_state = _make_state("cool", {"temperature": 74.0})
@@ -377,12 +378,12 @@ class TestManualOverridesTracking:
 
         asyncio.run(coord._async_thermostat_changed(event))
 
-        assert coord._today_record.manual_overrides == 0
+        assert coord.day_record.record.manual_overrides == 0
 
     def test_manual_override_no_record(self):
         """Temperature changes but _today_record is None — no error raised."""
         coord = _make_thermostat_coordinator_stub(temp_command_pending=False)
-        coord._today_record = None
+        coord.day_record.record = None
 
         old_state = _make_state("cool", {"temperature": 72.0})
         new_state = _make_state("cool", {"temperature": 74.0})
@@ -394,8 +395,8 @@ class TestManualOverridesTracking:
     def test_override_details_populated_on_manual_change(self):
         """override_details list gets one entry on a manual temperature change."""
         coord = _make_thermostat_coordinator_stub(temp_command_pending=False)
-        coord._today_record.manual_overrides = 0
-        coord._today_record.override_details = []
+        coord.day_record.record.manual_overrides = 0
+        coord.day_record.record.override_details = []
 
         old_state = _make_state("cool", {"temperature": 72.0})
         new_state = _make_state("cool", {"temperature": 75.0})
@@ -403,8 +404,8 @@ class TestManualOverridesTracking:
 
         asyncio.run(coord._async_thermostat_changed(event))
 
-        assert len(coord._today_record.override_details) == 1
-        detail = coord._today_record.override_details[0]
+        assert len(coord.day_record.record.override_details) == 1
+        detail = coord.day_record.record.override_details[0]
         assert detail["old_temp"] == 72.0
         assert detail["new_temp"] == 75.0
         assert detail["direction"] == "up"
@@ -413,8 +414,8 @@ class TestManualOverridesTracking:
     def test_override_details_not_populated_on_automation_change(self):
         """override_details stays empty when _temp_command_pending=True."""
         coord = _make_thermostat_coordinator_stub(temp_command_pending=True)
-        coord._today_record.manual_overrides = 0
-        coord._today_record.override_details = []
+        coord.day_record.record.manual_overrides = 0
+        coord.day_record.record.override_details = []
 
         old_state = _make_state("cool", {"temperature": 72.0})
         new_state = _make_state("cool", {"temperature": 75.0})
@@ -422,15 +423,15 @@ class TestManualOverridesTracking:
 
         asyncio.run(coord._async_thermostat_changed(event))
 
-        assert coord._today_record.override_details == []
+        assert coord.day_record.record.override_details == []
 
     def test_manual_override_count_matches_details_on_none_new_temp(self):
         """Issue #583: a None new_temp must not increment manual_overrides without
         a matching override_details entry — the counter and list must never diverge.
         """
         coord = _make_thermostat_coordinator_stub(temp_command_pending=False)
-        coord._today_record.manual_overrides = 0
-        coord._today_record.override_details = []
+        coord.day_record.record.manual_overrides = 0
+        coord.day_record.record.override_details = []
 
         old_state = _make_state("cool", {"temperature": 72.0})
         new_state = _make_state("cool", {"temperature": None})
@@ -438,14 +439,14 @@ class TestManualOverridesTracking:
 
         asyncio.run(coord._async_thermostat_changed(event))
 
-        assert coord._today_record.manual_overrides == len(coord._today_record.override_details)
-        assert coord._today_record.manual_overrides == 0
+        assert coord.day_record.record.manual_overrides == len(coord.day_record.record.override_details)
+        assert coord.day_record.record.manual_overrides == 0
 
     def test_manual_override_count_matches_details_on_none_old_temp(self):
         """Issue #583: same invariant when old_temp (rather than new_temp) is None."""
         coord = _make_thermostat_coordinator_stub(temp_command_pending=False)
-        coord._today_record.manual_overrides = 0
-        coord._today_record.override_details = []
+        coord.day_record.record.manual_overrides = 0
+        coord.day_record.record.override_details = []
 
         old_state = _make_state("cool", {"temperature": None})
         new_state = _make_state("cool", {"temperature": 72.0})
@@ -453,8 +454,8 @@ class TestManualOverridesTracking:
 
         asyncio.run(coord._async_thermostat_changed(event))
 
-        assert coord._today_record.manual_overrides == len(coord._today_record.override_details)
-        assert coord._today_record.manual_overrides == 0
+        assert coord.day_record.record.manual_overrides == len(coord.day_record.record.override_details)
+        assert coord.day_record.record.manual_overrides == 0
 
 
 # ---------------------------------------------------------------------------
@@ -489,7 +490,7 @@ class TestDailyRecordBriefingPreservation:
         coord.hass = hass
 
         # Pre-restart accumulated record — date matches patched dt_util.now() "2026-04-05"
-        coord._today_record = _make_today_record(
+        coord.day_record.record = _make_today_record(
             date="2026-04-05",
             hvac_runtime_minutes=19.8,
             manual_overrides=3,
@@ -545,12 +546,12 @@ class TestDailyRecordBriefingPreservation:
             mock_dt_util.now.return_value = _fake_now
             asyncio.run(coord.briefing.send(_fake_now))
 
-        assert coord._today_record.hvac_runtime_minutes == 19.8, (
-            f"hvac_runtime_minutes was reset to {coord._today_record.hvac_runtime_minutes} "
+        assert coord.day_record.record.hvac_runtime_minutes == 19.8, (
+            f"hvac_runtime_minutes was reset to {coord.day_record.record.hvac_runtime_minutes} "
             "(expected 19.8 — DailyRecord not preserving accumulated counters after restart)"
         )
-        assert coord._today_record.manual_overrides == 3
-        assert coord._today_record.comfort_violations_minutes == 12.0
+        assert coord.day_record.record.manual_overrides == 3
+        assert coord.day_record.record.comfort_violations_minutes == 12.0
 
     def test_briefing_starts_fresh_on_new_day(self):
         """When _today_record.date != today, counters are NOT carried over (next-day reset)."""
@@ -565,7 +566,7 @@ class TestDailyRecordBriefingPreservation:
         coord.hass = hass
 
         # Yesterday's record — different date
-        coord._today_record = _make_today_record(
+        coord.day_record.record = _make_today_record(
             date="2026-04-04",  # yesterday; dt_util.now() returns 2026-04-05
             hvac_runtime_minutes=95.0,
             manual_overrides=5,
@@ -620,8 +621,8 @@ class TestDailyRecordBriefingPreservation:
             asyncio.run(coord.briefing.send(_fake_now))
 
         # Yesterday's counters must NOT carry over — fresh day
-        assert coord._today_record.hvac_runtime_minutes == 0.0
-        assert coord._today_record.manual_overrides == 0
+        assert coord.day_record.record.hvac_runtime_minutes == 0.0
+        assert coord.day_record.record.manual_overrides == 0
 
 
 # ---------------------------------------------------------------------------
@@ -639,9 +640,9 @@ class TestEnsureTodayRecord:
     def _make_coord(self, *, today_record=None):
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
-        coord._today_record = today_record
+        coord.day_record = DayRecordLive(coord)
+        coord.day_record.record = today_record
         coord.config = {"learning_enabled": False}
-        coord._ensure_today_record = types.MethodType(ClimateAdvisorCoordinator._ensure_today_record, coord)
         return coord
 
     def test_creates_record_when_none(self):
@@ -649,10 +650,10 @@ class TestEnsureTodayRecord:
         cls = _make_classification(day_type="hot", hvac_mode="cool")
         with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util:
             mock_dt_util.now.return_value = datetime(2026, 4, 5, 0, 30, 0)
-            coord._ensure_today_record(cls)
-        assert coord._today_record is not None
-        assert coord._today_record.date == "2026-04-05"
-        assert coord._today_record.day_type == "hot"
+            coord.day_record.ensure(cls)
+        assert coord.day_record.record is not None
+        assert coord.day_record.record.date == "2026-04-05"
+        assert coord.day_record.record.day_type == "hot"
 
     def test_repeated_same_day_calls_do_not_reset_counters(self):
         """Simulates two 30-min regular cycles on the same day — accumulated
@@ -670,12 +671,12 @@ class TestEnsureTodayRecord:
         cls = _make_classification(day_type="warm", hvac_mode="cool")
         with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util:
             mock_dt_util.now.return_value = datetime(2026, 4, 5, 10, 0, 0)
-            coord._ensure_today_record(cls)
+            coord.day_record.ensure(cls)
         # Same-day call must be a true no-op — same object, nothing rebuilt.
-        assert coord._today_record.hvac_runtime_minutes == 19.8
-        assert coord._today_record.manual_overrides == 3
-        assert coord._today_record.comfort_violations_minutes == 12.0
-        assert coord._today_record.windows_opened is True
+        assert coord.day_record.record.hvac_runtime_minutes == 19.8
+        assert coord.day_record.record.manual_overrides == 3
+        assert coord.day_record.record.comfort_violations_minutes == 12.0
+        assert coord.day_record.record.windows_opened is True
 
     def test_rolls_over_on_new_day_preserving_no_counters(self):
         coord = self._make_coord(
@@ -688,14 +689,14 @@ class TestEnsureTodayRecord:
         cls = _make_classification(day_type="mild", hvac_mode="off")
         with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util:
             mock_dt_util.now.return_value = datetime(2026, 4, 5, 0, 30, 0)
-            coord._ensure_today_record(cls)
-        assert coord._today_record.date == "2026-04-05"
-        assert coord._today_record.day_type == "mild"
-        assert coord._today_record.hvac_runtime_minutes == 0.0
-        assert coord._today_record.manual_overrides == 0
+            coord.day_record.ensure(cls)
+        assert coord.day_record.record.date == "2026-04-05"
+        assert coord.day_record.record.day_type == "mild"
+        assert coord.day_record.record.hvac_runtime_minutes == 0.0
+        assert coord.day_record.record.manual_overrides == 0
 
     def test_idempotent_across_many_calls_same_day(self):
-        """Regression guard: calling _ensure_today_record() many times in one day
+        """Regression guard: calling day_record.ensure() many times in one day
         (mirroring ~48 real 30-min cycles) must never reset counters — this is the
         exact failure mode that would silently reintroduce Issue #176 at 30-min
         cadence instead of once-daily."""
@@ -703,13 +704,13 @@ class TestEnsureTodayRecord:
         cls = _make_classification(day_type="hot", hvac_mode="cool")
         with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util:
             mock_dt_util.now.return_value = datetime(2026, 4, 5, 0, 30, 0)
-            coord._ensure_today_record(cls)
-            coord._today_record.manual_overrides = 2
-            coord._today_record.hvac_runtime_minutes = 45.0
+            coord.day_record.ensure(cls)
+            coord.day_record.record.manual_overrides = 2
+            coord.day_record.record.hvac_runtime_minutes = 45.0
             for _ in range(10):
-                coord._ensure_today_record(cls)
-        assert coord._today_record.manual_overrides == 2
-        assert coord._today_record.hvac_runtime_minutes == 45.0
+                coord.day_record.ensure(cls)
+        assert coord.day_record.record.manual_overrides == 2
+        assert coord.day_record.record.hvac_runtime_minutes == 45.0
 
 
 # ---------------------------------------------------------------------------
@@ -755,22 +756,22 @@ class TestIssue912ThermostatFanOnlyRuntimeField:
         yesterday's fan-only runtime into a fresh day."""
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
-        coord._today_record = _make_today_record(
+        coord.day_record = DayRecordLive(coord)
+        coord.day_record.record = _make_today_record(
             date="2026-04-04",  # yesterday
             hvac_runtime_minutes=10.0,
             thermostat_fan_only_runtime_minutes=402.0,
         )
         coord.config = {"learning_enabled": False}
-        coord._ensure_today_record = types.MethodType(ClimateAdvisorCoordinator._ensure_today_record, coord)
 
         cls = _make_classification(day_type="mild", hvac_mode="off")
         with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util:
             mock_dt_util.now.return_value = datetime(2026, 4, 5, 0, 30, 0)
-            coord._ensure_today_record(cls)
+            coord.day_record.ensure(cls)
 
-        assert coord._today_record.date == "2026-04-05"
-        assert coord._today_record.thermostat_fan_only_runtime_minutes == 0.0
-        assert coord._today_record.hvac_runtime_minutes == 0.0
+        assert coord.day_record.record.date == "2026-04-05"
+        assert coord.day_record.record.thermostat_fan_only_runtime_minutes == 0.0
+        assert coord.day_record.record.hvac_runtime_minutes == 0.0
 
 
 @pytest.fixture(autouse=True)
@@ -786,14 +787,14 @@ class TestEstimatedLowNotRecorded:
     def _record_for(self, **cls_kwargs):
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
-        coord._today_record = None
+        coord.day_record = DayRecordLive(coord)
+        coord.day_record.record = None
         coord.config = {"learning_enabled": True}
-        coord._ensure_today_record = types.MethodType(ClimateAdvisorCoordinator._ensure_today_record, coord)
         cls = _make_classification(day_type="mild", hvac_mode="off", today_low=50.0, **cls_kwargs)
         with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util:
             mock_dt_util.now.return_value = datetime(2026, 4, 5, 8, 0, 0)
-            coord._ensure_today_record(cls)
-        return coord._today_record
+            coord.day_record.ensure(cls)
+        return coord.day_record.record
 
     def test_real_low_is_recorded(self):
         assert self._record_for().forecast_low_f == 50.0
@@ -810,23 +811,23 @@ class TestRecordWindowsFlagIsAnyTimeToday:
     def _coord(self, record):
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
-        coord._today_record = record
+        coord.day_record = DayRecordLive(coord)
+        coord.day_record.record = record
         coord.config = {"learning_enabled": False}
-        coord._ensure_today_record = types.MethodType(ClimateAdvisorCoordinator._ensure_today_record, coord)
         return coord
 
     def _call(self, coord, windows_recommended):
         cls = _make_classification(day_type="mild", hvac_mode="off", windows_recommended=windows_recommended)
         with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util:
             mock_dt_util.now.return_value = datetime(2026, 4, 5, 13, 0, 0)
-            coord._ensure_today_record(cls)
+            coord.day_record.ensure(cls)
 
     def test_later_recommendation_turns_the_flag_on(self):
         coord = self._coord(_make_today_record(date="2026-04-05", windows_recommended=False))
         self._call(coord, True)
-        assert coord._today_record.windows_recommended is True
+        assert coord.day_record.record.windows_recommended is True
 
     def test_flag_never_turns_back_off(self):
         coord = self._coord(_make_today_record(date="2026-04-05", windows_recommended=True))
         self._call(coord, False)
-        assert coord._today_record.windows_recommended is True
+        assert coord.day_record.record.windows_recommended is True

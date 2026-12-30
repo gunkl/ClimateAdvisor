@@ -30,26 +30,12 @@ from .learning_exclusion import (
 )
 from .learning_exclusion import resolve as resolve_learning_exclusion
 from .time_utils import seconds_since
-from .zone_part import ZoneHost, ZonePart
+from .zone_part import ZonePart
 
 if TYPE_CHECKING:
     from .coordinator import ClimateAdvisorCoordinator
-    from .observations_live import ObservationsLive
-    from .swing_live import SwingLive
 
 _LOGGER = logging.getLogger(__name__)
-
-
-class LearningPauseHost(ZoneHost):
-    """What only this part asks of its zone: the parts that have learning windows open."""
-
-    @property
-    def swing(self) -> SwingLive:
-        return self._c.swing
-
-    @property
-    def observations(self) -> ObservationsLive:
-        return self._c.observations
 
 
 class LearningPauseLive(ZonePart):
@@ -59,11 +45,8 @@ class LearningPauseLive(ZonePart):
     in the zone's state file.
     """
 
-    host: LearningPauseHost
-
     def __init__(self, coordinator: ClimateAdvisorCoordinator) -> None:
         super().__init__(coordinator)
-        self.host = LearningPauseHost(coordinator)
         # the "Thermal learning" switch (default on) and its after-heat tail
         self._pause = ThermalLearningPause()
         self._reminded = False  # the 7-day Repairs reminder is raised (in memory; re-derived at start)

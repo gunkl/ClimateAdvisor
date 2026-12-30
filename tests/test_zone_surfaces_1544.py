@@ -617,9 +617,9 @@ class TestHeadlessCoordinator:
     def test_daily_record_names_the_mode_the_zone_runs(self):
         coord, scheduler = _headless(("off", "heat"))
         with scheduler.installed():
-            coord._today_record = None
-            coord._ensure_today_record(_hot_classification())
-        assert coord._today_record.hvac_mode_recommended == "heat"
+            coord.day_record.record = None
+            coord.day_record.ensure(_hot_classification())
+        assert coord.day_record.record.hvac_mode_recommended == "heat"
 
     def test_promise_reading_carries_the_served_families(self):
         coord, scheduler = _headless(("off", "heat"))
@@ -1005,10 +1005,10 @@ class TestReviewDayLevel:
         with scheduler.installed():
             coord._current_classification = _hot_classification()
             full, _short = coord.briefing.build_text(coord._current_classification, suggestions=[])
-            coord._today_record = None
-            coord._ensure_today_record(coord._current_classification)
+            coord.day_record.record = None
+            coord.day_record.ensure(coord._current_classification)
         assert "Cooling is off" not in full and "no cooling" not in full
-        assert coord._today_record.hvac_mode_recommended == "cool"
+        assert coord.day_record.record.hvac_mode_recommended == "cool"
 
 
 class TestReviewSignatureAndHistory:

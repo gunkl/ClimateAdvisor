@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 
 class MultiPatch:
@@ -29,10 +29,23 @@ class MultiPatch:
         self.stop()
 
 
+def patch_run_clock() -> MultiPatch:
+    """``dt_util`` replaced by one mock in the coordinator and in the part that times the runs."""
+    return MultiPatch(("coordinator", "day_record_live"), "dt_util", MagicMock())
+
+
 def patch_zone_clock(new: Any) -> MultiPatch:
     """``dt_util`` replaced in the coordinator and in the parts that learn from readings."""
     return MultiPatch(
-        ("coordinator", "history_fits", "history_fits_live", "observations_live", "chart_live", "chart_data"),
+        (
+            "coordinator",
+            "day_record_live",
+            "history_fits",
+            "history_fits_live",
+            "observations_live",
+            "chart_live",
+            "chart_data",
+        ),
         "dt_util",
         new,
     )

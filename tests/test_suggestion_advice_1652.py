@@ -159,7 +159,7 @@ def test_learning_view_items_carry_no_setting_change_fields(tmp_path):
 
     coord = MagicMock()
     coord.config = {"sensor_debounce_seconds": 600, "setback_heat": 62.0}
-    coord.today_record = None
+    coord.day_record.record = None
     coord.yesterday_record = None
     coord.tomorrow_plan = None
     coord.learning.generate_suggestions = MagicMock(return_value=["a"])

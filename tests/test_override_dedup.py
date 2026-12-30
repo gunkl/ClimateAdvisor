@@ -179,7 +179,7 @@ def _make_thermostat_coordinator_stub(
     coord.automation_engine = ae
 
     coord._current_classification = _make_classification()
-    coord._today_record = DailyRecord(date="2026-04-10", day_type="mild", trend_direction="stable")
+    coord.day_record.record = DailyRecord(date="2026-04-10", day_type="mild", trend_direction="stable")
     coord._async_save_state = AsyncMock()
 
     # _is_recent_temp_command: no recent temp command in these dedup tests
@@ -200,9 +200,9 @@ def _make_thermostat_coordinator_stub(
         coord._is_recent_hvac_command = _is_recent
 
     coord._emit_event = MagicMock()
-    coord._hvac_on_since = None
+    coord.day_record._hvac_on_since = None
     coord._pre_heat_sample_buffer = []
-    coord._flush_hvac_runtime = MagicMock()
+    coord.day_record.flush_hvac_runtime = MagicMock()
     coord.observations.start_hvac = AsyncMock()
     coord.observations.end_hvac = AsyncMock()
     coord.observations.abandon = AsyncMock()
@@ -518,7 +518,7 @@ class TestCascadingSideEffectsNotCountedAsOverride:
         """Temperature change arriving 10s after HVAC command must NOT increment overrides."""
         coord = _make_thermostat_coordinator_stub(hvac_command_age_seconds=10.0)
 
-        initial_overrides = coord._today_record.manual_overrides
+        initial_overrides = coord.day_record.record.manual_overrides
 
         event = _make_state_event(
             old_hvac_mode="heat",  # a setpoint change on a thermostat that is Off is ignored (Issue #1325)
@@ -530,9 +530,9 @@ class TestCascadingSideEffectsNotCountedAsOverride:
         with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        assert coord._today_record.manual_overrides == initial_overrides, (
+        assert coord.day_record.record.manual_overrides == initial_overrides, (
             f"Expected manual_overrides to stay at {initial_overrides}, "
-            f"got {coord._today_record.manual_overrides}. "
+            f"got {coord.day_record.record.manual_overrides}. "
             "The temp guard must check _is_recent_hvac_command(threshold_seconds=30.0) "
             "to suppress Ecobee cloud side-effect temp changes."
         )
@@ -541,7 +541,7 @@ class TestCascadingSideEffectsNotCountedAsOverride:
         """Temperature change arriving 31s after HVAC command IS a real override → counted."""
         coord = _make_thermostat_coordinator_stub(hvac_command_age_seconds=31.0)
 
-        initial_overrides = coord._today_record.manual_overrides
+        initial_overrides = coord.day_record.record.manual_overrides
 
         event = _make_state_event(
             old_hvac_mode="heat",  # a setpoint change on a thermostat that is Off is ignored (Issue #1325)
@@ -553,9 +553,9 @@ class TestCascadingSideEffectsNotCountedAsOverride:
         with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        assert coord._today_record.manual_overrides == initial_overrides + 1, (
+        assert coord.day_record.record.manual_overrides == initial_overrides + 1, (
             f"Expected manual_overrides to be {initial_overrides + 1} after 31s window, "
-            f"got {coord._today_record.manual_overrides}. "
+            f"got {coord.day_record.record.manual_overrides}. "
             "Temperature change after 30s should be counted as a manual override."
         )
 
@@ -621,7 +621,7 @@ class TestCascadingSideEffectsNotCountedAsOverride:
         """Temperature change while _hvac_command_pending=True must NOT increment overrides."""
         coord = _make_thermostat_coordinator_stub(hvac_command_pending=True)
 
-        initial_overrides = coord._today_record.manual_overrides
+        initial_overrides = coord.day_record.record.manual_overrides
 
         event = _make_state_event(
             old_hvac_mode="heat",  # a setpoint change on a thermostat that is Off is ignored (Issue #1325)
@@ -633,9 +633,9 @@ class TestCascadingSideEffectsNotCountedAsOverride:
         with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        assert coord._today_record.manual_overrides == initial_overrides, (
+        assert coord.day_record.record.manual_overrides == initial_overrides, (
             f"Expected manual_overrides to stay at {initial_overrides} while "
-            f"_hvac_command_pending=True, got {coord._today_record.manual_overrides}. "
+            f"_hvac_command_pending=True, got {coord.day_record.record.manual_overrides}. "
             "The temp guard must check _hvac_command_pending (not just _temp_command_pending)."
         )
 

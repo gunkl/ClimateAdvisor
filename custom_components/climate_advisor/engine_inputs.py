@@ -347,7 +347,7 @@ class CoordinatorEngineInputs:
 
     def today_record(self) -> Any:
         """The coordinator's live DailyRecord (Issue #1474: replaced each day, so never held by the engine)."""
-        return getattr(self._coordinator, "_today_record", None)
+        return getattr(getattr(self._coordinator, "day_record", None), "record", None)
 
 
 # --------------------------------------------------------------------------- passing the facts in (the call sites)

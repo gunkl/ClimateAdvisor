@@ -363,7 +363,7 @@ class TestPersistence:
         c.hass = MagicMock()
         c._event_log = []
         c._current_classification = None
-        c._today_record = None
+        c.day_record.record = None
         c._outdoor_temp_history = []
         c._indoor_temp_history = []
         c.briefing._sent_today = False

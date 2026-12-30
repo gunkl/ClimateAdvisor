@@ -759,7 +759,7 @@ class RealHASession:
         if etype == "classification":
             classification = build_classification_from_event(event, cfg)
             coordinator._current_classification = classification
-            coordinator._ensure_today_record(classification)
+            coordinator.day_record.ensure(classification)
             # Issue #1393: production order -- resolve early, tell apply_classification() the bank owns the setpoint.
             coordinator.tou.resolve()
             await engine.apply_classification(

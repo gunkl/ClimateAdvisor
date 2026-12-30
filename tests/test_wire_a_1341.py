@@ -232,7 +232,7 @@ def test_learning_suggestions_carry_text_msg_and_render_in_hass_language():
     msg = i18n.Msg("learning.suggestion.low_window_compliance", pct=40)
     coordinator = MagicMock()
     coordinator.config = {}
-    coordinator.today_record = None
+    coordinator.day_record.record = None
     coordinator.tomorrow_plan = None
     coordinator.learning.generate_suggestions.return_value = ["text"]
     coordinator.learning.get_last_suggestion_keys.return_value = ["low_window_compliance"]
@@ -285,7 +285,7 @@ def test_compliance_sensor_renders_suggestions_in_hass_language(fr_catalog):
         sensor_mod.ATTR_LEARNING_SUGGESTIONS: ["English text"],
         sensor_mod.ATTR_LEARNING_SUGGESTION_MSGS: [msg],
     }
-    coordinator.today_record = None
+    coordinator.day_record.record = None
     coordinator.learning.get_thermal_model.return_value = {}
     coordinator.learning.get_weather_bias.return_value = {}
     s.coordinator = coordinator

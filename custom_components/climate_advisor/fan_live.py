@@ -80,7 +80,7 @@ class FanHost(ZoneHost):
     @property
     def last_compressor_start(self) -> float | None:
         """When heating or cooling last started (epoch seconds), None before the first start."""
-        return getattr(self._c, "_last_compressor_start_ts", None)
+        return self._c.day_record.last_compressor_start_ts
 
     def blower_balance_running(self) -> bool:
         """A blower balancing test or run has the blower on."""

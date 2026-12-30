@@ -146,19 +146,19 @@ def _make_thermostat_coord_stub(**overrides):
     coord.automation_engine = ae
 
     coord._current_classification = _make_classification()
-    coord._today_record = _make_today_record()
+    coord.day_record.record = _make_today_record()
     coord._async_save_state = AsyncMock()
     coord._is_recent_hvac_command = MagicMock(return_value=False)
     coord._is_recent_temp_command = MagicMock(return_value=False)
     coord._emit_event = MagicMock()
-    coord._hvac_on_since = None
+    coord.day_record._hvac_on_since = None
     # Issue #912: new instance attrs read via getattr()/direct access by
-    # _flush_runtime_for_mode()/_glide_hvac_session_mode() — object.__new__() skips
+    # day_record.flush_runtime()/_glide_session_mode() — object.__new__() skips
     # __init__, so partial-instantiation stubs must set these explicitly.
-    coord._thermostat_fan_only_on_since = None
-    coord._hvac_session_mode = None
+    coord.day_record._thermostat_fan_only_on_since = None
+    coord.day_record._session_mode = None
     coord._pre_heat_sample_buffer = []
-    coord._flush_hvac_runtime = MagicMock()
+    coord.day_record.flush_hvac_runtime = MagicMock()
     coord.observations.start_hvac = AsyncMock()
     coord.observations.end_hvac = AsyncMock()
     coord.observations.abandon = AsyncMock()
@@ -615,7 +615,7 @@ class TestRegularCycleCoalesceGating:
         )
         coord._startup_coalesce_active = startup_coalesce_active
         coord._any_sensor_open = MagicMock(return_value=any_sensor_open)
-        coord._today_record = today_record
+        coord.day_record.record = today_record
         return coord
 
     def test_nat_vent_check_suppressed_during_startup_coalescing_window(self):

@@ -126,7 +126,7 @@ class RuntimeToday:
     def step_fan(self) -> None:
         """Add the fan's minutes since the last look to today's record, then look again."""
         now = dt_util.now()
-        record = self._coordinator._today_record
+        record = self._coordinator.day_record.record
         if self._fan_since is not None and record is not None:
             record.fan_runtime_minutes += max(0.0, seconds_since(self._fan_since, now=now) / 60.0)
             self._fan_since = now
@@ -139,14 +139,14 @@ class RuntimeToday:
         """Hours so far today. None for heating and cooling while the thermostat has never reported a run: unknown,
         never a 0 that reads as "nothing ran" (owner decision 2026-11-13)."""
         coordinator = self._coordinator
-        record = coordinator._today_record
+        record = coordinator.day_record.record
         minutes = float(getattr(record, _FIELD[key])) if record is not None else 0.0
         if key == KEY_FAN:
             since = self._fan_since
         else:
             if not coordinator.thermostat.reports_runs():
                 return None
-            since = coordinator._hvac_on_since if coordinator._hvac_session_mode == _MODE[key] else None
+            since = coordinator.day_record.running_since(_MODE[key])
         if since is not None:
             minutes += max(0.0, seconds_since(since, now=dt_util.now()) / 60.0)
         return round(minutes / 60.0, 3)

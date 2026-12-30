@@ -141,13 +141,13 @@ def _make_coord(*, temp_command_time: datetime | None = None):
 
     from custom_components.climate_advisor.learning import DailyRecord
 
-    coord._today_record = DailyRecord(date="2026-06-07", day_type="mild", trend_direction="stable")
+    coord.day_record.record = DailyRecord(date="2026-06-07", day_type="mild", trend_direction="stable")
     coord._async_save_state = AsyncMock()
     coord._is_recent_hvac_command = MagicMock(return_value=False)
     coord._emit_event = MagicMock()
-    coord._hvac_on_since = None
+    coord.day_record._hvac_on_since = None
     coord._pre_heat_sample_buffer = []
-    coord._flush_hvac_runtime = MagicMock()
+    coord.day_record.flush_hvac_runtime = MagicMock()
     coord.observations.start_hvac = AsyncMock()
     coord.observations.end_hvac = MagicMock()
     coord.observations.abandon = AsyncMock()
@@ -238,7 +238,7 @@ class TestSetpointChangeGuard:
 
         # handle_manual_override must NOT have been called
         coord.automation_engine.handle_manual_override.assert_not_called()
-        assert coord._today_record.manual_overrides == 0
+        assert coord.day_record.record.manual_overrides == 0
 
     def test_override_recorded_after_30s(self):
         """Setpoint change after 30 s of _set_temperature() DOES trigger manual override.
@@ -258,7 +258,7 @@ class TestSetpointChangeGuard:
 
         # handle_manual_override MUST have been called — this is a real user action
         coord.automation_engine.handle_manual_override.assert_called_once()
-        assert coord._today_record.manual_overrides == 1
+        assert coord.day_record.record.manual_overrides == 1
 
     def test_no_override_when_temp_unchanged(self):
         """No override when temperature attribute does not change."""
@@ -272,7 +272,7 @@ class TestSetpointChangeGuard:
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
         coord.automation_engine.handle_manual_override.assert_not_called()
-        assert coord._today_record.manual_overrides == 0
+        assert coord.day_record.record.manual_overrides == 0
 
 
 # ---------------------------------------------------------------------------
@@ -399,7 +399,7 @@ class TestFanCommandSetpointGuard:
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
         coord.automation_engine.handle_manual_override.assert_not_called()
-        assert coord._today_record.manual_overrides == 0, (
+        assert coord.day_record.record.manual_overrides == 0, (
             "_fan_command_pending should suppress setpoint override but manual_overrides > 0"
         )
 
@@ -425,7 +425,7 @@ class TestFanCommandSetpointGuard:
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
         coord.automation_engine.handle_manual_override.assert_not_called()
-        assert coord._today_record.manual_overrides == 0, (
+        assert coord.day_record.record.manual_overrides == 0, (
             "fan.is_recent_command(30s) should suppress override but manual_overrides > 0"
         )
 
@@ -450,7 +450,9 @@ class TestFanCommandSetpointGuard:
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
         coord.automation_engine.handle_manual_override.assert_called_once()
-        assert coord._today_record.manual_overrides == 1, "Expired fan command should NOT suppress a genuine override"
+        assert coord.day_record.record.manual_overrides == 1, (
+            "Expired fan command should NOT suppress a genuine override"
+        )
 
 
 @pytest.fixture(autouse=True)

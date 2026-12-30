@@ -80,7 +80,7 @@ def _make_coordinator_stub(*, sensor_debounce_seconds: int = 600) -> MagicMock:
     coord.automation_engine = ae
 
     coord._current_classification = None
-    coord._today_record = None
+    coord.day_record.record = None
     coord._resolved_sensors = [_SENSOR]
     coord._door_open_timers = {}
     coord._door_open_timer_expiry = {}

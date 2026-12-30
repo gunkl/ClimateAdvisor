@@ -248,7 +248,7 @@ class TestBuildStateDictIncludesHealthFields:
 
         # Minimal attributes _build_state_dict() reads besides the health fields.
         coord._current_classification = None
-        coord._today_record = None
+        coord.day_record.record = None
         coord._outdoor_temp_history = []
         coord._indoor_temp_history = []
         coord.automation_engine = MagicMock()

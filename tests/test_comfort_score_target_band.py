@@ -54,7 +54,7 @@ def _refresh_minutes(start: datetime, indoor: float, *, hourly: bool = True, **c
     )
     coord.weather._fetch_hourly = AsyncMock(return_value=hourly_rows)
     coord.comfort_score._last_check = None  # first check of the day counts a full 30 min
-    before = coord._today_record.comfort_violations_minutes if coord._today_record else 0.0
+    before = coord.day_record.record.comfort_violations_minutes if coord.day_record.record else 0.0
     with scheduler.installed():
         run_coro(coord._async_update_data())
         band = coord._target_band_lower_upper_now()
@@ -62,8 +62,8 @@ def _refresh_minutes(start: datetime, indoor: float, *, hourly: bool = True, **c
         # notify) sit in the scheduler queue; drain them so no coroutine is garbage-collected
         # unawaited in a later test (Issue #1126).
         scheduler.advance_by(0)
-    assert coord._today_record is not None
-    return coord._today_record.comfort_violations_minutes - before, band
+    assert coord.day_record.record is not None
+    return coord.day_record.record.comfort_violations_minutes - before, band
 
 
 def test_planned_sleep_setback_is_not_a_violation():

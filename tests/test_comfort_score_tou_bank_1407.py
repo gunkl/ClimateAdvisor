@@ -82,12 +82,12 @@ class TestMinutes:
 
     def _minutes(self, coord, indoor: float) -> float:
         coord._indoor_temp_history = []
-        coord._today_record = MagicMock(comfort_violations_minutes=0.0)
+        coord.day_record.record = MagicMock(comfort_violations_minutes=0.0)
         coord.comfort_score._last_check = None  # first check of the day counts a full 30 min
         coord.hass = coord.automation_engine.hass
         coord.comfort_score.track(indoor)
         coord.automation_engine.hass.services.async_call.assert_not_called()
-        return coord._today_record.comfort_violations_minutes
+        return coord.day_record.record.comfort_violations_minutes
 
     def test_pull_down_inside_the_comfort_range_is_not_a_violation(self) -> None:
         """Home pre-cool to the 68 F floor, house still at 74 F: outside the hold, inside 68-76 F, so comfortable."""

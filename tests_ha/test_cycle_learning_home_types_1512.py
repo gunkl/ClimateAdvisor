@@ -170,9 +170,9 @@ async def test_ecobee_idle_gap_overrun_is_one_cycle_with_its_coast(make_sim, mod
     # no runtime and no observation for the blower: the day's runtime is the reported runs' own minutes (the last run
     # may still be open), and every observation started is a reported run's
     runs_min = sum((c["t_off"] - c["t_on"]) / 60.0 for c in natural)
-    runtime = house.coordinator._today_record.hvac_runtime_minutes
+    runtime = house.coordinator.day_record.record.hvac_runtime_minutes
     assert runs_min - 1.0 <= runtime <= runs_min + 15.0, (runtime, runs_min)
-    assert house.coordinator._today_record.thermal_session_count <= len(cycles)
+    assert house.coordinator.day_record.record.thermal_session_count <= len(cycles)
 
 
 async def test_undersized_with_an_unlearned_leak_rate_says_it_is_unsure(make_sim) -> None:
@@ -251,7 +251,7 @@ async def test_a_thermostat_that_never_reports_runs(make_sim, mode) -> None:
     assert house.thermostat.action is None
     await house.advance(hours=8)
     coord = house.coordinator
-    assert coord._today_record.hvac_runtime_minutes == 0.0
+    assert coord.day_record.record.hvac_runtime_minutes == 0.0
     assert coord.cycles.store.cycles(mode) == []
     assert coord.thermostat.no_report_notice() is None  # not before 3 days
     assert llm._no_report_problems(house.ca_entry) == []

@@ -485,7 +485,7 @@ class ClimateAdvisorComplianceSensor(ClimateAdvisorBaseSensor):
         data = self.coordinator.data or {}
         suggestions = data.get(ATTR_LEARNING_SUGGESTIONS, [])
         suggestion_msgs = [m for m in (data.get(ATTR_LEARNING_SUGGESTION_MSGS) or []) if isinstance(m, i18n.Msg)]
-        today = self.coordinator.today_record
+        today = self.coordinator.day_record.record
         unit = self.coordinator.config.get("temp_unit", FAHRENHEIT)
         attrs: dict[str, Any] = {
             "pending_suggestions": len(suggestions),

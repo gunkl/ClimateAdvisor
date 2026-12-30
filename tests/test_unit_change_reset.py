@@ -250,7 +250,7 @@ def _make_coordinator(unit: str):
     coord._event_log = []
     coord.observations._rejection_log = {}
     coord._current_classification = None
-    coord._today_record = None
+    coord.day_record.record = None
     coord._outdoor_temp_history = []
     coord._indoor_temp_history = []
     coord.briefing._sent_today = False
@@ -426,8 +426,8 @@ class TestRestoreUnitChange:
         assert coord._pred_archive == {}
         assert coord._current_classification is None
         # Kept
-        assert coord._today_record is not None
-        assert coord._today_record.day_type == "warm"
+        assert coord.day_record.record is not None
+        assert coord.day_record.record.day_type == "warm"
         assert coord._occupancy_mode == "away"
         assert any(e["type"] == "earlier" for e in coord._event_log)
         # Warning content
@@ -642,7 +642,7 @@ class TestWeatherUnitMismatch:
             "fan_remote_timer_ends": None,
             "fan_remote_speed": None,
         }
-        coord.get_thermostat_fan_only_runtime_today = lambda: 0.0
+        coord.day_record.thermostat_fan_only_runtime_today = lambda: 0.0
         coord.observations.pipeline_summary = lambda: {}
         return types.MethodType(cls.get_debug_state, coord)()
 

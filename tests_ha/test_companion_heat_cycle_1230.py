@@ -101,7 +101,7 @@ async def _run(house, hours: int) -> dict:
         "mode_writes": modes,
         "promise_hits": sorted(hits),
         "incidents": len(incidents),
-        "violation_min": coord._today_record.comfort_violations_minutes,
+        "violation_min": coord.day_record.record.comfort_violations_minutes,
         "swing_heat_f": model.get("swing_heat_f"),
         "companion_in_use": coord._get_indoor_temp_with_provenance().companion_entity,
     }

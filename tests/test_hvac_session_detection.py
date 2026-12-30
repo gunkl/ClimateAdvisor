@@ -24,6 +24,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from tests.helpers.multi_patch import patch_run_clock
 from tests.helpers.thermostat_steps import bind_thermostat_listener
 
 # ── HA module stubs ──────────────────────────────────────────────────────────
@@ -136,18 +137,18 @@ def _make_thermostat_coord(*, hvac_on_since=None):
 
     from custom_components.climate_advisor.learning import DailyRecord
 
-    coord._today_record = DailyRecord(date="2026-04-08", day_type="warm", trend_direction="stable")
+    coord.day_record.record = DailyRecord(date="2026-04-08", day_type="warm", trend_direction="stable")
     coord._async_save_state = AsyncMock()
     coord._is_recent_hvac_command = MagicMock(return_value=False)
     coord.fan.is_recent_command = MagicMock(return_value=False)
     coord._emit_event = MagicMock()
-    coord._hvac_on_since = hvac_on_since
-    # Issue #912: new instance attrs read via getattr() by _runtime_today_for_mode()/
-    # _flush_runtime_for_mode()/_glide_hvac_session_mode() — object.__new__() skips
+    coord.day_record._hvac_on_since = hvac_on_since
+    # Issue #912: new instance attrs read via getattr() by _runtime_today()/
+    # flush_runtime()/_glide_session_mode() — object.__new__() skips
     # __init__, so partial-instantiation stubs must set these explicitly.
-    coord._thermostat_fan_only_on_since = None
-    coord._hvac_session_mode = None
-    coord._flush_hvac_runtime = MagicMock()
+    coord.day_record._thermostat_fan_only_on_since = None
+    coord.day_record._session_mode = None
+    coord.day_record.flush_hvac_runtime = MagicMock()
     coord.observations.start_hvac = AsyncMock()
     coord.observations.end_hvac = MagicMock()
     coord.observations.abandon = AsyncMock()
@@ -194,12 +195,12 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
 
     from custom_components.climate_advisor.learning import DailyRecord
 
-    coord._today_record = DailyRecord(date="2026-04-08", day_type="warm", trend_direction="stable")
-    coord._hvac_on_since = None
+    coord.day_record.record = DailyRecord(date="2026-04-08", day_type="warm", trend_direction="stable")
+    coord.day_record._hvac_on_since = None
     # Issue #912: see _make_thermostat_coord's comment above — same requirement here
-    # since _async_update_data_impl() now calls get_thermostat_fan_only_runtime_today().
-    coord._thermostat_fan_only_on_since = None
-    coord._hvac_session_mode = None
+    # since _async_update_data_impl() now calls thermostat_fan_only_runtime_today().
+    coord.day_record._thermostat_fan_only_on_since = None
+    coord.day_record._session_mode = None
 
     ae = MagicMock()
     ae._fan_active = ca_fan_active
@@ -328,7 +329,7 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
     coord._pred_archive = {}
 
     coord._startup_retries_remaining = 0
-    coord._startup_hvac_initialized = False
+    coord.day_record._late_start_done = False
     coord.observations._pending = {}
     coord.observations.sample = MagicMock()
 
@@ -359,11 +360,11 @@ class TestThermalSessionDetectionReal:
         old = _make_state("off", hvac_action="fan")
         new = _make_state("heat", hvac_action="fan")
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 10, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
-        assert coord._hvac_on_since is None, "a fan in heat mode is not a run"
+        assert coord.day_record._hvac_on_since is None, "a fan in heat mode is not a run"
         coord.observations.start_hvac.assert_not_called()
 
     def test_no_heat_session_from_the_mode_when_hvac_action_is_fan(self):
@@ -375,7 +376,7 @@ class TestThermalSessionDetectionReal:
         old = _make_state("off", hvac_action="")
         new = _make_state("heat", hvac_action="fan")
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 10, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
@@ -390,7 +391,7 @@ class TestThermalSessionDetectionReal:
         old = _make_state("off", hvac_action="")
         new = _make_state("cool", hvac_action="fan")
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 10, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
@@ -399,28 +400,28 @@ class TestThermalSessionDetectionReal:
     def test_turn_off_detected_when_heating_turns_to_fan_with_mode_off(self):
         """old=heat/fan, new=off/fan: turn-off fires and observations.end_hvac is called.
 
-        Issue #912: the turn-off path now calls `_flush_runtime_for_mode(self._hvac_session_mode)`
-        directly rather than the (now-unused-here) `_flush_hvac_runtime()` wrapper, so this
+        Issue #912: the turn-off path now calls `flush_runtime(self._session_mode)`
+        directly rather than the (now-unused-here) `flush_hvac_runtime()` wrapper, so this
         asserts the real accumulation effect on `hvac_runtime_minutes` instead of a mock call —
-        `_hvac_session_mode` must be pre-set to "heat" to mirror a session that was already
+        `_session_mode` must be pre-set to "heat" to mirror a session that was already
         started via the real turn-on path.
         """
         coord = _make_thermostat_coord(
             hvac_on_since=datetime(2026, 4, 8, 9, 0, 0),
         )
-        coord._hvac_session_mode = "heat"
+        coord.day_record._session_mode = "heat"
         # owner decision 2026-11-13: the run was reported as heating; it ends when heating stops (the old test began
         # from heat/fan, a run only the removed #93 fallback could have started)
         old = _make_state("heat", hvac_action="heating")
         new = _make_state("off", hvac_action="fan")
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 10, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
-        assert coord._today_record.hvac_runtime_minutes == pytest.approx(60.0)
-        assert coord._today_record.thermostat_fan_only_runtime_minutes == 0.0
-        assert coord._hvac_session_mode is None
+        assert coord.day_record.record.hvac_runtime_minutes == pytest.approx(60.0)
+        assert coord.day_record.record.thermostat_fan_only_runtime_minutes == 0.0
+        assert coord.day_record._session_mode is None
         assert coord.observations.end_hvac.call_count == 2
 
     def test_normal_heating_action_still_works(self):
@@ -429,11 +430,11 @@ class TestThermalSessionDetectionReal:
         old = _make_state("off", hvac_action="")
         new = _make_state("heat", hvac_action="heating")
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 10, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
-        assert coord._hvac_on_since is not None
+        assert coord.day_record._hvac_on_since is not None
         coord.observations.start_hvac.assert_called_once_with("heat")
 
     def test_fan_only_mode_never_starts_thermal_observation(self):
@@ -444,14 +445,14 @@ class TestThermalSessionDetectionReal:
         old = _make_state("off", hvac_action="")
         new = _make_state("fan_only", hvac_action="fan")
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 10, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
         coord.observations.start_hvac.assert_not_called()
-        assert coord._hvac_session_mode == "fan_only"
-        assert coord._thermostat_fan_only_on_since == datetime(2026, 4, 8, 10, 0, 0)
-        assert coord._hvac_on_since is None
+        assert coord.day_record._session_mode == "fan_only"
+        assert coord.day_record._thermostat_fan_only_on_since == datetime(2026, 4, 8, 10, 0, 0)
+        assert coord.day_record._hvac_on_since is None
 
 
 # ---------------------------------------------------------------------------
@@ -485,13 +486,13 @@ class TestIssue986CAFanNotMisreadAsHvacSession:
         old = _make_state("off", hvac_action="")
         new = _make_state("cool", hvac_action="fan")
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 10, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
         coord.observations.start_hvac.assert_not_called()
-        assert coord._hvac_session_mode is None
-        assert coord._hvac_on_since is None
+        assert coord.day_record._session_mode is None
+        assert coord.day_record._hvac_on_since is None
 
     def test_ca_fan_active_suppresses_false_heat_session(self):
         """Mirror of the cool case above — heat mode must be protected identically."""
@@ -500,13 +501,13 @@ class TestIssue986CAFanNotMisreadAsHvacSession:
         old = _make_state("off", hvac_action="")
         new = _make_state("heat", hvac_action="fan")
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 10, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
         coord.observations.start_hvac.assert_not_called()
-        assert coord._hvac_session_mode is None
-        assert coord._hvac_on_since is None
+        assert coord.day_record._session_mode is None
+        assert coord.day_record._hvac_on_since is None
 
     def test_ca_fan_inactive_still_starts_real_session_regression_guard(self):
         """Regression guard: with CA's fan NOT running, a reported cooling run starts a real session. (Was: a
@@ -516,7 +517,7 @@ class TestIssue986CAFanNotMisreadAsHvacSession:
         old = _make_state("off", hvac_action="")
         new = _make_state("cool", hvac_action="cooling")
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 10, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
@@ -531,7 +532,7 @@ class TestIssue986CAFanNotMisreadAsHvacSession:
         old = _make_state("off", hvac_action="")
         new = _make_state("cool", hvac_action="cooling")
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 10, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
@@ -592,7 +593,7 @@ class TestStateContradictionEventReal:
         # coordinator.py directly — patch both modules' dt_util so the elapsed-time
         # comparison inside _recent_duplicate() sees the same fixed clock.
         with (
-            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch_run_clock() as mock_dt,
             patch("custom_components.climate_advisor.automation.dt_util") as mock_ae_dt,
         ):
             mock_dt.now.return_value = fixed_now
@@ -628,7 +629,7 @@ class TestChartLogEventDriven:
         old = _make_state("heat", hvac_action="idle")
         new = _make_state("heat", hvac_action="heating")
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 17, 14, 26, 17)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
@@ -872,7 +873,7 @@ class TestFanModeOverrideActiveStillDispatches:
         new = _make_state("cool", hvac_action="cooling")
         new.attributes["fan_mode"] = "auto"
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 21, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
@@ -891,7 +892,7 @@ class TestFanModeOverrideActiveStillDispatches:
         new = _make_state("cool", hvac_action="cooling")
         new.attributes["fan_mode"] = "on"
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 21, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
@@ -918,23 +919,23 @@ class TestIssue912FanOnlyRuntimeTracking:
         coord = _make_thermostat_coord()
         on_old = _make_state("off", hvac_action="")
         on_new = _make_state("fan_only", hvac_action="fan")
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 10, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(on_old, on_new)))
 
-        assert coord._hvac_session_mode == "fan_only"
-        assert coord._hvac_on_since is None
-        assert coord._thermostat_fan_only_on_since == datetime(2026, 4, 8, 10, 0, 0)
+        assert coord.day_record._session_mode == "fan_only"
+        assert coord.day_record._hvac_on_since is None
+        assert coord.day_record._thermostat_fan_only_on_since == datetime(2026, 4, 8, 10, 0, 0)
 
         off_old = _make_state("fan_only", hvac_action="fan")
         off_new = _make_state("off", hvac_action="")
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 12, 10, 0)  # +130 min
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(off_old, off_new)))
 
-        assert coord._today_record.hvac_runtime_minutes == 0.0
-        assert coord._today_record.thermostat_fan_only_runtime_minutes == pytest.approx(130.0)
-        assert coord._hvac_session_mode is None
+        assert coord.day_record.record.hvac_runtime_minutes == 0.0
+        assert coord.day_record.record.thermostat_fan_only_runtime_minutes == pytest.approx(130.0)
+        assert coord.day_record._session_mode is None
 
     def test_heat_session_still_increments_hvac_runtime_regression_guard(self):
         """A pure heat session must still accumulate hvac_runtime_minutes exactly
@@ -942,18 +943,18 @@ class TestIssue912FanOnlyRuntimeTracking:
         coord = _make_thermostat_coord()
         on_old = _make_state("off", hvac_action="")
         on_new = _make_state("heat", hvac_action="heating")
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 6, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(on_old, on_new)))
 
         off_old = _make_state("heat", hvac_action="heating")
         off_new = _make_state("off", hvac_action="")
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 6, 45, 0)  # +45 min
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(off_old, off_new)))
 
-        assert coord._today_record.hvac_runtime_minutes == pytest.approx(45.0)
-        assert coord._today_record.thermostat_fan_only_runtime_minutes == 0.0
+        assert coord.day_record.record.hvac_runtime_minutes == pytest.approx(45.0)
+        assert coord.day_record.record.thermostat_fan_only_runtime_minutes == 0.0
 
     def test_mixed_day_heat_then_glide_to_fan_only_then_off_splits_counters(self):
         """Heat runs 30 min, glides (no off-edge — hvac_action stays 'fan' the whole
@@ -966,33 +967,33 @@ class TestIssue912FanOnlyRuntimeTracking:
         # owner decision 2026-11-13: the heat run must be REPORTED (a 'fan' in heat mode is no run any more)
         on_old = _make_state("off", hvac_action="")
         on_new = _make_state("heat", hvac_action="heating")
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 6, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(on_old, on_new)))
-        assert coord._hvac_session_mode == "heat"
+        assert coord.day_record._session_mode == "heat"
 
         # Glide: hvac_action stays "fan" on both sides (old_action == new_action) —
         # the "no distinguishing signal at all" branch.
         glide_old = _make_state("heat", hvac_action="heating")
         glide_new = _make_state("fan_only", hvac_action="fan")
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 6, 30, 0)  # +30 min of heat
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(glide_old, glide_new)))
 
-        assert coord._today_record.hvac_runtime_minutes == pytest.approx(30.0)
-        assert coord._hvac_session_mode == "fan_only"
-        assert coord._hvac_on_since is None
-        assert coord._thermostat_fan_only_on_since == datetime(2026, 4, 8, 6, 30, 0)
+        assert coord.day_record.record.hvac_runtime_minutes == pytest.approx(30.0)
+        assert coord.day_record._session_mode == "fan_only"
+        assert coord.day_record._hvac_on_since is None
+        assert coord.day_record._thermostat_fan_only_on_since == datetime(2026, 4, 8, 6, 30, 0)
 
         off_old = _make_state("fan_only", hvac_action="fan")
         off_new = _make_state("off", hvac_action="")
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 8, 0, 0)  # +90 min of fan_only
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(off_old, off_new)))
 
-        assert coord._today_record.hvac_runtime_minutes == pytest.approx(30.0)
-        assert coord._today_record.thermostat_fan_only_runtime_minutes == pytest.approx(90.0)
-        assert coord._hvac_session_mode is None
+        assert coord.day_record.record.hvac_runtime_minutes == pytest.approx(30.0)
+        assert coord.day_record.record.thermostat_fan_only_runtime_minutes == pytest.approx(90.0)
+        assert coord.day_record._session_mode is None
 
     def test_glide_via_differing_hvac_action_branch(self):
         """The sibling glide branch: old_action != new_action but neither side is a
@@ -1002,18 +1003,18 @@ class TestIssue912FanOnlyRuntimeTracking:
         # owner decision 2026-11-13: the heat run is reported ('heating'); a 'fan' in heat mode is no run any more
         on_old = _make_state("off", hvac_action="")
         on_new = _make_state("heat", hvac_action="heating")
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 6, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(on_old, on_new)))
 
         glide_old = _make_state("heat", hvac_action="heating")
         glide_new = _make_state("fan_only", hvac_action="")
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 6, 20, 0)  # +20 min of heat
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(glide_old, glide_new)))
 
-        assert coord._today_record.hvac_runtime_minutes == pytest.approx(20.0)
-        assert coord._hvac_session_mode == "fan_only"
+        assert coord.day_record.record.hvac_runtime_minutes == pytest.approx(20.0)
+        assert coord.day_record._session_mode == "fan_only"
         # observations.start_hvac must have fired exactly once — for the original
         # turn-on into heat — and never again for the glide into fan_only.
         coord.observations.start_hvac.assert_called_once_with("heat")
@@ -1025,7 +1026,7 @@ class TestIssue912FanOnlyRuntimeTracking:
 
 
 def _make_glide_continuity_coord():
-    """Minimal real-instance coordinator for exercising _glide_hvac_session_mode()
+    """Minimal real-instance coordinator for exercising day_record._glide_session_mode()
     and the REAL observations.end_hvac() (not mocked), to verify the in-progress
     thermal observation is transitioned cleanly rather than left dangling or
     silently dropped."""
@@ -1037,10 +1038,10 @@ def _make_glide_continuity_coord():
     hass.states.get = MagicMock(return_value=MagicMock(attributes={}))
     coord.hass = hass
 
-    coord._today_record = None
-    coord._hvac_on_since = None
-    coord._thermostat_fan_only_on_since = None
-    coord._hvac_session_mode = None
+    coord.day_record.record = None
+    coord.day_record._hvac_on_since = None
+    coord.day_record._thermostat_fan_only_on_since = None
+    coord.day_record._session_mode = None
     coord.observations._pending = {}
     coord._get_indoor_temp_with_provenance = MagicMock(
         return_value=MagicMock(primary_value=72.0, reason=None, sleep_reason=None)
@@ -1062,8 +1063,8 @@ class TestObservationContinuityAcrossGlide:
         from custom_components.climate_advisor.const import OBS_TYPE_HVAC_HEAT
 
         coord = _make_glide_continuity_coord()
-        coord._hvac_session_mode = "heat"
-        coord._hvac_on_since = datetime(2026, 4, 8, 6, 0, 0)
+        coord.day_record._session_mode = "heat"
+        coord.day_record._hvac_on_since = datetime(2026, 4, 8, 6, 0, 0)
         coord.observations._pending[OBS_TYPE_HVAC_HEAT] = {
             "_phase": "active",
             "active_start": datetime(2026, 4, 8, 6, 0, 0).isoformat(),
@@ -1072,15 +1073,15 @@ class TestObservationContinuityAcrossGlide:
             "peak_indoor_f": None,
         }
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 6, 30, 0)
             mock_dt.parse_datetime = lambda s: datetime.fromisoformat(s) if s else None
-            coord._glide_hvac_session_mode("fan_only")
+            coord.day_record._glide_session_mode("fan_only")
 
         # Old: record_hvac_run got the heat run; the per-run commit is retired (the cycle recorder closes the cycle
         # on the real thermostat edge) so the glide only removes the pending observation.
         assert OBS_TYPE_HVAC_HEAT not in coord.observations._pending
-        assert coord._hvac_session_mode == "fan_only"
+        assert coord.day_record._session_mode == "fan_only"
         coord.observations.start_hvac.assert_not_called()
 
     def test_glide_back_into_heat_does_not_start_new_observation(self):
@@ -1089,16 +1090,16 @@ class TestObservationContinuityAcrossGlide:
         not-was_running/is_running branch in _async_thermostat_changed) does
         that; otherwise gliding would double-count or falsely resume."""
         coord = _make_glide_continuity_coord()
-        coord._hvac_session_mode = "fan_only"
-        coord._thermostat_fan_only_on_since = datetime(2026, 4, 8, 6, 30, 0)
+        coord.day_record._session_mode = "fan_only"
+        coord.day_record._thermostat_fan_only_on_since = datetime(2026, 4, 8, 6, 30, 0)
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 6, 45, 0)
-            coord._glide_hvac_session_mode("heat")
+            coord.day_record._glide_session_mode("heat")
 
         coord.observations.start_hvac.assert_not_called()
-        assert coord._hvac_session_mode == "heat"
-        assert coord._hvac_on_since == datetime(2026, 4, 8, 6, 45, 0)
+        assert coord.day_record._session_mode == "heat"
+        assert coord.day_record._hvac_on_since == datetime(2026, 4, 8, 6, 45, 0)
 
 
 # ---------------------------------------------------------------------------
@@ -1110,23 +1111,23 @@ class TestRestartReconciliationFanOnly:
     def test_restart_mid_fan_only_session_sets_fan_only_timer_not_hvac(self):
         """HA restarting while the thermostat is already in fan_only must arm
         _thermostat_fan_only_on_since (not _hvac_on_since), record
-        _hvac_session_mode == 'fan_only', and never start a thermal observation."""
+        _session_mode == 'fan_only', and never start a thermal observation."""
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
-        coord._hvac_on_since = None
-        coord._thermostat_fan_only_on_since = None
-        coord._hvac_session_mode = None
+        coord.day_record._hvac_on_since = None
+        coord.day_record._thermostat_fan_only_on_since = None
+        coord.day_record._session_mode = None
         coord.observations.start_hvac = AsyncMock()
 
         climate_state = _make_state("fan_only", hvac_action="fan")
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 7, 0, 0)
-            asyncio.run(ClimateAdvisorCoordinator._initialize_hvac_session_from_current_state(coord, climate_state))
+            asyncio.run(coord.day_record._async_start_late_session(climate_state))
 
-        assert coord._hvac_session_mode == "fan_only"
-        assert coord._thermostat_fan_only_on_since == datetime(2026, 4, 8, 7, 0, 0)
-        assert coord._hvac_on_since is None
+        assert coord.day_record._session_mode == "fan_only"
+        assert coord.day_record._thermostat_fan_only_on_since == datetime(2026, 4, 8, 7, 0, 0)
+        assert coord.day_record._hvac_on_since is None
         coord.observations.start_hvac.assert_not_called()
 
     def test_restart_mid_heat_session_still_sets_hvac_on_since(self):
@@ -1134,20 +1135,20 @@ class TestRestartReconciliationFanOnly:
         start a thermal observation, exactly as before this fix."""
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
-        coord._hvac_on_since = None
-        coord._thermostat_fan_only_on_since = None
-        coord._hvac_session_mode = None
+        coord.day_record._hvac_on_since = None
+        coord.day_record._thermostat_fan_only_on_since = None
+        coord.day_record._session_mode = None
         coord.observations.start_hvac = AsyncMock()
 
         climate_state = _make_state("heat", hvac_action="heating")
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = datetime(2026, 4, 8, 7, 0, 0)
-            asyncio.run(ClimateAdvisorCoordinator._initialize_hvac_session_from_current_state(coord, climate_state))
+            asyncio.run(coord.day_record._async_start_late_session(climate_state))
 
-        assert coord._hvac_session_mode == "heat"
-        assert coord._hvac_on_since == datetime(2026, 4, 8, 7, 0, 0)
-        assert coord._thermostat_fan_only_on_since is None
+        assert coord.day_record._session_mode == "heat"
+        assert coord.day_record._hvac_on_since == datetime(2026, 4, 8, 7, 0, 0)
+        assert coord.day_record._thermostat_fan_only_on_since is None
         coord.observations.start_hvac.assert_called_once_with("heat")
 
 

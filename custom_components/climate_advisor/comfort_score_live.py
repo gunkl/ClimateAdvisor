@@ -31,15 +31,10 @@ from .zone_part import ZoneHost, ZonePart
 
 if TYPE_CHECKING:
     from .coordinator import ClimateAdvisorCoordinator
-    from .learning import DailyRecord
 
 
 class ComfortScoreHost(ZoneHost):
     """What only this part asks of its zone."""
-
-    @property
-    def today_record(self) -> DailyRecord | None:
-        return self._c._today_record
 
     def add_indoor_sample(self, when: str, indoor: float) -> None:
         """One more room reading of today (the chart, and the day's average)."""
@@ -52,10 +47,6 @@ class ComfortScoreHost(ZoneHost):
     def bank_bands(self, now: datetime) -> tuple[tuple[float, float], ...] | None:
         """The two ranges that count while the zone pre-heats or pre-cools for a high-cost period, else None."""
         return self._c._comfort_score_bank_bands(now)
-
-    def learned_swings(self) -> tuple[float | None, float | None]:
-        """The thermostat's learned swing for heating and cooling, in F."""
-        return self._c.swing.learned()
 
 
 class ComfortScoreLive(ZonePart):
@@ -84,7 +75,7 @@ class ComfortScoreLive(ZonePart):
             # Track comfort violations (elapsed minutes since last check, capped at 30).
             # Issue #1107: judged against the target range in effect (sleep/away
             # setbacks included), not the static awake comfort range.
-            record = self.host.today_record
+            record = self.host.day_record.record
             if record:
                 now = dt_util.now()
                 # Issue #1407 (C22): in a bank, outside BOTH the hold and the schedule band; else the band in effect.
@@ -175,7 +166,7 @@ class ComfortScoreLive(ZonePart):
         incident or count violation minutes. Only while the thermostat mode matches the direction (owner rule).
         The rule itself lives in ``swing.within_thermostat_hysteresis``.
         """
-        swing_heat, swing_cool = self.host.learned_swings()
+        swing_heat, swing_cool = self.host.swing.learned()
         return within_thermostat_hysteresis(
             indoor, comfort_heat, comfort_cool, swing_heat, swing_cool, self.host.thermostat_mode()
         )
@@ -221,7 +212,7 @@ class ComfortScoreLive(ZonePart):
         if not (isinstance(step, tuple) and len(step) == 3 and isinstance(step[0], ComfortBand)):
             return False
         before, _after, since = step
-        swing_heat, swing_cool = self.host.learned_swings()
+        swing_heat, swing_cool = self.host.swing.learned()
         return within_band_step_recovery(
             indoor,
             comfort_heat,

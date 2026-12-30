@@ -78,7 +78,7 @@ def _make_coordinator_stub(*, resolved_sensors: list[str], states: dict[str, str
     coord.automation_engine = ae
 
     coord._current_classification = None
-    coord._today_record = None
+    coord.day_record.record = None
     coord._resolved_sensors = list(resolved_sensors)
     coord._door_open_timers = {}
     coord._door_open_timer_expiry = {}

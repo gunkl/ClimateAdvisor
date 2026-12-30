@@ -7,7 +7,7 @@ band for 3 h with no heating/cooling equipment run in the needed direction, repe
 12 h, and reports recovery.  Never persisted.
 
 Covers the pure decision (``decide_comfort_stall``) as a table, then the real coordinator
-shell (``comfort_stall.check`` / ``_note_equipment_activity`` /
+shell (``comfort_stall.check`` / ``day_record.note_equipment_activity`` /
 ``StatusLive.hvac_control_issues``) bound onto a partial coordinator -- no re-implemented logic.
 """
 
@@ -206,10 +206,7 @@ class _Rig:
         )
         self.set_thermostat(mode=mode, action=action, modes=modes or ["off", "heat", "cool"])
         coord.hass.states.get = lambda _eid: self.thermostat
-        for name in (
-            "_note_equipment_activity",
-            "_thermostat_hvac_mode",
-        ):
+        for name in ("_thermostat_hvac_mode",):
             setattr(coord, name, types.MethodType(getattr(cls, name), coord))
         self._patch = patch("custom_components.climate_advisor.coordinator.dt_util")
         self.dt = self._patch.start()
@@ -402,7 +399,7 @@ class TestStallShell:
         r = _rig()
         try:
             r.tick(0, 62.0)
-            r.coord._note_equipment_activity("heating", "idle", now=T0 + timedelta(minutes=100))
+            r.coord.day_record.note_equipment_activity("heating", "idle", now=T0 + timedelta(minutes=100))
             for m in range(30, 181, 30):
                 r.tick(m, 62.0)
             assert r.events == []  # heat ran at 100 min -> count restarts
@@ -456,13 +453,13 @@ class TestStallShell:
     def test_equipment_accessor_is_per_direction_and_action_based(self):
         r = _rig()
         try:
-            r.coord._note_equipment_activity("idle", "off", None, "fan", now=T0)
-            assert not r.coord._equipment_last_active
-            r.coord._note_equipment_activity("heating", now=T0)
-            assert r.coord._equipment_last_active == {"heat": T0}
-            r.coord._note_equipment_activity("COOLING", now=T0 + timedelta(minutes=1))
-            assert r.coord._equipment_last_active["cool"] == T0 + timedelta(minutes=1)
-            assert r.coord._equipment_last_active["heat"] == T0
+            r.coord.day_record.note_equipment_activity("idle", "off", None, "fan", now=T0)
+            assert not r.coord.day_record.equipment_last_active
+            r.coord.day_record.note_equipment_activity("heating", now=T0)
+            assert r.coord.day_record.equipment_last_active == {"heat": T0}
+            r.coord.day_record.note_equipment_activity("COOLING", now=T0 + timedelta(minutes=1))
+            assert r.coord.day_record.equipment_last_active["cool"] == T0 + timedelta(minutes=1)
+            assert r.coord.day_record.equipment_last_active["heat"] == T0
         finally:
             r.close()
 
@@ -471,7 +468,7 @@ class TestWiring:
     def test_thermostat_listener_feeds_the_accessor_before_any_early_return(self):
         """Guard against the equipment stamp being moved after the startup-coalesce early return."""
         src = inspect.getsource(_coordinator_class()._async_thermostat_changed)
-        assert "_note_equipment_activity(" in inspect.getsource(_coordinator_class()._async_track_equipment)
+        assert "day_record.note_equipment_activity(" in inspect.getsource(_coordinator_class()._async_track_equipment)
         stamp = src.index("_async_track_equipment(")
         assert stamp < src.index("_suppress_during_startup_coalescing(")
 
@@ -574,7 +571,7 @@ class TestExclusionDuringAnnouncedStall:
             _run_half_hours(r, 3, 62.0)
             r.ae._manual_override_active = True
             r.tick(200, 62.0)
-            r.coord._note_equipment_activity("heating", now=T0 + timedelta(minutes=210))
+            r.coord.day_record.note_equipment_activity("heating", now=T0 + timedelta(minutes=210))
             r.ae._manual_override_active = False
             r.tick(240, 62.0)
             assert r.names() == ["hvac_output_stall", "hvac_output_stall_recovered"]

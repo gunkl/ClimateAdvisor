@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from .classifier import DayClassification
     from .coordinator import ClimateAdvisorCoordinator
     from .cycle_recording_live import CycleRecordingLive
+    from .day_record_live import DayRecordLive
     from .early_start_live import EarlyStartLive
     from .emitter_live import EmitterLive
     from .fan_live import FanLive
@@ -43,11 +44,14 @@ if TYPE_CHECKING:
     from .humidity_facts import HumidAirVerdict
     from .indoor_temp import IndoorTempReading
     from .learning import LearningEngine
+    from .observations_live import ObservationsLive
     from .recalibration_live import RecalibrationLive
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
     from .source_learning_live import SourceLearningLive
     from .sunlight_forecast_live import SunlightForecastLive
+    from .swing_live import SwingLive
+    from .thermostat_profile_live import ThermostatProfileLive
     from .time_of_use_live import TimeOfUseLive
     from .weather_live import WeatherLive
     from .whf_safety_live import WhfSafetyLive
@@ -126,8 +130,8 @@ class ZoneHost:
 
     def hvac_minutes_today(self) -> float:
         """How long heating or cooling ran today, the run under way included."""
-        self._c._flush_hvac_runtime()
-        record = self._c._today_record
+        self._c.day_record.flush_hvac_runtime()
+        record = self._c.day_record.record
         return record.hvac_runtime_minutes if record else 0.0
 
     def friendly_name(self, entity_id: str | None) -> str:
@@ -232,6 +236,12 @@ class ZoneHost:
 
         return _zone_service_of(self._c)
 
+    def day_zone_service(self) -> ZoneService:
+        """Which of heating and cooling the zone serves today."""
+        from .coordinator import ClimateAdvisorCoordinator
+
+        return ClimateAdvisorCoordinator.day_zone_service(self._c)
+
     # ---- the zone's thermostats (docs/zone-parts-spec.md) ----
 
     @property
@@ -285,6 +295,22 @@ class ZoneHost:
     @property
     def fireplace(self) -> FireplaceLive:
         return self._c.fireplace
+
+    @property
+    def day_record(self) -> DayRecordLive:
+        return self._c.day_record
+
+    @property
+    def thermostat(self) -> ThermostatProfileLive:
+        return self._c.thermostat
+
+    @property
+    def swing(self) -> SwingLive:
+        return self._c.swing
+
+    @property
+    def observations(self) -> ObservationsLive:
+        return self._c.observations
 
     @property
     def cycles(self) -> CycleRecordingLive:
@@ -353,7 +379,7 @@ class ZoneHost:
 
     def count_thermal_session(self) -> None:
         """One more run of today taught Climate Advisor something."""
-        record = getattr(self._c, "_today_record", None)
+        record = self._c.day_record.record
         if record is not None:
             record.thermal_session_count += 1
 

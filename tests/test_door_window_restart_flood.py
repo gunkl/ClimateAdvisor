@@ -59,7 +59,7 @@ def _make(*, live: str, paused: bool = False, nat_vent: bool = False, inverted: 
     ae._fan_override_active = False
     ae.handle_all_doors_windows_closed = AsyncMock()
     coord.automation_engine = ae
-    coord._today_record = None
+    coord.day_record.record = None
     coord._resolved_sensors = [_SENSOR]
     coord._door_open_timers = {}
     coord._door_open_timer_expiry = {}

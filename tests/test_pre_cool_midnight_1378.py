@@ -204,8 +204,8 @@ def test_evening_decision_is_recorded_for_the_night_it_banks_for():
 
 
 async def _end_of_day(coord, now):
-    coord._today_record = None
-    coord._hvac_session_mode = None
+    coord.day_record.record = None
+    coord.day_record._session_mode = None
     coord._outdoor_temp_history = []
     coord._indoor_temp_history = []
     coord.automation_engine = MagicMock()

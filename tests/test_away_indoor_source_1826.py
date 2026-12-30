@@ -155,7 +155,7 @@ def _vacation_night(direction: str = "heat", bedroom_f: float = 57.4, thermostat
 
 
 def _fresh_record(n: Night) -> None:
-    n.co._today_record = DailyRecord(date="2026-11-02", day_type="cold", trend_direction="stable")
+    n.co.day_record.record = DailyRecord(date="2026-11-02", day_type="cold", trend_direction="stable")
     n.co.comfort_score._last_check = None
 
 
@@ -221,7 +221,7 @@ class TestVacationNight:
             n.co.comfort_score._band_now = lambda: (60.0, 82.0)
             n.co.comfort_score._last_check = dt_util.now() - timedelta(minutes=15)
             n.co.comfort_score.track(n.co._get_indoor_temp())
-        return float(n.co._today_record.comfort_violations_minutes)
+        return float(n.co.day_record.record.comfort_violations_minutes)
 
     def test_no_violation_minutes_while_the_thermostat_is_inside_its_swing(self) -> None:
         assert self._violation_minutes(_vacation_night()) == 0.0

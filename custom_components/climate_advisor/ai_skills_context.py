@@ -722,7 +722,7 @@ async def build_current_state_context(hass: Any, coordinator: Any, **kwargs: Any
         trend = data.get(ATTR_TREND, "unknown")
         hvac_action = data.get(ATTR_HVAC_ACTION, "unknown")
         # Compute fresh runtime — coordinator.data may be up to 30 min stale (Issue #464)
-        hvac_runtime_today = coordinator.get_hvac_runtime_today()
+        hvac_runtime_today = coordinator.day_record.hvac_runtime_today()
         automation_status = data.get(ATTR_AUTOMATION_STATUS, "unknown")
         last_action_time = data.get(ATTR_LAST_ACTION_TIME, "unknown")
         last_action_reason = data.get(ATTR_LAST_ACTION_REASON, "unknown")
@@ -5770,7 +5770,7 @@ async def build_override_details_context(hass: Any, coordinator: Any, **kwargs: 
     """
     lines: list[str] = ["=== MANUAL OVERRIDES TODAY ==="]
     try:
-        today_record = getattr(coordinator, "_today_record", None)
+        today_record = getattr(getattr(coordinator, "day_record", None), "record", None)
         override_count = 0
         override_details: list[dict] = []
         if today_record is not None:

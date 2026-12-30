@@ -83,10 +83,10 @@ async def test_stop_during_coalescing_is_not_credited(make_house, direction: str
     await house.restart(settle=False)
     coord = house.coordinator
     assert coord._startup_coalesce_active, "precondition: restart left coalescing open"
-    assert coord._hvac_on_since is not None, "precondition: the Issue #96 late start armed a session"
-    assert coord._hvac_session_mode == direction, coord._hvac_session_mode
+    assert coord.day_record._hvac_on_since is not None, "precondition: the Issue #96 late start armed a session"
+    assert coord.day_record._session_mode == direction, coord.day_record._session_mode
     t0 = dt_util.now()
-    r0 = coord.get_hvac_runtime_today()
+    r0 = coord.day_record.hvac_runtime_today()
 
     await house.advance(seconds=30)
     house.set_indoor(_satisfied_f(house, direction))
@@ -102,11 +102,11 @@ async def test_stop_during_coalescing_is_not_credited(make_house, direction: str
     assert house.thermostat.action == "idle", f"precondition: action {house.thermostat.action}"
     idle_min = (dt_util.now() - t_stop).total_seconds() / 60.0
 
-    live = coord.get_hvac_runtime_today()
+    live = coord.day_record.hvac_runtime_today()
     phase = _obs_phase(coord, obs_type)
-    on_since = coord._hvac_on_since
-    coord._flush_hvac_runtime()  # what the 23:59 rollover / TOU edge / mode glide / shutdown flush does
-    flushed = coord._today_record.hvac_runtime_minutes
+    on_since = coord.day_record._hvac_on_since
+    coord.day_record.flush_hvac_runtime()  # what the 23:59 rollover / TOU edge / mode glide / shutdown flush does
+    flushed = coord.day_record.record.hvac_runtime_minutes
     summary = (
         f"{direction}: base={r0:.1f} ran={ran_min:.1f} idle={idle_min:.1f} live={live:.1f} "
         f"flushed={flushed:.1f} on_since={on_since} obs_phase={phase}"
@@ -134,8 +134,8 @@ async def test_mirror_start_during_coalescing_is_counted(make_house, direction: 
     await house.restart(settle=False)
     coord = house.coordinator
     assert coord._startup_coalesce_active, "precondition: restart left coalescing open"
-    assert coord._hvac_on_since is None, "precondition: no session at an idle restart"
-    r0 = coord.get_hvac_runtime_today()
+    assert coord.day_record._hvac_on_since is None, "precondition: no session at an idle restart"
+    r0 = coord.day_record.hvac_runtime_today()
 
     await house.advance(seconds=30)
     house.set_indoor(_demand_f(house, direction))
@@ -143,16 +143,16 @@ async def test_mirror_start_during_coalescing_is_counted(make_house, direction: 
     assert house.thermostat.action == action, f"precondition: start at ~60 s, action {house.thermostat.action}"
     assert coord._startup_coalesce_active, "precondition: the start landed inside the coalescing window"
     t_start = dt_util.now()
-    on_since_in_window = coord._hvac_on_since
+    on_since_in_window = coord.day_record._hvac_on_since
 
     await house.advance(seconds=STARTUP_COALESCE_SECONDS - 60 + 30 + _TAIL_S)
     assert not coord._startup_coalesce_active, "precondition: coalescing ended"
     assert house.thermostat.action == action, f"precondition: still running, {house.thermostat.action}"
     ran_min = (dt_util.now() - t_start).total_seconds() / 60.0
 
-    live = coord.get_hvac_runtime_today()
+    live = coord.day_record.hvac_runtime_today()
     phase = _obs_phase(coord, obs_type)
-    on_since = coord._hvac_on_since
+    on_since = coord.day_record._hvac_on_since
     armed_late_min = None if on_since is None else (on_since - t_start).total_seconds() / 60.0
     summary = (
         f"{direction} mirror: base={r0:.1f} ran={ran_min:.1f} live={live:.1f} counted={live - r0:.1f} "

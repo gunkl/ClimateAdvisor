@@ -495,7 +495,7 @@ def test_daily_summaries_failure_is_skipped():
 
 def test_current_state_unavailable():
     coord = MagicMock(data={})
-    coord.get_hvac_runtime_today.side_effect = RuntimeError("no runtime")
+    coord.day_record.hvac_runtime_today.side_effect = RuntimeError("no runtime")
     assert _run(m.build_current_state_context(None, coord)) == "=== CURRENT STATE ===\n  unavailable\n"
 
 
@@ -794,7 +794,9 @@ class TestOverrideDetails:
                 {"old_temp": None},
             ],
         )
-        coord = SimpleNamespace(_today_record=today, config={"temp_unit": _UNIT}, automation_engine=None)
+        coord = SimpleNamespace(
+            day_record=SimpleNamespace(record=today), config={"temp_unit": _UNIT}, automation_engine=None
+        )
         text = _run(m.build_override_details_context(None, coord))
         assert "  Setpoint override count: 2" in text
         assert "  #1  08:00  68.0°F -> 72.0°F  (+4.0°F, up)" in text
@@ -806,7 +808,7 @@ class TestOverrideDetails:
         engine._manual_override_active = True
         engine._manual_override_time = start
         engine._grace_active = True
-        coord = SimpleNamespace(_today_record=None, config={}, automation_engine=engine)
+        coord = SimpleNamespace(day_record=SimpleNamespace(record=None), config={}, automation_engine=engine)
         text = _run(m.build_override_details_context(None, coord))
         assert "duration 30 min (ongoing)" in text
 
@@ -814,7 +816,7 @@ class TestOverrideDetails:
         engine = _engine()
         engine._manual_override_active = True
         engine._grace_active = True
-        coord = SimpleNamespace(_today_record=None, config={}, automation_engine=engine)
+        coord = SimpleNamespace(day_record=SimpleNamespace(record=None), config={}, automation_engine=engine)
         assert "Current override:  active (start time unknown)" in _run(m.build_override_details_context(None, coord))
         engine._manual_override_time = "garbage"
         assert "Current override:  active (duration unknown)" in _run(m.build_override_details_context(None, coord))
@@ -826,20 +828,22 @@ class TestOverrideDetails:
         engine._manual_override_active = True
         engine._manual_override_time = _now().isoformat()
         engine._grace_end_time = (grace_end if aware else grace_end.replace(tzinfo=None)).isoformat()
-        coord = SimpleNamespace(_today_record=None, config={}, automation_engine=engine)
+        coord = SimpleNamespace(day_record=SimpleNamespace(record=None), config={}, automation_engine=engine)
         assert "WARNING STUCK GRACE DETECTED" in _run(m.build_override_details_context(None, coord))
 
     def test_future_or_unreadable_grace_end_is_not_flagged(self):
         engine = _engine()
         engine._manual_override_active = True
         engine._manual_override_time = _now().isoformat()
-        coord = SimpleNamespace(_today_record=None, config={}, automation_engine=engine)
+        coord = SimpleNamespace(day_record=SimpleNamespace(record=None), config={}, automation_engine=engine)
         for grace_end in ((_now() + datetime.timedelta(hours=1)).isoformat(), "garbage"):
             engine._grace_end_time = grace_end
             assert "STUCK GRACE" not in _run(m.build_override_details_context(None, coord))
 
     def test_unreadable_override_record_is_unavailable(self):
-        coord = SimpleNamespace(_today_record=SimpleNamespace(manual_overrides=1, override_details=5))
+        coord = SimpleNamespace(
+            day_record=SimpleNamespace(record=SimpleNamespace(manual_overrides=1, override_details=5))
+        )
         text = _run(m.build_override_details_context(None, coord))
         assert text.startswith("=== MANUAL OVERRIDES TODAY ===\n  (unavailable)\n")
 
@@ -855,7 +859,9 @@ class TestOverrideDetails:
             {"type": "fan_cancel", "time": _ago(53)},
             *({"type": "noise", "time": _ago(10)} for _ in range(200)),
         ]
-        coord = SimpleNamespace(_today_record=None, config={}, automation_engine=None, _event_log=events)
+        coord = SimpleNamespace(
+            day_record=SimpleNamespace(record=None), config={}, automation_engine=None, _event_log=events
+        )
         text = _run(m.build_override_details_context(None, coord, hours=24))
         ownership = text.split("=== FAN OWNERSHIP HISTORY ===")[1]
         assert "  Fan override count (window): 0" in ownership
@@ -871,7 +877,9 @@ class TestOverrideDetails:
         assert "  Fan override count (window): 2" in ownership
 
     def test_bad_hours_skips_fan_history(self):
-        coord = SimpleNamespace(_today_record=None, config={}, automation_engine=None, _event_log=[])
+        coord = SimpleNamespace(
+            day_record=SimpleNamespace(record=None), config={}, automation_engine=None, _event_log=[]
+        )
         assert "FAN OWNERSHIP" not in _run(m.build_override_details_context(None, coord, hours="abc"))
 
 

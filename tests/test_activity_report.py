@@ -283,7 +283,7 @@ class TestHvacPeakCapture:
         }
 
         coord.observations._pending = {}
-        coord._today_record = None
+        coord.day_record.record = None
         coord.learning = MagicMock()
         coord._executor_job = MagicMock()
 

@@ -141,7 +141,7 @@ def _override_outcome(with_ca_context: bool):
         tomorrow_low=25,
         hvac_mode="heat",
     )
-    co._today_record = DailyRecord(date="2024-01-15", day_type="cold", trend_direction="stable")
+    co.day_record.record = DailyRecord(date="2024-01-15", day_type="cold", trend_direction="stable")
     with sch.installed():
         # CA's own command: its context is what a matching state change would carry.
         run_coro(ae._call_climate("set_temperature", {"entity_id": ce, "temperature": 70.0}, "lbl"))
@@ -160,7 +160,7 @@ def _override_outcome(with_ca_context: bool):
     return (
         ae._manual_override_active,
         ae._override_confirm_pending,
-        co._today_record.manual_overrides,
+        co.day_record.record.manual_overrides,
         sorted(e[0] for e in ev),
     ), ca_ctx
 

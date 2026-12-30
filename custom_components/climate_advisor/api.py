@@ -1077,8 +1077,8 @@ class ClimateAdvisorLearningView(HomeAssistantView):
 
         with log_capture.zone_scope(coordinator.zone_label):
             today_record = None
-            if coordinator.today_record:
-                today_record = asdict(coordinator.today_record)
+            if coordinator.day_record.record:
+                today_record = asdict(coordinator.day_record.record)
 
             # Issue #1341: ``text`` renders in the backend language; ``text_msg`` is the wire form the
             # dashboard re-renders in the viewer's language.

@@ -190,11 +190,11 @@ def _minutes(indoor: float, mode: str, swings: dict | None = None) -> float:
             return {**real_model(*a, **k), **swings}
 
         coord.learning.get_thermal_model = _model
-    before = coord._today_record.comfort_violations_minutes if coord._today_record else 0.0
+    before = coord.day_record.record.comfort_violations_minutes if coord.day_record.record else 0.0
     with scheduler.installed():
         run_coro(coord._async_update_data())
         scheduler.advance_by(0)
-    return coord._today_record.comfort_violations_minutes - before
+    return coord.day_record.record.comfort_violations_minutes - before
 
 
 class TestComfortMinutesMirror:

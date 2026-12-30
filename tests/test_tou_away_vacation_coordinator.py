@@ -73,13 +73,13 @@ def _build_coordinator(occupancy_mode: str) -> ClimateAdvisorCoordinator:
     coord._occupancy_mode = occupancy_mode
     coord._get_indoor_temp = MagicMock(return_value=76.0)
     coord._last_outdoor_temp = 95.0
-    coord._hvac_on_since = None
+    coord.day_record._hvac_on_since = None
     # Issue #912: new instance attrs read via getattr()/direct access by
-    # _flush_runtime_for_mode()/_glide_hvac_session_mode() — object.__new__() skips
+    # day_record.flush_runtime()/_glide_session_mode() — object.__new__() skips
     # __init__, so partial-instantiation stubs must set these explicitly.
-    coord._thermostat_fan_only_on_since = None
-    coord._hvac_session_mode = None
-    coord._today_record = None
+    coord.day_record._thermostat_fan_only_on_since = None
+    coord.day_record._session_mode = None
+    coord.day_record.record = None
     coord.tou._away_start_cancel = None
     coord.tou._away_start_at = None
     coord.tou._away_was_active = False
@@ -88,13 +88,9 @@ def _build_coordinator(occupancy_mode: str) -> ClimateAdvisorCoordinator:
     coord._thermal_model = {}
     coord.automation_engine = ae
 
-    for name in (
-        "_flush_hvac_runtime",
-        "_emit_event",
-    ):
-        import types
+    import types
 
-        setattr(coord, name, types.MethodType(getattr(ClimateAdvisorCoordinator, name), coord))
+    coord._emit_event = types.MethodType(ClimateAdvisorCoordinator._emit_event, coord)
     return coord
 
 

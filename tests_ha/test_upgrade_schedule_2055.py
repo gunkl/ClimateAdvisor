@@ -168,7 +168,7 @@ async def test_the_day_under_way_is_kept(hass, freezer, tmp_path, quick, name) -
     freezer.move_to(h.HOMES[name].start)
     house = await h.start_house(hass, freezer, tmp_path, h.HOMES[name], saved, h.HOMES[name].start)
     try:
-        after = asdict(house.coordinator._today_record)  # noqa: SLF001
+        after = asdict(house.coordinator.day_record.record)  # noqa: SLF001
     finally:
         await house.close()
     assert after["date"] == before["date"]

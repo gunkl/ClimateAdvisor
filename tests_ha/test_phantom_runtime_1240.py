@@ -46,7 +46,7 @@ async def _run(
             await house.occupant_sets_thermostat(mode="off")
             await house.advance(minutes=6)
         assert house.thermostat.mode == "off"
-        assert house.coordinator._hvac_on_since is None
+        assert house.coordinator.day_record._hvac_on_since is None
     await house.occupant_sets_thermostat(mode=mode)
     await house.advance(minutes=1)
     assert house.thermostat.mode == mode, f"precondition: occupant's {mode} stuck, is {house.thermostat.mode}"
@@ -62,19 +62,19 @@ async def _run(
 async def test_idle_heat_not_counted_as_runtime(make_house) -> None:
     house = await _run(make_house, mode="heat", indoor_f=75.0, expect_action="idle")
     coord = house.coordinator
-    assert coord._today_record.hvac_runtime_minutes < 1.0, coord._today_record.hvac_runtime_minutes
-    assert coord._hvac_on_since is None
+    assert coord.day_record.record.hvac_runtime_minutes < 1.0, coord.day_record.record.hvac_runtime_minutes
+    assert coord.day_record._hvac_on_since is None
 
 
 async def test_idle_cool_not_counted_as_runtime(make_house) -> None:
     house = await _run(make_house, mode="cool", indoor_f=72.0, expect_action="idle", quiet_ca=True, **_HOT_DAY)
     coord = house.coordinator
-    assert coord._today_record.hvac_runtime_minutes < 1.0, coord._today_record.hvac_runtime_minutes
-    assert coord._hvac_on_since is None
+    assert coord.day_record.record.hvac_runtime_minutes < 1.0, coord.day_record.record.hvac_runtime_minutes
+    assert coord.day_record._hvac_on_since is None
 
 
 async def test_control_real_heating_is_counted(make_house) -> None:
     house = await _run(make_house, mode="heat", indoor_f=55.0, expect_action="heating")
     coord = house.coordinator
-    assert coord._today_record.hvac_runtime_minutes > 0, coord._today_record.hvac_runtime_minutes
-    assert coord._hvac_on_since is None
+    assert coord.day_record.record.hvac_runtime_minutes > 0, coord.day_record.record.hvac_runtime_minutes
+    assert coord.day_record._hvac_on_since is None

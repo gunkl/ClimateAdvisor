@@ -881,15 +881,15 @@ def test_a_split_cycling_in_both_never_ends_the_boilers_session():
     with scheduler.installed():
         hass.states.async_set(MAIN, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "heating"})
         scheduler.advance_by(1)
-        assert coord._hvac_session_mode == "heat" and coord._hvac_session_entity == MAIN
+        assert coord.day_record._session_mode == "heat" and coord.day_record._session_entity == MAIN
         hass.states.async_set(SECOND, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "heating"})
         scheduler.advance_by(1)
         hass.states.async_set(SECOND, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "idle"})
         scheduler.advance_by(1)
-        assert coord._hvac_session_mode == "heat"  # the split's stop is not the boiler's
+        assert coord.day_record._session_mode == "heat"  # the split's stop is not the boiler's
         hass.states.async_set(MAIN, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "idle"})
         scheduler.advance_by(1)
-    assert coord._hvac_session_mode is None and coord._hvac_session_entity is None
+    assert coord.day_record._session_mode is None and coord.day_record._session_entity is None
 
 
 def test_the_zone_action_sees_the_split_cooling_while_a_heat_only_boiler_leads():

@@ -757,14 +757,14 @@ class TestSetpointChangeWhileWhfOwnsHvacIsIgnored:
             coord = _coordinator_setpoint_event(whf_owns=True, new_temp=74.0)
         ae = coord.automation_engine
         assert ae.handle_manual_override.call_count == 0
-        assert coord._today_record.manual_overrides == 0, "not even counted as an override"
+        assert coord.day_record.record.manual_overrides == 0, "not even counted as an override"
         assert ae._stand_down_whf_for_override_conflict.call_count == 0
         assert any("Setpoint change ignored: whole-house fan owns HVAC" in r.getMessage() for r in caplog.records)
 
     def test_control_without_the_fan_the_same_change_is_an_override(self):
         coord = _coordinator_setpoint_event(whf_owns=False, new_temp=74.0, mode="cool")
         assert coord.automation_engine.handle_manual_override.call_count == 1
-        assert coord._today_record.manual_overrides == 1
+        assert coord.day_record.record.manual_overrides == 1
 
 
 @pytest.mark.parametrize("fan_mode", ["whole_house_fan", "hvac_fan"])
@@ -783,7 +783,7 @@ class TestSetpointChangeWhileTheThermostatIsOffIsIgnored:
         assert ae.handle_manual_override.call_count == 0
         assert ae.handle_manual_override_during_pause.call_count == 0
         assert ae.start_override_confirmation.call_count == 0
-        assert coord._today_record.manual_overrides == 0
+        assert coord.day_record.record.manual_overrides == 0
         assert any("a setpoint change while Off is not an override" in r.getMessage() for r in caplog.records)
 
     def test_control_the_same_change_on_a_running_thermostat_is_an_override(self, fan_mode, new_temp):
@@ -797,7 +797,7 @@ class TestNonNumericSetpointRegistersNothing:
     def test_non_numeric_reading_is_not_registered(self):
         coord = _coordinator_setpoint_event(whf_owns=False, new_temp="n/a", mode="cool")
         assert coord.automation_engine.handle_manual_override.call_count == 0
-        assert coord._today_record.manual_overrides == 0
+        assert coord.day_record.record.manual_overrides == 0
 
     def test_control_missing_prior_setpoint_with_a_readable_new_one_is_still_an_override(self):
         """Sensi reports temperature=null while Off; the occupant then sets one: a real change (#1049 contract)."""

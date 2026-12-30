@@ -328,7 +328,7 @@ async def test_observe_only_thermostat_schedule_step_is_not_an_override(radiator
     assert not [e for e in coord._event_log if "override" in str(e.get("type"))], [e["type"] for e in coord._event_log]
     engine = coord.automation_engine
     assert not engine._manual_override_active and not engine._override_confirm_pending and not engine._grace_active
-    assert coord._today_record.manual_overrides == 0
+    assert coord.day_record.record.manual_overrides == 0
     assert len(_ca_commands(house)) == ca_writes, "observe-only sent a command"
 
 

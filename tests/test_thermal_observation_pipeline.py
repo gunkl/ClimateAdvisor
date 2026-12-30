@@ -419,11 +419,11 @@ class TestThermostatChangeDuringActiveHvacAddsSample:
 
         coord.observations._pending = {}
         coord.observations._rejection_log = {}
-        coord._hvac_on_since = None
+        coord.day_record._hvac_on_since = None
         coord._current_classification = MagicMock()
         coord._current_classification.hvac_mode = "cool"
         coord._current_classification.windows_recommended = False
-        coord._today_record = None
+        coord.day_record.record = None
 
         coord._get_indoor_temp = MagicMock(return_value=72.0)
         coord._get_outdoor_temp = MagicMock(return_value=55.0)
@@ -433,7 +433,7 @@ class TestThermostatChangeDuringActiveHvacAddsSample:
         coord._async_save_state = AsyncMock()
         coord._is_recent_hvac_command = MagicMock(return_value=False)
         coord._emit_event = MagicMock()
-        coord._flush_hvac_runtime = MagicMock()
+        coord.day_record.flush_hvac_runtime = MagicMock()
 
         chart_log = MagicMock()
         chart_log.append = MagicMock()

@@ -160,8 +160,8 @@ def _make_coordinator(learning=None) -> MagicMock:
     }
     coord.learning = learning if learning is not None else _make_learning_mock()
     coord._event_log = []
-    coord._today_record = None
-    coord._hvac_on_since = None
+    coord.day_record.record = None
+    coord.day_record._hvac_on_since = None
     coord.hass = MagicMock()
     coord.observations.learning_health.return_value = _make_learning_health()
     coord.observations.pipeline_summary.return_value = {

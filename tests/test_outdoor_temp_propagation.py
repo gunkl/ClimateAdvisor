@@ -274,10 +274,10 @@ class TestAsyncEndOfDayRefetchesHourlyForecast:
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
         coord.config = {"learning_enabled": True}
-        coord._today_record = None
+        coord.day_record.record = None
         coord.briefing._sent_today = True
         coord.briefing._day_type = "warm"
-        coord._hvac_on_since = None
+        coord.day_record._hvac_on_since = None
         coord.comfort_score._last_check = None
         coord._outdoor_temp_history = [("2026-05-11T12:00:00", 70.0)]
         coord._indoor_temp_history = [("2026-05-11T12:00:00", 71.0)]
@@ -288,7 +288,7 @@ class TestAsyncEndOfDayRefetchesHourlyForecast:
         coord._pre_cool_status = "scheduled"
         coord._pre_cool_trigger_dt = None
         coord._pre_cool_target = None
-        coord._hvac_session_mode = None  # set in __init__ in production (Issue #1241 reads it at rollover)
+        coord.day_record._session_mode = None  # set in __init__ in production (Issue #1241 reads it at rollover)
 
         new_forecast = [_fc_entry("2026-05-12T00:00:00+00:00", 60.0)]
         coord.weather._fetch_hourly = AsyncMock(return_value=new_forecast)

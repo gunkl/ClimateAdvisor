@@ -50,6 +50,7 @@
     "cycle_recording_live.py": 95.0,
     "cycle_store.py": 100.0,
     "dashboard_api.py": 95.1,
+    "day_record_live.py": 95.0,
     "desired_state.py": 100.0,
     "diagnostic_snapshot.py": 100.0,
     "diagnostics.py": 100.0,

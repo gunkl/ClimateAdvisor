@@ -492,16 +492,16 @@ def _minutes_after(n: Night, indoor: float) -> float:
     """Comfort Score minutes the real tracker adds for ``indoor`` over 30 minutes of the sleep band."""
     from custom_components.climate_advisor.learning import DailyRecord  # noqa: PLC0415
 
-    if n.co._today_record is None:  # the rig's record can be rolled over by the night's date change
-        n.co._today_record = DailyRecord(date="2026-11-03", day_type="cold", trend_direction="stable")
+    if n.co.day_record.record is None:  # the rig's record can be rolled over by the night's date change
+        n.co.day_record.record = DailyRecord(date="2026-11-03", day_type="cold", trend_direction="stable")
     n.co.comfort_score._last_check = None  # count a full 30-minute slice
     # The rig has no hourly forecast, so the chart band (what the score judges) is unresolved and would fall back to
     # the day range; pin the sleep band the engine holds tonight, as production resolves it.
     n.co.comfort_score._band_now = lambda: (66.0, 72.0)
-    before = n.co._today_record.comfort_violations_minutes
+    before = n.co.day_record.record.comfort_violations_minutes
     with n.sch.installed():
         n.co.comfort_score.track(indoor)
-    return n.co._today_record.comfort_violations_minutes - before
+    return n.co.day_record.record.comfort_violations_minutes - before
 
 
 def _stall_inputs(n: Night, indoor: float, monkeypatch) -> dict:

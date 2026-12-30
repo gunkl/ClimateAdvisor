@@ -60,7 +60,7 @@ def _force_mode(house, mode: str) -> None:
 
 
 def _overrides(house) -> int:
-    return house.coordinator._today_record.manual_overrides
+    return house.coordinator.day_record.record.manual_overrides
 
 
 async def test_an_unknown_profile_fails_before_anything_is_built(make_house) -> None:

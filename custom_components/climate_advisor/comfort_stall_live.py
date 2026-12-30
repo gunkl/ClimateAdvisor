@@ -37,11 +37,11 @@ class ComfortStallHost(ZoneHost):
 
     def note_equipment_activity(self, action: str | None, *, now: datetime) -> None:
         """What the equipment does now, for everything that asks when it last ran."""
-        self._c._note_equipment_activity(action, now=now)
+        self._c.day_record.note_equipment_activity(action, now=now)
 
     def equipment_last_active(self) -> dict[str, datetime]:
         """When heating ("heat") and cooling ("cool") last ran."""
-        return dict(self._c._equipment_last_active or {})
+        return dict(self._c.day_record.equipment_last_active or {})
 
     def nat_vent_tolerates(self, indoor: float, comfort_heat: float, comfort_cool: float) -> bool:
         """Whether the reading is within what natural ventilation is allowed to drift."""

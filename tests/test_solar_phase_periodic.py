@@ -144,7 +144,7 @@ def _make_build_state_stub(mod, fit_date):
     coord.history_fits._solar_phase_ac_backfill = False  # Issue #312
     coord.history_fits._last_solar_phase_fit_date = fit_date
     coord._current_classification = None
-    coord._today_record = None
+    coord.day_record.record = None
     coord.briefing._sent_today = False
     coord.briefing._full = ""
     coord.briefing._short = ""
@@ -195,7 +195,7 @@ def _make_restore_coord_stub():
     coord._current_classification = None
     coord._outdoor_temp_history = []
     coord._indoor_temp_history = []
-    coord._today_record = None
+    coord.day_record.record = None
     coord.briefing._sent_today = False
     coord.briefing._full = ""
     coord.briefing._short = ""

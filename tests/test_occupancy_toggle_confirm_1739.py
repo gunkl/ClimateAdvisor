@@ -230,7 +230,7 @@ def test_pending_confirmation_cancelled_on_shutdown_and_a_late_fire_is_refused(t
     _event(coord, clock, _VAC)
     (timer,) = clock.live()
     coord.automation_engine.cleanup = MagicMock()
-    coord._flush_hvac_runtime = MagicMock()
+    coord.day_record.flush_hvac_runtime = MagicMock()
     coord.hass.async_add_executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
     from datetime import datetime
 

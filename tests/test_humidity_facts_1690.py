@@ -8,7 +8,7 @@ with the thermostat while it reads falsely high after a heating shutdown. Unknow
 outside temperature a decision reads.
 
 Drives the real readings (``dew_point_now``, ``dew_point_fact``, ``read_outdoor_sensor``, ``outdoor_temp``) and the real
-coordinator methods (``_sample_humidity_facts``, ``engine_facts``), the real resolver over the faked registry of
+coordinator methods (``sample_humidity``, ``engine_facts``), the real resolver over the faked registry of
 ``tests/test_chart_humidity_1414.py`` (its house and helpers are reused), the real ``StaticEngineInputs`` and the
 FakeHass harness. Every test pairs a rejected case with an accepted one, so deleting the feature fails it.
 """
@@ -94,7 +94,7 @@ def _house_pct(**over):
 def _warm(coord, *, sleep=False):
     """One 5-minute sample: warms the device lookups the pure readers use (the event loop's job)."""
     with patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=sleep):
-        coord._sample_humidity_facts(NOW)
+        coord.outdoor_air.sample_humidity(NOW)
 
 
 def _read(coord, signal, *, sleep=False, now=NOW):
@@ -617,7 +617,7 @@ class TestReviewFollowUps:
         coord.hass.states.get = _house_pct(**{HALL_RH: _state("0.0", PCT)}).get
         assert _read(coord, SIGNAL_INDOOR).reason == "glitch"
         with patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=False):
-            coord._sample_humidity_facts(NOW)  # the sample tick keeps the window on a glitch
+            coord.outdoor_air.sample_humidity(NOW)  # the sample tick keeps the window on a glitch
             fact = coord.readings.dew_point_fact(SIGNAL_INDOOR, NOW)
         assert fact.dp_f == pytest.approx(real) and fact.humidity_source == HALL_RH
 

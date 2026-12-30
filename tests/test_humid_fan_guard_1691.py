@@ -415,12 +415,12 @@ class TestReviewFixes:
         with scheduler.installed():
             fake_hass.states.async_report_humidity(OUTDOOR_HUMIDITY_ENTITY, _rh(70.0, 67.0))
             engine._humid_skip_reported = True  # a refusal was reported earlier in this spell
-            coord._sample_humidity_facts(scheduler.now())
+            coord.outdoor_air.sample_humidity(scheduler.now())
             assert engine._humid_skip_reported is True  # ceiling latch on: still the same spell
             fake_hass.states.async_report_humidity(OUTDOOR_HUMIDITY_ENTITY, _rh(70.0, 50.0))
             # a fresh window: the dry reading alone
             coord.readings.dew_point_history = DewPointHistory(timedelta(minutes=HUMIDITY_MEDIAN_WINDOW_MINUTES))
-            coord._sample_humidity_facts(scheduler.now())
+            coord.outdoor_air.sample_humidity(scheduler.now())
             assert engine._humid_skip_reported is False  # no latch on: the spell is over
 
     def test_status_line_only_when_a_fan_could_start(self):

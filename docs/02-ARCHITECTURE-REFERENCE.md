@@ -682,7 +682,7 @@ Single facts are computed by the coordinator and passed in at the decision call:
 | hourly forecast | `weather.hourly` (`WeatherLive.async_refresh_hourly`, kept-forecast restore) | `forecast_peak_2h` (never the list) | `decide_nat_vent_start_veto(forecast_peak_2h=…)` (#1138) |
 | today's outdoor peak / samples | `_outdoor_temp_history` (each recorded reading; same-day restore; midnight reset) | `outdoor_today_peak`, `outdoor_today_sample_count` | soft start (#540) |
 | Away/Vacation TOU window | `tou.away_window: TouAvWindow` (`tou._sync_away`) | `tou_av` (expansion, schedule id, bank target) | Away/Vacation band expansion (#899) |
-| indoor / outdoor dew point, humid latches | `readings.dew_point_history`, `_humid_latch_state`, `readings.reconnect` (written only by the 5-minute `_sample_humidity_facts`; read by the pure `readings.dew_point_now` / `readings.dew_point_fact`) | `indoor_dew_point_f`, `outdoor_dew_point_f` (+ `*_dew_point_source`), `humid_latches` | none yet (#1507 waves 2-3; Issue #1690) |
+| indoor / outdoor dew point, humid latches | `readings.dew_point_history`, `outdoor_air.humid_latches`, `readings.reconnect` (written only by the 5-minute `outdoor_air.sample_humidity`; read by the pure `readings.dew_point_now` / `readings.dew_point_fact`) | `indoor_dew_point_f`, `outdoor_dew_point_f` (+ `*_dew_point_source`), `humid_latches` | none yet (#1507 waves 2-3; Issue #1690) |
 
 - **Passed in.** `coordinator.engine_facts(now)` builds a frozen `EngineFacts` snapshot. Every coordinator (and
   `api.py`) call into an engine method that reaches one of these facts goes through `decide(coordinator, method, ...)`

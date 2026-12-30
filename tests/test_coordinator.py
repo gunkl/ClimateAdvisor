@@ -1437,7 +1437,7 @@ class TestBriefingRegeneration:
         coord.briefing._day_type = DAY_TYPE_WARM
         coord.briefing._today_high = 85
         coord.briefing._windows_recommended = None  # Issue #1211 drift trigger: bare MagicMock otherwise
-        coord._humid_blocks = MagicMock(return_value=None)  # dry air, as when the briefing was written
+        coord.outdoor_air.humid_blocks = MagicMock(return_value=None)  # dry air, as when the briefing was written
         # Issue #847: BriefingLive.regenerate_if_stale() gained a third
         # nat_vent_cutoff/nat_vent_cutoff_reason drift trigger, which reads these
         # three fields via getattr(..., None)/window_advice.plan directly. `coord`

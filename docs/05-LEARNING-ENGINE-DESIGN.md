@@ -102,7 +102,7 @@ suggest an option that may already be on), and the last 14 daily records, vacati
 or when the dew point is unknown; the verdict overcool itself engages on). Counted only from reported cooling: the
 coordinator's cool session exists only while `hvac_action` is cooling (owner rule), so a fan-only or idle humid day
 counts nothing. `_flush_runtime_for_mode("cool")` adds each flushed slice to it when that verdict
-(`coordinator._overcool_humid_now`) is humid at the flush, and the 5-minute dew-point tick (`_sample_humidity_facts`)
+(`coordinator._overcool_humid_now`) is humid at the flush, and the 5-minute dew-point tick (`outdoor_air.sample_humidity`)
 flushes a running cool session BEFORE its sample enters the 15-minute window and the latch steps, so each slice is
 credited under the verdict it ran with (resolution 5 min). The latch is stepped whether or not the option is on. The
 option itself is read live through `humidity_facts.humid_overcool_enabled`.

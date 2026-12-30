@@ -595,12 +595,14 @@ _ALLOWED_MODULES = {
 # keys only; it never reads a humidity value.
 # sensor_health_live.py (Issue #2122): the note on which source a chart humidity line reads, moved from the coordinator.
 # readings_live.py: the decision dew point and the outdoor reconnect check, moved from the coordinator (pinned below).
+# outdoor_air_live.py: the 5-minute dew-point sample and the humid latches, moved from the coordinator (pinned below).
 _HUMIDITY_ALLOWED_MODULES = _ALLOWED_MODULES | {
     "humidity_facts.py",
     "engine_inputs.py",
     "assistant_helper.py",
     "sensor_health_live.py",
     "readings_live.py",
+    "outdoor_air_live.py",
 }
 
 
@@ -651,11 +653,10 @@ def test_in_the_zone_only_the_chart_paths_touch_it():
     tree = ast.parse(src)
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "ClimateAdvisorCoordinator")
     fns = [fn for fn in cls.body if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef)]
-    readings_src = (PKG / "readings_live.py").read_text(encoding="utf-8")
-    readings_cls = next(
-        n for n in ast.parse(readings_src).body if isinstance(n, ast.ClassDef) and n.name == "ReadingsLive"
-    )
-    fns += [fn for fn in readings_cls.body if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef)]
+    for module, part in (("readings_live.py", "ReadingsLive"), ("outdoor_air_live.py", "OutdoorAirLive")):
+        part_src = (PKG / module).read_text(encoding="utf-8")
+        part_cls = next(n for n in ast.parse(part_src).body if isinstance(n, ast.ClassDef) and n.name == part)
+        fns += [fn for fn in part_cls.body if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef)]
     chart_src = (PKG / "chart_live.py").read_text(encoding="utf-8")
     chart_cls = next(n for n in ast.parse(chart_src).body if isinstance(n, ast.ClassDef) and n.name == "ChartLive")
     chart_fns = [fn for fn in chart_cls.body if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef)]
@@ -670,7 +671,7 @@ def test_in_the_zone_only_the_chart_paths_touch_it():
     # shared by the chart rows and the capabilities block; ``capabilities`` only feeds the chart key) plus, since
     # Issue #1690, the decision dew point: its pure reader (``dew_point_now``, through ``humidity_facts``), the
     # smoothed fact (``dew_point_fact``) that ``engine_facts`` carries, the 5-minute sample that keeps the median and
-    # the latches (``_sample_humidity_facts``) and the #1689 outdoor reconnect check (``_outdoor_reading_glitched``,
+    # the latches (``sample_humidity``) and the #1689 outdoor reconnect check (``_outdoor_reading_glitched``,
     # which reads the same device's humidity only to spot the 0 % / 32 F glitch). Issue #1696 adds
     # ``humidity_display``: the briefing / AI context / Status show the SAME smoothed fact the decisions read (with
     # the relative humidity of that reading), so a display can never disagree with a decision; it decides nothing.
@@ -680,7 +681,7 @@ def test_in_the_zone_only_the_chart_paths_touch_it():
         "humidity_role_inputs",
         "dew_point_now",
         "dew_point_fact",
-        "_sample_humidity_facts",
+        "sample_humidity",
         "_outdoor_reading_glitched",
         "engine_facts",
         "humidity_display",

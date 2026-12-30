@@ -258,22 +258,10 @@ from .forecast_source import parse_hourly as _parse_forecast_entries
 from .heat_sources_live import HeatSourcesLive
 from .history_fits_live import HistoryFitsLive
 from .humidity_facts import (
-    HUMID_AIR_CEILING_LATCH,
-    HUMID_AIR_WETTER_LATCH,
     SIGNAL_INDOOR,
     SIGNAL_OUTDOOR,
-    HumidAirVerdict,
-    decision_dew_point,
-    fmt_dp_log,
-    humid_air_ceiling_from_config,
     humid_overcool_enabled,
     overcool_humid_from_facts,
-    step_humid_latches,
-)
-from .humidity_sources import (
-    ROLE_INDOOR_DAY,
-    ROLE_INDOOR_SLEEP,
-    ROLE_OUTDOOR,
 )
 from .hvac_action import (
     is_hvac_action_active,
@@ -307,11 +295,7 @@ from .linked_zones import LINKED_CHOICE_KEYS
 from .nat_vent_cycling import NatVentBand, nat_vent_band
 from .observations_live import ObservationsLive
 from .occupancy_priority import OccupancyPriorityInputs, decide_occupancy_priority
-from .operation_timeline import (
-    TimelineSnapshot,
-    VentilationPlan,
-    evaluate_ventilation,
-)
+from .outdoor_air_live import OutdoorAirLive
 from .override_confirm_split import ca_expected_mode
 from .peak_arrival import PeakArrival
 from .readings_live import ReadingsLive
@@ -393,7 +377,6 @@ from .v4_archive import V3Archive
 from .v4_live import V4Live
 from .ventilation_signal import (
     VentilationRecommendation,
-    outdoor_air_ventilation_entity,
     ventilation_recommendation,
 )
 from .watch_live import WatchLive
@@ -629,6 +612,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         "fan",
         "fan_remote",
         "whf_safety",
+        "outdoor_air",
         "status",
         "chart",
     )
@@ -658,6 +642,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     fan = PartSlot(FanLive)  # Issues #37 / #359 / #361: the fan's changes (ours or theirs), its owner and its Status
     fan_remote = PartSlot(FanRemoteLive)  # Issues #486 / #519: the whole-house fan's wall remote
     whf_safety = PartSlot(WhfSafetyLive)  # Issue #1144: the whole-house fan never in a sealed house or beside the AC
+    outdoor_air = PartSlot(OutdoorAirLive)  # Issues #1691 / #1867 / #1914: whether outdoor air may come in
     status = PartSlot(StatusLive)  # Issues #321 / #527: Status, "For you" and the next step, in words
     chart = PartSlot(ChartLive)  # the Status chart: its history rows and what the dashboard draws
 
@@ -896,9 +881,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # does a real fetch.
         self._classification_fetched_at: datetime | None = None
         self._today_record: DailyRecord | None = None
-        # Issue #1867: the "Outdoor air not suitable" entity as last seen
-        # (None = not read yet; the first read that finds it on counts as turning on).
-        self._outdoor_air_was_blocked: bool | None = None
         self._door_open_timers: dict[str, Any] = {}
         self._door_open_timer_expiry: dict[str, str] = {}
         # Issue #645: last_changed timestamps known to be a reconnect/availability blip
@@ -981,8 +963,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self.automation_engine.indoor_recal = self.recalibration.watch
         # Issue #1826: the welcome-home text names the zone when two or more zones exist.
         self.automation_engine.welcome_zone_name = self._welcome_zone_name
-        # Issue #1690: the humid latches (all event-loop writes; the readers are pure).
-        self._humid_latch_state: dict[str, bool] = {}
         with contextlib.suppress(Exception):
             self.readings.companion_temp_sensors()  # resolve the candidates now so the first reading already knows them
         self._last_violation_check: datetime | None = None
@@ -1580,8 +1560,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         await async_start_parts(self)
         # Listener: the zone's thermostats for the blower balancing learning (Issue #1587 step 4)
         self._blower_balance_live().subscribe()
-        # Listener: the "Outdoor air not suitable" entity (Issue #1867)
-        self._subscribe_outdoor_air_listener()
 
         # Listeners: indoor and outdoor temp entities — re-evaluate fan on every temp change (Issue #327).
         # Indoor temp: only register a dedicated listener when a separate sensor entity is configured;
@@ -1882,14 +1860,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - the learning must never break thermal sampling
             _LOGGER.debug("blower balancing tick failed", exc_info=True)
         try:  # Issue #1690: the decision dew point's 5-minute sample (nothing is decided here)
-            self._sample_humidity_facts(dt_util.now())
+            self.outdoor_air.sample_humidity(dt_util.now())
         except Exception:  # noqa: BLE001 - a humidity sample must never break thermal sampling
             _LOGGER.debug("dew point sample failed", exc_info=True)
         self.window_advice.tick()  # Issues #1692 / #1876: close-the-windows notices, after the sample (never raises)
         if self.awake is not None:
             self.awake.tick(dt_util.now())  # Issue #2008: an awake schedule that stays unreadable
         if (getattr(self, "config", None) or {}).get(CONF_OUTDOOR_AIR_BLOCK_ENTITY):
-            self._spawn(self._async_outdoor_air_update("tick"))  # Issue #1867: the stop's backstop (never raises)
+            self._spawn(self.outdoor_air.async_update("tick"))  # Issue #1867: the stop's backstop (never raises)
         if humid_overcool_enabled(getattr(self, "config", None)):
             # Issue #1694: the humid-overcool decision on the same tick as its latch (option on only).
             self._spawn(self._async_overcool_tick())
@@ -3424,104 +3402,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:
             _LOGGER.warning("Planned-window exit reconcile failed; the next cycle retries", exc_info=True)
 
-    def _humid_air_verdict(self, now: datetime | None = None) -> HumidAirVerdict | None:
-        """The humid-air guard's verdict on this zone's facts now (Issues #1691/#1692), or None when it cannot be read.
-
-        One call for every advice surface (the windows gate, the Next Action card, the plan's window step, the night
-        strategy, the close-the-windows notice, the Status line, the briefing), on the same facts and latches the fan
-        starts read, so the fan and the advice never disagree. Never raises: a failure reads as "not blocking"
-        (today's behaviour).
-        """
-        try:
-            at = now or dt_util.now()
-            ae: Any = getattr(self, "automation_engine", None)
-            if not callable(getattr(ae, "humid_air_verdict", None)):
-                return None
-            # The one rule: Issue #1691's engine read, with this coordinator's facts passed in (the engine method is
-            # ``humid_air_verdict_from_facts`` + ``humid_air_ceiling_from_config``; no second copy here). A test
-            # stand-in engine that answers something else reads as "not blocking".
-            verdict = decide_sync(self, ae.humid_air_verdict, at, facts_at=at)
-            return verdict if isinstance(verdict, HumidAirVerdict) else None
-        except Exception:  # noqa: BLE001 - advice never fails on the humidity read; unknown = today's behaviour
-            _LOGGER.debug("humid-air verdict unavailable", exc_info=True)
-            return None
-
-    def _humid_blocks(self, now: datetime | None = None) -> HumidAirVerdict | None:
-        """The verdict while the humid-air guard withholds outdoor air (Issue #1692), None when it does not.
-
-        The ONE "is it blocking?" read for the advice surfaces. A blocking verdict always carries the outdoor dew point
-        (both clauses need it). Read it once per decision pass and hand it on (``_outdoor_direction_ok(humid=...)``)."""
-        humid = self._humid_air_verdict(now)
-        if humid is None or not humid.blocks or humid.outdoor_dp_f is None:
-            return None
-        return humid
-
     # ------------------------------------------------------------------
     # Issue #1867: the zone's "Outdoor air not suitable" entity
     # ------------------------------------------------------------------
-
-    def _outdoor_air_blocked(self) -> bool:
-        """Whether the zone's "Outdoor air not suitable" entity reads on (Issue #1867). The engine's one read
-        (``AutomationEngine.outdoor_air_blocked``), so the fan starts and every advice surface agree. Never raises:
-        no engine, no setting, or an unreadable entity = not blocking."""
-        getter = getattr(getattr(self, "automation_engine", None), "outdoor_air_blocked", None)
-        if not callable(getter):
-            return False
-        try:
-            return getter() is True
-        except Exception:  # noqa: BLE001 - advice never fails on this read; unreadable = not blocking
-            return False
-
-    def _subscribe_outdoor_air_listener(self) -> None:
-        """Listen to the "Outdoor air not suitable" entity (Issue #1867). Not configured: nothing subscribed."""
-        entity = self.config.get(CONF_OUTDOOR_AIR_BLOCK_ENTITY)
-        if not isinstance(entity, str) or not entity:
-            return
-        self._unsub_listeners.append(
-            async_track_state_change_event(self.hass, entity, self._zone_scoped(self._async_outdoor_air_changed))
-        )
-
-    async def _async_outdoor_air_changed(self, _event: Event) -> None:
-        await self._async_outdoor_air_update("signal")
-
-    async def _async_outdoor_air_update(self, trigger: str) -> None:
-        """One "Outdoor air not suitable" step (Issue #1867), on the entity's change and on the 5-minute tick. Never
-        raises.
-
-        While it is on: Climate Advisor's own fan / window-cooling session is ended
-        (``AutomationEngine.stop_fan_for_outdoor_air``; an occupant's fan is never touched) and the window advice is
-        withdrawn (``window_advice.apply_outdoor_gate``). The tick repeats the stop, so a session restored at startup or
-        whose stop was deferred by the fan-toggle floor is ended too. Turning on or off, or a stop, refreshes the plan
-        so every advice surface (Next Action, the Windows recommended sensor, the briefing) says so at once; turning
-        off lets the next classification give the window advice back.
-        """
-        try:
-            blocked = self._outdoor_air_blocked()
-            was = self._outdoor_air_was_blocked
-            self._outdoor_air_was_blocked = blocked
-            flipped = blocked != bool(was)
-            if flipped:
-                _LOGGER.info(
-                    "Outdoor air %s (zone=%s, trigger=%s)",
-                    "not suitable: no window advice, no fan or window cooling started" if blocked else "suitable again",
-                    self._zone_log_id(),
-                    trigger,
-                )
-            ae = self.automation_engine
-            stopped = False
-            if not blocked:
-                if flipped and ae is not None:
-                    ae.note_outdoor_air_clear()
-            elif ae is not None and getattr(self, "_startup_coalesce_active", False):
-                _LOGGER.debug("Outdoor air not suitable: the stop waits for the end of startup coalescing")
-            elif ae is not None:
-                stopped = bool(await decide(self, ae.stop_fan_for_outdoor_air))
-            if blocked:
-                self.window_advice.apply_outdoor_gate()
-            if flipped or stopped:
-                await self.async_request_refresh()
-        except Exception:  # noqa: BLE001 - this step must never break a listener or the tick
-            _LOGGER.warning("Outdoor-air step failed (trigger=%s)", trigger, exc_info=True)
 
     def humidity_display(self, now: datetime | None = None) -> dict[str, Any]:
         """The house's and the outside air's moisture as the decisions see it (Issue #1696), for the briefing, the AI
@@ -3546,7 +3429,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 "rh": dp.rh if known and dp is not None else None,
                 "source": dp.humidity_source if known and dp is not None else None,
             }
-        humid = self._humid_air_verdict(at)
+        humid = self.outdoor_air.humid_verdict(at)
         blocks = humid is not None and humid.blocks and humid.outdoor_dp_f is not None
         c = getattr(self, "_current_classification", None)
         out["guard"] = {
@@ -3578,11 +3461,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             elif kind == "overcool_started":  # Issue #1694: AC runs humid overcool lengthened
                 counts["overcool_runs"] += 1
         return counts
-
-    def _humid_blocking_dp(self, now: datetime | None = None) -> float | None:
-        """The outdoor dew point (internal °F) while the humid-air guard blocks, else None (Issue #1692)."""
-        humid = self._humid_blocks(now)
-        return float(humid.outdoor_dp_f) if humid is not None and humid.outdoor_dp_f is not None else None
 
     def _apply_outdoor_temp(self, value: float | None, *, record_history: bool) -> None:
         """Propagate a newly-read outdoor temperature to every downstream consumer.
@@ -5123,66 +5001,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """Persist the learning state off the event loop (for sync callbacks that cannot await)."""
         await self._executor_job(self.learning.save_state)
 
-    def _sample_humidity_facts(self, now: datetime) -> None:
-        """The 5-minute dew-point sample (Issue #1690): event loop only, the one writer of the dew-point state.
-
-        Warms the device lookups the pure readers use, notes sensors coming back from unavailable (the
-        ``paired_glitch`` "first reading after unavailable" rule for entities without a listener), stores one sample
-        per signal (a lasting unknown forgets the old samples, a momentary glitch keeps them) and steps the humid
-        latches (``humidity_facts.step_humid_latches``: ``LATCH_SPECS`` -- the H1 wetter latch and the H2 HVAC-fan
-        restrict latch, Issue #1693 -- plus the H1 ceiling from the options, Issue #1691). Logs at DEBUG only:
-        nothing is decided here.
-        """
-        watch = self.readings.reconnect
-        history = self.readings.dew_point_history
-        for role in (ROLE_INDOOR_DAY, ROLE_INDOOR_SLEEP, ROLE_OUTDOOR):
-            chosen, sources, fallback = self.readings.humidity_role_inputs(role)
-            exclude = role != ROLE_OUTDOOR
-            watched: list[str] = [e for e in (chosen, fallback) if isinstance(e, str) and e]
-            for eid in sources:
-                if isinstance(eid, str) and eid:
-                    watched.append(eid)
-                    watched.extend(self.readings.companion_sensors(eid, "humidity", exclude))
-            if isinstance(chosen, str) and chosen:
-                watched.extend(self.readings.companion_sensors(chosen, "temperature", exclude))
-            for eid in dict.fromkeys(watched):
-                watch.observe(eid, self.hass.states.get(eid))
-        if getattr(self, "_hvac_session_mode", None) == "cool":
-            # Issue #1695: credit the cooling minutes since the last flush under the humid-overcool verdict they ran
-            # with, before this sample enters the window and the latch moves (the humid-cooling minutes the "Turn on
-            # Humid Overcool" suggestion reads).
-            self._flush_runtime_for_mode("cool")
-        dew_points: dict[str, float | None] = {}
-        for signal in (SIGNAL_INDOOR, SIGNAL_OUTDOOR):
-            reading = self.readings.dew_point_now(signal, now)
-            if reading.known and reading.dp_f is not None:
-                history.add(signal, now, reading.dp_f, reading.humidity_source)
-            elif reading.reason != "glitch":
-                history.clear(signal)
-            dew_points[signal] = decision_dew_point(reading, history, signal, now).dp_f
-            if signal == SIGNAL_OUTDOOR:
-                self.sensor_health.note_outdoor_dew_point(reading)
-            _LOGGER.debug(
-                "Dew point sample: signal=%s dp_f=%s reason=%s humidity=%s temperature=%s",
-                signal,
-                fmt_dp_log(reading.dp_f),
-                reading.reason,
-                reading.humidity_source,
-                reading.temp_source,
-            )
-        self._humid_latch_state = step_humid_latches(
-            dew_points,
-            self.__dict__.get("_humid_latch_state") or {},
-            ceiling_f=humid_air_ceiling_from_config(getattr(self, "config", None)),
-        )
-        # Issue #1691 (review B1): the humid spell ends on this tick when no H1 latch is on, so the next refused fan
-        # start writes its Activity row again (the one reset site; it runs whether or not any start decision ran).
-        if not any(self._humid_latch_state.get(n) for n in (HUMID_AIR_CEILING_LATCH, HUMID_AIR_WETTER_LATCH)):
-            engine = getattr(self, "automation_engine", None)
-            note = getattr(engine, "note_humid_spell_over", None)
-            if callable(note):
-                note()
-
     # ---- Issue #1914: mechanical ventilation (ERV / HRV) as an input; Climate Advisor never commands it ----
 
     def _ventilation_fractions(self, now: datetime | None = None) -> tuple[float, float]:
@@ -5204,13 +5022,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """The periods the forecast expects outdoor-air (bypass) ventilation in: a sorted list of ``(start, end)``.
 
         The single injection point for the outdoor-air plan: the recommendation's own periods
-        (``_recommended_ventilation_hours()``, when the zone has one), plus the hour now while outdoor-air mode is on
-        (the live state carries on for the current hour). Climate Advisor never commands the ventilator, so nothing
-        else is assumed.
+        (``outdoor_air.recommended_ventilation_hours()``, when the zone has one), plus the hour now while outdoor-air
+        mode is on (the live state carries on for the current hour). Climate Advisor never commands the ventilator, so
+        nothing else is assumed.
         """
         local_now = dt_util.as_local(now or dt_util.now())
         spans: list[tuple[datetime, datetime]] = []
-        recommended = getattr(self, "_recommended_ventilation_hours", None)
+        recommended = getattr(getattr(self, "outdoor_air", None), "recommended_ventilation_hours", None)
         if callable(recommended):
             try:
                 spans.extend(
@@ -5424,7 +5242,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         armed = decide_sync(self, ae._resolved_comfort_band, c) if ae is not None else None
         if armed is None:
             armed = resolve_active_band(c, self.config, occupancy_mode=self._occupancy_mode, now=dt_util.now())
-        humid = self._humid_blocks()
+        humid = self.outdoor_air.humid_blocks()
         return CardLive(
             unit=self.config.get("temp_unit", "fahrenheit"),
             indoor=indoor,
@@ -5435,7 +5253,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             armed_heat=armed.floor,
             armed_cool=armed.ceiling,
             humid_dp_f=humid.outdoor_dp_f if humid is not None else None,
-            outdoor_air_blocked=self._outdoor_air_blocked(),  # Issue #1867
+            outdoor_air_blocked=self.outdoor_air.blocked(),  # Issue #1867
         )
 
     def windows_recommendation(self) -> WindowsRecommendation | None:
@@ -5485,61 +5303,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     # Issue #1914 (part C): outdoor-air ventilation recommended
     # ------------------------------------------------------------------
 
-    def _outdoor_air_ventilation_running(self) -> bool:
-        """Whether the zone's outdoor-air ventilation entity (bypass / fresh-air mode) reads on now. Only ``on`` counts;
-        unset, off, unavailable or a missing entity read as not running. Never raises."""
-        entity = outdoor_air_ventilation_entity(self.config)
-        if entity is None:
-            return False
-        try:
-            state = self.hass.states.get(entity)
-        except Exception:  # noqa: BLE001 - a state read never breaks the plan; unreadable = not running
-            return False
-        return getattr(state, "state", None) == "on"
-
-    def _timeline_ventilation_plan(self, snap: TimelineSnapshot) -> None:
-        """Re-plan outdoor-air ventilation from the timeline's snapshot (Issue #1914). Only in a zone with the
-        outdoor-air ventilation setting; in memory only (nothing stored). A failure keeps the last plan.
-        Never raises."""
-        try:
-            if outdoor_air_ventilation_entity(getattr(self, "config", None) or {}) is None:
-                self._ventilation_plan = None
-                return
-            plan = evaluate_ventilation(snap, running=self._outdoor_air_ventilation_running())
-        except Exception:  # noqa: BLE001 - the signal must never affect the plan or the cycle
-            _LOGGER.debug("outdoor-air ventilation plan failed", exc_info=True)
-            return
-        prev: VentilationPlan | None = getattr(self, "_ventilation_plan", None)
-        self._ventilation_plan = plan
-        changed = prev is None or (prev.ready, prev.spans()) != (plan.ready, plan.spans())
-        if changed:
-            _LOGGER.info(
-                "Outdoor-air ventilation plan %s: grade=%s running=%s periods=%s",
-                "updated" if plan.ready else "learning (bypass rate not learned yet)",
-                plan.grade,
-                plan.running,
-                ", ".join(
-                    f"{p.start:%H:%M}-{p.end:%H:%M} heat_saved={p.heat_saved_min:.0f}min "
-                    f"cool_saved={p.cool_saved_min:.0f}min"
-                    for p in plan.periods
-                )
-                or "none",
-            )
-
-    def _current_ventilation_plan(self) -> VentilationPlan | None:
-        """The last outdoor-air ventilation plan, or None (no setting, no plan yet, or older than 3 hours)."""
-        plan: VentilationPlan | None = getattr(self, "_ventilation_plan", None)
-        if plan is None or outdoor_air_ventilation_entity(self.config) is None:
-            return None
-        if seconds_since(plan.generated_at, now=dt_util.now()) > 3 * 3600:
-            return None  # the planning steps stopped (no forecast, no classification): say nothing rather than guess
-        return plan
-
     def ventilation_recommendation(self) -> VentilationRecommendation | None:
         """The Outdoor-air ventilation recommended sensor's answer (Issue #1914), or None while there is no plan
         (unavailable). The plan's periods with the live vetoes the Windows recommended sensor applies (``_card_live``).
         Never raises."""
-        plan = self._current_ventilation_plan()
+        plan = self.outdoor_air.current_ventilation_plan()
         if plan is None:
             return None
         try:
@@ -5547,12 +5315,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a sensor reads as unavailable rather than fail the state write
             _LOGGER.debug("ventilation recommendation unavailable", exc_info=True)
             return None
-
-    def _recommended_ventilation_hours(self) -> list[tuple[datetime, datetime]]:
-        """The (start, end) periods the plan recommends outdoor-air ventilation in (Issue #1914), sorted; empty without
-        the setting, a plan or a learned bypass rate. The forecast's hook (``planned_ventilation_hours``) reads it."""
-        plan = self._current_ventilation_plan()
-        return plan.spans() if plan is not None and plan.ready else []
 
     def room_balance_inputs(self) -> dict[str, Any]:
         """Everything the Rooms panel's endpoint needs from this zone, read on the event loop (Issue #1353, PR 5).
@@ -5594,9 +5356,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         ``humid_air`` (the Humid-Air Guard, #1691/#1692) and ``outdoor_air`` (the "Outdoor air not suitable" entity,
         #1867), in that order; [] when nothing does. The same reads every advice surface uses. Never raises."""
         out: list[str] = []
-        if self._humid_blocks() is not None:
+        if self.outdoor_air.humid_blocks() is not None:
             out.append("humid_air")
-        if self._outdoor_air_blocked():
+        if self.outdoor_air.blocked():
             out.append("outdoor_air")
         return out
 
@@ -5672,8 +5434,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     def engine_facts(self, now: datetime) -> EngineFacts:
         """The frozen snapshot of this coordinator's facts for a decision at ``now`` (Issue #1443)."""
-        latches = self.__dict__.get("_humid_latch_state")
         # getattr: test stubs that borrow only this builder
+        latches = getattr(getattr(self, "outdoor_air", None), "humid_latches", None)
         dew_point = getattr(getattr(self, "readings", None), "dew_point_fact", None)
         indoor = dew_point(SIGNAL_INDOOR, now) if callable(dew_point) else None
         outdoor = dew_point(SIGNAL_OUTDOOR, now) if callable(dew_point) else None
@@ -9134,9 +8896,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1692: humid outdoor air does not help the house, whatever its temperature (the fan starts read the
         # same verdict). The surfaces word it as "humid outside" (``CardLive.humid_dp_f``). ``humid``: the blocking
         # verdict the caller already read this pass (None = not blocking).
-        if ok and (self._humid_blocks() if humid is _READ_HUMID else humid) is not None:
+        if ok and (self.outdoor_air.humid_blocks() if humid is _READ_HUMID else humid) is not None:
             return False
-        if ok and self._outdoor_air_blocked():
+        if ok and self.outdoor_air.blocked():
             return False  # Issue #1867: outdoor air the user marked not suitable never helps either
         return ok
 

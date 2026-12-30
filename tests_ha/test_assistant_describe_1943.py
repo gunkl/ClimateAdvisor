@@ -88,8 +88,8 @@ async def test_the_plan_for_today_the_briefing_and_tomorrow_in_english(make_hous
 
     # what keeps outdoor air out, from the coordinator's own two reads (Humid-Air Guard, "Outdoor air not suitable")
     assert co.outdoor_air_blocks() == []
-    co._humid_blocks = lambda now=None: object()
-    co._outdoor_air_blocked = lambda: True
+    co.outdoor_air.humid_blocks = lambda now=None: object()
+    co.outdoor_air.blocked = lambda: True
     assert co.outdoor_air_blocks() == ["humid_air", "outdoor_air"]
     zone = await _describe(house)
     assert zone["outdoor_air_blocked_by"] == ["Too humid outside", "Outdoor air not suitable"]

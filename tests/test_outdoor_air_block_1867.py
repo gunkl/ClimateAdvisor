@@ -616,3 +616,26 @@ class TestSessions:
             assert session.coordinator._current_classification.windows_recommended is True
             card = _card(session, open_=False)
             assert card.code != "keep_closed_outdoor_air" and "outdoor air" not in str(card)
+
+
+# ── the zone part when something it reads fails ───────────────────────────────────────────────────────────────────
+
+
+class TestTheStepNeverBreaksTheZone:
+    def test_an_unreadable_entity_does_not_block(self):
+        with _session(air="on") as session:
+            session.engine.outdoor_air_blocked = MagicMock(side_effect=RuntimeError("boom"))
+            assert session.coordinator.outdoor_air.blocked() is False
+
+    def test_the_stop_waits_while_the_zone_settles_after_a_restart(self):
+        with _session(air="on") as session:
+            session.engine.stop_fan_for_outdoor_air = AsyncMock(return_value=False)
+            session.coordinator._startup_coalesce_active = True
+            asyncio.run(session.coordinator.outdoor_air.async_update("tick"))
+            session.engine.stop_fan_for_outdoor_air.assert_not_called()
+
+    def test_a_failing_stop_is_logged_and_not_raised(self, caplog):
+        with _session(air="on") as session:
+            session.engine.stop_fan_for_outdoor_air = AsyncMock(side_effect=RuntimeError("boom"))
+            asyncio.run(session.coordinator.outdoor_air.async_update("tick"))
+            assert "Outdoor-air step failed (trigger=tick)" in caplog.text

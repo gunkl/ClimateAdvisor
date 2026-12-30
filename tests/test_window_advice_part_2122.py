@@ -44,7 +44,7 @@ def zone() -> SimpleNamespace:
         control_predicted_indoor=lambda: [{"ts": NOW.isoformat(), "temp": 76.0}],
         _any_sensor_open=lambda: True,
         _any_sensor_open_and_settled=lambda: True,
-        _humid_blocks=lambda _now=None: None,
+        outdoor_air=SimpleNamespace(humid_blocks=lambda _now=None: None),
         _thermostat_hvac_mode=lambda: "cool",
         sources=SimpleNamespace(router=None),
         readings=SimpleNamespace(),
@@ -123,7 +123,7 @@ def _nothing_said(zone) -> bool:
 
 
 def test_the_humid_notice_waits_while_another_close_notice_is_fresh(zone, monkeypatch):
-    zone._humid_blocks = lambda _now=None: HUMID
+    zone.outdoor_air.humid_blocks = lambda _now=None: HUMID
     monkeypatch.setattr(wal, "close_windows_notice_refusal", lambda *_a: "recent")
     zone.part._tick_humid_notice(NOW)
     assert _nothing_said(zone) and zone.part._humid_notice_episode is False
@@ -150,7 +150,7 @@ def test_the_bedtime_notice_waits_while_another_close_notice_is_fresh(zone, monk
 
 
 def test_a_failing_sensor_read_never_breaks_the_five_minute_check(zone):
-    zone._humid_blocks = _broken
+    zone.outdoor_air.humid_blocks = _broken
     zone._any_sensor_open_and_settled = _broken
     zone.part.tick()
     assert _nothing_said(zone)

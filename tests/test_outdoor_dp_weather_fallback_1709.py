@@ -8,7 +8,7 @@ whole-house fan could still start and the windows could still be suggested. Now 
 Indoor stays strict: a humidity-only indoor sensor still gives no dew point (no weather in a room).
 
 Drives the real pure reader (``humidity_facts.read_dew_point``) and the real headless coordinator + engine (FakeHass
-harness: ``_sample_humidity_facts``, ``engine_facts``, the engine's humid-air verdict and fan-start guard). Each test
+harness: ``sample_humidity``, ``engine_facts``, the engine's humid-air verdict and fan-start guard). Each test
 pairs the fallback with a control, so deleting the fallback fails it.
 """
 
@@ -171,7 +171,7 @@ class TestHeadlessCoordinator:
         with scheduler.installed(), caplog.at_level(logging.INFO):
             fake_hass.states.async_report_humidity(RH_ONLY, 93.0)
             now = scheduler.now()
-            coord._sample_humidity_facts(now)
+            coord.outdoor_air.sample_humidity(now)
             facts = coord.engine_facts(now)
             assert facts.outdoor_dew_point_f == pytest.approx(68.0)
             assert facts.outdoor_dew_point_source == f"{WEATHER}#humidity"
@@ -180,7 +180,7 @@ class TestHeadlessCoordinator:
             assert engine._humid_air_blocks_fan_start(starter="economizer") is True
             # the chart keeps the sensor's own raw humidity
             assert coord.chart.humidity(indoor_f=76.0, outdoor_f=70.0)["outdoor_humidity"] == 93.0
-            coord._sample_humidity_facts(now)  # a repeat is not announced again
+            coord.outdoor_air.sample_humidity(now)  # a repeat is not announced again
         lines = [r.getMessage() for r in caplog.records if "outdoor dew point" in r.getMessage()]
         assert len(lines) == 1, lines
         assert f"weather service {WEATHER}#dew_point (dew_point_f=68.00)" in lines[0]
@@ -190,7 +190,7 @@ class TestHeadlessCoordinator:
         coord, fake_hass, scheduler = self._zone(weather_dp_f=50.0)
         with scheduler.installed():
             fake_hass.states.async_report_humidity(RH_ONLY, 93.0)
-            coord._sample_humidity_facts(scheduler.now())
+            coord.outdoor_air.sample_humidity(scheduler.now())
             assert coord.engine_facts(scheduler.now()).outdoor_dew_point_f == pytest.approx(50.0)
             assert coord.automation_engine._humid_air_blocks_fan_start(starter="economizer") is False
 
@@ -202,11 +202,11 @@ class TestHeadlessCoordinator:
         cache = coord.readings._companion_sensors_cache
         with scheduler.installed(), caplog.at_level(logging.INFO):
             fake_hass.states.async_report_humidity(RH_ONLY, 60.0)
-            coord._sample_humidity_facts(scheduler.now())
+            coord.outdoor_air.sample_humidity(scheduler.now())
             # the sensor's device now reports a temperature: the sensor pair answers again
             fake_hass.states.set(OUT_T, FakeState(state="70.0", attributes=DEG_F))
             cache[(RH_ONLY, "temperature", False)] = ((OUT_T,), float("inf"))
-            coord._sample_humidity_facts(scheduler.now())
+            coord.outdoor_air.sample_humidity(scheduler.now())
             assert coord.engine_facts(scheduler.now()).outdoor_dew_point_source == RH_ONLY
         lines = [r.getMessage() for r in caplog.records if "outdoor dew point" in r.getMessage()]
         assert len(lines) == 2, lines

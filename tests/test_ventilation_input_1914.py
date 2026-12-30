@@ -486,7 +486,7 @@ class TestUsualPattern:
         with patch_zone_clock(_dt(now)):
             assert coord.planned_ventilation_hours(now) == [(_NOW, _NOW + hour)]
             later = (_NOW + 3 * hour + timedelta(minutes=5), _NOW + 4 * hour + timedelta(minutes=30))
-            coord._recommended_ventilation_hours = lambda: [later]
+            coord.outdoor_air.recommended_ventilation_hours = lambda: [later]
             assert coord.planned_ventilation_hours(now) == [(_NOW, _NOW + hour), later]
             coord.hass = SimpleNamespace(states=SimpleNamespace(get=_getter({BYPASS: "off"})))
             assert coord.planned_ventilation_hours(now) == [later]

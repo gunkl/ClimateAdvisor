@@ -209,11 +209,11 @@ class ZoneHost:
 
     def humid_blocks(self, now: datetime | None = None) -> HumidAirVerdict | None:
         """The verdict while humid outdoor air is kept out, None when it is not."""
-        return self._c._humid_blocks(now)
+        return self._c.outdoor_air.humid_blocks(now)
 
     def outdoor_air_blocked(self) -> bool:
         """The zone's "Outdoor air not suitable" entity reads on."""
-        return self._c._outdoor_air_blocked()
+        return self._c.outdoor_air.blocked()
 
     def outdoor_curve(self, classification: DayClassification | None) -> list[dict[str, Any]]:
         """The coming hours' outdoor temperatures; the day's high and low stand in without an hourly forecast."""

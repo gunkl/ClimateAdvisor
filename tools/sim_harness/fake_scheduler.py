@@ -460,6 +460,7 @@ class FakeScheduler:
                     "custom_components.climate_advisor.heat_sources_live.async_track_state_change_event",
                     "custom_components.climate_advisor.fireplace_live.async_track_state_change_event",
                     "custom_components.climate_advisor.fan_live.async_track_state_change_event",
+                    "custom_components.climate_advisor.outdoor_air_live.async_track_state_change_event",
                     "custom_components.climate_advisor.fan_remote_live.async_track_state_change_event",
                 ),
                 _fake_async_track_state_change_event,

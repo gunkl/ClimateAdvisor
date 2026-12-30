@@ -128,6 +128,7 @@
     "occupancy_priority.py": 100.0,
     "ode_ceiling_guard.py": 100.0,
     "operation_timeline.py": 95.8,
+    "outdoor_air_live.py": 95.0,
     "override_cancel_outcome.py": 100.0,
     "override_confirm_split.py": 100.0,
     "override_grace_fsm.py": 100.0,

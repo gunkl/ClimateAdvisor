@@ -188,7 +188,7 @@ def _flush_coord(latch_on: bool, dp: float | None = None) -> ClimateAdvisorCoord
     coord = object.__new__(ClimateAdvisorCoordinator)
     coord.config = {}
     coord._today_record = DailyRecord(date="2026-07-12", day_type="hot", trend_direction="stable")
-    coord._humid_latch_state = {OVERCOOL_HUMID_LATCH: latch_on}
+    coord.outdoor_air.humid_latches = {OVERCOOL_HUMID_LATCH: latch_on}
     coord.readings.dew_point_history = DewPointHistory(timedelta(minutes=HUMIDITY_MEDIAN_WINDOW_MINUTES))
     coord.readings.dew_point_now = _indoor_dp((62.0 if latch_on else 55.0) if dp is None else dp)
     return coord
@@ -237,7 +237,7 @@ class TestMinutes:
     def test_only_reported_cooling_counts(self, action, humid):
         """A humid day with the thermostat in cool mode but reporting fan or idle is not a cooling run."""
         coord = _make_thermostat_coord()
-        coord._humid_latch_state = {OVERCOOL_HUMID_LATCH: True}
+        coord.outdoor_air.humid_latches = {OVERCOOL_HUMID_LATCH: True}
         coord.readings.dew_point_history = DewPointHistory(timedelta(minutes=HUMIDITY_MEDIAN_WINDOW_MINUTES))
         coord.readings.dew_point_now = _indoor_dp(62.0)
         coord.cycles.thermostat_event = MagicMock()
@@ -277,8 +277,8 @@ class TestMinutes:
                 tick = start + timedelta(minutes=minute)
                 dp["value"] = 62.0 if minute >= 20 else 55.0  # the house turned muggy at 14:20
                 dt.now.return_value = tick
-                coord._sample_humidity_facts(tick)
-                latch_after[minute] = coord._humid_latch_state[OVERCOOL_HUMID_LATCH]
+                coord.outdoor_air.sample_humidity(tick)
+                latch_after[minute] = coord.outdoor_air.humid_latches[OVERCOOL_HUMID_LATCH]
             dt.now.return_value = start + timedelta(minutes=62)
             coord._flush_runtime_for_mode("cool")  # the run ends: 2 more humid minutes
         assert latch_after[20] is False and latch_after[25] is True  # median: [55, 55, 62, 62, 62] at 14:25
@@ -298,7 +298,7 @@ class TestMinutes:
         coord._hvac_session_mode = "fan_only"  # a humid fan-only afternoon
         coord._hvac_on_since = None
         coord._thermostat_fan_only_on_since = datetime(2026, 7, 12, 14, 0)
-        coord._sample_humidity_facts(datetime(2026, 7, 12, 15, 0))
+        coord.outdoor_air.sample_humidity(datetime(2026, 7, 12, 15, 0))
         assert coord._today_record.hvac_cool_humid_runtime_minutes == 0.0
         assert coord._today_record.hvac_cool_runtime_minutes == 0.0
 

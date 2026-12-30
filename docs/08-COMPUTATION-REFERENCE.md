@@ -4535,7 +4535,7 @@ overcool ([below](#humid-overcool-issue-1694)); unknown always means today's beh
   weather.x#dew_point (dew_point_f=68.00): outdoor humidity sensor <id> has no usable temperature (<reason>)`, and a
   `now from ... instead of ...` line when the sensor pair answers again; installs that never fall back log nothing.
   The chart keeps the sensor's raw humidity. Tests: `tests/test_outdoor_dp_weather_fallback_1709.py`.
-- **Smoothing.** The coordinator's 5-minute tick (`_sample_humidity_facts`, the only writer) stores one sample per
+- **Smoothing.** The coordinator's 5-minute tick (`outdoor_air.sample_humidity`, the only writer) stores one sample per
   signal in `DewPointHistory`; the fact is the median of the last `HUMIDITY_MEDIAN_WINDOW_MINUTES` (15 min) of samples
   plus the reading at the decision. The window belongs to one humidity source: a sample or reading from another
   source (the sleep-window edge, a sensor falling back) restarts it, so the median never mixes two rooms. A lasting
@@ -4650,7 +4650,7 @@ the house stickier, and short AC runs barely dry it again. With a window already
 (dew point 67°F): close the windows and the AC will take over." A dry evening, the guard switched Off, or unknown
 humidity (no sensor, stale, glitch) is the behaviour before #1692.
 
-Every surface reads the ONE verdict the fan starts read, `coordinator._humid_air_verdict()` =
+Every surface reads the ONE verdict the fan starts read, `coordinator.outdoor_air.humid_verdict()` =
 `AutomationEngine.humid_air_verdict(now)` (#1691, with the coordinator's facts passed in; the one rule, `humid_air_verdict_from_facts` + `humid_air_ceiling_from_config`) (the latches of the 5-minute
 tick, stepped with the decision's own dew points), so the fan and the advice can never disagree:
 
@@ -4683,9 +4683,9 @@ window-cooling session it started. A fan they turned on themselves is left alone
 
 | Rule | Where |
 |---|---|
-| The one read: only `on` blocks; unset, `off`, `unavailable`, `unknown` or a missing entity never block (entity health reports an unreadable one: optional, "treats the outdoor air as suitable") | `AutomationEngine.outdoor_air_blocked()`, `coordinator._outdoor_air_blocked()` |
+| The one read: only `on` blocks; unset, `off`, `unavailable`, `unknown` or a missing entity never block (entity health reports an unreadable one: optional, "treats the outdoor air as suitable") | `AutomationEngine.outdoor_air_blocked()`, `coordinator.outdoor_air.blocked()` |
 | Fan starts: guard 0 of the start veto (before the humid-air guard; every nat-vent start profile incl. soft start), the economizer (with or without a fan: a running session is ended on the next check), the cycling-on and the whole-house-fan min-runtime cycle (deferred 5 min). A blower min-runtime cycle recirculates indoor air with the windows shut and is not affected (the humid-air guard's scope). The Next Automation scan promises no fan start while on. INFO `Fan start skipped: outdoor air not suitable starter=...` once per spell | `nat_vent_gate.decide_nat_vent_start_veto`, `_outdoor_air_blocks_fan_start`, `_check_window_cooling_opportunity_fsm` |
-| Running sessions: on the entity's state change (and the 5-minute tick as the backstop) Climate Advisor ends its own nat-vent session (`_exit_nat_vent`: an open window then pauses HVAC), its economizer session, or its whole-house-fan min-runtime cycle; Activity reason "outdoor air not suitable: ventilation stopped". A fan the occupant started (override active) is never touched, and the fan reconcile neither adopts nor turns off a fan Climate Advisor did not start while the entity is on. The stop obeys the fan's 5-minute minimum between switching, so a fan started moments earlier stops when that ends. Not during the start-up window (the next tick does it) | `AutomationEngine.stop_fan_for_outdoor_air`, `coordinator._async_outdoor_air_update`, `_reconcile_fan_on_startup_locked` |
+| Running sessions: on the entity's state change (and the 5-minute tick as the backstop) Climate Advisor ends its own nat-vent session (`_exit_nat_vent`: an open window then pauses HVAC), its economizer session, or its whole-house-fan min-runtime cycle; Activity reason "outdoor air not suitable: ventilation stopped". A fan the occupant started (override active) is never touched, and the fan reconcile neither adopts nor turns off a fan Climate Advisor did not start while the entity is on. The stop obeys the fan's 5-minute minimum between switching, so a fan started moments earlier stops when that ends. Not during the start-up window (the next tick does it) | `AutomationEngine.stop_fan_for_outdoor_air`, `coordinator.outdoor_air.async_update`, `_reconcile_fan_on_startup_locked` |
 | Window advice: the windows gate clears `windows_recommended` (the planned window period ends); the next classification after the entity turns off restores it. Next Action: an inviting card (or "isn't cooler yet") becomes "Keep windows closed for now — the outdoor air isn't suitable right now"; open windows get "Close the windows — ...". The plan's open step is held (`held.direction_veto.outdoor_air`), `windows_recommended` reason `outdoor_air`, the night strategy withholds its window options, the briefing Windows row says why (regenerated on a flip) | `window_advice.apply_outdoor_gate`, `status.next_action`, `timeline_surfaces`, `night_strategy.withhold_outdoor_air`, `briefing` |
 | Status line `outdoor_air_block` (`api.outdoor_air_view`, `#status-outdoor-air`): "Fan not started, no open-window advice: outdoor air not suitable right now", fan-less "No open-window advice: ..." | `api.outdoor_air_view` |
 

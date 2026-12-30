@@ -257,7 +257,7 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
     coord.briefing._day_type = None
     coord.history_fits._first_run = False
     coord._occupancy_mode = "home"
-    coord._last_violation_check = None
+    coord.comfort_score._last_check = None
     coord._startup_coalesce_active = False  # Issue #627: gates the untracked-fan backstop
 
     # Unused stubs kept for completeness (no-ops due to forecast=None path)
@@ -322,7 +322,7 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
     coord.chart.log = MagicMock()
 
     # Suppress violation tracking helper
-    coord._last_violation_check = None
+    coord.comfort_score._last_check = None
     coord._check_comfort_violations = MagicMock()
     coord._last_predicted_indoor = []
     coord._pred_archive = {}

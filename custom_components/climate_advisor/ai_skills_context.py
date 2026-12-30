@@ -5630,7 +5630,7 @@ async def build_state_cross_validation_context(hass: Any, coordinator: Any, **kw
     Issue #1826: the SAME rule means the same inputs. The reading is the room's as Climate Advisor resolves it
     (``coordinator._get_indoor_temp()``: the bedroom sensor at night with someone home, the thermostat on an away or
     vacation night), the band is the one in force now (``_resolve_active_comfort_band()``: setback, sleep or comfort)
-    and the verdict is the coordinator's own gate (``_is_tolerated_comfort_deviation``), so it cannot drift from the
+    and the verdict is the coordinator's own gate (``comfort_score.tolerates``), so it cannot drift from the
     incident scan. A coordinator without those readers (headless, tests) keeps the thermostat attribute and the options'
     comfort edges.
     """
@@ -5722,7 +5722,7 @@ async def build_state_cross_validation_context(hass: Any, coordinator: Any, **kw
             )
             # Issue #1826: the coordinator's own gate (swing, remote loop, wake step, nat-vent, unserved edge) when it
             # has one, so this verdict cannot drift from the incident scan's.
-            _gate = getattr(coordinator, "_is_tolerated_comfort_deviation", None)
+            _gate = getattr(getattr(coordinator, "comfort_score", None), "tolerates", None)
             try:
                 _tolerated = _gate(ct, ch, cc) if callable(_gate) else None
             except Exception:  # noqa: BLE001 - a cross-check must fall back, never fail

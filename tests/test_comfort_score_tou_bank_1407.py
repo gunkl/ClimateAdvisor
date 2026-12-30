@@ -78,14 +78,14 @@ class TestBankBands:
 
 
 class TestMinutes:
-    """End of the path: ``_track_indoor_comfort`` adds the minutes, and writes nothing to the thermostat."""
+    """End of the path: ``comfort_score.track`` adds the minutes, and writes nothing to the thermostat."""
 
     def _minutes(self, coord, indoor: float) -> float:
         coord._indoor_temp_history = []
         coord._today_record = MagicMock(comfort_violations_minutes=0.0)
-        coord._last_violation_check = None  # first check of the day counts a full 30 min
+        coord.comfort_score._last_check = None  # first check of the day counts a full 30 min
         coord.hass = coord.automation_engine.hass
-        coord._track_indoor_comfort(indoor)
+        coord.comfort_score.track(indoor)
         coord.automation_engine.hass.services.async_call.assert_not_called()
         return coord._today_record.comfort_violations_minutes
 
@@ -115,8 +115,8 @@ class TestMinutes:
 
 
 def test_the_bank_bands_feed_only_the_score() -> None:
-    """The bank may reach the score but never a decision: ``_comfort_score_bank_bands`` has exactly one caller, the
-    Comfort Score minutes (``_track_indoor_comfort``), in the whole package."""
+    """The bank may reach the score but never a decision: ``_comfort_score_bank_bands`` has exactly one reader, the
+    Comfort Score minutes (``comfort_score.track``, through its host), in the whole package."""
     pkg = Path(cm.__file__).resolve().parent
     callers = []
     for path in sorted(pkg.glob("*.py")):
@@ -124,6 +124,6 @@ def test_the_bank_bands_feed_only_the_score() -> None:
         for fn in ast.walk(tree):
             if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 for node in ast.walk(fn):
-                    if isinstance(node, ast.Attribute) and node.attr == "_comfort_score_bank_bands":
+                    if isinstance(node, ast.Attribute) and node.attr in ("_comfort_score_bank_bands", "bank_bands"):
                         callers.append(f"{path.name}:{fn.name}")
-    assert callers == ["coordinator.py:_track_indoor_comfort"]
+    assert callers == ["comfort_score_live.py:bank_bands", "comfort_score_live.py:track"]

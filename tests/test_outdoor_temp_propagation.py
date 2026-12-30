@@ -278,7 +278,7 @@ class TestAsyncEndOfDayRefetchesHourlyForecast:
         coord.briefing._sent_today = True
         coord.briefing._day_type = "warm"
         coord._hvac_on_since = None
-        coord._last_violation_check = None
+        coord.comfort_score._last_check = None
         coord._outdoor_temp_history = [("2026-05-11T12:00:00", 70.0)]
         coord._indoor_temp_history = [("2026-05-11T12:00:00", 71.0)]
         coord.weather.hourly = [_fc_entry("2026-05-11T13:00:00+00:00", 70.0)]

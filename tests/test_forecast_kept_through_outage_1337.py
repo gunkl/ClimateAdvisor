@@ -201,9 +201,9 @@ class TestWeatherIndependentCycle:
             "_resolve_target_band_schedule",
             "_check_stuck_grace",
             "_check_orphaned_grace",
-            "_track_indoor_comfort",
         ):
             setattr(coord, name, MagicMock())
+        coord.comfort_score.track = MagicMock()
         coord.history_fits.first_cycle = MagicMock()
         coord._do_startup_coalesce = AsyncMock()
         coord.tou.resolve = MagicMock()
@@ -222,7 +222,7 @@ class TestWeatherIndependentCycle:
         asyncio.run(coord._run_weather_independent_cycle())
         coord._do_startup_coalesce.assert_awaited_once()  # ends the post-restart window
         coord._ensure_today_record.assert_called_once_with(coord._current_classification)
-        coord._track_indoor_comfort.assert_called_once_with(66.0)
+        coord.comfort_score.track.assert_called_once_with(66.0)
         coord._check_stuck_grace.assert_called_once()
         coord._check_orphaned_grace.assert_called_once()
         coord.tou.async_apply_bank.assert_awaited_once()

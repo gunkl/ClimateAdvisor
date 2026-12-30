@@ -47,6 +47,8 @@ def _make_coordinator_stub(config: dict | None = None):
 
     coord_mod = importlib.import_module("custom_components.climate_advisor.coordinator")
     ClimateAdvisorCoordinator = coord_mod.ClimateAdvisorCoordinator
+    from custom_components.climate_advisor.comfort_score_live import ComfortScoreLive
+    from custom_components.climate_advisor.swing_live import SwingLive
     from custom_components.climate_advisor.watch_live import WatchLive
 
     coord = MagicMock()
@@ -97,22 +99,10 @@ def _make_coordinator_stub(config: dict | None = None):
     # Issue #411: shared nat-vent-tolerance comfort-deviation gate, consumed by both
     # detect_incidents (above) and coordinator.py's comfort_violations_minutes
     # accumulation (tested separately below via direct calls on this same bound method).
-    coord._is_nat_vent_tolerated_deviation = types.MethodType(
-        ClimateAdvisorCoordinator._is_nat_vent_tolerated_deviation, coord
-    )
-    # Issue #1258: the swing tolerance joins the nat-vent one in the shared gate; bind its real methods.
-    for _name in (
-        "_learned_swings",
-        "_thermostat_hvac_mode",
-        "_is_within_thermostat_hysteresis",
-        "_is_tolerated_comfort_deviation",
-        "_is_expected_control_deviation",  # Issue #1678
-        "_is_loop_tolerated_deviation",
-        "_remote_loop_view",
-        "_is_wake_step_recovery",
-        "_thermostat_setpoint_f",
-    ):
-        setattr(coord, _name, types.MethodType(getattr(ClimateAdvisorCoordinator, _name), coord))
+    # Issue #1258: the swing tolerance joins the nat-vent one in the shared gate; the real parts judge.
+    coord.comfort_score = ComfortScoreLive(coord)
+    coord.swing = SwingLive(coord)
+    coord._thermostat_hvac_mode = types.MethodType(ClimateAdvisorCoordinator._thermostat_hvac_mode, coord)
     return coord
 
 
@@ -308,6 +298,8 @@ def _make_boundary_coordinator_stub(config: dict | None = None):
 
     coord_mod = importlib.import_module("custom_components.climate_advisor.coordinator")
     ClimateAdvisorCoordinator = coord_mod.ClimateAdvisorCoordinator
+    from custom_components.climate_advisor.comfort_score_live import ComfortScoreLive
+    from custom_components.climate_advisor.swing_live import SwingLive
     from custom_components.climate_advisor.watch_live import WatchLive
 
     coord = MagicMock()
@@ -334,22 +326,10 @@ def _make_boundary_coordinator_stub(config: dict | None = None):
 
     coord._emit_event = types.MethodType(ClimateAdvisorCoordinator._emit_event, coord)
     coord.watch = WatchLive(coord)
-    coord._is_nat_vent_tolerated_deviation = types.MethodType(
-        ClimateAdvisorCoordinator._is_nat_vent_tolerated_deviation, coord
-    )
-    # Issue #1258: the swing tolerance joins the nat-vent one in the shared gate; bind its real methods.
-    for _name in (
-        "_learned_swings",
-        "_thermostat_hvac_mode",
-        "_is_within_thermostat_hysteresis",
-        "_is_tolerated_comfort_deviation",
-        "_is_expected_control_deviation",  # Issue #1678
-        "_is_loop_tolerated_deviation",
-        "_remote_loop_view",
-        "_is_wake_step_recovery",
-        "_thermostat_setpoint_f",
-    ):
-        setattr(coord, _name, types.MethodType(getattr(ClimateAdvisorCoordinator, _name), coord))
+    # Issue #1258: the swing tolerance joins the nat-vent one in the shared gate; the real parts judge.
+    coord.comfort_score = ComfortScoreLive(coord)
+    coord.swing = SwingLive(coord)
+    coord._thermostat_hvac_mode = types.MethodType(ClimateAdvisorCoordinator._thermostat_hvac_mode, coord)
     # Real methods under test for this class — the whole point is to exercise the
     # sleep-window-aware resolution, not stub around it.
     coord._get_indoor_temp_with_provenance = types.MethodType(
@@ -464,7 +444,7 @@ class TestSleepWakeBoundaryFreshness:
 
 
 class TestIsNatVentToleratedDeviation:
-    """Direct unit tests of coordinator._is_nat_vent_tolerated_deviation(), the shared
+    """Direct unit tests of coordinator.comfort_score.nat_vent_tolerates(), the shared
     gate helper used by BOTH detect_incidents() (tested above) AND the
     comfort_violations_minutes accumulation in _async_update_data() (coordinator.py
     ~L1667-1682). Testing the shared helper directly (rather than only through each
@@ -476,45 +456,45 @@ class TestIsNatVentToleratedDeviation:
         """Nat-vent inactive -> never tolerated, regardless of how close to the band edge."""
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
         coord.automation_engine._natural_vent_active = False
-        assert coord._is_nat_vent_tolerated_deviation(75.5, 70.0, 75.0) is False
+        assert coord.comfort_score.nat_vent_tolerates(75.5, 70.0, 75.0) is False
 
     def test_false_when_automation_engine_missing(self) -> None:
         """No automation_engine reference -> never tolerated (defensive default)."""
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
         coord.automation_engine = None
-        assert coord._is_nat_vent_tolerated_deviation(75.5, 70.0, 75.0) is False
+        assert coord.comfort_score.nat_vent_tolerates(75.5, 70.0, 75.0) is False
 
     def test_true_within_hysteresis_above_ceiling(self) -> None:
         """Nat-vent active, indoor within hysteresis band above comfort_cool -> tolerated."""
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
         coord.automation_engine._natural_vent_active = True
         # Default hysteresis 1.0F: comfort_cool(75) + 1.0 = 76 is the tolerated ceiling.
-        assert coord._is_nat_vent_tolerated_deviation(75.9, 70.0, 75.0) is True
+        assert coord.comfort_score.nat_vent_tolerates(75.9, 70.0, 75.0) is True
 
     def test_false_beyond_hysteresis_above_ceiling(self) -> None:
         """Nat-vent active but indoor beyond the hysteresis tolerance -> not tolerated."""
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
         coord.automation_engine._natural_vent_active = True
-        assert coord._is_nat_vent_tolerated_deviation(76.5, 70.0, 75.0) is False
+        assert coord.comfort_score.nat_vent_tolerates(76.5, 70.0, 75.0) is False
 
     def test_true_within_hysteresis_below_floor(self) -> None:
         """Nat-vent active, indoor within hysteresis band below comfort_heat -> tolerated."""
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
         coord.automation_engine._natural_vent_active = True
         # comfort_heat(70) - 1.0 = 69 is the tolerated floor.
-        assert coord._is_nat_vent_tolerated_deviation(69.1, 70.0, 75.0) is True
+        assert coord.comfort_score.nat_vent_tolerates(69.1, 70.0, 75.0) is True
 
     def test_false_beyond_hysteresis_below_floor(self) -> None:
         """Nat-vent active but indoor beyond the hysteresis tolerance below the floor -> not tolerated."""
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
         coord.automation_engine._natural_vent_active = True
-        assert coord._is_nat_vent_tolerated_deviation(68.5, 70.0, 75.0) is False
+        assert coord.comfort_score.nat_vent_tolerates(68.5, 70.0, 75.0) is False
 
     def test_true_within_the_comfort_band_itself(self) -> None:
         """Indoor comfortably within [comfort_heat, comfort_cool] -> trivially tolerated."""
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
         coord.automation_engine._natural_vent_active = True
-        assert coord._is_nat_vent_tolerated_deviation(72.0, 70.0, 75.0) is True
+        assert coord.comfort_score.nat_vent_tolerates(72.0, 70.0, 75.0) is True
 
 
 # ---------------------------------------------------------------------------
@@ -526,7 +506,7 @@ class TestComfortViolationsMinutesNatVentGate:
     """Issue #411 blast-radius finding: comfort_violations_minutes (coordinator.py
     ~L1667-1682) is a PERSISTED, aggregated metric feeding comfort_score in learning.py —
     a higher-impact instance of the same nat-vent-blind-spot bug as the incident detector
-    above. It must use the SAME _is_nat_vent_tolerated_deviation() gate, not a separate
+    above. It must use the SAME comfort_score.nat_vent_tolerates() gate, not a separate
     copy, so an in-tolerance nat-vent cycling dip does not silently degrade a user's
     reported comfort compliance over time (CLAUDE.md "Goal-Oriented Comfort Model",
     Issue #74: violations should only count when the system had control and failed).
@@ -535,7 +515,7 @@ class TestComfortViolationsMinutesNatVentGate:
     conditional in coordinator.py) rather than driving the full _async_update_data()
     coroutine, which requires extensive unrelated setup (weather entity, forecast
     object, briefing state) — the accumulation guard itself is what's under test, and
-    it calls the same bound _is_nat_vent_tolerated_deviation() verified above.
+    it calls the same bound comfort_score.nat_vent_tolerates() verified above.
     """
 
     def _accumulate(
@@ -548,7 +528,7 @@ class TestComfortViolationsMinutesNatVentGate:
         today_record,
     ) -> None:
         """Mirrors the exact conditional at coordinator.py ~L1677-1682."""
-        if (indoor_temp < comfort_low or indoor_temp > comfort_high) and not coord._is_nat_vent_tolerated_deviation(
+        if (indoor_temp < comfort_low or indoor_temp > comfort_high) and not coord.comfort_score.nat_vent_tolerates(
             indoor_temp, comfort_low, comfort_high
         ):
             today_record.comfort_violations_minutes += elapsed_minutes

@@ -379,19 +379,19 @@ class TestCoordinatorSurfaces:
 
     def test_unserved_edge_is_tolerated_for_incidents_and_score(self):
         coord = _coord(HEAT_ONLY)
-        coord._is_nat_vent_tolerated_deviation = lambda *a: False
-        coord._is_expected_control_deviation = lambda *a: False
-        assert coord._is_tolerated_comfort_deviation(82.0, 70.0, 75.0) is True  # hot afternoon, no AC
-        assert coord._is_tolerated_comfort_deviation(65.0, 70.0, 75.0) is False  # the heat edge is still judged
+        coord.comfort_score.nat_vent_tolerates = lambda *a: False
+        coord.comfort_score.control_tolerates = lambda *a: False
+        assert coord.comfort_score.tolerates(82.0, 70.0, 75.0) is True  # hot afternoon, no AC
+        assert coord.comfort_score.tolerates(65.0, 70.0, 75.0) is False  # the heat edge is still judged
         coord = _coord(COOL_ONLY)
-        coord._is_nat_vent_tolerated_deviation = lambda *a: False
-        coord._is_expected_control_deviation = lambda *a: False
-        assert coord._is_tolerated_comfort_deviation(65.0, 70.0, 75.0) is True
-        assert coord._is_tolerated_comfort_deviation(82.0, 70.0, 75.0) is False
+        coord.comfort_score.nat_vent_tolerates = lambda *a: False
+        coord.comfort_score.control_tolerates = lambda *a: False
+        assert coord.comfort_score.tolerates(65.0, 70.0, 75.0) is True
+        assert coord.comfort_score.tolerates(82.0, 70.0, 75.0) is False
         coord = _coord(zc.FULL_SERVICE)
-        coord._is_nat_vent_tolerated_deviation = lambda *a: False
-        coord._is_expected_control_deviation = lambda *a: False
-        assert coord._is_tolerated_comfort_deviation(82.0, 70.0, 75.0) is False
+        coord.comfort_score.nat_vent_tolerates = lambda *a: False
+        coord.comfort_score.control_tolerates = lambda *a: False
+        assert coord.comfort_score.tolerates(82.0, 70.0, 75.0) is False
 
     def test_band_advisory_and_defense_lines(self):
         from custom_components.climate_advisor.chart_data import compute_defense_lines
@@ -439,7 +439,7 @@ class TestCoordinatorSurfaces:
             coord._occupancy_mode = "home"
             coord.hass = MagicMock()
             coord._thermostat_hvac_mode = lambda: "cool"
-            coord._learned_swings = lambda: (None, None)
+            coord.swing.learned = lambda: (None, None)
             with patch(
                 "custom_components.climate_advisor.coordinator.dt_util.now", return_value=datetime(2026, 1, 5, 9)
             ):
@@ -842,13 +842,13 @@ class TestReviewJudging:
 
     def test_incidents_and_score_judge_a_released_side(self):
         coord = _coord(COOL_RELEASED)
-        coord._is_nat_vent_tolerated_deviation = lambda *a: False
-        coord._is_expected_control_deviation = lambda *a: False
-        assert coord._is_tolerated_comfort_deviation(82.0, 70.0, 75.0) is False  # the release runs and fails: judged
+        coord.comfort_score.nat_vent_tolerates = lambda *a: False
+        coord.comfort_score.control_tolerates = lambda *a: False
+        assert coord.comfort_score.tolerates(82.0, 70.0, 75.0) is False  # the release runs and fails: judged
         coord = _coord(COOL_LOCKED)
-        coord._is_nat_vent_tolerated_deviation = lambda *a: False
-        coord._is_expected_control_deviation = lambda *a: False
-        assert coord._is_tolerated_comfort_deviation(82.0, 70.0, 75.0) is True
+        coord.comfort_score.nat_vent_tolerates = lambda *a: False
+        coord.comfort_score.control_tolerates = lambda *a: False
+        assert coord.comfort_score.tolerates(82.0, 70.0, 75.0) is True
 
     def test_p7_reading_judges_a_released_side(self):
         coord, scheduler = _headless(("off", "heat", "cool"), hvac_season="heat_only")

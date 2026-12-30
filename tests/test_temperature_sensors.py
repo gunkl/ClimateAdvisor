@@ -227,7 +227,7 @@ def _make_update_data_coord(
     coord.briefing._day_type = None
     coord.history_fits._first_run = False
     coord._occupancy_mode = "home"
-    coord._last_violation_check = None
+    coord.comfort_score._last_check = None
 
     coord._update_forecast = MagicMock()
     coord._current_forecast = None
@@ -275,7 +275,7 @@ def _make_update_data_coord(
     )
 
     coord.chart.log = MagicMock()
-    coord._last_violation_check = None
+    coord.comfort_score._last_check = None
     coord._check_comfort_violations = MagicMock()
     coord._last_predicted_indoor = []
     coord._pred_archive = {}

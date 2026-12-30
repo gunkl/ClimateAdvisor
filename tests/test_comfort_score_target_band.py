@@ -53,7 +53,7 @@ def _refresh_minutes(start: datetime, indoor: float, *, hourly: bool = True, **c
         else []
     )
     coord.weather._fetch_hourly = AsyncMock(return_value=hourly_rows)
-    coord._last_violation_check = None  # first check of the day counts a full 30 min
+    coord.comfort_score._last_check = None  # first check of the day counts a full 30 min
     before = coord._today_record.comfort_violations_minutes if coord._today_record else 0.0
     with scheduler.installed():
         run_coro(coord._async_update_data())
@@ -110,12 +110,10 @@ def test_planned_cool_side_setback_is_not_a_violation():
 
 def test_nat_vent_tolerance_uses_the_same_band():
     """J4: the nat-vent tolerance gate is judged against the same resolved band."""
-    from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+    from custom_components.climate_advisor.comfort_score_live import ComfortScoreLive
 
-    real = ClimateAdvisorCoordinator._is_nat_vent_tolerated_deviation
-    with patch.object(
-        ClimateAdvisorCoordinator, "_is_nat_vent_tolerated_deviation", autospec=True, side_effect=real
-    ) as spy:
+    real = ComfortScoreLive.nat_vent_tolerates
+    with patch.object(ComfortScoreLive, "nat_vent_tolerates", autospec=True, side_effect=real) as spy:
         _refresh_minutes(_NIGHT, 63.0)
     # Both the score accumulation and the incident scan (which already uses the active
     # band, #481) consult the gate this cycle; neither may judge 63 °F against the static

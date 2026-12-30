@@ -345,11 +345,11 @@ def test_comfort_violation_minutes_count_real_time(monkeypatch):
     coord = object.__new__(mod.ClimateAdvisorCoordinator)
     coord._indoor_temp_history = []
     coord._today_record = SimpleNamespace(comfort_violations_minutes=0.0)
-    coord._last_violation_check = _FB_START
+    coord.comfort_score._last_check = _FB_START
     coord._comfort_score_bank_bands = lambda now: None
-    coord._comfort_score_band_now = lambda: (68.0, 74.0)
-    coord._is_tolerated_comfort_deviation = lambda *_a: False
-    coord._track_indoor_comfort(90.0)  # well outside the band
+    coord.comfort_score._band_now = lambda: (68.0, 74.0)
+    coord.comfort_score.tolerates = lambda *_a: False
+    coord.comfort_score.track(90.0)  # well outside the band
     assert coord._today_record.comfort_violations_minutes == pytest.approx(6.0)
 
 

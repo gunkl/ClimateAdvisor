@@ -45,11 +45,11 @@ class ComfortStallHost(ZoneHost):
 
     def nat_vent_tolerates(self, indoor: float, comfort_heat: float, comfort_cool: float) -> bool:
         """Whether the reading is within what natural ventilation is allowed to drift."""
-        return self._c._is_nat_vent_tolerated_deviation(indoor, comfort_heat, comfort_cool)
+        return self._c.comfort_score.nat_vent_tolerates(indoor, comfort_heat, comfort_cool)
 
     def control_tolerates(self, indoor: float, comfort_heat: float, comfort_cool: float) -> bool:
         """Whether the thermostat's swing, the remote-sensor loop or the wake-up step explains the reading."""
-        return self._c._is_expected_control_deviation(indoor, comfort_heat, comfort_cool)
+        return self._c.comfort_score.control_tolerates(indoor, comfort_heat, comfort_cool)
 
     def mode_not_obeyed(self) -> bool:
         """The thermostat does not follow the mode Climate Advisor asked for."""
@@ -108,7 +108,7 @@ class ComfortStallLive(ZonePart):
                 state, state_str = (_avail, _avail.state) if _avail is not None else (state, state_str)
         self.host.note_equipment_activity(action, now=now)
 
-        # The same tolerances as _is_tolerated_comfort_deviation (nat-vent OR the control tolerances: swing, the remote
+        # The same tolerances as ComfortScoreLive.tolerates (nat-vent OR the control tolerances: swing, the remote
         # loop, the wake step), kept apart only so the exclusion names the right reason in the log (#1258, #1678).
         # (the three ``is not None`` checks are spelled out, not held in a flag, so the types narrow)
         nat_vent_tolerated = (

@@ -223,7 +223,7 @@ def _end_of_day_coord(log, day="2026-04-05", runtime=45.0):
     coord._hvac_session_mode = None
     coord._hvac_on_since = None
     coord._thermostat_fan_only_on_since = None
-    coord._last_violation_check = None
+    coord.comfort_score._last_check = None
     coord._outdoor_temp_history = []
     coord._indoor_temp_history = []
     coord.weather.hourly = []

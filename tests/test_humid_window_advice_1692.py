@@ -589,10 +589,10 @@ class TestWindowsGate:
 
     def test_direction_rule_says_no_on_humid_air(self):
         coord = _gate_stub(55.0, 66.9)
-        coord._learned_swings = lambda: (1.0, 1.0)
+        coord.swing.learned = lambda: (1.0, 1.0)
         assert coord._outdoor_direction_ok(70.0, 76.0, 68.0, 75.0) is False
         dry = _gate_stub(55.0, 45.0)
-        dry._learned_swings = lambda: (1.0, 1.0)
+        dry.swing.learned = lambda: (1.0, 1.0)
         assert dry._outdoor_direction_ok(70.0, 76.0, 68.0, 75.0) is True
 
     @pytest.mark.parametrize(

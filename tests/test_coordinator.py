@@ -1831,7 +1831,7 @@ class TestBriefingRegeneration:
         coord.briefing._sent_today = True
         coord._today_record = None
         coord._hvac_on_since = None
-        coord._last_violation_check = None
+        coord.comfort_score._last_check = None
         coord._outdoor_temp_history = MagicMock()
         coord._indoor_temp_history = MagicMock()
         coord.weather.hourly = MagicMock()
@@ -1872,7 +1872,7 @@ class TestBriefingRegeneration:
         coord._hvac_session_mode = None
         coord._hvac_on_since = None
         coord._thermostat_fan_only_on_since = None
-        coord._last_violation_check = None
+        coord.comfort_score._last_check = None
         coord._outdoor_temp_history = []
         coord._indoor_temp_history = []
         coord.weather.hourly = []
@@ -1908,7 +1908,7 @@ class TestBriefingRegeneration:
         coord._hvac_session_mode = None
         coord._hvac_on_since = None
         coord._thermostat_fan_only_on_since = None
-        coord._last_violation_check = None
+        coord.comfort_score._last_check = None
         coord._outdoor_temp_history = []
         coord._indoor_temp_history = []
         coord.weather.hourly = []
@@ -1945,7 +1945,7 @@ class TestBriefingRegeneration:
         coord._hvac_session_mode = None
         coord._hvac_on_since = None
         coord._thermostat_fan_only_on_since = None
-        coord._last_violation_check = None
+        coord.comfort_score._last_check = None
         coord._outdoor_temp_history = []
         coord._indoor_temp_history = []
         coord.weather.hourly = []

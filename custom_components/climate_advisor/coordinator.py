@@ -101,6 +101,7 @@ from .comfort_family_decision import (
 )
 from .comfort_period_runtime import ComfortPeriodWatch
 from .comfort_periods import comfort_setting, early_edges, live_periods
+from .comfort_score_live import ComfortScoreLive
 from .comfort_stall_live import ComfortStallLive
 from .const import (
     AI_SHARED_DATA_KEY,
@@ -233,7 +234,6 @@ from .const import (
     TREND_THRESHOLD_SIGNIFICANT,
     V3_ARCHIVE_SAVE_MIN_INTERVAL_S,
     VERSION,
-    WAKE_STEP_GRACE_S,
     WINDOW_OPPORTUNITY_MAX_LOW_F,
     WINDOWS_RECOMMENDED_HYSTERESIS_F,
     is_availability_recovery,
@@ -328,7 +328,6 @@ from .override_confirm_split import ca_expected_mode
 from .peak_arrival import PeakArrival
 from .recalibration_live import RecalibrationLive
 from .record_text import split_msg_fields
-from .remote_offset import RemoteLoopComfortView, loop_tolerates_deviation
 from .room_balance import LiveRoom
 from .room_steering import uses_room_steering
 from .room_targets import ComfortTally, restored_tally, room_comfort_from_state, room_comfort_to_state
@@ -369,8 +368,6 @@ from .storage_paths import resolve_entry_scoped_path, split_shared_list_file
 from .sunlight_forecast_live import SunlightForecastLive
 from .swing import (
     pick_setpoint,
-    within_band_step_recovery,
-    within_thermostat_hysteresis,
 )
 from .swing_live import SwingLive
 from .temperature import (
@@ -639,6 +636,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         "history_fits",
         "observations",
         "watch",
+        "comfort_score",
         "comfort_stall",
         "swing",
         "window_advice",
@@ -669,6 +667,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     history_fits = PartSlot(HistoryFitsLive)  # Issues #137 / #147 / #587: learning from the chart's history
     observations = PartSlot(ObservationsLive)  # Issues #114 / #121 / #587: learning from what happens now
     watch = PartSlot(WatchLive)  # Issues #749 / #1128: household promises, hard invariants and incidents
+    comfort_score = PartSlot(ComfortScoreLive)  # Issues #1107 / #1258: minutes out of range, and what is no failure
     comfort_stall = PartSlot(ComfortStallLive)  # Issue #1048: off target for hours with nothing running
     swing = PartSlot(SwingLive)  # Issues #1234 / #1233: the thermostat's swing and the overshoot after a run
     window_advice = PartSlot(WindowAdviceLive)  # Issues #817 / #1692 / #1876: when to open and close the windows
@@ -1005,7 +1004,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._humid_latch_state: dict[str, bool] = {}
         with contextlib.suppress(Exception):
             self._companion_temp_sensors()  # resolve the candidates now so the first reading already knows them
-        self._last_violation_check: datetime | None = None
         # Solar phase offset (Issue #147)
         self._solar_phase_offset: float = THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT
 
@@ -3788,30 +3786,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return zc.FULL_SERVICE
         return value if isinstance(value, zc.ZoneService) else zc.FULL_SERVICE
 
-    def _track_indoor_comfort(self, indoor: float | None) -> None:
-        """Record the indoor sample and the Comfort Score minutes for this cycle (indoor only, no weather; #1337)."""
-        now_str = dt_util.now().isoformat()
-        if indoor is not None:
-            self._indoor_temp_history.append((now_str, indoor))
-
-            # Track comfort violations (elapsed minutes since last check, capped at 30).
-            # Issue #1107: judged against the target range in effect (sleep/away
-            # setbacks included), not the static awake comfort range.
-            if self._today_record:
-                now = dt_util.now()
-                # Issue #1407 (C22): in a bank, outside BOTH the hold and the schedule band; else the band in effect.
-                bands = self._comfort_score_bank_bands(now) or (self._comfort_score_band_now(),)
-                if self._last_violation_check is not None:
-                    elapsed_minutes = min(seconds_since(self._last_violation_check, now=now) / 60, 30.0)
-                else:
-                    elapsed_minutes = 30.0
-                self._last_violation_check = now
-                if all(
-                    (indoor < low or indoor > high) and not self._is_tolerated_comfort_deviation(indoor, low, high)
-                    for low, high in bands
-                ):
-                    self._today_record.comfort_violations_minutes += elapsed_minutes
-
     def _check_stuck_grace(self) -> None:
         """Force-clear an override whose grace ended with no timer left (Issue #321; no weather needed, #1337)."""
         # Bug 2 (Issue #321): Detect stuck grace — override active but timer callback
@@ -3889,7 +3863,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._check_stuck_grace()
         self._check_orphaned_grace()
         indoor = self._get_indoor_temp()
-        self._track_indoor_comfort(indoor)
+        self.comfort_score.track(indoor)
         outdoor = self._outage_outdoor_temp()
         if c is not None and outdoor is not None:
             if self._should_run_regular_cycle_window_cooling_check():
@@ -4363,7 +4337,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Outdoor temp history + automation-engine mirror now handled by
         # _apply_outdoor_temp() above (Issue #511 consolidation).
-        self._track_indoor_comfort(forecast.current_indoor_temp)
+        self.comfort_score.track(forecast.current_indoor_temp)
 
         await self._async_use_open_windows(forecast)
 
@@ -7495,7 +7469,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if self._hvac_session_mode is None:
             self._hvac_on_since = None
             self._thermostat_fan_only_on_since = None
-        self._last_violation_check = None
+        self.comfort_score.new_day()
         self._outdoor_temp_history.clear()
         self._indoor_temp_history.clear()
         self.weather.new_day()
@@ -9192,25 +9166,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if isinstance(zone, str) and zone:
                 ae.note_heating_state(zone.lower() == "heating", now or dt_util.now())
 
-    def _comfort_score_band_now(self) -> tuple[float, float]:
-        """The (low, high) range the Comfort Score judges indoor against right now (Issue #1107).
-
-        Occupant outcome: a planned sleep/away setback the person configured is not counted
-        as discomfort. Uses this cycle's resolved target band (``_target_band_lower_upper_now()``
-        -- the same band the chart draws, Issue #514), so a minute only counts as a
-        violation when indoor is outside the range Climate Advisor is actually holding.
-        Falls back to the static ``comfort_heat``/``comfort_cool`` while no band has been
-        resolved (``(None, None)``: before the first cycle's band, or a weather source with
-        no hourly forecast) -- i.e. exactly the pre-#1107 behaviour, never a guess.
-        """
-        lower, upper = self._target_band_lower_upper_now()
-        if lower is None or upper is None:
-            return (
-                float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT)),
-                float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL)),
-            )
-        return float(lower), float(upper)
-
     def _comfort_score_bank_bands(self, now: datetime | None = None) -> tuple[tuple[float, float], ...] | None:
         """The ranges the Comfort Score judges against while a time-of-use bank owns the thermostat (Issue #1407).
 
@@ -9224,7 +9179,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         reads 60-63), which counted a house above an Away pre-heat target as uncomfortable.
 
         Reads the CONTROL source ``tou.bank_in_force()`` (never the display resolver). None outside a bank (a
-        deferred bank included) or on any fault: the caller keeps ``_comfort_score_band_now()``. Score only.
+        deferred bank included) or on any fault: the caller keeps ``ComfortScoreLive._band_now()``. Score only.
         """
         try:
             res = self.tou.bank_in_force(now if now is not None else dt_util.now())
@@ -9238,38 +9193,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a score read must never break the update cycle
             _LOGGER.debug("Comfort Score bank bands unavailable; using the cached band", exc_info=True)
             return None
-
-    def _is_nat_vent_tolerated_deviation(self, indoor: float, comfort_heat: float, comfort_cool: float) -> bool:
-        """True if this comfort-band deviation is expected nat-vent cycling tolerance, not a violation.
-
-        WHF nat-vent cycling (see automation.py's nat_vent_temperature_check()) is designed to
-        let indoor oscillate slightly past the comfort_heat/comfort_cool band edges — the fan
-        cycles on/off around a midpoint using the same CONF_NAT_VENT_HYSTERESIS_F hysteresis band.
-        A momentary deviation within that hysteresis tolerance, while a nat-vent session is
-        actively running, is the system successfully exercising control (CLAUDE.md
-        "Goal-Oriented Comfort Model", Issue #74) — not a comfort failure. Only used to gate
-        false-positive detection (incident emission, violation-minute accumulation); it does not
-        change the underlying >0.5°F trigger threshold or any other decision logic.
-        """
-        if not (self.automation_engine and self.automation_engine._natural_vent_active):
-            return False
-        hysteresis = float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F))
-        return (comfort_heat - hysteresis) <= indoor <= (comfort_cool + hysteresis)
-
-    def _learned_swings(self) -> tuple[float | None, float | None]:
-        """The learned ``(swing_heat_f, swing_cool_f)`` in degF; ``None`` for a direction not learned yet (#1258)."""
-        learning = getattr(self, "learning", None)
-        if learning is None:
-            return None, None
-        try:
-            model = learning.get_thermal_model() or {}
-        except Exception:
-            return None, None
-
-        def _num(value: Any) -> float | None:
-            return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
-
-        return _num(model.get("swing_heat_f")), _num(model.get("swing_cool_f"))
 
     def _thermostat_hvac_mode(self) -> str | None:
         """The climate entity's current hvac mode (its state string), or None when unknown."""
@@ -9304,7 +9227,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         mode = self._thermostat_hvac_mode() if ae is not None and getattr(self, "hass", None) is not None else None
         if mode == "off" and ae is not None and ae._paused_by_door and ae._pre_pause_mode:
             mode = ae._pre_pause_mode
-        swing_heat, swing_cool = self._learned_swings()
+        swing_heat, swing_cool = self.swing.learned()
         ok = outdoor_direction_ok_for_thermostat(
             outdoor,
             indoor,
@@ -9322,116 +9245,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if ok and self._outdoor_air_blocked():
             return False  # Issue #1867: outdoor air the user marked not suitable never helps either
         return ok
-
-    def _is_within_thermostat_hysteresis(self, indoor: float, comfort_heat: float, comfort_cool: float) -> bool:
-        """True if indoor is out of band only by the thermostat's own learned swing (Issue #1258).
-
-        Occupant outcome: the thermostat is deliberately letting the room drift about its swing past the setpoint
-        before it starts the equipment - a configured state, not a comfort failure - so it must not raise an
-        incident or count violation minutes. Only while the thermostat mode matches the direction (owner rule).
-        The rule itself lives in ``swing.within_thermostat_hysteresis``.
-        """
-        swing_heat, swing_cool = self._learned_swings()
-        return within_thermostat_hysteresis(
-            indoor, comfort_heat, comfort_cool, swing_heat, swing_cool, self._thermostat_hvac_mode()
-        )
-
-    def _remote_loop_view(self) -> RemoteLoopComfortView | None:
-        """The engine's view of the remote-sensor outer loop for the comfort detectors (Issue #1678), or None."""
-        getter = getattr(getattr(self, "automation_engine", None), "remote_loop_comfort_view", None)
-        if not callable(getter):
-            return None
-        try:
-            view = getter()
-        except Exception:  # noqa: BLE001 - a comfort-gate read must never break the update cycle
-            return None
-        return view if isinstance(view, RemoteLoopComfortView) else None
-
-    def _is_loop_tolerated_deviation(self, indoor: float, comfort_heat: float, comfort_cool: float) -> bool:
-        """True if the remote-sensor outer loop is cycling or correcting this reading (Issue #1678).
-
-        Occupant outcome: the bedroom loop lets the room drift one measured swing past the sleep edge before it
-        raises the thermostat (its trigger reading is up to one sensor step further out), and the room then needs the
-        minutes the equipment runs. That is the loop holding the band, not failing to. ``remote_offset.
-        loop_tolerates_deviation`` is the rule (at the cap, gated, stale, Off, or a furnace that never starts: False).
-        """
-        return loop_tolerates_deviation(
-            indoor, comfort_heat, comfort_cool, self._thermostat_hvac_mode(), self._remote_loop_view()
-        )
-
-    def _thermostat_setpoint_f(self) -> float | None:
-        """The thermostat's single live setpoint (internal degF), or None when unreadable."""
-        ae = getattr(self, "automation_engine", None)
-        if ae is None:
-            return None
-        state = self.hass.states.get(ae.climate_entity)
-        if state is None:
-            return None
-        value = read_state_temp_f(state, "temperature", self.config.get("temp_unit", "fahrenheit"))
-        return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
-
-    def _is_wake_step_recovery(self, indoor: float, comfort_heat: float, comfort_cool: float) -> bool:
-        """True while the room is only recovering from the band's step at wake time (Issue #1678).
-
-        Occupant outcome: at wake the band steps from the sleep floor to the awake floor while the house is still at
-        the sleep floor; the thermostat, set to the new edge, closes that planned gap in minutes. For at most
-        ``WAKE_STEP_GRACE_S`` (rule: ``swing.within_band_step_recovery``; it does not need the equipment running at
-        the wake instant itself). The cool side mirrors.
-        """
-        getter = getattr(getattr(self, "automation_engine", None), "wake_band_step", None)
-        if not callable(getter):
-            return False
-        try:
-            step = getter()
-        except Exception:  # noqa: BLE001 - a comfort-gate read must never break the update cycle
-            return False
-        if not (isinstance(step, tuple) and len(step) == 3 and isinstance(step[0], ComfortBand)):
-            return False
-        before, _after, since = step
-        swing_heat, swing_cool = self._learned_swings()
-        return within_band_step_recovery(
-            indoor,
-            comfort_heat,
-            comfort_cool,
-            prev_floor_f=before.floor,
-            prev_ceiling_f=before.ceiling,
-            seconds_since_step=since,
-            max_s=WAKE_STEP_GRACE_S,
-            thermostat_mode=self._thermostat_hvac_mode(),
-            setpoint_f=self._thermostat_setpoint_f(),
-            swing_heat_f=swing_heat,
-            swing_cool_f=swing_cool,
-        )
-
-    def _is_expected_control_deviation(self, indoor: float, comfort_heat: float, comfort_cool: float) -> bool:
-        """The control tolerances of the comfort gate (everything but nat-vent): the thermostat's own swing
-        (Issue #1258), the remote-sensor loop's cycle and correction, and the wake-step recovery (Issue #1678)."""
-        return (
-            self._is_within_thermostat_hysteresis(indoor, comfort_heat, comfort_cool)
-            or self._is_loop_tolerated_deviation(indoor, comfort_heat, comfort_cool)
-            or self._is_wake_step_recovery(indoor, comfort_heat, comfort_cool)
-        )
-
-    def _is_tolerated_comfort_deviation(self, indoor: float, comfort_heat: float, comfort_cool: float) -> bool:
-        """True if this out-of-band reading is expected behaviour, not a comfort failure.
-
-        THE one gate for the incident scan, the ``comfort_violations_minutes`` accumulation and the stall alert:
-        nat-vent cycling tolerance (Issue #411) OR the thermostat's own swing (Issue #1258) OR the remote-sensor
-        loop's cycle/correction OR the wake-step recovery (Issue #1678) OR an edge the zone does not serve (#1544).
-        """
-        # Issue #1544: past an edge this zone does not serve (above the ceiling with no cooling, below the floor with
-        # no heating: missing equipment, an outdoor lockout or the season). That edge is advisory: the breach is outside
-        # what the equipment (or the lockout) allows, never a Climate Advisor failure -- no incident, no Comfort Score
-        # minutes, no stall alert.
-        # Judged on the DEFENDED view: a side the safety release is running now is judged like any other.
-        service = _zone_service_of(self)
-        if (indoor > comfort_cool and not service.defends("cool")) or (
-            indoor < comfort_heat and not service.defends("heat")
-        ):
-            return True
-        return self._is_nat_vent_tolerated_deviation(
-            indoor, comfort_heat, comfort_cool
-        ) or self._is_expected_control_deviation(indoor, comfort_heat, comfort_cool)
 
     @staticmethod
     def _pred_archive_key(dt: datetime) -> int:

@@ -36,6 +36,7 @@
     "comfort_family_fsm.py": 100.0,
     "comfort_period_runtime.py": 96.0,
     "comfort_periods.py": 97.0,
+    "comfort_score_live.py": 95.0,
     "comfort_stall_decision.py": 100.0,
     "comfort_stall_live.py": 95.0,
     "config_flow.py": 97.9,

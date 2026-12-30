@@ -130,7 +130,7 @@ graph TD
     N[11:59 PM - End of Day] --> O[Compute avg indoor temp]
     O --> P[Flush HVAC runtime]
     P --> Q[learning.record_day]
-    Q --> R[Reset: _today_record = None\nbriefing.new_day()\nclear temp history]
+    Q --> R[Reset: day_record.record = None\nbriefing.new_day()\nclear temp history]
 ```
 
 ---

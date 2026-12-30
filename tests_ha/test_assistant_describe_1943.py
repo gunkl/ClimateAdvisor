@@ -260,7 +260,7 @@ async def test_the_hours_that_ran_today_are_the_sensors_hours(make_house) -> Non
     runtime = coordinator.runtime_today
     assert runtime is not None
     for reported in (False, True):
-        coordinator._thermostat_has_reported_runs = lambda reported=reported: reported
+        coordinator.thermostat.reports_runs = lambda reported=reported: reported
         ran = llm._describe(house.hass, entry, {})["ran_today"]
         for key, name in ((KEY_HEATING, "heating_hours"), (KEY_COOLING, "cooling_hours")):
             hours = runtime.hours(key)
@@ -478,7 +478,7 @@ async def test_a_thermostat_that_never_reports_heating_is_named_where_learning_i
     house = await _with_llm(await _house(make_house))
     co = house.coordinator
     assert "cannot_learn" not in (await _describe(house))["learning"]
-    co._hvac_report_watch = {
+    co.thermostat._report_watch = {
         "entity": house.ca_entry.data["climate_entity"],
         "unreported_s": THERMOSTAT_NO_ACTION_NOTICE_S,
         "ever_reported": False,
@@ -487,5 +487,5 @@ async def test_a_thermostat_that_never_reports_heating_is_named_where_learning_i
     assert learning["learning_now"] is True and "not_learning_because" not in learning
     assert learning["cannot_learn"].startswith("how fast the home heats or cools, because the thermostat never reports")
     assert "loses heat can still be learned" in learning["cannot_learn"]
-    co._hvac_report_watch["ever_reported"] = True  # it reported a run after all
+    co.thermostat._report_watch["ever_reported"] = True  # it reported a run after all
     assert "cannot_learn" not in (await _describe(house))["learning"]

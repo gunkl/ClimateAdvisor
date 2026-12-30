@@ -118,7 +118,7 @@ class RuntimeToday:
         # A fan set to On runs while the thermostat reports idle, so the shared blower rule decides (Issue #968).
         fan_mode = str(state.attributes.get("fan_mode") or "")
         return (
-            is_thermostat_fan_physically_active(fan_mode, action, profile=coordinator._fan_profile())
+            is_thermostat_fan_physically_active(fan_mode, action, profile=coordinator.thermostat.fan_profile())
             or coordinator.fan.physically_running()
         )
 
@@ -144,7 +144,7 @@ class RuntimeToday:
         if key == KEY_FAN:
             since = self._fan_since
         else:
-            if not coordinator._thermostat_has_reported_runs():
+            if not coordinator.thermostat.reports_runs():
                 return None
             since = coordinator._hvac_on_since if coordinator._hvac_session_mode == _MODE[key] else None
         if since is not None:

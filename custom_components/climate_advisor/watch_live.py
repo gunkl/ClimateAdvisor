@@ -127,7 +127,7 @@ class WatchHost(ZoneHost):
 
     def fan_profile(self) -> Any:
         """What the fan modes of the thermostat in use do."""
-        return self._c._fan_profile()
+        return self._c.thermostat.fan_profile()
 
     def contacts_open(self) -> bool | None:
         """Whether a monitored door or window counts as open; None without sensors."""

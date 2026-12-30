@@ -43,6 +43,7 @@ class TestEstimateDailyCost:
 def _coord(config: dict) -> ClimateAdvisorCoordinator:
     coord = object.__new__(ClimateAdvisorCoordinator)
     coord.config = config
+    coord.thermostat.note_run_reported()  # without a report the cost is unknown (owner decision 2026-11-13)
     return coord
 
 

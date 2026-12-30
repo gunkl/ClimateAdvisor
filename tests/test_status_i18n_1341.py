@@ -576,8 +576,8 @@ class TestSmallSinks:
     def test_thermostat_notice_text_is_a_message(self) -> None:
         coord = object.__new__(ClimateAdvisorCoordinator)
         coord.config = {"climate_entity": "climate.t"}
-        coord._hvac_report_watch = {"entity": "climate.t", "ever_reported": False, "unreported_s": 10**9}
-        notice = coord.thermostat_action_notice()
+        coord.thermostat._report_watch = {"entity": "climate.t", "ever_reported": False, "unreported_s": 10**9}
+        notice = coord.thermostat.no_report_notice()
         assert notice["rate_in_use"] == "default"
         assert notice["text"].startswith("Your thermostat has not reported when it is heating or cooling")
         assert notice["text_msg"]["key"] == "status.thermostat_notice.text"

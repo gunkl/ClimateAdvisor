@@ -61,7 +61,7 @@ class _House:
         self.c._spawn = self.c.hass.async_create_task = lambda coro, **_k: self.tasks.append(coro)
         self.c._suppress_during_startup_coalescing = lambda *_a, **_k: False
         self.c._startup_coalesce_active = False
-        self.c._fan_profile = lambda: None
+        self.c.thermostat.fan_profile = lambda: None
         self.engine = self.c.automation_engine = MagicMock(
             _fan_active=False,
             _fan_override_active=False,

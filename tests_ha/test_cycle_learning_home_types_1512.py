@@ -253,15 +253,15 @@ async def test_a_thermostat_that_never_reports_runs(make_sim, mode) -> None:
     coord = house.coordinator
     assert coord._today_record.hvac_runtime_minutes == 0.0
     assert coord.cycles.store.cycles(mode) == []
-    assert coord.thermostat_action_notice() is None  # not before 3 days
+    assert coord.thermostat.no_report_notice() is None  # not before 3 days
     assert llm._no_report_problems(house.ca_entry) == []
-    watch = coord._hvac_report_watch
+    watch = coord.thermostat._report_watch
     assert watch["ever_reported"] is False and watch["unreported_s"] >= 7 * 3600
     # The 8 real hours above proved the watch accrues mode time. Stepping 66 more virtual hours took ~45 s locally
     # and overran the tier's 60 s per-test timeout on CI, so the watch is placed 30 min short of the 3-day threshold
     # and one more real hour crosses it: the notice still comes from elapsed mode time, not from the seed alone.
     watch["unreported_s"] = 3 * 86400 - 1800
-    assert coord.thermostat_action_notice() is None
+    assert coord.thermostat.no_report_notice() is None
     await house.advance(hours=1)  # past 3 days in the mode
     rows = [r for r in coord.decision_rates_summary() if r.get("source") == "notice"]
     assert rows and rows[0]["rate_in_use"] in ("default", "learned") and "has not reported" in rows[0]["text"]

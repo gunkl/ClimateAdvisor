@@ -557,13 +557,19 @@ def test_status_view_without_overcool_is_unchanged():
 def test_api_reads_the_notice_only_with_the_option_on():
     from custom_components.climate_advisor.api import _thermostat_never_reports
 
-    on = SimpleNamespace(config={CONF_HUMID_OVERCOOL_ENABLED: True}, thermostat_action_notice=lambda: {"text": "x"})
+    on = SimpleNamespace(
+        config={CONF_HUMID_OVERCOOL_ENABLED: True}, thermostat=SimpleNamespace(no_report_notice=lambda: {"text": "x"})
+    )
     assert _thermostat_never_reports(on) is True
-    off = SimpleNamespace(config={}, thermostat_action_notice=lambda: {"text": "x"})
+    off = SimpleNamespace(config={}, thermostat=SimpleNamespace(no_report_notice=lambda: {"text": "x"}))
     assert _thermostat_never_reports(off) is False
-    quiet = SimpleNamespace(config={CONF_HUMID_OVERCOOL_ENABLED: True}, thermostat_action_notice=lambda: None)
+    quiet = SimpleNamespace(
+        config={CONF_HUMID_OVERCOOL_ENABLED: True}, thermostat=SimpleNamespace(no_report_notice=lambda: None)
+    )
     assert _thermostat_never_reports(quiet) is False
-    boom = SimpleNamespace(config={CONF_HUMID_OVERCOOL_ENABLED: True}, thermostat_action_notice=lambda: 1 / 0)
+    boom = SimpleNamespace(
+        config={CONF_HUMID_OVERCOOL_ENABLED: True}, thermostat=SimpleNamespace(no_report_notice=lambda: 1 / 0)
+    )
     assert _thermostat_never_reports(boom) is False
 
 

@@ -385,7 +385,7 @@ def _thermostat_never_reports(coordinator: Any) -> bool:
     then cannot act and its Status line says so). Stub-safe."""
     if not humid_overcool_enabled(getattr(coordinator, "config", None)):
         return False  # only the overcool line reads it
-    getter = getattr(coordinator, "thermostat_action_notice", None)
+    getter = getattr(getattr(coordinator, "thermostat", None), "no_report_notice", None)
     if not callable(getter):
         return False
     try:

@@ -29,8 +29,6 @@ if TYPE_CHECKING:
 
 from homeassistant.const import EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
-from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import (
     async_call_later,
     async_track_point_in_time,
@@ -227,7 +225,6 @@ from .const import (
     THERMAL_SOLAR_DAYTIME_END_H,
     THERMAL_SOLAR_DAYTIME_START_H,
     THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT,
-    THERMOSTAT_NO_ACTION_NOTICE_S,
     THERMOSTAT_SOURCE_SECOND,
     THRESHOLD_HOT,
     THRESHOLD_MILD,
@@ -393,14 +390,7 @@ from .temperature import (
 from .temperature_settings import changes as temperature_setting_changes
 from .temperature_settings import setting_f as temperature_setting_f
 from .thermal_confidence import physics_eligibility
-from .thermostat_profile import (
-    FanProfile,
-    ThermostatIdentity,
-    ThermostatProfile,
-    ThermostatProfileStore,
-    evidence_kind,
-    live_fan_profile,
-)
+from .thermostat_profile_live import ThermostatProfileLive
 from .time_of_use_live import TimeOfUseLive
 from .time_utils import instant_after, seconds_since
 from .timeline_live import TimelineLive
@@ -644,6 +634,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         "emitter",
         "recalibration",
         "learning_pause",
+        "thermostat",
         "sensor_health",
         "history_fits",
         "observations",
@@ -673,6 +664,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     emitter = PartSlot(EmitterLive)  # Issues #1775 / #1956: radiators and underfloor heating
     recalibration = PartSlot(RecalibrationLive)  # Issue #1676: the thermostat reads falsely high after a shutdown
     learning_pause = PartSlot(LearningPauseLive)  # Issue #1545: may Climate Advisor learn now, and the switch for it
+    thermostat = PartSlot(ThermostatProfileLive)  # Issues #1566-#1569: what this thermostat was seen to do
     sensor_health = PartSlot(SensorHealthLive)  # Issues #805 / #1033: failures, source changes, missing entities
     history_fits = PartSlot(HistoryFitsLive)  # Issues #137 / #147 / #587: learning from the chart's history
     observations = PartSlot(ObservationsLive)  # Issues #114 / #121 / #587: learning from what happens now
@@ -718,9 +710,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """Fill ``record.estimated_cost`` from the optional energy settings (None when any input is missing)."""
         cfg = self.config
         # owner decision 2026-11-13: a thermostat that has never reported heating/cooling has no measured runtime, so
-        # its cost is unknown (None) from day one, never a 0.00 that reads as "nothing ran". (Only once the watch
-        # exists: a partially built test coordinator has none.)
-        if isinstance(getattr(self, "_hvac_report_watch", None), dict) and not self._thermostat_has_reported_runs():
+        # its cost is unknown (None) from day one, never a 0.00 that reads as "nothing ran".
+        if not self.thermostat.reports_runs():
             record.estimated_cost = None
             return
         record.estimated_cost = estimate_daily_cost(
@@ -869,7 +860,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         )
         # Issue #1556/#1566: and this zone's learned thermostat fan profile for every fan_mode read/write.
-        self.automation_engine._fan_profile_provider = self._fan_profile
+        self.automation_engine._fan_profile_provider = self.thermostat.fan_profile
         _LOGGER.debug(
             "Climate Advisor startup: temp_unit=%s, comfort_heat=%.1f, comfort_cool=%.1f",
             config.get("temp_unit", "fahrenheit"),
@@ -988,15 +979,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._thermostat_fan_only_on_since: datetime | None = None
         self._hvac_session_mode: str | None = None
         self._hvac_session_entity: str | None = None  # Issue #1546: the source whose run the session is
-        # Owner decision 2026-11-13: a run exists only when the thermostat reports heating/cooling. For the notice of a
-        # thermostat that never does: the climate entity watched, the heat/cool-mode seconds since its last
-        # heating/cooling report, and whether it ever reported one (persisted as ``hvac_action_report``).
-        self._hvac_report_watch: dict[str, Any] = {}
-        # Issues #1566-#1568: what this zone's thermostat(s) were observed to do, per device fingerprint (persisted as
-        # ``thermostat_profiles``); the timestamp of the last evidence sample; the last profile line logged.
-        self._thermostat_profiles = ThermostatProfileStore()
-        self._thermostat_profile_last_ts: float | None = None
-        self._thermostat_profile_logged: tuple[Any, ...] | None = None
         # epoch seconds of the last burner/compressor stop (heating/cooling -> anything else), for the blower overrun
         self._last_compressor_stop_ts: float | None = None
         self._last_outdoor_temp: float | None = None  # most recent outdoor reading for gate checks
@@ -1144,7 +1126,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if entity == self.config.get("climate_entity") and (
             is_hvac_compressor_active(new_action) or is_hvac_compressor_active(old_action)
         ):
-            self._note_hvac_action_reported()  # the main thermostat reports its runs wherever it is in the routing
+            self.thermostat.note_run_reported()  # the main thermostat reports its runs wherever it is in the routing
         if entity == self.config.get("climate_entity") and not self._startup_coalesce_active:
             # the main thermostat's own reading is the room temperature (climate fallback, or a companion source
             # resolved from it): its changes drive the reactive checks even while the other source leads
@@ -1932,11 +1914,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1694: the humid-overcool decision on the same tick as its latch (option on only).
             self._spawn(self._async_overcool_tick())
         try:  # owner decision 2026-11-13: watch for a thermostat that never reports heating/cooling
-            self._tick_hvac_action_watch()
+            self.thermostat.tick_report_watch()
         except Exception:  # noqa: BLE001 - a notice must never break thermal sampling
             _LOGGER.debug("hvac action watch failed", exc_info=True)
         try:  # Issues #1566-#1568: learn what this thermostat's fan modes do from its own reports
-            self._tick_thermostat_profile()
+            self.thermostat.tick_profile()
             self._thermostat_profile_tick_failed = False
         except Exception:  # noqa: BLE001 - learning must never break thermal sampling
             # WARNING once per failure streak, DEBUG while it continues (a persistent fault would flood every 5 min).
@@ -2144,20 +2126,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # The "does this thermostat report heating/cooling" watch, kept for the same climate entity
         # only; restored BEFORE yesterday's record is recovered so its cost knows whether the thermostat reports runs.
         with _restored_part("heating and cooling reports"):
-            _watch = state.get("hvac_action_report")
-            if isinstance(_watch, dict) and _watch.get("entity") == self.config.get("climate_entity"):
-                self._hvac_report_watch = {
-                    "entity": _watch.get("entity"),
-                    "unreported_s": float(_watch.get("unreported_s") or 0.0),
-                    "ever_reported": bool(_watch.get("ever_reported", False)),
-                }
+            self.thermostat.restore_reports(state.get("hvac_action_report"))
         # Issues #1566-#1568: what each thermostat's fan modes were observed to do, kept across restarts and releases
         # (never re-learned from scratch). Loaded into the same store the engine's provider reads.
         with _restored_part("thermostat profiles"):
-            if isinstance(state.get("thermostat_profiles"), dict):
-                if not isinstance(getattr(self, "_thermostat_profiles", None), ThermostatProfileStore):
-                    self._thermostat_profiles = ThermostatProfileStore()
-                self._thermostat_profiles.load(state["thermostat_profiles"])
+            self.thermostat.restore_profiles(state.get("thermostat_profiles"))
         with _restored_part("companion fan"):
             self._restore_companion_proven(state.get("companion_proven"))  # Issue #1775
         with _restored_part("room comfort"):
@@ -2530,14 +2503,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "occupancy_away_since": (self._occupancy_away_since.isoformat() if self._occupancy_away_since else None),
             "ai_stats": self.ai_client.get_persistent_stats() if self.ai_client else {},
             "pred_archive": {str(k): v for k, v in self._pred_archive.items()},
-            "hvac_action_report": {
-                k: v for k, v in (getattr(self, "_hvac_report_watch", None) or {}).items() if k != "last_ts"
-            },
-            "thermostat_profiles": (  # Issues #1566-#1568
-                self._thermostat_profiles.to_dict()
-                if isinstance(getattr(self, "_thermostat_profiles", None), ThermostatProfileStore)
-                else None
-            ),
+            "hvac_action_report": self.thermostat.reports_to_state(),
+            "thermostat_profiles": self.thermostat.profiles_to_state(),  # Issues #1566-#1568
             "companion_proven": self._companion_proven_to_dict(),  # Issue #1775
             # Issue #1587: today's comfort minutes per room. Additive; older versions ignore it.
             "room_comfort": self._room_comfort_to_state(),
@@ -6100,8 +6067,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 )
             )
             # owner decision 2026-11-13: a thermostat that never reports heating/cooling is told so (display only)
-            _notice_fn = getattr(self, "thermostat_action_notice", None)
-            no_report = _notice_fn(in_control, learning_engine) if callable(_notice_fn) else None
+            no_report = self.thermostat.no_report_notice(in_control, learning_engine)
             if no_report:
                 rows.append(
                     {"key": "thermostat_reports", "kind": "notice", "source": "notice", "value": None, **no_report}
@@ -7261,7 +7227,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _main = (getattr(self, "config", None) or {}).get("climate_entity")
         _other_source = isinstance(entity, str) and entity != _main and self.sources.router is not None
         if not _other_source and (is_hvac_compressor_active(old_action) or is_hvac_compressor_active(new_action)):
-            self._note_hvac_action_reported()
+            self.thermostat.note_run_reported()
         if is_hvac_compressor_active(old_action) and not is_hvac_compressor_active(new_action):
             self._last_compressor_stop_ts = dt_util.now().timestamp()
         if is_hvac_compressor_active(new_action) and not is_hvac_compressor_active(old_action):
@@ -7412,216 +7378,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         a run (owner decision 2026-11-13). False for any other action, in ``fan_only`` mode (the fan_only session, #912)
         and for an off / unavailable / unknown mode."""
         return str(action or "").lower() == "fan" and str(hvac_mode or "") in ("heat", "cool", "heat_cool", "auto")
-
-    def _thermostat_has_reported_runs(self) -> bool:
-        """This climate entity has reported heating/cooling (so a run can follow its fan lead-in, Issue #1535)."""
-        watch = getattr(self, "_hvac_report_watch", None) or {}
-        return bool(watch.get("ever_reported")) and watch.get("entity") == (getattr(self, "config", None) or {}).get(
-            "climate_entity"
-        )
-
-    def _note_hvac_action_reported(self) -> None:
-        """The thermostat reported heating/cooling: it is not a thermostat that never does."""
-        entity = (getattr(self, "config", None) or {}).get("climate_entity")
-        self._hvac_report_watch = {"entity": entity, "unreported_s": 0.0, "ever_reported": True}
-
-    def _tick_hvac_action_watch(self) -> None:
-        """5-minute tick: count the time a thermostat that has NEVER reported heating/cooling spends in a heating or
-        cooling mode. Once this climate entity has reported a run it is never counted again (verification 2026-11-13:
-        idle time of a reporting thermostat during a mild spell or a vacation raised a false notice)."""
-        entity = self.config.get("climate_entity")
-        state = self.hass.states.get(entity) if entity else None
-        now = dt_util.now().timestamp()
-        watch = dict(getattr(self, "_hvac_report_watch", None) or {})
-        if watch.get("entity") != entity:
-            watch = {"entity": entity, "unreported_s": 0.0, "ever_reported": False}
-        last = watch.get("last_ts")
-        watch["last_ts"] = now
-        if state is not None and is_hvac_compressor_active(state.attributes.get("hvac_action", "")):
-            watch.update(unreported_s=0.0, ever_reported=True)
-        elif watch.get("ever_reported"):
-            pass  # this thermostat reports its runs: idle time in a heating mode (a mild spell) is not "unreported"
-        elif state is not None and state.state in ("heat", "cool", "heat_cool", "auto") and isinstance(last, float):
-            watch["unreported_s"] = float(watch.get("unreported_s") or 0.0) + max(0.0, min(now - last, 900.0))
-        self._hvac_report_watch = watch
-
-    def _fan_profile(self) -> FanProfile:
-        """Issue #1556/#1566: what each of the live thermostat's fan modes does -- learned evidence over the name guess.
-
-        The one source every fan_mode read and write uses (the engine reaches it through ``_fan_profile_provider``).
-        """
-        entity = (getattr(self, "config", None) or {}).get("climate_entity")
-        if self.sources.router is not None:
-            entity = self._control_climate_entity()  # Issue #1546: fan writes go to the source in use
-        hass = getattr(self, "hass", None)
-        state = hass.states.get(entity) if hass is not None and entity else None
-        return live_fan_profile(getattr(self, "_thermostat_profiles", None), state)
-
-    def _thermostat_identity(self, entity: str) -> ThermostatIdentity:
-        """Issue #1568: the configured thermostat's fingerprint -- its device registry entry, else its entity id.
-
-        A replaced thermostat is a new device (a new profile); the same device keeps its profile across a restart,
-        an update and a renamed entity. Read-only registry lookups; any failure falls back to the entity id.
-        """
-        try:
-            entry = er.async_get(self.hass).async_get(entity)
-            device_id = entry.device_id if entry is not None else None
-            if isinstance(device_id, str) and device_id:
-                device = dr.async_get(self.hass).async_get(device_id)
-                manufacturer = getattr(device, "manufacturer", None) if device is not None else None
-                model = getattr(device, "model", None) if device is not None else None
-                return ThermostatIdentity(
-                    f"device:{device_id}",
-                    manufacturer if isinstance(manufacturer, str) else None,
-                    model if isinstance(model, str) else None,
-                )
-        except Exception:  # noqa: BLE001 - a registry hiccup must not stop learning; the entity id still identifies it
-            _LOGGER.debug("Thermostat identity: registry lookup failed for %s", entity, exc_info=True)
-        return ThermostatIdentity(f"entity:{entity}")
-
-    def _tick_thermostat_profile(self) -> None:
-        """5-minute tick (Issues #1566-#1568): learn what each fan mode does from the thermostat's own reports.
-
-        1. Select the configured thermostat's profile by fingerprint (a swapped device starts fresh and the old one
-           is archived; a device seen before is restored; a changed mode list keeps evidence for unchanged modes).
-        2. Add the minutes since the last tick to the current fan mode's evidence when ``hvac_action`` reads
-           ``fan`` or ``idle`` (heating/cooling carries no fan-mode evidence). Nothing is inferred from temperatures.
-        3. Log the profile once whenever a role, a sent value or a problem changes (INFO), and a WARNING while no
-           safe fan-off value exists.
-        """
-        entity: str | None = self.config.get("climate_entity")
-        router = self.sources.router
-        if router is not None:
-            entity = (
-                self._control_climate_entity()
-            )  # Issue #1546: the profile of the source in use (each device its own)
-        state = self.hass.states.get(entity) if entity else None
-        if not entity or state is None or state.state in ("unavailable", "unknown"):  # no entity -> no state
-            self._thermostat_profile_last_ts = None  # no reading: do not credit the gap to any mode
-            return
-        store = self._thermostat_profiles
-        now = dt_util.now()
-        attrs = state.attributes
-        fan_modes = attrs.get("fan_modes") if isinstance(attrs.get("fan_modes"), (list, tuple)) else None
-        identity = self._thermostat_identity(entity)
-        previous = store.active
-        change = store.select(identity, fan_modes, now.isoformat())
-        if change.kind == "new":
-            _LOGGER.info("Thermostat profile started: device=%s fan_modes=%s", identity.label, list(fan_modes or []))
-        elif (
-            change.kind in ("swapped", "restored")
-            and router is not None
-            and previous is not None
-            and previous.identity.label in {self._thermostat_identity(e).label for e in router.sources}
-        ):
-            # Issue #1546: the other heat source took over; each keeps its own profile (not a replaced thermostat)
-            _LOGGER.info("Thermostat profile: heat source in use is now device=%s", identity.label)
-        elif change.kind in ("swapped", "restored"):
-            _LOGGER.warning(
-                "Thermostat changed: device=%s (was %s) -- %s; fan_modes=%s",
-                identity.label,
-                previous.identity.label if previous else "unknown device",
-                "restored the profile learned for it earlier" if change.kind == "restored" else "learning it fresh",
-                list(fan_modes or []),
-            )
-        if change.added or change.removed:
-            _LOGGER.info(
-                "Thermostat fan modes changed: device=%s added=%s removed=%s -- evidence kept for unchanged modes",
-                identity.label,
-                list(change.added),
-                list(change.removed),
-            )
-        action = attrs.get("hvac_action")
-        if action not in (None, "") and store.note_reports_hvac_action():
-            _LOGGER.info("Thermostat reports hvac_action: device=%s -- fan modes can be learned", identity.label)
-        if str(action).strip().lower() == "fan" and store.note_reports_fan():
-            _LOGGER.info("Thermostat reports its blower (hvac_action=fan): device=%s", identity.label)
-        # Issue #1566 review H2: in fan_only/dry the system itself runs the blower, whatever the fan mode says.
-        kind = evidence_kind(action) if state.state not in ("fan_only", "dry") else None
-        last = self._thermostat_profile_last_ts
-        self._thermostat_profile_last_ts = now.timestamp()
-        if kind is not None and isinstance(last, float):
-            store.record(attrs.get("fan_mode"), fan=kind, minutes=max(0.0, min(now.timestamp() - last, 900.0)) / 60.0)
-        profile = self.thermostat_profile(identity)
-        signature = profile.signature()
-        if signature != self._thermostat_profile_logged:
-            self._thermostat_profile_logged = signature
-            _LOGGER.info("Thermostat profile: %s", profile.describe())
-            if profile.fan.modes and profile.fan.off_value is None:
-                _LOGGER.warning(
-                    "Fan control held back: no fan mode on this thermostat is known to leave the blower idle "
-                    "(device=%s fan_modes=%s) -- Climate Advisor will not send a fan-off command it cannot trust",
-                    identity.label,
-                    list(profile.fan.modes),
-                )
-
-    def thermostat_profile(self, identity: ThermostatIdentity | None = None) -> ThermostatProfile:
-        """Issue #1569: the configured thermostat in one object -- identity, learned fan roles, declared capabilities
-        (through the engine's single accessor) and whether it has reported heating/cooling."""
-        if identity is None:
-            active = self._thermostat_profiles.active
-            entity_identity = ThermostatIdentity(f"entity:{self.config.get('climate_entity')}")
-            identity = active.identity if active is not None else entity_identity
-        return ThermostatProfile(
-            identity=identity,
-            fan=self._fan_profile(),
-            capabilities=self.automation_engine._get_thermostat_capabilities(),
-            reports_runs=self._thermostat_has_reported_runs(),
-        )
-
-    def thermostat_profile_diagnostics(self) -> dict[str, Any]:
-        """Issue #1566: the live profile with its evidence, plus the archived thermostats, for diagnostics."""
-        out = self.thermostat_profile().as_dict()
-        out["archived_devices"] = [
-            {
-                "device": a.identity.label,
-                "fan_modes": list(a.fan_modes),
-                "last_seen": a.last_seen,
-            }
-            for a in self._thermostat_profiles.archived()
-        ]
-        return out
-
-    def thermostat_action_notice(
-        self, decisions: str | None = None, engine_learning: str | None = None
-    ) -> dict[str, Any] | None:
-        """Occupant notice for a thermostat that has never reported when it heats or cools, or None (owner 2026-11-13).
-
-        Shown once this climate entity, never having reported ``heating``/``cooling``, has spent
-        THERMOSTAT_NO_ACTION_NOTICE_S (3 days) in a heating/cooling mode; never for an entity that has reported a run.
-        Climate Advisor then measures no runtime and learns no heating/cooling rate from it; the notice names what the
-        decisions use instead: ``decisions`` (the primary engine in control when it is not v3), the defaults while
-        ``engine_learning`` (a primary engine that is not ready yet: the decisions use the blank default model), else
-        the rates learned before or the defaults."""
-        watch = getattr(self, "_hvac_report_watch", None) or {}
-        if watch.get("entity") != self.config.get("climate_entity") or watch.get("ever_reported"):
-            return None
-        if float(watch.get("unreported_s") or 0.0) < THERMOSTAT_NO_ACTION_NOTICE_S:
-            return None
-        cache = getattr(getattr(getattr(self, "learning", None), "_state", None), "thermal_model_cache", None)
-        cache = cache if isinstance(cache, dict) else {}
-        rate_prior = cache.get("rate_prior")
-        rp: dict[str, Any] = rate_prior if isinstance(rate_prior, dict) else {}
-        learned = any(
-            isinstance(rp.get(f"k_active_{m}"), dict) or (cache.get(f"observation_count_{m}") or 0) > 0
-            for m in ("heat", "cool")
-        )
-        if decisions:
-            in_use = str(decisions)
-            use = i18n.Msg("status.thermostat_notice.use_engine", engine=str(decisions))
-        elif engine_learning:
-            in_use = "default"
-            use = i18n.Msg("status.thermostat_notice.use_defaults_learning", engine=str(engine_learning))
-        elif learned:
-            in_use = "learned"
-            use = i18n.Msg("status.thermostat_notice.use_learned")
-        else:
-            in_use = "default"
-            use = i18n.Msg("status.thermostat_notice.use_defaults")
-        msg = i18n.Msg("status.thermostat_notice.text", use=use)
-        # English text: this row also feeds the AI context (D9); ``text_msg`` is what a surface renders in the
-        # viewer's language.
-        return {"rate_in_use": in_use, "ever_reported": False, "text": i18n.render_en(msg), "text_msg": msg.to_wire()}
 
     def _blower_overrun_recent(self) -> bool:
         """The burner/compressor stopped within ``BLOWER_OVERRUN_LINK_S``: a ``fan`` now is the run's overrun."""
@@ -8541,7 +8297,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if (
                 not _recent_hvac_session_ended_618
                 and self._fan_is_blower_only(new_action, new_state.state)
-                and self._thermostat_has_reported_runs()
+                and self.thermostat.reports_runs()
             ):
                 # Issue #1535 (mirror of #1534 on the lead-in side): on a thermostat that reports its burner /
                 # compressor, ``idle -> fan`` in a heat/cool mode may be the blower's lead-in before a run. Wait
@@ -8648,8 +8404,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         return (
             _b2_old_fan_mode is not None
             and _b2_new_fan_mode is not None
-            and is_thermostat_fan_physically_active(_b2_old_fan_mode, "", profile=self._fan_profile())
-            and not is_thermostat_fan_physically_active(_b2_new_fan_mode, "", profile=self._fan_profile())
+            and is_thermostat_fan_physically_active(_b2_old_fan_mode, "", profile=self.thermostat.fan_profile())
+            and not is_thermostat_fan_physically_active(_b2_new_fan_mode, "", profile=self.thermostat.fan_profile())
         )
 
     async def _async_judge_setpoint_change(

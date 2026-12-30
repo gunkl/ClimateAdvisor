@@ -192,6 +192,7 @@
     "thermal_confidence.py": 96.8,
     "thermal_lead_time.py": 98.7,
     "thermostat_profile.py": 98.8,
+    "thermostat_profile_live.py": 95.0,
     "thermostat_recal.py": 100.0,
     "time.py": 100.0,
     "time_of_use_live.py": 95.0,

@@ -75,7 +75,7 @@ class FanHost(ZoneHost):
 
     def fan_profile(self) -> FanProfile:
         """What each fan mode of the thermostat does."""
-        return self._c._fan_profile()
+        return self._c.thermostat.fan_profile()
 
     @property
     def last_compressor_start(self) -> float | None:

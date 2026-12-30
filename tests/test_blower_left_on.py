@@ -1,7 +1,8 @@
 """An old thermostat reading or a lost "auto" never leaves Climate Advisor's blower running.
 
-
-out the rooms, read the old "auto", took that for the person's own change and let go of the blower: it ran all night.
+Occupant story: a cloud thermostat (Ecobee) shows a fan change minutes late. Climate Advisor turned the blower on to
+even out the rooms, read the old "auto", took that for the person's own change and let go of the blower: it could run all
+night.
 """
 
 from __future__ import annotations

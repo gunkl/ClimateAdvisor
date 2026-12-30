@@ -22,6 +22,7 @@
     "bedtime_window_advice.py": 100.0,
     "binary_sensor.py": 100.0,
     "blower_balance_live.py": 98.5,
+    "blower_handoff.py": 99.5,
     "blower_learning.py": 96.5,
     "briefing.py": 97.5,
     "briefing_live.py": 95.0,

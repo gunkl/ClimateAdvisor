@@ -556,7 +556,7 @@ These event types have no clean production entry point and are silently skipped 
 
 | Event type | Reason |
 |---|---|
-| `fan_cycle_on` | Internal timer callback only; production triggers via `start_min_fan_runtime_cycles()` + scheduler timers |
+| `fan_cycle_on` | Internal timer callback only; production triggers via `fan_owner.start_min_runtime_cycles()` + scheduler timers |
 | `fan_cycle_off` | Same; `advance_to()` drives the timer that covers this |
 | `grace_start` | Production grace starts automatically from sensor events; no external `start_grace()` method |
 | `grace_end` | Same; grace expiry fires via scheduler timer driven by `advance_to()` |
@@ -610,7 +610,7 @@ Assertions are evaluated by reading three sources:
 |---|---|
 | `result.event_log` | Engine decisions: event types, payloads, timestamps |
 | `result.action_log` | Service calls: domain, service, data, timestamp |
-| `result.engine_state` | Final engine flag snapshot: `_natural_vent_active`, `_manual_override_active`, `_grace_active`, `_paused_by_door`, `_fan_active`, `_fan_override_active`, `_occupancy_mode`, `_override_confirm_pending`, `_economizer_active`, `_current_classification` |
+| `result.engine_state` | Final engine flag snapshot: `_natural_vent_active`, `_manual_override_active`, `_grace_active`, `_paused_by_door`, `fan_owner.active`, `fan_owner.override_active`, `_occupancy_mode`, `_override_confirm_pending`, `_economizer_active`, `_current_classification` |
 
 ### outcomes — Custom Assertion Types
 
@@ -622,7 +622,7 @@ Assertions are evaluated by reading three sources:
 | `nat_vent_still_active` | `engine_state["_natural_vent_active"] is True` | Windows still in control; HVAC not running |
 | `override_active` | `engine_state["_manual_override_active"] is True` | User's manual setting is still respected |
 | `override_cleared` | `engine_state["_manual_override_active"] is False` | CA has resumed automated control |
-| `nat_vent_fan_preserved` | `_natural_vent_active is True AND _fan_active is True` | Occupant still has airflow during nat-vent; regression would stop the fan |
+| `nat_vent_fan_preserved` | `_natural_vent_active is True AND fan_owner.active is True` | Occupant still has airflow during nat-vent; regression would stop the fan |
 | `dual_setback_applied` | `action_log` has a `climate.set_temperature` with both `target_temp_low` and `target_temp_high` | Both heat and cool setpoints applied; regression dropping one would run AC while away |
 | `ceiling_guard_fires_cool` / `ceiling_guard_would_fire` | `production_outcome_at(decisions, at) == "ceiling_guard_fired"` | Pre-cooling fired before forecast peak; occupant avoids overheating |
 | `ceiling_guard_dormant*` | `production_outcome_at(decisions, at) != "ceiling_guard_fired"` | Guard did not fire; no unnecessary pre-cooling |

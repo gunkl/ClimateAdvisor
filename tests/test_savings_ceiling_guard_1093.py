@@ -202,7 +202,7 @@ class TestWholeHouseFanHomeFollowsTheSealedState:
         # The classification FSM defers before the ceiling guard whenever a WHF session owns the
         # thermostat, so the AC cannot be started underneath a running fan.
         engine = _make_engine(savings=True, fan_mode=FAN_MODE_WHOLE_HOUSE, sensors=self._SENSORS)
-        engine._whf_owns_hvac = lambda: True
+        engine.fan_owner.owns_hvac = lambda: True
         decision, events = asyncio.run(_run(engine, _BREACH_77))
         assert decision is None
         engine._set_temperature.assert_not_awaited()
@@ -362,7 +362,7 @@ class TestGuardLoggingAndEventPayload:
         engine = _make_engine(savings=False, fan_mode=FAN_MODE_DISABLED)
         engine._natural_vent_active = True
         engine._last_outdoor_temp = 70.0
-        engine._deactivate_fan = AsyncMock(return_value=None)
+        engine.fan_owner.deactivate = AsyncMock(return_value=None)
         engine._get_indoor_temp_f = lambda: 76.0
         _decision, events = asyncio.run(_run(engine, _BREACH_75_ONLY))
         payload = [p for n, p in events if n == "nat_vent_ceiling_escalation"]

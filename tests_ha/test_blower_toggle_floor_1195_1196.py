@@ -66,7 +66,7 @@ async def test_windows_close_inside_the_floor_the_blower_still_stops(make_house)
     await house.advance(minutes=5)  # the floor ends; the deferred exit must now finish by itself
     assert house.thermostat.fan_mode != "on", "the blower ran on with every window shut"
     assert engine._natural_vent_active is False, "Status must not keep saying nat-vent behind shut windows"
-    assert engine._fan_active is False
+    assert engine.fan_owner.active is False
 
 
 async def test_positive_control_windows_closed_after_the_floor_stop_the_blower_at_once(make_house) -> None:
@@ -120,7 +120,7 @@ async def _restricted_house_then_blower_started_by_ca(make_house, *, churn: bool
 
 async def test_stale_marker_does_not_make_climate_advisor_undo_the_occupants_blower_off(make_house) -> None:
     house, engine = await _restricted_house_then_blower_started_by_ca(make_house, churn=True)
-    assert engine._fan_manual_origin_unclosed is False, "no blower ran, so no 'manual fan-on' can be unclosed"
+    assert engine.fan_owner.fan_manual_origin_unclosed is False, "no blower ran, so no 'manual fan-on' can be unclosed"
     await _occupant_turns_blower_off_and_it_stays_off(house, engine)
 
 

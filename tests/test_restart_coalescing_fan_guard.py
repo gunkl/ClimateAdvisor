@@ -122,13 +122,13 @@ def _make_fan_entity_coord(*, startup_coalesce_active: bool) -> object:
     coord.config = {"fan_state_feedback": True}
 
     ae = MagicMock()
-    ae._fan_command_pending = False
-    ae._fan_override_active = False
-    ae._fan_active = False
+    ae.fan_owner.command_pending = False
+    ae.fan_owner.override_active = False
+    ae.fan_owner.active = False
     ae._recent_fan_command_context_ids = []
-    ae.fan_command_context_matches = MagicMock(return_value=False)
-    ae.handle_fan_manual_override = MagicMock()
-    ae.on_fan_turned_off = MagicMock()
+    ae.fan_owner.fan_command_context_matches = MagicMock(return_value=False)
+    ae.fan_owner.handle_fan_manual_override = MagicMock()
+    ae.fan_owner.on_fan_turned_off = MagicMock()
     coord.automation_engine = ae
 
     coord.fan.is_recent_command = MagicMock(return_value=False)
@@ -155,7 +155,7 @@ class TestFanEntityChangedCoalescingGuard:
 
         asyncio.run(coord.fan.async_entity_changed(event))
 
-        coord.automation_engine.handle_fan_manual_override.assert_not_called()
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_override_detection_works_after_coalesce(self):
         """After the coalescing window closes, a real fan-on is still detected.
@@ -168,7 +168,7 @@ class TestFanEntityChangedCoalescingGuard:
 
         asyncio.run(coord.fan.async_entity_changed(event))
 
-        coord.automation_engine.handle_fan_manual_override.assert_called_once()
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_called_once()
 
 
 # ---------------------------------------------------------------------------
@@ -186,8 +186,8 @@ def _make_fan_remote_coord(*, startup_coalesce_active: bool) -> object:
     coord.config = {CONF_FAN_REMOTE_ENTITY: "event.quietcool_remote"}
 
     ae = MagicMock()
-    ae.handle_fan_manual_override = MagicMock()
-    ae._fan_command_time = None  # Issue #567: no recent CA command by default (echo guard)
+    ae.fan_owner.handle_fan_manual_override = MagicMock()
+    ae.fan_owner.command_time = None  # Issue #567: no recent CA command by default (echo guard)
     coord.automation_engine = ae
 
     coord._startup_coalesce_active = startup_coalesce_active
@@ -233,7 +233,7 @@ class TestFanRemoteChangedCoalescingGuard:
 
         asyncio.run(coord.fan_remote.async_remote_changed(event))
 
-        coord.automation_engine.handle_fan_manual_override.assert_not_called()
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_timer_event_works_after_coalesce(self):
         """After the coalescing window closes, a real remote press is still honored.
@@ -253,7 +253,7 @@ class TestFanRemoteChangedCoalescingGuard:
 
         asyncio.run(_run())
 
-        coord.automation_engine.handle_fan_manual_override.assert_called_once_with(
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_called_once_with(
             fan_before="?",
             fan_after="on",
             duration_override=7200.0,

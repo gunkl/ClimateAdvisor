@@ -876,13 +876,13 @@ class ClimateAdvisorStatusView(HomeAssistantView):
                 **_text_fields("contact_status", data.get(ATTR_CONTACT_STATUS, "no sensors"), _lang, code=True),
                 "contact_sensors": coordinator.status.contact_details(),
                 "manual_override_active": ae._manual_change_protected(),
-                "fan_override_active": ae._fan_override_active,
+                "fan_override_active": ae.fan_owner.override_active,
                 # Issue #1095: lets the dashboard offer "End Grace Period" for a grace that has no
                 # override flag behind it (e.g. fan_off), which "Cancel Override" never enabled for.
                 "grace_active": bool(ae._grace_active),
                 # Issue #1205: the occupant's fan-off pause keeps its own deadline and can outlive every grace,
                 # so the dashboard must be able to offer "End Fan-Off Pause" with no grace or override running.
-                "fan_off_hold_active": ae._fan_off_hold_active() is True,
+                "fan_off_hold_active": ae.fan_owner.off_hold_active() is True,
                 # Issue #486: QuietCool RF remote timer selection, null unless a timer set the
                 # active fan override's grace duration.
                 "fan_remote_timer_hours": data.get("fan_remote_timer_hours"),
@@ -1422,7 +1422,7 @@ class ClimateAdvisorCancelOverrideView(HomeAssistantView):
             # override behind it (e.g. fan_off) is ended by this same call, but "Override
             # cancelled" would misdescribe it.
             had_override = ae._occupant_override_active()
-            had_hold = ae._fan_off_hold_active()  # Issue #1205: a hold can run with no grace behind it
+            had_hold = ae.fan_owner.off_hold_active()  # Issue #1205: a hold can run with no grace behind it
             cancelled = decide_sync(coordinator, ae.cancel_override, reason="user_cancel_override")
             if not cancelled:
                 return self.json({"status": "ok", **_msg_fields(hass, i18n.Msg("errors.cancel_nothing"))})
@@ -1504,8 +1504,8 @@ class ClimateAdvisorCancelFanOverrideView(HomeAssistantView):
 
         with log_capture.zone_scope(coordinator.zone_label):
             ae = coordinator.automation_engine
-            had_fan_override = ae._fan_override_active
-            had_hold = ae._fan_off_hold_active()  # Issue #1205: the fan-off pause is a fan-side request too
+            had_fan_override = ae.fan_owner.override_active
+            had_hold = ae.fan_owner.off_hold_active()  # Issue #1205: the fan-off pause is a fan-side request too
             cancelled = decide_sync(coordinator, ae.cancel_override, reason="user_cancel_fan_override")
             if not cancelled:
                 return self.json({"status": "ok", **_msg_fields(hass, i18n.Msg("errors.fan_cancel_nothing"))})

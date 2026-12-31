@@ -5,7 +5,7 @@ exemption, sensor-still-open re-pause, Issue #483's adopt-matching-decision
 check, and the plain clear.
 
 **Explicit scope boundary.** Issue #530's RF-timer-boundary settle-window side
-effect (arming ``_timer_boundary_settle_until`` before any branch below is
+effect (arming ``fan_owner.timer_boundary_settle_until`` before any branch below is
 even evaluated) is NOT modeled — it is orthogonal to which outcome fires, a
 pure side effect keyed on ``source == "manual"`` and a separate flag, and stays
 shell-side, same discipline as nat-vent's soft-start-escalation exclusion.

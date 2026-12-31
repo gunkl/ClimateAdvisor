@@ -70,7 +70,7 @@ def _blower_press_grace(engine) -> None:
     _forecast_peak_ahead(engine)
     engine._grace_active = True
     engine._last_grace_trigger = "fan_manual_override"
-    engine._fan_override_is_hvac_fan = True
+    engine.fan_owner.override_is_hvac_fan = True
     engine._last_resume_source = "automation"
 
 

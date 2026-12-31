@@ -325,9 +325,9 @@ class WindowAdviceLive(ZonePart):
             else:
                 _nv_grace_known = False
         # Issue #1205: the occupant's fan-off hold keeps its own deadline and outlives the grace that
-        # carried it (a thermostat override can replace that grace), and _activate_fan() refuses every
+        # carried it (a thermostat override can replace that grace), and fan_owner.activate() refuses every
         # CA start until then, so the scan cannot start before the hold ends either.
-        _nv_hold_until = getattr(ae, "_fan_off_hold_until", None)
+        _nv_hold_until = getattr(ae.fan_owner, "off_hold_until", None)
         if isinstance(_nv_hold_until, datetime):
             try:
                 _nv_after = max(_nv_after, _nv_hold_until)
@@ -587,7 +587,9 @@ class WindowAdviceLive(ZonePart):
                 return False
             mode = self.host.thermostat_mode()
             if mode in (None, "off"):
-                mode = (ae._pre_pause_mode if ae._paused_by_door else None) or getattr(ae, "_pre_fan_hvac_mode", None)
+                mode = (ae._pre_pause_mode if ae._paused_by_door else None) or getattr(
+                    ae.fan_owner, "pre_fan_hvac_mode", None
+                )
             if mode in (None, "off"):
                 # N1: a blower (hvac_fan) session holds the thermostat Off with no recorded prior mode. Once the
                 # windows close the engine arms the day's comfort band, so its active edge says what will run.

@@ -43,7 +43,7 @@ def _fan_mode_calls(engine):
 
 def _reconcile(engine, *, fan_running: bool, outdoor: float = 80.0) -> None:
     asyncio.run(
-        engine.reconcile_fan_on_startup(
+        engine.fan_owner.reconcile(
             indoor=75.0, outdoor=outdoor, thermostat_fan_running=fan_running, any_sensor_open=True
         )
     )
@@ -54,9 +54,9 @@ class TestDeactivateFanIsTheHook:
 
     def test_executed_stop_ends_the_session(self):
         engine = _engine_in_cool_down(FAN_MODE_HVAC)
-        engine._fan_active = True
+        engine.fan_owner.active = True
 
-        result = asyncio.run(engine._deactivate_fan(reason="min_runtime_cycle_complete"))
+        result = asyncio.run(engine.fan_owner.deactivate(reason="min_runtime_cycle_complete"))
 
         assert result is FanCommandResult.EXECUTED
         assert [c[0][2]["fan_mode"] for c in _fan_mode_calls(engine)] == ["auto"]
@@ -64,9 +64,9 @@ class TestDeactivateFanIsTheHook:
 
     def test_already_off_ends_the_session(self):
         engine = _engine_in_cool_down(FAN_MODE_HVAC)
-        engine._fan_active = False
+        engine.fan_owner.active = False
 
-        result = asyncio.run(engine._deactivate_fan(reason="bedtime"))
+        result = asyncio.run(engine.fan_owner.deactivate(reason="bedtime"))
 
         assert result is FanCommandResult.ALREADY_IN_STATE
         assert engine._economizer_active is False
@@ -74,10 +74,10 @@ class TestDeactivateFanIsTheHook:
     def test_observe_only_stop_keeps_the_session(self):
         # DRY_RUN: nothing was sent, the fan keeps running, so its session stays recorded (#1304).
         engine = _engine_in_cool_down(FAN_MODE_HVAC)
-        engine._fan_active = True
+        engine.fan_owner.active = True
         engine.dry_run = True
 
-        result = asyncio.run(engine._deactivate_fan(reason="bedtime"))
+        result = asyncio.run(engine.fan_owner.deactivate(reason="bedtime"))
 
         assert result is FanCommandResult.DRY_RUN
         assert engine._economizer_active is True
@@ -85,7 +85,7 @@ class TestDeactivateFanIsTheHook:
     def test_economizer_own_stop_passes_through_its_own_teardown(self):
         # _deactivate_economizer() opts out of the hook and clears its own flags (with its comfort restore).
         engine = _engine_in_cool_down(FAN_MODE_HVAC)
-        engine._fan_active = True
+        engine.fan_owner.active = True
         engine._end_economizer_session_for_stopped_fan = MagicMock()
 
         asyncio.run(engine._deactivate_economizer(outdoor_temp=80.0))
@@ -97,28 +97,28 @@ class TestDeactivateFanIsTheHook:
         """Bedtime with window cooling running: the economizer's own teardown runs (fan stop, comfort restore, log),
         not just the hook's bookkeeping -- stopping the fan first used to end the session and skip it."""
         engine = _engine_in_cool_down(FAN_MODE_HVAC)
-        engine._fan_active = True
+        engine.fan_owner.active = True
         engine._deactivate_economizer = AsyncMock(wraps=engine._deactivate_economizer)
 
         asyncio.run(engine.handle_bedtime())
 
         engine._deactivate_economizer.assert_awaited_once()
         assert engine._economizer_active is False
-        assert engine._fan_active is False
+        assert engine.fan_owner.active is False
         assert [c[0][2]["fan_mode"] for c in _fan_mode_calls(engine)][:1] == ["auto"]
 
     def test_wakeup_runs_the_economizer_teardown(self):
         """Mirror of the bedtime fix: wake-up with window cooling running ends it through its own teardown (fan
         stop, comfort restore, "Economizer deactivated"), not only through the fan-stop hook's bookkeeping."""
         engine = _engine_in_cool_down(FAN_MODE_HVAC)
-        engine._fan_active = True
+        engine.fan_owner.active = True
         engine._deactivate_economizer = AsyncMock(wraps=engine._deactivate_economizer)
 
         asyncio.run(engine.handle_morning_wakeup())
 
         engine._deactivate_economizer.assert_awaited_once()
         assert engine._economizer_active is False
-        assert engine._fan_active is False
+        assert engine.fan_owner.active is False
         assert [c[0][2]["fan_mode"] for c in _fan_mode_calls(engine)][:1] == ["auto"]
 
     def test_wakeup_without_window_cooling_only_stops_the_fan(self):
@@ -126,13 +126,13 @@ class TestDeactivateFanIsTheHook:
         engine = _make_automation_engine({CONF_FAN_MODE: FAN_MODE_HVAC})
         engine._current_classification = _make_hot_classification()
         _thermostat(engine)
-        engine._fan_active = True
+        engine.fan_owner.active = True
         engine._deactivate_economizer = AsyncMock()
 
         asyncio.run(engine.handle_morning_wakeup())
 
         engine._deactivate_economizer.assert_not_awaited()
-        assert engine._fan_active is False
+        assert engine.fan_owner.active is False
 
 
 class TestMinRuntimeCycleOffLeavesATakenOverFan:
@@ -140,41 +140,41 @@ class TestMinRuntimeCycleOffLeavesATakenOverFan:
 
     def test_economizer_took_the_fan_cycle_off_leaves_it_running(self):
         engine = _engine_in_cool_down(FAN_MODE_HVAC)
-        engine._fan_active = True
-        engine._fan_min_runtime_active = True
+        engine.fan_owner.active = True
+        engine.fan_owner.min_runtime_active = True
 
-        asyncio.run(engine._fan_cycle_off())
+        asyncio.run(engine.fan_owner._cycle_off())
 
         assert _fan_mode_calls(engine) == []
-        assert engine._fan_active is True
-        assert engine._fan_min_runtime_active is False
+        assert engine.fan_owner.active is True
+        assert engine.fan_owner.min_runtime_active is False
         assert engine.economizer_lifecycle_state is EconomizerLifecycleState.COOL_DOWN
 
     def test_nat_vent_took_the_fan_cycle_off_leaves_it_running(self):
         engine = _make_automation_engine({CONF_FAN_MODE: FAN_MODE_HVAC})
         _thermostat(engine)
-        engine._fan_active = True
-        engine._fan_min_runtime_active = True
+        engine.fan_owner.active = True
+        engine.fan_owner.min_runtime_active = True
         engine._natural_vent_active = True
 
-        asyncio.run(engine._fan_cycle_off())
+        asyncio.run(engine.fan_owner._cycle_off())
 
         assert _fan_mode_calls(engine) == []
-        assert engine._fan_active is True
+        assert engine.fan_owner.active is True
         assert engine._natural_vent_active is True
 
     def test_nothing_took_it_cycle_off_stops_the_fan(self):
         """Control: the cycle's own run is stopped at its end, as before."""
         engine = _make_automation_engine({CONF_FAN_MODE: FAN_MODE_HVAC})
         _thermostat(engine)
-        engine._fan_active = True
-        engine._fan_min_runtime_active = True
+        engine.fan_owner.active = True
+        engine.fan_owner.min_runtime_active = True
 
-        asyncio.run(engine._fan_cycle_off())
+        asyncio.run(engine.fan_owner._cycle_off())
 
         assert [c[0][2]["fan_mode"] for c in _fan_mode_calls(engine)] == ["auto"]
-        assert engine._fan_active is False
-        assert engine._fan_min_runtime_active is False
+        assert engine.fan_owner.active is False
+        assert engine.fan_owner.min_runtime_active is False
 
 
 class TestReconcileStopEndsTheEconomizerSession:
@@ -194,11 +194,11 @@ class TestReconcileStopEndsTheEconomizerSession:
         # re-runs the reconcile when the floor lets the command land).
         engine = _engine_in_cool_down(FAN_MODE_HVAC)
         engine._exit_nat_vent = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
-        engine._arm_deferred_reconcile_retry = MagicMock()
+        engine.fan_owner._arm_deferred_reconcile_retry = MagicMock()
 
         _reconcile(engine, fan_running=True)
 
-        engine._arm_deferred_reconcile_retry.assert_called_once()
+        engine.fan_owner._arm_deferred_reconcile_retry.assert_called_once()
         assert engine._economizer_active is True
         assert engine._economizer_phase == "cool-down"
 
@@ -227,7 +227,7 @@ class TestEndedSessionRestartsTheFan:
         _reconcile(engine, fan_running=True)
         assert engine._economizer_active is False
 
-        engine._activate_fan = AsyncMock(return_value=FanCommandResult.EXECUTED)
+        engine.fan_owner.activate = AsyncMock(return_value=FanCommandResult.EXECUTED)
         result = asyncio.run(
             engine.check_window_cooling_opportunity(
                 outdoor_temp=70.0, indoor_temp=78.0, windows_physically_open=True, current_hour=20
@@ -235,13 +235,13 @@ class TestEndedSessionRestartsTheFan:
         )
 
         assert result is True
-        engine._activate_fan.assert_awaited_once()
+        engine.fan_owner.activate.assert_awaited_once()
         assert engine._economizer_phase == "cool-down"
 
     def test_stranded_session_never_restarts_the_blower(self):
         """Control (the #1705 symptom): a session left recorded with no fan is 'unchanged' and sends nothing."""
         engine = _engine_in_cool_down(FAN_MODE_HVAC)
-        engine._activate_fan = AsyncMock(return_value=FanCommandResult.EXECUTED)
+        engine.fan_owner.activate = AsyncMock(return_value=FanCommandResult.EXECUTED)
 
         asyncio.run(
             engine.check_window_cooling_opportunity(
@@ -249,7 +249,7 @@ class TestEndedSessionRestartsTheFan:
             )
         )
 
-        engine._activate_fan.assert_not_awaited()
+        engine.fan_owner.activate.assert_not_awaited()
 
 
 class TestOtherFanOffRecordsEndTheSession:
@@ -258,20 +258,20 @@ class TestOtherFanOffRecordsEndTheSession:
     def test_fan_flags_cleared_ends_the_session(self):
         # The occupant's fan-off and the drift correction both clear the fan through this helper.
         engine = _engine_in_cool_down(FAN_MODE_HVAC)
-        engine._fan_active = True
+        engine.fan_owner.active = True
         engine._start_grace_period = MagicMock()
 
-        engine._clear_fan_flags_and_start_grace(reason="test", trigger_label="fan_off")
+        engine.fan_owner._clear_fan_flags_and_start_grace(reason="test", trigger_label="fan_off")
 
-        assert engine._fan_active is False
+        assert engine.fan_owner.active is False
         assert engine._economizer_active is False
 
     def test_drift_correction_preserving_nat_vent_still_ends_the_economizer(self):
         engine = _engine_in_cool_down(FAN_MODE_WHOLE_HOUSE)
-        engine._fan_active = True
+        engine.fan_owner.active = True
         engine._start_grace_period = MagicMock()
 
-        engine._clear_fan_flags_and_start_grace(
+        engine.fan_owner._clear_fan_flags_and_start_grace(
             reason="drift", trigger_label="physical_drift_correction", preserve_nat_vent_session=True
         )
 
@@ -285,22 +285,22 @@ class TestOtherFanOffRecordsEndTheSession:
         from homeassistant.util import dt as dt_util  # noqa: PLC0415
 
         engine = _engine_in_cool_down(FAN_MODE_WHOLE_HOUSE)
-        engine._fan_active = True
-        engine._timer_boundary_settle_until = dt_util.now() + timedelta(seconds=60)
+        engine.fan_owner.active = True
+        engine.fan_owner.timer_boundary_settle_until = dt_util.now() + timedelta(seconds=60)
 
-        engine.on_fan_turned_off(fan_before="on", fan_after="off")
+        engine.fan_owner.on_fan_turned_off(fan_before="on", fan_after="off")
 
-        assert engine._timer_boundary_settle_until is None  # the settle branch ran (consumed one-shot)
-        assert engine._fan_active is False
+        assert engine.fan_owner.timer_boundary_settle_until is None  # the settle branch ran (consumed one-shot)
+        assert engine.fan_owner.active is False
         assert engine._economizer_active is False
 
     def test_ownership_self_heal_ends_the_session(self):
         engine = _engine_in_cool_down(FAN_MODE_HVAC)
-        engine._fan_active = True
+        engine.fan_owner.active = True
 
-        engine.clear_stale_fan_ownership()
+        engine.fan_owner.clear_stale_fan_ownership()
 
-        assert engine._fan_active is False
+        assert engine.fan_owner.active is False
         assert engine._economizer_active is False
 
     def test_economizer_session_active_view(self):
@@ -317,7 +317,7 @@ class TestHvacOffKeepsTheEconomizerBlower:
 
     def test_economizer_session_skips_the_fan_auto_assert(self):
         engine = _engine_in_cool_down(FAN_MODE_HVAC)
-        engine._fan_active = True
+        engine.fan_owner.active = True
         _thermostat(engine, "cool")
 
         asyncio.run(engine._set_hvac_mode("off", reason="door or window opened"))

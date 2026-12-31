@@ -101,9 +101,9 @@ async def test_leaving_home_ends_the_blower_overrides_grace_too(make_house, capl
     house, engine, events = await _house_with_confirmed_setpoint(make_house, caplog, "hvac_fan")
     await house.occupant_sets_fan_mode("on")
     await _steps(house, 60)
-    assert engine._fan_override_active and engine._last_grace_trigger == "fan_manual_override"
+    assert engine.fan_owner.override_active and engine._last_grace_trigger == "fan_manual_override"
     await _leave_and_check(house, engine, events, caplog, handler, reason)
-    assert engine._fan_override_active is False
+    assert engine.fan_owner.override_active is False
     await house.close()
 
 

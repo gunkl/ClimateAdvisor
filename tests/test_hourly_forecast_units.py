@@ -253,7 +253,7 @@ class TestNatVentForecastGuardUnits:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=73.0, nat_vent_delta=2.0, indoor_f=73.0)
         engine._last_outdoor_temp = 68.0
         engine._natural_vent_active = False
-        engine._fan_override_active = False
+        engine.fan_owner.override_active = False
         engine.inputs.hourly_forecast = coord.weather.hourly
         events: list[tuple] = []
         engine._emit_event_callback = lambda name, payload: events.append((name, payload))

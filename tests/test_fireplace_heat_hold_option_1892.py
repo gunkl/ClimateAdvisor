@@ -138,7 +138,7 @@ def test_option_off_mid_fire_heating_follows_the_comfort_range_and_the_rest_of_t
     # everything else of the fire stays
     cap = eng._zone_capability()
     assert not cap.cool.available and cap.cool.reason == zc.REASON_FIREPLACE
-    assert eng._fan_start_runtime_refusal() == "fireplace on"
+    assert eng.fan_owner.fan_start_runtime_refusal() == "fireplace on"
     assert f.fan_modes() == ["on"], "the blower circulation (#1882) is unchanged"
     assert "fireplace" in f.coord.learning_pause.exclusion()
     # no surface shows a hold

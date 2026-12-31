@@ -140,16 +140,16 @@ def _make_thermostat_coord_stub(
     ae = MagicMock()
     ae.is_paused_by_door = paused_by_door
     ae._hvac_command_pending = hvac_command_pending
-    ae._fan_command_pending = fan_command_pending
+    ae.fan_owner.command_pending = fan_command_pending
     ae._temp_command_pending = temp_command_pending
     ae._manual_override_active = False
-    ae._fan_override_active = False
-    ae._fan_active = False
+    ae.fan_owner.override_active = False
+    ae.fan_owner.active = False
     ae._natural_vent_active = False
     ae._override_confirm_pending = False
     ae.handle_manual_override_during_pause = AsyncMock()
     ae.handle_manual_override = MagicMock()
-    ae.handle_fan_manual_override = MagicMock()
+    ae.fan_owner.handle_fan_manual_override = MagicMock()
     coord.automation_engine = ae
 
     coord._current_classification = classification or _make_classification()

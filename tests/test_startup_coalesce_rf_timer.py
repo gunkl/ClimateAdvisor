@@ -55,7 +55,7 @@ class TestRestartResumeRfTimer:
 
         _coalesce(coordinator, scheduler)
 
-        assert ae._fan_override_active is True
+        assert ae.fan_owner.override_active is True
         assert ae._grace_active is True
         assert ae._grace_protects_override is True
         assert ae.override_grace_lifecycle_state == _PROTECTING
@@ -66,7 +66,7 @@ class TestRestartResumeRfTimer:
         _coalesce(coordinator, scheduler)
 
         ae = coordinator.automation_engine
-        assert ae._grace_active is False and ae._fan_override_active is False
+        assert ae._grace_active is False and ae.fan_owner.override_active is False
         assert ae.override_grace_lifecycle_state == _IDLE_NONE
 
     def test_control_timer_present_but_fan_already_off_invents_no_grace(self) -> None:
@@ -75,5 +75,5 @@ class TestRestartResumeRfTimer:
         _coalesce(coordinator, scheduler)
 
         ae = coordinator.automation_engine
-        assert ae._grace_active is False and ae._fan_override_active is False
+        assert ae._grace_active is False and ae.fan_owner.override_active is False
         assert ae.override_grace_lifecycle_state == _IDLE_NONE

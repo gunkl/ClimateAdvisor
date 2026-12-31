@@ -52,7 +52,7 @@ _DECISION_FUNCTIONS: dict[str, str] = {
 # genuine 3rd location this test must catch.
 _UNCAPPED_CALL_SITE_FILE = "fan_fsm.py"
 _MAX_CALL_SITES_IN_LEGACY_FILE = 1
-_LEGACY_FILE = "automation.py"
+_LEGACY_FILES = ("automation.py", "fan_owner.py")  # one call site between the two
 
 
 def _all_python_files() -> list[Path]:
@@ -112,7 +112,7 @@ class TestFanDecisionFunctionSingleCaller:
                 if n:
                     call_sites[path.name] = n
 
-            stray_files = set(call_sites) - {_UNCAPPED_CALL_SITE_FILE, _LEGACY_FILE}
+            stray_files = set(call_sites) - {_UNCAPPED_CALL_SITE_FILE, *_LEGACY_FILES}
             if stray_files:
                 violations.append(
                     f"{fn_name}() is called from unexpected file(s) {sorted(stray_files)} "
@@ -121,7 +121,7 @@ class TestFanDecisionFunctionSingleCaller:
                 )
                 continue
 
-            legacy_count = call_sites.get(_LEGACY_FILE, 0)
+            legacy_count = sum(call_sites.get(f, 0) for f in _LEGACY_FILES)
             if legacy_count > _MAX_CALL_SITES_IN_LEGACY_FILE:
                 violations.append(
                     f"{fn_name}() is called {legacy_count} times in automation.py (map: "

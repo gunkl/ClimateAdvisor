@@ -84,6 +84,7 @@ custom_components.climate_advisor.fan_fsm
 custom_components.climate_advisor.fan_lifecycle
 custom_components.climate_advisor.fan_live
 custom_components.climate_advisor.fan_mode_resolver
+custom_components.climate_advisor.fan_owner
 custom_components.climate_advisor.fan_remote_live
 custom_components.climate_advisor.fan_status
 custom_components.climate_advisor.fan_thermostat_decision

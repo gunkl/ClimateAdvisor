@@ -251,7 +251,7 @@ class TestFsmInputsUnaffectedByDispatcherMirrors:
 
         ae = _engine()
         ae.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
-        ae._pre_fan_hvac_mode = "cool"  # set directly, never emitted
+        ae.fan_owner.pre_fan_hvac_mode = "cool"  # set directly, never emitted
         assert ae._dispatched_whf_owns_hvac is False  # mirror never touched
         inputs = ae._build_door_window_fsm_inputs(now=datetime(2026, 8, 21, tzinfo=UTC))
         assert inputs.whf_owns_hvac is True
@@ -369,10 +369,10 @@ class TestWhfHvacSuppressionEvents:
 
         ae = _engine()
         ae.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
-        ae._pre_fan_hvac_mode = None
+        ae.fan_owner.pre_fan_hvac_mode = None
         ae._set_hvac_mode = _noop_set_hvac_mode  # real HVAC write not under test
 
-        run_coro(ae._suppress_hvac_for_whf(reason="test"))
+        run_coro(ae.fan_owner.suppress_hvac(reason="test"))
         events = _events_of(ae, LifecycleEventType.WHF_HVAC_SUPPRESSED)
         assert len(events) == 1
         assert ae._dispatched_whf_owns_hvac is True
@@ -380,12 +380,12 @@ class TestWhfHvacSuppressionEvents:
     def test_release_and_reclassify_emits_released(self) -> None:
         ae = _engine()
         ae.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
-        ae._pre_fan_hvac_mode = "cool"
+        ae.fan_owner.pre_fan_hvac_mode = "cool"
         ae._dispatched_whf_owns_hvac = True
         ae._natural_vent_active = False
-        ae._get_fan_physical_state_callback = None
+        ae.fan_owner.physical_state = None
         ae._reclassify_callback = None
-        ae._release_whf_and_reclassify(reason="test")
+        ae.fan_owner.release_hvac_and_reclassify(reason="test")
         events = _events_of(ae, LifecycleEventType.WHF_HVAC_RELEASED)
         assert len(events) == 1
         assert ae._dispatched_whf_owns_hvac is False
@@ -399,12 +399,12 @@ class TestWhfHvacSuppressionEvents:
 
         ae = _engine()
         ae.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
-        ae._fan_active = False
-        ae._pre_fan_hvac_mode = "cool"
+        ae.fan_owner.active = False
+        ae.fan_owner.pre_fan_hvac_mode = "cool"
         ae._dispatched_whf_owns_hvac = True
         ae._set_hvac_mode = _noop_set_hvac_mode
 
-        run_coro(ae._deactivate_fan(reason="test", restore_hvac=True, release_suppression=True))
+        run_coro(ae.fan_owner.deactivate(reason="test", restore_hvac=True, release_suppression=True))
         events = _events_of(ae, LifecycleEventType.WHF_HVAC_RELEASED)
         assert len(events) == 1
         assert ae._dispatched_whf_owns_hvac is False
@@ -412,9 +412,9 @@ class TestWhfHvacSuppressionEvents:
     def test_no_change_emits_nothing(self) -> None:
         ae = _engine()
         ae.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
-        ae._pre_fan_hvac_mode = None
+        ae.fan_owner.pre_fan_hvac_mode = None
         ae._natural_vent_active = False
-        ae._get_fan_physical_state_callback = None
+        ae.fan_owner.physical_state = None
         ae._reclassify_callback = None
-        ae._release_whf_and_reclassify(reason="test")  # already None — no-op
+        ae.fan_owner.release_hvac_and_reclassify(reason="test")  # already None — no-op
         assert ae._lifecycle_dispatcher.event_log == []

@@ -449,12 +449,12 @@ class TestDocumentedSideEffects:
         clock = _Clock()
         _stamp_ran(engine, "cool", 10.0)  # real coordinator writer, event grain
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
-            reason = engine._hvac_fan_restriction_block_reason()
+            reason = engine.fan_owner.hvac_fan_restriction_block_reason()
         assert reason is not None and "cooled within the last 2h" in reason
         engine2 = _make_engine(indoor=71.0, mode="off", hvac_fan_restrict_mode="heat")
         _stamp_ran(engine2, "cool", 180.0)
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
-            assert engine2._hvac_fan_restriction_block_reason() is None
+            assert engine2.fan_owner.hvac_fan_restriction_block_reason() is None
 
     def test_heat_override_on_a_cold_day_near_the_ceiling_is_no_longer_adopted(self):
         """Adoption compares to the SELECTOR family, not to the cold day's classification mode "heat".

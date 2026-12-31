@@ -97,7 +97,7 @@ async def _whf_fan_then_cool(make_house, caplog, grace_s: int):
     await house.advance(seconds=3)
     await house.occupant_presses_fan(True)
     await _steps(house, 60)
-    assert house.fan.is_on and engine._fan_override_active, "precondition: the occupant's fan override runs"
+    assert house.fan.is_on and engine.fan_owner.override_active, "precondition: the occupant's fan override runs"
     await _steps(house, 240)
     events = _record_events(house)
     await house.occupant_sets_thermostat(mode="cool")
@@ -112,7 +112,7 @@ async def test_whf_rule2_stop_ends_the_older_fan_override(make_house, caplog, gr
 
     assert house.fan.is_on is False, "rule 2: the occupant's newer Cool stops the older fan"
     assert house.thermostat.mode == "cool", "the occupant's Cool is kept"
-    assert engine._fan_override_active is False, "the fan is off: its override must end with the stop"
+    assert engine.fan_owner.override_active is False, "the fan is off: its override must end with the stop"
     assert "manual override" not in coordinator.fan.status()
     assert "manual override" not in coordinator.fan.whf_status()
     cleared = [d for t, d in events if t == "fan_override_cleared"]
@@ -124,7 +124,7 @@ async def test_whf_rule2_stop_ends_the_older_fan_override(make_house, caplog, gr
     if grace_s:
         assert engine._grace_active and engine._last_grace_trigger == "override_confirmed"
     await _steps(house, max(grace_s, 600), step=30)
-    assert engine._fan_override_active is False
+    assert engine.fan_owner.override_active is False
     assert not [t for t, _ in events if t == "stuck_grace_recovered"], "the kept grace must never be orphaned"
     assert "Stuck grace detected" not in caplog.text
     assert _p4_hits(house) == [], "the rule-2 stop is a listed ending (whf_safety_stop), not a P4 miss"
@@ -152,7 +152,7 @@ async def test_hvac_fan_blower_press_keeps_the_setpoint_protected_until_the_blow
     assert engine._manual_override_active and engine._grace_active, "precondition: the setpoint change is confirmed"
     await house.occupant_sets_fan_mode("on")
     await _steps(house, 60)
-    assert engine._fan_override_active and engine._last_grace_trigger == "fan_manual_override"
+    assert engine.fan_owner.override_active and engine._last_grace_trigger == "fan_manual_override"
     assert engine._manual_override_active, "production keeps the setpoint protected past the blower press"
     cancelled = [d for t, d in events if t == "grace_cancelled" and d.get("reason") == "superseded"]
     assert cancelled and cancelled[-1].get("continues") is True, cancelled
@@ -183,10 +183,10 @@ async def test_hvac_fan_cool_press_next_to_the_blower_is_not_a_rule2_conflict(ma
     events = _record_events(house)
     await house.occupant_sets_fan_mode("on")
     await _steps(house, 60)
-    assert engine._fan_override_active, "precondition: blower override"
+    assert engine.fan_owner.override_active, "precondition: blower override"
     await house.occupant_sets_thermostat(mode="cool")
     await _steps(house, 30)
-    assert engine._fan_override_active, "the person's blower is not stopped by their own Cool"
+    assert engine.fan_owner.override_active, "the person's blower is not stopped by their own Cool"
     assert not [t for t, _ in events if t in ("nat_vent_manual_override_exit", "fan_override_cleared")]
     await house.close()
 
@@ -246,10 +246,10 @@ async def test_whf_rule2_stop_then_the_cool_self_resolves_leaves_no_orphaned_gra
     await _steps(house, 10)
     await house.occupant_presses_fan(True)
     await _steps(house, 40)
-    assert house.fan.is_on and engine._fan_override_active and engine._grace_active, "precondition: fan override"
+    assert house.fan.is_on and engine.fan_owner.override_active and engine._grace_active, "precondition: fan override"
     await house.occupant_sets_thermostat(mode="cool")
     await _steps(house, 30)
-    assert house.fan.is_on is False and engine._fan_override_active is False
+    assert house.fan.is_on is False and engine.fan_owner.override_active is False
     assert engine._grace_active and engine._override_confirm_pending, "the kept grace covers the pending Cool"
     await _steps(house, _CONFIRM_S + 30)
     await house.coordinator.async_request_refresh()
@@ -288,7 +288,7 @@ async def _whf_override_rearmed_after_restart(make_house, caplog):
     events = _record_events(house)
     await _steps(house, 310)  # the 300 s start-up window ends with the reconcile
     engine = house.coordinator.automation_engine
-    assert house.fan.is_on and engine._fan_override_active and engine._grace_active, "precondition: re-armed"
+    assert house.fan.is_on and engine.fan_owner.override_active and engine._grace_active, "precondition: re-armed"
     assert engine._last_grace_trigger == "fan_manual_override"
     return house, engine, events
 
@@ -299,7 +299,7 @@ async def _occupant_heat_or_cool_then_check(house, engine, events, caplog, mode:
         await house.advance(seconds=1)
     assert house.fan.is_on is False, "rule 2: the occupant's newer heat/cool stops the older fan"
     assert house.thermostat.mode == mode, "the occupant's change is kept"
-    assert engine._fan_override_active is False, "the fan is off: its override must end with the stop"
+    assert engine.fan_owner.override_active is False, "the fan is off: its override must end with the stop"
     assert "manual override" not in house.coordinator.fan.status()
     assert "manual override" not in house.coordinator.fan.whf_status()
     assert [d.get("reason") for t, d in events if t == "fan_override_cleared"] == ["whf_safety_stop"]
@@ -316,7 +316,7 @@ async def test_whf_rule2_stop_after_a_restart_rearm_ends_the_fan_override(make_h
     await _occupant_heat_or_cool_then_check(house, engine, events, caplog, mode)
     assert engine._grace_active, "the pending heat/cool keeps the grace"
     await _steps(house, 1200, step=30)
-    assert engine._fan_override_active is False and house.fan.is_on is False
+    assert engine.fan_owner.override_active is False and house.fan.is_on is False
     assert "Stuck grace detected" not in caplog.text
     assert not [t for t, _ in events if t == "stuck_grace_recovered"]
     await house.close()
@@ -344,7 +344,7 @@ async def test_whf_rule2_safety_stop_with_override_detection_suppressed_ends_the
     assert [d.get("reason") for t, d in events if t == "grace_cancelled"] == ["whf_safety_stop"]
     house.coordinator._startup_coalesce_active = False
     await _steps(house, 1200, step=30)
-    assert engine._fan_override_active is False and house.fan.is_on is False
+    assert engine.fan_owner.override_active is False and house.fan.is_on is False
     assert "Stuck grace detected" not in caplog.text
     assert not [t for t, _ in events if t == "stuck_grace_recovered"]
     await house.close()

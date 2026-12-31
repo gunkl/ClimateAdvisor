@@ -384,7 +384,7 @@ class TestSite4ReconcileFanOnStartup:
         self, engine: AutomationEngine, *, indoor: float, outdoor: float, any_sensor_open: bool = True
     ) -> None:
         asyncio.run(
-            engine.reconcile_fan_on_startup(
+            engine.fan_owner.reconcile(
                 indoor=indoor,
                 outdoor=outdoor,
                 thermostat_fan_running=True,

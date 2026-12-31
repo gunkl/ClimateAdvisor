@@ -66,19 +66,19 @@ def _make_fake_state(state_str: str, attributes: dict | None = None) -> MagicMoc
 def _make_mock_engine() -> MagicMock:
     """MagicMock engine with all boolean flags explicitly False (unset MagicMock attrs are truthy)."""
     ae = MagicMock()
-    ae._fan_active = False
-    ae._fan_override_active = False
+    ae.fan_owner.active = False
+    ae.fan_owner.override_active = False
     ae._natural_vent_active = False
     ae._grace_active = False
-    ae._fan_command_pending = False
+    ae.fan_owner.command_pending = False
     ae._hvac_command_pending = False
     ae._manual_override_active = False
-    ae._fan_command_time = None
+    ae.fan_owner.command_time = None
     ae._recent_fan_command_context_ids = []  # Issue #482/#561: event.context provenance
-    ae.fan_command_context_matches = MagicMock(return_value=False)
-    ae.on_fan_turned_off = MagicMock()
-    ae.handle_fan_manual_override = MagicMock()
-    ae.reconcile_fan_on_startup = AsyncMock()
+    ae.fan_owner.fan_command_context_matches = MagicMock(return_value=False)
+    ae.fan_owner.on_fan_turned_off = MagicMock()
+    ae.fan_owner.handle_fan_manual_override = MagicMock()
+    ae.fan_owner.reconcile = AsyncMock()
     return ae
 
 
@@ -178,12 +178,12 @@ class TestFanEntityChangedCommandOnly:
         """Entity state changes are command echoes when feedback=False; no override dispatch."""
         coord = _make_coord_stub()
         ae = coord.automation_engine
-        ae._fan_active = False
+        ae.fan_owner.active = False
 
         self._run_changed(coord, "off", "on")
 
-        ae.handle_fan_manual_override.assert_not_called()
-        ae.on_fan_turned_off.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.on_fan_turned_off.assert_not_called()
 
     def test_fan_entity_changed_dispatches_when_feedback_enabled(self):
         """fan_state_feedback=True: off→on with CA fan off → handle_fan_manual_override called."""
@@ -195,14 +195,14 @@ class TestFanEntityChangedCommandOnly:
         }
         coord = _make_coord_stub(config)
         ae = coord.automation_engine
-        ae._fan_active = False
-        ae._fan_override_active = False
-        ae._fan_command_pending = False
+        ae.fan_owner.active = False
+        ae.fan_owner.override_active = False
+        ae.fan_owner.command_pending = False
         coord.fan.is_recent_command = MagicMock(return_value=False)
 
         self._run_changed(coord, "off", "on")
 
-        ae.handle_fan_manual_override.assert_called_once()
+        ae.fan_owner.handle_fan_manual_override.assert_called_once()
 
 
 # ---------------------------------------------------------------------------
@@ -222,14 +222,14 @@ class TestCommandOnlyReconcile:
         """desired=on, last_commanded=None, no grace → turn_on issued and fan._last_commanded=True."""
         coord = _make_coord_stub()
         ae = coord.automation_engine
-        ae._fan_active = True
+        ae.fan_owner.active = True
         ae._grace_active = False
-        ae._fan_override_active = False
+        ae.fan_owner.override_active = False
         coord.fan._last_commanded = None
 
-        desired_on = bool(ae._fan_active)
+        desired_on = bool(ae.fan_owner.active)
         grace_on = bool(ae._grace_active)
-        override_on = bool(ae._fan_override_active)
+        override_on = bool(ae.fan_owner.override_active)
         last_cmd = coord.fan._last_commanded
 
         async def _run():
@@ -249,14 +249,14 @@ class TestCommandOnlyReconcile:
         """desired=on, last_commanded=True → idempotent: no new command issued."""
         coord = _make_coord_stub()
         ae = coord.automation_engine
-        ae._fan_active = True
+        ae.fan_owner.active = True
         ae._grace_active = False
-        ae._fan_override_active = False
+        ae.fan_owner.override_active = False
         coord.fan._last_commanded = True
 
-        desired_on = bool(ae._fan_active)
+        desired_on = bool(ae.fan_owner.active)
         grace_on = bool(ae._grace_active)
-        override_on = bool(ae._fan_override_active)
+        override_on = bool(ae.fan_owner.override_active)
         last_cmd = coord.fan._last_commanded
 
         async def _run():
@@ -273,14 +273,14 @@ class TestCommandOnlyReconcile:
         """desired=off, last_commanded=None, no grace → turn_off issued and fan._last_commanded=False."""
         coord = _make_coord_stub()
         ae = coord.automation_engine
-        ae._fan_active = False
+        ae.fan_owner.active = False
         ae._grace_active = False
-        ae._fan_override_active = False
+        ae.fan_owner.override_active = False
         coord.fan._last_commanded = None
 
-        desired_on = bool(ae._fan_active)
+        desired_on = bool(ae.fan_owner.active)
         grace_on = bool(ae._grace_active)
-        override_on = bool(ae._fan_override_active)
+        override_on = bool(ae.fan_owner.override_active)
         last_cmd = coord.fan._last_commanded
 
         async def _run():
@@ -300,14 +300,14 @@ class TestCommandOnlyReconcile:
         """Grace active → command-only reconcile must not issue any command."""
         coord = _make_coord_stub()
         ae = coord.automation_engine
-        ae._fan_active = True
+        ae.fan_owner.active = True
         ae._grace_active = True
-        ae._fan_override_active = False
+        ae.fan_owner.override_active = False
         coord.fan._last_commanded = None
 
-        desired_on = bool(ae._fan_active)
+        desired_on = bool(ae.fan_owner.active)
         grace_on = bool(ae._grace_active)
-        override_on = bool(ae._fan_override_active)
+        override_on = bool(ae.fan_owner.override_active)
         last_cmd = coord.fan._last_commanded
 
         async def _run():
@@ -330,9 +330,9 @@ class TestCommandOnlyReconcile:
         }
         coord = _make_coord_stub(config)
         ae = coord.automation_engine
-        ae._fan_active = True
+        ae.fan_owner.active = True
         ae._grace_active = False
-        ae._fan_override_active = False
+        ae.fan_owner.override_active = False
         coord.fan._last_commanded = None
 
         # The reconcile block only executes when fan.state_feedback() is False
@@ -406,9 +406,9 @@ class TestCommandOnlyReconcileDryRun:
         coord = _make_coord_stub()
         coord._automation_enabled = False
         ae = coord.automation_engine
-        ae._fan_active = True
+        ae.fan_owner.active = True
         ae._grace_active = False
-        ae._fan_override_active = False
+        ae.fan_owner.override_active = False
         coord.fan._last_commanded = None
 
         async def _run():
@@ -449,7 +449,7 @@ class TestPostGraceCommandOnly:
         method = coord.fan._async_reconcile_after_grace
         asyncio.run(method())
 
-        ae.reconcile_fan_on_startup.assert_not_awaited()
+        ae.fan_owner.reconcile.assert_not_awaited()
 
 
 # ---------------------------------------------------------------------------

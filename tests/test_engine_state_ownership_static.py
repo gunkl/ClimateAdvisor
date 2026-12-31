@@ -22,13 +22,26 @@ other mutating methods) / ``setattr(X, ...)`` / ``delattr(X, ...)``.
 from __future__ import annotations
 
 import ast
+import functools
 from pathlib import Path
+
+from tests.helpers.part_files import engine_files
 
 REPO = Path(__file__).resolve().parent.parent
 _ENGINE_MODULE = REPO / "custom_components" / "climate_advisor" / "automation.py"
 _BASE_NAMES = {"engine", "automation_engine", "_engine", "eng", "ae"}
 _ENGINE_ATTRS = {"automation_engine", "engine", "_engine"}
 _ENGINE_HOST = "EngineHost"  # engine_part.py: the base of what a part of the engine asks of it
+# The engine's parts, the name each has on the engine -> its class (``x = PartSlot(X)``): a part owns its state as the
+# engine does, so the rules below hold for ``engine.<part>`` too.
+_PART_SLOTS = {
+    node.targets[0].id: ast.unparse(node.value.args[0])
+    for node in ast.walk(ast.parse(_ENGINE_MODULE.read_text(encoding="utf-8")))
+    if isinstance(node, ast.Assign)
+    and isinstance(node.targets[0], ast.Name)
+    and isinstance(node.value, ast.Call)
+    and getattr(node.value.func, "id", None) == "PartSlot"
+}
 _MUTATORS = {
     "append",
     "extend",
@@ -145,7 +158,8 @@ def scan_source(source: str) -> list[tuple[int, str, str]]:
 
     def is_engine(node: ast.AST) -> bool:
         return (isinstance(node, ast.Name) and node.id in aliases) or (
-            isinstance(node, ast.Attribute) and node.attr in _ENGINE_ATTRS
+            isinstance(node, ast.Attribute)
+            and (node.attr in _ENGINE_ATTRS or (node.attr in _PART_SLOTS and is_engine(node.value)))
         )
 
     def engine_private(node: ast.AST) -> ast.Attribute | None:
@@ -246,8 +260,9 @@ _engine._p = 3
 other = self._engine
 other._q.append(1)
 setattr(self._engine, "_r", 1)
+engine.fan_owner._t = 1
 x = engine._m            # a read: allowed
-engine.note_equipment_ran("heat", now)   # public method: allowed
+engine.fan_owner.note_blower_command()   # public method: allowed
 engine.public = 1        # not private: allowed
 self._own = 1            # not the engine: allowed
 self._engine = engine    # a host keeping its engine: allowed
@@ -273,31 +288,71 @@ self._engine.do(1)       # a method: allowed
         "_p",
         "_q",
         "_r",
+        "_t",
     ]
 
 
 # --------------------------------------------------------------------------- the facts are passed in (owner decision)
-def _decision_methods() -> set[str]:
-    """Every AutomationEngine method that reaches ``_facts`` (reads a coordinator-owned fact) on some path."""
-    tree = ast.parse(_ENGINE_MODULE.read_text(encoding="utf-8"))
-    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "AutomationEngine")
-    calls: dict[str, set[str]] = {}
-    for fn in cls.body:
-        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            calls[fn.name] = {
-                n.attr
-                for n in ast.walk(fn)
-                if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "self"
-            }
-    reach = {"_facts"}
+def _dotted(node: ast.AST) -> str:
+    """``self.host`` for that expression; "" for anything but names joined by dots."""
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        base = _dotted(node.value)
+        return base and f"{base}.{node.attr}"
+    return ""
+
+
+@functools.cache
+def _reaching() -> set[tuple[str, str]]:
+    """(class, method) of the engine, its parts and their hosts that reaches ``_facts`` (reads a coordinator-owned fact)
+    on some path.
+
+    A use is followed to its owner: ``self.x``, ``self.<part>.x`` (the engine asks a part), ``self.host.x`` (a part asks
+    its host) and ``self._engine.x`` (a host asks the engine)."""
+    uses: dict[tuple[str, str], set[tuple[str, str]]] = {}
+    for name in engine_files():
+        tree = ast.parse((_ENGINE_MODULE.parent / name).read_text(encoding="utf-8"))
+        classes = [n for n in tree.body if isinstance(n, ast.ClassDef)]
+        host = next((c.name for c in classes if any(ast.unparse(b) == _ENGINE_HOST for b in c.bases)), "")
+        for cls in classes:
+            owners = {"self": cls.name, "self.host": host, "self._engine": "AutomationEngine"}
+            if cls.name == "AutomationEngine":
+                owners |= {f"self.{slot}": part for slot, part in _PART_SLOTS.items()}
+            for fn in cls.body:
+                if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    uses.setdefault((cls.name, fn.name), set()).update(
+                        (owners[owner], n.attr)
+                        for n in ast.walk(fn)
+                        if isinstance(n, ast.Attribute) and (owner := _dotted(n.value)) in owners
+                    )
+    reach = {("AutomationEngine", "_facts")}
     changed = True
     while changed:
         changed = False
-        for name, used in calls.items():
-            if name not in reach and used & reach:
-                reach.add(name)
+        for method, used in uses.items():
+            if method not in reach and used & reach:
+                reach.add(method)
                 changed = True
-    return reach - {"_facts", "decision_facts"}
+    return reach
+
+
+def _decision_methods() -> set[str]:
+    """Every method of the engine or of a part of it that reaches ``_facts``."""
+    called = {"AutomationEngine", *_PART_SLOTS.values()}  # a host is only called by its own part
+    return {name for owner, name in _reaching() if owner in called} - {"_facts", "decision_facts"}
+
+
+def test_a_part_with_a_decision_takes_the_facts_passed_in():
+    """``engine_inputs.decide`` hands the facts to the object the method belongs to: a part without ``decision_facts``
+    would silently decide on facts the engine built itself."""
+    reaching = _reaching()
+    sources = [(_ENGINE_MODULE.parent / name).read_text(encoding="utf-8") for name in engine_files()]
+    for slot, part in _PART_SLOTS.items():
+        if any(owner == part and not name.startswith("_") for owner, name in reaching):
+            source = next(text for text in sources if f"class {part}(" in text)
+            cls = next(n for n in ast.parse(source).body if isinstance(n, ast.ClassDef) and n.name == part)
+            assert "decision_facts" in {n.name for n in cls.body if isinstance(n, ast.FunctionDef)}, slot
 
 
 # Read-only readers of the live engine that never decide anything: (file, function). Display, no coordinator call frame.
@@ -326,6 +381,8 @@ def _direct_decision_calls(source: str, methods: set[str], rel: str = "") -> lis
         if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)) or id(node) in inside_engine:
             continue
         owner = node.func.value
+        if isinstance(owner, ast.Attribute) and owner.attr in _PART_SLOTS:  # engine.<part>.x()
+            owner = owner.value
         if node.func.attr in methods and (
             (isinstance(owner, ast.Name) and owner.id in aliases)
             or (isinstance(owner, ast.Attribute) and owner.attr in _ENGINE_ATTRS)
@@ -343,8 +400,9 @@ class Other:
     def check(self):
         self._engine.decide_it()
         self.host.engine.decide_it()
+        engine.fan_owner.decide_it()
 """
-    assert _direct_decision_calls(src, {"decide_it"}) == [(7, "decide_it"), (8, "decide_it")]
+    assert _direct_decision_calls(src, {"decide_it"}) == [(7, "decide_it"), (8, "decide_it"), (9, "decide_it")]
 
 
 def test_every_coordinator_decision_call_passes_its_facts_in():
@@ -358,6 +416,7 @@ def test_every_coordinator_decision_call_passes_its_facts_in():
     """
     methods = _decision_methods()
     assert {"handle_door_window_open", "check_natural_vent_conditions", "handle_occupancy_away"} <= methods
+    assert "activate" in methods  # through a part and its host
     direct: list[str] = []
     for path in sorted((REPO / "custom_components").rglob("*.py")):
         if path.resolve() == _ENGINE_MODULE.resolve():

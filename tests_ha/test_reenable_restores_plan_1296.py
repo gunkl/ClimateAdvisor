@@ -65,7 +65,9 @@ async def _fan_session_suppresses_heat(house) -> None:
     await _seconds(house, 20)
     assert house.fan.is_on, "precondition: the occupant's fan runs (window open)"
     assert house.thermostat.mode == "off", "precondition: Climate Advisor turned the heat off for the fan"
-    assert ae._pre_fan_hvac_mode == "heat" and ae._whf_owns_hvac(), "precondition: the fan session owns the HVAC"
+    assert ae.fan_owner.pre_fan_hvac_mode == "heat" and ae.fan_owner.owns_hvac(), (
+        "precondition: the fan session owns the HVAC"
+    )
 
 
 async def _observe_only_fan_stop(house) -> None:
@@ -79,7 +81,7 @@ async def _observe_only_fan_stop(house) -> None:
     assert not house.fan.is_on
     assert house.thermostat.mode == "off", "observe-only must not restore the heat"
     assert not _ca_mode_calls(house, calls_before), "observe-only sent a thermostat command"
-    assert not ae._whf_owns_hvac(), "precondition: the stopped fan released its ownership"
+    assert not ae.fan_owner.owns_hvac(), "precondition: the stopped fan released its ownership"
 
 
 @pytest.mark.parametrize("fan", ["whf", "whf_dual"])
@@ -121,7 +123,7 @@ async def test_control_fan_still_running_at_reenable_keeps_the_heat_off(make_hou
     assert house.fan.is_on, "the occupant's fan must keep running"
     assert house.thermostat.mode == "off", "the heat was turned on beside the running whole-house fan"
     assert not _ca_mode_calls(house, calls_before, "heat"), house.calls[calls_before:]
-    assert ae._whf_owns_hvac()
+    assert ae.fan_owner.owns_hvac()
 
 
 @pytest.mark.parametrize("fan", ["whf", "whf_dual"])
@@ -182,4 +184,4 @@ async def test_thrash_off_on_off_on_settles_on_the_plan_with_one_command(make_ho
 
     assert house.thermostat.mode == "heat"
     assert len(_ca_mode_calls(house, calls_before, "heat")) == 1, house.calls[calls_before:]
-    assert not ae._whf_owns_hvac() and not ae._paused_by_door and not ae._manual_override_active
+    assert not ae.fan_owner.owns_hvac() and not ae._paused_by_door and not ae._manual_override_active

@@ -157,7 +157,7 @@ def test_the_occupants_fan_run_still_ends_at_its_deadline_after_a_self_resolved_
     engine._test_state.state = "heat"
     home.window_open = False
     engine._paused_by_door = False
-    engine.handle_fan_manual_override(
+    engine.fan_owner.handle_fan_manual_override(
         fan_before="off",
         fan_after="on",
         duration_override=3600.0,
@@ -166,17 +166,19 @@ def test_the_occupants_fan_run_still_ends_at_its_deadline_after_a_self_resolved_
         hvac_fan=home.hvac_fan,
     )
     home.drain()
-    run_end = engine._fan_override_until
+    run_end = engine.fan_owner.override_until
     _step(home, sched, 60, watchdog=False)
     _set_thermostat(home, "cool")
     _step(home, sched, _CONFIRM_S + 30, watchdog=False)
     assert engine._manual_override_mode == "cool" and engine._last_grace_trigger == "override_confirmed"
     if not home.hvac_fan:
-        assert not engine._fan_override_active, "rule 2 stopped the whole-house fan; its run ended with the stop"
+        assert not engine.fan_owner.override_active, "rule 2 stopped the whole-house fan; its run ended with the stop"
         return
     _step(home, sched, 900 - 60 - 30, watchdog=False)
     _fix_d(home, "heat")
     _step(home, sched, _CONFIRM_S + 30, watchdog=False)
-    assert engine._fan_override_active and engine._fan_override_until == run_end, "the run continues to its deadline"
+    assert engine.fan_owner.override_active and engine.fan_owner.override_until == run_end, (
+        "the run continues to its deadline"
+    )
     _step(home, sched, (run_end - home.clock.now).total_seconds() + 120, watchdog=False)
-    assert not engine._fan_override_active, "the occupant's fan run was stranded past its deadline"
+    assert not engine.fan_owner.override_active, "the occupant's fan run was stranded past its deadline"

@@ -99,7 +99,7 @@ def _make_automation_engine(
     # True and silently suppress every grace-duration clause. Explicit default of None
     # preserves byte-for-byte existing behavior; callers testing the Issue #860 fix pass
     # a real float.
-    ae._fan_remote_timer_hours = fan_remote_timer_hours
+    ae.fan_owner.remote_timer_hours = fan_remote_timer_hours
     return ae
 
 
@@ -1359,7 +1359,7 @@ class TestNatVentStartCandidate:
             is_paused_by_door=True, grace_active=True, grace_end_time="2026-07-10T14:00:00", grace_duration_seconds=1800
         )
         ae._natural_vent_active = False
-        ae._fan_off_hold_until = hold_until
+        ae.fan_owner.off_hold_until = hold_until
         c = _make_classification(day_type="warm", hvac_mode="off")
         config = {"fan_mode": "whole_house_fan"}
         indoor = _curve([80.0, 80.0, 80.0, 80.0], start_hour=13)

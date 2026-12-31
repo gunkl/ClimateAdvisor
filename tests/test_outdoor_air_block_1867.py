@@ -177,25 +177,25 @@ class TestMinRuntimeCycle:
         engine = _engine(FAN_MODE_WHOLE_HOUSE, air="on", **{CONF_FAN_MIN_RUNTIME_PER_HOUR: 10})
         engine._whf_start_blocked_by_sealed_house = lambda: False  # a window is open
         with patch(_PATCH_CALL_LATER, return_value=MagicMock()) as later:
-            asyncio.run(engine._fan_cycle_on())
+            asyncio.run(engine.fan_owner._cycle_on())
         engine.hass.services.async_call.assert_not_called()
-        assert engine._fan_min_runtime_active is False
+        assert engine.fan_owner.min_runtime_active is False
         assert [c.args[1] for c in later.call_args_list] == [300]
 
     def test_whole_house_fan_cycle_runs_when_unavailable(self):
         engine = _engine(FAN_MODE_WHOLE_HOUSE, air="unavailable", **{CONF_FAN_MIN_RUNTIME_PER_HOUR: 10})
         engine._whf_start_blocked_by_sealed_house = lambda: False
         with patch(_PATCH_CALL_LATER, return_value=MagicMock()):
-            asyncio.run(engine._fan_cycle_on())
+            asyncio.run(engine.fan_owner._cycle_on())
         engine.hass.services.async_call.assert_called()
-        assert engine._fan_min_runtime_active is True
+        assert engine.fan_owner.min_runtime_active is True
 
     def test_blower_cycle_recirculates_and_is_unaffected(self):
         engine = _engine(FAN_MODE_HVAC, air="on", **{CONF_FAN_MIN_RUNTIME_PER_HOUR: 10})
         with patch(_PATCH_CALL_LATER, return_value=MagicMock()):
-            asyncio.run(engine._fan_cycle_on())
+            asyncio.run(engine.fan_owner._cycle_on())
         engine.hass.services.async_call.assert_called()
-        assert engine._fan_min_runtime_active is True
+        assert engine.fan_owner.min_runtime_active is True
 
 
 class TestEconomizer:
@@ -211,20 +211,20 @@ class TestEconomizer:
     @pytest.mark.parametrize("fan_mode", [FAN_MODE_WHOLE_HOUSE, FAN_MODE_DISABLED])
     def test_no_start_while_on(self, fan_mode):
         engine = _engine(fan_mode, air="on")
-        engine._activate_fan = AsyncMock()
+        engine.fan_owner.activate = AsyncMock()
         with self._start_to(EconomizerLifecycleState.MAINTAIN):
             active = asyncio.run(engine.check_window_cooling_opportunity(70.0, 76.0, True, 18))
         assert active is False
-        engine._activate_fan.assert_not_called()
+        engine.fan_owner.activate.assert_not_called()
         assert engine.economizer_session_active is False
 
     def test_starts_when_off(self):
         engine = _engine(air="off")
-        engine._activate_fan = AsyncMock(return_value=MagicMock())
+        engine.fan_owner.activate = AsyncMock(return_value=MagicMock())
         engine._apply_economizer_fsm_state_after_activation = MagicMock(return_value=True)
         with self._start_to(EconomizerLifecycleState.MAINTAIN):
             asyncio.run(engine.check_window_cooling_opportunity(70.0, 76.0, True, 18))
-        engine._activate_fan.assert_called_once()
+        engine.fan_owner.activate.assert_called_once()
 
     def test_running_session_is_ended_on_the_next_tick(self):
         engine = _engine(air="on")
@@ -246,7 +246,7 @@ class TestStopForOutdoorAir:
         engine = _engine(fan_mode, air="on")
         engine._exit_nat_vent = AsyncMock()
         engine._deactivate_economizer = AsyncMock()
-        engine._deactivate_fan = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
         return engine
 
     def test_nat_vent_session_is_ended(self):
@@ -264,28 +264,28 @@ class TestStopForOutdoorAir:
 
     def test_whole_house_fan_cycle_is_stopped(self):
         engine = self._stoppable()
-        engine._fan_active = True
-        engine._fan_min_runtime_active = True
+        engine.fan_owner.active = True
+        engine.fan_owner.min_runtime_active = True
         assert asyncio.run(engine.stop_fan_for_outdoor_air()) is True
-        engine._deactivate_fan.assert_awaited_once()
+        engine.fan_owner.deactivate.assert_awaited_once()
 
     def test_blower_cycle_is_left_alone(self):
         engine = self._stoppable(FAN_MODE_HVAC)
-        engine._fan_active = True
-        engine._fan_min_runtime_active = True
+        engine.fan_owner.active = True
+        engine.fan_owner.min_runtime_active = True
         assert asyncio.run(engine.stop_fan_for_outdoor_air()) is False
-        engine._deactivate_fan.assert_not_called()
+        engine.fan_owner.deactivate.assert_not_called()
 
     @pytest.mark.parametrize("fan_mode", [FAN_MODE_WHOLE_HOUSE, FAN_MODE_HVAC])
     def test_occupants_fan_is_never_touched(self, fan_mode):
         engine = self._stoppable(fan_mode)
-        engine._fan_override_active = True  # the occupant took the fan over (even mid-session): theirs now
-        engine._fan_active = True
+        engine.fan_owner.override_active = True  # the occupant took the fan over (even mid-session): theirs now
+        engine.fan_owner.active = True
         engine._natural_vent_active = True
-        engine._fan_min_runtime_active = True
+        engine.fan_owner.min_runtime_active = True
         assert asyncio.run(engine.stop_fan_for_outdoor_air()) is False
         engine._exit_nat_vent.assert_not_called()
-        engine._deactivate_fan.assert_not_called()
+        engine.fan_owner.deactivate.assert_not_called()
         engine.hass.services.async_call.assert_not_called()
 
     def test_nothing_running(self):
@@ -540,7 +540,7 @@ class TestSessions:
 
             # it stays off on the following ticks (the window is still open)
             session.advance_to(_at("17:50"))
-            assert ae._natural_vent_active is False and not ae._fan_active
+            assert ae._natural_vent_active is False and not ae.fan_owner.active
 
     def test_no_start_while_on(self):
         with _session(air="on") as session:
@@ -561,7 +561,7 @@ class TestSessions:
             assert session.engine._natural_vent_active is False
             _go(session, "17:15", {"type": "external_fan_state_change", "entity": "fan.whf", "state": "on"})
             ae = session.engine
-            assert ae._fan_override_active is True  # the occupant's fan
+            assert ae.fan_owner.override_active is True  # the occupant's fan
             offs_before = len(_fan_offs(session))
             _air(session, "17:18", "off")
             _air(session, "17:20", "on")
@@ -569,7 +569,7 @@ class TestSessions:
             assert len(_fan_offs(session)) == offs_before
             assert session.fake_hass.states.get("fan.whf").state == "on"
             # the 15-minute grace has run out by now: the reconcile that follows leaves their fan alone too
-            assert ae._natural_vent_active is False and ae._fan_active is False
+            assert ae._natural_vent_active is False and ae.fan_owner.active is False
 
     @pytest.mark.parametrize(("configured", "state"), [(False, "on"), (True, "unavailable"), (True, "unknown")])
     def test_unset_or_unreadable_is_todays_behaviour(self, configured, state):

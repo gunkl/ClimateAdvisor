@@ -295,7 +295,7 @@ class TestCloseWindowsNotice:
             ae = session.engine
             assert ae.is_paused_by_door is True  # the planned period ended: the open window pauses HVAC (rule 3)
             assert ae._natural_vent_active is False
-            assert not ae._fan_active
+            assert not ae.fan_owner.active
             notices = _notices(session)
             assert len(notices) == 1
             assert notices[0]["reason"] == "ceiling"
@@ -799,7 +799,7 @@ class TestEdges:
             _get_thermostat_capabilities=lambda: SimpleNamespace(supports_heat=caps[0], supports_cool=caps[1]),
             _paused_by_door=pre_pause is not None,
             _pre_pause_mode=pre_pause,
-            _pre_fan_hvac_mode=None,
+            fan_owner=SimpleNamespace(pre_fan_hvac_mode=None),
             _natural_vent_active=False,
         )
         coord._thermostat_hvac_mode = lambda: mode

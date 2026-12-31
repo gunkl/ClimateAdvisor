@@ -700,7 +700,7 @@ ROOM_ZONE_SETTING_KEYS: frozenset[str] = frozenset({CONF_ROOM_IDLE_MARGIN_F, *BL
 
 def forced_air_thermostats(config: Mapping[str, Any]) -> list[str]:
     """The zone's forced-air thermostats from its settings: the main one when its heating system is forced air (the
-    default), then the saved second one when its heating system is. The facts ``AutomationEngine.forced_air_thermostat``
+    default), then the saved second one when its heating system is. The facts ``fan_owner.forced_air_thermostat``
     reads; empty for a radiators or underfloor zone."""
     main = str(config.get("climate_entity") or "")
     second = second_source_of(config, main, CONF_SECOND_CLIMATE_ENTITY)
@@ -720,7 +720,7 @@ def settings_row_applies(key: str, config: Mapping[str, Any]) -> bool:
     rule ``main_sensor_remote`` reads them by); the second thermostat's settings (its heating system, its sensor
     location and the heat source) only while a second thermostat is saved (``second_source_of``). The fireplace blower
     option (Issue #1882) only with a fireplace-room sensor and a forced-air thermostat (the main one, or the saved
-    second one), the same facts ``AutomationEngine.forced_air_thermostat`` reads. The rooms' zone settings (Issue #1587)
+    second one), the same facts ``fan_owner.forced_air_thermostat`` reads. The rooms' zone settings (Issue #1587)
     only for a zone with rooms, the blower balancing ones only with a forced-air thermostat too. The zone's own wake-up
     time and bedtime are turned off while a Home Assistant schedule is chosen (Issue #2055).
     """

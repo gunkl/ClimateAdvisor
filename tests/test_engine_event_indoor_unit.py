@@ -125,9 +125,9 @@ def _start_override(engine: AutomationEngine, scheduled: list) -> None:
     with (
         patch.object(_automation_mod.dt_util, "now", return_value=_NOW),
         patch("custom_components.climate_advisor.shutdown_guard.async_call_later", MagicMock(return_value=MagicMock())),
-        patch.object(engine, "_whf_owns_hvac", return_value=True),
+        patch.object(engine.fan_owner, "owns_hvac", return_value=True),
     ):
-        engine._deactivate_fan = AsyncMock(return_value=_automation_mod.FanCommandResult.EXECUTED)
+        engine.fan_owner.deactivate = AsyncMock(return_value=_automation_mod.FanCommandResult.EXECUTED)
         engine.start_override_confirmation("normal", event_kind=OverrideGraceFsmEventKind.OVERRIDE_DETECTED)
 
         async def _drain():

@@ -66,6 +66,8 @@ import ast
 import itertools
 from pathlib import Path
 
+from tests.helpers.part_files import engine_files
+
 _REPO_ROOT = Path(__file__).parent.parent
 _INTEGRATION_DIR = _REPO_ROOT / "custom_components" / "climate_advisor"
 _AUTOMATION_PY = _INTEGRATION_DIR / "automation.py"
@@ -380,6 +382,18 @@ def _automation_engine_methods() -> list[tuple[str, ast.FunctionDef | ast.AsyncF
     return out
 
 
+def _engine_part_methods() -> list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]]:
+    """The methods of every class in an engine part's file (docs/zone-parts-spec.md)."""
+    return [
+        (f"{filename}:{cls.name}.{node.name}", node)
+        for filename in engine_files()[1:]
+        for cls in ast.parse((_INTEGRATION_DIR / filename).read_text(encoding="utf-8")).body
+        if isinstance(cls, ast.ClassDef)
+        for node in cls.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    ]
+
+
 def _leaf_module_functions() -> list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]]:
     out = []
     for filename in _LEAF_MODULES:
@@ -396,7 +410,7 @@ def _leaf_module_functions() -> list[tuple[str, ast.FunctionDef | ast.AsyncFunct
 
 
 def _all_scanned_functions() -> list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]]:
-    return _automation_engine_methods() + _leaf_module_functions()
+    return _automation_engine_methods() + _engine_part_methods() + _leaf_module_functions()
 
 
 def _find_duplicate_gate_pairs() -> dict[frozenset[str], list[str]]:
@@ -460,7 +474,7 @@ _ACKNOWLEDGED_DUPLICATE_GATES: dict[frozenset[str], tuple[str, str]] = {
     frozenset(
         {
             "automation.py:AutomationEngine.nat_vent_temperature_check",
-            "automation.py:AutomationEngine._activate_fan",
+            "fan_owner.py:FanOwner.activate",
             "fan_thermostat_decision.py:decide_fan_thermostat_check",
             "nat_vent_exit.py:decide_nat_vent_exit",
         }
@@ -486,8 +500,8 @@ _ACKNOWLEDGED_DUPLICATE_GATES: dict[frozenset[str], tuple[str, str]] = {
     ),
     frozenset(
         {
-            "automation.py:AutomationEngine._build_fan_fsm_inputs",
-            "automation.py:AutomationEngine._reconcile_fan_physical_drift",
+            "fan_owner.py:FanOwner.build_fan_fsm_inputs",
+            "fan_owner.py:FanOwner._reconcile_physical_drift",
         }
     ): (
         "real_duplicate_debt",

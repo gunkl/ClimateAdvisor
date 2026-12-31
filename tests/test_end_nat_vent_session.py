@@ -151,11 +151,16 @@ class TestEndNatVentSessionIsSoleWriter:
        result the way the other 8 (now-migrated) sites were.
     """
 
-    _RAW_ASSIGNMENT = re.compile(r"^\s*self\._natural_vent_active = False\s*$", re.MULTILINE)
+    _RAW_ASSIGNMENT = re.compile(r"^\s*self\._(?:engine\._)?natural_vent_active = False\s*$", re.MULTILINE)
+    #: sites 2 and 3 live with the fan's owner and ask the host, whose one line writes the flag
+    _HOST_CALL = re.compile(r"^\s*self\.host\.forget_nat_vent_session\(\)\s*$", re.MULTILINE)
 
     def test_exactly_three_raw_assignments_remain(self) -> None:
         source = _AUTOMATION_PY.read_text(encoding="utf-8")
-        matches = self._RAW_ASSIGNMENT.findall(source)
+        raw = self._RAW_ASSIGNMENT.findall(source)
+        assert len(raw) == 2, "the sole writer and the fan owner's host"
+        owner = _AUTOMATION_PY.with_name("fan_owner.py").read_text(encoding="utf-8")
+        matches = raw[:1] + self._HOST_CALL.findall(owner)
         assert len(matches) == 3, (
             "Expected exactly 3 raw 'self._natural_vent_active = False' assignments "
             f"(sole writer + 2 excluded sites), found {len(matches)}. A new call site "

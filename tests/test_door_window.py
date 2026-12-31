@@ -683,7 +683,7 @@ class TestExitNatVentSensorStillOpenFsmAuthoritative:
         engine = _make_automation_engine()
         engine._natural_vent_active = True
         engine._sensor_check_callback = lambda: True  # monitored sensor still open
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.EXECUTED)
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.EXECUTED)
         engine.hass.states.get = MagicMock(return_value=MagicMock(state=hvac_mode) if hvac_mode is not None else None)
         return engine
 
@@ -2009,7 +2009,7 @@ class TestApplyClassificationPausedGuard:
         engine._manual_override_active = False
         engine._override_confirm_pending = False
         engine._natural_vent_active = False
-        engine._fan_override_active = False
+        engine.fan_owner.override_active = False
 
         state = MagicMock()
         state.state = thermostat_state
@@ -2071,7 +2071,7 @@ class TestApplyClassificationPausedGuard:
         engine._manual_override_active = False
         engine._override_confirm_pending = False
         engine._natural_vent_active = False
-        engine._fan_override_active = False
+        engine.fan_owner.override_active = False
 
         # Thermostat in heat_cool with capabilities so _apply_comfort_band can run
         state = MagicMock()

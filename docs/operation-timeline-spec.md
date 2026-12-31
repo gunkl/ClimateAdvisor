@@ -41,7 +41,7 @@ Appended to the contract by R3a: `resume_schedule`. Emitted members and their co
 | `setback_start` | ca | `handle_occupancy_away` / `handle_occupancy_vacation` (no end step: arrival is an event) |
 | `precool_start` | ca | `handle_pre_cool` (weather) / `apply_tou_precondition` (TOU) |
 | `preheat_start` | ca | `apply_tou_precondition(mode=heat)` |
-| `nat_vent_start` / `nat_vent_stop` | ca | `check_natural_vent_conditions` -> `_activate_fan` / `_deactivate_fan`; follows the window opening |
+| `nat_vent_start` / `nat_vent_stop` | ca | `check_natural_vent_conditions` -> `fan_owner.activate` / `fan_owner.deactivate`; follows the window opening |
 | `resume_schedule` | ca | grace expiry -> `_apply_current_scheduled_state("grace_expired")` |
 | `windows_open` / `windows_close` | you | CA has no window actuator |
 

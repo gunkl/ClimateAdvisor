@@ -399,23 +399,23 @@ def test_cooling_is_locked_while_the_fire_burns(fires):
 def test_climate_advisor_fan_starts_are_refused_and_its_own_fan_session_is_stopped(fires):
     f = fires()
     f.set_signal(30, "on")
-    assert f.engine._fan_start_runtime_refusal() == "fireplace on"
-    f.engine._deactivate_fan = AsyncMock()
+    assert f.engine.fan_owner.fan_start_runtime_refusal() == "fireplace on"
+    f.engine.fan_owner.deactivate = AsyncMock()
     f.engine._exit_nat_vent = AsyncMock()
-    f.engine._fan_active, f.engine._natural_vent_active, f.engine._fan_override_active = True, False, False
-    assert run_coro(f.engine.stop_fan_for_fireplace()) is True
-    f.engine._deactivate_fan.assert_awaited_once()
+    f.engine.fan_owner.active, f.engine._natural_vent_active, f.engine.fan_owner.override_active = True, False, False
+    assert run_coro(f.engine.fan_owner.stop_for_fireplace()) is True
+    f.engine.fan_owner.deactivate.assert_awaited_once()
     f.engine._natural_vent_active = True
-    assert run_coro(f.engine.stop_fan_for_fireplace()) is True
+    assert run_coro(f.engine.fan_owner.stop_for_fireplace()) is True
     f.engine._exit_nat_vent.assert_awaited_once()
     # owner ruling 2026-11-13: an occupant's whole-house fan is stopped too (the safety enforcer does it) ...
     f.engine.request_whf_safety_check = MagicMock()
-    f.engine._fan_override_active, f.engine._fan_override_is_hvac_fan = True, False
-    assert run_coro(f.engine.stop_fan_for_fireplace()) is True
+    f.engine.fan_owner.override_active, f.engine.fan_owner.override_is_hvac_fan = True, False
+    assert run_coro(f.engine.fan_owner.stop_for_fireplace()) is True
     f.engine.request_whf_safety_check.assert_called_with("fireplace_on")
     # ... while the occupant's own thermostat blower is left alone
-    f.engine._fan_override_is_hvac_fan = True
-    assert run_coro(f.engine.stop_fan_for_fireplace()) is False
+    f.engine.fan_owner.override_is_hvac_fan = True
+    assert run_coro(f.engine.fan_owner.stop_for_fireplace()) is False
 
 
 def _whf_notices(f: Fire, since: float = -999) -> list[str]:
@@ -431,25 +431,25 @@ def test_an_occupant_whole_house_fan_is_stopped_at_fire_start_and_every_time_dur
     f.feed(5, type="external_fan_state_change", entity="fan.whf", state="off")
     f.feed(28, type="external_fan_state_change", entity="fan.whf", state="on")  # the occupant's own fan
     f.go(29)
-    assert f.engine._fan_override_active and not f.calls("fan", "turn_off")
+    assert f.engine.fan_owner.override_active and not f.calls("fan", "turn_off")
     f.set_signal(30, "on")
     f.go(31)
     assert len(f.calls("fan", "turn_off", since=30)) == 1
     assert len(_whf_notices(f, since=30)) == 1 and "fireplace" in _whf_notices(f, since=30)[0]
-    assert not f.engine._fan_override_active  # no manual override (nor its grace) is held during the fire
+    assert not f.engine.fan_owner.override_active  # no manual override (nor its grace) is held during the fire
     f.feed(32, type="external_fan_state_change", entity="fan.whf", state="off")  # the stop lands
     f.feed(40, type="external_fan_state_change", entity="fan.whf", state="on")  # pressed again during the fire
     f.go(41)
     assert len(f.calls("fan", "turn_off", since=40)) == 1
     assert len(_whf_notices(f, since=40)) == 1
-    assert not f.engine._fan_override_active
+    assert not f.engine.fan_owner.override_active
     f.feed(42, type="external_fan_state_change", entity="fan.whf", state="off")
     f.go(50)
     assert f.calls("climate", "set_hvac_mode", since=30)[-1]["data"]["hvac_mode"] == "heat"  # the hold heats again
     f.set_signal(60, "off")
     f.feed(70, type="external_fan_state_change", entity="fan.whf", state="on")  # the fire is out: theirs again
     f.go(71)
-    assert not f.calls("fan", "turn_off", since=60) and f.engine._fan_override_active
+    assert not f.calls("fan", "turn_off", since=60) and f.engine.fan_owner.override_active
 
 
 def test_the_blower_spreads_the_fires_heat_with_hysteresis(fires):
@@ -657,7 +657,7 @@ def test_restart_mid_fire_rebuilds_the_hold_the_blower_and_the_mask_exactly(fire
         assert co.automation_engine._fireplace_lock is True and co.automation_engine._fireplace_circulating is True
         assert "fireplace" in co.learning_pause.exclusion()
         assert co.automation_engine.fireplace_hold_active()
-        assert co.automation_engine._fan_start_runtime_refusal() == "fireplace on"
+        assert co.automation_engine.fan_owner.fan_start_runtime_refusal() == "fireplace on"
         with _sch.installed():
             fh.states.async_set(SIGNAL, "on", {})
             fh.states.async_set(ROOM, "77.6", {"unit_of_measurement": "\u00b0F"})
@@ -789,15 +789,15 @@ def test_activate_fan_itself_refuses_a_start_while_the_fire_burns(fires):
     f = fires(fan_mode="whole_house_fan", fan_entity="fan.whf", fan_state_feedback=True)
     f.feed(5, type="external_fan_state_change", entity="fan.whf", state="off")
     f.set_signal(30, "on")
-    assert run_coro(f.engine._activate_fan(reason="test start")) is FanCommandResult.SUPPRESSED
+    assert run_coro(f.engine.fan_owner.activate(reason="test start")) is FanCommandResult.SUPPRESSED
     assert not f.calls("fan", "turn_on", since=30)
 
 
 def test_fire_start_ends_climate_advisors_fan_session(fires):
     f = fires()
-    f.engine.stop_fan_for_fireplace = AsyncMock(return_value=True)
+    f.engine.fan_owner.stop_for_fireplace = AsyncMock(return_value=True)
     f.set_signal(30, "on")
-    f.engine.stop_fan_for_fireplace.assert_awaited_once()
+    f.engine.fan_owner.stop_for_fireplace.assert_awaited_once()
     assert f.events("fireplace_on")[0]["fan_stopped"] is True
 
 
@@ -808,12 +808,12 @@ def test_the_fan_reconcile_leaves_the_fireplace_circulation_alone(fires):
     assert f.fan_modes() == ["on"]
     f.go(45)  # past the fresh-command window: the reconcile would judge the running blower
     run_coro(
-        f.engine.reconcile_fan_on_startup(
+        f.engine.fan_owner.reconcile(
             indoor=68.0, outdoor=40.0, thermostat_fan_running=True, any_sensor_open=False, trigger="test"
         )
     )
     assert f.fan_modes() == ["on"] and f.engine._fireplace_circulating
-    assert not f.engine._fan_active  # not adopted as a Climate Advisor fan session (its backstop would end it)
+    assert not f.engine.fan_owner.active  # not adopted as a Climate Advisor fan session (its backstop would end it)
 
 
 def _thermostat(f: Fire, minutes: float, state: str, fan_mode: str | None = None) -> None:

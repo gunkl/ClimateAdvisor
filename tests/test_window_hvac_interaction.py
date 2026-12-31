@@ -118,8 +118,8 @@ def _make_ae_stub(**overrides) -> AutomationEngine:
     ae._last_grace_trigger = None
     ae._last_outdoor_temp = 65.0
     ae._get_indoor_temp_f = MagicMock(return_value=75.0)
-    ae._fan_active = False
-    ae._fan_on_since = None
+    ae.fan_owner.active = False
+    ae.fan_owner.on_since = None
     ae._manual_grace_cancel = None
     ae._automation_grace_cancel = None
     ae._sensor_check_callback = None
@@ -133,7 +133,7 @@ def _make_ae_stub(**overrides) -> AutomationEngine:
     ae._manual_override_active = False
     ae._manual_override_mode = None
     ae._manual_override_source = None
-    ae._fan_override_active = False
+    ae.fan_owner.override_active = False
     ae._request_refresh_callback = None
     ae._post_grace_fan_check_callback = None
     ae.dry_run = False
@@ -147,18 +147,18 @@ def _make_ae_stub(**overrides) -> AutomationEngine:
 
     ae._sensor_debounce_pending_callback = None
     ae._lifecycle_dispatcher = LifecycleDispatcher()
-    ae._fan_drift_tick_count = 0
-    ae._fan_remote_timer_hours = None
-    ae._fan_min_runtime_active = False
-    ae._pre_fan_hvac_mode = None
-    ae._fan_rate_limited_until = None
-    ae._fan_rate_limited_direction = None
+    ae.fan_owner.fan_drift_tick_count = 0
+    ae.fan_owner.remote_timer_hours = None
+    ae.fan_owner.min_runtime_active = False
+    ae.fan_owner.pre_fan_hvac_mode = None
+    ae.fan_owner.rate_limited_until = None
+    ae.fan_owner.rate_limited_direction = None
 
     # Mock async service calls
     ae._set_hvac_mode = AsyncMock()
     ae._set_temperature = AsyncMock()
-    ae._activate_fan = AsyncMock()
-    ae._deactivate_fan = AsyncMock()
+    ae.fan_owner.activate = AsyncMock()
+    ae.fan_owner.deactivate = AsyncMock()
     ae._deactivate_economizer = AsyncMock()
     ae._notify = AsyncMock()
     ae._is_within_planned_window_period = MagicMock(return_value=False)
@@ -223,7 +223,7 @@ class TestEconomizerNatVentGuard:
         assert result is True
         assert ae._economizer_phase == "cool-down"
         ae._set_hvac_mode.assert_not_called()  # #264: must not override the band's mode
-        ae._activate_fan.assert_called_once()  # assists with the fan instead
+        ae.fan_owner.activate.assert_called_once()  # assists with the fan instead
 
     def test_economizer_nat_vent_guard_does_not_deactivate_economizer(self):
         """When nat-vent is active and economizer was also running, deactivation is NOT triggered.
@@ -327,7 +327,7 @@ class TestRePauseNatVent:
         # #249: no HVAC off call — band stays armed, fan activates instead
         for call in ae._set_hvac_mode.call_args_list:
             assert call.args[0] != "off", "nat-vent must not call set_hvac_mode('off') under #249 band model"
-        ae._activate_fan.assert_called_once()
+        ae.fan_owner.activate.assert_called_once()
 
     def test_re_pause_pauses_when_outdoor_warm(self):
         """Outdoor > threshold → fall through to regular re-pause.

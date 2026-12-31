@@ -42,11 +42,19 @@ class _Engine:
         self.hass = hass
         self.thermostat: Any = TSTAT
         self.dry_run = False
-        self._fan_active = False
+        self.fan_owner = SimpleNamespace(
+            active=False,
+            override_active=False,
+            min_runtime_active=False,
+            forced_air_thermostat=self.forced_air_thermostat,
+            command_blower_trial=self.command_blower_trial,
+            set_blower_trial_state=self.set_blower_trial_state,
+            note_blower_trial_run=self.note_blower_trial_run,
+            off_hold_active=lambda: self.hold,
+            hvac_fan_restriction_block_reason=lambda: self.restriction,
+        )
         self._natural_vent_active = False
         self.economizer_session_active = False
-        self._fan_override_active = False
-        self._fan_min_runtime_active = False
         self.hold = False
         self.humid = False
         self.outdoor = False
@@ -65,17 +73,11 @@ class _Engine:
     def _fan_profile_for(self, _entity: str) -> None:
         return None
 
-    def _fan_off_hold_active(self) -> bool:
-        return self.hold
-
     def humid_air_verdict(self) -> SimpleNamespace:
         return SimpleNamespace(blocks=self.humid)
 
     def outdoor_air_blocked(self) -> bool:
         return self.outdoor
-
-    def _hvac_fan_restriction_block_reason(self) -> str | None:
-        return self.restriction
 
     async def command_blower_trial(self, entity: str, on: bool) -> bool:
         self.commands.append((entity, on))
@@ -296,12 +298,12 @@ def test_blocked_reasons_in_order(co):
     assert live._blocked_for_running() == "humid-air guard"
     ae.hold = True
     assert live._blocked() == "the occupant's fan-off hold"
-    ae._fan_override_active = True
+    ae.fan_owner.override_active = True
     assert live._blocked() == "the occupant's fan override"
     ae.humid = ae.outdoor = False
     ae.restriction = None
     assert live._blocked_for_running() == "the occupant's fan override"
-    ae._fan_active = True
+    ae.fan_owner.active = True
     assert live._blocked() == "Climate Advisor's fan is running"
     co._startup_coalesce_active = True
     assert live._blocked() == "starting up"
@@ -409,9 +411,9 @@ def test_after_run_fan_is_measured_as_after_run(co, clock):
     assert live.store.last_hvac_end == clock.now[0]
     assert live._context(clock.now[0], False) == "heating|closed|after_run"
     assert live._run_source("heating|closed|after_run") == bl.SOURCE_AFTER_RUN
-    co.automation_engine._fan_min_runtime_active = True
+    co.automation_engine.fan_owner.min_runtime_active = True
     assert live._run_source("heating|closed|after_run") == bl.SOURCE_MIN_RUNTIME
-    co.automation_engine._fan_min_runtime_active = False
+    co.automation_engine.fan_owner.min_runtime_active = False
     assert live._run_source(None) == bl.SOURCE_OTHER
     assert live.trial is None and co.automation_engine.commands == []
 

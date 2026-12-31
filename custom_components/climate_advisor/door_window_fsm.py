@@ -222,7 +222,7 @@ class DoorWindowFsmInputs:
                                               self._current_classification)
       grace_source                        -> self._last_resume_source ("manual" | "automation")
       natural_vent_active                 -> self._natural_vent_active (cross-lifecycle read)
-      whf_owns_hvac                       -> self._whf_owns_hvac() (cross-lifecycle read) —
+      whf_owns_hvac                       -> fan_owner.owns_hvac() (cross-lifecycle read) —
                                              added beyond the Phase 2 plan's literal field
                                              list: required for faithful SYNC_RECONCILE
                                              modeling (_sync_paused_by_door_with_live_sensors()'s

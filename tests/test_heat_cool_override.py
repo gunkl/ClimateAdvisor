@@ -129,19 +129,19 @@ def _make_coordinator_stub(
     ae._manual_override_active = manual_override_active
     ae._override_confirm_pending = override_confirm_pending
     ae._pause_active = False
-    ae._fan_command_pending = fan_command_pending
-    ae._fan_override_active = fan_override_active
+    ae.fan_owner.command_pending = fan_command_pending
+    ae.fan_owner.override_active = fan_override_active
     ae._temp_command_pending = temp_command_pending
     ae._temp_command_time = None
-    ae._fan_command_time = None  # no recent fan command by default
-    ae._fan_active = False
+    ae.fan_owner.command_time = None  # no recent fan command by default
+    ae.fan_owner.active = False
     ae._natural_vent_active = False
     # Bug A / C / D / P3 — explicit values (not truthy MagicMock defaults)
     ae._last_commanded_hvac_mode = last_commanded_hvac_mode
     ae._last_commanded_hvac_time = last_commanded_hvac_time
     ae.handle_manual_override_during_pause = AsyncMock()
     ae.handle_manual_override = MagicMock()
-    ae.handle_fan_manual_override = MagicMock()
+    ae.fan_owner.handle_fan_manual_override = MagicMock()
     coord.automation_engine = ae
 
     coord._current_classification = classification if classification is not None else _make_classification()
@@ -274,7 +274,7 @@ class TestBugAFanOverrideSuppression:
         with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        assert coord.automation_engine.handle_fan_manual_override.call_count == 0, (
+        assert coord.automation_engine.fan_owner.handle_fan_manual_override.call_count == 0, (
             "handle_fan_manual_override() must NOT be called when the fan_mode change "
             "arrives within 120s of a CA HVAC command (cloud thermostat side-effect). "
             "Bug A fix: add `and not _is_expected_confirmation` to the fan guard."
@@ -304,7 +304,7 @@ class TestBugAFanOverrideSuppression:
         with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        assert coord.automation_engine.handle_fan_manual_override.call_count == 1, (
+        assert coord.automation_engine.fan_owner.handle_fan_manual_override.call_count == 1, (
             "handle_fan_manual_override() SHOULD be called when fan_mode changes 130s "
             "after a CA HVAC command (past the 120s _is_expected_confirmation window). "
             "Bug A fix must not suppress genuine overrides outside the window."
@@ -327,7 +327,7 @@ class TestBugAFanOverrideSuppression:
         with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        assert coord.automation_engine.handle_fan_manual_override.call_count == 1, (
+        assert coord.automation_engine.fan_owner.handle_fan_manual_override.call_count == 1, (
             "handle_fan_manual_override() must fire when there is no prior CA command "
             "and no recent HVAC command (pure manual fan override)."
         )
@@ -752,7 +752,7 @@ class TestFixBMutualExclusion:
         assert ae.handle_manual_override.call_count == 1, (
             "handle_manual_override() (setpoint) must be called once. Fix B: setpoint block should fire normally."
         )
-        assert ae.handle_fan_manual_override.call_count == 0, (
+        assert ae.fan_owner.handle_fan_manual_override.call_count == 0, (
             "handle_fan_manual_override() must NOT be called when a setpoint override "
             "was already detected in the same event. "
             "Fix B: add _setpoint_override_detected guard to Block 3."
@@ -783,7 +783,7 @@ class TestFixBMutualExclusion:
             asyncio.run(coord._async_thermostat_changed(event))
 
         ae = coord.automation_engine
-        assert ae.handle_fan_manual_override.call_count == 1, (
+        assert ae.fan_owner.handle_fan_manual_override.call_count == 1, (
             "handle_fan_manual_override() must still fire when fan_mode changes without "
             "any setpoint change. Fix B must not over-suppress fan overrides."
         )
@@ -822,11 +822,11 @@ class TestFixBMutualExclusion:
         with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
             asyncio.run(coord._async_thermostat_changed(event_setpoint))
             # Reset fan_override_active so second event can fire
-            coord.automation_engine._fan_override_active = False
+            coord.automation_engine.fan_owner.override_active = False
             asyncio.run(coord._async_thermostat_changed(event_fan))
 
         ae = coord.automation_engine
-        assert ae.handle_fan_manual_override.call_count == 1, (
+        assert ae.fan_owner.handle_fan_manual_override.call_count == 1, (
             "The second event (fan-only) must fire handle_fan_manual_override(). "
             "_setpoint_override_detected is a local variable and must reset between calls."
         )
@@ -885,7 +885,7 @@ class TestFixHFanDetectionLogging:
             last_commanded_hvac_time=None,
         )
         # Set a specific fan_command_time so we can verify age is logged
-        coord.automation_engine._fan_command_time = _NOW_BASE - timedelta(seconds=45)
+        coord.automation_engine.fan_owner.command_time = _NOW_BASE - timedelta(seconds=45)
 
         event = _make_event(
             old_hvac_mode="cool",
@@ -922,7 +922,7 @@ class TestFixHFanDetectionLogging:
             last_commanded_hvac_time=None,
         )
         # Explicitly None (default in stub)
-        coord.automation_engine._fan_command_time = None
+        coord.automation_engine.fan_owner.command_time = None
 
         event = _make_event(
             old_hvac_mode="cool",

@@ -218,7 +218,7 @@ class TestEconomizerActivationRetryAfterRateLimit:
     def test_rate_limited_activation_does_not_apply_state(self):
         engine = _make_engine()
         engine._current_classification = _make_hot_classification()
-        engine._activate_fan = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
+        engine.fan_owner.activate = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
 
         result = asyncio.run(
             engine.check_window_cooling_opportunity(
@@ -241,7 +241,7 @@ class TestEconomizerActivationRetryAfterRateLimit:
         to_state this time, proving the system doesn't stay stuck INACTIVE."""
         engine = _make_engine()
         engine._current_classification = _make_hot_classification()
-        engine._activate_fan = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
+        engine.fan_owner.activate = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
 
         asyncio.run(
             engine.check_window_cooling_opportunity(
@@ -253,7 +253,7 @@ class TestEconomizerActivationRetryAfterRateLimit:
         )
         assert engine._economizer_active is False, "first tick must not have applied a stale decision"
 
-        engine._activate_fan = AsyncMock(return_value=FanCommandResult.EXECUTED)
+        engine.fan_owner.activate = AsyncMock(return_value=FanCommandResult.EXECUTED)
         result = asyncio.run(
             engine.check_window_cooling_opportunity(
                 outdoor_temp=73.0,

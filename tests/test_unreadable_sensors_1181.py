@@ -320,7 +320,7 @@ def _health_coordinator(states: dict[str, str | None], *, sensors: list[str], la
     hass.services.has_service.side_effect = lambda domain, service: True
     hass.async_create_task = MagicMock(side_effect=lambda coro: coro.close())
     coord.hass = hass
-    coord.automation_engine = MagicMock(_fan_active=False, _fan_override_active=False)
+    coord.automation_engine = MagicMock(fan_owner=MagicMock(active=False, override_active=False))
     coord.fan.physical_state = lambda: False
     sent: list[tuple[str, str, str]] = []
     coord._notify_in_background = lambda title, message, kind: sent.append(
@@ -458,7 +458,7 @@ class TestThermostatDarkWhileTheFanRuns:
     def test_believed_running_counts_even_when_the_fan_state_is_unreadable(self):
         coord, sent = self._coordinator(fan_running=False)
         coord.fan.physical_state = lambda: None
-        coord.automation_engine._fan_override_active = True
+        coord.automation_engine.fan_owner.override_active = True
         coord.sensor_health.check_entities()
         assert "never on together" in sent[0][1]
 
@@ -675,13 +675,13 @@ def _fan_engine(*, fan_on: bool | None = True):
         },
     )
     world = {"fan_on": fan_on}
-    engine._get_fan_physical_state_callback = lambda: world["fan_on"]
+    engine.fan_owner.physical_state = lambda: world["fan_on"]
     engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(
         fan_on=world["fan_on"], fan_on_for_s=300.0, sensors=(CLOSED,)
     )
     engine._sensor_check_callback = lambda: False
-    engine._pre_fan_hvac_mode = "cool"
-    engine._fan_override_active = True
+    engine.fan_owner.pre_fan_hvac_mode = "cool"
+    engine.fan_owner.override_active = True
     engine._set_hvac_mode = AsyncMock()
     engine._reclassify_callback = MagicMock()
     return engine, world
@@ -703,7 +703,9 @@ class TestRestoreWaitsForTheFanToReadOff:
 
         assert not _restored_cool(engine), "cooling was restored while the fan still read on (rule 2)"
         engine._reclassify_callback.assert_not_called()
-        assert engine._pre_fan_hvac_mode == "cool", "the WHF released the thermostat while the fan was still on"
+        assert engine.fan_owner.pre_fan_hvac_mode == "cool", (
+            "the WHF released the thermostat while the fan was still on"
+        )
         assert engine._whf_safety_release_blocked() is True
 
     def test_once_the_fan_reads_off_the_thermostat_is_given_back_exactly_once(self, clock):
@@ -725,7 +727,7 @@ class TestRestoreWaitsForTheFanToReadOff:
 
         engine._reclassify_callback.assert_called_once()
         assert _restored_cool(engine), "the pre-fan mode was not given back once the fan read off"
-        assert engine._pre_fan_hvac_mode is None
+        assert engine.fan_owner.pre_fan_hvac_mode is None
         assert engine._whf_restore_pending is False
         _enforce(engine, "tick")
         engine._reclassify_callback.assert_called_once()  # not again
@@ -747,7 +749,7 @@ class TestRestoreWaitsForTheFanToReadOff:
 
         engine._reclassify_callback.assert_called_once()
         assert _restored_cool(engine)
-        assert engine._pre_fan_hvac_mode is None
+        assert engine.fan_owner.pre_fan_hvac_mode is None
         assert engine._whf_restore_pending is False
 
     def test_a_command_only_fan_is_released_after_the_verify_window_not_before(self, clock):
@@ -765,7 +767,7 @@ class TestRestoreWaitsForTheFanToReadOff:
         _enforce(engine, "stop_verify")  # the verify window has passed
         engine._reclassify_callback.assert_called_once()
         assert _restored_cool(engine)
-        assert engine._pre_fan_hvac_mode is None
+        assert engine.fan_owner.pre_fan_hvac_mode is None
 
     def test_the_verify_check_is_never_coalesced_away(self, clock):
         engine, _world = _fan_engine(fan_on=None)
@@ -777,7 +779,7 @@ class TestRestoreWaitsForTheFanToReadOff:
     def test_a_stop_that_does_not_take_keeps_the_hvac_held_until_it_does(self, clock):
         engine, world = _fan_engine(fan_on=True)
         _enforce(engine)
-        engine._fan_override_active = True
+        engine.fan_owner.override_active = True
         clock.advance(WHF_STOP_VERIFY_S)  # the stop's convergence window has passed and the fan still reads on
         assert _enforce(engine, "stop_verify") is FanCommandResult.EXECUTED  # fan still on: stopped again
         engine._reclassify_callback.assert_not_called()
@@ -807,7 +809,7 @@ class TestRestoreWaitsForTheFanToReadOff:
         _enforce(engine, "restore_quiet")
 
         assert not _restored_cool(engine), "cooling was written back into a window whose sensor last read open"
-        assert engine._pre_fan_hvac_mode is None, "the fan's suppression was never released"
+        assert engine.fan_owner.pre_fan_hvac_mode is None, "the fan's suppression was never released"
         engine._reclassify_callback.assert_called_once()  # the reclassify pauses for the held-open window
 
     @pytest.mark.parametrize("held_open", [True, False])
@@ -815,15 +817,13 @@ class TestRestoreWaitsForTheFanToReadOff:
         """D1 mirror: the reconcile that releases a stranded fan suppression (restart / backstop) restores the
         pre-fan mode only when no window is held open (dark after last reading open); control: it still does."""
         engine, world = _fan_engine(fan_on=False)
-        engine._fan_override_active = False
+        engine.fan_owner.override_active = False
         engine._sensor_hold_callback = lambda: held_open
         asyncio.run(
-            engine.reconcile_fan_on_startup(
-                indoor=76.0, outdoor=70.0, thermostat_fan_running=False, any_sensor_open=False
-            )
+            engine.fan_owner.reconcile(indoor=76.0, outdoor=70.0, thermostat_fan_running=False, any_sensor_open=False)
         )
         assert _restored_cool(engine) is (not held_open)
-        assert engine._pre_fan_hvac_mode is None, "the stranded fan suppression was not released"
+        assert engine.fan_owner.pre_fan_hvac_mode is None, "the stranded fan suppression was not released"
 
     def test_a_mutex_stop_is_unchanged_the_occupants_hvac_is_never_overwritten(self, clock):
         """Symmetric control: the other stop reason (HVAC turned on) neither restores nor waits."""
@@ -835,8 +835,8 @@ class TestRestoreWaitsForTheFanToReadOff:
             fan_on=True, fan_on_for_s=300.0, sensors=(SensorReading(is_open=True, stable_for_s=3600.0),)
         )
         engine._occupant_hvac_on_at = T0 + timedelta(seconds=5)
-        engine._pre_fan_hvac_mode = None
-        engine._fan_override_active = True
+        engine.fan_owner.pre_fan_hvac_mode = None
+        engine.fan_owner.override_active = True
         _enforce(engine)
         assert not _restored_cool(engine)
         assert engine._whf_restore_pending is False

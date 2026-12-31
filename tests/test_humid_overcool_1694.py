@@ -599,15 +599,17 @@ def test_cycle_recorder_keeps_a_run_whole_across_an_overcool_step():
     coord = object.__new__(co.ClimateAdvisorCoordinator)
     coord.config = {"temp_unit": "fahrenheit", "learning_enabled": True, "climate_entity": ENTITY}
     coord.cycles.recorder = CycleRecorder(True)
-    coord.automation_engine = SimpleNamespace(overcool_adjustment_echo=lambda sp: sp == 75.0)
+    coord.automation_engine = SimpleNamespace(
+        overcool_adjustment_echo=lambda sp: sp == 75.0, fan_owner=SimpleNamespace()
+    )
     coord._last_outdoor_temp = 90.0
     coord.openings.any_open = lambda: False
     coord.learning_pause.indoor_f = lambda: 77.0
     coord.cycles.indoor_f = lambda: 77.0  # Issue #1545: the cycle recorder's own reading
     coord.readings.primary_indoor_entity = lambda: ENTITY
     coord.cycles._collect = lambda closed: None
-    coord.automation_engine._fan_active = False
-    coord.automation_engine._fan_override_active = False
+    coord.automation_engine.fan_owner.active = False
+    coord.automation_engine.fan_owner.override_active = False
     coord.automation_engine._natural_vent_active = False
 
     def st(sp, action):

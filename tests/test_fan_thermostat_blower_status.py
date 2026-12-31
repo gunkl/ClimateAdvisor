@@ -57,12 +57,12 @@ def test_thermostat_schedule_blower_is_not_untracked_and_not_reconciled():
     """Ecobee circulation in hvac_fan: status is non-anomalous, no untracked event, no backstop reconcile."""
     for mode in ("hvac_fan", "both"):
         co, fh, sch, ev = _build(mode, "auto", "fan")
-        co.automation_engine.reconcile_fan_on_startup = AsyncMock()
+        co.automation_engine.fan_owner.reconcile = AsyncMock()
         assert co.fan.status() == "running (thermostat)", mode
         assert co.fan.hvac_status() == "running (thermostat)", mode
         _refresh(co, sch)
         assert "fan_running_untracked" not in _names(ev), mode
-        assert not co.automation_engine.reconcile_fan_on_startup.await_args_list, mode
+        assert not co.automation_engine.fan_owner.reconcile.await_args_list, mode
 
 
 def test_thermostat_status_counts_as_running_not_ca_owned():
@@ -70,19 +70,19 @@ def test_thermostat_status_counts_as_running_not_ca_owned():
     status = co.fan.status()
     assert co.fan.is_running(status) and co.fan.physically_running(status)
     assert is_ca_fan_running(status)  # keeps the contradiction-warning/chart behaviour of the old untracked label
-    assert co.automation_engine._fan_active is False
+    assert co.automation_engine.fan_owner.active is False
 
 
 def test_manual_fan_on_missed_by_detector_is_still_untracked_with_event_and_reconcile():
     """fan_mode attribute reads 'on' and CA has no command record: still 'running (untracked)' + event + reconcile."""
     co, fh, sch, ev = _build("hvac_fan", "on", "fan")
-    co.automation_engine.reconcile_fan_on_startup = AsyncMock()
+    co.automation_engine.fan_owner.reconcile = AsyncMock()
     assert co.fan.status() == "running (untracked)"
     assert co.fan.hvac_status() == "running (untracked)"
     _refresh(co, sch)
     assert "fan_running_untracked" in _names(ev)
-    assert co.automation_engine.reconcile_fan_on_startup.await_args_list
-    assert co.automation_engine.reconcile_fan_on_startup.await_args_list[0].kwargs["trigger"] == "backstop_30min"
+    assert co.automation_engine.fan_owner.reconcile.await_args_list
+    assert co.automation_engine.fan_owner.reconcile.await_args_list[0].kwargs["trigger"] == "backstop_30min"
 
 
 def test_manual_on_with_idle_action_is_untracked_too():
@@ -108,7 +108,7 @@ def test_disabled_mode_unchanged():
 def test_ca_owned_fan_still_active_not_thermostat():
     co, fh, sch, ev = _build("hvac_fan", "auto", "fan")
     with sch.installed():
-        run_coro(co.automation_engine._activate_fan(reason="test"))
+        run_coro(co.automation_engine.fan_owner.activate(reason="test"))
         sch.advance_to(sch.now())
     assert co.fan.status() in ("active", "active (unconfirmed)")
 
@@ -117,12 +117,12 @@ def test_classifier_requires_no_ca_record():
     """The shared classifier is false whenever CA has a command/session/override record."""
     co, fh, sch, ev = _build("hvac_fan", "auto", "fan")
     ae = co.automation_engine
-    assert ae.is_thermostat_schedule_blower() is True
-    ae._fan_override_active = True
-    assert ae.is_thermostat_schedule_blower() is False
-    ae._fan_override_active = False
+    assert ae.fan_owner.is_thermostat_schedule_blower() is True
+    ae.fan_owner.override_active = True
+    assert ae.fan_owner.is_thermostat_schedule_blower() is False
+    ae.fan_owner.override_active = False
     ae._natural_vent_active = True
-    assert ae.is_thermostat_schedule_blower() is False
+    assert ae.fan_owner.is_thermostat_schedule_blower() is False
     ae._natural_vent_active = False
-    ae._fan_command_pending = True
-    assert ae.is_thermostat_schedule_blower() is False
+    ae.fan_owner.command_pending = True
+    assert ae.fan_owner.is_thermostat_schedule_blower() is False

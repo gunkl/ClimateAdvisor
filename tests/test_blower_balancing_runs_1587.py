@@ -267,7 +267,7 @@ def test_a_balancing_run_ends_early(co, clock, change, why):
     elif change == "outdoor":
         ae.outdoor = True
     elif change == "override":
-        ae._fan_override_active = True
+        ae.fan_owner.override_active = True
     elif change == "learning_off":
         co.config["blower_balance_learning"] = False
     _step(live, co, "thermostat")

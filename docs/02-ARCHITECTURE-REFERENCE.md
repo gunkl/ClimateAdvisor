@@ -59,6 +59,8 @@ custom_components/climate_advisor/
 ├── classifier.py        # Day type + trend classification from forecast
 ├── briefing.py          # Daily email/notification text generation
 ├── automation.py        # HVAC service calls, door/window pause, occupancy
+├── engine_part.py       # EnginePart and EngineHost: one subject of the automation engine in its own file; docs/zone-parts-spec.md, Engine parts
+├── fan_owner.py         # The fan (engine slot `fan_owner`): every command to it, who runs it, its holds and minimum hourly run
 ├── comfort_band.py      # The temperature range the house is held to: select_comfort_band() / resolve_active_band(), the awake and peak edges, the safe limits (moved out of automation.py; none of these five files may import it)
 ├── current_hold.py      # What the thermostat is held to now: CurrentHold / TouBankHold, the hold sentences, active_thresholds_for() (Issues #1404, #1345)
 ├── pre_cool.py          # Overnight pre-cool: target, trend modifier and trigger time
@@ -274,7 +276,7 @@ Block 5's FSM migration (epic #594) built seven FSMs (five named-state, two deli
 | `nat_vent_fsm.py` (Issue #633, legacy removed Issue #757) | `NatVentLifecycleState` (`nat_vent_lifecycle.py`) — `INACTIVE`, `ACTIVE_FULL_GATE`, `ACTIVE_SOFT_START`, `PAUSED_REACTIVATION_LOCKOUT` | *(none — see below)* | Sole implementation. Removal of the `_natvent_fsm_authoritative` flag surfaced two pre-existing bugs (a broken grace-bypass and missing reactivation-lockout arm); both fixed in Phase 6 graduation (Issue #757). |
 | `door_window_fsm.py` (Issue #637, legacy removed Issue #757) | `DoorWindowLifecycleState` (`door_window_lifecycle.py`) — `NORMAL`, `PAUSED_ACTIVE`, `PAUSED_IDLE`, `GRACE`, `PAUSED_DURING_GRACE` | *(none — see below)* | Sole implementation. `_resolve_door_window_pause_flags()` now unconditionally dispatches through the FSM. Removal of the `_doorwindow_fsm_authoritative` flag surfaced two pre-existing bugs (wrong `fan_mode` default and SENSOR_OPENED redundant re-derivation); both fixed in Phase 6 graduation (Issue #757). |
 | `override_grace_fsm.py` (Issue #639, legacy removed Issue #757) | Composite `(OverrideConfirmState, GraceState)` (`override_grace_lifecycle.py`) — `OverrideConfirmState`: `IDLE`/`PENDING`; `GraceState`: `NONE`/`ACTIVE_PROTECTING_OVERRIDE`/`ACTIVE_UNPROTECTED` | *(none — see below)* | Sole implementation. `_resolve_override_grace_fsm_state()` (12 call sites) now unconditionally dispatches through the FSM via `_apply_override_grace_fsm_state()`. Legacy `_override_grace_fsm_authoritative` flag removed in Phase 6 graduation (Issue #757). |
-| `fan_fsm.py` (Issue #731, legacy removed Issue #757) | Composed `FanLifecycleState` (`fan_lifecycle.py`) — 5 independent axes: `physical`, `override`, `cycling`, `hvac_ownership`, `rate_limit` (because a WHF session occupies several axes simultaneously) | *(none — see below)* | Sole implementation. `_resolve_fan_fsm_state()` (17 call sites) now unconditionally dispatches through the FSM via `_apply_fan_fsm_state()`. Legacy `_fan_fsm_authoritative` flag removed in Phase 6 graduation (Issue #757). |
+| `fan_fsm.py` (Issue #731, legacy removed Issue #757) | Composed `FanLifecycleState` (`fan_lifecycle.py`) — 5 independent axes: `physical`, `override`, `cycling`, `hvac_ownership`, `rate_limit` (because a WHF session occupies several axes simultaneously) | *(none — see below)* | Sole implementation. `fan_owner.resolve_fan_fsm_state()` (17 call sites) now unconditionally dispatches through the FSM via `fan_owner._apply_fan_fsm_state()`. Legacy `_fan_fsm_authoritative` flag removed in Phase 6 graduation (Issue #757). |
 | `classification_fsm.py` (Issue #742, legacy removed Issue #757) | **None** — deliberately stateless; composes `desired_state.decide_scheduled_band_gate()` with `ode_ceiling_guard.decide_ode_ceiling_guard()` | *(none — see below)* | Sole implementation. `apply_classification()` now unconditionally dispatches through `_resolve_classification_fsm_state()` via `_apply_ode_ceiling_guard_decision()`. This was the final subsystem to graduate in Phase 7 (Issue #757); all FSM authoritative flags removed. |
 | `occupancy_fsm.py` (Issue #744, legacy removed Issue #757) | **None** — deliberately stateless; two decision functions (`decide_away_vacation_dispatch()` and `decide_home_dispatch()`) instead of one `transition()` since the 3 call sites are distinct method shapes. Priority resolution via `occupancy_priority.py`'s `decide_occupancy_priority()`. | *(none — see below)* | Sole implementation. The three occupancy handlers now unconditionally dispatch through `_resolve_occupancy_away_vacation_fsm_state()` and `_resolve_occupancy_home_fsm_state()`. Legacy `_occupancy_fsm_authoritative` flag removed in Phase 6 graduation (Issue #757). |
 | `economizer_fsm.py` (Issue #746, legacy removed Issue #757) | `EconomizerLifecycleState` (`economizer_lifecycle.py`) — `INACTIVE`, `COOL_DOWN`, `MAINTAIN` (a genuine multi-tick session, unlike stateless classification/occupancy) | *(none — see below)* | Sole implementation. `check_window_cooling_opportunity()` now unconditionally calls `_check_window_cooling_opportunity_fsm()` via `_apply_economizer_fsm_state()`. Legacy `_economizer_fsm_authoritative` flag removed in Phase 6 graduation (Issue #757). |
@@ -604,15 +606,15 @@ INFO  [DRY RUN] Would send notification: Climate Advisor — 🏠 Welcome home! 
 
 ### Implementation
 
-Guards are placed at the 3 thermostat primitives (`_set_hvac_mode`, `_set_temperature`, `_notify`) and the fan primitives (`_activate_fan`, `_deactivate_fan`) in `AutomationEngine`, the fan-entity command (`fan._async_command_entity`, Issue #589) and the briefing notification in the coordinator. Higher-level logic (classification application, door/window pause tracking, grace periods, occupancy handling) continues unaffected.
+Guards are placed at the 3 thermostat primitives (`_set_hvac_mode`, `_set_temperature`, `_notify`) and the fan primitives (`fan_owner.activate`, `fan_owner.deactivate`) in `AutomationEngine`, the fan-entity command (`fan._async_command_entity`, Issue #589) and the briefing notification in the coordinator. Higher-level logic (classification application, door/window pause tracking, grace periods, occupancy handling) continues unaffected.
 
 **Choke-point backstops (Issue #1108).** Some paths reach a device without passing a primitive, so the lowest command choke points carry their own `self.dry_run is True` gate (`is True`, because MagicMock test stubs are truthy):
 
 | Choke point | Paths it covers | Observe-only result |
 |---|---|---|
 | `_call_climate` | every `climate.*` write, incl. the setpoint-nudge write and `_ensure_hvac_mode_for_write` | `[DRY RUN] Would call climate.<svc>` and `ClimateCallResult(DRY_RUN)`. `DRY_RUN` is distinct from `REJECTED`: callers stop **without** any note (no `hvac_mode_not_applied`, no verify/retry). `_ensure_hvac_mode_for_write` also returns False before its commanded-mode stamps. |
-| `_call_service_with_context` (via `_call_fan_service_with_context` for WHF; Issue #1109 routes `_call_climate` and the thermostat `set_fan_mode` calls through it too) | WHF control-entity commands, incl. the physical-drift off-command | `[DRY RUN] Would call <domain>.<svc>`; returns before `_record_command_context` |
-| `_release_orphaned_hvac_fan` | the one-shot post-restore orphan release (Issues #1103/#1104) | **skip-and-clear**: nothing sent, the pending release is dropped (not deferred), `fan_orphan_released` is emitted with `dry_run: True`, `command_sent: None` |
+| `_call_service_with_context` (via `fan_owner._call_fan_service_with_context` for WHF; Issue #1109 routes `_call_climate` and the thermostat `set_fan_mode` calls through it too) | WHF control-entity commands, incl. the physical-drift off-command | `[DRY RUN] Would call <domain>.<svc>`; returns before `_record_command_context` |
+| `fan_owner._release_orphaned_hvac_fan` | the one-shot post-restore orphan release (Issues #1103/#1104) | **skip-and-clear**: nothing sent, the pending release is dropped (not deferred), `fan_orphan_released` is emitted with `dry_run: True`, `command_sent: None` |
 | setpoint `_retry_callback` (15-min retry after a rejected write) | the nudge-then-target retry | returns at the top, before the `setpoint_nudge` event, so no nudge is logged that never happened |
 
 Pending timers are not cancelled when automation is switched off; the gates make them harmless. `tests/test_teardown_static.py` (T7c) fails if a function in `automation.py` or `coordinator.py` that calls `hass.services.async_call` references neither `dry_run` nor `_automation_enabled` (allowlist: the read-only forecast fetches).
@@ -625,14 +627,14 @@ instance. It is safe to construct more than one. What is **not** safe by default
 coordinator's callback wiring: `ClimateAdvisorCoordinator.__init__` wires 9 callback
 attributes onto `self.automation_engine` (`_revisit_callback`, `_sensor_check_callback`,
 `_sensor_debounce_pending_callback`, `_emit_event_callback`, `_request_refresh_callback`,
-`_post_grace_fan_check_callback`, `_get_fan_physical_state_callback`,
-`_is_recent_fan_command_callback`, `_reclassify_callback`) — all closures/bound methods over
+`_post_grace_fan_check_callback`, `fan_owner.physical_state`,
+`fan_owner.recent_command`, `_reclassify_callback`) — all closures/bound methods over
 the single coordinator instance, not parameterized by which engine invoked them. At least 4
 of these reach into real production state or trigger real side effects regardless of which
 engine fired them:
 
 - `coordinator.fan.on_grace_ended` (→ `fan._async_reconcile_after_grace`) hardcodes
-  `ae = self.automation_engine` and can issue a real `_activate_fan`/`_deactivate_fan` command.
+  `ae = self.automation_engine` and can issue a real `fan_owner.activate`/`fan_owner.deactivate` command.
 - `coordinator._emit_event` reads `self.automation_engine._natural_vent_active` — the
   hardcoded production engine's attribute — to decide whether to call a real,
   non-dry-run-gated side effect (`pre_cool.after_natural_vent`).
@@ -708,7 +710,7 @@ Single facts are computed by the coordinator and passed in at the decision call:
 - **Engine-owned state** stays on the engine and is changed only by the engine. The coordinator reports observations
   or requests corrections through public methods: `note_equipment_ran` and `note_cycle_activity` for the persisted
   `_last_hvac_*_active` / `_last_fan_active` / `_last_natvent_active` stamps (owner: "keep on engine"),
-  `note_observed_fan_origin`, `clear_stale_fan_ownership`, `clear_stale_hvac_fan_flag`, `mark_ha_stopping`,
+  `fan_owner.note_observed_fan_origin`, `fan_owner.clear_stale_fan_ownership`, `fan_owner.clear_stale_hvac_fan_flag`, `mark_ha_stopping`,
   `latch_shutdown`. The condition that decides a correction stays in the coordinator.
 - **Static guards** (`tests/test_engine_state_ownership_static.py`, AST, alias-aware):
   - Any assignment, augmented assignment, `del`, item/nested assignment, mutating method call or `setattr`/`delattr`
@@ -804,10 +806,10 @@ success.
 | `coordinator.fan._async_command_entity` | `False` |
 | `AutomationEngine._call_climate` | `ClimateCallResult(REJECTED)` |
 | `_set_hvac_mode` (incl. off-assert blower call), `_set_temperature_impl` | `HvacCommandResult.FAILED`, before `_write_seq` / `_note_*` / verify / retry |
-| `_activate_fan`, `_deactivate_fan` (incl. blower calls) | `FanCommandResult.DISABLED`, before the verify timers |
+| `fan_owner.activate`, `fan_owner.deactivate` (incl. blower calls) | `FanCommandResult.DISABLED`, before the verify timers |
 | `_call_service_with_context` (every CA fan/climate command; Issue #1109) | return, before `_record_command_context` |
-| `_release_orphaned_hvac_fan`, `_notify` | return |
-| `_start_fan_thermo_backstop` (stops an in-flight tick re-arming), `_start_grace_period_action` | no timer; grace returns `False` ("grace disabled") |
+| `fan_owner._release_orphaned_hvac_fan`, `_notify` | return |
+| `fan_owner.start_fan_thermo_backstop` (stops an in-flight tick re-arming), `_start_grace_period_action` | no timer; grace returns `False` ("grace disabled") |
 
 **Home Assistant stopping (Issue #1183).** A restart never unloads the entry, so `_shut_down`
 never engages then. While HA unloads other integrations their entities go unavailable, and each

@@ -160,7 +160,7 @@ def test_rule2_backstop_row_is_messages_both_sides(stops_fan, action):
 
 def test_stop_failed_row_is_a_message():
     engine = MagicMock()
-    engine._whf_last_command = ("off", 0, False)
+    engine.fan_owner.whf_last_command = ("off", 0, False)
     engine._recent_duplicate.return_value = True
     auto.AutomationEngine._alert_whf_stop_failed(engine, trigger="t", attempts=2)
     act, reason = engine._record_action.call_args.args

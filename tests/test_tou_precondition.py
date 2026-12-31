@@ -300,12 +300,12 @@ class TestApplyTouPrecondition:
         suppression session) — see AutomationEngine._whf_owns_hvac()'s docstring."""
         engine = _make_engine(indoor_temp=76.0, comfort_heat=68.0, comfort_cool=76.0)
         engine.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
-        engine._pre_fan_hvac_mode = "cool"
+        engine.fan_owner.pre_fan_hvac_mode = "cool"
         events: list[tuple[str, dict]] = []
         engine._emit_event_callback = lambda event_type, payload: events.append((event_type, payload))
         classification = _make_cool_day_classification()
 
-        assert engine._whf_owns_hvac() is True
+        assert engine.fan_owner.owns_hvac() is True
 
         asyncio.run(engine.apply_tou_precondition(classification, target=64.0, schedule_id="s9"))
 

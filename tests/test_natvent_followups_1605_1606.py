@@ -37,10 +37,12 @@ _OFF_DAYS = ["warm", "mild"]
 @pytest.mark.parametrize("day", _OFF_DAYS)
 def test_deferred_fan_off_at_the_comfort_floor_starts_no_grace_and_writes_no_restore(day, fan):
     engine = _ventilating(day, fan, sensor_open=False)
-    engine._fan_toggle_command_time = engine._clock.now - timedelta(seconds=60)  # inside the 5-minute floor
+    engine.fan_owner.fan_toggle_command_time = engine._clock.now - timedelta(seconds=60)  # inside the 5-minute floor
     mark = len(engine.hass.services.async_call.call_args_list)
     _run_at(engine, engine.check_natural_vent_conditions)
-    assert engine._natural_vent_active is True and engine._fan_active is True, "precondition: the fan-off was deferred"
+    assert engine._natural_vent_active is True and engine.fan_owner.active is True, (
+        "precondition: the fan-off was deferred"
+    )
     assert engine._grace_active is False, "an automation grace started while the session is still live"
     assert _writes(engine, mark) == [], "a restore was written while the fan still runs"
     (row,) = _floor_rows(engine)
@@ -54,7 +56,7 @@ def test_deferred_fan_off_at_the_comfort_floor_starts_no_grace_and_writes_no_res
 @pytest.mark.parametrize("day", _OFF_DAYS)
 def test_after_the_floor_the_retry_ends_the_session_and_restores_once(day, fan):
     engine = _ventilating(day, fan, sensor_open=False)
-    engine._fan_toggle_command_time = engine._clock.now - timedelta(seconds=60)
+    engine.fan_owner.fan_toggle_command_time = engine._clock.now - timedelta(seconds=60)
     _run_at(engine, engine.check_natural_vent_conditions)
     engine._clock.advance(minutes=5)
     mark = len(engine.hass.services.async_call.call_args_list)
@@ -71,7 +73,7 @@ def test_after_the_floor_the_retry_ends_the_session_and_restores_once(day, fan):
 def test_repeat_deferral_is_not_reported_twice(fan):
     """RATE_LIMITED_DUP (a retry still blocked) writes no second row, like every other exit."""
     engine = _ventilating("warm", fan, sensor_open=False)
-    engine._fan_toggle_command_time = engine._clock.now - timedelta(seconds=60)
+    engine.fan_owner.fan_toggle_command_time = engine._clock.now - timedelta(seconds=60)
     _run_at(engine, engine.check_natural_vent_conditions)
     engine._clock.advance(seconds=30)
     _run_at(engine, engine.check_natural_vent_conditions)

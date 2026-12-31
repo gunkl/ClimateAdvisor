@@ -304,8 +304,8 @@ def test_only_for_the_whole_house_fan_mode() -> None:
 @pytest.mark.parametrize(
     "occupant",
     [
-        pytest.param(lambda e: setattr(e, "_fan_override_active", True), id="fan_override"),
-        pytest.param(lambda e: setattr(e, "_fan_off_hold_until", _DAY + timedelta(hours=1)), id="fan_off_hold"),
+        pytest.param(lambda e: setattr(e.fan_owner, "override_active", True), id="fan_override"),
+        pytest.param(lambda e: setattr(e.fan_owner, "off_hold_until", _DAY + timedelta(hours=1)), id="fan_off_hold"),
         pytest.param(lambda e: setattr(e, "_grace_active", True), id="grace"),
     ],
 )
@@ -314,7 +314,7 @@ def test_who_runs_the_fan_and_climate_advisors_pauses_do_not_change_the_answer(o
     occupant(engine)
     # Climate Advisor itself would not start its fan now (the start decision or the one refusal list says no) ...
     with patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY):
-        refusal = engine._fan_start_runtime_refusal()
+        refusal = engine.fan_owner.fan_start_runtime_refusal()
     for profile in (NAT_VENT_START_PAUSED_REACTIVATION, NAT_VENT_START_IDLE_OPEN):
         assert _start(engine, profile).to_state is _INACTIVE or refusal is not None, profile.name
     # ... but the fan would help, whoever runs it
@@ -341,7 +341,7 @@ def test_the_same_answer_with_automation_off() -> None:
 
 def _session(engine, *, fan_active: bool, indoor: float) -> None:
     engine._natural_vent_active = True
-    engine._fan_active = fan_active
+    engine.fan_owner.active = fan_active
     engine._test_state.attributes["current_temperature"] = indoor
 
 
@@ -362,11 +362,11 @@ def test_a_live_session_answers_with_its_own_cycling_and_does_not_latch() -> Non
 def test_the_cycling_band_reads_the_real_fan_whoever_runs_it() -> None:
     occupant = _engine()
     _session(occupant, fan_active=False, indoor=71.0)
-    occupant._get_fan_physical_state_callback = lambda: True  # the occupant runs the fan
+    occupant.fan_owner.physical_state = lambda: True  # the occupant runs the fan
     assert _signal(occupant).on is True
     idle = _engine()
     _session(idle, fan_active=False, indoor=71.0)
-    idle._get_fan_physical_state_callback = lambda: False
+    idle.fan_owner.physical_state = lambda: False
     signal = _signal(idle)
     assert (signal.on, signal.reason) == (False, "house_cool_enough")
 
@@ -379,7 +379,7 @@ def test_humid_air_blocks_a_start_but_not_a_running_fan() -> None:
     assert _signal(running).on is True
     idle = _engine()
     _session(idle, fan_active=False, indoor=73.0)
-    idle._get_fan_physical_state_callback = lambda: False
+    idle.fan_owner.physical_state = lambda: False
     idle.humid_air_verdict = lambda now=None: blocked
     signal = _signal(idle)
     assert (signal.on, signal.reason) == (False, "humid_air")
@@ -413,11 +413,14 @@ def test_the_reactivation_lockout_keeps_it_off() -> None:
 
 def test_the_signal_reads_without_writing_anything() -> None:
     engine = _engine()
-    engine._fan_off_hold_until = _DAY - timedelta(minutes=1)  # lapsed: a decision read would end the hold
+    engine.fan_owner.off_hold_until = _DAY - timedelta(minutes=1)  # lapsed: a decision read would end the hold
+    parts = (engine.fan_owner,)  # built on first use; built is not written
     before = dict(vars(engine))
+    parts_before = [dict(vars(p)) for p in parts]
     _signal(engine)
     assert vars(engine).keys() == before.keys()
-    assert engine._fan_off_hold_until == _DAY - timedelta(minutes=1)
+    assert [dict(vars(p)) for p in parts] == parts_before
+    assert engine.fan_owner.off_hold_until == _DAY - timedelta(minutes=1)
     engine.hass.services.async_call.assert_not_called()
 
 
@@ -438,8 +441,8 @@ def test_signal_profile_is_the_routine_recheck_question_without_fan_ownership() 
 
 def test_fan_ownership_false_drops_only_the_fan_override_and_the_fan_off_hold() -> None:
     engine = _engine()
-    engine._fan_override_active = True
-    engine._fan_off_hold_until = _DAY + timedelta(hours=1)
+    engine.fan_owner.override_active = True
+    engine.fan_owner.off_hold_until = _DAY + timedelta(hours=1)
     with patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY):
         default = engine._build_nat_vent_fsm_inputs(now=_DAY, indoor=72.0, outdoor=65.0)
         owned = engine._build_nat_vent_fsm_inputs(now=_DAY, indoor=72.0, outdoor=65.0, fan_ownership=True)

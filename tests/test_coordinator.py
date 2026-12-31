@@ -127,7 +127,7 @@ def _make_ae_stub(**overrides):
     # _fan_override_active read inside it) — both must default False here for the same
     # reason as the flags above.
     ae._override_confirm_pending = False
-    ae._fan_override_active = False
+    ae.fan_owner.override_active = False
     for key, value in overrides.items():
         setattr(ae, key, value)
     if "_economizer_active" in overrides and "economizer_session_active" not in overrides:

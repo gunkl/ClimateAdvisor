@@ -76,7 +76,7 @@ def _make_engine(
     events: list[tuple] = []
     engine._emit_event_callback = lambda name, payload: events.append((name, payload))
     engine._natural_vent_active = False
-    engine._fan_override_active = False
+    engine.fan_owner.override_active = False
     return engine, events
 
 
@@ -151,7 +151,7 @@ class TestRetryOpenWindowOff:
     def test_fan_session_owns_hvac_sends_nothing(self):
         engine, _ = _make_engine()
         engine._paused_by_door = True
-        with patch.object(engine, "_whf_owns_hvac", return_value=True):
+        with patch.object(engine.fan_owner, "owns_hvac", return_value=True):
             assert self._run(engine).await_count == 0
 
     def test_nat_vent_owns_hvac_during_pause_sends_nothing(self):
@@ -327,46 +327,46 @@ class TestRescheduleGraceTimer:
 class TestFanStartRuntimeRefusal:
     def _engine(self, fan_mode: str = FAN_MODE_WHOLE_HOUSE):
         engine, _ = _make_engine(config={CONF_FAN_MODE: fan_mode, CONF_FAN_ENTITY: "fan.whf"})
-        engine._fan_readback_gave_up = False
+        engine.fan_owner._fan_readback_gave_up = False
         return engine
 
     def test_disabled(self):
-        assert self._engine(FAN_MODE_DISABLED)._fan_start_runtime_refusal() == "fan disabled"
+        assert self._engine(FAN_MODE_DISABLED).fan_owner.fan_start_runtime_refusal() == "fan disabled"
 
     def test_fan_override(self):
         engine = self._engine()
-        engine._fan_override_active = True
-        assert engine._fan_start_runtime_refusal() == "fan override active"
+        engine.fan_owner.override_active = True
+        assert engine.fan_owner.fan_start_runtime_refusal() == "fan override active"
 
     def test_fan_off_hold(self):
         engine = self._engine()
-        with patch.object(engine, "_fan_off_hold_active", return_value=True):
-            assert engine._fan_start_runtime_refusal() == "occupant fan-off hold"
+        with patch.object(engine.fan_owner, "off_hold_active", return_value=True):
+            assert engine.fan_owner.fan_start_runtime_refusal() == "occupant fan-off hold"
 
     def test_fan_press_settling(self):
         engine = self._engine()
-        with patch.object(engine, "_occupant_fan_press_blocks_start", return_value=True):
-            assert engine._fan_start_runtime_refusal() == "occupant fan press settling"
+        with patch.object(engine.fan_owner, "_occupant_fan_press_blocks_start", return_value=True):
+            assert engine.fan_owner.fan_start_runtime_refusal() == "occupant fan press settling"
 
     def test_protected_thermostat_change(self):
         engine = self._engine()
         with patch.object(engine, "_protected_active_mode", return_value="cool"):
-            assert engine._fan_start_runtime_refusal() == "occupant's thermostat change protected"
+            assert engine.fan_owner.fan_start_runtime_refusal() == "occupant's thermostat change protected"
 
     def test_readback_gave_up(self):
         engine = self._engine()
-        engine._fan_readback_gave_up = True
-        assert engine._fan_start_runtime_refusal() == "fan switch ignored the on-command"
+        engine.fan_owner._fan_readback_gave_up = True
+        assert engine.fan_owner.fan_start_runtime_refusal() == "fan switch ignored the on-command"
 
     def test_hvac_fan_restriction(self):
         engine = self._engine(FAN_MODE_HVAC)
-        with patch.object(engine, "_hvac_fan_restriction_block_reason", return_value="heating"):
-            assert engine._fan_start_runtime_refusal() == "heating"
-        with patch.object(engine, "_hvac_fan_restriction_block_reason", return_value=""):
-            assert engine._fan_start_runtime_refusal() is None
+        with patch.object(engine.fan_owner, "hvac_fan_restriction_block_reason", return_value="heating"):
+            assert engine.fan_owner.fan_start_runtime_refusal() == "heating"
+        with patch.object(engine.fan_owner, "hvac_fan_restriction_block_reason", return_value=""):
+            assert engine.fan_owner.fan_start_runtime_refusal() is None
 
     def test_whole_house_fan_free_to_start(self):
-        assert self._engine()._fan_start_runtime_refusal() is None
+        assert self._engine().fan_owner.fan_start_runtime_refusal() is None
 
 
 # ---------------------------------------------------------------------------
@@ -411,64 +411,64 @@ class TestParseGraceEnd:
 class TestFanRuntimeMinutes:
     def test_inactive_is_zero(self):
         engine, _ = _make_engine()
-        engine._fan_active = False
-        assert engine._get_fan_runtime_minutes() == 0.0
+        engine.fan_owner.active = False
+        assert engine.fan_owner.get_fan_runtime_minutes() == 0.0
 
     def test_naive_on_since_counted_as_utc(self):
         engine, _ = _make_engine()
-        engine._fan_active = True
-        engine._fan_on_since = "2026-07-15T13:15:00"
+        engine.fan_owner.active = True
+        engine.fan_owner.on_since = "2026-07-15T13:15:00"
         with patch(_DT_NOW, return_value=_NOW):
-            assert engine._get_fan_runtime_minutes() == pytest.approx(45.0)
+            assert engine.fan_owner.get_fan_runtime_minutes() == pytest.approx(45.0)
 
     def test_naive_now_and_non_datetime_now(self):
         engine, _ = _make_engine()
-        engine._fan_active = True
-        engine._fan_on_since = "2026-07-15T13:50:00+00:00"
+        engine.fan_owner.active = True
+        engine.fan_owner.on_since = "2026-07-15T13:50:00+00:00"
         with patch(_DT_NOW, return_value=_NOW.replace(tzinfo=None)):
-            assert engine._get_fan_runtime_minutes() == pytest.approx(10.0)
+            assert engine.fan_owner.get_fan_runtime_minutes() == pytest.approx(10.0)
         with patch(_DT_NOW, return_value="not a datetime"):
-            assert engine._get_fan_runtime_minutes() == 0.0
+            assert engine.fan_owner.get_fan_runtime_minutes() == 0.0
 
     def test_unparseable_on_since_is_zero(self):
         engine, _ = _make_engine()
-        engine._fan_active = True
-        engine._fan_on_since = "yesterday"
-        assert engine._get_fan_runtime_minutes() == 0.0
+        engine.fan_owner.active = True
+        engine.fan_owner.on_since = "yesterday"
+        assert engine.fan_owner.get_fan_runtime_minutes() == 0.0
 
 
 class TestLastWhfCommandDirection:
     def test_no_command(self):
         engine, _ = _make_engine()
-        engine._whf_last_command = None
-        assert engine.last_whf_command_direction() is None
+        engine.fan_owner.whf_last_command = None
+        assert engine.fan_owner.last_whf_command_direction() is None
 
     def test_uncomparable_time_is_none(self):
         engine, _ = _make_engine()
-        engine._whf_last_command = ("on", _NOW.replace(tzinfo=None), None)
+        engine.fan_owner.whf_last_command = ("on", _NOW.replace(tzinfo=None), None)
         with patch(_DT_NOW, return_value=_NOW):
-            assert engine.last_whf_command_direction() is None
+            assert engine.fan_owner.last_whf_command_direction() is None
 
     def test_newer_blower_command_owns_the_echo_window(self):
         engine, _ = _make_engine()
-        engine._whf_last_command = ("on", _NOW - timedelta(seconds=10), None)
-        engine._fan_command_time = _NOW - timedelta(seconds=2)
+        engine.fan_owner.whf_last_command = ("on", _NOW - timedelta(seconds=10), None)
+        engine.fan_owner.command_time = _NOW - timedelta(seconds=2)
         with patch(_DT_NOW, return_value=_NOW):
-            assert engine.last_whf_command_direction() is None
+            assert engine.fan_owner.last_whf_command_direction() is None
 
     def test_naive_blower_time_is_none(self):
         engine, _ = _make_engine()
-        engine._whf_last_command = ("off", _NOW - timedelta(seconds=10), None)
-        engine._fan_command_time = (_NOW - timedelta(seconds=2)).replace(tzinfo=None)
+        engine.fan_owner.whf_last_command = ("off", _NOW - timedelta(seconds=10), None)
+        engine.fan_owner.command_time = (_NOW - timedelta(seconds=2)).replace(tzinfo=None)
         with patch(_DT_NOW, return_value=_NOW):
-            assert engine.last_whf_command_direction() is None
+            assert engine.fan_owner.last_whf_command_direction() is None
 
     def test_recent_whf_command_matches(self):
         engine, _ = _make_engine()
-        engine._whf_last_command = ("off", _NOW - timedelta(seconds=10), None)
-        engine._fan_command_time = _NOW - timedelta(seconds=10)
+        engine.fan_owner.whf_last_command = ("off", _NOW - timedelta(seconds=10), None)
+        engine.fan_owner.command_time = _NOW - timedelta(seconds=10)
         with patch(_DT_NOW, return_value=_NOW):
-            assert engine.last_whf_command_direction() == "off"
+            assert engine.fan_owner.last_whf_command_direction() == "off"
 
 
 class TestWhfCommandReadback:
@@ -476,7 +476,7 @@ class TestWhfCommandReadback:
 
     def _engine(self, fan_state: MagicMock | None):
         engine, _ = _make_engine(config={CONF_FAN_MODE: FAN_MODE_WHOLE_HOUSE, CONF_FAN_ENTITY: "fan.whf"})
-        engine._fan_toggle_command_time = _NOW
+        engine.fan_owner.fan_toggle_command_time = _NOW
         climate = engine.hass.states.get.return_value
 
         engine.hass.states.get = MagicMock(side_effect=lambda eid: fan_state if eid == "fan.whf" else climate)
@@ -491,29 +491,29 @@ class TestWhfCommandReadback:
 
     def test_not_a_whf_mode(self):
         engine = self._engine(None)
-        assert engine._whf_command_readback_on(FAN_MODE_HVAC) is None
+        assert engine.fan_owner._whf_command_readback_on(FAN_MODE_HVAC) is None
 
     def test_no_command_or_override(self):
         engine = self._engine(None)
-        engine._fan_toggle_command_time = None
-        assert engine._whf_command_readback_on(FAN_MODE_WHOLE_HOUSE) is None
+        engine.fan_owner.fan_toggle_command_time = None
+        assert engine.fan_owner._whf_command_readback_on(FAN_MODE_WHOLE_HOUSE) is None
 
     def test_no_fan_entity(self):
         engine = self._engine(None)
         engine.config[CONF_FAN_ENTITY] = ""
-        assert engine._whf_command_readback_on(FAN_MODE_WHOLE_HOUSE) is None
+        assert engine.fan_owner._whf_command_readback_on(FAN_MODE_WHOLE_HOUSE) is None
 
     def test_off_since_before_command_is_false(self):
         engine = self._engine(self._fan("off", _NOW - timedelta(minutes=5)))
-        assert engine._whf_command_readback_on(FAN_MODE_WHOLE_HOUSE) is False
+        assert engine.fan_owner._whf_command_readback_on(FAN_MODE_WHOLE_HOUSE) is False
 
     def test_off_after_command_is_not_judged(self):
         engine = self._engine(self._fan("off", _NOW + timedelta(minutes=1)))
-        assert engine._whf_command_readback_on(FAN_MODE_WHOLE_HOUSE) is None
+        assert engine.fan_owner._whf_command_readback_on(FAN_MODE_WHOLE_HOUSE) is None
 
     def test_naive_last_changed_is_not_judged(self):
         engine = self._engine(self._fan("off", (_NOW - timedelta(minutes=5)).replace(tzinfo=None)))
-        assert engine._whf_command_readback_on(FAN_MODE_WHOLE_HOUSE) is None
+        assert engine.fan_owner._whf_command_readback_on(FAN_MODE_WHOLE_HOUSE) is None
 
 
 # ---------------------------------------------------------------------------
@@ -642,7 +642,6 @@ class TestCleanup:
         engine, _ = _make_engine()
         slots = (
             "_revisit_cancel",
-            "_deferred_reconcile_cancel",
             "_override_confirm_cancel",
             "_setpoint_retry_cancel",
             "_mode_align_recheck_cancel",
@@ -654,9 +653,12 @@ class TestCleanup:
         cancels = {slot: MagicMock() for slot in slots}
         for slot, cancel in cancels.items():
             setattr(engine, slot, cancel)
+        reconcile_cancel = engine.fan_owner.deferred_reconcile_cancel = MagicMock()
         unsub = MagicMock()
         engine._active_listeners = [unsub]
         engine.cleanup()
+        reconcile_cancel.assert_called_once()
+        assert engine.fan_owner.deferred_reconcile_cancel is None
         for slot, cancel in cancels.items():
             cancel.assert_called_once()
             assert getattr(engine, slot) is None, slot
@@ -723,7 +725,7 @@ class TestNatVentTempCheckAwayCeiling:
         return engine, events
 
     def _run(self, engine, result):
-        engine._deactivate_fan = AsyncMock(return_value=result)
+        engine.fan_owner.deactivate = AsyncMock(return_value=result)
         with (
             patch.object(engine, "_any_monitored_sensor_settled_open", return_value=False),
             patch.object(engine, "_any_monitored_sensor_open", return_value=False),
@@ -734,7 +736,7 @@ class TestNatVentTempCheckAwayCeiling:
     def test_fan_stopped_ends_session_and_reports(self):
         engine, events = self._engine()
         self._run(engine, FanCommandResult.EXECUTED)
-        engine._deactivate_fan.assert_awaited_once()
+        engine.fan_owner.deactivate.assert_awaited_once()
         assert engine._natural_vent_active is False
         assert engine._nat_vent_outdoor_exit_time == _NOW
         rows = [p for n, p in events if n == "nat_vent_away_ceiling_exit"]
@@ -748,7 +750,7 @@ class TestNatVentTempCheckAwayCeiling:
 
     def test_rate_limited_stop_carries_deferred_marker(self):
         engine, events = self._engine()
-        with patch.object(engine, "_deferred_fan_mode_change_marker", return_value={"deferred": True}):
+        with patch.object(engine.fan_owner, "deferred_fan_mode_change_marker", return_value={"deferred": True}):
             self._run(engine, FanCommandResult.RATE_LIMITED_NEW)
         rows = [p for n, p in events if n == "nat_vent_away_ceiling_exit"]
         assert rows and rows[0]["fan_mode_change"] == {"deferred": True}
@@ -775,30 +777,30 @@ class TestReleaseOrphanedHvacFan:
 
     def test_missing_thermostat_sends_nothing(self):
         engine, _ = self._engine(present=False)
-        asyncio.run(engine._release_orphaned_hvac_fan())
+        asyncio.run(engine.fan_owner._release_orphaned_hvac_fan())
         engine._call_service_with_context.assert_not_awaited()
 
     def test_blower_already_auto_sends_nothing(self):
         engine, _ = self._engine(fan_mode="auto")
-        asyncio.run(engine._release_orphaned_hvac_fan())
+        asyncio.run(engine.fan_owner._release_orphaned_hvac_fan())
         engine._call_service_with_context.assert_not_awaited()
 
     def test_no_off_command_available_sends_nothing(self):
         engine, _ = self._engine(fan_modes=["on"])
         with patch.object(_automation_mod, "resolve_fan_mode_command", return_value=None):
-            asyncio.run(engine._release_orphaned_hvac_fan())
+            asyncio.run(engine.fan_owner._release_orphaned_hvac_fan())
         engine._call_service_with_context.assert_not_awaited()
 
     def test_observe_only_without_activity_callback_sends_nothing(self):
         engine, _ = self._engine()
         engine.dry_run = True
         engine._emit_event_callback = None
-        asyncio.run(engine._release_orphaned_hvac_fan())
+        asyncio.run(engine.fan_owner._release_orphaned_hvac_fan())
         engine._call_service_with_context.assert_not_awaited()
 
     def test_release_sends_set_fan_mode_and_reports(self):
         engine, events = self._engine()
-        asyncio.run(engine._release_orphaned_hvac_fan())
+        asyncio.run(engine.fan_owner._release_orphaned_hvac_fan())
         call = engine._call_service_with_context.await_args
         assert call.args[:2] == ("climate", "set_fan_mode")
         assert call.args[2]["fan_mode"] == "auto"
@@ -814,8 +816,8 @@ class TestCancelFanSideOnly:
     def test_nothing_to_cancel(self):
         engine, _ = _make_engine()
         engine._grace_active = False
-        with patch.object(engine, "_fan_off_hold_active", return_value=False):
-            assert engine._cancel_fan_side_only("card") is False
+        with patch.object(engine.fan_owner, "off_hold_active", return_value=False):
+            assert engine.fan_owner.cancel_fan_side_only("card") is False
 
     def test_fan_grace_cancelled_and_refresh_requested(self):
         """The fan's own grace ends; the thermostat change is left to its own confirmation."""
@@ -824,13 +826,16 @@ class TestCancelFanSideOnly:
         engine._last_grace_trigger = "fan_off"
         engine._cancel_grace_intentionally = MagicMock()
         engine._resolve_override_grace_fsm_state = MagicMock()
-        engine.clear_fan_override = MagicMock()
+        engine.fan_owner.clear_fan_override = MagicMock()
         engine._post_grace_fan_check_callback = MagicMock()
         engine._request_refresh_callback = MagicMock()
-        with patch.object(engine, "_fan_off_hold_active", return_value=True), patch.object(engine, "_end_fan_off_hold"):
-            assert engine._cancel_fan_side_only("card") is True
+        with (
+            patch.object(engine.fan_owner, "off_hold_active", return_value=True),
+            patch.object(engine.fan_owner, "end_off_hold"),
+        ):
+            assert engine.fan_owner.cancel_fan_side_only("card") is True
         engine._cancel_grace_intentionally.assert_called_once_with("card", ends_fan_off_hold=True)
-        engine.clear_fan_override.assert_called_once_with(reason="card")
+        engine.fan_owner.clear_fan_override.assert_called_once_with(reason="card")
         engine._post_grace_fan_check_callback.assert_called_once()
         engine._request_refresh_callback.assert_called_once()
         assert engine._last_grace_trigger is None
@@ -844,34 +849,34 @@ class TestCancelFanSideOnly:
 class TestFanManualOriginMarker:
     def test_no_live_run_clears_a_stale_marker(self):
         engine, _ = _make_engine()
-        engine._fan_on_since = None
-        engine._fan_manual_origin_unclosed = True
-        engine._fan_manual_origin_run = "old"
-        engine._fan_manual_origin_kind = "takeover"
-        assert engine._arm_fan_manual_origin("site", "why") is False
-        assert engine._fan_manual_origin_unclosed is False
-        assert engine._fan_manual_origin_run is None
-        assert engine._fan_manual_origin_kind is None
+        engine.fan_owner.on_since = None
+        engine.fan_owner.fan_manual_origin_unclosed = True
+        engine.fan_owner.fan_manual_origin_run = "old"
+        engine.fan_owner._fan_manual_origin_kind = "takeover"
+        assert engine.fan_owner.arm_fan_manual_origin("site", "why") is False
+        assert engine.fan_owner.fan_manual_origin_unclosed is False
+        assert engine.fan_owner.fan_manual_origin_run is None
+        assert engine.fan_owner._fan_manual_origin_kind is None
 
     def test_rearm_same_run_takes_newest_label_and_start(self):
         engine, _ = _make_engine()
-        engine._fan_on_since = "2026-07-15T13:00:00+00:00"
-        assert engine._arm_fan_manual_origin("a", "why") is True
-        assert engine._arm_fan_manual_origin("b", "why", kind="restart", started="13:30") is True
-        assert engine._fan_manual_origin_kind == "restart"
-        assert engine._fan_manual_origin_site == "b"
-        assert engine._fan_manual_origin_started == "13:30"
+        engine.fan_owner.on_since = "2026-07-15T13:00:00+00:00"
+        assert engine.fan_owner.arm_fan_manual_origin("a", "why") is True
+        assert engine.fan_owner.arm_fan_manual_origin("b", "why", kind="restart", started="13:30") is True
+        assert engine.fan_owner._fan_manual_origin_kind == "restart"
+        assert engine.fan_owner._fan_manual_origin_site == "b"
+        assert engine.fan_owner._fan_manual_origin_started == "13:30"
 
     def test_pending_needs_a_recorded_deferral_and_is_idempotent(self):
         engine, _ = _make_engine()
-        engine._fan_manual_origin_pending = None
-        engine._fan_rate_limited_until = None
-        engine._raise_fan_manual_origin_pending("site", "why")
-        assert engine._fan_manual_origin_pending is None
-        engine._fan_rate_limited_until = _NOW
-        engine._fan_start_seq = 3
-        engine._raise_fan_manual_origin_pending("site", "why")
-        assert engine._fan_manual_origin_pending == (_NOW, 3)
-        engine._fan_start_seq = 4
-        engine._raise_fan_manual_origin_pending("site", "again")
-        assert engine._fan_manual_origin_pending == (_NOW, 3)
+        engine.fan_owner._fan_manual_origin_pending = None
+        engine.fan_owner.rate_limited_until = None
+        engine.fan_owner.raise_fan_manual_origin_pending("site", "why")
+        assert engine.fan_owner._fan_manual_origin_pending is None
+        engine.fan_owner.rate_limited_until = _NOW
+        engine.fan_owner._fan_start_seq = 3
+        engine.fan_owner.raise_fan_manual_origin_pending("site", "why")
+        assert engine.fan_owner._fan_manual_origin_pending == (_NOW, 3)
+        engine.fan_owner._fan_start_seq = 4
+        engine.fan_owner.raise_fan_manual_origin_pending("site", "again")
+        assert engine.fan_owner._fan_manual_origin_pending == (_NOW, 3)

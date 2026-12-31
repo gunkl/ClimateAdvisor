@@ -883,7 +883,8 @@ def mutex_enforcement_removed(monkeypatch):
     Rule 2 (newest action wins) is kept by several paths (the safety enforcer, the manual-override handlers); removing
     one leaves the others standing, so the mutation removes the two commands every path ends in.  Real code untouched.
     """
-    from custom_components.climate_advisor.automation import AutomationEngine, FanCommandResult
+    from custom_components.climate_advisor.automation import FanCommandResult
+    from custom_components.climate_advisor.fan_owner import FanOwner
 
     async def no_suppress(self, *args, **kwargs):
         return None
@@ -891,8 +892,8 @@ def mutex_enforcement_removed(monkeypatch):
     async def no_stop(self, *args, **kwargs):
         return FanCommandResult.EXECUTED
 
-    monkeypatch.setattr(AutomationEngine, "_suppress_hvac_for_whf", no_suppress)
-    monkeypatch.setattr(AutomationEngine, "_deactivate_fan", no_stop)
+    monkeypatch.setattr(FanOwner, "suppress_hvac", no_suppress)
+    monkeypatch.setattr(FanOwner, "deactivate", no_stop)
 
 
 @pytest.mark.parametrize(

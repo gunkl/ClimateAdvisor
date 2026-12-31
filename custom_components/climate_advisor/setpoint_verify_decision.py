@@ -1,6 +1,6 @@
 """Pure decision core for the post-fan setpoint verify check (architecture-reset Step 2).
 
-`_activate_fan()` and `_deactivate_fan()` each scheduled a 30-second post-fan
+`fan_owner.activate()` and `fan_owner.deactivate()` each scheduled a 30-second post-fan
 setpoint-verify callback with byte-for-byte IDENTICAL decision logic (found
 during the #429 direction-gate consolidation sweep — this isn't a direction
 gate, but the exact same copy-paste-drift risk the sweep was looking for).

@@ -53,14 +53,14 @@ door/window lifecycle (Issue #631's "communicating automata" design) — legacy
 flag-derived today, unchanged in shape once door/window gets its own FSM.
 
 **Override/grace awareness (Issue #687, Phase 2a).** ``override_active``
-(``AutomationEngine._fan_override_active`` or ``_manual_override_active``) and
+(``fan_owner.override_active`` or ``_manual_override_active``) and
 ``grace_active`` (``AutomationEngine._grace_active``) are now read inputs too.
 While either is true, both ``_transition_from_inactive()`` and
 ``_transition_from_active()`` short-circuit straight to ``INACTIVE`` before any
 gate/exit math runs. This mirrors production's real guarding, but split across
-two different call sites, not one: ``_activate_fan()``'s own early return
+two different call sites, not one: ``fan_owner.activate()``'s own early return
 ("Fan override active — skipping fan activation") checks only
-``_fan_override_active``; the ``_grace_active`` guard is separately enforced in
+``fan_owner.override_active``; the ``_grace_active`` guard is separately enforced in
 ``check_natural_vent_conditions()``. Previously the FSM had no way to see
 either flag and would report ``ACTIVE_FULL_GATE`` for the full duration of a
 manual override/grace window while production correctly stayed inactive —
@@ -177,11 +177,11 @@ class NatVentFsmInputs:
     grace_active: bool = False
     # Issue #1205 / #134: the OCCUPANT's fan-off hold is in force (``fan_off`` trigger, #1006). The
     # #134 overheat exception exists for CA's OWN graces; it must never override the person's off. Set from
-    # ``AutomationEngine._fan_off_hold_active()`` by the production input builder (never by hand). The hold has its
+    # ``fan_owner.off_hold_active()`` by the production input builder (never by hand). The hold has its
     # own deadline and outlives the grace timer when a thermostat override replaces it (Issue #1205).
     fan_off_hold_active: bool = False
     # Issue #698 (Phase 2d): the live fan-hardware on/off flag (AutomationEngine's
-    # ``_fan_active``) -- distinct from the session flag ``_natural_vent_active``
+    # ``fan_owner.active``) -- distinct from the session flag ``_natural_vent_active``
     # this FSM's states already model. Default False mirrors ``override_active``/
     # ``grace_active``'s own non-breaking-default precedent: only
     # ``nat_vent_temperature_check()``'s FSM-authoritative branch (the one caller
@@ -193,7 +193,7 @@ class NatVentFsmInputs:
     # ``NatVentTransition.fan_should_be_active`` at all.
     fan_hardware_active: bool = False
     # Issue #714: distinct from override_active above (which OR's in
-    # _fan_override_active and carries no mode information) -- this pair is
+    # fan_owner.override_active and carries no mode information) -- this pair is
     # specifically the HVAC-mode override the manual-override-vs-nat-vent mutex
     # needs (NatVentExitInputs.manual_override_active/manual_override_mode). A
     # bare fan-on override doesn't set an HVAC mode and must not trip this check.
@@ -373,7 +373,7 @@ def _transition_from_active(current_state: NatVentLifecycleState, event: NatVent
     # Issue #687 (Phase 2a): a manual override or grace period wins over everything
     # else in this function, including the lockout-recognition check right below it.
     # Mirrors production's real guarding, split across two call sites: override
-    # is _activate_fan()'s own early return ("Fan override active — skipping fan
+    # is fan_owner.activate()'s own early return ("Fan override active — skipping fan
     # activation"); grace is enforced separately in check_natural_vent_conditions()
     # WITH its Issue #134 overheat-during-grace exception, modeled here via
     # _grace_blocks_natvent() (Issue #706, closes #688). Placed first, before any

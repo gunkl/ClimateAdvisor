@@ -123,7 +123,7 @@ _NAT_VENT_ACTIVE = (NatVentLifecycleState.ACTIVE_FULL_GATE, NatVentLifecycleStat
 class WhfSignalFacts:
     """The answers the signal is made of, each from the existing function named.
 
-    fireplace           -> ``_fireplace_lock`` (the fire refusal of ``_fan_start_refusal``)
+    fireplace           -> ``_fireplace_lock`` (the fire refusal of ``fan_owner.fan_start_refusal``)
     windows_closed      -> ``_whf_start_blocked_by_sealed_house()`` or no monitored door/window open
     window_settling     -> ``_no_live_open_sensor_for_start()`` (open only by a dark sensor or one inside its delay)
     indoor_known        -> not ``_fan_start_blind()``

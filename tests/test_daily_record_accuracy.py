@@ -175,15 +175,15 @@ def _make_thermostat_coordinator_stub(*, temp_command_pending: bool = False):
     ae.is_paused_by_door = False
     ae._hvac_command_pending = False
     ae._manual_override_active = False
-    ae._fan_command_pending = False
-    ae._fan_override_active = False
-    ae._fan_active = False
+    ae.fan_owner.command_pending = False
+    ae.fan_owner.override_active = False
+    ae.fan_owner.active = False
     ae._natural_vent_active = False
     ae._temp_command_pending = temp_command_pending
     ae._temp_command_time = None  # no recent temp command by default
     ae.handle_manual_override_during_pause = AsyncMock()
     ae.handle_manual_override = MagicMock()
-    ae.handle_fan_manual_override = MagicMock()
+    ae.fan_owner.handle_fan_manual_override = MagicMock()
     coord.automation_engine = ae
 
     coord._current_classification = _make_classification()
@@ -517,7 +517,7 @@ class TestDailyRecordBriefingPreservation:
         ae = MagicMock()
         ae.apply_classification = AsyncMock()
         ae._natural_vent_active = False
-        ae._fan_override_active = False
+        ae.fan_owner.override_active = False
         coord.automation_engine = ae
 
         learning = MagicMock()
@@ -592,7 +592,7 @@ class TestDailyRecordBriefingPreservation:
         ae = MagicMock()
         ae.apply_classification = AsyncMock()
         ae._natural_vent_active = False
-        ae._fan_override_active = False
+        ae.fan_owner.override_active = False
         coord.automation_engine = ae
 
         learning = MagicMock()

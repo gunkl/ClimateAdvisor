@@ -35,7 +35,7 @@ def decide_override_cancel_outcome(
 
     Field-by-field correspondence:
       manual_override_active -> self._manual_override_active (snapshotted before clearing)
-      fan_override_active     -> self._fan_override_active (snapshotted before clearing)
+      fan_override_active     -> fan_owner.override_active (snapshotted before clearing)
       grace_active             -> self._grace_active (snapshotted before clearing)
       confirm_pending          -> self._override_confirm_pending (Issue #1154)
 

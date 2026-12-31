@@ -299,10 +299,10 @@ def test_its_blower_is_not_started():
     coord, hass, scheduler = _one(away_strategy_main=FULL)
     _occupancy(coord, scheduler, "vacation")
     ae = coord.automation_engine
-    assert "completely off" in str(ae._hvac_fan_restriction_verdict())
+    assert "completely off" in str(ae.fan_owner._hvac_fan_restriction_verdict())
     start = len(hass.action_log)
     with scheduler.installed():
-        assert not asyncio.run(ae.command_blower_trial(DAIKIN, True))
+        assert not asyncio.run(ae.fan_owner.command_blower_trial(DAIKIN, True))
         assert not asyncio.run(ae.command_fireplace_circulation(True))
     assert [a for a in hass.action_log[start:] if a["domain"] == "climate"] == []
 

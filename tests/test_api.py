@@ -559,7 +559,7 @@ def _status_get_with_climate_state(
     ae._active_tou_av_window.return_value = TouAvWindow(expansion_f=tou_expansion_f)
     ae._manual_override_active = False
     ae._override_confirm_pending = False
-    ae._fan_override_active = False
+    ae.fan_owner.override_active = False
     ae._pre_condition_achieved = False
     ae.is_paused_by_door = False
     coord.automation_engine = ae
@@ -745,7 +745,7 @@ class TestCATargetAndNatVentCelsiusConversion:
         ae._active_tou_av_window.return_value = TouAvWindow()
         ae._manual_override_active = False
         ae._override_confirm_pending = False
-        ae._fan_override_active = False
+        ae.fan_owner.override_active = False
         ae._pre_condition_achieved = False
         ae.is_paused_by_door = False
         coord.automation_engine = ae
@@ -877,7 +877,7 @@ class TestStatusFanRemoteSpeed:
         ae = MagicMock()
         ae._manual_override_active = False
         ae._override_confirm_pending = False
-        ae._fan_override_active = False
+        ae.fan_owner.override_active = False
         ae._pre_condition_achieved = False
         ae.is_paused_by_door = False
         coord.automation_engine = ae
@@ -920,7 +920,7 @@ class TestStatusViewCelsiusUnit:
         ae = MagicMock()
         ae._manual_override_active = False
         ae._override_confirm_pending = False
-        ae._fan_override_active = False
+        ae.fan_owner.override_active = False
         ae.is_paused_by_door = False
         coord.automation_engine = ae
         coord.status.contact_details.return_value = []
@@ -1194,9 +1194,9 @@ class TestCancelViewsGraceCancellation:
         from custom_components.climate_advisor.api import ClimateAdvisorCancelFanOverrideView
 
         ae = self._make_engine()
-        ae.handle_fan_manual_override(fan_before="auto", fan_after="on")
+        ae.fan_owner.handle_fan_manual_override(fan_before="auto", fan_after="on")
         assert ae._manual_override_active is False  # fan overrides never set this flag
-        assert ae._fan_override_active is True
+        assert ae.fan_owner.override_active is True
         assert ae._grace_active is True
 
         coordinator = MagicMock()
@@ -1205,7 +1205,7 @@ class TestCancelViewsGraceCancellation:
 
         response = self._post(ClimateAdvisorCancelFanOverrideView, coordinator)
 
-        assert ae._fan_override_active is False
+        assert ae.fan_owner.override_active is False
         assert ae._grace_active is False
         assert response.json_data["status"] == "ok"
         assert "cleared" in response.json_data["message"].lower()
@@ -1222,10 +1222,10 @@ class TestCancelViewsGraceCancellation:
         from custom_components.climate_advisor.api import ClimateAdvisorCancelFanOverrideView
 
         ae = self._make_engine()
-        ae._fan_off_hold_until = dt_util.now() + timedelta(minutes=30)
-        assert ae._fan_off_hold_active() is True
+        ae.fan_owner.off_hold_until = dt_util.now() + timedelta(minutes=30)
+        assert ae.fan_owner.off_hold_active() is True
         assert ae._grace_active is False
-        assert ae._fan_override_active is False
+        assert ae.fan_owner.override_active is False
 
         coordinator = MagicMock()
         coordinator.automation_engine = ae
@@ -1233,7 +1233,7 @@ class TestCancelViewsGraceCancellation:
 
         response = self._post(ClimateAdvisorCancelFanOverrideView, coordinator)
 
-        assert ae._fan_off_hold_active() is False
+        assert ae.fan_owner.off_hold_active() is False
         assert response.json_data["status"] == "ok"
         assert response.json_data["message"] == "Fan-off pause ended."
 
@@ -1257,7 +1257,7 @@ class TestCancelViewsGraceCancellation:
         from custom_components.climate_advisor.api import ClimateAdvisorCancelFanOverrideView
 
         ae = self._make_engine()
-        ae.handle_fan_manual_override(fan_before="auto", fan_after="on")
+        ae.fan_owner.handle_fan_manual_override(fan_before="auto", fan_after="on")
 
         coordinator = MagicMock()
         coordinator.automation_engine = ae

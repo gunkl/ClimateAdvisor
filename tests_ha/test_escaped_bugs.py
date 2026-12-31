@@ -39,7 +39,7 @@ async def _house_that_owns_the_blower(make_house):
     )
     await house.advance(seconds=20)
     assert house.thermostat.fan_mode == "on", "precondition: CA started the thermostat blower on its own"
-    assert house.coordinator.automation_engine._fan_active is True
+    assert house.coordinator.automation_engine.fan_owner.active is True
     return house
 
 
@@ -127,7 +127,7 @@ async def _person_turns_the_fan_on(make_house):
     await house.occupant_presses_fan(True)
     await house.advance(seconds=90)  # CA's own listener records the manual override and persists its grace
     ae = house.coordinator.automation_engine
-    assert ae._fan_override_active is True, "precondition: CA noticed the person turned the fan on"
+    assert ae.fan_owner.override_active is True, "precondition: CA noticed the person turned the fan on"
     return house
 
 
@@ -146,7 +146,7 @@ async def test_manual_fan_survives_restart(make_house) -> None:
     fan_off = [c for c in house.calls[calls_before:] if c.domain == "fan" and c.service == "turn_off"]
     assert fan_off == [], f"CA switched the person's fan off after the restart: {fan_off}"
     assert house.fan.is_on
-    assert house.coordinator.automation_engine._fan_override_active is True, "the manual override was not restored"
+    assert house.coordinator.automation_engine.fan_owner.override_active is True, "the manual override was not restored"
 
 
 async def test_positive_control_expired_manual_fan_is_turned_off_after_restart(make_house) -> None:

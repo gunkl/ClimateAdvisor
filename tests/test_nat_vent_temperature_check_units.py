@@ -104,16 +104,16 @@ def _make_coord(*, temp_unit: str, resolved_indoor: float = 72.0) -> MagicMock:
     ae.is_paused_by_door = False
     ae._hvac_command_pending = False
     ae._manual_override_active = False
-    ae._fan_command_pending = False
-    ae._fan_override_active = False
-    ae._fan_active = False
+    ae.fan_owner.command_pending = False
+    ae.fan_owner.override_active = False
+    ae.fan_owner.active = False
     ae._natural_vent_active = True  # required for the nat-vent check to fire
     ae._temp_command_pending = False
-    ae._fan_command_time = None
+    ae.fan_owner.command_time = None
     ae._hvac_command_time = None
     ae._temp_command_time = None
     ae._recent_fan_command_context_ids = []
-    ae.fan_command_context_matches = MagicMock(return_value=False)
+    ae.fan_owner.fan_command_context_matches = MagicMock(return_value=False)
     ae.nat_vent_temperature_check = AsyncMock()
     ae.fan_thermostat_check = AsyncMock()
     ae.comfort_family_temperature_check = AsyncMock()
@@ -186,7 +186,7 @@ class TestNatVentTemperatureCheckUsesResolvedIndoor:
         comfort_family_temperature_check() — the two sibling checks Issue #964
         consolidated into the same choke point as the nat-vent check."""
         coord = _make_coord(temp_unit="fahrenheit", resolved_indoor=66.0)
-        coord.automation_engine._fan_active = True
+        coord.automation_engine.fan_owner.active = True
 
         old_state = _make_state(hvac_mode="cool", current_temperature=68.0)
         new_state = _make_state(hvac_mode="cool", current_temperature=69.0)
@@ -206,7 +206,7 @@ class TestNatVentTemperatureCheckUsesResolvedIndoor:
         skip all three checks gracefully rather than crashing, consistent with
         this codebase's graceful-degradation pattern."""
         coord = _make_coord(temp_unit="fahrenheit", resolved_indoor=None)
-        coord.automation_engine._fan_active = True
+        coord.automation_engine.fan_owner.active = True
 
         old_state = _make_state(hvac_mode="cool", current_temperature=68.0)
         new_state = _make_state(hvac_mode="cool", current_temperature=69.0)

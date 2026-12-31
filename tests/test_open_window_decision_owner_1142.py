@@ -665,7 +665,7 @@ class TestBlowerEdges:
 
 class TestFanOffHoldStillBeatsSoftStart:
     def _held(self, engine):
-        engine._fan_off_hold_until = _DAY + timedelta(minutes=30)
+        engine.fan_owner.off_hold_until = _DAY + timedelta(minutes=30)
         return engine
 
     def test_handler_does_not_soft_start_over_the_hold(self):
@@ -742,7 +742,7 @@ class TestBlowerActivePauseBranchStaysReachable:
 
     def test_window_over_an_armed_thermostat_with_the_fan_off_hold_is_an_active_pause_then_reactivates(self):
         engine = _blower_engine(mode="cool")
-        engine._fan_off_hold_until = _DAY + timedelta(minutes=30)
+        engine.fan_owner.off_hold_until = _DAY + timedelta(minutes=30)
         _notes(engine)
         _open(engine)
         assert engine._paused_by_door is True
@@ -750,7 +750,7 @@ class TestBlowerActivePauseBranchStaysReachable:
         assert engine._pre_pause_mode == "cool"
         assert engine._test_state.state == "off"
 
-        engine._fan_off_hold_until = None  # the hold ends with the window still open
+        engine.fan_owner.off_hold_until = None  # the hold ends with the window still open
         _tick(engine, 1900)
         assert engine._natural_vent_active is True, "the paused-branch reactivation starts the blower"
         assert engine._paused_by_door is False

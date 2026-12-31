@@ -96,14 +96,14 @@ def _make_coord(*, temp_command_time: datetime | None = None):
     ae.is_paused_by_door = False
     ae._hvac_command_pending = False
     ae._manual_override_active = False
-    ae._fan_command_pending = False
-    ae._fan_override_active = False
-    ae._fan_active = False
+    ae.fan_owner.command_pending = False
+    ae.fan_owner.override_active = False
+    ae.fan_owner.active = False
     ae._natural_vent_active = False
     ae._temp_command_pending = False  # cleared (as in production post-finally)
     ae._temp_command_time = temp_command_time
     ae._hvac_command_time = None
-    ae._fan_command_time = None
+    ae.fan_owner.command_time = None
     ae._manual_override_active = False
     ae._override_confirm_pending = False
     # Must be explicitly None (not truthy MagicMock) so Bug C/D _ca_active_mode
@@ -112,7 +112,7 @@ def _make_coord(*, temp_command_time: datetime | None = None):
     ae._last_commanded_hvac_time = None
     ae.handle_manual_override_during_pause = AsyncMock()
     ae.handle_manual_override = MagicMock()
-    ae.handle_fan_manual_override = MagicMock()
+    ae.fan_owner.handle_fan_manual_override = MagicMock()
     coord.automation_engine = ae
 
     from custom_components.climate_advisor.classifier import DayClassification
@@ -302,14 +302,14 @@ class TestTempCommandTimeIsSet:
         # fan_lifecycle_state property (via _set_temperature's WHF-ownership guard),
         # not just config/_pre_fan_hvac_mode — stub the rest of the 5-axis fields
         # to their real __init__ defaults so the property can be built.
-        ae._fan_active = False
-        ae._fan_drift_tick_count = 0
-        ae._fan_override_active = False
-        ae._fan_remote_timer_hours = None
-        ae._fan_min_runtime_active = False
-        ae._pre_fan_hvac_mode = None
-        ae._fan_rate_limited_until = None
-        ae._fan_rate_limited_direction = None
+        ae.fan_owner.active = False
+        ae.fan_owner.fan_drift_tick_count = 0
+        ae.fan_owner.override_active = False
+        ae.fan_owner.remote_timer_hours = None
+        ae.fan_owner.min_runtime_active = False
+        ae.fan_owner.pre_fan_hvac_mode = None
+        ae.fan_owner.rate_limited_until = None
+        ae.fan_owner.rate_limited_direction = None
 
         # Bind the real method
         ae._set_temperature = types.MethodType(AutomationEngine._set_temperature, ae)
@@ -359,8 +359,8 @@ class TestFanCommandSetpointGuard:
         coord = _make_coord(temp_command_time=None)
 
         ae = coord.automation_engine
-        ae._fan_command_pending = fan_command_pending
-        ae._fan_command_time = fan_command_time
+        ae.fan_owner.command_pending = fan_command_pending
+        ae.fan_owner.command_time = fan_command_time
         # Ensure HVAC command guards are inactive so only fan guards matter
         ae._hvac_command_pending = False
         ae._hvac_command_time = None

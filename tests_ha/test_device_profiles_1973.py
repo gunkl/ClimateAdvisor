@@ -249,7 +249,7 @@ async def test_climate_advisor_runs_the_blower_with_the_vendors_on_value_1566(ma
         **_HOUSE,
     )
     await house.advance(seconds=420)
-    await house.coordinator.automation_engine._activate_fan(reason="test")
+    await house.coordinator.automation_engine.fan_owner.activate(reason="test")
     await house._drain()
     assert _state(house).attributes["fan_mode"] == "Low", "CA sent a literal 'on' the thermostat does not offer"
 

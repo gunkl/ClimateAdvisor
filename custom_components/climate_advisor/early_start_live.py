@@ -205,7 +205,12 @@ class EarlyStartLive(ZonePart):
         engine = c.engine
         if engine._manual_override_active:
             return "manual"
-        if engine.is_paused_by_door or engine.natural_vent_active or engine._whf_owns_hvac() or c.any_sensor_open():
+        if (
+            engine.is_paused_by_door
+            or engine.natural_vent_active
+            or engine.fan_owner.owns_hvac()
+            or c.any_sensor_open()
+        ):
             return "window"
         if engine.fireplace_hold_active():
             return "fireplace"

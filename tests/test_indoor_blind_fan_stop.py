@@ -114,7 +114,7 @@ class _Rig:
 
     def start_nat_vent(self) -> None:
         self.engine._natural_vent_active = True
-        self.engine._fan_active = True
+        self.engine.fan_owner.active = True
 
     def blind(self) -> None:
         asyncio.run(self.engine.indoor_blind_check(None))
@@ -208,7 +208,7 @@ class TestBlindDetectionAndStop:
         stop must key on the session, not on the fan being physically on."""
         rig = _Rig()
         rig.engine._natural_vent_active = True
-        rig.engine._fan_active = False
+        rig.engine.fan_owner.active = False
         rig.blind()
         rig.blind_for(clock, INDOOR_BLIND_FAN_STOP_S)
         rig.engine._exit_nat_vent.assert_awaited_once()
@@ -218,7 +218,7 @@ class TestBlindDetectionAndStop:
         rig = _Rig()
         e = rig.engine
         del e._exit_nat_vent  # drop the AsyncMock so the class method runs
-        e._deactivate_fan = AsyncMock(return_value=FanCommandResult.EXECUTED)
+        e.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.EXECUTED)
         e._any_monitored_sensor_open = MagicMock(return_value=True)
         e._start_grace_period = MagicMock()
         rig.start_nat_vent()
@@ -230,7 +230,7 @@ class TestBlindDetectionAndStop:
         stopped = rig.types("fan_blind_stopped")
         assert len(stopped) == 1
         assert stopped[0]["minutes_blind"] == 30
-        e._deactivate_fan.assert_awaited_once()
+        e.fan_owner.deactivate.assert_awaited_once()
 
     def test_stop_with_sensors_closed_restores_hvac_and_starts_grace_with_indoor_none(self, clock):
         """The other fork of the real ``_exit_nat_vent`` (sensors closed): resume HVAC + grace,
@@ -238,7 +238,7 @@ class TestBlindDetectionAndStop:
         rig = _Rig()
         e = rig.engine
         del e._exit_nat_vent
-        e._deactivate_fan = AsyncMock(return_value=FanCommandResult.EXECUTED)
+        e.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.EXECUTED)
         e._any_monitored_sensor_open = MagicMock(return_value=False)
         e._start_grace_period = MagicMock()
         e._set_temperature_for_mode = AsyncMock()
@@ -284,7 +284,7 @@ class TestEligibleSessions:
     def test_override_fan_alerts_but_never_stops(self, clock):
         rig = _Rig()
         rig.start_nat_vent()
-        rig.engine._fan_override_active = True
+        rig.engine.fan_owner.override_active = True
         rig.blind()
         rig.blind_for(clock, 7200)
 
@@ -298,7 +298,7 @@ class TestEligibleSessions:
 
     def test_economizer_fan_is_alert_only(self, clock):
         rig = _Rig()
-        rig.engine._fan_active = True
+        rig.engine.fan_owner.active = True
         rig.engine._economizer_active = True
         rig.engine._economizer_phase = "cool-down"  # set together, as in production (#1705)
         rig.blind()
@@ -309,7 +309,7 @@ class TestEligibleSessions:
     def test_min_runtime_only_fan_is_ignored(self, clock):
         """Indoor-independent by design — an outage changes nothing about it."""
         rig = _Rig()
-        rig.engine._fan_active = True  # no nat-vent, no override, no economizer
+        rig.engine.fan_owner.active = True  # no nat-vent, no override, no economizer
         rig.blind()
         rig.blind_for(clock, 3600)
         assert rig.events == []
@@ -357,7 +357,7 @@ class TestRecovery:
         rig.blind()
         rig.blind_for(clock, INDOOR_BLIND_FAN_STOP_S)  # stop fires here; this is also the last blind sighting
         rig.engine._natural_vent_active = False  # what the real exit does
-        rig.engine._fan_active = False
+        rig.engine.fan_owner.active = False
         _advance(clock, hours=3)  # sensor stays dead for hours, then returns
         rig.engine.note_indoor_available(67.0)
 
@@ -385,9 +385,9 @@ class TestRecovery:
         rig.blind()
         rig.blind_for(clock, INDOOR_BLIND_FAN_STOP_S)  # stopped
         rig.engine._natural_vent_active = False
-        rig.engine._fan_active = False
+        rig.engine.fan_owner.active = False
         _advance(clock, minutes=5)
-        rig.engine._fan_active = True
+        rig.engine.fan_owner.active = True
         rig.engine._economizer_active = True
         rig.engine._economizer_phase = "cool-down"  # set together, as in production (#1705)
         rig.blind()
@@ -425,7 +425,7 @@ class TestRecovery:
         rig.start_nat_vent()
         rig.blind_for(clock, 900)
         rig.engine._natural_vent_active = False  # fan ended another way while still blind
-        rig.engine._fan_active = False
+        rig.engine.fan_owner.active = False
         _advance(clock, hours=4)  # nothing evaluated the outage in between
         rig.engine.note_indoor_available(66.0)
 
@@ -441,7 +441,7 @@ class TestRecovery:
         rig.blind()
         _advance(clock, minutes=5)
         rig.engine._natural_vent_active = False  # user switched the WHF off while still blind
-        rig.engine._fan_active = False
+        rig.engine.fan_owner.active = False
         rig.engine.note_indoor_available(70.0)
         message = rig.pushes()[-1][0]
         assert "The fan is no longer running." in message
@@ -452,9 +452,9 @@ class TestRecovery:
         alert with a real deadline, not a surprise stop on the very next tick."""
         rig = _Rig()
         rig.start_nat_vent()
-        rig.engine._fan_override_active = True
+        rig.engine.fan_owner.override_active = True
         rig.blind_for(clock, INDOOR_BLIND_FAN_STOP_S - 300)  # 25 min in, alert-only
-        rig.engine._fan_override_active = False  # override clears; nat-vent session remains
+        rig.engine.fan_owner.override_active = False  # override clears; nat-vent session remains
         rig.blind()
         rig.engine._exit_nat_vent.assert_not_awaited()
         started = rig.types("fan_blind_started")
@@ -513,7 +513,7 @@ class TestObservability:
     def test_info_has_no_stop_time_for_alert_only_sessions(self, clock):
         rig = _Rig()
         rig.start_nat_vent()
-        rig.engine._fan_override_active = True
+        rig.engine.fan_owner.override_active = True
         rig.blind()
         info = rig.engine.indoor_blind_info
         assert info is not None
@@ -556,7 +556,7 @@ class TestWiring:
         e.fan_thermostat_check = AsyncMock()
         e.nat_vent_temperature_check = AsyncMock()
         e._enforce_sealed_house_whf_guard = AsyncMock()
-        e._start_fan_thermo_backstop = MagicMock()
+        e.fan_owner.start_fan_thermo_backstop = MagicMock()
         e._get_indoor_temp_f = MagicMock(return_value=None)
         e._last_outdoor_temp = 55.0
         rig.start_nat_vent()
@@ -564,23 +564,23 @@ class TestWiring:
 
     def test_backstop_tick_with_indoor_none_runs_the_blind_check(self, clock):
         rig = self._backstop_engine(clock)
-        asyncio.run(rig.engine._thermo_backstop_task())
+        asyncio.run(rig.engine.fan_owner._thermo_backstop_task())
         assert len(rig.types("fan_blind_started")) == 1
 
     def test_backstop_tick_with_healthy_indoor_clears_the_episode(self, clock):
         rig = self._backstop_engine(clock)
-        asyncio.run(rig.engine._thermo_backstop_task())
+        asyncio.run(rig.engine.fan_owner._thermo_backstop_task())
         rig.engine._get_indoor_temp_f = MagicMock(return_value=69.0)
         _advance(clock, minutes=5)
-        asyncio.run(rig.engine._thermo_backstop_task())
+        asyncio.run(rig.engine.fan_owner._thermo_backstop_task())
         assert len(rig.types("fan_blind_recovered")) == 1
         assert rig.engine._indoor_blind_since is None
 
     def test_failure_in_blind_check_never_stops_the_backstop_rearming(self, clock):
         rig = self._backstop_engine(clock)
         rig.engine.indoor_blind_check = AsyncMock(side_effect=RuntimeError("boom"))
-        asyncio.run(rig.engine._thermo_backstop_task())  # must not raise
-        rig.engine._start_fan_thermo_backstop.assert_called_once()
+        asyncio.run(rig.engine.fan_owner._thermo_backstop_task())  # must not raise
+        rig.engine.fan_owner.start_fan_thermo_backstop.assert_called_once()
 
     def test_coordinator_reports_recovery_on_healthy_reading_and_not_on_none(self):
         mod = importlib.import_module("custom_components.climate_advisor.coordinator")
@@ -588,7 +588,7 @@ class TestWiring:
         coord = object.__new__(cls)
         ae = MagicMock()
         ae._natural_vent_active = False
-        ae._fan_active = False
+        ae.fan_owner.active = False
         ae.nat_vent_temperature_check = AsyncMock()
         ae.fan_thermostat_check = AsyncMock()
         ae.comfort_family_temperature_check = AsyncMock()

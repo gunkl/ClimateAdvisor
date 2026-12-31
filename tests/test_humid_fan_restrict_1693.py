@@ -173,7 +173,7 @@ def _engine(
 
 def _activate(engine) -> FanCommandResult:
     with patch(_AUTOMATION_NOW, return_value=_NOW):
-        return asyncio.run(engine._activate_fan(reason="test"))
+        return asyncio.run(engine.fan_owner.activate(reason="test"))
 
 
 def _blower_on_calls(engine) -> int:
@@ -187,7 +187,7 @@ class TestBlowerAfterCooling:
         with caplog.at_level(logging.INFO):
             assert _activate(engine) == FanCommandResult.SUPPRESSED
         assert _blower_on_calls(engine) == 0
-        assert engine._fan_active is False
+        assert engine.fan_owner.active is False
         msg = next(r.getMessage() for r in caplog.records if "HVAC fan not activated" in r.getMessage())
         assert "cooled within the last 2h, humid indoors (indoor_dew_point_f=58.0" in msg
 
@@ -222,14 +222,16 @@ class TestBlowerAfterCooling:
     def test_runtime_refusal_reads_the_same_verdict(self):
         """``_fan_start_runtime_refusal`` (quiet-pause promise, #1225) agrees with ``_activate_fan``."""
         with patch(_AUTOMATION_NOW, return_value=_NOW):
-            assert "humid indoors" in (_engine(indoor_dp=58.0)._fan_start_runtime_refusal() or "")
-            assert _engine(indoor_dp=50.0)._fan_start_runtime_refusal() is None
-            assert "cooled within the last 2h" in (_engine(indoor_dp=None)._fan_start_runtime_refusal() or "")
+            assert "humid indoors" in (_engine(indoor_dp=58.0).fan_owner.fan_start_runtime_refusal() or "")
+            assert _engine(indoor_dp=50.0).fan_owner.fan_start_runtime_refusal() is None
+            assert "cooled within the last 2h" in (_engine(indoor_dp=None).fan_owner.fan_start_runtime_refusal() or "")
 
     def test_one_verdict_per_activation(self):
         """hvac_fan only: no await between the early check and the blower write."""
         engine = _engine(indoor_dp=50.0)
-        with patch.object(engine, "_hvac_fan_restriction_verdict", wraps=engine._hvac_fan_restriction_verdict) as spy:
+        with patch.object(
+            engine.fan_owner, "_hvac_fan_restriction_verdict", wraps=engine.fan_owner._hvac_fan_restriction_verdict
+        ) as spy:
             assert _activate(engine) == FanCommandResult.EXECUTED
         assert spy.call_count == 1
 
@@ -284,7 +286,10 @@ class TestUnchanged:
         engine = _engine(thermostat="cool", indoor_dp=50.0)
         assert _activate(engine) == FanCommandResult.SUPPRESSED
         with patch(_AUTOMATION_NOW, return_value=_NOW):
-            assert engine._hvac_fan_restriction_block_reason() == "restricted to heat — HVAC currently in cool mode"
+            assert (
+                engine.fan_owner.hvac_fan_restriction_block_reason()
+                == "restricted to heat — HVAC currently in cool mode"
+            )
 
     def test_heat_side_restriction_ignores_humidity(self):
         """'cool' restriction ("heated within 2h"): heating leaves no condensate, so humidity never changes it."""
@@ -293,7 +298,8 @@ class TestUnchanged:
             assert _activate(engine) == FanCommandResult.SUPPRESSED
             with patch(_AUTOMATION_NOW, return_value=_NOW):
                 assert (
-                    engine._hvac_fan_restriction_block_reason() == "restricted to cool — HVAC heated within the last 2h"
+                    engine.fan_owner.hvac_fan_restriction_block_reason()
+                    == "restricted to cool — HVAC heated within the last 2h"
                 )
             assert _blower_on_calls(engine) == 0
 

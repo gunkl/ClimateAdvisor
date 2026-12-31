@@ -24,7 +24,7 @@ For temperature formulas and threshold values see [docs/08-COMPUTATION-REFERENCE
 | What is the decision sequence inside apply_classification() for a warm or mild day, and when does the ODE ceiling guard fire? | The occupied comfort band is always armed (Issue #249); which edge the thermostat guards is chosen by the nearest-edge selector (Issue #1066, 08 §6f), not by the day type. The comfort-floor guard (§6b) and ODE ceiling guard (§6c) are dormant safety nets: the ceiling guard fires if a predicted breach is within the computed lead time and outdoor > indoor, but its cool write is skipped while the selector is guarding the floor. Stateless — re-evaluated every 30-min cycle. | [§13. Warm-Day apply_classification() Guard Sequence](07-AUTOMATION-FLOWCHART.md#13-warm-day-apply_classification-guard-sequence) |
 | What are the early-return gates inside apply_classification() and in what order do they run? | Five gates run before comfort-band logic: (1) manual_override_active, (2) override_confirm_pending, (3) first-run HVAC running, (4) occupancy AWAY/VACATION redirect, (5) _paused_by_door — forces HVAC off and returns without applying the comfort band. | [§4c. apply_classification() Gate Sequence](07-AUTOMATION-FLOWCHART.md#4c-apply_classification-gate-sequence) |
 | What decision does the startup coalesce make for a physically running fan, and what triggers the thermostatic fast loop? | Coalesce reads live thermostat `fan_mode`/`hvac_action` and chooses adopt-on (nat-vent eligible), turn-off, or no-fan. The thermostatic loop fires on every indoor or outdoor temp change (two new listeners + backstop timer), not only on 30-min polls. | [§14. Fan Startup Reconciliation and Thermostatic Loop (Issue #327)](07-AUTOMATION-FLOWCHART.md#14-fan-startup-reconciliation-and-thermostatic-loop-issue-327) |
-| Can the `no-fan` reconcile branch strand `_pre_fan_hvac_mode` even though it's specifically the fix for that stranding (Issue #405)? | Yes, under one condition fixed by Issue #618: when `_paused_by_door=True` (window still open) at the moment it fires, the old code's `restore_hvac=False` also skipped releasing the snapshot, silently re-stranding it. Fixed by decoupling release from restore — `release_suppression=True` now always fires at this genuine session-end point regardless of whether the mode write is deferred (for a door pause, or because the trigger was a normal `cooling`/`heating`→`fan` blower-phase transition). | [§14 key invariant (D)](07-AUTOMATION-FLOWCHART.md#14-fan-startup-reconciliation-and-thermostatic-loop-issue-327) |
+| Can the `no-fan` reconcile branch strand `fan_owner.pre_fan_hvac_mode` even though it's specifically the fix for that stranding (Issue #405)? | Yes, under one condition fixed by Issue #618: when `_paused_by_door=True` (window still open) at the moment it fires, the old code's `restore_hvac=False` also skipped releasing the snapshot, silently re-stranding it. Fixed by decoupling release from restore — `release_suppression=True` now always fires at this genuine session-end point regardless of whether the mode write is deferred (for a door pause, or because the trigger was a normal `cooling`/`heating`→`fan` blower-phase transition). | [§14 key invariant (D)](07-AUTOMATION-FLOWCHART.md#14-fan-startup-reconciliation-and-thermostatic-loop-issue-327) |
 | Does `_apply_nat_vent_hvac_state()` still arm a comfort band for the blower? | No (Issue #1142 D7). `FAN_MODE_WHOLE_HOUSE`/`DISABLED` → no-op; `FAN_MODE_HVAC` → thermostat Off, blower on, regardless of `aggressive_savings`; the occupant's own thermostat change is never overwritten. | [§12c. Nat-Vent HVAC State — `_apply_nat_vent_hvac_state()`](07-AUTOMATION-FLOWCHART.md#12c-nat-vent-hvac-state--_apply_nat_vent_hvac_state) |
 | Can the economizer or the nat-vent cycler claim a fan command happened when it was actually rate-limited/deferred? | No, as of Issue #936 — both gate on the real `FanCommandResult`: the economizer's `_apply_economizer_fsm_state_after_activation()`/`_deactivate_economizer()` mirror nat-vent's own `_apply_nat_vent_fsm_state_after_activation()` (#935)/`_end_nat_vent_session()` (#931); the nat-vent cycler and away-ceiling-exit events suppress `RATE_LIMITED_DUP` re-emission and annotate `RATE_LIMITED_NEW` with a `fan_mode_change` deferral marker instead of claiming the toggle happened. | [§10 Economizer — Issue #936 gating](07-AUTOMATION-FLOWCHART.md#10-economizer--window-cooling-on-hot-days) · [§12b cycler emission gating](07-AUTOMATION-FLOWCHART.md#12b-continuous-monitoring-check_natural_vent_conditions) |
 
@@ -117,11 +117,11 @@ graph TD
     C --> D[generate_briefing]
     D --> E[notify push + email]
 
-    F[6:30 AM - Wakeup\ndefault] --> G[clear_manual_override\n+ clear_fan_override]
+    F[6:30 AM - Wakeup\ndefault] --> G[clear_manual_override\n+ fan_owner.clear_fan_override]
     G --> H[Deactivate fan\nif still running]
     H --> HH[Restore comfort temp\nheat: comfort_heat\ncool: comfort_cool]
 
-    I[10:30 PM - Bedtime\ndefault] --> J[clear_manual_override\n+ clear_fan_override]
+    I[10:30 PM - Bedtime\ndefault] --> J[clear_manual_override\n+ fan_owner.clear_fan_override]
     J --> JJ[Deactivate fan + economizer\nif active]
     JJ --> K{hvac_mode?}
     K -->|heat| L[Set temp:\nbedtime setback sleep_heat\n(setback_modifier not applied)]
@@ -280,23 +280,23 @@ graph TD
 
 ## 6. Fan Override Detection
 
-Fan state changes are monitored by two listeners. A dedicated fan entity listener watches for direct on/off changes. The existing thermostat listener in `_async_thermostat_changed()` also detects `fan_mode` attribute changes. Both paths call `handle_fan_manual_override()` in the automation engine.
+Fan state changes are monitored by two listeners. A dedicated fan entity listener watches for direct on/off changes. The existing thermostat listener in `_async_thermostat_changed()` also detects `fan_mode` attribute changes. Both paths call `fan_owner.handle_fan_manual_override()` in the automation engine.
 
-Fan override is tracked separately from HVAC override — `_fan_override_active` is independent of `_manual_override_active`. Both can be active simultaneously — this independence is also why the two could previously produce contradictory-looking dashboard status text at once (fixed in `status.next_action()`, Issue #495 — see [08-COMPUTATION-REFERENCE.md](08-COMPUTATION-REFERENCE.md)).
+Fan override is tracked separately from HVAC override — `fan_owner.override_active` is independent of `_manual_override_active`. Both can be active simultaneously — this independence is also why the two could previously produce contradictory-looking dashboard status text at once (fixed in `status.next_action()`, Issue #495 — see [08-COMPUTATION-REFERENCE.md](08-COMPUTATION-REFERENCE.md)).
 
-**HVAC suppression on manual fan-on (Issue #495):** for `FAN_MODE_WHOLE_HOUSE`/`BOTH`, `handle_fan_manual_override()` now also suppresses HVAC — the same `_suppress_hvac_for_whf()` helper `_activate_fan()` (CA-initiated activation) uses. Before this fix, only CA-initiated activation suppressed HVAC; a manually or remotely detected fan-on left the AC armed for the life of the override. `FAN_MODE_HVAC` is unaffected (the thermostat's own blower coexists with the compressor by design). See [fan-remote-spec.md § HVAC Suppression on Manual/Remote Fan-On](fan-remote-spec.md#hvac-suppression-on-manualremote-fan-on-issue-495).
+**HVAC suppression on manual fan-on (Issue #495):** for `FAN_MODE_WHOLE_HOUSE`/`BOTH`, `fan_owner.handle_fan_manual_override()` now also suppresses HVAC — the same `fan_owner.suppress_hvac()` helper `fan_owner.activate()` (CA-initiated activation) uses. Before this fix, only CA-initiated activation suppressed HVAC; a manually or remotely detected fan-on left the AC armed for the life of the override. `FAN_MODE_HVAC` is unaffected (the thermostat's own blower coexists with the compressor by design). See [fan-remote-spec.md § HVAC Suppression on Manual/Remote Fan-On](fan-remote-spec.md#hvac-suppression-on-manualremote-fan-on-issue-495).
 
 ```mermaid
 graph TD
     A[Fan entity state change\nfan listener] --> B{New state differs\nfrom previous?}
     B -->|No| C[Ignore - no real change]
-    B -->|Yes| D[handle_fan_manual_override]
+    B -->|Yes| D[fan_owner.handle_fan_manual_override]
 
     E[Thermostat state change\nthermostat listener] --> F{fan_mode attribute\nchanged?}
     F -->|No| G[Continue HVAC override check]
     F -->|Yes| D
 
-    D --> H[_fan_override_active = True\nRecord override time]
+    D --> H[fan_owner.override_active = True\nRecord override time]
     H --> H2{fan_mode WHOLE_HOUSE\nor BOTH?}
     H2 -->|Yes| H3[_suppress_hvac_for_whf\nHVAC set off, mode captured]
     H2 -->|No| I
@@ -304,20 +304,20 @@ graph TD
     I --> J[Fan automation skips\nfan activation until cleared]
     J --> K[Fan override cleared at:\nBedtime/Wakeup boundary, physical\nfan-off, or grace expiry]
 
-    L[clear_manual_override called\nat schedule boundary] --> M[clear_fan_override]
-    M --> N[_fan_override_active = False]
+    L[clear_manual_override called\nat schedule boundary] --> M[fan_owner.clear_fan_override]
+    M --> N[fan_owner.override_active = False]
     M --> O{Suppression session\nactive AND fan not\nphysically running?}
     O -->|Yes| P[_release_whf_and_reclassify\nrelease + reclassify, not blind restore]
     O -->|No, fan still on| Q[Left suppressed — post-grace\nfan reconcile owns this case]
 ```
 
-`on_fan_turned_off()` (physical fan confirmed off by the triggering event) reaches the same `_release_whf_and_reclassify()` unconditionally — no physical-state re-check needed there, since the event itself confirms the fan is off.
+`fan_owner.on_fan_turned_off()` (physical fan confirmed off by the triggering event) reaches the same `fan_owner.release_hvac_and_reclassify()` unconditionally — no physical-state re-check needed there, since the event itself confirms the fan is off.
 
 ---
 
 ## 7. Fan Behavior at Schedule Transitions
 
-Fan and economizer state are explicitly managed at the two main daily schedule boundaries: bedtime and morning wakeup. `clear_manual_override()` calls `clear_fan_override()` internally, so both override flags are cleared together at each boundary.
+Fan and economizer state are explicitly managed at the two main daily schedule boundaries: bedtime and morning wakeup. `clear_manual_override()` calls `fan_owner.clear_fan_override()` internally, so both override flags are cleared together at each boundary.
 
 **Nat-vent continuation gate (Issue #370):** At bedtime, if nat-vent is active and outdoor air is still cooler than the sleep target, the fan is allowed to continue past bedtime rather than being stopped unconditionally. Through the sleep window, `nat_vent_temperature_check()` cycles the fan on/off around the sleep-aware midpoint (`sleep_heat + hysteresis`) — this is not a session-ending exit, just normal cycling. The session only ends via `check_natural_vent_conditions()`'s comfort-floor exit (§12b), which is itself sleep-aware as of Issue #402 (floor = `sleep_heat - hysteresis` during the sleep window). The older "Priority 0 sleep-ceiling reached" exit referenced here in earlier docs was removed in Issue #371 and does not exist in current code.
 
@@ -331,7 +331,7 @@ graph TD
     E --> F
     F -->|No| H[No fan action needed]
     F -->|Yes| NV{Nat-vent continuation gate:\noutdoor < sleep_band.ceiling?}
-    NV -->|Yes| NVC[Emit nat_vent_bedtime_continue\nFan stays running\nno _deactivate_fan call\n_natural_vent_active stays True]
+    NV -->|Yes| NVC[Emit nat_vent_bedtime_continue\nFan stays running\nno fan_owner.deactivate call\n_natural_vent_active stays True]
     NV -->|No| G[_deactivate_fan\n_natural_vent_active = False]
     G --> I[Apply bedtime setback\nsleep band programmed]
     H --> I
@@ -460,8 +460,8 @@ Time window check: morning 6:00–9:00 AM or evening 5:00 PM–midnight.
 **FSM-equivalent:** `_check_window_cooling_opportunity_fsm()` is the sole implementation of `check_window_cooling_opportunity()` as of Phase 6 — the diagram above shows the decision shape, still accurate; see [economizer-lifecycle-spec.md](economizer-lifecycle-spec.md) for the FSM transition table.
 
 **Gated on the fan command's real result, not the pre-await decision (Issue #936):** nodes `J`/`N`/`O` (Set HVAC off / Activate fan) and `_deactivate_economizer` (nodes `D`/`H`) no longer write `_economizer_active`/`_economizer_phase` before or independent of the fan command's outcome:
-- **Activation (`J`/`N`/`O` → `_economizer_active = True`):** `_check_window_cooling_opportunity_fsm()` now `await`s `_activate_fan()` first and only applies the decided phase (`MAINTAIN`/`COOL_DOWN`) via `_apply_economizer_fsm_state_after_activation()` if the fan command wasn't rate-limited or overridden mid-await; otherwise it applies `INACTIVE` so the next tick's eligibility check retries activation. Direct mirror of nat-vent's own §12a/§12c activation gating (Issue #935).
-- **Deactivation (`_deactivate_economizer`):** only clears the flags once `_deactivate_fan()`'s result confirms the stop command actually ran; a rate-limited result leaves the session flags active for retry on the next tick, while the HVAC-resume step still runs unconditionally. Direct mirror of nat-vent's `_end_nat_vent_session()` gating (Issue #931).
+- **Activation (`J`/`N`/`O` → `_economizer_active = True`):** `_check_window_cooling_opportunity_fsm()` now `await`s `fan_owner.activate()` first and only applies the decided phase (`MAINTAIN`/`COOL_DOWN`) via `_apply_economizer_fsm_state_after_activation()` if the fan command wasn't rate-limited or overridden mid-await; otherwise it applies `INACTIVE` so the next tick's eligibility check retries activation. Direct mirror of nat-vent's own §12a/§12c activation gating (Issue #935).
+- **Deactivation (`_deactivate_economizer`):** only clears the flags once `fan_owner.deactivate()`'s result confirms the stop command actually ran; a rate-limited result leaves the session flags active for retry on the next tick, while the HVAC-resume step still runs unconditionally. Direct mirror of nat-vent's `_end_nat_vent_session()` gating (Issue #931).
 
 Full writeup: [economizer-lifecycle-spec.md § Rate-Limit / Override Symmetry](economizer-lifecycle-spec.md#rate-limit--override-symmetry-issue-936-mirrors-931935).
 
@@ -543,7 +543,7 @@ flowchart TD
 
 **Hysteresis note:** The 1°F gap in the re-activation check (`outdoor < indoor - 1°F`) and the 300-second lockout timer together prevent rapid oscillation when outdoor and indoor temperatures are near equilibrium. Without both guards, a small thermal fluctuation could toggle nat vent on and off multiple times within a single hour.
 
-**Cycler emission gated on the fan command's real result (Issue #936):** `nat_vent_temperature_check()`'s on/off cycling (node `J` above) and the away-ceiling exit (`B2`/`C2`) both call `_activate_fan()`/`_deactivate_fan()` and capture the returned `FanCommandResult` before emitting their Activity Report event (`nat_vent_fan_on`/`nat_vent_fan_off`/`nat_vent_away_ceiling_exit`). A `RATE_LIMITED_DUP` result (a repeat hit within an already-reported 5-min deferral window, Issue #641's anti-cycling floor) suppresses the event entirely; a fresh `RATE_LIMITED_NEW` still emits but carries a `fan_mode_change` field describing the deferral instead of implying the toggle happened immediately. See [activity-report-table.md](activity-report-table.md#nat-vent--fan) for the exact payload shape and the `_deferred_fan_mode_change_marker()` helper both sites now share.
+**Cycler emission gated on the fan command's real result (Issue #936):** `nat_vent_temperature_check()`'s on/off cycling (node `J` above) and the away-ceiling exit (`B2`/`C2`) both call `fan_owner.activate()`/`fan_owner.deactivate()` and capture the returned `FanCommandResult` before emitting their Activity Report event (`nat_vent_fan_on`/`nat_vent_fan_off`/`nat_vent_away_ceiling_exit`). A `RATE_LIMITED_DUP` result (a repeat hit within an already-reported 5-min deferral window, Issue #641's anti-cycling floor) suppresses the event entirely; a fresh `RATE_LIMITED_NEW` still emits but carries a `fan_mode_change` field describing the deferral instead of implying the toggle happened immediately. See [activity-report-table.md](activity-report-table.md#nat-vent--fan) for the exact payload shape and the `fan_owner.deferred_fan_mode_change_marker()` helper both sites now share.
 
 **Sensor-close on warm/mild day (Fix #338):** When all sensors close while nat-vent is active on a warm or mild day (nodes `B → C`), `handle_all_doors_windows_closed()` now re-arms the comfort band immediately via `_apply_nat_vent_hvac_state()`'s inverse — restoring the full `[comfort_heat, comfort_cool]` comfort band at the moment of close. Previously the warm/mild path skipped the re-arm (the `if c.hvac_mode in ("heat", "cool")` check failed for the `"off"` classifier label), leaving the thermostat without an armed ceiling until the next 30-minute `apply_classification()` cycle — a gap of up to 30 minutes.
 
@@ -556,7 +556,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     A[_apply_nat_vent_hvac_state called] --> B{Fan archetype?}
-    B -->|WHOLE_HOUSE, BOTH, or DISABLED| C[No-op\nHVAC already suppressed by _activate_fan or disabled]
+    B -->|WHOLE_HOUSE, BOTH, or DISABLED| C[No-op\nHVAC already suppressed by fan_owner.activate or disabled]
     B -->|HVAC blower| P{Occupant's thermostat change protected?}
     P -->|Yes| Q[Leave the thermostat alone]
     P -->|No| R[Thermostat Off, blower on\nany aggressive_savings]
@@ -636,9 +636,9 @@ For the complete guard condition table, lead-time formula derivation, and bridge
 
 ## 14. Fan Startup Reconciliation and Thermostatic Loop (Issue #327)
 
-### 14a. Startup Coalesce Fan Reconcile (`reconcile_fan_on_startup`)
+### 14a. Startup Coalesce Fan Reconcile (`fan_owner.reconcile`)
 
-After the existing nat-vent / `apply_classification` logic in `_do_startup_coalesce`, a fan reconcile step reads the thermostat's live `fan_mode` and `hvac_action` and decides the correct ownership state. `_fan_override_active` is always cleared before this step (clean slate — §9e Fix A).
+After the existing nat-vent / `apply_classification` logic in `_do_startup_coalesce`, a fan reconcile step reads the thermostat's live `fan_mode` and `hvac_action` and decides the correct ownership state. `fan_owner.override_active` is always cleared before this step (clean slate — §9e Fix A).
 
 ```mermaid
 flowchart TD
@@ -649,7 +649,7 @@ flowchart TD
     E -->|Yes| F[decision = adopt-on\n_fan_active = True\n_natural_vent_active = True\nStart thermostatic loop]
     E -->|No| G{Fan archetype?}
     G -->|FAN_MODE_HVAC| H[decision = turn-off\nset_fan_mode auto]
-    G -->|FAN_MODE_WHOLE_HOUSE or BOTH| I[decision = turn-off\nfan turn_off\nRestore HVAC from _pre_fan_hvac_mode]
+    G -->|FAN_MODE_WHOLE_HOUSE or BOTH| I[decision = turn-off\nfan turn_off\nRestore HVAC from fan_owner.pre_fan_hvac_mode]
     D --> J[Log: Fan reconcile: ... decision=no-fan ...]
     F --> J
     H --> J
@@ -661,18 +661,18 @@ flowchart TD
 **Key invariants:**
 - The coalesce window (`_startup_coalesce_active = True`, 5-minute settling) suppresses override detection — the turn-off command is not misread as a user manual action. An occupant change made inside the window is likewise not detected and the plan is applied at coalesce end; this is intended (owner decision, Issue #1235).
 - Log line `Fan reconcile: thermostat fan_mode=<x> hvac_action=<y> nat_vent_eligible=<bool> decision=<adopt-on|turn-off|no-fan> archetype=<mode>` is the post-deploy validation grep target.
-- **(D) `no-fan` never restores HVAC while paused for an open door/window (Issue #523), or when the trigger was a normal post-compressor blower phase (Issue #618).** The `no-fan` branch releases any stranded WHF HVAC suppression via `_deactivate_fan(restore_hvac=not self._paused_by_door and not recent_hvac_session_ended, release_suppression=True)` — the write is skipped both if the nat-vent/`apply_classification` step immediately above just set `_paused_by_door=True` (a window is open and HVAC was already off — see §12 and `grace-periods-spec.md`) and if this reconcile was triggered by a thermostat `hvac_action` transition directly out of `cooling`/`heating` into `fan` (the thermostat's own internal blower phase, not a real unowned fan appearance — never interrupt an active/just-finished HVAC session because of it). Crucially, `release_suppression=True` always fires regardless of either guard: before Issue #618, a paused-by-door or recent-session-end skip of the write also skipped clearing `_pre_fan_hvac_mode`, silently re-stranding the same snapshot Issue #405/#418 already fixed — `thermostat_fan_running` is `False` here, so ownership must always be released even when the mode write is deferred.
+- **(D) `no-fan` never restores HVAC while paused for an open door/window (Issue #523), or when the trigger was a normal post-compressor blower phase (Issue #618).** The `no-fan` branch releases any stranded WHF HVAC suppression via `fan_owner.deactivate(restore_hvac=not self._paused_by_door and not recent_hvac_session_ended, release_suppression=True)` — the write is skipped both if the nat-vent/`apply_classification` step immediately above just set `_paused_by_door=True` (a window is open and HVAC was already off — see §12 and `grace-periods-spec.md`) and if this reconcile was triggered by a thermostat `hvac_action` transition directly out of `cooling`/`heating` into `fan` (the thermostat's own internal blower phase, not a real unowned fan appearance — never interrupt an active/just-finished HVAC session because of it). Crucially, `release_suppression=True` always fires regardless of either guard: before Issue #618, a paused-by-door or recent-session-end skip of the write also skipped clearing `fan_owner.pre_fan_hvac_mode`, silently re-stranding the same snapshot Issue #405/#418 already fixed — `thermostat_fan_running` is `False` here, so ownership must always be released even when the mode write is deferred.
 
 ### 14b. Thermostatic Fan Loop Trigger Sources
 
-`fan_thermostat_check(indoor, outdoor, trigger)` fires on every temperature change from three independent sources simultaneously, whenever `_fan_active=True`.
+`fan_thermostat_check(indoor, outdoor, trigger)` fires on every temperature change from three independent sources simultaneously, whenever `fan_owner.active=True`.
 
 ```mermaid
 flowchart TD
     A1[Indoor temp change\nvia thermostat current_temperature\nexisting _async_thermostat_changed seam] -->|trigger=indoor| T
     A2[Indoor temp change\nvia indoor_temp_entity sensor\nnew state listener on indoor_temp_entity] -->|trigger=indoor| T
     A3[Outdoor temp change\nvia outdoor_temp_entity sensor\nstate listener (#327); always refreshes the shared outdoor value (#1032),\nfan check only while fan / nat-vent active] -->|trigger=outdoor| T
-    A4[Backstop timer\nself-rescheduling, started in _activate_fan\ncancelled in _deactivate_fan + cleanup] -->|trigger=timer| T
+    A4[Backstop timer\nself-rescheduling, started in _activate_fan\ncancelled in fan_owner.deactivate + cleanup] -->|trigger=timer| T
 
     T[fan_thermostat_check\nindoor, outdoor, trigger]
     T --> E1{outdoor >= indoor\n1°F equality kills dead-spot}
@@ -707,13 +707,13 @@ flowchart TD
     C -->|No| E[Manual override\n_fan_override_active = True\n_fan_override_time = now\nStart grace timer\nEmit: fan_manual_override]
 ```
 
-### 14d. Fan-OFF by User: `on_fan_turned_off()` (Issue #359)
+### 14d. Fan-OFF by User: `fan_owner.on_fan_turned_off()` (Issue #359)
 
-When the user physically turns the fan off (thermostat or fan entity reports fan_mode → auto while CA owns the fan OR `_fan_override_active` is set), `on_fan_turned_off()` handles the transition. This is distinct from `_deactivate_fan()` (CA-initiated) and from `nat_vent_fan_off` (which is an HVAC arming-state change, not a physical fan stop).
+When the user physically turns the fan off (thermostat or fan entity reports fan_mode → auto while CA owns the fan OR `fan_owner.override_active` is set), `fan_owner.on_fan_turned_off()` handles the transition. This is distinct from `fan_owner.deactivate()` (CA-initiated) and from `nat_vent_fan_off` (which is an HVAC arming-state change, not a physical fan stop).
 
 ```mermaid
 flowchart TD
-    A[User turns fan off\nfan_mode -> auto OR fan entity -> off\nwhile _fan_active OR _fan_override_active] --> B[on_fan_turned_off\nClear _fan_active\nClear _natural_vent_active\n_fan_override_active stays False\nEmit: fan_cancel]
+    A[User turns fan off\nfan_mode -> auto OR fan entity -> off\nwhile fan_owner.active OR fan_owner.override_active] --> B[on_fan_turned_off\nClear _fan_active\nClear _natural_vent_active\n_fan_override_active stays False\nEmit: fan_cancel]
     B --> C{Ecobee setpoint echo?\nSetpoint attr changed\nwithin 5 s of fan-off}
     C -->|Yes| D[Suppress setpoint\n_setpoint_reassert_pending = True\nSchedule 5 s re-assert callback]
     C -->|No| E[Normal flow continues]

@@ -50,6 +50,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 from tools.sim_harness._loop import run_coro
+from tools.sim_harness.engine_flags import engine_flag
 from tools.sim_harness.promise_probe import PromiseProbe
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -486,7 +487,7 @@ def read_thermostat_hold(session: Any, armed: Armed) -> Shown | None:
         or e.is_paused_by_door
         or e._natural_vent_active
         or e._economizer_active
-        or getattr(e, "_fan_active", False)
+        or getattr(e.fan_owner, "active", False)
         or coord.occupancy.refresh_restore_hold()
         or getattr(e, "_tou_precondition_until", None) is not None
         or (
@@ -589,7 +590,7 @@ def read_fan_cards(session: Any) -> list[str] | None:
     if (
         not bool(coord.config.get("fan_state_feedback", False))
         and physically_on
-        and not any(getattr(ae, f, False) for f in ("_fan_active", "_fan_override_active", "_natural_vent_active"))
+        and not any(engine_flag(ae, f, False) for f in ("_fan_active", "_fan_override_active", "_natural_vent_active"))
     ):
         return None
     problems: list[str] = []

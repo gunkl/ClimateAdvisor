@@ -121,7 +121,7 @@ async def _ordinary_ca_start(house, fan: str) -> None:
     assert len(_ca_starts(house, fan)) == starts_before + 1, "precondition: an ordinary CA nat-vent start must run"
     assert _fan_on(house, fan)
     engine = house.coordinator.automation_engine
-    assert engine._fan_active and engine._natural_vent_active
+    assert engine.fan_owner.active and engine._natural_vent_active
 
 
 async def _wait_until_start_age(house, fan: str, seconds: float) -> None:
@@ -141,7 +141,7 @@ async def _occupant_turns_off_running_fan(house, fan: str, caplog) -> int:
 
 
 def _record(engine) -> tuple:
-    return (engine._fan_rate_limited_direction, engine._fan_rate_limited_until)
+    return (engine.fan_owner.rate_limited_direction, engine.fan_owner.rate_limited_until)
 
 
 async def _f3_activation_deferred_then_window_closed(house, fan: str) -> None:
@@ -155,8 +155,8 @@ async def _f3_activation_deferred_then_window_closed(house, fan: str) -> None:
     assert not _fan_on(house, fan), "precondition: CA stopped the fan"
     await house.open("window")
     await _steps(house, 40)  # past the debounce, inside the new 300 s floor: the start is deferred
-    assert engine._fan_rate_limited_direction == "activate", "precondition: the window-open start was deferred"
-    assert engine._fan_manual_origin_pending is None, "precondition: no #1205 pending fact on this route"
+    assert engine.fan_owner.rate_limited_direction == "activate", "precondition: the window-open start was deferred"
+    assert engine.fan_owner._fan_manual_origin_pending is None, "precondition: no #1205 pending fact on this route"
     assert len(_ca_starts(house, fan)) == 1 and not _fan_on(house, fan)
     await house.close_contact("window")
     await _steps(house, 50)  # the deferred start is abandoned (still inside the floor)
@@ -174,11 +174,11 @@ async def _f4_stop_deferred_then_occupant_off(house, fan: str) -> None:
         await _steps(house, 20)
         await house.coordinator.async_refresh()
         await house.advance(seconds=0)
-    assert engine._fan_rate_limited_direction == "deactivate", "precondition: CA's stop was deferred by the floor"
+    assert engine.fan_owner.rate_limited_direction == "deactivate", "precondition: CA's stop was deferred by the floor"
     assert _fan_on(house, fan), "precondition: the fan still runs"
-    assert engine._fan_manual_origin_pending is None
+    assert engine.fan_owner._fan_manual_origin_pending is None
     await _wait_until_start_age(house, fan, 140)
-    assert engine._fan_rate_limited_direction == "deactivate" and _fan_on(house, fan), "still inside the floor"
+    assert engine.fan_owner.rate_limited_direction == "deactivate" and _fan_on(house, fan), "still inside the floor"
     await _occupant_off(house, fan)
     await _steps(house, 10)
     assert not _fan_on(house, fan)

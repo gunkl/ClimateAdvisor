@@ -2550,7 +2550,7 @@ document.
   by the fix below — these still call `self._get_indoor_temp_f()`, now a thin wrapper).
   Confirmed live, present-tense, exploitable bug — a bad sensor reading (e.g.
   999°F) flows unguarded into real HVAC decisions via the 5-min backstop timer
-  `_thermo_backstop_task()`/`async_call_later` at `automation.py:9075`, and the
+  `fan_owner._thermo_backstop_task()`'s timer in `fan_owner.py`, and the
   door/window listener `handle_door_window_open()` at `automation.py:3511`.
 
   **(as built, PR10):** fixed, and via the fix the dedup work turned up a

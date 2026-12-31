@@ -44,12 +44,12 @@ async def test_whf_house_ignores_the_thermostat_blower(make_house) -> None:
 
     await house.occupant_sets_fan_mode("on")
     await house.advance(minutes=2)
-    assert engine._fan_override_active is False, "the thermostat blower is not Climate Advisor's fan"
+    assert engine.fan_owner.override_active is False, "the thermostat blower is not Climate Advisor's fan"
     assert engine._grace_active is False
 
     await house.occupant_sets_fan_mode("auto")
     await house.advance(minutes=2)
-    assert engine._fan_override_active is False
+    assert engine.fan_owner.override_active is False
     assert engine._grace_active is False
     assert engine._last_grace_trigger not in ("fan_off", "fan_manual_override")
 
@@ -73,7 +73,9 @@ async def _hvac_fan_house_with_blower_pressed(make_house):
     engine = house.coordinator.automation_engine
     await house.occupant_sets_fan_mode("on")
     await house.advance(minutes=1)
-    assert engine._fan_override_active and engine._fan_override_is_hvac_fan is True, "precondition: blower override"
+    assert engine.fan_owner.override_active and engine.fan_owner.override_is_hvac_fan is True, (
+        "precondition: blower override"
+    )
     assert engine._grace_active, "precondition: the blower press started a grace period"
     assert house.thermostat.mode == "cool", "precondition: cooling is running"
     return house, engine
@@ -91,7 +93,7 @@ async def test_blower_grace_does_not_block_the_window_pause(make_house) -> None:
     assert engine._paused_by_door is True
     assert house.thermostat.mode == "off", "the cooling goes off for the open window"
     assert house.thermostat.fan_mode == "on", "the occupant's blower keeps running (#1180)"
-    assert engine._fan_override_active is True
+    assert engine.fan_owner.override_active is True
 
 
 async def test_positive_control_blower_without_a_window_keeps_cooling(make_house) -> None:

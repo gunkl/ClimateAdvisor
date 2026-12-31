@@ -272,7 +272,7 @@ async def test_failed_whf_suppression_is_resent_by_the_rule2_backstop(make_house
     await house.occupant_presses_fan(True)
     await house.advance(seconds=1)
     assert refused[0] == 1, "precondition: the suppression Off was refused"
-    assert engine._whf_owns_hvac(), "ownership is kept on a failed Off (the backstop re-sends it)"
+    assert engine.fan_owner.owns_hvac(), "ownership is kept on a failed Off (the backstop re-sends it)"
     took = await _seconds_until_off(house, 45)
     assert took is not None and took <= 30, f"rule 2: AC kept cooling beside the fan after a failed Off ({took})"
-    assert engine._whf_owns_hvac()
+    assert engine.fan_owner.owns_hvac()

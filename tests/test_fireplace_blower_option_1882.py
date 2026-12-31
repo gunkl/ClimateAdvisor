@@ -144,7 +144,7 @@ def test_option_off_the_blower_is_never_run_and_everything_else_of_the_fire_stay
     assert not f.events("fireplace_circulation_started")
     # the rest of the fire: the hold, the fan lockout, the heat notices from the fire room, the learning mask
     assert f.setpoints(30)[0] == 62.0 and f.engine.fireplace_hold_active()
-    assert f.engine._fan_start_runtime_refusal() == "fireplace on"
+    assert f.engine.fan_owner.fan_start_runtime_refusal() == "fireplace on"
     assert f.notices(since=69), "the heat notice still reads the fire room"
     assert "fireplace" in f.coord.learning_pause.exclusion()
     assert f.coord.fireplace.status()["blower_option"] is False

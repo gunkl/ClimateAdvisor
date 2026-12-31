@@ -43,7 +43,10 @@ class _House:
         self.hass = SimpleNamespace(states=SimpleNamespace(get=lambda _eid: self.climate))
         self.config = {"climate_entity": "climate.test"}
         self.engine = SimpleNamespace(
-            _fan_active=False, _natural_vent_active=False, _paused_by_door=False, is_paused_by_door=False
+            fan_owner=SimpleNamespace(active=False),
+            _natural_vent_active=False,
+            _paused_by_door=False,
+            is_paused_by_door=False,
         )
         self.learning = MagicMock()
         self.learning._state.rejection_log = {}
@@ -145,7 +148,7 @@ def _open_windows(h):
 
 
 def _fan_on(h):
-    h.engine._fan_active = h.fan = True
+    h.engine.fan_owner.active = h.fan = True
 
 
 def _ventilator_on(h):

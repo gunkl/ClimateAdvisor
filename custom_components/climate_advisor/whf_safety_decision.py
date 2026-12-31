@@ -154,7 +154,7 @@ class WhfSafetyInputs:
     fan_mode            -> config fan mode
     fan_on              -> the physical fan reading (True/False), or None when unknown (command-only
                            install, unavailable entity)
-    fan_believed_on     -> Climate Advisor's own flags (_fan_active or _fan_override_active); used
+    fan_believed_on     -> Climate Advisor's own flags (fan_owner.active or fan_owner.override_active); used
                            ONLY when ``fan_on`` is None (preserves the pre-#1144 behaviour on installs
                            that cannot see the fan; they are unenforceable beyond that)
     fan_on_for_s        -> seconds since the fan physically came on (None when unknown)

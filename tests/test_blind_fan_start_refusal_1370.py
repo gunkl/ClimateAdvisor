@@ -65,10 +65,10 @@ class TestActivateFanRefusesBlindStart:
     def test_unreadable_indoor_refuses_the_start_and_sends_nothing(self):
         engine = _engine()
         with patch.object(engine, "_get_indoor_temp_f", return_value=None):
-            result = asyncio.run(engine._activate_fan(reason="min_runtime_cycle"))
+            result = asyncio.run(engine.fan_owner.activate(reason="min_runtime_cycle"))
         assert result is FanCommandResult.SUPPRESSED
         assert _fan_on_calls(engine) == []
-        assert engine._fan_active is False
+        assert engine.fan_owner.active is False
 
     def test_hvac_blower_start_is_refused_too(self):
         """P5 covers every fan Climate Advisor starts, the thermostat blower included."""
@@ -78,7 +78,7 @@ class TestActivateFanRefusesBlindStart:
         thermostat.attributes = {"fan_modes": ["auto", "on"], "fan_mode": "auto"}
         engine.hass.states.get.return_value = thermostat
         with patch.object(engine, "_get_indoor_temp_f", return_value=None):
-            result = asyncio.run(engine._activate_fan(reason="min_runtime_cycle"))
+            result = asyncio.run(engine.fan_owner.activate(reason="min_runtime_cycle"))
         assert result is FanCommandResult.SUPPRESSED
         assert _fan_on_calls(engine) == []
 
@@ -90,15 +90,13 @@ class TestActivateFanRefusesBlindStart:
         thermostat.attributes = {"fan_modes": ["auto", "on"], "fan_mode": "auto"}
         engine.hass.states.get.return_value = thermostat
         with patch.object(engine, "_get_indoor_temp_f", return_value=74.0):
-            asyncio.run(engine._activate_fan(reason="min_runtime_cycle"))
+            asyncio.run(engine.fan_owner.activate(reason="min_runtime_cycle"))
         assert _fan_on_calls(engine), "control rig must reach the blower command, or the refusal test proves nothing"
 
     def test_refusal_is_a_not_applied_result_for_every_caller(self):
         """The min-runtime cycle and nat-vent read SUPPRESSED as 'no start happened' (no session, retry later)."""
-        from custom_components.climate_advisor.automation import (  # noqa: PLC0415
-            _FAN_START_NOT_APPLIED_RESULTS,
-            _NAT_VENT_NO_WORKING_FAN_RESULTS,
-        )
+        from custom_components.climate_advisor.automation import _NAT_VENT_NO_WORKING_FAN_RESULTS  # noqa: PLC0415
+        from custom_components.climate_advisor.fan_owner import _FAN_START_NOT_APPLIED_RESULTS  # noqa: PLC0415
 
         assert FanCommandResult.SUPPRESSED in _FAN_START_NOT_APPLIED_RESULTS
         assert FanCommandResult.SUPPRESSED in _NAT_VENT_NO_WORKING_FAN_RESULTS
@@ -106,16 +104,16 @@ class TestActivateFanRefusesBlindStart:
     def test_a_fan_already_running_is_left_alone(self):
         """Already on is a no-op as before; the blind-fan stop (#1037) owns a running fan."""
         engine = _engine()
-        engine._fan_active = True
+        engine.fan_owner.active = True
         with patch.object(engine, "_get_indoor_temp_f", return_value=None):
-            result = asyncio.run(engine._activate_fan(reason="natural ventilation"))
+            result = asyncio.run(engine.fan_owner.activate(reason="natural ventilation"))
         assert result is FanCommandResult.ALREADY_IN_STATE
 
     def test_readable_indoor_still_starts(self):
         """Control: with a reading the refusal never fires (the start reaches the fan command)."""
         engine = _engine()
         with patch.object(engine, "_get_indoor_temp_f", return_value=78.0):
-            result = asyncio.run(engine._activate_fan(reason="natural ventilation"))
+            result = asyncio.run(engine.fan_owner.activate(reason="natural ventilation"))
         assert result is not FanCommandResult.SUPPRESSED
 
 

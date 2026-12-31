@@ -128,8 +128,8 @@ def _make_thermostat_coord_stub(**overrides):
     ae._hvac_command_pending = False
     ae._manual_override_active = False
     ae._manual_override_mode = None
-    ae._fan_command_pending = False
-    ae._fan_override_active = False
+    ae.fan_owner.command_pending = False
+    ae.fan_owner.override_active = False
     ae._temp_command_pending = False
     ae._temp_command_time = None
     ae._last_commanded_hvac_mode = None
@@ -137,10 +137,10 @@ def _make_thermostat_coord_stub(**overrides):
     ae.handle_manual_override_during_pause = AsyncMock()
     ae.handle_manual_override = MagicMock()
     ae.clear_manual_override = MagicMock()
-    ae.handle_fan_manual_override = MagicMock()
+    ae.fan_owner.handle_fan_manual_override = MagicMock()
     ae._natural_vent_active = False
-    ae._fan_active = False
-    ae._fan_override_active = False
+    ae.fan_owner.active = False
+    ae.fan_owner.override_active = False
     ae.handle_door_window_open = AsyncMock()
     ae.apply_classification = AsyncMock()
     coord.automation_engine = ae
@@ -202,12 +202,12 @@ def _make_coalesce_coord_stub(**overrides):
 
     ae = MagicMock()
     ae._natural_vent_active = False
-    ae._fan_active = False
-    ae._fan_override_active = False
+    ae.fan_owner.active = False
+    ae.fan_owner.override_active = False
     ae.handle_door_window_open = AsyncMock()
     ae.apply_classification = AsyncMock()
     # Issue #327: _do_startup_coalesce now awaits these — must be AsyncMock, not bare MagicMock.
-    ae.reconcile_fan_on_startup = AsyncMock()
+    ae.fan_owner.reconcile = AsyncMock()
     ae.fan_thermostat_check = AsyncMock()
     coord.automation_engine = ae
 
@@ -304,8 +304,8 @@ class TestStartupCoalesceCompute:
         # Minimal ae stub
         ae = MagicMock()
         ae._natural_vent_active = False
-        ae._fan_active = False
-        ae._fan_override_active = False
+        ae.fan_owner.active = False
+        ae.fan_owner.override_active = False
         coord.automation_engine = ae
 
         # parse_datetime / as_local are bare MagicMocks in the stub env; give them real
@@ -343,8 +343,8 @@ class TestStartupCoalesceCompute:
 
         ae = MagicMock()
         ae._natural_vent_active = False
-        ae._fan_active = False
-        ae._fan_override_active = False
+        ae.fan_owner.active = False
+        ae.fan_owner.override_active = False
         ae.is_paused_by_door = False
         ae._grace_active = False
         ae._is_within_planned_window_period = MagicMock(return_value=False)
@@ -384,8 +384,8 @@ class TestStartupCoalesceCompute:
 
         ae = MagicMock()
         ae._natural_vent_active = False
-        ae._fan_active = False
-        ae._fan_override_active = False
+        ae.fan_owner.active = False
+        ae.fan_owner.override_active = False
         ae.is_paused_by_door = False
         ae._grace_active = False
         ae._is_within_planned_window_period = MagicMock(return_value=False)
@@ -551,8 +551,8 @@ class TestStartupCoalesceDoCoalesce:
 
         asyncio.run(coord._do_startup_coalesce())
 
-        coord.automation_engine.reconcile_fan_on_startup.assert_awaited_once()
-        kwargs = coord.automation_engine.reconcile_fan_on_startup.await_args.kwargs
+        coord.automation_engine.fan_owner.reconcile.assert_awaited_once()
+        kwargs = coord.automation_engine.fan_owner.reconcile.await_args.kwargs
         assert "thermostat_fan_running" in kwargs
         assert "any_sensor_open" in kwargs
         assert "indoor" in kwargs

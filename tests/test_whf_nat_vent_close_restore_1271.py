@@ -42,10 +42,10 @@ MODES = ["cool", "heat"]
 def _session(clock, *, mode: str, lag: bool, drop_off: bool = False):
     plant = _Plant(clock, control="on", physical_on=True, on_for_s=1800.0, lag=lag, drop_off=drop_off)
     engine = _engine(plant, FAN_MODE_WHOLE_HOUSE, clock, hvac=True)
-    engine._pre_fan_hvac_mode = mode  # the thermostat the nat-vent / fan session suppressed
-    engine._fan_active = True
+    engine.fan_owner.pre_fan_hvac_mode = mode  # the thermostat the nat-vent / fan session suppressed
+    engine.fan_owner.active = True
     engine._natural_vent_active = True
-    engine._fan_on_since = clock.now()
+    engine.fan_owner.on_since = clock.now()
     return plant, engine
 
 
@@ -53,11 +53,11 @@ async def _caller(engine, which: str) -> None:
     if which == "nat_vent_exit_window_closed":
         await engine._exit_nat_vent(reason="all windows closed")
     elif which == "reconcile_no_warrant":
-        await engine._deactivate_fan(reason="reconcile — fan running without CA warrant", emit_event=False)
+        await engine.fan_owner.deactivate(reason="reconcile — fan running without CA warrant", emit_event=False)
     elif which == "plain_default_stop":
-        await engine._deactivate_fan(reason="min_runtime_cycle_complete")
+        await engine.fan_owner.deactivate(reason="min_runtime_cycle_complete")
     else:  # comfort_floor_release: the comfort-floor exit releases the suppression and lets the selector write the mode
-        await engine._deactivate_fan(
+        await engine.fan_owner.deactivate(
             reason="nat-vent comfort floor exit", restore_hvac=True, release_suppression=True, emit_event=False
         )
 
@@ -114,9 +114,9 @@ def test_the_pre_fan_mode_comes_back_once_the_fan_reads_off_and_stays_off(clock,
     assert clock.restore_fan_on == [False], "the thermostat came back under a running fan (rule 2)"
     off_at = next(t for t, on in plant.physical_log if not on)
     assert (clock.restores[0] - off_at).total_seconds() >= WHF_RESTORE_QUIET_S - 1e-6, "no quiet window (#1215)"
-    assert engine._whf_owns_hvac() is False, "the fan still owns the thermostat after it stopped"
+    assert engine.fan_owner.owns_hvac() is False, "the fan still owns the thermostat after it stopped"
     assert engine._whf_restore_pending is False, "the gated release never completed"
-    assert engine._pre_fan_hvac_mode is None
+    assert engine.fan_owner.pre_fan_hvac_mode is None
 
 
 @pytest.mark.parametrize("which", CALLERS)
@@ -128,8 +128,8 @@ def test_a_fan_that_cannot_be_stopped_never_gets_the_thermostat_back(clock, whic
 
     assert plant.physical_on is True, "premise: the RF off is lost, the fan keeps running"
     assert clock.restores == [], f"{which}: heat/cool came back beside a running fan: {clock.restore_fan_on}"
-    assert engine._pre_fan_hvac_mode == "cool", "the suppression must survive while the fan runs"
-    assert engine._whf_owns_hvac() is True
+    assert engine.fan_owner.pre_fan_hvac_mode == "cool", "the suppression must survive while the fan runs"
+    assert engine.fan_owner.owns_hvac() is True
     assert plant.count("turn_on") == 0
 
 
@@ -149,7 +149,7 @@ def test_a_window_opened_again_before_the_release_gets_no_hvac(clock) -> None:
 
     assert plant.physical_on is False
     assert clock.restores == [], f"cool was written into an open window: {clock.restores}"
-    assert engine._whf_owns_hvac() is False, "the fan's hold on the thermostat was never released"
+    assert engine.fan_owner.owns_hvac() is False, "the fan's hold on the thermostat was never released"
     assert engine._whf_restore_pending is False
 
 
@@ -166,7 +166,7 @@ def test_the_occupants_own_thermostat_change_wins_over_the_restore(clock) -> Non
     _run(_go())
 
     assert clock.restores == [], "the occupant's own thermostat change was overwritten by the pre-fan mode"
-    assert engine._whf_owns_hvac() is False
+    assert engine.fan_owner.owns_hvac() is False
     assert engine._whf_restore_pending is False
 
 
@@ -175,7 +175,7 @@ def test_the_deferred_stop_ends_the_thermostatic_backstop_and_arms_the_verify_ti
     plant, engine = _session(clock, mode="cool", lag=True)
     cancelled: list[bool] = []
     timers: list[str] = []
-    engine._cancel_fan_thermo_backstop = lambda: cancelled.append(True)
+    engine.fan_owner.cancel_fan_thermo_backstop = lambda: cancelled.append(True)
     real = engine._schedule_whf_safety_timer
     engine._schedule_whf_safety_timer = lambda attr, delay, trigger: (
         timers.append(trigger),
@@ -184,7 +184,7 @@ def test_the_deferred_stop_ends_the_thermostatic_backstop_and_arms_the_verify_ti
 
     _run(_caller(engine, "nat_vent_exit_window_closed"))
 
-    assert engine._whf_restore_pending is True and engine._pre_fan_hvac_mode == "cool"
+    assert engine._whf_restore_pending is True and engine.fan_owner.pre_fan_hvac_mode == "cool"
     assert cancelled, "the nat-vent thermostatic backstop outlived the stopped session"
     assert "stop_verify" in timers
 
@@ -196,16 +196,16 @@ def test_a_fan_the_engine_no_longer_tracks_but_still_reads_on_does_not_strand_th
     The deferred restore must not be dropped on the early already-in-state return either.
     """
     plant, engine = _session(clock, mode="cool", lag=True)
-    engine._fan_active = False
+    engine.fan_owner.active = False
     if in_flight:
         _run(plant.service("fan", "turn_off", {}))  # the off CA sent a moment ago; the power reading has not caught up
-        engine._record_whf_command("off", control_was_on=True)
+        engine.fan_owner._record_whf_command("off", control_was_on=True)
 
     _run(_close_and_stop(clock, plant, engine, "nat_vent_exit_window_closed", seconds=90.0))
 
     assert plant.physical_on is False, "premise: the fan ends up off"
     assert len(clock.restores) == 1 and clock.restore_fan_on == [False], (clock.restores, clock.restore_fan_on)
-    assert engine._whf_owns_hvac() is False and engine._whf_restore_pending is False
+    assert engine.fan_owner.owns_hvac() is False and engine._whf_restore_pending is False
 
 
 @pytest.mark.parametrize("who", ["fan_flickers_back_on", "occupant_turns_the_fan_back_on"])
@@ -246,4 +246,4 @@ def test_a_fan_that_comes_back_on_inside_the_quiet_window_restarts_the_wait(cloc
     last_off = max(t for t, on in plant.physical_log if not on)
     waited = (clock.restores[0] - last_off).total_seconds()
     assert waited >= WHF_RESTORE_QUIET_S - 1e-6, f"restored {waited:.1f} s after the fan went off again (quiet race)"
-    assert engine._whf_owns_hvac() is False and engine._whf_restore_pending is False
+    assert engine.fan_owner.owns_hvac() is False and engine._whf_restore_pending is False

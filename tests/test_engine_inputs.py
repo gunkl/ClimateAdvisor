@@ -316,7 +316,7 @@ def test_note_methods_write_the_engines_own_state():
     assert engine._last_hvac_cooling_active == (NOW + timedelta(minutes=1)).isoformat()
 
     later = NOW + timedelta(hours=1)
-    engine._fan_active = True
+    engine.fan_owner.active = True
     engine._natural_vent_active = False
     engine.note_cycle_activity("Heating", later)
     assert engine._last_hvac_heating_active == later.isoformat()
@@ -328,14 +328,14 @@ def test_note_methods_write_the_engines_own_state():
 
 def test_fan_and_lifecycle_methods():
     engine = _make_engine(indoor=72.0)
-    engine._fan_active, engine._fan_on_since = True, NOW.isoformat()
-    engine.clear_stale_hvac_fan_flag()
-    assert engine._fan_active is False and engine._fan_on_since == NOW.isoformat()
-    engine._fan_active = True
-    engine.clear_stale_fan_ownership()
-    assert engine._fan_active is False and engine._fan_on_since is None
-    engine.note_observed_fan_origin("post_heat_tail")
-    assert engine._observed_fan_origin_hint == "post_heat_tail"
+    engine.fan_owner.active, engine.fan_owner.on_since = True, NOW.isoformat()
+    engine.fan_owner.clear_stale_hvac_fan_flag()
+    assert engine.fan_owner.active is False and engine.fan_owner.on_since == NOW.isoformat()
+    engine.fan_owner.active = True
+    engine.fan_owner.clear_stale_fan_ownership()
+    assert engine.fan_owner.active is False and engine.fan_owner.on_since is None
+    engine.fan_owner.note_observed_fan_origin("post_heat_tail")
+    assert engine.fan_owner._observed_fan_origin_hint == "post_heat_tail"
     assert engine._shut_down is False and engine._ha_stopping is False
     engine.mark_ha_stopping()
     engine.latch_shutdown()

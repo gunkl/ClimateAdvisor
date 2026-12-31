@@ -1116,12 +1116,12 @@ class TimeOfUseLive(ZonePart):
         _was_active = self._away_was_active
         if window_active and not _was_active:
             self._away_hvac_start = self.host.hvac_minutes_today()
-            self._away_fan_start = self.host.engine._get_fan_runtime_minutes() if self.host.engine else 0.0
+            self._away_fan_start = self.host.engine.fan_owner.get_fan_runtime_minutes() if self.host.engine else 0.0
             self._away_schedule_id = resolution.schedule_id if resolution else None
             self._away_delta = self._split_delta(resolution)
         elif not window_active and _was_active:
             _end_hvac = self.host.hvac_minutes_today()
-            _end_fan = self.host.engine._get_fan_runtime_minutes() if self.host.engine else 0.0
+            _end_fan = self.host.engine.fan_owner.get_fan_runtime_minutes() if self.host.engine else 0.0
             _hvac_delta = round(_end_hvac - (self._away_hvac_start or 0.0), 1)
             _fan_delta = round(_end_fan - (self._away_fan_start or 0.0), 1)
             _hvac_ran = _hvac_delta > 0.5

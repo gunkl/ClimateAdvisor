@@ -137,7 +137,7 @@ def _make_obs_coord(
     }
 
     ae = MagicMock()
-    ae._fan_active = fan_active
+    ae.fan_owner.active = fan_active
     ae._natural_vent_active = nat_vent_active
     coord.automation_engine = ae
 

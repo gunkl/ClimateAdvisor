@@ -3686,7 +3686,7 @@ def _render_stranded_hvac_suppression_restored(p: dict, unit: str) -> tuple[Cell
 @_msg_renderer
 def _render_fan_manual_override(p: dict, unit: str) -> tuple[Cell, Cell]:
     """Issue #524: append remote speed/timer context when the override was armed by an RF
-    remote press (`automation.py::handle_fan_manual_override`'s `remote_speed`/
+    remote press (`automation.py::fan_owner.handle_fan_manual_override`'s `remote_speed`/
     `remote_timer_hours` kwargs) -- without it, this row looked identical whether a specific
     speed/timer choice drove the override or a thermostat-detected toggle did. A plain
     (non-remote) override has neither field set and renders exactly as before."""
@@ -3801,7 +3801,7 @@ def _render_fan_off_hold_ended(p: dict, unit: str) -> tuple[Cell, Cell]:
 def _render_fan_cancel(p: dict, unit: str) -> tuple[Cell, Cell]:
     """Issue #567: branch on `trigger` — not every fan_cancel event is a user action.
 
-    `physical_drift_correction` is CA noticing its own _fan_active bookkeeping was stale
+    `physical_drift_correction` is CA noticing its own fan_owner.active bookkeeping was stale
     (the fan had already stopped) and correcting it — no user touched anything. Rendering
     that identically to a genuine user-detected fan-off misled the Activity Report into
     implying a manual action that never happened.

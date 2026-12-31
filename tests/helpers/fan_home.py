@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-import custom_components.climate_advisor.automation as automation
+from custom_components.climate_advisor import automation, fan_owner, shutdown_guard
 from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.whf_safety_decision import SensorReading, WhfSafetySnapshot
 
@@ -39,8 +39,9 @@ class Home:
         monkeypatch.setattr(automation.dt_util, "utcnow", lambda: self.now)
         monkeypatch.setattr(automation.dt_util, "as_local", lambda value: value)
         monkeypatch.setattr(automation.dt_util, "parse_datetime", datetime.fromisoformat)
-        monkeypatch.setattr(automation, "async_call_later", self._later)
-        monkeypatch.setattr(automation, "callback", lambda fn: fn)
+        monkeypatch.setattr(shutdown_guard, "async_call_later", self._later)
+        for module in (automation, fan_owner):
+            monkeypatch.setattr(module, "callback", lambda fn: fn)
         hass = MagicMock()
         hass.states.get = self.states.get
         hass.config.language = "en"
@@ -67,7 +68,7 @@ class Home:
         engine = self.engine
         self.fan_on = fan_on
         self.snapshot = {"fan_on_for_s": on_for, "sensors": (SensorReading(is_open=window_open),), **more}
-        engine._get_fan_physical_state_callback = lambda: self.fan_on
+        engine.fan_owner.physical_state = lambda: self.fan_on
         engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(fan_on=self.fan_on, **self.snapshot)
         engine._any_monitored_sensor_open = lambda: self.snapshot["sensors"][0].is_open
         engine.__dict__.pop("_whf_start_blocked_by_sealed_house", None)
@@ -88,7 +89,7 @@ class Home:
             return
         self.sent.append((domain, service, data["entity_id"]))
         self.data.append(data)
-        self.pending.append(self.engine._fan_command_pending)
+        self.pending.append(self.engine.fan_owner.command_pending)
 
     def run(self, coro: Any) -> Any:
         async def go() -> Any:
@@ -124,5 +125,5 @@ class Home:
 
 
 def own_fan(engine: AutomationEngine) -> None:
-    engine._fan_active = True
-    engine._fan_on_since = "2026-07-15T19:00:00+00:00"
+    engine.fan_owner.active = True
+    engine.fan_owner.on_since = "2026-07-15T19:00:00+00:00"

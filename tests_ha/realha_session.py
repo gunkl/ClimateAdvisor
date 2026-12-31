@@ -854,7 +854,7 @@ class RealHASession:
             if event.get("indoor_f") is not None:
                 self._set_indoor(float(event["indoor_f"]))
             await self._drain()
-            await engine.reconcile_fan_on_startup(
+            await engine.fan_owner.reconcile(
                 indoor=engine._get_indoor_temp_f(),
                 outdoor=engine._last_outdoor_temp,
                 thermostat_fan_running=bool(event.get("thermostat_fan_running", False)),
@@ -876,7 +876,7 @@ class RealHASession:
                 fan_mode = str(st.attributes.get("fan_mode", "")) if st else ""
                 action = str(st.attributes.get("hvac_action", "")).lower() if st else ""
                 if action not in ("heating", "cooling"):
-                    await engine.reconcile_fan_on_startup(
+                    await engine.fan_owner.reconcile(
                         indoor=coordinator.readings.indoor_temp(),
                         outdoor=coordinator._last_outdoor_temp,
                         thermostat_fan_running=coordinator.fan.running_for_reconcile(
@@ -888,7 +888,7 @@ class RealHASession:
             return "direct-callback"
 
         if etype == "activate_fan_min_runtime":
-            await engine.start_min_fan_runtime_cycles()
+            await engine.fan_owner.start_min_runtime_cycles()
             return "direct-callback"
 
         if etype == "automation_toggle":

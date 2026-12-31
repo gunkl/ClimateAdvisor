@@ -443,18 +443,18 @@ class TestIssue1129FanReconcileEcho:
             c = _make_coord(feedback=False)
             c._suppress_during_startup_coalescing = MagicMock(return_value=False)
             c.hass.async_create_task = MagicMock(side_effect=lambda coro: coro.close())
-            c.automation_engine.handle_fan_manual_override = AsyncMock()
-            c.automation_engine.on_fan_turned_off = AsyncMock()
-            c.automation_engine._fan_command_pending = False
-            c.automation_engine._fan_override_active = False
-            c.automation_engine._fan_active = False
-            c.automation_engine.fan_command_context_matches = MagicMock(return_value=False)
+            c.automation_engine.fan_owner.handle_fan_manual_override = AsyncMock()
+            c.automation_engine.fan_owner.on_fan_turned_off = AsyncMock()
+            c.automation_engine.fan_owner.command_pending = False
+            c.automation_engine.fan_owner.override_active = False
+            c.automation_engine.fan_owner.active = False
+            c.automation_engine.fan_owner.fan_command_context_matches = MagicMock(return_value=False)
             with _now_patch():
                 assert asyncio.run(c.fan._async_command_entity(on=on)) is True
                 asyncio.run(c.fan.async_entity_changed(self._echo(c, old, new)))
             c.hass.services.async_call.assert_awaited_once()
-            c.automation_engine.handle_fan_manual_override.assert_not_awaited()
-            c.automation_engine.on_fan_turned_off.assert_not_awaited()
+            c.automation_engine.fan_owner.handle_fan_manual_override.assert_not_awaited()
+            c.automation_engine.fan_owner.on_fan_turned_off.assert_not_awaited()
             c.hass.async_create_task.assert_not_called()
 
     def test_the_command_is_journalled_even_though_it_bypasses_the_choke_point(self):

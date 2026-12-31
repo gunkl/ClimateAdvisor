@@ -421,7 +421,7 @@ See `docs/08-COMPUTATION-REFERENCE.md` §19 for the full invariant table governi
 
 **Symptom: CA keeps re-commanding the fan unexpectedly**
 
-In command-only mode, CA re-issues a command only when `_fan_active` (desired) diverges from
+In command-only mode, CA re-issues a command only when `fan_owner.active` (desired) diverges from
 `fan._last_commanded` (last issued command). This can happen after HA restart
 (`fan._last_commanded` resets to `None`) or after a post-grace reconciliation.
 Check HA logs for: `"Fan command-only assert: desired=..."` log lines.

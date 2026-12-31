@@ -63,8 +63,8 @@ def _make_nat_vent_coord_stub(*, config: dict) -> object:
     ae = MagicMock()
     ae._natural_vent_active = True
     ae._nat_vent_soft_start = False
-    ae._fan_active = True
-    ae._fan_override_active = False
+    ae.fan_owner.active = True
+    ae.fan_owner.override_active = False
     ae._manual_override_active = False
     ae._grace_active = False
     ae._grace_end_time = None
@@ -296,8 +296,8 @@ class TestGetDebugStateSharesFanRemoteHelper:
         coord = _make_nat_vent_coord_stub(
             config={"comfort_heat": 68, "comfort_cool": 74, "sleep_time": "22:00", "wake_time": "07:00"}
         )
-        coord.automation_engine._fan_remote_speed = "high"
-        coord.automation_engine._fan_remote_timer_hours = 2.0
+        coord.automation_engine.fan_owner.remote_speed = "high"
+        coord.automation_engine.fan_owner.remote_timer_hours = 2.0
         coord.automation_engine._grace_end_time = "2026-07-02T16:00:00"
 
         with patch(_PATCH_DT_NOW, return_value=datetime(2026, 7, 2, 14, 0, 0)):

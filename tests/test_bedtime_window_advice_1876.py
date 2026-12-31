@@ -347,7 +347,7 @@ class TestNoWindowCoolingSessionWhileTheAdviceHolds:
             session.advance_to(_at(DAY, "21:40"))
             ae = session.engine
             assert ae._natural_vent_active is False, "no 'window cooling ready' while the advice says close"
-            assert ae._fan_active is False
+            assert ae.fan_owner.active is False
             assert ae.is_paused_by_door is True
             assert not any(e.get("type") == "nat_vent_reactivated_while_paused" for e in session.coordinator._event_log)
 
@@ -357,7 +357,7 @@ class TestNoWindowCoolingSessionWhileTheAdviceHolds:
             _go(session, DAY, "19:30", {"type": "sensor_open", "entity": WINDOW})
             _go(session, DAY, "21:05", {"type": "temp_update", "indoor_f": 66.9, "outdoor_f": 55.0})
             session.advance_to(_at(DAY, "21:10"))
-            assert session.engine._natural_vent_active is True and session.engine._fan_active is False
+            assert session.engine._natural_vent_active is True and session.engine.fan_owner.active is False
             assert session.coordinator.fan.nat_vent_held_by() is None, "below the on-point: the cycling rule waits"
 
 
@@ -410,7 +410,7 @@ class TestStatusNamesWhatHoldsTheFan:
         _go(session, DAY, "19:30", {"type": "sensor_open", "entity": WINDOW})
         _go(session, DAY, "21:05", {"type": "temp_update", "indoor_f": 66.9, "outdoor_f": 55.0})
         session.advance_to(_at(DAY, "21:10"))
-        assert session.engine._natural_vent_active is True and session.engine._fan_active is False
+        assert session.engine._natural_vent_active is True and session.engine.fan_owner.active is False
 
     @pytest.mark.parametrize(
         ("setup", "code"),

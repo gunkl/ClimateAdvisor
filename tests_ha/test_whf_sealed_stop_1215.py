@@ -218,7 +218,9 @@ async def test_the_hvac_restore_waits_for_the_fan_to_read_off_and_stay_off(make_
         await _press_after_refresh(house, True)  # fan on with cooling armed: the newest action wins, cooling is held
         await _advance_finely(house, 40)
         assert house.fan.is_on
-        assert house.coordinator.automation_engine._pre_fan_hvac_mode is not None, "precondition: HVAC held for the fan"
+        assert house.coordinator.automation_engine.fan_owner.pre_fan_hvac_mode is not None, (
+            "precondition: HVAC held for the fan"
+        )
         await house.close_contact("window")
         t0 = dt_util.utcnow()
         await _observe(house, 80)
@@ -269,9 +271,9 @@ async def test_a_timer_press_22s_after_a_ca_stop_gets_the_occupants_hour_not_the
         await _advance_finely(house, 20)
 
         ae = house.coordinator.automation_engine
-        assert ae._fan_override_active, "the occupant's press 22 s after CA's stop was swallowed as an echo"
-        assert ae._fan_remote_timer_hours == 1.0, (
-            f"the one-hour timer press was dropped as an 'echo' (timer_hours={ae._fan_remote_timer_hours})"
+        assert ae.fan_owner.override_active, "the occupant's press 22 s after CA's stop was swallowed as an echo"
+        assert ae.fan_owner.remote_timer_hours == 1.0, (
+            f"the one-hour timer press was dropped as an 'echo' (timer_hours={ae.fan_owner.remote_timer_hours})"
         )
     finally:
         await _wind_down(house)
@@ -315,7 +317,7 @@ async def test_a_stale_on_entity_with_the_fan_off_is_started_by_a_real_transitio
         await house.advance(minutes=3)
         calls_before = len(house.calls)
         ae = house.coordinator.automation_engine
-        await ae._activate_fan(reason="issue 1215 start-direction test")
+        await ae.fan_owner.activate(reason="issue 1215 start-direction test")
         await _advance_finely(house, 20)
         sent = [c.service for c in house.calls[calls_before:] if c.origin.startswith("ca:") and c.domain == "fan"]
         assert sent == ["turn_off", "turn_on"], sent
@@ -331,7 +333,7 @@ async def test_a_forced_start_never_turns_on_into_a_house_sealed_in_the_meantime
         await house.advance(minutes=3)
         calls_before = len(house.calls)
         ae = house.coordinator.automation_engine
-        await ae._activate_fan(reason="issue 1215 start-direction test")
+        await ae.fan_owner.activate(reason="issue 1215 start-direction test")
         await house.close_contact("window")  # sealed before the second step
         await _advance_finely(house, 20)
         sent = [c.service for c in house.calls[calls_before:] if c.origin.startswith("ca:") and c.domain == "fan"]
@@ -347,14 +349,14 @@ async def test_a_forced_start_never_turns_on_into_a_house_sealed_in_the_meantime
 # --------------------------------------------------------------------------------------------------------------
 def _count_overrides(house):
     ae = house.coordinator.automation_engine
-    original = ae.handle_fan_manual_override
+    original = ae.fan_owner.handle_fan_manual_override
     calls: list = []
 
     def _wrapped(*args, **kwargs):
         calls.append(kwargs.get("remote_timer_hours"))
         return original(*args, **kwargs)
 
-    ae.handle_fan_manual_override = _wrapped
+    ae.fan_owner.handle_fan_manual_override = _wrapped
     return calls
 
 
@@ -365,13 +367,15 @@ async def test_example_a_firmware_flips_the_entity_off_after_a_failed_start_star
         await house.open("window")
         await house.advance(minutes=3)
         ae = house.coordinator.automation_engine
-        await ae._activate_fan(reason="issue 1215 example A")
+        await ae.fan_owner.activate(reason="issue 1215 example A")
         await _advance_finely(house, 90)
-        assert ae._fan_active and not house.fan.is_on, "precondition: CA believes the fan runs, the power never came on"
+        assert ae.fan_owner.active and not house.fan.is_on, (
+            "precondition: CA believes the fan runs, the power never came on"
+        )
         house.hass.states.async_set(house.fan.command_entity, "off", {"friendly_name": "Whole House Fan"})  # firmware
         await house.hass.async_block_till_done()
         await _advance_finely(house, 3)
-        assert ae._last_grace_trigger != "fan_off" and not ae._fan_override_active, (
+        assert ae._last_grace_trigger != "fan_off" and not ae.fan_owner.override_active, (
             f"firmware correction read as the occupant turning the fan off (grace={ae._last_grace_trigger})"
         )
     finally:
@@ -389,7 +393,7 @@ async def test_example_b_a_brief_on_flicker_from_a_lagging_off_starts_no_overrid
         await _advance_finely(house, 5)
         house.hass.states.async_set(house.fan.command_entity, "off", {"friendly_name": "Whole House Fan"})
         await _advance_finely(house, 5)
-        assert not calls and not ae._fan_override_active and not ae._grace_active, calls
+        assert not calls and not ae.fan_owner.override_active and not ae._grace_active, calls
     finally:
         await _wind_down(house)
 
@@ -408,7 +412,7 @@ async def test_a_real_remote_press_is_detected_once(make_house) -> None:
         await house.occupant_presses_fan(True)
         await _advance_finely(house, 20)
         ae = house.coordinator.automation_engine
-        assert ae._fan_override_active and ae._fan_remote_timer_hours == 1.0
+        assert ae.fan_owner.override_active and ae.fan_owner.remote_timer_hours == 1.0
         assert len(calls) == 1, f"the press was recorded {len(calls)} times: {calls}"
     finally:
         await _wind_down(house)
@@ -422,7 +426,7 @@ async def test_a_wall_switch_off_seen_only_on_the_power_entity_starts_the_hold(m
         ae = house.coordinator.automation_engine
         await house.occupant_presses_fan(True)  # power-only press: still an override
         await _advance_finely(house, 10)
-        assert ae._fan_override_active, "a power-only turn-on was not detected"
+        assert ae.fan_owner.override_active, "a power-only turn-on was not detected"
         await house.occupant_presses_fan(False)
         await _advance_finely(house, 5)
         assert ae._grace_active and ae._last_grace_trigger == "fan_off", ae._last_grace_trigger
@@ -475,7 +479,7 @@ async def test_a_fan_that_cannot_be_stopped_never_gets_the_ac_back_for_ten_minut
         assert not _ca_fan(house.calls[calls_before:], "turn_on")
         assert [t for t in times if 60 <= t < 300] == [], f"fan commands during the give-up hold: {times}"
         assert len(fan_cmds) <= 6, times
-        assert ae._whf_restore_pending is True and ae._pre_fan_hvac_mode is not None
+        assert ae._whf_restore_pending is True and ae.fan_owner.pre_fan_hvac_mode is not None
         # the occupant finally switches it off at the wall: the gated release runs once
         calls_mark = len(house.calls)
         house.fan.press(False)
@@ -490,7 +494,7 @@ async def test_a_fan_that_cannot_be_stopped_never_gets_the_ac_back_for_ten_minut
             and c.data.get("hvac_mode") in ("cool", "heat", "heat_cool", "auto")
         ]
         assert restores, "the held thermostat mode was never given back once the fan really stopped"
-        assert ae._whf_restore_pending is False and ae._pre_fan_hvac_mode is None
+        assert ae._whf_restore_pending is False and ae.fan_owner.pre_fan_hvac_mode is None
     finally:
         await _wind_down(house)
 

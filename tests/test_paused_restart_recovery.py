@@ -155,7 +155,7 @@ class TestOtherStateFieldsStillRestored:
         engine = _make_engine()
         engine.config["fan_mode"] = "hvac_fan"
         engine.restore_state({"fan_active": True})
-        assert engine._fan_active is True
+        assert engine.fan_owner.active is True
 
     def test_economizer_active_restored(self):
         """_economizer_active is a carry-across field and must be restored."""
@@ -183,7 +183,7 @@ class TestOtherStateFieldsStillRestored:
         )
         assert engine._paused_by_door is False
         assert engine._pre_pause_mode is None
-        assert engine._fan_active is True
+        assert engine.fan_owner.active is True
         assert engine._last_action_reason == "test"
 
 

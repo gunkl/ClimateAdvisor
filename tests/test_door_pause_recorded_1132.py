@@ -176,17 +176,17 @@ def _paused_engine(*, entity: str = _SENSOR) -> AutomationEngine:
 def _overridden(engine: AutomationEngine) -> None:
     """The occupant's fan override lands DURING the activation await (the Issue #706 Bug F race), so the
     nat-vent gate passes and the real ``_activate_fan()`` then answers OVERRIDDEN."""
-    real_activate = engine._activate_fan
+    real_activate = engine.fan_owner.activate
 
     async def _override_arrives_mid_await(**kwargs):
-        engine._fan_override_active = True
+        engine.fan_owner.override_active = True
         return await real_activate(**kwargs)
 
-    engine._activate_fan = _override_arrives_mid_await
+    engine.fan_owner.activate = _override_arrives_mid_await
 
 
 def _rate_limited(engine: AutomationEngine) -> None:
-    engine._fan_toggle_command_time = _DAY - timedelta(seconds=10)
+    engine.fan_owner.fan_toggle_command_time = _DAY - timedelta(seconds=10)
 
 
 def _reactivate_via_periodic_check(engine: AutomationEngine) -> None:

@@ -71,12 +71,12 @@ class TestManualOverrideSurvivesRestart:
         _restart(coordinator, scheduler, _persisted(scheduler, remaining_s=7200))
 
         ae = coordinator.automation_engine
-        assert ae._fan_override_active is True
+        assert ae.fan_owner.override_active is True
         assert ae._grace_active is True
         assert ae._grace_protects_override is True
         assert ae._last_grace_trigger == "fan_manual_override"
-        assert ae._reconcile_rearmed_override is True
-        assert ae._pending_override_rearm_end is None  # consumed
+        assert ae.fan_owner._reconcile_rearmed_override is True
+        assert ae.fan_owner.pending_override_rearm_end is None  # consumed
         assert _fan_off_calls(fake_hass) == []
         # Remaining time honored (~2 h), not reset to the configured 3 h default.
         assert 7100 <= ae._grace_duration_seconds <= 7200
@@ -91,7 +91,7 @@ class TestManualOverrideSurvivesRestart:
     def test_fresh_press_event_has_no_restored_tag(self) -> None:
         coordinator, _fake_hass, scheduler, event_log = _build()
         with scheduler.installed():
-            coordinator.automation_engine.handle_fan_manual_override(fan_before="off", fan_after="on")
+            coordinator.automation_engine.fan_owner.handle_fan_manual_override(fan_before="off", fan_after="on")
         payloads = [p for (t, p, _ts) in event_log if t == "fan_manual_override"]
         assert payloads and "restored_from" not in payloads[-1]
 
@@ -111,7 +111,7 @@ class TestManualOverrideSurvivesRestart:
             coordinator.manual_changes.check_orphaned_grace()
         ae = coordinator.automation_engine
         assert ae._grace_active is True
-        assert ae._fan_override_active is True
+        assert ae.fan_owner.override_active is True
 
 
 class TestPersistedOverrideDropped:
@@ -119,18 +119,18 @@ class TestPersistedOverrideDropped:
         coordinator, _fake_hass, scheduler, _event_log = _build()
         _restart(coordinator, scheduler, _persisted(scheduler, remaining_s=-60))
         ae = coordinator.automation_engine
-        assert ae._fan_override_active is False
-        assert ae._reconcile_rearmed_override is False
-        assert ae._pending_override_rearm_end is None
+        assert ae.fan_owner.override_active is False
+        assert ae.fan_owner._reconcile_rearmed_override is False
+        assert ae.fan_owner.pending_override_rearm_end is None
 
     def test_fan_off_while_down_does_not_rearm(self) -> None:
         coordinator, _fake_hass, scheduler, _event_log = _build(fan_running=False)
         _restart(coordinator, scheduler, _persisted(scheduler, remaining_s=7200))
         ae = coordinator.automation_engine
-        assert ae._fan_override_active is False
+        assert ae.fan_owner.override_active is False
         assert ae._grace_active is False
-        assert ae._reconcile_rearmed_override is False
-        assert ae._pending_override_rearm_end is None
+        assert ae.fan_owner._reconcile_rearmed_override is False
+        assert ae.fan_owner.pending_override_rearm_end is None
 
     def test_sealed_house_does_not_rearm_and_does_not_feed_shadow_fsm(self) -> None:
         from custom_components.climate_advisor.override_grace_lifecycle import GraceState, OverrideConfirmState
@@ -143,8 +143,8 @@ class TestPersistedOverrideDropped:
         fake_hass.states.set("fan.whf", FakeState(state="on", attributes={}))
         _restart(coordinator, scheduler, _persisted(scheduler, remaining_s=7200))
         ae = coordinator.automation_engine
-        assert ae._fan_override_active is False
-        assert ae._reconcile_rearmed_override is False
+        assert ae.fan_owner.override_active is False
+        assert ae.fan_owner._reconcile_rearmed_override is False
         # #882 sealed-house deactivate path: no protecting grace, no override, nothing left in the FSM.
 
         assert ae._grace_protects_override is False
@@ -156,7 +156,7 @@ class TestPersistedOverrideDropped:
             coordinator.automation_engine.restore_state(
                 _persisted(scheduler, remaining_s=7200, trigger="override_confirmed")
             )
-        assert coordinator.automation_engine._pending_override_rearm_end is None
+        assert coordinator.automation_engine.fan_owner.pending_override_rearm_end is None
 
     def test_automation_sourced_grace_is_not_stashed(self) -> None:
         coordinator, _fake_hass, scheduler, _event_log = _build()
@@ -164,7 +164,7 @@ class TestPersistedOverrideDropped:
         state["last_resume_source"] = "automation"
         with scheduler.installed():
             coordinator.automation_engine.restore_state(state)
-        assert coordinator.automation_engine._pending_override_rearm_end is None
+        assert coordinator.automation_engine.fan_owner.pending_override_rearm_end is None
 
 
 class TestRfTimerPrecedence:
@@ -173,8 +173,8 @@ class TestRfTimerPrecedence:
         coordinator.fan_remote.running_timer = lambda: (3000.0, 2.0)
         _restart(coordinator, scheduler, _persisted(scheduler, remaining_s=9000))
         ae = coordinator.automation_engine
-        assert ae._fan_remote_timer_hours == 2.0
-        assert ae._pending_override_rearm_end is None
+        assert ae.fan_owner.remote_timer_hours == 2.0
+        assert ae.fan_owner.pending_override_rearm_end is None
         payloads = [p for (t, p, _ts) in event_log if t == "fan_manual_override"]
         assert payloads[-1].get("restored_from") == "rf_timer"
         assert 2900 <= ae._grace_duration_seconds <= 3000
@@ -217,9 +217,9 @@ class TestWholeHouseFanInstall:
         _restart(coordinator, scheduler, _persisted(scheduler, remaining_s=7200))
 
         ae = coordinator.automation_engine
-        assert ae._fan_override_active is True
+        assert ae.fan_owner.override_active is True
         assert ae._grace_active is True
-        assert ae._reconcile_rearmed_override is True
+        assert ae.fan_owner._reconcile_rearmed_override is True
         fan_off = [
             c
             for c in fake_hass.action_log
@@ -234,9 +234,9 @@ class TestWholeHouseFanInstall:
         _restart(coordinator, scheduler, _persisted(scheduler, remaining_s=7200))
 
         ae = coordinator.automation_engine
-        assert ae._fan_override_active is False
-        assert ae._reconcile_rearmed_override is False
-        assert ae._pending_override_rearm_end is None
+        assert ae.fan_owner.override_active is False
+        assert ae.fan_owner._reconcile_rearmed_override is False
+        assert ae.fan_owner.pending_override_rearm_end is None
 
 
 class TestRestartRearmKeepsTheFansIdentity:
@@ -246,15 +246,15 @@ class TestRestartRearmKeepsTheFansIdentity:
         coordinator, _fake_hass, scheduler, _event_log = _build(config={"fan_mode": "hvac_fan"})
         _restart(coordinator, scheduler, _persisted(scheduler, remaining_s=3600))
         ae = coordinator.automation_engine
-        assert ae._fan_override_active is True, "the blower override was re-armed"
-        assert ae._fan_override_is_hvac_fan is True, "...as the occupant's thermostat-blower override"
+        assert ae.fan_owner.override_active is True, "the blower override was re-armed"
+        assert ae.fan_owner.override_is_hvac_fan is True, "...as the occupant's thermostat-blower override"
         with scheduler.installed():
-            ae.on_fan_turned_off(fan_before="on", fan_after="auto", hvac_fan=True)
-        assert ae._fan_override_active is False, "the occupant turning the blower off ends the override"
+            ae.fan_owner.on_fan_turned_off(fan_before="on", fan_after="auto", hvac_fan=True)
+        assert ae.fan_owner.override_active is False, "the occupant turning the blower off ends the override"
 
     def test_whole_house_fan_house_rearms_a_whf_override(self) -> None:
         coordinator, _fake_hass, scheduler, _event_log = _build(config={"fan_mode": "whole_house_fan"})
         _restart(coordinator, scheduler, _persisted(scheduler, remaining_s=3600))
         ae = coordinator.automation_engine
-        assert ae._fan_override_active is True
-        assert ae._fan_override_is_hvac_fan is False
+        assert ae.fan_owner.override_active is True
+        assert ae.fan_owner.override_is_hvac_fan is False

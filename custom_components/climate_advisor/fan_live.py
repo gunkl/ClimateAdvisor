@@ -113,13 +113,13 @@ class FanLive(ZonePart):
         self._last_commanded: bool | None = None  # Issue #361: command-only mode — last on/off commanded
         self._lead_in_cancel: Callable[[], None] | None = None  # Issue #1535: the lead-in fan re-check
         self._release_cancel: Callable[[], None] | None = None  # Issue #1215
-        # Issue #874: dedup window for the "WHF _fan_active=True but physical state=off"
+        # Issue #874: dedup window for the "WHF fan_owner.active=True but physical state=off"
         # stale-flag warning, shared by both whf_status() and status()
         # so the same real drift condition logs at most once per 60s regardless of which
         # function (or how many times either function) is called per update cycle.
         self._stale_flag_warned_at: datetime | None = None
         # Issue #988: dedup window for the HVAC-fan-mode sibling of the warning above
-        # ("HVAC fan _fan_active=True but thermostat reports fan off"). Kept as its own field,
+        # ("HVAC fan fan_owner.active=True but thermostat reports fan off"). Kept as its own field,
         # not shared with _stale_flag_warned_at, because FAN_MODE_BOTH can have both
         # conditions live at the same time and one must not suppress logging the other.
         self._hvac_stale_flag_warned_at: datetime | None = None
@@ -232,26 +232,26 @@ class FanLive(ZonePart):
         and fan_remote.async_remote_changed (Issue #567). Missing this guard on a new listener
         has shipped as a production bug twice (#417, #567) — don't add a third.
         """
-        cmd_time = self.host.engine._fan_command_time
+        cmd_time = self.host.engine.fan_owner.command_time
         if cmd_time is None:
             return False
         return seconds_since(cmd_time, now=dt_util.now()) < threshold_seconds
 
     def command_in_flight(self) -> bool:
         """A CA fan command is in flight or under 30 s old: a thermostat side effect of it cannot be told apart."""
-        return bool(self.host.engine._fan_command_pending or self.is_recent_command(threshold_seconds=30.0))
+        return bool(self.host.engine.fan_owner.command_pending or self.is_recent_command(threshold_seconds=30.0))
 
     async def _async_command_entity(self, *, on: bool) -> bool:
         """Issue a turn_on or turn_off service call to the configured WHF fan entity (Issue #361).
 
         Used by command-only reconciliation; reuses the same domain-split pattern as
-        automation.py ``_activate_fan()`` / ``_deactivate_fan()``.
+        automation.py ``fan_owner.activate()`` / ``fan_owner.deactivate()``.
 
         Issue #589: this is the automation's only action choke point that did not honor
         ``_automation_enabled``/``dry_run`` — disabling automation left this specific
         fan-reconciliation path free to keep issuing real hardware commands. Gated here,
         matching the "[DRY RUN] Would ..." convention used by automation.py's other
-        choke points (``_activate_fan``/``_deactivate_fan``/``_set_hvac_mode``/etc.).
+        choke points (``fan_owner.activate``/``fan_owner.deactivate``/``_set_hvac_mode``/etc.).
 
         Returns True if a real service call was issued, False if skipped (no fan entity
         configured, or automation disabled).
@@ -355,10 +355,13 @@ class FanLive(ZonePart):
             # Not an override, but still the occupant's start on its way (HomeKit / HA UI flips the transmitter now,
             # the power reading follows): mark it so CA's own start does not read the lag as #449 drift.
             _ctx = event.context
-            if not self.host.engine._fan_command_pending and not self.host.engine.fan_command_context_matches(
-                getattr(_ctx, "id", None), getattr(_ctx, "parent_id", None)
+            if (
+                not self.host.engine.fan_owner.command_pending
+                and not self.host.engine.fan_owner.fan_command_context_matches(
+                    getattr(_ctx, "id", None), getattr(_ctx, "parent_id", None)
+                )
             ):
-                self.host.engine.note_occupant_fan_action()
+                self.host.engine.fan_owner.note_occupant_fan_action()
             _LOGGER.info(
                 "Fan transmitter entity change ignored for override detection: %s -> %s"
                 " (dual-entity install: only the power entity and RF remote events detect the occupant)",
@@ -391,7 +394,7 @@ class FanLive(ZonePart):
         try:
             # Issue #482: HA attaches the originating service call's Context to every
             # state-changed Event. When CA itself issued the fan command (via
-            # automation.py's _call_fan_service_with_context), it records that Context's id.
+            # automation.py's fan_owner._call_fan_service_with_context), it records that Context's id.
             # If this event's own context.id (or its parent_id, for cases where the target
             # integration wraps CA's context in a child context) matches a recently-issued
             # CA command, that is an authoritative "CA caused this" signal — logged here on
@@ -400,7 +403,7 @@ class FanLive(ZonePart):
             # closes).
             #
             # Issue #561: matches against a short-lived set of recently-issued command
-            # contexts (automation_engine.fan_command_context_matches()) rather than a
+            # contexts (fan_owner.fan_command_context_matches()) rather than a
             # single last-write-wins id — two fan commands issued in close succession (e.g.
             # a duplicate reactivation attempt from a since-fixed reentrancy gap) could
             # otherwise have the second command's context overwrite the first's before this
@@ -408,7 +411,7 @@ class FanLive(ZonePart):
             # own action to the user.
             #
             # This is treated as an ADDITIONAL/corroborating signal alongside the
-            # existing _fan_command_pending/timing checks below, not a replacement for
+            # existing fan_owner.command_pending/timing checks below, not a replacement for
             # them: context propagation through third-party fan/switch integrations
             # (especially a one-way RF transmitter entity with no feedback of its own)
             # is not guaranteed reliable by HA core, so a non-match here does not prove
@@ -422,7 +425,7 @@ class FanLive(ZonePart):
             # command could otherwise overwrite the first's id before this listener saw the
             # first command's resulting event, causing CA's own action to be misattributed
             # as a manual override.
-            context_confirms_ca = self.host.engine.fan_command_context_matches(
+            context_confirms_ca = self.host.engine.fan_owner.fan_command_context_matches(
                 event_context_id, event_context_parent_id
             )
             _LOGGER.debug(
@@ -438,8 +441,8 @@ class FanLive(ZonePart):
             # Skip if this change was initiated by us — either the transient
             # command-pending bookkeeping (existing guard) or a confirmed event.context
             # match (Issue #482, additional signal).
-            if self.host.engine._fan_command_pending or context_confirms_ca:
-                if context_confirms_ca and not self.host.engine._fan_command_pending:
+            if self.host.engine.fan_owner.command_pending or context_confirms_ca:
+                if context_confirms_ca and not self.host.engine.fan_owner.command_pending:
                     _LOGGER.info(
                         "Fan entity change attributed to CA via event.context match (id=%s) —"
                         " suppressing (would otherwise have been evaluated as external)",
@@ -462,9 +465,9 @@ class FanLive(ZonePart):
                     # Use the ground-truth reading in place of the (possibly bogus) raw
                     # entity state for the dispatch decision below. The existing dispatch
                     # conditions already produce "no dispatch" whenever this matches what
-                    # CA currently believes (_fan_active) — no separate early-return needed
+                    # CA currently believes (fan_owner.active) — no separate early-return needed
                     # here, and none should be added: an `unavailable->on` recovery must
-                    # still correctly dispatch handle_fan_manual_override() if ground truth
+                    # still correctly dispatch fan_owner.handle_fan_manual_override() if ground truth
                     # shows a real state CA doesn't already expect (e.g. a genuine override
                     # that happens to coincide with a connectivity blip).
                     _LOGGER.info(
@@ -530,7 +533,7 @@ class FanLive(ZonePart):
             # transition, however, is the override's own defining condition ending and must not
             # be swallowed here (Issue #774) — it falls through to the direction-aware dispatch
             # below instead of returning.
-            if self.host.engine._fan_override_active and is_on:
+            if self.host.engine.fan_owner.override_active and is_on:
                 _LOGGER.info(
                     "Fan/state entity changed while override already active (%s -> %s) — "
                     "skipping override re-detection (display refresh follows in the finally below)",
@@ -543,7 +546,7 @@ class FanLive(ZonePart):
             # the same way as CA's last WHF command can be its lagging echo; the fan turning ON seconds after CA's
             # stop is the occupant at the remote (the sibling of the RF-event guard in fan_remote.async_remote_changed).
             if self.is_recent_command(threshold_seconds=30.0):
-                _direction = self.host.engine.last_whf_command_direction(30.0)
+                _direction = self.host.engine.fan_owner.last_whf_command_direction(30.0)
                 if fan_transition_is_echo_of(_direction, is_on):
                     return
                 _LOGGER.info(
@@ -552,7 +555,7 @@ class FanLive(ZonePart):
                     _direction,
                 )
 
-            if is_on and not self.host.engine._fan_active:
+            if is_on and not self.host.engine.fan_owner.active:
                 # Fan turned on externally — manual override
                 _LOGGER.info(
                     "Manual fan override detected: %s -> %s (integration expected fan off)",
@@ -560,20 +563,20 @@ class FanLive(ZonePart):
                     new_state.state,
                 )
                 self.host.decide_sync(
-                    self.host.engine.handle_fan_manual_override,
+                    self.host.engine.fan_owner.handle_fan_manual_override,
                     fan_before=str(old_state.state),
                     fan_after=str(new_state.state),
                     event_context_id=event_context_id,
                 )
-            elif not is_on and (self.host.engine._fan_active or self.host.engine._fan_override_active):
-                # Fan turned off externally — route to on_fan_turned_off() to clear fan state and
-                # gate nat-vent re-activation (Issue #359 Fix C).  handle_fan_manual_override() is
+            elif not is_on and (self.host.engine.fan_owner.active or self.host.engine.fan_owner.override_active):
+                # Fan turned off externally — route to fan_owner.on_fan_turned_off() to clear fan state and
+                # gate nat-vent re-activation (Issue #359 Fix C).  fan_owner.handle_fan_manual_override() is
                 # the "user turned fan ON" path and must NOT be called here.
                 #
-                # Issue #774: the `_fan_override_active` half of this condition matters when an
+                # Issue #774: the `fan_owner.override_active` half of this condition matters when an
                 # active fan override (user turned the fan on, CA backed off) ends because the
-                # fan turns back off — `_fan_active` stays False for the whole life of an override
-                # (CA never "owns" that run), so checking `_fan_active` alone would silently drop
+                # fan turns back off — `fan_owner.active` stays False for the whole life of an override
+                # (CA never "owns" that run), so checking `fan_owner.active` alone would silently drop
                 # this dispatch for exactly the case an override protects.
                 _LOGGER.info(
                     "Fan turned off externally: %s -> %s (integration expected fan on)",
@@ -581,7 +584,7 @@ class FanLive(ZonePart):
                     new_state.state,
                 )
                 self.host.decide_sync(
-                    self.host.engine.on_fan_turned_off,
+                    self.host.engine.fan_owner.on_fan_turned_off,
                     fan_before=str(old_state.state),
                     fan_after=str(new_state.state),
                     event_context_id=event_context_id,
@@ -597,13 +600,13 @@ class FanLive(ZonePart):
         CA claims a fan it commanded, but the blower is physically off and nothing explains it.
         """
         ae = self.host.engine
-        if not ae._fan_active:
+        if not ae.fan_owner.active:
             return
         if (
             ae._natural_vent_active
-            or ae._fan_min_runtime_active
-            or ae._fan_override_active
-            or ae._fan_command_pending
+            or ae.fan_owner.min_runtime_active
+            or ae.fan_owner.override_active
+            or ae.fan_owner.command_pending
             or self.is_recent_command(threshold_seconds=30.0)
         ):
             return
@@ -625,29 +628,29 @@ class FanLive(ZonePart):
         self.host.emit_event(
             "fan_ownership_self_healed",
             {
-                "was_on_since": ae._fan_on_since,
+                "was_on_since": ae.fan_owner.on_since,
                 "reason": i18n.Msg("activity.reason_fan_ownership_self_healed"),
                 "fan_mode_config": fan_mode,
             },
         )
-        ae.clear_stale_fan_ownership()
+        ae.fan_owner.clear_stale_fan_ownership()
 
     def running_for_reconcile(self, *, fan_mode_attr: str, hvac_action_attr: str) -> bool:
-        """Archetype-aware 'is a fan running' signal for reconcile_fan_on_startup() (Issue #423).
+        """Archetype-aware 'is a fan running' signal for fan_owner.reconcile() (Issue #423).
 
-        Every caller of reconcile_fan_on_startup() previously derived this signal purely from
+        Every caller of fan_owner.reconcile() previously derived this signal purely from
         the thermostat's own fan_mode/hvac_action attributes, regardless of configured fan_mode.
         That's correct for FAN_MODE_HVAC (the thermostat's own blower IS the fan), but wrong for
         FAN_MODE_WHOLE_HOUSE — a physically separate switch/relay whose real state the
         thermostat's attributes say nothing about. A thermostat-internal fan-schedule blip could
         (and did — Issue #423) cause reconcile to "adopt" a whole-house fan that was never
-        actually turned on, permanently wedging _fan_active=True with no physical entity state
+        actually turned on, permanently wedging fan_owner.active=True with no physical entity state
         ever changing to trigger the normal async_entity_changed() self-correction.
 
         FAN_MODE_HVAC: thermostat attributes ARE the fan — trust them, unchanged.
         FAN_MODE_WHOLE_HOUSE: use physical_state() (the real configured WHF entity)
             when fan_state_feedback is enabled. With no physical reading (command-only mode, or
-            an unreadable entity) use Climate Advisor's own record of the fan (_fan_active), the
+            an unreadable entity) use Climate Advisor's own record of the fan (fan_owner.active), the
             only reading it has and the one the fan cards use (Issue #1500). The thermostat
             signal says nothing about a whole-house fan: under whole_house_fan the blower is the
             occupant's equipment, not CA's fan (#1197). Reading it here made every AC/heat cycle
@@ -673,7 +676,11 @@ class FanLive(ZonePart):
                 # Issue #1500: CA's own record, never the blower -- a run CA started or the occupant's recorded run
                 # (live, or persisted across a restart and waiting to be re-armed by this reconcile, #1045).
                 ae = self.host.engine
-                return bool(ae._fan_active or ae._fan_override_active or ae._pending_override_rearm_end is not None)
+                return bool(
+                    ae.fan_owner.active
+                    or ae.fan_owner.override_active
+                    or ae.fan_owner.pending_override_rearm_end is not None
+                )
             return thermostat_signal  # unsupported `both` (#1175): unchanged
         return thermostat_signal
 
@@ -681,14 +688,14 @@ class FanLive(ZonePart):
         """Whether the periodic ``backstop_30min`` untracked-fan reconcile should fire now.
 
         Issue #627: previously this was an inline condition that checked only
-        ``_fan_override_active``/``_grace_active`` — not ``_startup_coalesce_active``, unlike
+        ``fan_owner.override_active``/``_grace_active`` — not ``_startup_coalesce_active``, unlike
         every sibling override-detection check in this file. That let the backstop fire on
         the very first ``_async_update_data()`` cycle after a restart, before
         ``restore_state()``'s Issue #263/#327 clean-slate settle window (300s) had elapsed,
-        using a flag (``_fan_override_active``) that clean-slate had just wiped. It
+        using a flag (``fan_owner.override_active``) that clean-slate had just wiped. It
         misclassified a whole-house fan still legitimately running under a pre-restart
-        RF-remote timer as "unwarranted," turned it off, and released ``_pre_fan_hvac_mode``
-        (the flag ``_whf_owns_hvac()`` depends on) — letting ``apply_classification()``
+        RF-remote timer as "unwarranted," turned it off, and released ``fan_owner.pre_fan_hvac_mode``
+        (the flag ``fan_owner.owns_hvac()`` depends on) — letting ``apply_classification()``
         commit the thermostat to Cool mode moments later with nothing left to stop it (a
         real AC/whole-house-fan mutex violation). Extracted to its own method so this exact
         predicate can be unit tested directly.
@@ -696,11 +703,11 @@ class FanLive(ZonePart):
         return (
             is_untracked
             and not self.host.settling
-            and not self.host.engine._fan_override_active
+            and not self.host.engine.fan_owner.override_active
             and not self.host.engine._grace_active
             # Issue #1545: the running blower is Climate Advisor's own fireplace circulation (Issue #1587: or a blower
             # balancing test)
-            and self.host.engine._ca_circulation_owns_blower() is not True
+            and self.host.engine.fan_owner.ca_circulation_owns_blower() is not True
         )
 
     async def async_reconcile_blower(
@@ -713,7 +720,7 @@ class FanLive(ZonePart):
     ) -> None:
         """The #347 reconcile of a thermostat blower CA does not own (adopt as nat-vent, turn off, or observe)."""
         await self.host.decide(
-            self.host.engine.reconcile_fan_on_startup,
+            self.host.engine.fan_owner.reconcile,
             indoor=self.host.indoor_temp(),
             outdoor=self.host.outdoor_temp,
             # Issue #423: this is the exact site that could misfire on a WHF config —
@@ -746,10 +753,10 @@ class FanLive(ZonePart):
             if (
                 state is None
                 or str(state.attributes.get("hvac_action", "")).lower() != "fan"
-                or ae._fan_active
+                or ae.fan_owner.active
                 or ae._natural_vent_active
-                or ae._fan_override_active
-                or ae._fan_command_pending
+                or ae.fan_owner.override_active
+                or ae.fan_owner.command_pending
                 or self.is_recent_command(threshold_seconds=30.0)
             ):
                 return
@@ -842,7 +849,7 @@ class FanLive(ZonePart):
         self._note_untracked(status, is_untracked)
         # Issue #359 Fix D: periodic backstop — reconcile an untracked fan at each 30-min cycle.
         # The one-shot trigger in _async_thermostat_changed is guarded by
-        # not _fan_override_active, but that flag may already be True from Block 3 in the same
+        # not fan_owner.override_active, but that flag may already be True from Block 3 in the same
         # event, leaving the untracked fan permanently unresolved.  This backstop catches it.
         #
         # Issue #571: this backstop no longer fires in the few seconds right after CA's own
@@ -851,7 +858,7 @@ class FanLive(ZonePart):
         # resolve_untracked_fan_status(), which returns "inactive" (not "running (untracked)")
         # while a very recent CA-issued off-command's propagation to the physical entity is
         # still pending. Previously every legitimate exit briefly looked externally-owned to
-        # this backstop, triggering a spurious reconcile_fan_on_startup() adopt/re-exit right
+        # this backstop, triggering a spurious fan_owner.reconcile() adopt/re-exit right
         # after the real exit already happened.
         #
         # Issue #510 0.2: this backstop now ALSO catches the mirror-direction drift bug
@@ -877,14 +884,14 @@ class FanLive(ZonePart):
         # "Startup coalescing active — suppressing X detection" log lines below). Without
         # this gate, this backstop fires on the very first _async_update_data() cycle after
         # restart — before restore_state()'s Issue #263/#327 clean-slate settle window has
-        # had any chance to elapse — and its only gate (_fan_override_active) is exactly the
+        # had any chance to elapse — and its only gate (fan_owner.override_active) is exactly the
         # flag that clean-slate just wiped to False. That let it misread a whole-house fan
         # still legitimately running under a pre-restart RF-remote timer as "unwarranted,"
-        # turn it off, and release _pre_fan_hvac_mode (the flag _whf_owns_hvac() depends on)
+        # turn it off, and release fan_owner.pre_fan_hvac_mode (the flag fan_owner.owns_hvac() depends on)
         # — which then let apply_classification() commit the thermostat to Cool mode moments
         # later with nothing left to stop it (a real AC/whole-house-fan mutex violation). The
         # premature correction also armed the 5-minute correction cooldown, silently
-        # suppressing the properly-designed _do_startup_coalesce() -> reconcile_fan_on_startup
+        # suppressing the properly-designed _do_startup_coalesce() -> fan_owner.reconcile
         # (trigger="ha_restart") call at the real 300s coalescing boundary from ever
         # re-evaluating. Delaying this backstop until the window closes costs nothing in
         # steady-state operation (_startup_coalesce_active is False the rest of the time) and
@@ -896,7 +903,7 @@ class FanLive(ZonePart):
             _bst_hvac_action = str(_cs_bst.attributes.get("hvac_action", "")).lower() if _cs_bst else ""
             if not is_hvac_compressor_active(_bst_hvac_action):
                 await self.host.decide(
-                    self.host.engine.reconcile_fan_on_startup,
+                    self.host.engine.fan_owner.reconcile,
                     indoor=self.host.indoor_temp(),
                     outdoor=self.host.outdoor_temp,
                     # Issue #423: archetype-aware — WHF mode checks the real fan entity's
@@ -925,12 +932,12 @@ class FanLive(ZonePart):
         if not self.state_feedback() and _ae_cmd is not None:
             _fan_mode_cmd = self.host.config.get(CONF_FAN_MODE, "")
             if _fan_mode_cmd not in _NO_FAN_MODES:
-                _desired_on = bool(_ae_cmd._fan_active)
+                _desired_on = bool(_ae_cmd.fan_owner.active)
                 _grace_on = bool(_ae_cmd._grace_active)
-                _override_on = bool(_ae_cmd._fan_override_active)
+                _override_on = bool(_ae_cmd.fan_owner.override_active)
                 _last_cmd = self._last_commanded
                 # Issue #1370 (P5): no on-command while the indoor reading is unreadable. This path bypasses
-                # _activate_fan(), so it needs its own refusal; for a command-only fan the re-send is a real
+                # fan_owner.activate(), so it needs its own refusal; for a command-only fan the re-send is a real
                 # start whenever someone switched the fan off at the wall. The off assert is never refused.
                 _blind = self.host.indoor_temp() is None
                 if _desired_on and _last_cmd is not True and not _grace_on and not _override_on and _blind:
@@ -988,7 +995,7 @@ class FanLive(ZonePart):
         if not self.state_feedback():
             cmd_only_ae = self.host.engine
             if cmd_only_ae is not None:
-                desired = bool(cmd_only_ae._fan_active)
+                desired = bool(cmd_only_ae.fan_owner.active)
                 _LOGGER.info(
                     "Post-grace fan reconcile (command-only): asserting desired_state=%s"
                     " (feedback unavailable — will re-assert on next cycle)",
@@ -1010,7 +1017,7 @@ class FanLive(ZonePart):
         # correct for FAN_MODE_HVAC (thermostat blower IS the fan) but wrong for a WHF
         # install where the fan is a physically separate device: the thermostat's own fan
         # attributes normally show no activity there, so the gate was always False and
-        # reconcile_fan_on_startup() below never ran for WHF-only installs, even though the
+        # fan_owner.reconcile() below never ran for WHF-only installs, even though the
         # archetype-aware value was ALREADY being computed correctly (just only as an inner
         # call argument, never consulted for the gate itself). Fixed by computing the
         # archetype-aware value once and using it for both the gate and the call — also
@@ -1028,7 +1035,7 @@ class FanLive(ZonePart):
         )
         if archetype_fan_running and not is_hvac_compressor_active(hvac_action):
             await self.host.decide(
-                ae.reconcile_fan_on_startup,
+                ae.fan_owner.reconcile,
                 indoor=self.host.indoor_temp(),
                 outdoor=self.host.outdoor_temp,
                 thermostat_fan_running=archetype_fan_running,
@@ -1038,7 +1045,7 @@ class FanLive(ZonePart):
 
     def on_release_reclassify(self, reason: str = "WHF release") -> None:
         """Called by the engine when a manual/remote WHF session releases HVAC suppression
-        (Issue #495, ``AutomationEngine._release_whf_and_reclassify``).
+        (Issue #495, ``fan_owner.release_hvac_and_reclassify``).
 
         Reuses ``_async_reassert_setpoint_after_fan_off`` (Issue #359 Fix A) rather than a
         separate reclassify path — both scenarios are "a WHF-related HVAC suppression just
@@ -1070,7 +1077,7 @@ class FanLive(ZonePart):
 
         Covers CA-activated, manual override, and untracked states so that
         chart_log entries correctly reflect fan activity even when CA's own
-        _fan_active flag is False (e.g. post-heat blowdown still in progress).
+        fan_owner.active flag is False (e.g. post-heat blowdown still in progress).
 
         Issue #510 0.4: accepts an optional pre-computed status string so a caller that
         already invoked ``status()`` this cycle (e.g. ``_async_update_data_impl``,
@@ -1106,7 +1113,7 @@ class FanLive(ZonePart):
         """Compute the current fan status string (returned as a ``CodedText``: the token, its code and its message).
 
         Priority order:
-        1. CA-activated fan (_fan_active=True) → "active" (or "active (unconfirmed)" briefly,
+        1. CA-activated fan (fan_owner.active=True) → "active" (or "active (unconfirmed)" briefly,
            see Issue #510 0.1c below)
         2. Manual override → "running (manual override)" / "off (manual override)"
         3. Ground-truth fallback: physical WHF entity, then thermostat fan_mode/hvac_action —
@@ -1148,15 +1155,15 @@ class FanLive(ZonePart):
                 )
             return _physical_on_cache[0]
 
-        if ae._fan_override_active:
-            if ae._fan_active:
+        if ae.fan_owner.override_active:
+            if ae.fan_owner.active:
                 return "running (manual override)"
-            # _fan_active=False: check physical state to distinguish
+            # fan_owner.active=False: check physical state to distinguish
             # "user is running it" from "user turned it on then off"
             if _physical_on() is True:
                 return "running (manual override)"
             return "off (manual override)"
-        if ae._fan_active:
+        if ae.fan_owner.active:
             if _physical_on() is False:
                 # Issue #510 0.1c: a brand-new CA command hasn't had time to propagate to the
                 # physical entity yet — that's expected and NOT the bug; only treat this as a
@@ -1209,7 +1216,7 @@ class FanLive(ZonePart):
                 ):
                     if self.host.blower_balance_running():
                         return "active"  # Issue #1587: Climate Advisor's blower balancing test or run
-                    if ae.is_thermostat_schedule_blower():
+                    if ae.fan_owner.is_thermostat_schedule_blower():
                         return FAN_STATUS_THERMOSTAT
                     return resolve_untracked_fan_status(
                         recent_fan_command=self.is_recent_command(threshold_seconds=30.0)
@@ -1241,9 +1248,11 @@ class FanLive(ZonePart):
         if fan_mode not in (FAN_MODE_WHOLE_HOUSE, FAN_MODE_BOTH):
             return None, ""
         physical_on = self.physical_state()
-        if ae._fan_override_active:
-            status = "running (manual override)" if ae._fan_active or physical_on is True else "off (manual override)"
-        elif ae._fan_active:
+        if ae.fan_owner.override_active:
+            status = (
+                "running (manual override)" if ae.fan_owner.active or physical_on is True else "off (manual override)"
+            )
+        elif ae.fan_owner.active:
             if physical_on is False:
                 if self.is_recent_command(threshold_seconds=30.0):
                     status = "active (unconfirmed)"
@@ -1294,13 +1303,13 @@ class FanLive(ZonePart):
         same "activate"/"deactivate" strings the fan FSM path already tracks)
         and the exact clock time the deferred toggle will apply.
         """
-        until = getattr(ae, "_fan_rate_limited_until", None)
+        until = getattr(ae.fan_owner, "rate_limited_until", None)
         if not isinstance(until, datetime):
             return ""
         remaining = (until - dt_util.now()).total_seconds()
         if remaining <= 0:
             return ""
-        direction = getattr(ae, "_fan_rate_limited_direction", None)
+        direction = getattr(ae.fan_owner, "rate_limited_direction", None)
         pending = "on" if direction == "activate" else "off"
         return CodedText(
             "rate_limit", i18n.Msg("status.part.rate_limit", pending=pending, t=i18n.Time(dt_util.as_local(until)))
@@ -1379,16 +1388,16 @@ class FanLive(ZonePart):
                     )
             return _thermostat_on_cache[0]
 
-        if ae._fan_override_active:
-            if ae._fan_active:
+        if ae.fan_owner.override_active:
+            if ae.fan_owner.active:
                 return "running (manual override)"
-            # _fan_active=False: check ground truth to distinguish
+            # fan_owner.active=False: check ground truth to distinguish
             # "user is running it" from "user turned it on then off" (Issue #988,
             # mirroring whf_status()'s equivalent branch).
             if _thermostat_fan_on() is True:
                 return "running (manual override)"
             return "off (manual override)"
-        if ae._fan_active:
+        if ae.fan_owner.active:
             if _thermostat_fan_on() is False:
                 if self.is_recent_command(threshold_seconds=30.0):
                     return "active (unconfirmed)"
@@ -1422,7 +1431,7 @@ class FanLive(ZonePart):
                 return FAN_STATUS_FIREPLACE  # Issue #1545: Climate Advisor's fireplace circulation
             if self.host.blower_balance_running():
                 return "active"  # Issue #1587: Climate Advisor's blower balancing test or run
-            if ae.is_thermostat_schedule_blower():
+            if ae.fan_owner.is_thermostat_schedule_blower():
                 return FAN_STATUS_THERMOSTAT
             return resolve_untracked_fan_status(recent_fan_command=self.is_recent_command(threshold_seconds=30.0))
         return "inactive"
@@ -1452,14 +1461,14 @@ class FanLive(ZonePart):
 
         hold_msg: i18n.Msg | str = ""
         run_msg: i18n.Msg | str = ""
-        hold_at = _at(getattr(ae, "_fan_off_hold_until", None))
+        hold_at = _at(getattr(ae.fan_owner, "off_hold_until", None))
         if hold_at is not None and trigger != "fan_off":
             hold_msg = i18n.Msg("status.part.fan_hold", t=hold_at)
-        run_at = _at(getattr(ae, "_fan_override_until", None))
+        run_at = _at(getattr(ae.fan_owner, "override_until", None))
         if (
             run_at is not None
             and trigger != "fan_manual_override"
-            and getattr(ae, "_fan_override_active", False) is True
+            and getattr(ae.fan_owner, "override_active", False) is True
         ):
             run_msg = i18n.Msg("status.part.fan_run", t=run_at)
         if not hold_msg and not run_msg:
@@ -1477,14 +1486,14 @@ class FanLive(ZonePart):
         """
         try:
             ae = self.host.engine
-            if ae is None or not ae._natural_vent_active or ae._fan_active:
+            if ae is None or not ae._natural_vent_active or ae.fan_owner.active:
                 return None
             indoor = ae._get_indoor_temp_f()
             if indoor is None or indoor < ae._nat_vent_band_now().on:
                 return None
             if getattr(ae, "_fireplace_lock", False):
                 return "fireplace"
-            if ae._fan_off_hold_active():
+            if ae.fan_owner.off_hold_active():
                 return "fan_off_hold"
             if ae.outdoor_air_blocked():
                 return "outdoor_air"
@@ -1493,7 +1502,7 @@ class FanLive(ZonePart):
             outdoor = self.host.outdoor_temp
             if outdoor is not None and outdoor >= indoor:
                 return "outdoor_warmer"
-            if isinstance(ae._fan_rate_limited_until, datetime):
+            if isinstance(ae.fan_owner.rate_limited_until, datetime):
                 return "toggle_floor"
             return "other"
         except Exception:  # noqa: BLE001 - a display read
@@ -1511,5 +1520,5 @@ class FanLive(ZonePart):
             "whf_last_commanded": (
                 "on" if self._last_commanded is True else "off" if self._last_commanded is False else None
             ),
-            "whf_desired": bool(ae._fan_active) if ae else None,
+            "whf_desired": bool(ae.fan_owner.active) if ae else None,
         }

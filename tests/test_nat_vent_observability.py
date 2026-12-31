@@ -31,6 +31,7 @@ from custom_components.climate_advisor.nat_vent_gate import (
 )
 
 _AUTOMATION_LOGGER = "custom_components.climate_advisor.automation"
+_FAN_OWNER_LOGGER = "custom_components.climate_advisor.fan_owner"
 _DT_PATH = "custom_components.climate_advisor.automation.dt_util"
 _NOW = datetime(2026, 10, 11, 21, 15, 0)
 _GRACE_END = "2026-10-11T21:45:34"
@@ -296,7 +297,7 @@ class TestNotEngagedNamesTheFsmBlocker:
         engine = _make_engine(indoor_f=72.0)
         _arm_fan_off_grace_while_paused(engine)
         engine._grace_active = False
-        engine._fan_override_active = True
+        engine.fan_owner.override_active = True
         caplog.set_level(logging.DEBUG, logger=_AUTOMATION_LOGGER)
 
         _run_check(engine)
@@ -332,10 +333,11 @@ class TestNotEngagedNamesTheFsmBlocker:
         engine = _make_engine(indoor_f=78.0)  # comfort_cool is 74
         _arm_fan_off_grace_while_paused(engine)
         # the hold has its own deadline (Issue #1205); this fixture writes the grace fields by hand, so it sets it too
-        engine._fan_off_hold_until = datetime.fromisoformat(_GRACE_END)
+        engine.fan_owner.off_hold_until = datetime.fromisoformat(_GRACE_END)
         engine._paused_with_hvac_already_off = False
         engine._last_outdoor_temp = 60.0  # the gate itself would say yes
         caplog.set_level(logging.DEBUG, logger=_AUTOMATION_LOGGER)
+        caplog.set_level(logging.DEBUG, logger=_FAN_OWNER_LOGGER)
 
         _run_check(engine)
         _run_check(engine)
@@ -441,7 +443,7 @@ class TestEndGraceWithoutOverride:
         engine = _make_engine()
         _arm_fan_off_grace_while_paused(engine)
         assert engine._manual_override_active is False
-        assert engine._fan_override_active is False
+        assert engine.fan_owner.override_active is False
 
         with patch(f"{_DT_PATH}.now", return_value=_NOW):
             cancelled = engine.cancel_override(reason="user_cancel_override")

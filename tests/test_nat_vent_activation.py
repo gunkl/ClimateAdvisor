@@ -375,7 +375,7 @@ class TestNatVentOutdoorRiseExit:
         engine._natural_vent_active = True
         engine._paused_by_door = False
         engine._last_outdoor_temp = 74.0
-        engine._deactivate_fan = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
 
         events: list[tuple] = []
         engine._emit_event_callback = lambda name, payload: events.append((name, payload))
@@ -773,20 +773,20 @@ class TestFanTurnedOffClearsNatVent:
 
         # Simulate a nat-vent session that was running
         engine._natural_vent_active = True
-        engine._fan_active = True
-        engine._fan_on_since = "2026-06-28T07:39:00"
-        engine._fan_override_active = False
+        engine.fan_owner.active = True
+        engine.fan_owner.on_since = "2026-06-28T07:39:00"
+        engine.fan_owner.override_active = False
 
         # User turns fan off (thermostat fan_mode: on → auto)
         with patch(_PATCH_CALL_LATER):
-            engine.on_fan_turned_off(fan_before="on", fan_after="auto")
+            engine.fan_owner.on_fan_turned_off(fan_before="on", fan_after="auto")
 
         # Both nat-vent and fan tracking must be cleared
         assert engine._natural_vent_active is False, (
             "on_fan_turned_off must clear _natural_vent_active so coordinator "
             "does not treat the session as still running after the fan stops"
         )
-        assert engine._fan_active is False, "on_fan_turned_off must clear _fan_active"
+        assert engine.fan_owner.active is False, "on_fan_turned_off must clear _fan_active"
 
 
 # ---------------------------------------------------------------------------
@@ -876,7 +876,7 @@ class TestForecastRisingOutdoorSkip:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=73.0, nat_vent_delta=2.0, indoor_f=73.0)
         engine._last_outdoor_temp = 68.0
         engine._natural_vent_active = False
-        engine._fan_override_active = False
+        engine.fan_owner.override_active = False
         # Forecast: 1 hour ahead is 76F (above threshold 75F = 72 + 3)
         engine.inputs.hourly_forecast = [
             self._make_forecast_entry("2026-04-20T11:00:00+00:00", 76.0),
@@ -904,7 +904,7 @@ class TestForecastRisingOutdoorSkip:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=73.0, nat_vent_delta=3.0, indoor_f=73.0)
         engine._last_outdoor_temp = 68.0
         engine._natural_vent_active = False
-        engine._fan_override_active = False
+        engine.fan_owner.override_active = False
         # Forecast: 1 hour ahead is 74F (below threshold 75F)
         engine.inputs.hourly_forecast = [
             self._make_forecast_entry("2026-04-20T11:00:00+00:00", 74.0),
@@ -928,7 +928,7 @@ class TestForecastRisingOutdoorSkip:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=73.0, nat_vent_delta=3.0, indoor_f=73.0)
         engine._last_outdoor_temp = 68.0
         engine._natural_vent_active = False
-        engine._fan_override_active = False
+        engine.fan_owner.override_active = False
         engine.inputs.hourly_forecast = []
         events: list[tuple] = []
         engine._emit_event_callback = lambda name, payload: events.append((name, payload))
@@ -959,7 +959,7 @@ class TestThermalFloorImminentSkip:
         engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, nat_vent_delta=3.0, indoor_f=69.5)
         engine._last_outdoor_temp = 60.0
         engine._natural_vent_active = False
-        engine._fan_override_active = False
+        engine.fan_owner.override_active = False
         engine.inputs.hourly_forecast = []
         engine.inputs.thermal = {"confidence": "medium", "k_passive": -0.3}
         events: list[tuple] = []
@@ -986,7 +986,7 @@ class TestThermalFloorImminentSkip:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=73.0, nat_vent_delta=3.0, indoor_f=73.0)
         engine._last_outdoor_temp = 68.0
         engine._natural_vent_active = False
-        engine._fan_override_active = False
+        engine.fan_owner.override_active = False
         engine.inputs.hourly_forecast = []
         engine.inputs.thermal = {"confidence": "medium", "k_passive": -0.1}
         events: list[tuple] = []
@@ -1001,7 +1001,7 @@ class TestThermalFloorImminentSkip:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=72.0, nat_vent_delta=3.0, indoor_f=70.5)
         engine._last_outdoor_temp = 68.0
         engine._natural_vent_active = False
-        engine._fan_override_active = False
+        engine.fan_owner.override_active = False
         engine.inputs.hourly_forecast = []
         engine.inputs.thermal = {"confidence": "low", "k_passive": -0.3}
         events: list[tuple] = []
@@ -1021,7 +1021,7 @@ class TestThermalFloorImminentSkip:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=73.0, nat_vent_delta=3.0, indoor_f=73.0)
         engine._last_outdoor_temp = 68.0
         engine._natural_vent_active = False
-        engine._fan_override_active = False
+        engine.fan_owner.override_active = False
         engine.inputs.hourly_forecast = []
         engine.inputs.thermal = {}
         events: list[tuple] = []
@@ -1074,7 +1074,7 @@ class TestIssue641ExitReactivationFlipFlop:
         engine._last_outdoor_temp = outdoor_f
         engine._natural_vent_active = True
         engine._paused_by_door = False
-        engine._fan_override_active = False
+        engine.fan_owner.override_active = False
         engine._occupancy_mode = occupancy_mode
         engine.inputs.thermal = {"confidence": "none", "k_passive": None}
         engine.inputs.hourly_forecast = []
@@ -1230,9 +1230,9 @@ class TestNatVentExitEqualTemps:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=72.0, nat_vent_delta=3.0, indoor_f=72.0)
         engine._natural_vent_active = True
         engine._paused_by_door = False
-        engine._fan_override_active = False
+        engine.fan_owner.override_active = False
         engine._last_outdoor_temp = 72.0  # equal to indoor
-        engine._deactivate_fan = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
 
         events: list[tuple] = []
         engine._emit_event_callback = lambda name, payload: events.append((name, payload))
@@ -1255,9 +1255,9 @@ class TestNatVentExitEqualTemps:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=72.0, nat_vent_delta=3.0, indoor_f=72.0)
         engine._natural_vent_active = True
         engine._paused_by_door = False
-        engine._fan_override_active = False
+        engine.fan_owner.override_active = False
         engine._last_outdoor_temp = 73.0  # strictly above indoor
-        engine._deactivate_fan = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
 
         events: list[tuple] = []
         engine._emit_event_callback = lambda name, payload: events.append((name, payload))
@@ -1281,9 +1281,9 @@ class TestNatVentExitEqualTemps:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=72.0, nat_vent_delta=3.0, indoor_f=72.0)
         engine._natural_vent_active = True
         engine._paused_by_door = False
-        engine._fan_override_active = False
+        engine.fan_owner.override_active = False
         engine._last_outdoor_temp = 71.0  # strictly below indoor
-        engine._deactivate_fan = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
 
         events: list[tuple] = []
         engine._emit_event_callback = lambda name, payload: events.append((name, payload))
@@ -1334,7 +1334,7 @@ class TestPostFanVerify:
             captured_callbacks.append((delay, callback))
 
         with patch(_ACL_PATH, side_effect=_fake_acl):
-            asyncio.run(engine._activate_fan(reason="test"))
+            asyncio.run(engine.fan_owner.activate(reason="test"))
 
         # Should have scheduled exactly one verify callback
         verify_calls = [(d, cb) for d, cb in captured_callbacks if d == 30.0]
@@ -1343,7 +1343,7 @@ class TestPostFanVerify:
     def test_deactivate_fan_schedules_verify_callback(self):
         """_deactivate_fan() schedules exactly one async_call_later(30s) callback."""
         engine = _make_fan_engine()
-        engine._fan_active = True
+        engine.fan_owner.active = True
         engine._pending_setpoint_single = 72.0
         engine._last_commanded_hvac_mode = "cool"
 
@@ -1353,7 +1353,7 @@ class TestPostFanVerify:
             captured_callbacks.append((delay, callback))
 
         with patch(_ACL_PATH, side_effect=_fake_acl):
-            asyncio.run(engine._deactivate_fan(reason="test"))
+            asyncio.run(engine.fan_owner.deactivate(reason="test"))
 
         verify_calls = [(d, cb) for d, cb in captured_callbacks if d == 30.0]
         assert len(verify_calls) == 1, "Expected exactly one 30s verify callback from _deactivate_fan"
@@ -1383,7 +1383,7 @@ class TestPostFanVerify:
             patch(_ACL_PATH, side_effect=_fake_acl),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
-            asyncio.run(engine._activate_fan(reason="test"))
+            asyncio.run(engine.fan_owner.activate(reason="test"))
 
         # Issue #327: _activate_fan also schedules the 300s thermostatic backstop timer — select
         # the 30s post-fan verify callback specifically rather than asserting a single total.
@@ -1425,7 +1425,7 @@ class TestPostFanVerify:
             captured_callbacks.append((delay, callback))
 
         with patch(_ACL_PATH, side_effect=_fake_acl):
-            asyncio.run(engine._activate_fan(reason="test"))
+            asyncio.run(engine.fan_owner.activate(reason="test"))
 
         # Advance write_seq before callback fires (simulates a newer command)
         engine._write_seq += 1
@@ -1454,7 +1454,7 @@ class TestPostFanVerify:
             captured_callbacks.append((delay, callback))
 
         with patch(_ACL_PATH, side_effect=_fake_acl):
-            asyncio.run(engine._activate_fan(reason="test"))
+            asyncio.run(engine.fan_owner.activate(reason="test"))
 
         captured_callbacks[0][1](None)  # sync wrapper; inner coro closed by _consume_coroutine
 
@@ -1481,7 +1481,7 @@ class TestPostFanVerify:
             captured_callbacks.append((delay, callback))
 
         with patch(_ACL_PATH, side_effect=_fake_acl):
-            asyncio.run(engine._activate_fan(reason="test"))
+            asyncio.run(engine.fan_owner.activate(reason="test"))
 
         captured_callbacks[0][1](None)  # sync wrapper; inner coro closed by _consume_coroutine
 
@@ -1519,7 +1519,7 @@ class TestPostFanVerify:
             patch(_ACL_PATH, side_effect=_fake_acl),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
-            asyncio.run(engine._activate_fan(reason="test"))
+            asyncio.run(engine.fan_owner.activate(reason="test"))
 
         verify_calls = [(d, cb) for d, cb in captured_callbacks if d == 30.0]
         assert len(verify_calls) == 1
@@ -1563,7 +1563,7 @@ class TestPostFanVerify:
             patch(_ACL_PATH, side_effect=_fake_acl),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
-            asyncio.run(engine._activate_fan(reason="test"))
+            asyncio.run(engine.fan_owner.activate(reason="test"))
 
         verify_calls = [(d, cb) for d, cb in captured_callbacks if d == 30.0]
         assert len(verify_calls) == 1
@@ -1828,15 +1828,15 @@ class TestNatVentAcAssist:
         engine._current_classification = _make_classification(day_type="warm", hvac_mode="off")
 
         # Stub _deactivate_fan so it doesn't call real fan service
-        engine._deactivate_fan = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
         emitted: list[tuple] = []
         engine._emit_event_callback = lambda name, payload: emitted.append((name, payload))
 
         asyncio.run(engine.handle_all_doors_windows_closed())
 
         assert engine._natural_vent_active is False
-        engine._deactivate_fan.assert_called_once()
-        call_kwargs = engine._deactivate_fan.call_args[1]
+        engine.fan_owner.deactivate.assert_called_once()
+        call_kwargs = engine.fan_owner.deactivate.call_args[1]
         assert call_kwargs.get("restore_hvac", True) is True, (
             f"sensors genuinely closed -> full HVAC restore, not a pause; got: {call_kwargs}"
         )
@@ -1866,13 +1866,13 @@ class TestNatVentAcAssist:
         engine._current_classification = _make_classification(day_type="hot", hvac_mode="cool")
 
         # Stub _deactivate_fan so it doesn't call real fan service
-        engine._deactivate_fan = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
 
         asyncio.run(engine.handle_all_doors_windows_closed())
 
         assert engine._natural_vent_active is False
-        engine._deactivate_fan.assert_called_once()
-        call_kwargs = engine._deactivate_fan.call_args[1]
+        engine.fan_owner.deactivate.assert_called_once()
+        call_kwargs = engine.fan_owner.deactivate.call_args[1]
         assert call_kwargs.get("restore_hvac", True) is True
         assert engine._grace_active is True, "must start a grace period so classification reconciles"
 
@@ -1970,8 +1970,8 @@ def _make_sleep_ceiling_engine(
 
     # Nat-vent is active and running at entry
     engine._natural_vent_active = True
-    engine._fan_active = True
-    engine._fan_override_active = False
+    engine.fan_owner.active = True
+    engine.fan_owner.override_active = False
 
     # Attach a warm-day classification so select_comfort_band resolves the sleep band
     engine._current_classification = _make_classification(day_type="warm", hvac_mode="off")
@@ -2000,7 +2000,7 @@ class TestNatVentSleepCeilingExit:
         not just to sleep_cool — free cooling goes further, AC not needed.
         """
         engine = _make_sleep_ceiling_engine(indoor_f=71.0, sleep_cool=72.0, in_sleep_window=True)
-        engine._deactivate_fan = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
         engine._async_save_state = AsyncMock()
         # outdoor must satisfy the outdoor-rise guard too; set it well below indoor
         engine._last_outdoor_temp = 62.0
@@ -2013,7 +2013,7 @@ class TestNatVentSleepCeilingExit:
             asyncio.run(engine.check_natural_vent_conditions())
 
         # _deactivate_fan must NOT be called — Priority 0 is gone
-        engine._deactivate_fan.assert_not_called()
+        engine.fan_owner.deactivate.assert_not_called()
 
         # _natural_vent_active must remain True — session continues cycling
         assert engine._natural_vent_active is True, (
@@ -2041,7 +2041,7 @@ class TestNatVentSleepCeilingExit:
             sleep_cool=72.0,
             in_sleep_window=False,  # no sleep_time/wake_time → not in sleep window
         )
-        engine._deactivate_fan = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
         engine._async_save_state = AsyncMock()
         # outdoor must satisfy the outdoor-rise guard too; set it well below indoor
         engine._last_outdoor_temp = 62.0
@@ -2052,7 +2052,7 @@ class TestNatVentSleepCeilingExit:
 
         # Sleep-ceiling exit is NOT applicable outside sleep window
         # Comfort-floor exit also does not fire (indoor=71 > comfort_heat=68)
-        engine._deactivate_fan.assert_not_called()
+        engine.fan_owner.deactivate.assert_not_called()
 
         # _natural_vent_active must remain True (fan still running)
         assert engine._natural_vent_active is True, (
@@ -2169,7 +2169,7 @@ class TestCeilingGateArchetypeAllFourSites:
         engine._sensor_check_callback = lambda: True
         engine._last_outdoor_temp = 65.0
         engine.hass.states.get.return_value.state = "off"
-        engine._activate_fan = AsyncMock()
+        engine.fan_owner.activate = AsyncMock()
         events: list[tuple] = []
         engine._emit_event_callback = lambda name, payload: events.append((name, payload))
 
@@ -2180,8 +2180,8 @@ class TestCeilingGateArchetypeAllFourSites:
         assert fan_events, f"expected natural_vent_reeval re-evaluation event; got: {events}"
         # The reason lives on the fan_activated call, not this event's payload — inspect
         # the mocked _activate_fan call directly since that's where the string is built.
-        engine._activate_fan.assert_awaited()
-        reason = engine._activate_fan.call_args.kwargs.get("reason", "")
+        engine.fan_owner.activate.assert_awaited()
+        reason = engine.fan_owner.activate.call_args.kwargs.get("reason", "")
         assert "indoor 71.0" in reason, f"reason must state the actual indoor temp; got: {reason!r}"
         assert "> comfort_cool 74.0" not in reason, (
             f"reason must not falsely claim indoor > comfort_cool; got: {reason!r}"
@@ -2216,12 +2216,12 @@ class TestIssue504DebounceGatesIdleOpen:
         engine._sensor_debounce_pending_callback = lambda: True
         engine._last_outdoor_temp = 68.0
         engine.hass.states.get.return_value.state = "off"
-        engine._activate_fan = AsyncMock()
+        engine.fan_owner.activate = AsyncMock()
 
         asyncio.run(engine.check_natural_vent_conditions())
 
         assert engine._natural_vent_active is False
-        engine._activate_fan.assert_not_awaited()
+        engine.fan_owner.activate.assert_not_awaited()
 
     def test_idle_open_reactivates_once_debounce_resolved(self):
         """Same conditions, but the sensor has settled (debounce no longer pending) —
@@ -2234,12 +2234,12 @@ class TestIssue504DebounceGatesIdleOpen:
         engine._sensor_debounce_pending_callback = lambda: False
         engine._last_outdoor_temp = 68.0
         engine.hass.states.get.return_value.state = "off"
-        engine._activate_fan = AsyncMock()
+        engine.fan_owner.activate = AsyncMock()
 
         asyncio.run(engine.check_natural_vent_conditions())
 
         assert engine._natural_vent_active is True
-        engine._activate_fan.assert_awaited()
+        engine.fan_owner.activate.assert_awaited()
 
     def test_idle_open_reactivates_when_debounce_callback_unset(self):
         """No coordinator wired (callback left None, as in most existing unit tests) —
@@ -2252,12 +2252,12 @@ class TestIssue504DebounceGatesIdleOpen:
         assert engine._sensor_debounce_pending_callback is None
         engine._last_outdoor_temp = 68.0
         engine.hass.states.get.return_value.state = "off"
-        engine._activate_fan = AsyncMock()
+        engine.fan_owner.activate = AsyncMock()
 
         asyncio.run(engine.check_natural_vent_conditions())
 
         assert engine._natural_vent_active is True
-        engine._activate_fan.assert_awaited()
+        engine.fan_owner.activate.assert_awaited()
 
     def test_site3_door_open_hvac_fan_blocked_past_ceiling(self):
         """FAN_MODE_HVAC: sensor opens, indoor > ceiling -> activation blocked, falls to pause."""
@@ -2819,7 +2819,7 @@ class TestNoSpuriousFanCyclingEventWhenNoFanConfigured:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=74.0, nat_vent_delta=3.0)
         engine.config.pop(CONF_FAN_MODE)  # the no-fan install (a session can still exist from restored state)
         engine._natural_vent_active = True
-        engine._fan_active = False  # natural resting state with no fan device configured
+        engine.fan_owner.active = False  # natural resting state with no fan device configured
         engine._last_outdoor_temp = 60.0  # well below indoor -> outdoor-warm guard doesn't skip
         engine._async_save_state = AsyncMock()
 
@@ -2829,7 +2829,7 @@ class TestNoSpuriousFanCyclingEventWhenNoFanConfigured:
         with patch(_DT_NOW_PATH, return_value=_AWAKE_NOW):
             asyncio.run(engine.nat_vent_temperature_check(73.0, outdoor=60.0))  # >= on_threshold
 
-        assert engine._fan_active is False, "no fan device configured -- _activate_fan() must stay a no-op"
+        assert engine.fan_owner.active is False, "no fan device configured -- _activate_fan() must stay a no-op"
         event_names = [e[0] for e in emitted]
         assert "nat_vent_fan_on" not in event_names, (
             f"nat_vent_fan_on must not fire when _activate_fan() was a no-op (fan_mode disabled); "
@@ -2844,7 +2844,7 @@ class TestNoSpuriousFanCyclingEventWhenNoFanConfigured:
         # Edge state: _fan_active=True with fan_mode disabled shouldn't occur naturally
         # (fan_mode disabled means _activate_fan() never sets it), but guards the branch
         # entry condition (`if self._fan_active and current_temp <= off_threshold`) directly.
-        engine._fan_active = True
+        engine.fan_owner.active = True
         engine._async_save_state = AsyncMock()
 
         emitted: list[tuple] = []
@@ -2853,7 +2853,7 @@ class TestNoSpuriousFanCyclingEventWhenNoFanConfigured:
         with patch(_DT_NOW_PATH, return_value=_AWAKE_NOW):
             asyncio.run(engine.nat_vent_temperature_check(71.0, outdoor=None))  # <= off_threshold
 
-        assert engine._fan_active is False, "no fan device configured -- stale _fan_active is cleared"
+        assert engine.fan_owner.active is False, "no fan device configured -- stale _fan_active is cleared"
         event_names = [e[0] for e in emitted]
         assert "nat_vent_fan_off" not in event_names, (
             f"nat_vent_fan_off must not fire when _deactivate_fan() was a no-op (fan_mode disabled); "
@@ -2869,7 +2869,7 @@ class TestNoSpuriousFanCyclingEventWhenNoFanConfigured:
         engine.config["fan_mode"] = "whole_house_fan"
         engine.config["fan_entity"] = "fan.whole_house"
         engine._natural_vent_active = True
-        engine._fan_active = False
+        engine.fan_owner.active = False
         engine._last_outdoor_temp = 60.0
         engine._async_save_state = AsyncMock()
         engine._sensor_check_callback = MagicMock(return_value=True)  # windows open -> legitimate session
@@ -2880,7 +2880,7 @@ class TestNoSpuriousFanCyclingEventWhenNoFanConfigured:
         with patch(_DT_NOW_PATH, return_value=_AWAKE_NOW):
             asyncio.run(engine.nat_vent_temperature_check(73.0, outdoor=60.0))  # >= on_threshold
 
-        assert engine._fan_active is True, "a real fan device must actually activate"
+        assert engine.fan_owner.active is True, "a real fan device must actually activate"
         event_names = [e[0] for e in emitted]
         assert "nat_vent_fan_on" in event_names, (
             f"nat_vent_fan_on must still fire when the fan really turned on; got events: {event_names}"
@@ -2910,7 +2910,7 @@ class TestNatVentSessionForceClosedWhenSensorsClosed:
         engine.config["fan_mode"] = "whole_house_fan"
         engine.config["fan_entity"] = "fan.whole_house"
         engine._natural_vent_active = True  # stale — no logged reactivation event caused this
-        engine._fan_active = False
+        engine.fan_owner.active = False
         engine._sensor_check_callback = MagicMock(return_value=False)  # every window/door closed
         engine._async_save_state = AsyncMock()
 
@@ -2919,7 +2919,7 @@ class TestNatVentSessionForceClosedWhenSensorsClosed:
             # would otherwise cycle the fan straight back on.
             asyncio.run(engine.nat_vent_temperature_check(73.0, outdoor=60.0))
 
-        assert engine._fan_active is False, "the WHF must never activate with sensors closed"
+        assert engine.fan_owner.active is False, "the WHF must never activate with sensors closed"
         assert engine._natural_vent_active is False, "the stale session must be force-closed, not left open"
 
     def test_hvac_fan_mode_reactivation_unaffected_by_sensor_state(self):
@@ -2929,14 +2929,14 @@ class TestNatVentSessionForceClosedWhenSensorsClosed:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=74.0, nat_vent_delta=3.0)
         engine.config["fan_mode"] = "hvac_fan"
         engine._natural_vent_active = True
-        engine._fan_active = False
+        engine.fan_owner.active = False
         engine._sensor_check_callback = MagicMock(return_value=False)  # irrelevant for this archetype
         engine._async_save_state = AsyncMock()
 
         with patch(_DT_NOW_PATH, return_value=_AWAKE_NOW):
             asyncio.run(engine.nat_vent_temperature_check(73.0, outdoor=60.0))
 
-        assert engine._fan_active is True, "FAN_MODE_HVAC reactivation must not be gated on sensor state"
+        assert engine.fan_owner.active is True, "FAN_MODE_HVAC reactivation must not be gated on sensor state"
         assert engine._natural_vent_active is True
 
     def test_legitimate_open_window_session_still_cycles_normally(self):
@@ -2946,14 +2946,14 @@ class TestNatVentSessionForceClosedWhenSensorsClosed:
         engine.config["fan_mode"] = "whole_house_fan"
         engine.config["fan_entity"] = "fan.whole_house"
         engine._natural_vent_active = True
-        engine._fan_active = False
+        engine.fan_owner.active = False
         engine._sensor_check_callback = MagicMock(return_value=True)  # a window is genuinely open
         engine._async_save_state = AsyncMock()
 
         with patch(_DT_NOW_PATH, return_value=_AWAKE_NOW):
             asyncio.run(engine.nat_vent_temperature_check(73.0, outdoor=60.0))
 
-        assert engine._fan_active is True
+        assert engine.fan_owner.active is True
         assert engine._natural_vent_active is True
 
 
@@ -2987,18 +2987,18 @@ class TestBlockerFRaceAcrossAllGraduatedSubsystems:
         engine._natural_vent_active = False
         engine._nat_vent_soft_start = False
         engine._grace_active = False
-        engine._fan_override_active = False
+        engine.fan_owner.override_active = False
         engine._last_outdoor_temp = 68.0
         engine._sensor_check_callback = lambda: True
 
         async def _activate_fan_races_override(*, reason: str, emit_event: bool = True):
             # Simulates a real manual override winning the race during this await
             # window.
-            engine._fan_override_active = True
+            engine.fan_owner.override_active = True
             engine._grace_active = True
             return FanCommandResult.OVERRIDDEN
 
-        engine._activate_fan = AsyncMock(side_effect=_activate_fan_races_override)
+        engine.fan_owner.activate = AsyncMock(side_effect=_activate_fan_races_override)
         asyncio.run(engine.check_natural_vent_conditions())
 
         assert engine._natural_vent_active is False, (

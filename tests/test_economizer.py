@@ -604,7 +604,7 @@ class TestEconomizerDeactivationRateLimitGuard:
         engine = _make_automation_engine()
         engine._economizer_active = True
         engine._economizer_phase = "cool-down"
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
 
         asyncio.run(engine._deactivate_economizer(outdoor_temp=80.0))
 
@@ -615,7 +615,7 @@ class TestEconomizerDeactivationRateLimitGuard:
         engine = _make_automation_engine()
         engine._economizer_active = True
         engine._economizer_phase = "maintain"
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_DUP)
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_DUP)
 
         asyncio.run(engine._deactivate_economizer(outdoor_temp=80.0))
 
@@ -628,7 +628,7 @@ class TestEconomizerDeactivationRateLimitGuard:
         engine = _make_automation_engine()
         engine._economizer_active = True
         engine._economizer_phase = "cool-down"
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.EXECUTED)
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.EXECUTED)
 
         asyncio.run(engine._deactivate_economizer(outdoor_temp=80.0))
 
@@ -641,7 +641,7 @@ class TestEconomizerDeactivationRateLimitGuard:
         engine = _make_automation_engine()
         engine._economizer_active = True
         engine._economizer_phase = "maintain"
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.ALREADY_IN_STATE)
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.ALREADY_IN_STATE)
 
         asyncio.run(engine._deactivate_economizer(outdoor_temp=80.0))
 
@@ -656,13 +656,13 @@ class TestEconomizerDeactivationRateLimitGuard:
         engine = _make_automation_engine()
         engine._economizer_active = True
         engine._economizer_phase = "cool-down"
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
 
         asyncio.run(engine._deactivate_economizer(outdoor_temp=80.0))
         assert engine._economizer_active is True, "first tick must preserve the session"
         assert engine._economizer_phase == "cool-down"
 
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.EXECUTED)
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.EXECUTED)
         asyncio.run(engine._deactivate_economizer(outdoor_temp=80.0))
 
         assert engine._economizer_active is False
@@ -678,7 +678,7 @@ class TestEconomizerDeactivationRateLimitGuard:
         engine._economizer_active = True
         engine._economizer_phase = "cool-down"
         engine._current_classification = _make_hot_classification()
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
 
         asyncio.run(engine._deactivate_economizer(outdoor_temp=80.0))
 
@@ -745,7 +745,7 @@ class TestEconomizerMaintainTransitionFanAlreadyActive:
         engine._current_classification = _make_hot_classification()
         engine._economizer_active = True
         engine._economizer_phase = "cool-down"
-        engine._fan_active = True  # fan already running from the cool-down phase
+        engine.fan_owner.active = True  # fan already running from the cool-down phase
 
         result = asyncio.run(
             engine.check_window_cooling_opportunity(

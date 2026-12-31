@@ -170,7 +170,7 @@ def _window_held_open_no_pause(n: CtxNight) -> None:
 
 
 def _whf_owns(n: CtxNight) -> None:
-    n.ae._whf_owns_hvac = lambda: True
+    n.ae.fan_owner.owns_hvac = lambda: True
 
 
 OWNERS = {**{k: v[0] for k, v in GATES.items()}, "whf": _whf_owns}

@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from custom_components.climate_advisor import i18n
-from custom_components.climate_advisor.automation import FanCommandResult
+from custom_components.climate_advisor.fan_owner import FanCommandResult
 from tests.helpers.fan_home import FAN_OFF, FAN_ON, MAIN, WHF, Home
 
 VERIFY_S = 20.5  # a stop is judged after its 20 s window
@@ -87,12 +87,12 @@ def test_unloading_cancels_every_safety_timer(monkeypatch):
     home = Home(monkeypatch)
     home.measured(fan_on=False, window_open=True)
     home.states[WHF].state = "on"  # the switch disagrees with the fan: a forced start waits five seconds
-    home.run(home.engine._activate_fan(reason="test"))
+    home.run(home.engine.fan_owner.activate(reason="test"))
     assert home.sent[-1] == FAN_OFF and 5.0 in [d for d, _ in home.timers]
     home.engine.cleanup()
     assert 5.0 in home.cancelled
     home = _sealed(monkeypatch)
-    home.engine._pre_fan_hvac_mode = "cool"
+    home.engine.fan_owner.pre_fan_hvac_mode = "cool"
     home.run(home.engine.enforce_whf_safety("tick"))
     home.now += timedelta(seconds=15)
     home.fan_on = False
@@ -262,7 +262,7 @@ NAIVE = datetime(2026, 7, 15, 19, 59, 55)
 
 def test_a_stop_goes_out_when_the_last_command_or_the_hold_has_no_zone(monkeypatch):
     home = _sealed(monkeypatch)
-    home.engine._whf_last_command = ("off", NAIVE, True)
+    home.engine.fan_owner.whf_last_command = ("off", NAIVE, True)
     home.engine._whf_stop_gave_up_at = NAIVE
     home.engine._whf_stop_attempts = 3
     home.run(home.engine.enforce_whf_safety("tick"))
@@ -272,18 +272,18 @@ def test_a_stop_goes_out_when_the_last_command_or_the_hold_has_no_zone(monkeypat
 
 def test_a_fan_start_goes_out_when_the_occupants_press_has_no_zone(monkeypatch):
     home = Home(monkeypatch)
-    home.engine._occupant_fan_action_at = home.now - timedelta(seconds=5)
-    home.run(home.engine._activate_fan(reason="test"))
+    home.engine.fan_owner._occupant_fan_action_at = home.now - timedelta(seconds=5)
+    home.run(home.engine.fan_owner.activate(reason="test"))
     assert home.sent == []  # a press five seconds ago: the fan is still on its way up
-    home.engine._occupant_fan_action_at = NAIVE
-    home.run(home.engine._activate_fan(reason="test"))
+    home.engine.fan_owner._occupant_fan_action_at = NAIVE
+    home.run(home.engine.fan_owner.activate(reason="test"))
     assert home.sent[-1] == FAN_ON
 
 
 def test_a_press_time_that_cannot_be_read_falls_back_to_the_measured_one(monkeypatch):
     home = _heating_beside_the_fan(monkeypatch, mode_age_s=6000, overlap_s=0.0)
-    home.engine._fan_override_active = True
-    home.engine._whf_press_time = "garbage"
+    home.engine.fan_owner.override_active = True
+    home.engine.fan_owner.whf_press_time = "garbage"
     home.engine._occupant_hvac_on_at = home.now - timedelta(minutes=5)
     home.snapshot["occupant_fan_on_at"] = home.now - timedelta(minutes=1)
     home.run(home.engine.enforce_whf_safety("tick"))
@@ -293,7 +293,7 @@ def test_a_press_time_that_cannot_be_read_falls_back_to_the_measured_one(monkeyp
 @pytest.mark.parametrize(("seen_off_at", "released"), [(NAIVE, True), (None, False)])
 def test_the_heating_comes_back_after_the_quiet_window(monkeypatch, seen_off_at, released):
     home = _sealed(monkeypatch)
-    home.engine._pre_fan_hvac_mode = "cool"
+    home.engine.fan_owner.pre_fan_hvac_mode = "cool"
     reclassified: list[bool] = []
     home.engine._reclassify_callback = lambda: reclassified.append(True)
     home.run(home.engine.enforce_whf_safety("tick"))
@@ -316,7 +316,7 @@ def _forced(monkeypatch: pytest.MonkeyPatch) -> Home:
     home = Home(monkeypatch)
     home.measured(fan_on=False, window_open=True)
     home.states[WHF].state = "on"
-    home.run(home.engine._activate_fan(reason="test"))
+    home.run(home.engine.fan_owner.activate(reason="test"))
     assert home.sent == [HVAC_MODE, FAN_OFF]
     return home
 
@@ -325,39 +325,41 @@ def test_a_forced_start_switches_on_after_five_seconds(monkeypatch):
     home = _forced(monkeypatch)
     home.elapse(5.0)
     assert home.sent == [HVAC_MODE, FAN_OFF, FAN_ON]
-    assert home.engine._fan_command_time == home.now
-    assert home.pending[-1] is True and home.engine._fan_command_pending is False
-    assert home.engine.last_whf_command_direction() == "on"
+    assert home.engine.fan_owner.command_time == home.now
+    assert home.pending[-1] is True and home.engine.fan_owner.command_pending is False
+    assert home.engine.fan_owner.last_whf_command_direction() == "on"
 
 
 def test_a_window_closed_within_the_five_seconds_ends_a_forced_start(monkeypatch):
     home = _forced(monkeypatch)
-    home.engine._pre_fan_hvac_mode = "cool"
+    home.engine.fan_owner.pre_fan_hvac_mode = "cool"
     home.measured(fan_on=False, window_open=False)
     home.elapse(5.0)
-    assert FAN_ON not in home.sent and home.engine._fan_active is False
-    assert home.data[-1]["hvac_mode"] == "cool" and home.engine._pre_fan_hvac_mode is None
+    assert FAN_ON not in home.sent and home.engine.fan_owner.active is False
+    assert home.data[-1]["hvac_mode"] == "cool" and home.engine.fan_owner.pre_fan_hvac_mode is None
 
 
 def test_the_occupants_off_within_the_five_seconds_holds_the_fan_off(monkeypatch):
     home = _forced(monkeypatch)
     home.now += timedelta(seconds=2)
-    home.engine.note_occupant_fan_action()
+    home.engine.fan_owner.note_occupant_fan_action()
     home.elapse(5.0)
-    assert FAN_ON not in home.sent and home.engine._fan_active is False
-    assert home.engine._fan_off_hold_active() is True and home.engine._last_grace_trigger == "fan_off"
+    assert FAN_ON not in home.sent and home.engine.fan_owner.active is False
+    assert home.engine.fan_owner.off_hold_active() is True and home.engine._last_grace_trigger == "fan_off"
 
 
-@pytest.mark.parametrize("taken_over", ["_fan_override_active", "_fan_off_hold_until"])
+@pytest.mark.parametrize("taken_over", ["override_active", "off_hold_until"])
 def test_an_occupants_own_run_or_pause_stops_a_forced_start(monkeypatch, taken_over):
     home = _forced(monkeypatch)
-    setattr(home.engine, taken_over, True if taken_over == "_fan_override_active" else home.now + timedelta(hours=1))
+    setattr(
+        home.engine.fan_owner, taken_over, True if taken_over == "override_active" else home.now + timedelta(hours=1)
+    )
     home.elapse(5.0)
     assert FAN_ON not in home.sent and home.engine._grace_active is False
 
 
 def test_a_forced_start_needs_climate_advisor_to_still_want_the_fan(monkeypatch):
     home = _forced(monkeypatch)
-    home.engine._fan_active = False
+    home.engine.fan_owner.active = False
     home.elapse(5.0)
     assert home.sent == [HVAC_MODE, FAN_OFF]

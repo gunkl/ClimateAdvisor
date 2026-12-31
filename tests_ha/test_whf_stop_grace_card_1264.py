@@ -53,7 +53,7 @@ async def test_sealed_stop_card_stops_showing_the_grace_before_the_power_reading
         calls_before = len(house.calls)
         await house.occupant_presses_fan(True)
         await _seconds(house, 8)
-        assert ae._fan_override_active and ae._grace_active, "precondition: her press started the fan grace"
+        assert ae.fan_owner.override_active and ae._grace_active, "precondition: her press started the fan grace"
         assert "grace" in str(house.coordinator.data[ATTR_AUTOMATION_STATUS]), "precondition: the card shows it"
 
         stop_at = None

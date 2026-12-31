@@ -331,7 +331,7 @@ class TestAwayVacationBankRespectsHolds:
         elif hold == "natural_vent":
             engine._natural_vent_active = True
         else:
-            engine._whf_owns_hvac = MagicMock(return_value=True)
+            engine.fan_owner.owns_hvac = MagicMock(return_value=True)
         assert self._bank(engine, c) == []
 
     @pytest.mark.parametrize("occupancy", ["away", "vacation"])
@@ -347,7 +347,7 @@ class TestAwayVacationBankRespectsHolds:
         if hold == "natural_vent":
             engine._natural_vent_active = True
         else:
-            engine._whf_owns_hvac = MagicMock(return_value=True)
+            engine.fan_owner.owns_hvac = MagicMock(return_value=True)
         engine.handle_occupancy_away = AsyncMock()
         asyncio.run(engine.apply_classification(c, indoor_temp=76.0, tou_bank_owns_setpoint=True))
         engine.handle_occupancy_away.assert_awaited_once()

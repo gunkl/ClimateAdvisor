@@ -639,7 +639,7 @@ def test_remote_main_1838_the_loop_itself_stands_down(slug: str, monkeypatch: py
     from tools.sim_harness.run_production import run_production_scenario  # noqa: PLC0415
 
     seen: list[tuple[str, str, str | None, str | None]] = []
-    real = SetpointSteering.steering._remote_offset_check_locked
+    real = SetpointSteering._remote_offset_check_locked
 
     async def probe(self, target, mode):
         await real(self, target, mode)
@@ -653,7 +653,7 @@ def test_remote_main_1838_the_loop_itself_stands_down(slug: str, monkeypatch: py
             )
         )
 
-    monkeypatch.setattr(SetpointSteering.steering, "_remote_offset_check_locked", probe)
+    monkeypatch.setattr(SetpointSteering, "_remote_offset_check_locked", probe)
     scenario = json.loads((PENDING / f"remote_main_1838_{slug}.json").read_text())
     run_production_scenario(scenario, use_coordinator=True)
     for start, end, kind, want in STAND_DOWNS[slug]:

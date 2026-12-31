@@ -122,7 +122,7 @@ def _engine(
         steering_thermostat=lambda: "climate.z",
         room_group_reading=lambda _mode: SimpleNamespace(used_ids=used),
     )
-    stub.steering.steering_who_now = lambda: SetpointSteering.steering.steering_who_now(stub)
+    stub.steering_who_now = lambda: SetpointSteering.steering_who_now(stub)
     return stub
 
 
@@ -154,14 +154,14 @@ def _loop(context: str | None, offset: float | None, state: RemoteLoopState = Re
     ],
 )
 def test_who_steers_now(loop: Any, kwargs: dict, expected: Any) -> None:
-    assert SetpointSteering.steering.steering_who_now(_engine(state=loop, **kwargs)) == expected
+    assert SetpointSteering.steering_who_now(_engine(state=loop, **kwargs)) == expected
 
 
 def test_steer_by_records_the_rooms_and_the_bedroom_but_never_a_remote_main_sensor() -> None:
-    assert SetpointSteering.steering.steer_by_now(_engine(state=_loop("rooms", 2.0))) == {"ids": [LIV], "push_f": 2.0}
-    assert SetpointSteering.steering.steer_by_now(_engine(state=_loop("sleep", 1.0))) == {"ids": [BED], "push_f": 1.0}
-    assert SetpointSteering.steering.steer_by_now(_engine(state=_loop("main", 2.0))) is None
-    assert SetpointSteering.steering.steer_by_now(_engine(state=None)) is None
+    assert SetpointSteering.steer_by_now(_engine(state=_loop("rooms", 2.0))) == {"ids": [LIV], "push_f": 2.0}
+    assert SetpointSteering.steer_by_now(_engine(state=_loop("sleep", 1.0))) == {"ids": [BED], "push_f": 1.0}
+    assert SetpointSteering.steer_by_now(_engine(state=_loop("main", 2.0))) is None
+    assert SetpointSteering.steer_by_now(_engine(state=None)) is None
 
 
 @pytest.mark.parametrize(

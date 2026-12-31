@@ -916,7 +916,7 @@ def check_assertion(
     # Purely additive, same read-only-flag pattern as nat_vent_still_active/
     # paused_by_door immediately above — reads the production engine's final
     # _comfort_mode_family flag ("heating"/"cooling"/None), set by
-    # _arm_comfort_family() whenever CA commands heat, commands active cool, or
+    # HeatOrCool.arm_comfort_family() whenever CA commands heat, commands active cool, or
     # nat-vent/WHF activates/deactivates. §8 justification: brand-new flag, brand-
     # new assertion type — no pre-#821 scenario can use this string, so it cannot
     # silently pass a real regression predating the flag's existence. Payload:

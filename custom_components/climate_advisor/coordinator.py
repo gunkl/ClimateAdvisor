@@ -6792,6 +6792,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             and not change.is_availability_recovery
             and not self.automation_engine._manual_override_active
             and not change.is_expected_confirmation
+            # Issue #2155: a heat-only thermostat holding the setpoint Climate Advisor sent, reported as ``auto``
+            # (#1756), is the heat it asked for. The mode twin of ``holds_own_setpoint`` (#1397): no time window.
+            and self.automation_engine.live_mode_aligned_via_setpoint(state=new_state) is not True
             and self._current_classification
             # Issue #618 investigation note: an earlier version of this fix flipped this
             # comparison to check classification.hvac_mode first. Reverted — the full test

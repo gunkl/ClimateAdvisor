@@ -45,8 +45,9 @@ def test_the_breach_time_skips_rows_whose_time_cannot_be_read() -> None:
     assert ip._find_ceiling_breach_time(rows, 75.0) == NOW
 
 
+@pytest.mark.tz_sensitive  # Issue #2160: a row belongs to the household's date
 def test_a_day_is_judged_by_its_readable_rows() -> None:
-    rows = [{"temperature": 99.0}, _row(1, None), _row(2, 50.0)]
+    rows = [{"temperature": 99.0}, _row(1, None), _row(0, 50.0)]
     assert ip._compute_day_hvac_modes(rows, NOW) == {dt_util.as_local(NOW).date(): "heat"}
 
 

@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.35] — 2026-12-31
+
+### Internal
+- **#2160: Two tests now use the home's own clock.** They assumed a home on UTC, so the nightly time zone run failed. Every pull request now runs them in several time zones. Nothing changes in how your home is heated or cooled.
+
 ## [1.1.34] — 2026-12-31
 
 ### Internal

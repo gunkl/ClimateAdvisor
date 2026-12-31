@@ -381,7 +381,7 @@ class ChartStateLog:
             zone with no rooms); older rows lack it, and an older release reading a newer file ignores it. Display and
             the later balancing advice only; ``get_chart_data()`` strips it from ``state_log``.
         steer_f: the rooms' steering offset on the thermostat at this row (Issue #1903 follow-up), a signed difference
-            in internal F (heat +, cool -; ``AutomationEngine.room_steering_offset_in_force_f``), 0.0 while the rooms
+            in internal F (heat +, cool -; ``SetpointSteering.room_steering_offset_in_force_f``), 0.0 while the rooms
             hold none. Only the rooms' own offset, never the bedroom sensor's, a remote main sensor's or the humid-day
             lowering. Written only when given (the coordinator gives it only for a zone with steering rooms); absent
             on older rows, which readers treat as unknown, not 0. Read by the Rooms card's 24-hour push line only;
@@ -389,7 +389,7 @@ class ChartStateLog:
         steer_by: who steered the thermostat at this row (Issue #1930, owner-approved name): ``{"ids": [room ids],
             "push_f": signed F}``, the rooms steering then (or the room holding the bedroom sensor while it steered at
             night; ``bedroom_sensor`` when no room holds it) and how far the loop pushed (heat +, cool -;
-            ``AutomationEngine.steer_by_now``). Written only when someone steered; absent on older rows, so the time
+            ``SetpointSteering.steer_by_now``). Written only when someone steered; absent on older rows, so the time
             before the first row that carries it is unknown. Read by the Rooms payload's steering line and hours only;
             ``get_chart_data()`` strips it from ``state_log``. An older release reading a newer file ignores it.
         vent_on / vent_bypass: the mechanical ventilator's heat-recovery and outdoor-air (bypass) fractions on this row

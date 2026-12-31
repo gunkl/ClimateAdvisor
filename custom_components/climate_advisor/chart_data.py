@@ -98,7 +98,7 @@ def band_with_commanded_window(
 ) -> list[dict] | None:
     """``band`` with each entry's ``upper`` lowered to the commanded cool setpoint while ``window`` holds (#1694).
 
-    ``window`` = ``(until, commanded_f)`` from ``AutomationEngine.overcool_commanded_window``: humid overcool tells
+    ``window`` = ``(until, commanded_f)`` from ``SetpointSteering.overcool_commanded_window``: humid overcool tells
     the thermostat a cool setpoint below the band's ceiling until at most ``until``. Only the ODE's copy changes (the
     chart draws ``band`` itself); entries after ``until`` or before ``now`` are left as they are. None/empty in, out.
     """

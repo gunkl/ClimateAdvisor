@@ -100,7 +100,7 @@ def test_the_five_minute_ticks_survive_a_failed_read(zone, tick) -> None:
 
 
 def test_the_rooms_target_is_left_out_when_the_loop_cannot_be_read(zone) -> None:
-    zone.automation_engine.remote_offset_state = _broken
+    zone.automation_engine.steering.remote_offset_state = _broken
     assert zone.chart.comfort_target() is None
 
 

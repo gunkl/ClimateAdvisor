@@ -590,7 +590,7 @@ with two rules added by Issue #1477 (`swing.summarize_swing_samples`):
 - **Which value each consumer reads** (owner decision 2026-11-08, PR #1482: "i want the bedroom loop on the measured
   swing, and the incident detection on the rounded up swing (to reduce the number of false incidents)"):
   - **measured** (`swing.measured_swing_f`: `swing_*_raw_f`, else `swing_*_f` when no samples are retained, else the
-    1.5 F default) - the #1194 bedroom outer loop (`AutomationEngine._remote_swing_f`) and its emulation in the
+    1.5 F default) - the #1194 bedroom outer loop (`SetpointSteering.remote_swing_f`) and its emulation in the
     night strategy (`NightInputs.loop_swing_*_f`). It acts on comfort.
   - **rounded up** (`swing_*_f`) - every detector (comfort incidents, violation minutes, the #1050 stall alert, the
     incident payload's tolerance, the AI cross-validation) and every thermostat-model use (the direction rule and

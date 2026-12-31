@@ -2715,7 +2715,7 @@ _RADIANT_FIX = (
 def radiant_only_setting_problems(config: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Settings that only act when the zone's Heating system is radiators or underfloor, turned on or chosen for a
     forced-air (or unset / unknown) zone, where they silently do nothing: Radiant overshoot control
-    (``AutomationEngine.emitter_alpha_enabled``) and the radiator / underfloor model as the prediction or comparison
+    (``RadiatorStop.emitter_alpha_enabled``) and the radiator / underfloor model as the prediction or comparison
     engine (``prediction_engines.primary_id`` and its shadow reads fall back to the defaults)."""
     if config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) in EMITTER_HEATING_SYSTEMS:
         return []

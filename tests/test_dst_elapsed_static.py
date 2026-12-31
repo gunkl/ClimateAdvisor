@@ -46,7 +46,7 @@ ALLOWED: dict[tuple[str, str, str], str] = {
     ("automation.py", "_decision_pass", "dt_util.now() - _wait_start"): _LOG_THROTTLE + " (lock wait, DEBUG log)",
     ("automation.py", "_decision_pass", "dt_util.now() - self._decision_lock_held_since"): _OUT_OF_SCOPE
     + " (lock hold time, DEBUG log)",
-    ("automation.py", "remote_offset_state", "dt_util.utcnow() - ctx.reported_at"): _UTC_OR_HA_STATE,
+    ("setpoint_steering.py", "remote_offset_state", "dt_util.utcnow() - ctx.reported_at"): _UTC_OR_HA_STATE,
     ("chart_log.py", "_maybe_prune", "now - self._last_prune"): _LOG_THROTTLE,
     ("observations_live.py", "sample_running", "dt_util.now() - _active_start_ts"): _ISO,
     ("observations_live.py", "sample_running", "dt_util.now() - _last_evt_ts"): _ISO,

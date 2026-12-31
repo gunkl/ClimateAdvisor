@@ -233,7 +233,7 @@ def test_control_model_and_swing_read_the_model_accessor():
     engine = _make_engine(indoor=72.0)
     engine.inputs.thermal = {"confidence": "high", "k_passive": -0.3, "swing_cool_f": 1.2}
     assert engine._control_model()["k_passive"] == -0.3
-    assert engine._remote_swing_f("cool") == 1.2
+    assert engine.steering.remote_swing_f("cool") == 1.2
     assert engine.heat_or_cool._model_confidence_for_log() == "high"
     engine.inputs.thermal = {"confidence": "low", "k_passive": -0.1}
     assert engine._control_model()["k_passive"] == -0.1

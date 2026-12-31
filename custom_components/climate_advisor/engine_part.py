@@ -8,6 +8,8 @@ host. The engine names it with a ``PartSlot``, as the coordinator does with its 
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import AbstractContextManager
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from .shutdown_guard import _call_later, _latched, _refuse_if_shut_down
@@ -16,6 +18,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from .automation import AutomationEngine
+    from .engine_inputs import EngineFacts
 
 
 class EngineHost:
@@ -51,6 +54,31 @@ class EngineHost:
     def call_later(self, delay: float, fn: Any) -> Callable[[], None]:
         """Arm a timer that does nothing once the engine is shut down."""
         return _call_later(self._engine, delay, fn)
+
+    def decision_facts(self, facts: EngineFacts) -> AbstractContextManager[None]:
+        return self._engine.decision_facts(facts)
+
+    @property
+    def climate_entity(self) -> str:
+        return self._engine.climate_entity
+
+    @property
+    def occupancy_mode(self) -> str:
+        return self._engine._occupancy_mode
+
+    @property
+    def natural_vent_active(self) -> bool:
+        return self._engine._natural_vent_active
+
+    @property
+    def paused_by_door(self) -> bool:
+        return self._engine._paused_by_door
+
+    def whf_owns_hvac(self) -> bool:
+        return self._engine._whf_owns_hvac()
+
+    def tou_precondition_active(self, now: datetime) -> bool:
+        return self._engine._tou_precondition_active(now)
 
 
 class EnginePart:

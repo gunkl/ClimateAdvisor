@@ -149,16 +149,8 @@ class HeatOrCoolHost(EngineHost):
     # -- the zone now ----------------------------------------------------------------------------------------------
 
     @property
-    def climate_entity(self) -> str:
-        return self._engine.climate_entity
-
-    @property
     def classification(self) -> DayClassification | None:
         return self._engine._current_classification
-
-    @property
-    def occupancy_mode(self) -> str:
-        return self._engine._occupancy_mode
 
     def indoor_temp_f(self) -> float | None:
         return self._engine._get_indoor_temp_f()
@@ -228,22 +220,8 @@ class HeatOrCoolHost(EngineHost):
     def fan_active(self) -> bool:
         return self._engine._fan_active
 
-    @property
-    def natural_vent_active(self) -> bool:
-        return self._engine._natural_vent_active
-
-    def whf_owns_hvac(self) -> bool:
-        return self._engine._whf_owns_hvac()
-
-    @property
-    def paused_by_door(self) -> bool:
-        return self._engine._paused_by_door
-
     def manual_change_protected(self) -> bool:
         return self._engine._manual_change_protected()
-
-    def tou_precondition_active(self, now: datetime) -> bool:
-        return self._engine._tou_precondition_active(now)
 
     @property
     def tou_precondition_mode(self) -> str | None:
@@ -257,9 +235,6 @@ class HeatOrCoolHost(EngineHost):
 
     def recent_duplicate(self, key: str, signature: tuple[Any, ...], *, window_seconds: float) -> bool:
         return self._engine._recent_duplicate(key, signature, window_seconds=window_seconds)
-
-    def decision_facts(self, facts: EngineFacts) -> AbstractContextManager[None]:
-        return self._engine.decision_facts(facts)
 
 
 class HeatOrCool(EnginePart):

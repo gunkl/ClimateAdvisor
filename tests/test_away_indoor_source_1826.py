@@ -299,7 +299,7 @@ class TestReturnHome:
         n.co._occupancy_mode = "vacation"
         n.ae.set_occupancy_mode("vacation")
         with n.sch.installed():
-            ctx = n.ae._remote_context()
+            ctx = n.ae.steering._remote_context()
         assert ctx is not None and ctx.key == f"sleep:{BEDROOM}", "the loop's gate, not its context, owns the answer"
         assert n.co.readings.indoor_temp() != 58.0  # while the room's reading is the thermostat's
 

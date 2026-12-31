@@ -555,8 +555,17 @@ def test_while_in_use_steering_reads_the_in_use_entity() -> None:
         states=SimpleNamespace(get=lambda e: SimpleNamespace(state="on") if e == "switch.s" else None)
     )
     noon = datetime(2026, 12, 15, 12, 0)
-    assert engine._room_is_active({"drives": "heat", "when": "occupancy", "in_use_entity": "switch.s"}, noon) is True
+    assert (
+        engine.steering._room_is_active({"drives": "heat", "when": "occupancy", "in_use_entity": "switch.s"}, noon)
+        is True
+    )
     # Steps 2-3: a missing in-use entity counts as in use (room_in_use), so the room keeps steering.
-    assert engine._room_is_active({"drives": "heat", "when": "occupancy", "in_use_entity": "switch.x"}, noon) is True
+    assert (
+        engine.steering._room_is_active({"drives": "heat", "when": "occupancy", "in_use_entity": "switch.x"}, noon)
+        is True
+    )
     engine.hass = SimpleNamespace(states=SimpleNamespace(get=lambda e: SimpleNamespace(state="off")))
-    assert engine._room_is_active({"drives": "heat", "when": "occupancy", "in_use_entity": "switch.s"}, noon) is False
+    assert (
+        engine.steering._room_is_active({"drives": "heat", "when": "occupancy", "in_use_entity": "switch.s"}, noon)
+        is False
+    )

@@ -693,7 +693,7 @@ class DayRecordLive(ZonePart):
             if ae is not None:
                 ae.heat_or_cool.note_equipment_ran(direction, stamp)
                 # Issue #1194 (a): the thermostat starting after an offset raise is the loop's actuation feedback.
-                ae.note_remote_offset_actuation(direction, stamp)
+                ae.steering.note_remote_offset_actuation(direction, stamp)
         # Issue #1872 (review B#5): the heating-run record (recent-heating start guard) is fed from this hook, for the
         # whole zone: with two sources what any of them does (zone_hvac_action), else the reported action (the first
         # argument is the new one). Only hvac_action counts.
@@ -701,7 +701,7 @@ class DayRecordLive(ZonePart):
         if ae is not None and actions:
             zone = ae.zone_hvac_action() if self.host.sources.router is not None else actions[0]
             if isinstance(zone, str) and zone:
-                ae.note_heating_state(zone.lower() == "heating", now or dt_util.now())
+                ae.radiator.note_heating_state(zone.lower() == "heating", now or dt_util.now())
 
     def note_equipment_running(self, hvac_mode: str, hvac_action: str) -> None:
         """Mention a heat_cool thermostat, and stamp when heating, cooling and the fan were last seen running."""

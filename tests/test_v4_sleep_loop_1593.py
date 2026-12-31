@@ -76,20 +76,20 @@ class TestSeededEmulator:
         raised = now - timedelta(minutes=6)
 
         def seed(**kw):
-            return v4_shadow.live_loop_seed(_FakeEngine(**kw).remote_offset_state(), raised, now)
+            return v4_shadow.live_loop_seed(_FakeEngine(**kw).steering.remote_offset_state(), raised, now)
 
         assert seed(offset=2.0, context="sleep") == (2.0, 360.0)
         assert seed(offset=2.0, context=None) == (0.0, None)
         assert seed(offset=None, context="sleep") == (0.0, None)
         assert seed(state=None) == (0.0, None)
-        assert v4_shadow.live_loop_seed(_FakeEngine().remote_offset_state(), None, now) == (2.0, None)
+        assert v4_shadow.live_loop_seed(_FakeEngine().steering.remote_offset_state(), None, now) == (2.0, None)
 
     def test_live_emulator_takes_swing_and_startup_wait_from_the_engine(self):
         now = datetime(2026, 11, 18, 0, 50, tzinfo=PST)
         eng = _FakeEngine(offset=2.0, context="sleep", raise_at=now - timedelta(seconds=60), latency=300.0, swing=1.44)
         emu = _live_loop(TestCoordinatorWiring._v4(None, [], eng), now)
         assert _call(emu, 66.5) == (68.0, 72.0)  # the live +2 F
-        assert eng.swing_modes == ["heat", "cool"]  # the engine's own swing (``_remote_swing_f``), one source
+        assert eng.swing_modes == ["heat", "cool"]  # the engine's own swing (``remote_swing_f``), one source
         emu2 = _live_loop(TestCoordinatorWiring._v4(None, [], eng), now)
         assert _call(emu2, 64.0) == (68.0, 72.0)  # still inside the live startup wait
 
@@ -100,8 +100,9 @@ class _FakeEngine:
 
         self.swing_modes: list[str] = []
         self._swing = swing
-        self._remote_raise_at = raise_at
-        self._remote_startup_latency_s = latency
+        self.raise_at = raise_at
+        self.startup_latency_s = latency
+        self.steering = self
         self._state = (
             RemoteOffsetState(
                 state=RemoteLoopState.ACTIVE,
@@ -124,7 +125,7 @@ class _FakeEngine:
     def remote_offset_state(self):
         return self._state
 
-    def _remote_swing_f(self, mode: str) -> float:
+    def remote_swing_f(self, mode: str) -> float:
         self.swing_modes.append(mode)
         return self._swing
 

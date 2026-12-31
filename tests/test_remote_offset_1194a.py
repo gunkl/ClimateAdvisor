@@ -144,7 +144,7 @@ class Env:
         return self.run(self.engine._set_temperature(target_f, reason=reason, mode=mode))
 
     def check(self):
-        return self.run(self.engine.remote_offset_check())
+        return self.run(self.engine.steering.remote_offset_check())
 
     # -- observations -----------------------------------------------------
     def sp_calls(self) -> list[float]:
@@ -533,7 +533,7 @@ class TestStartupWait:
         env.check()  # raise -> 68
         env.advance(10)
         env.set_action("heating")
-        env.engine.note_remote_offset_actuation("heat", env.sched.now())
+        env.engine.steering.note_remote_offset_actuation("heat", env.sched.now())
         env.advance(400)  # well past the wait; furnace still running
         env.set_bedroom(58.0)
         env.check()
@@ -544,8 +544,8 @@ class TestStartupWait:
         env.write(66.0)
         env.check()
         env.advance(5)
-        env.engine.note_remote_offset_actuation("heat", env.sched.now())
-        assert env.engine._remote_startup_latency_s == pytest.approx(5.0, abs=1.0)
+        env.engine.steering.note_remote_offset_actuation("heat", env.sched.now())
+        assert env.engine.steering._remote_startup_latency_s == pytest.approx(5.0, abs=1.0)
         env.set_action("idle")  # a short cycle that already ended
         env.advance(130)  # > 2 min measured wait, < 5 min default
         env.set_bedroom(58.0)
@@ -606,7 +606,7 @@ class TestSingleSetpointPath:
         env.write(70.0)
         env.check()
         assert env.sp_f() == [70.0]
-        assert env.engine._remote_offset_f == 0.0
+        assert env.engine.steering._remote_offset_f == 0.0
 
 
 class TestGatesKeepOffsetOff:
@@ -742,7 +742,7 @@ class TestStrandedOffset:
         env.set_bedroom(66.0)  # in band: desired offset 0
         env.check()
         assert len(env.sp_f()) == n
-        assert env.engine._remote_offset_applied_f == 0.0  # known again: the loop diffs on it from here
+        assert env.engine.steering._remote_offset_applied_f == 0.0  # known again: the loop diffs on it from here
 
 
 class TestReassertersNeverDoubleTheOffset:
@@ -824,8 +824,8 @@ class TestFailedWriteBackOff:
         _orig, attempts = self._failing(env)
         self._minutes(env, 60)
         assert 2 <= attempts["n"] <= 5, attempts  # one per 15-minute back-off, not one per minute
-        assert env.engine._remote_offset_f == 0.0  # rolled back to what the thermostat holds
-        assert env.engine._remote_raise_at is None  # no startup-wait clock for a step never sent
+        assert env.engine.steering._remote_offset_f == 0.0  # rolled back to what the thermostat holds
+        assert env.engine.steering._remote_raise_at is None  # no startup-wait clock for a step never sent
 
     def test_first_write_after_recovery_is_one_step(self):
         env = Env(bedroom_f=58.0)
@@ -860,7 +860,7 @@ class TestFailedWriteBackOff:
         self._minutes(env, 1)
         env.hass.services.async_call = orig
         env.write(66.0, reason="30-minute cycle")  # succeeds
-        assert env.engine._remote_write_failed_at is None
+        assert env.engine.steering._remote_write_failed_at is None
         self._minutes(env, 1)
         assert env.last_f() == 68.0
 
@@ -921,7 +921,7 @@ class TestCheckBookkeeping:
     def test_reentrant_check_is_ignored(self):
         env = Env(bedroom_f=58.0)
         env.write(66.0)
-        env.engine._remote_offset_check_running = True
+        env.engine.steering._remote_offset_check_running = True
         env.check()
         assert env.sp_f() == [66.0]
 
@@ -955,7 +955,7 @@ class TestCoordinatorWiring:
         ae._natural_vent_active = False
         ae._fan_active = False
         ae.heat_or_cool.comfort_family_temperature_check = AsyncMock()
-        ae.remote_offset_check = AsyncMock()
+        ae.steering.remote_offset_check = AsyncMock()
         coord.automation_engine = ae
         coord.readings.indoor_temp = MagicMock(return_value=64.0)
         coord.sensor_health.refresh = MagicMock()
@@ -966,7 +966,7 @@ class TestCoordinatorWiring:
         coord._on_sleep_indoor_temp_changed = types.MethodType(cls._on_sleep_indoor_temp_changed, coord)
         with patch.object(mod.dt_util, "now", return_value=datetime(2026, 11, 2, 2, 0)):
             asyncio.run(coord._on_sleep_indoor_temp_changed(MagicMock()))
-        ae.remote_offset_check.assert_awaited_once()
+        ae.steering.remote_offset_check.assert_awaited_once()
 
     def test_equipment_activity_feeds_the_actuation_feedback(self):
         import importlib
@@ -978,8 +978,8 @@ class TestCoordinatorWiring:
         coord.day_record.equipment_last_active = None
         coord.automation_engine = MagicMock()
         coord.day_record.note_equipment_activity("heating", "idle")
-        coord.automation_engine.note_remote_offset_actuation.assert_called_once()
-        assert coord.automation_engine.note_remote_offset_actuation.call_args[0][0] == "heat"
+        coord.automation_engine.steering.note_remote_offset_actuation.assert_called_once()
+        assert coord.automation_engine.steering.note_remote_offset_actuation.call_args[0][0] == "heat"
 
     def _coord(self, bedroom_f=58.0):
         from tools.sim_harness.build_coordinator import build_headless_coordinator

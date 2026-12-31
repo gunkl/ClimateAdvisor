@@ -581,27 +581,27 @@ class TestObserveOnlyNotices:
 class TestRemoteOffsetActuation:
     def _engine(self):
         engine, _ = _make_engine()
-        engine._remote_raise_pending_feedback = True
-        engine._remote_raise_at = _NOW
+        engine.steering._remote_raise_pending_feedback = True
+        engine.steering._remote_raise_at = _NOW
         engine._remote_target_mode = "heat"
-        engine._remote_startup_latency_s = 120.0
+        engine.steering._remote_startup_latency_s = 120.0
         return engine
 
     def test_other_direction_is_ignored(self):
         engine = self._engine()
-        engine.note_remote_offset_actuation("cool", _NOW + timedelta(seconds=60))
-        assert engine._remote_raise_pending_feedback is True
+        engine.steering.note_remote_offset_actuation("cool", _NOW + timedelta(seconds=60))
+        assert engine.steering._remote_raise_pending_feedback is True
 
     def test_start_before_raise_is_ignored(self):
         engine = self._engine()
-        engine.note_remote_offset_actuation("heat", _NOW - timedelta(seconds=5))
-        assert engine._remote_raise_pending_feedback is True
+        engine.steering.note_remote_offset_actuation("heat", _NOW - timedelta(seconds=5))
+        assert engine.steering._remote_raise_pending_feedback is True
 
     def test_start_long_after_raise_ends_feedback_without_learning(self):
         engine = self._engine()
-        engine.note_remote_offset_actuation("heat", _NOW + timedelta(hours=3))
-        assert engine._remote_raise_pending_feedback is False
-        assert engine._remote_startup_latency_s == 120.0
+        engine.steering.note_remote_offset_actuation("heat", _NOW + timedelta(hours=3))
+        assert engine.steering._remote_raise_pending_feedback is False
+        assert engine.steering._remote_startup_latency_s == 120.0
 
 
 class TestReconcileAfterEnable:

@@ -103,7 +103,7 @@ class TestBuilder:
             remote_age_s=30.0,
             cap_limit_f=4.0,
         )
-        engine = SimpleNamespace(remote_offset_state=lambda: st)
+        engine = SimpleNamespace(steering=SimpleNamespace(remote_offset_state=lambda: st))
         snap = ds.build_diagnostic_snapshot(_hass({}), _coord(automation_engine=engine), include_control_quality=False)
         assert snap["remote_offset"]["offset_applied_f"] == 4.0
 

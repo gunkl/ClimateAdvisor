@@ -6,9 +6,9 @@ ahead of bedtime, and (Radiant overshoot control, an alpha setting) ahead of the
 stores nothing of this.
 
 The pure halves: ``emitter_shadow`` / ``emitter_scores`` (fit, forecast, scores), ``emitter_runs`` (what one watched
-stop teaches), ``emitter_archive`` (the files). The commands stay in the engine (``maybe_stop_heating_early``,
-``overshoot_limit_check``): this part asks it to look every 5 minutes and gives it the model's numbers
-(``EmitterAlphaHooks``).
+stop teaches), ``emitter_archive`` (the files). The commands are the engine's (``radiator_stop``:
+``maybe_stop_heating_early``, ``overshoot_limit_check``): this part asks it to look every 5 minutes and gives it the
+model's numbers (``EmitterAlphaHooks``).
 """
 
 from __future__ import annotations
@@ -440,7 +440,9 @@ class EmitterLive(ZonePart):
             if elapsed_min < 0 or elapsed_min > 60.0:
                 return None
             engine = self.host.engine
-            on_min = min(elapsed_min, engine.heating_minutes_in_window(now, hours=max(elapsed_min, 1e-3) / 60.0))
+            on_min = min(
+                elapsed_min, engine.radiator.heating_minutes_in_window(now, hours=max(elapsed_min, 1e-3) / 60.0)
+            )
             outdoor = self.host.outdoor_at(now)
             if outdoor is None:
                 return None
@@ -643,9 +645,9 @@ class EmitterLive(ZonePart):
         predicted_at_drop_f: float | None = None,
     ) -> None:
         """Climate Advisor stopped the heating itself (``"ca_early_stop"`` / ``"ca_limiter"``): forwarded to
-        ``AutomationEngine.record_ca_stop`` (writers in the engine call that directly). Never raises."""
+        ``RadiatorStop.record_ca_stop`` (writers in the engine call that directly). Never raises."""
         engine = getattr(self.host, "engine", None)
-        fn = getattr(engine, "record_ca_stop", None)
+        fn = getattr(getattr(engine, "radiator", None), "record_ca_stop", None)
         if not callable(fn):
             return
         try:
@@ -753,7 +755,7 @@ class EmitterLive(ZonePart):
                 return
             ctx = self._run_contexts.setdefault(str(running_id), self._new_context())
             engine = getattr(self.host, "engine", None)
-            mark_fn = getattr(engine, "ca_stop_mark", None)
+            mark_fn = getattr(getattr(engine, "radiator", None), "ca_stop_mark", None)
             mark = mark_fn() if callable(mark_fn) else None
             mark = mark if isinstance(mark, dict) else None
             sp_times = [v for v in (c.get("stop_sp"), self._last_setpoint_ts) if isinstance(v, int | float)]
@@ -946,8 +948,8 @@ class EmitterLive(ZonePart):
         """The bedtime an early stop (phase 4b) is armed until, or None when none is in force."""
         engine = getattr(self.host, "engine", None)
         try:
-            if engine is not None and engine.stop_early_active(dt_util.now()) is True:
-                until = getattr(engine, "_stop_early_until", None)
+            if engine is not None and engine.radiator.stop_early_active(dt_util.now()) is True:
+                until = engine.radiator.stop_early_until
                 return until if isinstance(until, datetime) else None
         except Exception:  # noqa: BLE001 - a plan read must never fail on this
             return None
@@ -957,7 +959,7 @@ class EmitterLive(ZonePart):
         """Start the bedtime setback ahead of bedtime on the same 5-minute check (Issue #1775, phase 4b).
 
         A radiator / underfloor home keeps warming after the heating stops, so the engine arms the sleep band that many
-        minutes before ``sleep_time`` (``AutomationEngine.maybe_stop_heating_early``). No other timer: this is a cheap
+        minutes before ``sleep_time`` (``RadiatorStop.maybe_stop_heating_early``). No other timer: this is a cheap
         no-op everywhere but the last 90 minutes before bedtime on a zone whose primary is the emitter model; the
         bedtime trigger itself is unchanged and finds the band already armed."""
         try:
@@ -967,7 +969,7 @@ class EmitterLive(ZonePart):
             if self.host.starting_up("stop-early check"):
                 return
             before = self.host.coast_view()
-            await self.host.decide(engine.maybe_stop_heating_early, dt_util.now(), self.host.outdoor_at)
+            await self.host.decide(engine.radiator.maybe_stop_heating_early, dt_util.now(), self.host.outdoor_at)
             if self.host.coast_view() != before:
                 self.host.update_entities()  # Issue #1956: the thresholds and Target Temperature follow at once
         except Exception:  # noqa: BLE001 - an early stop is an optimisation: bedtime applies the setback regardless
@@ -975,7 +977,7 @@ class EmitterLive(ZonePart):
 
     async def check_overshoot_limit(self) -> None:
         """Radiant overshoot control (alpha, Issue #1956) on the same 5-minute check: the engine's overshoot limiter
-        (``AutomationEngine.overshoot_limit_check``). A cheap no-op unless the setting is on or a limit is in force."""
+        (``RadiatorStop.overshoot_limit_check``). A cheap no-op unless the setting is on or a limit is in force."""
         try:
             engine = getattr(self.host, "engine", None)  # getattr: tests build coordinators via __new__
             if engine is None or getattr(self.host, "classification", None) is None:
@@ -983,7 +985,7 @@ class EmitterLive(ZonePart):
             if self.host.starting_up("overshoot limit check"):
                 return
             before = self.host.coast_view()
-            await self.host.decide(engine.overshoot_limit_check)
+            await self.host.decide(engine.radiator.overshoot_limit_check)
             if self.host.coast_view() != before:
                 self.host.update_entities()  # the thresholds, Target Temperature and group demand follow at once
         except Exception:  # noqa: BLE001 - the limiter is an optimisation: the thermostat holds the target regardless

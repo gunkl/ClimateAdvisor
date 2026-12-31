@@ -256,7 +256,7 @@ def _coordinator(*, now: datetime | None = None, **config):
     coord.async_update_listeners = MagicMock()
     coord.async_request_refresh = AsyncMock()
     coord.automation_engine = MagicMock()
-    coord.automation_engine.stop_early_active.return_value = False
+    coord.automation_engine.radiator.stop_early_active.return_value = False
     coord.pre_cool.scheduled = False
     coord.pre_cool.starts_at = None
     timers = _Timers()
@@ -329,7 +329,7 @@ def _real_engine(coord, *, until: datetime):
 
     engine = object.__new__(AutomationEngine)
     engine.config = coord.config  # the coordinator and its engine share one config dict
-    engine._stop_early_until = until
+    engine.radiator._stop_early_until = until
     coord.automation_engine = engine
     return engine
 
@@ -339,7 +339,7 @@ def test_an_early_turn_down_armed_for_the_old_bedtime_is_re_evaluated_when_bedti
     engine = _real_engine(coord, until=_at(22, 30))
     with caplog.at_level(logging.INFO):
         coord.apply_schedule_time(CONF_SLEEP_TIME, time(23, 0))
-    assert engine._stop_early_until is None
+    assert engine.radiator._stop_early_until is None
     assert any("early turn-down had started and is re-evaluated" in r.message for r in caplog.records)
 
 
@@ -348,7 +348,7 @@ def test_an_early_turn_down_stays_when_bedtime_moves_earlier(caplog):
     engine = _real_engine(coord, until=_at(22, 30))
     with caplog.at_level(logging.INFO):
         coord.apply_schedule_time(CONF_SLEEP_TIME, time(21, 45))
-    assert engine._stop_early_until == _at(22, 30)
+    assert engine.radiator._stop_early_until == _at(22, 30)
     assert any("early turn-down had already started and stays" in r.message for r in caplog.records)
 
 
@@ -357,7 +357,7 @@ def test_a_bedtime_moved_past_midnight_counts_as_later():
     coord = _coordinator(now=_at(23, 5), **{CONF_SLEEP_TIME: "23:30:00", CONF_WAKE_TIME: "06:30:00"})
     engine = _real_engine(coord, until=_at(23, 30))
     coord.apply_schedule_time(CONF_SLEEP_TIME, time(0, 30))
-    assert engine._stop_early_until is None  # the turn-down ends at the real bedtime, not at 23:30
+    assert engine.radiator._stop_early_until is None  # the turn-down ends at the real bedtime, not at 23:30
 
 
 def test_the_early_turn_down_is_judged_against_the_bedtime_in_use_not_a_held_one():
@@ -365,14 +365,14 @@ def test_the_early_turn_down_is_judged_against_the_bedtime_in_use_not_a_held_one
     engine = _real_engine(coord, until=_at(22, 30))
     coord._pending_schedule_times = {CONF_SLEEP_TIME: "23:59:00"}  # held earlier: must not matter
     coord.apply_schedule_time(CONF_SLEEP_TIME, time(21, 45))
-    assert engine._stop_early_until == _at(22, 30)
+    assert engine.radiator._stop_early_until == _at(22, 30)
 
 
 def test_no_early_turn_down_means_nothing_to_reconcile():
     coord = _coordinator(now=_at(21, 30))
     engine = _real_engine(coord, until=_at(22, 30))
-    engine._stop_early_until = None
-    assert engine.reconcile_stop_early(_at(21, 30)) is None
+    engine.radiator._stop_early_until = None
+    assert engine.radiator.reconcile_stop_early(_at(21, 30)) is None
 
 
 def test_a_pending_pre_cool_is_re_planned_and_a_started_one_is_kept(caplog):
@@ -499,7 +499,7 @@ def test_two_zones_keep_their_own_times():
 
 def test_a_failing_replan_never_blocks_the_change(caplog):
     coord = _coordinator(now=_at(20))
-    coord.automation_engine.stop_early_active.side_effect = RuntimeError("boom")
+    coord.automation_engine.radiator.stop_early_active.side_effect = RuntimeError("boom")
     assert coord.apply_schedule_time(CONF_SLEEP_TIME, time(23, 0)) is True
     assert coord.config[CONF_SLEEP_TIME] == "23:00:00"
 

@@ -460,7 +460,7 @@ def steering_now(inputs: SteeringNowInputs, unit: str) -> dict[str, Any]:
     """Who steers the thermostat now, for the Rooms payload's ``steering_now`` (Issue #1930), in the display unit.
 
     ``who``: ``away`` while the zone is Away or on Vacation (rooms are ignored, only the setback applies), else
-    ``rooms`` / ``bedroom`` / ``remote`` as the engine says (``AutomationEngine.steering_who_now``), else ``main``.
+    ``rooms`` / ``bedroom`` / ``remote`` as the engine says (``SetpointSteering.steering_who_now``), else ``main``.
     ``room_ids``: the rooms steering (``rooms``), or the room holding the bedroom sensor (``bedroom``;
     ``bedroom_sensor`` when no room holds it). ``setting``: what the thermostat was told; ``target``: what the
     steering reading is held to (the group's band edge for the rooms, the comfort target for a sensor); ``push``: the

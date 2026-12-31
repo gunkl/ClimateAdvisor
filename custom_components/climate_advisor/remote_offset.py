@@ -8,7 +8,7 @@ thermostat, running on its own sensor and its own hysteresis, produces the targe
 and steps the nudge back down as soon as the remote room is warm enough.
 
 This module is pure and stateless (no hass, no clock): the engine
-(``AutomationEngine.remote_offset_check`` / ``_remote_offset_for_write``) owns the state and the
+(``SetpointSteering.remote_offset_check`` / ``_remote_offset_for_write``) owns the state and the
 writes; every number here is an internal-Fahrenheit DELTA unless it says otherwise.
 
 The rule (heat; cool mirrors, with "beyond the target in the gap direction" meaning lower):
@@ -203,8 +203,8 @@ class RemoteLoopEmulator:
     Issue #1593: a forecast made while the live loop already holds an offset starts from it (``offset_f``, signed as
     ``RemoteOffsetState.offset_f``: heat +, cool -; ``seconds_since_raise`` = how long ago the live loop raised, for
     its startup wait), and the startup wait is the live one (``startup_latency_s``: the thermostat's measured
-    latency, ``AutomationEngine._remote_startup_latency_s``). The defaults are a loop that starts at offset 0, as the
-    live loop does when the sleep window opens (``AutomationEngine._enter_remote_context``). ``gated_steps``: the
+    latency, ``SetpointSteering._remote_startup_latency_s``). The defaults are a loop that starts at offset 0, as the
+    live loop does when the sleep window opens (``SetpointSteering._enter_remote_context``). ``gated_steps``: the
     first steps an occupant override holds the thermostat (Issue #1616): the loop's gate is closed there, as live
     (``decide_remote_offset_gate``: an owner -> offset 0), so the held setpoint is passed through unchanged.
     """
@@ -315,7 +315,7 @@ def decide_remote_offset_gate(*, owner_holds: bool, sensor_open: bool, debounce_
 # The engine owns the loop state and stores the last decision reason; the functions below only DESCRIBE it
 # (state classification, display-unit conversion, the occupant-facing sentence). Nothing here re-decides: the
 # Status card, the chart log, the AI context and the diagnostic snapshot all read the same ``RemoteOffsetState``
-# the engine builds (``AutomationEngine.remote_offset_state``).
+# the engine builds (``SetpointSteering.remote_offset_state``).
 
 
 class RemoteLoopState(StrEnum):
@@ -403,7 +403,7 @@ class RemoteOffsetState(NamedTuple):
     note: str | None = None  # WAITING: "context_band"; CLEARING: "exit_grace" | "backing_off" (Issue #1194 c)
 
 
-# Why the loop is gated (keys ``AutomationEngine._remote_offset_gate_and_reason`` returns) -> catalog key (Issue #1341).
+# Why the loop is gated (keys ``SetpointSteering._remote_offset_gate_and_reason`` returns) -> catalog key (Issue #1341).
 GATE_REASON_KEYS: dict[str, str] = {
     "occupant_change": "status.remote_offset.gate_occupant_change",
     "override": "status.remote_offset.gate_override",
@@ -585,7 +585,7 @@ def remote_offset_view(st: RemoteOffsetState, unit: str, lang: str | None = None
 def overcool_msg(oc: dict[str, Any], unit: str, *, no_hvac_action: bool = False) -> i18n.Msg | None:
     """The humid-overcool Status sentence (Issue #1694), or None when it lowers nothing and needs no warning.
 
-    ``oc`` is ``AutomationEngine.overcool_view()``. ``no_hvac_action``: the thermostat has never reported cooling
+    ``oc`` is ``SetpointSteering.overcool_view()``. ``no_hvac_action``: the thermostat has never reported cooling
     (the coordinator's thermostat notice), so the option is on but can never act: a visible warning.
     """
     if not oc.get("enabled") and not oc.get("active"):
@@ -616,7 +616,7 @@ def remote_offset_view_for(
     the same view (``overcool``; its sentence is ``text`` when the remote loop has none, and the thermostat is
     expected at the commanded value). Without an overcool in force or a warning the view is exactly as before.
     """
-    getter = getattr(engine, "remote_offset_state", None)
+    getter = getattr(getattr(engine, "steering", None), "remote_offset_state", None)
     if not callable(getter):
         return None
     try:
@@ -624,7 +624,7 @@ def remote_offset_view_for(
     except Exception:  # noqa: BLE001 - a status read must never break the endpoint
         return None
     view = remote_offset_view(st, unit, lang) if isinstance(st, RemoteOffsetState) else None
-    oc_getter = getattr(engine, "overcool_view", None)
+    oc_getter = getattr(getattr(engine, "steering", None), "overcool_view", None)
     try:
         oc = oc_getter() if callable(oc_getter) else None
     except Exception:  # noqa: BLE001 - a status read must never break the endpoint
@@ -698,14 +698,14 @@ def remote_offset_lines(view: dict[str, Any]) -> list[str]:
 class RemoteLoopComfortView(NamedTuple):
     """What the outer loop is doing right now, for the comfort detectors (Issue #1678). Internal degF; magnitudes >= 0.
 
-    Built by ``AutomationEngine.remote_loop_comfort_view()`` only while a FRESH remote reading supplies the indoor
+    Built by ``SetpointSteering.remote_loop_comfort_view()`` only while a FRESH remote reading supplies the indoor
     value and the loop's gate is ``PROCEED`` -- a gated, frozen or stale loop has no view, so the plain
     thermostat-swing rule judges the room.
     """
 
     mode: str  # "heat" | "cool": the mode of the loop's target
     remote_value_f: float  # the remote reading the loop acts on
-    swing_f: float  # the measured swing at the remote sensor (the loop's own trigger, ``_remote_swing_f``)
+    swing_f: float  # the measured swing at the remote sensor (the loop's own trigger, ``remote_swing_f``)
     sensor_step_f: float  # the remote sensor's reading step (0.0 until three distinct readings were seen)
     offset_f: float  # magnitude the thermostat holds beyond the target (0.0 = none or unknown)
     cap_f: float  # the largest magnitude allowed for this target (+cap or the opposite band edge)

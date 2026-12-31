@@ -425,7 +425,7 @@ def test_planning_follows_the_selected_source_and_a_switch_re_plans(monkeypatch)
     assert plan["heat"] == sl.PlanningChoice("second") and plan["cool"] == sl.PlanningChoice("second")
     calls: list[str] = []
     monkeypatch.setattr(
-        coord.automation_engine,
+        coord.automation_engine.radiator,
         "reconcile_stop_early",
         lambda now, **kw: calls.append(f"stop {kw}") or "kept",
     )
@@ -734,33 +734,39 @@ def test_a_source_change_ends_a_started_early_turn_down_the_new_source_cannot_ca
     _with_models(coord, main=_model(5.0), second=_model(12.0))
     engine = coord.automation_engine
     with scheduler.installed():
-        engine._stop_early_until = scheduler.now() + timedelta(minutes=60)
-        assert engine.stop_early_active(scheduler.now())
+        engine.radiator._stop_early_until = scheduler.now() + timedelta(minutes=60)
+        assert engine.radiator.stop_early_active(scheduler.now())
         coord.sources.apply_heat_source("second")
-    assert engine._stop_early_until is None  # the split stores no heat: the day band holds the room until bedtime
+    assert (
+        engine.radiator._stop_early_until is None
+    )  # the split stores no heat: the day band holds the room until bedtime
     # a bedtime change alone still keeps it (Issue #890 unchanged)
     with scheduler.installed():
-        engine._stop_early_until = scheduler.now() + timedelta(minutes=60)
-        assert engine.reconcile_stop_early(scheduler.now()) == "kept"
+        engine.radiator._stop_early_until = scheduler.now() + timedelta(minutes=60)
+        assert engine.radiator.reconcile_stop_early(scheduler.now()) == "kept"
 
 
 def test_the_early_turn_down_stays_when_the_new_source_still_carries_the_room(monkeypatch):
-    from custom_components.climate_advisor import automation as automation_mod  # noqa: PLC0415
+    from custom_components.climate_advisor import radiator_stop  # noqa: PLC0415
 
     coord, hass, scheduler, _ = _coordinator(selection="main", main_modes=SPLIT_MODES)
     engine = coord.automation_engine
     now = scheduler.now()
-    engine._stop_early_until = now + timedelta(minutes=60)
+    engine.radiator._stop_early_until = now + timedelta(minutes=60)
     engine._current_classification = object()
     monkeypatch.setattr(engine, "_control_stepper", lambda: SimpleNamespace(step_heat=lambda *a: a))
     monkeypatch.setattr(engine, "_get_indoor_temp_f", lambda: 68.0)
-    monkeypatch.setattr(automation_mod, "select_comfort_band", lambda *a, **k: SimpleNamespace(floor=68.0))
+    monkeypatch.setattr(radiator_stop, "select_comfort_band", lambda *a, **k: SimpleNamespace(floor=68.0))
     coast: list[float] = [90.0]
-    monkeypatch.setattr(automation_mod, "emitter_stop_early_minutes", lambda *a, **k: coast[0])
-    assert engine.reconcile_stop_early(now, source_changed=True) == "kept"  # 90 min of after-heat for 60 min left
+    monkeypatch.setattr(radiator_stop, "emitter_stop_early_minutes", lambda *a, **k: coast[0])
+    assert (
+        engine.radiator.reconcile_stop_early(now, source_changed=True) == "kept"
+    )  # 90 min of after-heat for 60 min left
     coast[0] = 30.0
-    assert engine.reconcile_stop_early(now, source_changed=True) == "restarted"  # too short: the day band returns
-    assert engine._stop_early_until is None
+    assert (
+        engine.radiator.reconcile_stop_early(now, source_changed=True) == "restarted"
+    )  # too short: the day band returns
+    assert engine.radiator._stop_early_until is None
 
 
 def _display_setup(monkeypatch, *, emitter: bool):
@@ -1243,7 +1249,7 @@ def test_a_switch_whose_re_plan_fails_still_switches_and_refreshes(monkeypatch, 
     def boom(now, **kw):
         raise RuntimeError("plan read")
 
-    monkeypatch.setattr(coord.automation_engine, "reconcile_stop_early", boom)
+    monkeypatch.setattr(coord.automation_engine.radiator, "reconcile_stop_early", boom)
     refreshed: list[bool] = []
     monkeypatch.setattr(coord, "async_request_refresh", lambda: refreshed.append(True) or asyncio.sleep(0))
     with scheduler.installed(), caplog.at_level("INFO"):
@@ -1274,7 +1280,7 @@ def test_a_combined_rate_scales_the_main_sources_gain_in_the_lead_times(monkeypa
 
 def test_a_switch_with_no_turn_down_running_logs_only_the_new_source(monkeypatch, caplog):
     coord, hass, scheduler = _two(selection="main")
-    monkeypatch.setattr(coord.automation_engine, "reconcile_stop_early", lambda now, **kw: None)
+    monkeypatch.setattr(coord.automation_engine.radiator, "reconcile_stop_early", lambda now, **kw: None)
     monkeypatch.setattr(coord.pre_cool, "replan", lambda: [])
     with scheduler.installed(), caplog.at_level("INFO"):
         coord.sources.apply_heat_source("second")
@@ -1448,11 +1454,13 @@ def test_a_source_change_replans_the_early_turn_down_from_the_new_sources_own_af
             MAIN, "heat", {"hvac_modes": SPLIT_MODES, "current_temperature": 70.5, "temperature": 68.0}
         )
         scheduler.advance_by(1)
-        engine._stop_early_until = until = scheduler.now() + timedelta(minutes=30)
-        assert engine.stop_early_active(scheduler.now())
+        engine.radiator._stop_early_until = until = scheduler.now() + timedelta(minutes=30)
+        assert engine.radiator.stop_early_active(scheduler.now())
         coord.sources.apply_heat_source("second")
         scheduler.advance_by(1)
-    assert (engine._stop_early_until == until) is kept, "the turn-down did not follow the new source's after-heat"
+    assert (engine.radiator._stop_early_until == until) is kept, (
+        "the turn-down did not follow the new source's after-heat"
+    )
 
 
 def test_an_unavailable_second_source_that_still_lists_its_modes_keeps_the_fitted_modes():

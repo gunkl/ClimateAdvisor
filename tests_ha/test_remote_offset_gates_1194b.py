@@ -63,7 +63,7 @@ async def _cold_night(make_house, fan: str):
 async def _at_cap(house, engine) -> None:
     await house.advance(minutes=12)  # two raises, a startup wait apart
     assert house.thermostat.setpoint_f == _PLAIN_F + 4.0, "precondition: the loop raised to the +4 F cap"
-    assert engine._remote_offset_applied_f == pytest.approx(4.0)
+    assert engine.steering._remote_offset_applied_f == pytest.approx(4.0)
     await house.advance(minutes=3)  # clear of CA's own command-recency guards
 
 
@@ -119,7 +119,7 @@ async def test_window_inside_its_debounce_freezes_the_held_offset(make_house, fa
     await house.advance(minutes=3)
     writes = _ca_setpoints(house, mark)
     assert set(writes) <= {cap}, f"the blip changed the setpoint: {writes}"
-    assert house.thermostat.setpoint_f == cap and engine._remote_offset_f == pytest.approx(4.0)
+    assert house.thermostat.setpoint_f == cap and engine.steering._remote_offset_f == pytest.approx(4.0)
 
 
 @pytest.mark.parametrize("fan", _FANS)

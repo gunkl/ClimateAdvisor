@@ -176,7 +176,9 @@ class ComfortScoreLive(ZonePart):
 
     def remote_loop_view(self) -> RemoteLoopComfortView | None:
         """The engine's view of the remote-sensor outer loop for the comfort detectors (Issue #1678), or None."""
-        getter = getattr(getattr(self.host, "engine", None), "remote_loop_comfort_view", None)
+        getter = getattr(
+            getattr(getattr(self.host, "engine", None), "steering", None), "remote_loop_comfort_view", None
+        )
         if not callable(getter):
             return None
         try:

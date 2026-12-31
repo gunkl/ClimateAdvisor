@@ -277,7 +277,7 @@ class TestCoordinator:
 
     def test_status_and_promise_read_the_lowered_edge(self):
         c = _lower_coord()
-        c.automation_engine.stop_early_active = MagicMock(return_value=False)
+        c.automation_engine.radiator.stop_early_active = MagicMock(return_value=False)
         with patch("custom_components.climate_advisor.coordinator._call_later", return_value=MagicMock()):
             _resolve(c, IN_WINDOW)
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=IN_WINDOW):

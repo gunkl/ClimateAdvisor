@@ -132,7 +132,7 @@ def test_nothing_is_planned_for_an_empty_house(mode):
     ("why", "arrange"),
     [
         ("manual", lambda c: setattr(c.automation_engine, "_manual_override_active", True)),
-        ("window", lambda c: setattr(c, "_any_sensor_open", lambda: True)),
+        ("window", lambda c: setattr(c.openings, "any_open", lambda: True)),
         ("fireplace", lambda c: setattr(c.automation_engine, "fireplace_hold_active", lambda: True)),
         ("high_cost", lambda c: setattr(c.tou, "peak_at", lambda _now: SimpleNamespace(adjusts=True))),
     ],
@@ -156,9 +156,9 @@ def test_a_blocked_start_begins_when_the_block_ends():
     zone.early.stop()
     zone.c.config.pop(EARLY_KEY, None)
     zone.early._since = {}
-    zone.c._any_sensor_open = lambda: True
+    zone.c.openings.any_open = lambda: True
     assert zone.one().state == STATE_BLOCKED
-    del zone.c._any_sensor_open
+    del zone.c.openings.any_open
     zone.to(TEN - timedelta(minutes=20))  # its own five-minute check
     assert zone.early.running is not None
 

@@ -262,7 +262,7 @@ class TestHumidityOutdoor:
 # ── an internal error falls back to True (nothing locks), per key ────────────────────────────────────────────────────
 def test_a_failing_check_is_true_and_the_others_stand():
     coord = _coord()
-    coord._resolve_monitored_sensors = MagicMock(side_effect=RuntimeError("boom"))
+    coord.openings.configured_sensors = MagicMock(side_effect=RuntimeError("boom"))
     with patch.object(_coord_mod().prediction_engines, "is_running", side_effect=RuntimeError("boom")):
         caps = _caps(coord)
     assert caps["door_sensors"] is True and caps["v4_running"] is True

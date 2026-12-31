@@ -16,7 +16,6 @@ from __future__ import annotations
 import asyncio
 import importlib
 import sys
-import types
 from unittest.mock import AsyncMock, MagicMock, patch
 
 # ── HA module stubs (must happen before importing climate_advisor) ──
@@ -130,19 +129,19 @@ def _make_coordinator_stub(*, sensor_open: bool = True, classification=None):
     coord._current_classification = classification
     windows_rec = bool(classification and classification.windows_recommended)
     coord.day_record.record = _make_today_record(windows_recommended=windows_rec)
-    coord._resolved_sensors = [_SENSOR_ID]
-    coord._door_open_timers = {}
-    coord._door_open_timer_expiry = {}
+    coord.openings.sensors = [_SENSOR_ID]
+    coord.openings.open_timers = {}
+    coord.openings.timer_expiry = {}
     coord._async_save_state = AsyncMock()
 
-    # _is_sensor_open reads hass.states — configure based on sensor_open param
-    def _is_sensor_open(entity_id: str) -> bool:
+    # openings.is_open reads hass.states — configure based on sensor_open param
+    def _is_open(entity_id: str) -> bool:
         state = coord.hass.states.get(entity_id)
         if not state:
             return False
         return state.state == "on"
 
-    coord._is_sensor_open = _is_sensor_open
+    coord.openings.is_open = _is_open
 
     # Set sensor state
     mock_state = MagicMock()
@@ -150,7 +149,6 @@ def _make_coordinator_stub(*, sensor_open: bool = True, classification=None):
     coord.hass.states.get = MagicMock(return_value=mock_state)
 
     # Bind the real method under test (use same class instance for correct __globals__)
-    coord._async_door_window_changed = types.MethodType(ClimateAdvisorCoordinator._async_door_window_changed, coord)
 
     return coord
 
@@ -258,7 +256,7 @@ def _run_door_window_open(coord, entity_id: str = _SENSOR_ID) -> None:
         patch(_PATCH_CALLBACK, side_effect=lambda fn: fn),
     ):
         mock_call_later.return_value = MagicMock()
-        asyncio.run(coord._async_door_window_changed(event))
+        asyncio.run(coord.openings._async_door_window_changed(event))
         # _debounce_expired callback was registered; call it now
         assert mock_call_later.call_count == 1, "async_call_later should be called once"
         debounce_callback = mock_call_later.call_args[0][2]

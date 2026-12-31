@@ -145,7 +145,6 @@ from .const import (
     CONF_MANUAL_GRACE_PERIOD,
     CONF_NAT_VENT_HYSTERESIS_F,
     CONF_OUTDOOR_AIR_BLOCK_ENTITY,
-    CONF_SENSOR_DEBOUNCE,
     CONF_SENSOR_POLARITY_INVERTED,
     CONF_SLEEP_HEAT,
     CONF_THRESHOLD_COOL,
@@ -161,7 +160,6 @@ from .const import (
     DEFAULT_COMFORT_COOL,
     DEFAULT_COMFORT_HEAT,
     DEFAULT_MANUAL_GRACE_SECONDS,
-    DEFAULT_SENSOR_DEBOUNCE_SECONDS,
     DEFAULT_SETBACK_COOL,
     DEFAULT_SETBACK_HEAT,
     DEFAULT_THRESHOLD_COOL,
@@ -208,7 +206,6 @@ from .const import (
     VERSION,
     WINDOW_OPPORTUNITY_MAX_LOW_F,
     WINDOWS_RECOMMENDED_HYSTERESIS_F,
-    is_availability_recovery,
     is_unavailable_state,
 )
 from .cycle_recording_live import CycleRecordingLive
@@ -261,6 +258,7 @@ from .manual_changes_live import ManualChangesLive
 from .nat_vent_cycling import NatVentBand, nat_vent_band
 from .observations_live import ObservationsLive
 from .occupancy_priority import OccupancyPriorityInputs, decide_occupancy_priority
+from .openings_live import OpeningsLive
 from .outdoor_air_live import OutdoorAirLive
 from .peak_arrival import PeakArrival
 from .pre_cool_live import PreCoolLive
@@ -333,7 +331,7 @@ from .ventilation_signal import (
 )
 from .watch_live import WatchLive
 from .weather_live import WeatherLive
-from .whf_safety_live import WhfSafetyLive, after_sensor_event, after_thermostat_event, check_after_event
+from .whf_safety_live import WhfSafetyLive, after_thermostat_event, check_after_event
 from .whf_signal import WhfSignal, decide_whf_signal
 from .window_advice_live import WindowAdviceLive
 from .zone_part import PartSlot, async_start_parts, load_parts, save_parts, stop_parts, update_parts, zone_parts
@@ -534,6 +532,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         "day_record",
         "status",
         "chart",
+        "openings",
         "pre_cool",
         "manual_changes",
     )
@@ -570,6 +569,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     day_record = PartSlot(DayRecordLive)  # Issues #464 / #912: the day's record, and the runs whose minutes it counts
     status = PartSlot(StatusLive)  # Issues #321 / #527: Status, "For you" and the next step, in words
     chart = PartSlot(ChartLive)  # the Status chart: its history rows and what the dashboard draws
+    openings = PartSlot(OpeningsLive)  # doors and windows: what they read, the delay after opening, what follows
     pre_cool = PartSlot(PreCoolLive)  # Issue #258: the overnight pre-cool: its start, its timer, its status
     manual_changes = PartSlot(ManualChangesLive)  # Issues #1216 / #1603: whose change at the thermostat it was
 
@@ -618,8 +618,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._parts = tuple(zone_parts(self))  # built now, on the event loop
         self._held_schedule_at: dict[str, str] = {}  # when each held change was held (saved with it, Issue #890)
         self._restored_held_schedule_times: Any = None  # the stored waiting changes, applied by async_setup
-        self._unsub_dw_listeners: list[Any] = []
-        self._resolved_sensors: list[str] = []
         # Restart-cause diagnostics (Issue #403): set True when a homeassistant.restart/stop
         # service call is observed before shutdown, so async_shutdown() can distinguish a
         # user-initiated restart from a crash.
@@ -761,13 +759,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # is intentionally treated as not fresh, so the first briefing after a restart still
         # does a real fetch.
         self._classification_fetched_at: datetime | None = None
-        self._door_open_timers: dict[str, Any] = {}
-        self._door_open_timer_expiry: dict[str, str] = {}
-        # Issue #645: last_changed timestamps known to be a reconnect/availability blip
-        # (old_state was unavailable/unknown, not a genuine off->on transition) rather than
-        # a real door-open event — see _async_door_window_changed()/_sensor_debounce_pending().
-        self._sensor_reconnect_blip_last_changed: dict[str, Any] = {}
-
         # Issue #1128 (Step 3): the household promises see every command the engine sends.
         self.automation_engine._command_observer = self.watch.observe_command
 
@@ -849,20 +840,20 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """
         return AutomationEngineCallbacks(
             revisit=self.async_request_refresh,
-            sensor_check=self._any_sensor_open,
+            sensor_check=self.openings.any_open,
             # Issue #1181: the pause-ENDING read -- open, or dark with its last real reading open.
-            sensor_hold_check=self._any_sensor_holding_open,
+            sensor_hold_check=self.openings.any_holding_open,
             # Issue #504: lets check_natural_vent_conditions()'s idle_open branch tell
             # whether any currently-open monitored sensor is still within its
-            # CONF_SENSOR_DEBOUNCE settle window. Issue #623: _door_open_timers alone
+            # CONF_SENSOR_DEBOUNCE settle window. Issue #623: its open_timers alone
             # raced against the event listener that populates it — see
-            # _sensor_debounce_pending()'s docstring for why last_changed is also
+            # its delay_pending()'s docstring for why last_changed is also
             # checked.
-            sensor_debounce_pending=self._sensor_debounce_pending,
+            sensor_debounce_pending=self.openings.delay_pending,
             # Issue #1227: per-sensor "open and past its own delay" for every HVAC-changing decision.
-            sensor_settled_open=self._any_sensor_settled_open,
+            sensor_settled_open=self.openings.any_settled_open,
             # Issue #1289: per-sensor "reads open (not dark) and past its own delay" -- the nat-vent START read.
-            sensor_open_settled=self._any_sensor_open_and_settled,
+            sensor_open_settled=self.openings.any_open_and_settled,
             emit_event=self._emit_event,
             # the engine ignores the callback's return value, so the task this lambda returns is dropped as before
             request_refresh=cast(Callable[[], None], lambda: self.hass.async_create_task(self.async_request_refresh())),
@@ -1330,8 +1321,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self.whf_safety.start_ticking()  # Issue #1144: before the waits below, see there
 
         # Listeners: door/window sensors (resolve groups into individual sensors)
-        self._resolved_sensors = self._resolve_monitored_sensors()
-        self._subscribe_door_window_listeners()
+        self.openings.start_listening()
 
         # Listeners: occupancy toggles
         self._subscribe_occupancy_listeners()
@@ -1639,7 +1629,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self.timeline.tick()
         self._push_windows_recommendation()  # Issue #1749: a live reading moved since the cycle (writes only on change)
         # Issue #1211 (O4): the planned window period can end with the clock; nothing else fires then.
-        self._schedule_planned_window_exit_check()
+        self.openings.check_planned_window_end()
         # Issue #1128: the household promises' heartbeat (a 45 minute rule cannot ride a 30 minute poll).
         self.watch.tick()
         # Issue #1033: health monitoring must never abort thermal sampling.
@@ -1904,7 +1894,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         with _restored_part("sensor readings"):
             _persisted_readings = state.get("sensor_last_real_reading")
             if isinstance(_persisted_readings, dict):
-                self._sensor_last_readings().update(
+                self.openings.last_readings.update(
                     {str(k): v for k, v in _persisted_readings.items() if v in ("open", "closed")}
                 )
         self.last_update_error = state.get("last_update_error")
@@ -2252,7 +2242,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "consecutive_failure_count": getattr(self, "consecutive_failure_count", 0),
             # Issue #1181: last REAL reading per door/window sensor, so a pause held by a sensor that went
             # dark survives a restart. Kept across the date boundary (restored before the same-day check).
-            "sensor_last_real_reading": dict(self._sensor_last_readings()),
+            "sensor_last_real_reading": dict(self.openings.last_readings),
         }
 
     def _room_comfort_to_state(self) -> dict[str, Any]:
@@ -2391,32 +2381,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:
             _LOGGER.exception("Failed to load investigation reports from %s", filepath)
             self._investigation_report_history = []
-
-    def _resolve_monitored_sensors(self) -> list[str]:
-        """Resolve all monitored sensor entity IDs.
-
-        Returns the configured door_window_sensors list directly. Binary sensor
-        groups in HA are themselves binary_sensor entities, so they can be
-        monitored without expansion — their state reflects member states.
-        """
-        return list(self.config.get("door_window_sensors", []))
-
-    def _subscribe_door_window_listeners(self) -> None:
-        """Subscribe to state changes for all resolved door/window sensors."""
-        for sensor_id in self._resolved_sensors:
-            self._unsub_dw_listeners.append(
-                async_track_state_change_event(
-                    self.hass,
-                    sensor_id,
-                    self._zone_scoped(self._async_door_window_changed),
-                )
-            )
-
-    def _unsubscribe_door_window_listeners(self) -> None:
-        """Unsubscribe all door/window sensor listeners."""
-        for unsub in self._unsub_dw_listeners:
-            unsub()
-        self._unsub_dw_listeners.clear()
 
     # ── Occupancy toggle methods ─────────────────────────────────────
 
@@ -2821,182 +2785,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     # ── End occupancy methods ──────────────────────────────────────
 
-    def _cancel_all_debounce_timers(self) -> None:
-        """Cancel all pending door/window debounce timers.
-
-        Called when a manual HVAC override is detected so that orphaned
-        debounce timers for still-open sensors cannot interfere with the
-        manual grace period.
-        """
-        if self._door_open_timers:
-            _LOGGER.info(
-                "Cancelling %d pending debounce timer(s) due to manual override",
-                len(self._door_open_timers),
-            )
-            for cancel in self._door_open_timers.values():
-                cancel()
-            self._door_open_timers.clear()
-            self._door_open_timer_expiry.clear()
-
-    def _state_is_open(self, state: Any) -> bool:
-        """Return True when an HA contact-sensor State (or None) reads 'open', respecting polarity.
-
-        Shared by ``_is_sensor_open`` (the live read) and ``_async_door_window_changed``
-        (the event's ``old_state``) so both agree on what "open" means (Issue #1048
-        change 19) — an unavailable/unknown/missing state is never open.
-        """
-        if not state:
-            return False
-        if self.config.get(CONF_SENSOR_POLARITY_INVERTED, False):
-            return bool(state.state == "off")
-        return bool(state.state == "on")
-
-    def _sensor_real_reading(self, state: Any) -> str | None:
-        """The one definition of a door/window sensor's REAL reading: ``"open"``, ``"closed"``, or ``None``.
-
-        Issue #1181. ``None`` means the sensor is dark (unavailable, unknown or missing): it says nothing
-        about the door or window. ``_state_is_open`` stays the one definition of what "open" means (polarity);
-        this adds only the dark case on top of it.
-        """
-        if not state or state.state not in ("on", "off"):
-            return None
-        return "open" if self._state_is_open(state) else "closed"
-
-    def _sensor_last_readings(self) -> dict[str, str]:
-        """Last REAL reading (``"open"``/``"closed"``) per door/window sensor; persisted (Issue #1181).
-
-        Created lazily so the partially-built coordinators several tests use keep working.
-        """
-        readings: dict[str, str] = self.__dict__.setdefault("_sensor_last_real_reading", {})
-        return readings
-
-    def _record_sensor_reading(self, entity_id: str, state: Any) -> bool:
-        """Remember a sensor's last real reading. Dark states are ignored. True when the record changed."""
-        reading = self._sensor_real_reading(state)
-        last = self._sensor_last_readings()
-        if reading is None or last.get(entity_id) == reading:
-            return False
-        _LOGGER.debug(
-            "Contact sensor last real reading recorded: %s — %s (was %s)", entity_id, reading, last.get(entity_id)
-        )
-        last[entity_id] = reading
-        return True
-
-    def _sync_sensor_last_readings(self) -> bool:
-        """Record every configured sensor's live real reading and drop records of removed sensors.
-
-        A dark sensor keeps its old record. True when anything changed (the caller persists).
-        """
-        last = self._sensor_last_readings()
-        changed = False
-        for sensor_id in list(last):
-            if sensor_id not in self._resolved_sensors:
-                del last[sensor_id]
-                changed = True
-        for sensor_id in self._resolved_sensors:
-            changed = self._record_sensor_reading(sensor_id, self.hass.states.get(sensor_id)) or changed
-        return changed
-
-    def _sensor_holds_open(self, entity_id: str) -> bool:
-        """True when this sensor must keep a door/window pause alive (Issue #1181, owner decision D1).
-
-        The ONE authoritative question for every pause-ending / HVAC-restoring decision: a sensor holds the
-        pause when it reads open, or when it is dark and its last real reading was open. A dark sensor whose
-        last real reading was closed, or that never reported, does not hold anything -- and no dark sensor
-        ever STARTS a pause (starting asks ``_is_sensor_open``, which keeps counting a dark sensor closed).
-        """
-        if self._is_sensor_open(entity_id):
-            return True
-        if self._sensor_real_reading(self.hass.states.get(entity_id)) is not None:
-            return False  # readable and not open: closed
-        return self._sensor_last_readings().get(entity_id) == "open"
-
-    def _any_sensor_holding_open(self) -> bool:
-        """True when any monitored sensor holds a door/window pause (see ``_sensor_holds_open``)."""
-        return any(self._sensor_holds_open(s) for s in self._resolved_sensors)
-
-    def _is_sensor_open(self, entity_id: str) -> bool:
-        """Check if a door/window sensor is in the 'open' state, respecting polarity."""
-        return self._state_is_open(self.hass.states.get(entity_id))
-
-    def _any_sensor_open(self) -> bool:
-        """Return True if any monitored contact sensor is currently open."""
-        return any(self._is_sensor_open(s) for s in self._resolved_sensors)
-
-    def _sensor_in_debounce(self, entity_id: str) -> bool:
-        """True while THIS sensor is open and still inside its own open delay (Issue #1227).
-
-        Same signals as ``_sensor_debounce_pending`` (the timer registry, plus last_changed for the
-        #623 registration race and the #645 reconnect-blip exclusion), asked for one sensor.
-        """
-        if entity_id in self._door_open_timers:
-            return True
-        if not self._is_sensor_open(entity_id):
-            return False
-        state = self.hass.states.get(entity_id)
-        last_changed = getattr(state, "last_changed", None) if state else None
-        if last_changed is None or self._sensor_reconnect_blip_last_changed.get(entity_id) == last_changed:
-            return False
-        debounce_sec = self.config.get(CONF_SENSOR_DEBOUNCE, DEFAULT_SENSOR_DEBOUNCE_SECONDS)
-        return bool((dt_util.now() - last_changed).total_seconds() < debounce_sec)
-
-    def _any_sensor_settled_open(self) -> bool:
-        """True when any monitored sensor holds open AND is past its OWN delay (Issue #1227).
-
-        Per sensor, never house-wide: a window open for hours stays open while a second door is still
-        inside its delay, and a door opened moments ago is not open yet even if another window is settled.
-        """
-        return any(self._sensor_holds_open(s) and not self._sensor_in_debounce(s) for s in self._resolved_sensors)
-
-    def _any_sensor_open_and_settled(self) -> bool:
-        """True when any monitored sensor READS open (not dark) AND is past its OWN delay (Issue #1289).
-
-        The START-side read for nat-vent reactivation: one sensor open past its delay is enough to say
-        "the house is open", whatever any other sensor is doing (a second door inside its delay does
-        not hide it). Unlike ``_any_sensor_settled_open`` (holding-based, for keeping a pause), a dark
-        sensor never counts here -- a dark sensor never STARTS anything (Issue #1181).
-        """
-        return any(self._is_sensor_open(s) and not self._sensor_in_debounce(s) for s in self._resolved_sensors)
-
-    def _sensor_debounce_pending(self) -> bool:
-        """True if any monitored sensor is open and still within its debounce window.
-
-        Checks both the internal timer registry (_door_open_timers, populated once
-        _async_door_window_changed() has processed the state-changed event) and each
-        open sensor's own HA-authoritative last_changed timestamp — so a sensor that
-        has JUST opened, but whose debounce-timer registration hasn't run yet (a race
-        between this coordinator's periodic refresh cycle and the event bus dispatching
-        the state-changed callback — Issue #623), is still correctly treated as
-        pending rather than settled. This is the single shared signal consumed by both
-        automation.py's _sync_paused_by_door_with_live_sensors() (Issue #620) and
-        _idle_open (Issue #504) — fixing it here fixes both callers.
-
-        Issue #645: a sensor re-reporting "on" after an unavailable/unknown blip (e.g. a
-        group/helper entity re-registering during an HA restart) stamps a fresh
-        last_changed exactly like a genuine open would, even though the window has
-        physically been open for hours — _async_door_window_changed() records that
-        specific last_changed value in _sensor_reconnect_blip_last_changed so it's excluded
-        here rather than read as "just opened." A later GENUINE off->on transition moves
-        last_changed again, which no longer matches the recorded blip value, so this
-        exclusion never masks a real open.
-        """
-        if self._door_open_timers:
-            return True
-        debounce_sec = self.config.get(CONF_SENSOR_DEBOUNCE, DEFAULT_SENSOR_DEBOUNCE_SECONDS)
-        now = dt_util.now()
-        for sensor_id in self._resolved_sensors:
-            if not self._is_sensor_open(sensor_id):
-                continue
-            state = self.hass.states.get(sensor_id)
-            last_changed = getattr(state, "last_changed", None) if state else None
-            if last_changed is None:
-                continue
-            if self._sensor_reconnect_blip_last_changed.get(sensor_id) == last_changed:
-                continue
-            if (now - last_changed).total_seconds() < debounce_sec:
-                return True
-        return False
-
     def _classify_kwargs(self, *, seed_hysteresis: bool = True) -> dict[str, Any]:
         """Keyword arguments every ``classify_day()`` call shares (day-type thresholds, comfort band, hysteresis).
 
@@ -3019,24 +2807,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 seed_hysteresis and prev is not None and same_day and prev.forecast_windows_recommended
             ),
         }
-
-    def _schedule_planned_window_exit_check(self) -> None:
-        """Pause for a window left open when the planned window period ends (Issue #1211, owner decision O4).
-
-        The period ends silently (clock past ``window_close_time``/the ODE cutoff, or the flag cleared by the
-        live gate or a reclassification); the engine detects that edge and runs its pause-only reconcile.
-        Scheduled as a task because the callers are synchronous (the 5-minute tick, ``_apply_outdoor_temp``).
-        """
-        engine = getattr(self, "automation_engine", None)
-        if engine is None or engine.consume_planned_window_exit_edge() is not True:
-            return
-        self._spawn(self._async_planned_window_exit_sync())
-
-    async def _async_planned_window_exit_sync(self) -> None:
-        try:
-            await decide(self, self.automation_engine.async_sync_after_planned_window_exit)
-        except Exception:
-            _LOGGER.warning("Planned-window exit reconcile failed; the next cycle retries", exc_info=True)
 
     # ------------------------------------------------------------------
     # Issue #1867: the zone's "Outdoor air not suitable" entity
@@ -3321,7 +3091,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         the caller uses this to skip the redundant same-cycle regular-cycle
         ``apply_classification()`` call that otherwise always follows immediately after.
         """
-        open_sensors = [s for s in self._resolved_sensors if self._is_sensor_open(s)]
+        open_sensors = [s for s in self.openings.sensors if self.openings.is_open(s)]
         indoor = self.readings.indoor_temp()
         outdoor = self._last_outdoor_temp
         c = self._current_classification
@@ -3420,7 +3190,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             indoor=indoor,
             outdoor=outdoor,
             thermostat_fan_running=_thermostat_fan_running,
-            any_sensor_open=self._any_sensor_open(),
+            any_sensor_open=self.openings.any_open(),
             trigger="ha_restart",
             remote_timer_provenance=_remote_timer_provenance,
         )
@@ -3532,7 +3302,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         what the ones before it settled.
         """
         _LOGGER.debug("[coalesce-diag] _async_update_data: enter")
-        self._follow_monitored_sensors()
+        self.openings.follow_sensors()
 
         _LOGGER.debug("[coalesce-diag] _async_update_data: before _get_forecast()")
         forecast = await self.weather.async_snapshot()
@@ -3642,16 +3412,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         result.update(self.fan_remote.status_fields())
 
         return result
-
-    def _follow_monitored_sensors(self) -> None:
-        """Listen to the door/window sensors the zone has now."""
-        # Re-resolve group membership in case it changed
-        new_resolved = self._resolve_monitored_sensors()
-        if set(new_resolved) != set(self._resolved_sensors):
-            _LOGGER.info("Door/window sensor membership changed; updating listeners")
-            self._unsubscribe_door_window_listeners()
-            self._resolved_sensors = new_resolved
-            self._subscribe_door_window_listeners()
 
     async def _async_run_forecast_cycle(self, forecast: ForecastSnapshot) -> None:
         """Plan the day from the forecast and carry the plan out: classify, finish the startup, predict, then act."""
@@ -3972,7 +3732,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # per outage-start (plus a daily reminder) — see sensor_health.check_entities().
         # Issue #1181: refresh each door/window sensor's last real reading first (a dark sensor keeps its
         # record), so the sweep's rule-aware text and the pause-holding read use the same record.
-        if self._sync_sensor_last_readings():
+        if self.openings.sync_readings():
             await self._async_save_state()
         entity_health_issues = self.sensor_health.check_entities()
         return invariant_violations, hvac_control_issues, entity_health_issues
@@ -4068,7 +3828,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 c,
                 indoor_temp=indoor_temp,
                 outdoor_temp=outdoor_temp,
-                windows_physically_open=self._any_sensor_open(),
+                windows_physically_open=self.openings.any_open(),
                 ae=self.automation_engine,
             ),
             ATTR_AUTOMATION_STATUS: self.status.automation_status(),
@@ -4550,7 +4310,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             unit=self.config.get("temp_unit", "fahrenheit"),
             indoor=indoor,
             outdoor=outdoor,
-            windows_open=bool(self._any_sensor_open()),
+            windows_open=bool(self.openings.any_open()),
             direction_ok=bool(self._outdoor_direction_ok(outdoor, indoor, armed.floor, armed.ceiling, humid=humid)),
             heat_side_veto=outdoor is not None and indoor is not None and outdoor < indoor,
             armed_heat=armed.floor,
@@ -5679,191 +5439,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         await self._async_save_state()
 
-    @check_after_event(after_sensor_event)
-    async def _async_door_window_changed(self, event: Event) -> None:
-        """Handle a door/window sensor state change with debounce."""
-        entity_id = event.data.get("entity_id", "")
-        new_state = event.data.get("new_state")
-        if not new_state:
-            return
-
-        # Issue #1215: a promise reading at the transition, so a sealed-house run (P9) ends where the window opened.
-        self.watch.record_reading()
-        self.cycles.flags()  # Issue #1512: windows are an exclusion flag on the open cycles
-
-        # Issue #489: refresh immediately on every raw transition (open or closed) so
-        # contact_status/contact_sensors reflect live sensor state right away. It does not
-        # affect the debounce below, which still exclusively gates the HVAC pause/resume and
-        # nat-vent decision. It is NOT display-only: the refresh runs the regular cycle
-        # (apply_classification -> band apply), which writes the comfort setpoint through the
-        # single setpoint path -- with the remote-sensor offset HELD while the sensor is inside
-        # its debounce (Issue #1194 b, FREEZE).
-        self.hass.async_create_task(self.async_request_refresh())
-
-        # Issue #1181: remember the last REAL reading (old state first, so a missed earlier event still
-        # leaves the right record). A sensor that goes dark keeps this record; it is what lets a pause the
-        # sensor caused outlive the outage. Persisted so a restart during the outage keeps it.
-        _record_changed = self._record_sensor_reading(entity_id, event.data.get("old_state"))
-        _record_changed = self._record_sensor_reading(entity_id, new_state) or _record_changed
-        if _record_changed:
-            await self._async_save_state()
-
-        if self._is_sensor_open(entity_id):
-            # Issue #645: a group/helper sensor re-reporting "on" after being unavailable
-            # (e.g. re-registering during an HA restart/integration reload) is not a genuine
-            # door-open event — the physical state never changed, HA's state machine just
-            # stamped a fresh last_changed on the unavailable->on transition. Starting a
-            # normal debounce timer here would treat a window that's been open for hours the
-            # same as a window that just opened, silently re-arming the ~10-minute debounce
-            # protection on every restart. Record the blip's last_changed so
-            # _sensor_debounce_pending() can exclude it, and skip debounce entirely — a
-            # genuinely brand-new sensor (never seen this session) has no _door_open_timers
-            # entry either way, so live guards (_apply_comfort_band(), etc.) still see it as
-            # open via _any_monitored_sensor_open(); nothing here weakens that.
-            # old_state is deliberately NOT treated as a blip when None — HA's state-changed
-            # listener only fires with old_state=None when the entity had no prior state at
-            # all (not the case for an already-registered sensor waking from unavailable),
-            # and treating it as a blip would risk silently skipping debounce on a genuine
-            # first-ever open in some other, more exotic startup ordering.
-            old_state = event.data.get("old_state")
-            if is_availability_recovery(old_state):
-                if new_state.last_changed is not None:
-                    self._sensor_reconnect_blip_last_changed[entity_id] = new_state.last_changed
-                _LOGGER.info(
-                    "Contact sensor reconnected while open: %s (was %s) — not a genuine open event, skipping debounce",
-                    entity_id,
-                    old_state.state if old_state else "none",
-                )
-                return
-
-            # Sensor transitioned to open — start debounce timer if not already running
-            if entity_id in self._door_open_timers:
-                return  # Timer already pending for this sensor
-
-            debounce_sec = self.config.get(CONF_SENSOR_DEBOUNCE, DEFAULT_SENSOR_DEBOUNCE_SECONDS)
-            _expiry_time = instant_after(debounce_sec)
-            _expiry_iso = _expiry_time.isoformat()
-            self._door_open_timer_expiry[entity_id] = _expiry_iso
-            _LOGGER.info(
-                "Contact sensor opened: %s — debounce started (%ds), nat vent eval at %s",
-                entity_id,
-                debounce_sec,
-                dt_util.as_local(_expiry_time).strftime("%H:%M:%S"),
-            )
-
-            @callback
-            def _debounce_expired(_now: Any, eid: str = entity_id) -> None:
-                """Debounce period elapsed — schedule async check."""
-
-                async def _do_debounce() -> None:
-                    self._door_open_timers.pop(eid, None)
-                    self._door_open_timer_expiry.pop(eid, None)
-                    if self._is_sensor_open(eid):
-                        c = self._current_classification
-                        _LOGGER.info(
-                            "Debounce expired for %s — evaluating nat vent conditions "
-                            "(classification=%s, hvac_mode=%s, windows_recommended=%s)",
-                            eid,
-                            c.day_type if c else "none",
-                            c.hvac_mode if c else "none",
-                            c.windows_recommended if c else False,
-                        )
-                        await decide(self, self.automation_engine.handle_door_window_open, eid)
-                        # Trigger coordinator refresh so sensor entities reflect post-evaluation state
-                        self.hass.async_create_task(self.async_request_refresh())
-                        if self.day_record.record:
-                            self.day_record.record.door_window_pause_events += 1
-                            sensor_key = eid.split(".")[-1]
-                            self.day_record.record.door_pause_by_sensor[sensor_key] = (
-                                self.day_record.record.door_pause_by_sensor.get(sensor_key, 0) + 1
-                            )
-
-                            # Track window compliance — credit any open during a windows-recommended day
-                            c = self._current_classification
-                            if c and c.windows_recommended and not self.day_record.record.windows_opened:
-                                self.day_record.record.windows_recommended = True  # credit and denominator agree (O5)
-                                self.day_record.record.windows_opened = True
-                                self.day_record.record.window_open_actual_time = dt_util.now().isoformat()
-
-                            # Always track physical window opens (independent of recommendations)
-                            if not self.day_record.record.windows_physically_opened:
-                                self.day_record.record.windows_physically_opened = True
-                                self.day_record.record.window_physical_open_time = dt_util.now().isoformat()
-
-                            await self._async_save_state()
-
-                self.hass.async_create_task(_do_debounce())
-
-            cancel = _call_later(self, debounce_sec, self._zone_scoped_sync(_debounce_expired))
-            self._door_open_timers[entity_id] = cancel
-        else:
-            # Sensor transitioned to closed — cancel any pending debounce timer
-            cancel = self._door_open_timers.pop(entity_id, None)
-            self._door_open_timer_expiry.pop(entity_id, None)
-            self._sensor_reconnect_blip_last_changed.pop(entity_id, None)
-            if cancel:
-                cancel()
-                _LOGGER.info("Contact sensor closed: %s — debounce cancelled", entity_id)
-
-            # Issue #1048 change 19: a closed->closed (or unavailable->closed) re-report
-            # carries no information. After an HA restart every contact sensor re-registers
-            # and fires one of these, which flooded the Activity Log with ~48 identical
-            # "all sensors closed" rows. Skip only when nothing could need clearing: the
-            # prior state exists and was not open, the engine is not paused by a door (a
-            # persisted pause must still clear after a restart), nat-vent is inactive and no
-            # fan session is live (handle_all_doors_windows_closed() also ends those).
-            # old_state=None (no prior state at all) always proceeds.
-            _old_state = event.data.get("old_state")
-            _engine = self.automation_engine
-            if (
-                _old_state is not None
-                and not self._state_is_open(_old_state)
-                and not _engine._paused_by_door
-                and not _engine._natural_vent_active
-                and not _engine._fan_active
-                and not _engine._fan_override_active
-            ):
-                _LOGGER.debug(
-                    "Contact sensor closed re-report skipped: %s (was %s) — nothing paused or ventilating",
-                    entity_id,
-                    getattr(_old_state, "state", "none"),
-                )
-                return
-
-            # Check if ALL monitored sensors are now closed. Issue #1181: a sensor that is dark after last
-            # reading OPEN is not closed -- it holds the pause until it reports again (owner decision D1).
-            all_closed = not self._any_sensor_holding_open()
-            if not all_closed and self._sensor_real_reading(new_state) is None:
-                _LOGGER.info(
-                    "Contact sensor unreadable: %s (state=%r) — last real reading %s; any door/window pause it caused"
-                    " holds until it reports again or the thermostat is changed",
-                    entity_id,
-                    getattr(new_state, "state", "none"),
-                    self._sensor_last_readings().get(entity_id, "none"),
-                )
-            if all_closed:
-                # Track window close time if we were tracking compliance
-                if (
-                    self.day_record.record
-                    and self.day_record.record.windows_opened
-                    and self.day_record.record.window_close_actual_time is None
-                ):
-                    self.day_record.record.window_close_actual_time = dt_util.now().isoformat()
-                # Track physical close time (independent of recommendations)
-                if (
-                    self.day_record.record
-                    and self.day_record.record.windows_physically_opened
-                    and self.day_record.record.window_physical_close_time is None
-                ):
-                    self.day_record.record.window_physical_close_time = dt_util.now().isoformat()
-                await decide(self, self.automation_engine.handle_all_doors_windows_closed)
-                # Issue #489: post-decision refresh, mirroring the open path's
-                # post-handle_door_window_open refresh above — covers the real-pause-
-                # resume case (HVAC mode/temp restored, grace started), not just the
-                # display-only case already handled by the top-of-function refresh.
-                self.hass.async_create_task(self.async_request_refresh())
-                await self._async_save_state()
-
     def _suppress_during_startup_coalescing(self, description: str) -> bool:
         """Return True (and log why) if the caller should bail due to active startup
         coalescing.
@@ -6346,7 +5921,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         never actually chose. Extracted to its own method so this exact predicate can be
         unit tested directly, matching ``fan.should_run_backstop``'s pattern.
         """
-        return self._any_sensor_open() and not self._suppress_during_startup_coalescing(
+        return self.openings.any_open() and not self._suppress_during_startup_coalescing(
             "check_natural_vent_conditions (regular cycle)"
         )
 
@@ -6712,11 +6287,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Door/window sensor states
         sensor_states = {}
-        for sensor_id in self._resolved_sensors:
+        for sensor_id in self.openings.sensors:
             _st = self.hass.states.get(sensor_id)
             _fname = _st.attributes.get("friendly_name") if _st is not None else None
             sensor_states[sensor_id] = {
-                "open": self._is_sensor_open(sensor_id),
+                "open": self.openings.is_open(sensor_id),
                 # the name the user gave it in HA; the entity id worded only when HA has none
                 "friendly_name": _fname or sensor_id.split(".")[-1].replace("_", " ").title(),
             }
@@ -6740,7 +6315,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "last_resume_source": ae._last_resume_source,
             "grace_end_time": getattr(ae, "_grace_end_time", None),
             "door_window_sensors": sensor_states,
-            "pending_debounce_timers": list(self._door_open_timers.keys()),
+            "pending_debounce_timers": list(self.openings.open_timers.keys()),
             "classification": {
                 "day_type": c.day_type if c else None,
                 "trend_direction": c.trend_direction if c else None,
@@ -7041,12 +6616,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._cancel_occupancy_away_timer()
             self._cancel_occupancy_toggle_confirm()  # Issue #1739: no late mode change after unload/reload
 
-            # Cancel any pending debounce timers
-            for cancel in self._door_open_timers.values():
-                cancel()
-            self._door_open_timers.clear()
-            self._door_open_timer_expiry.clear()
-
             # Issue #1102: release the timers/listeners that used to outlive an unload
             # (F3 occupancy listeners, F4 fan-remote burst, F5 pre-cool trigger; F1/F2/F8
             # handles are in _unsub_listeners below).
@@ -7056,7 +6625,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             for unsub in self._unsub_listeners:
                 unsub()
             self._unsub_listeners.clear()
-            self._unsubscribe_door_window_listeners()
             if engine is not None:
                 engine.cleanup()
 

@@ -178,7 +178,7 @@ def _gate(indoor: float, outdoor: float, mode: str | None = "heat") -> bool:
     coord._current_classification = _cls()
     coord._last_outdoor_temp = outdoor
     coord.readings.indoor_temp = lambda: indoor
-    coord._schedule_planned_window_exit_check = MagicMock()
+    coord.openings.check_planned_window_end = MagicMock()
     coord.window_advice.apply_outdoor_gate()
     return coord._current_classification.windows_recommended
 

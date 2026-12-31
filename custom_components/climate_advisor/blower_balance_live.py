@@ -236,7 +236,7 @@ class BlowerBalanceLive:
 
     def _windows_open(self) -> bool:
         try:
-            return bool(self._co._any_sensor_open())
+            return bool(self._co.openings.any_open())
         except Exception:  # noqa: BLE001 - no sensors resolved yet: closed
             return False
 

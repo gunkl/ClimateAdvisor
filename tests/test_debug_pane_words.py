@@ -207,14 +207,16 @@ class TestDebugState:
         assert c["trend_thresholds"] == {"moderate": 5, "significant": 10}
 
     def test_door_sensor_uses_the_ha_friendly_name(self):
-        coord, get = self._state(_resolved_sensors=["binary_sensor.group_contact"])
-        coord._is_sensor_open = lambda sid: True
+        coord, get = self._state()
+        coord.openings.sensors = ["binary_sensor.group_contact"]
+        coord.openings.is_open = lambda sid: True
         coord.hass.states.get = lambda sid: SimpleNamespace(attributes={"friendly_name": "Patio doors"})
         assert get()["door_window_sensors"]["binary_sensor.group_contact"]["friendly_name"] == "Patio doors"
 
     def test_door_sensor_without_a_state_words_the_entity_id(self):
-        coord, get = self._state(_resolved_sensors=["binary_sensor.group_contact"])
-        coord._is_sensor_open = lambda sid: False
+        coord, get = self._state()
+        coord.openings.sensors = ["binary_sensor.group_contact"]
+        coord.openings.is_open = lambda sid: False
         coord.hass.states.get = lambda sid: None
         assert get()["door_window_sensors"]["binary_sensor.group_contact"]["friendly_name"] == "Group Contact"
 

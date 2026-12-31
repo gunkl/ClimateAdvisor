@@ -119,7 +119,11 @@ class _Co:
         self.events: list[tuple[str, dict[str, Any]]] = []
         self.spawned: list[Any] = []
 
-    def _any_sensor_open(self) -> bool:
+    @property
+    def openings(self) -> SimpleNamespace:
+        return SimpleNamespace(any_open=self._any_open)
+
+    def _any_open(self) -> bool:
         if self.windows == "boom":
             raise RuntimeError("no sensors")
         return bool(self.windows)

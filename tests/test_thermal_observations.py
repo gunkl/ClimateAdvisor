@@ -179,7 +179,7 @@ def _make_obs_coord(
     # already is, rather than falling through to the real resolver against this
     # stub's minimal climate_state (which has no current_temperature attribute).
     coord.readings.indoor_reading = MagicMock(return_value=IndoorTempReading(indoor_temp, "climate.test", indoor_temp))
-    coord._any_sensor_open = MagicMock(return_value=any_sensor_open)
+    coord.openings.any_open = MagicMock(return_value=any_sensor_open)
     coord.fan.physically_running = MagicMock(return_value=fan_active if fan_running is None else fan_running)
     coord._async_save_state = AsyncMock()
 
@@ -2321,7 +2321,7 @@ class TestHvacObservationLogging:
         coord.readings.indoor_temp = MagicMock(return_value=72.0)
         # Issue #895: see the analogous comment in _make_obs_coord() above.
         coord.readings.indoor_reading = MagicMock(return_value=IndoorTempReading(72.0, "climate.test", 72.0))
-        coord._any_sensor_open = MagicMock(return_value=False)
+        coord.openings.any_open = MagicMock(return_value=False)
         coord._async_save_state = AsyncMock()
         coord.day_record.flush_hvac_runtime = MagicMock()
         coord.manual_changes.is_recent_hvac_command = MagicMock(return_value=False)

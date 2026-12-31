@@ -131,7 +131,7 @@ class WatchHost(ZoneHost):
 
     def contacts_open(self) -> bool | None:
         """Whether a monitored door or window counts as open; None without sensors."""
-        if not getattr(self._c, "_resolved_sensors", None):
+        if not self._c.openings.sensors:
             return None
         # Issue #1177: the enforcer's own reading (``whf_safety.sensor_readings``) and verdict
         # (``house_is_sealed``), so the whf_sealed promise can never disagree with it -- including for a

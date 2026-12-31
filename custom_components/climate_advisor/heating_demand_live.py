@@ -62,7 +62,7 @@ def _answer(coordinator: Any, now: datetime, last: int | None) -> hd.HeatingDema
     why = hd.not_learned_reason(house, check)
     if why is not None:
         return hd.HeatingDemand(None, why, error)
-    if coordinator._any_sensor_settled_open():
+    if coordinator.openings.any_settled_open():
         return hd.HeatingDemand(last, hd.REASON_HELD_WINDOW, error)
     if coordinator.fireplace.burning:
         return hd.HeatingDemand(last, hd.REASON_HELD_FIRE, error)

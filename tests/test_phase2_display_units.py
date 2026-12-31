@@ -121,7 +121,7 @@ class TestPreConditionDelta:
 
         fake = MagicMock()
         fake.config = {"temp_unit": unit}
-        fake._resolved_sensors = []
+        fake.openings.sensors = []
         fake._startup_coalesce_active = False
         fake.automation_engine._decision_lock_held_since = None
         fake.automation_engine._manual_override_active = False

@@ -882,7 +882,7 @@ class RealHASession:
                         thermostat_fan_running=coordinator.fan.running_for_reconcile(
                             fan_mode_attr=fan_mode, hvac_action_attr=action
                         ),
-                        any_sensor_open=coordinator._any_sensor_open(),
+                        any_sensor_open=coordinator.openings.any_open(),
                         trigger="backstop_30min",
                     )
             return "direct-callback"

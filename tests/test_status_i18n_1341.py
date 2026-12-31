@@ -246,11 +246,11 @@ class TestAutomationStatus:
 # -- contact status --------------------------------------------------------------------------------------------
 def _contact_coordinator(open_ids: set[str], dark: set[str], held: set[str], sensors: list[str]):
     coord = MagicMock()
-    coord._resolved_sensors = sensors
-    coord._is_sensor_open = lambda s: s in open_ids
-    coord._sensor_real_reading = lambda state: None if state in dark else "on"
+    coord.openings.sensors = sensors
+    coord.openings.is_open = lambda s: s in open_ids
+    coord.openings.real_reading = lambda state: None if state in dark else "on"
     coord.hass.states.get = lambda s: s
-    coord._sensor_holds_open = lambda s: s in held
+    coord.openings.holds_open = lambda s: s in held
     return coord
 
 

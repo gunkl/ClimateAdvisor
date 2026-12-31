@@ -2334,7 +2334,7 @@ class TestDebounceGraceInteraction:
             "binary_sensor.back_door": cancel_b,
         }
 
-        # Replicate coordinator._cancel_all_debounce_timers() logic
+        # Replicate coordinator.openings.cancel_delays() logic
         for cancel_fn in door_open_timers.values():
             cancel_fn()
         door_open_timers.clear()

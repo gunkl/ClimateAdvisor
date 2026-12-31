@@ -114,7 +114,7 @@ class TestModuleHelpers:
         safety = whf_safety_live.WhfSafetyLive(SimpleNamespace())
         safety.request_check = requested.append
         safety.arm_unreadable_sensor_check = lambda: None
-        target = SimpleNamespace(whf_safety=safety)
+        target = SimpleNamespace(host=SimpleNamespace(whf_safety=safety))
         event = SimpleNamespace(data={"new_state": SimpleNamespace(state="unavailable")})
         whf_safety_live.after_sensor_event(target, event)
         assert requested == ["sensor_changed"]
@@ -333,13 +333,12 @@ class TestStuckGraceAndTimers:
 
     def test_cancel_all_debounce_timers(self):
         cancels = [MagicMock(), MagicMock()]
-        coord = _coord(
-            _door_open_timers={"binary_sensor.a": cancels[0], "binary_sensor.b": cancels[1]},
-            _door_open_timer_expiry={"binary_sensor.a": _NOW, "binary_sensor.b": _NOW},
-        )
-        coord._cancel_all_debounce_timers()
+        coord = _coord()
+        coord.openings.open_timers = {"binary_sensor.a": cancels[0], "binary_sensor.b": cancels[1]}
+        coord.openings.timer_expiry = {"binary_sensor.a": _NOW, "binary_sensor.b": _NOW}
+        coord.openings.cancel_delays()
         assert all(c.call_count == 1 for c in cancels)
-        assert coord._door_open_timers == {} and coord._door_open_timer_expiry == {}
+        assert coord.openings.open_timers == {} and coord.openings.timer_expiry == {}
 
     def test_arm_whf_unknown_sensor_check_cancels_previous(self):
         prev = MagicMock()
@@ -660,7 +659,7 @@ class TestCardPushes:
         coord = _coord()
         coord.automation_engine.async_sync_after_planned_window_exit = AsyncMock(side_effect=_BOOM)
         with caplog.at_level(logging.WARNING):
-            asyncio.run(coord._async_planned_window_exit_sync())
+            asyncio.run(coord.openings._async_planned_window_exit_sync())
         assert "Planned-window exit reconcile failed" in caplog.text
 
     def test_current_hvac_mode(self):

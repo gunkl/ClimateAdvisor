@@ -179,7 +179,7 @@ def _make_coordinator_stub(
     # Suppress chart helpers — wrapped in contextlib.suppress in coordinator anyway
     coord.chart.hvac_action = MagicMock(return_value="cool")
     coord.fan.is_running = MagicMock(return_value=False)
-    coord._any_sensor_open = MagicMock(return_value=False)
+    coord.openings.any_open = MagicMock(return_value=False)
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
 
     # Bind the real method under test

@@ -40,7 +40,7 @@ def _build(*, fan_running: bool, provenance, window_open: bool):
             },
         ),
     )
-    coordinator._resolved_sensors = ["binary_sensor.window"] if window_open else []
+    coordinator.openings.sensors = ["binary_sensor.window"] if window_open else []
     if window_open:
         fake_hass.states.set("binary_sensor.window", FakeState(state="on", attributes={}))
     coordinator.fan_remote.running_timer = lambda: provenance

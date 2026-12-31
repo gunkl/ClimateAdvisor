@@ -156,7 +156,7 @@ def _make_thermostat_coord_stub(
     coord._async_save_state = AsyncMock()
     coord.manual_changes.is_recent_hvac_command = MagicMock(return_value=False)
     coord._emit_event = MagicMock()
-    coord._cancel_all_debounce_timers = MagicMock()
+    coord.openings.cancel_delays = MagicMock()
     coord.day_record._hvac_on_since = None
     # Issue #912: new instance attrs read via getattr()/direct access by
     # day_record.flush_runtime()/_glide_session_mode() — object.__new__() skips

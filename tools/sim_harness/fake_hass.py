@@ -63,7 +63,7 @@ class FakeState:
     # set()/set_simple() (modeling a sensor already open before HA started,
     # where no real transition was ever observed) intentionally leave this
     # unset. Consumers must treat None as "assume already settled", not as a
-    # fresh transition — see coordinator.py's _sensor_debounce_pending().
+    # fresh transition — see openings_live.py's delay_pending().
     last_changed: datetime | None = None
     # Mirror real HA's State.last_updated / State.last_reported (Issue #1032: the outdoor-sensor
     # staleness guard reads them). None means "not tracked" — the guard fails open (treats as fresh).
@@ -679,7 +679,7 @@ class _FakeStates:
         sensor already open before HA started, i.e. genuinely settled). Pass an
         explicit timestamp only to model the opposite: a sensor whose raw state
         already reflects a fresh open but whose debounce-timer registration hasn't
-        run yet (the exact race _sensor_debounce_pending() must not misread).
+        run yet (the exact race openings.delay_pending() must not misread).
         """
         self._states[entity_id] = FakeState(state=state_str, attributes=attributes or {}, last_changed=last_changed)
         if self._observers:
@@ -696,7 +696,7 @@ class _FakeStates:
         ``last_changed`` (Issue #623): stamped with the sim clock only when the
         state value actually transitions, mirroring real HA — an attribute-only
         rewrite of the same state string must not look like a fresh open to
-        _sensor_debounce_pending()'s debounce-window check.
+        openings.delay_pending()'s debounce-window check.
         """
         old_state = self._states.get(entity_id)
         if old_state is not None and old_state.state == state_str:

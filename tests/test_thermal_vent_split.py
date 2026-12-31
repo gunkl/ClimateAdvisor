@@ -158,7 +158,7 @@ def _make_obs_coord(
     # _make_obs_coord() — the real observation-pipeline methods bound below read
     # .primary_value off readings.indoor_reading(), not .value.
     coord.readings.indoor_reading = MagicMock(return_value=IndoorTempReading(indoor_temp, "climate.test", indoor_temp))
-    coord._any_sensor_open = MagicMock(return_value=any_sensor_open)
+    coord.openings.any_open = MagicMock(return_value=any_sensor_open)
     coord.fan.physically_running = MagicMock(return_value=fan_active if fan_running is None else fan_running)
     coord._async_save_state = AsyncMock()
 

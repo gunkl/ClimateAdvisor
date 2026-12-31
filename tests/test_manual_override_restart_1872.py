@@ -37,7 +37,7 @@ def _build(*, mode: str, window_open: bool = True):
             },
         ),
     )
-    coordinator._resolved_sensors = ["binary_sensor.window"]
+    coordinator.openings.sensors = ["binary_sensor.window"]
     fake_hass.states.set("binary_sensor.window", FakeState(state="on" if window_open else "off", attributes={}))
     coordinator.fan_remote.running_timer = lambda: None
     return coordinator, fake_hass, scheduler, event_log
@@ -142,7 +142,7 @@ class TestCoalescingAfterReconnectOnAColdMorning:
             ),
         )
         fake_hass.states.set("fan.whf", FakeState(state="off", attributes={}))
-        coordinator._resolved_sensors = ["binary_sensor.window"]
+        coordinator.openings.sensors = ["binary_sensor.window"]
         # The reconnect blip: unavailable, then open again (the coordinator skips the debounce for it).
         fake_hass.states.set("binary_sensor.window", FakeState(state="unavailable", attributes={}))
         fake_hass.states.set("binary_sensor.window", FakeState(state="on", attributes={}))

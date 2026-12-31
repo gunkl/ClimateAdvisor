@@ -172,7 +172,7 @@ def test_nothing_for_an_empty_house(mode):
     ("why", "arrange"),
     [
         ("manual", lambda c: setattr(c.automation_engine, "_manual_override_active", True)),
-        ("window", lambda c: setattr(c, "_any_sensor_open", lambda: True)),
+        ("window", lambda c: setattr(c.openings, "any_open", lambda: True)),
     ],
 )
 def test_it_waits_for_a_manual_change_or_an_open_window(why, arrange):

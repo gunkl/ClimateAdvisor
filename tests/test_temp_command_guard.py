@@ -154,8 +154,8 @@ def _make_coord(*, temp_command_time: datetime | None = None):
     coord.observations.abandon = AsyncMock()
     coord.readings.indoor_temp = MagicMock(return_value=72.0)
     coord.readings.outdoor_temp = MagicMock(return_value=55.0)
-    coord._any_sensor_open = MagicMock(return_value=False)
-    coord._cancel_all_debounce_timers = MagicMock()
+    coord.openings.any_open = MagicMock(return_value=False)
+    coord.openings.cancel_delays = MagicMock()
     coord.chart.log = MagicMock()
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
 

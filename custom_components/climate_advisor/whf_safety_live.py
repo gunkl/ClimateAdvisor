@@ -93,11 +93,9 @@ def after_thermostat_event(coordinator: Any, event: Any) -> None:
         safety.after_thermostat(event)
 
 
-def after_sensor_event(coordinator: Any, event: Any) -> None:
-    """``check_after_event`` hook of the coordinator's door/window listener."""
-    safety = getattr(coordinator, "whf_safety", None)
-    if safety is not None:
-        safety.after_sensor(event)
+def after_sensor_event(part: Any, event: Any) -> None:
+    """``check_after_event`` hook of the door/window listener (``openings_live``)."""
+    part.host.whf_safety.after_sensor(event)
 
 
 class WhfSafetyHost(ZoneHost):
@@ -110,11 +108,11 @@ class WhfSafetyHost(ZoneHost):
     @property
     def door_window_sensors(self) -> list[str]:
         """The monitored door and window sensors, groups resolved."""
-        return getattr(self._c, "_resolved_sensors", []) or []
+        return self._c.openings.sensors
 
     def state_is_open(self, state: Any) -> bool:
         """Whether a door or window sensor's state means open (its polarity counted in)."""
-        return self._c._state_is_open(state)
+        return self._c.openings.state_is_open(state)
 
 
 class WhfSafetyLive(ZonePart):

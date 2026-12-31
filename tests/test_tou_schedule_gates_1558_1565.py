@@ -189,7 +189,7 @@ def _coord(mode: str, schedule: dict, states: dict | None = None) -> ClimateAdvi
     c.automation_engine.is_paused_by_door = False
     c.automation_engine.natural_vent_active = False
     c.automation_engine._is_within_planned_window_period = MagicMock(return_value=False)
-    c._any_sensor_open = MagicMock(return_value=False)
+    c.openings.any_open = MagicMock(return_value=False)
     c.control_thermal_model = lambda m: None
     c.control_house_stepper = lambda: None
     c._thermal_model = None

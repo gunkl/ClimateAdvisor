@@ -277,7 +277,7 @@ class TestCurrentHold:
         coord._startup_coalesce_active = False
         e = coord.automation_engine
         e._is_within_planned_window_period = types.MethodType(lambda self: False, e)
-        coord._any_sensor_open = lambda: False
+        coord.openings.any_open = lambda: False
         import custom_components.climate_advisor.coordinator as cm
 
         orig = cm.dt_util.now
@@ -466,7 +466,7 @@ def test_next_automation_bank_end_card_carries_the_after_clause_as_a_message() -
     coord._automation_enabled = True
     coord._startup_coalesce_active = False
     coord._startup_coalesce_expiry = None
-    coord._door_open_timers = {}
+    coord.openings.open_timers = {}
     orig = cm.dt_util.now
     cm.dt_util.now = lambda time_zone=None: NOW
     try:

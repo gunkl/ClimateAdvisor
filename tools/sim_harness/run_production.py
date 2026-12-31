@@ -27,7 +27,7 @@ Event-type → production-method mapping (mirrors simulate.py process_event):
                               state-listener dispatch (coordinator.py:2837-2862)
                             + run_coro(engine.check_natural_vent_conditions())
   sensor_open             → (use_coordinator=True) states.async_set(entity_id, "on") — fires
-                              the real coordinator._async_door_window_changed listener
+                              the real coordinator.openings._async_door_window_changed listener
                               (requires entity_id in config["door_window_sensors"]; owns
                               debounce, pause, and starting the real grace timer)
                             → (use_coordinator=False) run_coro(engine.handle_door_window_open(...))
@@ -546,7 +546,7 @@ class FakeHassSession:
 
         # --- Sensor tracker - drives engine._sensor_check_callback (engine-only mode) ---
         # Issue #476: when a coordinator is present, its real __init__ already wired
-        # engine._sensor_check_callback = coordinator._any_sensor_open (production
+        # engine._sensor_check_callback = coordinator.openings.any_open (production
         # wiring, reads real fake_hass entity state). Overwriting it here with the
         # _SensorTracker stub - which coordinator-mode sensor_open/sensor_close
         # dispatch never updates (it dispatches via states.async_set() through the
@@ -862,8 +862,8 @@ def _dispatch_event(
                 # hasn't run yet (in production: an unrelated coordinator refresh
                 # cycle won the race against the event-loop scheduling that
                 # listener). Silent set_simple() (no listener dispatch, so
-                # _door_open_timers stays empty — same as the real race) but
-                # stamped with a fresh last_changed so _sensor_debounce_pending()
+                # openings.open_timers stays empty — same as the real race) but
+                # stamped with a fresh last_changed so openings.delay_pending()
                 # must still recognize it as pending via the timestamp check.
                 fake_hass.states.set_simple(entity_id, "on", {}, last_changed=scheduler.now())
             elif event.get("seed"):
@@ -872,7 +872,7 @@ def _dispatch_event(
                 # _async_door_window_changed listener only fires on a state
                 # CHANGE event, not on the value already in place when it
                 # subscribes), so the debounce-driven pause path never engages.
-                # Only _do_startup_coalesce()'s own raw _is_sensor_open() read
+                # Only _do_startup_coalesce()'s own raw openings.is_open() read
                 # sees this sensor open. Uses the silent states.set() (no
                 # listener dispatch) instead of async_set(). last_changed stays
                 # None ("not tracked") — this sensor is genuinely long-settled,
@@ -881,7 +881,7 @@ def _dispatch_event(
             else:
                 # Issue #476: real state-change dispatch through the coordinator's
                 # actual _async_door_window_changed listener (registered via
-                # _subscribe_door_window_listeners() in async_setup(), requires the
+                # openings.start_listening() in async_setup(), requires the
                 # entity_id to be in the scenario's config["door_window_sensors"]).
                 # This owns debounce (harness default sensor_debounce_seconds=0, so
                 # effectively instant), pause/resume, and starting the real grace
@@ -1104,7 +1104,7 @@ def _dispatch_event(
                                 fan_mode_attr=_tick_fan_mode,
                                 hvac_action_attr=_tick_hvac_action,
                             ),
-                            any_sensor_open=coordinator._any_sensor_open(),
+                            any_sensor_open=coordinator.openings.any_open(),
                             trigger="backstop_30min",
                         )
                     )

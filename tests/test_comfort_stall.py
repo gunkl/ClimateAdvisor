@@ -196,7 +196,7 @@ class _Rig:
         coord.async_request_refresh = self._count_refresh
         coord.hass = MagicMock()
         coord.hass.async_create_task = run_coro
-        coord._any_sensor_open = lambda: False
+        coord.openings.any_open = lambda: False
         coord._event_log = []
         self.events: list[tuple[str, dict]] = []
         coord._emit_event = lambda t, d: self.events.append((t, d))
@@ -324,7 +324,7 @@ class TestStallShell:
             "manual_override": lambda r: setattr(r.ae, "_manual_override_active", True),
             "override_confirm_pending": lambda r: setattr(r.ae, "_override_confirm_pending", True),
             "door_pause": lambda r: setattr(r.ae, "_paused_by_door", True),
-            "window_open": lambda r: setattr(r.coord, "_any_sensor_open", lambda: True),
+            "window_open": lambda r: setattr(r.coord.openings, "any_open", lambda: True),
             "startup_coalesce": lambda r: setattr(r.coord, "_startup_coalesce_active", True),
             "thermostat_unavailable": lambda r: r.set_thermostat(mode="unavailable"),
             "no_hvac_action": lambda r: r.set_thermostat(mode="off", action=None),

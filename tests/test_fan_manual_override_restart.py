@@ -37,7 +37,7 @@ def _build(*, fan_running: bool = True, window_open: bool = True, config: dict |
     )
     # Issue #1144: a sealed house needs a CONFIGURED sensor reading closed -- with zero sensors the
     # sealed-house rule does not apply (sealed-ness cannot be judged).
-    coordinator._resolved_sensors = ["binary_sensor.window"]
+    coordinator.openings.sensors = ["binary_sensor.window"]
     fake_hass.states.set("binary_sensor.window", FakeState(state="on" if window_open else "off", attributes={}))
     coordinator.fan_remote.running_timer = lambda: None
     return coordinator, fake_hass, scheduler, event_log

@@ -450,7 +450,7 @@ class _Rig:
         c.day_record.record = SimpleNamespace(thermal_session_count=0)
         c._last_outdoor_temp = 40.0
         c.automation_engine = SimpleNamespace(_fan_active=False, _fan_override_active=False, _natural_vent_active=False)
-        c._any_sensor_open = lambda: self.windows
+        c.openings.any_open = lambda: self.windows
         self.windows = False
         c.readings.indoor_reading = lambda: SimpleNamespace(primary_value=self.indoor)
         self.primary = "sensor.hall"

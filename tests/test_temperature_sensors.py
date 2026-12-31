@@ -194,10 +194,10 @@ def _make_update_data_coord(
     coord.ai_client = None
 
     # Sensor resolution
-    coord._resolved_sensors = []
-    coord._resolve_monitored_sensors = MagicMock(return_value=[])
-    coord._unsubscribe_door_window_listeners = MagicMock()
-    coord._subscribe_door_window_listeners = MagicMock()
+    coord.openings.sensors = []
+    coord.openings.configured_sensors = MagicMock(return_value=[])
+    coord.openings._unsubscribe = MagicMock()
+    coord.openings._subscribe = MagicMock()
     coord.fan_remote._speed_sensor_id = None  # Issue #524: read by fan_remote.status_fields()
 
     # Forecast — use a real ForecastSnapshot so classify_day() runs cleanly.
@@ -262,7 +262,7 @@ def _make_update_data_coord(
     coord.status.automation_status = MagicMock(return_value="active")
     coord.fan.status = MagicMock(return_value="off")
     coord.status.contact_status = MagicMock(return_value="closed")
-    coord._any_sensor_open = MagicMock(return_value=False)
+    coord.openings.any_open = MagicMock(return_value=False)
     coord.briefing._full = ""
     coord.briefing._short = ""
     coord.readings.indoor_temp = MagicMock(return_value=indoor_temp)

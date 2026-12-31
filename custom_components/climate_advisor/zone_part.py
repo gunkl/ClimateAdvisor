@@ -177,11 +177,11 @@ class ZoneHost:
 
     def any_sensor_open(self) -> bool:
         """Whether a monitored door or window is open now."""
-        return self._c._any_sensor_open()
+        return self._c.openings.any_open()
 
     def any_sensor_settled_open(self) -> bool:
         """Whether a monitored door or window reads open now and has been open longer than its delay."""
-        return self._c._any_sensor_open_and_settled()
+        return self._c.openings.any_open_and_settled()
 
     def thermostat_mode(self) -> str | None:
         """The mode the thermostat reports now."""
@@ -233,7 +233,7 @@ class ZoneHost:
 
     def check_planned_window_end(self) -> None:
         """The planned window time may have ended: a window left open then pauses the thermostat."""
-        self._c._schedule_planned_window_exit_check()
+        self._c.openings.check_planned_window_end()
 
     def zone_service(self) -> ZoneService:
         """Which of heating and cooling the zone can run and defends now."""

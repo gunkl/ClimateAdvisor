@@ -25,38 +25,38 @@ def _coordinator(states: dict[str, tuple[str, float]], timers: tuple[str, ...] =
         else None
     )
     coord.config = {"sensor_debounce_seconds": 600}
-    coord._resolved_sensors = list(states)
-    coord._door_open_timers = {eid: object() for eid in timers}
-    coord._sensor_reconnect_blip_last_changed = {}
+    coord.openings.sensors = list(states)
+    coord.openings.open_timers = {eid: object() for eid in timers}
+    coord.openings._reconnect_blips = {}
     coord._sensor_polarity_inverted = {}
-    coord._state_is_open = lambda st: st is not None and st.state == "on"
-    coord._sensor_real_reading = lambda st: None if st is None or st.state in ("unavailable", "unknown") else st.state
-    coord._sensor_last_readings = lambda: {}
+    coord.openings.state_is_open = lambda st: st is not None and st.state == "on"
+    coord.openings.real_reading = lambda st: None if st is None or st.state in ("unavailable", "unknown") else st.state
+    coord.openings.last_readings = {}
     return coord
 
 
 def test_a_settled_window_counts_while_another_door_is_inside_its_delay():
     coord = _coordinator({WINDOW: ("on", 7200), DOOR: ("on", 60)}, timers=(DOOR,))
-    assert coord._sensor_debounce_pending() is True  # the house-wide form would hide window A
-    assert coord._any_sensor_settled_open() is True
+    assert coord.openings.delay_pending() is True  # the house-wide form would hide window A
+    assert coord.openings.any_settled_open() is True
 
 
 def test_a_door_inside_its_delay_alone_is_not_settled_open():
     coord = _coordinator({WINDOW: ("off", 7200), DOOR: ("on", 60)}, timers=(DOOR,))
-    assert coord._any_sensor_settled_open() is False
+    assert coord.openings.any_settled_open() is False
 
 
 def test_a_just_opened_door_before_its_timer_registers_is_not_settled_open():
     """#623 race: last_changed alone marks it as still inside the delay."""
     coord = _coordinator({DOOR: ("on", 5)})
-    assert coord._any_sensor_settled_open() is False
+    assert coord.openings.any_settled_open() is False
 
 
 def test_a_window_open_past_its_delay_is_settled_open():
     coord = _coordinator({WINDOW: ("on", 900)})
-    assert coord._any_sensor_settled_open() is True
+    assert coord.openings.any_settled_open() is True
 
 
 def test_everything_closed_is_not_settled_open():
     coord = _coordinator({WINDOW: ("off", 900), DOOR: ("off", 30)})
-    assert coord._any_sensor_settled_open() is False
+    assert coord.openings.any_settled_open() is False

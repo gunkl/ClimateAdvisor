@@ -157,7 +157,7 @@ async def test_window_debounce_expiry_is_a_utc_instant_sixty_real_seconds_out(ma
     house = await make_house(fan="whf", ca_config={"sensor_debounce_seconds": 60}, start=start, **_HOUSE)
     await _steps(house, 360)
     await house.open("window")
-    stored = house.coordinator._door_open_timer_expiry
+    stored = house.coordinator.openings.timer_expiry
     assert stored, "the debounce started"
     expiry = datetime.fromisoformat(next(iter(stored.values())))
     assert expiry.utcoffset() == timedelta(0)

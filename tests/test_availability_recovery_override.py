@@ -110,7 +110,7 @@ class TestPauseOverride:
     def test_real_turn_on_during_pause_still_overrides(self):
         coord = _make_coordinator_stub()
         coord.automation_engine.is_paused_by_door = True
-        coord._cancel_all_debounce_timers = MagicMock()
+        coord.openings.cancel_delays = MagicMock()
         _run(coord, _make_event(old_hvac_mode="off", new_hvac_mode="heat"))
         assert coord.automation_engine.handle_manual_override_during_pause.call_count == 1
 

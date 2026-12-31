@@ -140,7 +140,7 @@ class TestDarkSensorKeepsThePauseItCaused:
             assert s.engine._paused_by_door is True, "a dead window sensor ended the pause with the window still open"
             assert s.thermostat().mode == "off"
             assert _commanded_active(s, "14:00") == []
-            assert s.coordinator._any_sensor_holding_open() is True
+            assert s.coordinator.openings.any_holding_open() is True
 
     def test_dark_sensor_then_real_close_ends_the_pause(self):
         """Symmetric control: the sensor reporting closed again is a real close and resumes cooling."""
@@ -154,7 +154,7 @@ class TestDarkSensorKeepsThePauseItCaused:
 
             assert s.engine._paused_by_door is False
             assert s.thermostat().mode == "cool"
-            assert s.coordinator._any_sensor_holding_open() is False
+            assert s.coordinator.openings.any_holding_open() is False
 
     def test_plain_close_without_an_outage_still_resumes(self):
         """Symmetric control: no dark sensor involved, the ordinary close path is unchanged."""
@@ -200,7 +200,7 @@ class TestDarkSensorKeepsThePauseItCaused:
 
             assert s.engine._paused_by_door is False
             assert s.thermostat().mode == "cool"
-            assert s.coordinator._any_sensor_holding_open() is False
+            assert s.coordinator.openings.any_holding_open() is False
 
     def test_occupant_turning_cooling_on_during_the_dark_period_still_wins(self):
         """The existing rule-3 exception: an occupant change while paused turns HVAC on and is kept."""
@@ -252,38 +252,38 @@ class TestLastReadingIsPersisted:
         hass2.states.set_simple(WINDOW, "unavailable")  # still dark after the restart
         with scheduler2.installed():
             run_coro(coord2.async_restore_state())
-            coord2._resolved_sensors = [WINDOW]
-            assert coord2._sensor_last_readings() == {WINDOW: "open"}
-            assert coord2._any_sensor_holding_open() is True
+            coord2.openings.sensors = [WINDOW]
+            assert coord2.openings.last_readings == {WINDOW: "open"}
+            assert coord2.openings.any_holding_open() is True
 
     def test_a_fresh_install_with_no_record_holds_nothing(self):
         coord, hass, scheduler, _log = build_headless_coordinator(config={**_CONFIG}, skip_startup_coalesce=True)
-        coord._resolved_sensors = [WINDOW]
+        coord.openings.sensors = [WINDOW]
         hass.states.set_simple(WINDOW, "unavailable")
         with scheduler.installed():
-            assert coord._any_sensor_holding_open() is False
+            assert coord.openings.any_holding_open() is False
 
     def test_a_live_real_reading_replaces_a_restored_record(self):
         coord, hass, scheduler, _log = build_headless_coordinator(config={**_CONFIG}, skip_startup_coalesce=True)
-        coord._resolved_sensors = [WINDOW]
-        coord._sensor_last_readings()[WINDOW] = "open"
+        coord.openings.sensors = [WINDOW]
+        coord.openings.last_readings[WINDOW] = "open"
         hass.states.set_simple(WINDOW, "off")  # reports closed after the restart
         with scheduler.installed():
-            assert coord._sync_sensor_last_readings() is True
-            assert coord._sensor_last_readings() == {WINDOW: "closed"}
-            assert coord._any_sensor_holding_open() is False
+            assert coord.openings.sync_readings() is True
+            assert coord.openings.last_readings == {WINDOW: "closed"}
+            assert coord.openings.any_holding_open() is False
 
     def test_a_record_for_a_sensor_no_longer_configured_is_dropped(self):
         """A removed sensor's stale "open" record must not survive in the state file."""
         coord, hass, scheduler, _log = build_headless_coordinator(config={**_CONFIG}, skip_startup_coalesce=True)
-        coord._resolved_sensors = [WINDOW]
+        coord.openings.sensors = [WINDOW]
         hass.states.set_simple(WINDOW, "unavailable")
-        coord._sensor_last_readings().update({WINDOW: "closed", "binary_sensor.removed_door": "open"})
+        coord.openings.last_readings.update({WINDOW: "closed", "binary_sensor.removed_door": "open"})
         with scheduler.installed():
-            assert coord._sync_sensor_last_readings() is True
-            assert coord._sensor_last_readings() == {WINDOW: "closed"}
+            assert coord.openings.sync_readings() is True
+            assert coord.openings.last_readings == {WINDOW: "closed"}
             assert coord._build_state_dict()["sensor_last_real_reading"] == {WINDOW: "closed"}
-            assert coord._any_sensor_holding_open() is False
+            assert coord.openings.any_holding_open() is False
 
 
 # ---------------------------------------------------------------------------
@@ -303,9 +303,9 @@ def _health_coordinator(states: dict[str, str | None], *, sensors: list[str], la
         "fan_mode": "whole_house_fan",
         "fan_entity": "fan.whf",
     }
-    coord._resolved_sensors = list(sensors)
+    coord.openings.sensors = list(sensors)
     coord._startup_coalesce_active = False
-    coord._sensor_last_real_reading = dict(last or {})
+    coord.openings.last_readings = dict(last or {})
 
     def _get(entity_id):
         raw = states.get(entity_id)
@@ -483,7 +483,7 @@ def _reading_coordinator(states: dict[str, tuple[str, datetime | None] | None], 
     cls = coordinator_module.ClimateAdvisorCoordinator
     coord = object.__new__(cls)
     coord.config = {CONF_FAN_MODE: FAN_MODE_WHOLE_HOUSE, CONF_FAN_ENTITY: "fan.whf", "climate_entity": "climate.t"}
-    coord._resolved_sensors = list(states)
+    coord.openings.sensors = list(states)
     coord.whf_safety._started_at = _NOW - timedelta(seconds=started_s_ago) if started_s_ago is not None else None
 
     def _get(entity_id):
@@ -575,9 +575,9 @@ def _precool_engine(coord) -> AutomationEngine:
     """A WHF engine whose snapshot is the coordinator's REAL snapshot builder (the enforcer's own reading)."""
     from tests.test_savings_ceiling_guard_1093 import _make_engine
 
-    engine = _make_engine(savings=True, fan_mode=FAN_MODE_WHOLE_HOUSE, sensors=list(coord._resolved_sensors))
+    engine = _make_engine(savings=True, fan_mode=FAN_MODE_WHOLE_HOUSE, sensors=list(coord.openings.sensors))
     engine._whf_safety_snapshot_callback = coord.whf_safety.snapshot
-    engine._sensor_check_callback = coord._any_sensor_open
+    engine._sensor_check_callback = coord.openings.any_open
     return engine
 
 

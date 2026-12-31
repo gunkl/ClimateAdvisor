@@ -98,7 +98,7 @@ class ManualChangesHost(ZoneHost):
 
     def cancel_door_window_delays(self) -> None:
         """Doors and windows that wait for their delay no longer act: a person took over."""
-        self._c._cancel_all_debounce_timers()
+        self._c.openings.cancel_delays()
 
     def reassert_setpoint_after_fan_off(self) -> Coroutine[Any, Any, None]:
         """Send today's plan again once the thermostat has settled after its fan was switched off."""

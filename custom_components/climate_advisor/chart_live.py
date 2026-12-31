@@ -125,7 +125,7 @@ class ChartHost(ForecastHost):
 
     def monitored_sensors(self) -> list[str]:
         """The door and window sensors in the settings."""
-        return self._c._resolve_monitored_sensors()
+        return self._c.openings.configured_sensors()
 
     def main_zone_now(self) -> tuple[float | None, str, float | None] | None:
         """The main zone's reading, what its thermostat does and its heating output; None for an unlinked zone."""

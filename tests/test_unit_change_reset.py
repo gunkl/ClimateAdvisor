@@ -615,8 +615,8 @@ class TestWeatherUnitMismatch:
         coord = object.__new__(cls)
         coord.config = {"temp_unit": FAHRENHEIT}
         coord.weather.unit_info = unit_info
-        coord._resolved_sensors = []
-        coord._door_open_timers = {}
+        coord.openings.sensors = []
+        coord.openings.open_timers = {}
         coord._current_classification = None
         coord._automation_enabled = True
         coord._occupancy_mode = "home"

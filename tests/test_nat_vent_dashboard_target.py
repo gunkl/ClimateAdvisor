@@ -42,8 +42,8 @@ def _make_nat_vent_coord_stub(*, config: dict) -> object:
     coord.hass = MagicMock()
     coord.config = config
     coord.data = {}
-    coord._resolved_sensors = []
-    coord._door_open_timers = {}
+    coord.openings.sensors = []
+    coord.openings.open_timers = {}
     coord._current_classification = None
     coord._automation_enabled = True
     coord._occupancy_mode = "home"

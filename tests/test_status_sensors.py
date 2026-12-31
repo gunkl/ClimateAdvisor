@@ -134,9 +134,9 @@ def _make_real_coordinator(
     coord._current_classification = current_classification
     coord._occupancy_mode = occupancy_mode
     coord.automation_engine = automation_engine
-    coord._any_sensor_open = MagicMock(return_value=False)
-    coord._door_open_timers = {}
-    coord._door_open_timer_expiry = {}
+    coord.openings.any_open = MagicMock(return_value=False)
+    coord.openings.open_timers = {}
+    coord.openings.timer_expiry = {}
     coord.pre_cool.starts_at = None
     coord.pre_cool.target = None
     coord.tou._phase = tou_phase_resolution
@@ -894,7 +894,7 @@ def _compute_next_automation_action_with_forecast(
     # Issue #1299: the candidate needs a sensor that READS open (not dark). By default a door/window pause here
     # means a window that reads open; ``window_reads_open=False`` models a pause held only by a dark sensor.
     _reads_open = bool(automation_engine.is_paused_by_door) if window_reads_open is None else window_reads_open
-    coord._any_sensor_open = lambda: _reads_open
+    coord.openings.any_open = lambda: _reads_open
     # Issue #1142 (step 7): the prediction asks the engine's own start helper. The engine here is a MagicMock, so
     # back that one method with a REAL AutomationEngine carrying the same config and the mock's session/pause state
     # (nothing re-implemented: it is production's _nat_vent_start_decision on production's FSM).

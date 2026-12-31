@@ -133,6 +133,7 @@
     "occupancy_fsm.py": 100.0,
     "occupancy_priority.py": 100.0,
     "ode_ceiling_guard.py": 100.0,
+    "openings_live.py": 95.0,
     "operation_timeline.py": 95.8,
     "outdoor_air_live.py": 95.0,
     "override_cancel_outcome.py": 100.0,

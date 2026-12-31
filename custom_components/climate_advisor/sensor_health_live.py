@@ -115,7 +115,7 @@ class SensorHealthHost(ZoneHost):
 
     def last_door_reading(self, entity_id: str) -> str | None:
         """What a door or window sensor said before it stopped answering."""
-        return self._c._sensor_last_readings().get(entity_id)
+        return self._c.openings.last_readings.get(entity_id)
 
     def whole_house_fan_on(self) -> bool:
         """The whole-house fan runs, or Climate Advisor believes that it does."""

@@ -332,7 +332,7 @@ def _live_coord(states: dict[str, str], cfg: dict | None = None, *, indoor=72.0,
     coord.chart.log = None
     coord.readings.indoor_reading = MagicMock(return_value=IndoorTempReading(indoor, "climate.test", indoor))
     coord.readings.indoor_temp = MagicMock(return_value=indoor)
-    coord._any_sensor_open = MagicMock(return_value=False)
+    coord.openings.any_open = MagicMock(return_value=False)
     coord.fan.physically_running = MagicMock(return_value=False)
     coord._async_save_state = AsyncMock()
     coord.observations._current_sample = lambda elapsed: {

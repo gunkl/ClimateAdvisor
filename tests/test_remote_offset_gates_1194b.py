@@ -8,7 +8,7 @@ empty house -- and when whatever owned the thermostat lets go they get the right
 
 Every gate is driven the way it happens in a home, not by poking ``_remote_offset_gate()``:
   * the occupant dials the thermostat      -> ``coordinator._async_thermostat_changed`` (override / pending),
-  * a window opens                         -> ``coordinator._async_door_window_changed`` + its debounce timer,
+  * a window opens                         -> ``coordinator.openings._async_door_window_changed`` + its debounce timer,
   * the whole-house fan is pressed         -> ``coordinator.fan.async_entity_changed``,
   * nat-vent starts by itself              -> the engine's door/window handler,
   * everyone leaves                        -> ``engine.handle_occupancy_away``.

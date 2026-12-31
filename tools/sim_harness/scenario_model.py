@@ -412,7 +412,7 @@ def capture_next_action(coordinator: Any, engine: Any, scenario: dict) -> dict[s
     """
     updates = [e for e in sorted_events(scenario) if e.get("type") == "temp_update" and "outdoor_f" in e]
     run_planning_step(coordinator)
-    windows_open = coordinator._any_sensor_open()
+    windows_open = coordinator.openings.any_open()
     text = coordinator.status.next_action(
         coordinator._current_classification,
         indoor_temp=coordinator.readings.indoor_temp(),

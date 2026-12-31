@@ -85,7 +85,7 @@ def _assert_sensor_agrees(house: Any, *, label: str, seen: dict[str, Any]) -> No
     assert attrs["next_close"] == (reco.next_close.isoformat() if reco.next_close else None)
 
     # --- the Next Action card ---------------------------------------------------------------------------------
-    windows_open = c._any_sensor_open()
+    windows_open = c.openings.any_open()
     card = c.status.next_action(
         c._current_classification,
         indoor_temp=c.readings.indoor_temp(),

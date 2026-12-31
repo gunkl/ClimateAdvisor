@@ -66,8 +66,8 @@ def _make_coord_stub():
 
     coord.config = {"climate_entity": "climate.thermostat"}
     coord._unsub_listeners = []
-    coord._door_open_timers = {}
-    coord._door_open_timer_expiry = {}
+    coord.openings.open_timers = {}
+    coord.openings.timer_expiry = {}
     coord._user_initiated_shutdown = False
 
     coord.learning = MagicMock()
@@ -82,7 +82,7 @@ def _make_coord_stub():
 
     coord.day_record.flush_hvac_runtime = MagicMock()
     coord._cancel_occupancy_away_timer = MagicMock()
-    coord._unsubscribe_door_window_listeners = MagicMock()
+    coord.openings._unsubscribe = MagicMock()
     coord._async_save_state = AsyncMock()
     coord._flush_prediction_files = AsyncMock()  # Issue #1230 R1: the v4 shadow flush is awaited at unload
     coord._release_command_adjustments = AsyncMock()  # review FINAL-B F1: the unload's plain-setpoint release

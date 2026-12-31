@@ -645,7 +645,7 @@ class _Rig:
             ca_stop_mark=lambda: self.mark,
             overcool_adjustment_echo=lambda _sp: False,
         )
-        c._any_sensor_open = lambda: False
+        c.openings.any_open = lambda: False
         c.cycles.indoor_f = lambda: self.indoor
         c.readings.primary_indoor_entity = lambda: "sensor.hall"
         c.readings.setpoint_in_state = lambda state, mode: state.attributes.get("temperature")

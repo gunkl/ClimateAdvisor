@@ -45,7 +45,7 @@ from custom_components.climate_advisor.operation_timeline import build_timeline 
 from custom_components.climate_advisor.target_band import compute_target_band_schedule  # noqa: E402
 from custom_components.climate_advisor.timeline_surfaces import next_automation_label  # noqa: E402
 from custom_components.climate_advisor.week_schedule import week_from_response  # noqa: E402
-from tests.helpers.part_files import zone_files  # noqa: E402
+from tests.helpers.part_files import engine_files, zone_files  # noqa: E402
 from tests.test_config_flow import FULL_CONFIG, _make_options_flow  # noqa: E402
 from tests.timeline_fixtures import CONFIG, TZ, classification, make_snapshot  # noqa: E402
 
@@ -408,7 +408,7 @@ SAVED_READS = {
 }
 
 _SAVED_READ_MODULES = (
-    "automation.py",
+    *engine_files(),
     *zone_files(),
     "chart_data.py",
     "scheduler.py",

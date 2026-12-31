@@ -10,8 +10,11 @@ only remaining writes are installs of providers/observers/callbacks (production)
 harness, each listed below with its justification. An entry no longer present also fails, so each list only shrinks
 deliberately.
 
-Flagged forms, where X is ``*.automation_engine``, ``*.engine``, a name in ``_BASE_NAMES``, or any local alias bound
-from one of those (``ae = self.automation_engine``, ``_engine = getattr(self, "automation_engine", None)``):
+A part of the engine in a file of its own reaches it through its host (``self._engine``, ``engine_part.EngineHost``):
+the same rule holds there. It may call the engine (it runs inside the engine's own call), never write its private state.
+
+Flagged forms, where X is ``*.automation_engine``, ``*.engine``, ``*._engine``, a name in ``_BASE_NAMES``, or any local
+alias bound from one of those (``ae = self.automation_engine``, ``_engine = getattr(self, "automation_engine", None)``):
 ``X._a = ...`` / ``X._a += ...`` / ``del X._a`` / ``X._a[k] = ...`` / ``X._a.b = ...`` / ``X._a.append(...)`` (and
 other mutating methods) / ``setattr(X, ...)`` / ``delattr(X, ...)``.
 """
@@ -23,8 +26,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 _ENGINE_MODULE = REPO / "custom_components" / "climate_advisor" / "automation.py"
-_BASE_NAMES = {"engine", "automation_engine", "eng", "ae"}
-_ENGINE_ATTRS = {"automation_engine", "engine"}
+_BASE_NAMES = {"engine", "automation_engine", "_engine", "eng", "ae"}
+_ENGINE_ATTRS = {"automation_engine", "engine", "_engine"}
+_ENGINE_HOST = "EngineHost"  # engine_part.py: the base of what a part of the engine asks of it
 _MUTATORS = {
     "append",
     "extend",
@@ -236,13 +240,40 @@ engine._i.append(1)
 self.automation_engine._j.update({})
 setattr(engine, "_k", 1)
 delattr(ae, "_l")
+self._engine._n = 1
+self.host._engine._o["k"] = 2
+_engine._p = 3
+other = self._engine
+other._q.append(1)
+setattr(self._engine, "_r", 1)
 x = engine._m            # a read: allowed
 engine.note_equipment_ran("heat", now)   # public method: allowed
 engine.public = 1        # not private: allowed
 self._own = 1            # not the engine: allowed
+self._engine = engine    # a host keeping its engine: allowed
+y = self._engine._s      # a read: allowed
+self._engine.do(1)       # a method: allowed
 """
     attrs = sorted(attr for _, _, attr in scan_source(src))
-    assert attrs == ["_a", "_b", "_c", "_d", "_e", "_f", "_g", "_h", "_i", "_j", "_k", "_l"]
+    assert attrs == [
+        "_a",
+        "_b",
+        "_c",
+        "_d",
+        "_e",
+        "_f",
+        "_g",
+        "_h",
+        "_i",
+        "_j",
+        "_k",
+        "_l",
+        "_n",
+        "_o",
+        "_p",
+        "_q",
+        "_r",
+    ]
 
 
 # --------------------------------------------------------------------------- the facts are passed in (owner decision)
@@ -269,13 +300,61 @@ def _decision_methods() -> set[str]:
     return reach - {"_facts", "decision_facts"}
 
 
+# Read-only readers of the live engine that never decide anything: (file, function). Display, no coordinator call frame.
+_READ_ONLY_READERS = {("custom_components/climate_advisor/current_hold.py", "active_thresholds_for")}
+
+
+def _direct_decision_calls(source: str, methods: set[str], rel: str = "") -> list[tuple[int, str]]:
+    """(line, method) of every engine decision called on the engine itself, outside the hosts of the engine's parts
+    and the read-only readers."""
+    tree = ast.parse(source)
+    aliases = _aliases(tree)
+    inside_engine = {
+        id(node)
+        for cls in ast.walk(tree)
+        if isinstance(cls, ast.ClassDef) and any(isinstance(b, ast.Name) and b.id == _ENGINE_HOST for b in cls.bases)
+        for node in ast.walk(cls)
+    }
+    inside_engine |= {
+        id(node)
+        for fn in tree.body
+        if isinstance(fn, ast.FunctionDef) and (rel, fn.name) in _READ_ONLY_READERS
+        for node in ast.walk(fn)
+    }
+    direct = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)) or id(node) in inside_engine:
+            continue
+        owner = node.func.value
+        if node.func.attr in methods and (
+            (isinstance(owner, ast.Name) and owner.id in aliases)
+            or (isinstance(owner, ast.Attribute) and owner.attr in _ENGINE_ATTRS)
+        ):
+            direct.append((node.lineno, node.func.attr))
+    return direct
+
+
+def test_only_the_host_of_an_engine_part_may_call_a_decision_without_the_facts():
+    src = """
+class FanEngineHost(EngineHost):
+    def check(self):
+        self._engine.decide_it()
+class Other:
+    def check(self):
+        self._engine.decide_it()
+        self.host.engine.decide_it()
+"""
+    assert _direct_decision_calls(src, {"decide_it"}) == [(7, "decide_it"), (8, "decide_it")]
+
+
 def test_every_coordinator_decision_call_passes_its_facts_in():
     """Owner decision (#1443, "number 2"): values passed in at the decision call, nothing looked up live.
 
     A direct call into an engine method that reaches a coordinator-owned fact would make the engine build the fact
     itself; every such call outside automation.py goes through ``engine_inputs.decide`` / ``decide_sync``, which pass
-    a frozen snapshot computed at the call. (Engine-internal timers and the read-only readers inside automation.py
-    are the documented exception: they have no coordinator call frame.)
+    a frozen snapshot computed at the call. (Engine-internal timers inside automation.py and ``_READ_ONLY_READERS``
+    are the documented exception: they have no coordinator call frame; so is the host of an engine part, which is called
+    by the engine.)
     """
     methods = _decision_methods()
     assert {"handle_door_window_open", "check_natural_vent_conditions", "handle_occupancy_away"} <= methods
@@ -283,16 +362,7 @@ def test_every_coordinator_decision_call_passes_its_facts_in():
     for path in sorted((REPO / "custom_components").rglob("*.py")):
         if path.resolve() == _ENGINE_MODULE.resolve():
             continue
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        aliases = _aliases(tree)
-        for node in ast.walk(tree):
-            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
-                continue
-            if node.func.attr not in methods:
-                continue
-            owner = node.func.value
-            if (isinstance(owner, ast.Name) and owner.id in aliases) or (
-                isinstance(owner, ast.Attribute) and owner.attr in _ENGINE_ATTRS
-            ):
-                direct.append(f"{path.relative_to(REPO).as_posix()}:{node.lineno} {node.func.attr}")
+        rel = path.relative_to(REPO).as_posix()
+        calls = _direct_decision_calls(path.read_text(encoding="utf-8"), methods, rel)
+        direct += [f"{rel}:{line} {name}" for line, name in calls]
     assert not direct, "engine decision called without passing the coordinator's facts in:\n  " + "\n  ".join(direct)

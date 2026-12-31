@@ -58,7 +58,7 @@ from custom_components.climate_advisor.status_text import (
     render_text,
     wire_of,
 )
-from tests.helpers.part_files import zone_files
+from tests.helpers.part_files import engine_files, zone_files
 from tests.test_status_sensors import _compute_automation_status, _make_automation_engine
 
 # Issue #1982: the sentences quote Home Assistant's local clock, so these are wall-clock times in the household's zone
@@ -603,7 +603,7 @@ class TestSmallSinks:
 _PKG = __import__("pathlib").Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor"
 _SOURCES = (
     *zone_files(),
-    "automation.py",
+    *engine_files(),
     "api.py",
     "dashboard_api.py",
     "remote_offset.py",

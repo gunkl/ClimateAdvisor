@@ -28,6 +28,7 @@ class Home:
         self.cancelled: list[float] = []
         self.sent: list[tuple[Any, ...]] = []
         self.data: list[dict[str, Any]] = []
+        self.pending: list[bool] = []  # whether the engine expected the echo of each command as it went out
         self.notified: list[str] = []
         self.messages: list[str] = []
         self.states = {
@@ -87,6 +88,7 @@ class Home:
             return
         self.sent.append((domain, service, data["entity_id"]))
         self.data.append(data)
+        self.pending.append(self.engine._fan_command_pending)
 
     def run(self, coro: Any) -> Any:
         async def go() -> Any:

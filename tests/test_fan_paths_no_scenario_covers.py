@@ -228,6 +228,7 @@ def test_the_other_heating_thermostat_goes_off_with_the_whole_house_fan(monkeypa
     _two_thermostats(home)
     monkeypatch.setattr(AutomationEngine, "source_router", home.router)
     monkeypatch.setattr(AutomationEngine, "climate_entity", MAIN)
+    home.states[MAIN].state = "heat"  # its own off is sent by the suppression itself
     home.run(home.engine._whf_off_other_sources())
     home.engine._send_source_extra.assert_awaited_once_with(
         "set_hvac_mode", {"entity_id": SECOND, "hvac_mode": "off"}, blocking=True

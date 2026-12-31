@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from custom_components.climate_advisor import i18n
+from custom_components.climate_advisor.automation import FanCommandResult
 from tests.helpers.fan_home import FAN_OFF, FAN_ON, MAIN, WHF, Home
 
 VERIFY_S = 20.5  # a stop is judged after its 20 s window
@@ -50,7 +51,7 @@ def _heating_beside_the_fan(monkeypatch: pytest.MonkeyPatch, *, mode_age_s: floa
 
 def test_a_fan_that_will_not_stop_is_tried_three_times_then_left_for_five_minutes(monkeypatch):
     home = _sealed(monkeypatch)
-    home.run(home.engine.enforce_whf_safety("tick"))
+    assert home.run(home.engine.enforce_whf_safety("tick")) is FanCommandResult.EXECUTED
     assert home.sent == [FAN_OFF] and home.notified == [STOPPED]
     home.elapse(VERIFY_S)
     home.elapse(VERIFY_S)
@@ -323,7 +324,8 @@ def test_a_forced_start_switches_on_after_five_seconds(monkeypatch):
     home = _forced(monkeypatch)
     home.elapse(5.0)
     assert home.sent == [HVAC_MODE, FAN_OFF, FAN_ON]
-    assert home.engine._fan_command_time == home.now and home.engine._fan_command_pending is False
+    assert home.engine._fan_command_time == home.now
+    assert home.pending[-1] is True and home.engine._fan_command_pending is False
     assert home.engine.last_whf_command_direction() == "on"
 
 
